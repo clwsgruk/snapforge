@@ -28,23 +28,29 @@ export const Navigation = ({ failedCount, reviewCount, currentUrl }: NavigationP
             slot: countBadge(reviewCount, "warning"),
           },
           { url: "/workflows", label: "Workflows", icon: "status", slot: countBadge(failedCount, "error") },
-          {
-            url: "/configuration/harness",
-            label: "Configuration",
-            icon: "settings",
-          },
         ],
+      },
+    ],
+  };
+  const footerRoot: NavItem = {
+    key: "monitor-navigation-footer",
+    label: "Application settings",
+    items: [
+      {
+        key: "settings",
+        items: [{ url: "/configuration/harness", label: "Settings", icon: "settings" }],
       },
     ],
   };
 
   return (
     <SideNavigation
-      applicationName="Snapcrafters Monitor"
+      applicationName="Snapforge"
       brand={<span className="brand-mark">S</span>}
       className="monitor-navigation"
       currentUrl={activeUrl}
       defaultExpanded={window.innerWidth > 768}
+      footerRoot={footerRoot}
       LinkComponent={AppLink}
       root={root}
     />

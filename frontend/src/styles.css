@@ -8,7 +8,7 @@ body,
   block-size: 100%;
 }
 body {
-  background: var(--color-background-default);
+  background: var(--color-background);
   color: var(--color-text);
   margin: 0;
 }
@@ -21,7 +21,7 @@ body {
   background: var(--color-background-contrasted);
   block-size: 100%;
   color: var(--color-text-contrasted);
-  inline-size: 15rem;
+  inline-size: 17.5rem;
   overflow: hidden;
   transition: inline-size 150ms ease-out;
 }
@@ -29,7 +29,17 @@ body {
 .monitor-navigation .side-navigation-item > .row {
   align-items: center;
   color: var(--color-text-contrasted);
-  padding-inline: var(--dimension-100);
+  padding-inline: var(--dimension-150);
+}
+.monitor-navigation .side-navigation-header {
+  block-size: 4rem;
+}
+.monitor-navigation .side-navigation-item > .row {
+  block-size: 3rem;
+}
+.monitor-navigation > .footer {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
+  padding-block: var(--dimension-100) var(--dimension-150);
 }
 .monitor-navigation .side-navigation-item:hover > .row {
   background: color-mix(in srgb, currentColor 10%, transparent);
@@ -68,6 +78,10 @@ body {
 .monitor-navigation.collapsed .side-navigation-item .end {
   display: none;
 }
+.monitor-navigation.collapsed .side-navigation-header,
+.monitor-navigation.collapsed .side-navigation-item > .row {
+  padding-inline: 0;
+}
 .brand-mark {
   align-items: center;
   background: var(--color-brand-primary);
@@ -82,6 +96,28 @@ body {
   align-items: center;
   display: inline-flex;
   font-size: var(--dimension-size-fontSize-250);
+}
+.ds.chip {
+  border-radius: var(--dimension-radius-full);
+  box-sizing: border-box;
+  font-size: var(--dimension-size-fontSize-250);
+  line-height: 1rem;
+  margin: 0;
+  max-inline-size: 100%;
+  min-block-size: 1.5rem;
+  padding: var(--dimension-025) var(--dimension-100);
+  vertical-align: middle;
+}
+.ds.chip > .value {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.monitor-navigation .ds.badge {
+  font-size: var(--dimension-size-fontSize-200);
+  line-height: 1rem;
+  min-inline-size: 1.25rem;
+  padding-inline: var(--dimension-050);
 }
 .health-dot {
   background: var(--color-foreground-primary-warning);
@@ -413,10 +449,6 @@ body {
   display: grid;
   min-inline-size: 0;
 }
-.workflow-layout--detail {
-  gap: var(--dimension-300);
-  grid-template-columns: minmax(0, 1.7fr) minmax(22rem, 0.8fr);
-}
 .workflow-table-shell {
   min-inline-size: 0;
   overflow-x: auto;
@@ -455,25 +487,54 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.workflow-detail {
-  background: var(--color-background-container);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  padding: var(--dimension-250);
-  position: relative;
+.workflow-detail-layer {
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: 30;
 }
-.workflow-detail h3 {
+.workflow-detail {
+  animation: workflow-detail-enter 180ms ease-out;
+  background: var(--color-background);
+  border-inline-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  block-size: 100%;
+  box-shadow: -0.5rem 0 1.5rem color-mix(in srgb, var(--color-background-contrasted) 18%, transparent);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  inset-block: 0;
+  inset-inline-end: 0;
+  max-inline-size: calc(100vw - 4rem);
+  pointer-events: auto;
+  position: absolute;
+  inline-size: 40rem;
+}
+.workflow-detail__header {
+  align-items: start;
+  background: var(--color-background);
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  display: flex;
+  justify-content: space-between;
+  padding: var(--dimension-250);
+}
+.workflow-detail__header h3 {
   font-size: var(--dimension-size-fontSize-400);
-  margin: var(--dimension-050) var(--dimension-400) var(--dimension-100) 0;
+  margin: var(--dimension-050) 0 0;
+}
+.workflow-detail__body {
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--dimension-250);
 }
 .detail-close {
   background: transparent;
   border: 0;
   color: var(--color-text-muted);
   cursor: pointer;
+  flex: 0 0 auto;
   font-size: var(--dimension-size-fontSize-500);
-  inset-block-start: var(--dimension-100);
-  inset-inline-end: var(--dimension-100);
-  position: absolute;
+  line-height: 1;
+  padding: var(--dimension-050);
 }
 .detail-metadata {
   display: grid;
@@ -661,19 +722,22 @@ pre {
     opacity: 0.4;
   }
 }
+@keyframes workflow-detail-enter {
+  from {
+    transform: translateX(2rem);
+  }
+}
 
 @media (max-width: 64rem) {
-  .workflow-layout--detail {
-    grid-template-columns: 1fr;
-  }
-  .workflow-detail {
-    order: -1;
-  }
   .app-header__summary {
     display: none;
   }
 }
 @media (max-width: 48rem) {
+  .workflow-detail {
+    inline-size: 100vw;
+    max-inline-size: 100vw;
+  }
   .app-content {
     padding: var(--dimension-200);
   }
@@ -706,6 +770,9 @@ pre {
   }
 }
 @media (max-width: 32rem) {
+  .detail-metadata {
+    grid-template-columns: 1fr;
+  }
   .activity-grid,
   .summary-strip {
     grid-template-columns: 1fr;

@@ -1,5 +1,5 @@
 import { Button, Chip, Tabs } from "@canonical/react-ds-global";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import { cancelExecution } from "@monitor/lib/dashboard-action";
@@ -44,6 +44,8 @@ const WorkflowsPage = ({
     [dashboard, view],
   );
 
+  const closeDetail = useCallback((): void => navigate(`/workflows?view=${view}`), [view]);
+
   useEffect(() => {
     if (!selectedID) {
       return (): void => {};
@@ -60,6 +62,15 @@ const WorkflowsPage = ({
       });
     return (): void => controller.abort();
   }, [selectedID]);
+
+  useEffect(() => {
+    if (!selectedID) return (): void => {};
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") closeDetail();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return (): void => window.removeEventListener("keydown", closeOnEscape);
+  }, [closeDetail, selectedID]);
 
   const cancel = async (): Promise<void> => {
     if (!detail || !dashboard?.csrf_token) return;
@@ -105,7 +116,7 @@ const WorkflowsPage = ({
         LinkComponent={AppLink}
         navigationRoot={tabs}
       />
-      <div className={`workflow-layout${selectedID ? " workflow-layout--detail" : ""}`}>
+      <div className="workflow-layout">
         <div className="workflow-table-shell">
           <table className="monitor-table workflow-table">
             <thead>
@@ -123,6 +134,13 @@ const WorkflowsPage = ({
                   className={item.id === selectedID ? "is-selected" : undefined}
                   key={item.id}
                   onClick={() => navigate(`/workflows?view=${view}&execution=${encodeURIComponent(item.id)}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      navigate(`/workflows?view=${view}&execution=${encodeURIComponent(item.id)}`);
+                    }
+                  }}
+                  tabIndex={0}
                 >
                   <td data-heading="Repository">
                     <strong>{item.repository || "Harness"}</strong>
@@ -148,110 +166,125 @@ const WorkflowsPage = ({
           )}
         </div>
         {selectedID && (
-          <aside className="workflow-detail" aria-label="Execution details">
-            <button
-              className="detail-close"
-              type="button"
-              onClick={() => navigate(`/workflows?view=${view}`)}
-              aria-label="Close execution details"
-            >
-              ×
-            </button>
-            {detailError?.id === selectedID && (
-              <div className="notification negative" role="alert">
-                {detailError.message}
-              </div>
-            )}
-            {detail?.id !== selectedID && detailError?.id !== selectedID && (
-              <div className="loading-state">
-                <span className="loading-indicator" /> Loading execution
-              </div>
-            )}
-            {detail?.id === selectedID && (
-              <>
-                <span className="eyebrow">{detail.repository || "Harness"}</span>
-                <h3>{detail.kind}</h3>
-                <Chip criticality={criticality(detail.status)} value={detail.status} />
-                <dl className="detail-metadata">
-                  <div>
-                    <dt>Workflow</dt>
-                    <dd>{detail.workflow_name}</dd>
-                  </div>
-                  <div>
-                    <dt>Attempts</dt>
-                    <dd>{detail.attempts}</dd>
-                  </div>
-                  <div>
-                    <dt>Started</dt>
-                    <dd>{relativeTime(detail.started_at)}</dd>
-                  </div>
-                  <div>
-                    <dt>Updated</dt>
-                    <dd>{relativeTime(detail.updated_at)}</dd>
-                  </div>
-                  {detail.queue && (
-                    <div>
-                      <dt>Queue</dt>
-                      <dd>{detail.queue}</dd>
-                    </div>
-                  )}
-                  {detail.parent_id && (
-                    <div>
-                      <dt>Parent</dt>
-                      <dd>
-                        <button
-                          className="inline-link"
-                          onClick={() =>
-                            navigate(`/workflows?view=all&execution=${encodeURIComponent(detail.parent_id ?? "")}`)
-                          }
-                        >
-                          {detail.parent_id}
-                        </button>
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-                {detail.error && (
-                  <div className="execution-error">
-                    <strong>Execution failed</strong>
-                    <pre>{detail.error}</pre>
+          <div className="workflow-detail-layer">
+            <aside aria-labelledby="workflow-detail-title" className="workflow-detail" role="dialog">
+              <header className="workflow-detail__header">
+                <div>
+                  <span className="eyebrow">
+                    {detail?.id === selectedID ? detail.repository || "Harness" : "Workflow"}
+                  </span>
+                  <h3 id="workflow-detail-title">{detail?.id === selectedID ? detail.kind : "Execution details"}</h3>
+                </div>
+                <button
+                  className="detail-close"
+                  type="button"
+                  onClick={closeDetail}
+                  aria-label="Close execution details"
+                >
+                  ×
+                </button>
+              </header>
+              <div className="workflow-detail__body">
+                {detailError?.id === selectedID && (
+                  <div className="notification negative" role="alert">
+                    {detailError.message}
                   </div>
                 )}
-                {isInFlight(detail.status) && (
-                  <Button importance="secondary" anticipation="caution" loading={busy} onClick={() => void cancel()}>
-                    Cancel workflow and children
-                  </Button>
+                {detail?.id !== selectedID && detailError?.id !== selectedID && (
+                  <div className="loading-state">
+                    <span className="loading-indicator" /> Loading execution
+                  </div>
                 )}
-                <h4>Durable steps</h4>
-                <ol className="step-list">
-                  {detail.steps.map((step) => (
-                    <li className={step.error ? "step-list__failed" : ""} key={step.id}>
-                      <span>{step.id}</span>
+                {detail?.id === selectedID && (
+                  <>
+                    <Chip criticality={criticality(detail.status)} value={detail.status} />
+                    <dl className="detail-metadata">
                       <div>
-                        <strong>{step.name}</strong>
-                        <small>
-                          {step.completed_at ? `Completed ${relativeTime(step.completed_at)}` : "In progress"}
-                        </small>
-                        {step.error && <pre>{step.error}</pre>}
-                        {step.child_execution_id && (
-                          <button
-                            className="inline-link"
-                            onClick={() =>
-                              navigate(
-                                `/workflows?view=all&execution=${encodeURIComponent(step.child_execution_id ?? "")}`,
-                              )
-                            }
-                          >
-                            Open child workflow
-                          </button>
-                        )}
+                        <dt>Workflow</dt>
+                        <dd>{detail.workflow_name}</dd>
                       </div>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            )}
-          </aside>
+                      <div>
+                        <dt>Attempts</dt>
+                        <dd>{detail.attempts}</dd>
+                      </div>
+                      <div>
+                        <dt>Started</dt>
+                        <dd>{relativeTime(detail.started_at)}</dd>
+                      </div>
+                      <div>
+                        <dt>Updated</dt>
+                        <dd>{relativeTime(detail.updated_at)}</dd>
+                      </div>
+                      {detail.queue && (
+                        <div>
+                          <dt>Queue</dt>
+                          <dd>{detail.queue}</dd>
+                        </div>
+                      )}
+                      {detail.parent_id && (
+                        <div>
+                          <dt>Parent</dt>
+                          <dd>
+                            <button
+                              className="inline-link"
+                              onClick={() =>
+                                navigate(`/workflows?view=all&execution=${encodeURIComponent(detail.parent_id ?? "")}`)
+                              }
+                            >
+                              {detail.parent_id}
+                            </button>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                    {detail.error && (
+                      <div className="execution-error">
+                        <strong>Execution failed</strong>
+                        <pre>{detail.error}</pre>
+                      </div>
+                    )}
+                    {isInFlight(detail.status) && (
+                      <Button
+                        importance="secondary"
+                        anticipation="caution"
+                        loading={busy}
+                        onClick={() => void cancel()}
+                      >
+                        Cancel workflow and children
+                      </Button>
+                    )}
+                    <h4>Durable steps</h4>
+                    <ol className="step-list">
+                      {detail.steps.map((step) => (
+                        <li className={step.error ? "step-list__failed" : ""} key={step.id}>
+                          <span>{step.id}</span>
+                          <div>
+                            <strong>{step.name}</strong>
+                            <small>
+                              {step.completed_at ? `Completed ${relativeTime(step.completed_at)}` : "In progress"}
+                            </small>
+                            {step.error && <pre>{step.error}</pre>}
+                            {step.child_execution_id && (
+                              <button
+                                className="inline-link"
+                                onClick={() =>
+                                  navigate(
+                                    `/workflows?view=all&execution=${encodeURIComponent(step.child_execution_id ?? "")}`,
+                                  )
+                                }
+                              >
+                                Open child workflow
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                )}
+              </div>
+            </aside>
+          </div>
         )}
       </div>
     </section>

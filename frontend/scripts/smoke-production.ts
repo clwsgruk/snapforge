@@ -28,7 +28,7 @@ await import(new URL(`.${scriptSource}`, outputRoot).href);
 await Bun.sleep(100);
 
 const rendered = browser.document.body.textContent ?? "";
-for (const expected of ["Snapcrafters Monitor", "Monitor data unavailable"]) {
+for (const expected of ["Snapforge", "Monitor data unavailable"]) {
   if (!rendered.includes(expected)) {
     throw new Error(`Production bundle did not render expected text: ${expected}`);
   }

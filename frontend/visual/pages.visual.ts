@@ -166,6 +166,7 @@ test("capture key pages for design review", async ({ page }) => {
   await page.screenshot({ path: "test-results/dashboard-desktop.png", fullPage: true });
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("heading", { name: "Durable steps" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("height", "1000px");
   await page.screenshot({ path: "test-results/workflows-desktop.png", fullPage: true });
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
@@ -174,4 +175,7 @@ test("capture key pages for design review", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Needs your decision" })).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
+  await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
+  await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("width", "390px");
+  await page.screenshot({ path: "test-results/workflows-mobile.png", fullPage: true });
 });
