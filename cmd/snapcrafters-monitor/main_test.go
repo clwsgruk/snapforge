@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/spf13/cobra"
 )
 
 func TestHelpAndSubcommandHelp(t *testing.T) {
@@ -112,6 +113,30 @@ func TestExampleConfigIsValidAndReadOnly(t *testing.T) {
 	}
 	if configured.WriteActions {
 		t.Fatal("example configuration must keep writes disabled")
+	}
+}
+
+func TestRunnerPreflightDoesNotOpenApplicationDatabase(t *testing.T) {
+	stateDir := t.TempDir()
+	root := newRootCommand()
+	if err := root.PersistentFlags().Set("state-dir", stateDir); err != nil {
+		t.Fatalf("set state directory: %v", err)
+	}
+	var runnerCommand *cobra.Command
+	for _, command := range root.Commands() {
+		if command.Name() == "runner" {
+			runnerCommand = command
+			break
+		}
+	}
+	if runnerCommand == nil {
+		t.Fatal("runner command was not registered")
+	}
+	if err := root.PersistentPreRunE(runnerCommand, nil); err != nil {
+		t.Fatalf("runner preflight: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, "monitor.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("runner preflight created application database: %v", err)
 	}
 }
 

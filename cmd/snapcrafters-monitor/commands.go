@@ -34,6 +34,13 @@ func newRootCommand() *cobra.Command {
 			if t.stateDirOverride != "" {
 				root = filepath.Clean(t.stateDirOverride)
 			}
+			if command.Name() == "runner" {
+				// The host runner is deliberately outside the application-state
+				// boundary. It consumes only its static profile and path config.
+				loaded.StateDir = root
+				t.settings = loaded
+				return nil
+			}
 			loaded, err = t.loader.loadDatabase(loaded, root, command.Name() != "healthcheck")
 			if err != nil {
 				return usageError(err.Error())
