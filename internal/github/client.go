@@ -66,14 +66,18 @@ func (c *Client) Do(ctx context.Context, method, path string, body any) error {
 	return err
 }
 
-// FailedRunLog returns the failed-job log output for a workflow-run attempt.
-func (c *Client) FailedRunLog(ctx context.Context, repository, runID, attempt string) (string, string, int, error) {
+// FailedRunLog returns the failed-job log output for the current attempt of a workflow run.
+func (c *Client) FailedRunLog(ctx context.Context, repository, runID, _ string) (string, string, int, error) {
 	started := time.Now()
-	result, err := execx.Execute(ctx, "gh", []string{"run", "view", runID, "--repo", repository, "--attempt", attempt, "--log-failed"}, execx.Options{})
+	result, err := execx.Execute(ctx, "gh", failedRunLogArguments(repository, runID), execx.Options{})
 	metricErr := err
 	if metricErr == nil && result.ExitCode != 0 {
 		metricErr = fmt.Errorf("exit status %d", result.ExitCode)
 	}
 	c.metrics.GitHubFinished("failed-log", started, metricErr)
 	return result.Stdout, result.Stderr, result.ExitCode, err
+}
+
+func failedRunLogArguments(repository, runID string) []string {
+	return []string{"run", "view", runID, "--repo", repository, "--log-failed"}
 }

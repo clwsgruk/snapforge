@@ -79,3 +79,11 @@ func TestDoAcceptsSuccessfulEmptyResponse(t *testing.T) {
 		t.Fatalf("Do() failed: %v", err)
 	}
 }
+
+func TestFailedRunLogArgumentsUsePackagedCLIFlags(t *testing.T) {
+	arguments := failedRunLogArguments("snapcrafters/sublime-text", "31590168357")
+	want := []string{"run", "view", "31590168357", "--repo", "snapcrafters/sublime-text", "--log-failed"}
+	if strings.Join(arguments, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("failedRunLogArguments() = %#v, want %#v", arguments, want)
+	}
+}
