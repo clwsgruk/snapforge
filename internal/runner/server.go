@@ -112,11 +112,7 @@ func (s *server) agent(writer http.ResponseWriter, request *http.Request) {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if err := os.MkdirAll(input.Output, 0o770); err != nil {
-		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	if err := os.Chmod(input.Output, 0o770); err != nil {
+	if err := prepareSharedDirectory(input.Output); err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -133,6 +129,30 @@ func (s *server) agent(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	writeResult(writer, result)
+}
+
+func prepareSharedDirectory(path string) error {
+	_, statErr := os.Stat(path)
+	created := errors.Is(statErr, fs.ErrNotExist)
+	if statErr != nil && !created {
+		return statErr
+	}
+	if err := os.MkdirAll(path, 0o770); err != nil {
+		return err
+	}
+	if created {
+		if err := os.Chmod(path, 0o770); err != nil {
+			return err
+		}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode().Perm()&0o070 != 0o070 {
+		return errors.New("shared directory must grant its group read, write, and traverse access")
+	}
+	return nil
 }
 
 func (s *server) command(writer http.ResponseWriter, request *http.Request) {

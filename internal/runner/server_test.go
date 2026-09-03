@@ -33,3 +33,26 @@ func TestGitArgumentsTrustOnlyJobDirectory(t *testing.T) {
 		t.Fatalf("Git arguments = %q, must not trust every directory", arguments)
 	}
 }
+
+func TestPrepareSharedDirectoryAcceptsExistingGroupWritableDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "output")
+	if err := os.Mkdir(path, 0o770); err != nil {
+		t.Fatalf("create shared directory: %v", err)
+	}
+	if err := os.Chmod(path, 0o770); err != nil {
+		t.Fatalf("set shared directory mode: %v", err)
+	}
+	if err := prepareSharedDirectory(path); err != nil {
+		t.Fatalf("prepareSharedDirectory(%q) failed: %v", path, err)
+	}
+}
+
+func TestPrepareSharedDirectoryRejectsExistingPrivateDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "output")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatalf("create private directory: %v", err)
+	}
+	if err := prepareSharedDirectory(path); err == nil {
+		t.Fatalf("prepareSharedDirectory(%q) succeeded, want group access error", path)
+	}
+}
