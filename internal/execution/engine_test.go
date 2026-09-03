@@ -71,6 +71,9 @@ func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
 	if detail.ID != "test-scan-1" || detail.WorkflowName != "test.echo" || detail.Steps == nil {
 		t.Fatalf("Detail() = %#v, want projected workflow and steps", detail)
 	}
+	if detail.Queue != "" {
+		t.Fatalf("Detail().Queue = %q, want internal DBOS queue hidden", detail.Queue)
+	}
 }
 
 func TestCancellationIsProjected(t *testing.T) {

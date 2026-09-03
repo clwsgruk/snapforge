@@ -224,11 +224,15 @@ func project(workflow dbos.WorkflowStatus) Projection {
 	case dbos.WorkflowStatusCancelled:
 		status = "cancelled"
 	}
+	queue := workflow.QueueName
+	if strings.HasPrefix(queue, "_dbos_") {
+		queue = ""
+	}
 	result := Projection{
 		ID: workflow.ID, ParentID: workflow.ParentWorkflowID, Kind: attribute(workflow, KindAttribute),
 		Repository: attribute(workflow, RepositoryAttribute), FindingID: attribute(workflow, FindingAttribute),
 		Status: status, Attempts: workflow.Attempts, CreatedAt: workflow.CreatedAt, UpdatedAt: workflow.UpdatedAt,
-		StartedAt: workflow.StartedAt, CompletedAt: workflow.CompletedAt, Queue: workflow.QueueName, ScheduleName: workflow.ScheduleName,
+		StartedAt: workflow.StartedAt, CompletedAt: workflow.CompletedAt, Queue: queue, ScheduleName: workflow.ScheduleName,
 	}
 	if result.Kind == "" {
 		result.Kind = workflow.Name
