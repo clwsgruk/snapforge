@@ -25,14 +25,8 @@ type ServerConfig struct {
 
 // Serve runs the local runner until ctx is cancelled.
 func Serve(ctx context.Context, config ServerConfig) error {
-	root, err := filepath.Abs(config.Root)
-	if err != nil || root == string(filepath.Separator) {
-		return errors.New("runner root must be an explicit absolute directory")
-	}
-	if err := os.MkdirAll(root, 0o770); err != nil {
-		return err
-	}
-	if err := os.Chmod(root, 0o2770); err != nil {
+	root, err := prepareRoot(config.Root)
+	if err != nil {
 		return err
 	}
 	profiles := map[string]agent.Profile{}
@@ -80,6 +74,20 @@ func Serve(ctx context.Context, config ServerConfig) error {
 		return nil
 	}
 	return err
+}
+
+func prepareRoot(path string) (string, error) {
+	root, err := filepath.Abs(path)
+	if err != nil || root == string(filepath.Separator) {
+		return "", errors.New("runner root must be an explicit absolute directory")
+	}
+	if err := os.MkdirAll(root, 0o770); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(root, 0o770|os.ModeSetgid); err != nil {
+		return "", err
+	}
+	return root, nil
 }
 
 type server struct {
