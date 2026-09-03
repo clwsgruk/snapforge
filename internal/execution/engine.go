@@ -101,6 +101,46 @@ func (e *Engine) Cancel(id string) error {
 	return nil
 }
 
+// RetryFailed forks a failed execution from its first operation, preserving its
+// immutable input, application version, queue, partition, and attributes.
+func RetryFailed(ctx context.Context, databasePath, id string) (string, error) {
+	if strings.TrimSpace(databasePath) == "" || strings.TrimSpace(id) == "" {
+		return "", errors.New("database path and execution ID are required")
+	}
+	databasePath, err := filepath.Abs(databasePath)
+	if err != nil {
+		return "", fmt.Errorf("resolve DBOS database path: %w", err)
+	}
+	client, err := dbos.NewClient(ctx, dbos.ClientConfig{
+		DatabaseURL: "sqlite:" + databasePath,
+		AppName:     ApplicationName,
+	})
+	if err != nil {
+		return "", fmt.Errorf("connect DBOS client: %w", err)
+	}
+	defer func() { _ = dbos.Shutdown(client, 5*time.Second) }() // Client shutdown does not own workflow execution.
+	handle, err := dbos.RetrieveWorkflow[any](client, id)
+	if err != nil {
+		return "", fmt.Errorf("retrieve execution %s: %w", id, err)
+	}
+	status, err := handle.GetStatus()
+	if err != nil {
+		return "", fmt.Errorf("read execution %s status: %w", id, err)
+	}
+	if status.Status != dbos.WorkflowStatusError {
+		return "", fmt.Errorf("execution %s has status %s, want ERROR", id, status.Status)
+	}
+	retry, err := dbos.ForkWorkflow[any](client, dbos.ForkWorkflowInput{
+		OriginalWorkflowID: id,
+		QueueName:          status.QueueName,
+		QueuePartitionKey:  status.QueuePartitionKey,
+	})
+	if err != nil {
+		return "", fmt.Errorf("fork failed execution %s: %w", id, err)
+	}
+	return retry.GetWorkflowID(), nil
+}
+
 // List returns the harness-owned projection of recent DBOS workflows.
 func (e *Engine) List(limit int) ([]Projection, error) {
 	if limit <= 0 || limit > 500 {

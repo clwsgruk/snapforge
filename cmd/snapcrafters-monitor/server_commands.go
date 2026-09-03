@@ -151,6 +151,22 @@ func (t *commandTree) runCommand() *cobra.Command {
 	return command
 }
 
+func (t *commandTree) retryExecutionCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "retry-execution <execution-id>",
+		Short: "Fork one failed durable execution for retry",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(command *cobra.Command, args []string) error {
+			id, err := execution.RetryFailed(command.Context(), filepath.Join(t.stateDir(), "monitor.db"), args[0])
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprintln(command.OutOrStdout(), id)
+			return err
+		},
+	}
+}
+
 // waitForScheduler remains for compatibility with older scheduler shutdown tests.
 func waitForScheduler(done <-chan struct{}, timeout time.Duration) error {
 	if done == nil {

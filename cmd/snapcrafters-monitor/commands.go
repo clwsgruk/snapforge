@@ -60,6 +60,7 @@ func newRootCommand() *cobra.Command {
 	root.AddCommand(
 		t.serveCommand(),
 		t.runCommand(),
+		t.retryExecutionCommand(),
 		t.healthcheckCommand(),
 		t.runnerCommand(),
 	)

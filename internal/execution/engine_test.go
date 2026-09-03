@@ -2,6 +2,7 @@ package execution
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -14,6 +15,10 @@ func echoWorkflow(_ dbos.Context, input string) (string, error) { return input, 
 func waitingWorkflow(ctx dbos.Context, _ string) (string, error) {
 	_, err := dbos.Recv[string](ctx, "never", time.Hour)
 	return "", err
+}
+
+func failingWorkflow(_ dbos.Context, _ string) (string, error) {
+	return "", errors.New("test failure")
 }
 
 func TestEngineContextSurvivesParentCancellation(t *testing.T) {
@@ -115,6 +120,45 @@ func TestCancellationIsProjected(t *testing.T) {
 	}
 	if t.Context().Err() != nil {
 		t.Fatalf("test context unexpectedly cancelled: %v", t.Context().Err())
+	}
+}
+
+func TestRetryFailedForksImmutableExecution(t *testing.T) {
+	databasePath := filepath.Join(t.TempDir(), "monitor.db")
+	engine, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "test-retry"})
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	dbos.RegisterWorkflow(engine.Context(), failingWorkflow, dbos.WithWorkflowName("test.failing"))
+	if err := engine.Launch(); err != nil {
+		t.Fatalf("Launch() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) })
+	handle, err := dbos.RunWorkflow(engine.Context(), failingWorkflow, "input", dbos.WithWorkflowID("failed-original"))
+	if err != nil {
+		t.Fatalf("RunWorkflow() failed: %v", err)
+	}
+	if _, err := handle.GetResult(); err == nil {
+		t.Fatal("GetResult() error = nil, want workflow failure")
+	}
+
+	retryID, err := RetryFailed(t.Context(), databasePath, "failed-original")
+	if err != nil {
+		t.Fatalf("RetryFailed() failed: %v", err)
+	}
+	if retryID == "" || retryID == "failed-original" {
+		t.Fatalf("RetryFailed() ID = %q, want a new execution ID", retryID)
+	}
+	retry, err := dbos.RetrieveWorkflow[string](engine.Context(), retryID)
+	if err != nil {
+		t.Fatalf("RetrieveWorkflow(retry) failed: %v", err)
+	}
+	if _, err := retry.GetResult(); err == nil {
+		t.Fatal("retry GetResult() error = nil, want repeated workflow failure")
+	}
+	originalStatus, err := handle.GetStatus()
+	if err != nil || originalStatus.Status != dbos.WorkflowStatusError {
+		t.Fatalf("original GetStatus() = %#v, %v, want immutable ERROR", originalStatus, err)
 	}
 }
 
