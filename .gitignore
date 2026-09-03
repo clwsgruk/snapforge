@@ -12,6 +12,7 @@
 /observations/
 /remediations/
 /snapshots/
+/scratch/
 /worktrees/
 /.lock
 /actions.jsonl

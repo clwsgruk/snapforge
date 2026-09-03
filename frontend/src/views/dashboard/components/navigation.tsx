@@ -30,6 +30,7 @@ export const Navigation = ({ serviceHealth, failedCount, reviewCount }: Navigati
           {
             url: "#overview",
             label: "Overview",
+            icon: "home",
             slot: (
               <span className="navigation-health">
                 <span className={`health-dot health-dot--${serviceHealth}`} />
@@ -37,9 +38,14 @@ export const Navigation = ({ serviceHealth, failedCount, reviewCount }: Navigati
               </span>
             ),
           },
-          { url: "#workflows", label: "Workflows", slot: countBadge(failedCount, "error") },
-          { url: "#activity", label: "Activity" },
-          { url: "#automation", label: "Automation", slot: countBadge(reviewCount, "warning") },
+          { url: "#workflows", label: "Workflows", icon: "status", slot: countBadge(failedCount, "error") },
+          { url: "#activity", label: "Activity", icon: "repository" },
+          {
+            url: "#automation",
+            label: "Automation",
+            icon: "settings",
+            slot: countBadge(reviewCount, "warning"),
+          },
         ],
       },
     ],
@@ -51,6 +57,7 @@ export const Navigation = ({ serviceHealth, failedCount, reviewCount }: Navigati
       brand={<span className="brand-mark">S</span>}
       className="monitor-navigation"
       currentUrl={currentUrl}
+      defaultExpanded={window.innerWidth > 768}
       root={root}
     />
   );
