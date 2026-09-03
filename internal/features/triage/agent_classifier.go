@@ -3,7 +3,6 @@ package triage
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
@@ -29,18 +28,6 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 	executionID := input.Finding.ID + "-classification"
 	workspace := filepath.Join(a.WorkspaceRoot, executionID)
 	output := filepath.Join(a.OutputRoot, executionID)
-	if err := os.MkdirAll(workspace, 0o770); err != nil {
-		return Signal{}, err
-	}
-	if err := os.Chmod(workspace, 0o770); err != nil {
-		return Signal{}, err
-	}
-	if err := os.MkdirAll(output, 0o770); err != nil {
-		return Signal{}, err
-	}
-	if err := os.Chmod(output, 0o770); err != nil {
-		return Signal{}, err
-	}
 	result, err := a.Runner.Run(ctx, a.Profile, agent.Task{
 		ExecutionID: executionID, Purpose: agent.Classify, Repository: input.Finding.Repository,
 		RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef,

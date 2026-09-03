@@ -186,7 +186,7 @@ func prepareWorkspace(ctx context.Context, task agent.Task, workspace string) er
 		return errors.New("agent task requires repository and base SHA")
 	}
 	if _, err := os.Stat(filepath.Join(workspace, ".git")); errors.Is(err, fs.ErrNotExist) {
-		if err := os.MkdirAll(filepath.Dir(workspace), 0o770); err != nil {
+		if err := prepareSharedDirectory(filepath.Dir(workspace)); err != nil {
 			return err
 		}
 		if err := run(ctx, "git", "clone", "--filter=blob:none", "https://github.com/"+task.Repository+".git", workspace); err != nil {

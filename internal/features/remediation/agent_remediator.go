@@ -3,7 +3,6 @@ package remediation
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
@@ -37,18 +36,6 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	}
 	workspace := filepath.Join(r.WorkspaceRoot, executionID)
 	output := filepath.Join(r.OutputRoot, executionID)
-	if err := os.MkdirAll(workspace, 0o770); err != nil {
-		return Result{}, err
-	}
-	if err := os.Chmod(workspace, 0o770); err != nil {
-		return Result{}, err
-	}
-	if err := os.MkdirAll(output, 0o770); err != nil {
-		return Result{}, err
-	}
-	if err := os.Chmod(output, 0o770); err != nil {
-		return Result{}, err
-	}
 	result, err := r.Runner.Run(ctx, r.Profile, agent.Task{
 		ExecutionID: executionID, Purpose: agent.Remediate, Repository: input.Finding.Repository,
 		RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.ContextRef, Guidance: input.Guidance,
