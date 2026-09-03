@@ -1,3 +1,4 @@
+// Package dashboard builds the dashboard read model from monitor snapshots.
 package dashboard
 
 import (
@@ -6,21 +7,26 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
 
+// ErrNoSnapshot reports that no monitor snapshot is available yet.
 var ErrNoSnapshot = snapshot.ErrNoSnapshot
 
+// SnapshotRepository loads the latest monitor snapshot.
 type SnapshotRepository interface {
 	LatestSnapshot(context.Context) (snapshot.Snapshot, error)
 }
 
+// Service builds dashboard views from snapshots.
 type Service struct {
 	repository SnapshotRepository
 }
 
+// View is the dashboard API read model.
 type View struct {
 	snapshot.Snapshot
 	Summary Summary `json:"summary"`
 }
 
+// Summary contains dashboard status counts and overall health.
 type Summary struct {
 	RepositoryCount  int    `json:"repository_count"`
 	FailedCount      int    `json:"failed_count"`
@@ -29,12 +35,14 @@ type Summary struct {
 	Health           string `json:"health"`
 }
 
+// NewService returns a dashboard service backed by repository.
 func NewService(repository SnapshotRepository) *Service {
 	return &Service{repository: repository}
 }
 
-func (service *Service) Current(ctx context.Context) (View, error) {
-	snapshot, err := service.repository.LatestSnapshot(ctx)
+// Current returns the dashboard view for the latest snapshot.
+func (s *Service) Current(ctx context.Context) (View, error) {
+	snapshot, err := s.repository.LatestSnapshot(ctx)
 	if err != nil {
 		return View{}, err
 	}

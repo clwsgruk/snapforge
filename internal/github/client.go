@@ -1,3 +1,4 @@
+// Package github adapts GitHub API and CLI operations for monitor features.
 package github
 
 import (
@@ -15,31 +16,35 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 )
 
+// Client performs the GitHub operations required by the monitor.
 type Client struct {
 	rest    *api.RESTClient
 	metrics *telemetry.Metrics
 }
 
+// New returns an authenticated GitHub client.
 func New(metrics ...*telemetry.Metrics) (*Client, error) {
 	rest, err := api.DefaultRESTClient()
 	if err != nil {
 		return nil, fmt.Errorf("initialise GitHub API client: %w", err)
 	}
-	client := &Client{rest: rest}
+	c := &Client{rest: rest}
 	if len(metrics) > 0 {
-		client.metrics = metrics[0]
+		c.metrics = metrics[0]
 	}
-	return client, nil
+	return c, nil
 }
 
-func (client *Client) Get(ctx context.Context, path string, target any) error {
+// Get decodes the GitHub REST resource at path into target.
+func (c *Client) Get(ctx context.Context, path string, target any) error {
 	started := time.Now()
-	err := client.rest.DoWithContext(ctx, http.MethodGet, path, nil, target)
-	client.metrics.GitHubFinished(http.MethodGet, started, err)
+	err := c.rest.DoWithContext(ctx, http.MethodGet, path, nil, target)
+	c.metrics.GitHubFinished(http.MethodGet, started, err)
 	return err
 }
 
-func (client *Client) Do(ctx context.Context, method, path string, body any) error {
+// Do performs a GitHub REST request and drains its response body.
+func (c *Client) Do(ctx context.Context, method, path string, body any) error {
 	var payload *bytes.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -51,23 +56,24 @@ func (client *Client) Do(ctx context.Context, method, path string, body any) err
 		payload = bytes.NewReader(nil)
 	}
 	started := time.Now()
-	response, err := client.rest.RequestWithContext(ctx, method, path, payload)
+	response, err := c.rest.RequestWithContext(ctx, method, path, payload)
 	if err == nil {
 		_, copyErr := io.Copy(io.Discard, response.Body)
 		closeErr := response.Body.Close()
 		err = errors.Join(copyErr, closeErr)
 	}
-	client.metrics.GitHubFinished(method, started, err)
+	c.metrics.GitHubFinished(method, started, err)
 	return err
 }
 
-func (client *Client) FailedRunLog(ctx context.Context, repository, runID, attempt string) (string, string, int, error) {
+// FailedRunLog returns the failed-job log output for a workflow-run attempt.
+func (c *Client) FailedRunLog(ctx context.Context, repository, runID, attempt string) (string, string, int, error) {
 	started := time.Now()
 	result, err := execx.Execute(ctx, "gh", []string{"run", "view", runID, "--repo", repository, "--attempt", attempt, "--log-failed"}, execx.Options{})
 	metricErr := err
 	if metricErr == nil && result.ExitCode != 0 {
 		metricErr = fmt.Errorf("exit status %d", result.ExitCode)
 	}
-	client.metrics.GitHubFinished("failed-log", started, metricErr)
+	c.metrics.GitHubFinished("failed-log", started, metricErr)
 	return result.Stdout, result.Stderr, result.ExitCode, err
 }

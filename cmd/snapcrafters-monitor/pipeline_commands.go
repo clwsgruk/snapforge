@@ -16,7 +16,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (tree *commandTree) collectCommand() *cobra.Command {
+func (t *commandTree) collectCommand() *cobra.Command {
 	var dryRun bool
 	var tokenatorRepository, tokenatorPath string
 	var failedLogLines, failedAnnotationLimit, runsPerRepository, workflowRunsPerWorkflow, repositoryConcurrency int
@@ -26,14 +26,14 @@ func (tree *commandTree) collectCommand() *cobra.Command {
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			options := collection.Options{
-				StateDir:                tree.stateDir(),
-				TokenatorRepository:     choose(command, "tokenator-repo", tokenatorRepository, tree.settings.TokenatorRepository),
-				TokenatorPath:           choose(command, "tokenator-path", tokenatorPath, tree.settings.TokenatorPath),
-				FailedLogLines:          choose(command, "failed-log-max-lines", failedLogLines, tree.settings.FailedLogLines),
-				FailedAnnotationLimit:   choose(command, "failed-annotation-limit", failedAnnotationLimit, tree.settings.FailedAnnotationLimit),
-				RunsPerRepository:       choose(command, "runs-per-repo", runsPerRepository, tree.settings.RunsPerRepository),
-				WorkflowRunsPerWorkflow: choose(command, "workflow-runs-per-workflow", workflowRunsPerWorkflow, tree.settings.WorkflowRunsPerWorkflow),
-				RepositoryConcurrency:   choose(command, "repository-concurrency", repositoryConcurrency, tree.settings.RepositoryConcurrency),
+				StateDir:                t.stateDir(),
+				TokenatorRepository:     choose(command, "tokenator-repo", tokenatorRepository, t.settings.TokenatorRepository),
+				TokenatorPath:           choose(command, "tokenator-path", tokenatorPath, t.settings.TokenatorPath),
+				FailedLogLines:          choose(command, "failed-log-max-lines", failedLogLines, t.settings.FailedLogLines),
+				FailedAnnotationLimit:   choose(command, "failed-annotation-limit", failedAnnotationLimit, t.settings.FailedAnnotationLimit),
+				RunsPerRepository:       choose(command, "runs-per-repo", runsPerRepository, t.settings.RunsPerRepository),
+				WorkflowRunsPerWorkflow: choose(command, "workflow-runs-per-workflow", workflowRunsPerWorkflow, t.settings.WorkflowRunsPerWorkflow),
+				RepositoryConcurrency:   choose(command, "repository-concurrency", repositoryConcurrency, t.settings.RepositoryConcurrency),
 				DryRun:                  dryRun,
 			}
 			if err := requirePositiveInts(
@@ -72,7 +72,7 @@ func (tree *commandTree) collectCommand() *cobra.Command {
 	return command
 }
 
-func (tree *commandTree) classifyCommand() *cobra.Command {
+func (t *commandTree) classifyCommand() *cobra.Command {
 	var model, ignoredPrompt string
 	var timeoutSeconds int
 	var reuseCache bool
@@ -81,14 +81,14 @@ func (tree *commandTree) classifyCommand() *cobra.Command {
 		Short: "Classify findings with deterministic rules and the configured agent",
 		Args:  onePath("observation JSON"),
 		RunE: func(command *cobra.Command, args []string) error {
-			seconds := choose(command, "timeout-seconds", timeoutSeconds, int(tree.settings.ClassifierTimeout/time.Second))
+			seconds := choose(command, "timeout-seconds", timeoutSeconds, int(t.settings.ClassifierTimeout/time.Second))
 			if seconds <= 0 {
 				return usageError("classify: timeout-seconds must be positive")
 			}
 			result, err := classification.Run(command.Context(), classification.Options{
-				ObservationPath: args[0], StateDir: tree.stateDir(),
-				Model: choose(command, "model", model, tree.settings.Model),
-				Agent: tree.settings.Agent, AgentHome: tree.settings.AgentHome, Launcher: tree.settings.Launcher,
+				ObservationPath: args[0], StateDir: t.stateDir(),
+				Model: choose(command, "model", model, t.settings.Model),
+				Agent: t.settings.Agent, AgentHome: t.settings.AgentHome, Launcher: t.settings.Launcher,
 				Timeout:    time.Duration(seconds) * time.Second,
 				ReuseCache: reuseCache,
 			})
@@ -115,19 +115,19 @@ func (tree *commandTree) classifyCommand() *cobra.Command {
 	command.Flags().StringVar(&model, "model", "", "coding-agent model")
 	command.Flags().IntVar(&timeoutSeconds, "timeout-seconds", 0, "classifier timeout in seconds")
 	command.Flags().StringVar(&ignoredPrompt, "prompt", "", "deprecated compatibility option")
-	_ = command.Flags().MarkDeprecated("prompt", "the embedded classification contract is authoritative")
+	_ = command.Flags().MarkDeprecated("prompt", "the embedded classification contract is authoritative") // The flag is declared immediately above.
 	command.Flags().BoolVar(&reuseCache, "reuse-cache", false, "reuse valid unchanged classifications")
 	return command
 }
 
-func (tree *commandTree) decideCommand() *cobra.Command {
+func (t *commandTree) decideCommand() *cobra.Command {
 	var reuseCache bool
 	command := &cobra.Command{
 		Use:   "decide CLASSIFICATION",
 		Short: "Apply deterministic guardrails to one classification",
 		Args:  onePath("classification JSON"),
 		RunE: func(command *cobra.Command, args []string) error {
-			result, err := decision.DecideFile(args[0], tree.stateDir(), reuseCache)
+			result, err := decision.DecideFile(args[0], t.stateDir(), reuseCache)
 			if err != nil {
 				return err
 			}
@@ -150,7 +150,7 @@ func (tree *commandTree) decideCommand() *cobra.Command {
 	return command
 }
 
-func (tree *commandTree) actCommand() *cobra.Command {
+func (t *commandTree) actCommand() *cobra.Command {
 	var dryRun, writeActions bool
 	command := &cobra.Command{
 		Use:   "act ACTION_PLAN",
@@ -170,7 +170,7 @@ func (tree *commandTree) actCommand() *cobra.Command {
 					return err
 				}
 			}
-			result, err := action.Execute(command.Context(), plan, tree.stateDir(), mode, client)
+			result, err := action.Execute(command.Context(), plan, t.stateDir(), mode, client)
 			if err != nil {
 				return usageError("act: " + err.Error())
 			}
@@ -193,7 +193,7 @@ func (tree *commandTree) actCommand() *cobra.Command {
 	return command
 }
 
-func (tree *commandTree) remediateCommand() *cobra.Command {
+func (t *commandTree) remediateCommand() *cobra.Command {
 	var options remediation.Options
 	var reuseCache bool
 	command := &cobra.Command{
@@ -201,11 +201,11 @@ func (tree *commandTree) remediateCommand() *cobra.Command {
 		Short: "Prepare or execute one evidence-backed remediation",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			options.StateDir = tree.stateDir()
-			options.Agent = tree.settings.Agent
-			options.AgentHome = tree.settings.AgentHome
-			options.Model = tree.settings.Model
-			options.Launcher = tree.settings.Launcher
+			options.StateDir = t.stateDir()
+			options.Agent = t.settings.Agent
+			options.AgentHome = t.settings.AgentHome
+			options.Model = t.settings.Model
+			options.Launcher = t.settings.Launcher
 			stdout, stderr, code, err := remediation.Run(command.Context(), options)
 			if _, writeErr := fmt.Fprint(command.OutOrStdout(), stdout); writeErr != nil {
 				return writeErr
@@ -233,11 +233,11 @@ func (tree *commandTree) remediateCommand() *cobra.Command {
 	command.Flags().StringVar(&options.WorkflowRole, "workflow-role", "", "workflow role")
 	command.Flags().StringVar(&options.OutputPrompt, "output-prompt", "", "write the assembled prompt")
 	command.Flags().BoolVar(&reuseCache, "reuse-cache", false, "retained compatibility option")
-	_ = command.Flags().MarkDeprecated("reuse-cache", "service snapshots supersede remediation prompt caching")
+	_ = command.Flags().MarkDeprecated("reuse-cache", "service snapshots supersede remediation prompt caching") // The flag is declared immediately above.
 	return command
 }
 
-func (tree *commandTree) filenameRemediateCommand() *cobra.Command {
+func (t *commandTree) filenameRemediateCommand() *cobra.Command {
 	var observationPath string
 	var dryRun, writePullRequests bool
 	command := &cobra.Command{
@@ -246,7 +246,7 @@ func (tree *commandTree) filenameRemediateCommand() *cobra.Command {
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			result, err := workflowrepair.Run(command.Context(), workflowrepair.Options{
-				StateDir: tree.stateDir(), ObservationPath: observationPath, WritePullRequests: writePullRequests,
+				StateDir: t.stateDir(), ObservationPath: observationPath, WritePullRequests: writePullRequests,
 			})
 			if err != nil {
 				return err
@@ -266,7 +266,7 @@ func (tree *commandTree) filenameRemediateCommand() *cobra.Command {
 	return command
 }
 
-func (tree *commandTree) runSummaryCommand() *cobra.Command {
+func (t *commandTree) runSummaryCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "run-summary RUN",
 		Short: "Format one monitor run summary for cron output",

@@ -39,7 +39,7 @@ type apiRequest struct {
 }
 
 func validateWriteAllowlist(plan map[string]any) (apiRequest, error) {
-	action, _ := requiredString(plan, "action")
+	action := text(plan["action"])
 	if !writeActions[action] {
 		return apiRequest{}, fmt.Errorf("action %q is not in the --write-actions allowlist", action)
 	}

@@ -13,6 +13,7 @@ import (
 var failingConclusions = map[string]bool{"failure": true, "timed_out": true, "cancelled": true}
 var activeStatuses = map[string]bool{"queued": true, "requested": true, "waiting": true, "pending": true, "in_progress": true}
 
+// WorkflowRole returns the policy role inferred for run.
 func WorkflowRole(run snapshot.WorkflowRun) string {
 	if run.Role != "" {
 		return run.Role
@@ -20,6 +21,7 @@ func WorkflowRole(run snapshot.WorkflowRun) string {
 	return workflow.InferRole(run.Path, run.Name, run.Event, run.DisplayTitle)
 }
 
+// RunKind returns the identity kind and value used to group run history.
 func RunKind(run snapshot.WorkflowRun) (string, string) {
 	role := WorkflowRole(run)
 	if run.Path != "" && (role == "release-to-candidate" || role == "pull-request") {
@@ -28,6 +30,7 @@ func RunKind(run snapshot.WorkflowRun) (string, string) {
 	return role, "role:" + role
 }
 
+// FailedRunIdentity returns the stable inventory identity for a failed run.
 func FailedRunIdentity(run snapshot.WorkflowRun) string {
 	if run.Repository == "" {
 		return ""
@@ -39,6 +42,7 @@ func FailedRunIdentity(run snapshot.WorkflowRun) string {
 	return fmt.Sprintf("failed-run:%s:%s", run.Repository, kind)
 }
 
+// RunsForExistingWorkflows removes runs whose workflows no longer exist.
 func RunsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.Workflow) []snapshot.WorkflowRun {
 	ids := make(map[int64]bool)
 	paths := make(map[string]bool)
@@ -62,6 +66,7 @@ func RunsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.
 	return current
 }
 
+// RunsForOpenPullRequests removes pull-request runs without an open pull request.
 func RunsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapshot.PullRequest, scanOK bool) []snapshot.WorkflowRun {
 	if !scanOK {
 		return slices.Clone(runs)
@@ -94,6 +99,7 @@ func RunsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapsho
 	return current
 }
 
+// LatestFailingRunsByKind returns unresolved latest failures grouped by workflow kind.
 func LatestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
 	groups := groupRuns(runs)
 	selected := make([]snapshot.WorkflowRun, 0)
@@ -121,6 +127,7 @@ func LatestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun
 	return selected
 }
 
+// LatestInProgressRunsByKind returns latest active runs grouped by workflow kind.
 func LatestInProgressRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
 	groups := groupRuns(runs)
 	selected := make([]snapshot.WorkflowRun, 0)
@@ -173,7 +180,10 @@ func githubTime(created, updated string) time.Time {
 	if value == "" {
 		value = updated
 	}
-	parsed, _ := time.Parse(time.RFC3339, value)
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}
+	}
 	return parsed
 }
 

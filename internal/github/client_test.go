@@ -1,7 +1,6 @@
 package github
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,20 +16,22 @@ func TestGetDecodesTypedResponse(t *testing.T) {
 			t.Fatalf("request=%s %s", request.Method, request.URL.Path)
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(writer, `{"archived":false,"name":"example"}`)
+		if _, err := io.WriteString(writer, `{"archived":false,"name":"example"}`); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
 	rest, err := api.NewRESTClient(api.ClientOptions{Host: "github.com", AuthToken: "test", Transport: server.Client().Transport})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("NewRESTClient() failed: %v", err)
 	}
 	client := &Client{rest: rest}
 	var target struct {
 		Name string `json:"name"`
 	}
-	if err := client.Get(context.Background(), server.URL+"/repos/example", &target); err != nil {
-		t.Fatal(err)
+	if err := client.Get(t.Context(), server.URL+"/repos/example", &target); err != nil {
+		t.Fatalf("Get() failed: %v", err)
 	}
 	if target.Name != "example" {
 		t.Fatalf("target=%#v", target)
@@ -39,14 +40,16 @@ func TestGetDecodesTypedResponse(t *testing.T) {
 
 func TestGetRejectsMalformedJSON(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(writer, "{")
+		if _, err := io.WriteString(writer, "{"); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	}))
 	defer server.Close()
 	rest, err := api.NewRESTClient(api.ClientOptions{Host: "github.com", AuthToken: "test", Transport: server.Client().Transport})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("NewRESTClient() failed: %v", err)
 	}
-	err = (&Client{rest: rest}).Get(context.Background(), server.URL, &struct{}{})
+	err = (&Client{rest: rest}).Get(t.Context(), server.URL, &struct{}{})
 	if err == nil || !strings.Contains(err.Error(), "unexpected end") {
 		t.Fatalf("err=%v", err)
 	}
@@ -59,7 +62,8 @@ func TestDoAcceptsSuccessfulEmptyResponse(t *testing.T) {
 		}
 		body, err := io.ReadAll(request.Body)
 		if err != nil {
-			t.Fatal(err)
+			t.Errorf("read request body: %v", err)
+			return
 		}
 		if string(body) != `{"body":"hello"}` {
 			t.Fatalf("body=%s", body)
@@ -69,9 +73,9 @@ func TestDoAcceptsSuccessfulEmptyResponse(t *testing.T) {
 	defer server.Close()
 	rest, err := api.NewRESTClient(api.ClientOptions{Host: "github.com", AuthToken: "test", Transport: server.Client().Transport})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("NewRESTClient() failed: %v", err)
 	}
-	if err := (&Client{rest: rest}).Do(context.Background(), http.MethodPost, server.URL, map[string]string{"body": "hello"}); err != nil {
-		t.Fatal(err)
+	if err := (&Client{rest: rest}).Do(t.Context(), http.MethodPost, server.URL, map[string]string{"body": "hello"}); err != nil {
+		t.Fatalf("Do() failed: %v", err)
 	}
 }

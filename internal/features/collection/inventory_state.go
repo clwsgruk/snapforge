@@ -90,51 +90,63 @@ func touchInventory(inventory map[string]any, bucket string, items []any, key fu
 	}
 }
 
-func decodeRuns(items []map[string]any) []snapshot.WorkflowRun {
+func decodeRuns(items []map[string]any) ([]snapshot.WorkflowRun, error) {
 	result := []snapshot.WorkflowRun{}
 	for _, item := range items {
-		data, _ := json.Marshal(item)
 		var value snapshot.WorkflowRun
-		_ = json.Unmarshal(data, &value)
+		if err := convertJSON(item, &value); err != nil {
+			return nil, err
+		}
 		result = append(result, value)
 	}
-	return result
+	return result, nil
 }
-func encodeRuns(items []snapshot.WorkflowRun) []any {
+func encodeRuns(items []snapshot.WorkflowRun) ([]any, error) {
 	result := []any{}
 	for _, item := range items {
-		data, _ := json.Marshal(item)
 		var value map[string]any
-		_ = json.Unmarshal(data, &value)
+		if err := convertJSON(item, &value); err != nil {
+			return nil, err
+		}
 		result = append(result, value)
 	}
-	return result
+	return result, nil
 }
-func decodeWorkflow(item map[string]any) snapshot.Workflow {
-	data, _ := json.Marshal(item)
+func decodeWorkflow(item map[string]any) (snapshot.Workflow, error) {
 	var value snapshot.Workflow
-	_ = json.Unmarshal(data, &value)
-	return value
+	if err := convertJSON(item, &value); err != nil {
+		return snapshot.Workflow{}, err
+	}
+	return value, nil
 }
-func decodePullRequests(items []map[string]any) []snapshot.PullRequest {
+func decodePullRequests(items []map[string]any) ([]snapshot.PullRequest, error) {
 	result := []snapshot.PullRequest{}
 	for _, item := range items {
-		data, _ := json.Marshal(item)
 		var value snapshot.PullRequest
-		_ = json.Unmarshal(data, &value)
+		if err := convertJSON(item, &value); err != nil {
+			return nil, err
+		}
 		result = append(result, value)
 	}
-	return result
+	return result, nil
 }
-func workflowsToAny(items []snapshot.Workflow) []any {
+func workflowsToAny(items []snapshot.Workflow) ([]any, error) {
 	result := []any{}
 	for _, item := range items {
-		data, _ := json.Marshal(item)
 		var value map[string]any
-		_ = json.Unmarshal(data, &value)
+		if err := convertJSON(item, &value); err != nil {
+			return nil, err
+		}
 		result = append(result, value)
 	}
-	return result
+	return result, nil
+}
+func convertJSON(source, target any) error {
+	data, err := json.Marshal(source)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, target)
 }
 func mapsToAny(items []map[string]any) []any {
 	result := make([]any, len(items))

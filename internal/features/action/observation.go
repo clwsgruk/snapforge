@@ -1,3 +1,4 @@
+// Package action validates, executes, and records guarded monitor actions.
 package action
 
 import (

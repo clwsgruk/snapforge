@@ -1,3 +1,5 @@
+// The snapcrafters-monitor command collects, classifies, and displays
+// Snapcrafters workflow health.
 package main
 
 import (
@@ -35,8 +37,8 @@ type commandError struct {
 	code    int
 }
 
-func (err commandError) Error() string { return err.message }
-func (err commandError) ExitCode() int { return err.code }
+func (e commandError) Error() string { return e.message }
+func (e commandError) ExitCode() int { return e.code }
 
 func usageError(message string) error {
 	return commandError{message: message, code: 2}

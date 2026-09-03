@@ -24,10 +24,10 @@ type repository struct {
 
 type statusProvider struct{ status monitorapp.Status }
 
-func (provider statusProvider) Status() monitorapp.Status { return provider.status }
+func (p statusProvider) Status() monitorapp.Status { return p.status }
 
-func (repo repository) LatestSnapshot(context.Context) (snapshot.Snapshot, error) {
-	return repo.snapshot, repo.err
+func (r repository) LatestSnapshot(context.Context) (snapshot.Snapshot, error) {
+	return r.snapshot, r.err
 }
 func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
@@ -59,7 +59,7 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 	}
 }
 func TestStartingHealth(t *testing.T) {
-	handler := NewHandler(dashboard.NewService(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.NewService(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 	if response.Code != stdhttp.StatusServiceUnavailable {
@@ -71,7 +71,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	status := monitorapp.Status{LastFinished: "2026-09-02T01:00:00Z", LastError: "collect: authentication failed"}
-	handler := NewHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 	if response.Code != stdhttp.StatusServiceUnavailable || !strings.Contains(response.Body.String(), `"status":"unhealthy"`) {
@@ -82,7 +82,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 func TestUnknownAPIRouteReturnsJSONNotFrontend(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
-	handler := NewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 	if response.Code != stdhttp.StatusNotFound || !strings.HasPrefix(response.Header().Get("Content-Type"), "application/json") {
@@ -94,7 +94,7 @@ func TestMetricsEndpointIncludesApplicationMetrics(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	metrics := telemetry.New()
-	handler := NewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), metrics)
+	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), metrics)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/metrics", nil))
 	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), "snapcrafters_monitor_cycles_total") {
@@ -107,7 +107,7 @@ func TestRequestLogCapturesResponseStatusAndBytes(t *testing.T) {
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	var output bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&output, nil))
-	handler := NewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, logger)
+	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, logger)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 	logLine := output.String()

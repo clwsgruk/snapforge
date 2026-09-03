@@ -1,3 +1,4 @@
+// Package failure recognizes failure evidence used by classification and policy.
 package failure
 
 import "strings"
@@ -21,10 +22,13 @@ var deterministicPatterns = []string{
 	"review-tools error", "tests failed", "test failed", "tests have failed",
 }
 
+// GenericPatterns returns evidence fragments that do not identify a root cause.
 func GenericPatterns() []string { return genericPatterns }
 
+// TimeoutPatterns returns evidence fragments that identify workflow timeouts.
 func TimeoutPatterns() []string { return timeoutPatterns }
 
+// ContainsAny reports whether text contains any pattern, ignoring case.
 func ContainsAny(text string, patterns []string) bool {
 	for _, pattern := range patterns {
 		if strings.Contains(text, pattern) {
@@ -34,10 +38,13 @@ func ContainsAny(text string, patterns []string) bool {
 	return false
 }
 
+// ContainsGeneric reports whether text contains generic failure evidence.
 func ContainsGeneric(text string) bool { return ContainsAny(text, genericPatterns) }
 
+// ContainsTimeout reports whether text contains timeout evidence.
 func ContainsTimeout(text string) bool { return ContainsAny(text, timeoutPatterns) }
 
+// IsKnownTransientEvidence reports whether evidence identifies a known transient failure.
 func IsKnownTransientEvidence(evidence []string) bool {
 	text := strings.ToLower(strings.Join(evidence, "\n"))
 	if ContainsAny(text, []string{"badrequest", "notfound", "ssleoferror", "connectionerror", "connectionreseterror", "remotedisconnected", "chunkedencodingerror", "incompleteread"}) {
@@ -47,6 +54,7 @@ func IsKnownTransientEvidence(evidence []string) bool {
 	return missing && (strings.Contains(text, "remote build finished successfully") || (strings.Contains(text, "timed out waiting for build") && strings.Contains(text, "snapcraft remote-build --recover")))
 }
 
+// HasNonGenericEvidence reports whether evidence includes a specific failure signal.
 func HasNonGenericEvidence(evidence []string) bool {
 	for _, line := range evidence {
 		lower := strings.ToLower(strings.TrimSpace(line))
@@ -57,6 +65,7 @@ func HasNonGenericEvidence(evidence []string) bool {
 	return false
 }
 
+// HasDeterministicEvidence reports whether evidence supports a deterministic classification.
 func HasDeterministicEvidence(evidence []string) bool {
 	text := strings.ToLower(strings.Join(evidence, " "))
 	if ContainsAny(text, deterministicPatterns) {
@@ -65,6 +74,7 @@ func HasDeterministicEvidence(evidence []string) bool {
 	return strings.Contains(text, "snapcraftctl set-version") && ContainsAny(text, []string{"failed", "failure", "not called", "never called"})
 }
 
+// HasTimeoutEvidence reports whether evidence includes a timeout signal.
 func HasTimeoutEvidence(evidence []string) bool {
 	return ContainsTimeout(strings.ToLower(strings.Join(evidence, "\n")))
 }

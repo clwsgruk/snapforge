@@ -1,7 +1,7 @@
 package collection
 
 import (
-	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -35,7 +35,7 @@ func TestParseTokenatorLiveFormat(t *testing.T) {
 	if config.Organisation != "snapcrafters" || len(config.Repositories) != 3 {
 		t.Fatalf("unexpected config: %#v", config)
 	}
-	if got := config.Repositories[0].Tracks; !reflect.DeepEqual(got, []TokenatorTrack{DefaultTokenatorTrack}) {
+	if got := config.Repositories[0].Tracks; !slices.Equal(got, []TokenatorTrack{DefaultTokenatorTrack}) {
 		t.Fatalf("unexpected shorthand tracks: %#v", got)
 	}
 	if got := config.Repositories[1].Tracks[0].Branch; got != "2204" {

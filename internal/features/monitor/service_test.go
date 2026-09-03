@@ -18,8 +18,8 @@ import (
 
 type memoryStore struct{ snapshot snapshot.Snapshot }
 
-func (store *memoryStore) SaveSnapshot(_ context.Context, snapshot snapshot.Snapshot) (string, error) {
-	store.snapshot = snapshot
+func (s *memoryStore) SaveSnapshot(_ context.Context, snapshot snapshot.Snapshot) (string, error) {
+	s.snapshot = snapshot
 	return "memory://snapshot", nil
 }
 
@@ -54,8 +54,8 @@ func (gateway) Do(context.Context, string, string, any) error { return nil }
 
 type blockingGateway struct{ started chan struct{} }
 
-func (gateway blockingGateway) Get(ctx context.Context, _ string, _ any) error {
-	close(gateway.started)
+func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {
+	close(g.started)
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -69,8 +69,8 @@ func (blockingGateway) Do(context.Context, string, string, any) error { return n
 func TestRunOnceBuildsSnapshotWithoutWrites(t *testing.T) {
 	store := &memoryStore{}
 	service := New(Config{StateDir: t.TempDir(), TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", Agent: "bogus", Model: "test", Interval: time.Hour, ClassifierTimeout: time.Second, RunsPerRepository: 50, WorkflowRunsPerWorkflow: 5, FailedLogLines: 80, FailedAnnotationLimit: 20}, store, gateway{}, discardLogger())
-	if err := service.RunOnce(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := service.RunOnce(t.Context()); err != nil {
+		t.Fatalf("RunOnce() failed: %v", err)
 	}
 	if store.snapshot.CollectedAt == "" || len(store.snapshot.TestingIssues) != 1 || len(store.snapshot.Classifications) != 1 || len(store.snapshot.Actions) != 1 {
 		t.Fatalf("snapshot=%#v", store.snapshot)
@@ -85,7 +85,7 @@ func TestRunOnceBuildsSnapshotWithoutWrites(t *testing.T) {
 }
 
 func TestStartWaitsForCancelledCycleToFinish(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	started := make(chan struct{})
 	service := New(Config{StateDir: t.TempDir(), TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", Interval: time.Hour}, &memoryStore{}, blockingGateway{started: started}, discardLogger())
 	done := service.Start(ctx)
@@ -101,7 +101,7 @@ func TestStartWaitsForCancelledCycleToFinish(t *testing.T) {
 func TestStatusClearsFailureOnlyAfterSuccessfulCycle(t *testing.T) {
 	store := &memoryStore{}
 	service := New(Config{StateDir: t.TempDir(), TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", Agent: "bogus", Model: "test", Interval: time.Hour, ClassifierTimeout: time.Second, RunsPerRepository: 50, WorkflowRunsPerWorkflow: 5, FailedLogLines: 80, FailedAnnotationLimit: 20}, store, gateway{}, discardLogger())
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := service.RunOnce(ctx); err == nil {
 		t.Fatal("expected cancelled cycle")
@@ -109,8 +109,8 @@ func TestStatusClearsFailureOnlyAfterSuccessfulCycle(t *testing.T) {
 	if service.Status().LastError == "" {
 		t.Fatal("failed cycle must remain visible")
 	}
-	if err := service.RunOnce(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := service.RunOnce(t.Context()); err != nil {
+		t.Fatalf("RunOnce() recovery failed: %v", err)
 	}
 	if service.Status().LastError != "" {
 		t.Fatalf("status=%#v", service.Status())
@@ -120,7 +120,7 @@ func TestStatusClearsFailureOnlyAfterSuccessfulCycle(t *testing.T) {
 func TestAssembleSnapshotRejectsMalformedTypedObservation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "observation.json")
 	if err := os.WriteFile(path, []byte(`{"collected_at":"2026-09-02T00:00:00Z","repository_source":"source","repositories":"not-a-list"}`), 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write malformed observation: %v", err)
 	}
 	if _, err := assembleSnapshot(path, nil, nil); err == nil {
 		t.Fatal("expected typed observation decode failure")

@@ -20,11 +20,11 @@ func TestClassifierFixtures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			data, err := os.ReadFile(filepath.Join("..", "..", "..", "fixtures", name+".json"))
 			if err != nil {
-				t.Fatal(err)
+				t.Fatalf("read classifier fixture %q: %v", name, err)
 			}
 			var fixture map[string]any
 			if err := json.Unmarshal(data, &fixture); err != nil {
-				t.Fatal(err)
+				t.Fatalf("decode classifier fixture %q: %v", name, err)
 			}
 			observation := fixture["observation"].(map[string]any)
 			finding := map[string]any{"finding_type": "failed-run", "repo": observation["repo"], "run_url": observation["run_url"], "workflow_role": observation["workflow_role"], "observation": observation}
@@ -49,10 +49,12 @@ func TestJudgmentFindingsReachAgent(t *testing.T) {
 	for _, name := range []string{"classify-store-policy", "classify-auth-later-success", "classify-auth-no-history"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "..", "fixtures", name+".json"))
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("read judgment fixture %q: %v", name, err)
 		}
 		var fixture map[string]any
-		_ = json.Unmarshal(data, &fixture)
+		if err := json.Unmarshal(data, &fixture); err != nil {
+			t.Fatalf("decode judgment fixture %q: %v", name, err)
+		}
 		observation := fixture["observation"].(map[string]any)
 		result := ClassifyDeterministically(map[string]any{"finding_type": "failed-run", "repo": observation["repo"], "run_url": observation["run_url"], "workflow_role": observation["workflow_role"], "observation": observation})
 		if result != nil {

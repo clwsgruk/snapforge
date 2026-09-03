@@ -1,3 +1,4 @@
+// Package codex constructs invocations of the configured Codex launcher.
 package codex
 
 // Command builds a Codex invocation for either a direct installation or the

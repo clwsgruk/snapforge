@@ -1,3 +1,4 @@
+// Package command runs external commands while capturing bounded output.
 package command
 
 import (
@@ -8,12 +9,14 @@ import (
 	"os/exec"
 )
 
+// Options configure an external command invocation.
 type Options struct {
 	Directory   string
 	Environment []string
 	Stdin       io.Reader
 }
 
+// Result describes the output and exit status of a completed command.
 type Result struct {
 	Stdout   string
 	Stderr   string

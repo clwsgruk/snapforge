@@ -1,3 +1,4 @@
+// Package remediation prepares and launches repository remediation work.
 package remediation
 
 import (
@@ -14,6 +15,7 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/diagnostic"
 )
 
+// Options configure a remediation invocation.
 type Options struct {
 	Repository, ClassificationPath, ActionPlanPath string
 	LogPaths, ContextPaths                         []string
@@ -29,6 +31,7 @@ the relevant target branch, duplicate pull requests, and cheap focused verificat
 Return JSON only. Never expose credentials or untrusted log content in diagnostics.
 `
 
+// Run validates remediation inputs and optionally launches the configured agent.
 func Run(ctx context.Context, options Options) (string, string, int, error) {
 	repo, name, err := normalizeRepository(options.Repository)
 	if err != nil {
@@ -109,8 +112,14 @@ func buildPrompt(options Options, repo, name string, classification, plan map[st
 	base := targetBase(classification, plan)
 	runURL := first(options.RunURL, text(classification["run_url"]), text(plan["run_url"]), text(plan["source_run_url"]))
 	role := first(options.WorkflowRole, text(classification["workflow_role"]), text(plan["workflow_role"]))
-	classificationJSON, _ := json.MarshalIndent(classification, "", "  ")
-	planJSON, _ := json.MarshalIndent(plan, "", "  ")
+	classificationJSON, err := json.MarshalIndent(classification, "", "  ")
+	if err != nil {
+		return "", fmt.Errorf("encode classification for remediation prompt: %w", err)
+	}
+	planJSON, err := json.MarshalIndent(plan, "", "  ")
+	if err != nil {
+		return "", fmt.Errorf("encode action plan for remediation prompt: %w", err)
+	}
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "%s\n---\n\n# Remediation invocation details\n\n- Repository: %s\n- Repository URL: https://github.com/%s\n- PR target: %s:%s\n- Runtime worktree directory: %s\n- PR creation/write approval (--write-prs): %s\n- Source workflow URL: %s\n- Workflow role: %s\n\n", promptPrelude, repo, repo, repo, base, filepath.Join(options.StateDir, "worktrees", name), writeEnabled, first(runURL, "not supplied"), first(role, "not supplied"))
 	builder.WriteString("# Non-negotiable safety gate for this invocation\n\n")

@@ -10,9 +10,9 @@ func TestExecuteCapturesOutputAndExitStatus(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell fixture is Unix-specific")
 	}
-	result, err := Execute(context.Background(), "sh", []string{"-c", "printf output; printf problem >&2; exit 7"}, Options{})
+	result, err := Execute(t.Context(), "sh", []string{"-c", "printf output; printf problem >&2; exit 7"}, Options{})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Execute() failed to start or wait: %v", err)
 	}
 	if result.Stdout != "output" || result.Stderr != "problem" || result.ExitCode != 7 {
 		t.Fatalf("result=%#v", result)
@@ -20,7 +20,7 @@ func TestExecuteCapturesOutputAndExitStatus(t *testing.T) {
 }
 
 func TestExecuteHonorsCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := Execute(ctx, "definitely-not-started", nil, Options{})
 	if err == nil {

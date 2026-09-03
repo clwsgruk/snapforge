@@ -20,14 +20,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (tree *commandTree) healthcheckCommand() *cobra.Command {
+func (t *commandTree) healthcheckCommand() *cobra.Command {
 	var url string
 	command := &cobra.Command{
 		Use:   "healthcheck",
 		Short: "Check the local HTTP health endpoint",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			target := choose(command, "url", url, tree.settings.HealthURL)
+			target := choose(command, "url", url, t.settings.HealthURL)
 			client := &http.Client{Timeout: 5 * time.Second}
 			request, err := http.NewRequestWithContext(command.Context(), http.MethodGet, target, nil)
 			if err != nil {
@@ -37,7 +37,7 @@ func (tree *commandTree) healthcheckCommand() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("healthcheck: %w", err)
 			}
-			defer func() { _ = response.Body.Close() }()
+			defer func() { _ = response.Body.Close() }() // No response body data is consumed or persisted.
 			if response.StatusCode != http.StatusOK {
 				return fmt.Errorf("healthcheck: unexpected HTTP status %s", response.Status)
 			}
@@ -48,7 +48,7 @@ func (tree *commandTree) healthcheckCommand() *cobra.Command {
 	return command
 }
 
-func (tree *commandTree) serveCommand() *cobra.Command {
+func (t *commandTree) serveCommand() *cobra.Command {
 	var listen string
 	var scheduler bool
 	var interval time.Duration
@@ -57,16 +57,16 @@ func (tree *commandTree) serveCommand() *cobra.Command {
 		Short: "Run the standalone HTTP service and optional scheduler",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			listenAddress := choose(command, "listen", listen, tree.settings.Listen)
-			schedulerEnabled := choose(command, "scheduler", scheduler, tree.settings.SchedulerEnabled)
-			monitorInterval := choose(command, "interval", interval, tree.settings.Interval)
+			listenAddress := choose(command, "listen", listen, t.settings.Listen)
+			schedulerEnabled := choose(command, "scheduler", scheduler, t.settings.SchedulerEnabled)
+			monitorInterval := choose(command, "interval", interval, t.settings.Interval)
 			if listenAddress == "" {
 				return usageError("serve: listen must not be empty")
 			}
 			if monitorInterval <= 0 {
 				return usageError("serve: interval must be positive")
 			}
-			store, err := state.New(tree.stateDir())
+			store, err := state.New(t.stateDir())
 			if err != nil {
 				return fmt.Errorf("initialise state store: %w", err)
 			}
@@ -77,21 +77,20 @@ func (tree *commandTree) serveCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			monitorService := tree.monitorService(store, github, monitorInterval, tree.settings.WriteActions, metrics)
+			monitorService := t.monitorService(store, github, monitorInterval, t.settings.WriteActions, metrics)
 			var schedulerDone <-chan struct{}
 			if schedulerEnabled {
 				schedulerDone = monitorService.Start(ctx)
 			}
 			server := &http.Server{
-				Addr: listenAddress, Handler: web.NewHandler(dashboard.NewService(store), monitorService, slog.Default(), metrics),
+				Addr: listenAddress, Handler: web.MustNewHandler(dashboard.NewService(store), monitorService, slog.Default(), metrics),
 				ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 				WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 			}
 			listener, err := net.Listen("tcp", server.Addr)
 			if err != nil {
 				stop()
-				_ = waitForScheduler(schedulerDone, 10*time.Second)
-				return err
+				return errors.Join(err, waitForScheduler(schedulerDone, 10*time.Second))
 			}
 			slog.Info("starting Snapcrafters monitor", "address", listener.Addr().String(), "state_dir", store.Root())
 			err = serveUntilCanceled(ctx, server, listener, 10*time.Second)
@@ -118,39 +117,39 @@ func waitForScheduler(done <-chan struct{}, timeout time.Duration) error {
 	}
 }
 
-func (tree *commandTree) runCommand() *cobra.Command {
+func (t *commandTree) runCommand() *cobra.Command {
 	var writeActions bool
 	command := &cobra.Command{
 		Use:   "run",
 		Short: "Run one collect, classify, decide, act, and snapshot cycle",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			store, err := state.New(tree.stateDir())
+			store, err := state.New(t.stateDir())
 			if err != nil {
 				return err
 			}
-			writes := choose(command, "write-actions", writeActions, tree.settings.WriteActions)
+			writes := choose(command, "write-actions", writeActions, t.settings.WriteActions)
 			github, err := github.New()
 			if err != nil {
 				return err
 			}
-			return tree.monitorService(store, github, tree.settings.Interval, writes).RunOnce(command.Context())
+			return t.monitorService(store, github, t.settings.Interval, writes).RunOnce(command.Context())
 		},
 	}
 	command.Flags().BoolVar(&writeActions, "write-actions", false, "execute guarded workflow actions")
 	return command
 }
 
-func (tree *commandTree) monitorService(store *state.Store, github monitorapp.GitHub, interval time.Duration, writes bool, metricSets ...*telemetry.Metrics) *monitorapp.Service {
+func (t *commandTree) monitorService(store *state.Store, github monitorapp.GitHub, interval time.Duration, writes bool, metricSets ...*telemetry.Metrics) *monitorapp.Service {
 	return monitorapp.New(monitorapp.Config{
-		StateDir: tree.stateDir(), TokenatorRepository: tree.settings.TokenatorRepository,
-		TokenatorPath: tree.settings.TokenatorPath, Model: tree.settings.Model,
-		Agent: tree.settings.Agent, AgentHome: tree.settings.AgentHome, Launcher: tree.settings.Launcher,
-		Interval: interval, ClassifierTimeout: tree.settings.ClassifierTimeout,
-		WriteActions: writes, RunsPerRepository: tree.settings.RunsPerRepository,
-		WorkflowRunsPerWorkflow: tree.settings.WorkflowRunsPerWorkflow,
-		RepositoryConcurrency:   tree.settings.RepositoryConcurrency,
-		FailedLogLines:          tree.settings.FailedLogLines, FailedAnnotationLimit: tree.settings.FailedAnnotationLimit,
+		StateDir: t.stateDir(), TokenatorRepository: t.settings.TokenatorRepository,
+		TokenatorPath: t.settings.TokenatorPath, Model: t.settings.Model,
+		Agent: t.settings.Agent, AgentHome: t.settings.AgentHome, Launcher: t.settings.Launcher,
+		Interval: interval, ClassifierTimeout: t.settings.ClassifierTimeout,
+		WriteActions: writes, RunsPerRepository: t.settings.RunsPerRepository,
+		WorkflowRunsPerWorkflow: t.settings.WorkflowRunsPerWorkflow,
+		RepositoryConcurrency:   t.settings.RepositoryConcurrency,
+		FailedLogLines:          t.settings.FailedLogLines, FailedAnnotationLimit: t.settings.FailedAnnotationLimit,
 	}, store, github, slog.Default(), metricSets...)
 }
 

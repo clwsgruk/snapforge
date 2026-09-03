@@ -10,6 +10,7 @@ import (
 	"strings"
 )
 
+// Validate checks a classification against the monitor's output contract.
 func Validate(record map[string]any) error {
 	required := []string{"repo", "run_url", "workflow_role", "root_cause_summary", "class", "confidence", "recommended_action", "safe_to_automate", "evidence", "needs_human"}
 	if len(record) != len(required) {
@@ -78,22 +79,31 @@ func unavailable(finding map[string]any, reason string) map[string]any {
 	}
 	return map[string]any{"repo": normalizeRepository(repo), "run_url": url, "workflow_role": role, "root_cause_summary": "Codex classifier unavailable or invalid: " + reason, "class": "classifier-unavailable", "confidence": "low", "recommended_action": "classifier-unavailable", "safe_to_automate": false, "evidence": []string{"classifier failure: " + reason}, "needs_human": true}
 }
-func classificationPath(record map[string]any, out string) string {
+func classificationPath(record map[string]any, out string) (string, error) {
 	repo := strings.Replace(text(record["repo"]), "snapcrafters/", "", 1)
 	role := defaultText(record["workflow_role"], "unknown")
-	identity := classificationIdentity(record)
-	return filepath.Join(out, fmt.Sprintf("classification-%s-%s-%s.json", safe(repo), safe(role), identity))
+	identity, err := classificationIdentity(record)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(out, fmt.Sprintf("classification-%s-%s-%s.json", safe(repo), safe(role), identity)), nil
 }
 
-func classificationIdentity(record map[string]any) string {
+func classificationIdentity(record map[string]any) (string, error) {
 	facts, _ := record["source_facts"].(map[string]any)
-	identity := map[string]any{"role": record["workflow_role"], "url": record["run_url"]}
+	identity := map[string]any{
+		"role": record["workflow_role"],
+		"url":  record["run_url"],
+	}
 	for _, key := range []string{"run_id", "run_attempt", "issue_number", "pr_number", "workflow_id", "workflow_path", "config_scope", "config_source", "config_message"} {
 		if value := facts[key]; value != nil && text(value) != "" {
 			identity[key] = value
 		}
 	}
-	data, _ := json.Marshal(identity)
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:8])
+	payload, err := json.Marshal(identity)
+	if err != nil {
+		return "", fmt.Errorf("marshal classification identity: %w", err)
+	}
+	hash := sha256.Sum256(payload)
+	return hex.EncodeToString(hash[:8]), nil
 }

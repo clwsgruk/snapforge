@@ -15,10 +15,12 @@ import (
 	"github.com/felixge/httpsnoop"
 )
 
+// StatusProvider returns current monitor scheduling status.
 type StatusProvider interface {
 	Status() monitorapp.Status
 }
 
+// Handler owns the dashboard HTTP endpoints and embedded frontend assets.
 type Handler struct {
 	dashboard *dashboard.Service
 	monitor   StatusProvider
@@ -27,7 +29,9 @@ type Handler struct {
 	assets    http.Handler
 }
 
-func NewHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, metricSets ...*telemetry.Metrics) http.Handler {
+// MustNewHandler returns the production dashboard HTTP handler.
+// It panics if the compile-time embedded asset tree is internally invalid.
+func MustNewHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, metricSets ...*telemetry.Metrics) http.Handler {
 	assets, err := fs.Sub(frontendAssets, "dist")
 	if err != nil {
 		panic(err)
@@ -40,7 +44,7 @@ func newHandler(service *dashboard.Service, monitor StatusProvider, logger *slog
 	if len(metricSets) > 0 {
 		metrics = metricSets[0]
 	}
-	handler := &Handler{
+	h := &Handler{
 		dashboard: service,
 		monitor:   monitor,
 		logger:    logger,
@@ -48,20 +52,20 @@ func newHandler(service *dashboard.Service, monitor StatusProvider, logger *slog
 		assets:    http.FileServer(http.FS(assets)),
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/health", handler.health)
-	mux.HandleFunc("GET /api/v1/dashboard", handler.currentDashboard)
+	mux.HandleFunc("GET /api/v1/health", h.health)
+	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
 	mux.HandleFunc("GET /api/v1/", func(writer http.ResponseWriter, _ *http.Request) {
 		writeJSON(writer, http.StatusNotFound, map[string]string{"error": "API endpoint not found."})
 	})
 	if metrics != nil {
 		mux.Handle("GET /metrics", metrics.Handler())
 	}
-	mux.HandleFunc("GET /", handler.frontend)
+	mux.HandleFunc("GET /", h.frontend)
 	return requestLog(logger, metrics, mux, securityHeaders(mux))
 }
 
-func (handler *Handler) health(writer http.ResponseWriter, request *http.Request) {
-	status := handler.monitorStatus()
+func (h *Handler) health(writer http.ResponseWriter, request *http.Request) {
+	status := h.monitorStatus()
 	if status.LastError != "" {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{
 			"status":        "unhealthy",
@@ -70,13 +74,13 @@ func (handler *Handler) health(writer http.ResponseWriter, request *http.Request
 		})
 		return
 	}
-	view, err := handler.dashboard.Current(request.Context())
+	view, err := h.dashboard.Current(request.Context())
 	if errors.Is(err, dashboard.ErrNoSnapshot) {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"status": "starting"})
 		return
 	}
 	if err != nil {
-		handler.logger.Error("health check failed", "error", err)
+		h.logger.Error("health check failed", "error", err)
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"status": "unhealthy"})
 		return
 	}
@@ -86,8 +90,8 @@ func (handler *Handler) health(writer http.ResponseWriter, request *http.Request
 	})
 }
 
-func (handler *Handler) currentDashboard(writer http.ResponseWriter, request *http.Request) {
-	view, err := handler.dashboard.Current(request.Context())
+func (h *Handler) currentDashboard(writer http.ResponseWriter, request *http.Request) {
+	view, err := h.dashboard.Current(request.Context())
 	if errors.Is(err, dashboard.ErrNoSnapshot) {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{
 			"error": "No monitor snapshot is available yet.",
@@ -95,7 +99,7 @@ func (handler *Handler) currentDashboard(writer http.ResponseWriter, request *ht
 		return
 	}
 	if err != nil {
-		handler.logger.Error("load dashboard failed", "error", err)
+		h.logger.Error("load dashboard failed", "error", err)
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Dashboard data could not be loaded."})
 		return
 	}
@@ -103,26 +107,26 @@ func (handler *Handler) currentDashboard(writer http.ResponseWriter, request *ht
 	writeJSON(writer, http.StatusOK, struct {
 		dashboard.View
 		Monitor monitorapp.Status `json:"monitor"`
-	}{View: view, Monitor: handler.monitorStatus()})
+	}{View: view, Monitor: h.monitorStatus()})
 }
 
-func (handler *Handler) monitorStatus() monitorapp.Status {
-	if handler.monitor == nil {
+func (h *Handler) monitorStatus() monitorapp.Status {
+	if h.monitor == nil {
 		return monitorapp.Status{}
 	}
-	return handler.monitor.Status()
+	return h.monitor.Status()
 }
 
-func (handler *Handler) frontend(writer http.ResponseWriter, request *http.Request) {
+func (h *Handler) frontend(writer http.ResponseWriter, request *http.Request) {
 	requested := strings.TrimPrefix(path.Clean(request.URL.Path), "/")
 	if requested != "." && requested != "" {
-		if info, err := fs.Stat(handler.assetFS, requested); err == nil && !info.IsDir() {
+		if info, err := fs.Stat(h.assetFS, requested); err == nil && !info.IsDir() {
 			writer.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-			handler.assets.ServeHTTP(writer, request)
+			h.assets.ServeHTTP(writer, request)
 			return
 		}
 	}
-	index, err := fs.ReadFile(handler.assetFS, "index.html")
+	index, err := fs.ReadFile(h.assetFS, "index.html")
 	if err != nil {
 		http.Error(writer, "frontend unavailable", http.StatusInternalServerError)
 		return
@@ -130,13 +134,13 @@ func (handler *Handler) frontend(writer http.ResponseWriter, request *http.Reque
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.Header().Set("Cache-Control", "no-cache")
 	writer.WriteHeader(http.StatusOK)
-	_, _ = writer.Write(index)
+	_, _ = writer.Write(index) // The status and headers are already committed.
 }
 
 func writeJSON(writer http.ResponseWriter, status int, value any) {
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.WriteHeader(status)
-	_ = json.NewEncoder(writer).Encode(value)
+	_ = json.NewEncoder(writer).Encode(value) // Encoding failures cannot change a committed response status.
 }
 
 func securityHeaders(next http.Handler) http.Handler {

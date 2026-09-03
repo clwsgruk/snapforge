@@ -1,7 +1,7 @@
 package codex
 
 import (
-	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -16,8 +16,8 @@ func TestCommand(t *testing.T) {
 	}
 	for _, test := range tests {
 		name, args := Command(test.launcher, "model", "-")
-		if name != test.name || !reflect.DeepEqual(args, test.args) {
-			t.Fatalf("launcher=%s: got %s %v", test.launcher, name, args)
+		if name != test.name || !slices.Equal(args, test.args) {
+			t.Fatalf("Command(%q) = (%q, %v), want (%q, %v)", test.launcher, name, args, test.name, test.args)
 		}
 	}
 }

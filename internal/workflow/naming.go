@@ -1,3 +1,4 @@
+// Package workflow defines canonical workflow naming and role policy.
 package workflow
 
 import (
@@ -27,11 +28,13 @@ var filenameAliases = map[string]string{
 	".github/workflows/sync-version.yaml":               standardPaths["update"],
 }
 
+// CanonicalPath returns the canonical path for a recognized legacy path.
 func CanonicalPath(path string) (string, bool) {
 	expected, ok := filenameAliases[path]
 	return expected, ok
 }
 
+// InferRole derives a monitor workflow role from GitHub workflow metadata.
 func InferRole(path, name, event, displayTitle string) string {
 	haystack := strings.ToLower(path + " " + name)
 	title := strings.ToLower(displayTitle)
@@ -53,10 +56,12 @@ func InferRole(path, name, event, displayTitle string) string {
 	return "other"
 }
 
+// EligibleRerunRole reports whether policy permits automated reruns for role.
 func EligibleRerunRole(role string) bool {
 	return role == "update" || role == "release-to-candidate" || role == "promote-to-stable"
 }
 
+// FilenameDrift returns workflows whose recognized legacy paths need repair.
 func FilenameDrift(workflows []snapshot.Workflow) []snapshot.Workflow {
 	drift := make([]snapshot.Workflow, 0)
 	for _, item := range workflows {

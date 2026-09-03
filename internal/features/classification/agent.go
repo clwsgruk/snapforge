@@ -1,3 +1,4 @@
+// Package classification turns monitor findings into validated classifications.
 package classification
 
 import (
@@ -20,7 +21,7 @@ func runCodex(parent context.Context, finding map[string]any, prompt string, sch
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = os.RemoveAll(temporary) }()
+	defer func() { _ = os.RemoveAll(temporary) }() // Best-effort cleanup cannot change the classification result.
 	schemaPath := filepath.Join(temporary, "schema.json")
 	outputPath := filepath.Join(temporary, "output.json")
 	commandName, commandArgs := codex.Command(options.Launcher, options.Model, "--sandbox", "read-only", "--output-schema", schemaPath, "--output-last-message", outputPath, "-")
@@ -30,7 +31,10 @@ func runCodex(parent context.Context, finding map[string]any, prompt string, sch
 	if err := os.WriteFile(schemaPath, schema, 0o600); err != nil {
 		return nil, err
 	}
-	findingJSON, _ := json.MarshalIndent(finding, "", "  ")
+	findingJSON, err := json.MarshalIndent(finding, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode finding: %w", err)
+	}
 	input := prompt + "\n\n## Finding evidence JSON\n\n```json\n" + string(findingJSON) + "\n```\n\nReturn only the required classification JSON object.\n"
 	ctx, cancel := context.WithTimeout(parent, options.Timeout)
 	defer cancel()
@@ -38,8 +42,11 @@ func runCodex(parent context.Context, finding map[string]any, prompt string, sch
 		Stdin: strings.NewReader(input), Environment: append(os.Environ(), "HOME="+options.AgentHome),
 	})
 	key := safe(text(finding["key"]))
-	_ = os.WriteFile(filepath.Join(logDir, "classify-"+key+".log"), []byte(diagnostic.Render(result.Stdout)+"\n"), 0o640)
-	_ = os.WriteFile(filepath.Join(logDir, "classify-"+key+".err"), []byte(diagnostic.Render(result.Stderr)+"\n"), 0o640)
+	stdoutLogErr := os.WriteFile(filepath.Join(logDir, "classify-"+key+".log"), []byte(diagnostic.Render(result.Stdout)+"\n"), 0o640)
+	stderrLogErr := os.WriteFile(filepath.Join(logDir, "classify-"+key+".err"), []byte(diagnostic.Render(result.Stderr)+"\n"), 0o640)
+	if err := errors.Join(stdoutLogErr, stderrLogErr); err != nil {
+		return nil, fmt.Errorf("write classifier diagnostics: %w", err)
+	}
 	if ctx.Err() != nil {
 		return nil, errors.New("codex exited 124: timeout")
 	}

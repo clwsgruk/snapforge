@@ -27,7 +27,7 @@ func TestHealthcheck(t *testing.T) {
 	defer server.Close()
 	t.Setenv("SNAPCRAFTERS_MONITOR_HEALTH_URL", "://invalid")
 	if err := run([]string{"healthcheck", "--url", server.URL}); err != nil {
-		t.Fatal(err)
+		t.Fatalf("run(healthcheck) failed: %v", err)
 	}
 }
 
@@ -38,10 +38,10 @@ func TestCommandReadsViperConfigFile(t *testing.T) {
 	defer server.Close()
 	path := filepath.Join(t.TempDir(), "monitor.yaml")
 	if err := os.WriteFile(path, []byte("health-url: "+server.URL+"\n"), 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write config: %v", err)
 	}
 	if err := run([]string{"--config", path, "healthcheck"}); err != nil {
-		t.Fatal(err)
+		t.Fatalf("run(configured healthcheck) failed: %v", err)
 	}
 }
 
@@ -53,11 +53,11 @@ interval: 30m
 scheduler-enabled: false
 model: test-model
 `), 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write config: %v", err)
 	}
 	configured, err := newConfigLoader().load(path)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("load config: %v", err)
 	}
 	if configured.StateDir != "/tmp/snapcrafters-test" || configured.Interval != 30*time.Minute || configured.SchedulerEnabled || configured.Model != "test-model" {
 		t.Fatalf("unexpected config: %#v", configured)
@@ -65,14 +65,14 @@ model: test-model
 	t.Setenv("SNAPCRAFTERS_MONITOR_CODEX_MODEL", "environment-model")
 	configured, err = newConfigLoader().load(path)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reload config with environment: %v", err)
 	}
 	if configured.Model != "environment-model" {
 		t.Fatalf("environment must override config file, got %q", configured.Model)
 	}
 
 	if err := os.WriteFile(path, []byte("unknown-setting: true\n"), 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write invalid config: %v", err)
 	}
 	if _, err := newConfigLoader().load(path); err == nil {
 		t.Fatal("unknown configuration key should fail")
@@ -85,7 +85,7 @@ func TestConfigUsesExistingEnvironmentContract(t *testing.T) {
 	t.Setenv("SNAPCRAFTERS_MONITOR_INTERVAL", "15m")
 	configured, err := newConfigLoader().load("")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("load environment config: %v", err)
 	}
 	if configured.StateDir != "/tmp/from-environment" || configured.TokenatorRepository != "example/tokenator" || configured.Interval != 15*time.Minute {
 		t.Fatalf("environment was not loaded: %#v", configured)
@@ -96,7 +96,7 @@ func TestLegacyClassifierTimeoutEnvironmentUpdatesAllCommands(t *testing.T) {
 	t.Setenv("SNAPCRAFTERS_CLASSIFIER_TIMEOUT_SECONDS", "45")
 	configured, err := newConfigLoader().load("")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("load legacy timeout config: %v", err)
 	}
 	if configured.ClassifierTimeout != 45*time.Second {
 		t.Fatalf("classifier timeout=%s", configured.ClassifierTimeout)
@@ -106,7 +106,7 @@ func TestLegacyClassifierTimeoutEnvironmentUpdatesAllCommands(t *testing.T) {
 func TestExampleConfigIsValidAndReadOnly(t *testing.T) {
 	configured, err := newConfigLoader().load(filepath.Join("..", "..", "config.example.yaml"))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("load example config: %v", err)
 	}
 	if configured.WriteActions {
 		t.Fatal("example configuration must keep writes disabled")
@@ -125,12 +125,12 @@ func TestCobraRejectsInvalidArgumentsWithUsageExitCode(t *testing.T) {
 
 func TestWaitForScheduler(t *testing.T) {
 	if err := waitForScheduler(nil, 0); err != nil {
-		t.Fatal(err)
+		t.Fatalf("waitForScheduler(nil) failed: %v", err)
 	}
 	done := make(chan struct{})
 	close(done)
 	if err := waitForScheduler(done, time.Second); err != nil {
-		t.Fatal(err)
+		t.Fatalf("waitForScheduler(closed) failed: %v", err)
 	}
 	if err := waitForScheduler(make(chan struct{}), 0); err == nil {
 		t.Fatal("expected shutdown deadline error")
@@ -138,7 +138,7 @@ func TestWaitForScheduler(t *testing.T) {
 }
 
 func TestServeUntilCanceledWaitsForShutdown(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	handlerStarted := make(chan struct{})
 	handlerRelease := make(chan struct{})
 	server := &http.Server{
@@ -150,7 +150,7 @@ func TestServeUntilCanceledWaitsForShutdown(t *testing.T) {
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("listen: %v", err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- serveUntilCanceled(ctx, server, listener, time.Second) }()
@@ -158,7 +158,7 @@ func TestServeUntilCanceledWaitsForShutdown(t *testing.T) {
 	go func() {
 		response, requestErr := http.Get("http://" + listener.Addr().String())
 		if requestErr == nil {
-			_ = response.Body.Close()
+			_ = response.Body.Close() // The helper goroutine has no test-safe error channel.
 		}
 		close(responseDone)
 	}()
@@ -171,13 +171,13 @@ func TestServeUntilCanceledWaitsForShutdown(t *testing.T) {
 	}
 	close(handlerRelease)
 	if err := <-done; err != nil {
-		t.Fatal(err)
+		t.Fatalf("serveUntilCanceled() failed: %v", err)
 	}
 	<-responseDone
 }
 
 func TestServeUntilCanceledForcesCloseAfterDeadline(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	started := make(chan struct{})
 	server := &http.Server{Handler: http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
 		close(started)
@@ -185,14 +185,14 @@ func TestServeUntilCanceledForcesCloseAfterDeadline(t *testing.T) {
 	})}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("listen: %v", err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- serveUntilCanceled(ctx, server, listener, time.Millisecond) }()
 	go func() {
 		response, requestErr := http.Get("http://" + listener.Addr().String())
 		if requestErr == nil {
-			_ = response.Body.Close()
+			_ = response.Body.Close() // The helper goroutine has no test-safe error channel.
 		}
 	}()
 	<-started

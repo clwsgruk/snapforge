@@ -1,3 +1,4 @@
+// Package workflowrepair prepares and records workflow-filename repairs.
 package workflowrepair
 
 import (
@@ -24,10 +25,13 @@ const (
 	pullRequestTitle = "chore: standardise workflow filenames"
 )
 
+// Options configure a workflow-filename repair run.
 type Options struct {
 	StateDir, ObservationPath string
 	WritePullRequests         bool
 }
+
+// Result summarizes workflow-filename repair records.
 type Result struct {
 	Observation string           `json:"observation"`
 	Mode        string           `json:"mode"`
@@ -35,10 +39,15 @@ type Result struct {
 	Records     []map[string]any `json:"records"`
 }
 
+// Run validates drift observations and optionally opens repair pull requests.
 func Run(ctx context.Context, options Options) (Result, error) {
 	path := options.ObservationPath
 	if path == "" {
-		path = latestObservation(options.StateDir)
+		var err error
+		path, err = latestObservation(options.StateDir)
+		if err != nil {
+			return Result{}, err
+		}
 	}
 	if path == "" {
 		return Result{}, fmt.Errorf("no observation JSON found under %s", filepath.Join(options.StateDir, "observations"))
@@ -78,6 +87,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	return result, nil
 }
 
+// Group returns valid filename drifts grouped by repository.
 func Group(observation map[string]any) map[string][]map[string]any {
 	result := map[string][]map[string]any{}
 	items, _ := observation["workflow_filename_drift"].([]any)
@@ -311,8 +321,15 @@ func commandJSONList(ctx context.Context, name string, args ...string) ([]map[st
 	}
 	return value, nil
 }
-func latestObservation(stateDir string) string {
-	entries, _ := os.ReadDir(filepath.Join(stateDir, "observations"))
+func latestObservation(stateDir string) (string, error) {
+	directory := filepath.Join(stateDir, "observations")
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", fmt.Errorf("read observations: %w", err)
+	}
 	names := []string{}
 	for _, entry := range entries {
 		if !entry.IsDir() && strings.HasPrefix(entry.Name(), "observation-") && strings.HasSuffix(entry.Name(), ".json") {
@@ -321,9 +338,9 @@ func latestObservation(stateDir string) string {
 	}
 	sort.Strings(names)
 	if len(names) == 0 {
-		return ""
+		return "", nil
 	}
-	return filepath.Join(stateDir, "observations", names[len(names)-1])
+	return filepath.Join(directory, names[len(names)-1]), nil
 }
 func readObject(path string) (map[string]any, error) {
 	data, err := os.ReadFile(path)

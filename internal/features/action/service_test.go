@@ -17,14 +17,14 @@ type fakeRunner struct {
 
 type cancellingRunner struct{ cancel context.CancelFunc }
 
-func (runner cancellingRunner) Do(ctx context.Context, method, path string, _ any) error {
-	runner.cancel()
+func (r cancellingRunner) Do(ctx context.Context, _, _ string, _ any) error {
+	r.cancel()
 	return ctx.Err()
 }
 
-func (runner *fakeRunner) Do(_ context.Context, method, path string, _ any) error {
-	runner.calls = append(runner.calls, []string{method, path})
-	if runner.code != 0 {
+func (r *fakeRunner) Do(_ context.Context, method, path string, _ any) error {
+	r.calls = append(r.calls, []string{method, path})
+	if r.code != 0 {
 		return errors.New("GitHub API failure")
 	}
 	return nil
@@ -35,16 +35,16 @@ func TestExecuteRerunAndDeduplicate(t *testing.T) {
 	writeObservation(t, stateDir)
 	plan := validPlan()
 	runner := &fakeRunner{}
-	result, err := Execute(context.Background(), plan, stateDir, WriteActions, runner)
+	result, err := Execute(t.Context(), plan, stateDir, WriteActions, runner)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Execute(rerun) failed: %v", err)
 	}
 	if result.Record["status"] != "succeeded" || len(runner.calls) != 1 {
 		t.Fatalf("result=%#v calls=%v", result, runner.calls)
 	}
-	duplicate, err := Execute(context.Background(), plan, stateDir, WriteActions, runner)
+	duplicate, err := Execute(t.Context(), plan, stateDir, WriteActions, runner)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Execute(duplicate) failed: %v", err)
 	}
 	if duplicate.Record["status"] != "skipped-duplicate" || len(runner.calls) != 1 {
 		t.Fatalf("duplicate=%#v calls=%v", duplicate, runner.calls)
@@ -56,9 +56,9 @@ func TestExecuteRerunAndDeduplicate(t *testing.T) {
 
 func TestDryRunNeverCallsRunner(t *testing.T) {
 	runner := &fakeRunner{}
-	result, err := Execute(context.Background(), validPlan(), t.TempDir(), DryRun, runner)
+	result, err := Execute(t.Context(), validPlan(), t.TempDir(), DryRun, runner)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Execute(dry-run) failed: %v", err)
 	}
 	if result.Record["status"] != "planned" || len(runner.calls) != 0 {
 		t.Fatalf("result=%#v calls=%v", result, runner.calls)
@@ -78,7 +78,7 @@ func TestRerunAllowlistRejectsForgedPlans(t *testing.T) {
 			plan := validPlan()
 			mutate(plan)
 			runner := &fakeRunner{}
-			if _, err := Execute(context.Background(), plan, stateDir, WriteActions, runner); err == nil {
+			if _, err := Execute(t.Context(), plan, stateDir, WriteActions, runner); err == nil {
 				t.Fatal("expected rejection")
 			}
 			if len(runner.calls) != 0 {
@@ -97,7 +97,7 @@ func TestTokenatorParseErrorsBlockWrites(t *testing.T) {
 		"failed_runs":            []any{map[string]any{"repo": "snapcrafters/example", "id": 111, "status": "completed", "conclusion": "failure", "role": "update"}},
 	})
 	runner := &fakeRunner{}
-	if _, err := Execute(context.Background(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "provenance") {
+	if _, err := Execute(t.Context(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "provenance") {
 		t.Fatalf("expected provenance rejection, got %v", err)
 	}
 	if len(runner.calls) != 0 {
@@ -110,7 +110,7 @@ func TestRetryBudgetBlocksOrdinaryRerun(t *testing.T) {
 	writeObservation(t, stateDir)
 	writeValue(t, filepath.Join(stateDir, "state.json"), map[string]any{"retry_budget": map[string]any{"workflow-rerun:snapcrafters/example:111": map[string]any{"limit": 1, "used": 1}}})
 	runner := &fakeRunner{}
-	if _, err := Execute(context.Background(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "budget") {
+	if _, err := Execute(t.Context(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "budget") {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -119,10 +119,10 @@ func TestMalformedStateBlocksWrite(t *testing.T) {
 	stateDir := t.TempDir()
 	writeObservation(t, stateDir)
 	if err := os.WriteFile(filepath.Join(stateDir, "state.json"), []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write malformed state: %v", err)
 	}
 	runner := &fakeRunner{}
-	if _, err := Execute(context.Background(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "load retry state") {
+	if _, err := Execute(t.Context(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "load retry state") {
 		t.Fatalf("expected corrupt state error, got %v", err)
 	}
 	if len(runner.calls) != 0 {
@@ -134,13 +134,13 @@ func TestMalformedLatestObservationBlocksWrite(t *testing.T) {
 	stateDir := t.TempDir()
 	path := filepath.Join(stateDir, "observations", "observation-1.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
+		t.Fatalf("create observation directory: %v", err)
 	}
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write malformed observation: %v", err)
 	}
 	runner := &fakeRunner{}
-	if _, err := Execute(context.Background(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "load current observation") {
+	if _, err := Execute(t.Context(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "load current observation") {
 		t.Fatalf("expected corrupt observation error, got %v", err)
 	}
 	if len(runner.calls) != 0 {
@@ -149,7 +149,7 @@ func TestMalformedLatestObservationBlocksWrite(t *testing.T) {
 }
 
 func TestExecuteStopsWhenContextIsAlreadyCancelled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := Execute(ctx, validPlan(), t.TempDir(), WriteActions, &fakeRunner{})
 	if !errors.Is(err, context.Canceled) {
@@ -160,15 +160,15 @@ func TestExecuteStopsWhenContextIsAlreadyCancelled(t *testing.T) {
 func TestInterruptedWriteIsRecordedAndBlocksDuplicateRetry(t *testing.T) {
 	stateDir := t.TempDir()
 	writeObservation(t, stateDir)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	result, err := Execute(ctx, validPlan(), stateDir, WriteActions, cancellingRunner{cancel: cancel})
 	if !errors.Is(err, context.Canceled) || result.Record["status"] != "indeterminate" {
 		t.Fatalf("result=%#v err=%v", result, err)
 	}
 	runner := &fakeRunner{}
-	retry, err := Execute(context.Background(), validPlan(), stateDir, WriteActions, runner)
+	retry, err := Execute(t.Context(), validPlan(), stateDir, WriteActions, runner)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Execute(retry) failed: %v", err)
 	}
 	if retry.Record["status"] != "skipped-duplicate" || len(runner.calls) != 0 {
 		t.Fatalf("retry=%#v calls=%v", retry, runner.calls)
@@ -194,13 +194,13 @@ func writeObservation(t *testing.T, stateDir string) {
 func writeValue(t *testing.T, path string, value any) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
+		t.Fatalf("create fixture directory: %v", err)
 	}
 	data, err := json.Marshal(value)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("marshal fixture: %v", err)
 	}
 	if err := os.WriteFile(path, data, 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write fixture %s: %v", path, err)
 	}
 }

@@ -13,12 +13,14 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/jsonfile"
 )
 
+// Result contains a planned action, its path, and cache status.
 type Result struct {
 	Plan   map[string]any
 	Path   string
 	Reused bool
 }
 
+// DecideFile reads a classification and persists its guarded action plan.
 func DecideFile(classificationPath, stateDir string, reuseCache bool) (Result, error) {
 	if err := os.MkdirAll(filepath.Join(stateDir, "actions"), 0o750); err != nil {
 		return Result{}, err
@@ -41,7 +43,10 @@ func DecideFile(classificationPath, stateDir string, reuseCache bool) (Result, e
 		plan = invalid
 	} else {
 		mapping := classification.(map[string]any)
-		fingerprint := planFingerprint(mapping, state)
+		fingerprint, err := planFingerprint(mapping, state)
+		if err != nil {
+			return Result{}, err
+		}
 		if reuseCache {
 			cachedPath, cacheErr := cachedPlanPath(stateDir, fingerprint)
 			if cacheErr != nil {
@@ -74,9 +79,12 @@ func DecideFile(classificationPath, stateDir string, reuseCache bool) (Result, e
 	return Result{Plan: plan, Path: path}, err
 }
 
-func planFingerprint(classification, state map[string]any) string {
-	payload, _ := json.Marshal([]any{classification, state})
-	return fmt.Sprintf("%x", sha256.Sum256(payload))
+func planFingerprint(classification, state map[string]any) (string, error) {
+	payload, err := json.Marshal([]any{classification, state})
+	if err != nil {
+		return "", fmt.Errorf("encode action-plan fingerprint: %w", err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(payload)), nil
 }
 
 func reusableAction(value any) bool {

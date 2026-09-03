@@ -1,3 +1,4 @@
+// Package diagnostic redacts and bounds text before it is logged or displayed.
 package diagnostic
 
 import (
@@ -7,6 +8,7 @@ import (
 	"unicode/utf8"
 )
 
+// DefaultLimit is the maximum number of runes returned by Render.
 const DefaultLimit = 1000
 const truncationMarker = "…[truncated]"
 
@@ -18,8 +20,10 @@ var (
 	namedSecretPattern   = regexp.MustCompile(`(?i)\b(api[-_ ]?key|access[-_ ]?token|auth[-_ ]?token|client[-_ ]?secret|pass[-_ ]?word|passwd|pwd|token|secret)(\s*(?:=|:)\s*|\s+)([^\s,;)}]+)`)
 )
 
+// Render sanitizes value and truncates it to DefaultLimit runes.
 func Render(value string) string { return RenderLimit(value, DefaultLimit) }
 
+// RenderLimit sanitizes value and truncates it to limit runes.
 func RenderLimit(value string, limit int) string {
 	value = ansiPattern.ReplaceAllString(value, "")
 	var clean strings.Builder

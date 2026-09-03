@@ -1,3 +1,4 @@
+// Package httpserver serves the dashboard API and embedded frontend.
 package httpserver
 
 import "embed"

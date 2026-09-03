@@ -64,6 +64,24 @@ bun run test:production
 Run `git diff --check` and inspect scoped `git status` before committing. Do not
 commit generated `dist` assets; the Docker build regenerates them.
 
+## Go style
+
+- Follow the [Google Go style guide](https://google.github.io/styleguide/go/),
+  including its normative style decisions, unless repository-specific guidance
+  is more restrictive.
+- Give every package one package comment and every top-level exported name a
+  complete doc comment. The standard Go check enables `revive` to enforce these
+  contracts.
+- Use short, consistent receiver names, normally one or two letters derived from
+  the receiver type.
+- Handle returned errors explicitly. Discard an error only when failure cannot
+  affect behavior, and add an adjacent comment explaining why that is safe.
+- Prefer keyed fields for non-trivial struct literals and an options or input
+  struct when a helper would otherwise need a long positional parameter list.
+- In tests, derive contexts from `t.Context()`, make failures identify the
+  operation, input, actual value, and expected value as applicable, and use
+  type-appropriate comparisons instead of `reflect.DeepEqual`.
+
 ## Deployment boundary
 
 This repository owns application source, tests, and the image build. It does

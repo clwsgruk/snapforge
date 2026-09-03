@@ -1,3 +1,4 @@
+// Package monitor orchestrates collection, classification, decision, and action cycles.
 package monitor
 
 import (
@@ -20,15 +21,18 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 )
 
+// SnapshotStore persists completed monitor snapshots.
 type SnapshotStore interface {
 	SaveSnapshot(context.Context, snapshot.Snapshot) (string, error)
 }
 
+// GitHub combines the read and write operations required by a monitor cycle.
 type GitHub interface {
 	collection.Gateway
 	action.GitHubWriter
 }
 
+// Config configures monitor scheduling and pipeline behavior.
 type Config struct {
 	StateDir, TokenatorRepository, TokenatorPath string
 	Model, Agent, AgentHome, Launcher            string
@@ -40,6 +44,7 @@ type Config struct {
 	RepositoryConcurrency                        int
 }
 
+// Status describes the current and most recent monitor cycle.
 type Status struct {
 	Running      bool   `json:"running"`
 	LastStarted  string `json:"last_started,omitempty"`
@@ -48,6 +53,7 @@ type Status struct {
 	LastSnapshot string `json:"last_snapshot,omitempty"`
 }
 
+// Service runs the monitor pipeline and tracks its status.
 type Service struct {
 	config    Config
 	store     SnapshotStore
@@ -59,85 +65,89 @@ type Service struct {
 	status    Status
 }
 
+// New returns a monitor service with the supplied dependencies.
 func New(config Config, store SnapshotStore, gateway GitHub, logger *slog.Logger, metricSets ...*telemetry.Metrics) *Service {
-	service := &Service{config: config, store: store, collector: collection.New(gateway), github: gateway, logger: logger}
+	s := &Service{config: config, store: store, collector: collection.New(gateway), github: gateway, logger: logger}
 	if len(metricSets) > 0 {
-		service.metrics = metricSets[0]
+		s.metrics = metricSets[0]
 	}
-	return service
+	return s
 }
 
-func (service *Service) Status() Status {
-	service.mutex.Lock()
-	defer service.mutex.Unlock()
-	return service.status
+// Status returns a concurrency-safe copy of the current monitor status.
+func (s *Service) Status() Status {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.status
 }
 
-func (service *Service) Start(ctx context.Context) <-chan struct{} {
+// Start runs monitor cycles until ctx is canceled and returns a completion channel.
+func (s *Service) Start(ctx context.Context) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		service.runAndLog(ctx)
-		ticker := time.NewTicker(service.config.Interval)
+		s.runAndLog(ctx)
+		ticker := time.NewTicker(s.config.Interval)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				service.runAndLog(ctx)
+				s.runAndLog(ctx)
 			}
 		}
 	}()
 	return done
 }
 
-func (service *Service) runAndLog(ctx context.Context) {
-	if err := service.RunOnce(ctx); err != nil {
+func (s *Service) runAndLog(ctx context.Context) {
+	if err := s.RunOnce(ctx); err != nil {
 		if errors.Is(err, context.Canceled) {
 			return
 		}
-		service.logger.Error("monitor cycle failed", "error", err)
+		s.logger.Error("monitor cycle failed", "error", err)
 	}
 }
 
-func (service *Service) RunOnce(ctx context.Context) error {
-	service.mutex.Lock()
-	if service.status.Running {
-		service.mutex.Unlock()
+// RunOnce executes one complete monitor cycle.
+func (s *Service) RunOnce(ctx context.Context) error {
+	s.mutex.Lock()
+	if s.status.Running {
+		s.mutex.Unlock()
 		return errors.New("monitor cycle already running")
 	}
-	service.status.Running = true
-	service.status.LastStarted = time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
-	service.mutex.Unlock()
+	s.status.Running = true
+	s.status.LastStarted = time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+	s.mutex.Unlock()
 	cycleStarted := time.Now()
-	service.metrics.CycleStarted()
+	s.metrics.CycleStarted()
 	var cycleError error
 	var cycleStats telemetry.SnapshotStats
 	defer func() {
-		service.mutex.Lock()
-		service.status.Running = false
-		service.status.LastFinished = time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+		s.mutex.Lock()
+		s.status.Running = false
+		s.status.LastFinished = time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
 		if cycleError != nil {
-			service.status.LastError = cycleError.Error()
+			s.status.LastError = cycleError.Error()
 		} else {
-			service.status.LastError = ""
+			s.status.LastError = ""
 		}
-		service.mutex.Unlock()
+		s.mutex.Unlock()
 		result := "success"
 		if errors.Is(cycleError, context.Canceled) || errors.Is(cycleError, context.DeadlineExceeded) {
 			result = "canceled"
 		} else if cycleError != nil {
 			result = "error"
 		}
-		service.metrics.CycleFinished(cycleStarted, result, cycleStats)
+		s.metrics.CycleFinished(cycleStarted, result, cycleStats)
 	}()
-	observationPath, err := service.collector.Collect(ctx, service.collectorOptions(!service.config.WriteActions))
+	observationPath, err := s.collector.Collect(ctx, s.collectorOptions(!s.config.WriteActions))
 	if err != nil {
 		cycleError = fmt.Errorf("collect: %w", err)
 		return cycleError
 	}
-	classified, err := classification.Run(ctx, classification.Options{ObservationPath: observationPath, StateDir: service.config.StateDir, Model: service.config.Model, Agent: service.config.Agent, AgentHome: service.config.AgentHome, Launcher: service.config.Launcher, Timeout: service.config.ClassifierTimeout, ReuseCache: true})
+	classified, err := classification.Run(ctx, classification.Options{ObservationPath: observationPath, StateDir: s.config.StateDir, Model: s.config.Model, Agent: s.config.Agent, AgentHome: s.config.AgentHome, Launcher: s.config.Launcher, Timeout: s.config.ClassifierTimeout, ReuseCache: true})
 	if err != nil {
 		cycleError = fmt.Errorf("classify: %w", err)
 		return cycleError
@@ -150,16 +160,16 @@ func (service *Service) RunOnce(ctx context.Context) error {
 			cycleError = ctx.Err()
 			return cycleError
 		}
-		planned, planErr := decision.DecideFile(path, service.config.StateDir, true)
+		planned, planErr := decision.DecideFile(path, s.config.StateDir, true)
 		if planErr != nil {
 			cycleError = fmt.Errorf("decide %s: %w", filepath.Base(path), planErr)
 			return cycleError
 		}
 		mode := action.DryRun
-		if service.config.WriteActions && isWorkflowWrite(planned.Plan["action"]) {
+		if s.config.WriteActions && isWorkflowWrite(planned.Plan["action"]) {
 			mode = action.WriteActions
 		}
-		executed, actErr := action.Execute(ctx, planned.Plan, service.config.StateDir, mode, service.github)
+		executed, actErr := action.Execute(ctx, planned.Plan, s.config.StateDir, mode, s.github)
 		if actErr != nil {
 			cycleError = fmt.Errorf("act %s: %w", filepath.Base(path), actErr)
 			return cycleError
@@ -168,7 +178,7 @@ func (service *Service) RunOnce(ctx context.Context) error {
 		wroteAction = wroteAction || executed.Record["status"] == "succeeded"
 	}
 	if wroteAction {
-		refreshed, refreshErr := service.collector.Collect(ctx, service.collectorOptions(false))
+		refreshed, refreshErr := s.collector.Collect(ctx, s.collectorOptions(false))
 		if refreshErr != nil {
 			cycleError = fmt.Errorf("post-action collect: %w", refreshErr)
 			return cycleError
@@ -181,20 +191,23 @@ func (service *Service) RunOnce(ctx context.Context) error {
 		return cycleError
 	}
 	cycleStats = snapshotStats(snapshot)
-	path, err := service.store.SaveSnapshot(ctx, snapshot)
+	path, err := s.store.SaveSnapshot(ctx, snapshot)
 	if err != nil {
 		cycleError = fmt.Errorf("save snapshot: %w", err)
 		return cycleError
 	}
-	service.mutex.Lock()
-	service.status.LastSnapshot = path
-	service.mutex.Unlock()
-	service.logger.Info("monitor cycle complete", "snapshot", path, "classifications", len(classificationPaths), "actions", len(actionRecords))
+	s.mutex.Lock()
+	s.status.LastSnapshot = path
+	s.mutex.Unlock()
+	s.logger.Info("monitor cycle complete", "snapshot", path, "classifications", len(classificationPaths), "actions", len(actionRecords))
 	return nil
 }
 
 func snapshotStats(snapshot snapshot.Snapshot) telemetry.SnapshotStats {
-	collectedAt, _ := snapshot.CollectedTime()
+	collectedAt, err := snapshot.CollectedTime()
+	if err != nil {
+		collectedAt = time.Time{}
+	}
 	needsReview := len(snapshot.ConfigErrors)
 	for _, item := range snapshot.Classifications {
 		if item.NeedsHuman {
@@ -208,12 +221,12 @@ func snapshotStats(snapshot snapshot.Snapshot) telemetry.SnapshotStats {
 	}
 }
 
-func (service *Service) collectorOptions(dryRun bool) collection.Options {
+func (s *Service) collectorOptions(dryRun bool) collection.Options {
 	return collection.Options{
-		StateDir: service.config.StateDir, TokenatorRepository: service.config.TokenatorRepository,
-		TokenatorPath: service.config.TokenatorPath, FailedLogLines: service.config.FailedLogLines,
-		FailedAnnotationLimit: service.config.FailedAnnotationLimit, RunsPerRepository: service.config.RunsPerRepository,
-		WorkflowRunsPerWorkflow: service.config.WorkflowRunsPerWorkflow, RepositoryConcurrency: service.config.RepositoryConcurrency,
+		StateDir: s.config.StateDir, TokenatorRepository: s.config.TokenatorRepository,
+		TokenatorPath: s.config.TokenatorPath, FailedLogLines: s.config.FailedLogLines,
+		FailedAnnotationLimit: s.config.FailedAnnotationLimit, RunsPerRepository: s.config.RunsPerRepository,
+		WorkflowRunsPerWorkflow: s.config.WorkflowRunsPerWorkflow, RepositoryConcurrency: s.config.RepositoryConcurrency,
 		DryRun: dryRun,
 	}
 }

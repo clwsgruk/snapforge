@@ -1,3 +1,4 @@
+// Package architecture_test checks repository-wide package dependency invariants.
 package architecture_test
 
 import (
@@ -53,11 +54,57 @@ func TestPackageDependenciesRespectFeatureBoundaries(t *testing.T) {
 	})
 }
 
+func TestGoogleGoStyleConventions(t *testing.T) {
+	t.Parallel()
+	internal := internalRoot(t)
+	for _, root := range []string{internal, filepath.Join(filepath.Dir(internal), "cmd")} {
+		walkGoFiles(t, root, func(path, relative string) {
+			parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+			if err != nil {
+				t.Errorf("parse %s: %v", relative, err)
+				return
+			}
+			ast.Inspect(parsed, func(node ast.Node) bool {
+				switch value := node.(type) {
+				case *ast.FuncDecl:
+					if value.Recv != nil {
+						for _, field := range value.Recv.List {
+							for _, name := range field.Names {
+								if len(name.Name) > 2 {
+									t.Errorf("%s: receiver %q must be a one- or two-letter type abbreviation", relative, name.Name)
+								}
+							}
+						}
+					}
+				case *ast.CallExpr:
+					selector, ok := value.Fun.(*ast.SelectorExpr)
+					if !ok {
+						return true
+					}
+					qualifier, _ := selector.X.(*ast.Ident)
+					if strings.HasSuffix(relative, "_test.go") && qualifier != nil && qualifier.Name == "context" && selector.Sel.Name == "Background" {
+						t.Errorf("%s: tests must derive base contexts from t.Context()", relative)
+					}
+					if qualifier != nil && qualifier.Name == "reflect" && selector.Sel.Name == "DeepEqual" {
+						t.Errorf("%s: use a type-appropriate comparison instead of reflect.DeepEqual", relative)
+					}
+					if qualifier != nil && qualifier.Name == "t" && selector.Sel.Name == "Fatal" && len(value.Args) == 1 {
+						if _, bare := value.Args[0].(*ast.Ident); bare {
+							t.Errorf("%s: t.Fatal with a bare value must identify the failed operation", relative)
+						}
+					}
+				}
+				return true
+			})
+		})
+	}
+}
+
 func internalRoot(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("..")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("resolve internal root: %v", err)
 	}
 	return root
 }
@@ -79,7 +126,7 @@ func walkGoFiles(t *testing.T, root string, visit func(path, relative string)) {
 		return nil
 	})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("walk Go files under %s: %v", root, err)
 	}
 }
 

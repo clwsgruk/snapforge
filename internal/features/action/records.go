@@ -38,11 +38,11 @@ func baseRecord(plan map[string]any, mode Mode, status, message, endpoint string
 	return record
 }
 
-func writeRejected(stateDir string, plan map[string]any, mode Mode, rejection error) {
+func writeRejected(stateDir string, plan map[string]any, mode Mode, rejection error) error {
 	if text(plan["dedupe_key"]) == "" || text(plan["repo"]) == "" || text(plan["action"]) == "" {
-		return
+		return nil
 	}
-	_ = writeRecord(stateDir, baseRecord(plan, mode, "rejected", rejection.Error(), ""))
+	return writeRecord(stateDir, baseRecord(plan, mode, "rejected", rejection.Error(), ""))
 }
 
 func writeRecord(stateDir string, record map[string]any) error {
@@ -54,7 +54,7 @@ func writeRecord(stateDir string, record map[string]any) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = lock.Close() }()
+	defer func() { _ = lock.Close() }() // Closing a read-only lock file cannot affect persisted data.
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return err
 	}
@@ -74,17 +74,19 @@ func writeRecord(stateDir string, record map[string]any) error {
 		return err
 	}
 	if err := json.NewEncoder(ledger).Encode(record); err != nil {
-		_ = ledger.Close()
-		return err
+		return errors.Join(err, ledger.Close())
 	}
 	syncErr := ledger.Sync()
 	closeErr := ledger.Close()
 	return errors.Join(syncErr, closeErr)
 }
 
+// PersistRecord writes record to the action history in stateDir.
 func PersistRecord(stateDir string, record map[string]any) error {
 	return writeRecord(stateDir, record)
 }
+
+// HasPriorSuccess reports whether dedupeKey has a successful action record.
 func HasPriorSuccess(stateDir, dedupeKey string) (bool, error) {
 	return priorSuccess(stateDir, dedupeKey)
 }
@@ -93,6 +95,7 @@ func writeJSON(path string, value any) error {
 	return jsonfile.Write(path, value, 0o640)
 }
 
+// LoadPlan reads an action plan from path, or from stdin when path is "-".
 func LoadPlan(path string, stdin io.Reader) (map[string]any, error) {
 	var data []byte
 	var err error

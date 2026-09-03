@@ -8,13 +8,16 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/failure"
 )
 
+// ClassifierChain lists deterministic classifiers in evaluation order.
 var ClassifierChain = []string{"disabled-workflow", "config-error", "open-pr-inventory", "testing-issue", "six-hour-timeout", "codeload-download", "snapcraft-internal-error", "launchpad-git-service-unavailable", "remote-build-missing-artifact", "generic-exit"}
 
+// ClassifierResult contains a deterministic classification and its classifier name.
 type ClassifierResult struct {
 	Record map[string]any
 	Name   string
 }
 
+// ClassifyDeterministically returns the first deterministic result for finding.
 func ClassifyDeterministically(finding map[string]any) *ClassifierResult {
 	kind := text(finding["finding_type"])
 	observation, _ := finding["observation"].(map[string]any)

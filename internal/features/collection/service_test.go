@@ -15,7 +15,7 @@ import (
 
 type fakeGateway struct{ include bool }
 
-func (gateway fakeGateway) Get(_ context.Context, path string, target any) error {
+func (g fakeGateway) Get(_ context.Context, path string, target any) error {
 	var payload string
 	switch {
 	case strings.Contains(path, "tokenator/contents/tokenator.yaml"):
@@ -23,13 +23,13 @@ func (gateway fakeGateway) Get(_ context.Context, path string, target any) error
 	case strings.Contains(path, "example/actions/workflows?"):
 		payload = `{"workflows":[{"id":1,"name":"Promote to Stable","path":".github/workflows/promote-to-stable.yml","state":"active"}]}`
 	case strings.Contains(path, "/issues?"):
-		if gateway.include {
+		if g.include {
 			payload = `[{"number":7,"title":"Call for testing","html_url":"https://example/issues/7"}]`
 		} else {
 			payload = `[]`
 		}
 	case strings.Contains(path, "/pulls?"):
-		if gateway.include {
+		if g.include {
 			payload = `[{"number":4,"title":"Fix CI","html_url":"https://example/pull/4","head":{"ref":"fix-ci"}}]`
 		} else {
 			payload = `[]`
@@ -54,9 +54,9 @@ func TestCollectTracksInventoryEpisodes(t *testing.T) {
 	options := Options{StateDir: stateDir, TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", RunsPerRepository: 50, WorkflowRunsPerWorkflow: 5, FailedLogLines: 80, FailedAnnotationLimit: 20, DryRun: true}
 	first := New(fakeGateway{include: true})
 	first.now = func() time.Time { return now }
-	path, err := first.Collect(context.Background(), options)
+	path, err := first.Collect(t.Context(), options)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("first Collect() failed: %v", err)
 	}
 	observation := readTestObject(t, path)
 	if len(observation["testing_issues"].([]any)) != 1 || len(observation["open_pull_requests"].([]any)) != 1 {
@@ -69,8 +69,8 @@ func TestCollectTracksInventoryEpisodes(t *testing.T) {
 	}
 	second := New(fakeGateway{})
 	second.now = func() time.Time { return now.Add(time.Hour) }
-	if _, err := second.Collect(context.Background(), options); err != nil {
-		t.Fatal(err)
+	if _, err := second.Collect(t.Context(), options); err != nil {
+		t.Fatalf("second Collect() failed: %v", err)
 	}
 	inventory = readTestObject(t, filepath.Join(stateDir, "inventory.json"))
 	if got := inventory["testing_issues"].(map[string]any)[issueKey].(map[string]any)["status"]; got != "resolved_by_absence" {
@@ -81,11 +81,11 @@ func TestCollectTracksInventoryEpisodes(t *testing.T) {
 func TestMalformedInventoryStopsCollection(t *testing.T) {
 	stateDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(stateDir, "inventory.json"), []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write malformed inventory: %v", err)
 	}
 	service := New(fakeGateway{})
 	options := Options{StateDir: stateDir, TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", DryRun: true}
-	if _, err := service.Collect(context.Background(), options); err == nil || !strings.Contains(err.Error(), "load inventory") {
+	if _, err := service.Collect(t.Context(), options); err == nil || !strings.Contains(err.Error(), "load inventory") {
 		t.Fatalf("expected malformed inventory error, got %v", err)
 	}
 }
@@ -105,8 +105,8 @@ func TestTrimLinesKeepsLateFailures(t *testing.T) {
 
 type blockingGateway struct{ started chan struct{} }
 
-func (gateway blockingGateway) Get(ctx context.Context, _ string, _ any) error {
-	close(gateway.started)
+func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {
+	close(g.started)
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -116,7 +116,7 @@ func (blockingGateway) FailedRunLog(context.Context, string, string, string) (st
 }
 
 func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	started := make(chan struct{})
 	result := make(chan error, 1)
 	options := Options{StateDir: t.TempDir(), TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml"}
@@ -140,11 +140,11 @@ func readTestObject(t *testing.T, path string) map[string]any {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("read fixture %s: %v", path, err)
 	}
 	var value map[string]any
 	if err := json.Unmarshal(data, &value); err != nil {
-		t.Fatal(err)
+		t.Fatalf("decode fixture %s: %v", path, err)
 	}
 	return value
 }

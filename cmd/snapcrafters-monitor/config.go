@@ -80,16 +80,16 @@ func newConfigLoader() *configLoader {
 		"codex-launcher":       "SNAPCRAFTERS_MONITOR_CODEX_LAUNCHER",
 	}
 	for key, name := range exactEnvironment {
-		_ = v.BindEnv(key, name)
+		_ = v.BindEnv(key, name) // Both names are non-empty compile-time configuration.
 	}
 	return &configLoader{viper: v}
 }
 
-func (loader *configLoader) load(path string) (settings, error) {
+func (l *configLoader) load(path string) (settings, error) {
 	if path != "" {
-		loader.viper.SetConfigFile(path)
+		l.viper.SetConfigFile(path)
 	}
-	if err := loader.viper.ReadInConfig(); err != nil {
+	if err := l.viper.ReadInConfig(); err != nil {
 		var missing viper.ConfigFileNotFoundError
 		if path != "" || !errors.As(err, &missing) {
 			return settings{}, fmt.Errorf("load config: %w", err)
@@ -101,11 +101,11 @@ func (loader *configLoader) load(path string) (settings, error) {
 			if err != nil || seconds <= 0 {
 				return settings{}, errors.New("parse config: SNAPCRAFTERS_CLASSIFIER_TIMEOUT_SECONDS must be a positive integer")
 			}
-			loader.viper.Set("classifier-timeout", time.Duration(seconds)*time.Second)
+			l.viper.Set("classifier-timeout", time.Duration(seconds)*time.Second)
 		}
 	}
 	var result settings
-	if err := loader.viper.UnmarshalExact(&result); err != nil {
+	if err := l.viper.UnmarshalExact(&result); err != nil {
 		return settings{}, fmt.Errorf("parse config: %w", err)
 	}
 	return result, validateSettings(result)

@@ -1,3 +1,4 @@
+// Package telemetry records bounded Prometheus metrics for monitor operations.
 package telemetry
 
 import (
@@ -10,6 +11,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
+// SnapshotStats contains the bounded item counts recorded after a cycle.
 type SnapshotStats struct {
 	CollectedAt     time.Time
 	Repositories    int
@@ -20,6 +22,7 @@ type SnapshotStats struct {
 	NeedsReview     int
 }
 
+// Metrics owns the monitor's Prometheus collectors.
 type Metrics struct {
 	registry            *prometheus.Registry
 	httpRequests        *prometheus.CounterVec
@@ -35,9 +38,10 @@ type Metrics struct {
 	githubDuration      *prometheus.HistogramVec
 }
 
+// New returns an independently registered metrics collection.
 func New() *Metrics {
 	registry := prometheus.NewRegistry()
-	metrics := &Metrics{
+	m := &Metrics{
 		registry: registry,
 		httpRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "snapcrafters_monitor_http_requests_total", Help: "HTTP requests by route, method, and response status.",
@@ -67,76 +71,82 @@ func New() *Metrics {
 	}
 	registry.MustRegister(
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-		metrics.httpRequests, metrics.httpDuration, metrics.httpInFlight,
-		metrics.cycles, metrics.cycleDuration, metrics.cycleRunning, metrics.lastSuccess,
-		metrics.snapshotCollectedAt, metrics.snapshotValues, metrics.githubRequests, metrics.githubDuration,
+		m.httpRequests, m.httpDuration, m.httpInFlight,
+		m.cycles, m.cycleDuration, m.cycleRunning, m.lastSuccess,
+		m.snapshotCollectedAt, m.snapshotValues, m.githubRequests, m.githubDuration,
 	)
 	for _, result := range []string{"success", "error", "canceled"} {
-		metrics.cycles.WithLabelValues(result)
+		m.cycles.WithLabelValues(result)
 	}
 	for _, kind := range []string{"repositories", "failed_runs", "in_progress_runs", "classifications", "actions", "needs_review"} {
-		metrics.snapshotValues.WithLabelValues(kind)
+		m.snapshotValues.WithLabelValues(kind)
 	}
-	return metrics
+	return m
 }
 
-func (metrics *Metrics) Handler() http.Handler {
-	return promhttp.InstrumentMetricHandler(metrics.registry, promhttp.HandlerFor(metrics.registry, promhttp.HandlerOpts{}))
+// Handler returns an HTTP handler that serves this metrics collection.
+func (m *Metrics) Handler() http.Handler {
+	return promhttp.InstrumentMetricHandler(m.registry, promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{}))
 }
 
-func (metrics *Metrics) HTTPStarted() {
-	if metrics != nil {
-		metrics.httpInFlight.Inc()
+// HTTPStarted records the start of an HTTP request.
+func (m *Metrics) HTTPStarted() {
+	if m != nil {
+		m.httpInFlight.Inc()
 	}
 }
 
-func (metrics *Metrics) HTTPFinished(route, method string, code int, duration time.Duration) {
-	if metrics == nil {
+// HTTPFinished records completion of an HTTP request.
+func (m *Metrics) HTTPFinished(route, method string, code int, duration time.Duration) {
+	if m == nil {
 		return
 	}
-	metrics.httpInFlight.Dec()
-	metrics.httpRequests.WithLabelValues(route, method, strconv.Itoa(code)).Inc()
-	metrics.httpDuration.WithLabelValues(route, method).Observe(duration.Seconds())
+	m.httpInFlight.Dec()
+	m.httpRequests.WithLabelValues(route, method, strconv.Itoa(code)).Inc()
+	m.httpDuration.WithLabelValues(route, method).Observe(duration.Seconds())
 }
 
-func (metrics *Metrics) CycleStarted() {
-	if metrics != nil {
-		metrics.cycleRunning.Set(1)
+// CycleStarted records the start of a monitor cycle.
+func (m *Metrics) CycleStarted() {
+	if m != nil {
+		m.cycleRunning.Set(1)
 	}
 }
 
-func (metrics *Metrics) CycleFinished(started time.Time, result string, stats SnapshotStats) {
-	if metrics == nil {
+// CycleFinished records completion and snapshot statistics for a monitor cycle.
+func (m *Metrics) CycleFinished(started time.Time, result string, stats SnapshotStats) {
+	if m == nil {
 		return
 	}
-	metrics.cycleRunning.Set(0)
-	metrics.cycles.WithLabelValues(result).Inc()
-	metrics.cycleDuration.WithLabelValues(result).Observe(time.Since(started).Seconds())
+	m.cycleRunning.Set(0)
+	m.cycles.WithLabelValues(result).Inc()
+	m.cycleDuration.WithLabelValues(result).Observe(time.Since(started).Seconds())
 	if result != "success" {
 		return
 	}
 	now := time.Now()
-	metrics.lastSuccess.Set(float64(now.Unix()))
+	m.lastSuccess.Set(float64(now.Unix()))
 	if !stats.CollectedAt.IsZero() {
-		metrics.snapshotCollectedAt.Set(float64(stats.CollectedAt.Unix()))
+		m.snapshotCollectedAt.Set(float64(stats.CollectedAt.Unix()))
 	}
 	values := map[string]int{
 		"repositories": stats.Repositories, "failed_runs": stats.FailedRuns, "in_progress_runs": stats.InProgressRuns,
 		"classifications": stats.Classifications, "actions": stats.Actions, "needs_review": stats.NeedsReview,
 	}
 	for kind, value := range values {
-		metrics.snapshotValues.WithLabelValues(kind).Set(float64(value))
+		m.snapshotValues.WithLabelValues(kind).Set(float64(value))
 	}
 }
 
-func (metrics *Metrics) GitHubFinished(method string, started time.Time, err error) {
-	if metrics == nil {
+// GitHubFinished records completion of a GitHub operation.
+func (m *Metrics) GitHubFinished(method string, started time.Time, err error) {
+	if m == nil {
 		return
 	}
 	result := "success"
 	if err != nil {
 		result = "error"
 	}
-	metrics.githubRequests.WithLabelValues(method, result).Inc()
-	metrics.githubDuration.WithLabelValues(method).Observe(time.Since(started).Seconds())
+	m.githubRequests.WithLabelValues(method, result).Inc()
+	m.githubDuration.WithLabelValues(method).Observe(time.Since(started).Seconds())
 }

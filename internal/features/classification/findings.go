@@ -7,6 +7,7 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
 
+// MakeFindings extracts classifiable findings from an observation document.
 func MakeFindings(observation map[string]any) ([]map[string]any, error) {
 	if _, ok := observation["failed_runs"]; !ok {
 		if _, issues := observation["testing_issues"]; !issues {
@@ -75,6 +76,7 @@ func MakeFindings(observation map[string]any) ([]map[string]any, error) {
 	return findings, nil
 }
 
+// SourceFacts returns the provenance facts retained with a classification.
 func SourceFacts(finding map[string]any) map[string]any {
 	item, _ := finding["observation"].(map[string]any)
 	facts := map[string]any{}

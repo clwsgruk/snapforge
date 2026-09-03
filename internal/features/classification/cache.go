@@ -16,10 +16,13 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/workflow"
 )
 
-func fingerprint(values ...any) string {
-	data, _ := json.Marshal(values)
+func fingerprint(values ...any) (string, error) {
+	data, err := json.Marshal(values)
+	if err != nil {
+		return "", fmt.Errorf("encode classification fingerprint: %w", err)
+	}
 	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
+	return hex.EncodeToString(sum[:]), nil
 }
 func readCache(path string) map[string]string {
 	data, err := os.ReadFile(path)

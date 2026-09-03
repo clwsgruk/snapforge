@@ -21,29 +21,34 @@ var (
 	updateStepPattern = regexp.MustCompile(`^\s*update-script(?:\s*:|\s*$)`)
 )
 
+// Mode controls whether Execute records intent or performs remote writes.
 type Mode string
 
 const (
-	DryRun       Mode = "dry-run"
+	// DryRun records an action without performing its remote write.
+	DryRun Mode = "dry-run"
+	// WriteActions permits Execute to perform guarded remote writes.
 	WriteActions Mode = "write-actions"
 )
 
+// GitHubWriter performs the GitHub API writes required by an action plan.
 type GitHubWriter interface {
 	Do(context.Context, string, string, any) error
 }
 
+// Result describes the durable record and process exit status of an action.
 type Result struct {
 	Record   map[string]any
 	ExitCode int
 }
 
+// Execute validates plan, records its outcome, and optionally performs its write.
 func Execute(ctx context.Context, plan map[string]any, stateDir string, mode Mode, github GitHubWriter) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
 	if err := validateCommon(plan); err != nil {
-		writeRejected(stateDir, plan, mode, err)
-		return Result{}, err
+		return Result{}, errors.Join(err, writeRejected(stateDir, plan, mode, err))
 	}
 	if mode == DryRun {
 		record := baseRecord(plan, mode, "planned", "dry-run: GitHub write APIs not called", "")
@@ -54,48 +59,40 @@ func Execute(ctx context.Context, plan map[string]any, stateDir string, mode Mod
 	}
 	request, err := validateWriteAllowlist(plan)
 	if err != nil {
-		writeRejected(stateDir, plan, mode, err)
-		return Result{}, err
+		return Result{}, errors.Join(err, writeRejected(stateDir, plan, mode, err))
 	}
 	observation, err := latestObservation(stateDir)
 	if err != nil {
-		writeRejected(stateDir, plan, mode, err)
-		return Result{}, fmt.Errorf("load current observation: %w", err)
+		return Result{}, errors.Join(fmt.Errorf("load current observation: %w", err), writeRejected(stateDir, plan, mode, err))
 	}
-	repo, _ := requiredString(plan, "repo")
+	repo := text(plan["repo"])
 	if !monitorsRepo(observation, repo) {
 		err = errors.New("workflow action requires current tokenator-derived monitored-repo provenance")
-		writeRejected(stateDir, plan, mode, err)
-		return Result{}, err
+		return Result{}, errors.Join(err, writeRejected(stateDir, plan, mode, err))
 	}
 	if plan["inventory_collected_at"] != observation["collected_at"] {
 		err = errors.New("workflow action inventory timestamp does not match current observation")
-		writeRejected(stateDir, plan, mode, err)
-		return Result{}, err
+		return Result{}, errors.Join(err, writeRejected(stateDir, plan, mode, err))
 	}
 	if !observationMatches(observation, plan) {
 		err = errors.New("workflow action target is not present in the current observation")
-		writeRejected(stateDir, plan, mode, err)
-		return Result{}, err
+		return Result{}, errors.Join(err, writeRejected(stateDir, plan, mode, err))
 	}
 	if text(plan["action"]) == "rerun" && !rerunBypassesBudget(plan) {
 		canonical := fmt.Sprintf("workflow-rerun:%s:%s", repo, text(plan["run_id"]))
 		state, stateErr := readOptionalObject(filepath.Join(stateDir, "state.json"))
 		if stateErr != nil {
-			writeRejected(stateDir, plan, mode, stateErr)
-			return Result{}, fmt.Errorf("load retry state: %w", stateErr)
+			return Result{}, errors.Join(fmt.Errorf("load retry state: %w", stateErr), writeRejected(stateDir, plan, mode, stateErr))
 		}
 		if !retryBudgetAllows(state, canonical) {
 			err = errors.New("workflow rerun retry budget is exhausted")
-			writeRejected(stateDir, plan, mode, err)
-			return Result{}, err
+			return Result{}, errors.Join(err, writeRejected(stateDir, plan, mode, err))
 		}
 	}
-	dedupe, _ := requiredString(plan, "dedupe_key")
+	dedupe := text(plan["dedupe_key"])
 	duplicate, err := priorSuccess(stateDir, dedupe)
 	if err != nil {
-		writeRejected(stateDir, plan, mode, err)
-		return Result{}, fmt.Errorf("load action history: %w", err)
+		return Result{}, errors.Join(fmt.Errorf("load action history: %w", err), writeRejected(stateDir, plan, mode, err))
 	}
 	if duplicate {
 		record := baseRecord(plan, mode, "skipped-duplicate", "dedupe key already succeeded", request.endpoint)

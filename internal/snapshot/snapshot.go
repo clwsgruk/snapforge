@@ -1,3 +1,4 @@
+// Package snapshot defines persisted monitor observations and dashboard snapshots.
 package snapshot
 
 import (
@@ -5,10 +6,13 @@ import (
 	"time"
 )
 
+// RepositorySource identifies the canonical monitored-repository inventory.
 const RepositorySource = "snapcrafters/tokenator:tokenator.yaml"
 
+// ErrNoSnapshot reports that no persisted monitor snapshot is available.
 var ErrNoSnapshot = errors.New("no monitor snapshot is available")
 
+// WorkflowRun describes one observed GitHub Actions workflow run.
 type WorkflowRun struct {
 	Repository   string `json:"repo"`
 	ID           int64  `json:"id"`
@@ -35,6 +39,7 @@ type WorkflowRun struct {
 	FailureStreak   int    `json:"failure_streak,omitempty"`
 }
 
+// Workflow describes an observed GitHub Actions workflow.
 type Workflow struct {
 	Repository   string `json:"repo"`
 	ID           int64  `json:"id,omitempty"`
@@ -46,6 +51,7 @@ type Workflow struct {
 	URL          string `json:"html_url,omitempty"`
 }
 
+// Issue describes an open testing issue.
 type Issue struct {
 	Repository string `json:"repo"`
 	Number     int    `json:"number"`
@@ -55,6 +61,7 @@ type Issue struct {
 	UpdatedAt  string `json:"updatedAt,omitempty"`
 }
 
+// PullRequest describes an open pull request relevant to monitoring.
 type PullRequest struct {
 	Repository string `json:"repo"`
 	Number     int    `json:"number"`
@@ -67,6 +74,7 @@ type PullRequest struct {
 	UpdatedAt  string `json:"updatedAt,omitempty"`
 }
 
+// Classification describes the diagnosed cause and recommended response to a finding.
 type Classification struct {
 	Repository        string   `json:"repo"`
 	RunURL            string   `json:"run_url"`
@@ -80,6 +88,7 @@ type Classification struct {
 	NeedsHuman        bool     `json:"needs_human"`
 }
 
+// Action describes a recorded monitor action or intent.
 type Action struct {
 	Repository   string `json:"repo"`
 	Action       string `json:"action"`
@@ -90,6 +99,7 @@ type Action struct {
 	Message      string `json:"message,omitempty"`
 }
 
+// ConfigError describes a Tokenator inventory configuration problem.
 type ConfigError struct {
 	Source  string `json:"source,omitempty"`
 	Scope   string `json:"scope,omitempty"`
@@ -97,6 +107,7 @@ type ConfigError struct {
 	URL     string `json:"url,omitempty"`
 }
 
+// Observation contains facts gathered during one collection run.
 type Observation struct {
 	SchemaVersion         int           `json:"schema_version"`
 	CollectedAt           string        `json:"collected_at"`
@@ -111,6 +122,7 @@ type Observation struct {
 	ConfigErrors          []ConfigError `json:"config_errors"`
 }
 
+// Snapshot is the persisted dashboard state assembled by a monitor cycle.
 type Snapshot struct {
 	SchemaVersion         int              `json:"schema_version"`
 	CollectedAt           string           `json:"collected_at"`
@@ -127,6 +139,7 @@ type Snapshot struct {
 	Actions               []Action         `json:"actions"`
 }
 
+// EmptySnapshot returns a versioned snapshot with non-nil collection fields.
 func EmptySnapshot() Snapshot {
 	return Snapshot{
 		SchemaVersion:         3,
@@ -144,6 +157,7 @@ func EmptySnapshot() Snapshot {
 	}
 }
 
-func (snapshot Snapshot) CollectedTime() (time.Time, error) {
-	return time.Parse(time.RFC3339, snapshot.CollectedAt)
+// CollectedTime parses the snapshot collection timestamp.
+func (s Snapshot) CollectedTime() (time.Time, error) {
+	return time.Parse(time.RFC3339, s.CollectedAt)
 }

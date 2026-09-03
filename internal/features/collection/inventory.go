@@ -9,23 +9,27 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// TokenatorTrack describes a monitored Snap track and source branch.
 type TokenatorTrack struct {
 	Name        string `json:"name" yaml:"name"`
 	Branch      string `json:"branch" yaml:"branch"`
 	Environment string `json:"environment" yaml:"environment"`
 }
 
+// TokenatorRepository describes a repository in the Tokenator inventory.
 type TokenatorRepository struct {
 	Name   string           `json:"name"`
 	Snaps  []string         `json:"snaps"`
 	Tracks []TokenatorTrack `json:"tracks"`
 }
 
+// TokenatorConfig is the normalized Tokenator inventory document.
 type TokenatorConfig struct {
 	Organisation string                `json:"org"`
 	Repositories []TokenatorRepository `json:"repos"`
 }
 
+// DefaultTokenatorTrack is used when an inventory entry omits track details.
 var DefaultTokenatorTrack = TokenatorTrack{Name: "latest", Branch: "candidate", Environment: "Candidate Branch"}
 
 var skippedTokenatorRepositories = map[string]bool{
@@ -35,6 +39,7 @@ var skippedTokenatorRepositories = map[string]bool{
 
 var repositoryNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
+// ParseTokenatorConfig parses and validates a Tokenator YAML document.
 func ParseTokenatorConfig(text string) (TokenatorConfig, []string) {
 	empty := TokenatorConfig{Repositories: []TokenatorRepository{}}
 	if strings.TrimSpace(text) == "" {
@@ -68,6 +73,7 @@ func ParseTokenatorConfig(text string) (TokenatorConfig, []string) {
 	return TokenatorConfig{Organisation: organisation, Repositories: repositories}, errors
 }
 
+// ParseTokenatorRepositories returns valid repository names from Tokenator YAML.
 func ParseTokenatorRepositories(text string) []string {
 	config, _ := ParseTokenatorConfig(text)
 	names := make([]string, 0, len(config.Repositories))

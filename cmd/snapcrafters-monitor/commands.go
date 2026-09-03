@@ -15,7 +15,7 @@ type commandTree struct {
 }
 
 func newRootCommand() *cobra.Command {
-	tree := &commandTree{loader: newConfigLoader()}
+	t := &commandTree{loader: newConfigLoader()}
 	root := &cobra.Command{
 		Use:           "snapcrafters-monitor",
 		Short:         "Monitor Snapcrafters GitHub workflows",
@@ -23,14 +23,14 @@ func newRootCommand() *cobra.Command {
 		SilenceUsage:  true,
 		Args:          noArgs,
 		PersistentPreRunE: func(command *cobra.Command, _ []string) error {
-			loaded, err := tree.loader.load(tree.configPath)
+			loaded, err := t.loader.load(t.configPath)
 			if err != nil {
 				return usageError(err.Error())
 			}
-			if command.Flags().Changed("state-dir") && tree.stateDirOverride == "" {
+			if command.Flags().Changed("state-dir") && t.stateDirOverride == "" {
 				return usageError("state-dir must not be empty")
 			}
-			tree.settings = loaded
+			t.settings = loaded
 			return nil
 		},
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -40,26 +40,26 @@ func newRootCommand() *cobra.Command {
 	root.SetFlagErrorFunc(func(command *cobra.Command, err error) error {
 		return usageError(fmt.Sprintf("%s: %v", command.Name(), err))
 	})
-	root.PersistentFlags().StringVar(&tree.configPath, "config", "", "YAML configuration file")
-	root.PersistentFlags().StringVar(&tree.stateDirOverride, "state-dir", "", "runtime state directory")
+	root.PersistentFlags().StringVar(&t.configPath, "config", "", "YAML configuration file")
+	root.PersistentFlags().StringVar(&t.stateDirOverride, "state-dir", "", "runtime state directory")
 	root.AddCommand(
-		tree.serveCommand(),
-		tree.runCommand(),
-		tree.healthcheckCommand(),
-		tree.collectCommand(),
-		tree.classifyCommand(),
-		tree.decideCommand(),
-		tree.actCommand(),
-		tree.remediateCommand(),
-		tree.filenameRemediateCommand(),
-		tree.runSummaryCommand(),
+		t.serveCommand(),
+		t.runCommand(),
+		t.healthcheckCommand(),
+		t.collectCommand(),
+		t.classifyCommand(),
+		t.decideCommand(),
+		t.actCommand(),
+		t.remediateCommand(),
+		t.filenameRemediateCommand(),
+		t.runSummaryCommand(),
 	)
 	return root
 }
 
-func (tree *commandTree) stateDir() string {
-	if tree.stateDirOverride != "" {
-		return filepath.Clean(tree.stateDirOverride)
+func (t *commandTree) stateDir() string {
+	if t.stateDirOverride != "" {
+		return filepath.Clean(t.stateDirOverride)
 	}
-	return filepath.Clean(tree.settings.StateDir)
+	return filepath.Clean(t.settings.StateDir)
 }

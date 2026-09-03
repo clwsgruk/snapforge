@@ -1,3 +1,4 @@
+// Package state persists and retrieves monitor snapshots.
 package state
 
 import (
@@ -15,10 +16,12 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
 
+// Store manages monitor state rooted at one explicit directory.
 type Store struct {
 	root string
 }
 
+// New creates a state store rooted at root.
 func New(root string) (*Store, error) {
 	if root == "" || root == "." {
 		return nil, errors.New("state directory must be explicit")
@@ -29,12 +32,14 @@ func New(root string) (*Store, error) {
 	return &Store{root: root}, nil
 }
 
-func (store *Store) Root() string {
-	return store.root
+// Root returns the store's root directory.
+func (s *Store) Root() string {
+	return s.root
 }
 
-func (store *Store) LatestSnapshot(_ context.Context) (snapshot.Snapshot, error) {
-	directory := filepath.Join(store.root, "snapshots")
+// LatestSnapshot returns the newest persisted snapshot.
+func (s *Store) LatestSnapshot(_ context.Context) (snapshot.Snapshot, error) {
+	directory := filepath.Join(s.root, "snapshots")
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return snapshot.Snapshot{}, fmt.Errorf("read snapshots: %w", err)
@@ -52,13 +57,14 @@ func (store *Store) LatestSnapshot(_ context.Context) (snapshot.Snapshot, error)
 	return readSnapshot(filepath.Join(directory, names[len(names)-1]))
 }
 
-func (store *Store) SaveSnapshot(_ context.Context, snapshot snapshot.Snapshot) (string, error) {
+// SaveSnapshot atomically persists snapshot and returns its path.
+func (s *Store) SaveSnapshot(_ context.Context, snapshot snapshot.Snapshot) (string, error) {
 	if snapshot.CollectedAt == "" {
 		return "", errors.New("snapshot collected_at is required")
 	}
 	collected := strings.NewReplacer(":", "-", "/", "-").Replace(snapshot.CollectedAt)
 	name := collected + "-saved-" + time.Now().UTC().Format("20060102T150405.000000000Z") + ".json"
-	path := filepath.Join(store.root, "snapshots", name)
+	path := filepath.Join(s.root, "snapshots", name)
 	if err := jsonfile.Write(path, snapshot, 0o640); err != nil {
 		return "", err
 	}

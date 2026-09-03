@@ -1,3 +1,4 @@
+// Package runsummary loads and formats GitHub workflow-run summaries.
 package runsummary
 
 import (
@@ -8,6 +9,7 @@ import (
 	"time"
 )
 
+// Load reads a run document from path, or from stdin when path is "-".
 func Load(path string, stdin io.Reader) (map[string]any, error) {
 	var data []byte
 	var err error
@@ -26,6 +28,7 @@ func Load(path string, stdin io.Reader) (map[string]any, error) {
 	return value, nil
 }
 
+// Format returns a human-readable summary of run.
 func Format(run map[string]any) string {
 	duration := time.Duration(integer(run["duration_seconds"])) * time.Second
 	formatted := fmt.Sprintf("%02d:%02d:%02d", int(duration.Hours()), int(duration.Minutes())%60, int(duration.Seconds())%60)

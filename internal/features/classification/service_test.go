@@ -12,7 +12,7 @@ func TestMakeFindingsAndSourceFacts(t *testing.T) {
 	observation := map[string]any{"collected_at": "2026-07-29T00:00:00Z", "repository_source": "snapcrafters/tokenator:tokenator.yaml", "tokenator_repositories": []any{"example"}, "failed_runs": []any{map[string]any{"repo": "snapcrafters/example", "id": float64(555), "run_attempt": float64(2), "workflow_id": float64(9), "path": ".github/workflows/update.yaml", "name": "Update", "details": map[string]any{"failed_jobs": []any{map[string]any{"name": "build (amd64)"}}}}}, "testing_issues": []any{}, "open_pull_requests": []any{}, "workflows": []any{map[string]any{"repo": "snapcrafters/example", "id": float64(42), "name": "Update", "path": ".github/workflows/update.yaml", "state": "disabled_inactivity", "html_url": "https://example/workflow"}}, "config_errors": []any{}}
 	findings, err := MakeFindings(observation)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("MakeFindings() failed: %v", err)
 	}
 	if len(findings) != 2 {
 		t.Fatalf("findings=%d", len(findings))
@@ -30,7 +30,7 @@ func TestMakeFindingsAndSourceFacts(t *testing.T) {
 func TestValidateRejectsUnsafeAutomationCombinations(t *testing.T) {
 	valid := map[string]any{"repo": "snapcrafters/example", "run_url": "https://example/run", "workflow_role": "update", "root_cause_summary": "transient", "class": "transient-infra", "confidence": "high", "recommended_action": "rerun-failed-jobs", "safe_to_automate": true, "evidence": []any{"concrete transient evidence"}, "needs_human": false}
 	if err := Validate(valid); err != nil {
-		t.Fatal(err)
+		t.Fatalf("Validate(valid) failed: %v", err)
 	}
 	valid["confidence"] = "medium"
 	if err := Validate(valid); err == nil || !strings.Contains(err.Error(), "high-confidence") {
@@ -39,7 +39,7 @@ func TestValidateRejectsUnsafeAutomationCombinations(t *testing.T) {
 }
 
 func TestRunStopsWhenContextIsAlreadyCancelled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := Run(ctx, Options{StateDir: t.TempDir()})
 	if !errors.Is(err, context.Canceled) {
@@ -59,7 +59,10 @@ func TestClassificationPathIsUniqueForNonRunFindings(t *testing.T) {
 	}
 	paths := make(map[string]bool, len(records))
 	for _, record := range records {
-		path := classificationPath(record, out)
+		path, err := classificationPath(record, out)
+		if err != nil {
+			t.Fatalf("classificationPath() failed: %v", err)
+		}
 		if filepath.Dir(path) != out {
 			t.Fatalf("path escaped output directory: %s", path)
 		}
@@ -80,7 +83,7 @@ func TestTokenatorParseErrorsInvalidateAutomationProvenance(t *testing.T) {
 	}
 	findings, err := MakeFindings(observation)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("MakeFindings() failed: %v", err)
 	}
 	for _, finding := range findings {
 		if finding["tokenator_monitored"] == true || finding["repository_source"] != "" || finding["inventory_collected_at"] != "" {

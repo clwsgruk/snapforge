@@ -80,6 +80,15 @@ Interfaces belong in the consuming package and describe only the behaviour it ne
 - Filenames are lowercase and may use underscores for multiword test or concern names, such as `service_test.go` and `inventory_state.go`.
 - Avoid package names that collide with commonly imported standard packages. The HTTP adapter is `httpserver`, not `http`.
 - Keep the command's `main.go` limited to process entry. Cobra construction and command families live in sibling files in the same `main` package.
+- Use short, consistent method receiver names, normally one or two letters derived from the receiver type.
+- Give every package one package comment and every top-level exported identifier a complete doc comment. Interface documentation must describe behavior, edge cases, and expected errors.
+
+### Go readability and errors
+
+- Follow the Google Go style guide and its normative style decisions for matters not made more restrictive here.
+- Handle returned errors deliberately. An ignored error requires an adjacent explanation showing why it cannot affect behavior or persisted results.
+- Use keyed fields for non-trivial struct literals. Replace long, homogeneous positional parameter lists with a named input or options struct.
+- Keep the normal path visible with early error returns, and add context only when it tells the caller which operation failed.
 
 ## Frontend translation
 
@@ -125,6 +134,8 @@ The frontend's `main.tsx` composes the application and imports the page directly
 - TypeScript tests live beside the source as `*.test.ts` or `*.test.tsx`.
 - Fixture suites may use the repository-level `fixtures/` directory when several feature tests share durable JSON examples.
 - Architecture tests live in `internal/architecture/` because they inspect package relationships across the service.
+- Go tests use `t.Context()` as their base context. Failure messages identify the operation and include inputs, actual values, and expected values when those details aid diagnosis.
+- Prefer type-specific equality such as `slices.Equal`, or a deliberately chosen comparison package for complex values; do not use `reflect.DeepEqual`.
 
 ## Invariants
 

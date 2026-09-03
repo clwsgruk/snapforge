@@ -1,3 +1,4 @@
+// Package collection gathers GitHub and Tokenator observations.
 package collection
 
 import (

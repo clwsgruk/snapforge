@@ -1,3 +1,4 @@
+// Package decision converts classifications into guarded action plans.
 package decision
 
 import (
@@ -17,8 +18,10 @@ var requiredClassificationFields = []string{
 	"recommended_action", "safe_to_automate", "evidence", "needs_human",
 }
 
+// PriorSuccess reports whether a deduplication key has already succeeded.
 type PriorSuccess func(string) bool
 
+// BuildActionPlan applies deterministic policy to a classification and retry state.
 func BuildActionPlan(classification map[string]any, state map[string]any, now string, priorSuccess PriorSuccess) map[string]any {
 	repo := normalizeRepository(textValue(classification["repo"]))
 	runURL := textValue(classification["run_url"])
@@ -77,7 +80,12 @@ func BuildActionPlan(classification map[string]any, state map[string]any, now st
 	timeoutCandidate := timeoutRerunCandidate(evidence, role, runID, recommended, class)
 	classifierRerun := class == "transient-infra" && confidence == "high" && safe && failure.HasNonGenericEvidence(evidence)
 	if timeoutCandidate || classifierRerun {
-		return rerunPlan(common, classification, state, now, repo, runURL, runID, role, evidence, class, confidence, recommended, safe, timeoutCandidate, priorSuccess)
+		return rerunPlan(rerunInput{
+			common: common, classification: classification, state: state,
+			repo: repo, runURL: runURL, runID: runID, role: role, evidence: evidence,
+			class: class, confidence: confidence,
+			safe: safe, timeoutCandidate: timeoutCandidate, priorSuccess: priorSuccess,
+		})
 	}
 
 	if workflow.EligibleRerunRole(role) && runID != "unknown" {
@@ -91,7 +99,12 @@ func BuildActionPlan(classification map[string]any, state map[string]any, now st
 		return plan(map[string]any{"action": "dashboard-only", "dashboard_state": "rerun-contradictory-deterministic-evidence", "dedupe_key": ciKey("rerun-contradictory-deterministic-evidence"), "run_url": runURL, "workflow_role": role})
 	}
 	if recommended == "rerun-failed-jobs" || class == "transient-infra" || timeoutCandidate {
-		return rerunPlan(common, classification, state, now, repo, runURL, runID, role, evidence, class, confidence, recommended, safe, timeoutCandidate, priorSuccess)
+		return rerunPlan(rerunInput{
+			common: common, classification: classification, state: state,
+			repo: repo, runURL: runURL, runID: runID, role: role, evidence: evidence,
+			class: class, confidence: confidence,
+			safe: safe, timeoutCandidate: timeoutCandidate, priorSuccess: priorSuccess,
+		})
 	}
 	if class == "unknown" {
 		stateName, suffix := "unknown-ci-failure", "unknown"
@@ -123,6 +136,7 @@ func BuildActionPlan(classification map[string]any, state map[string]any, now st
 	return plan(map[string]any{"action": "dashboard-only", "dashboard_state": stateName, "dedupe_key": ciKey("workflow-finding"), "run_url": runURL, "workflow_role": role})
 }
 
+// InvalidClassificationPlan returns a safe dashboard-only plan for invalid input.
 func InvalidClassificationPlan(classification any) map[string]any {
 	mapping, ok := classification.(map[string]any)
 	if !ok {
@@ -140,6 +154,7 @@ func InvalidClassificationPlan(classification any) map[string]any {
 	return nil
 }
 
+// ApplyPlanDefaults fills required safe defaults missing from plan.
 func ApplyPlanDefaults(plan map[string]any, classification any, source, now string) map[string]any {
 	setDefault(plan, "schema_version", 1)
 	setDefault(plan, "generated_at", now)
@@ -157,7 +172,21 @@ func ApplyPlanDefaults(plan map[string]any, classification any, source, now stri
 	return plan
 }
 
-func rerunPlan(common, classification, state map[string]any, now, repo, runURL, runID, role string, evidence []string, class, confidence, recommended string, safe, timeoutCandidate bool, priorSuccess PriorSuccess) map[string]any {
+type rerunInput struct {
+	common, classification, state map[string]any
+	repo, runURL, runID, role     string
+	evidence                      []string
+	class, confidence             string
+	safe, timeoutCandidate        bool
+	priorSuccess                  PriorSuccess
+}
+
+func rerunPlan(input rerunInput) map[string]any {
+	common, classification, state := input.common, input.classification, input.state
+	repo, runURL, runID, role := input.repo, input.runURL, input.runID, input.role
+	evidence := input.evidence
+	class, confidence := input.class, input.confidence
+	safe, timeoutCandidate, priorSuccess := input.safe, input.timeoutCandidate, input.priorSuccess
 	knownBypass := failure.IsKnownTransientEvidence(evidence)
 	inventoryTime := textValue(factValue(classification, "inventory_collected_at"))
 	key := fmt.Sprintf("workflow-rerun:%s:%s", repo, runID)

@@ -1,3 +1,4 @@
+// Package jsonfile reads and atomically writes JSON documents.
 package jsonfile
 
 import (
@@ -37,7 +38,7 @@ func Write(path string, value any, permission os.FileMode) error {
 		return err
 	}
 	temporaryPath := temporary.Name()
-	defer func() { _ = os.Remove(temporaryPath) }()
+	defer func() { _ = os.Remove(temporaryPath) }() // Best-effort cleanup after rename or an earlier returned error.
 
 	closeWithError := func(cause error) error {
 		if closeErr := temporary.Close(); cause == nil {

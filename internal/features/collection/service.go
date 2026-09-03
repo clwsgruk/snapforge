@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+// Options configure an observation collection run.
 type Options struct {
 	StateDir                string
 	TokenatorRepository     string
@@ -26,19 +28,23 @@ type Options struct {
 	DryRun                  bool
 }
 
+// Gateway provides the GitHub reads required during collection.
 type Gateway interface {
 	Get(context.Context, string, any) error
 	FailedRunLog(context.Context, string, string, string) (stdout, stderr string, exitCode int, err error)
 }
 
+// Service collects observations from GitHub and Tokenator.
 type Service struct {
 	github Gateway
 	now    func() time.Time
 }
 
+// New returns a collection service backed by github.
 func New(github Gateway) *Service { return &Service{github: github, now: time.Now} }
 
-func (service *Service) Collect(ctx context.Context, options Options) (string, error) {
+// Collect gathers and persists one observation document.
+func (s *Service) Collect(ctx context.Context, options Options) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -48,11 +54,11 @@ func (service *Service) Collect(ctx context.Context, options Options) (string, e
 	if err := os.MkdirAll(filepath.Join(options.StateDir, "logs"), 0o750); err != nil {
 		return "", err
 	}
-	capturedAt := service.now().UTC()
+	capturedAt := s.now().UTC()
 	now := capturedAt.Truncate(time.Second)
 	collectedAt := now.Format(time.RFC3339)
 	errorsFound := []any{}
-	tokenatorText, fetchOK := service.loadTokenator(ctx, options, collectedAt, &errorsFound)
+	tokenatorText, fetchOK := s.loadTokenator(ctx, options, collectedAt, &errorsFound)
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -83,9 +89,9 @@ func (service *Service) Collect(ctx context.Context, options Options) (string, e
 	for index, repository := range repositories {
 		group.Go(func() error {
 			localErrors := []any{}
-			facts := service.collectRepository(groupContext, repository, options, collectedAt, &localErrors)
+			facts, err := s.collectRepository(groupContext, repository, options, collectedAt, &localErrors)
 			results[index] = repositoryResult{facts: facts, errors: localErrors}
-			return groupContext.Err()
+			return errors.Join(err, groupContext.Err())
 		})
 	}
 	if err := group.Wait(); err != nil {
@@ -113,7 +119,7 @@ func (service *Service) Collect(ctx context.Context, options Options) (string, e
 			return "", err
 		}
 		run, _ := value.(map[string]any)
-		detail := service.failedDetail(ctx, run, options, collectedAt, &errorsFound)
+		detail := s.failedDetail(ctx, run, options, collectedAt, &errorsFound)
 		run["details"] = detail
 		failedDetails = append(failedDetails, detail)
 	}
@@ -173,7 +179,10 @@ func (service *Service) Collect(ctx context.Context, options Options) (string, e
 		"open_pull_requests": pullRequests, "failed_runs": failedRuns, "in_progress_runs": inProgressRuns,
 		"failed_run_details": failedDetails, "collector_errors": errorsFound, "inventory_path": inventoryPath,
 	}
-	fingerprintData, _ := json.Marshal(observation)
+	fingerprintData, err := json.Marshal(observation)
+	if err != nil {
+		return "", fmt.Errorf("encode observation fingerprint: %w", err)
+	}
 	hash := sha256.Sum256(fingerprintData)
 	observation["material_fingerprint"] = hex.EncodeToString(hash[:])
 	if err := ctx.Err(); err != nil {

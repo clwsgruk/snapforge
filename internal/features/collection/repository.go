@@ -10,12 +10,12 @@ import (
 	workflowpolicy "github.com/clwsgruk/snapcrafters-monitor/internal/workflow"
 )
 
-func (service *Service) loadTokenator(ctx context.Context, options Options, now string, errorsFound *[]any) (string, bool) {
+func (s *Service) loadTokenator(ctx context.Context, options Options, now string, errorsFound *[]any) (string, bool) {
 	var response struct {
 		Content string `json:"content"`
 	}
 	path := fmt.Sprintf("repos/%s/contents/%s", options.TokenatorRepository, strings.TrimPrefix(options.TokenatorPath, "/"))
-	if !service.get(ctx, path, &response, "tokenator", now, errorsFound) {
+	if !s.get(ctx, path, &response, "tokenator", now, errorsFound) {
 		return "", false
 	}
 	payload := strings.TrimSpace(response.Content)
@@ -31,26 +31,30 @@ type repositoryFacts struct {
 	issuesScanned, pullRequestsScanned, runsScanned                     bool
 }
 
-func (service *Service) collectRepository(ctx context.Context, name string, options Options, now string, errorsFound *[]any) *repositoryFacts {
+func (s *Service) collectRepository(ctx context.Context, name string, options Options, now string, errorsFound *[]any) (*repositoryFacts, error) {
 	repo := "snapcrafters/" + name
 	metadata := map[string]any{}
-	metadataOK := service.get(ctx, "repos/"+repo, &metadata, repo+" metadata", now, errorsFound)
+	metadataOK := s.get(ctx, "repos/"+repo, &metadata, repo+" metadata", now, errorsFound)
 	if metadataOK && (truth(metadata["archived"]) || truth(metadata["disabled"])) {
-		return nil
+		return nil, nil
 	}
 	workflowResponse := struct {
 		Workflows []map[string]any `json:"workflows"`
 	}{}
-	service.get(ctx, "repos/"+repo+"/actions/workflows?per_page=100", &workflowResponse, repo+" workflows", now, errorsFound)
+	s.get(ctx, "repos/"+repo+"/actions/workflows?per_page=100", &workflowResponse, repo+" workflows", now, errorsFound)
 	workflows := workflowResponse.Workflows
 	workflowValues := make([]snapshot.Workflow, 0, len(workflows))
 	for _, workflow := range workflows {
 		workflow["repo"] = repo
 		workflow["role"] = workflowpolicy.InferRole(text(workflow["path"]), text(workflow["name"]), "", "")
-		workflowValues = append(workflowValues, decodeWorkflow(workflow))
+		value, err := decodeWorkflow(workflow)
+		if err != nil {
+			return nil, fmt.Errorf("decode workflow for %s: %w", repo, err)
+		}
+		workflowValues = append(workflowValues, value)
 	}
 	issues := []map[string]any{}
-	issuesOK := service.get(ctx, "repos/"+repo+"/issues?state=open&labels=testing&per_page=100", &issues, repo+" issues", now, errorsFound)
+	issuesOK := s.get(ctx, "repos/"+repo+"/issues?state=open&labels=testing&per_page=100", &issues, repo+" issues", now, errorsFound)
 	issues = withoutPullRequests(issues)
 	for _, item := range issues {
 		item["repo"] = repo
@@ -59,7 +63,7 @@ func (service *Service) collectRepository(ctx context.Context, name string, opti
 		item["updatedAt"] = item["updated_at"]
 	}
 	pullRequests := []map[string]any{}
-	pullRequestsOK := service.get(ctx, "repos/"+repo+"/pulls?state=open&per_page=100", &pullRequests, repo+" prs", now, errorsFound)
+	pullRequestsOK := s.get(ctx, "repos/"+repo+"/pulls?state=open&per_page=100", &pullRequests, repo+" prs", now, errorsFound)
 	for _, item := range pullRequests {
 		item["repo"] = repo
 		normalizePullRequest(item)
@@ -67,7 +71,7 @@ func (service *Service) collectRepository(ctx context.Context, name string, opti
 	runResponse := struct {
 		Runs []map[string]any `json:"workflow_runs"`
 	}{}
-	runsOK := service.get(ctx, fmt.Sprintf("repos/%s/actions/runs?per_page=%d", repo, options.RunsPerRepository), &runResponse, repo+" runs", now, errorsFound)
+	runsOK := s.get(ctx, fmt.Sprintf("repos/%s/actions/runs?per_page=%d", repo, options.RunsPerRepository), &runResponse, repo+" runs", now, errorsFound)
 	runs := runResponse.Runs
 	for _, item := range runs {
 		item["repo"] = repo
@@ -80,7 +84,7 @@ func (service *Service) collectRepository(ctx context.Context, name string, opti
 		scopedResponse := struct {
 			Runs []map[string]any `json:"workflow_runs"`
 		}{}
-		service.get(ctx, fmt.Sprintf("repos/%s/actions/workflows/%s/runs?per_page=%d", repo, text(workflow["id"]), options.WorkflowRunsPerWorkflow), &scopedResponse, repo+" workflow runs", now, errorsFound)
+		s.get(ctx, fmt.Sprintf("repos/%s/actions/workflows/%s/runs?per_page=%d", repo, text(workflow["id"]), options.WorkflowRunsPerWorkflow), &scopedResponse, repo+" workflow runs", now, errorsFound)
 		scoped := scopedResponse.Runs
 		for _, item := range scoped {
 			item["repo"] = repo
@@ -93,16 +97,42 @@ func (service *Service) collectRepository(ctx context.Context, name string, opti
 		}
 		runs = mergeRuns(runs, scoped)
 	}
-	typedRuns := decodeRuns(runs)
-	typedPRs := decodePullRequests(pullRequests)
+	typedRuns, err := decodeRuns(runs)
+	if err != nil {
+		return nil, fmt.Errorf("decode runs for %s: %w", repo, err)
+	}
+	typedPRs, err := decodePullRequests(pullRequests)
+	if err != nil {
+		return nil, fmt.Errorf("decode pull requests for %s: %w", repo, err)
+	}
 	typedRuns = RunsForExistingWorkflows(typedRuns, workflowValues)
 	typedRuns = RunsForOpenPullRequests(typedRuns, typedPRs, pullRequestsOK)
-	failed := encodeRuns(LatestFailingRunsByKind(typedRuns))
-	inProgress := encodeRuns(LatestInProgressRunsByKind(typedRuns))
-	return &repositoryFacts{mapsToAny(workflows), workflowsToAny(workflowpolicy.FilenameDrift(workflowValues)), mapsToAny(issues), mapsToAny(pullRequests), failed, inProgress, issuesOK, pullRequestsOK, runsOK}
+	failed, err := encodeRuns(LatestFailingRunsByKind(typedRuns))
+	if err != nil {
+		return nil, fmt.Errorf("encode failed runs for %s: %w", repo, err)
+	}
+	inProgress, err := encodeRuns(LatestInProgressRunsByKind(typedRuns))
+	if err != nil {
+		return nil, fmt.Errorf("encode active runs for %s: %w", repo, err)
+	}
+	drifts, err := workflowsToAny(workflowpolicy.FilenameDrift(workflowValues))
+	if err != nil {
+		return nil, fmt.Errorf("encode workflow drift for %s: %w", repo, err)
+	}
+	return &repositoryFacts{
+		workflows:           mapsToAny(workflows),
+		drifts:              drifts,
+		issues:              mapsToAny(issues),
+		pullRequests:        mapsToAny(pullRequests),
+		failedRuns:          failed,
+		inProgressRuns:      inProgress,
+		issuesScanned:       issuesOK,
+		pullRequestsScanned: pullRequestsOK,
+		runsScanned:         runsOK,
+	}, nil
 }
 
-func (service *Service) failedDetail(ctx context.Context, run map[string]any, options Options, now string, errorsFound *[]any) map[string]any {
+func (s *Service) failedDetail(ctx context.Context, run map[string]any, options Options, now string, errorsFound *[]any) map[string]any {
 	repo, runID := text(run["repo"]), text(run["id"])
 	attempt := text(run["run_attempt"])
 	if attempt == "" {
@@ -111,7 +141,7 @@ func (service *Service) failedDetail(ctx context.Context, run map[string]any, op
 	jobResponse := struct {
 		Jobs []map[string]any `json:"jobs"`
 	}{}
-	service.get(ctx, fmt.Sprintf("repos/%s/actions/runs/%s/attempts/%s/jobs?per_page=100", repo, runID, attempt), &jobResponse, repo+" run "+runID, now, errorsFound)
+	s.get(ctx, fmt.Sprintf("repos/%s/actions/runs/%s/attempts/%s/jobs?per_page=100", repo, runID, attempt), &jobResponse, repo+" run "+runID, now, errorsFound)
 	jobs := jobResponse.Jobs
 	annotations := []any{}
 	for _, job := range jobs {
@@ -121,12 +151,14 @@ func (service *Service) failedDetail(ctx context.Context, run map[string]any, op
 			continue
 		}
 		items := []map[string]any{}
-		service.get(ctx, fmt.Sprintf("repos/%s/check-runs/%s/annotations?per_page=%d", repo, parts[1], options.FailedAnnotationLimit), &items, repo+" run "+runID, now, errorsFound)
+		s.get(ctx, fmt.Sprintf("repos/%s/check-runs/%s/annotations?per_page=%d", repo, parts[1], options.FailedAnnotationLimit), &items, repo+" run "+runID, now, errorsFound)
 		annotations = append(annotations, mapsToAny(items)...)
 	}
-	stdout, stderr, code, _ := service.github.FailedRunLog(ctx, repo, runID, attempt)
+	stdout, stderr, code, logErr := s.github.FailedRunLog(ctx, repo, runID, attempt)
 	logLines := []string{}
-	if code == 0 {
+	if logErr != nil {
+		*errorsFound = append(*errorsFound, collectorError(now, repo+" run "+runID, "failed to execute failed-log request for attempt "+attempt, logErr.Error()))
+	} else if code == 0 {
 		logLines = trimLines(stdout, options.FailedLogLines)
 	} else {
 		*errorsFound = append(*errorsFound, collectorError(now, repo+" run "+runID, "failed to read failed log excerpt for attempt "+attempt, stderr))
@@ -134,8 +166,8 @@ func (service *Service) failedDetail(ctx context.Context, run map[string]any, op
 	return map[string]any{"collected_at": now, "repo": repo, "run_id": run["id"], "run_url": run["html_url"], "attempt": attempt, "attempt_url": fmt.Sprintf("https://github.com/%s/actions/runs/%s/attempts/%s", repo, runID, attempt), "failed_jobs": jobs, "annotations": annotations, "failed_log_excerpt": logLines, "log_excerpt_line_limit": len(logLines)}
 }
 
-func (service *Service) get(ctx context.Context, path string, target any, scope, now string, errorsFound *[]any) bool {
-	if err := service.github.Get(ctx, path, target); err != nil {
+func (s *Service) get(ctx context.Context, path string, target any, scope, now string, errorsFound *[]any) bool {
+	if err := s.github.Get(ctx, path, target); err != nil {
 		*errorsFound = append(*errorsFound, collectorError(now, scope, "GitHub API request failed", err.Error()))
 		return false
 	}
