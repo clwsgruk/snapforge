@@ -55,7 +55,7 @@ test("renders current workflow health from the API", async () => {
   await waitFor(() => expect(screen.getByText("example")).toBeInTheDocument());
   expect(screen.getByRole("heading", { name: "Repository health" })).toBeInTheDocument();
   expect(screen.getByText("Release to candidate")).toBeInTheDocument();
-  expect(screen.getByText("Failures (1)")).toBeInTheDocument();
+  expect(screen.getByText("Failed 1")).toBeInTheDocument();
   expect(screen.getByText(/Last refresh/)).toBeInTheDocument();
   expect(screen.getByText(/Next refresh in/)).toBeInTheDocument();
 });
@@ -166,7 +166,7 @@ test("filters runs and exposes the review queue without a page load", async () =
   });
   expect(screen.getByText("No current failures")).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("link", { name: "Review (1)" }));
+  fireEvent.click(screen.getByRole("link", { name: "Needs review 1" }));
   expect(screen.getByText("The recipe needs operator review.")).toBeInTheDocument();
   expect(screen.getByText("snap-recipe-breakage")).toBeInTheDocument();
 });

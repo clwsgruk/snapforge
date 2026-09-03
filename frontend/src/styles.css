@@ -347,7 +347,6 @@ body {
 
 .workspace-panel__header {
   align-items: center;
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   box-sizing: border-box;
   display: flex;
   gap: var(--dimension-400);
@@ -420,11 +419,10 @@ input[type="search"]:focus-visible,
 }
 
 .monitor-table th {
+  background: var(--color-palette-gray-40);
   color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
+  font-size: var(--dimension-size-fontSize-300);
   font-weight: var(--typography-weight-medium, 550);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .monitor-table tbody tr:hover {
@@ -442,8 +440,16 @@ input[type="search"]:focus-visible,
   min-block-size: var(--dimension-300);
 }
 
-.monitor-table .align-right {
-  text-align: end;
+.run-meta {
+  align-items: baseline;
+  display: flex;
+  gap: var(--dimension-100);
+  white-space: nowrap;
+}
+
+.run-attempt {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
 }
 
 .tabular {
@@ -501,6 +507,38 @@ input[type="search"]:focus-visible,
 
 .review-grid-shell {
   padding-block: var(--dimension-200) var(--dimension-100);
+}
+
+.review-metadata {
+  align-items: baseline;
+  display: flex;
+  font-size: var(--dimension-size-fontSize-300);
+  gap: var(--dimension-100);
+  margin: 0;
+}
+
+.review-metadata strong {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--dimension-050);
+  white-space: nowrap;
+}
+
+.review-metadata strong::before {
+  background: var(--color-foreground-primary-warning);
+  border-radius: var(--dimension-radius-full);
+  block-size: var(--dimension-100);
+  content: "";
+  flex: 0 0 auto;
+  inline-size: var(--dimension-100);
+}
+
+.review-metadata--error strong::before {
+  background: var(--color-foreground-primary-error);
+}
+
+.review-metadata span {
+  color: var(--color-text-muted);
 }
 
 .empty-state,
@@ -719,11 +757,22 @@ input[type="search"]:focus-visible,
   }
 
   .monitor-table td,
-  .monitor-table .align-right {
+  .monitor-table .run-meta {
     border-block-end: 0;
     min-inline-size: 0;
     padding: 0;
     text-align: start;
+  }
+
+  .run-meta {
+    align-items: start;
+    display: grid;
+    gap: 0;
+    white-space: normal;
+  }
+
+  .run-attempt {
+    display: block;
   }
 
   .monitor-table td::before {

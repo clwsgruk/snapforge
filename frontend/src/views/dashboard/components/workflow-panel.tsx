@@ -33,9 +33,8 @@ const RunTable = ({ runs, empty }: { runs: WorkflowRun[]; empty: string }): Reac
           <tr>
             <th>Repository</th>
             <th>Workflow</th>
-            <th>Status</th>
-            <th>Updated</th>
-            <th className="align-right">Attempt</th>
+            <th>Result</th>
+            <th>Last run</th>
           </tr>
         </thead>
         <tbody>
@@ -47,16 +46,16 @@ const RunTable = ({ runs, empty }: { runs: WorkflowRun[]; empty: string }): Reac
               <td data-heading="Workflow">
                 <ExternalLink url={run.html_url} label={roleLabel(run.role)} />
               </td>
-              <td data-heading="Status">
+              <td data-heading="Result">
                 <Chip
                   className="status-chip"
                   criticality={run.conclusion === "failure" ? "error" : "information"}
                   value={run.conclusion ?? run.status ?? "unknown"}
                 />
               </td>
-              <td data-heading="Updated">{relativeTime(run.updated_at ?? run.created_at)}</td>
-              <td data-heading="Attempt" className="align-right tabular">
-                {run.run_attempt ?? "—"}
+              <td data-heading="Last run" className="run-meta">
+                <span>{relativeTime(run.updated_at ?? run.created_at)}</span>
+                <span className="run-attempt">Attempt {run.run_attempt ?? "—"}</span>
               </td>
             </tr>
           ))}
@@ -77,7 +76,10 @@ const ReviewQueue = ({ dashboard, reviewCount }: { dashboard: Dashboard; reviewC
               <h3>{item.repo.replace("snapcrafters/", "")}</h3>
             </Card.Header>
             <Card.Content>
-              <Chip criticality="warning" value={item.class} />
+              <p className="review-metadata review-metadata--warning">
+                <strong>Needs review</strong>
+                <span>{item.class}</span>
+              </p>
               <p>{item.root_cause_summary}</p>
               <p className="muted">Recommended: {item.recommended_action}</p>
             </Card.Content>
@@ -89,7 +91,10 @@ const ReviewQueue = ({ dashboard, reviewCount }: { dashboard: Dashboard; reviewC
             <h3>Configuration error</h3>
           </Card.Header>
           <Card.Content>
-            <Chip criticality="error" value={item.scope ?? "config"} />
+            <p className="review-metadata review-metadata--error">
+              <strong>Configuration error</strong>
+              <span>{item.scope ?? "config"}</span>
+            </p>
             <p>
               <ExternalLink url={item.url} label={item.message} />
             </p>
@@ -148,9 +153,9 @@ export const WorkflowPanel = ({
         navigationRoot={{
           key: "workflow-views",
           items: [
-            { url: "#failures", label: `Failures (${dashboard.failed_runs.length})` },
-            { url: "#active", label: `Running (${dashboard.in_progress_runs.length})` },
-            { url: "#review", label: `Review (${reviewCount})` },
+            { url: "#failures", label: `Failed ${dashboard.failed_runs.length}` },
+            { url: "#active", label: `Running ${dashboard.in_progress_runs.length}` },
+            { url: "#review", label: `Needs review ${reviewCount}` },
           ],
         }}
         onClick={selectView}
