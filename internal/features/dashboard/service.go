@@ -3,8 +3,10 @@ package dashboard
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 // ErrNoSnapshot reports that no monitor snapshot is available yet.
@@ -23,7 +25,9 @@ type Service struct {
 // View is the dashboard API read model.
 type View struct {
 	snapshot.Snapshot
-	Summary Summary `json:"summary"`
+	Summary       Summary                    `json:"summary"`
+	AuditLog      []state.AuditEntry         `json:"audit_log"`
+	Configuration map[string]json.RawMessage `json:"configuration"`
 }
 
 // Summary contains dashboard status counts and overall health.
@@ -58,8 +62,28 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			needsReview++
 		}
 	}
+	auditLog := []state.AuditEntry{}
+	if repository, ok := s.repository.(interface {
+		AuditLog(context.Context, int) ([]state.AuditEntry, error)
+	}); ok {
+		auditLog, err = repository.AuditLog(ctx, 100)
+		if err != nil {
+			return View{}, err
+		}
+	}
+	configuration := map[string]json.RawMessage{}
+	if repository, ok := s.repository.(interface {
+		Configuration(context.Context) (map[string]json.RawMessage, error)
+	}); ok {
+		configuration, err = repository.Configuration(ctx)
+		if err != nil {
+			return View{}, err
+		}
+	}
 	return View{
-		Snapshot: snapshot,
+		Snapshot:      snapshot,
+		AuditLog:      auditLog,
+		Configuration: configuration,
 		Summary: Summary{
 			RepositoryCount:  len(snapshot.Repositories),
 			FailedCount:      len(snapshot.FailedRuns),

@@ -55,8 +55,8 @@ Current shared packages have multiple consumers or are process-level adapters:
 - `failure`: shared failure-evidence vocabulary used by classification and decision;
 - `workflow`: workflow-role and canonical-filename policy shared by collection, classification, and repair;
 - `github`: the GitHub client used by collection and action;
-- `state`: atomic snapshot persistence;
-- `codex`, `command`, `diagnostic`, `jsonfile`, and `telemetry`: named process infrastructure;
+- `state`: transactional SQLite persistence for snapshots, documents, configuration, caches, and audit history;
+- `codex`, `command`, `diagnostic`, and `telemetry`: named process infrastructure;
 - `httpserver`: route registration, HTTP middleware, and embedded frontend delivery.
 
 Do not introduce `domain`, `application`, `infrastructure`, `platform`, `api`, `types`, `common`, `util`, or `helpers` buckets. Those names hide ownership and recreate a horizontal architecture.

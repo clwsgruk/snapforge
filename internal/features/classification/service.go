@@ -5,9 +5,10 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 //go:embed prompt-classify.md classifier-output.schema.json
@@ -47,30 +48,28 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	if options.Timeout == 0 {
 		options.Timeout = 10 * time.Minute
 	}
+	store, err := state.New(options.StateDir)
+	if err != nil {
+		return Result{}, fmt.Errorf("open state store: %w", err)
+	}
+	defer func() { _ = store.Close() }() // All writes complete before Run returns.
 	outDir := filepath.Join(options.StateDir, "classifications")
-	logDir := filepath.Join(options.StateDir, "logs")
-	if err := os.MkdirAll(outDir, 0o750); err != nil {
-		return Result{}, err
-	}
-	if err := os.MkdirAll(logDir, 0o750); err != nil {
-		return Result{}, err
-	}
-	observation, err := readObject(options.ObservationPath)
+	observation := map[string]any{}
+	err = store.ReadDocument(ctx, options.ObservationPath, &observation)
 	if err != nil {
 		record := unavailable(map[string]any{"repo": "unknown", "workflow_role": "unknown"}, "observation is not valid JSON: "+err.Error())
 		path, pathErr := classificationPath(record, outDir)
 		if pathErr != nil {
 			return Result{}, pathErr
 		}
-		return Result{Written: []string{path}}, writeJSON(path, record)
+		reference, saveErr := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+		return Result{Written: []string{reference}}, saveErr
 	}
 	findings, err := MakeFindings(observation)
 	if err != nil {
 		return Result{}, err
 	}
 	result := Result{Written: []string{}, Reused: []string{}}
-	cachePath := filepath.Join(options.StateDir, "classification-cache.json")
-	cache := readCache(cachePath)
 	prompt, err := assets.ReadFile("prompt-classify.md")
 	if err != nil {
 		return result, fmt.Errorf("read embedded classification prompt: %w", err)
@@ -89,10 +88,11 @@ func Run(ctx context.Context, options Options) (Result, error) {
 			if err != nil {
 				return result, err
 			}
-			if err := writeJSON(path, record); err != nil {
+			reference, err := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+			if err != nil {
 				return result, err
 			}
-			result.Written = append(result.Written, path)
+			result.Written = append(result.Written, reference)
 			continue
 		}
 		fingerprint, err := fingerprint(finding, string(prompt), options.Agent+":"+options.Model)
@@ -100,9 +100,11 @@ func Run(ctx context.Context, options Options) (Result, error) {
 			return result, err
 		}
 		if options.ReuseCache {
-			if path := cachedPath(cache, fingerprint); path != "" {
-				result.Reused = append(result.Reused, path)
+			if reference, cacheErr := store.CachedDocument(ctx, "classification", fingerprint); cacheErr == nil {
+				result.Reused = append(result.Reused, reference)
 				continue
+			} else if !errors.Is(cacheErr, state.ErrNoDocument) {
+				return result, cacheErr
 			}
 		}
 		if options.Agent != "codex" {
@@ -111,13 +113,14 @@ func Run(ctx context.Context, options Options) (Result, error) {
 			if err != nil {
 				return result, err
 			}
-			if err := writeJSON(path, record); err != nil {
+			reference, err := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+			if err != nil {
 				return result, err
 			}
-			result.Written = append(result.Written, path)
+			result.Written = append(result.Written, reference)
 			continue
 		}
-		record, agentErr := runCodex(ctx, finding, string(prompt), schema, options, logDir)
+		record, agentErr := runCodex(ctx, finding, string(prompt), schema, options, store)
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
@@ -132,17 +135,15 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		if err != nil {
 			return result, err
 		}
-		if err := writeJSON(path, record); err != nil {
+		reference, err := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+		if err != nil {
 			return result, err
 		}
-		result.Written = append(result.Written, path)
+		result.Written = append(result.Written, reference)
 		if agentErr == nil && options.ReuseCache {
-			cache[fingerprint] = path
-		}
-	}
-	if options.ReuseCache {
-		if err := writeCache(cachePath, cache); err != nil {
-			return result, err
+			if err := store.CacheDocument(ctx, "classification", fingerprint, reference); err != nil {
+				return result, err
+			}
 		}
 	}
 	return result, nil

@@ -122,7 +122,7 @@ func TestMalformedStateBlocksWrite(t *testing.T) {
 		t.Fatalf("write malformed state: %v", err)
 	}
 	runner := &fakeRunner{}
-	if _, err := Execute(t.Context(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "load retry state") {
+	if _, err := Execute(t.Context(), validPlan(), stateDir, WriteActions, runner); err == nil || !strings.Contains(err.Error(), "invalid JSON") {
 		t.Fatalf("expected corrupt state error, got %v", err)
 	}
 	if len(runner.calls) != 0 {

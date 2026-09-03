@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 type fakeGateway struct{ include bool }
@@ -58,11 +60,11 @@ func TestCollectTracksInventoryEpisodes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first Collect() failed: %v", err)
 	}
-	observation := readTestObject(t, path)
+	observation := readTestObject(t, stateDir, path)
 	if len(observation["testing_issues"].([]any)) != 1 || len(observation["open_pull_requests"].([]any)) != 1 {
 		t.Fatalf("observation=%#v", observation)
 	}
-	inventory := readTestObject(t, filepath.Join(stateDir, "inventory.json"))
+	inventory := readLatestTestObject(t, stateDir, "inventory")
 	issueKey := "testing-issue:snapcrafters/example:7"
 	if inventory["testing_issues"].(map[string]any)[issueKey].(map[string]any)["status"] != "open" {
 		t.Fatalf("inventory=%#v", inventory)
@@ -72,9 +74,17 @@ func TestCollectTracksInventoryEpisodes(t *testing.T) {
 	if _, err := second.Collect(t.Context(), options); err != nil {
 		t.Fatalf("second Collect() failed: %v", err)
 	}
-	inventory = readTestObject(t, filepath.Join(stateDir, "inventory.json"))
+	inventory = readLatestTestObject(t, stateDir, "inventory")
 	if got := inventory["testing_issues"].(map[string]any)[issueKey].(map[string]any)["status"]; got != "resolved_by_absence" {
 		t.Fatalf("status=%v", got)
+	}
+	if err := filepath.WalkDir(stateDir, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr == nil && !entry.IsDir() && strings.HasSuffix(path, ".json") {
+			t.Errorf("collector wrote JSON state file %s", path)
+		}
+		return walkErr
+	}); err != nil {
+		t.Fatalf("inspect state directory: %v", err)
 	}
 }
 
@@ -85,7 +95,7 @@ func TestMalformedInventoryStopsCollection(t *testing.T) {
 	}
 	service := New(fakeGateway{})
 	options := Options{StateDir: stateDir, TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", DryRun: true}
-	if _, err := service.Collect(t.Context(), options); err == nil || !strings.Contains(err.Error(), "load inventory") {
+	if _, err := service.Collect(t.Context(), options); err == nil || !strings.Contains(err.Error(), "invalid JSON") {
 		t.Fatalf("expected malformed inventory error, got %v", err)
 	}
 }
@@ -136,15 +146,30 @@ func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 	}
 }
 
-func readTestObject(t *testing.T, path string) map[string]any {
+func readTestObject(t *testing.T, stateDir, path string) map[string]any {
 	t.Helper()
-	data, err := os.ReadFile(path)
+	store, err := state.New(stateDir)
 	if err != nil {
-		t.Fatalf("read fixture %s: %v", path, err)
+		t.Fatalf("open test store: %v", err)
 	}
+	defer func() { _ = store.Close() }()
 	var value map[string]any
-	if err := json.Unmarshal(data, &value); err != nil {
+	if err := store.ReadDocument(t.Context(), path, &value); err != nil {
 		t.Fatalf("decode fixture %s: %v", path, err)
+	}
+	return value
+}
+
+func readLatestTestObject(t *testing.T, stateDir, kind string) map[string]any {
+	t.Helper()
+	store, err := state.New(stateDir)
+	if err != nil {
+		t.Fatalf("open test store: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	value := map[string]any{}
+	if _, err := store.LatestDocument(t.Context(), kind, &value); err != nil {
+		t.Fatalf("read latest %s: %v", kind, err)
 	}
 	return value
 }

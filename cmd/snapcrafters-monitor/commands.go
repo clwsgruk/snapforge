@@ -30,6 +30,14 @@ func newRootCommand() *cobra.Command {
 			if command.Flags().Changed("state-dir") && t.stateDirOverride == "" {
 				return usageError("state-dir must not be empty")
 			}
+			root := loaded.StateDir
+			if t.stateDirOverride != "" {
+				root = filepath.Clean(t.stateDirOverride)
+			}
+			loaded, err = t.loader.loadDatabase(loaded, root, command.Name() != "healthcheck")
+			if err != nil {
+				return usageError(err.Error())
+			}
 			t.settings = loaded
 			return nil
 		},

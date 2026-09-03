@@ -122,7 +122,7 @@ func TestAssembleSnapshotRejectsMalformedTypedObservation(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"collected_at":"2026-09-02T00:00:00Z","repository_source":"source","repositories":"not-a-list"}`), 0o600); err != nil {
 		t.Fatalf("write malformed observation: %v", err)
 	}
-	if _, err := assembleSnapshot(path, nil, nil); err == nil {
+	if _, err := assembleSnapshot(t.Context(), filepath.Dir(path), path, nil, nil); err == nil {
 		t.Fatal("expected typed observation decode failure")
 	}
 }

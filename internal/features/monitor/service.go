@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"sort"
 	"sync"
@@ -18,6 +17,7 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/collection"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/decision"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 )
 
@@ -185,7 +185,7 @@ func (s *Service) RunOnce(ctx context.Context) error {
 		}
 		observationPath = refreshed
 	}
-	snapshot, err := assembleSnapshot(observationPath, classificationPaths, actionRecords)
+	snapshot, err := assembleSnapshot(ctx, s.config.StateDir, observationPath, classificationPaths, actionRecords)
 	if err != nil {
 		cycleError = err
 		return cycleError
@@ -231,13 +231,14 @@ func (s *Service) collectorOptions(dryRun bool) collection.Options {
 	}
 }
 
-func assembleSnapshot(observationPath string, classificationPaths []string, actionRecords []map[string]any) (snapshot.Snapshot, error) {
-	data, err := os.ReadFile(observationPath)
+func assembleSnapshot(ctx context.Context, stateDir, observationPath string, classificationPaths []string, actionRecords []map[string]any) (snapshot.Snapshot, error) {
+	store, err := state.New(stateDir)
 	if err != nil {
-		return snapshot.Snapshot{}, err
+		return snapshot.Snapshot{}, fmt.Errorf("open state store: %w", err)
 	}
+	defer func() { _ = store.Close() }() // All required documents are decoded before return.
 	var observation snapshot.Observation
-	if err := json.Unmarshal(data, &observation); err != nil {
+	if err := store.ReadDocument(ctx, observationPath, &observation); err != nil {
 		return snapshot.Snapshot{}, fmt.Errorf("decode observation: %w", err)
 	}
 	if observation.CollectedAt == "" || observation.RepositorySource == "" {
@@ -259,13 +260,9 @@ func assembleSnapshot(observationPath string, classificationPaths []string, acti
 		}
 	}
 	for _, path := range classificationPaths {
-		contents, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return snapshot.Snapshot{}, fmt.Errorf("read classification %s: %w", filepath.Base(path), readErr)
-		}
 		var item snapshot.Classification
-		if err := json.Unmarshal(contents, &item); err != nil {
-			return snapshot.Snapshot{}, fmt.Errorf("decode classification %s: %w", filepath.Base(path), err)
+		if err := store.ReadDocument(ctx, path, &item); err != nil {
+			return snapshot.Snapshot{}, fmt.Errorf("decode classification %s: %w", path, err)
 		}
 		result.Classifications = append(result.Classifications, item)
 	}

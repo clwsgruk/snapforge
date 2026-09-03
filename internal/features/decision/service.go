@@ -1,16 +1,16 @@
 package decision
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/jsonfile"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 // Result contains a planned action, its path, and cache status.
@@ -22,38 +22,43 @@ type Result struct {
 
 // DecideFile reads a classification and persists its guarded action plan.
 func DecideFile(classificationPath, stateDir string, reuseCache bool) (Result, error) {
-	if err := os.MkdirAll(filepath.Join(stateDir, "actions"), 0o750); err != nil {
-		return Result{}, err
-	}
-	state, err := readOptionalObject(filepath.Join(stateDir, "state.json"))
+	store, err := state.New(stateDir)
 	if err != nil {
+		return Result{}, fmt.Errorf("open state store: %w", err)
+	}
+	defer func() { _ = store.Close() }() // All writes complete before DecideFile returns.
+	runtimeState := map[string]any{}
+	_, err = store.LatestDocument(context.Background(), "runtime_state", &runtimeState)
+	if err != nil && !errors.Is(err, state.ErrNoDocument) {
 		return Result{}, fmt.Errorf("load decision state: %w", err)
 	}
-	now := domainTime(state["now"])
-	data, err := os.ReadFile(classificationPath)
+	now := domainTime(runtimeState["now"])
+	configuration, err := store.Configuration(context.Background())
+	if err != nil {
+		return Result{}, fmt.Errorf("load automation configuration: %w", err)
+	}
 	var classification any
 	var plan map[string]any
-	if err != nil || json.Unmarshal(data, &classification) != nil {
-		kind := "JSONDecodeError"
-		if err != nil {
-			kind = errorKind(err)
-		}
+	err = store.ReadDocument(context.Background(), classificationPath, &classification)
+	if err != nil {
+		kind := errorKind(err)
 		plan = map[string]any{"repo": "unknown", "action": "dashboard-only", "dashboard_state": "invalid-classification-json", "dedupe_key": "classification-invalid:malformed-json", "reason": "classification JSON is malformed or unreadable: " + kind, "classification": map[string]any{"class": "invalid", "confidence": "low", "safe_to_automate": false, "recommended_action": "dashboard-only", "evidence": []string{}}}
 	} else if invalid := InvalidClassificationPlan(classification); invalid != nil {
 		plan = invalid
 	} else {
 		mapping := classification.(map[string]any)
-		fingerprint, err := planFingerprint(mapping, state)
+		fingerprint, err := planFingerprint(mapping, runtimeState, configuration)
 		if err != nil {
 			return Result{}, err
 		}
 		if reuseCache {
-			cachedPath, cacheErr := cachedPlanPath(stateDir, fingerprint)
-			if cacheErr != nil {
+			cachedPath, cacheErr := store.CachedDocument(context.Background(), "action_plan", fingerprint)
+			if cacheErr != nil && !errors.Is(cacheErr, state.ErrNoDocument) {
 				return Result{}, cacheErr
 			}
 			if cachedPath != "" {
-				cached, readErr := readOptionalObject(cachedPath)
+				cached := map[string]any{}
+				readErr := store.ReadDocument(context.Background(), cachedPath, &cached)
 				if readErr != nil {
 					return Result{}, readErr
 				}
@@ -62,29 +67,44 @@ func DecideFile(classificationPath, stateDir string, reuseCache bool) (Result, e
 				}
 			}
 		}
-		blocked, historyErr := blockedDedupeKeys(stateDir, state)
+		blocked, historyErr := blockedDedupeKeys(store, runtimeState)
 		if historyErr != nil {
 			return Result{}, fmt.Errorf("load action history: %w", historyErr)
 		}
-		plan = BuildActionPlan(mapping, state, now, func(key string) bool { return blocked[key] })
+		plan = BuildActionPlan(mapping, runtimeState, now, func(key string) bool { return blocked[key] })
+		applyAutomationConfiguration(plan, configuration)
 		ApplyPlanDefaults(plan, classification, classificationPath, now)
-		path, writeErr := writePlan(stateDir, plan)
+		path, writeErr := writePlan(store, plan)
 		if writeErr == nil && reuseCache && reusableAction(plan["action"]) {
-			writeErr = writePlanCache(stateDir, fingerprint, path)
+			writeErr = store.CacheDocument(context.Background(), "action_plan", fingerprint, path)
 		}
 		return Result{Plan: plan, Path: path}, writeErr
 	}
+	applyAutomationConfiguration(plan, configuration)
 	ApplyPlanDefaults(plan, classification, classificationPath, now)
-	path, err := writePlan(stateDir, plan)
+	path, err := writePlan(store, plan)
 	return Result{Plan: plan, Path: path}, err
 }
 
-func planFingerprint(classification, state map[string]any) (string, error) {
-	payload, err := json.Marshal([]any{classification, state})
+func planFingerprint(classification, runtimeState map[string]any, configuration map[string]json.RawMessage) (string, error) {
+	payload, err := json.Marshal([]any{classification, runtimeState, configuration})
 	if err != nil {
 		return "", fmt.Errorf("encode action-plan fingerprint: %w", err)
 	}
 	return fmt.Sprintf("%x", sha256.Sum256(payload)), nil
+}
+
+func applyAutomationConfiguration(plan map[string]any, configuration map[string]json.RawMessage) {
+	for storedKey, planKey := range map[string]string{"agent": "agent", "model": "agent_model"} {
+		var value string
+		if json.Unmarshal(configuration[storedKey], &value) == nil && value != "" {
+			plan[planKey] = value
+		}
+	}
+	var guardrails bool
+	if json.Unmarshal(configuration["guardrails-enabled"], &guardrails) == nil {
+		plan["guardrails_enabled"] = guardrails
+	}
 }
 
 func reusableAction(value any) bool {
@@ -92,88 +112,31 @@ func reusableAction(value any) bool {
 	return action == "dashboard-only" || action == "notify" || action == "remediation-pr-needed"
 }
 
-func cachedPlanPath(stateDir, fingerprint string) (string, error) {
-	cache, err := readOptionalObject(filepath.Join(stateDir, "cache.json"))
-	if err != nil {
-		return "", err
-	}
-	plans, _ := cache["action_plans"].(map[string]any)
-	path, _ := plans[fingerprint].(string)
-	if path == "" {
-		return "", nil
-	}
-	if _, err := os.Stat(path); err != nil {
-		return "", nil
-	}
-	return path, nil
-}
-
-func writePlanCache(stateDir, fingerprint, planPath string) error {
-	path := filepath.Join(stateDir, "cache.json")
-	cache, err := readOptionalObject(path)
-	if err != nil {
-		return err
-	}
-	plans, ok := cache["action_plans"].(map[string]any)
-	if !ok {
-		plans = map[string]any{}
-		cache["action_plans"] = plans
-	}
-	plans[fingerprint] = planPath
-	return jsonfile.Write(path, cache, 0o640)
-}
-
-func writePlan(stateDir string, plan map[string]any) (string, error) {
+func writePlan(store *state.Store, plan map[string]any) (string, error) {
 	repo := strings.TrimPrefix(fmt.Sprint(plan["repo"]), "snapcrafters/")
 	action := fmt.Sprint(plan["action"])
 	identity := fmt.Sprint(plan["dedupe_key"])
 	hash := sha256.Sum256([]byte(identity))
-	path := filepath.Join(stateDir, "actions", fmt.Sprintf("action-plan-%s-%s-%x.json", fileName(repo), fileName(action), hash[:8]))
-	if err := jsonfile.Write(path, plan, 0o640); err != nil {
-		return "", err
-	}
-	return path, nil
+	key := fmt.Sprintf("action-plan-%s-%s-%x", fileName(repo), fileName(action), hash[:8])
+	return store.SaveDocument(context.Background(), "action_plan", key, plan)
 }
 
-func readOptionalObject(path string) (map[string]any, error) {
-	var value map[string]any
-	if err := jsonfile.Read(path, &value); errors.Is(err, os.ErrNotExist) {
-		return map[string]any{}, nil
-	} else if err != nil {
-		return nil, err
-	}
-	if value == nil {
-		return nil, fmt.Errorf("decode %s: expected JSON object", filepath.Base(path))
-	}
-	return value, nil
-}
-
-func blockedDedupeKeys(stateDir string, state map[string]any) (map[string]bool, error) {
+func blockedDedupeKeys(store *state.Store, runtimeState map[string]any) (map[string]bool, error) {
 	blocked := map[string]bool{}
-	if actions, ok := state["actions"].([]any); ok {
+	if actions, ok := runtimeState["actions"].([]any); ok {
 		for _, value := range actions {
 			if action, ok := value.(map[string]any); ok && blocksDuplicate(action["status"]) {
 				blocked[fmt.Sprint(action["dedupe_key"])] = true
 			}
 		}
 	}
-	entries, err := os.ReadDir(filepath.Join(stateDir, "actions"))
-	if errors.Is(err, os.ErrNotExist) {
-		return blocked, nil
-	}
+	entries, err := store.AuditLog(context.Background(), 100000)
 	if err != nil {
 		return nil, err
 	}
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-		record, readErr := readOptionalObject(filepath.Join(stateDir, "actions", entry.Name()))
-		if readErr != nil {
-			return nil, readErr
-		}
-		if blocksDuplicate(record["status"]) {
-			blocked[fmt.Sprint(record["dedupe_key"])] = true
+		if blocksDuplicate(entry.Status) {
+			blocked[entry.DedupeKey] = true
 		}
 	}
 	return blocked, nil

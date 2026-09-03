@@ -505,6 +505,10 @@ input[type="search"]:focus-visible,
   grid-template-columns: minmax(8rem, 0.3fr) 1fr;
 }
 
+.action-list__reason {
+  grid-column: 2;
+}
+
 .review-grid-shell {
   padding-block: var(--dimension-200) var(--dimension-100);
 }
@@ -687,6 +691,10 @@ input[type="search"]:focus-visible,
 
   .action-list li {
     grid-template-columns: 1fr;
+  }
+
+  .action-list__reason {
+    grid-column: 1;
   }
 
   .status-bar__source {

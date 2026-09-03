@@ -2,50 +2,27 @@
 package action
 
 import (
+	"context"
 	"errors"
-	"os"
 	"path/filepath"
-	"sort"
 	"strings"
-	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/failure"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 func latestObservation(stateDir string) (map[string]any, error) {
-	directory := filepath.Join(stateDir, "observations")
-	entries, err := os.ReadDir(directory)
-	if errors.Is(err, os.ErrNotExist) {
-		return map[string]any{}, nil
-	}
+	store, err := state.New(stateDir)
 	if err != nil {
 		return nil, err
 	}
-	type candidate struct {
-		path string
-		mod  time.Time
-		name string
-	}
-	var candidates []candidate
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "observation-") || !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-		info, err := entry.Info()
-		if err == nil {
-			candidates = append(candidates, candidate{filepath.Join(directory, entry.Name()), info.ModTime(), entry.Name()})
-		}
-	}
-	sort.Slice(candidates, func(i, j int) bool {
-		if candidates[i].mod.Equal(candidates[j].mod) {
-			return candidates[i].name < candidates[j].name
-		}
-		return candidates[i].mod.Before(candidates[j].mod)
-	})
-	if len(candidates) == 0 {
+	defer func() { _ = store.Close() }() // The observation is decoded before return.
+	value := map[string]any{}
+	_, err = store.LatestDocument(context.Background(), "observation", &value)
+	if errors.Is(err, state.ErrNoDocument) {
 		return map[string]any{}, nil
 	}
-	return readOptionalObject(candidates[len(candidates)-1].path)
+	return value, err
 }
 
 func monitorsRepo(observation map[string]any, repo string) bool {
@@ -116,37 +93,10 @@ func rerunBypassesBudget(plan map[string]any) bool {
 }
 
 func priorSuccess(stateDir, key string) (bool, error) {
-	state, err := readOptionalObject(filepath.Join(stateDir, "state.json"))
+	store, err := state.New(stateDir)
 	if err != nil {
 		return false, err
 	}
-	for _, value := range anyList(state["actions"]) {
-		item, ok := value.(map[string]any)
-		if ok && text(item["dedupe_key"]) == key && blocksDuplicate(item["status"]) {
-			return true, nil
-		}
-	}
-	entries, err := os.ReadDir(filepath.Join(stateDir, "actions"))
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".json") {
-			record, readErr := readOptionalObject(filepath.Join(stateDir, "actions", entry.Name()))
-			if readErr != nil {
-				return false, readErr
-			}
-			if text(record["dedupe_key"]) == key && blocksDuplicate(record["status"]) {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
-}
-
-func blocksDuplicate(status any) bool {
-	return text(status) == "succeeded" || text(status) == "indeterminate"
+	defer func() { _ = store.Close() }() // The query is complete before return.
+	return store.HasPriorSuccess(context.Background(), key)
 }

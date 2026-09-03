@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"regexp"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 const repositorySource = "snapcrafters/tokenator:tokenator.yaml"
@@ -80,11 +81,20 @@ func Execute(ctx context.Context, plan map[string]any, stateDir string, mode Mod
 	}
 	if text(plan["action"]) == "rerun" && !rerunBypassesBudget(plan) {
 		canonical := fmt.Sprintf("workflow-rerun:%s:%s", repo, text(plan["run_id"]))
-		state, stateErr := readOptionalObject(filepath.Join(stateDir, "state.json"))
+		store, stateErr := state.New(stateDir)
 		if stateErr != nil {
-			return Result{}, errors.Join(fmt.Errorf("load retry state: %w", stateErr), writeRejected(stateDir, plan, mode, stateErr))
+			return Result{}, errors.Join(fmt.Errorf("open retry state: %w", stateErr), writeRejected(stateDir, plan, mode, stateErr))
 		}
-		if !retryBudgetAllows(state, canonical) {
+		runtimeState := map[string]any{}
+		_, stateErr = store.LatestDocument(ctx, "runtime_state", &runtimeState)
+		closeErr := store.Close()
+		if stateErr != nil && !errors.Is(stateErr, state.ErrNoDocument) {
+			return Result{}, errors.Join(fmt.Errorf("load retry state: %w", stateErr), closeErr, writeRejected(stateDir, plan, mode, stateErr))
+		}
+		if closeErr != nil {
+			return Result{}, fmt.Errorf("close retry state: %w", closeErr)
+		}
+		if !retryBudgetAllows(runtimeState, canonical) {
 			err = errors.New("workflow rerun retry budget is exhausted")
 			return Result{}, errors.Join(err, writeRejected(stateDir, plan, mode, err))
 		}
@@ -107,6 +117,7 @@ func Execute(ctx context.Context, plan map[string]any, stateDir string, mode Mod
 	runErr := github.Do(ctx, request.method, request.endpoint, request.body)
 	if err := ctx.Err(); err != nil {
 		record := baseRecord(plan, mode, "indeterminate", "GitHub workflow action was interrupted; remote outcome requires verification", request.endpoint)
+		record["error_code"] = "action_interrupted"
 		if writeErr := writeRecord(stateDir, record); writeErr != nil {
 			return Result{}, fmt.Errorf("record interrupted action: %v: %w", writeErr, err)
 		}
@@ -114,6 +125,7 @@ func Execute(ctx context.Context, plan map[string]any, stateDir string, mode Mod
 	}
 	if runErr != nil {
 		record := baseRecord(plan, mode, "failed", "GitHub API request failed: "+sanitize(runErr.Error()), request.endpoint)
+		record["error_code"] = "github_api_error"
 		if err := writeRecord(stateDir, record); err != nil {
 			return Result{}, err
 		}

@@ -18,6 +18,7 @@ const internalImport = "github.com/clwsgruk/snapcrafters-monitor/internal/"
 
 var allowedFeatureDependencies = map[string]map[string]bool{
 	"monitor":        {"action": true, "classification": true, "collection": true, "decision": true},
+	"remediation":    {"action": true},
 	"workflowrepair": {"action": true},
 }
 

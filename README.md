@@ -3,8 +3,9 @@
 A standalone Go service that monitors the repositories declared by
 `snapcrafters/tokenator:tokenator.yaml`. It collects GitHub workflow, issue, and
 pull-request state, classifies failures, applies deterministic safety policy,
-and serves an embedded React dashboard. Runtime observations and action records
-live outside git; the old generated Quartz dashboard is no longer used.
+and serves an embedded React dashboard. Runtime observations, configuration,
+caches, snapshots, and action history live in an embedded SQLite database
+outside git; the old generated Quartz dashboard is no longer used.
 
 ## Architecture
 
@@ -23,7 +24,7 @@ frontend/src/views/        route/page features
 - `internal/snapshot` and `internal/failure`: narrow shared models and evidence
   vocabulary with multiple feature consumers.
 - `internal/github`, `internal/state`, `internal/codex`, `internal/command`,
-  `internal/diagnostic`, `internal/jsonfile`, and `internal/telemetry`: named
+  `internal/diagnostic`, and `internal/telemetry`: named
   process infrastructure rather than horizontal layer buckets.
 - `internal/httpserver`: cross-cutting JSON endpoints, middleware, and the
   `go:embed` frontend.
@@ -56,12 +57,12 @@ endpoint, workflow role, evidence, dedupe key, and retry budget immediately
 before a GitHub write. The implementation-facing safety summary is in
 [SAFE-WORKFLOW-ACTIONS.md](SAFE-WORKFLOW-ACTIONS.md); the live operator policy
 is maintained with the Hermes deployment.
-Malformed inventory, retry, observation, or action-history JSON fails closed
-instead of being interpreted as empty state. JSON state files are replaced
-atomically.
+Malformed legacy inventory, retry, observation, or action-history JSON fails
+closed during the one-time database import instead of being interpreted as
+empty state. New state is committed transactionally by SQLite.
 
-Never commit `/var/lib/snapcrafters-monitor`, observations, logs, action
-records, copied auth files, or remediation worktrees.
+Never commit `/var/lib/snapcrafters-monitor`, `monitor.db` (including its WAL
+and shared-memory files), copied auth files, or remediation worktrees.
 
 ## Local development
 
@@ -79,8 +80,11 @@ The dashboard API is `GET /api/v1/dashboard`; liveness/readiness is
 metrics cover bounded-label HTTP traffic, GitHub operations, scheduler cycles,
 and latest-snapshot counts. The health endpoint returns 503 until the first snapshot
 exists and after any failed scheduler cycle until a later cycle succeeds. The
-dashboard response includes current scheduler status and preserves the last
-successful snapshot alongside a visible cycle-failure notification.
+dashboard response includes current scheduler status, effective configuration,
+and the latest 100 append-only audit records. The Automation panel shows the
+configured harness/model/write boundary and durable action history across
+cycles. It preserves the last successful snapshot alongside a visible
+cycle-failure notification.
 `snapcrafters-monitor healthcheck` checks readiness without requiring curl.
 
 Useful one-shot commands:
@@ -93,6 +97,15 @@ go run ./cmd/snapcrafters-monitor act --dry-run --state-dir /tmp/snap-monitor pl
 
 Run `snapcrafters-monitor --help` for the compatibility-oriented pipeline
 subcommands.
+
+### State migration
+
+On its first database open, the service transactionally imports existing
+snapshots, observations, inventory, retry state, classifications, action plans,
+caches, and action ledger entries from the legacy JSON layout. The migration is
+recorded in `schema_migrations` and is not repeated. Legacy files are left in
+place as a rollback aid but are no longer read after the import succeeds; an
+operator may archive or remove them after validating the new deployment.
 
 ## Container image
 
@@ -115,8 +128,10 @@ scheduler. Enabling automated writes is a separate reviewed change.
 Configuration is loaded by Viper from `--config PATH`, or from an optional
 `snapcrafters-monitor.yaml` in `/etc/snapcrafters-monitor` or the working
 directory. Unknown YAML keys and invalid values fail startup. CLI flags override
-configuration; the existing environment contract overrides the file. Start
-from `config.example.yaml` for file-based configuration. Defaults:
+configuration; the existing environment contract overrides the file. The
+effective configuration is stored in `monitor.db`; on later starts it supplies
+the baseline for values not explicitly set by a file or environment variable.
+Start from `config.example.yaml` for file-based configuration. Defaults:
 
 - listen on `:8080`;
 - run immediately and every `1h`;
@@ -124,6 +139,7 @@ from `config.example.yaml` for file-based configuration. Defaults:
 - use `snapcrafters/tokenator` and `tokenator.yaml` as inventory;
 - collect up to four repositories concurrently;
 - launch `codex` directly in the container and through `mise` on the host;
+- keep deterministic action guardrails enabled;
 - keep all GitHub actions disabled.
 
 ## Verification

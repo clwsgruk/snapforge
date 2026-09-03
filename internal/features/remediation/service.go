@@ -9,10 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/codex"
 	execx "github.com/clwsgruk/snapcrafters-monitor/internal/command"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/diagnostic"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/action"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 // Options configure a remediation invocation.
@@ -37,11 +40,11 @@ func Run(ctx context.Context, options Options) (string, string, int, error) {
 	if err != nil {
 		return "", "", 2, err
 	}
-	classification, err := readJSON(options.ClassificationPath)
+	classification, err := readJSON(ctx, options.StateDir, options.ClassificationPath)
 	if err != nil {
 		return "", "", 2, fmt.Errorf("classification file: %w", err)
 	}
-	plan, err := readJSON(options.ActionPlanPath)
+	plan, err := readJSON(ctx, options.StateDir, options.ActionPlanPath)
 	if err != nil {
 		return "", "", 2, fmt.Errorf("action-plan file: %w", err)
 	}
@@ -94,6 +97,10 @@ func Run(ctx context.Context, options Options) (string, string, int, error) {
 		} else {
 			stdout += "\n----- BEGIN REMEDIATION PROMPT -----\n" + prompt + "----- END REMEDIATION PROMPT -----\n"
 		}
+		record := remediationRecord(repo, options, "planned", 0, "dry-run: coding agent was not launched", "")
+		if err := action.PersistRecord(options.StateDir, record); err != nil {
+			return stdout, "", 1, fmt.Errorf("record remediation audit: %w", err)
+		}
 		return stdout, "", 0, nil
 	}
 	commandName, commandArgs := codex.Command(options.Launcher, options.Model)
@@ -101,10 +108,45 @@ func Run(ctx context.Context, options Options) (string, string, int, error) {
 		Stdin: strings.NewReader(prompt), Environment: append(os.Environ(), "HOME="+options.AgentHome),
 	})
 	if runErr != nil {
-		return result.Stdout, result.Stderr, 1, runErr
+		record := remediationRecord(repo, options, "failed", result.ExitCode, runErr.Error(), "agent_execution_error")
+		return result.Stdout, result.Stderr, 1, errors.Join(runErr, action.PersistRecord(options.StateDir, record))
 	}
 	message := fmt.Sprintf("Launching Codex remediation agent with write_prs_enabled=%s for %s.\n", writeEnabled, repo) + diagnostic.Render(result.Stderr)
+	record := remediationRecord(repo, options, "completed", result.ExitCode, "coding agent remediation completed", "")
+	if err := addAgentResultMetadata(record, result.Stdout); err != nil {
+		record["result_parse_error"] = err.Error()
+	}
+	if err := action.PersistRecord(options.StateDir, record); err != nil {
+		return result.Stdout, message, 1, fmt.Errorf("record remediation audit: %w", err)
+	}
 	return result.Stdout, message, result.ExitCode, nil
+}
+
+func remediationRecord(repo string, options Options, status string, exitCode int, reason, errorCode string) map[string]any {
+	record := map[string]any{
+		"schema_version": 1, "repo": repo, "action": "agent-remediation", "mode": "dry-run",
+		"status": status, "recorded_at": time.Now().UTC().Truncate(time.Second).Format(time.RFC3339),
+		"reason": reason, "error_code": errorCode, "exit_code": exitCode, "run_url": options.RunURL,
+		"workflow_role": options.WorkflowRole, "agent": options.Agent, "model": options.Model,
+		"dedupe_key": "agent-remediation:" + repo + ":" + first(options.RunURL, options.ActionPlanPath),
+	}
+	if options.Execute {
+		record["mode"] = "execute"
+	}
+	return record
+}
+
+func addAgentResultMetadata(record map[string]any, stdout string) error {
+	var result map[string]any
+	if err := json.Unmarshal([]byte(strings.TrimSpace(stdout)), &result); err != nil {
+		return err
+	}
+	for _, key := range []string{"url", "pr_url", "pr_number", "issue_url", "issue_number", "status", "reason", "error_code"} {
+		if value, exists := result[key]; exists {
+			record[key] = value
+		}
+	}
+	return nil
 }
 
 func buildPrompt(options Options, repo, name string, classification, plan map[string]any) (string, error) {
@@ -172,7 +214,19 @@ func normalizeRepository(value string) (string, string, error) {
 	}
 	return value, name, nil
 }
-func readJSON(path string) (map[string]any, error) {
+func readJSON(ctx context.Context, stateDir, path string) (map[string]any, error) {
+	if strings.HasPrefix(path, "db://") {
+		store, err := state.New(stateDir)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = store.Close() }() // The document is decoded before return.
+		value := map[string]any{}
+		if err := store.ReadDocument(ctx, path, &value); err != nil {
+			return nil, err
+		}
+		return value, nil
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

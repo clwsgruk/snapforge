@@ -5,6 +5,7 @@ listen: :8080
 scheduler-enabled: true
 interval: 1h
 write-actions: false
+guardrails-enabled: true
 
 tokenator-repository: snapcrafters/tokenator
 tokenator-path: tokenator.yaml

@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 func TestGroupRejectsUntrustedAndIncompleteDrift(t *testing.T) {
@@ -33,9 +35,14 @@ func TestDryRunWritesActionRecord(t *testing.T) {
 	if result.Count != 1 || result.Records[0]["status"] != "planned" {
 		t.Fatalf("result=%#v", result)
 	}
-	entries, err := os.ReadDir(filepath.Join(stateDir, "actions"))
+	store, err := state.New(stateDir)
+	if err != nil {
+		t.Fatalf("open state store: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	entries, err := store.AuditLog(t.Context(), 10)
 	if err != nil || len(entries) != 1 {
-		t.Fatalf("entries=%v err=%v", entries, err)
+		t.Fatalf("audit entries=%v err=%v", entries, err)
 	}
 }
 func TestRemediationBase(t *testing.T) {
@@ -47,12 +54,12 @@ func TestRemediationBase(t *testing.T) {
 	}
 }
 
-func TestRunReportsObservationDirectoryErrors(t *testing.T) {
+func TestRunReportsDatabaseErrors(t *testing.T) {
 	stateDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(stateDir, "observations"), []byte("not a directory"), 0o600); err != nil {
-		t.Fatalf("write observations obstruction: %v", err)
+	if err := os.Mkdir(filepath.Join(stateDir, "monitor.db"), 0o700); err != nil {
+		t.Fatalf("create database obstruction: %v", err)
 	}
 	if _, err := Run(t.Context(), Options{StateDir: stateDir}); err == nil {
-		t.Fatal("Run() succeeded with an unreadable observations directory, want an error")
+		t.Fatal("Run() succeeded with an unreadable database, want an error")
 	}
 }

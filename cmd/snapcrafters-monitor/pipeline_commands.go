@@ -157,7 +157,7 @@ func (t *commandTree) actCommand() *cobra.Command {
 		Short: "Validate and optionally execute one action plan",
 		Args:  onePath("action plan JSON"),
 		RunE: func(command *cobra.Command, args []string) error {
-			plan, err := action.LoadPlan(args[0], command.InOrStdin())
+			plan, err := action.LoadPlan(args[0], command.InOrStdin(), t.stateDir())
 			if err != nil {
 				return usageError("act: " + err.Error())
 			}

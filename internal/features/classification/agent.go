@@ -10,13 +10,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/codex"
 	execx "github.com/clwsgruk/snapcrafters-monitor/internal/command"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/diagnostic"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
-func runCodex(parent context.Context, finding map[string]any, prompt string, schema []byte, options Options, logDir string) (map[string]any, error) {
+func runCodex(parent context.Context, finding map[string]any, prompt string, schema []byte, options Options, store *state.Store) (map[string]any, error) {
 	temporary, err := os.MkdirTemp("", "snapcrafters-classify-")
 	if err != nil {
 		return nil, err
@@ -42,10 +44,9 @@ func runCodex(parent context.Context, finding map[string]any, prompt string, sch
 		Stdin: strings.NewReader(input), Environment: append(os.Environ(), "HOME="+options.AgentHome),
 	})
 	key := safe(text(finding["key"]))
-	stdoutLogErr := os.WriteFile(filepath.Join(logDir, "classify-"+key+".log"), []byte(diagnostic.Render(result.Stdout)+"\n"), 0o640)
-	stderrLogErr := os.WriteFile(filepath.Join(logDir, "classify-"+key+".err"), []byte(diagnostic.Render(result.Stderr)+"\n"), 0o640)
-	if err := errors.Join(stdoutLogErr, stderrLogErr); err != nil {
-		return nil, fmt.Errorf("write classifier diagnostics: %w", err)
+	diagnosticRecord := map[string]any{"stdout": diagnostic.Render(result.Stdout), "stderr": diagnostic.Render(result.Stderr), "exit_code": result.ExitCode}
+	if _, err := store.SaveDocument(parent, "classifier_diagnostic", key+":"+time.Now().UTC().Format("20060102T150405.000000000Z"), diagnosticRecord); err != nil {
+		return nil, fmt.Errorf("save classifier diagnostics: %w", err)
 	}
 	if ctx.Err() != nil {
 		return nil, errors.New("codex exited 124: timeout")

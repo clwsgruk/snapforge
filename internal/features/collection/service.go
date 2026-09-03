@@ -7,11 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -48,12 +47,11 @@ func (s *Service) Collect(ctx context.Context, options Options) (string, error) 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Join(options.StateDir, "observations"), 0o750); err != nil {
-		return "", err
+	store, err := state.New(options.StateDir)
+	if err != nil {
+		return "", fmt.Errorf("open state store: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Join(options.StateDir, "logs"), 0o750); err != nil {
-		return "", err
-	}
+	defer func() { _ = store.Close() }() // The operation result is already committed before return.
 	capturedAt := s.now().UTC()
 	now := capturedAt.Truncate(time.Second)
 	collectedAt := now.Format(time.RFC3339)
@@ -124,9 +122,9 @@ func (s *Service) Collect(ctx context.Context, options Options) (string, error) 
 		failedDetails = append(failedDetails, detail)
 	}
 
-	inventoryPath := filepath.Join(options.StateDir, "inventory.json")
-	inventory, err := readOptionalObject(inventoryPath)
-	if err != nil {
+	inventory := map[string]any{}
+	_, err = store.LatestDocument(ctx, "inventory", &inventory)
+	if err != nil && !errors.Is(err, state.ErrNoDocument) {
 		return "", fmt.Errorf("load inventory: %w", err)
 	}
 	if len(inventory) == 0 {
@@ -161,8 +159,9 @@ func (s *Service) Collect(ctx context.Context, options Options) (string, error) 
 		return fmt.Sprintf("config-error:%s:%s", text(item["scope"]), message)
 	}, collectedAt, configScans, false)
 	inventory["updated_at"] = collectedAt
-	if err := writeJSON(inventoryPath, inventory); err != nil {
-		return "", err
+	inventoryReference, err := store.SaveDocument(ctx, "inventory", "current", inventory)
+	if err != nil {
+		return "", fmt.Errorf("save inventory: %w", err)
 	}
 
 	observation := map[string]any{
@@ -177,7 +176,7 @@ func (s *Service) Collect(ctx context.Context, options Options) (string, error) 
 		},
 		"workflows": workflows, "workflow_filename_drift": drifts, "testing_issues": issues,
 		"open_pull_requests": pullRequests, "failed_runs": failedRuns, "in_progress_runs": inProgressRuns,
-		"failed_run_details": failedDetails, "collector_errors": errorsFound, "inventory_path": inventoryPath,
+		"failed_run_details": failedDetails, "collector_errors": errorsFound, "inventory_path": inventoryReference,
 	}
 	fingerprintData, err := json.Marshal(observation)
 	if err != nil {
@@ -188,9 +187,9 @@ func (s *Service) Collect(ctx context.Context, options Options) (string, error) 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	observationPath := filepath.Join(options.StateDir, "observations", "observation-"+capturedAt.Format("20060102T150405.000000000Z")+".json")
-	if err := writeJSON(observationPath, observation); err != nil {
-		return "", err
+	reference, err := store.SaveDocument(ctx, "observation", capturedAt.Format("20060102T150405.000000000Z"), observation)
+	if err != nil {
+		return "", fmt.Errorf("save observation: %w", err)
 	}
-	return observationPath, nil
+	return reference, nil
 }

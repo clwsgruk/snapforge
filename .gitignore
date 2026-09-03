@@ -19,6 +19,7 @@
 /cache.json
 /inventory.json
 /state.json
+/monitor.db*
 *.test
 /.venv/
 /.pytest_cache/

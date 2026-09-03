@@ -1,21 +1,20 @@
 package action
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/diagnostic"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/failure"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/jsonfile"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 func baseRecord(plan map[string]any, mode Mode, status, message, endpoint string) map[string]any {
@@ -30,7 +29,7 @@ func baseRecord(plan map[string]any, mode Mode, status, message, endpoint string
 	if endpoint != "" {
 		record["api_endpoint"] = endpoint
 	}
-	for _, key := range []string{"run_url", "url", "workflow_path", "workflow_id", "workflow_state", "workflow_role", "run_id", "issue_number", "issue_url"} {
+	for _, key := range []string{"run_url", "url", "workflow_path", "workflow_id", "workflow_state", "workflow_role", "run_id", "issue_number", "issue_url", "pr_number", "pr_url", "error_code", "reason", "agent", "agent_model", "guardrails_enabled"} {
 		if value, exists := plan[key]; exists {
 			record[key] = value
 		}
@@ -42,43 +41,19 @@ func writeRejected(stateDir string, plan map[string]any, mode Mode, rejection er
 	if text(plan["dedupe_key"]) == "" || text(plan["repo"]) == "" || text(plan["action"]) == "" {
 		return nil
 	}
-	return writeRecord(stateDir, baseRecord(plan, mode, "rejected", rejection.Error(), ""))
+	record := baseRecord(plan, mode, "rejected", rejection.Error(), "")
+	record["error_code"] = "validation_rejected"
+	return writeRecord(stateDir, record)
 }
 
 func writeRecord(stateDir string, record map[string]any) error {
-	actionsDir := filepath.Join(stateDir, "actions")
-	if err := os.MkdirAll(actionsDir, 0o750); err != nil {
-		return err
-	}
-	lock, err := os.OpenFile(filepath.Join(stateDir, ".lock"), os.O_CREATE|os.O_RDWR, 0o640)
+	store, err := state.New(stateDir)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = lock.Close() }() // Closing a read-only lock file cannot affect persisted data.
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN) //nolint:errcheck
-	path := filepath.Join(actionsDir, "action-"+safeName(text(record["dedupe_key"]))+".json")
-	existing, err := readOptionalObject(path)
-	if err != nil {
-		return err
-	}
-	if text(existing["status"]) != "succeeded" || text(record["status"]) == "succeeded" {
-		if err := writeJSON(path, record); err != nil {
-			return err
-		}
-	}
-	ledger, err := os.OpenFile(filepath.Join(stateDir, "actions.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
-	if err != nil {
-		return err
-	}
-	if err := json.NewEncoder(ledger).Encode(record); err != nil {
-		return errors.Join(err, ledger.Close())
-	}
-	syncErr := ledger.Sync()
-	closeErr := ledger.Close()
-	return errors.Join(syncErr, closeErr)
+	defer func() { _ = store.Close() }() // The audit insert is complete before return.
+	_, err = store.AppendAudit(context.Background(), record)
+	return err
 }
 
 // PersistRecord writes record to the action history in stateDir.
@@ -91,12 +66,23 @@ func HasPriorSuccess(stateDir, dedupeKey string) (bool, error) {
 	return priorSuccess(stateDir, dedupeKey)
 }
 
-func writeJSON(path string, value any) error {
-	return jsonfile.Write(path, value, 0o640)
-}
-
-// LoadPlan reads an action plan from path, or from stdin when path is "-".
-func LoadPlan(path string, stdin io.Reader) (map[string]any, error) {
+// LoadPlan reads an action plan from a file, stdin, or a database reference.
+func LoadPlan(path string, stdin io.Reader, stateDirs ...string) (map[string]any, error) {
+	if strings.HasPrefix(path, "db://") {
+		if len(stateDirs) == 0 {
+			return nil, errors.New("state directory is required for a database action plan")
+		}
+		store, err := state.New(stateDirs[0])
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = store.Close() }() // The plan is decoded before return.
+		plan := map[string]any{}
+		if err := store.ReadDocument(context.Background(), path, &plan); err != nil {
+			return nil, fmt.Errorf("invalid ACTION_PLAN_JSON: %s", errorKind(err))
+		}
+		return plan, nil
+	}
 	var data []byte
 	var err error
 	if path == "-" {
@@ -115,19 +101,6 @@ func LoadPlan(path string, stdin io.Reader) (map[string]any, error) {
 		return nil, errors.New("ACTION_PLAN_JSON must be a JSON object")
 	}
 	return plan, nil
-}
-
-func readOptionalObject(path string) (map[string]any, error) {
-	var value map[string]any
-	if err := jsonfile.Read(path, &value); errors.Is(err, os.ErrNotExist) {
-		return map[string]any{}, nil
-	} else if err != nil {
-		return nil, err
-	}
-	if value == nil {
-		return nil, fmt.Errorf("decode %s: expected JSON object", filepath.Base(path))
-	}
-	return value, nil
 }
 
 func classification(plan map[string]any) map[string]any {

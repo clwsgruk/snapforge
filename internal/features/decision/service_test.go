@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
+
+	statepkg "github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 func TestDecisionFixtures(t *testing.T) {
@@ -71,10 +73,15 @@ func TestIndeterminateActionBlocksAnotherAutomatedDecision(t *testing.T) {
 		t.Fatalf("create actions directory: %v", err)
 	}
 	record := []byte(`{"dedupe_key":"workflow-rerun:snapcrafters/example:111","status":"indeterminate"}`)
-	if err := os.WriteFile(filepath.Join(actionsDir, "action.json"), record, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(actionsDir, "action-record.json"), record, 0o600); err != nil {
 		t.Fatalf("write action history: %v", err)
 	}
-	blocked, err := blockedDedupeKeys(stateDir, map[string]any{})
+	store, err := statepkg.New(stateDir)
+	if err != nil {
+		t.Fatalf("open state store: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	blocked, err := blockedDedupeKeys(store, map[string]any{})
 	if err != nil {
 		t.Fatalf("blockedDedupeKeys() failed: %v", err)
 	}
@@ -96,11 +103,16 @@ func TestMalformedStateStopsDecision(t *testing.T) {
 
 func TestWritePlanUsesDedupeIdentity(t *testing.T) {
 	stateDir := t.TempDir()
-	first, err := writePlan(stateDir, map[string]any{"repo": "snapcrafters/example", "action": "comment-testing-issue", "dedupe_key": "testing-issue-comment:snapcrafters/example:1"})
+	store, err := statepkg.New(stateDir)
+	if err != nil {
+		t.Fatalf("open state store: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	first, err := writePlan(store, map[string]any{"repo": "snapcrafters/example", "action": "comment-testing-issue", "dedupe_key": "testing-issue-comment:snapcrafters/example:1"})
 	if err != nil {
 		t.Fatalf("first writePlan() failed: %v", err)
 	}
-	second, err := writePlan(stateDir, map[string]any{"repo": "snapcrafters/example", "action": "comment-testing-issue", "dedupe_key": "testing-issue-comment:snapcrafters/example:2"})
+	second, err := writePlan(store, map[string]any{"repo": "snapcrafters/example", "action": "comment-testing-issue", "dedupe_key": "testing-issue-comment:snapcrafters/example:2"})
 	if err != nil {
 		t.Fatalf("second writePlan() failed: %v", err)
 	}

@@ -15,6 +15,7 @@ import (
 	execx "github.com/clwsgruk/snapcrafters-monitor/internal/command"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/diagnostic"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/action"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/workflow"
 )
 
@@ -50,9 +51,15 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		}
 	}
 	if path == "" {
-		return Result{}, fmt.Errorf("no observation JSON found under %s", filepath.Join(options.StateDir, "observations"))
+		return Result{}, fmt.Errorf("no observation found in %s", filepath.Join(options.StateDir, "monitor.db"))
 	}
-	observation, err := readObject(path)
+	store, err := state.New(options.StateDir)
+	if err != nil {
+		return Result{}, fmt.Errorf("open state store: %w", err)
+	}
+	defer func() { _ = store.Close() }() // The observation is decoded before return.
+	observation := map[string]any{}
+	err = store.ReadDocument(ctx, path, &observation)
 	if err != nil {
 		return Result{}, err
 	}
@@ -76,6 +83,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		}
 		if err != nil {
 			record = baseRecord(repo, items, "write-prs", "failed", err.Error())
+			record["error_code"] = "workflow_repair_failed"
 			err = nil
 		}
 		if writeErr := action.PersistRecord(options.StateDir, record); writeErr != nil {
@@ -200,6 +208,7 @@ func openPullRequest(ctx context.Context, repo string, items []map[string]any, s
 	}
 	record := baseRecord(repo, items, "write-prs", "succeeded", "opened workflow filename remediation PR")
 	record["url"], record["commit"], record["branch"], record["base"], record["changed_files"] = lastLine(url), strings.TrimSpace(commit), branchName, base, changed
+	record["pr_number"] = filepath.Base(strings.TrimSuffix(lastLine(url), "/"))
 	return record, nil
 }
 
@@ -322,36 +331,17 @@ func commandJSONList(ctx context.Context, name string, args ...string) ([]map[st
 	return value, nil
 }
 func latestObservation(stateDir string) (string, error) {
-	directory := filepath.Join(stateDir, "observations")
-	entries, err := os.ReadDir(directory)
+	store, err := state.New(stateDir)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return "", nil
-		}
-		return "", fmt.Errorf("read observations: %w", err)
+		return "", err
 	}
-	names := []string{}
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasPrefix(entry.Name(), "observation-") && strings.HasSuffix(entry.Name(), ".json") {
-			names = append(names, entry.Name())
-		}
-	}
-	sort.Strings(names)
-	if len(names) == 0 {
+	defer func() { _ = store.Close() }() // The lookup completes before return.
+	var value map[string]any
+	reference, err := store.LatestDocument(context.Background(), "observation", &value)
+	if errors.Is(err, state.ErrNoDocument) {
 		return "", nil
 	}
-	return filepath.Join(directory, names[len(names)-1]), nil
-}
-func readObject(path string) (map[string]any, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var value map[string]any
-	if err := json.Unmarshal(data, &value); err != nil {
-		return nil, err
-	}
-	return value, nil
+	return reference, err
 }
 func text(value any) string {
 	if value == nil {

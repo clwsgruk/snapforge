@@ -8,11 +8,8 @@ import (
 	"fmt"
 	"os"
 	"regexp"
-	"sort"
 	"strings"
-	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/jsonfile"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/workflow"
 )
 
@@ -23,49 +20,6 @@ func fingerprint(values ...any) (string, error) {
 	}
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:]), nil
-}
-func readCache(path string) map[string]string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return map[string]string{}
-	}
-	var wrapper struct {
-		Findings map[string]struct {
-			ClassificationPath string `json:"classification_path"`
-		} `json:"findings"`
-	}
-	if json.Unmarshal(data, &wrapper) != nil {
-		return map[string]string{}
-	}
-	result := map[string]string{}
-	for key, item := range wrapper.Findings {
-		result[key] = item.ClassificationPath
-	}
-	return result
-}
-func cachedPath(cache map[string]string, key string) string {
-	path := cache[key]
-	if path != "" {
-		if _, err := os.Stat(path); err == nil {
-			return path
-		}
-	}
-	return ""
-}
-func writeCache(path string, cache map[string]string) error {
-	keys := make([]string, 0, len(cache))
-	for key := range cache {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	findings := map[string]any{}
-	for _, key := range keys {
-		findings[key] = map[string]any{"classification_path": cache[key]}
-	}
-	return writeJSON(path, map[string]any{"schema_version": 2, "updated_at": time.Now().UTC().Format(time.RFC3339), "findings": findings, "action_plans": map[string]any{}, "remediations": map[string]any{}, "cache_errors": []any{}})
-}
-func writeJSON(path string, value any) error {
-	return jsonfile.Write(path, value, 0o640)
 }
 func readObject(path string) (map[string]any, error) {
 	data, err := os.ReadFile(path)

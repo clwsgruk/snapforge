@@ -70,6 +70,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("initialise state store: %w", err)
 			}
+			defer func() { _ = store.Close() }() // Shutdown has already completed before the command returns.
 			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
 			metrics := telemetry.New()
@@ -128,6 +129,7 @@ func (t *commandTree) runCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			defer func() { _ = store.Close() }() // The one-shot cycle completes before command return.
 			writes := choose(command, "write-actions", writeActions, t.settings.WriteActions)
 			github, err := github.New()
 			if err != nil {

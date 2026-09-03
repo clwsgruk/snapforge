@@ -69,6 +69,21 @@ export type Action = {
   message?: string;
 };
 
+export type AuditEntry = {
+  id: number;
+  recorded_at: string;
+  repo: string;
+  action: string;
+  mode: string;
+  status: string;
+  dedupe_key?: string;
+  url?: string;
+  issue_number?: string;
+  pr_number?: string;
+  error_code?: string;
+  reason?: string;
+};
+
 export type Dashboard = {
   schema_version: number;
   collected_at: string;
@@ -83,6 +98,8 @@ export type Dashboard = {
   config_errors: Array<{ source?: string; scope?: string; message: string; url?: string }>;
   classifications: Classification[];
   actions: Action[];
+  audit_log: AuditEntry[];
+  configuration: Record<string, string | number | boolean | null>;
   monitor: {
     running: boolean;
     last_started?: string;

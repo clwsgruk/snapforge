@@ -2,16 +2,12 @@
 package collection
 
 import (
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/diagnostic"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/jsonfile"
 )
 
 func collectorError(now, scope, message, stderr string) map[string]any {
@@ -66,21 +62,6 @@ func trueKeys(values map[string]bool) []string {
 	}
 	sort.Strings(result)
 	return result
-}
-func readOptionalObject(path string) (map[string]any, error) {
-	var value map[string]any
-	if err := jsonfile.Read(path, &value); errors.Is(err, os.ErrNotExist) {
-		return map[string]any{}, nil
-	} else if err != nil {
-		return nil, err
-	}
-	if value == nil {
-		return nil, fmt.Errorf("decode %s: expected JSON object", filepath.Base(path))
-	}
-	return value, nil
-}
-func writeJSON(path string, value any) error {
-	return jsonfile.Write(path, value, 0o640)
 }
 func clone(value map[string]any) map[string]any {
 	result := map[string]any{}

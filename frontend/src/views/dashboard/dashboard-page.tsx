@@ -154,7 +154,7 @@ const DashboardPage = (): React.JSX.Element => {
                   onViewChange={setView}
                 />
                 <ActivitySections dashboard={dashboard} />
-                <AutomationSection actions={dashboard.actions} />
+                <AutomationSection actions={dashboard.audit_log} configuration={dashboard.configuration} />
               </>
             )}
           </ContentLayout>

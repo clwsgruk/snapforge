@@ -10,8 +10,8 @@ These instructions apply to this repository.
   context, and then compiles the binary. Frontend source is not read at runtime.
 - The live service runs separately from this source checkout. The deployment
   configuration and operational runbook live in the private Hermes workspace.
-- Runtime state is stored in the `snapcrafters-monitor-state` named volume and
-  must remain outside git.
+- Runtime state is stored in `monitor.db` in the `snapcrafters-monitor-state`
+  named volume and must remain outside git.
 
 ## Code structure
 

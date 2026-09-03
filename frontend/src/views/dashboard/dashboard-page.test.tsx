@@ -11,7 +11,7 @@ const dashboard: Dashboard = {
   repositories: ["snapcrafters/example"],
   failed_runs: [
     {
-      repo: "snapcrafters/example",
+      repo: "snapcrafters/audit-target",
       id: 42,
       name: "Release",
       role: "release-to-candidate",
@@ -27,6 +27,23 @@ const dashboard: Dashboard = {
   config_errors: [],
   classifications: [],
   actions: [],
+  audit_log: [
+    {
+      id: 1,
+      recorded_at: "2026-09-02T12:00:30Z",
+      repo: "snapcrafters/example",
+      action: "rerun",
+      mode: "dry-run",
+      status: "planned",
+      reason: "dry-run: GitHub write APIs not called",
+    },
+  ],
+  configuration: {
+    agent: "codex",
+    model: "gpt-test",
+    "guardrails-enabled": true,
+    "write-actions": false,
+  },
   monitor: { running: false, last_finished: "2026-09-02T12:00:30Z" },
   summary: {
     repository_count: 1,
@@ -58,6 +75,9 @@ test("renders current workflow health from the API", async () => {
   expect(screen.getByText("Failed 1")).toBeInTheDocument();
   expect(screen.getByText(/Last refresh/)).toBeInTheDocument();
   expect(screen.getByText(/Next refresh in/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Automation audit" })).toBeInTheDocument();
+  expect(screen.getByText(/Harness/)).toHaveTextContent("codex");
+  expect(screen.getByText(/dry-run: GitHub write APIs not called/)).toBeInTheDocument();
 });
 
 test("shows progress while a manual refresh is in flight", async () => {
