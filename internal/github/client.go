@@ -2,6 +2,7 @@
 package github
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -9,12 +10,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
-	execx "github.com/clwsgruk/snapcrafters-monitor/internal/command"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 )
+
+const failedRunLogSizeLimit = 64 << 20
 
 // Client performs the GitHub operations required by the monitor.
 type Client struct {
@@ -66,18 +69,60 @@ func (c *Client) Do(ctx context.Context, method, path string, body any) error {
 	return err
 }
 
-// FailedRunLog returns the failed-job log output for the current attempt of a workflow run.
-func (c *Client) FailedRunLog(ctx context.Context, repository, runID, _ string) (string, string, int, error) {
+// FailedRunLog returns the log output for one workflow-run attempt.
+func (c *Client) FailedRunLog(ctx context.Context, repository, runID, attempt string) (string, string, int, error) {
 	started := time.Now()
-	result, err := execx.Execute(ctx, "gh", failedRunLogArguments(repository, runID), execx.Options{})
-	metricErr := err
-	if metricErr == nil && result.ExitCode != 0 {
-		metricErr = fmt.Errorf("exit status %d", result.ExitCode)
+	response, err := c.rest.RequestWithContext(ctx, http.MethodGet, failedRunLogPath(repository, runID, attempt), nil)
+	if err != nil {
+		c.metrics.GitHubFinished("failed-log", started, err)
+		return "", "", 0, err
 	}
-	c.metrics.GitHubFinished("failed-log", started, metricErr)
-	return result.Stdout, result.Stderr, result.ExitCode, err
+	defer func() { _ = response.Body.Close() }() // The response has no reusable resources after this method returns.
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		err := fmt.Errorf("GitHub log archive returned HTTP %d", response.StatusCode)
+		c.metrics.GitHubFinished("failed-log", started, err)
+		return "", err.Error(), response.StatusCode, nil
+	}
+	output, err := failedRunLogContents(response.Body)
+	c.metrics.GitHubFinished("failed-log", started, err)
+	return output, "", 0, err
 }
 
-func failedRunLogArguments(repository, runID string) []string {
-	return []string{"run", "view", runID, "--repo", repository, "--log-failed"}
+func failedRunLogPath(repository, runID, attempt string) string {
+	return fmt.Sprintf("repos/%s/actions/runs/%s/attempts/%s/logs", repository, runID, attempt)
+}
+
+func failedRunLogContents(reader io.Reader) (string, error) {
+	archive, err := io.ReadAll(io.LimitReader(reader, failedRunLogSizeLimit+1))
+	if err != nil {
+		return "", fmt.Errorf("read GitHub log archive: %w", err)
+	}
+	if len(archive) > failedRunLogSizeLimit {
+		return "", errors.New("GitHub log archive exceeds the 64 MiB limit")
+	}
+	contents, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	if err != nil {
+		return "", fmt.Errorf("open GitHub log archive: %w", err)
+	}
+	var output strings.Builder
+	for _, file := range contents.File {
+		if file.FileInfo().IsDir() {
+			continue
+		}
+		entry, err := file.Open()
+		if err != nil {
+			return "", fmt.Errorf("open GitHub log %s: %w", file.Name, err)
+		}
+		remaining := int64(failedRunLogSizeLimit - output.Len())
+		written, copyErr := io.Copy(&output, io.LimitReader(entry, remaining+1))
+		closeErr := entry.Close()
+		if err := errors.Join(copyErr, closeErr); err != nil {
+			return "", fmt.Errorf("read GitHub log %s: %w", file.Name, err)
+		}
+		if written > remaining {
+			return "", errors.New("expanded GitHub logs exceed the 64 MiB limit")
+		}
+		output.WriteByte('\n')
+	}
+	return output.String(), nil
 }
