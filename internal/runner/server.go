@@ -173,10 +173,10 @@ func prepareWorkspace(ctx context.Context, task agent.Task, workspace string) er
 			return err
 		}
 	}
-	if err := runIn(ctx, workspace, "git", "fetch", "origin", task.BaseSHA); err != nil {
+	if err := runGitIn(ctx, workspace, "fetch", "origin", task.BaseSHA); err != nil {
 		return err
 	}
-	return runIn(ctx, workspace, "git", "checkout", "--detach", task.BaseSHA)
+	return runGitIn(ctx, workspace, "checkout", "--detach", task.BaseSHA)
 }
 
 func decodeRequest(writer http.ResponseWriter, request *http.Request, target any) bool {

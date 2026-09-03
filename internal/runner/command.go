@@ -21,3 +21,11 @@ func runIn(ctx context.Context, directory, name string, arguments ...string) err
 	}
 	return nil
 }
+
+func runGitIn(ctx context.Context, directory string, arguments ...string) error {
+	return runIn(ctx, directory, "git", gitArguments(directory, arguments...)...)
+}
+
+func gitArguments(directory string, arguments ...string) []string {
+	return append([]string{"-c", "safe.directory=" + directory}, arguments...)
+}
