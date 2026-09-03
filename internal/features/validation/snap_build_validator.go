@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"time"
 )
 
@@ -37,20 +36,30 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		return result, fmt.Errorf("set validation output permissions: %w", err)
 	}
 	buildLog := filepath.Join(input.OutputDir, "snapcraft-build.log")
-	snapOutput := filepath.Join(input.OutputDir, "validation.snap")
-	exitCode, duration, err := v.Runner.Run(ctx, "snapcraft", []string{"pack", "--use-lxd", "--output", snapOutput}, input.Workspace, buildLog)
+	projectSnap, err := os.CreateTemp(input.Workspace, ".snapcrafters-monitor-validation-*.snap")
+	if err != nil {
+		return result, fmt.Errorf("reserve project-local snap path: %w", err)
+	}
+	projectSnapPath := projectSnap.Name()
+	if err := errors.Join(projectSnap.Close(), os.Remove(projectSnapPath)); err != nil {
+		return result, fmt.Errorf("prepare project-local snap path: %w", err)
+	}
+	defer func() {
+		// The artifact is normally moved below; cleanup is best-effort on failed builds.
+		_ = os.Remove(projectSnapPath)
+	}()
+	exitCode, duration, err := v.Runner.Run(ctx, "snapcraft", []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, input.Workspace, buildLog)
 	result.Commands = append(result.Commands, CommandResult{Name: "snapcraft pack --use-lxd", ExitCode: exitCode, DurationMS: duration.Milliseconds(), LogPath: buildLog})
 	if err != nil || exitCode != 0 {
 		result.Status = "failed"
 		return result, errors.Join(err, fmt.Errorf("snap build exited with status %d", exitCode))
 	}
-	paths, err := filepath.Glob(filepath.Join(input.OutputDir, "*.snap"))
-	if err != nil || len(paths) == 0 {
+	snapOutput := filepath.Join(input.OutputDir, "validation.snap")
+	if err := os.Rename(projectSnapPath, snapOutput); err != nil {
 		result.Status = "failed"
-		return result, errors.Join(err, errors.New("snap build produced no .snap artifact"))
+		return result, fmt.Errorf("move snap artifact into validation output: %w", err)
 	}
-	sort.Strings(paths)
-	result.SnapPaths = paths
+	result.SnapPaths = []string{snapOutput}
 	if _, err := os.Stat(filepath.Join(input.Workspace, "spread.yaml")); err == nil {
 		testLog := filepath.Join(input.OutputDir, "snapcraft-test.log")
 		exitCode, duration, runErr := v.Runner.Run(ctx, "snapcraft", []string{"test"}, input.Workspace, testLog)

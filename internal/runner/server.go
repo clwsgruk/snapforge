@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -164,12 +165,31 @@ func (s *server) command(writer http.ResponseWriter, request *http.Request) {
 		writeFailure(writer, http.StatusBadRequest, "command or path is not allowed")
 		return
 	}
+	if err := prepareSnapcraftDirectory(input.Directory); err != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
 	exitCode, duration, err := s.commands.Run(request.Context(), input.Name, input.Arguments, input.Directory, input.LogPath)
 	if err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
 	writeResult(writer, commandResult{ExitCode: exitCode, DurationMS: duration.Milliseconds()})
+}
+
+func prepareSnapcraftDirectory(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("inspect Snapcraft project directory: %w", err)
+	}
+	if !info.IsDir() {
+		return errors.New("snapcraft project path must identify a directory")
+	}
+	mode := info.Mode().Perm() | info.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) | 0o001
+	if err := os.Chmod(path, mode); err != nil {
+		return fmt.Errorf("allow LXD to traverse Snapcraft project directory: %w", err)
+	}
+	return nil
 }
 
 func (s *server) allowed(value string) bool {

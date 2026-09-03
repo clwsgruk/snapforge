@@ -70,3 +70,23 @@ func TestPrepareSharedDirectoryCreatesSetgidDirectory(t *testing.T) {
 		t.Fatalf("shared directory mode = %v, want setgid 0770", info.Mode())
 	}
 }
+
+func TestPrepareSnapcraftDirectoryAddsTraverseOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "workspace")
+	if err := os.Mkdir(path, 0o770); err != nil {
+		t.Fatalf("create workspace: %v", err)
+	}
+	if err := os.Chmod(path, 0o770|os.ModeSetgid); err != nil {
+		t.Fatalf("set workspace mode: %v", err)
+	}
+	if err := prepareSnapcraftDirectory(path); err != nil {
+		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat workspace: %v", err)
+	}
+	if info.Mode().Perm() != 0o771 || info.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("workspace mode = %v, want setgid 0771", info.Mode())
+	}
+}
