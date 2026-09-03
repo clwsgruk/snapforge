@@ -84,6 +84,7 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 	for key, value := range profile.Environment {
 		arguments = append(arguments, "--env", key+"="+value)
 	}
+	arguments = append(arguments, workspaceGitEnvironment()...)
 	arguments = append(arguments, "--env", "MAINTENANCE_TASK=/output/task.json", "--env", "MAINTENANCE_OUTPUT=/output", profile.Image)
 	arguments = append(arguments, profile.Command...)
 	command := exec.CommandContext(runContext, "podman", arguments...)
@@ -113,8 +114,7 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 	}
 	result.LogPath = filepath.Join(outputDirectory, "execution.log")
 	if task.Purpose == Remediate {
-		intent := exec.CommandContext(runContext, "git", "add", "--intent-to-add", "--all")
-		intent.Dir = workspace
+		intent := workspaceGitCommand(runContext, workspace, "add", "--intent-to-add", "--all")
 		if output, err := intent.CombinedOutput(); err != nil {
 			return Result{}, fmt.Errorf("include new files in canonical patch: %w: %s", err, output)
 		}
@@ -123,8 +123,8 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 		if err != nil {
 			return Result{}, fmt.Errorf("create canonical agent patch: %w", err)
 		}
-		diff := exec.CommandContext(runContext, "git", "diff", "--binary", "--full-index", "HEAD", "--")
-		diff.Dir, diff.Stdout, diff.Stderr = workspace, patch, patch
+		diff := workspaceGitCommand(runContext, workspace, "diff", "--binary", "--full-index", "HEAD", "--")
+		diff.Stdout, diff.Stderr = patch, patch
 		diffErr := diff.Run()
 		closeErr := patch.Close()
 		if diffErr != nil || closeErr != nil {
@@ -140,6 +140,21 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 		result.PatchPath = patchPath
 	}
 	return result, nil
+}
+
+func workspaceGitEnvironment() []string {
+	return []string{
+		"--env", "GIT_CONFIG_COUNT=1",
+		"--env", "GIT_CONFIG_KEY_0=safe.directory",
+		"--env", "GIT_CONFIG_VALUE_0=/workspace",
+	}
+}
+
+func workspaceGitCommand(ctx context.Context, workspace string, arguments ...string) *exec.Cmd {
+	arguments = append([]string{"-c", "safe.directory=" + workspace}, arguments...)
+	command := exec.CommandContext(ctx, "git", arguments...)
+	command.Dir = workspace
+	return command
 }
 
 func validateProfile(profile Profile, purpose Purpose) error {
