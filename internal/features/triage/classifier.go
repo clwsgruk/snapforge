@@ -70,7 +70,8 @@ func (s *Service) Classify(ctx context.Context, input Input) (Signal, []Signal, 
 			return Signal{}, signals, fmt.Errorf("classifier %s: %w", s.agent.ID(), err)
 		}
 		if signal.Matched {
-			signal.Authoritative = signal.Confidence >= 0.80
+			signal.Authoritative = signal.Confidence >= 0.80 &&
+				(signal.Disposition == harness.Transient || signal.Disposition == harness.NonTransient)
 			signals = append(signals, signal)
 			return signal, signals, nil
 		}
