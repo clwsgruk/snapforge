@@ -122,7 +122,7 @@ func (t *commandTree) runCommand() *cobra.Command {
 	var writeActions bool
 	command := &cobra.Command{
 		Use:   "run",
-		Short: "Run one collect, classify, decide, act, and snapshot cycle",
+		Short: "Run one collect, classify, decide, act, and publish cycle",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			store, err := state.New(t.stateDir())

@@ -3,8 +3,8 @@
 A standalone Go service that monitors the repositories declared by
 `snapcrafters/tokenator:tokenator.yaml`. It collects GitHub workflow, issue, and
 pull-request state, classifies failures, applies deterministic safety policy,
-and serves an embedded React dashboard. Runtime observations, configuration,
-caches, snapshots, and action history live in an embedded SQLite database
+and serves an embedded React dashboard. Runtime observations, monitor cycles,
+configuration, caches, and action history live in an embedded SQLite database
 outside git; the old generated Quartz dashboard is no longer used.
 
 ## Architecture
@@ -78,12 +78,12 @@ go run ./cmd/snapcrafters-monitor serve --scheduler=false --state-dir /tmp/snapc
 The dashboard API is `GET /api/v1/dashboard`; liveness/readiness is
 `GET /api/v1/health`; Prometheus metrics are exposed at `GET /metrics`. The
 metrics cover bounded-label HTTP traffic, GitHub operations, scheduler cycles,
-and latest-snapshot counts. The health endpoint returns 503 until the first snapshot
+and latest-cycle counts. The health endpoint returns 503 until the first successful cycle
 exists and after any failed scheduler cycle until a later cycle succeeds. The
 dashboard response includes current scheduler status, effective configuration,
 and the latest 100 append-only audit records. The Automation panel shows the
 configured harness/model/write boundary and durable action history across
-cycles. It preserves the last successful snapshot alongside a visible
+cycles. It preserves the dashboard state from the last successful cycle alongside a visible
 cycle-failure notification.
 `snapcrafters-monitor healthcheck` checks readiness without requiring curl.
 
@@ -106,6 +106,12 @@ caches, and action ledger entries from the legacy JSON layout. The migration is
 recorded in `schema_migrations` and is not repeated. Legacy files are left in
 place as a rollback aid but are no longer read after the import succeeds; an
 operator may archive or remove them after validating the new deployment.
+
+Existing database snapshots are converted once into a completed monitor cycle.
+New cycles link their observation, classifications, and action audit rows by ID;
+the dashboard reconstructs its read model from the latest successful cycle, so
+failed cycles cannot publish mixed-generation state. Snapshot documents are no
+longer written.
 
 ## Container image
 

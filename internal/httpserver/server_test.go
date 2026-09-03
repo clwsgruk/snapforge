@@ -26,7 +26,7 @@ type statusProvider struct{ status monitorapp.Status }
 
 func (p statusProvider) Status() monitorapp.Status { return p.status }
 
-func (r repository) LatestSnapshot(context.Context) (snapshot.Snapshot, error) {
+func (r repository) LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error) {
 	return r.snapshot, r.err
 }
 func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {

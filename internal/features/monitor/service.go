@@ -21,9 +21,11 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 )
 
-// SnapshotStore persists completed monitor snapshots.
-type SnapshotStore interface {
-	SaveSnapshot(context.Context, snapshot.Snapshot) (string, error)
+// CycleStore records monitor-cycle lifecycle and atomically publishes its documents.
+type CycleStore interface {
+	BeginCycle(context.Context, string) (int64, error)
+	CompleteCycle(context.Context, state.CycleCompletion) (string, error)
+	FailCycle(context.Context, int64, error) error
 }
 
 // GitHub combines the read and write operations required by a monitor cycle.
@@ -50,13 +52,13 @@ type Status struct {
 	LastStarted  string `json:"last_started,omitempty"`
 	LastFinished string `json:"last_finished,omitempty"`
 	LastError    string `json:"last_error,omitempty"`
-	LastSnapshot string `json:"last_snapshot,omitempty"`
+	LastCycle    string `json:"last_cycle,omitempty"`
 }
 
 // Service runs the monitor pipeline and tracks its status.
 type Service struct {
 	config    Config
-	store     SnapshotStore
+	store     CycleStore
 	collector *collection.Service
 	github    action.GitHubWriter
 	logger    *slog.Logger
@@ -66,7 +68,7 @@ type Service struct {
 }
 
 // New returns a monitor service with the supplied dependencies.
-func New(config Config, store SnapshotStore, gateway GitHub, logger *slog.Logger, metricSets ...*telemetry.Metrics) *Service {
+func New(config Config, store CycleStore, gateway GitHub, logger *slog.Logger, metricSets ...*telemetry.Metrics) *Service {
 	s := &Service{config: config, store: store, collector: collection.New(gateway), github: gateway, logger: logger}
 	if len(metricSets) > 0 {
 		s.metrics = metricSets[0]
@@ -111,7 +113,7 @@ func (s *Service) runAndLog(ctx context.Context) {
 }
 
 // RunOnce executes one complete monitor cycle.
-func (s *Service) RunOnce(ctx context.Context) error {
+func (s *Service) RunOnce(ctx context.Context) (returnErr error) {
 	s.mutex.Lock()
 	if s.status.Running {
 		s.mutex.Unlock()
@@ -142,6 +144,23 @@ func (s *Service) RunOnce(ctx context.Context) error {
 		}
 		s.metrics.CycleFinished(cycleStarted, result, cycleStats)
 	}()
+	cycleID, err := s.store.BeginCycle(ctx, cycleStarted.UTC().Truncate(time.Second).Format(time.RFC3339))
+	if err != nil {
+		cycleError = fmt.Errorf("begin cycle: %w", err)
+		return cycleError
+	}
+	cycleCompleted := false
+	defer func() {
+		if cycleCompleted {
+			return
+		}
+		failureContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := s.store.FailCycle(failureContext, cycleID, returnErr); err != nil {
+			returnErr = errors.Join(returnErr, err)
+			cycleError = returnErr
+		}
+	}()
 	observationPath, err := s.collector.Collect(ctx, s.collectorOptions(!s.config.WriteActions))
 	if err != nil {
 		cycleError = fmt.Errorf("collect: %w", err)
@@ -165,6 +184,7 @@ func (s *Service) RunOnce(ctx context.Context) error {
 			cycleError = fmt.Errorf("decide %s: %w", filepath.Base(path), planErr)
 			return cycleError
 		}
+		planned.Plan["cycle_id"] = cycleID
 		mode := action.DryRun
 		if s.config.WriteActions && isWorkflowWrite(planned.Plan["action"]) {
 			mode = action.WriteActions
@@ -191,15 +211,19 @@ func (s *Service) RunOnce(ctx context.Context) error {
 		return cycleError
 	}
 	cycleStats = snapshotStats(snapshot)
-	path, err := s.store.SaveSnapshot(ctx, snapshot)
+	cycleReference, err := s.store.CompleteCycle(ctx, state.CycleCompletion{
+		CycleID: cycleID, CollectedAt: snapshot.CollectedAt, ObservationReference: observationPath,
+		ClassificationReferences: classificationPaths,
+	})
 	if err != nil {
-		cycleError = fmt.Errorf("save snapshot: %w", err)
+		cycleError = fmt.Errorf("complete cycle: %w", err)
 		return cycleError
 	}
+	cycleCompleted = true
 	s.mutex.Lock()
-	s.status.LastSnapshot = path
+	s.status.LastCycle = cycleReference
 	s.mutex.Unlock()
-	s.logger.Info("monitor cycle complete", "snapshot", path, "classifications", len(classificationPaths), "actions", len(actionRecords))
+	s.logger.Info("monitor cycle complete", "cycle", cycleReference, "classifications", len(classificationPaths), "actions", len(actionRecords))
 	return nil
 }
 

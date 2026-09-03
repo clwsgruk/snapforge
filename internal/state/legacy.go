@@ -189,8 +189,8 @@ func insertAudit(ctx context.Context, tx *sql.Tx, record map[string]any) error {
 	}
 	entry := auditFields(record)
 	_, err = tx.ExecContext(ctx, `INSERT INTO audit_log(recorded_at, repository, action, mode, status, dedupe_key, url,
-		issue_number, pr_number, error_code, reason, metadata) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		issue_number, pr_number, error_code, reason, metadata, cycle_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		entry.RecordedAt, entry.Repository, entry.Action, entry.Mode, entry.Status, entry.DedupeKey, entry.URL,
-		entry.IssueNumber, entry.PRNumber, entry.ErrorCode, entry.Reason, string(payload))
+		entry.IssueNumber, entry.PRNumber, entry.ErrorCode, entry.Reason, string(payload), nullableCycleID(entry.CycleID))
 	return err
 }

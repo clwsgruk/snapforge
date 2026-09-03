@@ -62,7 +62,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		if pathErr != nil {
 			return Result{}, pathErr
 		}
-		reference, saveErr := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+		reference, saveErr := store.CreateDocument(ctx, "classification", filepath.Base(path), record)
 		return Result{Written: []string{reference}}, saveErr
 	}
 	findings, err := MakeFindings(observation)
@@ -88,7 +88,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 			if err != nil {
 				return result, err
 			}
-			reference, err := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+			reference, err := store.CreateDocument(ctx, "classification", filepath.Base(path), record)
 			if err != nil {
 				return result, err
 			}
@@ -113,7 +113,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 			if err != nil {
 				return result, err
 			}
-			reference, err := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+			reference, err := store.CreateDocument(ctx, "classification", filepath.Base(path), record)
 			if err != nil {
 				return result, err
 			}
@@ -135,7 +135,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		if err != nil {
 			return result, err
 		}
-		reference, err := store.SaveDocument(ctx, "classification", filepath.Base(path), record)
+		reference, err := store.CreateDocument(ctx, "classification", filepath.Base(path), record)
 		if err != nil {
 			return result, err
 		}

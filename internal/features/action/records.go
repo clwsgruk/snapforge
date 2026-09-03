@@ -29,7 +29,7 @@ func baseRecord(plan map[string]any, mode Mode, status, message, endpoint string
 	if endpoint != "" {
 		record["api_endpoint"] = endpoint
 	}
-	for _, key := range []string{"run_url", "url", "workflow_path", "workflow_id", "workflow_state", "workflow_role", "run_id", "issue_number", "issue_url", "pr_number", "pr_url", "error_code", "reason", "agent", "agent_model", "guardrails_enabled"} {
+	for _, key := range []string{"cycle_id", "run_url", "url", "workflow_path", "workflow_id", "workflow_state", "workflow_role", "run_id", "issue_number", "issue_url", "pr_number", "pr_url", "error_code", "reason", "agent", "agent_model", "guardrails_enabled"} {
 		if value, exists := plan[key]; exists {
 			record[key] = value
 		}

@@ -187,7 +187,7 @@ func (s *Service) Collect(ctx context.Context, options Options) (string, error) 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	reference, err := store.SaveDocument(ctx, "observation", capturedAt.Format("20060102T150405.000000000Z"), observation)
+	reference, err := store.CreateDocument(ctx, "observation", capturedAt.Format("20060102T150405.000000000Z"), observation)
 	if err != nil {
 		return "", fmt.Errorf("save observation: %w", err)
 	}

@@ -11,25 +11,30 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
 
-func TestSaveAndLoadLatestSnapshot(t *testing.T) {
+func TestCompleteAndLoadLatestCycle(t *testing.T) {
 	store, err := New(t.TempDir())
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	first := snapshot.EmptySnapshot()
-	first.CollectedAt = "2026-09-01T00:00:00Z"
-	second := snapshot.EmptySnapshot()
-	second.CollectedAt = "2026-09-02T00:00:00Z"
-	for _, snapshot := range []snapshot.Snapshot{first, second} {
-		if _, err := store.SaveSnapshot(t.Context(), snapshot); err != nil {
-			t.Fatalf("SaveSnapshot() failed: %v", err)
+	for index, collectedAt := range []string{"2026-09-01T00:00:00Z", "2026-09-02T00:00:00Z"} {
+		observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: collectedAt, RepositorySource: snapshot.RepositorySource, Repositories: []string{collectedAt}}
+		reference, err := store.SaveDocument(t.Context(), "observation", collectedAt, observation)
+		if err != nil {
+			t.Fatalf("SaveDocument(%d) failed: %v", index, err)
+		}
+		cycleID, err := store.BeginCycle(t.Context(), collectedAt)
+		if err != nil {
+			t.Fatalf("BeginCycle(%d) failed: %v", index, err)
+		}
+		if _, err := store.CompleteCycle(t.Context(), CycleCompletion{CycleID: cycleID, CollectedAt: collectedAt, ObservationReference: reference}); err != nil {
+			t.Fatalf("CompleteCycle(%d) failed: %v", index, err)
 		}
 	}
-	latest, err := store.LatestSnapshot(t.Context())
+	latest, err := store.LatestCycleSnapshot(t.Context())
 	if err != nil {
-		t.Fatalf("LatestSnapshot() failed: %v", err)
+		t.Fatalf("LatestCycleSnapshot() failed: %v", err)
 	}
-	if latest.CollectedAt != second.CollectedAt {
+	if latest.CollectedAt != "2026-09-02T00:00:00Z" {
 		t.Fatalf("latest=%s", latest.CollectedAt)
 	}
 }
@@ -60,6 +65,32 @@ func TestConfigurationAndAuditAreStructured(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Repository != "snapcrafters/example" || entries[0].PRNumber != "42" || entries[0].ErrorCode != "push_failed" || entries[0].Reason != "push rejected" {
 		t.Fatalf("audit entries=%#v", entries)
+	}
+}
+
+func TestCreateDocumentDoesNotMutateEarlierDocument(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	first, err := store.CreateDocument(t.Context(), "classification", "same-key", map[string]any{"class": "first"})
+	if err != nil {
+		t.Fatalf("CreateDocument(first) failed: %v", err)
+	}
+	second, err := store.CreateDocument(t.Context(), "classification", "same-key", map[string]any{"class": "second"})
+	if err != nil {
+		t.Fatalf("CreateDocument(second) failed: %v", err)
+	}
+	if first == second {
+		t.Fatalf("immutable document references are equal: %q", first)
+	}
+	value := map[string]any{}
+	if err := store.ReadDocument(t.Context(), first, &value); err != nil {
+		t.Fatalf("ReadDocument(first) failed: %v", err)
+	}
+	if value["class"] != "first" {
+		t.Fatalf("first document class=%v, want first", value["class"])
 	}
 }
 
@@ -98,6 +129,35 @@ func TestLegacyJSONIsImportedOnce(t *testing.T) {
 	}
 }
 
+func TestPersistedSnapshotMigratesToSuccessfulCycle(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	legacy := snapshot.EmptySnapshot()
+	legacy.CollectedAt = "2026-09-03T00:00:00Z"
+	legacy.Repositories = []string{"snapcrafters/example"}
+	legacy.Classifications = []snapshot.Classification{{Repository: "snapcrafters/example", Class: "test"}}
+	legacy.Actions = []snapshot.Action{{Repository: "snapcrafters/example", Action: "notify", Status: "planned"}}
+	if _, err := store.SaveDocument(t.Context(), "snapshot", "legacy", legacy); err != nil {
+		t.Fatalf("SaveDocument(snapshot) failed: %v", err)
+	}
+	if _, err := store.db.ExecContext(t.Context(), `DELETE FROM schema_migrations WHERE version=?`, snapshotCycleMigrationVersion); err != nil {
+		t.Fatalf("reset snapshot migration marker: %v", err)
+	}
+	if err := store.migrateSnapshotCycles(t.Context()); err != nil {
+		t.Fatalf("migrateSnapshotCycles() failed: %v", err)
+	}
+	current, err := store.LatestCycleSnapshot(t.Context())
+	if err != nil {
+		t.Fatalf("LatestCycleSnapshot() failed: %v", err)
+	}
+	if len(current.Repositories) != 1 || len(current.Classifications) != 1 || len(current.Actions) != 1 {
+		t.Fatalf("migrated snapshot=%#v", current)
+	}
+}
+
 func TestConcurrentAuditWrites(t *testing.T) {
 	store, err := New(t.TempDir())
 	if err != nil {
@@ -127,28 +187,35 @@ func TestConcurrentAuditWrites(t *testing.T) {
 	}
 }
 
-func TestSaveSameCollectedAtDoesNotOverwrite(t *testing.T) {
+func TestCyclesWithSameCollectedAtDoNotOverwrite(t *testing.T) {
 	root := t.TempDir()
 	store, err := New(root)
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	snapshot := snapshot.EmptySnapshot()
-	snapshot.CollectedAt = "2026-09-01T00:00:00Z"
-	first, err := store.SaveSnapshot(t.Context(), snapshot)
+	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-01T00:00:00Z", RepositorySource: snapshot.RepositorySource}
+	reference, err := store.SaveDocument(t.Context(), "observation", "same-time", observation)
 	if err != nil {
-		t.Fatalf("first SaveSnapshot() failed: %v", err)
+		t.Fatalf("SaveDocument() failed: %v", err)
 	}
-	second, err := store.SaveSnapshot(t.Context(), snapshot)
-	if err != nil {
-		t.Fatalf("second SaveSnapshot() failed: %v", err)
+	references := make([]string, 0, 2)
+	for index := 0; index < 2; index++ {
+		cycleID, err := store.BeginCycle(t.Context(), observation.CollectedAt)
+		if err != nil {
+			t.Fatalf("BeginCycle(%d) failed: %v", index, err)
+		}
+		cycleReference, err := store.CompleteCycle(t.Context(), CycleCompletion{CycleID: cycleID, CollectedAt: observation.CollectedAt, ObservationReference: reference})
+		if err != nil {
+			t.Fatalf("CompleteCycle(%d) failed: %v", index, err)
+		}
+		references = append(references, cycleReference)
 	}
-	if first == second {
-		t.Fatalf("same-second snapshots collided: %s", first)
+	if references[0] == references[1] {
+		t.Fatalf("same-second cycles collided: %s", references[0])
 	}
 	var count int
-	if err := store.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM documents WHERE kind='snapshot'`).Scan(&count); err != nil || count != 2 {
-		t.Fatalf("snapshot document count=%d err=%v", count, err)
+	if err := store.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM monitor_cycles WHERE status='succeeded'`).Scan(&count); err != nil || count != 2 {
+		t.Fatalf("successful cycle count=%d err=%v", count, err)
 	}
 }
 func TestEmptyStore(t *testing.T) {
@@ -156,8 +223,42 @@ func TestEmptyStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	_, err = store.LatestSnapshot(t.Context())
+	_, err = store.LatestCycleSnapshot(t.Context())
 	if !errors.Is(err, snapshot.ErrNoSnapshot) {
 		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestFailedCycleDoesNotReplaceLatestSuccessfulCycle(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-01T00:00:00Z", RepositorySource: snapshot.RepositorySource}
+	reference, err := store.SaveDocument(t.Context(), "observation", "last-good", observation)
+	if err != nil {
+		t.Fatalf("SaveDocument() failed: %v", err)
+	}
+	successID, err := store.BeginCycle(t.Context(), observation.CollectedAt)
+	if err != nil {
+		t.Fatalf("BeginCycle(success) failed: %v", err)
+	}
+	if _, err := store.CompleteCycle(t.Context(), CycleCompletion{CycleID: successID, CollectedAt: observation.CollectedAt, ObservationReference: reference}); err != nil {
+		t.Fatalf("CompleteCycle() failed: %v", err)
+	}
+	failedID, err := store.BeginCycle(t.Context(), "2026-09-02T00:00:00Z")
+	if err != nil {
+		t.Fatalf("BeginCycle(failure) failed: %v", err)
+	}
+	if err := store.FailCycle(t.Context(), failedID, errors.New("collection failed")); err != nil {
+		t.Fatalf("FailCycle() failed: %v", err)
+	}
+	latest, err := store.LatestCycleSnapshot(t.Context())
+	if err != nil {
+		t.Fatalf("LatestCycleSnapshot() failed: %v", err)
+	}
+	if latest.CollectedAt != observation.CollectedAt {
+		t.Fatalf("latest collected_at=%q, want %q", latest.CollectedAt, observation.CollectedAt)
 	}
 }

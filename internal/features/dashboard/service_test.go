@@ -20,16 +20,23 @@ func TestCurrentIncludesDurableAuditAndConfiguration(t *testing.T) {
 		t.Fatalf("state.New() failed: %v", err)
 	}
 	defer func() { _ = store.Close() }()
-	current := snapshot.EmptySnapshot()
-	current.CollectedAt = "2026-09-03T00:00:00Z"
-	if _, err := store.SaveSnapshot(t.Context(), current); err != nil {
-		t.Fatalf("SaveSnapshot() failed: %v", err)
+	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-03T00:00:00Z", RepositorySource: snapshot.RepositorySource}
+	observationReference, err := store.SaveDocument(t.Context(), "observation", "test", observation)
+	if err != nil {
+		t.Fatalf("SaveDocument() failed: %v", err)
 	}
 	if err := store.SaveConfiguration(t.Context(), map[string]any{"agent": "codex", "model": "gpt-test", "write-actions": false}); err != nil {
 		t.Fatalf("SaveConfiguration() failed: %v", err)
 	}
-	if _, err := store.AppendAudit(t.Context(), map[string]any{"repo": "snapcrafters/example", "action": "rerun", "mode": "dry-run", "status": "planned"}); err != nil {
+	cycleID, err := store.BeginCycle(t.Context(), "2026-09-03T00:00:00Z")
+	if err != nil {
+		t.Fatalf("BeginCycle() failed: %v", err)
+	}
+	if _, err := store.AppendAudit(t.Context(), map[string]any{"cycle_id": cycleID, "repo": "snapcrafters/example", "action": "rerun", "mode": "dry-run", "status": "planned"}); err != nil {
 		t.Fatalf("AppendAudit() failed: %v", err)
+	}
+	if _, err := store.CompleteCycle(t.Context(), state.CycleCompletion{CycleID: cycleID, CollectedAt: observation.CollectedAt, ObservationReference: observationReference}); err != nil {
+		t.Fatalf("CompleteCycle() failed: %v", err)
 	}
 	view, err := NewService(store).Current(t.Context())
 	if err != nil {
@@ -40,7 +47,7 @@ func TestCurrentIncludesDurableAuditAndConfiguration(t *testing.T) {
 	}
 }
 
-func (r repository) LatestSnapshot(context.Context) (snapshot.Snapshot, error) {
+func (r repository) LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error) {
 	return r.snapshot, r.err
 }
 func TestSummaryHealth(t *testing.T) {

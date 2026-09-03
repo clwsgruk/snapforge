@@ -1,4 +1,4 @@
-// Package snapshot defines persisted monitor observations and dashboard snapshots.
+// Package snapshot defines monitor observations and the dashboard read model.
 package snapshot
 
 import (
@@ -9,7 +9,7 @@ import (
 // RepositorySource identifies the canonical monitored-repository inventory.
 const RepositorySource = "snapcrafters/tokenator:tokenator.yaml"
 
-// ErrNoSnapshot reports that no persisted monitor snapshot is available.
+// ErrNoSnapshot reports that no successful monitor cycle is available.
 var ErrNoSnapshot = errors.New("no monitor snapshot is available")
 
 // WorkflowRun describes one observed GitHub Actions workflow run.
@@ -122,7 +122,7 @@ type Observation struct {
 	ConfigErrors          []ConfigError `json:"config_errors"`
 }
 
-// Snapshot is the persisted dashboard state assembled by a monitor cycle.
+// Snapshot is the dashboard state assembled from a successful monitor cycle.
 type Snapshot struct {
 	SchemaVersion         int              `json:"schema_version"`
 	CollectedAt           string           `json:"collected_at"`

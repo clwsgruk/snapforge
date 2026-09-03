@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 	// Register the CGo-free SQLite database/sql driver used by Store.
 	_ "modernc.org/sqlite"
 )
@@ -27,6 +26,7 @@ var ErrNoDocument = errors.New("state document not found")
 // AuditEntry is one append-only record of an attempted monitor action.
 type AuditEntry struct {
 	ID          int64           `json:"id"`
+	CycleID     int64           `json:"cycle_id,omitempty"`
 	RecordedAt  string          `json:"recorded_at"`
 	Repository  string          `json:"repo"`
 	Action      string          `json:"action"`
@@ -73,6 +73,9 @@ func New(root string) (*Store, error) {
 	if err := store.migrateLegacy(context.Background()); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
+	if err := store.migrateSnapshotCycles(context.Background()); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
 	return store, nil
 }
 
@@ -110,6 +113,22 @@ func (s *Store) migrate(ctx context.Context) error {
 			updated_at TEXT NOT NULL,
 			PRIMARY KEY(namespace, cache_key)
 		)`,
+		`CREATE TABLE IF NOT EXISTS monitor_cycles (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			started_at TEXT NOT NULL,
+			collected_at TEXT NOT NULL DEFAULT '',
+			completed_at TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL CHECK(status IN ('running', 'succeeded', 'failed')),
+			error TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS monitor_cycles_status_id ON monitor_cycles(status, id DESC)`,
+		`CREATE TABLE IF NOT EXISTS cycle_documents (
+			cycle_id INTEGER NOT NULL REFERENCES monitor_cycles(id) ON DELETE CASCADE,
+			role TEXT NOT NULL CHECK(role IN ('observation', 'classification')),
+			ordinal INTEGER NOT NULL,
+			document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE RESTRICT,
+			PRIMARY KEY(cycle_id, role, ordinal)
+		)`,
 		`CREATE TABLE IF NOT EXISTS audit_log (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			recorded_at TEXT NOT NULL,
@@ -123,7 +142,8 @@ func (s *Store) migrate(ctx context.Context) error {
 			pr_number TEXT NOT NULL DEFAULT '',
 			error_code TEXT NOT NULL DEFAULT '',
 			reason TEXT NOT NULL DEFAULT '',
-			metadata TEXT NOT NULL CHECK(json_valid(metadata))
+			metadata TEXT NOT NULL CHECK(json_valid(metadata)),
+			cycle_id INTEGER REFERENCES monitor_cycles(id) ON DELETE SET NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS audit_repo_time ON audit_log(repository, recorded_at DESC, id DESC)`,
 		`CREATE INDEX IF NOT EXISTS audit_dedupe_status ON audit_log(dedupe_key, status)`,
@@ -136,6 +156,15 @@ func (s *Store) migrate(ctx context.Context) error {
 	for _, statement := range statements {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("apply database migration: %w", err)
+		}
+	}
+	var cycleColumn int
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_table_info('audit_log') WHERE name='cycle_id')`).Scan(&cycleColumn); err != nil {
+		return fmt.Errorf("inspect audit cycle column: %w", err)
+	}
+	if cycleColumn == 0 {
+		if _, err := tx.ExecContext(ctx, `ALTER TABLE audit_log ADD COLUMN cycle_id INTEGER REFERENCES monitor_cycles(id) ON DELETE SET NULL`); err != nil {
+			return fmt.Errorf("add audit cycle column: %w", err)
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)`, now()); err != nil {
@@ -165,6 +194,25 @@ func (s *Store) SaveDocument(ctx context.Context, kind, key string, value any) (
 		RETURNING id`, kind, key, timestamp, timestamp, string(payload)).Scan(&id)
 	if err != nil {
 		return "", fmt.Errorf("save %s document: %w", kind, err)
+	}
+	return documentReference(id), nil
+}
+
+// CreateDocument inserts an immutable JSON document and returns its database reference.
+func (s *Store) CreateDocument(ctx context.Context, kind, key string, value any) (string, error) {
+	if strings.TrimSpace(kind) == "" || strings.TrimSpace(key) == "" {
+		return "", errors.New("document kind and key are required")
+	}
+	payload, err := json.Marshal(value)
+	if err != nil {
+		return "", fmt.Errorf("encode %s document: %w", kind, err)
+	}
+	timestamp := now()
+	var id int64
+	err = s.db.QueryRowContext(ctx, `INSERT INTO documents(kind, document_key, created_at, updated_at, payload)
+		VALUES(?, ? || ':' || lower(hex(randomblob(16))), ?, ?, ?) RETURNING id`, kind, key, timestamp, timestamp, string(payload)).Scan(&id)
+	if err != nil {
+		return "", fmt.Errorf("create %s document: %w", kind, err)
 	}
 	return documentReference(id), nil
 }
@@ -288,9 +336,9 @@ func (s *Store) AppendAudit(ctx context.Context, record map[string]any) (int64, 
 	}
 	entry := auditFields(record)
 	result, err := s.db.ExecContext(ctx, `INSERT INTO audit_log(
-		recorded_at, repository, action, mode, status, dedupe_key, url, issue_number, pr_number, error_code, reason, metadata
-	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, entry.RecordedAt, entry.Repository, entry.Action, entry.Mode, entry.Status,
-		entry.DedupeKey, entry.URL, entry.IssueNumber, entry.PRNumber, entry.ErrorCode, entry.Reason, string(payload))
+		recorded_at, repository, action, mode, status, dedupe_key, url, issue_number, pr_number, error_code, reason, metadata, cycle_id
+	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, entry.RecordedAt, entry.Repository, entry.Action, entry.Mode, entry.Status,
+		entry.DedupeKey, entry.URL, entry.IssueNumber, entry.PRNumber, entry.ErrorCode, entry.Reason, string(payload), nullableCycleID(entry.CycleID))
 	if err != nil {
 		return 0, fmt.Errorf("append audit record: %w", err)
 	}
@@ -310,7 +358,7 @@ func (s *Store) AuditLog(ctx context.Context, limit int) ([]AuditEntry, error) {
 		limit = 100
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, recorded_at, repository, action, mode, status, dedupe_key, url,
-		issue_number, pr_number, error_code, reason, metadata FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
+		issue_number, pr_number, error_code, reason, metadata, COALESCE(cycle_id, 0) FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read audit log: %w", err)
 	}
@@ -320,32 +368,13 @@ func (s *Store) AuditLog(ctx context.Context, limit int) ([]AuditEntry, error) {
 		var entry AuditEntry
 		var metadata string
 		if err := rows.Scan(&entry.ID, &entry.RecordedAt, &entry.Repository, &entry.Action, &entry.Mode, &entry.Status,
-			&entry.DedupeKey, &entry.URL, &entry.IssueNumber, &entry.PRNumber, &entry.ErrorCode, &entry.Reason, &metadata); err != nil {
+			&entry.DedupeKey, &entry.URL, &entry.IssueNumber, &entry.PRNumber, &entry.ErrorCode, &entry.Reason, &metadata, &entry.CycleID); err != nil {
 			return nil, fmt.Errorf("scan audit log: %w", err)
 		}
 		entry.Metadata = json.RawMessage(metadata)
 		entries = append(entries, entry)
 	}
 	return entries, rows.Err()
-}
-
-// LatestSnapshot returns the newest persisted snapshot.
-func (s *Store) LatestSnapshot(ctx context.Context) (snapshot.Snapshot, error) {
-	var value snapshot.Snapshot
-	_, err := s.LatestDocument(ctx, "snapshot", &value)
-	if errors.Is(err, ErrNoDocument) {
-		return snapshot.Snapshot{}, snapshot.ErrNoSnapshot
-	}
-	return value, err
-}
-
-// SaveSnapshot persists snapshot and returns its database reference.
-func (s *Store) SaveSnapshot(ctx context.Context, value snapshot.Snapshot) (string, error) {
-	if value.CollectedAt == "" {
-		return "", errors.New("snapshot collected_at is required")
-	}
-	key := value.CollectedAt + ":" + time.Now().UTC().Format("20060102T150405.000000000Z")
-	return s.SaveDocument(ctx, "snapshot", key, value)
 }
 
 func documentReference(id int64) string { return "db://documents/" + strconv.FormatInt(id, 10) }
@@ -364,6 +393,7 @@ func parseDocumentReference(reference string) (int64, error) {
 
 func auditFields(record map[string]any) AuditEntry {
 	entry := AuditEntry{
+		CycleID:    cycleID(record["cycle_id"]),
 		RecordedAt: text(record["recorded_at"]), Repository: text(record["repo"]), Action: text(record["action"]),
 		Mode: text(record["mode"]), Status: text(record["status"]), DedupeKey: text(record["dedupe_key"]),
 		IssueNumber: text(record["issue_number"]), PRNumber: text(record["pr_number"]), ErrorCode: text(record["error_code"]),
@@ -374,6 +404,30 @@ func auditFields(record map[string]any) AuditEntry {
 		entry.RecordedAt = now()
 	}
 	return entry
+}
+
+func cycleID(value any) int64 {
+	switch current := value.(type) {
+	case int64:
+		return current
+	case int:
+		return int64(current)
+	case float64:
+		return int64(current)
+	case json.Number:
+		result, _ := current.Int64()
+		return result
+	default:
+		result, _ := strconv.ParseInt(fmt.Sprint(value), 10, 64)
+		return result
+	}
+}
+
+func nullableCycleID(id int64) any {
+	if id <= 0 {
+		return nil
+	}
+	return id
 }
 
 func firstText(record map[string]any, keys ...string) string {

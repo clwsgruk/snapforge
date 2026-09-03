@@ -71,6 +71,7 @@ export type Action = {
 
 export type AuditEntry = {
   id: number;
+  cycle_id?: number;
   recorded_at: string;
   repo: string;
   action: string;
@@ -105,7 +106,7 @@ export type Dashboard = {
     last_started?: string;
     last_finished?: string;
     last_error?: string;
-    last_snapshot?: string;
+    last_cycle?: string;
   };
   summary: {
     repository_count: number;

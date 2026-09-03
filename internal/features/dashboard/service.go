@@ -1,4 +1,4 @@
-// Package dashboard builds the dashboard read model from monitor snapshots.
+// Package dashboard builds the dashboard read model from completed monitor cycles.
 package dashboard
 
 import (
@@ -12,14 +12,14 @@ import (
 // ErrNoSnapshot reports that no monitor snapshot is available yet.
 var ErrNoSnapshot = snapshot.ErrNoSnapshot
 
-// SnapshotRepository loads the latest monitor snapshot.
-type SnapshotRepository interface {
-	LatestSnapshot(context.Context) (snapshot.Snapshot, error)
+// CycleRepository loads the dashboard state for the latest successful monitor cycle.
+type CycleRepository interface {
+	LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error)
 }
 
-// Service builds dashboard views from snapshots.
+// Service builds dashboard views from successful monitor cycles.
 type Service struct {
-	repository SnapshotRepository
+	repository CycleRepository
 }
 
 // View is the dashboard API read model.
@@ -40,13 +40,13 @@ type Summary struct {
 }
 
 // NewService returns a dashboard service backed by repository.
-func NewService(repository SnapshotRepository) *Service {
+func NewService(repository CycleRepository) *Service {
 	return &Service{repository: repository}
 }
 
-// Current returns the dashboard view for the latest snapshot.
+// Current returns the dashboard view for the latest successful monitor cycle.
 func (s *Service) Current(ctx context.Context) (View, error) {
-	snapshot, err := s.repository.LatestSnapshot(ctx)
+	snapshot, err := s.repository.LatestCycleSnapshot(ctx)
 	if err != nil {
 		return View{}, err
 	}

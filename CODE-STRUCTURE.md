@@ -51,11 +51,11 @@ Start code in its feature. Lift it to `internal/<capability>/` only after a conc
 
 Current shared packages have multiple consumers or are process-level adapters:
 
-- `snapshot`: the persisted observation/dashboard model shared by collection, monitor, dashboard, and state;
+- `snapshot`: the observation and dashboard read-model types shared by collection, monitor, dashboard, and state;
 - `failure`: shared failure-evidence vocabulary used by classification and decision;
 - `workflow`: workflow-role and canonical-filename policy shared by collection, classification, and repair;
 - `github`: the GitHub client used by collection and action;
-- `state`: transactional SQLite persistence for snapshots, documents, configuration, caches, and audit history;
+- `state`: transactional SQLite persistence for monitor cycles, documents, configuration, caches, and audit history;
 - `codex`, `command`, `diagnostic`, and `telemetry`: named process infrastructure;
 - `httpserver`: route registration, HTTP middleware, and embedded frontend delivery.
 

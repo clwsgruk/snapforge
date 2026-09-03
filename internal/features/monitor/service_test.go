@@ -13,14 +13,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
-type memoryStore struct{ snapshot snapshot.Snapshot }
+type memoryStore struct {
+	completion state.CycleCompletion
+	failed     bool
+}
 
-func (s *memoryStore) SaveSnapshot(_ context.Context, snapshot snapshot.Snapshot) (string, error) {
-	s.snapshot = snapshot
-	return "memory://snapshot", nil
+func (s *memoryStore) BeginCycle(context.Context, string) (int64, error) { return 1, nil }
+
+func (s *memoryStore) CompleteCycle(_ context.Context, completion state.CycleCompletion) (string, error) {
+	s.completion = completion
+	return "memory://cycle/1", nil
+}
+
+func (s *memoryStore) FailCycle(context.Context, int64, error) error {
+	s.failed = true
+	return nil
 }
 
 type gateway struct{}
@@ -67,19 +77,28 @@ func (blockingGateway) FailedRunLog(context.Context, string, string, string) (st
 func (blockingGateway) Do(context.Context, string, string, any) error { return nil }
 
 func TestRunOnceBuildsSnapshotWithoutWrites(t *testing.T) {
-	store := &memoryStore{}
-	service := New(Config{StateDir: t.TempDir(), TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", Agent: "bogus", Model: "test", Interval: time.Hour, ClassifierTimeout: time.Second, RunsPerRepository: 50, WorkflowRunsPerWorkflow: 5, FailedLogLines: 80, FailedAnnotationLimit: 20}, store, gateway{}, discardLogger())
+	stateDir := t.TempDir()
+	store, err := state.New(stateDir)
+	if err != nil {
+		t.Fatalf("state.New() failed: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	service := New(Config{StateDir: stateDir, TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", Agent: "bogus", Model: "test", Interval: time.Hour, ClassifierTimeout: time.Second, RunsPerRepository: 50, WorkflowRunsPerWorkflow: 5, FailedLogLines: 80, FailedAnnotationLimit: 20}, store, gateway{}, discardLogger())
 	if err := service.RunOnce(t.Context()); err != nil {
 		t.Fatalf("RunOnce() failed: %v", err)
 	}
-	if store.snapshot.CollectedAt == "" || len(store.snapshot.TestingIssues) != 1 || len(store.snapshot.Classifications) != 1 || len(store.snapshot.Actions) != 1 {
-		t.Fatalf("snapshot=%#v", store.snapshot)
+	current, err := store.LatestCycleSnapshot(t.Context())
+	if err != nil {
+		t.Fatalf("LatestCycleSnapshot() failed: %v", err)
 	}
-	if store.snapshot.Actions[0].Status != "planned" {
-		t.Fatalf("action=%#v", store.snapshot.Actions[0])
+	if current.CollectedAt == "" || len(current.TestingIssues) != 1 || len(current.Classifications) != 1 || len(current.Actions) != 1 {
+		t.Fatalf("snapshot=%#v", current)
+	}
+	if current.Actions[0].Status != "planned" {
+		t.Fatalf("action=%#v", current.Actions[0])
 	}
 	status := service.Status()
-	if status.Running || status.LastSnapshot != "memory://snapshot" || status.LastError != "" {
+	if status.Running || status.LastCycle == "" || status.LastError != "" {
 		t.Fatalf("status=%#v", status)
 	}
 }
@@ -99,8 +118,13 @@ func TestStartWaitsForCancelledCycleToFinish(t *testing.T) {
 }
 
 func TestStatusClearsFailureOnlyAfterSuccessfulCycle(t *testing.T) {
-	store := &memoryStore{}
-	service := New(Config{StateDir: t.TempDir(), TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", Agent: "bogus", Model: "test", Interval: time.Hour, ClassifierTimeout: time.Second, RunsPerRepository: 50, WorkflowRunsPerWorkflow: 5, FailedLogLines: 80, FailedAnnotationLimit: 20}, store, gateway{}, discardLogger())
+	stateDir := t.TempDir()
+	store, err := state.New(stateDir)
+	if err != nil {
+		t.Fatalf("state.New() failed: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	service := New(Config{StateDir: stateDir, TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml", Agent: "bogus", Model: "test", Interval: time.Hour, ClassifierTimeout: time.Second, RunsPerRepository: 50, WorkflowRunsPerWorkflow: 5, FailedLogLines: 80, FailedAnnotationLimit: 20}, store, gateway{}, discardLogger())
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := service.RunOnce(ctx); err == nil {
