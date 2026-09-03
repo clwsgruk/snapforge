@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
@@ -13,6 +14,20 @@ func echoWorkflow(_ dbos.Context, input string) (string, error) { return input, 
 func waitingWorkflow(ctx dbos.Context, _ string) (string, error) {
 	_, err := dbos.Recv[string](ctx, "never", time.Hour)
 	return "", err
+}
+
+func TestEngineContextSurvivesParentCancellation(t *testing.T) {
+	parent, cancel := context.WithCancel(t.Context())
+	engine, err := New(parent, Config{DatabasePath: filepath.Join(t.TempDir(), "maintenance.db"), ApplicationVersion: "test"})
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	cancel()
+	select {
+	case <-engine.Context().Done():
+		t.Fatal("engine context was cancelled with process signal context")
+	default:
+	}
 }
 
 func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {

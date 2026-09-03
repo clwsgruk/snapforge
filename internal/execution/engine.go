@@ -49,7 +49,11 @@ func New(parent context.Context, config Config) (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve DBOS database path: %w", err)
 	}
-	ctx, err := dbos.NewContext(parent, dbos.Config{
+	// Process shutdown is coordinated explicitly through Shutdown. Propagating the
+	// signal context into DBOS would durably cancel workflows that are merely
+	// waiting for a future executor or human decision.
+	runtimeParent := context.WithoutCancel(parent)
+	ctx, err := dbos.NewContext(runtimeParent, dbos.Config{
 		AppName:            ApplicationName,
 		ApplicationVersion: config.ApplicationVersion,
 		DatabaseURL:        "sqlite:" + databasePath,
