@@ -249,25 +249,30 @@ func (s *Service) DeliverDecisions(ctx context.Context) error {
 
 // RuntimeStatus reports the durable engine state.
 func (s *Service) RuntimeStatus() execution.RuntimeStatus {
-	status := execution.RuntimeStatus{Running: s.engine.Running(), Engine: "dbos-sqlite"}
 	executions, err := s.engine.List(100)
 	if err != nil {
-		status.LastError = err.Error()
-		return status
+		return execution.RuntimeStatus{Running: s.engine.Running(), Engine: "dbos-sqlite", LastError: err.Error()}
 	}
+	return summarizeRuntimeStatus(s.engine.Running(), executions)
+}
+
+func summarizeRuntimeStatus(running bool, executions []execution.Projection) execution.RuntimeStatus {
+	status := execution.RuntimeStatus{Running: running, Engine: "dbos-sqlite"}
 	for _, item := range executions {
-		if status.LastStarted == "" && !item.StartedAt.IsZero() {
+		if item.Kind != "repository-scan" && item.Kind != "maintenance.discovery" {
+			continue
+		}
+		status.LastCycle = item.ID
+		if !item.StartedAt.IsZero() {
 			status.LastStarted = item.StartedAt.UTC().Format(time.RFC3339)
 		}
-		if status.LastFinished == "" && !item.CompletedAt.IsZero() {
+		if !item.CompletedAt.IsZero() {
 			status.LastFinished = item.CompletedAt.UTC().Format(time.RFC3339)
-			if item.Status == "failed" {
-				status.LastError = item.Error
-			}
 		}
-		if status.LastCycle == "" && (item.Kind == "repository-scan" || item.Kind == "maintenance.discovery") {
-			status.LastCycle = item.ID
+		if item.Status == "failed" {
+			status.LastError = item.Error
 		}
+		break
 	}
 	return status
 }
