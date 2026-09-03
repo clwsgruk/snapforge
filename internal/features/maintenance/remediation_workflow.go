@@ -89,6 +89,12 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 		if err != nil {
 			return remediationResult{}, err
 		}
+		if agentResult.PatchPath == "" {
+			if err := s.persistNoChange(ctx, current, agentResult); err != nil {
+				return remediationResult{}, err
+			}
+			return remediationResult{Outcome: "no-change-required"}, nil
+		}
 		patch, log, err := s.persistAgentArtifacts(ctx, current, agentResult)
 		if err != nil {
 			return remediationResult{}, err
@@ -154,6 +160,21 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 		return remediationResult{ProposalID: proposal.ID, PullRequestURL: url, Outcome: "pull-request-submitted"}, s.saveProposal(ctx, proposal, "record-submitted-pull-request")
 	}
 	return remediationResult{Outcome: "revision-limit-reached"}, nil
+}
+
+func (s *Service) persistNoChange(ctx dbos.Context, input remediationInput, result remediation.Result) error {
+	_, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (artifact.Record, error) {
+		log, err := s.putFile(stepContext, input, "agent-log", result.LogPath, 100<<20, time.Now().UTC().Add(30*24*time.Hour))
+		if err != nil {
+			return artifact.Record{}, err
+		}
+		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{
+			"repo": input.Finding.Repository, "action": "remediation", "status": "no-change-required",
+			"finding_id": input.Finding.ID, "agent_log": log.Reference,
+		})
+		return log, auditErr
+	}, dbos.WithStepName(fmt.Sprintf("persist-no-change-remediation-%d", input.Attempt)))
+	return err
 }
 
 func (s *Service) runAgentChild(ctx dbos.Context, input agentAttemptInput) (remediation.Result, error) {

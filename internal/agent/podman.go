@@ -134,8 +134,14 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 			return Result{}, errors.Join(diffErr, closeErr)
 		}
 		info, err := os.Stat(patchPath)
-		if err != nil || info.Size() == 0 {
-			return Result{}, errors.Join(err, errors.New("agent remediation produced an empty patch"))
+		if err != nil {
+			return Result{}, fmt.Errorf("inspect canonical agent patch: %w", err)
+		}
+		if info.Size() == 0 {
+			if err := os.Remove(patchPath); err != nil {
+				return Result{}, fmt.Errorf("remove empty canonical agent patch: %w", err)
+			}
+			return result, nil
 		}
 		result.PatchPath = patchPath
 	}
