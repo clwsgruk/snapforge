@@ -166,7 +166,7 @@ test("filters runs and exposes the review queue without a page load", async () =
   });
   expect(screen.getByText("No current failures")).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "Review queue (1)" }));
+  fireEvent.click(screen.getByRole("link", { name: "Review (1)" }));
   expect(screen.getByText("The recipe needs operator review.")).toBeInTheDocument();
   expect(screen.getByText("snap-recipe-breakage")).toBeInTheDocument();
 });

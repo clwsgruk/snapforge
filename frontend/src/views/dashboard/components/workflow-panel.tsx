@@ -1,5 +1,5 @@
-import { Button, Card, Cards, Chip } from "@canonical/react-ds-global";
-import type { Dispatch, SetStateAction } from "react";
+import { Card, Cards, Chip, Tabs } from "@canonical/react-ds-global";
+import type { Dispatch, MouseEvent, SetStateAction } from "react";
 
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import type { Dashboard, WorkflowRun } from "@monitor/views/dashboard/dashboard.types";
@@ -49,6 +49,7 @@ const RunTable = ({ runs, empty }: { runs: WorkflowRun[]; empty: string }): Reac
               </td>
               <td data-heading="Status">
                 <Chip
+                  className="status-chip"
                   criticality={run.conclusion === "failure" ? "error" : "information"}
                   value={run.conclusion ?? run.status ?? "unknown"}
                 />
@@ -113,52 +114,54 @@ export const WorkflowPanel = ({
   reviewCount,
   onQueryChange,
   onViewChange,
-}: WorkflowPanelProps): React.JSX.Element => (
-  <section className="workspace-panel" id="workflows" aria-labelledby="workflow-heading">
-    <div className="workspace-panel__header">
-      <div>
-        <h2 id="workflow-heading">Workflow health</h2>
-        <p>Current runs and findings from the latest observation.</p>
+}: WorkflowPanelProps): React.JSX.Element => {
+  const selectView = (event: MouseEvent<HTMLElement>): void => {
+    if (!(event.target instanceof HTMLElement)) return;
+    const link = event.target.closest("a[href]");
+    const nextView = link?.getAttribute("href")?.slice(1);
+    if (nextView !== "failures" && nextView !== "active" && nextView !== "review") return;
+    event.preventDefault();
+    onViewChange(nextView);
+  };
+
+  return (
+    <section className="workspace-panel" id="workflows" aria-labelledby="workflow-heading">
+      <div className="workspace-panel__header">
+        <div>
+          <h2 id="workflow-heading">Workflow health</h2>
+          <p>Current runs and findings from the latest observation.</p>
+        </div>
+        <form role="search" onSubmit={(event) => event.preventDefault()}>
+          <input
+            aria-label="Filter repositories and workflows"
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder="Filter workflows"
+            type="search"
+            value={query}
+          />
+        </form>
       </div>
-      <form role="search" onSubmit={(event) => event.preventDefault()}>
-        <input
-          aria-label="Filter repositories and workflows"
-          onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Filter workflows"
-          type="search"
-          value={query}
-        />
-      </form>
-    </div>
-    <div className="view-switcher" role="group" aria-label="Workflow view">
-      <Button
-        importance={view === "failures" ? "primary" : "secondary"}
-        aria-pressed={view === "failures"}
-        onClick={() => onViewChange("failures")}
-      >
-        Failures ({dashboard.failed_runs.length})
-      </Button>
-      <Button
-        importance={view === "active" ? "primary" : "secondary"}
-        aria-pressed={view === "active"}
-        onClick={() => onViewChange("active")}
-      >
-        In progress ({dashboard.in_progress_runs.length})
-      </Button>
-      <Button
-        importance={view === "review" ? "primary" : "secondary"}
-        aria-pressed={view === "review"}
-        onClick={() => onViewChange("review")}
-      >
-        Review queue ({reviewCount})
-      </Button>
-    </div>
-    <div className="workspace-panel__body">
-      {view === "review" ? (
-        <ReviewQueue dashboard={dashboard} reviewCount={reviewCount} />
-      ) : (
-        <RunTable runs={runs} empty={view === "active" ? "No active runs" : "No current failures"} />
-      )}
-    </div>
-  </section>
-);
+      <Tabs
+        aria-label="Workflow view"
+        className="view-switcher"
+        currentUrl={`#${view}`}
+        navigationRoot={{
+          key: "workflow-views",
+          items: [
+            { url: "#failures", label: `Failures (${dashboard.failed_runs.length})` },
+            { url: "#active", label: `Running (${dashboard.in_progress_runs.length})` },
+            { url: "#review", label: `Review (${reviewCount})` },
+          ],
+        }}
+        onClick={selectView}
+      />
+      <div className="workspace-panel__body">
+        {view === "review" ? (
+          <ReviewQueue dashboard={dashboard} reviewCount={reviewCount} />
+        ) : (
+          <RunTable runs={runs} empty={view === "active" ? "No active runs" : "No current failures"} />
+        )}
+      </div>
+    </section>
+  );
+};

@@ -15,8 +15,9 @@ const SummaryMetric = ({
   tone?: "negative" | "information" | "caution";
 }): React.JSX.Element => (
   <div className={`summary-metric${tone ? ` summary-metric--${tone}` : ""}`}>
-    <span className="summary-metric__value">{value.toLocaleString()}</span>
+    <span className="summary-metric__indicator" aria-hidden="true" />
     <span className="summary-metric__label">{label}</span>
+    <strong className="summary-metric__value">{value.toLocaleString()}</strong>
   </div>
 );
 
