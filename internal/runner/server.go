@@ -141,7 +141,7 @@ func prepareSharedDirectory(path string) error {
 		return err
 	}
 	if created {
-		if err := os.Chmod(path, 0o770); err != nil {
+		if err := os.Chmod(path, 0o770|os.ModeSetgid); err != nil {
 			return err
 		}
 	}

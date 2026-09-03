@@ -56,3 +56,17 @@ func TestPrepareSharedDirectoryRejectsExistingPrivateDirectory(t *testing.T) {
 		t.Fatalf("prepareSharedDirectory(%q) succeeded, want group access error", path)
 	}
 }
+
+func TestPrepareSharedDirectoryCreatesSetgidDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "output")
+	if err := prepareSharedDirectory(path); err != nil {
+		t.Fatalf("prepareSharedDirectory(%q) failed: %v", path, err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat shared directory: %v", err)
+	}
+	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("shared directory mode = %v, want setgid 0770", info.Mode())
+	}
+}
