@@ -15,7 +15,7 @@ import (
 // ErrNoSnapshot reports that no monitor snapshot is available yet.
 var ErrNoSnapshot = snapshot.ErrNoSnapshot
 
-// CycleRepository loads the dashboard state for the latest successful monitor cycle.
+// CycleRepository loads the dashboard state from the latest durable observations.
 type CycleRepository interface {
 	LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error)
 }

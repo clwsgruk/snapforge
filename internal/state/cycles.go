@@ -98,8 +98,18 @@ func (s *Store) FailCycle(ctx context.Context, id int64, cycleErr error) error {
 	return nil
 }
 
-// LatestCycleSnapshot builds dashboard state from the latest successful cycle.
+// LatestCycleSnapshot builds dashboard state from the latest repository observations,
+// falling back to the latest successful legacy cycle when necessary.
 func (s *Store) LatestCycleSnapshot(ctx context.Context) (snapshot.Snapshot, error) {
+	if current, found, err := s.latestRepositorySnapshot(ctx); err != nil {
+		return snapshot.Snapshot{}, err
+	} else if found {
+		return current, nil
+	}
+	return s.latestLegacyCycleSnapshot(ctx)
+}
+
+func (s *Store) latestLegacyCycleSnapshot(ctx context.Context) (snapshot.Snapshot, error) {
 	var cycleID int64
 	err := s.db.QueryRowContext(ctx, `SELECT id FROM monitor_cycles WHERE status='succeeded' ORDER BY id DESC LIMIT 1`).Scan(&cycleID)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -31,6 +31,16 @@ func (s *Service) DiscoverRepositories(ctx context.Context, options Options) ([]
 	if configErrors := makeConfigErrors(options, true, parseErrors, repositories); len(configErrors) > 0 {
 		return nil, fmt.Errorf("tokenator repository inventory has %d configuration errors", len(configErrors))
 	}
+	store, err := state.New(options.StateDir)
+	if err != nil {
+		return nil, fmt.Errorf("open state store for repository inventory: %w", err)
+	}
+	defer func() { _ = store.Close() }() // The inventory is committed before return.
+	if _, err := store.SaveDocument(ctx, "repository_inventory", "current", map[string]any{
+		"collected_at": collectedAt, "repositories": repositories,
+	}); err != nil {
+		return nil, fmt.Errorf("save repository inventory: %w", err)
+	}
 	return repositories, nil
 }
 
@@ -80,6 +90,9 @@ func (s *Service) CollectRepository(ctx context.Context, options Options, reposi
 	reference, err := store.CreateDocument(ctx, "repository_observation", fullName+":"+capturedAt.Format("20060102T150405.000000000Z"), observation)
 	if err != nil {
 		return "", fmt.Errorf("save repository observation: %w", err)
+	}
+	if err := store.CacheDocument(ctx, "repository-observation", name, reference); err != nil {
+		return "", fmt.Errorf("publish latest repository observation: %w", err)
 	}
 	return reference, nil
 }
