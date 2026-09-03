@@ -183,13 +183,26 @@ func (s *Store) CreateActionItem(ctx context.Context, item harness.ActionItem) e
 	if item.State == "" {
 		item.State = harness.ActionPending
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO action_items(id, kind, repository, finding_id, execution_id, proposal_id, title, summary,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin create action item: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
+	if item.FindingID != "" && (item.Kind == "classification-review" || item.Kind == "blocked-failure") {
+		if _, err := tx.ExecContext(ctx, `UPDATE action_items SET state='invalidated' WHERE finding_id=? AND id<>? AND state='pending'
+			AND kind IN ('classification-review', 'blocked-failure')`, item.FindingID, item.ID); err != nil {
+			return fmt.Errorf("invalidate superseded triage action items: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO action_items(id, kind, repository, finding_id, execution_id, proposal_id, title, summary,
 		state, binding_hash, nonce, created_at, expires_at, decided_at, decided_by, guidance)
 		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, item.ID, item.Kind, item.Repository, item.FindingID,
 		item.ExecutionID, item.ProposalID, item.Title, item.Summary, item.State, item.BindingHash, item.Nonce,
-		formatTimestamp(item.CreatedAt), formatTimestamp(item.ExpiresAt), formatTimestamp(item.DecidedAt), item.DecidedBy, item.Guidance)
-	if err != nil {
+		formatTimestamp(item.CreatedAt), formatTimestamp(item.ExpiresAt), formatTimestamp(item.DecidedAt), item.DecidedBy, item.Guidance); err != nil {
 		return fmt.Errorf("create action item: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit create action item: %w", err)
 	}
 	return nil
 }

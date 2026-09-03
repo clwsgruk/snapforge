@@ -102,7 +102,7 @@ export type ClassificationRevision = {
   repository: string;
   revision: number;
   classifier_id: string;
-  disposition: "transient" | "non-transient" | "unknown";
+  disposition: "transient" | "non-transient" | "blocked" | "unknown";
   confidence: number;
   summary: string;
   evidence: string[];

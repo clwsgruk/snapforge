@@ -41,6 +41,8 @@ const (
 	Transient Disposition = "transient"
 	// NonTransient indicates repository changes may be required.
 	NonTransient Disposition = "non-transient"
+	// Blocked indicates resolution depends on an external service or prerequisite rather than a repository change.
+	Blocked Disposition = "blocked"
 	// Unknown indicates human classification is required.
 	Unknown Disposition = "unknown"
 )

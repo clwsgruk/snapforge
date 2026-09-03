@@ -113,6 +113,19 @@ func TestTrimLinesKeepsLateFailures(t *testing.T) {
 	}
 }
 
+func TestTrimLinesKeepsUnsupportedDiagnostics(t *testing.T) {
+	lines := []string{}
+	for i := 0; i < 20; i++ {
+		lines = append(lines, fmt.Sprintf("build output %d", i))
+	}
+	diagnostic := "Base 'core20' is not supported by this version of Snapcraft."
+	lines = append(lines[:10], append([]string{diagnostic}, lines[10:]...)...)
+	excerpt := trimLines(strings.Join(lines, "\n"), 8)
+	if joined := strings.Join(excerpt, "\n"); !strings.Contains(joined, diagnostic) || len(excerpt) > 8 {
+		t.Fatalf("excerpt=%v, want bounded unsupported-base diagnostic", excerpt)
+	}
+}
+
 type blockingGateway struct{ started chan struct{} }
 
 func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {

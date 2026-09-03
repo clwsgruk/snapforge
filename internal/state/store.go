@@ -65,6 +65,9 @@ func New(root string) (*Store, error) {
 	if err := store.migrate(context.Background()); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
+	if err := store.migrateClassificationDispositions(context.Background()); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
 	if err := os.Chmod(path, 0o640); err != nil {
 		return nil, errors.Join(fmt.Errorf("set state database permissions: %w", err), db.Close())
 	}
@@ -188,7 +191,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			repository TEXT NOT NULL,
 			revision INTEGER NOT NULL,
 			classifier_id TEXT NOT NULL,
-			disposition TEXT NOT NULL CHECK(disposition IN ('transient', 'non-transient', 'unknown')),
+			disposition TEXT NOT NULL CHECK(disposition IN ('transient', 'non-transient', 'blocked', 'unknown')),
 			confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
 			summary TEXT NOT NULL,
 			evidence TEXT NOT NULL CHECK(json_valid(evidence)),

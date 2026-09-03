@@ -125,3 +125,40 @@ test("explains dismissal and the single rerun", () => {
   expect(screen.getByRole("button", { name: "Rerun failed jobs once" })).toBeInTheDocument();
   expect(screen.getByText(/Dismiss closes this review/)).toBeInTheDocument();
 });
+
+test("offers acknowledgement without remediation for an externally blocked failure", async () => {
+  const withAction: Dashboard = {
+    ...dashboard,
+    csrf_token: "csrf-token",
+    action_items: [
+      {
+        id: "blocked:one",
+        kind: "blocked-failure",
+        repository: "snapcrafters/sublime-text",
+        finding_id: "finding-1",
+        title: "Build blocked by unsupported Snapcraft base",
+        summary: "The build service's Snapcraft version does not support core20.",
+        state: "pending",
+        binding_hash: "binding",
+        nonce: "nonce",
+        created_at: "2026-09-02T12:00:00Z",
+      },
+    ],
+  };
+  const changed = vi.fn<() => void>();
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(new Response(JSON.stringify({ status: "accepted" }), { status: 202 }));
+  render(<DashboardPage dashboard={withAction} onChanged={changed} />);
+  expect(screen.getByText("Blocked")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Start remediation" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Acknowledge" }));
+  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/v1/actions/blocked%3Aone/decision",
+    expect.objectContaining({
+      body: JSON.stringify({ nonce: "nonce", binding_hash: "binding", state: "acknowledged" }),
+    }),
+  );
+});

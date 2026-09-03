@@ -40,6 +40,8 @@ type findingResult struct {
 	Outcome     string `json:"outcome"`
 }
 
+const triagePolicyRevision = "triage-v2"
+
 func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
 	if s.artifacts != nil {
 		if _, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (int, error) {
@@ -129,6 +131,9 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 		} else {
 			suffix += ":observe"
 		}
+		if finding.NotificationKind == "" {
+			suffix += ":" + triagePolicyRevision
+		}
 		attributes, err := execution.Attributes(input.Repository, "finding", finding.Finding.ID)
 		if err != nil {
 			return repositoryResult{}, err
@@ -169,7 +174,7 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 		if err != nil {
 			return harness.Classification{}, err
 		}
-		if priorRerun {
+		if priorRerun && signal.Disposition != harness.Blocked {
 			signal.Disposition, signal.Authoritative = harness.NonTransient, true
 			signal.Confidence = max(signal.Confidence, 0.80)
 			signal.Summary = "The finding persisted after its single automatic rerun. " + signal.Summary
@@ -189,6 +194,13 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 	}
 	if classification.Disposition == harness.Transient {
 		return s.delegateRerun(ctx, input, classification)
+	}
+	if classification.Disposition == harness.Blocked {
+		_, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.ActionItem, error) {
+			return s.createBlockedNotification(stepContext, input, classification)
+		}, dbos.WithStepName("queue-blocked-notification"))
+		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition),
+			Outcome: "blocked-notification-queued"}, err
 	}
 	return s.delegateRemediation(ctx, input, classification, guidance)
 }
@@ -332,20 +344,39 @@ func classificationRecord(input findingInput, signal triage.Signal) harness.Clas
 }
 
 func (s *Service) createClassificationReview(ctx context.Context, workflowID string, input findingInput, classification harness.Classification) (harness.ActionItem, error) {
-	bindingData, err := json.Marshal(classification)
+	binding, nonce, err := actionIdentity(classification)
 	if err != nil {
-		return harness.ActionItem{}, err
-	}
-	binding := sha256.Sum256(bindingData)
-	nonceBytes := make([]byte, 24)
-	if _, err := rand.Read(nonceBytes); err != nil {
 		return harness.ActionItem{}, err
 	}
 	item := harness.ActionItem{ID: "review:" + classification.ID, Kind: "classification-review", Repository: input.Finding.Repository,
 		FindingID: input.Finding.ID, ExecutionID: workflowID, Title: "Classify " + input.Finding.Summary,
-		Summary: classification.Summary, State: harness.ActionPending, BindingHash: hex.EncodeToString(binding[:]),
-		Nonce: hex.EncodeToString(nonceBytes), CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour)}
+		Summary: classification.Summary, State: harness.ActionPending, BindingHash: binding,
+		Nonce: nonce, CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour)}
 	return item, s.store.CreateActionItem(ctx, item)
+}
+
+func (s *Service) createBlockedNotification(ctx context.Context, input findingInput, classification harness.Classification) (harness.ActionItem, error) {
+	binding, nonce, err := actionIdentity(classification)
+	if err != nil {
+		return harness.ActionItem{}, err
+	}
+	item := harness.ActionItem{ID: "blocked:" + classification.ID, Kind: "blocked-failure", Repository: input.Finding.Repository,
+		FindingID: input.Finding.ID, Title: "Build blocked by unsupported Snapcraft base", Summary: classification.Summary,
+		State: harness.ActionPending, BindingHash: binding, Nonce: nonce, CreatedAt: time.Now().UTC()}
+	return item, s.store.CreateActionItem(ctx, item)
+}
+
+func actionIdentity(value any) (string, string, error) {
+	bindingData, err := json.Marshal(value)
+	if err != nil {
+		return "", "", err
+	}
+	binding := sha256.Sum256(bindingData)
+	nonceBytes := make([]byte, 24)
+	if _, err := rand.Read(nonceBytes); err != nil {
+		return "", "", err
+	}
+	return hex.EncodeToString(binding[:]), hex.EncodeToString(nonceBytes), nil
 }
 
 func errorText(err error) string {

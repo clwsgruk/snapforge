@@ -55,6 +55,10 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
         {actions.map((item) => {
           const finding = item.finding_id ? findings.get(item.finding_id) : undefined;
           const classification = item.kind === "classification-review";
+          const blocked = item.kind === "blocked-failure";
+          let actionLabel = "PR approval";
+          if (classification) actionLabel = "Triage";
+          if (blocked) actionLabel = "Blocked";
           return (
             <article className="action-card" key={item.id}>
               <header className="action-card__header">
@@ -62,17 +66,31 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                   <span className="eyebrow">{item.repository}</span>
                   <h3>{item.title.replace(/^Classify\s+/, "")}</h3>
                 </div>
-                <Chip
-                  criticality={classification ? "warning" : "information"}
-                  value={classification ? "Triage" : "PR approval"}
-                />
+                <Chip criticality={classification || blocked ? "warning" : "information"} value={actionLabel} />
               </header>
               <p className="action-card__summary">{item.summary}</p>
               <div className="action-card__meta">
                 <span>Queued {relativeTime(item.created_at)}</span>
                 {finding?.source_url && <ExternalLink url={finding.source_url} label="Inspect the failed run" />}
               </div>
-              {classification ? (
+              {blocked && (
+                <>
+                  <div className="action-card__controls">
+                    <Button
+                      importance="primary"
+                      disabled={busy === item.id}
+                      onClick={() => void decide(item, { state: "acknowledged" })}
+                    >
+                      Acknowledge
+                    </Button>
+                  </div>
+                  <p className="control-help">
+                    No rerun or remediation will be attempted. The finding remains visible until a later observation
+                    resolves it.
+                  </p>
+                </>
+              )}
+              {!blocked && classification && (
                 <>
                   <label className="guidance-field">
                     <span>
@@ -122,7 +140,8 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                       : "Remediation and reruns are unavailable because GitHub write actions are disabled for this deployment."}
                   </p>
                 </>
-              ) : (
+              )}
+              {!blocked && !classification && (
                 <>
                   <label className="guidance-field">
                     <span>Revision guidance</span>

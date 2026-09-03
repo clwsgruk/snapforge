@@ -38,7 +38,8 @@ func trimLines(value string, limit int) []string {
 	selected := append([]string{}, lines[:head]...)
 	for _, line := range lines {
 		lower := strings.ToLower(line)
-		if strings.Contains(lower, "error") || strings.Contains(lower, "failed") || strings.Contains(lower, "timed out") {
+		if strings.Contains(lower, "error") || strings.Contains(lower, "failed") || strings.Contains(lower, "timed out") ||
+			strings.Contains(lower, "not supported") {
 			selected = append(selected, line)
 		}
 	}

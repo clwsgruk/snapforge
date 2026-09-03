@@ -71,7 +71,7 @@ func (s *Service) Classify(ctx context.Context, input Input) (Signal, []Signal, 
 		}
 		if signal.Matched {
 			signal.Authoritative = signal.Confidence >= 0.80 &&
-				(signal.Disposition == harness.Transient || signal.Disposition == harness.NonTransient)
+				(signal.Disposition == harness.Transient || signal.Disposition == harness.NonTransient || signal.Disposition == harness.Blocked)
 			signals = append(signals, signal)
 			return signal, signals, nil
 		}
