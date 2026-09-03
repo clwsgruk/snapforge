@@ -134,34 +134,13 @@ func (t *commandTree) runCommand() *cobra.Command {
 	var writeActions bool
 	command := &cobra.Command{
 		Use:   "run",
-		Short: "Run one durable repository discovery",
+		Short: "Enqueue one durable repository discovery",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			store, err := state.New(t.stateDir())
+			_ = choose(command, "write-actions", writeActions, t.settings.WriteActions) // Retain the compatibility flag; the service owns action policy.
+			id, err := maintenance.EnqueueDiscovery(command.Context(), filepath.Join(t.stateDir(), "monitor.db"),
+				fmt.Sprintf("manual-%d", time.Now().UTC().UnixNano()))
 			if err != nil {
-				return err
-			}
-			defer func() { _ = store.Close() }() // The one-shot cycle completes before command return.
-			writes := choose(command, "write-actions", writeActions, t.settings.WriteActions)
-			github, err := github.New()
-			if err != nil {
-				return err
-			}
-			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGINT, syscall.SIGTERM)
-			defer stop()
-			engine, service, err := t.maintenanceServiceWithWrites(ctx, store, github, writes)
-			if err != nil {
-				return err
-			}
-			if err := engine.Launch(); err != nil {
-				return err
-			}
-			defer func() { _ = engine.Shutdown(10 * time.Second) }() // Work is durable if shutdown is interrupted.
-			id, err := service.Discover(fmt.Sprintf("manual-%d", time.Now().UTC().UnixNano()))
-			if err != nil {
-				return err
-			}
-			if err := service.WaitForDiscovery(id); err != nil {
 				return err
 			}
 			_, err = fmt.Fprintln(command.OutOrStdout(), id)

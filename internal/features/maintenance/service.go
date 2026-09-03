@@ -24,6 +24,8 @@ import (
 )
 
 const (
+	discoveryQueueName  = "repository-discovery"
+	discoveryWorkflow   = "maintenance.discovery"
 	repositoryQueueName = "repository-maintenance"
 	mutationQueueName   = "github-mutations"
 	discoverySchedule   = "hourly-repository-discovery"
@@ -53,6 +55,7 @@ type Service struct {
 	triage      *triage.Service
 	rerunner    *recovery.Rerunner
 	notifier    *notification.Notifier
+	discoveryQ  dbos.Queue
 	repositoryQ dbos.Queue
 	mutationQ   dbos.Queue
 	agentQ      dbos.Queue
@@ -95,6 +98,11 @@ func New(config Config, engine *execution.Engine, store *state.Store, gateway in
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
 	}
 	ctx := engine.Context()
+	s.discoveryQ, err = dbos.RegisterQueue(ctx, discoveryQueueName,
+		dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
+	if err != nil {
+		return nil, fmt.Errorf("register discovery queue: %w", err)
+	}
 	s.repositoryQ, err = dbos.RegisterQueue(ctx, repositoryQueueName,
 		dbos.WithPartitionQueue(), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
@@ -114,7 +122,7 @@ func New(config Config, engine *execution.Engine, store *state.Store, gateway in
 		return nil, fmt.Errorf("register mutation queue: %w", err)
 	}
 	dbos.RegisterWorkflow(ctx, s.scheduledDiscovery, dbos.WithWorkflowName("maintenance.scheduled-discovery"))
-	dbos.RegisterWorkflow(ctx, s.discoveryWorkflow, dbos.WithWorkflowName("maintenance.discovery"))
+	dbos.RegisterWorkflow(ctx, s.discoveryWorkflow, dbos.WithWorkflowName(discoveryWorkflow))
 	dbos.RegisterWorkflow(ctx, s.repositoryWorkflow, dbos.WithWorkflowName("maintenance.repository-scan"))
 	dbos.RegisterWorkflow(ctx, s.findingWorkflow, dbos.WithWorkflowName("maintenance.finding"))
 	dbos.RegisterWorkflow(ctx, s.rerunWorkflow, dbos.WithWorkflowName("maintenance.rerun"))
@@ -154,28 +162,34 @@ func (s *Service) Discover(requestID string) (string, error) {
 	if strings.TrimSpace(requestID) == "" {
 		return "", errors.New("discovery request ID is required")
 	}
-	handle, err := dbos.RunWorkflow(s.engine.Context(), s.discoveryWorkflow, time.Now().UTC(),
-		dbos.WithWorkflowID("discovery:"+safe(requestID)))
+	handle, err := dbos.Enqueue[discoveryResult](s.engine.Context(), discoveryQueueName, discoveryWorkflow, time.Now().UTC(),
+		dbos.WithEnqueueWorkflowID("discovery:"+safe(requestID)))
 	if err != nil {
 		return "", fmt.Errorf("enqueue repository discovery: %w", err)
 	}
 	return handle.GetWorkflowID(), nil
 }
 
-// WaitForDiscovery waits until an enqueued discovery has durably created its
-// repository-scoped child executions.
-func (s *Service) WaitForDiscovery(id string) error {
-	if strings.TrimSpace(id) == "" {
-		return errors.New("discovery workflow ID is required")
+// EnqueueDiscovery uses a client-only DBOS connection so an operational
+// command cannot compete with or cancel work owned by the service executor.
+func EnqueueDiscovery(ctx context.Context, databasePath, requestID string) (string, error) {
+	if strings.TrimSpace(databasePath) == "" || strings.TrimSpace(requestID) == "" {
+		return "", errors.New("database path and discovery request ID are required")
 	}
-	handle, err := dbos.RetrieveWorkflow[discoveryResult](s.engine.Context(), id)
+	client, err := dbos.NewClient(ctx, dbos.ClientConfig{
+		DatabaseURL: "sqlite:" + databasePath,
+		AppName:     execution.ApplicationName,
+	})
 	if err != nil {
-		return fmt.Errorf("retrieve repository discovery: %w", err)
+		return "", fmt.Errorf("connect DBOS client: %w", err)
 	}
-	if _, err := handle.GetResult(); err != nil {
-		return fmt.Errorf("wait for repository discovery: %w", err)
+	defer func() { _ = dbos.Shutdown(client, 5*time.Second) }() // Client shutdown does not own workflow execution.
+	handle, err := dbos.Enqueue[discoveryResult](client, discoveryQueueName, discoveryWorkflow, time.Now().UTC(),
+		dbos.WithEnqueueWorkflowID("discovery:"+safe(requestID)))
+	if err != nil {
+		return "", fmt.Errorf("enqueue repository discovery: %w", err)
 	}
-	return nil
+	return handle.GetWorkflowID(), nil
 }
 
 // Scan enqueues an immediate repository scan, coalesced by caller-supplied request ID.

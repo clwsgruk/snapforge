@@ -51,6 +51,24 @@ func TestServiceRegistersDBOSOnApplicationDatabase(t *testing.T) {
 	if err := service.ApplySchedule(); err != nil {
 		t.Fatalf("ApplySchedule() failed: %v", err)
 	}
+	workflowID, err := EnqueueDiscovery(t.Context(), filepath.Join(root, "monitor.db"), "client-test")
+	if err != nil {
+		t.Fatalf("EnqueueDiscovery() failed: %v", err)
+	}
+	if workflowID != "discovery:client-test" {
+		t.Fatalf("EnqueueDiscovery() ID = %q, want discovery:client-test", workflowID)
+	}
+	handle, err := dbos.RetrieveWorkflow[discoveryResult](engine.Context(), workflowID)
+	if err != nil {
+		t.Fatalf("RetrieveWorkflow() failed: %v", err)
+	}
+	status, err := handle.GetStatus()
+	if err != nil {
+		t.Fatalf("GetStatus() failed: %v", err)
+	}
+	if status.Status == dbos.WorkflowStatusCancelled {
+		t.Fatal("client-only enqueue cancelled the service-owned workflow")
+	}
 	schedules, err := dbos.ListSchedules(engine.Context())
 	if err != nil || len(schedules) != 1 || schedules[0].ScheduleName != discoverySchedule || schedules[0].Status != dbos.ScheduleStatusActive {
 		t.Fatalf("ListSchedules() = %#v, %v, want active discovery schedule", schedules, err)
