@@ -1,0 +1,216 @@
+package runner
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+)
+
+// ServerConfig constrains all runner-owned paths and profiles.
+type ServerConfig struct {
+	Socket   string
+	Root     string
+	Profiles []agent.Profile
+}
+
+// Serve runs the local runner until ctx is cancelled.
+func Serve(ctx context.Context, config ServerConfig) error {
+	root, err := filepath.Abs(config.Root)
+	if err != nil || root == string(filepath.Separator) {
+		return errors.New("runner root must be an explicit absolute directory")
+	}
+	if err := os.MkdirAll(root, 0o770); err != nil {
+		return err
+	}
+	if err := os.Chmod(root, 0o2770); err != nil {
+		return err
+	}
+	profiles := map[string]agent.Profile{}
+	for _, profile := range config.Profiles {
+		if profile.Name == "" || profiles[profile.Name].Name != "" {
+			return errors.New("runner profiles require unique non-empty names")
+		}
+		profiles[profile.Name] = profile
+	}
+	if err := (agent.Podman{}).Preflight(ctx); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(config.Socket), 0o700); err != nil {
+		return err
+	}
+	if info, statErr := os.Lstat(config.Socket); statErr == nil {
+		if info.Mode()&os.ModeSocket == 0 {
+			return errors.New("runner socket path exists and is not a Unix socket")
+		}
+		if err := os.Remove(config.Socket); err != nil {
+			return err
+		}
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return statErr
+	}
+	listener, err := net.Listen("unix", config.Socket)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = listener.Close() }() // Shutdown or serving errors determine the result.
+	if err := os.Chmod(config.Socket, 0o660); err != nil {
+		return errors.Join(err, listener.Close())
+	}
+	h := &server{root: root, profiles: profiles, podman: agent.Podman{}, commands: localCommands{}, agentSlot: make(chan struct{}, 1)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/agent", h.agent)
+	mux.HandleFunc("POST /v1/command", h.command)
+	httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	go func() {
+		<-ctx.Done()
+		_ = httpServer.Shutdown(context.Background()) // Cancellation is the expected runner shutdown path.
+	}()
+	err = httpServer.Serve(listener)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
+type server struct {
+	root      string
+	profiles  map[string]agent.Profile
+	podman    agent.Podman
+	commands  localCommands
+	agentSlot chan struct{}
+}
+
+func (s *server) agent(writer http.ResponseWriter, request *http.Request) {
+	var input agentRequest
+	if !decodeRequest(writer, request, &input) {
+		return
+	}
+	profile, ok := s.profiles[input.Profile]
+	if !ok || !s.allowed(input.Workspace) || !s.allowed(input.Output) {
+		writeFailure(writer, http.StatusBadRequest, "unknown profile or path outside runner root")
+		return
+	}
+	if err := prepareWorkspace(request.Context(), input.Task, input.Workspace); err != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if err := os.MkdirAll(input.Output, 0o770); err != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if err := os.Chmod(input.Output, 0o770); err != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	select {
+	case s.agentSlot <- struct{}{}:
+		defer func() { <-s.agentSlot }()
+	case <-request.Context().Done():
+		writeFailure(writer, http.StatusRequestTimeout, "agent request was cancelled while queued")
+		return
+	}
+	result, err := s.podman.Run(request.Context(), profile, input.Task, input.Workspace, input.Output)
+	if err != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeResult(writer, result)
+}
+
+func (s *server) command(writer http.ResponseWriter, request *http.Request) {
+	var input commandRequest
+	if !decodeRequest(writer, request, &input) {
+		return
+	}
+	if input.Name != "snapcraft" || !s.allowed(input.Directory) || !s.allowed(input.LogPath) {
+		writeFailure(writer, http.StatusBadRequest, "command or path is not allowed")
+		return
+	}
+	exitCode, duration, err := s.commands.Run(request.Context(), input.Name, input.Arguments, input.Directory, input.LogPath)
+	if err != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeResult(writer, commandResult{ExitCode: exitCode, DurationMS: duration.Milliseconds()})
+}
+
+func (s *server) allowed(value string) bool {
+	absolute, err := filepath.Abs(value)
+	if err != nil {
+		return false
+	}
+	relative, err := filepath.Rel(s.root, absolute)
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+func prepareWorkspace(ctx context.Context, task agent.Task, workspace string) error {
+	if task.Repository == "" || task.BaseSHA == "" {
+		return errors.New("agent task requires repository and base SHA")
+	}
+	if _, err := os.Stat(filepath.Join(workspace, ".git")); errors.Is(err, fs.ErrNotExist) {
+		if err := os.MkdirAll(filepath.Dir(workspace), 0o770); err != nil {
+			return err
+		}
+		if err := run(ctx, "git", "clone", "--filter=blob:none", "https://github.com/"+task.Repository+".git", workspace); err != nil {
+			return err
+		}
+	}
+	if err := runIn(ctx, workspace, "git", "fetch", "origin", task.BaseSHA); err != nil {
+		return err
+	}
+	return runIn(ctx, workspace, "git", "checkout", "--detach", task.BaseSHA)
+}
+
+func decodeRequest(writer http.ResponseWriter, request *http.Request, target any) bool {
+	request.Body = http.MaxBytesReader(writer, request.Body, 1<<20)
+	decoder := json.NewDecoder(request.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		writeFailure(writer, http.StatusBadRequest, "invalid request")
+		return false
+	}
+	return true
+}
+
+func writeFailure(writer http.ResponseWriter, status int, message string) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	_ = json.NewEncoder(writer).Encode(map[string]string{"error": message})
+}
+
+func writeResult(writer http.ResponseWriter, value any) {
+	writer.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(writer).Encode(value)
+}
+
+type localCommands struct{}
+
+func (localCommands) Run(ctx context.Context, name string, arguments []string, directory, logPath string) (int, time.Duration, error) {
+	started := time.Now()
+	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	if err != nil {
+		return 1, 0, err
+	}
+	command := exec.CommandContext(ctx, name, arguments...)
+	command.Dir, command.Stdout, command.Stderr = directory, log, log
+	runErr := command.Run()
+	closeErr := log.Close()
+	exitCode := 0
+	var exitError *exec.ExitError
+	if errors.As(runErr, &exitError) {
+		exitCode, runErr = exitError.ExitCode(), nil
+	} else if runErr != nil {
+		exitCode = 1
+	}
+	return exitCode, time.Since(started), errors.Join(runErr, closeErr)
+}

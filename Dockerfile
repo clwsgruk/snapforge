@@ -24,12 +24,9 @@ RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/snapcrafters-monitor ./cmd/snapcrafters-monitor
 
 FROM node:24-bookworm-slim AS runtime
-ARG CODEX_VERSION=0.152.1
 RUN apt-get update && \
     apt-get install --no-install-recommends -y ca-certificates gh git openssh-client && \
-    rm -rf /var/lib/apt/lists/* && \
-    npm install --global "@openai/codex@${CODEX_VERSION}" && \
-    npm cache clean --force
+    rm -rf /var/lib/apt/lists/*
 COPY --from=backend /out/snapcrafters-monitor /usr/local/bin/snapcrafters-monitor
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN install -d -o node -g node -m 0750 /var/lib/snapcrafters-monitor

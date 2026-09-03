@@ -10,9 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"time"
 
 	// Register the CGo-free SQLite database/sql driver used by Store.
 	_ "modernc.org/sqlite"
@@ -147,6 +145,104 @@ func (s *Store) migrate(ctx context.Context) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS audit_repo_time ON audit_log(repository, recorded_at DESC, id DESC)`,
 		`CREATE INDEX IF NOT EXISTS audit_dedupe_status ON audit_log(dedupe_key, status)`,
+		`CREATE TABLE IF NOT EXISTS artifacts (
+			reference TEXT PRIMARY KEY,
+			execution_id TEXT NOT NULL,
+			repository TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			sha256 TEXT NOT NULL,
+			size INTEGER NOT NULL CHECK(size >= 0),
+			path TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			expires_at TEXT NOT NULL DEFAULT '',
+			pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1))
+		)`,
+		`CREATE INDEX IF NOT EXISTS artifacts_gc ON artifacts(pinned, expires_at, created_at)`,
+		`CREATE TABLE IF NOT EXISTS artifact_links (
+			reference TEXT NOT NULL REFERENCES artifacts(reference) ON DELETE CASCADE,
+			execution_id TEXT NOT NULL,
+			repository TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			PRIMARY KEY(reference, execution_id, kind)
+		)`,
+		`CREATE INDEX IF NOT EXISTS artifact_links_execution ON artifact_links(execution_id, created_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS findings (
+			id TEXT PRIMARY KEY,
+			repository TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			fingerprint TEXT NOT NULL,
+			status TEXT NOT NULL CHECK(status IN ('open', 'resolved', 'superseded')),
+			summary TEXT NOT NULL,
+			source_url TEXT NOT NULL DEFAULT '',
+			observation_ref TEXT NOT NULL,
+			first_seen_at TEXT NOT NULL,
+			last_seen_at TEXT NOT NULL,
+			resolved_at TEXT NOT NULL DEFAULT '',
+			UNIQUE(repository, fingerprint)
+		)`,
+		`CREATE INDEX IF NOT EXISTS findings_repo_status ON findings(repository, status, last_seen_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS classifications (
+			id TEXT PRIMARY KEY,
+			finding_id TEXT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+			repository TEXT NOT NULL,
+			revision INTEGER NOT NULL,
+			classifier_id TEXT NOT NULL,
+			disposition TEXT NOT NULL CHECK(disposition IN ('transient', 'non-transient', 'unknown')),
+			confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+			summary TEXT NOT NULL,
+			evidence TEXT NOT NULL CHECK(json_valid(evidence)),
+			authoritative INTEGER NOT NULL CHECK(authoritative IN (0, 1)),
+			created_at TEXT NOT NULL,
+			UNIQUE(finding_id, revision)
+		)`,
+		`CREATE INDEX IF NOT EXISTS classifications_finding_revision ON classifications(finding_id, revision DESC)`,
+		`CREATE TABLE IF NOT EXISTS proposals (
+			id TEXT PRIMARY KEY,
+			finding_id TEXT NOT NULL REFERENCES findings(id) ON DELETE RESTRICT,
+			execution_id TEXT NOT NULL,
+			repository TEXT NOT NULL,
+			base_sha TEXT NOT NULL,
+			patch_ref TEXT NOT NULL,
+			patch_hash TEXT NOT NULL,
+			validation_ref TEXT NOT NULL,
+			validation_hash TEXT NOT NULL,
+			staging_repository TEXT NOT NULL DEFAULT '',
+			staging_branch TEXT NOT NULL DEFAULT '',
+			staging_commit_sha TEXT NOT NULL DEFAULT '',
+			pull_request_url TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL CHECK(status IN ('preparing', 'awaiting-approval', 'rejected', 'approved', 'submitted', 'invalidated')),
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS proposals_finding_updated ON proposals(finding_id, updated_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS action_items (
+			id TEXT PRIMARY KEY,
+			kind TEXT NOT NULL,
+			repository TEXT NOT NULL,
+			finding_id TEXT NOT NULL DEFAULT '',
+			execution_id TEXT NOT NULL DEFAULT '',
+			proposal_id TEXT NOT NULL DEFAULT '',
+			title TEXT NOT NULL,
+			summary TEXT NOT NULL,
+			state TEXT NOT NULL CHECK(state IN ('pending', 'approved', 'rejected', 'revision-requested', 'acknowledged', 'invalidated')),
+			binding_hash TEXT NOT NULL,
+			nonce TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			expires_at TEXT NOT NULL DEFAULT '',
+			decided_at TEXT NOT NULL DEFAULT '',
+			decided_by TEXT NOT NULL DEFAULT '',
+			guidance TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS action_items_state_created ON action_items(state, created_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS decision_outbox (
+			action_id TEXT PRIMARY KEY REFERENCES action_items(id) ON DELETE CASCADE,
+			execution_id TEXT NOT NULL,
+			payload TEXT NOT NULL CHECK(json_valid(payload)),
+			created_at TEXT NOT NULL,
+			delivered_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS decision_outbox_delivery ON decision_outbox(delivered_at, created_at)`,
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -327,123 +423,3 @@ func (s *Store) Configuration(ctx context.Context) (map[string]json.RawMessage, 
 	}
 	return result, rows.Err()
 }
-
-// AppendAudit appends a structured action record to the audit log.
-func (s *Store) AppendAudit(ctx context.Context, record map[string]any) (int64, error) {
-	payload, err := json.Marshal(record)
-	if err != nil {
-		return 0, fmt.Errorf("encode audit metadata: %w", err)
-	}
-	entry := auditFields(record)
-	result, err := s.db.ExecContext(ctx, `INSERT INTO audit_log(
-		recorded_at, repository, action, mode, status, dedupe_key, url, issue_number, pr_number, error_code, reason, metadata, cycle_id
-	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, entry.RecordedAt, entry.Repository, entry.Action, entry.Mode, entry.Status,
-		entry.DedupeKey, entry.URL, entry.IssueNumber, entry.PRNumber, entry.ErrorCode, entry.Reason, string(payload), nullableCycleID(entry.CycleID))
-	if err != nil {
-		return 0, fmt.Errorf("append audit record: %w", err)
-	}
-	return result.LastInsertId()
-}
-
-// HasPriorSuccess reports whether an action key already has a successful or indeterminate audit entry.
-func (s *Store) HasPriorSuccess(ctx context.Context, dedupeKey string) (bool, error) {
-	var found int
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM audit_log WHERE dedupe_key=? AND status IN ('succeeded', 'indeterminate'))`, dedupeKey).Scan(&found)
-	return found != 0, err
-}
-
-// AuditLog returns append-only action history, newest first, up to limit entries.
-func (s *Store) AuditLog(ctx context.Context, limit int) ([]AuditEntry, error) {
-	if limit <= 0 {
-		limit = 100
-	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, recorded_at, repository, action, mode, status, dedupe_key, url,
-		issue_number, pr_number, error_code, reason, metadata, COALESCE(cycle_id, 0) FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
-	if err != nil {
-		return nil, fmt.Errorf("read audit log: %w", err)
-	}
-	defer func() { _ = rows.Close() }() // Entries are copied before returning.
-	entries := []AuditEntry{}
-	for rows.Next() {
-		var entry AuditEntry
-		var metadata string
-		if err := rows.Scan(&entry.ID, &entry.RecordedAt, &entry.Repository, &entry.Action, &entry.Mode, &entry.Status,
-			&entry.DedupeKey, &entry.URL, &entry.IssueNumber, &entry.PRNumber, &entry.ErrorCode, &entry.Reason, &metadata, &entry.CycleID); err != nil {
-			return nil, fmt.Errorf("scan audit log: %w", err)
-		}
-		entry.Metadata = json.RawMessage(metadata)
-		entries = append(entries, entry)
-	}
-	return entries, rows.Err()
-}
-
-func documentReference(id int64) string { return "db://documents/" + strconv.FormatInt(id, 10) }
-
-func parseDocumentReference(reference string) (int64, error) {
-	const prefix = "db://documents/"
-	if !strings.HasPrefix(reference, prefix) {
-		return 0, fmt.Errorf("invalid database document reference %q", reference)
-	}
-	id, err := strconv.ParseInt(strings.TrimPrefix(reference, prefix), 10, 64)
-	if err != nil || id <= 0 {
-		return 0, fmt.Errorf("invalid database document reference %q", reference)
-	}
-	return id, nil
-}
-
-func auditFields(record map[string]any) AuditEntry {
-	entry := AuditEntry{
-		CycleID:    cycleID(record["cycle_id"]),
-		RecordedAt: text(record["recorded_at"]), Repository: text(record["repo"]), Action: text(record["action"]),
-		Mode: text(record["mode"]), Status: text(record["status"]), DedupeKey: text(record["dedupe_key"]),
-		IssueNumber: text(record["issue_number"]), PRNumber: text(record["pr_number"]), ErrorCode: text(record["error_code"]),
-		Reason: firstText(record, "reason", "message"),
-	}
-	entry.URL = firstText(record, "url", "pr_url", "issue_url", "run_url", "api_endpoint")
-	if entry.RecordedAt == "" {
-		entry.RecordedAt = now()
-	}
-	return entry
-}
-
-func cycleID(value any) int64 {
-	switch current := value.(type) {
-	case int64:
-		return current
-	case int:
-		return int64(current)
-	case float64:
-		return int64(current)
-	case json.Number:
-		result, _ := current.Int64()
-		return result
-	default:
-		result, _ := strconv.ParseInt(fmt.Sprint(value), 10, 64)
-		return result
-	}
-}
-
-func nullableCycleID(id int64) any {
-	if id <= 0 {
-		return nil
-	}
-	return id
-}
-
-func firstText(record map[string]any, keys ...string) string {
-	for _, key := range keys {
-		if value := text(record[key]); value != "" {
-			return value
-		}
-	}
-	return ""
-}
-
-func text(value any) string {
-	if value == nil {
-		return ""
-	}
-	return fmt.Sprint(value)
-}
-
-func now() string { return time.Now().UTC().Truncate(time.Second).Format(time.RFC3339) }

@@ -39,8 +39,7 @@ const dashboard: Dashboard = {
     },
   ],
   configuration: {
-    agent: "codex",
-    model: "gpt-test",
+    "maintenance-schedule": "0 0 * * * *",
     "guardrails-enabled": true,
     "write-actions": false,
   },
@@ -76,7 +75,7 @@ test("renders current workflow health from the API", async () => {
   expect(screen.getByText(/Last refresh/)).toBeInTheDocument();
   expect(screen.getByText(/Next refresh in/)).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Automation audit" })).toBeInTheDocument();
-  expect(screen.getByText(/Harness/)).toHaveTextContent("codex");
+  expect(screen.getByText(/Engine/)).toHaveTextContent("DBOS SQLite");
   expect(screen.getByText(/dry-run: GitHub write APIs not called/)).toBeInTheDocument();
 });
 
@@ -189,4 +188,43 @@ test("filters runs and exposes the review queue without a page load", async () =
   fireEvent.click(screen.getByRole("link", { name: "Needs review 1" }));
   expect(screen.getByText("The recipe needs operator review.")).toBeInTheDocument();
   expect(screen.getByText("snap-recipe-breakage")).toBeInTheDocument();
+});
+
+test("submits a bound remediation approval from the maintenance queue", async () => {
+  const withAction: Dashboard = {
+    ...dashboard,
+    csrf_token: "csrf-token",
+    action_items: [
+      {
+        id: "approve:proposal-1",
+        kind: "remediation-approval",
+        repository: "snapcrafters/example",
+        title: "Approve pull request: fix build",
+        summary: "Validation passed",
+        state: "pending",
+        binding_hash: "binding",
+        nonce: "nonce",
+        created_at: "2026-09-02T12:00:00Z",
+      },
+    ],
+    executions: [],
+  };
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(JSON.stringify(withAction), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ status: "accepted" }), { status: 202 }))
+    .mockResolvedValue(new Response(JSON.stringify({ ...withAction, action_items: [] }), { status: 200 }));
+
+  render(<DashboardPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Approve PR" }));
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  const request = fetchMock.mock.calls[1];
+  expect(request[0]).toBe("/api/v1/actions/approve%3Aproposal-1/decision");
+  expect(request[1]).toMatchObject({
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": "csrf-token" },
+  });
+  expect(request[1]?.body).toBe(JSON.stringify({ nonce: "nonce", binding_hash: "binding", state: "approved" }));
 });

@@ -17,8 +17,8 @@ export const AutomationSection = ({ actions, configuration }: AutomationSectionP
     </div>
     <div className="workspace-panel__body">
       <p className="muted">
-        Harness <strong>{String(configuration.agent ?? "unknown")}</strong> · Model{" "}
-        <strong>{String(configuration.model ?? "unknown")}</strong> · Guardrails{" "}
+        Engine <strong>DBOS SQLite</strong> · Schedule{" "}
+        <strong>{String(configuration["maintenance-schedule"] ?? "unknown")}</strong> · Guardrails{" "}
         <strong>{configuration["guardrails-enabled"] === true ? "enabled" : "invalid"}</strong> · Writes{" "}
         <strong>{configuration["write-actions"] === true ? "enabled" : "disabled"}</strong>
       </p>

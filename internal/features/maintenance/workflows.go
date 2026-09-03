@@ -1,0 +1,336 @@
+package maintenance
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/notification"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/recovery"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/dbos-inc/dbos-transact-golang/dbos"
+)
+
+// RepositoryInput identifies one independently durable repository scan.
+type RepositoryInput struct {
+	Repository string `json:"repository"`
+}
+
+type discoveryResult struct {
+	Repositories int `json:"repositories"`
+	Enqueued     int `json:"enqueued"`
+}
+
+type repositoryResult struct {
+	ObservationRef string `json:"observation_ref"`
+	Findings       int    `json:"findings"`
+}
+
+type findingResult struct {
+	FindingID   string `json:"finding_id"`
+	Disposition string `json:"disposition,omitempty"`
+	Outcome     string `json:"outcome"`
+}
+
+func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
+	if s.artifacts != nil {
+		if _, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (int, error) {
+			return s.artifacts.Collect(stepContext)
+		}, dbos.WithStepName("collect-expired-artifacts")); err != nil {
+			return discoveryResult{}, err
+		}
+	}
+	return s.discoverAndEnqueue(ctx, input.ScheduledTime)
+}
+
+func (s *Service) discoveryWorkflow(ctx dbos.Context, scheduledAt time.Time) (discoveryResult, error) {
+	return s.discoverAndEnqueue(ctx, scheduledAt)
+}
+
+func (s *Service) discoverAndEnqueue(ctx dbos.Context, scheduledAt time.Time) (discoveryResult, error) {
+	repositories, err := dbos.RunAsStep(ctx, func(stepContext context.Context) ([]string, error) {
+		return s.collector.DiscoverRepositories(stepContext, s.config.Collection)
+	}, dbos.WithStepName("discover-tokenator-repositories"), dbos.WithStepMaxRetries(3), dbos.WithStepBaseInterval(time.Second))
+	if err != nil {
+		return discoveryResult{}, err
+	}
+	result := discoveryResult{Repositories: len(repositories)}
+	stamp := scheduledAt.UTC().Format("20060102T150405Z")
+	if scheduledAt.IsZero() {
+		stamp = time.Now().UTC().Format("20060102T150405Z")
+	}
+	for _, name := range repositories {
+		repository := normalizeRepository(name)
+		attributes, err := execution.Attributes(repository, "repository-scan", "")
+		if err != nil {
+			return result, err
+		}
+		_, err = dbos.RunWorkflow(ctx, s.repositoryWorkflow, RepositoryInput{Repository: repository},
+			dbos.WithWorkflowID("repository-scan:"+safe(repository)+":"+stamp), dbos.WithWorkflowAttributes(attributes),
+			dbos.WithQueue(s.repositoryQ), dbos.WithQueuePartitionKey(repository))
+		if err != nil {
+			return result, err
+		}
+		result.Enqueued++
+	}
+	return result, nil
+}
+
+func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (repositoryResult, error) {
+	if normalizeRepository(input.Repository) != input.Repository {
+		return repositoryResult{}, errors.New("repository workflow input is invalid")
+	}
+	reference, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
+		return s.collector.CollectRepository(stepContext, s.config.Collection, input.Repository)
+	}, dbos.WithStepName("collect-repository"), dbos.WithStepMaxRetries(3), dbos.WithStepBaseInterval(5*time.Second))
+	if err != nil {
+		return repositoryResult{}, err
+	}
+	findings, err := dbos.RunAsStep(ctx, func(stepContext context.Context) ([]findingInput, error) {
+		observation := map[string]any{}
+		if err := s.store.ReadDocument(stepContext, reference, &observation); err != nil {
+			return nil, err
+		}
+		items := extractFindings(input.Repository, reference, observation)
+		now := time.Now().UTC()
+		seen := make([]string, 0, len(items))
+		for index := range items {
+			items[index].Finding.FirstSeenAt, items[index].Finding.LastSeenAt = now, now
+			if err := s.store.UpsertFinding(stepContext, items[index].Finding); err != nil {
+				return nil, err
+			}
+			seen = append(seen, items[index].Finding.ID)
+		}
+		if len(anyList(observation["collector_errors"])) == 0 {
+			if err := s.store.ResolveMissingFindings(stepContext, input.Repository, seen, now); err != nil {
+				return nil, err
+			}
+		}
+		return items, nil
+	}, dbos.WithStepName("publish-repository-findings"), dbos.WithStepMaxRetries(3))
+	if err != nil {
+		return repositoryResult{}, err
+	}
+	for _, finding := range findings {
+		suffix := fmt.Sprint(finding.RunAttempt)
+		if finding.NotificationKind != "" {
+			suffix = "notify"
+		}
+		if s.config.WritesEnabled {
+			suffix += ":writes"
+		} else {
+			suffix += ":observe"
+		}
+		attributes, err := execution.Attributes(input.Repository, "finding", finding.Finding.ID)
+		if err != nil {
+			return repositoryResult{}, err
+		}
+		_, err = dbos.RunWorkflow(ctx, s.findingWorkflow, finding,
+			dbos.WithWorkflowID("finding:"+safe(finding.Finding.ID)+":"+suffix), dbos.WithWorkflowAttributes(attributes))
+		if err != nil {
+			return repositoryResult{}, err
+		}
+	}
+	return repositoryResult{ObservationRef: reference, Findings: len(findings)}, nil
+}
+
+func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (findingResult, error) {
+	if input.Finding.Repository == "" {
+		return findingResult{}, errors.New("finding workflow requires one repository")
+	}
+	if input.NotificationKind != "" {
+		return s.delegateNotification(ctx, input)
+	}
+	classification, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.Classification, error) {
+		observation := map[string]any{}
+		if err := s.store.ReadDocument(stepContext, input.ObservationRef, &observation); err != nil {
+			return harness.Classification{}, err
+		}
+		var evidence []string
+		for _, run := range objectList(observation["failed_runs"]) {
+			if integer64(run["id"]) == input.RunID {
+				details, _ := run["details"].(map[string]any)
+				evidence = evidenceLines(details)
+			}
+		}
+		signal, _, err := s.triage.Classify(stepContext, triage.Input{Finding: input.Finding, Lines: evidence, BaseSHA: input.HeadSHA})
+		if err != nil {
+			return harness.Classification{}, err
+		}
+		priorRerun, err := s.store.HasPriorSuccess(stepContext, "automatic-rerun:"+input.Finding.ID)
+		if err != nil {
+			return harness.Classification{}, err
+		}
+		if priorRerun {
+			signal.Disposition, signal.Authoritative = harness.NonTransient, true
+			signal.Confidence = max(signal.Confidence, 0.80)
+			signal.Summary = "The finding persisted after its single automatic rerun. " + signal.Summary
+		}
+		classification := classificationRecord(input, signal)
+		if err := s.store.AddClassification(stepContext, classification); err != nil {
+			return harness.Classification{}, err
+		}
+		return classification, nil
+	}, dbos.WithStepName("classify-finding"), dbos.WithStepMaxRetries(2))
+	if err != nil {
+		return findingResult{}, err
+	}
+	classification, outcome, err := s.awaitClassificationReview(ctx, input, classification)
+	if err != nil || outcome != "" {
+		return findingResult{FindingID: input.Finding.ID, Outcome: outcome}, err
+	}
+	if classification.Disposition == harness.Transient {
+		return s.delegateRerun(ctx, input, classification)
+	}
+	return s.delegateRemediation(ctx, input, classification)
+}
+
+func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (findingResult, error) {
+	attributes, err := execution.Attributes(input.Finding.Repository, "github-fyi", input.Finding.ID)
+	if err != nil {
+		return findingResult{}, err
+	}
+	handle, err := dbos.RunWorkflow(ctx, s.notifyWorkflow, input,
+		dbos.WithWorkflowID("notify:"+safe(input.Finding.ID)), dbos.WithWorkflowAttributes(attributes),
+		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(input.Finding.Repository))
+	if err != nil {
+		return findingResult{}, err
+	}
+	if _, err := handle.GetResult(); err != nil {
+		return findingResult{}, err
+	}
+	return findingResult{FindingID: input.Finding.ID, Outcome: "notification-checked"}, nil
+}
+
+func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classification harness.Classification) (findingResult, error) {
+	attributes, err := execution.Attributes(input.Finding.Repository, "automatic-rerun", input.Finding.ID)
+	if err != nil {
+		return findingResult{}, err
+	}
+	handle, err := dbos.RunWorkflow(ctx, s.rerunWorkflow, input,
+		dbos.WithWorkflowID("rerun:"+safe(input.Finding.ID)), dbos.WithWorkflowAttributes(attributes),
+		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(input.Finding.Repository))
+	if err != nil {
+		return findingResult{}, err
+	}
+	if _, err := handle.GetResult(); err != nil {
+		return findingResult{}, err
+	}
+	return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "rerun-requested"}, nil
+}
+
+func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification) (harness.Classification, string, error) {
+	if classification.Authoritative {
+		return classification, "", nil
+	}
+	workflowID, err := dbos.GetWorkflowID(ctx)
+	if err != nil {
+		return classification, "", err
+	}
+	item, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.ActionItem, error) {
+		return s.createClassificationReview(stepContext, workflowID, input, classification)
+	}, dbos.WithStepName("queue-classification-review"))
+	if err != nil {
+		return classification, "", err
+	}
+	decision, err := dbos.Recv[harness.Decision](ctx, "decision", 365*24*time.Hour)
+	if err != nil {
+		return classification, "", err
+	}
+	if decision.ActionID != item.ID || decision.State == harness.ActionRejected || decision.State == harness.ActionAcknowledged {
+		return classification, "dismissed", nil
+	}
+	if decision.Disposition != harness.Transient && decision.Disposition != harness.NonTransient {
+		return classification, "", errors.New("classification review did not provide a valid disposition")
+	}
+	classification.Disposition, classification.Authoritative = decision.Disposition, true
+	classification.ClassifierID, classification.ID = "human:"+decision.Actor, classification.ID+":human"
+	classification.Revision, classification.CreatedAt = 0, time.Now().UTC()
+	_, err = dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
+		return true, s.store.AddClassification(stepContext, classification)
+	}, dbos.WithStepName("record-human-classification"))
+	return classification, "", err
+}
+
+func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.RerunResult, error) {
+	if !s.config.WritesEnabled {
+		return recovery.RerunResult{}, errors.New("GitHub writes are disabled")
+	}
+	return dbos.RunAsStep(ctx, func(stepContext context.Context) (recovery.RerunResult, error) {
+		result, err := s.rerunner.RerunFailedJobs(stepContext, recovery.RerunInput{
+			Repository: input.Finding.Repository, RunID: input.RunID, RunAttempt: input.RunAttempt, HeadSHA: input.HeadSHA,
+		})
+		status := "succeeded"
+		if err != nil {
+			status = "failed"
+		}
+		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{"repo": input.Finding.Repository, "action": "automatic-rerun",
+			"mode": "write-actions", "status": status, "dedupe_key": "automatic-rerun:" + input.Finding.ID,
+			"run_url": input.Finding.SourceURL, "reason": errorText(err)})
+		return result, errors.Join(err, auditErr)
+	}, dbos.WithStepName("rerun-failed-jobs"), dbos.WithStepMaxRetries(2), dbos.WithStepBaseInterval(15*time.Second))
+}
+
+func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, error) {
+	if !s.config.WritesEnabled {
+		return false, nil
+	}
+	return dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
+		dedupe := "github-fyi:" + input.Finding.ID
+		prior, err := s.store.HasPriorSuccess(stepContext, dedupe)
+		if err != nil || prior {
+			return false, err
+		}
+		written, err := s.notifier.Notify(stepContext, notification.Candidate{
+			Repository: input.Finding.Repository, Number: input.Number, Kind: input.NotificationKind,
+		})
+		status := "succeeded"
+		if !written && err == nil {
+			status = "not-needed"
+		} else if err != nil {
+			status = "failed"
+		}
+		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{"repo": input.Finding.Repository, "action": "github-fyi",
+			"mode": "write-actions", "status": status, "dedupe_key": dedupe, "url": input.Finding.SourceURL, "reason": errorText(err)})
+		return written, errors.Join(err, auditErr)
+	}, dbos.WithStepName("participation-aware-fyi"), dbos.WithStepMaxRetries(2))
+}
+
+func classificationRecord(input findingInput, signal triage.Signal) harness.Classification {
+	hash := sha256.Sum256([]byte(input.Finding.ID + "\x00" + input.ObservationRef + "\x00" + signal.ClassifierID))
+	return harness.Classification{ID: "classification-" + hex.EncodeToString(hash[:16]), FindingID: input.Finding.ID,
+		Repository: input.Finding.Repository, ClassifierID: signal.ClassifierID, Disposition: signal.Disposition,
+		Confidence: signal.Confidence, Summary: signal.Summary, Evidence: signal.Evidence, Authoritative: signal.Authoritative,
+		CreatedAt: time.Now().UTC()}
+}
+
+func (s *Service) createClassificationReview(ctx context.Context, workflowID string, input findingInput, classification harness.Classification) (harness.ActionItem, error) {
+	bindingData, err := json.Marshal(classification)
+	if err != nil {
+		return harness.ActionItem{}, err
+	}
+	binding := sha256.Sum256(bindingData)
+	nonceBytes := make([]byte, 24)
+	if _, err := rand.Read(nonceBytes); err != nil {
+		return harness.ActionItem{}, err
+	}
+	item := harness.ActionItem{ID: "review:" + classification.ID, Kind: "classification-review", Repository: input.Finding.Repository,
+		FindingID: input.Finding.ID, ExecutionID: workflowID, Title: "Classify " + input.Finding.Summary,
+		Summary: classification.Summary, State: harness.ActionPending, BindingHash: hex.EncodeToString(binding[:]),
+		Nonce: hex.EncodeToString(nonceBytes), CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour)}
+	return item, s.store.CreateActionItem(ctx, item)
+}
+
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}

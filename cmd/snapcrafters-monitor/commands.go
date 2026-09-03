@@ -54,13 +54,7 @@ func newRootCommand() *cobra.Command {
 		t.serveCommand(),
 		t.runCommand(),
 		t.healthcheckCommand(),
-		t.collectCommand(),
-		t.classifyCommand(),
-		t.decideCommand(),
-		t.actCommand(),
-		t.remediateCommand(),
-		t.filenameRemediateCommand(),
-		t.runSummaryCommand(),
+		t.runnerCommand(),
 	)
 	return root
 }

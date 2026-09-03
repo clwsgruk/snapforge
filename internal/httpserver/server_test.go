@@ -3,16 +3,19 @@ package httpserver
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	stdhttp "net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
-	monitorapp "github.com/clwsgruk/snapcrafters-monitor/internal/features/monitor"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 )
@@ -22,9 +25,22 @@ type repository struct {
 	err      error
 }
 
-type statusProvider struct{ status monitorapp.Status }
+type fakeControl struct{ scans int }
 
-func (p statusProvider) Status() monitorapp.Status { return p.status }
+func (c *fakeControl) Scan(_, _ string) (string, error)     { c.scans++; return "scan-1", nil }
+func (*fakeControl) Cancel(string) error                    { return nil }
+func (*fakeControl) DeliverDecisions(context.Context) error { return nil }
+
+type fakeDecisions struct{ decisions []harness.Decision }
+
+func (s *fakeDecisions) DecideActionItem(_ context.Context, decision harness.Decision) (harness.ActionItem, error) {
+	s.decisions = append(s.decisions, decision)
+	return harness.ActionItem{ID: decision.ActionID, State: decision.State}, nil
+}
+
+type statusProvider struct{ status execution.RuntimeStatus }
+
+func (p statusProvider) RuntimeStatus() execution.RuntimeStatus { return p.status }
 
 func (r repository) LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error) {
 	return r.snapshot, r.err
@@ -38,7 +54,7 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 		"assets/app.js":   {Data: []byte(`console.log("test")`)},
 		"icons/error.svg": {Data: []byte(`<svg id="error"></svg>`)},
 	}
-	handler := newHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: monitorapp.Status{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), assets)
+	handler := newHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), assets)
 	api := httptest.NewRecorder()
 	handler.ServeHTTP(api, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/dashboard", nil))
 	if api.Code != stdhttp.StatusOK || !strings.Contains(api.Body.String(), `"repository_count":1`) || !strings.Contains(api.Body.String(), `"last_finished":"2026-09-02T00:01:00Z"`) {
@@ -76,7 +92,7 @@ func TestStartingHealth(t *testing.T) {
 func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
-	status := monitorapp.Status{LastFinished: "2026-09-02T01:00:00Z", LastError: "collect: authentication failed"}
+	status := execution.RuntimeStatus{LastFinished: "2026-09-02T01:00:00Z", LastError: "collect: authentication failed"}
 	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
@@ -119,5 +135,51 @@ func TestRequestLogCapturesResponseStatusAndBytes(t *testing.T) {
 	logLine := output.String()
 	if !strings.Contains(logLine, "status=404") || !strings.Contains(logLine, "bytes=") || !strings.Contains(logLine, `route="GET /api/v1/"`) {
 		t.Fatalf("log=%s", logLine)
+	}
+}
+
+func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
+	snapshot := snapshot.EmptySnapshot()
+	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
+	control, decisions := &fakeControl{}, &fakeDecisions{}
+	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
+		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}}, control, decisions,
+		ApprovalConfig{Approver: "jon@example.com", IdentityHeader: "Tailscale-User-Login", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}})
+
+	dashboardResponse := httptest.NewRecorder()
+	handler.ServeHTTP(dashboardResponse, httptest.NewRequest(stdhttp.MethodGet, "https://monitor.example/api/v1/dashboard", nil))
+	var dashboardBody struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	if err := json.Unmarshal(dashboardResponse.Body.Bytes(), &dashboardBody); err != nil {
+		t.Fatalf("decode dashboard token: %v", err)
+	}
+	cookies := dashboardResponse.Result().Cookies()
+	if dashboardBody.CSRFToken == "" || len(cookies) != 1 {
+		t.Fatalf("csrf token=%q cookies=%d", dashboardBody.CSRFToken, len(cookies))
+	}
+
+	request := httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/repositories/snapcrafters/example/scans", nil)
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set("Origin", "https://monitor.example")
+	request.Header.Set("Tailscale-User-Login", "intruder@example.com")
+	request.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	request.AddCookie(cookies[0])
+	forbidden := httptest.NewRecorder()
+	handler.ServeHTTP(forbidden, request)
+	if forbidden.Code != stdhttp.StatusForbidden || control.scans != 0 {
+		t.Fatalf("untrusted identity status=%d scans=%d", forbidden.Code, control.scans)
+	}
+
+	request = httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/repositories/snapcrafters/example/scans", nil)
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set("Origin", "https://monitor.example")
+	request.Header.Set("Tailscale-User-Login", "jon@example.com")
+	request.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	request.AddCookie(cookies[0])
+	accepted := httptest.NewRecorder()
+	handler.ServeHTTP(accepted, request)
+	if accepted.Code != stdhttp.StatusAccepted || control.scans != 1 {
+		t.Fatalf("approved identity status=%d scans=%d body=%s", accepted.Code, control.scans, accepted.Body.String())
 	}
 }

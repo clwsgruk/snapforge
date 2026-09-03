@@ -1,0 +1,69 @@
+// Package agent defines provider-neutral maintenance-agent execution contracts.
+package agent
+
+import (
+	"context"
+	"time"
+)
+
+// Purpose describes why an agent is being delegated work.
+type Purpose string
+
+const (
+	// Classify asks an agent to classify inconclusive evidence.
+	Classify Purpose = "classify"
+	// Remediate asks an agent to produce a repository patch.
+	Remediate Purpose = "remediate"
+)
+
+// CredentialMount maps one host credential into an agent container read-only.
+type CredentialMount struct {
+	Source string `mapstructure:"source"`
+	Target string `mapstructure:"target"`
+}
+
+// Profile selects an agent image, command, capabilities, and credential mounts.
+type Profile struct {
+	Name         string            `mapstructure:"name"`
+	Image        string            `mapstructure:"image"`
+	Command      []string          `mapstructure:"command"`
+	Capabilities []Purpose         `mapstructure:"capabilities"`
+	Credentials  []CredentialMount `mapstructure:"credentials"`
+	Environment  map[string]string `mapstructure:"environment"`
+	Network      string            `mapstructure:"network"`
+	CPUs         string            `mapstructure:"cpus"`
+	Memory       string            `mapstructure:"memory"`
+	PIDs         int               `mapstructure:"pids"`
+	Timeout      time.Duration     `mapstructure:"timeout"`
+}
+
+// Task is the compact, durable input to an agent delegation.
+type Task struct {
+	ExecutionID    string   `json:"execution_id"`
+	Purpose        Purpose  `json:"purpose"`
+	Repository     string   `json:"repository"`
+	RepositoryRef  string   `json:"repository_ref"`
+	BaseSHA        string   `json:"base_sha"`
+	ContextRef     string   `json:"context_ref"`
+	Context        []string `json:"context,omitempty"`
+	Guidance       string   `json:"guidance,omitempty"`
+	OutputContract string   `json:"output_contract"`
+}
+
+// Result is the provider-neutral structured output from an agent attempt.
+type Result struct {
+	Status       string   `json:"status"`
+	Summary      string   `json:"summary"`
+	Disposition  string   `json:"disposition,omitempty"`
+	Confidence   float64  `json:"confidence,omitempty"`
+	Evidence     []string `json:"evidence,omitempty"`
+	Verification []string `json:"verification,omitempty"`
+	PatchPath    string   `json:"patch_path,omitempty"`
+	LogPath      string   `json:"log_path"`
+}
+
+// Runner executes one task in an isolated runtime and returns only local outputs.
+// Implementations must never give the agent GitHub credentials or a container socket.
+type Runner interface {
+	Run(context.Context, Profile, Task, string, string) (Result, error)
+}

@@ -1,24 +1,53 @@
 package httpserver
 
 import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"path"
 	"strings"
 
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
-	monitorapp "github.com/clwsgruk/snapcrafters-monitor/internal/features/monitor"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 	"github.com/felixge/httpsnoop"
 )
 
 // StatusProvider returns current monitor scheduling status.
 type StatusProvider interface {
-	Status() monitorapp.Status
+	RuntimeStatus() execution.RuntimeStatus
 }
+
+// Control exposes authenticated maintenance mutations to the HTTP adapter.
+type Control interface {
+	Scan(string, string) (string, error)
+	Cancel(string) error
+	DeliverDecisions(context.Context) error
+}
+
+// DecisionStore atomically records dashboard decisions before DBOS delivery.
+type DecisionStore interface {
+	DecideActionItem(context.Context, harness.Decision) (harness.ActionItem, error)
+}
+
+// ApprovalConfig defines the trusted Tailscale identity boundary for mutations.
+type ApprovalConfig struct {
+	Approver       string
+	IdentityHeader string
+	TrustedProxies []netip.Prefix
+}
+
+type actorContextKey struct{}
 
 // Handler owns the dashboard HTTP endpoints and embedded frontend assets.
 type Handler struct {
@@ -27,6 +56,9 @@ type Handler struct {
 	logger    *slog.Logger
 	assetFS   fs.FS
 	assets    http.Handler
+	control   Control
+	decisions DecisionStore
+	approval  ApprovalConfig
 }
 
 // MustNewHandler returns the production dashboard HTTP handler.
@@ -39,7 +71,20 @@ func MustNewHandler(service *dashboard.Service, monitor StatusProvider, logger *
 	return newHandler(service, monitor, logger, assets, metricSets...)
 }
 
+// MustNewControlHandler returns the dashboard with authenticated maintenance endpoints.
+func MustNewControlHandler(service *dashboard.Service, monitor StatusProvider, control Control, decisions DecisionStore, approval ApprovalConfig, logger *slog.Logger, metricSets ...*telemetry.Metrics) http.Handler {
+	assets, err := fs.Sub(frontendAssets, "dist")
+	if err != nil {
+		panic(err)
+	}
+	return newControlHandler(service, monitor, logger, assets, control, decisions, approval, metricSets...)
+}
+
 func newHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, assets fs.FS, metricSets ...*telemetry.Metrics) http.Handler {
+	return newControlHandler(service, monitor, logger, assets, nil, nil, ApprovalConfig{}, metricSets...)
+}
+
+func newControlHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, assets fs.FS, control Control, decisions DecisionStore, approval ApprovalConfig, metricSets ...*telemetry.Metrics) http.Handler {
 	var metrics *telemetry.Metrics
 	if len(metricSets) > 0 {
 		metrics = metricSets[0]
@@ -50,10 +95,14 @@ func newHandler(service *dashboard.Service, monitor StatusProvider, logger *slog
 		logger:    logger,
 		assetFS:   assets,
 		assets:    http.FileServer(http.FS(assets)),
+		control:   control, decisions: decisions, approval: approval,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
+	mux.HandleFunc("POST /api/v1/repositories/{owner}/{repository}/scans", h.authorize(h.scanRepository))
+	mux.HandleFunc("POST /api/v1/executions/{id}/cancel", h.authorize(h.cancelExecution))
+	mux.HandleFunc("POST /api/v1/actions/{id}/decision", h.authorize(h.decideAction))
 	mux.HandleFunc("GET /api/v1/", func(writer http.ResponseWriter, _ *http.Request) {
 		writeJSON(writer, http.StatusNotFound, map[string]string{"error": "API endpoint not found."})
 	})
@@ -104,17 +153,141 @@ func (h *Handler) currentDashboard(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	writer.Header().Set("Cache-Control", "no-store")
+	csrfToken, err := randomToken(32)
+	if err != nil {
+		h.logger.Error("create CSRF token failed", "error", err)
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Dashboard token could not be created."})
+		return
+	}
+	http.SetCookie(writer, &http.Cookie{Name: "monitor_csrf", Value: csrfToken, Path: "/api/v1/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	writeJSON(writer, http.StatusOK, struct {
 		dashboard.View
-		Monitor monitorapp.Status `json:"monitor"`
-	}{View: view, Monitor: h.monitorStatus()})
+		Monitor   execution.RuntimeStatus `json:"monitor"`
+		CSRFToken string                  `json:"csrf_token"`
+	}{View: view, Monitor: h.monitorStatus(), CSRFToken: csrfToken})
 }
 
-func (h *Handler) monitorStatus() monitorapp.Status {
-	if h.monitor == nil {
-		return monitorapp.Status{}
+func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		if h.control == nil || h.approval.Approver == "" || h.approval.IdentityHeader == "" || len(h.approval.TrustedProxies) == 0 {
+			writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Dashboard mutations are not configured."})
+			return
+		}
+		if !h.trustedProxy(request.RemoteAddr) {
+			writeJSON(writer, http.StatusForbidden, map[string]string{"error": "Request did not arrive through a trusted identity proxy."})
+			return
+		}
+		actor := strings.TrimSpace(request.Header.Get(h.approval.IdentityHeader))
+		if actor != h.approval.Approver {
+			writeJSON(writer, http.StatusForbidden, map[string]string{"error": "This dashboard identity cannot approve actions."})
+			return
+		}
+		cookie, err := request.Cookie("monitor_csrf")
+		token := request.Header.Get("X-CSRF-Token")
+		if err != nil || token == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) != 1 || !sameOrigin(request) {
+			writeJSON(writer, http.StatusForbidden, map[string]string{"error": "Dashboard request verification failed."})
+			return
+		}
+		next(writer, request.WithContext(context.WithValue(request.Context(), actorContextKey{}, actor)))
 	}
-	return h.monitor.Status()
+}
+
+func (h *Handler) trustedProxy(remoteAddress string) bool {
+	host, _, err := net.SplitHostPort(remoteAddress)
+	if err != nil {
+		host = remoteAddress
+	}
+	address, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	for _, prefix := range h.approval.TrustedProxies {
+		if prefix.Contains(address) {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Handler) scanRepository(writer http.ResponseWriter, request *http.Request) {
+	repository := request.PathValue("owner") + "/" + request.PathValue("repository")
+	requestID, err := randomToken(12)
+	if err != nil {
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Scan request could not be created."})
+		return
+	}
+	executionID, err := h.control.Scan(repository, requestID)
+	if err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusAccepted, map[string]string{"execution_id": executionID})
+}
+
+func (h *Handler) cancelExecution(writer http.ResponseWriter, request *http.Request) {
+	if err := h.control.Cancel(request.PathValue("id")); err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusAccepted, map[string]string{"status": "cancellation-requested"})
+}
+
+func (h *Handler) decideAction(writer http.ResponseWriter, request *http.Request) {
+	if h.decisions == nil {
+		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Dashboard decisions are not configured."})
+		return
+	}
+	request.Body = http.MaxBytesReader(writer, request.Body, 16<<10)
+	var input struct {
+		Nonce       string              `json:"nonce"`
+		BindingHash string              `json:"binding_hash"`
+		State       harness.ActionState `json:"state"`
+		Guidance    string              `json:"guidance"`
+		Disposition harness.Disposition `json:"disposition"`
+	}
+	decoder := json.NewDecoder(request.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "Invalid decision request."})
+		return
+	}
+	actor, _ := request.Context().Value(actorContextKey{}).(string)
+	item, err := h.decisions.DecideActionItem(request.Context(), harness.Decision{ActionID: request.PathValue("id"), Nonce: input.Nonce,
+		BindingHash: input.BindingHash, State: input.State, Actor: actor, Guidance: input.Guidance, Disposition: input.Disposition})
+	if err != nil {
+		writeJSON(writer, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+	status := "accepted"
+	if err := h.control.DeliverDecisions(request.Context()); err != nil {
+		status = "accepted-awaiting-delivery"
+		h.logger.Warn("dashboard decision is waiting in durable outbox", "action_id", item.ID, "error", err)
+	}
+	writeJSON(writer, http.StatusAccepted, map[string]any{"status": status, "action": item})
+}
+
+func randomToken(bytes int) (string, error) {
+	value := make([]byte, bytes)
+	if _, err := rand.Read(value); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", value), nil
+}
+
+func sameOrigin(request *http.Request) bool {
+	origin := request.Header.Get("Origin")
+	if origin == "" {
+		return false
+	}
+	parsed, err := url.Parse(origin)
+	return err == nil && parsed.Host == request.Host && (parsed.Scheme == "https" || parsed.Scheme == "http")
+}
+
+func (h *Handler) monitorStatus() execution.RuntimeStatus {
+	if h.monitor == nil {
+		return execution.RuntimeStatus{}
+	}
+	return h.monitor.RuntimeStatus()
 }
 
 func (h *Handler) frontend(writer http.ResponseWriter, request *http.Request) {

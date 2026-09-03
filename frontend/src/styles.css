@@ -464,6 +464,52 @@ input[type="search"]:focus-visible,
   scroll-margin-block-start: var(--dimension-200);
 }
 
+.maintenance-grid {
+  display: grid;
+  gap: var(--dimension-300);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.maintenance-grid article {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding-block: var(--dimension-150);
+}
+
+.maintenance-grid h3 {
+  font-size: var(--dimension-size-fontSize-350);
+  margin: 0 0 var(--dimension-100);
+}
+
+.decision-list__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dimension-100);
+  margin-block-start: var(--dimension-100);
+}
+
+.decision-list__guidance {
+  display: grid;
+  flex-basis: 100%;
+  font-size: var(--dimension-size-fontSize-300);
+  gap: var(--dimension-050);
+}
+
+.decision-list__guidance textarea {
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-highlighted);
+  font: inherit;
+  min-block-size: 5rem;
+  padding: var(--dimension-100);
+  resize: vertical;
+}
+
+.execution-list .ds.chip {
+  margin: 0 0 0 var(--dimension-050);
+}
+
+.execution-list__error {
+  color: var(--color-text-error) !important;
+}
+
 .activity-block {
   border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   padding-block: var(--dimension-150);
@@ -673,6 +719,7 @@ input[type="search"]:focus-visible,
   }
 
   .activity-grid,
+  .maintenance-grid,
   .review-grid > .ds.card {
     grid-template-columns: 1fr;
   }

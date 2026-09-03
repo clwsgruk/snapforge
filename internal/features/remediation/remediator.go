@@ -1,0 +1,55 @@
+// Package remediation selects and runs repository-change remediation strategies.
+package remediation
+
+import (
+	"context"
+	"errors"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+)
+
+// Input is the immutable context supplied to one remediation attempt.
+type Input struct {
+	ExecutionID    string
+	Finding        harness.Finding
+	Classification harness.Classification
+	BaseSHA        string
+	ContextRef     string
+	Guidance       string
+}
+
+// Result identifies the agent output for subsequent validation.
+type Result struct {
+	RemediatorID    string
+	Summary         string
+	Workspace       string
+	OutputDirectory string
+	PatchPath       string
+	LogPath         string
+	Verification    []string
+}
+
+// Remediator owns an eligible finding and produces a patch without GitHub access.
+type Remediator interface {
+	ID() string
+	Matches(Input) bool
+	Remediate(context.Context, Input) (Result, error)
+}
+
+// Select returns the single matching remediator or an error if ownership is ambiguous.
+func Select(registry []Remediator, input Input) (Remediator, error) {
+	var selected Remediator
+	for _, current := range registry {
+		if !current.Matches(input) {
+			continue
+		}
+		if selected != nil {
+			return nil, errors.New("more than one remediator matched the finding")
+		}
+		selected = current
+	}
+	if selected == nil {
+		return nil, errors.New("no remediator matched the finding")
+	}
+	return selected, nil
+}

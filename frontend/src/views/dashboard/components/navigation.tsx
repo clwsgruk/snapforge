@@ -40,11 +40,11 @@ export const Navigation = ({ serviceHealth, failedCount, reviewCount }: Navigati
           },
           { url: "#workflows", label: "Workflows", icon: "status", slot: countBadge(failedCount, "error") },
           { url: "#activity", label: "Activity", icon: "repository" },
+          { url: "#maintenance", label: "Maintenance", icon: "settings", slot: countBadge(reviewCount, "warning") },
           {
             url: "#automation",
             label: "Automation",
             icon: "settings",
-            slot: countBadge(reviewCount, "warning"),
           },
         ],
       },

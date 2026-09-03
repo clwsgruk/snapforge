@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/spf13/viper"
 )
@@ -17,25 +18,34 @@ import (
 const defaultStateDir = "/var/lib/snapcrafters-monitor"
 
 type settings struct {
-	StateDir                string        `mapstructure:"state-dir"`
-	Listen                  string        `mapstructure:"listen"`
-	SchedulerEnabled        bool          `mapstructure:"scheduler-enabled"`
-	Interval                time.Duration `mapstructure:"interval"`
-	WriteActions            bool          `mapstructure:"write-actions"`
-	GuardrailsEnabled       bool          `mapstructure:"guardrails-enabled"`
-	HealthURL               string        `mapstructure:"health-url"`
-	TokenatorRepository     string        `mapstructure:"tokenator-repository"`
-	TokenatorPath           string        `mapstructure:"tokenator-path"`
-	Model                   string        `mapstructure:"model"`
-	Agent                   string        `mapstructure:"agent"`
-	AgentHome               string        `mapstructure:"agent-home"`
-	Launcher                string        `mapstructure:"codex-launcher"`
-	ClassifierTimeout       time.Duration `mapstructure:"classifier-timeout"`
-	FailedLogLines          int           `mapstructure:"failed-log-max-lines"`
-	FailedAnnotationLimit   int           `mapstructure:"failed-annotation-limit"`
-	RunsPerRepository       int           `mapstructure:"runs-per-repo"`
-	WorkflowRunsPerWorkflow int           `mapstructure:"workflow-runs-per-workflow"`
-	RepositoryConcurrency   int           `mapstructure:"repository-concurrency"`
+	StateDir                string          `mapstructure:"state-dir"`
+	Listen                  string          `mapstructure:"listen"`
+	SchedulerEnabled        bool            `mapstructure:"scheduler-enabled"`
+	Interval                time.Duration   `mapstructure:"interval"`
+	MaintenanceSchedule     string          `mapstructure:"maintenance-schedule"`
+	WriteActions            bool            `mapstructure:"write-actions"`
+	NotificationUser        string          `mapstructure:"notification-user"`
+	DashboardApprover       string          `mapstructure:"dashboard-approver"`
+	DashboardIdentityHeader string          `mapstructure:"dashboard-identity-header"`
+	DashboardTrustedProxies []string        `mapstructure:"dashboard-trusted-proxies"`
+	RunnerSocket            string          `mapstructure:"runner-socket"`
+	RunnerRoot              string          `mapstructure:"runner-root"`
+	AgentProfiles           []agent.Profile `mapstructure:"agent-profiles"`
+	ValidationTimeout       time.Duration   `mapstructure:"validation-timeout"`
+	GuardrailsEnabled       bool            `mapstructure:"guardrails-enabled"`
+	HealthURL               string          `mapstructure:"health-url"`
+	TokenatorRepository     string          `mapstructure:"tokenator-repository"`
+	TokenatorPath           string          `mapstructure:"tokenator-path"`
+	Model                   string          `mapstructure:"model"`
+	Agent                   string          `mapstructure:"agent"`
+	AgentHome               string          `mapstructure:"agent-home"`
+	Launcher                string          `mapstructure:"codex-launcher"`
+	ClassifierTimeout       time.Duration   `mapstructure:"classifier-timeout"`
+	FailedLogLines          int             `mapstructure:"failed-log-max-lines"`
+	FailedAnnotationLimit   int             `mapstructure:"failed-annotation-limit"`
+	RunsPerRepository       int             `mapstructure:"runs-per-repo"`
+	WorkflowRunsPerWorkflow int             `mapstructure:"workflow-runs-per-workflow"`
+	RepositoryConcurrency   int             `mapstructure:"repository-concurrency"`
 }
 
 type configLoader struct {
@@ -57,7 +67,16 @@ func newConfigLoader() *configLoader {
 		"listen":                     ":8080",
 		"scheduler-enabled":          true,
 		"interval":                   time.Hour,
+		"maintenance-schedule":       "0 0 * * * *",
 		"write-actions":              false,
+		"notification-user":          "jnsgruk",
+		"dashboard-approver":         "",
+		"dashboard-identity-header":  "Tailscale-User-Login",
+		"dashboard-trusted-proxies":  []string{"127.0.0.1/32", "::1/128"},
+		"runner-socket":              "runner.sock",
+		"runner-root":                "runner",
+		"agent-profiles":             []agent.Profile{},
+		"validation-timeout":         2 * time.Hour,
 		"guardrails-enabled":         true,
 		"health-url":                 "http://127.0.0.1:8080/api/v1/health",
 		"tokenator-repository":       "snapcrafters/tokenator",
@@ -156,7 +175,12 @@ func (l *configLoader) loadDatabase(current settings, root string, persist bool)
 func (s settings) configuration() map[string]any {
 	return map[string]any{
 		"state-dir": s.StateDir, "listen": s.Listen, "scheduler-enabled": s.SchedulerEnabled,
-		"interval": s.Interval, "write-actions": s.WriteActions, "health-url": s.HealthURL,
+		"interval": s.Interval, "maintenance-schedule": s.MaintenanceSchedule,
+		"write-actions": s.WriteActions, "notification-user": s.NotificationUser,
+		"dashboard-approver": s.DashboardApprover, "dashboard-identity-header": s.DashboardIdentityHeader,
+		"dashboard-trusted-proxies": s.DashboardTrustedProxies, "health-url": s.HealthURL,
+		"runner-socket": s.RunnerSocket, "runner-root": s.RunnerRoot,
+		"validation-timeout":   s.ValidationTimeout,
 		"guardrails-enabled":   s.GuardrailsEnabled,
 		"tokenator-repository": s.TokenatorRepository, "tokenator-path": s.TokenatorPath,
 		"model": s.Model, "agent": s.Agent, "agent-home": s.AgentHome, "codex-launcher": s.Launcher,
@@ -176,8 +200,32 @@ func applyStoredSettings(current *settings, stored settings, source *viper.Viper
 	if !configured(source, "interval") {
 		current.Interval = stored.Interval
 	}
+	if !configured(source, "maintenance-schedule") && stored.MaintenanceSchedule != "" {
+		current.MaintenanceSchedule = stored.MaintenanceSchedule
+	}
 	if !configured(source, "write-actions") {
 		current.WriteActions = stored.WriteActions
+	}
+	if !configured(source, "notification-user") && stored.NotificationUser != "" {
+		current.NotificationUser = stored.NotificationUser
+	}
+	if !configured(source, "dashboard-approver") && stored.DashboardApprover != "" {
+		current.DashboardApprover = stored.DashboardApprover
+	}
+	if !configured(source, "dashboard-identity-header") && stored.DashboardIdentityHeader != "" {
+		current.DashboardIdentityHeader = stored.DashboardIdentityHeader
+	}
+	if !configured(source, "dashboard-trusted-proxies") && len(stored.DashboardTrustedProxies) > 0 {
+		current.DashboardTrustedProxies = stored.DashboardTrustedProxies
+	}
+	if !configured(source, "runner-socket") && stored.RunnerSocket != "" {
+		current.RunnerSocket = stored.RunnerSocket
+	}
+	if !configured(source, "runner-root") && stored.RunnerRoot != "" {
+		current.RunnerRoot = stored.RunnerRoot
+	}
+	if !configured(source, "validation-timeout") && stored.ValidationTimeout > 0 {
+		current.ValidationTimeout = stored.ValidationTimeout
 	}
 	if !configured(source, "guardrails-enabled") {
 		current.GuardrailsEnabled = stored.GuardrailsEnabled
@@ -264,6 +312,18 @@ func validateSettings(value settings) error {
 	}
 	if value.Interval <= 0 {
 		return errors.New("parse config: interval must be positive")
+	}
+	if strings.TrimSpace(value.MaintenanceSchedule) == "" || strings.TrimSpace(value.NotificationUser) == "" {
+		return errors.New("parse config: maintenance-schedule and notification-user must not be empty")
+	}
+	if value.DashboardIdentityHeader == "" || len(value.DashboardTrustedProxies) == 0 {
+		return errors.New("parse config: dashboard identity header and trusted proxies must not be empty")
+	}
+	if value.RunnerSocket == "" || value.RunnerRoot == "" {
+		return errors.New("parse config: runner socket and root must not be empty")
+	}
+	if value.ValidationTimeout <= 0 {
+		return errors.New("parse config: validation timeout must be positive")
 	}
 	if value.ClassifierTimeout <= 0 {
 		return errors.New("parse config: classifier timeout must be positive")

@@ -3,21 +3,45 @@
 state-dir: /var/lib/snapcrafters-monitor
 listen: :8080
 scheduler-enabled: true
-interval: 1h
+maintenance-schedule: "0 0 * * * *" # DBOS cron with seconds: hourly on the hour
 write-actions: false
 guardrails-enabled: true
+notification-user: jnsgruk
+
+# Leave dashboard-approver empty until it is set to the exact value supplied by
+# the trusted Tailscale identity proxy. Mutating endpoints fail closed while empty.
+dashboard-approver: ""
+dashboard-identity-header: Tailscale-User-Login
+dashboard-trusted-proxies:
+  - 127.0.0.1/32
+  - ::1/128
 
 tokenator-repository: snapcrafters/tokenator
 tokenator-path: tokenator.yaml
 
-agent: codex
-model: gpt-5.6-sol
-agent-home: /home/jon
-codex-launcher: mise
-classifier-timeout: 10m
+runner-socket: /var/lib/snapcrafters-monitor/runner.sock
+runner-root: /var/lib/snapcrafters-monitor/runner
+validation-timeout: 2h
+agent-profiles: []
+# Example provider-neutral profile (the image must implement the documented
+# task/result file contract and be pinned by digest):
+# agent-profiles:
+#   - name: codex
+#     image: registry.example/maintenance-agent@sha256:...
+#     command: ["/usr/local/bin/run-maintenance-task"]
+#     capabilities: [classify, remediate]
+#     credentials:
+#       - source: /home/maintenance-runner/.codex
+#         target: /run/agent-credentials/codex
+#     environment: {}
+#     network: maintenance-egress
+#     cpus: "4"
+#     memory: 8g
+#     pids: 512
+#     timeout: 45m
 
 runs-per-repo: 50
 workflow-runs-per-workflow: 5
-repository-concurrency: 4
+repository-concurrency: 1
 failed-log-max-lines: 80
 failed-annotation-limit: 20

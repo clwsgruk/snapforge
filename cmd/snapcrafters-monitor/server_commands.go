@@ -7,14 +7,26 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
+	"os"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
+	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/collection"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
-	monitorapp "github.com/clwsgruk/snapcrafters-monitor/internal/features/monitor"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/maintenance"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/validation"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/github"
 	web "github.com/clwsgruk/snapcrafters-monitor/internal/httpserver"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/runner"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 	"github.com/spf13/cobra"
@@ -51,20 +63,15 @@ func (t *commandTree) healthcheckCommand() *cobra.Command {
 func (t *commandTree) serveCommand() *cobra.Command {
 	var listen string
 	var scheduler bool
-	var interval time.Duration
 	command := &cobra.Command{
 		Use:   "serve",
-		Short: "Run the standalone HTTP service and optional scheduler",
+		Short: "Run the dashboard and durable maintenance harness",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			listenAddress := choose(command, "listen", listen, t.settings.Listen)
 			schedulerEnabled := choose(command, "scheduler", scheduler, t.settings.SchedulerEnabled)
-			monitorInterval := choose(command, "interval", interval, t.settings.Interval)
 			if listenAddress == "" {
 				return usageError("serve: listen must not be empty")
-			}
-			if monitorInterval <= 0 {
-				return usageError("serve: interval must be positive")
 			}
 			store, err := state.New(t.stateDir())
 			if err != nil {
@@ -78,51 +85,56 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			monitorService := t.monitorService(store, github, monitorInterval, t.settings.WriteActions, metrics)
-			var schedulerDone <-chan struct{}
+			engine, maintenanceService, err := t.maintenanceService(ctx, store, github)
+			if err != nil {
+				return err
+			}
+			if err := engine.Launch(); err != nil {
+				return err
+			}
+			defer func() { _ = engine.Shutdown(10 * time.Second) }() // The command reports foreground server failures.
 			if schedulerEnabled {
-				schedulerDone = monitorService.Start(ctx)
+				if err := maintenanceService.ApplySchedule(); err != nil {
+					return fmt.Errorf("apply maintenance schedule: %w", err)
+				}
+			} else if err := maintenanceService.PauseSchedule(); err != nil {
+				return fmt.Errorf("pause maintenance schedule: %w", err)
+			}
+			if err := maintenanceService.DeliverDecisions(ctx); err != nil {
+				slog.Warn("decision outbox delivery will retry after the next dashboard decision", "error", err)
+			}
+			approval, err := approvalConfig(t.settings)
+			if err != nil {
+				return err
 			}
 			server := &http.Server{
-				Addr: listenAddress, Handler: web.MustNewHandler(dashboard.NewService(store), monitorService, slog.Default(), metrics),
+				Addr: listenAddress,
+				Handler: web.MustNewControlHandler(dashboard.NewService(store, maintenanceService), maintenanceService,
+					maintenanceService, store, approval, slog.Default(), metrics),
 				ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 				WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 			}
 			listener, err := net.Listen("tcp", server.Addr)
 			if err != nil {
 				stop()
-				return errors.Join(err, waitForScheduler(schedulerDone, 10*time.Second))
+				return err
 			}
 			slog.Info("starting Snapcrafters monitor", "address", listener.Addr().String(), "state_dir", store.Root())
 			err = serveUntilCanceled(ctx, server, listener, 10*time.Second)
 			stop()
-			schedulerErr := waitForScheduler(schedulerDone, 10*time.Second)
-			return errors.Join(err, schedulerErr)
+			return errors.Join(err, engine.Shutdown(10*time.Second))
 		},
 	}
 	command.Flags().StringVar(&listen, "listen", "", "HTTP listen address")
 	command.Flags().BoolVar(&scheduler, "scheduler", false, "run the monitor scheduler")
-	command.Flags().DurationVar(&interval, "interval", 0, "monitor interval")
 	return command
-}
-
-func waitForScheduler(done <-chan struct{}, timeout time.Duration) error {
-	if done == nil {
-		return nil
-	}
-	select {
-	case <-done:
-		return nil
-	case <-time.After(timeout):
-		return errors.New("monitor scheduler did not stop before shutdown deadline")
-	}
 }
 
 func (t *commandTree) runCommand() *cobra.Command {
 	var writeActions bool
 	command := &cobra.Command{
 		Use:   "run",
-		Short: "Run one collect, classify, decide, act, and publish cycle",
+		Short: "Enqueue one durable repository discovery",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			store, err := state.New(t.stateDir())
@@ -135,24 +147,118 @@ func (t *commandTree) runCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return t.monitorService(store, github, t.settings.Interval, writes).RunOnce(command.Context())
+			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGINT, syscall.SIGTERM)
+			defer stop()
+			engine, service, err := t.maintenanceServiceWithWrites(ctx, store, github, writes)
+			if err != nil {
+				return err
+			}
+			if err := engine.Launch(); err != nil {
+				return err
+			}
+			defer func() { _ = engine.Shutdown(10 * time.Second) }() // Work is durable if shutdown is interrupted.
+			id, err := service.Discover(fmt.Sprintf("manual-%d", time.Now().UTC().UnixNano()))
+			if err == nil {
+				if _, writeErr := fmt.Fprintln(command.OutOrStdout(), id); writeErr != nil {
+					return writeErr
+				}
+			}
+			return err
 		},
 	}
 	command.Flags().BoolVar(&writeActions, "write-actions", false, "execute guarded workflow actions")
 	return command
 }
 
-func (t *commandTree) monitorService(store *state.Store, github monitorapp.GitHub, interval time.Duration, writes bool, metricSets ...*telemetry.Metrics) *monitorapp.Service {
-	return monitorapp.New(monitorapp.Config{
-		StateDir: t.stateDir(), TokenatorRepository: t.settings.TokenatorRepository,
-		TokenatorPath: t.settings.TokenatorPath, Model: t.settings.Model,
-		Agent: t.settings.Agent, AgentHome: t.settings.AgentHome, Launcher: t.settings.Launcher,
-		Interval: interval, ClassifierTimeout: t.settings.ClassifierTimeout,
-		WriteActions: writes, RunsPerRepository: t.settings.RunsPerRepository,
-		WorkflowRunsPerWorkflow: t.settings.WorkflowRunsPerWorkflow,
-		RepositoryConcurrency:   t.settings.RepositoryConcurrency,
-		FailedLogLines:          t.settings.FailedLogLines, FailedAnnotationLimit: t.settings.FailedAnnotationLimit,
-	}, store, github, slog.Default(), metricSets...)
+// waitForScheduler remains for compatibility with older scheduler shutdown tests.
+func waitForScheduler(done <-chan struct{}, timeout time.Duration) error {
+	if done == nil {
+		return nil
+	}
+	select {
+	case <-done:
+		return nil
+	case <-time.After(timeout):
+		return errors.New("monitor scheduler did not stop before shutdown deadline")
+	}
+}
+
+func (t *commandTree) maintenanceService(ctx context.Context, store *state.Store, gateway *github.Client) (*execution.Engine, *maintenance.Service, error) {
+	return t.maintenanceServiceWithWrites(ctx, store, gateway, t.settings.WriteActions)
+}
+
+func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *state.Store, gateway *github.Client, writes bool) (*execution.Engine, *maintenance.Service, error) {
+	executorID, err := os.Hostname()
+	if err != nil {
+		return nil, nil, fmt.Errorf("resolve executor identity: %w", err)
+	}
+	engine, err := execution.New(ctx, execution.Config{DatabasePath: store.Path(), ApplicationVersion: "maintenance-v1", ExecutorID: executorID, Logger: slog.Default()})
+	if err != nil {
+		return nil, nil, err
+	}
+	config := maintenance.Config{Collection: collection.Options{
+		StateDir: t.stateDir(), TokenatorRepository: t.settings.TokenatorRepository, TokenatorPath: t.settings.TokenatorPath,
+		FailedLogLines: t.settings.FailedLogLines, FailedAnnotationLimit: t.settings.FailedAnnotationLimit,
+		RunsPerRepository: t.settings.RunsPerRepository, WorkflowRunsPerWorkflow: t.settings.WorkflowRunsPerWorkflow,
+		RepositoryConcurrency: 1, DryRun: !writes,
+	}, Schedule: t.settings.MaintenanceSchedule, WritesEnabled: writes, NotificationUser: t.settings.NotificationUser,
+		ValidationArch: "amd64", ValidationTimeout: t.settings.ValidationTimeout}
+	var client *runner.Client
+	remediationConfigured := false
+	for _, profile := range t.settings.AgentProfiles {
+		if !slices.Contains(profile.Capabilities, agent.Classify) && !slices.Contains(profile.Capabilities, agent.Remediate) {
+			continue
+		}
+		if client == nil {
+			client, err = runner.NewClient(t.runnerPath(t.settings.RunnerSocket))
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		if config.AgentClassifier == nil && slices.Contains(profile.Capabilities, agent.Classify) {
+			config.AgentClassifier = triage.AgentClassifier{Runner: client, Profile: profile,
+				WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs")}
+		}
+		if remediationConfigured || !slices.Contains(profile.Capabilities, agent.Remediate) {
+			continue
+		}
+		artifacts, err := artifact.New(filepath.Join(t.stateDir(), "artifacts"), store, artifact.DefaultCapacity)
+		if err != nil {
+			return nil, nil, err
+		}
+		config.Remediators = remediation.Registry(remediation.AgentRemediator{Runner: client, Profile: profile,
+			WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs")})
+		config.Validators, err = validation.NewRegistry(validation.SnapBuildValidator{Runner: runner.ValidationClient{Client: client}})
+		if err != nil {
+			return nil, nil, err
+		}
+		config.Artifacts, config.Stager = artifacts, remediation.GitHubStager{Owner: "clwsgruk", WorkspaceRoot: filepath.Join(t.stateDir(), "staging")}
+		remediationConfigured = true
+	}
+	service, err := maintenance.New(config, engine, store, gateway, slog.Default())
+	if err != nil {
+		return nil, nil, err
+	}
+	return engine, service, nil
+}
+
+func (t *commandTree) runnerPath(value string) string {
+	if filepath.IsAbs(value) {
+		return filepath.Clean(value)
+	}
+	return filepath.Join(t.stateDir(), value)
+}
+
+func approvalConfig(value settings) (web.ApprovalConfig, error) {
+	prefixes := make([]netip.Prefix, 0, len(value.DashboardTrustedProxies))
+	for _, configured := range value.DashboardTrustedProxies {
+		prefix, err := netip.ParsePrefix(configured)
+		if err != nil {
+			return web.ApprovalConfig{}, fmt.Errorf("parse dashboard trusted proxy %q: %w", configured, err)
+		}
+		prefixes = append(prefixes, prefix)
+	}
+	return web.ApprovalConfig{Approver: value.DashboardApprover, IdentityHeader: value.DashboardIdentityHeader, TrustedProxies: prefixes}, nil
 }
 
 func serveUntilCanceled(ctx context.Context, server *http.Server, listener net.Listener, shutdownTimeout time.Duration) error {

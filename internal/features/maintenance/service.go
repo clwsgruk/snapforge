@@ -1,0 +1,259 @@
+// Package maintenance orchestrates repository-scoped durable maintenance workflows.
+package maintenance
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/collection"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/notification"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/recovery"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/validation"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/dbos-inc/dbos-transact-golang/dbos"
+)
+
+const (
+	repositoryQueueName = "repository-maintenance"
+	mutationQueueName   = "github-mutations"
+	discoverySchedule   = "hourly-repository-discovery"
+)
+
+// Config configures durable maintenance policy.
+type Config struct {
+	Collection        collection.Options
+	Schedule          string
+	WritesEnabled     bool
+	NotificationUser  string
+	Remediators       []remediation.Remediator
+	Validators        *validation.Registry
+	Artifacts         *artifact.Store
+	Stager            remediation.Stager
+	ValidationArch    string
+	ValidationTimeout time.Duration
+	AgentClassifier   triage.Classifier
+}
+
+// Service registers and starts the maintenance workflow harness.
+type Service struct {
+	config      Config
+	engine      *execution.Engine
+	store       *state.Store
+	collector   *collection.Service
+	triage      *triage.Service
+	rerunner    *recovery.Rerunner
+	notifier    *notification.Notifier
+	repositoryQ dbos.Queue
+	mutationQ   dbos.Queue
+	agentQ      dbos.Queue
+	validationQ dbos.Queue
+	remediators []remediation.Remediator
+	validators  *validation.Registry
+	artifacts   *artifact.Store
+	stager      remediation.Stager
+	logger      *slog.Logger
+}
+
+// New assembles maintenance workflows without launching DBOS.
+func New(config Config, engine *execution.Engine, store *state.Store, gateway interface {
+	collection.Gateway
+	recovery.GitHub
+	notification.GitHub
+}, logger *slog.Logger) (*Service, error) {
+	if engine == nil || store == nil || gateway == nil {
+		return nil, errors.New("maintenance engine, store, and GitHub gateway are required")
+	}
+	if config.Schedule == "" {
+		config.Schedule = "0 0 * * * *"
+	}
+	if config.ValidationArch == "" {
+		config.ValidationArch = "amd64"
+	}
+	if config.ValidationTimeout <= 0 {
+		config.ValidationTimeout = 2 * time.Hour
+	}
+	if logger == nil {
+		logger = slog.Default()
+	}
+	notifier, err := notification.New(gateway, config.NotificationUser)
+	if err != nil {
+		return nil, err
+	}
+	s := &Service{
+		config: config, engine: engine, store: store, collector: collection.New(gateway),
+		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.NewRerunner(gateway), notifier: notifier, logger: logger,
+		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
+	}
+	ctx := engine.Context()
+	s.repositoryQ, err = dbos.RegisterQueue(ctx, repositoryQueueName,
+		dbos.WithPartitionQueue(), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
+	if err != nil {
+		return nil, fmt.Errorf("register repository queue: %w", err)
+	}
+	s.agentQ, err = dbos.RegisterQueue(ctx, "agent-remediation", dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
+	if err != nil {
+		return nil, fmt.Errorf("register agent queue: %w", err)
+	}
+	s.validationQ, err = dbos.RegisterQueue(ctx, "snap-validation", dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
+	if err != nil {
+		return nil, fmt.Errorf("register validation queue: %w", err)
+	}
+	s.mutationQ, err = dbos.RegisterQueue(ctx, mutationQueueName,
+		dbos.WithPartitionQueue(), dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
+	if err != nil {
+		return nil, fmt.Errorf("register mutation queue: %w", err)
+	}
+	dbos.RegisterWorkflow(ctx, s.scheduledDiscovery, dbos.WithWorkflowName("maintenance.scheduled-discovery"))
+	dbos.RegisterWorkflow(ctx, s.discoveryWorkflow, dbos.WithWorkflowName("maintenance.discovery"))
+	dbos.RegisterWorkflow(ctx, s.repositoryWorkflow, dbos.WithWorkflowName("maintenance.repository-scan"))
+	dbos.RegisterWorkflow(ctx, s.findingWorkflow, dbos.WithWorkflowName("maintenance.finding"))
+	dbos.RegisterWorkflow(ctx, s.rerunWorkflow, dbos.WithWorkflowName("maintenance.rerun"))
+	dbos.RegisterWorkflow(ctx, s.notifyWorkflow, dbos.WithWorkflowName("maintenance.notify"))
+	dbos.RegisterWorkflow(ctx, s.remediationWorkflow, dbos.WithWorkflowName("maintenance.remediate"))
+	dbos.RegisterWorkflow(ctx, s.agentWorkflow, dbos.WithWorkflowName("maintenance.agent-remediation"))
+	dbos.RegisterWorkflow(ctx, s.validationWorkflow, dbos.WithWorkflowName("maintenance.snap-validation"))
+	return s, nil
+}
+
+// ApplySchedule creates or updates the durable hourly discovery schedule after launch.
+func (s *Service) ApplySchedule() error {
+	if err := dbos.ApplySchedules(s.engine.Context(), []dbos.ScheduleSpec{{
+		ScheduleName: discoverySchedule, Schedule: s.config.Schedule, Workflow: s.scheduledDiscovery,
+	}}); err != nil {
+		return err
+	}
+	return dbos.ResumeSchedule(s.engine.Context(), discoverySchedule)
+}
+
+// PauseSchedule disables the durable discovery cron if it was registered previously.
+func (s *Service) PauseSchedule() error {
+	schedules, err := dbos.ListSchedules(s.engine.Context())
+	if err != nil {
+		return err
+	}
+	for _, schedule := range schedules {
+		if schedule.ScheduleName == discoverySchedule {
+			return dbos.PauseSchedule(s.engine.Context(), discoverySchedule)
+		}
+	}
+	return nil
+}
+
+// Discover enqueues an immediate inventory discovery and returns its durable ID.
+func (s *Service) Discover(requestID string) (string, error) {
+	if strings.TrimSpace(requestID) == "" {
+		return "", errors.New("discovery request ID is required")
+	}
+	handle, err := dbos.RunWorkflow(s.engine.Context(), s.discoveryWorkflow, time.Now().UTC(),
+		dbos.WithWorkflowID("discovery:"+safe(requestID)))
+	if err != nil {
+		return "", fmt.Errorf("enqueue repository discovery: %w", err)
+	}
+	return handle.GetWorkflowID(), nil
+}
+
+// Scan enqueues an immediate repository scan, coalesced by caller-supplied request ID.
+func (s *Service) Scan(repository, requestID string) (string, error) {
+	repository = normalizeRepository(repository)
+	if repository == "" || strings.TrimSpace(requestID) == "" {
+		return "", errors.New("repository and request ID are required")
+	}
+	attributes, err := execution.Attributes(repository, "repository-scan", "")
+	if err != nil {
+		return "", err
+	}
+	workflowID := "repository-scan:" + safe(repository) + ":" + safe(requestID)
+	handle, err := dbos.RunWorkflow(s.engine.Context(), s.repositoryWorkflow, RepositoryInput{Repository: repository},
+		dbos.WithWorkflowID(workflowID), dbos.WithWorkflowAttributes(attributes), dbos.WithQueue(s.repositoryQ),
+		dbos.WithQueuePartitionKey(repository))
+	if err != nil {
+		return "", fmt.Errorf("enqueue repository scan: %w", err)
+	}
+	return handle.GetWorkflowID(), nil
+}
+
+// Executions returns the dashboard execution projection.
+func (s *Service) Executions(limit int) ([]execution.Projection, error) { return s.engine.List(limit) }
+
+// Cancel requests cancellation of a durable workflow and its children.
+func (s *Service) Cancel(id string) error { return s.engine.Cancel(id) }
+
+// SendDecision wakes a workflow waiting on a dashboard decision.
+func (s *Service) SendDecision(executionID string, decision harness.Decision) error {
+	return dbos.Send(s.engine.Context(), executionID, decision, "decision")
+}
+
+// DeliverDecisions drains the transactional dashboard-decision outbox into DBOS.
+func (s *Service) DeliverDecisions(ctx context.Context) error {
+	items, err := s.store.PendingDecisions(ctx, 100)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		var decision harness.Decision
+		if err := json.Unmarshal(item.Payload, &decision); err != nil {
+			return fmt.Errorf("decode decision %s: %w", item.ActionID, err)
+		}
+		if err := s.SendDecision(item.ExecutionID, decision); err != nil {
+			return fmt.Errorf("deliver decision %s: %w", item.ActionID, err)
+		}
+		if err := s.store.MarkDecisionDelivered(ctx, item.ActionID); err != nil {
+			return fmt.Errorf("mark decision %s delivered: %w", item.ActionID, err)
+		}
+	}
+	return nil
+}
+
+// RuntimeStatus reports the durable engine state.
+func (s *Service) RuntimeStatus() execution.RuntimeStatus {
+	status := execution.RuntimeStatus{Running: s.engine.Running(), Engine: "dbos-sqlite"}
+	executions, err := s.engine.List(100)
+	if err != nil {
+		status.LastError = err.Error()
+		return status
+	}
+	for _, item := range executions {
+		if status.LastStarted == "" && !item.StartedAt.IsZero() {
+			status.LastStarted = item.StartedAt.UTC().Format(time.RFC3339)
+		}
+		if status.LastFinished == "" && !item.CompletedAt.IsZero() {
+			status.LastFinished = item.CompletedAt.UTC().Format(time.RFC3339)
+			if item.Status == "failed" {
+				status.LastError = item.Error
+			}
+		}
+		if status.LastCycle == "" && (item.Kind == "repository-scan" || item.Kind == "maintenance.discovery") {
+			status.LastCycle = item.ID
+		}
+	}
+	return status
+}
+
+func normalizeRepository(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	if !strings.Contains(value, "/") {
+		value = "snapcrafters/" + value
+	}
+	if !strings.HasPrefix(value, "snapcrafters/") || strings.Count(value, "/") != 1 {
+		return ""
+	}
+	return value
+}
+
+func safe(value string) string {
+	value = strings.NewReplacer("/", "-", ":", "-", " ", "-").Replace(strings.ToLower(value))
+	return strings.Trim(value, "-")
+}

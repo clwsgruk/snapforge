@@ -1,0 +1,103 @@
+package execution
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/dbos-inc/dbos-transact-golang/dbos"
+)
+
+func echoWorkflow(_ dbos.Context, input string) (string, error) { return input, nil }
+
+func waitingWorkflow(ctx dbos.Context, _ string) (string, error) {
+	_, err := dbos.Recv[string](ctx, "never", time.Hour)
+	return "", err
+}
+
+func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
+	databasePath := filepath.Join(t.TempDir(), "monitor.db")
+	engine, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "test"})
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	dbos.RegisterWorkflow(engine.Context(), echoWorkflow, dbos.WithWorkflowName("test.echo"))
+	if err := engine.Launch(); err != nil {
+		t.Fatalf("Launch() failed: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := engine.Shutdown(5 * time.Second); err != nil {
+			t.Errorf("Shutdown() failed: %v", err)
+		}
+	})
+	attributes, err := Attributes("snapcrafters/example", "repository-scan", "")
+	if err != nil {
+		t.Fatalf("Attributes() failed: %v", err)
+	}
+	handle, err := dbos.RunWorkflow(engine.Context(), echoWorkflow, "done", dbos.WithWorkflowID("test-scan-1"), dbos.WithWorkflowAttributes(attributes))
+	if err != nil {
+		t.Fatalf("RunWorkflow() failed: %v", err)
+	}
+	result, err := handle.GetResult()
+	if err != nil || result != "done" {
+		t.Fatalf("GetResult() = %q, %v, want done", result, err)
+	}
+	items, err := engine.List(10)
+	if err != nil {
+		t.Fatalf("List() failed: %v", err)
+	}
+	if len(items) != 1 || items[0].Repository != "snapcrafters/example" || items[0].Status != "succeeded" {
+		t.Fatalf("List() = %#v, want one successful repository execution", items)
+	}
+}
+
+func TestCancellationIsProjected(t *testing.T) {
+	databasePath := filepath.Join(t.TempDir(), "monitor.db")
+	engine, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "test-cancel"})
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	dbos.RegisterWorkflow(engine.Context(), waitingWorkflow, dbos.WithWorkflowName("test.waiting"))
+	if err := engine.Launch(); err != nil {
+		t.Fatalf("Launch() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) })
+	attributes, err := Attributes("snapcrafters/example", "waiting", "finding-1")
+	if err != nil {
+		t.Fatalf("Attributes() failed: %v", err)
+	}
+	handle, err := dbos.RunWorkflow(engine.Context(), waitingWorkflow, "", dbos.WithWorkflowID("cancel-me"), dbos.WithWorkflowAttributes(attributes))
+	if err != nil {
+		t.Fatalf("RunWorkflow() failed: %v", err)
+	}
+	if err := engine.Cancel(handle.GetWorkflowID()); err != nil {
+		t.Fatalf("Cancel() failed: %v", err)
+	}
+	if _, err := handle.GetResult(); err == nil {
+		t.Fatal("GetResult() error = nil, want cancellation")
+	}
+	items, err := engine.List(10)
+	if err != nil {
+		t.Fatalf("List() failed: %v", err)
+	}
+	if len(items) != 1 || items[0].Status != "cancelled" || items[0].FindingID != "finding-1" {
+		t.Fatalf("List() = %#v, want cancelled finding execution", items)
+	}
+	if t.Context().Err() != nil {
+		t.Fatalf("test context unexpectedly cancelled: %v", t.Context().Err())
+	}
+}
+
+func TestAttributesRequireOneRepository(t *testing.T) {
+	t.Parallel()
+	if _, err := Attributes("", "repository-scan", ""); err == nil {
+		t.Fatal("Attributes() error = nil, want repository invariant")
+	}
+}
+
+func TestNewRequiresDatabasePath(t *testing.T) {
+	t.Parallel()
+	if _, err := New(t.Context(), Config{}); err == nil {
+		t.Fatal("New() error = nil, want database path validation")
+	}
+}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ActivitySections } from "@monitor/views/dashboard/components/activity-sections";
 import { AutomationSection } from "@monitor/views/dashboard/components/automation-section";
+import { MaintenanceSection } from "@monitor/views/dashboard/components/maintenance-section";
 import { Navigation } from "@monitor/views/dashboard/components/navigation";
 import { PageHeader } from "@monitor/views/dashboard/components/page-header";
 import { StatusBar } from "@monitor/views/dashboard/components/status-bar";
@@ -153,6 +154,7 @@ const DashboardPage = (): React.JSX.Element => {
                   onQueryChange={setQuery}
                   onViewChange={setView}
                 />
+                <MaintenanceSection dashboard={dashboard} onChanged={requestRefresh} />
                 <ActivitySections dashboard={dashboard} />
                 <AutomationSection actions={dashboard.audit_log} configuration={dashboard.configuration} />
               </>

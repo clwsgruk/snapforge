@@ -4,7 +4,10 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
@@ -20,14 +23,24 @@ type CycleRepository interface {
 // Service builds dashboard views from successful monitor cycles.
 type Service struct {
 	repository CycleRepository
+	executions ExecutionProvider
+}
+
+// ExecutionProvider returns the maintenance harness execution projection.
+type ExecutionProvider interface {
+	Executions(int) ([]execution.Projection, error)
 }
 
 // View is the dashboard API read model.
 type View struct {
 	snapshot.Snapshot
-	Summary       Summary                    `json:"summary"`
-	AuditLog      []state.AuditEntry         `json:"audit_log"`
-	Configuration map[string]json.RawMessage `json:"configuration"`
+	Summary               Summary                    `json:"summary"`
+	AuditLog              []state.AuditEntry         `json:"audit_log"`
+	Configuration         map[string]json.RawMessage `json:"configuration"`
+	Findings              []harness.Finding          `json:"findings"`
+	ClassificationHistory []harness.Classification   `json:"classification_history"`
+	ActionItems           []harness.ActionItem       `json:"action_items"`
+	Executions            []execution.Projection     `json:"executions"`
 }
 
 // Summary contains dashboard status counts and overall health.
@@ -40,24 +53,61 @@ type Summary struct {
 }
 
 // NewService returns a dashboard service backed by repository.
-func NewService(repository CycleRepository) *Service {
-	return &Service{repository: repository}
+func NewService(repository CycleRepository, providers ...ExecutionProvider) *Service {
+	s := &Service{repository: repository}
+	if len(providers) > 0 {
+		s.executions = providers[0]
+	}
+	return s
 }
 
 // Current returns the dashboard view for the latest successful monitor cycle.
 func (s *Service) Current(ctx context.Context) (View, error) {
-	snapshot, err := s.repository.LatestCycleSnapshot(ctx)
-	if err != nil {
+	current, err := s.repository.LatestCycleSnapshot(ctx)
+	hasSnapshot := err == nil
+	if err != nil && !errors.Is(err, ErrNoSnapshot) {
 		return View{}, err
 	}
+	if errors.Is(err, ErrNoSnapshot) {
+		current = snapshot.EmptySnapshot()
+	}
+	findings, classifications, actionItems := []harness.Finding{}, []harness.Classification{}, []harness.ActionItem{}
+	if repository, ok := s.repository.(interface {
+		Findings(context.Context, harness.FindingStatus, int) ([]harness.Finding, error)
+		Classifications(context.Context, string, int) ([]harness.Classification, error)
+		ActionItems(context.Context, harness.ActionState, int) ([]harness.ActionItem, error)
+	}); ok {
+		findings, err = repository.Findings(ctx, "", 200)
+		if err != nil {
+			return View{}, err
+		}
+		classifications, err = repository.Classifications(ctx, "", 200)
+		if err != nil {
+			return View{}, err
+		}
+		actionItems, err = repository.ActionItems(ctx, "", 200)
+		if err != nil {
+			return View{}, err
+		}
+	}
+	executions := []execution.Projection{}
+	if s.executions != nil {
+		executions, err = s.executions.Executions(200)
+		if err != nil {
+			return View{}, err
+		}
+	}
+	if !hasSnapshot && len(findings) == 0 && len(executions) == 0 {
+		return View{}, ErrNoSnapshot
+	}
 	health := "healthy"
-	if len(snapshot.ConfigErrors) > 0 {
+	if len(current.ConfigErrors) > 0 {
 		health = "degraded"
-	} else if len(snapshot.FailedRuns) > 0 {
+	} else if len(current.FailedRuns) > 0 || openFailureCount(findings) > 0 {
 		health = "attention"
 	}
-	needsReview := len(snapshot.ConfigErrors)
-	for _, classification := range snapshot.Classifications {
+	needsReview := len(current.ConfigErrors) + pendingActionCount(actionItems)
+	for _, classification := range current.Classifications {
 		if classification.NeedsHuman {
 			needsReview++
 		}
@@ -81,15 +131,54 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 		}
 	}
 	return View{
-		Snapshot:      snapshot,
+		Snapshot:      current,
 		AuditLog:      auditLog,
 		Configuration: configuration,
+		Findings:      findings, ClassificationHistory: classifications, ActionItems: actionItems, Executions: executions,
 		Summary: Summary{
-			RepositoryCount:  len(snapshot.Repositories),
-			FailedCount:      len(snapshot.FailedRuns),
-			InProgressCount:  len(snapshot.InProgressRuns),
+			RepositoryCount:  max(len(current.Repositories), findingRepositoryCount(findings)),
+			FailedCount:      max(len(current.FailedRuns), openFailureCount(findings)),
+			InProgressCount:  len(current.InProgressRuns) + activeExecutionCount(executions),
 			NeedsReviewCount: needsReview,
 			Health:           health,
 		},
 	}, nil
+}
+
+func openFailureCount(findings []harness.Finding) int {
+	result := 0
+	for _, finding := range findings {
+		if finding.Status == harness.FindingOpen && finding.Kind == "failed-run" {
+			result++
+		}
+	}
+	return result
+}
+
+func pendingActionCount(items []harness.ActionItem) int {
+	result := 0
+	for _, item := range items {
+		if item.State == harness.ActionPending {
+			result++
+		}
+	}
+	return result
+}
+
+func activeExecutionCount(items []execution.Projection) int {
+	result := 0
+	for _, item := range items {
+		if item.Status == "running" || item.Status == "queued" || item.Status == "retrying" {
+			result++
+		}
+	}
+	return result
+}
+
+func findingRepositoryCount(findings []harness.Finding) int {
+	repositories := map[string]bool{}
+	for _, finding := range findings {
+		repositories[finding.Repository] = true
+	}
+	return len(repositories)
 }

@@ -85,6 +85,60 @@ export type AuditEntry = {
   reason?: string;
 };
 
+export type Finding = {
+  id: string;
+  repository: string;
+  kind: string;
+  status: "open" | "resolved" | "superseded";
+  summary: string;
+  source_url?: string;
+  first_seen_at: string;
+  last_seen_at: string;
+};
+
+export type ClassificationRevision = {
+  id: string;
+  finding_id: string;
+  repository: string;
+  revision: number;
+  classifier_id: string;
+  disposition: "transient" | "non-transient" | "unknown";
+  confidence: number;
+  summary: string;
+  evidence: string[];
+  authoritative: boolean;
+  created_at: string;
+};
+
+export type ActionItem = {
+  id: string;
+  kind: string;
+  repository: string;
+  finding_id?: string;
+  execution_id?: string;
+  proposal_id?: string;
+  title: string;
+  summary: string;
+  state: "pending" | "approved" | "rejected" | "revision-requested" | "acknowledged" | "invalidated";
+  binding_hash: string;
+  nonce: string;
+  created_at: string;
+  expires_at?: string;
+};
+
+export type Execution = {
+  id: string;
+  parent_id?: string;
+  kind: string;
+  repository: string;
+  finding_id?: string;
+  status: "queued" | "running" | "retrying" | "succeeded" | "failed" | "cancelled" | "unknown";
+  attempts: number;
+  created_at: string;
+  updated_at: string;
+  error?: string;
+};
+
 export type Dashboard = {
   schema_version: number;
   collected_at: string;
@@ -100,6 +154,11 @@ export type Dashboard = {
   classifications: Classification[];
   actions: Action[];
   audit_log: AuditEntry[];
+  findings?: Finding[];
+  classification_history?: ClassificationRevision[];
+  action_items?: ActionItem[];
+  executions?: Execution[];
+  csrf_token?: string;
   configuration: Record<string, string | number | boolean | null>;
   monitor: {
     running: boolean;

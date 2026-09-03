@@ -50,12 +50,3 @@ func noArgs(command *cobra.Command, args []string) error {
 	}
 	return nil
 }
-
-func onePath(kind string) cobra.PositionalArgs {
-	return func(command *cobra.Command, args []string) error {
-		if len(args) != 1 {
-			return usageError(fmt.Sprintf("%s: one %s path is required", command.Name(), kind))
-		}
-		return nil
-	}
-}

@@ -30,18 +30,17 @@ Backend behaviour lives in `internal/features/<name>/`:
 
 ```text
 internal/features/
-  action/          validate and execute an action plan
-  classification/  deterministic and Codex-backed classification
   collection/      Tokenator inventory and GitHub observation collection
   dashboard/       dashboard read model
-  decision/        turn classifications into safe action plans
-  monitor/         orchestrate one cycle and scheduling
-  remediation/     prepare and launch general remediation
-  runsummary/      format a run summary
-  workflowrepair/  repair workflow filename drift
+  maintenance/     DBOS scheduling and repository-scoped orchestration
+  notification/    participation-aware GitHub FYI notifications
+  recovery/        guarded failed-job reruns
+  remediation/     agent changes, fork staging, and approved PR submission
+  triage/          per-file deterministic and agent classifiers
+  validation/      per-file build and test validators
 ```
 
-Files divide a package by cohesive responsibility. They do not create artificial `service`, `repository`, or `handler` subpackages. For example, `classification/` has `classifier.go`, `findings.go`, `agent.go`, `validation.go`, and `cache.go`; all declare `package classification` and together expose the feature.
+Files divide a package by cohesive responsibility. They do not create artificial `service`, `repository`, or `handler` subpackages. Classifiers, remediators, and validators each implement a narrow interface, live one implementation per file, and are assembled by an explicit registry.
 
 Use a subpackage only when it represents a real, separately imported boundary. Do not create a directory merely to reduce a file's line count.
 
@@ -51,12 +50,15 @@ Start code in its feature. Lift it to `internal/<capability>/` only after a conc
 
 Current shared packages have multiple consumers or are process-level adapters:
 
-- `snapshot`: the observation and dashboard read-model types shared by collection, monitor, dashboard, and state;
-- `failure`: shared failure-evidence vocabulary used by classification and decision;
-- `workflow`: workflow-role and canonical-filename policy shared by collection, classification, and repair;
-- `github`: the GitHub client used by collection and action;
-- `state`: transactional SQLite persistence for monitor cycles, documents, configuration, caches, and audit history;
-- `codex`, `command`, `diagnostic`, and `telemetry`: named process infrastructure;
+- `harness`: findings, immutable classifications, proposals, and dashboard decisions;
+- `execution`: the embedded DBOS SQLite runtime and dashboard projection;
+- `agent`: provider-neutral agent profiles and the rootless Podman adapter;
+- `artifact`: bounded content-addressed storage outside the workflow journal;
+- `runner`: the local Unix-socket isolation boundary used by agent and validation clients;
+- `snapshot`: legacy observation compatibility used by collection, dashboard, and state;
+- `github`: the GitHub client used by collection, notification, and recovery;
+- `state`: transactional SQLite persistence for application records and the decision outbox;
+- `command`, `diagnostic`, and `telemetry`: named process infrastructure;
 - `httpserver`: route registration, HTTP middleware, and embedded frontend delivery.
 
 Do not introduce `domain`, `application`, `infrastructure`, `platform`, `api`, `types`, `common`, `util`, or `helpers` buckets. Those names hide ownership and recreate a horizontal architecture.
@@ -66,8 +68,8 @@ Do not introduce `domain`, `application`, `infrastructure`, `platform`, `api`, `
 Dependencies point from features toward shared capabilities. Shared packages do not import feature packages. The exceptions at the process edge are explicit:
 
 - `httpserver` adapts the dashboard and monitor features to HTTP;
-- `monitor` orchestrates collection, classification, decision, and action;
-- `workflowrepair` composes collection path policy with action audit persistence;
+- `maintenance` orchestrates collection, triage, recovery, notification, remediation, and validation;
+- `httpserver` exposes dashboard reads and authenticated maintenance decisions;
 
 The architecture test records these cross-feature edges. Add a new edge deliberately, and prefer extracting a narrow shared capability if dependencies become bidirectional. Go's compiler rejects import cycles, but an acyclic graph can still contain the wrong ownership.
 
