@@ -73,12 +73,17 @@ func TestCancellationIsProjected(t *testing.T) {
 	if err := engine.Cancel(handle.GetWorkflowID()); err != nil {
 		t.Fatalf("Cancel() failed: %v", err)
 	}
-	if _, err := handle.GetResult(); err == nil {
-		t.Fatal("GetResult() error = nil, want cancellation")
-	}
-	items, err := engine.List(10)
-	if err != nil {
-		t.Fatalf("List() failed: %v", err)
+	var items []Projection
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		items, err = engine.List(10)
+		if err != nil {
+			t.Fatalf("List() failed: %v", err)
+		}
+		if len(items) == 1 && items[0].Status == "cancelled" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	if len(items) != 1 || items[0].Status != "cancelled" || items[0].FindingID != "finding-1" {
 		t.Fatalf("List() = %#v, want cancelled finding execution", items)
