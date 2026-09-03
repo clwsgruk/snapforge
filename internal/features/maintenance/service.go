@@ -215,6 +215,9 @@ func (s *Service) Scan(repository, requestID string) (string, error) {
 // Executions returns the dashboard execution projection.
 func (s *Service) Executions(limit int) ([]execution.Projection, error) { return s.engine.List(limit) }
 
+// Execution returns one durable workflow with its safe step projection.
+func (s *Service) Execution(id string) (execution.Detail, error) { return s.engine.Detail(id) }
+
 // Cancel requests cancellation of a durable workflow and its children.
 func (s *Service) Cancel(id string) error { return s.engine.Cancel(id) }
 

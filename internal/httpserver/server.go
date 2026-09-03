@@ -35,6 +35,11 @@ type Control interface {
 	DeliverDecisions(context.Context) error
 }
 
+// ExecutionReader exposes read-only durable execution details.
+type ExecutionReader interface {
+	Execution(string) (execution.Detail, error)
+}
+
 // DecisionStore atomically records dashboard decisions before DBOS delivery.
 type DecisionStore interface {
 	DecideActionItem(context.Context, harness.Decision) (harness.ActionItem, error)
@@ -51,14 +56,15 @@ type actorContextKey struct{}
 
 // Handler owns the dashboard HTTP endpoints and embedded frontend assets.
 type Handler struct {
-	dashboard *dashboard.Service
-	monitor   StatusProvider
-	logger    *slog.Logger
-	assetFS   fs.FS
-	assets    http.Handler
-	control   Control
-	decisions DecisionStore
-	approval  ApprovalConfig
+	dashboard  *dashboard.Service
+	monitor    StatusProvider
+	logger     *slog.Logger
+	assetFS    fs.FS
+	assets     http.Handler
+	control    Control
+	executions ExecutionReader
+	decisions  DecisionStore
+	approval   ApprovalConfig
 }
 
 // MustNewHandler returns the production dashboard HTTP handler.
@@ -89,17 +95,19 @@ func newControlHandler(service *dashboard.Service, monitor StatusProvider, logge
 	if len(metricSets) > 0 {
 		metrics = metricSets[0]
 	}
+	executions, _ := control.(ExecutionReader)
 	h := &Handler{
 		dashboard: service,
 		monitor:   monitor,
 		logger:    logger,
 		assetFS:   assets,
 		assets:    http.FileServer(http.FS(assets)),
-		control:   control, decisions: decisions, approval: approval,
+		control:   control, executions: executions, decisions: decisions, approval: approval,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
+	mux.HandleFunc("GET /api/v1/executions/{id}", h.executionDetail)
 	mux.HandleFunc("POST /api/v1/repositories/{owner}/{repository}/scans", h.authorize(h.scanRepository))
 	mux.HandleFunc("POST /api/v1/executions/{id}/cancel", h.authorize(h.cancelExecution))
 	mux.HandleFunc("POST /api/v1/actions/{id}/decision", h.authorize(h.decideAction))
@@ -111,6 +119,20 @@ func newControlHandler(service *dashboard.Service, monitor StatusProvider, logge
 	}
 	mux.HandleFunc("GET /", h.frontend)
 	return requestLog(logger, metrics, mux, securityHeaders(mux))
+}
+
+func (h *Handler) executionDetail(writer http.ResponseWriter, request *http.Request) {
+	if h.executions == nil {
+		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Execution details are not configured."})
+		return
+	}
+	detail, err := h.executions.Execution(request.PathValue("id"))
+	if err != nil {
+		writeJSON(writer, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	writer.Header().Set("Cache-Control", "no-store")
+	writeJSON(writer, http.StatusOK, detail)
 }
 
 func (h *Handler) health(writer http.ResponseWriter, request *http.Request) {

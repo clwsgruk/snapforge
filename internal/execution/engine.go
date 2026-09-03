@@ -121,6 +121,46 @@ func (e *Engine) List(limit int) ([]Projection, error) {
 	return result, nil
 }
 
+// Detail returns one harness-owned workflow and its durable step history.
+// Step inputs and outputs are deliberately excluded because they may contain
+// repository evidence or agent context that should not be exposed by the UI.
+func (e *Engine) Detail(id string) (Detail, error) {
+	if strings.TrimSpace(id) == "" {
+		return Detail{}, errors.New("execution ID is required")
+	}
+	workflows, err := dbos.ListWorkflows(e.context,
+		dbos.WithFilterApplicationName(ApplicationName),
+		dbos.WithFilterWorkflowIDs(id),
+		dbos.WithFilterLimit(1),
+	)
+	if err != nil {
+		return Detail{}, fmt.Errorf("load DBOS workflow %s: %w", id, err)
+	}
+	if len(workflows) != 1 || workflows[0].ID != id {
+		return Detail{}, fmt.Errorf("execution %s was not found", id)
+	}
+	steps, err := dbos.GetWorkflowSteps(e.context, id, dbos.WithStepsLoadOutput(false), dbos.WithStepsLimit(500))
+	if err != nil {
+		return Detail{}, fmt.Errorf("load DBOS workflow steps %s: %w", id, err)
+	}
+	result := Detail{
+		Projection:         project(workflows[0]),
+		WorkflowName:       workflows[0].Name,
+		ExecutorID:         workflows[0].ExecutorID,
+		ApplicationVersion: workflows[0].ApplicationVersion,
+		Steps:              make([]StepProjection, 0, len(steps)),
+	}
+	for _, step := range steps {
+		projected := StepProjection{ID: step.StepID, Name: step.StepName, ChildExecutionID: step.ChildWorkflowID,
+			StartedAt: step.StartedAt, CompletedAt: step.CompletedAt}
+		if step.Error != nil {
+			projected.Error = step.Error.Error()
+		}
+		result.Steps = append(result.Steps, projected)
+	}
+	return result, nil
+}
+
 // Projection is the stable execution shape exposed to the dashboard.
 type Projection struct {
 	ID           string    `json:"id"`
@@ -137,6 +177,25 @@ type Projection struct {
 	Error        string    `json:"error,omitempty"`
 	Queue        string    `json:"queue,omitempty"`
 	ScheduleName string    `json:"schedule_name,omitempty"`
+}
+
+// Detail is the safe, stable execution detail exposed to the dashboard.
+type Detail struct {
+	Projection
+	WorkflowName       string           `json:"workflow_name"`
+	ExecutorID         string           `json:"executor_id,omitempty"`
+	ApplicationVersion string           `json:"application_version,omitempty"`
+	Steps              []StepProjection `json:"steps"`
+}
+
+// StepProjection describes one durable workflow step without its input or output.
+type StepProjection struct {
+	ID               int       `json:"id"`
+	Name             string    `json:"name"`
+	ChildExecutionID string    `json:"child_execution_id,omitempty"`
+	StartedAt        time.Time `json:"started_at,omitempty"`
+	CompletedAt      time.Time `json:"completed_at,omitempty"`
+	Error            string    `json:"error,omitempty"`
 }
 
 // RuntimeStatus summarizes the durable executor without exposing DBOS internals.

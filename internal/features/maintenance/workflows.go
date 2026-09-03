@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
@@ -182,14 +183,14 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 	if err != nil {
 		return findingResult{}, err
 	}
-	classification, outcome, err := s.awaitClassificationReview(ctx, input, classification)
+	classification, guidance, outcome, err := s.awaitClassificationReview(ctx, input, classification)
 	if err != nil || outcome != "" {
 		return findingResult{FindingID: input.Finding.ID, Outcome: outcome}, err
 	}
 	if classification.Disposition == harness.Transient {
 		return s.delegateRerun(ctx, input, classification)
 	}
-	return s.delegateRemediation(ctx, input, classification)
+	return s.delegateRemediation(ctx, input, classification, guidance)
 }
 
 func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (findingResult, error) {
@@ -234,29 +235,29 @@ func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classifica
 	return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "rerun-requested"}, nil
 }
 
-func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification) (harness.Classification, string, error) {
+func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification) (harness.Classification, string, string, error) {
 	if classification.Authoritative {
-		return classification, "", nil
+		return classification, "", "", nil
 	}
 	workflowID, err := dbos.GetWorkflowID(ctx)
 	if err != nil {
-		return classification, "", err
+		return classification, "", "", err
 	}
 	item, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.ActionItem, error) {
 		return s.createClassificationReview(stepContext, workflowID, input, classification)
 	}, dbos.WithStepName("queue-classification-review"))
 	if err != nil {
-		return classification, "", err
+		return classification, "", "", err
 	}
 	decision, err := dbos.Recv[harness.Decision](ctx, "decision", 365*24*time.Hour)
 	if err != nil {
-		return classification, "", err
+		return classification, "", "", err
 	}
 	if decision.ActionID != item.ID || decision.State == harness.ActionRejected || decision.State == harness.ActionAcknowledged {
-		return classification, "dismissed", nil
+		return classification, "", "dismissed", nil
 	}
 	if decision.Disposition != harness.Transient && decision.Disposition != harness.NonTransient {
-		return classification, "", errors.New("classification review did not provide a valid disposition")
+		return classification, "", "", errors.New("classification review did not provide a valid disposition")
 	}
 	classification.Disposition, classification.Authoritative = decision.Disposition, true
 	classification.ClassifierID, classification.ID = "human:"+decision.Actor, classification.ID+":human"
@@ -264,7 +265,7 @@ func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput
 	_, err = dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
 		return true, s.store.AddClassification(stepContext, classification)
 	}, dbos.WithStepName("record-human-classification"))
-	return classification, "", err
+	return classification, strings.TrimSpace(decision.Guidance), "", err
 }
 
 func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.RerunResult, error) {

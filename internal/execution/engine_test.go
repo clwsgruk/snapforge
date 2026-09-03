@@ -64,6 +64,13 @@ func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
 	if len(items) != 1 || items[0].Repository != "snapcrafters/example" || items[0].Status != "succeeded" {
 		t.Fatalf("List() = %#v, want one successful repository execution", items)
 	}
+	detail, err := engine.Detail("test-scan-1")
+	if err != nil {
+		t.Fatalf("Detail() failed: %v", err)
+	}
+	if detail.ID != "test-scan-1" || detail.WorkflowName != "test.echo" || detail.Steps == nil {
+		t.Fatalf("Detail() = %#v, want projected workflow and steps", detail)
+	}
 }
 
 func TestCancellationIsProjected(t *testing.T) {

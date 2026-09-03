@@ -152,6 +152,13 @@ logs, and snap files do not enter either journal; they are content-addressed
 under `<state-dir>/artifacts` with a 10 GiB default capacity (warning at 80%,
 cleanup beginning at 90%). Active and submitted proposal evidence is pinned.
 
+The dashboard provides a read-only, application-owned view of every recent
+DBOS execution and its step timing/error metadata. It deliberately omits step
+inputs and outputs. The workflow page links to DBOS Console for deeper
+management; a deployment must be connected to DBOS Conductor before Console
+can observe it. The raw DBOS administration server is not exposed through the
+dashboard because it also contains mutation endpoints.
+
 ## Verification
 
 ```bash
@@ -162,6 +169,8 @@ vp check
 vp exec vitest run
 vp build
 bun run test:production
+# Optional browser design review (installs Chromium separately):
+bun run test:visual
 cd ..
 docker build -t snapcrafters-monitor:local .
 ```

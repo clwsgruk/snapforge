@@ -1,6 +1,6 @@
-import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
-import type { Dashboard } from "@monitor/views/dashboard/dashboard.types";
-import { roleLabel } from "@monitor/views/dashboard/lib/format";
+import { ExternalLink } from "@monitor/components/external-link";
+import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { roleLabel } from "@monitor/lib/format";
 
 export const ActivitySections = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Element => {
   const configurationCount = dashboard.disabled_workflows.length + dashboard.workflow_filename_drift.length;

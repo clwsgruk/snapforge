@@ -1,4 +1,4 @@
-import type { ActionItem } from "@monitor/views/dashboard/dashboard.types";
+import type { ActionItem } from "@monitor/lib/dashboard-types";
 
 export type DecisionInput = {
   state: ActionItem["state"];

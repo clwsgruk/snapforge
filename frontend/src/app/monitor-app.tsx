@@ -1,0 +1,88 @@
+import { ApplicationLayout, ContentLayout } from "@canonical/react-ds-app";
+
+import { useLocation } from "@monitor/app/router";
+import { useDashboard } from "@monitor/app/use-dashboard";
+import { Navigation } from "@monitor/components/navigation";
+import { PageHeader } from "@monitor/components/page-header";
+import { StatusBar } from "@monitor/components/status-bar";
+import ConfigurationPage from "@monitor/views/configuration/configuration-page";
+import DashboardPage from "@monitor/views/dashboard/dashboard-page";
+import WorkflowsPage from "@monitor/views/workflows/workflows-page";
+
+const pageTitle = (pathname: string): { title: string; summary: string } => {
+  if (pathname.startsWith("/workflows")) {
+    return { title: "Durable workflows", summary: "Inspect, diagnose and control maintenance executions" };
+  }
+  if (pathname.startsWith("/configuration")) {
+    return { title: "Configuration", summary: "Effective settings for the harness and its integrations" };
+  }
+  return { title: "Action centre", summary: "Decisions and repository problems that need attention" };
+};
+
+const MonitorApp = (): React.JSX.Element => {
+  const location = useLocation();
+  const state = useDashboard();
+  const dashboard = state.dashboard;
+  const serviceHealth = dashboard?.monitor.last_error ? "unhealthy" : (dashboard?.summary.health ?? "connecting");
+  const title = pageTitle(location.pathname);
+
+  let page: React.JSX.Element;
+  if (location.pathname.startsWith("/workflows")) {
+    page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
+  } else if (location.pathname.startsWith("/configuration")) {
+    page = <ConfigurationPage dashboard={dashboard} pathname={location.pathname} />;
+  } else {
+    page = <DashboardPage dashboard={dashboard} onChanged={state.refresh} />;
+  }
+
+  return (
+    <ApplicationLayout
+      className="monitor-application app"
+      navigation={
+        <Navigation
+          currentUrl={location.pathname}
+          failedCount={dashboard?.executions?.filter((item) => item.status === "failed").length ?? 0}
+          reviewCount={dashboard?.summary.needs_review_count ?? 0}
+        />
+      }
+    >
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
+      <main className="main-panel" id="main-content">
+        <PageHeader {...title} {...state} />
+        <div className="app-content">
+          <ContentLayout>
+            {state.error && (
+              <div className="notification negative" role="alert">
+                <strong>Monitor data unavailable</strong>
+                <span>{state.error}</span>
+              </div>
+            )}
+            {dashboard?.monitor.last_error && (
+              <div className="notification negative" role="alert">
+                <strong>Latest monitor cycle failed</strong>
+                <span>{dashboard.monitor.last_error}</span>
+              </div>
+            )}
+            {state.loading && !dashboard ? (
+              <div className="loading-state" role="status">
+                <span className="loading-indicator" aria-hidden="true" />
+                <span>Loading the latest monitor snapshot</span>
+              </div>
+            ) : (
+              page
+            )}
+          </ContentLayout>
+        </div>
+        <StatusBar
+          serviceHealth={serviceHealth}
+          collectedAt={dashboard?.collected_at}
+          repositorySource={dashboard?.repository_source}
+        />
+      </main>
+    </ApplicationLayout>
+  );
+};
+
+export default MonitorApp;

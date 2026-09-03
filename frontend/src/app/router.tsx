@@ -1,0 +1,45 @@
+import { useEffect, useState, type AriaAttributes, type MouseEvent, type ReactNode } from "react";
+
+type AppLinkProps = {
+  href?: string;
+  className?: string;
+  children?: ReactNode;
+  "aria-current"?: AriaAttributes["aria-current"];
+};
+
+const readLocation = (): { pathname: string; search: string } => ({
+  pathname: window.location.pathname,
+  search: window.location.search,
+});
+
+export const navigate = (href: string): void => {
+  if (`${window.location.pathname}${window.location.search}` === href) return;
+  window.history.pushState(null, "", href);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo({ top: 0 });
+};
+
+export const AppLink = ({ href = "/", children, ...props }: AppLinkProps): React.JSX.Element => {
+  const follow = (event: MouseEvent<HTMLAnchorElement>): void => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const destination = new URL(href, window.location.href);
+    if (destination.origin !== window.location.origin) return;
+    event.preventDefault();
+    navigate(`${destination.pathname}${destination.search}${destination.hash}`);
+  };
+  return (
+    <a href={href} className={props.className} aria-current={props["aria-current"]} onClick={follow}>
+      {children}
+    </a>
+  );
+};
+
+export const useLocation = (): { pathname: string; search: string } => {
+  const [location, setLocation] = useState(readLocation);
+  useEffect(() => {
+    const update = (): void => setLocation(readLocation());
+    window.addEventListener("popstate", update);
+    return (): void => window.removeEventListener("popstate", update);
+  }, []);
+  return location;
+};

@@ -1,0 +1,261 @@
+import { Button, Chip, Tabs } from "@canonical/react-ds-global";
+import { useEffect, useMemo, useState } from "react";
+
+import { AppLink, navigate, useLocation } from "@monitor/app/router";
+import { cancelExecution } from "@monitor/lib/dashboard-action";
+import type { Dashboard, Execution, ExecutionDetail } from "@monitor/lib/dashboard-types";
+import { relativeTime } from "@monitor/lib/format";
+import { getExecution } from "@monitor/lib/get-execution";
+
+type View = "in-flight" | "failed" | "completed" | "cancelled" | "all";
+const views: View[] = ["in-flight", "failed", "completed", "cancelled", "all"];
+const isInFlight = (status: Execution["status"]): boolean => ["queued", "running", "retrying"].includes(status);
+const includesView = (item: Execution, view: View): boolean => {
+  if (view === "all") return true;
+  if (view === "in-flight") return isInFlight(item.status);
+  if (view === "completed") return item.status === "succeeded";
+  return item.status === view;
+};
+const criticality = (status: Execution["status"]): "success" | "error" | "warning" | "information" => {
+  if (status === "failed") return "error";
+  if (status === "succeeded") return "success";
+  if (status === "retrying") return "warning";
+  return "information";
+};
+const isView = (value: string | null): value is View => value !== null && views.some((view) => view === value);
+
+const WorkflowsPage = ({
+  dashboard,
+  onChanged,
+}: {
+  dashboard: Dashboard | null;
+  onChanged: () => void;
+}): React.JSX.Element => {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const selectedID = params.get("execution");
+  const requestedView = params.get("view");
+  const view: View = isView(requestedView) ? requestedView : "in-flight";
+  const [detail, setDetail] = useState<ExecutionDetail | null>(null);
+  const [detailError, setDetailError] = useState<{ id: string; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const executions = useMemo(
+    () => (dashboard?.executions ?? []).filter((item) => includesView(item, view)),
+    [dashboard, view],
+  );
+
+  useEffect(() => {
+    if (!selectedID) {
+      return (): void => {};
+    }
+    const controller = new AbortController();
+    void getExecution(selectedID, controller.signal)
+      .then(setDetail)
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError"))
+          setDetailError({
+            id: selectedID,
+            message: error instanceof Error ? error.message : "Execution details could not be loaded.",
+          });
+      });
+    return (): void => controller.abort();
+  }, [selectedID]);
+
+  const cancel = async (): Promise<void> => {
+    if (!detail || !dashboard?.csrf_token) return;
+    setBusy(true);
+    try {
+      await cancelExecution(detail.id, dashboard.csrf_token);
+      onChanged();
+    } catch (error) {
+      setDetailError({ id: detail.id, message: error instanceof Error ? error.message : "Cancellation failed." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tabs = {
+    key: "workflow-views",
+    label: "Workflow status",
+    items: views.map((item) => ({
+      key: item,
+      label: item === "in-flight" ? "In flight" : item[0].toUpperCase() + item.slice(1),
+      url: `/workflows?view=${item}`,
+    })),
+  };
+  return (
+    <section className="workflows-page" aria-labelledby="workflow-list-heading">
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">DBOS execution journal</span>
+          <h2 id="workflow-list-heading">Workflow history</h2>
+        </div>
+        <a className="section-link" href="https://console.dbos.dev" target="_blank" rel="noreferrer">
+          Open DBOS Console ↗
+        </a>
+      </div>
+      <p className="section-intro">
+        The native view is safe for routine operation. DBOS Console provides deeper management when this deployment is
+        connected to DBOS Conductor.
+      </p>
+      <Tabs
+        aria-label="Filter workflows by status"
+        className="workflow-tabs"
+        currentUrl={`/workflows?view=${view}`}
+        LinkComponent={AppLink}
+        navigationRoot={tabs}
+      />
+      <div className={`workflow-layout${selectedID ? " workflow-layout--detail" : ""}`}>
+        <div className="workflow-table-shell">
+          <table className="monitor-table workflow-table">
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Work</th>
+                <th>Status</th>
+                <th>Updated</th>
+                <th>Attempts</th>
+              </tr>
+            </thead>
+            <tbody>
+              {executions.map((item) => (
+                <tr
+                  className={item.id === selectedID ? "is-selected" : undefined}
+                  key={item.id}
+                  onClick={() => navigate(`/workflows?view=${view}&execution=${encodeURIComponent(item.id)}`)}
+                >
+                  <td data-heading="Repository">
+                    <strong>{item.repository || "Harness"}</strong>
+                  </td>
+                  <td data-heading="Work">
+                    <span>{item.kind}</span>
+                    <small>{item.id}</small>
+                  </td>
+                  <td data-heading="Status">
+                    <Chip criticality={criticality(item.status)} value={item.status} />
+                  </td>
+                  <td data-heading="Updated">{relativeTime(item.updated_at)}</td>
+                  <td data-heading="Attempts">{item.attempts}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {executions.length === 0 && (
+            <div className="empty-state compact-empty">
+              <h3>No {view} workflows</h3>
+              <p>Choose another status to inspect the journal.</p>
+            </div>
+          )}
+        </div>
+        {selectedID && (
+          <aside className="workflow-detail" aria-label="Execution details">
+            <button
+              className="detail-close"
+              type="button"
+              onClick={() => navigate(`/workflows?view=${view}`)}
+              aria-label="Close execution details"
+            >
+              ×
+            </button>
+            {detailError?.id === selectedID && (
+              <div className="notification negative" role="alert">
+                {detailError.message}
+              </div>
+            )}
+            {detail?.id !== selectedID && detailError?.id !== selectedID && (
+              <div className="loading-state">
+                <span className="loading-indicator" /> Loading execution
+              </div>
+            )}
+            {detail?.id === selectedID && (
+              <>
+                <span className="eyebrow">{detail.repository || "Harness"}</span>
+                <h3>{detail.kind}</h3>
+                <Chip criticality={criticality(detail.status)} value={detail.status} />
+                <dl className="detail-metadata">
+                  <div>
+                    <dt>Workflow</dt>
+                    <dd>{detail.workflow_name}</dd>
+                  </div>
+                  <div>
+                    <dt>Attempts</dt>
+                    <dd>{detail.attempts}</dd>
+                  </div>
+                  <div>
+                    <dt>Started</dt>
+                    <dd>{relativeTime(detail.started_at)}</dd>
+                  </div>
+                  <div>
+                    <dt>Updated</dt>
+                    <dd>{relativeTime(detail.updated_at)}</dd>
+                  </div>
+                  {detail.queue && (
+                    <div>
+                      <dt>Queue</dt>
+                      <dd>{detail.queue}</dd>
+                    </div>
+                  )}
+                  {detail.parent_id && (
+                    <div>
+                      <dt>Parent</dt>
+                      <dd>
+                        <button
+                          className="inline-link"
+                          onClick={() =>
+                            navigate(`/workflows?view=all&execution=${encodeURIComponent(detail.parent_id ?? "")}`)
+                          }
+                        >
+                          {detail.parent_id}
+                        </button>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {detail.error && (
+                  <div className="execution-error">
+                    <strong>Execution failed</strong>
+                    <pre>{detail.error}</pre>
+                  </div>
+                )}
+                {isInFlight(detail.status) && (
+                  <Button importance="secondary" anticipation="caution" loading={busy} onClick={() => void cancel()}>
+                    Cancel workflow and children
+                  </Button>
+                )}
+                <h4>Durable steps</h4>
+                <ol className="step-list">
+                  {detail.steps.map((step) => (
+                    <li className={step.error ? "step-list__failed" : ""} key={step.id}>
+                      <span>{step.id}</span>
+                      <div>
+                        <strong>{step.name}</strong>
+                        <small>
+                          {step.completed_at ? `Completed ${relativeTime(step.completed_at)}` : "In progress"}
+                        </small>
+                        {step.error && <pre>{step.error}</pre>}
+                        {step.child_execution_id && (
+                          <button
+                            className="inline-link"
+                            onClick={() =>
+                              navigate(
+                                `/workflows?view=all&execution=${encodeURIComponent(step.child_execution_id ?? "")}`,
+                              )
+                            }
+                          >
+                            Open child workflow
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </aside>
+        )}
+      </div>
+    </section>
+  );
+};
+
+export default WorkflowsPage;

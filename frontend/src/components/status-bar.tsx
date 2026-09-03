@@ -1,4 +1,4 @@
-import { relativeTime } from "@monitor/views/dashboard/lib/format";
+import { relativeTime } from "@monitor/lib/format";
 
 type StatusBarProps = {
   serviceHealth: string;

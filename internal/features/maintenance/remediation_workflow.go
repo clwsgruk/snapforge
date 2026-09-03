@@ -48,7 +48,7 @@ type validationInput struct {
 	BaseSHA         string `json:"base_sha"`
 }
 
-func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, classification harness.Classification) (findingResult, error) {
+func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, classification harness.Classification, guidance string) (findingResult, error) {
 	if !s.config.WritesEnabled {
 		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "remediation-disabled"}, nil
 	}
@@ -59,7 +59,7 @@ func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, clas
 	if err != nil {
 		return findingResult{}, err
 	}
-	_, err = dbos.RunWorkflow(ctx, s.remediationWorkflow, remediationInput{Finding: input.Finding, Classification: classification, Attempt: 1},
+	_, err = dbos.RunWorkflow(ctx, s.remediationWorkflow, remediationInput{Finding: input.Finding, Classification: classification, Guidance: guidance, Attempt: 1},
 		dbos.WithWorkflowID(remediationExecutionID(input.Finding.ID, classification.ID)), dbos.WithWorkflowAttributes(attributes))
 	if err != nil {
 		return findingResult{}, err

@@ -25,11 +25,15 @@ type repository struct {
 	err      error
 }
 
-type fakeControl struct{ scans int }
+type fakeControl struct {
+	scans  int
+	detail execution.Detail
+}
 
-func (c *fakeControl) Scan(_, _ string) (string, error)     { c.scans++; return "scan-1", nil }
-func (*fakeControl) Cancel(string) error                    { return nil }
-func (*fakeControl) DeliverDecisions(context.Context) error { return nil }
+func (c *fakeControl) Scan(_, _ string) (string, error)           { c.scans++; return "scan-1", nil }
+func (*fakeControl) Cancel(string) error                          { return nil }
+func (*fakeControl) DeliverDecisions(context.Context) error       { return nil }
+func (c *fakeControl) Execution(string) (execution.Detail, error) { return c.detail, nil }
 
 type fakeDecisions struct{ decisions []harness.Decision }
 
@@ -181,5 +185,19 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	handler.ServeHTTP(accepted, request)
 	if accepted.Code != stdhttp.StatusAccepted || control.scans != 1 {
 		t.Fatalf("approved identity status=%d scans=%d body=%s", accepted.Code, control.scans, accepted.Body.String())
+	}
+}
+
+func TestExecutionDetailAPI(t *testing.T) {
+	snapshot := snapshot.EmptySnapshot()
+	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
+	detail := execution.Detail{Projection: execution.Projection{ID: "workflow-1", Repository: "snapcrafters/example", Status: "running"},
+		WorkflowName: "maintenance.repository-scan", Steps: []execution.StepProjection{{ID: 1, Name: "collect-repository"}}}
+	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
+		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}}, &fakeControl{detail: detail}, nil, ApprovalConfig{})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/executions/workflow-1", nil))
+	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), `"name":"collect-repository"`) {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }

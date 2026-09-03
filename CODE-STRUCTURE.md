@@ -94,16 +94,20 @@ Interfaces belong in the consuming package and describe only the behaviour it ne
 
 ## Frontend translation
 
-Frontend route/page features live under `frontend/src/views/<feature>/`. The current application has one feature:
+Frontend route/page features live under `frontend/src/views/<feature>/`. Application composition, shared polling, and the small History API adapter live at the application boundary:
 
 ```text
 frontend/src/
+  app/                 shell, routing, and shared dashboard polling
+  components/          shell components used by every route
+  lib/                 dashboard/execution API models used by 2+ views
   views/dashboard/
     dashboard-page.tsx
     dashboard-page.test.tsx
-    dashboard.types.ts
     components/
-    lib/
+  views/workflows/     DBOS execution list and safe step drill-down
+  views/configuration/ effective harness, agent, and Tokenator settings
+  visual/              Playwright-backed design review of key routes
   main.tsx            application composition only
   styles.css          global Pragma token-based application styles
 ```
@@ -128,7 +132,7 @@ Production Go files are guarded at 500 lines. The frontend inherits Prism's oxli
 
 Go does not need forwarding files. Importers use exported names directly from a feature package, and internal implementation stays lowercase. Avoid re-export aliases whose only purpose is shortening an import path.
 
-The frontend's `main.tsx` composes the application and imports the page directly. Do not add a one-export barrel. If routing grows, a view-level route module may contain route declarations only; business logic remains in pages, hooks, and feature libraries.
+The frontend's `main.tsx` mounts the application shell. The shell selects a page from the current History API location; business logic remains in pages, hooks, and feature libraries. Do not add one-export barrels.
 
 ## Tests
 

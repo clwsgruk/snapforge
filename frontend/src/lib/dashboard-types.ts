@@ -136,7 +136,27 @@ export type Execution = {
   attempts: number;
   created_at: string;
   updated_at: string;
+  started_at?: string;
+  completed_at?: string;
   error?: string;
+  queue?: string;
+  schedule_name?: string;
+};
+
+export type ExecutionStep = {
+  id: number;
+  name: string;
+  child_execution_id?: string;
+  started_at?: string;
+  completed_at?: string;
+  error?: string;
+};
+
+export type ExecutionDetail = Execution & {
+  workflow_name: string;
+  executor_id?: string;
+  application_version?: string;
+  steps: ExecutionStep[];
 };
 
 export type Dashboard = {

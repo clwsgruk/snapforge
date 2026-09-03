@@ -1,4 +1,4 @@
-import type { Dashboard } from "@monitor/views/dashboard/dashboard.types";
+import type { Dashboard } from "@monitor/lib/dashboard-types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
