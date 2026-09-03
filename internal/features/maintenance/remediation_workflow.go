@@ -60,11 +60,15 @@ func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, clas
 		return findingResult{}, err
 	}
 	_, err = dbos.RunWorkflow(ctx, s.remediationWorkflow, remediationInput{Finding: input.Finding, Classification: classification, Attempt: 1},
-		dbos.WithWorkflowID("remediate:"+safe(input.Finding.ID)+":"+fmt.Sprint(classification.Revision)), dbos.WithWorkflowAttributes(attributes))
+		dbos.WithWorkflowID(remediationExecutionID(input.Finding.ID, classification.ID)), dbos.WithWorkflowAttributes(attributes))
 	if err != nil {
 		return findingResult{}, err
 	}
 	return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "remediation-started"}, nil
+}
+
+func remediationExecutionID(findingID, classificationID string) string {
+	return "remediate:" + safe(findingID) + ":" + safe(classificationID)
 }
 
 func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) (remediationResult, error) {

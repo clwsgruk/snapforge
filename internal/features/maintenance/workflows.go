@@ -198,7 +198,7 @@ func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (fi
 		return findingResult{}, err
 	}
 	handle, err := dbos.RunWorkflow(ctx, s.notifyWorkflow, input,
-		dbos.WithWorkflowID("notify:"+safe(input.Finding.ID)), dbos.WithWorkflowAttributes(attributes),
+		dbos.WithWorkflowID(notificationExecutionID(input.Finding.ID, s.config.WritesEnabled)), dbos.WithWorkflowAttributes(attributes),
 		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(input.Finding.Repository))
 	if err != nil {
 		return findingResult{}, err
@@ -207,6 +207,14 @@ func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (fi
 		return findingResult{}, err
 	}
 	return findingResult{FindingID: input.Finding.ID, Outcome: "notification-checked"}, nil
+}
+
+func notificationExecutionID(findingID string, writesEnabled bool) string {
+	mode := "observe"
+	if writesEnabled {
+		mode = "writes"
+	}
+	return "notify:" + safe(findingID) + ":" + mode
 }
 
 func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classification harness.Classification) (findingResult, error) {
