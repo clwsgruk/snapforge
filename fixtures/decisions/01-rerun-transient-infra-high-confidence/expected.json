@@ -1,0 +1,16 @@
+{
+  "action": "rerun",
+  "api_endpoint": "/repos/snapcrafters/example/actions/runs/1111111111/rerun-failed-jobs",
+  "classification": {
+    "class": "transient-infra",
+    "confidence": "high",
+    "safe_to_automate": true
+  },
+  "dedupe_key": "workflow-rerun:snapcrafters/example:1111111111",
+  "dry_run": true,
+  "repo": "snapcrafters/example",
+  "run_id": "1111111111",
+  "run_url": "https://github.com/snapcrafters/example/actions/runs/1111111111",
+  "schema_version": 1,
+  "workflow_role": "update"
+}

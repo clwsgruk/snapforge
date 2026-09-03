@@ -1,0 +1,18 @@
+{
+  "class": "transient-infra",
+  "confidence": "high",
+  "evidence": [
+    "gh api /repos/snapcrafters/promoter/releases returned HTTP 502 Bad Gateway"
+  ],
+  "needs_human": false,
+  "recommended_action": "rerun-failed-jobs",
+  "repo": "snapcrafters/promoter",
+  "root_cause_summary": "Promotion workflow failed on a transient GitHub API 502 while querying releases.",
+  "run_url": "https://github.com/snapcrafters/promoter/actions/runs/1515151515",
+  "safe_to_automate": true,
+  "source_facts": {
+    "first_failing_job": "promote-stable",
+    "run_id": "1515151515"
+  },
+  "workflow_role": "promote-to-stable"
+}

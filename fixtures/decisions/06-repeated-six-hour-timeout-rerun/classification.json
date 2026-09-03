@@ -1,0 +1,19 @@
+{
+  "class": "transient-infra",
+  "confidence": "high",
+  "evidence": [
+    "The job running on runner GitHub Actions 6-hour limit was cancelled after 360 minutes",
+    "build-armhf previously timed out after 360 minutes"
+  ],
+  "needs_human": false,
+  "recommended_action": "rerun-failed-jobs",
+  "repo": "snapcrafters/slow-build",
+  "root_cause_summary": "The same architecture hit the six-hour GitHub Actions timeout repeatedly.",
+  "run_url": "https://github.com/snapcrafters/slow-build/actions/runs/6666666666",
+  "safe_to_automate": true,
+  "source_facts": {
+    "first_failing_job": "build-armhf",
+    "run_id": "6666666666"
+  },
+  "workflow_role": "release-to-candidate"
+}

@@ -1,0 +1,346 @@
+{
+  "schema_version": 2,
+  "collected_at": "2026-06-04T15:47:18Z",
+  "dry_run": true,
+  "repository_source": "snapcrafters/tokenator:tokenator.yaml",
+  "workflow_roles_in_scope": [
+    "release-to-candidate",
+    "update",
+    "promote"
+  ],
+  "repositories": [
+    "hello-snap",
+    "widget-maker"
+  ],
+  "tokenator_repositories": [
+    "hello-snap",
+    "widget-maker",
+    "archived-example"
+  ],
+  "scanned_repositories": {
+    "testing_issues": [
+      "snapcrafters/hello-snap",
+      "snapcrafters/widget-maker"
+    ],
+    "open_pull_requests": [
+      "snapcrafters/hello-snap",
+      "snapcrafters/widget-maker"
+    ],
+    "failed_runs": [
+      "snapcrafters/hello-snap",
+      "snapcrafters/widget-maker"
+    ]
+  },
+  "workflows": [
+    {
+      "repo": "snapcrafters/hello-snap",
+      "id": 1010101,
+      "name": "Release to Candidate",
+      "path": ".github/workflows/release-to-candidate.yaml",
+      "state": "active",
+      "html_url": "https://github.com/snapcrafters/hello-snap/actions/workflows/release-to-candidate.yaml",
+      "badge_url": "https://github.com/snapcrafters/hello-snap/actions/workflows/release-to-candidate.yaml/badge.svg",
+      "role": "release-to-candidate"
+    },
+    {
+      "repo": "snapcrafters/widget-maker",
+      "id": 2020202,
+      "name": "Update",
+      "path": ".github/workflows/update.yaml",
+      "state": "disabled_manually",
+      "html_url": "https://github.com/snapcrafters/widget-maker/actions/workflows/update.yaml",
+      "badge_url": "https://github.com/snapcrafters/widget-maker/actions/workflows/update.yaml/badge.svg",
+      "role": "update"
+    }
+  ],
+  "testing_issues": [
+    {
+      "repo": "snapcrafters/hello-snap",
+      "number": 42,
+      "title": "hello-snap: candidate validation blocked on autopkgtest",
+      "url": "https://github.com/snapcrafters/hello-snap/issues/42",
+      "author": {
+        "login": "snap-maintainer"
+      },
+      "createdAt": "2026-05-30T10:20:00Z",
+      "updatedAt": "2026-06-03T09:15:00Z",
+      "labels": [
+        {
+          "name": "testing"
+        },
+        {
+          "name": "candidate"
+        }
+      ]
+    }
+  ],
+  "open_pull_requests": [
+    {
+      "repo": "snapcrafters/widget-maker",
+      "number": 17,
+      "title": "Refresh snapcraft metadata",
+      "url": "https://github.com/snapcrafters/widget-maker/pull/17",
+      "author": {
+        "login": "automation-bot"
+      },
+      "baseRefName": "candidate",
+      "headRefName": "automation/refresh-metadata",
+      "isDraft": false,
+      "createdAt": "2026-06-01T08:00:00Z",
+      "updatedAt": "2026-06-04T11:30:00Z",
+      "reviewDecision": "REVIEW_REQUIRED",
+      "mergeStateStatus": "BLOCKED",
+      "statusCheckRollup": [
+        {
+          "__typename": "CheckRun",
+          "name": "build-snap",
+          "status": "COMPLETED",
+          "conclusion": "FAILURE",
+          "detailsUrl": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321/job/111222333"
+        }
+      ]
+    }
+  ],
+  "failed_runs": [
+    {
+      "repo": "snapcrafters/hello-snap",
+      "id": 1234567890,
+      "name": "Release to Candidate",
+      "display_title": "Release hello-snap 1.2.3 to candidate",
+      "path": ".github/workflows/release-to-candidate.yaml",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "run_attempt": 2,
+      "created_at": "2026-06-04T14:05:00Z",
+      "updated_at": "2026-06-04T14:19:00Z",
+      "html_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890",
+      "jobs_url": "https://api.github.com/repos/snapcrafters/hello-snap/actions/runs/1234567890/jobs",
+      "logs_url": "https://api.github.com/repos/snapcrafters/hello-snap/actions/runs/1234567890/logs",
+      "check_suite_url": "https://api.github.com/repos/snapcrafters/hello-snap/check-suites/555666777",
+      "workflow_id": 1010101,
+      "workflow_url": "https://api.github.com/repos/snapcrafters/hello-snap/actions/workflows/1010101",
+      "head_branch": "candidate",
+      "head_sha": "0123456789abcdef0123456789abcdef01234567",
+      "actor": "snap-maintainer",
+      "role": "release-to-candidate",
+      "details": {
+        "collected_at": "2026-06-04T15:47:18Z",
+        "repo": "snapcrafters/hello-snap",
+        "run_id": 1234567890,
+        "run_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890",
+        "attempt": 2,
+        "attempt_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890/attempts/2",
+        "failed_jobs": [
+          {
+            "id": 111222333,
+            "run_id": 1234567890,
+            "name": "build-snap (amd64)",
+            "status": "completed",
+            "conclusion": "failure",
+            "started_at": "2026-06-04T14:08:12Z",
+            "completed_at": "2026-06-04T14:18:44Z",
+            "html_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890/job/111222333",
+            "check_run_url": "https://api.github.com/repos/snapcrafters/hello-snap/check-runs/111222333"
+          },
+          {
+            "id": 111222334,
+            "run_id": 1234567890,
+            "name": "lint-snapcraft",
+            "status": "completed",
+            "conclusion": "failure",
+            "started_at": "2026-06-04T14:08:12Z",
+            "completed_at": "2026-06-04T14:09:03Z",
+            "html_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890/job/111222334",
+            "check_run_url": "https://api.github.com/repos/snapcrafters/hello-snap/check-runs/111222334"
+          }
+        ],
+        "annotations": [
+          {
+            "check_run_id": 111222333,
+            "path": "snap/snapcraft.yaml",
+            "start_line": 24,
+            "end_line": 24,
+            "annotation_level": "failure",
+            "message": "Unable to fetch source tarball from example.invalid during snapcraft pull.",
+            "title": "snapcraft pull failed",
+            "raw_details": "curl: (6) Could not resolve host: example.invalid"
+          },
+          {
+            "check_run_id": 111222334,
+            "path": "snap/snapcraft.yaml",
+            "start_line": 7,
+            "end_line": 7,
+            "annotation_level": "failure",
+            "message": "adopt-info references missing part 'hello'.",
+            "title": "snapcraft lint failed",
+            "raw_details": "The referenced part was not present in the synthetic fixture."
+          }
+        ],
+        "failed_log_excerpt": [
+          "build-snap (amd64)\tRun snapcraft\t2026-06-04T14:15:21Z Pulling hello source from https://example.invalid/hello-1.2.3.tar.gz",
+          "build-snap (amd64)\tRun snapcraft\t2026-06-04T14:15:22Z curl: (6) Could not resolve host: example.invalid",
+          "build-snap (amd64)\tRun snapcraft\t2026-06-04T14:15:22Z Failed to pull source for part 'hello'",
+          "lint-snapcraft\tValidate snapcraft.yaml\t2026-06-04T14:08:57Z adopt-info references missing part 'hello'"
+        ],
+        "log_excerpt_line_limit": 4
+      }
+    },
+    {
+      "repo": "snapcrafters/widget-maker",
+      "id": 987654321,
+      "name": "Update",
+      "display_title": "Automated dependency refresh",
+      "path": ".github/workflows/update.yaml",
+      "event": "schedule",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "run_attempt": 1,
+      "created_at": "2026-06-04T02:00:00Z",
+      "updated_at": "2026-06-04T02:03:00Z",
+      "html_url": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321",
+      "jobs_url": "https://api.github.com/repos/snapcrafters/widget-maker/actions/runs/987654321/jobs",
+      "logs_url": "https://api.github.com/repos/snapcrafters/widget-maker/actions/runs/987654321/logs",
+      "check_suite_url": "https://api.github.com/repos/snapcrafters/widget-maker/check-suites/777666555",
+      "workflow_id": 2020202,
+      "workflow_url": "https://api.github.com/repos/snapcrafters/widget-maker/actions/workflows/2020202",
+      "head_branch": "candidate",
+      "head_sha": "abcdef0123456789abcdef0123456789abcdef01",
+      "actor": "github-actions[bot]",
+      "role": "update",
+      "details": {
+        "collected_at": "2026-06-04T15:47:18Z",
+        "repo": "snapcrafters/widget-maker",
+        "run_id": 987654321,
+        "run_url": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321",
+        "attempt": 1,
+        "attempt_url": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321/attempts/1",
+        "failed_jobs": [
+          {
+            "id": 444555666,
+            "run_id": 987654321,
+            "name": "update-metadata",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "started_at": "2026-06-04T02:01:00Z",
+            "completed_at": "2026-06-04T02:03:00Z",
+            "html_url": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321/job/444555666",
+            "check_run_url": "https://api.github.com/repos/snapcrafters/widget-maker/check-runs/444555666"
+          }
+        ],
+        "annotations": [],
+        "failed_log_excerpt": [
+          "update-metadata\tResolve workflow lock\t2026-06-04T02:02:58Z Workflow cancelled because a newer scheduled run started."
+        ],
+        "log_excerpt_line_limit": 1
+      }
+    }
+  ],
+  "failed_run_details": [
+    {
+      "collected_at": "2026-06-04T15:47:18Z",
+      "repo": "snapcrafters/hello-snap",
+      "run_id": 1234567890,
+      "run_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890",
+      "attempt": 2,
+      "attempt_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890/attempts/2",
+      "failed_jobs": [
+        {
+          "id": 111222333,
+          "run_id": 1234567890,
+          "name": "build-snap (amd64)",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-06-04T14:08:12Z",
+          "completed_at": "2026-06-04T14:18:44Z",
+          "html_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890/job/111222333",
+          "check_run_url": "https://api.github.com/repos/snapcrafters/hello-snap/check-runs/111222333"
+        },
+        {
+          "id": 111222334,
+          "run_id": 1234567890,
+          "name": "lint-snapcraft",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-06-04T14:08:12Z",
+          "completed_at": "2026-06-04T14:09:03Z",
+          "html_url": "https://github.com/snapcrafters/hello-snap/actions/runs/1234567890/job/111222334",
+          "check_run_url": "https://api.github.com/repos/snapcrafters/hello-snap/check-runs/111222334"
+        }
+      ],
+      "annotations": [
+        {
+          "check_run_id": 111222333,
+          "path": "snap/snapcraft.yaml",
+          "start_line": 24,
+          "end_line": 24,
+          "annotation_level": "failure",
+          "message": "Unable to fetch source tarball from example.invalid during snapcraft pull.",
+          "title": "snapcraft pull failed",
+          "raw_details": "curl: (6) Could not resolve host: example.invalid"
+        },
+        {
+          "check_run_id": 111222334,
+          "path": "snap/snapcraft.yaml",
+          "start_line": 7,
+          "end_line": 7,
+          "annotation_level": "failure",
+          "message": "adopt-info references missing part 'hello'.",
+          "title": "snapcraft lint failed",
+          "raw_details": "The referenced part was not present in the synthetic fixture."
+        }
+      ],
+      "failed_log_excerpt": [
+        "build-snap (amd64)\tRun snapcraft\t2026-06-04T14:15:21Z Pulling hello source from https://example.invalid/hello-1.2.3.tar.gz",
+        "build-snap (amd64)\tRun snapcraft\t2026-06-04T14:15:22Z curl: (6) Could not resolve host: example.invalid",
+        "build-snap (amd64)\tRun snapcraft\t2026-06-04T14:15:22Z Failed to pull source for part 'hello'",
+        "lint-snapcraft\tValidate snapcraft.yaml\t2026-06-04T14:08:57Z adopt-info references missing part 'hello'"
+      ],
+      "log_excerpt_line_limit": 4
+    },
+    {
+      "collected_at": "2026-06-04T15:47:18Z",
+      "repo": "snapcrafters/widget-maker",
+      "run_id": 987654321,
+      "run_url": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321",
+      "attempt": 1,
+      "attempt_url": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321/attempts/1",
+      "failed_jobs": [
+        {
+          "id": 444555666,
+          "run_id": 987654321,
+          "name": "update-metadata",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "started_at": "2026-06-04T02:01:00Z",
+          "completed_at": "2026-06-04T02:03:00Z",
+          "html_url": "https://github.com/snapcrafters/widget-maker/actions/runs/987654321/job/444555666",
+          "check_run_url": "https://api.github.com/repos/snapcrafters/widget-maker/check-runs/444555666"
+        }
+      ],
+      "annotations": [],
+      "failed_log_excerpt": [
+        "update-metadata\tResolve workflow lock\t2026-06-04T02:02:58Z Workflow cancelled because a newer scheduled run started."
+      ],
+      "log_excerpt_line_limit": 1
+    }
+  ],
+  "collector_errors": [
+    {
+      "collected_at": "2026-06-04T15:47:18Z",
+      "scope": "snapcrafters/archived-example metadata",
+      "message": "synthetic fixture note: repository metadata indicated archived=true, so it was skipped",
+      "stderr": ""
+    }
+  ],
+  "inventory_path": "/home/jon/.local/state/hermes/snapcrafters-monitor/inventory.json",
+  "notes": [
+    "Collector does not classify failures or decide actions.",
+    "Collector does not invoke Codex, rerun workflows, create PRs, or send notifications.",
+    "Open PR inventory and unresolved CI are dashboard-only unless an action is taken later.",
+    "Testing issues are candidates for one deduplicated FYI @jnsgruk GitHub comment.",
+    "Promotion workflow failures are included as first-class findings.",
+    "Failed-run details intentionally retain only failed job names, annotations, and short log excerpts; full logs are not stored.",
+    "This fixture is synthetic and sanitized for tests and dashboard consumers."
+  ]
+}

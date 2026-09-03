@@ -1,0 +1,10 @@
+{
+  "action": "enable-workflow",
+  "api_endpoint": "/repos/snapcrafters/disabled-update/actions/workflows/update.yaml/enable",
+  "dedupe_key": "workflow-disabled:snapcrafters/disabled-update:update.yaml:disabled_inactivity",
+  "dry_run": true,
+  "repo": "snapcrafters/disabled-update",
+  "workflow_path": "update.yaml",
+  "workflow_role": "update",
+  "workflow_state": "disabled_inactivity"
+}

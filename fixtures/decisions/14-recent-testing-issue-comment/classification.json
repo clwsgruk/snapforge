@@ -1,0 +1,18 @@
+{
+  "class": "unknown",
+  "confidence": "high",
+  "evidence": [
+    "testing issue #14 last updated 2026-06-04T12:00:00Z"
+  ],
+  "needs_human": false,
+  "recommended_action": "dashboard-only",
+  "repo": "snapcrafters/testing-recent",
+  "root_cause_summary": "Open testing-labelled issue; deterministic decision plans one deduplicated GitHub tag comment.",
+  "run_url": "https://github.com/snapcrafters/testing-recent/issues/14",
+  "safe_to_automate": false,
+  "source_facts": {
+    "issue_number": 14,
+    "issue_url": "https://github.com/snapcrafters/testing-recent/issues/14"
+  },
+  "workflow_role": "testing-issue"
+}

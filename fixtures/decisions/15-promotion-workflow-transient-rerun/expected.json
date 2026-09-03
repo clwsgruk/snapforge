@@ -1,0 +1,8 @@
+{
+  "action": "rerun",
+  "api_endpoint": "/repos/snapcrafters/promoter/actions/runs/1515151515/rerun-failed-jobs",
+  "dedupe_key": "workflow-rerun:snapcrafters/promoter:1515151515",
+  "repo": "snapcrafters/promoter",
+  "run_id": "1515151515",
+  "workflow_role": "promote-to-stable"
+}

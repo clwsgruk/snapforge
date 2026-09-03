@@ -1,0 +1,18 @@
+{
+  "class": "transient-infra",
+  "confidence": "high",
+  "evidence": [
+    "Temporary failure resolving archive.ubuntu.com during apt-get update"
+  ],
+  "needs_human": false,
+  "recommended_action": "rerun-failed-jobs",
+  "repo": "snapcrafters/example",
+  "root_cause_summary": "GitHub-hosted runner lost network during apt update.",
+  "run_url": "https://github.com/snapcrafters/example/actions/runs/2222222222",
+  "safe_to_automate": true,
+  "source_facts": {
+    "first_failing_job": "build-arm64",
+    "run_id": "2222222222"
+  },
+  "workflow_role": "release-to-candidate"
+}

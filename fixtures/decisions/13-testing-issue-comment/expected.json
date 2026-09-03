@@ -1,0 +1,9 @@
+{
+  "action": "comment-testing-issue",
+  "api_endpoint": "/repos/snapcrafters/testing-aged/issues/13/comments",
+  "comment_body": "FYI @jnsgruk",
+  "dedupe_key": "testing-issue-comment:snapcrafters/testing-aged:13",
+  "issue_number": "13",
+  "issue_url": "https://github.com/snapcrafters/testing-aged/issues/13",
+  "repo": "snapcrafters/testing-aged"
+}

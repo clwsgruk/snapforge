@@ -1,0 +1,42 @@
+[tools]
+go = "1.26.7"
+node = "24.20.0"
+vp = "0.3.0"
+bun = "1.4.0"
+golangci-lint = "2.13.2"
+
+[tasks.install]
+description = "Install frontend dependencies with Bun"
+dir = "frontend"
+run = "bun install --frozen-lockfile"
+
+[tasks.generate]
+description = "Build the embedded frontend"
+dir = "frontend"
+run = "vp build"
+
+[tasks.check]
+description = "Run static checks for Go and the frontend"
+depends = ["check:go", "check:web"]
+
+[tasks."check:go"]
+run = [
+  "test -z \"$(gofmt -l .)\"",
+  "go vet ./...",
+  "golangci-lint run ./...",
+]
+
+[tasks."check:web"]
+dir = "frontend"
+run = "vp check"
+
+[tasks.test]
+description = "Run Go and frontend tests"
+depends = ["test:go", "test:web"]
+
+[tasks."test:go"]
+run = "go test ./..."
+
+[tasks."test:web"]
+dir = "frontend"
+run = "vp exec vitest run"

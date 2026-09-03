@@ -1,0 +1,12 @@
+{
+  "action": "dashboard-only",
+  "classification": {
+    "class": "transient-infra",
+    "confidence": "high",
+    "safe_to_automate": true
+  },
+  "dashboard_state": "rerun-budget-exhausted",
+  "dedupe_key": "ci-attention:snapcrafters/example:2222222222:retry-budget-exhausted",
+  "dry_run": true,
+  "repo": "snapcrafters/example"
+}

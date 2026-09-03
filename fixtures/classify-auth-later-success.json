@@ -1,0 +1,56 @@
+{
+  "description": "Call-for-testing issue creation hit Requires authentication once, then a later attempt succeeded; eligible as true transient.",
+  "expected_classification": {
+    "class": "transient-infra",
+    "confidence": "high",
+    "evidence": [
+      "Requires authentication",
+      "later attempt succeeded",
+      "retry budget remaining"
+    ],
+    "needs_human": false,
+    "recommended_action": "rerun-failed-jobs",
+    "repo": "snapcrafters/example-auth",
+    "root_cause_summary": "call-for-testing issue creation hit a one-off authentication failure and a later attempt succeeded.",
+    "run_url": "https://github.com/snapcrafters/example-auth/actions/runs/1780005005",
+    "safe_to_automate": true,
+    "workflow_role": "release-to-candidate"
+  },
+  "name": "call-for-testing-auth-later-success",
+  "observation": {
+    "attempt_history": [
+      {
+        "attempt": 1,
+        "conclusion": "failure"
+      },
+      {
+        "attempt": 2,
+        "conclusion": "success"
+      }
+    ],
+    "conclusion": "failure",
+    "failed_jobs": [
+      {
+        "architecture": "amd64",
+        "conclusion": "failure",
+        "name": "Create call for testing"
+      }
+    ],
+    "log_excerpt": [
+      "2026-06-03T10:04:00Z Creating testing issue",
+      "2026-06-03T10:04:01Z An error occurred while creating the issue... Requires authentication",
+      "2026-06-03T10:04:01Z Process completed with exit code 1."
+    ],
+    "notes": "Later attempt succeeded for same workflow/run inputs; no repeated auth failure evidence.",
+    "prior_action_state": {
+      "rerun_failed_jobs_attempted_by_monitor": false,
+      "retry_budget_remaining": 1
+    },
+    "repo": "snapcrafters/example-auth",
+    "run_attempt": 1,
+    "run_url": "https://github.com/snapcrafters/example-auth/actions/runs/1780005005",
+    "workflow_name": "Release to Candidate",
+    "workflow_path": ".github/workflows/release-to-candidate.yaml",
+    "workflow_role": "release-to-candidate"
+  }
+}

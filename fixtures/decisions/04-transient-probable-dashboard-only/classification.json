@@ -1,0 +1,17 @@
+{
+  "class": "transient-probable",
+  "confidence": "medium",
+  "evidence": [
+    "apt update failed once, but logs omit resolver or HTTP status detail"
+  ],
+  "needs_human": false,
+  "recommended_action": "dashboard-only",
+  "repo": "snapcrafters/probable",
+  "root_cause_summary": "Failure resembles a mirror blip but lacks enough evidence for safe automation.",
+  "run_url": "https://github.com/snapcrafters/probable/actions/runs/4444444444",
+  "safe_to_automate": false,
+  "source_facts": {
+    "run_id": "4444444444"
+  },
+  "workflow_role": "update"
+}

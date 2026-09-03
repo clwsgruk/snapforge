@@ -1,0 +1,22 @@
+# Non-secret service configuration. CLI flags override these values; existing
+# SNAPCRAFTERS_MONITOR_* environment variables override this file.
+state-dir: /var/lib/snapcrafters-monitor
+listen: :8080
+scheduler-enabled: true
+interval: 1h
+write-actions: false
+
+tokenator-repository: snapcrafters/tokenator
+tokenator-path: tokenator.yaml
+
+agent: codex
+model: gpt-5.6-sol
+agent-home: /home/jon
+codex-launcher: mise
+classifier-timeout: 10m
+
+runs-per-repo: 50
+workflow-runs-per-workflow: 5
+repository-concurrency: 4
+failed-log-max-lines: 80
+failed-annotation-limit: 20

@@ -1,0 +1,17 @@
+{
+  "class": "unknown",
+  "confidence": "low",
+  "evidence": [
+    "Job failed after setup completed; no actionable error in captured tail"
+  ],
+  "needs_human": true,
+  "recommended_action": "dashboard-only",
+  "repo": "snapcrafters/unknown-fail",
+  "root_cause_summary": "Logs do not identify a concrete root cause.",
+  "run_url": "https://github.com/snapcrafters/unknown-fail/actions/runs/3333333333",
+  "safe_to_automate": false,
+  "source_facts": {
+    "run_id": "3333333333"
+  },
+  "workflow_role": "update"
+}

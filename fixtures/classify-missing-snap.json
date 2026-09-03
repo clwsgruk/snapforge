@@ -1,0 +1,56 @@
+{
+  "name": "missing-snap-artifact",
+  "description": "Call-for-testing step cannot find a snap artifact after the release workflow's remote build completed without uploading the expected .snap file.",
+  "observation": {
+    "repo": "snapcrafters/example-server",
+    "run_url": "https://github.com/snapcrafters/example-server/actions/runs/1780002002",
+    "workflow_role": "release-to-candidate",
+    "workflow_name": "Release to Candidate",
+    "workflow_path": ".github/workflows/release-to-candidate.yaml",
+    "run_attempt": 1,
+    "conclusion": "failure",
+    "failed_jobs": [
+      {
+        "name": "publish-candidate (amd64)",
+        "conclusion": "failure",
+        "architecture": "amd64"
+      },
+      {
+        "name": "publish-candidate (arm64)",
+        "conclusion": "cancelled",
+        "architecture": "arm64"
+      }
+    ],
+    "log_excerpt": [
+      "2026-06-03T11:04:22Z Remote build finished successfully for amd64",
+      "2026-06-03T11:04:23Z Downloading build artifacts matching '*.snap' into dist/",
+      "2026-06-03T11:04:24Z ls: cannot access 'dist/*.snap': No such file or directory",
+      "2026-06-03T11:04:24Z Error: expected exactly one snap artifact, found 0",
+      "2026-06-03T11:04:24Z Process completed with exit code 1.",
+      "2026-06-03T11:04:25Z Cancelling remaining matrix jobs because publish-candidate (amd64) failed"
+    ],
+    "repository_snippets": [
+      {
+        "path": ".github/workflows/release-to-candidate.yaml",
+        "excerpt": "- name: Download snap artifact\n  run: gh run download ${{ github.run_id }} --pattern '*.snap' --dir dist\n- run: test $(ls dist/*.snap | wc -l) -eq 1"
+      }
+    ],
+    "notes": "The arm64 cancellation is fan-out only; root cause is the first failing amd64 publish job and missing snap artifact."
+  },
+  "expected_classification": {
+    "repo": "snapcrafters/example-server",
+    "run_url": "https://github.com/snapcrafters/example-server/actions/runs/1780002002",
+    "workflow_role": "release-to-candidate",
+    "root_cause_summary": "release workflow could not find the expected .snap artifact; per Snapcrafters retry policy this missing-artifact failure is retryable.",
+    "class": "transient-infra",
+    "confidence": "high",
+    "recommended_action": "rerun-failed-jobs",
+    "safe_to_automate": true,
+    "evidence": [
+      "ls: cannot access 'dist/*.snap': No such file or directory",
+      "expected exactly one snap artifact, found 0",
+      "publish-candidate (amd64) failed before matrix cancellations"
+    ],
+    "needs_human": false
+  }
+}

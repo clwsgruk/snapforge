@@ -1,0 +1,11 @@
+{
+  "action": "notify",
+  "dedupe_key": "ci-attention:snapcrafters/codex-down:9999999999:classifier-unavailable",
+  "items": [
+    {
+      "url": "https://github.com/snapcrafters/codex-down/actions/runs/9999999999"
+    }
+  ],
+  "notification_kind": "classifier-unavailable",
+  "repo": "snapcrafters/codex-down"
+}

@@ -1,0 +1,48 @@
+{
+  "description": "Authentication failure without later success or valid permission context; must not be a rerun candidate.",
+  "expected_classification": {
+    "class": "repo-permission-or-secret-breakage",
+    "confidence": "medium",
+    "evidence": [
+      "Requires authentication",
+      "no later successful attempt",
+      "no valid permission context supplied"
+    ],
+    "needs_human": true,
+    "recommended_action": "notify-human",
+    "repo": "snapcrafters/example-auth-broken",
+    "root_cause_summary": "call-for-testing issue creation reports Requires authentication without evidence of a one-off service failure.",
+    "run_url": "https://github.com/snapcrafters/example-auth-broken/actions/runs/1780006006",
+    "safe_to_automate": false,
+    "workflow_role": "release-to-candidate"
+  },
+  "name": "call-for-testing-auth-no-history",
+  "observation": {
+    "attempt_history": [
+      {
+        "attempt": 1,
+        "conclusion": "failure"
+      }
+    ],
+    "conclusion": "failure",
+    "failed_jobs": [
+      {
+        "architecture": "amd64",
+        "conclusion": "failure",
+        "name": "Create call for testing"
+      }
+    ],
+    "log_excerpt": [
+      "2026-06-03T10:44:00Z Creating testing issue",
+      "2026-06-03T10:44:01Z An error occurred while creating the issue... Requires authentication",
+      "2026-06-03T10:44:01Z Process completed with exit code 1."
+    ],
+    "notes": "No later successful attempt and no evidence that token/repo permissions are healthy.",
+    "repo": "snapcrafters/example-auth-broken",
+    "run_attempt": 1,
+    "run_url": "https://github.com/snapcrafters/example-auth-broken/actions/runs/1780006006",
+    "workflow_name": "Release to Candidate",
+    "workflow_path": ".github/workflows/release-to-candidate.yaml",
+    "workflow_role": "release-to-candidate"
+  }
+}

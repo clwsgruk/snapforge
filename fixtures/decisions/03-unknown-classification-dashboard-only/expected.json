@@ -1,0 +1,7 @@
+{
+  "action": "rerun",
+  "dedupe_key": "workflow-rerun:snapcrafters/unknown-fail:3333333333",
+  "repo": "snapcrafters/unknown-fail",
+  "rerun_kind": "initial-failure",
+  "run_id": "3333333333"
+}

@@ -1,0 +1,7 @@
+{
+  "action": "rerun",
+  "repo": "snapcrafters/slow-build",
+  "rerun_kind": "timeout",
+  "run_id": "6666666666",
+  "workflow_role": "release-to-candidate"
+}

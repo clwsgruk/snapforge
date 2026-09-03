@@ -1,0 +1,10 @@
+{
+  "actions": [],
+  "retry_budget": {
+    "workflow-rerun:snapcrafters/example:1111111111": {
+      "limit": 2,
+      "used": 0
+    }
+  },
+  "schema_version": 1
+}

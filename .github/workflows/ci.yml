@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install pinned toolchain
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+
+      - name: Install frontend dependencies
+        run: mise run install
+
+      - name: Build embedded frontend
+        run: mise run generate
+
+      - name: Run static checks
+        run: mise run check
+
+      - name: Run tests
+        run: mise run test

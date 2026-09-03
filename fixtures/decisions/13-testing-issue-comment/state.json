@@ -1,0 +1,12 @@
+{
+  "issues": [
+    {
+      "label": "testing",
+      "last_action_at": "2026-06-01T00:00:00Z",
+      "number": 13,
+      "repo": "snapcrafters/testing-aged"
+    }
+  ],
+  "now": "2026-06-05T00:00:00Z",
+  "schema_version": 1
+}

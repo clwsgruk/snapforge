@@ -1,0 +1,17 @@
+{
+  "class": "transient-infra",
+  "confidence": "high",
+  "evidence": [
+    "Process completed with exit code 1"
+  ],
+  "needs_human": false,
+  "recommended_action": "rerun-failed-jobs",
+  "repo": "snapcrafters/generic",
+  "root_cause_summary": "Only a generic exit code was captured.",
+  "run_url": "https://github.com/snapcrafters/generic/actions/runs/7777777777",
+  "safe_to_automate": false,
+  "source_facts": {
+    "run_id": "7777777777"
+  },
+  "workflow_role": "update"
+}

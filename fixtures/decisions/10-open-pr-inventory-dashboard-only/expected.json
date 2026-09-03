@@ -1,0 +1,6 @@
+{
+  "action": "dashboard-only",
+  "dashboard_state": "open-pr",
+  "dedupe_key": "open-pr:snapcrafters/open-prs:42",
+  "repo": "snapcrafters/open-prs"
+}

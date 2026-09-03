@@ -1,0 +1,172 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import DashboardPage from "@monitor/views/dashboard/dashboard-page";
+import type { Dashboard } from "@monitor/views/dashboard/dashboard.types";
+
+const dashboard: Dashboard = {
+  schema_version: 3,
+  collected_at: "2026-09-02T12:00:00Z",
+  repository_source: "snapcrafters/tokenator:tokenator.yaml",
+  repositories: ["snapcrafters/example"],
+  failed_runs: [
+    {
+      repo: "snapcrafters/example",
+      id: 42,
+      name: "Release",
+      role: "release-to-candidate",
+      conclusion: "failure",
+      html_url: "https://github.com/snapcrafters/example/actions/runs/42",
+    },
+  ],
+  in_progress_runs: [],
+  disabled_workflows: [],
+  workflow_filename_drift: [],
+  pull_requests: [],
+  testing_issues: [],
+  config_errors: [],
+  classifications: [],
+  actions: [],
+  monitor: { running: false, last_finished: "2026-09-02T12:00:30Z" },
+  summary: {
+    repository_count: 1,
+    failed_count: 1,
+    in_progress_count: 0,
+    needs_review_count: 0,
+    health: "attention",
+  },
+};
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+test("renders current workflow health from the API", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify(dashboard), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+
+  render(<DashboardPage />);
+
+  await waitFor(() => expect(screen.getByText("example")).toBeInTheDocument());
+  expect(screen.getByRole("heading", { name: "Repository health" })).toBeInTheDocument();
+  expect(screen.getByText("Release to candidate")).toBeInTheDocument();
+  expect(screen.getByText("Failures (1)")).toBeInTheDocument();
+  expect(screen.getByText(/Last refresh/)).toBeInTheDocument();
+  expect(screen.getByText(/Next refresh in/)).toBeInTheDocument();
+});
+
+test("shows progress while a manual refresh is in flight", async () => {
+  let finishRefresh: ((response: Response) => void) | undefined;
+  const pendingRefresh = new Promise<Response>((resolve) => {
+    finishRefresh = resolve;
+  });
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(dashboard), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    )
+    .mockReturnValueOnce(pendingRefresh);
+
+  render(<DashboardPage />);
+  const refreshButton = await screen.findByRole("button", { name: "Refresh dashboard" });
+
+  fireEvent.click(refreshButton);
+
+  expect(screen.getByRole("button", { name: "Refreshing dashboard" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("progressbar", { name: "Refreshing dashboard data" })).toBeInTheDocument();
+  expect(screen.getByText("Refreshing…")).toBeInTheDocument();
+
+  finishRefresh?.(
+    new Response(JSON.stringify(dashboard), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Refresh dashboard" })).toBeEnabled());
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+});
+
+test("shows an accessible error notification when no snapshot exists", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify({ error: "No monitor snapshot is available yet." }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+
+  render(<DashboardPage />);
+
+  await waitFor(() => expect(screen.getByText("No monitor snapshot is available yet.")).toBeInTheDocument());
+  expect(screen.getByText("Monitor data unavailable")).toBeInTheDocument();
+});
+
+test("shows the latest scheduler failure without hiding the previous snapshot", async () => {
+  const failedCycle: Dashboard = {
+    ...dashboard,
+    monitor: {
+      running: false,
+      last_finished: "2026-09-02T13:00:00Z",
+      last_error: "collect: authentication failed",
+    },
+  };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify(failedCycle), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+
+  render(<DashboardPage />);
+
+  await waitFor(() => expect(screen.getByText("Latest monitor cycle failed")).toBeInTheDocument());
+  expect(screen.getByText("collect: authentication failed")).toBeInTheDocument();
+  expect(screen.getAllByText("unhealthy")).toHaveLength(2);
+  expect(screen.getByText("example")).toBeInTheDocument();
+});
+
+test("filters runs and exposes the review queue without a page load", async () => {
+  const withReview: Dashboard = {
+    ...dashboard,
+    classifications: [
+      {
+        repo: "snapcrafters/example",
+        run_url: "https://github.com/snapcrafters/example/actions/runs/42",
+        workflow_role: "release-to-candidate",
+        root_cause_summary: "The recipe needs operator review.",
+        class: "snap-recipe-breakage",
+        confidence: "high",
+        recommended_action: "remediation-pr-needed",
+        safe_to_automate: false,
+        evidence: ["build failed"],
+        needs_human: true,
+      },
+    ],
+    summary: { ...dashboard.summary, needs_review_count: 1 },
+  };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify(withReview), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+
+  render(<DashboardPage />);
+  await waitFor(() => expect(screen.getByText("example")).toBeInTheDocument());
+
+  fireEvent.change(screen.getByRole("searchbox", { name: "Filter repositories and workflows" }), {
+    target: { value: "not-present" },
+  });
+  expect(screen.getByText("No current failures")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Review queue (1)" }));
+  expect(screen.getByText("The recipe needs operator review.")).toBeInTheDocument();
+  expect(screen.getByText("snap-recipe-breakage")).toBeInTheDocument();
+});

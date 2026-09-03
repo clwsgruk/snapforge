@@ -1,0 +1,18 @@
+{
+  "class": "snap-recipe-breakage",
+  "confidence": "high",
+  "evidence": [
+    "Failed to pull source: https://example.invalid/releases/tool-2.0.tar.gz returned 404"
+  ],
+  "needs_human": false,
+  "recommended_action": "remediation-pr-needed",
+  "repo": "snapcrafters/needs-fix",
+  "root_cause_summary": "snapcraft.yaml refers to a missing upstream asset and needs a candidate-branch fix.",
+  "run_url": "https://github.com/snapcrafters/needs-fix/actions/runs/1212121212",
+  "safe_to_automate": false,
+  "source_facts": {
+    "run_id": "1212121212",
+    "target_base": "candidate"
+  },
+  "workflow_role": "update"
+}

@@ -1,0 +1,100 @@
+export type WorkflowRun = {
+  repo: string;
+  id: number;
+  name: string;
+  display_title?: string;
+  path?: string;
+  role: string;
+  status?: string;
+  conclusion?: string;
+  run_attempt?: number;
+  created_at?: string;
+  updated_at?: string;
+  html_url?: string;
+  first_observed_at?: string;
+  first_failed_at?: string;
+  failure_streak?: number;
+};
+
+export type Workflow = {
+  repo: string;
+  name: string;
+  path: string;
+  expected_path?: string;
+  role?: string;
+  state: string;
+  html_url?: string;
+};
+
+export type PullRequest = {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  baseRefName?: string;
+  headRefName?: string;
+  isDraft?: boolean;
+  updatedAt?: string;
+};
+
+export type Issue = {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type Classification = {
+  repo: string;
+  run_url: string;
+  workflow_role: string;
+  root_cause_summary: string;
+  class: string;
+  confidence: string;
+  recommended_action: string;
+  safe_to_automate: boolean;
+  evidence: string[];
+  needs_human: boolean;
+};
+
+export type Action = {
+  repo: string;
+  action: string;
+  status: string;
+  workflow_role?: string;
+  recorded_at?: string;
+  run_url?: string;
+  message?: string;
+};
+
+export type Dashboard = {
+  schema_version: number;
+  collected_at: string;
+  repository_source: string;
+  repositories: string[];
+  failed_runs: WorkflowRun[];
+  in_progress_runs: WorkflowRun[];
+  disabled_workflows: Workflow[];
+  workflow_filename_drift: Workflow[];
+  pull_requests: PullRequest[];
+  testing_issues: Issue[];
+  config_errors: Array<{ source?: string; scope?: string; message: string; url?: string }>;
+  classifications: Classification[];
+  actions: Action[];
+  monitor: {
+    running: boolean;
+    last_started?: string;
+    last_finished?: string;
+    last_error?: string;
+    last_snapshot?: string;
+  };
+  summary: {
+    repository_count: number;
+    failed_count: number;
+    in_progress_count: number;
+    needs_review_count: number;
+    health: "healthy" | "attention" | "degraded";
+  };
+};

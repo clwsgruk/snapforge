@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repo", "run_url", "workflow_role", "root_cause_summary", "class", "confidence", "recommended_action", "safe_to_automate", "evidence", "needs_human"],
+  "properties": {
+    "repo": {"type": "string"},
+    "run_url": {"type": "string"},
+    "workflow_role": {"type": "string", "enum": ["update", "release-to-candidate", "promote-to-stable", "pull-request", "testing-issue", "open-pr-inventory", "unknown", "config-error"]},
+    "root_cause_summary": {"type": "string", "minLength": 1},
+    "class": {"type": "string", "enum": ["transient-infra", "transient-probable", "repo-permission-or-secret-breakage", "upstream-update-breakage", "snap-recipe-breakage", "store-or-review-policy", "unknown", "classifier-unavailable"]},
+    "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
+    "recommended_action": {"type": "string", "enum": ["rerun-failed-jobs", "enable-workflow", "remediation-pr-needed", "dashboard-only", "notify-human", "classifier-unavailable"]},
+    "safe_to_automate": {"type": "boolean"},
+    "evidence": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "needs_human": {"type": "boolean"}
+  }
+}
