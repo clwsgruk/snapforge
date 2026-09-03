@@ -3,7 +3,9 @@ package maintenance
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -44,6 +46,30 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		result = append(result, findingInput{Finding: finding, ObservationRef: reference, Number: number, NotificationKind: "pull-request"})
 	}
 	return result
+}
+
+func hydrateRunCoordinates(input findingInput, observation map[string]any) (findingInput, error) {
+	if input.RunID > 0 && input.RunAttempt > 0 && input.HeadSHA != "" {
+		return input, nil
+	}
+	for _, run := range objectList(observation["failed_runs"]) {
+		kind := firstText(run, "workflow_kind", "role", "name")
+		headSHA := text(run["head_sha"])
+		sourceURL := firstText(run, "html_url", "run_url")
+		candidate := newFinding(input.Finding.Repository, "failed-run", "failed-run:"+kind+":"+headSHA,
+			input.ObservationRef, "", sourceURL)
+		matchesSource := sourceURL != "" && sourceURL == input.Finding.SourceURL
+		if candidate.ID != input.Finding.ID && !matchesSource {
+			continue
+		}
+		input.RunID = integer64(run["id"])
+		input.RunAttempt = integer(run["run_attempt"])
+		input.HeadSHA = headSHA
+		if input.RunID > 0 && input.RunAttempt > 0 && input.HeadSHA != "" {
+			return input, nil
+		}
+	}
+	return findingInput{}, fmt.Errorf("recover rerun coordinates for %s from observation %s", input.Finding.ID, input.ObservationRef)
 }
 
 func newFinding(repository, kind, fingerprint, reference, summary, sourceURL string) harness.Finding {
@@ -91,5 +117,51 @@ func firstText(value map[string]any, keys ...string) string {
 	}
 	return ""
 }
-func integer(value any) int     { result, _ := strconv.Atoi(text(value)); return result }
-func integer64(value any) int64 { result, _ := strconv.ParseInt(text(value), 10, 64); return result }
+func integer(value any) int {
+	result := integer64(value)
+	if strconv.IntSize == 32 && (result < math.MinInt32 || result > math.MaxInt32) {
+		return 0
+	}
+	return int(result)
+}
+
+func integer64(value any) int64 {
+	switch number := value.(type) {
+	case int:
+		return int64(number)
+	case int8:
+		return int64(number)
+	case int16:
+		return int64(number)
+	case int32:
+		return int64(number)
+	case int64:
+		return number
+	case uint:
+		if uint64(number) <= math.MaxInt64 {
+			return int64(number)
+		}
+	case uint8:
+		return int64(number)
+	case uint16:
+		return int64(number)
+	case uint32:
+		return int64(number)
+	case uint64:
+		if number <= math.MaxInt64 {
+			return int64(number)
+		}
+	case float64:
+		if !math.IsNaN(number) && !math.IsInf(number, 0) && math.Trunc(number) == number &&
+			number > math.MinInt64 && number < math.MaxInt64 {
+			return int64(number)
+		}
+	case json.Number:
+		result, _ := number.Int64()
+		return result
+	case string:
+		result, _ := strconv.ParseInt(strings.TrimSpace(number), 10, 64)
+		return result
+	}
+	return 0
+}

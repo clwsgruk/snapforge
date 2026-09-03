@@ -273,6 +273,17 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 		return recovery.RerunResult{}, errors.New("GitHub writes are disabled")
 	}
 	return dbos.RunAsStep(ctx, func(stepContext context.Context) (recovery.RerunResult, error) {
+		if input.RunID <= 0 || input.RunAttempt <= 0 || input.HeadSHA == "" {
+			observation := map[string]any{}
+			if err := s.store.ReadDocument(stepContext, input.ObservationRef, &observation); err != nil {
+				return recovery.RerunResult{}, fmt.Errorf("read rerun observation: %w", err)
+			}
+			var err error
+			input, err = hydrateRunCoordinates(input, observation)
+			if err != nil {
+				return recovery.RerunResult{}, err
+			}
+		}
 		result, err := s.rerunner.RerunFailedJobs(stepContext, recovery.RerunInput{
 			Repository: input.Finding.Repository, RunID: input.RunID, RunAttempt: input.RunAttempt, HeadSHA: input.HeadSHA,
 		})
