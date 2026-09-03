@@ -20,7 +20,7 @@ export const PageHeader = ({
   now,
   onRefresh,
 }: PageHeaderProps): React.JSX.Element => (
-  <header className="app-header surface shallow">
+  <header className="app-header">
     <div className="app-header__title">
       <h1>Repository health</h1>
       <span className="app-header__summary">

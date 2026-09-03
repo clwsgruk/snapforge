@@ -113,7 +113,7 @@ const DashboardPage = (): React.JSX.Element => {
           onRefresh={requestRefresh}
         />
 
-        <div className="app-content surface shallow">
+        <div className="app-content">
           <ContentLayout>
             <SummaryStrip
               repositories={dashboard?.summary.repository_count ?? 0}

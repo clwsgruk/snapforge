@@ -7,7 +7,7 @@ type StatusBarProps = {
 };
 
 export const StatusBar = ({ serviceHealth, collectedAt, repositorySource }: StatusBarProps): React.JSX.Element => (
-  <aside className="status-panel surface shallow" aria-label="Monitor status">
+  <aside className="status-panel" aria-label="Monitor status">
     <div className="status-bar">
       <span>
         <span className={`health-dot health-dot--${serviceHealth}`} />
