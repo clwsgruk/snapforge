@@ -27,9 +27,10 @@ frontend/src/views/        route/page features
   process infrastructure rather than horizontal layer buckets.
 - `internal/httpserver`: cross-cutting JSON endpoints, middleware, and the
   `go:embed` frontend.
-- `frontend`: React 19, TypeScript, Canonical React Components 4, Vanilla, and
-  Vite+ (`vp`), with UI under `src/views/dashboard`. Bun is the package manager
-  and `bun.lock` is authoritative.
+- `frontend`: React 19, TypeScript, the Pragma application/global component
+  packages and design tokens, and Vite+ (`vp`), with UI under
+  `src/views/dashboard`. Bun is the package manager and `bun.lock` is
+  authoritative.
 
 Generated frontend bundles under `internal/httpserver/dist` are ignored
 by git. Only a placeholder is tracked so a clean checkout can compile and run

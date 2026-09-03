@@ -1,3 +1,4 @@
+import { ApplicationLayout, ContentLayout } from "@canonical/react-ds-app";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ActivitySections } from "@monitor/views/dashboard/components/activity-sections";
@@ -8,7 +9,6 @@ import { StatusBar } from "@monitor/views/dashboard/components/status-bar";
 import { SummaryStrip } from "@monitor/views/dashboard/components/summary-strip";
 import { WorkflowPanel, type WorkflowView } from "@monitor/views/dashboard/components/workflow-panel";
 import type { Dashboard } from "@monitor/views/dashboard/dashboard.types";
-import { Notification, Spinner } from "@monitor/views/dashboard/lib/canonical";
 import { getDashboard } from "@monitor/views/dashboard/lib/get-dashboard";
 
 const POLL_INTERVAL = 60_000;
@@ -21,7 +21,6 @@ const DashboardPage = (): React.JSX.Element => {
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
   const [nextRefreshAt, setNextRefreshAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [navigationOpen, setNavigationOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<WorkflowView>("failures");
   const refreshGeneration = useRef(0);
@@ -90,32 +89,32 @@ const DashboardPage = (): React.JSX.Element => {
   };
 
   return (
-    <div className="l-application" role="presentation">
-      <a className="p-link--skip" href="#main-content">
+    <ApplicationLayout
+      className="monitor-application app"
+      navigation={
+        <Navigation
+          serviceHealth={serviceHealth}
+          failedCount={dashboard?.summary.failed_count ?? 0}
+          reviewCount={reviewCount}
+        />
+      }
+    >
+      <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
 
-      <Navigation
-        open={navigationOpen}
-        serviceHealth={serviceHealth}
-        failedCount={dashboard?.summary.failed_count ?? 0}
-        reviewCount={reviewCount}
-        onClose={() => setNavigationOpen(false)}
-        onToggle={() => setNavigationOpen((open) => !open)}
-      />
+      <main className="main-panel" id="main-content">
+        <PageHeader
+          dashboard={dashboard}
+          refreshing={refreshing}
+          lastRefreshedAt={lastRefreshedAt}
+          nextRefreshAt={nextRefreshAt}
+          now={now}
+          onRefresh={requestRefresh}
+        />
 
-      <main className="l-main" id="main-content">
-        <div className="p-panel main-panel">
-          <PageHeader
-            dashboard={dashboard}
-            refreshing={refreshing}
-            lastRefreshedAt={lastRefreshedAt}
-            nextRefreshAt={nextRefreshAt}
-            now={now}
-            onRefresh={requestRefresh}
-          />
-
-          <div className="p-panel__content app-content">
+        <div className="app-content surface shallow">
+          <ContentLayout>
             <SummaryStrip
               repositories={dashboard?.summary.repository_count ?? 0}
               failed={dashboard?.summary.failed_count ?? 0}
@@ -124,20 +123,23 @@ const DashboardPage = (): React.JSX.Element => {
             />
 
             {error && (
-              <Notification severity="negative" title="Monitor data unavailable">
-                {error}
-              </Notification>
+              <div className="notification negative" role="alert">
+                <strong>Monitor data unavailable</strong>
+                <span>{error}</span>
+              </div>
             )}
 
             {dashboard?.monitor.last_error && (
-              <Notification severity="negative" title="Latest monitor cycle failed">
-                {dashboard.monitor.last_error}
-              </Notification>
+              <div className="notification negative" role="alert">
+                <strong>Latest monitor cycle failed</strong>
+                <span>{dashboard.monitor.last_error}</span>
+              </div>
             )}
 
             {loading && !dashboard && (
-              <div className="loading-state">
-                <Spinner text="Loading the latest monitor snapshot" />
+              <div className="loading-state" role="status">
+                <span className="loading-indicator" aria-hidden="true" />
+                <span>Loading the latest monitor snapshot</span>
               </div>
             )}
             {dashboard && (
@@ -155,16 +157,15 @@ const DashboardPage = (): React.JSX.Element => {
                 <AutomationSection actions={dashboard.actions} />
               </>
             )}
-          </div>
+          </ContentLayout>
         </div>
+        <StatusBar
+          serviceHealth={serviceHealth}
+          collectedAt={dashboard?.collected_at}
+          repositorySource={dashboard?.repository_source}
+        />
       </main>
-
-      <StatusBar
-        serviceHealth={serviceHealth}
-        collectedAt={dashboard?.collected_at}
-        repositorySource={dashboard?.repository_source}
-      />
-    </div>
+    </ApplicationLayout>
   );
 };
 

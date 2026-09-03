@@ -103,14 +103,14 @@ frontend/src/
     components/
     lib/
   main.tsx            application composition only
-  styles.scss         global Vanilla Framework additions
+  styles.css          global Pragma token-based application styles
 ```
 
 All TypeScript filenames use kebab-case. Tests are colocated as `*.test.ts` or `*.test.tsx`; do not create `__tests__/`. Components, hooks, and non-UI feature logic belong in `components/`, `hooks/`, and `lib/` only when those concerns exist.
 
 Feature code uses the `@monitor/*` alias. Relative sibling imports are allowed by the Prism-derived lint policy; relative parent imports are not. Prefer explicit module imports and do not add barrel `index.ts` files merely to shorten paths.
 
-Move frontend code to `src/lib/` only when a concrete second feature needs it. Canonical React Components compatibility remains in `views/dashboard/lib/canonical.ts` while dashboard is its only feature consumer.
+Move frontend code to `src/lib/` only when a concrete second feature needs it. Use Pragma packages directly rather than adding a local design-system compatibility layer.
 
 ## Size tiers
 
@@ -147,6 +147,7 @@ The frontend's `main.tsx` composes the application and imports the page directly
 - Production Go files stay at or below 500 lines.
 - Frontend files follow the Prism oxlint/oxfmt configuration and use the `@monitor/*` alias across parent-directory boundaries.
 - Generated frontend assets remain untracked under `internal/httpserver/dist/`.
+- Frontend UI uses Pragma components and design tokens; Vanilla Framework and legacy Canonical React Components are not dependencies.
 
 ## References
 

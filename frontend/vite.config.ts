@@ -1,9 +1,31 @@
+import { fileURLToPath } from "node:url";
+
 import react from "@vitejs/plugin-react";
+import { viteStaticCopy } from "vite-plugin-static-copy";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    viteStaticCopy({
+      targets: [
+        {
+          src: "node_modules/@canonical/ds-assets/icons/*.svg",
+          dest: "icons",
+          rename: { stripBase: true },
+        },
+      ],
+    }),
+  ],
   resolve: {
+    alias: {
+      "@canonical/react-ds-app": fileURLToPath(
+        new URL("./node_modules/@canonical/react-ds-app/dist/esm/index.js", import.meta.url),
+      ),
+      "@canonical/react-ds-global": fileURLToPath(
+        new URL("./node_modules/@canonical/react-ds-global/dist/esm/index.js", import.meta.url),
+      ),
+    },
     tsconfigPaths: true,
   },
   build: {
@@ -65,6 +87,11 @@ export default defineConfig({
   },
   test: {
     environment: "happy-dom",
+    server: {
+      deps: {
+        inline: [/@canonical\/react-ds-/],
+      },
+    },
     setupFiles: ["./src/test-setup.ts"],
   },
   fmt: {

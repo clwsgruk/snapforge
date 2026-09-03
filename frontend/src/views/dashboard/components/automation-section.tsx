@@ -10,9 +10,9 @@ export const AutomationSection = ({ actions }: { actions: Action[] }): React.JSX
       </div>
     </div>
     <div className="workspace-panel__body">
-      <ul className="p-list--divided compact-list action-list">
+      <ul className="compact-list action-list">
         {actions.slice(0, 10).map((item, index) => (
-          <li className="p-list__item" key={`${item.repo}:${item.action}:${index}`}>
+          <li key={`${item.repo}:${item.action}:${index}`}>
             <strong>{item.repo.replace("snapcrafters/", "")}</strong>
             <span>
               {item.action} · {item.status}

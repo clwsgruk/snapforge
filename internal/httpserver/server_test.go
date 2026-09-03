@@ -34,8 +34,9 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	snapshot.Repositories = []string{"example"}
 	assets := fstest.MapFS{
-		"index.html":    {Data: []byte(`<div id="root"></div>`)},
-		"assets/app.js": {Data: []byte(`console.log("test")`)},
+		"index.html":      {Data: []byte(`<div id="root"></div>`)},
+		"assets/app.js":   {Data: []byte(`console.log("test")`)},
+		"icons/error.svg": {Data: []byte(`<svg id="error"></svg>`)},
 	}
 	handler := newHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: monitorapp.Status{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), assets)
 	api := httptest.NewRecorder()
@@ -56,6 +57,11 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 	handler.ServeHTTP(asset, httptest.NewRequest(stdhttp.MethodGet, "/assets/app.js", nil))
 	if asset.Code != stdhttp.StatusOK || !strings.Contains(asset.Header().Get("Cache-Control"), "immutable") {
 		t.Fatalf("status=%d cache=%s", asset.Code, asset.Header().Get("Cache-Control"))
+	}
+	icon := httptest.NewRecorder()
+	handler.ServeHTTP(icon, httptest.NewRequest(stdhttp.MethodGet, "/icons/error.svg", nil))
+	if icon.Code != stdhttp.StatusOK || icon.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(icon.Body.String(), `id="error"`) {
+		t.Fatalf("status=%d content-type=%q body=%s", icon.Code, icon.Header().Get("Content-Type"), icon.Body.String())
 	}
 }
 func TestStartingHealth(t *testing.T) {
