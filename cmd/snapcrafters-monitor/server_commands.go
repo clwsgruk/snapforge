@@ -134,7 +134,7 @@ func (t *commandTree) runCommand() *cobra.Command {
 	var writeActions bool
 	command := &cobra.Command{
 		Use:   "run",
-		Short: "Enqueue one durable repository discovery",
+		Short: "Run one durable repository discovery",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			store, err := state.New(t.stateDir())
@@ -158,11 +158,13 @@ func (t *commandTree) runCommand() *cobra.Command {
 			}
 			defer func() { _ = engine.Shutdown(10 * time.Second) }() // Work is durable if shutdown is interrupted.
 			id, err := service.Discover(fmt.Sprintf("manual-%d", time.Now().UTC().UnixNano()))
-			if err == nil {
-				if _, writeErr := fmt.Fprintln(command.OutOrStdout(), id); writeErr != nil {
-					return writeErr
-				}
+			if err != nil {
+				return err
 			}
+			if err := service.WaitForDiscovery(id); err != nil {
+				return err
+			}
+			_, err = fmt.Fprintln(command.OutOrStdout(), id)
 			return err
 		},
 	}

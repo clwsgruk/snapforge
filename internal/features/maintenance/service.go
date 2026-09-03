@@ -162,6 +162,22 @@ func (s *Service) Discover(requestID string) (string, error) {
 	return handle.GetWorkflowID(), nil
 }
 
+// WaitForDiscovery waits until an enqueued discovery has durably created its
+// repository-scoped child executions.
+func (s *Service) WaitForDiscovery(id string) error {
+	if strings.TrimSpace(id) == "" {
+		return errors.New("discovery workflow ID is required")
+	}
+	handle, err := dbos.RetrieveWorkflow[discoveryResult](s.engine.Context(), id)
+	if err != nil {
+		return fmt.Errorf("retrieve repository discovery: %w", err)
+	}
+	if _, err := handle.GetResult(); err != nil {
+		return fmt.Errorf("wait for repository discovery: %w", err)
+	}
+	return nil
+}
+
 // Scan enqueues an immediate repository scan, coalesced by caller-supplied request ID.
 func (s *Service) Scan(repository, requestID string) (string, error) {
 	repository = normalizeRepository(repository)
