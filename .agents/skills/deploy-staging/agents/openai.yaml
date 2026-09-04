@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deploy Staging"
+  short_description: "Deploy Snapcrafters Monitor safely to staging"
+  default_prompt: "Use $deploy-staging to deploy the current Snapcrafters Monitor revision to snapforge-staging and validate it."
