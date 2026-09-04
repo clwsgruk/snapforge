@@ -16,8 +16,12 @@ const isDashboard = (value: unknown): value is Dashboard => {
     Array.isArray(value.pull_requests) &&
     Array.isArray(value.testing_issues) &&
     Array.isArray(value.config_errors) &&
-    Array.isArray(value.classifications) &&
-    Array.isArray(value.actions) &&
+    Array.isArray(value.audit_log) &&
+    Array.isArray(value.findings) &&
+    Array.isArray(value.classification_history) &&
+    Array.isArray(value.action_items) &&
+    Array.isArray(value.executions) &&
+    isRecord(value.configuration) &&
     typeof value.summary.repository_count === "number" &&
     typeof value.summary.failed_count === "number" &&
     typeof value.summary.in_progress_count === "number" &&

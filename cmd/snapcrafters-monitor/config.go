@@ -107,7 +107,7 @@ func (l *configLoader) prepareState(current settings, root string, persist bool)
 }
 
 func (s settings) configuration() map[string]any {
-	return map[string]any{
+	values := map[string]any{
 		"state-dir": s.StateDir, "listen": s.Listen, "scheduler-enabled": s.SchedulerEnabled,
 		"maintenance-schedule": s.MaintenanceSchedule, "write-actions": s.WriteActions,
 		"notification-user": s.NotificationUser, "dashboard-approver": s.DashboardApprover,
@@ -119,6 +119,28 @@ func (s settings) configuration() map[string]any {
 		"failed-annotation-limit": s.FailedAnnotationLimit, "runs-per-repo": s.RunsPerRepository,
 		"workflow-runs-per-workflow": s.WorkflowRunsPerWorkflow, "repository-concurrency": s.RepositoryConcurrency,
 	}
+	values["agent-profile-count"] = len(s.AgentProfiles)
+	for index, profile := range s.AgentProfiles {
+		prefix := fmt.Sprintf("agent-profile-%d", index+1)
+		capabilities := make([]string, 0, len(profile.Capabilities))
+		for _, capability := range profile.Capabilities {
+			capabilities = append(capabilities, string(capability))
+		}
+		values[prefix+"-name"] = profile.Name
+		values[prefix+"-image"] = profile.Image
+		values[prefix+"-command"] = strings.Join(profile.Command, " ")
+		values[prefix+"-capabilities"] = strings.Join(capabilities, ", ")
+		values[prefix+"-network"] = profile.Network
+		values[prefix+"-cpus"] = profile.CPUs
+		values[prefix+"-memory"] = profile.Memory
+		values[prefix+"-pids"] = profile.PIDs
+		values[prefix+"-timeout"] = profile.Timeout
+		values[prefix+"-read-only-auth-mounts"] = len(profile.Credentials)
+		if model := profile.Environment["CODEX_MODEL"]; model != "" {
+			values[prefix+"-model"] = model
+		}
+	}
+	return values
 }
 
 func validateSettings(value settings) error {

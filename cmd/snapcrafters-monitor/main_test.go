@@ -3,14 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/spf13/cobra"
 )
@@ -160,6 +163,25 @@ func TestEffectiveConfigurationIsPersistedForDashboard(t *testing.T) {
 	}
 	if configured.NotificationUser != "current-operator" || string(stored["notification-user"]) != `"current-operator"` {
 		t.Fatalf("effective=%q stored=%s", configured.NotificationUser, stored["notification-user"])
+	}
+}
+
+func TestEffectiveConfigurationPublishesSafeAgentProfile(t *testing.T) {
+	configured := settings{AgentProfiles: []agent.Profile{{
+		Name: "codex", Image: "localhost/codex@sha256:abc", Command: []string{"--run"},
+		Capabilities: []agent.Purpose{agent.Classify, agent.Remediate},
+		Credentials:  []agent.CredentialMount{{Source: "/secret/auth.json", Target: "/run/auth.json"}},
+		Environment:  map[string]string{"CODEX_MODEL": "gpt-5.6-sol", "API_KEY": "secret"},
+		Network:      "slirp4netns", CPUs: "4", Memory: "8g", PIDs: 512, Timeout: 45 * time.Minute,
+	}}}
+	values := configured.configuration()
+	if values["agent-profile-1-name"] != "codex" || values["agent-profile-1-model"] != "gpt-5.6-sol" ||
+		values["agent-profile-1-capabilities"] != "classify, remediate" || values["agent-profile-1-read-only-auth-mounts"] != 1 {
+		t.Fatalf("agent profile was not published: %v", values)
+	}
+	encoded := fmt.Sprint(values)
+	if strings.Contains(encoded, "/secret/auth.json") || strings.Contains(encoded, "API_KEY") || strings.Contains(encoded, "secret") {
+		t.Fatalf("sensitive agent profile data was published: %v", values)
 	}
 }
 
