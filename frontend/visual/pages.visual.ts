@@ -275,11 +275,12 @@ test("capture key pages for design review", async ({ page }) => {
   const downstreamLinkX = (await downstreamClassification.boundingBox())?.x ?? 0;
   expect(downstreamLinkX - repositoryLinkX).toBeLessThan(32);
   await expect(scanList.getByRole("link", { name: "Remediation" })).toBeVisible();
-  const routineScans = page.locator(".routine-scans");
-  await expect(routineScans.getByText("1 completed without findings")).toBeVisible();
-  await expect(routineScans.getByRole("link", { name: "routine" })).not.toBeVisible();
-  await routineScans.locator("summary").click();
-  await expect(routineScans.getByRole("link", { name: "routine" })).toBeVisible();
+  const repositoryScans = page.locator(".repository-scans");
+  await expect(repositoryScans.getByText("2 completed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Routine scans", { exact: true })).toHaveCount(0);
+  await expect(repositoryScans.getByRole("link", { name: "routine" })).not.toBeVisible();
+  await repositoryScans.locator("summary").click();
+  await expect(repositoryScans.getByRole("link", { name: "routine" })).toBeVisible();
   await expect(scanList).toHaveCSS("border-top-style", "none");
   await page.getByText("JSON result", { exact: true }).click();
   await expect(page.locator(".json-result")).toContainText('"branch": "main"');
@@ -308,7 +309,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "remediation" })).toBeVisible();
   await expect(page.locator(".diff-line--addition")).toBeVisible();
   await expect(page.locator(".json-result")).toBeVisible();
-  await page.getByRole("link", { name: "code" }).click();
+  await page.locator(".repository-scan-list--activity").getByRole("link", { name: "code" }).click();
   await expect(page.getByRole("link", { name: "Back to scheduled discovery" })).toBeVisible();
   await expect(page).toHaveURL(/return=remediate%3Afinding-discord%3A1$/);
   const repositoryDetail = page.locator(".workflow-detail");

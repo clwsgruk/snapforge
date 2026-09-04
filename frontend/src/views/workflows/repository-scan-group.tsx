@@ -223,7 +223,7 @@ const ScanRow = ({
 }): React.JSX.Element => {
   const outcome = executionOutcomeText(scan);
   return (
-    <li className="repository-scan-row repository-scan-row--routine">
+    <li className="repository-scan-row repository-scan-row--scan">
       <span
         aria-label={`Scan ${outcome}`}
         className={`scan-status-dot scan-status-dot--${statusState(scan.status)}`}
@@ -281,8 +281,6 @@ export const RepositoryScanGroup = ({
     return { scan, tree, summary: summaryExecution(scan, descendants) };
   });
   const followUps = scans.filter(({ tree }) => tree.length > 0);
-  const exceptionalScans = scans.filter(({ scan }) => scan.status !== "succeeded");
-  const routine = scans.filter(({ scan, tree }) => scan.status === "succeeded" && tree.length === 0);
   let scanGroupState = "active";
   if (scans.some(({ scan }) => statusState(scan.status) === "failed")) scanGroupState = "failed";
   else if (scans.every(({ scan }) => statusState(scan.status) === "complete")) scanGroupState = "complete";
@@ -305,11 +303,13 @@ export const RepositoryScanGroup = ({
       <li className={`step-list__${scanGroupState} step-list__scan-group`}>
         <span className="step-marker" aria-hidden="true" />
         <div className="repository-scan-group">
-          <strong>Repository scans</strong>
-          <small>{scanSummary(scans)}</small>
-          {exceptionalScans.length > 0 && (
-            <ul className="repository-scan-list repository-scan-list--exceptions">
-              {exceptionalScans.map(({ scan }) => (
+          <details className="repository-scans">
+            <summary>
+              <strong>Repository scans</strong>
+              <small>{scanSummary(scans)}</small>
+            </summary>
+            <ul className="repository-scan-list repository-scan-list--scans">
+              {scans.map(({ scan }) => (
                 <ScanRow
                   executionHref={executionHref}
                   expanded={expanded}
@@ -319,26 +319,7 @@ export const RepositoryScanGroup = ({
                 />
               ))}
             </ul>
-          )}
-          {routine.length > 0 && (
-            <details className="routine-scans">
-              <summary>
-                <strong>Routine scans</strong>
-                <small>{routine.length} completed without findings</small>
-              </summary>
-              <ul className="repository-scan-list repository-scan-list--routine">
-                {routine.map(({ scan }) => (
-                  <ScanRow
-                    executionHref={executionHref}
-                    expanded={expanded}
-                    key={scan.id}
-                    parentExecutionID={parentExecutionID}
-                    scan={scan}
-                  />
-                ))}
-              </ul>
-            </details>
-          )}
+          </details>
         </div>
       </li>
       {followUps.length > 0 && (

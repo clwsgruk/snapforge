@@ -19,7 +19,7 @@
   background: var(--color-background-alt);
 }
 .repository-scan-list--activity,
-.repository-scan-list--exceptions {
+.repository-scan-list--scans {
   margin-block-start: var(--dimension-150);
 }
 .repository-scan-list > li:hover {
@@ -108,20 +108,16 @@
 .downstream-execution-list .downstream-execution-list {
   margin-block-end: 0;
 }
-.routine-scans {
-  margin-block-start: var(--dimension-150);
-}
-.routine-scans > summary {
+.repository-scans > summary {
   cursor: pointer;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   list-style: none;
-  padding: var(--dimension-100) 0;
 }
-.routine-scans > summary::-webkit-details-marker {
+.repository-scans > summary::-webkit-details-marker {
   display: none;
 }
-.routine-scans > summary::after {
+.repository-scans > summary::after {
   color: var(--color-text-muted);
   content: "+";
   font-weight: var(--typography-weight-medium);
@@ -129,16 +125,16 @@
   grid-row: 1 / span 2;
   margin-inline-start: var(--dimension-100);
 }
-.routine-scans[open] > summary::after {
+.repository-scans[open] > summary::after {
   content: "−";
 }
-.routine-scans > summary small {
+.repository-scans > summary small {
   grid-column: 1;
 }
-.repository-scan-list--routine {
+.repository-scan-list--scans {
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
-.repository-scan-row--routine {
+.repository-scan-row--scan {
   padding-inline: 0;
 }
 .scan-status-dot {

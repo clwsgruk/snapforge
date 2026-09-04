@@ -43,6 +43,7 @@ test("summarizes a completed classification by its durable outcome", () => {
   const scans = screen.getByText("Repository scans", { exact: true });
   const followUp = screen.getByText("Follow-up activity", { exact: true });
   expect(scans.compareDocumentPosition(followUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText("Routine scans", { exact: true })).not.toBeInTheDocument();
   expect(screen.getByText("1 completed", { exact: true })).toBeInTheDocument();
   expect(screen.getByText("1 flow across 1 repository", { exact: true })).toBeInTheDocument();
   expect(screen.getByText(/Remediation disabled/)).toBeInTheDocument();
