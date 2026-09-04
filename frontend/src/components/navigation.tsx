@@ -15,6 +15,7 @@ const countBadge = (value: number, criticality?: "error" | "warning"): React.Rea
 const activeNavigationURL = (currentUrl: string): string => {
   if (currentUrl.startsWith("/configuration")) return "/configuration/harness";
   if (currentUrl.startsWith("/workflows")) return "/workflows";
+  if (currentUrl.startsWith("/audit-log")) return "/audit-log";
   return currentUrl;
 };
 
@@ -39,6 +40,7 @@ export const Navigation = ({
             slot: countBadge(reviewCount, "warning"),
           },
           { url: "/workflows", label: "Snapforge runs", icon: "status", slot: countBadge(failedCount, "error") },
+          { url: "/audit-log", label: "Audit log", icon: "clipboard-list" },
         ],
       },
     ],

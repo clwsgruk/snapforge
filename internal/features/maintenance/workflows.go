@@ -16,6 +16,7 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/recovery"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
@@ -199,8 +200,12 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 		return s.delegateRerun(ctx, input, classification)
 	}
 	if classification.Disposition == harness.Blocked {
+		workflowID, workflowErr := dbos.GetWorkflowID(ctx)
+		if workflowErr != nil {
+			return findingResult{}, workflowErr
+		}
 		_, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.ActionItem, error) {
-			return s.createBlockedNotification(stepContext, input, classification)
+			return s.createBlockedNotification(stepContext, workflowID, input, classification)
 		}, dbos.WithStepName("queue-blocked-notification"))
 		return findingResult{
 			FindingID: input.Finding.ID, Disposition: string(classification.Disposition),
@@ -306,7 +311,22 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 	if !s.config.WritesEnabled {
 		return recovery.RerunResult{}, errors.New("GitHub writes are disabled")
 	}
-	return dbos.RunAsStep(ctx, func(stepContext context.Context) (recovery.RerunResult, error) {
+	workflowID, err := dbos.GetWorkflowID(ctx)
+	if err != nil {
+		return recovery.RerunResult{}, err
+	}
+	if input.RerunOverride && strings.TrimSpace(input.Operator) != "" {
+		if _, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (int64, error) {
+			return s.store.AppendActionEvent(stepContext, state.ActionEvent{
+				EventKey: "requested-rerun:" + workflowID, Action: "requested-rerun", ActorType: state.ActionActorOperator,
+				ActorIdentity: input.Operator, ExecutionID: workflowID, Repository: input.Finding.Repository,
+				ExternalURL: input.Finding.SourceURL, ExternalLabel: "View GitHub workflow",
+			})
+		}, dbos.WithStepName("record-requested-rerun-event")); err != nil {
+			return recovery.RerunResult{}, err
+		}
+	}
+	result, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (recovery.RerunResult, error) {
 		if input.RunID <= 0 || input.RunAttempt <= 0 || input.HeadSHA == "" {
 			observation := map[string]any{}
 			if err := s.store.ReadDocument(stepContext, input.ObservationRef, &observation); err != nil {
@@ -338,13 +358,30 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 		return result, errors.Join(err, auditErr)
 	}, dbos.WithStepName(map[bool]string{true: "rerun-github-workflow", false: "rerun-failed-jobs"}[input.RerunOverride]),
 		dbos.WithStepMaxRetries(2), dbos.WithStepBaseInterval(15*time.Second))
+	if err != nil {
+		return recovery.RerunResult{}, err
+	}
+	if result.Requested || result.CurrentAttempt > result.TriggeringAttempt {
+		_, err = dbos.RunAsStep(ctx, func(stepContext context.Context) (int64, error) {
+			return s.store.AppendActionEvent(stepContext, state.ActionEvent{
+				EventKey: "reran-workflow:" + workflowID, Action: "reran-workflow",
+				ActorType: state.ActionActorSnapforge, ActorIdentity: "Snapforge", ExecutionID: workflowID,
+				Repository: input.Finding.Repository, ExternalURL: result.RunURL, ExternalLabel: "View GitHub workflow",
+			})
+		}, dbos.WithStepName("record-reran-workflow-event"))
+	}
+	return result, err
 }
 
 func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, error) {
 	if !s.config.WritesEnabled {
 		return false, nil
 	}
-	return dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
+	workflowID, err := dbos.GetWorkflowID(ctx)
+	if err != nil {
+		return false, err
+	}
+	written, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
 		dedupe := "github-fyi:" + input.Finding.ID
 		prior, err := s.store.HasPriorSuccess(stepContext, dedupe)
 		if err != nil || prior {
@@ -365,6 +402,17 @@ func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, er
 		})
 		return written, errors.Join(err, auditErr)
 	}, dbos.WithStepName("participation-aware-fyi"), dbos.WithStepMaxRetries(2))
+	if err != nil || !written {
+		return written, err
+	}
+	_, err = dbos.RunAsStep(ctx, func(stepContext context.Context) (int64, error) {
+		return s.store.AppendActionEvent(stepContext, state.ActionEvent{
+			EventKey: "commented:" + workflowID, Action: "commented", ActorType: state.ActionActorSnapforge,
+			ActorIdentity: "Snapforge", ExecutionID: workflowID, Repository: input.Finding.Repository,
+			ExternalURL: input.Finding.SourceURL, ExternalLabel: "View on GitHub",
+		})
+	}, dbos.WithStepName("record-commented-event"))
+	return written, err
 }
 
 func classificationRecord(input findingInput, signal triage.Signal) harness.Classification {
@@ -394,14 +442,14 @@ func (s *Service) createClassificationReview(ctx context.Context, workflowID str
 	return item, s.DeliverDecisions(ctx)
 }
 
-func (s *Service) createBlockedNotification(ctx context.Context, input findingInput, classification harness.Classification) (harness.ActionItem, error) {
+func (s *Service) createBlockedNotification(ctx context.Context, workflowID string, input findingInput, classification harness.Classification) (harness.ActionItem, error) {
 	binding, nonce, err := actionIdentity(classification)
 	if err != nil {
 		return harness.ActionItem{}, err
 	}
 	item := harness.ActionItem{
 		ID: "blocked:" + classification.ID, Kind: "blocked-failure", Repository: input.Finding.Repository,
-		FindingID: input.Finding.ID, Title: "Build blocked by unsupported Snapcraft base", Summary: classification.Summary,
+		FindingID: input.Finding.ID, ExecutionID: workflowID, Title: "Build blocked by unsupported Snapcraft base", Summary: classification.Summary,
 		State: harness.ActionPending, BindingHash: binding, Nonce: nonce, CreatedAt: time.Now().UTC(),
 	}
 	return item, s.store.CreateActionItem(ctx, item)

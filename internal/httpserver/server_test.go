@@ -45,8 +45,8 @@ func (c *fakeControl) ExecutionPage(query execution.PageQuery) (execution.Page, 
 }
 
 func (c *fakeControl) Scan(_, _ string) (string, error) { c.scans++; return "scan-1", nil }
-func (*fakeControl) Cancel(string) error                { return nil }
-func (c *fakeControl) ManualRerun(string, string) (string, error) {
+func (*fakeControl) Cancel(string, string) error        { return nil }
+func (c *fakeControl) ManualRerun(string, string, string) (string, error) {
 	c.reruns++
 	return "rerun-override-1", nil
 }
@@ -172,6 +172,38 @@ func TestUnknownAPIRouteReturnsJSONNotFrontend(t *testing.T) {
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 	if response.Code != stdhttp.StatusNotFound || !strings.HasPrefix(response.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("status=%d content-type=%q body=%s", response.Code, response.Header().Get("Content-Type"), response.Body.String())
+	}
+}
+
+func TestActionEventPageParsesFiltersAndReturnsNewStream(t *testing.T) {
+	store, err := state.New(t.TempDir())
+	if err != nil {
+		t.Fatalf("state.New() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	if _, err := store.AppendActionEvent(t.Context(), state.ActionEvent{
+		EventKey: "push:1", OccurredAt: "2026-09-04T12:00:00Z", Action: "pushed-branch",
+		ActorType: state.ActionActorSnapforge, ActorIdentity: "Snapforge", ExecutionID: "remediate:1",
+		Repository: "snapcrafters/example", Branch: "maintenance/example",
+	}); err != nil {
+		t.Fatalf("AppendActionEvent() failed: %v", err)
+	}
+	handler := newControlHandler(ControlHandlerOptions{
+		Dashboard: dashboard.New(repository{snapshot: snapshot.EmptySnapshot()}), ActionEvents: store,
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet,
+		"/api/v1/action-events?repository=snapcrafters%2Fexample&actor=Snapforge&from=2026-09-04T00%3A00%3A00Z", nil))
+	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), `"action":"pushed-branch"`) ||
+		!strings.Contains(response.Body.String(), `"repositories":["snapcrafters/example"]`) {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	invalid := httptest.NewRecorder()
+	handler.ServeHTTP(invalid, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/action-events?page=zero", nil))
+	if invalid.Code != stdhttp.StatusBadRequest {
+		t.Fatalf("invalid page status=%d body=%s", invalid.Code, invalid.Body.String())
 	}
 }
 

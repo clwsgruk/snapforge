@@ -41,6 +41,7 @@ type ExecutionDetailViewProps = {
   returnID: string | null;
   selectedID: string;
   executionHref: (id: string, expanded: boolean) => string;
+  indexLabel?: string;
   findings: Finding[];
 };
 
@@ -180,6 +181,7 @@ export const ExecutionDetailView = ({
   returnID,
   selectedID,
   executionHref,
+  indexLabel = "run history",
   findings,
 }: ExecutionDetailViewProps): React.JSX.Element => {
   const repositoryScanSteps = detail?.steps.filter((step) => step.name === "maintenance.repository-scan") ?? [];
@@ -257,7 +259,7 @@ export const ExecutionDetailView = ({
                   Collapse to fly-out
                 </AppLink>
                 <button className="detail-close detail-close--labelled" type="button" onClick={onClose}>
-                  Back to run history
+                  Back to {indexLabel}
                 </button>
               </>
             ) : (

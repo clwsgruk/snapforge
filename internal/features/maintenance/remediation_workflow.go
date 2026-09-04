@@ -18,6 +18,7 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/validation"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
@@ -143,10 +144,20 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			return remediationResult{}, err
 		}
 		stage, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.StageResult, error) {
-			return s.stager.Stage(stepContext, remediation.StageInput{
+			result, err := s.stager.Stage(stepContext, remediation.StageInput{
 				Repository: input.Finding.Repository, PatchPath: agentResult.PatchPath,
 				FindingID: input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: "maintenance: " + input.Finding.Summary, BaseSHA: base.SHA,
 			})
+			if err != nil {
+				return remediation.StageResult{}, err
+			}
+			_, err = s.store.AppendActionEvent(stepContext, state.ActionEvent{
+				EventKey: "pushed-branch:" + parentExecutionID + fmt.Sprintf(":%d", attempt), Action: "pushed-branch",
+				ActorType: state.ActionActorSnapforge, ActorIdentity: "Snapforge", ExecutionID: parentExecutionID,
+				Repository: input.Finding.Repository, Branch: result.Branch, CommitSHA: result.CommitSHA,
+				ExternalURL: "https://github.com/" + result.Repository + "/commit/" + result.CommitSHA, ExternalLabel: "View commit",
+			})
+			return result, err
 		}, dbos.WithStepName(fmt.Sprintf("stage-remediation-%d", attempt)), dbos.WithStepMaxRetries(2))
 		if err != nil {
 			return remediationResult{}, err
@@ -185,11 +196,21 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			return remediationResult{}, err
 		}
 		url, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
-			return s.stager.Submit(stepContext, remediation.SubmitInput{
+			url, err := s.stager.Submit(stepContext, remediation.SubmitInput{
 				Repository:        proposal.Repository,
 				StagingRepository: proposal.StagingRepository, Branch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA, BaseSHA: proposal.BaseSHA,
 				Title: "maintenance: " + input.Finding.Summary, Body: proposalBody(input, proposal),
 			})
+			if err != nil {
+				return "", err
+			}
+			_, err = s.store.AppendActionEvent(stepContext, state.ActionEvent{
+				EventKey: "opened-pull-request:" + proposal.ID, Action: "opened-pull-request",
+				ActorType: state.ActionActorSnapforge, ActorIdentity: "Snapforge", ExecutionID: parentExecutionID,
+				Repository: proposal.Repository, Branch: proposal.StagingBranch, CommitSHA: proposal.StagingCommitSHA,
+				ExternalURL: url, ExternalLabel: "View pull request",
+			})
+			return url, err
 		}, dbos.WithStepName("submit-approved-pull-request"), dbos.WithStepMaxRetries(2))
 		if err != nil {
 			return remediationResult{}, err

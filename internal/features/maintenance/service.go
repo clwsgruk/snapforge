@@ -232,17 +232,36 @@ func (s *Service) ExecutionPage(query execution.PageQuery) (execution.Page, erro
 	return s.engine.ListPage(query)
 }
 
-// Cancel requests cancellation of a durable workflow and its children.
-func (s *Service) Cancel(id string) error { return s.engine.Cancel(id) }
+// Cancel requests cancellation of a durable workflow and its children and records the authenticated operator.
+func (s *Service) Cancel(id, actor string) error {
+	if strings.TrimSpace(actor) == "" {
+		return errors.New("cancellation actor is required")
+	}
+	detail, err := s.engine.Detail(id)
+	if err != nil {
+		return err
+	}
+	if err := s.engine.Cancel(id); err != nil {
+		return err
+	}
+	_, err = s.store.AppendActionEvent(s.engine.Context(), state.ActionEvent{
+		EventKey: "cancelled-run:" + id, Action: "cancelled-run", ActorType: state.ActionActorOperator,
+		ActorIdentity: actor, ExecutionID: id, Repository: detail.Repository,
+	})
+	return err
+}
 
 // ManualRerun enqueues an operator-approved full GitHub workflow rerun for a
 // failed automatic-rerun execution. The original execution remains immutable.
-func (s *Service) ManualRerun(executionID, requestID string) (string, error) {
+func (s *Service) ManualRerun(executionID, requestID, actor string) (string, error) {
 	if !s.config.WritesEnabled {
 		return "", errors.New("GitHub writes are disabled")
 	}
 	if strings.TrimSpace(requestID) == "" {
 		return "", errors.New("rerun request ID is required")
+	}
+	if strings.TrimSpace(actor) == "" {
+		return "", errors.New("rerun actor is required")
 	}
 	detail, err := s.engine.Detail(executionID)
 	if err != nil {
@@ -255,7 +274,7 @@ func (s *Service) ManualRerun(executionID, requestID string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("load rerun finding: %w", err)
 	}
-	input := findingInput{Finding: finding, ObservationRef: finding.ObservationRef, RerunOverride: true}
+	input := findingInput{Finding: finding, ObservationRef: finding.ObservationRef, RerunOverride: true, Operator: actor}
 	attributes, err := execution.Attributes(finding.Repository, "automatic-rerun", finding.ID)
 	if err != nil {
 		return "", err

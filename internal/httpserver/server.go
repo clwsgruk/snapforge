@@ -14,12 +14,15 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
 	"github.com/felixge/httpsnoop"
 )
@@ -32,8 +35,8 @@ type StatusProvider interface {
 // Control exposes authenticated maintenance mutations to the HTTP adapter.
 type Control interface {
 	Scan(string, string) (string, error)
-	Cancel(string) error
-	ManualRerun(string, string) (string, error)
+	Cancel(string, string) error
+	ManualRerun(string, string, string) (string, error)
 	DeliverDecisions(context.Context) error
 }
 
@@ -50,6 +53,11 @@ type ExecutionPageReader interface {
 // DecisionStore atomically records dashboard decisions before DBOS delivery.
 type DecisionStore interface {
 	DecideActionItem(context.Context, harness.Decision) (harness.ActionItem, error)
+}
+
+// ActionEventReader returns filtered pages of completed action history.
+type ActionEventReader interface {
+	ActionEvents(context.Context, state.ActionEventQuery) (state.ActionEventPage, error)
 }
 
 // ApprovalConfig defines the trusted Tailscale identity boundary for mutations.
@@ -73,6 +81,7 @@ type Handler struct {
 	executionPages ExecutionPageReader
 	artifacts      *artifact.Store
 	decisions      DecisionStore
+	actionEvents   ActionEventReader
 	approval       ApprovalConfig
 }
 
@@ -88,13 +97,14 @@ func MustNewHandler(service *dashboard.Service, monitor StatusProvider, logger *
 
 // ControlHandlerOptions configures the dashboard and authenticated maintenance endpoints.
 type ControlHandlerOptions struct {
-	Dashboard *dashboard.Service
-	Monitor   StatusProvider
-	Control   Control
-	Decisions DecisionStore
-	Artifacts *artifact.Store
-	Approval  ApprovalConfig
-	Logger    *slog.Logger
+	Dashboard    *dashboard.Service
+	Monitor      StatusProvider
+	Control      Control
+	Decisions    DecisionStore
+	ActionEvents ActionEventReader
+	Artifacts    *artifact.Store
+	Approval     ApprovalConfig
+	Logger       *slog.Logger
 }
 
 // MustNewControlHandler returns the dashboard with authenticated maintenance endpoints.
@@ -124,11 +134,12 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 		assetFS:   assets,
 		assets:    http.FileServer(http.FS(assets)),
 		control:   options.Control, executions: executions, executionPages: executionPages, artifacts: options.Artifacts,
-		decisions: options.Decisions, approval: options.Approval,
+		decisions: options.Decisions, actionEvents: options.ActionEvents, approval: options.Approval,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
+	mux.HandleFunc("GET /api/v1/action-events", h.actionEventPage)
 	mux.HandleFunc("GET /api/v1/executions", h.executionPage)
 	mux.HandleFunc("GET /api/v1/executions/{id}", h.executionDetail)
 	mux.HandleFunc("GET /api/v1/executions/{id}/artifacts/{digest}", h.executionArtifact)
@@ -145,6 +156,58 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 	}
 	mux.HandleFunc("GET /", h.frontend)
 	return requestLog(options.Logger, metrics, mux, securityHeaders(mux))
+}
+
+func (h *Handler) actionEventPage(writer http.ResponseWriter, request *http.Request) {
+	if h.actionEvents == nil {
+		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Action history is not configured."})
+		return
+	}
+	query, err := parseActionEventQuery(request)
+	if err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	page, err := h.actionEvents.ActionEvents(request.Context(), query)
+	if err != nil {
+		h.logger.Error("load action history failed", "error", err)
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Action history could not be loaded."})
+		return
+	}
+	writer.Header().Set("Cache-Control", "no-store")
+	writeJSON(writer, http.StatusOK, page)
+}
+
+func parseActionEventQuery(request *http.Request) (state.ActionEventQuery, error) {
+	values := request.URL.Query()
+	query := state.ActionEventQuery{
+		Repository: values.Get("repository"), Action: values.Get("action"), Actor: values.Get("actor"),
+	}
+	var err error
+	if value := values.Get("page"); value != "" {
+		query.Page, err = strconv.Atoi(value)
+		if err != nil || query.Page <= 0 {
+			return state.ActionEventQuery{}, errors.New("page must be a positive integer")
+		}
+	}
+	if value := values.Get("page_size"); value != "" {
+		query.PageSize, err = strconv.Atoi(value)
+		if err != nil || query.PageSize <= 0 || query.PageSize > 100 {
+			return state.ActionEventQuery{}, errors.New("page_size must be between 1 and 100")
+		}
+	}
+	for value, target := range map[string]*time.Time{"from": &query.From, "to": &query.To} {
+		if raw := values.Get(value); raw != "" {
+			*target, err = time.Parse(time.RFC3339, raw)
+			if err != nil {
+				return state.ActionEventQuery{}, fmt.Errorf("%s must be an RFC3339 timestamp", value)
+			}
+		}
+	}
+	if !query.From.IsZero() && !query.To.IsZero() && query.From.After(query.To) {
+		return state.ActionEventQuery{}, errors.New("from must not be after to")
+	}
+	return query, nil
 }
 
 func (h *Handler) health(writer http.ResponseWriter, request *http.Request) {
@@ -259,7 +322,8 @@ func (h *Handler) scanRepository(writer http.ResponseWriter, request *http.Reque
 }
 
 func (h *Handler) cancelExecution(writer http.ResponseWriter, request *http.Request) {
-	if err := h.control.Cancel(request.PathValue("id")); err != nil {
+	actor, _ := request.Context().Value(actorContextKey{}).(string)
+	if err := h.control.Cancel(request.PathValue("id"), actor); err != nil {
 		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
@@ -272,7 +336,8 @@ func (h *Handler) rerunExecution(writer http.ResponseWriter, request *http.Reque
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Rerun request could not be created."})
 		return
 	}
-	executionID, err := h.control.ManualRerun(request.PathValue("id"), requestID)
+	actor, _ := request.Context().Value(actorContextKey{}).(string)
+	executionID, err := h.control.ManualRerun(request.PathValue("id"), requestID, actor)
 	if err != nil {
 		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return

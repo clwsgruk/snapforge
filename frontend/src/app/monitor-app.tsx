@@ -4,11 +4,18 @@ import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader } from "@monitor/components/page-header";
+import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 import ConfigurationPage from "@monitor/views/configuration/configuration-page";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const pageTitle = (pathname: string): { title: string; summary: string } => {
+  if (pathname.startsWith("/audit-log/runs/")) {
+    return { title: "Snapforge run", summary: "Inspect the run associated with a completed action" };
+  }
+  if (pathname.startsWith("/audit-log")) {
+    return { title: "Audit log", summary: "Review completed external actions and operator decisions" };
+  }
   if (pathname.startsWith("/workflows/runs/")) {
     return { title: "Snapforge run", summary: "Inspect execution output, durable steps and related runs" };
   }
@@ -28,7 +35,9 @@ const MonitorApp = (): React.JSX.Element => {
   const title = pageTitle(location.pathname);
 
   let page: React.JSX.Element;
-  if (location.pathname.startsWith("/workflows")) {
+  if (location.pathname.startsWith("/audit-log")) {
+    page = <AuditLogPage dashboard={dashboard} onChanged={state.refresh} />;
+  } else if (location.pathname.startsWith("/workflows")) {
     page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
   } else if (location.pathname.startsWith("/configuration")) {
     page = <ConfigurationPage dashboard={dashboard} pathname={location.pathname} />;

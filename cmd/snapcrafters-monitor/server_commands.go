@@ -115,7 +115,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 				Addr: listenAddress,
 				Handler: web.MustNewControlHandler(web.ControlHandlerOptions{
 					Dashboard: dashboard.New(store, maintenanceService), Monitor: maintenanceService,
-					Control: maintenanceService, Decisions: store, Artifacts: artifactStore, Approval: approval, Logger: slog.Default(),
+					Control: maintenanceService, Decisions: store, ActionEvents: store, Artifacts: artifactStore, Approval: approval, Logger: slog.Default(),
 				}, metrics),
 				ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 				WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,

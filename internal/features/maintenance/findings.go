@@ -21,6 +21,7 @@ type findingInput struct {
 	Number           int             `json:"number,omitempty"`
 	NotificationKind string          `json:"notification_kind,omitempty"`
 	RerunOverride    bool            `json:"rerun_override,omitempty"`
+	Operator         string          `json:"operator,omitempty"`
 }
 
 func extractFindings(repository, reference string, observation map[string]any) []findingInput {

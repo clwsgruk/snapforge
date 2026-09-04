@@ -209,6 +209,33 @@ export type ExecutionPage = {
   has_next: boolean;
 };
 
+export type ActionEvent = {
+  id: number;
+  occurred_at: string;
+  action: string;
+  actor_type: "snapforge" | "operator";
+  actor_identity: string;
+  execution_id: string;
+  repository?: string;
+  branch?: string;
+  commit_sha?: string;
+  external_url?: string;
+  external_label?: string;
+};
+
+export type ActionEventPage = {
+  events: ActionEvent[];
+  page: number;
+  page_size: number;
+  has_previous: boolean;
+  has_next: boolean;
+  facets: {
+    repositories: string[];
+    actions: string[];
+    actors: string[];
+  };
+};
+
 export type Dashboard = {
   schema_version: number;
   collected_at: string;

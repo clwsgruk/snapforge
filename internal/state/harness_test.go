@@ -32,6 +32,10 @@ func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {
 	if err != nil || decided.State != harness.ActionApproved || decided.DecidedBy != decision.Actor {
 		t.Fatalf("DecideActionItem() = %#v, %v", decided, err)
 	}
+	events, err := store.ActionEvents(t.Context(), ActionEventQuery{})
+	if err != nil || len(events.Events) != 1 || events.Events[0].Action != "approved-remediation" || events.Events[0].ActorIdentity != decision.Actor {
+		t.Fatalf("ActionEvents() = %#v, %v", events.Events, err)
+	}
 	if _, err := store.DecideActionItem(t.Context(), decision); err == nil {
 		t.Fatal("DecideActionItem() replay error = nil")
 	}

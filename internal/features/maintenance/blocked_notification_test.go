@@ -28,12 +28,12 @@ func TestCreateBlockedNotificationRequiresAcknowledgementOnly(t *testing.T) {
 		Repository: input.Finding.Repository, ClassifierID: "unsupported-snapcraft-base", Disposition: harness.Blocked,
 		Confidence: 1, Summary: "The build service needs a newer Snapcraft.", Authoritative: true,
 	}
-	item, err := service.createBlockedNotification(t.Context(), input, classification)
+	item, err := service.createBlockedNotification(t.Context(), "finding:finding-1", input, classification)
 	if err != nil {
 		t.Fatalf("createBlockedNotification() failed: %v", err)
 	}
-	if item.Kind != "blocked-failure" || item.ExecutionID != "" || item.State != harness.ActionPending {
-		t.Fatalf("createBlockedNotification() = %#v, want pending acknowledgement without workflow binding", item)
+	if item.Kind != "blocked-failure" || item.ExecutionID != "finding:finding-1" || item.State != harness.ActionPending {
+		t.Fatalf("createBlockedNotification() = %#v, want pending acknowledgement bound to workflow", item)
 	}
 	actions, err := store.ActionItems(t.Context(), "", 10)
 	if err != nil || len(actions) != 2 {

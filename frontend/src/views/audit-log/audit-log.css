@@ -1,0 +1,95 @@
+.audit-log-page {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+.audit-log-intro h2 {
+  font-size: var(--dimension-size-fontSize-500);
+  line-height: var(--dimension-500);
+  margin: var(--dimension-025) 0 0;
+}
+.audit-log-intro p {
+  color: var(--color-text-muted);
+  margin: var(--dimension-050) 0 0;
+}
+.audit-filters {
+  align-items: end;
+  display: grid;
+  gap: var(--dimension-150);
+  grid-template-columns: repeat(3, minmax(10rem, 1fr)) repeat(2, minmax(9rem, 0.75fr));
+  margin-block: var(--dimension-300);
+}
+.audit-filters label {
+  display: grid;
+  gap: var(--dimension-050);
+  min-inline-size: 0;
+}
+.audit-filters label > span {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  font-weight: var(--typography-weight-medium);
+}
+.audit-filters select,
+.audit-filters input {
+  background: var(--color-background-input);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-high-contrast);
+  border-radius: var(--dimension-radius-small);
+  box-sizing: border-box;
+  color: var(--color-text);
+  font: inherit;
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding-inline: var(--dimension-100);
+}
+.audit-table-shell {
+  background: var(--color-background-container);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  overflow-x: auto;
+}
+.audit-table {
+  min-inline-size: 48rem;
+}
+.audit-table tbody tr {
+  cursor: pointer;
+}
+.audit-table tbody tr:hover,
+.audit-table tbody tr.is-selected {
+  background: var(--color-background-hover);
+}
+.audit-table tbody tr:focus-visible {
+  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
+  outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
+}
+.audit-table td:first-child,
+.audit-table td:nth-child(2),
+.audit-table td:nth-child(3) {
+  min-inline-size: 10rem;
+}
+.audit-table td > strong,
+.audit-table td > small,
+.audit-table td > span {
+  display: block;
+}
+.audit-table td > small {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  margin-block-start: var(--dimension-025);
+  overflow-wrap: anywhere;
+}
+.audit-external-link {
+  display: inline-block;
+  font-size: var(--dimension-size-fontSize-250);
+  margin-block-start: var(--dimension-050);
+}
+.audit-log-page--expanded .audit-log-index {
+  display: none;
+}
+@media (max-width: 64rem) {
+  .audit-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 36rem) {
+  .audit-filters {
+    grid-template-columns: 1fr;
+  }
+}

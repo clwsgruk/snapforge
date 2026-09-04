@@ -10,6 +10,8 @@ root [README](../README.md) remains the product and development entry point;
   dependency direction, naming, and test placement.
 - [Safety model](safety-model.md) documents the implemented write boundaries,
   live revalidation, approvals, and audit evidence.
+- [Action history](action-history.md) defines which completed service and
+  operator actions appear in the Audit Log.
 
 ## Operations
 

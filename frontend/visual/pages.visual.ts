@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { dashboard } from "./dashboard-fixture";
 
@@ -57,8 +57,89 @@ const repositorySteps = [
   },
 ];
 
+const actionEventPage = {
+  events: [
+    {
+      id: 4,
+      occurred_at: "2026-09-03T14:30:00Z",
+      action: "opened-pull-request",
+      actor_type: "snapforge",
+      actor_identity: "Snapforge",
+      execution_id: "remediate:finding-discord:1",
+      repository: "snapcrafters/discord",
+      branch: "maintenance/finding-discord-1",
+      commit_sha: "31e783beb15177f0",
+      external_url: "https://github.com/snapcrafters/discord/pull/101",
+      external_label: "View pull request",
+    },
+    {
+      id: 3,
+      occurred_at: "2026-09-03T14:28:00Z",
+      action: "approved-remediation",
+      actor_type: "operator",
+      actor_identity: "jon@example.com",
+      execution_id: "remediate:finding-discord:1",
+      repository: "snapcrafters/discord",
+    },
+    {
+      id: 2,
+      occurred_at: "2026-09-03T14:24:00Z",
+      action: "pushed-branch",
+      actor_type: "snapforge",
+      actor_identity: "Snapforge",
+      execution_id: "remediate:finding-discord:1",
+      repository: "snapcrafters/discord",
+      branch: "maintenance/finding-discord-1",
+      commit_sha: "31e783beb15177f0",
+      external_url: "https://github.com/clwsgruk/discord/commit/31e783beb15177f0",
+      external_label: "View commit",
+    },
+    {
+      id: 1,
+      occurred_at: "2026-09-03T13:12:00Z",
+      action: "commented",
+      actor_type: "snapforge",
+      actor_identity: "Snapforge",
+      execution_id: "finding:finding-code:1",
+      repository: "snapcrafters/code",
+      external_url: "https://github.com/snapcrafters/code/issues/42",
+      external_label: "View on GitHub",
+    },
+  ],
+  page: 1,
+  page_size: 25,
+  has_previous: false,
+  has_next: false,
+  facets: {
+    repositories: ["snapcrafters/code", "snapcrafters/discord"],
+    actions: ["approved-remediation", "commented", "opened-pull-request", "pushed-branch"],
+    actors: ["Snapforge", "jon@example.com"],
+  },
+};
+
+const captureAuditDesktop = async (page: Page): Promise<void> => {
+  await page.goto("/audit-log");
+  await expect(page.getByRole("heading", { name: "Action history" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /View pull request/ })).toHaveAttribute("target", "_blank");
+  await page.getByRole("row", { name: "Open run for Pushed branch" }).click();
+  await expect(page.getByRole("dialog", { name: "remediation" })).toBeVisible();
+  await page.getByRole("button", { name: "Close execution details" }).click();
+  await page.screenshot({ path: "test-results/audit-log-desktop.png", fullPage: true });
+};
+
+const captureAuditMobile = async (page: Page): Promise<void> => {
+  await page.goto("/audit-log");
+  const columns = await page
+    .locator(".audit-filters")
+    .evaluate((element) => getComputedStyle(element).gridTemplateColumns);
+  expect(columns.split(" ")).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: "test-results/audit-log-mobile.png", fullPage: true });
+};
+
 test("capture key pages for design review", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
+  await page.route("**/api/v1/action-events?**", (route) => route.fulfill({ json: actionEventPage }));
   await page.route("**/api/v1/executions?**", (route) => {
     const view = new URL(route.request().url()).searchParams.get("view") ?? "in-flight";
     const byID = new Map(dashboard.executions.map((execution) => [execution.id, execution]));
@@ -397,6 +478,7 @@ test("capture key pages for design review", async ({ page }) => {
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
   await page.screenshot({ path: "test-results/configuration-desktop.png", fullPage: true });
+  await captureAuditDesktop(page);
   await page.setViewportSize({ width: 864, height: 900 });
   await page.goto("/");
   await page.getByRole("button", { name: "Collapse navigation" }).click();
@@ -443,6 +525,7 @@ test("capture key pages for design review", async ({ page }) => {
   await page.locator(".parent-run-table tbody").nth(1).locator(".parent-run-row").click();
   await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toHaveCSS("width", "390px");
   await page.screenshot({ path: "test-results/workflows-history-mobile.png", fullPage: true });
+  await captureAuditMobile(page);
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("width", "390px");
   await page.screenshot({ path: "test-results/workflows-mobile.png", fullPage: true });

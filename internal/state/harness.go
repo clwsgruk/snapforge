@@ -352,10 +352,19 @@ func (s *Store) DecideActionItem(ctx context.Context, decision harness.Decision)
 	if err != nil {
 		return harness.ActionItem{}, err
 	}
-	if item.ExecutionID != "" {
+	if item.ExecutionID != "" && item.Kind != "blocked-failure" {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO decision_outbox(action_id, execution_id, payload, created_at)
 			VALUES(?, ?, ?, ?)`, item.ID, item.ExecutionID, string(payload), formatTimestamp(timestamp)); err != nil {
 			return harness.ActionItem{}, fmt.Errorf("queue action decision delivery: %w", err)
+		}
+	}
+	action := actionForDecision(item, decision)
+	if action != "" && item.ExecutionID != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO action_events(
+			event_key, occurred_at, action, actor_type, actor_identity, execution_id, repository
+		) VALUES(?, ?, ?, ?, ?, ?, ?)`, "decision:"+item.ID, formatTimestamp(timestamp), action,
+			ActionActorOperator, decision.Actor, item.ExecutionID, item.Repository); err != nil {
+			return harness.ActionItem{}, fmt.Errorf("record action decision event: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
