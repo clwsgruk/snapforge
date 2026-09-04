@@ -15,15 +15,19 @@ func TestCreateBlockedNotificationRequiresAcknowledgementOnly(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	service := &Service{store: store}
 	input := findingInput{Finding: harness.Finding{ID: "finding-1", Repository: "snapcrafters/sublime-text"}}
-	old := harness.ActionItem{ID: "review:old", Kind: "classification-review", Repository: input.Finding.Repository,
+	old := harness.ActionItem{
+		ID: "review:old", Kind: "classification-review", Repository: input.Finding.Repository,
 		FindingID: input.Finding.ID, ExecutionID: "finding:old", Title: "Classify failure", Summary: "Unknown",
-		State: harness.ActionPending, BindingHash: "old-binding", Nonce: "old-nonce"}
+		State: harness.ActionPending, BindingHash: "old-binding", Nonce: "old-nonce",
+	}
 	if err := store.CreateActionItem(t.Context(), old); err != nil {
 		t.Fatalf("CreateActionItem(old) failed: %v", err)
 	}
-	classification := harness.Classification{ID: "classification-1", FindingID: input.Finding.ID,
+	classification := harness.Classification{
+		ID: "classification-1", FindingID: input.Finding.ID,
 		Repository: input.Finding.Repository, ClassifierID: "unsupported-snapcraft-base", Disposition: harness.Blocked,
-		Confidence: 1, Summary: "The build service needs a newer Snapcraft.", Authoritative: true}
+		Confidence: 1, Summary: "The build service needs a newer Snapcraft.", Authoritative: true,
+	}
 	item, err := service.createBlockedNotification(t.Context(), input, classification)
 	if err != nil {
 		t.Fatalf("createBlockedNotification() failed: %v", err)
@@ -40,8 +44,10 @@ func TestCreateBlockedNotificationRequiresAcknowledgementOnly(t *testing.T) {
 			t.Fatalf("superseded action state = %q, want invalidated", action.State)
 		}
 	}
-	decision := harness.Decision{ActionID: item.ID, Nonce: item.Nonce, BindingHash: item.BindingHash,
-		State: harness.ActionAcknowledged, Actor: "jon@example.com"}
+	decision := harness.Decision{
+		ActionID: item.ID, Nonce: item.Nonce, BindingHash: item.BindingHash,
+		State: harness.ActionAcknowledged, Actor: "jon@example.com",
+	}
 	decided, err := store.DecideActionItem(t.Context(), decision)
 	if err != nil || decided.State != harness.ActionAcknowledged {
 		t.Fatalf("DecideActionItem() = %#v, %v, want acknowledged", decided, err)

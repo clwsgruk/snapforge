@@ -13,8 +13,10 @@ func TestClassificationDispositionMigrationPreservesRowsAndAcceptsBlocked(t *tes
 		t.Fatalf("New() failed: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	finding := harness.Finding{ID: "finding-1", Repository: "snapcrafters/example", Kind: "failed-run",
-		Fingerprint: "failed-run:test:abc", ObservationRef: "db://documents/1"}
+	finding := harness.Finding{
+		ID: "finding-1", Repository: "snapcrafters/example", Kind: "failed-run",
+		Fingerprint: "failed-run:test:abc", ObservationRef: "db://documents/1",
+	}
 	if err := store.UpsertFinding(t.Context(), finding); err != nil {
 		t.Fatalf("UpsertFinding() failed: %v", err)
 	}
@@ -49,10 +51,12 @@ func TestClassificationDispositionMigrationPreservesRowsAndAcceptsBlocked(t *tes
 	if err != nil || len(items) != 1 || items[0].Summary != "preserve me" {
 		t.Fatalf("Classifications() = %#v, %v, want preserved row", items, err)
 	}
-	blocked := harness.Classification{ID: "classification-blocked", FindingID: finding.ID, Repository: finding.Repository,
+	blocked := harness.Classification{
+		ID: "classification-blocked", FindingID: finding.ID, Repository: finding.Repository,
 		ClassifierID: "unsupported-snapcraft-base", Disposition: harness.Blocked, Confidence: 1, Summary: "blocked",
 		Evidence: []string{"Base 'core20' is not supported by this version of Snapcraft."}, Authoritative: true,
-		CreatedAt: time.Now().UTC()}
+		CreatedAt: time.Now().UTC(),
+	}
 	if err := store.AddClassification(t.Context(), blocked); err != nil {
 		t.Fatalf("AddClassification(blocked) failed after migration: %v", err)
 	}

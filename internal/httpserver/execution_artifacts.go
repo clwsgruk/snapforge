@@ -49,7 +49,8 @@ type executionDetailResponse struct {
 }
 
 func (h *Handler) relatedExecutionArtifacts(ctx context.Context, root execution.Detail,
-	direct []executionArtifact) []executionArtifact {
+	direct []executionArtifact,
+) []executionArtifact {
 	if h.executions == nil || h.artifacts == nil {
 		return []executionArtifact{}
 	}
@@ -166,9 +167,11 @@ func (h *Handler) executionArtifacts(ctx context.Context, detail execution.Detai
 		if !browserArtifactKind(record.Kind) {
 			continue
 		}
-		result = append(result, executionArtifact{Reference: record.Reference, Digest: record.SHA256, Kind: record.Kind,
+		result = append(result, executionArtifact{
+			Reference: record.Reference, Digest: record.SHA256, Kind: record.Kind,
 			Label: artifactLabel(record.Kind), Size: record.Size, CreatedAt: record.CreatedAt,
-			Summary: agentResult.Summary, Disposition: agentResult.Disposition})
+			Summary: agentResult.Summary, Disposition: agentResult.Disposition,
+		})
 	}
 
 	sort.SliceStable(result, func(i, j int) bool {

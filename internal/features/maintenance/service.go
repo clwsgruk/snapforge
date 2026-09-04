@@ -72,7 +72,8 @@ func New(config Config, engine *execution.Engine, store *state.Store, gateway in
 	collection.Gateway
 	recovery.GitHub
 	notification.GitHub
-}, logger *slog.Logger) (*Service, error) {
+}, logger *slog.Logger,
+) (*Service, error) {
 	if engine == nil || store == nil || gateway == nil {
 		return nil, errors.New("maintenance engine, store, and GitHub gateway are required")
 	}

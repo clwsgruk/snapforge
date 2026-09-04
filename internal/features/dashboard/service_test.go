@@ -50,6 +50,7 @@ func TestCurrentIncludesDurableAuditAndConfiguration(t *testing.T) {
 func (r repository) LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error) {
 	return r.snapshot, r.err
 }
+
 func TestSummaryHealth(t *testing.T) {
 	cases := []struct {
 		name, want string
@@ -79,6 +80,7 @@ func TestSummaryHealth(t *testing.T) {
 		})
 	}
 }
+
 func TestNoSnapshotErrorPropagates(t *testing.T) {
 	_, err := NewService(repository{err: ErrNoSnapshot}).Current(t.Context())
 	if !errors.Is(err, ErrNoSnapshot) {

@@ -199,8 +199,10 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 		_, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.ActionItem, error) {
 			return s.createBlockedNotification(stepContext, input, classification)
 		}, dbos.WithStepName("queue-blocked-notification"))
-		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition),
-			Outcome: "blocked-notification-queued"}, err
+		return findingResult{
+			FindingID: input.Finding.ID, Disposition: string(classification.Disposition),
+			Outcome: "blocked-notification-queued",
+		}, err
 	}
 	return s.delegateRemediation(ctx, input, classification, guidance)
 }
@@ -311,10 +313,12 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 		if err != nil {
 			status = "failed"
 		}
-		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{"repo": input.Finding.Repository, "action": "automatic-rerun",
+		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{
+			"repo": input.Finding.Repository, "action": "automatic-rerun",
 			"mode": "write-actions", "status": status, "dedupe_key": "automatic-rerun:" + input.Finding.ID,
 			"operator_override": input.RerunOverride,
-			"run_url":           input.Finding.SourceURL, "reason": errorText(err)})
+			"run_url":           input.Finding.SourceURL, "reason": errorText(err),
+		})
 		return result, errors.Join(err, auditErr)
 	}, dbos.WithStepName(map[bool]string{true: "rerun-github-workflow", false: "rerun-failed-jobs"}[input.RerunOverride]),
 		dbos.WithStepMaxRetries(2), dbos.WithStepBaseInterval(15*time.Second))
@@ -339,18 +343,22 @@ func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, er
 		} else if err != nil {
 			status = "failed"
 		}
-		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{"repo": input.Finding.Repository, "action": "github-fyi",
-			"mode": "write-actions", "status": status, "dedupe_key": dedupe, "url": input.Finding.SourceURL, "reason": errorText(err)})
+		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{
+			"repo": input.Finding.Repository, "action": "github-fyi",
+			"mode": "write-actions", "status": status, "dedupe_key": dedupe, "url": input.Finding.SourceURL, "reason": errorText(err),
+		})
 		return written, errors.Join(err, auditErr)
 	}, dbos.WithStepName("participation-aware-fyi"), dbos.WithStepMaxRetries(2))
 }
 
 func classificationRecord(input findingInput, signal triage.Signal) harness.Classification {
 	hash := sha256.Sum256([]byte(input.Finding.ID + "\x00" + input.ObservationRef + "\x00" + signal.ClassifierID))
-	return harness.Classification{ID: "classification-" + hex.EncodeToString(hash[:16]), FindingID: input.Finding.ID,
+	return harness.Classification{
+		ID: "classification-" + hex.EncodeToString(hash[:16]), FindingID: input.Finding.ID,
 		Repository: input.Finding.Repository, ClassifierID: signal.ClassifierID, Disposition: signal.Disposition,
 		Confidence: signal.Confidence, Summary: signal.Summary, Evidence: signal.Evidence, Authoritative: signal.Authoritative,
-		CreatedAt: time.Now().UTC()}
+		CreatedAt: time.Now().UTC(),
+	}
 }
 
 func (s *Service) createClassificationReview(ctx context.Context, workflowID string, input findingInput, classification harness.Classification) (harness.ActionItem, error) {
@@ -358,10 +366,12 @@ func (s *Service) createClassificationReview(ctx context.Context, workflowID str
 	if err != nil {
 		return harness.ActionItem{}, err
 	}
-	item := harness.ActionItem{ID: "review:" + classification.ID, Kind: "classification-review", Repository: input.Finding.Repository,
+	item := harness.ActionItem{
+		ID: "review:" + classification.ID, Kind: "classification-review", Repository: input.Finding.Repository,
 		FindingID: input.Finding.ID, ExecutionID: workflowID, Title: "Classify " + input.Finding.Summary,
 		Summary: classification.Summary, State: harness.ActionPending, BindingHash: binding,
-		Nonce: nonce, CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour)}
+		Nonce: nonce, CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour),
+	}
 	if err := s.store.CreateActionItem(ctx, item); err != nil {
 		return harness.ActionItem{}, err
 	}
@@ -373,9 +383,11 @@ func (s *Service) createBlockedNotification(ctx context.Context, input findingIn
 	if err != nil {
 		return harness.ActionItem{}, err
 	}
-	item := harness.ActionItem{ID: "blocked:" + classification.ID, Kind: "blocked-failure", Repository: input.Finding.Repository,
+	item := harness.ActionItem{
+		ID: "blocked:" + classification.ID, Kind: "blocked-failure", Repository: input.Finding.Repository,
 		FindingID: input.Finding.ID, Title: "Build blocked by unsupported Snapcraft base", Summary: classification.Summary,
-		State: harness.ActionPending, BindingHash: binding, Nonce: nonce, CreatedAt: time.Now().UTC()}
+		State: harness.ActionPending, BindingHash: binding, Nonce: nonce, CreatedAt: time.Now().UTC(),
+	}
 	return item, s.store.CreateActionItem(ctx, item)
 }
 

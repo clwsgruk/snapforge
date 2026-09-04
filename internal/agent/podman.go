@@ -66,10 +66,12 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 	if task.Purpose == Classify {
 		workspaceMode = "ro"
 	}
-	arguments := []string{"run", "--rm", "--name", name, "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
+	arguments := []string{
+		"run", "--rm", "--name", name, "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
 		"--network", profile.Network, "--pids-limit", fmt.Sprint(profile.PIDs), "--cpus", profile.CPUs, "--memory", profile.Memory,
 		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g", "--volume", workspace + ":/workspace:" + workspaceMode + ",Z",
-		"--volume", outputDirectory + ":/output:rw,Z", "--workdir", "/workspace"}
+		"--volume", outputDirectory + ":/output:rw,Z", "--workdir", "/workspace",
+	}
 	for _, credential := range profile.Credentials {
 		source, err := filepath.Abs(credential.Source)
 		if err != nil || credential.Target == "" || !filepath.IsAbs(credential.Target) {

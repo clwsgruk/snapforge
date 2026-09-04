@@ -17,6 +17,7 @@ func collectorError(now, scope, message, stderr string) map[string]any {
 	}
 	return item
 }
+
 func trimLines(value string, limit int) []string {
 	lines := []string{}
 	for _, line := range strings.Split(value, "\n") {
@@ -54,6 +55,7 @@ func trimLines(value string, limit int) []string {
 	}
 	return unique
 }
+
 func trueKeys(values map[string]bool) []string {
 	result := []string{}
 	for key, value := range values {
@@ -64,6 +66,7 @@ func trueKeys(values map[string]bool) []string {
 	sort.Strings(result)
 	return result
 }
+
 func clone(value map[string]any) map[string]any {
 	result := map[string]any{}
 	for key, item := range value {
@@ -71,6 +74,7 @@ func clone(value map[string]any) map[string]any {
 	}
 	return result
 }
+
 func text(value any) string {
 	if value == nil {
 		return ""

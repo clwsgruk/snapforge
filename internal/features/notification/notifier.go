@@ -101,9 +101,11 @@ func (i participationItem) includes(login string) bool {
 	}
 	return false
 }
+
 func (c participationComment) includes(login string) bool {
 	return strings.EqualFold(c.User.Login, login) || mentions(c.Body, login)
 }
+
 func mentions(body, login string) bool {
 	return strings.Contains(strings.ToLower(body), "@"+strings.ToLower(login))
 }

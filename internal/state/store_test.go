@@ -218,6 +218,7 @@ func TestCyclesWithSameCollectedAtDoNotOverwrite(t *testing.T) {
 		t.Fatalf("successful cycle count=%d err=%v", count, err)
 	}
 }
+
 func TestEmptyStore(t *testing.T) {
 	store, err := New(t.TempDir())
 	if err != nil {

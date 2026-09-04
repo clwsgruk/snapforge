@@ -31,8 +31,10 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		fingerprint := "failed-run:" + kind + ":" + headSHA
 		finding := newFinding(repository, "failed-run", fingerprint, reference,
 			"Workflow "+firstText(run, "name", "workflow_kind")+" failed", firstText(run, "html_url", "run_url"))
-		result = append(result, findingInput{Finding: finding, ObservationRef: reference,
-			RunID: integer64(run["id"]), RunAttempt: integer(run["run_attempt"]), HeadSHA: headSHA})
+		result = append(result, findingInput{
+			Finding: finding, ObservationRef: reference,
+			RunID: integer64(run["id"]), RunAttempt: integer(run["run_attempt"]), HeadSHA: headSHA,
+		})
 	}
 	for _, issue := range objectList(observation["testing_issues"]) {
 		number := integer(issue["number"])
@@ -75,8 +77,10 @@ func hydrateRunCoordinates(input findingInput, observation map[string]any) (find
 
 func newFinding(repository, kind, fingerprint, reference, summary, sourceURL string) harness.Finding {
 	hash := sha256.Sum256([]byte(repository + "\x00" + fingerprint))
-	return harness.Finding{ID: "finding-" + hex.EncodeToString(hash[:16]), Repository: repository, Kind: kind,
-		Fingerprint: fingerprint, Status: harness.FindingOpen, Summary: summary, SourceURL: sourceURL, ObservationRef: reference}
+	return harness.Finding{
+		ID: "finding-" + hex.EncodeToString(hash[:16]), Repository: repository, Kind: kind,
+		Fingerprint: fingerprint, Status: harness.FindingOpen, Summary: summary, SourceURL: sourceURL, ObservationRef: reference,
+	}
 }
 
 func evidenceLines(details map[string]any) []string {
@@ -110,6 +114,7 @@ func text(value any) string {
 	}
 	return fmt.Sprint(value)
 }
+
 func firstText(value map[string]any, keys ...string) string {
 	for _, key := range keys {
 		if current := strings.TrimSpace(text(value[key])); current != "" {
@@ -118,6 +123,7 @@ func firstText(value map[string]any, keys ...string) string {
 	}
 	return ""
 }
+
 func integer(value any) int {
 	result := integer64(value)
 	if strconv.IntSize == 32 && (result < math.MinInt32 || result > math.MaxInt32) {

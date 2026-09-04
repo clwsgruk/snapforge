@@ -79,6 +79,7 @@ commit generated `dist` assets; the Docker build regenerates them.
 
 ## Go style
 
+- Format Go source with `mise run format:go`; `mise run check` enforces gofumpt.
 - Follow the [Google Go style guide](https://google.github.io/styleguide/go/),
   including its normative style decisions, unless repository-specific guidance
   is more restrictive.

@@ -113,8 +113,10 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 	for attempt := input.Attempt; attempt <= 3; attempt++ {
 		current := input
 		current.Attempt = attempt
-		agentResult, err := s.runAgentChild(ctx, agentAttemptInput{remediationInput: current,
-			ParentExecutionID: parentExecutionID, BaseSHA: base.SHA})
+		agentResult, err := s.runAgentChild(ctx, agentAttemptInput{
+			remediationInput:  current,
+			ParentExecutionID: parentExecutionID, BaseSHA: base.SHA,
+		})
 		if err != nil {
 			return remediationResult{}, err
 		}
@@ -128,9 +130,11 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 		if err != nil {
 			return remediationResult{}, err
 		}
-		validationResults, err := s.runValidationChild(ctx, validationInput{Repository: input.Finding.Repository, FindingID: input.Finding.ID,
+		validationResults, err := s.runValidationChild(ctx, validationInput{
+			Repository: input.Finding.Repository, FindingID: input.Finding.ID,
 			ParentExecutionID: parentExecutionID, Attempt: attempt, Workspace: agentResult.Workspace,
-			OutputDirectory: agentResult.OutputDirectory, BaseSHA: base.SHA})
+			OutputDirectory: agentResult.OutputDirectory, BaseSHA: base.SHA,
+		})
 		if err != nil {
 			return remediationResult{}, err
 		}
@@ -139,8 +143,10 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			return remediationResult{}, err
 		}
 		stage, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.StageResult, error) {
-			return s.stager.Stage(stepContext, remediation.StageInput{Repository: input.Finding.Repository, PatchPath: agentResult.PatchPath,
-				FindingID: input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: "maintenance: " + input.Finding.Summary, BaseSHA: base.SHA})
+			return s.stager.Stage(stepContext, remediation.StageInput{
+				Repository: input.Finding.Repository, PatchPath: agentResult.PatchPath,
+				FindingID: input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: "maintenance: " + input.Finding.Summary, BaseSHA: base.SHA,
+			})
 		}, dbos.WithStepName(fmt.Sprintf("stage-remediation-%d", attempt)), dbos.WithStepMaxRetries(2))
 		if err != nil {
 			return remediationResult{}, err
@@ -179,9 +185,11 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			return remediationResult{}, err
 		}
 		url, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
-			return s.stager.Submit(stepContext, remediation.SubmitInput{Repository: proposal.Repository,
+			return s.stager.Submit(stepContext, remediation.SubmitInput{
+				Repository:        proposal.Repository,
 				StagingRepository: proposal.StagingRepository, Branch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA, BaseSHA: proposal.BaseSHA,
-				Title: "maintenance: " + input.Finding.Summary, Body: proposalBody(input, proposal)})
+				Title: "maintenance: " + input.Finding.Summary, Body: proposalBody(input, proposal),
+			})
 		}, dbos.WithStepName("submit-approved-pull-request"), dbos.WithStepMaxRetries(2))
 		if err != nil {
 			return remediationResult{}, err
@@ -222,8 +230,10 @@ func (s *Service) runAgentChild(ctx dbos.Context, input agentAttemptInput) (reme
 
 func (s *Service) agentWorkflow(ctx dbos.Context, input agentAttemptInput) (remediation.Result, error) {
 	return dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.Result, error) {
-		candidate := remediation.Input{ExecutionID: fmt.Sprintf("%s-%d", input.Classification.ID, input.Attempt), Finding: input.Finding,
-			Classification: input.Classification, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef, Guidance: input.Guidance}
+		candidate := remediation.Input{
+			ExecutionID: fmt.Sprintf("%s-%d", input.Classification.ID, input.Attempt), Finding: input.Finding,
+			Classification: input.Classification, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef, Guidance: input.Guidance,
+		}
 		owner, err := remediation.Select(s.remediators, candidate)
 		if err != nil {
 			return remediation.Result{}, err
@@ -259,8 +269,10 @@ func (s *Service) validationWorkflow(ctx dbos.Context, input validationInput) ([
 		validationContext, cancel := context.WithTimeout(stepContext, s.config.ValidationTimeout)
 		defer cancel()
 		output := filepath.Join(input.OutputDirectory, "validation")
-		return s.validators.Validate(validationContext, validation.Input{ExecutionID: fmt.Sprintf("validate-%s-%d", input.FindingID, input.Attempt),
-			Repository: input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: s.config.ValidationArch})
+		return s.validators.Validate(validationContext, validation.Input{
+			ExecutionID: fmt.Sprintf("validate-%s-%d", input.FindingID, input.Attempt),
+			Repository:  input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: s.config.ValidationArch,
+		})
 	}, dbos.WithStepName("build-and-test-snap"))
 }
 
@@ -302,8 +314,10 @@ func (s *Service) persistValidation(ctx dbos.Context, input remediationInput, re
 		if err != nil {
 			return artifact.Record{}, err
 		}
-		return s.artifacts.Put(stepContext, artifact.Record{ExecutionID: input.Classification.ID, Repository: input.Finding.Repository,
-			Kind: "validation", Pinned: true}, bytes.NewReader(payload), 1<<20)
+		return s.artifacts.Put(stepContext, artifact.Record{
+			ExecutionID: input.Classification.ID, Repository: input.Finding.Repository,
+			Kind: "validation", Pinned: true,
+		}, bytes.NewReader(payload), 1<<20)
 	}, dbos.WithStepName(fmt.Sprintf("persist-validation-%d", input.Attempt)))
 }
 
@@ -313,12 +327,15 @@ func (s *Service) putFile(ctx context.Context, input remediationInput, kind, pat
 		return artifact.Record{}, err
 	}
 	defer func() { _ = file.Close() }() // Put consumes the file before return.
-	return s.artifacts.Put(ctx, artifact.Record{ExecutionID: input.Classification.ID, Repository: input.Finding.Repository,
-		Kind: kind, ExpiresAt: expires, Pinned: expires.IsZero()}, file, limit)
+	return s.artifacts.Put(ctx, artifact.Record{
+		ExecutionID: input.Classification.ID, Repository: input.Finding.Repository,
+		Kind: kind, ExpiresAt: expires, Pinned: expires.IsZero(),
+	}, file, limit)
 }
 
 func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseSHA string, patch, log, validationRecord artifact.Record,
-	stage remediation.StageResult, summary string) (harness.Proposal, harness.ActionItem, error) {
+	stage remediation.StageResult, summary string,
+) (harness.Proposal, harness.ActionItem, error) {
 	workflowID, err := dbos.GetWorkflowID(ctx)
 	if err != nil {
 		return harness.Proposal{}, harness.ActionItem{}, err
@@ -326,13 +343,16 @@ func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseS
 	bundle, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (struct {
 		Proposal harness.Proposal
 		Item     harness.ActionItem
-	}, error) {
+	}, error,
+	) {
 		identity := sha256.Sum256([]byte(input.Finding.ID + fmt.Sprint(input.Attempt) + patch.SHA256 + validationRecord.SHA256 + stage.CommitSHA))
-		proposal := harness.Proposal{ID: "proposal-" + hex.EncodeToString(identity[:12]), FindingID: input.Finding.ID, ExecutionID: workflowID,
+		proposal := harness.Proposal{
+			ID: "proposal-" + hex.EncodeToString(identity[:12]), FindingID: input.Finding.ID, ExecutionID: workflowID,
 			Repository: input.Finding.Repository, BaseSHA: baseSHA, PatchRef: patch.Reference, PatchHash: patch.SHA256,
 			ValidationRef: validationRecord.Reference, ValidationHash: validationRecord.SHA256, StagingRepository: stage.Repository,
 			StagingBranch: stage.Branch, StagingCommitSHA: stage.CommitSHA, Status: harness.ProposalAwaitingApproval,
-			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
+			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		}
 		bindingBytes, _ := json.Marshal([]string{proposal.BaseSHA, proposal.PatchHash, proposal.ValidationHash, proposal.StagingCommitSHA})
 		binding := sha256.Sum256(bindingBytes)
 		nonce := make([]byte, 24)
@@ -342,11 +362,13 @@ func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseS
 				Item     harness.ActionItem
 			}{}, err
 		}
-		item := harness.ActionItem{ID: "approve:" + proposal.ID, Kind: "remediation-approval", Repository: proposal.Repository,
+		item := harness.ActionItem{
+			ID: "approve:" + proposal.ID, Kind: "remediation-approval", Repository: proposal.Repository,
 			FindingID: proposal.FindingID, ExecutionID: workflowID, ProposalID: proposal.ID, Title: "Approve pull request: " + input.Finding.Summary,
 			Summary: fmt.Sprintf("%s Validation passed; staged commit %s. Agent log: %s", summary, stage.CommitSHA, log.Reference),
 			State:   harness.ActionPending, BindingHash: hex.EncodeToString(binding[:]), Nonce: hex.EncodeToString(nonce),
-			CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour)}
+			CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour),
+		}
 		if err := s.store.SaveProposal(stepContext, proposal); err != nil {
 			return struct {
 				Proposal harness.Proposal

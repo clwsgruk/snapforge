@@ -90,8 +90,12 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		}
 	}
 	branch := "maintenance/" + safeBranch(input.FindingID)
-	commands := [][]string{{"config", "user.name", "Snapcrafters maintenance"}, {"config", "user.email", "maintenance@snapcrafters.org"},
-		{"checkout", "-B", branch}, {"add", "--all"}}
+	commands := [][]string{
+		{"config", "user.name", "Snapcrafters maintenance"},
+		{"config", "user.email", "maintenance@snapcrafters.org"},
+		{"checkout", "-B", branch},
+		{"add", "--all"},
+	}
 	for _, arguments := range commands {
 		if _, err := outputIn(ctx, workspace, "git", arguments...); err != nil {
 			return StageResult{}, err

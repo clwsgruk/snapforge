@@ -18,12 +18,16 @@ func (snapcraftServiceClassifier) Classify(_ context.Context, input Input) (Sign
 	}
 	for _, signature := range []string{"ssleoferror", "contentdecodingerror", "chunkedencodingerror", "incompleteread", "connectionreseterror", "remotedisconnected"} {
 		if strings.Contains(joined, signature) {
-			return Signal{ClassifierID: "snapcraft-service", Matched: true, Disposition: harness.Transient, Confidence: 0.95,
+			return Signal{
+				ClassifierID: "snapcraft-service", Matched: true, Disposition: harness.Transient, Confidence: 0.95,
 				Summary:  "Snapcraft failed while communicating with a remote service before producing trustworthy repository evidence.",
-				Evidence: matchingLines(input.Lines, "snapcraft internal error", signature), Authoritative: true}, nil
+				Evidence: matchingLines(input.Lines, "snapcraft internal error", signature), Authoritative: true,
+			}, nil
 		}
 	}
-	return Signal{ClassifierID: "snapcraft-service", Matched: true, Disposition: harness.Unknown, Confidence: 0.55,
+	return Signal{
+		ClassifierID: "snapcraft-service", Matched: true, Disposition: harness.Unknown, Confidence: 0.55,
 		Summary:  "Snapcraft reported an internal error that is not a recognized service-side transient.",
-		Evidence: matchingLines(input.Lines, "snapcraft internal error")}, nil
+		Evidence: matchingLines(input.Lines, "snapcraft internal error"),
+	}, nil
 }

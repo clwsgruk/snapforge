@@ -15,9 +15,11 @@ func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	now := time.Now().UTC()
-	item := harness.ActionItem{ID: "action-1", Kind: "remediation-approval", Repository: "snapcrafters/example",
+	item := harness.ActionItem{
+		ID: "action-1", Kind: "remediation-approval", Repository: "snapcrafters/example",
 		ExecutionID: "workflow-1", Title: "Approve", Summary: "Validated patch", State: harness.ActionPending,
-		BindingHash: "binding", Nonce: "nonce", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+		BindingHash: "binding", Nonce: "nonce", CreatedAt: now, ExpiresAt: now.Add(time.Hour),
+	}
 	if err := store.CreateActionItem(t.Context(), item); err != nil {
 		t.Fatalf("CreateActionItem() failed: %v", err)
 	}
@@ -52,9 +54,11 @@ func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
 		t.Fatalf("New() failed: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	old := harness.ActionItem{ID: "review-old", Kind: "classification-review", Repository: "snapcrafters/example",
+	old := harness.ActionItem{
+		ID: "review-old", Kind: "classification-review", Repository: "snapcrafters/example",
 		FindingID: "finding-1", ExecutionID: "finding-workflow-old", Title: "Classify", State: harness.ActionPending,
-		BindingHash: "old-binding", Nonce: "old-nonce", CreatedAt: time.Now().UTC()}
+		BindingHash: "old-binding", Nonce: "old-nonce", CreatedAt: time.Now().UTC(),
+	}
 	if err := store.CreateActionItem(t.Context(), old); err != nil {
 		t.Fatalf("CreateActionItem(old) failed: %v", err)
 	}
@@ -98,16 +102,20 @@ func TestActiveProposalForFindingOnlyBlocksUnresolvedProposal(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	now := time.Now().UTC()
-	finding := harness.Finding{ID: "finding-1", Repository: "snapcrafters/example", Kind: "workflow-failure",
+	finding := harness.Finding{
+		ID: "finding-1", Repository: "snapcrafters/example", Kind: "workflow-failure",
 		Fingerprint: "fingerprint", Status: harness.FindingOpen, Summary: "failed", ObservationRef: "db://document/1",
-		FirstSeenAt: now, LastSeenAt: now}
+		FirstSeenAt: now, LastSeenAt: now,
+	}
 	if err := store.UpsertFinding(t.Context(), finding); err != nil {
 		t.Fatalf("UpsertFinding() failed: %v", err)
 	}
-	proposal := harness.Proposal{ID: "proposal-1", FindingID: finding.ID, ExecutionID: "remediation-1",
+	proposal := harness.Proposal{
+		ID: "proposal-1", FindingID: finding.ID, ExecutionID: "remediation-1",
 		Repository: finding.Repository, BaseSHA: "base", PatchRef: "patch", PatchHash: "patch-hash",
 		ValidationRef: "validation", ValidationHash: "validation-hash", Status: harness.ProposalAwaitingApproval,
-		CreatedAt: now, UpdatedAt: now}
+		CreatedAt: now, UpdatedAt: now,
+	}
 	if err := store.SaveProposal(t.Context(), proposal); err != nil {
 		t.Fatalf("SaveProposal(awaiting approval) failed: %v", err)
 	}

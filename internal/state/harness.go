@@ -277,8 +277,10 @@ func queueInvalidatedDecisions(ctx context.Context, tx *sql.Tx) (int, error) {
 	}
 	timestamp := now()
 	for _, action := range actions {
-		payload, err := json.Marshal(harness.Decision{ActionID: action.id, Nonce: action.nonce, BindingHash: action.bindingHash,
-			State: harness.ActionRejected, Actor: "snapforge", Guidance: "Superseded by a newer classification."})
+		payload, err := json.Marshal(harness.Decision{
+			ActionID: action.id, Nonce: action.nonce, BindingHash: action.bindingHash,
+			State: harness.ActionRejected, Actor: "snapforge", Guidance: "Superseded by a newer classification.",
+		})
 		if err != nil {
 			return 0, fmt.Errorf("encode invalidated decision %s: %w", action.id, err)
 		}
@@ -391,10 +393,13 @@ func (s *Store) MarkDecisionDelivered(ctx context.Context, actionID string) erro
 	return err
 }
 
-const findingSelect = `SELECT id, repository, kind, fingerprint, status, summary, source_url, observation_ref, first_seen_at, last_seen_at, resolved_at FROM findings`
-const classificationSelect = `SELECT id, finding_id, repository, revision, classifier_id, disposition, confidence, summary, evidence, authoritative, created_at FROM classifications`
-const proposalSelect = `SELECT id, finding_id, execution_id, repository, base_sha, patch_ref, patch_hash, validation_ref, validation_hash,
+const (
+	findingSelect        = `SELECT id, repository, kind, fingerprint, status, summary, source_url, observation_ref, first_seen_at, last_seen_at, resolved_at FROM findings`
+	classificationSelect = `SELECT id, finding_id, repository, revision, classifier_id, disposition, confidence, summary, evidence, authoritative, created_at FROM classifications`
+	proposalSelect       = `SELECT id, finding_id, execution_id, repository, base_sha, patch_ref, patch_hash, validation_ref, validation_hash,
 	staging_repository, staging_branch, staging_commit_sha, pull_request_url, status, created_at, updated_at FROM proposals`
+)
+
 const actionItemSelect = `SELECT id, kind, repository, finding_id, execution_id, proposal_id, title, summary, state, binding_hash,
 	nonce, created_at, expires_at, decided_at, decided_by, guidance FROM action_items`
 

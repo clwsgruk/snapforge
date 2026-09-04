@@ -17,6 +17,7 @@ func (m *memoryMetadata) RecordArtifact(_ context.Context, record Record) error 
 	m.records[record.Reference] = record
 	return nil
 }
+
 func (m *memoryMetadata) Artifact(_ context.Context, reference string) (Record, error) {
 	record, ok := m.records[reference]
 	if !ok {
@@ -24,6 +25,7 @@ func (m *memoryMetadata) Artifact(_ context.Context, reference string) (Record, 
 	}
 	return record, nil
 }
+
 func (m *memoryMetadata) ArtifactUsage(_ context.Context) (int64, error) {
 	var result int64
 	for _, record := range m.records {
@@ -31,6 +33,7 @@ func (m *memoryMetadata) ArtifactUsage(_ context.Context) (int64, error) {
 	}
 	return result, nil
 }
+
 func (m *memoryMetadata) ExpiredArtifacts(_ context.Context, before time.Time, _ int) ([]Record, error) {
 	result := []Record{}
 	for _, record := range m.records {
@@ -40,6 +43,7 @@ func (m *memoryMetadata) ExpiredArtifacts(_ context.Context, before time.Time, _
 	}
 	return result, nil
 }
+
 func (m *memoryMetadata) OldestUnpinnedArtifacts(_ context.Context, _ int) ([]Record, error) {
 	result := []Record{}
 	for _, record := range m.records {
@@ -49,6 +53,7 @@ func (m *memoryMetadata) OldestUnpinnedArtifacts(_ context.Context, _ int) ([]Re
 	}
 	return result, nil
 }
+
 func (m *memoryMetadata) DeleteArtifact(_ context.Context, reference string) error {
 	delete(m.records, reference)
 	return nil

@@ -246,8 +246,10 @@ func (h *Handler) executionDetail(writer http.ResponseWriter, request *http.Requ
 	}
 	writer.Header().Set("Cache-Control", "no-store")
 	artifacts := h.executionArtifacts(request.Context(), detail)
-	writeJSON(writer, http.StatusOK, executionDetailResponse{Detail: detail, Artifacts: artifacts,
-		RelatedArtifacts: h.relatedExecutionArtifacts(request.Context(), detail, artifacts)})
+	writeJSON(writer, http.StatusOK, executionDetailResponse{
+		Detail: detail, Artifacts: artifacts,
+		RelatedArtifacts: h.relatedExecutionArtifacts(request.Context(), detail, artifacts),
+	})
 }
 
 func (h *Handler) health(writer http.ResponseWriter, request *http.Request) {
@@ -403,8 +405,10 @@ func (h *Handler) decideAction(writer http.ResponseWriter, request *http.Request
 		return
 	}
 	actor, _ := request.Context().Value(actorContextKey{}).(string)
-	item, err := h.decisions.DecideActionItem(request.Context(), harness.Decision{ActionID: request.PathValue("id"), Nonce: input.Nonce,
-		BindingHash: input.BindingHash, State: input.State, Actor: actor, Guidance: input.Guidance, Disposition: input.Disposition})
+	item, err := h.decisions.DecideActionItem(request.Context(), harness.Decision{
+		ActionID: request.PathValue("id"), Nonce: input.Nonce,
+		BindingHash: input.BindingHash, State: input.State, Actor: actor, Guidance: input.Guidance, Disposition: input.Disposition,
+	})
 	if err != nil {
 		writeJSON(writer, http.StatusConflict, map[string]string{"error": err.Error()})
 		return

@@ -45,6 +45,8 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{RemediatorID: r.ID(), Summary: result.Summary, Workspace: workspace, OutputDirectory: output,
-		PatchPath: result.PatchPath, LogPath: result.LogPath, Verification: result.Verification}, nil
+	return Result{
+		RemediatorID: r.ID(), Summary: result.Summary, Workspace: workspace, OutputDirectory: output,
+		PatchPath: result.PatchPath, LogPath: result.LogPath, Verification: result.Verification,
+	}, nil
 }

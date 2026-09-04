@@ -17,6 +17,7 @@ func TestRenderRedactsSecretsURLsAndControls(t *testing.T) {
 		t.Fatalf("unsafe output %q", output)
 	}
 }
+
 func TestRenderIsBounded(t *testing.T) {
 	output := Render(strings.Repeat("x", 2000))
 	if len([]rune(output)) != DefaultLimit || !strings.HasSuffix(output, truncationMarker) {

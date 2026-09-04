@@ -101,6 +101,7 @@ func decodeRuns(items []map[string]any) ([]snapshot.WorkflowRun, error) {
 	}
 	return result, nil
 }
+
 func encodeRuns(items []snapshot.WorkflowRun) ([]any, error) {
 	result := []any{}
 	for _, item := range items {
@@ -112,6 +113,7 @@ func encodeRuns(items []snapshot.WorkflowRun) ([]any, error) {
 	}
 	return result, nil
 }
+
 func decodeWorkflow(item map[string]any) (snapshot.Workflow, error) {
 	var value snapshot.Workflow
 	if err := convertJSON(item, &value); err != nil {
@@ -119,6 +121,7 @@ func decodeWorkflow(item map[string]any) (snapshot.Workflow, error) {
 	}
 	return value, nil
 }
+
 func decodePullRequests(items []map[string]any) ([]snapshot.PullRequest, error) {
 	result := []snapshot.PullRequest{}
 	for _, item := range items {
@@ -130,6 +133,7 @@ func decodePullRequests(items []map[string]any) ([]snapshot.PullRequest, error) 
 	}
 	return result, nil
 }
+
 func workflowsToAny(items []snapshot.Workflow) ([]any, error) {
 	result := []any{}
 	for _, item := range items {
@@ -141,6 +145,7 @@ func workflowsToAny(items []snapshot.Workflow) ([]any, error) {
 	}
 	return result, nil
 }
+
 func convertJSON(source, target any) error {
 	data, err := json.Marshal(source)
 	if err != nil {
@@ -148,6 +153,7 @@ func convertJSON(source, target any) error {
 	}
 	return json.Unmarshal(data, target)
 }
+
 func mapsToAny(items []map[string]any) []any {
 	result := make([]any, len(items))
 	for i, item := range items {
@@ -155,6 +161,7 @@ func mapsToAny(items []map[string]any) []any {
 	}
 	return result
 }
+
 func mergeRuns(groups ...[]map[string]any) []map[string]any {
 	order := []string{}
 	merged := map[string]map[string]any{}

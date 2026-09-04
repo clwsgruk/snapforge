@@ -76,6 +76,7 @@ func (p statusProvider) RuntimeStatus() execution.RuntimeStatus { return p.statu
 func (r repository) LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error) {
 	return r.snapshot, r.err
 }
+
 func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
@@ -140,6 +141,7 @@ func TestExecutionPageAPIUsesRepositoryPagination(t *testing.T) {
 		t.Fatalf("body=%s, want paginated parent run", response.Body.String())
 	}
 }
+
 func TestStartingHealth(t *testing.T) {
 	handler := MustNewHandler(dashboard.NewService(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
@@ -259,9 +261,13 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 func TestExecutionDetailAPI(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
-	detail := execution.Detail{Projection: execution.Projection{ID: "workflow-1", Repository: "snapcrafters/example", Status: "running"},
-		WorkflowName: "maintenance.repository-scan", Steps: []execution.StepProjection{{ID: 1, Name: "collect-repository",
-			Output: json.RawMessage(`{"status":"collected"}`)}}}
+	detail := execution.Detail{
+		Projection:   execution.Projection{ID: "workflow-1", Repository: "snapcrafters/example", Status: "running"},
+		WorkflowName: "maintenance.repository-scan", Steps: []execution.StepProjection{{
+			ID: 1, Name: "collect-repository",
+			Output: json.RawMessage(`{"status":"collected"}`),
+		}},
+	}
 	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
 		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}}, &fakeControl{detail: detail}, nil, nil, ApprovalConfig{})
 	response := httptest.NewRecorder()
@@ -299,8 +305,10 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	}
 	put := func(kind, content string) artifact.Record {
 		t.Helper()
-		record, putErr := artifacts.Put(t.Context(), artifact.Record{ExecutionID: "finding-1", Repository: "snapcrafters/example",
-			Kind: kind, CreatedAt: time.Date(2026, 9, 4, 12, 0, 0, 0, time.UTC)}, strings.NewReader(content), 1<<20)
+		record, putErr := artifacts.Put(t.Context(), artifact.Record{
+			ExecutionID: "finding-1", Repository: "snapcrafters/example",
+			Kind: kind, CreatedAt: time.Date(2026, 9, 4, 12, 0, 0, 0, time.UTC),
+		}, strings.NewReader(content), 1<<20)
 		if putErr != nil {
 			t.Fatalf("artifacts.Put(%q) failed: %v", kind, putErr)
 		}
@@ -314,8 +322,10 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal validation manifest: %v", err)
 	}
-	validation, err := artifacts.Put(t.Context(), artifact.Record{ExecutionID: "finding-1", Repository: "snapcrafters/example",
-		Kind: "validation"}, bytes.NewReader(validationPayload), 1<<20)
+	validation, err := artifacts.Put(t.Context(), artifact.Record{
+		ExecutionID: "finding-1", Repository: "snapcrafters/example",
+		Kind: "validation",
+	}, bytes.NewReader(validationPayload), 1<<20)
 	if err != nil {
 		t.Fatalf("put validation manifest: %v", err)
 	}
@@ -326,21 +336,35 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal step output: %v", err)
 	}
-	root := execution.Detail{Projection: execution.Projection{ID: "scheduled-1", Kind: "maintenance.scheduled-discovery",
-		Status: "succeeded"}, Steps: []execution.StepProjection{{ID: 1, Name: "scan",
-		ChildExecutionID: "parent-1"}, {ID: 2, Name: "reused-scan", ChildExecutionID: "stale-child"}}}
-	parent := execution.Detail{Projection: execution.Projection{ID: "parent-1", ParentID: root.ID,
-		Repository: "snapcrafters/example", Status: "succeeded"},
-		Steps: []execution.StepProjection{{ID: 1, Name: "persist-artifacts", Output: stepOutput}}}
-	child := execution.Detail{Projection: execution.Projection{ID: "agent:child-1", ParentID: parent.ID,
-		Repository: "snapcrafters/example", Status: "succeeded"}}
+	root := execution.Detail{Projection: execution.Projection{
+		ID: "scheduled-1", Kind: "maintenance.scheduled-discovery",
+		Status: "succeeded",
+	}, Steps: []execution.StepProjection{{
+		ID: 1, Name: "scan",
+		ChildExecutionID: "parent-1",
+	}, {ID: 2, Name: "reused-scan", ChildExecutionID: "stale-child"}}}
+	parent := execution.Detail{
+		Projection: execution.Projection{
+			ID: "parent-1", ParentID: root.ID,
+			Repository: "snapcrafters/example", Status: "succeeded",
+		},
+		Steps: []execution.StepProjection{{ID: 1, Name: "persist-artifacts", Output: stepOutput}},
+	}
+	child := execution.Detail{Projection: execution.Projection{
+		ID: "agent:child-1", ParentID: parent.ID,
+		Repository: "snapcrafters/example", Status: "succeeded",
+	}}
 	staleOutput, err := json.Marshal(map[string]any{"patch": stalePatch})
 	if err != nil {
 		t.Fatalf("marshal stale step output: %v", err)
 	}
-	stale := execution.Detail{Projection: execution.Projection{ID: "stale-child", ParentID: "older-scheduled-run",
-		Repository: "snapcrafters/example", Status: "succeeded"},
-		Steps: []execution.StepProjection{{ID: 1, Name: "persist-artifacts", Output: staleOutput}}}
+	stale := execution.Detail{
+		Projection: execution.Projection{
+			ID: "stale-child", ParentID: "older-scheduled-run",
+			Repository: "snapcrafters/example", Status: "succeeded",
+		},
+		Steps: []execution.StepProjection{{ID: 1, Name: "persist-artifacts", Output: staleOutput}},
+	}
 	control := &fakeControl{details: map[string]execution.Detail{
 		root.ID: root, parent.ID: parent, child.ID: child, stale.ID: stale,
 	}}

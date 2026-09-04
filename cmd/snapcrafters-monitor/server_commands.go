@@ -197,13 +197,15 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 	if err != nil {
 		return nil, nil, err
 	}
-	config := maintenance.Config{Collection: collection.Options{
-		StateDir: t.stateDir(), TokenatorRepository: t.settings.TokenatorRepository, TokenatorPath: t.settings.TokenatorPath,
-		FailedLogLines: t.settings.FailedLogLines, FailedAnnotationLimit: t.settings.FailedAnnotationLimit,
-		RunsPerRepository: t.settings.RunsPerRepository, WorkflowRunsPerWorkflow: t.settings.WorkflowRunsPerWorkflow,
-		RepositoryConcurrency: 1, DryRun: !writes,
-	}, Schedule: t.settings.MaintenanceSchedule, WritesEnabled: writes, NotificationUser: t.settings.NotificationUser,
-		ValidationArch: "amd64", ValidationTimeout: t.settings.ValidationTimeout}
+	config := maintenance.Config{
+		Collection: collection.Options{
+			StateDir: t.stateDir(), TokenatorRepository: t.settings.TokenatorRepository, TokenatorPath: t.settings.TokenatorPath,
+			FailedLogLines: t.settings.FailedLogLines, FailedAnnotationLimit: t.settings.FailedAnnotationLimit,
+			RunsPerRepository: t.settings.RunsPerRepository, WorkflowRunsPerWorkflow: t.settings.WorkflowRunsPerWorkflow,
+			RepositoryConcurrency: 1, DryRun: !writes,
+		}, Schedule: t.settings.MaintenanceSchedule, WritesEnabled: writes, NotificationUser: t.settings.NotificationUser,
+		ValidationArch: "amd64", ValidationTimeout: t.settings.ValidationTimeout,
+	}
 	var client *runner.Client
 	remediationConfigured := false
 	for _, profile := range t.settings.AgentProfiles {
@@ -217,14 +219,18 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 			return nil, nil, err
 		}
 		if config.AgentClassifier == nil && slices.Contains(profile.Capabilities, agent.Classify) {
-			config.AgentClassifier = triage.AgentClassifier{Runner: client, Profile: profile,
-				WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs")}
+			config.AgentClassifier = triage.AgentClassifier{
+				Runner: client, Profile: profile,
+				WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs"),
+			}
 		}
 		if remediationConfigured || !slices.Contains(profile.Capabilities, agent.Remediate) {
 			continue
 		}
-		config.Remediators = remediation.Registry(remediation.AgentRemediator{Runner: client, Profile: profile,
-			WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs")})
+		config.Remediators = remediation.Registry(remediation.AgentRemediator{
+			Runner: client, Profile: profile,
+			WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs"),
+		})
 		config.Validators, err = validation.NewRegistry(validation.SnapBuildValidator{Runner: runner.ValidationClient{Client: client}})
 		if err != nil {
 			return nil, nil, err

@@ -18,7 +18,9 @@ func (remoteBuildClassifier) Classify(_ context.Context, input Input) (Signal, e
 	if !timedOut && !missing {
 		return Signal{}, nil
 	}
-	return Signal{ClassifierID: "remote-build-artifact", Matched: true, Disposition: harness.Transient, Confidence: 0.95,
+	return Signal{
+		ClassifierID: "remote-build-artifact", Matched: true, Disposition: harness.Transient, Confidence: 0.95,
 		Summary:  "The remote build did not produce the expected snap artifact.",
-		Evidence: matchingLines(input.Lines, "timed out waiting for build", ".snap", "no snap artifact"), Authoritative: true}, nil
+		Evidence: matchingLines(input.Lines, "timed out waiting for build", ".snap", "no snap artifact"), Authoritative: true,
+	}, nil
 }

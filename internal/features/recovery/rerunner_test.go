@@ -21,6 +21,7 @@ func (f *fakeGitHub) Get(_ context.Context, _ string, target any) error {
 	data, _ := json.Marshal(map[string]any{"run_attempt": f.attempt, "head_sha": "abc", "status": "completed", "conclusion": conclusion})
 	return json.Unmarshal(data, target)
 }
+
 func (f *fakeGitHub) Do(_ context.Context, _, path string, _ any) error {
 	f.writes++
 	f.writePath = path

@@ -72,6 +72,7 @@ and shared-memory files), copied auth files, or remediation worktrees.
 mise install
 mise run install
 mise run generate
+mise run format:go
 mise run check
 mise run test
 go run ./cmd/snapcrafters-monitor serve --scheduler=false --state-dir /tmp/snapcrafters-monitor

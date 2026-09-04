@@ -196,8 +196,10 @@ func (e *Engine) Detail(id string) (Detail, error) {
 		if !operatorVisibleStep(step.StepName) {
 			continue
 		}
-		projected := StepProjection{ID: step.StepID, Name: step.StepName, ChildExecutionID: step.ChildWorkflowID,
-			StartedAt: step.StartedAt, CompletedAt: step.CompletedAt, Output: structuredOutput(step.Output)}
+		projected := StepProjection{
+			ID: step.StepID, Name: step.StepName, ChildExecutionID: step.ChildWorkflowID,
+			StartedAt: step.StartedAt, CompletedAt: step.CompletedAt, Output: structuredOutput(step.Output),
+		}
 		if step.Error != nil {
 			projected.Error = step.Error.Error()
 		}

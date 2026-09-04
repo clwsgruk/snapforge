@@ -40,6 +40,8 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 	if disposition != harness.Transient && disposition != harness.NonTransient && disposition != harness.Blocked && disposition != harness.Unknown {
 		return Signal{}, errors.New("agent returned an invalid classification disposition")
 	}
-	return Signal{ClassifierID: a.ID(), Matched: true, Disposition: disposition, Confidence: result.Confidence,
-		Summary: result.Summary, Evidence: result.Evidence}, nil
+	return Signal{
+		ClassifierID: a.ID(), Matched: true, Disposition: disposition, Confidence: result.Confidence,
+		Summary: result.Summary, Evidence: result.Evidence,
+	}, nil
 }

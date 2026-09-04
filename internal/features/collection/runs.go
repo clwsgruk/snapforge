@@ -10,8 +10,10 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/workflow"
 )
 
-var failingConclusions = map[string]bool{"failure": true, "timed_out": true, "cancelled": true}
-var activeStatuses = map[string]bool{"queued": true, "requested": true, "waiting": true, "pending": true, "in_progress": true}
+var (
+	failingConclusions = map[string]bool{"failure": true, "timed_out": true, "cancelled": true}
+	activeStatuses     = map[string]bool{"queued": true, "requested": true, "waiting": true, "pending": true, "in_progress": true}
+)
 
 // WorkflowRole returns the policy role inferred for run.
 func WorkflowRole(run snapshot.WorkflowRun) string {

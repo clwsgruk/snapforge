@@ -9,8 +9,10 @@ import (
 )
 
 // DefaultLimit is the maximum number of runes returned by Render.
-const DefaultLimit = 1000
-const truncationMarker = "…[truncated]"
+const (
+	DefaultLimit     = 1000
+	truncationMarker = "…[truncated]"
+)
 
 var (
 	ansiPattern          = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[ -/]*[@-~])`)
