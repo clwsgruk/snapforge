@@ -20,34 +20,26 @@ func TestCurrentIncludesDurableAuditAndConfiguration(t *testing.T) {
 		t.Fatalf("state.New() failed: %v", err)
 	}
 	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
-	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-03T00:00:00Z", RepositorySource: snapshot.RepositorySource}
-	observationReference, err := store.SaveDocument(t.Context(), "observation", "test", observation)
+	_, err = store.SaveDocument(t.Context(), "repository_inventory", "current", map[string]any{"repositories": []string{"snapcrafters/example"}})
 	if err != nil {
 		t.Fatalf("SaveDocument() failed: %v", err)
 	}
-	if err := store.SaveConfiguration(t.Context(), map[string]any{"agent": "codex", "model": "gpt-test", "write-actions": false}); err != nil {
+	if err := store.SaveConfiguration(t.Context(), map[string]any{"write-actions": false}); err != nil {
 		t.Fatalf("SaveConfiguration() failed: %v", err)
 	}
-	cycleID, err := store.BeginCycle(t.Context(), "2026-09-03T00:00:00Z")
-	if err != nil {
-		t.Fatalf("BeginCycle() failed: %v", err)
-	}
-	if _, err := store.AppendAudit(t.Context(), map[string]any{"cycle_id": cycleID, "repo": "snapcrafters/example", "action": "rerun", "mode": "dry-run", "status": "planned"}); err != nil {
+	if _, err := store.AppendAudit(t.Context(), map[string]any{"repo": "snapcrafters/example", "action": "rerun", "mode": "dry-run", "status": "planned"}); err != nil {
 		t.Fatalf("AppendAudit() failed: %v", err)
-	}
-	if _, err := store.CompleteCycle(t.Context(), state.CycleCompletion{CycleID: cycleID, CollectedAt: observation.CollectedAt, ObservationReference: observationReference}); err != nil {
-		t.Fatalf("CompleteCycle() failed: %v", err)
 	}
 	view, err := New(store).Current(t.Context())
 	if err != nil {
 		t.Fatalf("Current() failed: %v", err)
 	}
-	if len(view.AuditLog) != 1 || view.AuditLog[0].Action != "rerun" || string(view.Configuration["model"]) != `"gpt-test"` {
+	if len(view.AuditLog) != 1 || view.AuditLog[0].Action != "rerun" || string(view.Configuration["write-actions"]) != "false" {
 		t.Fatalf("view audit=%#v configuration=%v", view.AuditLog, view.Configuration)
 	}
 }
 
-func (r repository) LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error) {
+func (r repository) LatestSnapshot(context.Context) (snapshot.Snapshot, error) {
 	return r.snapshot, r.err
 }
 

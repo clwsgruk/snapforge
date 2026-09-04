@@ -75,8 +75,7 @@ ENV HOME=/home/snapcrafters-monitor \
     GH_CONFIG_DIR=/run/host-gh \
     PEBBLE=/var/lib/pebble/default \
     SNAPCRAFTERS_MONITOR_LISTEN=:8080 \
-    SNAPCRAFTERS_MONITOR_STATE_DIR=/var/lib/snapcrafters-monitor \
-    SNAPCRAFTERS_MONITOR_CODEX_LAUNCHER=direct
+    SNAPCRAFTERS_MONITOR_STATE_DIR=/var/lib/snapcrafters-monitor
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["snapcrafters-monitor", "healthcheck"]
 ENTRYPOINT ["/usr/bin/pebble", "enter", "--verbose", "--args", "snapcrafters-monitor"]

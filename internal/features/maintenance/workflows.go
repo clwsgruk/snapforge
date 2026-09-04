@@ -353,7 +353,7 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 			"repo": input.Finding.Repository, "action": "automatic-rerun",
 			"mode": "write-actions", "status": status, "dedupe_key": "automatic-rerun:" + input.Finding.ID,
 			"operator_override": input.RerunOverride,
-			"run_url":           input.Finding.SourceURL, "reason": errorText(err),
+			"url":               input.Finding.SourceURL, "reason": errorText(err),
 		})
 		return result, errors.Join(err, auditErr)
 	}, dbos.WithStepName(map[bool]string{true: "rerun-github-workflow", false: "rerun-failed-jobs"}[input.RerunOverride]),

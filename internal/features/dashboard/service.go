@@ -15,14 +15,14 @@ import (
 // ErrNoSnapshot reports that no monitor snapshot is available yet.
 var ErrNoSnapshot = snapshot.ErrNoSnapshot
 
-// CycleRepository loads the dashboard state from the latest durable observations.
-type CycleRepository interface {
-	LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error)
+// Repository loads dashboard state from the latest durable observations.
+type Repository interface {
+	LatestSnapshot(context.Context) (snapshot.Snapshot, error)
 }
 
-// Service builds dashboard views from successful monitor cycles.
+// Service builds dashboard views from durable repository observations.
 type Service struct {
-	repository CycleRepository
+	repository Repository
 	executions ExecutionProvider
 }
 
@@ -53,7 +53,7 @@ type Summary struct {
 }
 
 // New returns a dashboard service backed by repository.
-func New(repository CycleRepository, providers ...ExecutionProvider) *Service {
+func New(repository Repository, providers ...ExecutionProvider) *Service {
 	s := &Service{repository: repository}
 	if len(providers) > 0 {
 		s.executions = providers[0]
@@ -61,9 +61,9 @@ func New(repository CycleRepository, providers ...ExecutionProvider) *Service {
 	return s
 }
 
-// Current returns the dashboard view for the latest successful monitor cycle.
+// Current returns the dashboard view for the latest repository observations.
 func (s *Service) Current(ctx context.Context) (View, error) {
-	current, err := s.repository.LatestCycleSnapshot(ctx)
+	current, err := s.repository.LatestSnapshot(ctx)
 	hasSnapshot := err == nil
 	if err != nil && !errors.Is(err, ErrNoSnapshot) {
 		return View{}, err
@@ -107,11 +107,6 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 		health = "attention"
 	}
 	needsReview := len(current.ConfigErrors) + pendingActionCount(actionItems)
-	for _, classification := range current.Classifications {
-		if classification.NeedsHuman {
-			needsReview++
-		}
-	}
 	auditLog := []state.AuditEntry{}
 	if repository, ok := s.repository.(interface {
 		AuditLog(context.Context, int) ([]state.AuditEntry, error)

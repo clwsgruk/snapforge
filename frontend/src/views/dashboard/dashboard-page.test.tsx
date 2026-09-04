@@ -26,8 +26,6 @@ const dashboard: Dashboard = {
   pull_requests: [],
   testing_issues: [],
   config_errors: [],
-  classifications: [],
-  actions: [],
   audit_log: [],
   findings: [
     {

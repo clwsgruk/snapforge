@@ -18,12 +18,13 @@ type repositoryInventory struct {
 	Repositories []string `json:"repositories"`
 }
 
-func (s *Store) latestRepositorySnapshot(ctx context.Context) (snapshot.Snapshot, bool, error) {
+// LatestSnapshot builds dashboard state from the latest repository observations.
+func (s *Store) LatestSnapshot(ctx context.Context) (snapshot.Snapshot, error) {
 	var inventory repositoryInventory
 	if _, err := s.LatestDocument(ctx, "repository_inventory", &inventory); errors.Is(err, ErrNoDocument) {
-		return snapshot.Snapshot{}, false, nil
+		return snapshot.Snapshot{}, snapshot.ErrNoSnapshot
 	} else if err != nil {
-		return snapshot.Snapshot{}, false, fmt.Errorf("read repository inventory: %w", err)
+		return snapshot.Snapshot{}, fmt.Errorf("read repository inventory: %w", err)
 	}
 	monitored := make(map[string]bool, len(inventory.Repositories))
 	for _, repository := range inventory.Repositories {
@@ -33,7 +34,7 @@ func (s *Store) latestRepositorySnapshot(ctx context.Context) (snapshot.Snapshot
 		FROM cache_entries c JOIN documents d ON d.id=c.document_id
 		WHERE c.namespace='repository-observation' ORDER BY c.cache_key`)
 	if err != nil {
-		return snapshot.Snapshot{}, false, fmt.Errorf("read latest repository observations: %w", err)
+		return snapshot.Snapshot{}, fmt.Errorf("read latest repository observations: %w", err)
 	}
 	defer func() { _ = rows.Close() }() // All observations are decoded before return.
 
@@ -43,7 +44,7 @@ func (s *Store) latestRepositorySnapshot(ctx context.Context) (snapshot.Snapshot
 		var repository string
 		var observation repositoryObservation
 		if err := rows.Scan(&repository, newJSONScanner(&observation)); err != nil {
-			return snapshot.Snapshot{}, false, fmt.Errorf("decode latest repository observation: %w", err)
+			return snapshot.Snapshot{}, fmt.Errorf("decode latest repository observation: %w", err)
 		}
 		if !monitored[repository] {
 			continue
@@ -65,8 +66,8 @@ func (s *Store) latestRepositorySnapshot(ctx context.Context) (snapshot.Snapshot
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return snapshot.Snapshot{}, false, fmt.Errorf("iterate latest repository observations: %w", err)
+		return snapshot.Snapshot{}, fmt.Errorf("iterate latest repository observations: %w", err)
 	}
 	sort.Strings(result.Repositories)
-	return result, true, nil
+	return result, nil
 }

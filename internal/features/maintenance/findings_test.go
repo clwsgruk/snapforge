@@ -21,7 +21,7 @@ func TestExtractFindingsPreservesLargeJSONRunID(t *testing.T) {
 	}
 }
 
-func TestHydrateRunCoordinatesRepairsLegacyFindingInput(t *testing.T) {
+func TestHydrateRunCoordinatesLoadsFindingObservation(t *testing.T) {
 	observation := map[string]any{"failed_runs": []any{map[string]any{
 		"id": float64(32958248855), "run_attempt": float64(14), "head_sha": "abc", "name": "test",
 		"html_url": "https://github.com/snapcrafters/example/actions/runs/32958248855",

@@ -2,11 +2,9 @@ package state
 
 import (
 	"testing"
-
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
 
-func TestLatestCycleSnapshotAggregatesLatestRepositoryObservations(t *testing.T) {
+func TestLatestSnapshotAggregatesLatestRepositoryObservations(t *testing.T) {
 	store, err := New(t.TempDir())
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
@@ -44,9 +42,9 @@ func TestLatestCycleSnapshotAggregatesLatestRepositoryObservations(t *testing.T)
 		}
 	}
 
-	current, err := store.LatestCycleSnapshot(t.Context())
+	current, err := store.LatestSnapshot(t.Context())
 	if err != nil {
-		t.Fatalf("LatestCycleSnapshot() failed: %v", err)
+		t.Fatalf("LatestSnapshot() failed: %v", err)
 	}
 	if current.CollectedAt != "2026-09-03T00:02:00Z" {
 		t.Errorf("collected_at=%q, want latest repository time", current.CollectedAt)
@@ -62,34 +60,5 @@ func TestLatestCycleSnapshotAggregatesLatestRepositoryObservations(t *testing.T)
 	}
 	if len(current.ConfigErrors) != 1 || current.ConfigErrors[0].Message != "GitHub request failed" {
 		t.Errorf("config_errors=%v, want collector error", current.ConfigErrors)
-	}
-}
-
-func TestLatestCycleSnapshotFallsBackToLegacyCycle(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
-
-	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-03T00:00:00Z", Repositories: []string{"legacy"}}
-	reference, err := store.SaveDocument(t.Context(), "observation", "legacy", observation)
-	if err != nil {
-		t.Fatalf("SaveDocument() failed: %v", err)
-	}
-	cycleID, err := store.BeginCycle(t.Context(), observation.CollectedAt)
-	if err != nil {
-		t.Fatalf("BeginCycle() failed: %v", err)
-	}
-	if _, err := store.CompleteCycle(t.Context(), CycleCompletion{CycleID: cycleID, CollectedAt: observation.CollectedAt, ObservationReference: reference}); err != nil {
-		t.Fatalf("CompleteCycle() failed: %v", err)
-	}
-
-	current, err := store.LatestCycleSnapshot(t.Context())
-	if err != nil {
-		t.Fatalf("LatestCycleSnapshot() failed: %v", err)
-	}
-	if len(current.Repositories) != 1 || current.Repositories[0] != "legacy" {
-		t.Errorf("repositories=%v, want legacy cycle", current.Repositories)
 	}
 }

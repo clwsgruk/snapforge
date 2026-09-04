@@ -27,12 +27,12 @@ type findingInput struct {
 func extractFindings(repository, reference string, observation map[string]any) []findingInput {
 	result := []findingInput{}
 	for _, run := range objectList(observation["failed_runs"]) {
-		kind := firstText(run, "workflow_kind", "role", "name")
+		kind := text(run["workflow_kind"])
 		headSHA := text(run["head_sha"])
 		fingerprint := "failed-run:" + kind + ":" + headSHA
 		finding := newFinding(findingDetails{
 			Repository: repository, Kind: "failed-run", Fingerprint: fingerprint, Reference: reference,
-			Summary: "Workflow " + firstText(run, "name", "workflow_kind") + " failed", SourceURL: firstText(run, "html_url", "run_url"),
+			Summary: "Workflow " + text(run["name"]) + " failed", SourceURL: text(run["html_url"]),
 		})
 		result = append(result, findingInput{
 			Finding: finding, ObservationRef: reference,
@@ -43,7 +43,7 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		number := integer(issue["number"])
 		finding := newFinding(findingDetails{
 			Repository: repository, Kind: "testing-issue", Fingerprint: fmt.Sprintf("testing-issue:%d", number), Reference: reference,
-			Summary: firstText(issue, "title"), SourceURL: firstText(issue, "url", "html_url"),
+			Summary: text(issue["title"]), SourceURL: text(issue["url"]),
 		})
 		result = append(result, findingInput{Finding: finding, ObservationRef: reference, Number: number, NotificationKind: "issue"})
 	}
@@ -51,7 +51,7 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		number := integer(pullRequest["number"])
 		finding := newFinding(findingDetails{
 			Repository: repository, Kind: "pull-request", Fingerprint: fmt.Sprintf("pull-request:%d", number), Reference: reference,
-			Summary: firstText(pullRequest, "title"), SourceURL: firstText(pullRequest, "url", "html_url"),
+			Summary: text(pullRequest["title"]), SourceURL: text(pullRequest["url"]),
 		})
 		result = append(result, findingInput{Finding: finding, ObservationRef: reference, Number: number, NotificationKind: "pull-request"})
 	}
@@ -63,9 +63,9 @@ func hydrateRunCoordinates(input findingInput, observation map[string]any) (find
 		return input, nil
 	}
 	for _, run := range objectList(observation["failed_runs"]) {
-		kind := firstText(run, "workflow_kind", "role", "name")
+		kind := text(run["workflow_kind"])
 		headSHA := text(run["head_sha"])
-		sourceURL := firstText(run, "html_url", "run_url")
+		sourceURL := text(run["html_url"])
 		candidate := newFinding(findingDetails{
 			Repository: input.Finding.Repository, Kind: "failed-run", Fingerprint: "failed-run:" + kind + ":" + headSHA,
 			Reference: input.ObservationRef, SourceURL: sourceURL,

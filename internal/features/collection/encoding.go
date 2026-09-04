@@ -3,7 +3,6 @@ package collection
 
 import (
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -52,17 +51,6 @@ func trimLines(value string, limit int) []string {
 		}
 	}
 	return unique
-}
-
-func trueKeys(values map[string]bool) []string {
-	result := []string{}
-	for key, value := range values {
-		if value {
-			result = append(result, key)
-		}
-	}
-	sort.Strings(result)
-	return result
 }
 
 func clone(value map[string]any) map[string]any {

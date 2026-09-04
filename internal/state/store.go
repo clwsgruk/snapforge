@@ -24,7 +24,6 @@ var ErrNoDocument = errors.New("state document not found")
 // AuditEntry is one append-only record of an attempted monitor action.
 type AuditEntry struct {
 	ID          int64           `json:"id"`
-	CycleID     int64           `json:"cycle_id,omitempty"`
 	RecordedAt  string          `json:"recorded_at"`
 	Repository  string          `json:"repo"`
 	Action      string          `json:"action"`
@@ -45,7 +44,7 @@ type Store struct {
 	db   *sql.DB
 }
 
-// New opens or creates the state database rooted at root and applies migrations.
+// New opens or creates the state database rooted at root.
 func New(root string) (*Store, error) {
 	if root == "" || root == "." {
 		return nil, errors.New("state directory must be explicit")
@@ -62,20 +61,11 @@ func New(root string) (*Store, error) {
 	db.SetMaxOpenConns(4)
 	db.SetMaxIdleConns(4)
 	store := &Store{root: root, db: db}
-	if err := store.migrate(context.Background()); err != nil {
-		return nil, errors.Join(err, db.Close())
-	}
-	if err := store.migrateClassificationDispositions(context.Background()); err != nil {
+	if err := store.initialize(context.Background()); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
 	if err := os.Chmod(path, 0o640); err != nil {
 		return nil, errors.Join(fmt.Errorf("set state database permissions: %w", err), db.Close())
-	}
-	if err := store.migrateLegacy(context.Background()); err != nil {
-		return nil, errors.Join(err, db.Close())
-	}
-	if err := store.migrateSnapshotCycles(context.Background()); err != nil {
-		return nil, errors.Join(err, db.Close())
 	}
 	return store, nil
 }
@@ -89,9 +79,8 @@ func (s *Store) Root() string { return s.root }
 // Path returns the SQLite database path.
 func (s *Store) Path() string { return filepath.Join(s.root, databaseName) }
 
-func (s *Store) migrate(ctx context.Context) error {
+func (s *Store) initialize(ctx context.Context) error {
 	statements := []string{
-		`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS documents (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			kind TEXT NOT NULL,
@@ -114,22 +103,6 @@ func (s *Store) migrate(ctx context.Context) error {
 			updated_at TEXT NOT NULL,
 			PRIMARY KEY(namespace, cache_key)
 		)`,
-		`CREATE TABLE IF NOT EXISTS monitor_cycles (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			started_at TEXT NOT NULL,
-			collected_at TEXT NOT NULL DEFAULT '',
-			completed_at TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL CHECK(status IN ('running', 'succeeded', 'failed')),
-			error TEXT NOT NULL DEFAULT ''
-		)`,
-		`CREATE INDEX IF NOT EXISTS monitor_cycles_status_id ON monitor_cycles(status, id DESC)`,
-		`CREATE TABLE IF NOT EXISTS cycle_documents (
-			cycle_id INTEGER NOT NULL REFERENCES monitor_cycles(id) ON DELETE CASCADE,
-			role TEXT NOT NULL CHECK(role IN ('observation', 'classification')),
-			ordinal INTEGER NOT NULL,
-			document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE RESTRICT,
-			PRIMARY KEY(cycle_id, role, ordinal)
-		)`,
 		`CREATE TABLE IF NOT EXISTS audit_log (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			recorded_at TEXT NOT NULL,
@@ -143,8 +116,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			pr_number TEXT NOT NULL DEFAULT '',
 			error_code TEXT NOT NULL DEFAULT '',
 			reason TEXT NOT NULL DEFAULT '',
-			metadata TEXT NOT NULL CHECK(json_valid(metadata)),
-			cycle_id INTEGER REFERENCES monitor_cycles(id) ON DELETE SET NULL
+			metadata TEXT NOT NULL CHECK(json_valid(metadata))
 		)`,
 		`CREATE INDEX IF NOT EXISTS audit_repo_time ON audit_log(repository, recorded_at DESC, id DESC)`,
 		`CREATE INDEX IF NOT EXISTS audit_dedupe_status ON audit_log(dedupe_key, status)`,
@@ -267,28 +239,16 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin database migration: %w", err)
+		return fmt.Errorf("begin database initialization: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
 	for _, statement := range statements {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
-			return fmt.Errorf("apply database migration: %w", err)
+			return fmt.Errorf("initialize database: %w", err)
 		}
-	}
-	var cycleColumn int
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_table_info('audit_log') WHERE name='cycle_id')`).Scan(&cycleColumn); err != nil {
-		return fmt.Errorf("inspect audit cycle column: %w", err)
-	}
-	if cycleColumn == 0 {
-		if _, err := tx.ExecContext(ctx, `ALTER TABLE audit_log ADD COLUMN cycle_id INTEGER REFERENCES monitor_cycles(id) ON DELETE SET NULL`); err != nil {
-			return fmt.Errorf("add audit cycle column: %w", err)
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)`, now()); err != nil {
-		return fmt.Errorf("record database migration: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit database migration: %w", err)
+		return fmt.Errorf("commit database initialization: %w", err)
 	}
 	return nil
 }
@@ -336,16 +296,6 @@ func (s *Store) CreateDocument(ctx context.Context, kind, key string, value any)
 
 // ReadDocument decodes a document reference into target.
 func (s *Store) ReadDocument(ctx context.Context, reference string, target any) error {
-	if !strings.HasPrefix(reference, "db://") {
-		data, err := os.ReadFile(reference)
-		if err != nil {
-			return err
-		}
-		if err := json.Unmarshal(data, target); err != nil {
-			return err
-		}
-		return nil
-	}
 	id, err := parseDocumentReference(reference)
 	if err != nil {
 		return err
@@ -360,6 +310,18 @@ func (s *Store) ReadDocument(ctx context.Context, reference string, target any) 
 		return fmt.Errorf("decode document: %w", err)
 	}
 	return nil
+}
+
+type jsonScanner struct{ target any }
+
+func newJSONScanner(target any) *jsonScanner { return &jsonScanner{target: target} }
+
+func (s *jsonScanner) Scan(value any) error {
+	contents, ok := value.(string)
+	if !ok {
+		return fmt.Errorf("JSON database value has type %T", value)
+	}
+	return json.Unmarshal([]byte(contents), s.target)
 }
 
 // LatestDocument decodes the newest document of kind into target and returns its reference.

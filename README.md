@@ -57,14 +57,12 @@ image implementing the task/result contract.
 ## Safe defaults
 
 GitHub writes are disabled by default. One automatic failed-job rerun, an FYI
-comment, fork creation, and staging pushes require `--write-actions` or
+comment, fork creation, and staging pushes require
 `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=true`. PR submission additionally requires
 an authenticated dashboard decision whose nonce and binding cover the base
 SHA, patch, validation evidence, and staging commit. The target base is checked
 again immediately before submission.
-Malformed legacy inventory, retry, observation, or action-history JSON fails
-closed during the one-time database import instead of being interpreted as
-empty state. New state is committed transactionally by SQLite.
+State is committed transactionally by SQLite.
 
 Never commit `/var/lib/snapcrafters-monitor`, `monitor.db` (including its WAL
 and shared-memory files), copied auth files, or remediation worktrees.
@@ -102,18 +100,10 @@ go run ./cmd/snapcrafters-monitor runner --state-dir /tmp/snap-monitor
 `run` enqueues one durable inventory discovery. `serve --scheduler` registers
 the configured cron expression with DBOS; there is no application timer loop.
 
-### State migration
-
-On its first database open, the service transactionally imports existing
-snapshots, observations, inventory, retry state, classifications, action plans,
-caches, and action ledger entries from the legacy JSON layout. The migration is
-recorded in `schema_migrations` and is not repeated. Legacy files are left in
-place as a rollback aid but are no longer read after the import succeeds; an
-operator may archive or remove them after validating the new deployment.
-
-Legacy snapshots are retained only as migration/dashboard compatibility data.
-New collection writes one immutable repository observation per execution and
-does not create aggregate snapshots.
+New collection writes one immutable repository observation per execution. The
+SQLite schema and repository-observation format are the application baseline;
+older databases, aggregate snapshots, and JSON state directories are not
+imported or upgraded.
 
 ## Container image
 
@@ -138,10 +128,10 @@ separate reviewed change.
 
 Configuration is loaded by Viper from `--config PATH`, or from an optional
 `snapcrafters-monitor.yaml` in `/etc/snapcrafters-monitor` or the working
-directory. Unknown YAML keys and invalid values fail startup. CLI flags override
-configuration; the existing environment contract overrides the file. The
-effective configuration is stored in `monitor.db`; on later starts it supplies
-the baseline for values not explicitly set by a file or environment variable.
+directory. Unknown YAML keys and invalid values fail startup. Current
+`SNAPCRAFTERS_MONITOR_*` environment variables override the file. The effective
+configuration is stored in `monitor.db` for dashboard display, but is not read
+back as startup configuration.
 Start from `config.example.yaml` for file-based configuration. Defaults:
 
 - listen on `:8080`;

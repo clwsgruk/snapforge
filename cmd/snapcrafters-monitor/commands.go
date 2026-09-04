@@ -41,7 +41,7 @@ func newRootCommand() *cobra.Command {
 				t.settings = loaded
 				return nil
 			}
-			loaded, err = t.loader.loadDatabase(loaded, root, command.Name() != "healthcheck")
+			loaded, err = t.loader.prepareState(loaded, root, command.Name() != "healthcheck")
 			if err != nil {
 				return usageError(err.Error())
 			}

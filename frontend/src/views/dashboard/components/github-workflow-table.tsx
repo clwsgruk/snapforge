@@ -57,10 +57,6 @@ const failureReason = (dashboard: Dashboard, run: WorkflowRun): string => {
     }
     if (classification) return classifiedReason(classification);
   }
-  const legacy = dashboard.classifications.find(
-    (item) => item.run_url === run.html_url || (!run.html_url && item.repo === run.repo),
-  );
-  if (legacy?.root_cause_summary) return firstSentence(legacy.root_cause_summary);
   if (run.conclusion === "cancelled")
     return "The workflow was cancelled before completing; no cause has been recorded yet.";
   return "A failure explanation has not been recorded yet.";

@@ -74,31 +74,6 @@ type PullRequest struct {
 	UpdatedAt  string `json:"updatedAt,omitempty"`
 }
 
-// Classification describes the diagnosed cause and recommended response to a finding.
-type Classification struct {
-	Repository        string   `json:"repo"`
-	RunURL            string   `json:"run_url"`
-	WorkflowRole      string   `json:"workflow_role"`
-	RootCauseSummary  string   `json:"root_cause_summary"`
-	Class             string   `json:"class"`
-	Confidence        string   `json:"confidence"`
-	RecommendedAction string   `json:"recommended_action"`
-	SafeToAutomate    bool     `json:"safe_to_automate"`
-	Evidence          []string `json:"evidence"`
-	NeedsHuman        bool     `json:"needs_human"`
-}
-
-// Action describes a recorded monitor action or intent.
-type Action struct {
-	Repository   string `json:"repo"`
-	Action       string `json:"action"`
-	Status       string `json:"status"`
-	WorkflowRole string `json:"workflow_role,omitempty"`
-	RecordedAt   string `json:"recorded_at,omitempty"`
-	RunURL       string `json:"run_url,omitempty"`
-	Message      string `json:"message,omitempty"`
-}
-
 // ConfigError describes a Tokenator inventory configuration problem.
 type ConfigError struct {
 	Source  string `json:"source,omitempty"`
@@ -124,19 +99,17 @@ type Observation struct {
 
 // Snapshot is the dashboard state assembled from a successful monitor cycle.
 type Snapshot struct {
-	SchemaVersion         int              `json:"schema_version"`
-	CollectedAt           string           `json:"collected_at"`
-	RepositorySource      string           `json:"repository_source"`
-	Repositories          []string         `json:"repositories"`
-	FailedRuns            []WorkflowRun    `json:"failed_runs"`
-	InProgressRuns        []WorkflowRun    `json:"in_progress_runs"`
-	DisabledWorkflows     []Workflow       `json:"disabled_workflows"`
-	WorkflowFilenameDrift []Workflow       `json:"workflow_filename_drift"`
-	PullRequests          []PullRequest    `json:"pull_requests"`
-	TestingIssues         []Issue          `json:"testing_issues"`
-	ConfigErrors          []ConfigError    `json:"config_errors"`
-	Classifications       []Classification `json:"classifications"`
-	Actions               []Action         `json:"actions"`
+	SchemaVersion         int           `json:"schema_version"`
+	CollectedAt           string        `json:"collected_at"`
+	RepositorySource      string        `json:"repository_source"`
+	Repositories          []string      `json:"repositories"`
+	FailedRuns            []WorkflowRun `json:"failed_runs"`
+	InProgressRuns        []WorkflowRun `json:"in_progress_runs"`
+	DisabledWorkflows     []Workflow    `json:"disabled_workflows"`
+	WorkflowFilenameDrift []Workflow    `json:"workflow_filename_drift"`
+	PullRequests          []PullRequest `json:"pull_requests"`
+	TestingIssues         []Issue       `json:"testing_issues"`
+	ConfigErrors          []ConfigError `json:"config_errors"`
 }
 
 // EmptySnapshot returns a versioned snapshot with non-nil collection fields.
@@ -152,8 +125,6 @@ func EmptySnapshot() Snapshot {
 		PullRequests:          []PullRequest{},
 		TestingIssues:         []Issue{},
 		ConfigErrors:          []ConfigError{},
-		Classifications:       []Classification{},
-		Actions:               []Action{},
 	}
 }
 

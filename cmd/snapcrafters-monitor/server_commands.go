@@ -137,13 +137,11 @@ func (t *commandTree) serveCommand() *cobra.Command {
 }
 
 func (t *commandTree) runCommand() *cobra.Command {
-	var writeActions bool
-	command := &cobra.Command{
+	return &cobra.Command{
 		Use:   "run",
 		Short: "Enqueue one durable repository discovery",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			_ = choose(command, "write-actions", writeActions, t.settings.WriteActions) // Retain the compatibility flag; the service owns action policy.
 			id, err := maintenance.EnqueueDiscovery(command.Context(), filepath.Join(t.stateDir(), "monitor.db"),
 				fmt.Sprintf("manual-%d", time.Now().UTC().UnixNano()))
 			if err != nil {
@@ -153,8 +151,6 @@ func (t *commandTree) runCommand() *cobra.Command {
 			return err
 		},
 	}
-	command.Flags().BoolVar(&writeActions, "write-actions", false, "execute guarded workflow actions")
-	return command
 }
 
 func (t *commandTree) retryExecutionCommand() *cobra.Command {
@@ -170,19 +166,6 @@ func (t *commandTree) retryExecutionCommand() *cobra.Command {
 			_, err = fmt.Fprintln(command.OutOrStdout(), id)
 			return err
 		},
-	}
-}
-
-// waitForScheduler remains for compatibility with older scheduler shutdown tests.
-func waitForScheduler(done <-chan struct{}, timeout time.Duration) error {
-	if done == nil {
-		return nil
-	}
-	select {
-	case <-done:
-		return nil
-	case <-time.After(timeout):
-		return errors.New("monitor scheduler did not stop before shutdown deadline")
 	}
 }
 

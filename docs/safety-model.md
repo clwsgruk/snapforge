@@ -6,9 +6,8 @@ private `clwsgruk/workspace` repository.
 
 ## Default posture
 
-The monitor is GitHub-read-only unless `write-actions` is enabled. The CLI
-compatibility flag is `--write-actions`; the service setting is
-`SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=true`. That switch gates GitHub reruns,
+The monitor is GitHub-read-only unless `write-actions` is enabled through
+`SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=true` or current YAML configuration. That switch gates GitHub reruns,
 participation-aware comments, fork creation, staging pushes, and pull-request
 submission. It does not bypass the action-specific checks described below.
 

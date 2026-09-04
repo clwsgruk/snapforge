@@ -73,7 +73,7 @@ type statusProvider struct{ status execution.RuntimeStatus }
 
 func (p statusProvider) RuntimeStatus() execution.RuntimeStatus { return p.status }
 
-func (r repository) LatestCycleSnapshot(context.Context) (snapshot.Snapshot, error) {
+func (r repository) LatestSnapshot(context.Context) (snapshot.Snapshot, error) {
 	return r.snapshot, r.err
 }
 

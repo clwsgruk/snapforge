@@ -59,8 +59,6 @@ export const dashboard = {
     },
   ],
   config_errors: [{ scope: "inventory", message: "One repository entry is invalid." }],
-  classifications: [],
-  actions: [],
   audit_log: [],
   findings: [
     {

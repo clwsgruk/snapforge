@@ -59,13 +59,11 @@ Current shared packages have multiple consumers or are process-level adapters:
 - `failure`: normalized execution failures used by the runtime and dashboard;
 - `workflow`: canonical workflow roles shared by collection and triage;
 - `runner`: the local Unix-socket isolation boundary used by agent and validation clients;
-- `snapshot`: legacy observation compatibility used by collection, dashboard, and state;
+- `snapshot`: the observation and dashboard read models used by collection, dashboard, and state;
 - `github`: the GitHub client used by collection, notification, and recovery;
 - `state`: transactional SQLite persistence for application records and the decision outbox;
 - `telemetry`: process metrics shared by the GitHub and HTTP adapters and the command wiring;
 - `httpserver`: route registration, HTTP middleware, and embedded frontend delivery;
-- `jsonfile`: strict, atomic JSON persistence used by isolated process adapters;
-- `codex`: the Codex-specific agent adapter.
 
 Do not introduce `domain`, `application`, `infrastructure`, `platform`, `api`, `types`, `common`, `util`, or `helpers` buckets. Those names hide ownership and recreate a horizontal architecture.
 
@@ -84,7 +82,7 @@ Interfaces belong in the consuming package and describe only the behaviour it ne
 ### Go naming
 
 - Package names are short, lowercase, single words without underscores or mixed capitals.
-- The package name supplies context: use `github.Client`, not `github.GitHubClient`, and `snapshot.Action`, not `snapshot.SnapshotAction`.
+- The package name supplies context: use `github.Client`, not `github.GitHubClient`.
 - Filenames are lowercase and may use underscores for multiword test or concern names, such as `service_test.go` and `inventory_state.go`.
 - Avoid package names that collide with commonly imported standard packages. The HTTP adapter is `httpserver`, not `http`.
 - Keep the command's `main.go` limited to process entry. Cobra construction and command families live in sibling files in the same `main` package.

@@ -46,32 +46,8 @@ export type Issue = {
   updatedAt?: string;
 };
 
-export type Classification = {
-  repo: string;
-  run_url: string;
-  workflow_role: string;
-  root_cause_summary: string;
-  class: string;
-  confidence: string;
-  recommended_action: string;
-  safe_to_automate: boolean;
-  evidence: string[];
-  needs_human: boolean;
-};
-
-export type Action = {
-  repo: string;
-  action: string;
-  status: string;
-  workflow_role?: string;
-  recorded_at?: string;
-  run_url?: string;
-  message?: string;
-};
-
 export type AuditEntry = {
   id: number;
-  cycle_id?: number;
   recorded_at: string;
   repo: string;
   action: string;
@@ -248,8 +224,6 @@ export type Dashboard = {
   pull_requests: PullRequest[];
   testing_issues: Issue[];
   config_errors: Array<{ source?: string; scope?: string; message: string; url?: string }>;
-  classifications: Classification[];
-  actions: Action[];
   audit_log: AuditEntry[];
   findings?: Finding[];
   classification_history?: ClassificationRevision[];

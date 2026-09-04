@@ -52,9 +52,7 @@ func TestConfigFileIsParsedStrictly(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "monitor.yaml")
 	if err := os.WriteFile(path, []byte(`
 state-dir: /tmp/snapcrafters-test
-interval: 30m
 scheduler-enabled: false
-model: test-model
 `), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
@@ -62,16 +60,16 @@ model: test-model
 	if err != nil {
 		t.Fatalf("load config: %v", err)
 	}
-	if configured.StateDir != "/tmp/snapcrafters-test" || configured.Interval != 30*time.Minute || configured.SchedulerEnabled || configured.Model != "test-model" {
+	if configured.StateDir != "/tmp/snapcrafters-test" || configured.SchedulerEnabled {
 		t.Fatalf("unexpected config: %#v", configured)
 	}
-	t.Setenv("SNAPCRAFTERS_MONITOR_CODEX_MODEL", "environment-model")
+	t.Setenv("SNAPCRAFTERS_MONITOR_TOKENATOR_REPOSITORY", "example/tokenator")
 	configured, err = newConfigLoader().load(path)
 	if err != nil {
 		t.Fatalf("reload config with environment: %v", err)
 	}
-	if configured.Model != "environment-model" {
-		t.Fatalf("environment must override config file, got %q", configured.Model)
+	if configured.TokenatorRepository != "example/tokenator" {
+		t.Fatalf("environment must override config file, got %q", configured.TokenatorRepository)
 	}
 
 	if err := os.WriteFile(path, []byte("unknown-setting: true\n"), 0o600); err != nil {
@@ -82,27 +80,26 @@ model: test-model
 	}
 }
 
-func TestConfigUsesExistingEnvironmentContract(t *testing.T) {
+func TestConfigUsesCurrentEnvironmentNames(t *testing.T) {
 	t.Setenv("SNAPCRAFTERS_MONITOR_STATE_DIR", "/tmp/from-environment")
-	t.Setenv("SNAPCRAFTERS_TOKENATOR_REPO", "example/tokenator")
-	t.Setenv("SNAPCRAFTERS_MONITOR_INTERVAL", "15m")
+	t.Setenv("SNAPCRAFTERS_MONITOR_TOKENATOR_REPOSITORY", "example/tokenator")
 	configured, err := newConfigLoader().load("")
 	if err != nil {
 		t.Fatalf("load environment config: %v", err)
 	}
-	if configured.StateDir != "/tmp/from-environment" || configured.TokenatorRepository != "example/tokenator" || configured.Interval != 15*time.Minute {
+	if configured.StateDir != "/tmp/from-environment" || configured.TokenatorRepository != "example/tokenator" {
 		t.Fatalf("environment was not loaded: %#v", configured)
 	}
 }
 
-func TestLegacyClassifierTimeoutEnvironmentUpdatesAllCommands(t *testing.T) {
-	t.Setenv("SNAPCRAFTERS_CLASSIFIER_TIMEOUT_SECONDS", "45")
+func TestLegacyEnvironmentNamesAreIgnored(t *testing.T) {
+	t.Setenv("SNAPCRAFTERS_TOKENATOR_REPO", "legacy/tokenator")
 	configured, err := newConfigLoader().load("")
 	if err != nil {
-		t.Fatalf("load legacy timeout config: %v", err)
+		t.Fatalf("load environment config: %v", err)
 	}
-	if configured.ClassifierTimeout != 45*time.Second {
-		t.Fatalf("classifier timeout=%s", configured.ClassifierTimeout)
+	if configured.TokenatorRepository != "snapcrafters/tokenator" {
+		t.Fatalf("legacy environment changed repository to %q", configured.TokenatorRepository)
 	}
 }
 
@@ -140,77 +137,65 @@ func TestRunnerPreflightDoesNotOpenApplicationDatabase(t *testing.T) {
 	}
 }
 
-func TestDatabaseConfigurationPersistsAndEnvironmentOverrides(t *testing.T) {
+func TestEffectiveConfigurationIsPersistedForDashboard(t *testing.T) {
 	stateDir := t.TempDir()
+	t.Setenv("SNAPCRAFTERS_MONITOR_NOTIFICATION_USER", "current-operator")
 	loader := newConfigLoader()
 	configured, err := loader.load("")
 	if err != nil {
 		t.Fatalf("load defaults: %v", err)
 	}
-	_, err = loader.loadDatabase(configured, stateDir, true)
+	configured, err = loader.prepareState(configured, stateDir, true)
 	if err != nil {
-		t.Fatalf("seed database configuration: %v", err)
+		t.Fatalf("persist database configuration: %v", err)
 	}
 	store, err := state.New(stateDir)
 	if err != nil {
 		t.Fatalf("open state store: %v", err)
 	}
-	if err := store.SaveConfiguration(t.Context(), map[string]any{"model": "database-model"}); err != nil {
-		t.Fatalf("update database model: %v", err)
+	defer func() { _ = store.Close() }()
+	stored, err := store.Configuration(t.Context())
+	if err != nil {
+		t.Fatalf("read database configuration: %v", err)
+	}
+	if configured.NotificationUser != "current-operator" || string(stored["notification-user"]) != `"current-operator"` {
+		t.Fatalf("effective=%q stored=%s", configured.NotificationUser, stored["notification-user"])
+	}
+}
+
+func TestStoredConfigurationIsNotImported(t *testing.T) {
+	stateDir := t.TempDir()
+	store, err := state.New(stateDir)
+	if err != nil {
+		t.Fatalf("open state store: %v", err)
+	}
+	if err := store.SaveConfiguration(t.Context(), map[string]any{"notification-user": "old-operator"}); err != nil {
+		t.Fatalf("seed stored configuration: %v", err)
 	}
 	if err := store.Close(); err != nil {
 		t.Fatalf("close state store: %v", err)
 	}
-
-	loader = newConfigLoader()
-	configured, err = loader.load("")
+	loader := newConfigLoader()
+	configured, err := loader.load("")
 	if err != nil {
-		t.Fatalf("reload defaults: %v", err)
+		t.Fatalf("load defaults: %v", err)
 	}
-	configured, err = loader.loadDatabase(configured, stateDir, true)
+	configured, err = loader.prepareState(configured, stateDir, true)
 	if err != nil {
-		t.Fatalf("load database configuration: %v", err)
+		t.Fatalf("prepare state: %v", err)
 	}
-	if configured.Model != "database-model" {
-		t.Fatalf("model=%q, want database-model", configured.Model)
-	}
-
-	t.Setenv("SNAPCRAFTERS_MONITOR_CODEX_MODEL", "environment-model")
-	loader = newConfigLoader()
-	configured, err = loader.load("")
-	if err != nil {
-		t.Fatalf("load environment settings: %v", err)
-	}
-	configured, err = loader.loadDatabase(configured, stateDir, true)
-	if err != nil {
-		t.Fatalf("merge environment settings: %v", err)
-	}
-	if configured.Model != "environment-model" {
-		t.Fatalf("model=%q, want environment-model", configured.Model)
+	if configured.NotificationUser != "jnsgruk" {
+		t.Fatalf("stored configuration was imported: %q", configured.NotificationUser)
 	}
 }
 
 func TestCobraRejectsInvalidArgumentsWithUsageExitCode(t *testing.T) {
-	for _, args := range [][]string{{"collect", "unexpected"}, {"collect", "--runs-per-repo", "0"}, {"serve", "--interval", "0s"}, {"run", "--state-dir="}} {
+	for _, args := range [][]string{{"collect", "unexpected"}, {"collect", "--runs-per-repo", "0"}, {"run", "--state-dir="}} {
 		err := run(args)
 		var exitError interface{ ExitCode() int }
 		if !errors.As(err, &exitError) || exitError.ExitCode() != 2 {
 			t.Fatalf("%v: expected usage exit code 2, got %v", args, err)
 		}
-	}
-}
-
-func TestWaitForScheduler(t *testing.T) {
-	if err := waitForScheduler(nil, 0); err != nil {
-		t.Fatalf("waitForScheduler(nil) failed: %v", err)
-	}
-	done := make(chan struct{})
-	close(done)
-	if err := waitForScheduler(done, time.Second); err != nil {
-		t.Fatalf("waitForScheduler(closed) failed: %v", err)
-	}
-	if err := waitForScheduler(make(chan struct{}), 0); err == nil {
-		t.Fatal("expected shutdown deadline error")
 	}
 }
 

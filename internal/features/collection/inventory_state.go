@@ -2,7 +2,6 @@ package collection
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
@@ -50,43 +49,6 @@ func normalizePullRequest(item map[string]any) {
 	if head, ok := item["head"].(map[string]any); ok {
 		item["headRefName"] = head["ref"]
 		item["headRefOid"] = head["sha"]
-	}
-}
-
-func touchInventory(inventory map[string]any, bucket string, items []any, key func(map[string]any) string, now string, scanned map[string]bool, resetResolved bool) {
-	existing, ok := inventory[bucket].(map[string]any)
-	if !ok {
-		existing = map[string]any{}
-		inventory[bucket] = existing
-	}
-	seen := map[string]bool{}
-	for _, value := range items {
-		item, ok := value.(map[string]any)
-		if !ok {
-			continue
-		}
-		identity := key(item)
-		if identity == "" {
-			continue
-		}
-		seen[identity] = true
-		previous, _ := existing[identity].(map[string]any)
-		first := text(previous["first_seen_at"])
-		if first == "" || (resetResolved && strings.HasPrefix(text(previous["status"]), "resolved")) {
-			first = now
-		}
-		existing[identity] = map[string]any{"status": map[bool]string{true: "observed", false: "open"}[bucket == "failed_runs"], "first_seen_at": first, "last_seen_at": now, "item": item}
-	}
-	for identity, value := range existing {
-		if seen[identity] {
-			continue
-		}
-		item, _ := value.(map[string]any)
-		body, _ := item["item"].(map[string]any)
-		if !scanned[text(body["repo"])] || text(item["status"]) != "open" && text(item["status"]) != "observed" {
-			continue
-		}
-		item["status"], item["resolved_at"] = "resolved_by_absence", now
 	}
 }
 

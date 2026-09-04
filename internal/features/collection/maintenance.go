@@ -26,8 +26,8 @@ func (s *Service) DiscoverRepositories(ctx context.Context, options Options) ([]
 	if !ok {
 		return nil, errors.New("fetch Tokenator repository inventory")
 	}
-	repositories := parseTokenatorRepositories(contents)
-	_, parseErrors := parseTokenatorConfig(contents)
+	config, parseErrors := parseTokenatorConfig(contents)
+	repositories := tokenatorRepositoryNames(config)
 	if configErrors := makeConfigErrors(options, true, parseErrors, repositories); len(configErrors) > 0 {
 		return nil, fmt.Errorf("tokenator repository inventory has %d configuration errors", len(configErrors))
 	}

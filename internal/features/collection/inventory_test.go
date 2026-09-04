@@ -43,17 +43,19 @@ func TestParseTokenatorLiveFormat(t *testing.T) {
 	}
 }
 
-func TestParseTokenatorSupportsSingleKeyEntries(t *testing.T) {
-	config, problems := parseTokenatorConfig(`
-snaps:
-  - name: android-studio
-  - gimp:
-      tracks:
-        - name: preview
-          branch: preview
-`)
-	if len(problems) != 0 || len(config.Repositories) != 2 || config.Repositories[1].Name != "gimp" {
-		t.Fatalf("unexpected result: %#v, %v", config, problems)
+func TestParseTokenatorRejectsLegacyShapes(t *testing.T) {
+	for _, text := range []string{
+		"- example\n",
+		"repositories:\n  - name: example\n",
+		"org: snapcrafters\nrepos:\n  - example\n",
+		"org: snapcrafters\nrepos:\n  - example: {}\n",
+		"org: snapcrafters\nrepos:\n  - repo: example\n",
+		"org: snapcrafters\nrepos:\n  - name: example\n    tracks: [latest]\n",
+	} {
+		config, problems := parseTokenatorConfig(text)
+		if len(config.Repositories) != 0 || len(problems) == 0 {
+			t.Fatalf("legacy shape was accepted: %q => %#v, %v", text, config, problems)
+		}
 	}
 }
 
@@ -67,7 +69,7 @@ func TestParseTokenatorFailsClosed(t *testing.T) {
 }
 
 func TestParseTokenatorReportsBadAndDuplicateEntries(t *testing.T) {
-	config, problems := parseTokenatorConfig("repos:\n  - name: example\n  - 12\n  - name: example\n")
+	config, problems := parseTokenatorConfig("org: snapcrafters\nrepos:\n  - name: example\n  - name: invalid/name\n  - name: example\n")
 	if len(config.Repositories) != 1 || len(problems) != 2 {
 		t.Fatalf("unexpected result: %#v, %v", config, problems)
 	}
