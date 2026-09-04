@@ -54,6 +54,22 @@ test("uses the sidebar as the only run detail surface", () => {
   expect(screen.queryByText(/Starts the regular inventory scan/)).not.toBeInTheDocument();
 });
 
+test("shows when the parent started instead of newer descendant activity", () => {
+  const descendantUpdatedAt = "2026-09-04T13:55:00Z";
+  const reusedDescendant: ExecutionRun = {
+    ...run,
+    executions: run.executions.map((execution) => ({ ...execution, updated_at: descendantUpdatedAt })),
+  };
+  const { container } = render(
+    <RunHistory actions={[]} data={{ ...data, runs: [reusedDescendant] }} selectedID={null} onSelect={() => {}} />,
+  );
+
+  expect(screen.getByRole("columnheader", { name: "Started" })).toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: "Updated" })).not.toBeInTheDocument();
+  expect(container.querySelector("time")).toHaveAttribute("datetime", run.root.created_at);
+  expect(container.querySelector("time")).not.toHaveAttribute("datetime", descendantUpdatedAt);
+});
+
 test("omits the scheduled-run description from the latest summary", () => {
   render(<LatestRunSummary actions={[]} run={run} onSelect={() => {}} />);
   expect(screen.getByRole("heading", { name: "Run scheduled discovery" })).toBeInTheDocument();

@@ -117,6 +117,9 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-300);
 }
+.parent-run-table time {
+  white-space: nowrap;
+}
 .run-pagination a {
   color: var(--color-text-branded);
   font-size: var(--dimension-size-fontSize-250);

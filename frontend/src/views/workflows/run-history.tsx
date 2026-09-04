@@ -41,11 +41,7 @@ const agentArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
   run.artifacts.filter((artifact) => artifact.kind === "agent-log" && artifact.summary);
 const patchArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
   run.artifacts.filter((artifact) => artifact.kind === "patch");
-const runUpdatedAt = (run: ExecutionRun): string =>
-  run.executions.reduce(
-    (latest, item) => (Date.parse(item.updated_at) > Date.parse(latest) ? item.updated_at : latest),
-    run.root.updated_at,
-  );
+const runStartedAt = (run: ExecutionRun): string => run.root.started_at || run.root.created_at;
 
 const runOutcomeText = (run: ExecutionRun, actions: ActionItem[]): string => {
   const failed = failedExecutions(run).length;
@@ -141,13 +137,14 @@ export const RunHistory = ({
               <th>Parent run</th>
               <th>Outcome</th>
               <th>Status</th>
-              <th>Updated</th>
+              <th>Started</th>
             </tr>
           </thead>
           {data.runs.map((run) => {
             const status = statusPresentation(run.status, waitingExecutions(run, actions).length > 0);
             const repositoryCount = runRepositories(run).length;
             const title = describeExecution(run.root.kind).title;
+            const startedAt = runStartedAt(run);
             return (
               <tbody className={run.root.id === selectedID ? "is-selected" : undefined} key={run.root.id}>
                 <tr
@@ -174,7 +171,11 @@ export const RunHistory = ({
                   <td>
                     <Chip criticality={status.criticality} value={status.label} />
                   </td>
-                  <td>{relativeTime(runUpdatedAt(run))}</td>
+                  <td>
+                    <time dateTime={startedAt} title={startedAt}>
+                      {relativeTime(startedAt)}
+                    </time>
+                  </td>
                 </tr>
               </tbody>
             );
