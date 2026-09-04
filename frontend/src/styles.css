@@ -476,7 +476,7 @@ body {
 .workflow-table tbody tr.is-selected {
   background: var(--color-background-hover);
 }
-.workflow-table td:nth-child(2) {
+.workflow-work-cell {
   display: grid;
   gap: var(--dimension-025);
   max-inline-size: 22rem;

@@ -51,3 +51,42 @@ func TestSnapBuildRequiresProducedSnap(t *testing.T) {
 		t.Fatalf("SnapPaths = %q, want [%q]", result.SnapPaths, wantPath)
 	}
 }
+
+type staleLXDRunner struct {
+	calls int
+}
+
+func (r *staleLXDRunner) Run(_ context.Context, _ string, arguments []string, directory, logPath string) (int, time.Duration, error) {
+	r.calls++
+	switch r.calls {
+	case 1:
+		if err := os.WriteFile(logPath, []byte("Error: The device already exists\n"), 0o640); err != nil {
+			return 1, time.Second, err
+		}
+		return 1, time.Second, nil
+	case 2:
+		if arguments[0] != "clean" {
+			return 1, time.Second, errors.New("second command must clean the managed instance")
+		}
+		return 0, time.Second, nil
+	case 3:
+		return 0, time.Second, os.WriteFile(filepath.Join(directory, arguments[len(arguments)-1]), []byte("snap"), 0o640)
+	default:
+		return 1, time.Second, errors.New("unexpected validation command")
+	}
+}
+
+func TestSnapBuildRecoversStaleLXDDevice(t *testing.T) {
+	t.Parallel()
+	runner := &staleLXDRunner{}
+	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{
+		ExecutionID: "validation-1", Repository: "snapcrafters/example", Workspace: t.TempDir(),
+		BaseSHA: "abc", OutputDir: t.TempDir(), Architecture: "amd64",
+	})
+	if err != nil || result.Status != "passed" {
+		t.Fatalf("Validate() = %#v, %v, want recovered build", result, err)
+	}
+	if runner.calls != 3 || len(result.Commands) != 3 {
+		t.Fatalf("validation commands = %d runner calls and %#v, want build, clean, build", runner.calls, result.Commands)
+	}
+}

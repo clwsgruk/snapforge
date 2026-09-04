@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -51,8 +53,26 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 	exitCode, duration, err := v.Runner.Run(ctx, "snapcraft", []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, input.Workspace, buildLog)
 	result.Commands = append(result.Commands, CommandResult{Name: "snapcraft pack --use-lxd", ExitCode: exitCode, DurationMS: duration.Milliseconds(), LogPath: buildLog})
 	if err != nil || exitCode != 0 {
-		result.Status = "failed"
-		return result, errors.Join(err, fmt.Errorf("snap build exited with status %d", exitCode))
+		if !logContains(buildLog, "The device already exists") {
+			result.Status = "failed"
+			return result, errors.Join(err, fmt.Errorf("snap build exited with status %d", exitCode))
+		}
+		cleanLog := filepath.Join(input.OutputDir, "snapcraft-clean.log")
+		cleanExitCode, cleanDuration, cleanErr := v.Runner.Run(ctx, "snapcraft", []string{"clean", "--use-lxd"}, input.Workspace, cleanLog)
+		result.Commands = append(result.Commands, CommandResult{Name: "snapcraft clean --use-lxd", ExitCode: cleanExitCode,
+			DurationMS: cleanDuration.Milliseconds(), LogPath: cleanLog})
+		if cleanErr != nil || cleanExitCode != 0 {
+			result.Status = "failed"
+			return result, errors.Join(cleanErr, fmt.Errorf("snapcraft LXD recovery exited with status %d", cleanExitCode))
+		}
+		retryLog := filepath.Join(input.OutputDir, "snapcraft-build-retry.log")
+		exitCode, duration, err = v.Runner.Run(ctx, "snapcraft", []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, input.Workspace, retryLog)
+		result.Commands = append(result.Commands, CommandResult{Name: "snapcraft pack --use-lxd (retry)", ExitCode: exitCode,
+			DurationMS: duration.Milliseconds(), LogPath: retryLog})
+		if err != nil || exitCode != 0 {
+			result.Status = "failed"
+			return result, errors.Join(err, fmt.Errorf("snap build retry exited with status %d", exitCode))
+		}
 	}
 	snapOutput := filepath.Join(input.OutputDir, "validation.snap")
 	if err := os.Rename(projectSnapPath, snapOutput); err != nil {
@@ -71,6 +91,16 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 	}
 	result.Status = "passed"
 	return result, nil
+}
+
+func logContains(path, text string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = file.Close() }() // A failed close cannot affect a read-only diagnostic.
+	contents, err := io.ReadAll(io.LimitReader(file, 1<<20))
+	return err == nil && strings.Contains(string(contents), text)
 }
 
 // LocalCommandRunner executes commands for a dedicated, credential-free validation worker.

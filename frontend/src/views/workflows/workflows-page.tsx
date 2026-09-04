@@ -146,8 +146,10 @@ const WorkflowsPage = ({
                     <strong>{item.repository || "Harness"}</strong>
                   </td>
                   <td data-heading="Work">
-                    <span>{item.kind}</span>
-                    <small>{item.id}</small>
+                    <div className="workflow-work-cell">
+                      <span>{item.kind}</span>
+                      <small>{item.id}</small>
+                    </div>
                   </td>
                   <td data-heading="Status">
                     <Chip criticality={criticality(item.status)} value={item.status} />

@@ -167,6 +167,8 @@ test("capture key pages for design review", async ({ page }) => {
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("heading", { name: "Durable steps" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("height", "1000px");
+  await expect(page.locator(".workflow-table tbody td").nth(1)).toHaveCSS("display", "table-cell");
+  await expect(page.locator(".workflow-table tbody td").nth(1)).toHaveCSS("border-bottom-style", "solid");
   await page.screenshot({ path: "test-results/workflows-desktop.png", fullPage: true });
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
