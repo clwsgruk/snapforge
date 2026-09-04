@@ -260,6 +260,29 @@
   grid-template-columns: var(--dimension-100) minmax(0, 1fr);
   padding-block: var(--dimension-050);
 }
+.child-runs strong {
+  font-weight: var(--typography-weight-medium);
+}
+.execution-report {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  margin-block-start: var(--dimension-200);
+  padding-block-start: var(--dimension-150);
+}
+.execution-report > summary {
+  color: var(--color-text-branded);
+  cursor: pointer;
+  font-weight: var(--typography-weight-medium);
+  inline-size: fit-content;
+}
+.execution-report > p {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  margin-block: var(--dimension-050) 0;
+}
+.execution-report .json-result {
+  max-block-size: 32rem;
+  overflow: auto;
+}
 .child-runs li > div {
   display: grid;
   gap: var(--dimension-025);

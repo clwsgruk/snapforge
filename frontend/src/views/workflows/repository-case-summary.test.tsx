@@ -53,17 +53,7 @@ const classification: ClassificationRevision = {
 afterEach(cleanup);
 
 test("summarizes a quiet repository without exposing workflow plumbing", () => {
-  render(
-    <RepositoryCaseSummary
-      actions={[]}
-      classifications={[]}
-      detail={scan()}
-      executions={[]}
-      expanded={false}
-      executionHref={(id) => `/workflows?execution=${id}`}
-      findings={[]}
-    />,
-  );
+  render(<RepositoryCaseSummary actions={[]} classifications={[]} detail={scan()} executions={[]} findings={[]} />);
 
   expect(screen.getByText("No findings")).toBeInTheDocument();
   expect(screen.getByText("Quiet")).toBeInTheDocument();
@@ -86,8 +76,6 @@ test("puts the finding, classification, and final failure reason in one summary"
       classifications={[classification]}
       detail={scan()}
       executions={[findingRun]}
-      expanded={false}
-      executionHref={(id) => `/workflows?execution=${id}`}
       findings={[finding]}
     />,
   );
@@ -97,7 +85,7 @@ test("puts the finding, classification, and final failure reason in one summary"
   expect(screen.getByText(/workflow was already cancelled/)).toBeInTheDocument();
   expect(screen.getByText("Transient · operator confirmed")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "View source on GitHub" })).toHaveAttribute("href", finding.source_url);
-  expect(screen.getByRole("link", { name: "Open technical run" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Open technical run" })).not.toBeInTheDocument();
 });
 
 test("surfaces remediation state from descendants", () => {
@@ -120,8 +108,6 @@ test("surfaces remediation state from descendants", () => {
       classifications={[classification]}
       detail={scan()}
       executions={[findingRun, remediation]}
-      expanded={false}
-      executionHref={(id) => `/workflows?execution=${id}`}
       findings={[finding]}
     />,
   );
@@ -157,8 +143,6 @@ test("uses the last meaningful outcome instead of a generic leaf completion", ()
       classifications={[classification]}
       detail={scan()}
       executions={[findingRun, remediation, agent]}
-      expanded={false}
-      executionHref={(id) => `/workflows?execution=${id}`}
       findings={[finding]}
     />,
   );

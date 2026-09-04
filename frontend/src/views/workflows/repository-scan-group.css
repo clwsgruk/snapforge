@@ -99,8 +99,9 @@
   display: grid;
   gap: var(--dimension-025);
 }
-.downstream-execution-list a {
+.downstream-execution-list strong {
   font-size: var(--dimension-size-fontSize-250);
+  font-weight: var(--typography-weight-medium);
 }
 .downstream-execution-list small {
   font-size: var(--dimension-size-fontSize-250);
@@ -160,25 +161,4 @@
 }
 .step-list small {
   color: var(--color-text-muted);
-}
-.step-child-link {
-  background: transparent;
-  border: 0;
-  color: var(--color-text-branded);
-  cursor: pointer;
-  display: block;
-  font-size: var(--dimension-size-fontSize-250);
-  font-weight: var(--typography-weight-medium);
-  inline-size: fit-content;
-  margin-block-start: var(--dimension-050);
-  padding: 0;
-  text-decoration: none;
-}
-.step-child-link:hover {
-  text-decoration: underline;
-  text-underline-offset: var(--dimension-050);
-}
-.step-child-link:focus-visible {
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focus);
-  outline-offset: var(--dimension-025);
 }

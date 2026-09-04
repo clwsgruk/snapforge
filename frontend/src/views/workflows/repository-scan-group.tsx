@@ -117,36 +117,17 @@ const summaryExecution = (scan: Execution, descendants: Execution[]): Execution 
   return activeOrFailed ?? descendants.at(-1) ?? scan;
 };
 
-const DownstreamExecutions = ({
-  executionHref,
-  expanded,
-  nodes,
-  returnID,
-}: {
-  executionHref: RepositoryScanGroupProps["executionHref"];
-  expanded: boolean;
-  nodes: ExecutionNode[];
-  returnID: string;
-}): React.JSX.Element => (
+const DownstreamExecutions = ({ nodes }: { nodes: ExecutionNode[] }): React.JSX.Element => (
   <ul className="downstream-execution-list">
     {nodes.map((node) => (
       <li key={node.execution.id}>
         <span aria-hidden="true" className={`scan-status-dot scan-status-dot--${executionState(node.execution)}`} />
         <div>
-          <AppLink href={withReturnContext(executionHref(node.execution.id, expanded), returnID)}>
-            {executionLabel(node.execution)}
-          </AppLink>
+          <strong>{executionLabel(node.execution)}</strong>
           <small>
             {executionReason(node.execution)} · {relativeTime(node.execution.updated_at)}
           </small>
-          {node.children.length > 0 && (
-            <DownstreamExecutions
-              executionHref={executionHref}
-              expanded={expanded}
-              nodes={node.children}
-              returnID={returnID}
-            />
-          )}
+          {node.children.length > 0 && <DownstreamExecutions nodes={node.children} />}
         </div>
       </li>
     ))}
@@ -196,12 +177,7 @@ const FollowUpRow = ({
         <small>{`${executionSummary(summary)} · ${relativeTime(summary.updated_at)}`}</small>
         {isOpen && downstream.length > 0 && (
           <div className="repository-scan-row__downstream">
-            <DownstreamExecutions
-              executionHref={executionHref}
-              expanded={expanded}
-              nodes={downstream}
-              returnID={parentExecutionID}
-            />
+            <DownstreamExecutions nodes={downstream} />
           </div>
         )}
       </div>

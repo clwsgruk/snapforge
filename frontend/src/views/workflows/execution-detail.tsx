@@ -100,6 +100,21 @@ const groupArtifactsByRepository = (artifacts: ExecutionArtifact[]): Array<[stri
       return { ...groups, [repository]: [...(groups[repository] ?? []), artifact] };
     }, {}),
   );
+const descendantExecutions = (rootID: string, executions: Execution[]): Execution[] => {
+  const descendants: Execution[] = [];
+  const pending = [rootID];
+  const visited = new Set(pending);
+  while (pending.length > 0) {
+    const parentID = pending.shift();
+    for (const execution of executions) {
+      if (execution.parent_id !== parentID || visited.has(execution.id)) continue;
+      visited.add(execution.id);
+      pending.push(execution.id);
+      descendants.push(execution);
+    }
+  }
+  return descendants;
+};
 type AgentDisposition = { criticality: "success" | "warning" | "error" | "information"; label: string };
 const agentDisposition = (
   artifact: ExecutionArtifact,
@@ -187,7 +202,6 @@ export const ExecutionDetailView = ({
             return [...ordered.slice(0, index), execution, ...ordered.slice(index)];
           }, [])
       : [];
-  const childExecutionIDs = new Set(childExecutions.map((execution) => execution.id));
   const directArtifacts = detail?.id === selectedID ? (detail.artifacts ?? []) : [];
   const relatedArtifactGroups =
     detail?.id === selectedID ? groupArtifactsByRepository(detail.related_artifacts ?? []) : [];
@@ -198,6 +212,23 @@ export const ExecutionDetailView = ({
     ? withReturnContext(executionHref(selectedID, false), returnID)
     : executionHref(selectedID, false);
   const needsDecision = actions.some((action) => action.state === "pending" && action.execution_id === detail?.id);
+  const reportDescendants = detail?.kind === "repository-scan" ? descendantExecutions(detail.id, executions) : [];
+  const reportFindingIDs = new Set(reportDescendants.flatMap((execution) => execution.finding_id ?? []));
+  const repositoryReport =
+    detail?.kind === "repository-scan"
+      ? {
+          repository: detail.repository,
+          inspection: detail,
+          follow_up_executions: reportDescendants,
+          findings: findings.filter((finding) => reportFindingIDs.has(finding.id)),
+          classifications: classifications.filter((classification) => reportFindingIDs.has(classification.finding_id)),
+          decisions: actions.filter(
+            (action) =>
+              (action.finding_id && reportFindingIDs.has(action.finding_id)) ||
+              reportDescendants.some((execution) => execution.id === action.execution_id),
+          ),
+        }
+      : null;
   return (
     <div className={`workflow-detail-layer${expanded ? " workflow-detail-layer--expanded" : ""}`}>
       <section
@@ -266,8 +297,6 @@ export const ExecutionDetailView = ({
                   classifications={classifications}
                   detail={detail}
                   executions={executions}
-                  expanded={expanded}
-                  executionHref={executionHref}
                   findings={findings}
                 />
               )}
@@ -369,9 +398,7 @@ export const ExecutionDetailView = ({
                               }`}
                             />
                             <div>
-                              <AppLink href={withReturnContext(executionHref(execution.id, expanded), detail.id)}>
-                                {describeExecution(execution.kind).title}
-                              </AppLink>
+                              <strong>{describeExecution(execution.kind).title}</strong>
                               <small>
                                 {executionOutcomeText(execution)} · {relativeTime(execution.updated_at)}
                               </small>
@@ -472,14 +499,6 @@ export const ExecutionDetailView = ({
                                 <JSONResult value={step.output} />
                               </details>
                             )}
-                            {step.child_execution_id && !childExecutionIDs.has(step.child_execution_id) && (
-                              <AppLink
-                                className="step-child-link"
-                                href={withReturnContext(executionHref(step.child_execution_id, expanded), detail.id)}
-                              >
-                                Child run
-                              </AppLink>
-                            )}
                           </div>
                         </li>
                       );
@@ -487,6 +506,13 @@ export const ExecutionDetailView = ({
                   </ol>
                 </div>
               </details>
+              {repositoryReport && (
+                <details className="execution-report">
+                  <summary>Consolidated JSON report</summary>
+                  <p>Inspection data and all follow-up outcomes for this repository in one place.</p>
+                  <JSONResult value={repositoryReport} />
+                </details>
+              )}
             </>
           )}
         </div>

@@ -136,7 +136,7 @@ export const describeExecution = (kind: string): ExecutionPresentation =>
 
 export const executionOutcomeText = (execution: { kind: string; outcome?: string; status: string }): string => {
   if (execution.kind === "github-fyi") {
-    if (execution.outcome === "disabled") return "disabled";
+    if (execution.outcome === "disabled") return "skipped — GitHub writes were disabled";
     if (execution.outcome === "not-needed") return "not needed";
     if (execution.outcome === "comment-sent") return "comment sent";
     if (execution.status === "succeeded") return "check complete";

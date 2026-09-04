@@ -49,7 +49,8 @@ test("summarizes a completed classification by its durable outcome", () => {
   expect(screen.getByText(/Remediation disabled/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Show finding flow for example" }));
   expect(screen.queryByText(/Scan succeeded/)).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Finding handling" })).toBeInTheDocument();
+  expect(screen.getByText("Finding handling", { selector: "strong" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Finding handling" })).not.toBeInTheDocument();
   expect(screen.getByText(/Non transient/)).toBeInTheDocument();
 });
 
@@ -77,8 +78,9 @@ test("collapses a notification wrapper around the meaningful FYI check", () => {
     />,
   );
 
-  expect(screen.getByText(/FYI disabled/)).toBeInTheDocument();
+  expect(screen.getByText(/FYI skipped — GitHub writes were disabled/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Show finding flow for example" }));
   expect(screen.queryByRole("link", { name: "Finding handling" })).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "FYI check" })).toBeInTheDocument();
+  expect(screen.getByText("FYI check", { selector: "strong" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "FYI check" })).not.toBeInTheDocument();
 });

@@ -20,8 +20,6 @@ type RepositoryCaseSummaryProps = {
   classifications: ClassificationRevision[];
   detail: ExecutionDetail;
   executions: Execution[];
-  expanded: boolean;
-  executionHref: (id: string, expanded: boolean) => string;
   findings: Finding[];
 };
 
@@ -140,8 +138,6 @@ export const RepositoryCaseSummary = ({
   classifications,
   detail,
   executions,
-  expanded,
-  executionHref,
   findings,
 }: RepositoryCaseSummaryProps): React.JSX.Element => {
   const descendants = descendantsOf(detail.id, executions);
@@ -164,7 +160,7 @@ export const RepositoryCaseSummary = ({
     const representative = representativeExecution(execution, related);
     const classification = latestClassification(findingID, classifications);
     const action = latestAction(findingID, actions);
-    return { action, classification, execution, finding, representative };
+    return { action, classification, finding, representative };
   });
 
   if (cases.length === 0) {
@@ -190,7 +186,7 @@ export const RepositoryCaseSummary = ({
   return (
     <section className="repository-cases" aria-labelledby="repository-outcome-heading">
       <h4 id="repository-outcome-heading">Repository outcome</h4>
-      {cases.map(({ action, classification, execution, finding, representative }) => {
+      {cases.map(({ action, classification, finding, representative }) => {
         const outcome = outcomePresentation(representative, action);
         const reason = representative?.error
           ? conciseExecutionError(representative.error)
@@ -233,11 +229,6 @@ export const RepositoryCaseSummary = ({
                 </a>
               )}
               {action?.state === "pending" && <AppLink href="/">Review and decide</AppLink>}
-              {execution && (
-                <AppLink href={`${executionHref(execution.id, expanded)}&return=${encodeURIComponent(detail.id)}`}>
-                  Open technical run
-                </AppLink>
-              )}
             </div>
             {classification && classification.evidence.length > 0 && (
               <details className="repository-case__evidence">
