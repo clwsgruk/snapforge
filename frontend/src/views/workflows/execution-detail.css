@@ -191,6 +191,27 @@
   margin: var(--dimension-025) 0 0;
   overflow-wrap: anywhere;
 }
+.technical-execution {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  margin-block-start: var(--dimension-200);
+  padding-block-start: var(--dimension-150);
+}
+.technical-execution > summary {
+  color: var(--color-text-branded);
+  cursor: pointer;
+  font-weight: var(--typography-weight-medium);
+  inline-size: fit-content;
+}
+.technical-execution__content {
+  padding-block-start: var(--dimension-100);
+}
+.technical-execution--primary,
+.technical-execution--primary > .technical-execution__content {
+  display: contents;
+}
+.technical-execution--primary > summary {
+  display: none;
+}
 .github-rerun {
   background: var(--color-background-default);
   border: 1px solid var(--color-border-muted);

@@ -254,11 +254,13 @@ const WorkflowsPage = ({
         <ExecutionDetailView
           actions={dashboard?.action_items ?? []}
           busy={busy}
+          classifications={dashboard?.classification_history ?? []}
           detail={detail}
           error={detailError}
           executions={executions}
           expanded={expanded}
           executionHref={executionHref}
+          findings={dashboard?.findings ?? []}
           onCancel={() => void cancel()}
           onRerun={() => void rerun()}
           onClose={closeDetail}

@@ -13,8 +13,8 @@ const runDescriptions: Record<string, ExecutionPresentation> = {
     description: "Starts the regular inventory scan from the DBOS cron schedule.",
   },
   "repository-scan": {
-    title: "Inspect repository",
-    description: "Collects current GitHub state and publishes findings for this repository.",
+    title: "Repository activity",
+    description: "Summarizes this repository inspection and any follow-up work it started.",
   },
   finding: {
     title: "Handle finding",

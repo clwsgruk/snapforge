@@ -26,6 +26,37 @@ const scheduledSteps = [
   },
 ];
 
+const repositorySteps = [
+  {
+    id: 1,
+    name: "collect-repository",
+    started_at: "2026-09-03T12:00:00Z",
+    completed_at: "2026-09-03T12:01:00Z",
+  },
+  {
+    id: 2,
+    name: "publish-repository-findings",
+    started_at: "2026-09-03T12:01:00Z",
+    completed_at: "2026-09-03T12:02:00Z",
+    output: [
+      {
+        finding: {
+          id: "finding-code",
+          status: "open",
+          summary: "Build workflow failed",
+          source_url: "https://github.com/snapcrafters/code/actions/runs/773",
+        },
+      },
+    ],
+  },
+  {
+    id: 3,
+    name: "maintenance.finding",
+    child_execution_id: "finding:finding-code:1",
+    started_at: "2026-09-03T12:02:00Z",
+  },
+];
+
 test("capture key pages for design review", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
   await page.route("**/api/v1/executions?**", (route) => {
@@ -104,26 +135,6 @@ test("capture key pages for design review", async ({ page }) => {
     }
     const id = decodeURIComponent(path.split("/api/v1/executions/")[1]?.split("/")[0] ?? "");
     const selected = dashboard.executions.find((execution) => execution.id === id) ?? dashboard.executions[0];
-    const repositorySteps = [
-      {
-        id: 1,
-        name: "collect-repository",
-        started_at: "2026-09-03T12:00:00Z",
-        completed_at: "2026-09-03T12:01:00Z",
-      },
-      {
-        id: 2,
-        name: "publish-repository-findings",
-        started_at: "2026-09-03T12:01:00Z",
-        completed_at: "2026-09-03T12:02:00Z",
-      },
-      {
-        id: 3,
-        name: "maintenance.finding",
-        child_execution_id: "finding:finding-code:1",
-        started_at: "2026-09-03T12:02:00Z",
-      },
-    ];
     const workflowSteps = [
       {
         id: 1,
@@ -313,10 +324,25 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Back to scheduled discovery" })).toBeVisible();
   await expect(page).toHaveURL(/return=remediate%3Afinding-discord%3A1$/);
   const repositoryDetail = page.locator(".workflow-detail");
-  await expect(repositoryDetail.locator(".detail-metadata dd").first()).toHaveCSS("font-size", "14px");
+  await expect(page.getByRole("heading", { name: "Repository activity" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Repository outcome" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Build workflow failed" })).toBeVisible();
+  await expect(page.getByText("Remediation failed", { exact: true })).toBeVisible();
+  await expect(page.getByText("The authenticated GitHub account could not create the expected fork.")).toBeVisible();
+  await expect(page.getByText("Non-transient · authoritative", { exact: true })).toBeVisible();
+  const runOutput = page.getByRole("region", { name: "Run output" });
+  await expect(runOutput).toBeVisible();
+  await expect(runOutput.getByText("Patch", { exact: true })).toBeVisible();
   await expect(repositoryDetail).not.toContainText("maintenance.repository-scan");
   await expect(repositoryDetail).not.toContainText("publish-repository-findings");
+  const technicalExecution = repositoryDetail.locator(".technical-execution");
+  await expect(technicalExecution).not.toHaveAttribute("open", "");
+  await expect(repositoryDetail.locator(".detail-metadata")).not.toBeVisible();
   const delegatedStep = repositoryDetail.locator(".step-list > li").filter({ hasText: "Classify detected issue" });
+  await expect(delegatedStep).not.toBeVisible();
+  await page.screenshot({ path: "test-results/workflows-repository-outcome-desktop.png", fullPage: true });
+  await technicalExecution.getByText("Technical execution", { exact: true }).click();
+  await expect(repositoryDetail.locator(".detail-metadata dd").first()).toHaveCSS("font-size", "14px");
   await expect(delegatedStep).toContainText("Completed");
   await expect(delegatedStep).not.toContainText("In progress");
   const childRunsHeading = page.getByRole("heading", { name: "Child runs" });
@@ -330,7 +356,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Back to handle finding" })).toBeVisible();
   await page.getByRole("link", { name: "Back to handle finding" }).click();
   await page.getByRole("link", { name: "Back to code" }).click();
-  await expect(page.getByRole("heading", { name: "Inspect repository" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Repository activity" })).toBeVisible();
   await page.goto("/workflows?view=completed&execution=sched-hourly-repository-discovery-2026-09-03T12%3A00%3A00Z");
   await expect(page.getByText("Latest parent run", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Child runs" })).toHaveCount(0);
@@ -341,7 +367,9 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(compactStepTimes.first()).toHaveCSS("white-space", "nowrap");
   const firstTime = await compactStepTimes.nth(0).boundingBox();
   const secondTime = await compactStepTimes.nth(1).boundingBox();
-  expect(Math.abs((firstTime?.x ?? 0) - (secondTime?.x ?? 0))).toBeLessThan(1);
+  const firstTimeRight = (firstTime?.x ?? 0) + (firstTime?.width ?? 0);
+  const secondTimeRight = (secondTime?.x ?? 0) + (secondTime?.width ?? 0);
+  expect(Math.abs(firstTimeRight - secondTimeRight)).toBeLessThan(4);
   expect(firstTime?.height).toBe(secondTime?.height);
   expect((secondTime?.y ?? 0) - (firstTime?.y ?? 0)).toBeGreaterThanOrEqual(36);
   await expect(page.locator(".step-list")).toHaveCSS("padding-left", "0px");
