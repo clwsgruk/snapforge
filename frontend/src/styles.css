@@ -99,15 +99,10 @@ body {
   grid-template-columns: 1fr;
   padding-inline: 0;
 }
-.brand-mark {
-  align-items: center;
-  background: var(--color-brand-primary);
-  color: var(--color-text-contrasted);
-  display: inline-flex;
-  font-weight: var(--typography-weight-bold);
-  block-size: 2rem;
-  inline-size: 2rem;
-  justify-content: center;
+.snapforge-tag {
+  block-size: 1.5rem;
+  display: block;
+  inline-size: 1rem;
 }
 .ds.chip {
   --chip-solid-background: var(--color-foreground-primary-information);

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 960" role="img" aria-labelledby="title">
+  <title id="title">Snapforge Canonical-style tag</title>
+  <rect width="640" height="960" fill="#E95420"/>
+  <g transform="translate(90 580) scale(1.796875)" fill="#fff">
+    <g transform="rotate(-30 112 64)">
+      <rect x="26" y="54" width="126" height="20" rx="10"/>
+      <path d="M132 31h50l14 14-14 14v28h-50V31z"/>
+    </g>
+    <path d="M185 79l7 15 15 7-15 7-7 15-7-15-15-7 15-7z"/>
+    <path d="M25 118h206c-3 13-14 22-31 27l-27 8c-9 3-15 8-17 16h22v18H78v-18h22c-2-8-8-13-17-16l-27-8c-17-5-28-14-31-27z"/>
+  </g>
+</svg>

@@ -137,6 +137,16 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
   await page.screenshot({ path: "test-results/audit-log-mobile.png", fullPage: true });
 };
 
+const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {
+  const brandTag = page.locator('.monitor-navigation img[src="/branding/snapforge-tag.svg"]');
+  await expect(brandTag).toBeVisible();
+  const brandTagBox = await brandTag.boundingBox();
+  const brandTitleBox = await page.locator(".monitor-navigation .side-navigation-header .title").boundingBox();
+  expect(brandTagBox).not.toBeNull();
+  expect(brandTitleBox).not.toBeNull();
+  expect((brandTagBox?.x ?? 0) + (brandTagBox?.width ?? 0)).toBeLessThan(brandTitleBox?.x ?? 0);
+};
+
 test("capture key pages for design review", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
   await page.route("**/api/v1/action-events?**", (route) => route.fulfill({ json: actionEventPage }));
@@ -481,6 +491,7 @@ test("capture key pages for design review", async ({ page }) => {
   await captureAuditDesktop(page);
   await page.setViewportSize({ width: 864, height: 900 });
   await page.goto("/");
+  await expectBrandTagBesideTitle(page);
   await page.getByRole("button", { name: "Collapse navigation" }).click();
   await expect(page.locator(".monitor-navigation")).toHaveCSS("width", "64px");
   for (const tableShell of await page.locator(".github-workflow-table-shell").all()) {

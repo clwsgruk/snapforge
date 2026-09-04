@@ -66,7 +66,7 @@ export const Navigation = ({
   return (
     <SideNavigation
       applicationName="Snapforge"
-      brand={<span className="brand-mark">S</span>}
+      brand={<img alt="" className="snapforge-tag" src="/branding/snapforge-tag.svg" />}
       className="monitor-navigation"
       currentUrl={activeUrl}
       defaultExpanded={window.innerWidth > 768}
