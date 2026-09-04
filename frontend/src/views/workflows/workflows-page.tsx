@@ -2,7 +2,7 @@ import { Tabs } from "@canonical/react-ds-global";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
-import { cancelExecution } from "@monitor/lib/dashboard-action";
+import { cancelExecution, rerunGitHubWorkflow } from "@monitor/lib/dashboard-action";
 import type { Dashboard, Execution, ExecutionDetail, ExecutionPage } from "@monitor/lib/dashboard-types";
 import { getExecution } from "@monitor/lib/get-execution";
 import { getExecutionPage } from "@monitor/lib/get-execution-page";
@@ -158,6 +158,24 @@ const WorkflowsPage = ({
     }
   };
 
+  const rerun = async (): Promise<void> => {
+    if (!detail || !dashboard?.csrf_token) return;
+    setBusy(true);
+    try {
+      const executionID = await rerunGitHubWorkflow(detail.id, dashboard.csrf_token);
+      onChanged();
+      selectExecution(executionID);
+    } catch (error) {
+      setDetailState({
+        id: detail.id,
+        detail,
+        error: error instanceof Error ? error.message : "GitHub workflow rerun failed.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const tabs = {
     key: "workflow-views",
     label: "Snapforge run status",
@@ -178,7 +196,12 @@ const WorkflowsPage = ({
   } else if (history) {
     historyContent = (
       <>
-        <RunHistory data={history} selectedID={selectedID} onSelect={selectExecution} />
+        <RunHistory
+          actions={dashboard?.action_items ?? []}
+          data={history}
+          selectedID={selectedID}
+          onSelect={selectExecution}
+        />
         {history.runs.length === 0 && (
           <div className="empty-state compact-empty">
             <h3>No {view} parent runs</h3>
@@ -209,7 +232,9 @@ const WorkflowsPage = ({
       aria-labelledby={expanded ? undefined : "workflow-list-heading"}
     >
       <div className="workflows-index">
-        {history?.latest && <LatestRunSummary run={history.latest} onSelect={selectExecution} />}
+        {history?.latest && (
+          <LatestRunSummary actions={dashboard?.action_items ?? []} run={history.latest} onSelect={selectExecution} />
+        )}
         <Tabs
           aria-label="Filter Snapforge runs by status"
           className="workflow-tabs"
@@ -235,6 +260,7 @@ const WorkflowsPage = ({
           expanded={expanded}
           executionHref={executionHref}
           onCancel={() => void cancel()}
+          onRerun={() => void rerun()}
           onClose={closeDetail}
           returnID={returnID}
           selectedID={selectedID}

@@ -87,6 +87,10 @@ const stepDescriptions: Record<string, ExecutionPresentation> = {
     title: "Rerun failed GitHub jobs",
     description: "Requests one retry of the failed jobs in the original GitHub Actions run.",
   },
+  "rerun-github-workflow": {
+    title: "Re-run GitHub workflow",
+    description: "Requests an operator-approved rerun of every job in the failed or cancelled GitHub Actions run.",
+  },
   "resolve-remediation-base": {
     title: "Resolve remediation base",
     description: "Pins the exact source revision the proposed fix will be based on.",

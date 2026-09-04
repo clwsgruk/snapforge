@@ -236,7 +236,7 @@ func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classifica
 		return findingResult{}, err
 	}
 	handle, err := dbos.RunWorkflow(ctx, s.rerunWorkflow, input,
-		dbos.WithWorkflowID("rerun:"+safe(input.Finding.ID)), dbos.WithWorkflowAttributes(attributes),
+		dbos.WithWorkflowID(rerunExecutionID(input.Finding.ID, classification.ID)), dbos.WithWorkflowAttributes(attributes),
 		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(input.Finding.Repository))
 	if err != nil {
 		return findingResult{}, err
@@ -245,6 +245,10 @@ func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classifica
 		return findingResult{}, err
 	}
 	return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "rerun-requested"}, nil
+}
+
+func rerunExecutionID(findingID, classificationID string) string {
+	return "rerun:" + safe(findingID) + ":" + safe(classificationID)
 }
 
 func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification) (harness.Classification, string, string, error) {
@@ -296,7 +300,11 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 				return recovery.RerunResult{}, err
 			}
 		}
-		result, err := s.rerunner.RerunFailedJobs(stepContext, recovery.RerunInput{
+		rerun := s.rerunner.RerunFailedJobs
+		if input.RerunOverride {
+			rerun = s.rerunner.RerunWorkflow
+		}
+		result, err := rerun(stepContext, recovery.RerunInput{
 			Repository: input.Finding.Repository, RunID: input.RunID, RunAttempt: input.RunAttempt, HeadSHA: input.HeadSHA,
 		})
 		status := "succeeded"
@@ -305,9 +313,11 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 		}
 		_, auditErr := s.store.AppendAudit(stepContext, map[string]any{"repo": input.Finding.Repository, "action": "automatic-rerun",
 			"mode": "write-actions", "status": status, "dedupe_key": "automatic-rerun:" + input.Finding.ID,
-			"run_url": input.Finding.SourceURL, "reason": errorText(err)})
+			"operator_override": input.RerunOverride,
+			"run_url":           input.Finding.SourceURL, "reason": errorText(err)})
 		return result, errors.Join(err, auditErr)
-	}, dbos.WithStepName("rerun-failed-jobs"), dbos.WithStepMaxRetries(2), dbos.WithStepBaseInterval(15*time.Second))
+	}, dbos.WithStepName(map[bool]string{true: "rerun-github-workflow", false: "rerun-failed-jobs"}[input.RerunOverride]),
+		dbos.WithStepMaxRetries(2), dbos.WithStepBaseInterval(15*time.Second))
 }
 
 func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, error) {
@@ -352,7 +362,10 @@ func (s *Service) createClassificationReview(ctx context.Context, workflowID str
 		FindingID: input.Finding.ID, ExecutionID: workflowID, Title: "Classify " + input.Finding.Summary,
 		Summary: classification.Summary, State: harness.ActionPending, BindingHash: binding,
 		Nonce: nonce, CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour)}
-	return item, s.store.CreateActionItem(ctx, item)
+	if err := s.store.CreateActionItem(ctx, item); err != nil {
+		return harness.ActionItem{}, err
+	}
+	return item, s.DeliverDecisions(ctx)
 }
 
 func (s *Service) createBlockedNotification(ctx context.Context, input findingInput, classification harness.Classification) (harness.ActionItem, error) {

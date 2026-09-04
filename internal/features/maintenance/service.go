@@ -226,6 +226,40 @@ func (s *Service) Execution(id string) (execution.Detail, error) { return s.engi
 // Cancel requests cancellation of a durable workflow and its children.
 func (s *Service) Cancel(id string) error { return s.engine.Cancel(id) }
 
+// ManualRerun enqueues an operator-approved full GitHub workflow rerun for a
+// failed automatic-rerun execution. The original execution remains immutable.
+func (s *Service) ManualRerun(executionID, requestID string) (string, error) {
+	if !s.config.WritesEnabled {
+		return "", errors.New("GitHub writes are disabled")
+	}
+	if strings.TrimSpace(requestID) == "" {
+		return "", errors.New("rerun request ID is required")
+	}
+	detail, err := s.engine.Detail(executionID)
+	if err != nil {
+		return "", err
+	}
+	if detail.Kind != "automatic-rerun" || detail.Status != "failed" || detail.FindingID == "" {
+		return "", errors.New("only failed GitHub rerun executions can be overridden")
+	}
+	finding, err := s.store.Finding(s.engine.Context(), detail.FindingID)
+	if err != nil {
+		return "", fmt.Errorf("load rerun finding: %w", err)
+	}
+	input := findingInput{Finding: finding, ObservationRef: finding.ObservationRef, RerunOverride: true}
+	attributes, err := execution.Attributes(finding.Repository, "automatic-rerun", finding.ID)
+	if err != nil {
+		return "", err
+	}
+	handle, err := dbos.RunWorkflow(s.engine.Context(), s.rerunWorkflow, input,
+		dbos.WithWorkflowID("rerun-override:"+safe(finding.ID)+":"+safe(requestID)), dbos.WithWorkflowAttributes(attributes),
+		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(finding.Repository))
+	if err != nil {
+		return "", fmt.Errorf("enqueue GitHub workflow rerun override: %w", err)
+	}
+	return handle.GetWorkflowID(), nil
+}
+
 // SendDecision wakes a workflow waiting on a dashboard decision.
 func (s *Service) SendDecision(executionID string, decision harness.Decision) error {
 	return dbos.Send(s.engine.Context(), executionID, decision, "decision")
@@ -233,6 +267,9 @@ func (s *Service) SendDecision(executionID string, decision harness.Decision) er
 
 // DeliverDecisions drains the transactional dashboard-decision outbox into DBOS.
 func (s *Service) DeliverDecisions(ctx context.Context) error {
+	if _, err := s.store.QueueInvalidatedDecisions(ctx); err != nil {
+		return err
+	}
 	items, err := s.store.PendingDecisions(ctx, 100)
 	if err != nil {
 		return err

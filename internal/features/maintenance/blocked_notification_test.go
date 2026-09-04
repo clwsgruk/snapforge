@@ -47,7 +47,7 @@ func TestCreateBlockedNotificationRequiresAcknowledgementOnly(t *testing.T) {
 		t.Fatalf("DecideActionItem() = %#v, %v, want acknowledged", decided, err)
 	}
 	pending, err := store.PendingDecisions(t.Context(), 10)
-	if err != nil || len(pending) != 0 {
-		t.Fatalf("PendingDecisions() = %#v, %v, want no workflow delivery", pending, err)
+	if err != nil || len(pending) != 1 || pending[0].ActionID != old.ID {
+		t.Fatalf("PendingDecisions() = %#v, %v, want dismissal for superseded workflow only", pending, err)
 	}
 }

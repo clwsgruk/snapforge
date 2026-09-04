@@ -1,14 +1,24 @@
 import { Chip } from "@canonical/react-ds-global";
 import { useState } from "react";
 
-import type { Execution, ExecutionArtifact, ExecutionPage, ExecutionRun } from "@monitor/lib/dashboard-types";
+import type {
+  ActionItem,
+  Execution,
+  ExecutionArtifact,
+  ExecutionPage,
+  ExecutionRun,
+} from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { describeExecution, describeExecutionScope } from "@monitor/views/workflows/execution-descriptions";
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
 
 type Criticality = "success" | "error" | "warning" | "information";
 
-const statusPresentation = (status: ExecutionRun["status"]): { criticality: Criticality; label: string } => {
+const statusPresentation = (
+  status: ExecutionRun["status"],
+  needsDecision = false,
+): { criticality: Criticality; label: string } => {
+  if (needsDecision) return { criticality: "warning", label: "Needs decision" };
   if (status === "failed") return { criticality: "error", label: "Failed" };
   if (status === "completed") return { criticality: "success", label: "Completed" };
   if (status === "cancelled") return { criticality: "warning", label: "Cancelled" };
@@ -23,6 +33,12 @@ const runRepositories = (run: ExecutionRun): string[] => [
 const failedExecutions = (run: ExecutionRun): Execution[] => run.executions.filter((item) => item.status === "failed");
 const activeExecutions = (run: ExecutionRun): Execution[] =>
   run.executions.filter((item) => ["queued", "running", "retrying"].includes(item.status));
+const waitingExecutions = (run: ExecutionRun, actions: ActionItem[]): Execution[] => {
+  const pending = new Set(
+    actions.filter((action) => action.state === "pending" && action.execution_id).map((action) => action.execution_id),
+  );
+  return activeExecutions(run).filter((execution) => pending.has(execution.id));
+};
 const agentArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
   run.artifacts.filter((artifact) => artifact.kind === "agent-log" && artifact.summary);
 const patchArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
@@ -51,13 +67,15 @@ const outcomePresentation = (
     : { criticality: "success", label: "No change proposed" };
 };
 
-const runOutcomeText = (run: ExecutionRun): string => {
+const runOutcomeText = (run: ExecutionRun, actions: ActionItem[]): string => {
   const failed = failedExecutions(run).length;
-  const active = activeExecutions(run).length;
+  const waiting = waitingExecutions(run, actions).length;
+  const active = activeExecutions(run).length - waiting;
   const patches = patchArtifacts(run).length;
   const agents = agentArtifacts(run).length;
   const parts: string[] = [];
   if (failed > 0) parts.push(`${failed} failed`);
+  if (waiting > 0) parts.push(`${waiting} ${waiting === 1 ? "needs" : "need"} your decision`);
   if (active > 0) parts.push(`${active} active`);
   if (patches > 0) parts.push(`${patches} ${patches === 1 ? "change" : "changes"} proposed`);
   if (agents > 0) parts.push(`${agents} agent ${agents === 1 ? "result" : "results"}`);
@@ -128,12 +146,14 @@ const RunOutcomes = ({ run }: { run: ExecutionRun }): React.JSX.Element => {
 
 export const LatestRunSummary = ({
   run,
+  actions,
   onSelect,
 }: {
   run: ExecutionRun;
+  actions: ActionItem[];
   onSelect: (id: string) => void;
 }): React.JSX.Element => {
-  const status = statusPresentation(run.status);
+  const status = statusPresentation(run.status, waitingExecutions(run, actions).length > 0);
   const repositories = runRepositories(run);
   const failures = failedExecutions(run);
   const agents = agentArtifacts(run);
@@ -166,7 +186,7 @@ export const LatestRunSummary = ({
         </div>
       </dl>
       <div className="latest-run__footer">
-        <strong>{runOutcomeText(run)}</strong>
+        <strong>{runOutcomeText(run, actions)}</strong>
         <button className="inline-link" type="button" onClick={() => onSelect(run.root.id)}>
           Inspect latest run
         </button>
@@ -177,10 +197,12 @@ export const LatestRunSummary = ({
 
 export const RunHistory = ({
   data,
+  actions,
   selectedID,
   onSelect,
 }: {
   data: ExecutionPage;
+  actions: ActionItem[];
   selectedID: string | null;
   onSelect: (id: string) => void;
 }): React.JSX.Element => {
@@ -213,7 +235,7 @@ export const RunHistory = ({
           </thead>
           {data.runs.map((run) => {
             const isExpanded = expanded.has(run.root.id);
-            const status = statusPresentation(run.status);
+            const status = statusPresentation(run.status, waitingExecutions(run, actions).length > 0);
             const repositoryCount = runRepositories(run).length;
             return (
               <tbody className={run.root.id === selectedID ? "is-selected" : undefined} key={run.root.id}>
@@ -236,7 +258,7 @@ export const RunHistory = ({
                       </span>
                     </button>
                   </td>
-                  <td className="parent-run-table__outcome">{runOutcomeText(run)}</td>
+                  <td className="parent-run-table__outcome">{runOutcomeText(run, actions)}</td>
                   <td>
                     <Chip criticality={status.criticality} value={status.label} />
                   </td>

@@ -34,6 +34,7 @@ type StatusProvider interface {
 type Control interface {
 	Scan(string, string) (string, error)
 	Cancel(string) error
+	ManualRerun(string, string) (string, error)
 	DeliverDecisions(context.Context) error
 }
 
@@ -124,6 +125,7 @@ func newControlHandler(service *dashboard.Service, monitor StatusProvider, logge
 	mux.HandleFunc("GET /api/v1/executions/{id}/steps/{step}/output", h.executionStepOutput)
 	mux.HandleFunc("POST /api/v1/repositories/{owner}/{repository}/scans", h.authorize(h.scanRepository))
 	mux.HandleFunc("POST /api/v1/executions/{id}/cancel", h.authorize(h.cancelExecution))
+	mux.HandleFunc("POST /api/v1/executions/{id}/rerun", h.authorize(h.rerunExecution))
 	mux.HandleFunc("POST /api/v1/actions/{id}/decision", h.authorize(h.decideAction))
 	mux.HandleFunc("GET /api/v1/", func(writer http.ResponseWriter, _ *http.Request) {
 		writeJSON(writer, http.StatusNotFound, map[string]string{"error": "API endpoint not found."})
@@ -365,6 +367,20 @@ func (h *Handler) cancelExecution(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	writeJSON(writer, http.StatusAccepted, map[string]string{"status": "cancellation-requested"})
+}
+
+func (h *Handler) rerunExecution(writer http.ResponseWriter, request *http.Request) {
+	requestID, err := randomToken(12)
+	if err != nil {
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Rerun request could not be created."})
+		return
+	}
+	executionID, err := h.control.ManualRerun(request.PathValue("id"), requestID)
+	if err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusAccepted, map[string]string{"execution_id": executionID})
 }
 
 func (h *Handler) decideAction(writer http.ResponseWriter, request *http.Request) {

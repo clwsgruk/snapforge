@@ -7,15 +7,25 @@ import (
 )
 
 type fakeGitHub struct {
-	attempt int
-	writes  int
+	attempt    int
+	conclusion string
+	writes     int
+	writePath  string
 }
 
 func (f *fakeGitHub) Get(_ context.Context, _ string, target any) error {
-	data, _ := json.Marshal(map[string]any{"run_attempt": f.attempt, "head_sha": "abc", "status": "completed", "conclusion": "failure"})
+	conclusion := f.conclusion
+	if conclusion == "" {
+		conclusion = "failure"
+	}
+	data, _ := json.Marshal(map[string]any{"run_attempt": f.attempt, "head_sha": "abc", "status": "completed", "conclusion": conclusion})
 	return json.Unmarshal(data, target)
 }
-func (f *fakeGitHub) Do(_ context.Context, _, _ string, _ any) error { f.writes++; return nil }
+func (f *fakeGitHub) Do(_ context.Context, _, path string, _ any) error {
+	f.writes++
+	f.writePath = path
+	return nil
+}
 
 func TestRerunDetectsAlreadyAdvancedAttempt(t *testing.T) {
 	t.Parallel()
@@ -23,5 +33,18 @@ func TestRerunDetectsAlreadyAdvancedAttempt(t *testing.T) {
 	result, err := NewRerunner(github).RerunFailedJobs(t.Context(), RerunInput{Repository: "snapcrafters/example", RunID: 1, RunAttempt: 1, HeadSHA: "abc"})
 	if err != nil || result.Requested || github.writes != 0 {
 		t.Fatalf("RerunFailedJobs() = %#v, %v, writes %d; want prior request detection", result, err, github.writes)
+	}
+}
+
+func TestOperatorOverrideRerunsEntireCancelledWorkflow(t *testing.T) {
+	t.Parallel()
+	github := &fakeGitHub{attempt: 1, conclusion: "cancelled"}
+	input := RerunInput{Repository: "snapcrafters/example", RunID: 42, RunAttempt: 1, HeadSHA: "abc"}
+	if _, err := NewRerunner(github).RerunFailedJobs(t.Context(), input); err == nil {
+		t.Fatal("RerunFailedJobs() error = nil for cancelled workflow")
+	}
+	result, err := NewRerunner(github).RerunWorkflow(t.Context(), input)
+	if err != nil || !result.Requested || github.writes != 1 || github.writePath != "repos/snapcrafters/example/actions/runs/42/rerun" {
+		t.Fatalf("RerunWorkflow() = %#v, %v, writes=%d path=%q", result, err, github.writes, github.writePath)
 	}
 }

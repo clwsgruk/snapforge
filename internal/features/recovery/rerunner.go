@@ -35,6 +35,17 @@ func NewRerunner(github GitHub) *Rerunner { return &Rerunner{github: github} }
 
 // RerunFailedJobs requests a rerun unless GitHub already exposes a later attempt.
 func (r *Rerunner) RerunFailedJobs(ctx context.Context, input RerunInput) (RerunResult, error) {
+	return r.rerun(ctx, input, false)
+}
+
+// RerunWorkflow explicitly reruns all jobs in a completed failed or cancelled
+// workflow. It retains the revision and attempt guards but permits an operator
+// to override the automatic policy's failure-only conclusion check.
+func (r *Rerunner) RerunWorkflow(ctx context.Context, input RerunInput) (RerunResult, error) {
+	return r.rerun(ctx, input, true)
+}
+
+func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (RerunResult, error) {
 	if r.github == nil || input.Repository == "" || input.RunID <= 0 || input.RunAttempt <= 0 || input.HeadSHA == "" {
 		return RerunResult{}, errors.New("rerun requires GitHub, repository, run, attempt, and head SHA")
 	}
@@ -54,10 +65,15 @@ func (r *Rerunner) RerunFailedJobs(ctx context.Context, input RerunInput) (Rerun
 	if current.Attempt > input.RunAttempt {
 		return RerunResult{CurrentAttempt: current.Attempt}, nil
 	}
-	if current.Attempt != input.RunAttempt || current.Status != "completed" || current.Conclusion != "failure" {
+	validConclusion := current.Conclusion == "failure" || (override && current.Conclusion == "cancelled")
+	if current.Attempt != input.RunAttempt || current.Status != "completed" || !validConclusion {
 		return RerunResult{}, fmt.Errorf("workflow run is no longer the observed failed attempt: attempt=%d status=%s conclusion=%s", current.Attempt, current.Status, current.Conclusion)
 	}
-	endpoint := fmt.Sprintf("repos/%s/actions/runs/%d/rerun-failed-jobs", input.Repository, input.RunID)
+	action := "rerun-failed-jobs"
+	if override {
+		action = "rerun"
+	}
+	endpoint := fmt.Sprintf("repos/%s/actions/runs/%d/%s", input.Repository, input.RunID, action)
 	if err := r.github.Do(ctx, "POST", endpoint, nil); err != nil {
 		return RerunResult{}, fmt.Errorf("request failed-job rerun: %w", err)
 	}

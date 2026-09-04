@@ -1,6 +1,7 @@
 package state
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -42,5 +43,84 @@ func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {
 	pending, err = store.PendingDecisions(t.Context(), 10)
 	if err != nil || len(pending) != 0 {
 		t.Fatalf("PendingDecisions() after delivery = %#v, %v", pending, err)
+	}
+}
+
+func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	old := harness.ActionItem{ID: "review-old", Kind: "classification-review", Repository: "snapcrafters/example",
+		FindingID: "finding-1", ExecutionID: "finding-workflow-old", Title: "Classify", State: harness.ActionPending,
+		BindingHash: "old-binding", Nonce: "old-nonce", CreatedAt: time.Now().UTC()}
+	if err := store.CreateActionItem(t.Context(), old); err != nil {
+		t.Fatalf("CreateActionItem(old) failed: %v", err)
+	}
+	current := old
+	current.ID, current.ExecutionID, current.BindingHash, current.Nonce = "review-current", "finding-workflow-current", "current-binding", "current-nonce"
+	if err := store.CreateActionItem(t.Context(), current); err != nil {
+		t.Fatalf("CreateActionItem(current) failed: %v", err)
+	}
+	items, err := store.ActionItems(t.Context(), "", 10)
+	if err != nil || len(items) != 2 {
+		t.Fatalf("ActionItems() = %#v, %v", items, err)
+	}
+	states := map[string]harness.ActionState{}
+	for _, item := range items {
+		states[item.ID] = item.State
+	}
+	if states[old.ID] != harness.ActionInvalidated || states[current.ID] != harness.ActionPending {
+		t.Fatalf("action states = %#v, want old invalidated and current pending", states)
+	}
+	pending, err := store.PendingDecisions(t.Context(), 10)
+	if err != nil || len(pending) != 1 || pending[0].ExecutionID != old.ExecutionID {
+		t.Fatalf("PendingDecisions() = %#v, %v", pending, err)
+	}
+	var decision harness.Decision
+	if err := json.Unmarshal(pending[0].Payload, &decision); err != nil {
+		t.Fatalf("decode pending decision: %v", err)
+	}
+	if decision.ActionID != old.ID || decision.State != harness.ActionRejected || decision.Actor != "snapforge" {
+		t.Fatalf("queued decision = %#v", decision)
+	}
+	queued, err := store.QueueInvalidatedDecisions(t.Context())
+	if err != nil || queued != 0 {
+		t.Fatalf("QueueInvalidatedDecisions() = %d, %v, want idempotent zero", queued, err)
+	}
+}
+
+func TestActiveProposalForFindingOnlyBlocksUnresolvedProposal(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	now := time.Now().UTC()
+	finding := harness.Finding{ID: "finding-1", Repository: "snapcrafters/example", Kind: "workflow-failure",
+		Fingerprint: "fingerprint", Status: harness.FindingOpen, Summary: "failed", ObservationRef: "db://document/1",
+		FirstSeenAt: now, LastSeenAt: now}
+	if err := store.UpsertFinding(t.Context(), finding); err != nil {
+		t.Fatalf("UpsertFinding() failed: %v", err)
+	}
+	proposal := harness.Proposal{ID: "proposal-1", FindingID: finding.ID, ExecutionID: "remediation-1",
+		Repository: finding.Repository, BaseSHA: "base", PatchRef: "patch", PatchHash: "patch-hash",
+		ValidationRef: "validation", ValidationHash: "validation-hash", Status: harness.ProposalAwaitingApproval,
+		CreatedAt: now, UpdatedAt: now}
+	if err := store.SaveProposal(t.Context(), proposal); err != nil {
+		t.Fatalf("SaveProposal(awaiting approval) failed: %v", err)
+	}
+	active, found, err := store.ActiveProposalForFinding(t.Context(), finding.ID)
+	if err != nil || !found || active.ID != proposal.ID {
+		t.Fatalf("ActiveProposalForFinding() = %#v, %t, %v", active, found, err)
+	}
+	proposal.Status, proposal.UpdatedAt = harness.ProposalRejected, now.Add(time.Minute)
+	if err := store.SaveProposal(t.Context(), proposal); err != nil {
+		t.Fatalf("SaveProposal(rejected) failed: %v", err)
+	}
+	_, found, err = store.ActiveProposalForFinding(t.Context(), finding.ID)
+	if err != nil || found {
+		t.Fatalf("ActiveProposalForFinding() after rejection found = %t, err = %v", found, err)
 	}
 }

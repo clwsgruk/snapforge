@@ -29,6 +29,7 @@ type ExecutionDetailViewProps = {
   expanded: boolean;
   onCancel: () => void;
   onClose: () => void;
+  onRerun: () => void;
   returnID: string | null;
   selectedID: string;
   executionHref: (id: string, expanded: boolean) => string;
@@ -149,6 +150,7 @@ export const ExecutionDetailView = ({
   expanded,
   onCancel,
   onClose,
+  onRerun,
   returnID,
   selectedID,
   executionHref,
@@ -183,6 +185,7 @@ export const ExecutionDetailView = ({
   const collapseHref = returnID
     ? withReturnContext(executionHref(selectedID, false), returnID)
     : executionHref(selectedID, false);
+  const needsDecision = actions.some((action) => action.state === "pending" && action.execution_id === detail?.id);
   return (
     <div className={`workflow-detail-layer${expanded ? " workflow-detail-layer--expanded" : ""}`}>
       <section
@@ -239,7 +242,10 @@ export const ExecutionDetailView = ({
           )}
           {detail?.id === selectedID && (
             <>
-              <Chip criticality={criticality(detail.status)} value={detail.status} />
+              <Chip
+                criticality={needsDecision ? "warning" : criticality(detail.status)}
+                value={needsDecision ? "Needs decision" : detail.status}
+              />
               <dl className="detail-metadata">
                 <div>
                   <dt>Workflow</dt>
@@ -354,6 +360,11 @@ export const ExecutionDetailView = ({
                   Cancel run and children
                 </Button>
               )}
+              {detail.kind === "automatic-rerun" && detail.status === "failed" && (
+                <Button importance="primary" loading={busy} onClick={onRerun}>
+                  Re-run GitHub workflow
+                </Button>
+              )}
               <h4>Steps</h4>
               <ol className="step-list">
                 {detail.steps.map((step) => {
@@ -394,7 +405,15 @@ export const ExecutionDetailView = ({
                         <strong>{presentation.title}</strong>
                         {!compactSetup && <p>{presentation.description}</p>}
                         <small>{timing}</small>
-                        {step.error && <pre>{step.error}</pre>}
+                        {step.error && (
+                          <div className="step-error">
+                            <p>{conciseExecutionError(step.error)}</p>
+                            <details>
+                              <summary>Technical details</summary>
+                              <pre>{step.error}</pre>
+                            </details>
+                          </div>
+                        )}
                         {step.output !== undefined && (
                           <details className={`step-result${compactSetup ? " step-result--compact" : ""}`}>
                             <summary>{compactSetup ? resultLabel : "JSON result"}</summary>

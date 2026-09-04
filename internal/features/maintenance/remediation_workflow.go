@@ -34,6 +34,11 @@ type remediationResult struct {
 	Outcome        string `json:"outcome"`
 }
 
+type remediationAdmission struct {
+	ProposalID string                 `json:"proposal_id,omitempty"`
+	Status     harness.ProposalStatus `json:"status,omitempty"`
+}
+
 type agentAttemptInput struct {
 	remediationInput
 	ParentExecutionID string `json:"parent_execution_id"`
@@ -56,6 +61,23 @@ func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, clas
 	}
 	if len(s.remediators) == 0 || s.validators == nil || s.artifacts == nil || s.stager == nil {
 		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "remediation-unavailable"}, nil
+	}
+	admission, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (remediationAdmission, error) {
+		proposal, found, err := s.store.ActiveProposalForFinding(stepContext, input.Finding.ID)
+		if err != nil || !found {
+			return remediationAdmission{}, err
+		}
+		return remediationAdmission{ProposalID: proposal.ID, Status: proposal.Status}, nil
+	}, dbos.WithStepName("check-active-remediation-proposal"))
+	if err != nil {
+		return findingResult{}, err
+	}
+	if admission.ProposalID != "" {
+		outcome := "remediation-awaiting-approval"
+		if admission.Status == harness.ProposalApproved {
+			outcome = "remediation-submission-in-progress"
+		}
+		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: outcome}, nil
 	}
 	attributes, err := execution.Attributes(input.Finding.Repository, "remediation", input.Finding.ID)
 	if err != nil {

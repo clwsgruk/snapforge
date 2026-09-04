@@ -2,6 +2,7 @@ package state
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -80,6 +81,11 @@ func (s *Store) Findings(ctx context.Context, status harness.FindingStatus, limi
 		result = append(result, finding)
 	}
 	return result, rows.Err()
+}
+
+// Finding returns one durable maintenance finding by ID.
+func (s *Store) Finding(ctx context.Context, id string) (harness.Finding, error) {
+	return scanFinding(s.db.QueryRowContext(ctx, findingSelect+` WHERE id=?`, id))
 }
 
 // AddClassification appends an immutable classification revision.
@@ -172,6 +178,22 @@ func (s *Store) Proposal(ctx context.Context, id string) (harness.Proposal, erro
 	return scanProposal(s.db.QueryRowContext(ctx, proposalSelect+` WHERE id=?`, id))
 }
 
+// ActiveProposalForFinding returns the newest proposal which still owns the
+// remediation lifecycle for a finding. Rejected, submitted, and invalidated
+// proposals do not prevent a later remediation attempt.
+func (s *Store) ActiveProposalForFinding(ctx context.Context, findingID string) (harness.Proposal, bool, error) {
+	proposal, err := scanProposal(s.db.QueryRowContext(ctx, proposalSelect+`
+		WHERE finding_id=? AND status IN ('awaiting-approval', 'approved')
+		ORDER BY updated_at DESC LIMIT 1`, findingID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return harness.Proposal{}, false, nil
+	}
+	if err != nil {
+		return harness.Proposal{}, false, fmt.Errorf("find active remediation proposal: %w", err)
+	}
+	return proposal, true, nil
+}
+
 // CreateActionItem persists a dashboard decision with an immutable binding and nonce.
 func (s *Store) CreateActionItem(ctx context.Context, item harness.ActionItem) error {
 	if item.ID == "" || item.Repository == "" || item.BindingHash == "" || item.Nonce == "" {
@@ -201,10 +223,71 @@ func (s *Store) CreateActionItem(ctx context.Context, item harness.ActionItem) e
 		formatTimestamp(item.CreatedAt), formatTimestamp(item.ExpiresAt), formatTimestamp(item.DecidedAt), item.DecidedBy, item.Guidance); err != nil {
 		return fmt.Errorf("create action item: %w", err)
 	}
+	if _, err := queueInvalidatedDecisions(ctx, tx); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit create action item: %w", err)
 	}
 	return nil
+}
+
+// QueueInvalidatedDecisions durably dismisses superseded classification
+// reviews so workflows do not remain blocked on decisions which can no longer
+// be made in the dashboard.
+func (s *Store) QueueInvalidatedDecisions(ctx context.Context) (int, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("begin invalidated decision reconciliation: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
+	queued, err := queueInvalidatedDecisions(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit invalidated decision reconciliation: %w", err)
+	}
+	return queued, nil
+}
+
+func queueInvalidatedDecisions(ctx context.Context, tx *sql.Tx) (int, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT id, execution_id, nonce, binding_hash FROM action_items
+		WHERE kind='classification-review' AND state='invalidated' AND execution_id<>''
+		AND NOT EXISTS (SELECT 1 FROM decision_outbox WHERE decision_outbox.action_id=action_items.id)
+		ORDER BY created_at`)
+	if err != nil {
+		return 0, fmt.Errorf("list invalidated classification reviews: %w", err)
+	}
+	type invalidatedAction struct{ id, executionID, nonce, bindingHash string }
+	actions := []invalidatedAction{}
+	for rows.Next() {
+		var action invalidatedAction
+		if err := rows.Scan(&action.id, &action.executionID, &action.nonce, &action.bindingHash); err != nil {
+			_ = rows.Close()
+			return 0, fmt.Errorf("scan invalidated classification review: %w", err)
+		}
+		actions = append(actions, action)
+	}
+	if err := rows.Close(); err != nil {
+		return 0, fmt.Errorf("close invalidated classification reviews: %w", err)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("iterate invalidated classification reviews: %w", err)
+	}
+	timestamp := now()
+	for _, action := range actions {
+		payload, err := json.Marshal(harness.Decision{ActionID: action.id, Nonce: action.nonce, BindingHash: action.bindingHash,
+			State: harness.ActionRejected, Actor: "snapforge", Guidance: "Superseded by a newer classification."})
+		if err != nil {
+			return 0, fmt.Errorf("encode invalidated decision %s: %w", action.id, err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO decision_outbox(action_id, execution_id, payload, created_at)
+			VALUES(?, ?, ?, ?)`, action.id, action.executionID, string(payload), timestamp); err != nil {
+			return 0, fmt.Errorf("queue invalidated decision %s: %w", action.id, err)
+		}
+	}
+	return len(actions), nil
 }
 
 // ActionItems returns dashboard decisions newest first.

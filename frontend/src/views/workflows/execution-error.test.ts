@@ -9,7 +9,7 @@ test("explains a stale GitHub rerun without DBOS details or repeated causes", ()
     "workflow run is no longer the observed failed attempt: attempt=1 status=completed conclusion=cancelled";
 
   expect(conciseExecutionError(error)).toBe(
-    "Rerun failed jobs stopped after 2 attempts. The GitHub workflow was already cancelled, so Snapforge did not rerun it.",
+    "Snapforge tried to request a GitHub rerun 3 times, but the workflow was already cancelled. No GitHub rerun was started.",
   );
 });
 

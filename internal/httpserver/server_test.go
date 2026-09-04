@@ -32,6 +32,7 @@ type repository struct {
 
 type fakeControl struct {
 	scans   int
+	reruns  int
 	detail  execution.Detail
 	details map[string]execution.Detail
 	page    execution.Page
@@ -43,8 +44,12 @@ func (c *fakeControl) ExecutionPage(query execution.PageQuery) (execution.Page, 
 	return c.page, nil
 }
 
-func (c *fakeControl) Scan(_, _ string) (string, error)     { c.scans++; return "scan-1", nil }
-func (*fakeControl) Cancel(string) error                    { return nil }
+func (c *fakeControl) Scan(_, _ string) (string, error) { c.scans++; return "scan-1", nil }
+func (*fakeControl) Cancel(string) error                { return nil }
+func (c *fakeControl) ManualRerun(string, string) (string, error) {
+	c.reruns++
+	return "rerun-override-1", nil
+}
 func (*fakeControl) DeliverDecisions(context.Context) error { return nil }
 func (c *fakeControl) Execution(id string) (execution.Detail, error) {
 	if c.details != nil {
@@ -236,6 +241,18 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	handler.ServeHTTP(accepted, request)
 	if accepted.Code != stdhttp.StatusAccepted || control.scans != 1 {
 		t.Fatalf("approved identity status=%d scans=%d body=%s", accepted.Code, control.scans, accepted.Body.String())
+	}
+
+	runRequest := httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/executions/rerun-1/rerun", nil)
+	runRequest.RemoteAddr = "127.0.0.1:1234"
+	runRequest.Header.Set("Origin", "https://monitor.example")
+	runRequest.Header.Set("Tailscale-User-Login", "jon@example.com")
+	runRequest.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	runRequest.AddCookie(cookies[0])
+	runResponse := httptest.NewRecorder()
+	handler.ServeHTTP(runResponse, runRequest)
+	if runResponse.Code != stdhttp.StatusAccepted || control.reruns != 1 || !strings.Contains(runResponse.Body.String(), "rerun-override-1") {
+		t.Fatalf("rerun status=%d reruns=%d body=%s", runResponse.Code, control.reruns, runResponse.Body.String())
 	}
 }
 

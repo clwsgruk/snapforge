@@ -18,6 +18,14 @@ func TestRemediationExecutionIDBindsClassification(t *testing.T) {
 	}
 }
 
+func TestRerunExecutionIDBindsClassification(t *testing.T) {
+	first := rerunExecutionID("finding-1", "classification-a")
+	second := rerunExecutionID("finding-1", "classification-b")
+	if first == second || first != "rerun:finding-1:classification-a" {
+		t.Fatalf("rerun IDs = %q and %q, want classification-specific IDs", first, second)
+	}
+}
+
 func TestRemediationChildExecutionIDsBindParent(t *testing.T) {
 	t.Parallel()
 	firstAgent := agentExecutionID("remediate:finding-1:classification-a", 1)
