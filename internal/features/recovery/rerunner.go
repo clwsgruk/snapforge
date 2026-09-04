@@ -23,8 +23,11 @@ type RerunInput struct {
 
 // RerunResult describes whether a rerun was requested or already observed.
 type RerunResult struct {
-	Requested      bool `json:"requested"`
-	CurrentAttempt int  `json:"current_attempt"`
+	RunID             int64  `json:"run_id"`
+	RunURL            string `json:"run_url"`
+	TriggeringAttempt int    `json:"triggering_attempt"`
+	Requested         bool   `json:"requested"`
+	CurrentAttempt    int    `json:"current_attempt"`
 }
 
 // Rerunner requests exactly one failed-job rerun and detects a prior request after recovery.
@@ -62,8 +65,12 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 	if current.HeadSHA != input.HeadSHA {
 		return RerunResult{}, errors.New("workflow run head SHA changed")
 	}
+	result := RerunResult{
+		RunID: input.RunID, RunURL: fmt.Sprintf("https://github.com/%s/actions/runs/%d", input.Repository, input.RunID),
+		TriggeringAttempt: input.RunAttempt, CurrentAttempt: current.Attempt,
+	}
 	if current.Attempt > input.RunAttempt {
-		return RerunResult{CurrentAttempt: current.Attempt}, nil
+		return result, nil
 	}
 	validConclusion := current.Conclusion == "failure" || (override && current.Conclusion == "cancelled")
 	if current.Attempt != input.RunAttempt || current.Status != "completed" || !validConclusion {
@@ -77,5 +84,6 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 	if err := r.github.Do(ctx, "POST", endpoint, nil); err != nil {
 		return RerunResult{}, fmt.Errorf("request failed-job rerun: %w", err)
 	}
-	return RerunResult{Requested: true, CurrentAttempt: current.Attempt}, nil
+	result.Requested = true
+	return result, nil
 }

@@ -66,6 +66,7 @@ type Service struct {
 	config      Config
 	engine      *execution.Engine
 	store       *state.Store
+	gateway     Gateway
 	collector   *collection.Service
 	triage      *triage.Service
 	rerunner    *recovery.Rerunner
@@ -104,7 +105,7 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 		return nil, err
 	}
 	s := &Service{
-		config: config, engine: dependencies.Engine, store: dependencies.Store, collector: collection.New(dependencies.Gateway),
+		config: config, engine: dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway),
 		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), notifier: notifier, logger: dependencies.Logger,
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
 	}
@@ -230,9 +231,6 @@ func (s *Service) Executions(limit int) ([]execution.Projection, error) { return
 func (s *Service) ExecutionPage(query execution.PageQuery) (execution.Page, error) {
 	return s.engine.ListPage(query)
 }
-
-// Execution returns one durable workflow with its safe step projection.
-func (s *Service) Execution(id string) (execution.Detail, error) { return s.engine.Detail(id) }
 
 // Cancel requests cancellation of a durable workflow and its children.
 func (s *Service) Cancel(id string) error { return s.engine.Cancel(id) }

@@ -242,7 +242,24 @@ type Detail struct {
 	WorkflowName       string           `json:"workflow_name"`
 	ExecutorID         string           `json:"executor_id,omitempty"`
 	ApplicationVersion string           `json:"application_version,omitempty"`
+	GitHubRun          *GitHubRun       `json:"github_run,omitempty"`
 	Steps              []StepProjection `json:"steps"`
+}
+
+// GitHubRun describes the GitHub Actions run targeted by a recovery execution.
+type GitHubRun struct {
+	ID                int64     `json:"id"`
+	Name              string    `json:"name,omitempty"`
+	URL               string    `json:"url,omitempty"`
+	TriggeringAttempt int       `json:"triggering_attempt"`
+	CurrentAttempt    int       `json:"current_attempt"`
+	RerunCount        int       `json:"rerun_count"`
+	Requested         *bool     `json:"requested,omitempty"`
+	RequestedAttempt  int       `json:"requested_attempt,omitempty"`
+	Status            string    `json:"status,omitempty"`
+	Conclusion        string    `json:"conclusion,omitempty"`
+	UpdatedAt         time.Time `json:"updated_at,omitzero"`
+	RefreshedAt       time.Time `json:"refreshed_at,omitzero"`
 }
 
 // StepProjection describes one durable workflow step and any structured output.

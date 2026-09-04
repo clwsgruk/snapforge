@@ -18,6 +18,7 @@ import {
   executionOutcomeText,
 } from "@monitor/views/workflows/execution-descriptions";
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
+import { GitHubRerunSummary } from "@monitor/views/workflows/github-rerun-summary";
 import { JSONResult } from "@monitor/views/workflows/json-result";
 import { RepositoryScanGroup } from "@monitor/views/workflows/repository-scan-group";
 import "@monitor/views/workflows/execution-detail.css";
@@ -255,7 +256,7 @@ export const ExecutionDetailView = ({
                   <dd title={detail.workflow_name}>{describeExecution(detail.kind).title}</dd>
                 </div>
                 <div>
-                  <dt>Attempts</dt>
+                  <dt>Execution attempts</dt>
                   <dd>{detail.attempts}</dd>
                 </div>
                 <div>
@@ -283,6 +284,7 @@ export const ExecutionDetailView = ({
                   </div>
                 )}
               </dl>
+              {detail.kind === "automatic-rerun" && detail.github_run && <GitHubRerunSummary run={detail.github_run} />}
               {(directArtifacts.length > 0 || relatedArtifactGroups.length > 0) && (
                 <section className="run-artifacts" aria-labelledby="run-artifacts-heading">
                   <h4 id="run-artifacts-heading">Run output</h4>

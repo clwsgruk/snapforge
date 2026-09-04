@@ -35,6 +35,9 @@ func TestRerunDetectsAlreadyAdvancedAttempt(t *testing.T) {
 	if err != nil || result.Requested || github.writes != 0 {
 		t.Fatalf("RerunFailedJobs() = %#v, %v, writes %d; want prior request detection", result, err, github.writes)
 	}
+	if result.RunID != 1 || result.TriggeringAttempt != 1 || result.CurrentAttempt != 2 {
+		t.Fatalf("RerunFailedJobs() coordinates = %#v, want run 1 from attempt 1 now at 2", result)
+	}
 }
 
 func TestOperatorOverrideRerunsEntireCancelledWorkflow(t *testing.T) {

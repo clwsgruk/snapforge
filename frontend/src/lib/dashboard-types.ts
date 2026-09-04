@@ -171,9 +171,25 @@ export type ExecutionDetail = Execution & {
   workflow_name: string;
   executor_id?: string;
   application_version?: string;
+  github_run?: GitHubRun;
   steps: ExecutionStep[];
   artifacts?: ExecutionArtifact[];
   related_artifacts?: ExecutionArtifact[];
+};
+
+export type GitHubRun = {
+  id: number;
+  name?: string;
+  url?: string;
+  triggering_attempt: number;
+  current_attempt: number;
+  rerun_count: number;
+  requested?: boolean;
+  requested_attempt?: number;
+  status?: string;
+  conclusion?: string;
+  updated_at?: string;
+  refreshed_at?: string;
 };
 
 export type ExecutionRun = {
