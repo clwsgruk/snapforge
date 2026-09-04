@@ -85,7 +85,11 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			engine, maintenanceService, err := t.maintenanceService(ctx, store, github)
+			artifactStore, err := artifact.New(filepath.Join(t.stateDir(), "artifacts"), store, artifact.DefaultCapacity)
+			if err != nil {
+				return err
+			}
+			engine, maintenanceService, err := t.maintenanceService(ctx, store, github, artifactStore)
 			if err != nil {
 				return err
 			}
@@ -110,7 +114,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			server := &http.Server{
 				Addr: listenAddress,
 				Handler: web.MustNewControlHandler(dashboard.NewService(store, maintenanceService), maintenanceService,
-					maintenanceService, store, approval, slog.Default(), metrics),
+					maintenanceService, store, artifactStore, approval, slog.Default(), metrics),
 				ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 				WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 			}
@@ -180,11 +184,11 @@ func waitForScheduler(done <-chan struct{}, timeout time.Duration) error {
 	}
 }
 
-func (t *commandTree) maintenanceService(ctx context.Context, store *state.Store, gateway *github.Client) (*execution.Engine, *maintenance.Service, error) {
-	return t.maintenanceServiceWithWrites(ctx, store, gateway, t.settings.WriteActions)
+func (t *commandTree) maintenanceService(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store) (*execution.Engine, *maintenance.Service, error) {
+	return t.maintenanceServiceWithWrites(ctx, store, gateway, artifacts, t.settings.WriteActions)
 }
 
-func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *state.Store, gateway *github.Client, writes bool) (*execution.Engine, *maintenance.Service, error) {
+func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store, writes bool) (*execution.Engine, *maintenance.Service, error) {
 	executorID, err := os.Hostname()
 	if err != nil {
 		return nil, nil, fmt.Errorf("resolve executor identity: %w", err)
@@ -218,10 +222,6 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 		}
 		if remediationConfigured || !slices.Contains(profile.Capabilities, agent.Remediate) {
 			continue
-		}
-		artifacts, err := artifact.New(filepath.Join(t.stateDir(), "artifacts"), store, artifact.DefaultCapacity)
-		if err != nil {
-			return nil, nil, err
 		}
 		config.Remediators = remediation.Registry(remediation.AgentRemediator{Runner: client, Profile: profile,
 			WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs")})

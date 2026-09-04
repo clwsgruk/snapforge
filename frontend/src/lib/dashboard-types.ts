@@ -153,11 +153,42 @@ export type ExecutionStep = {
   error?: string;
 };
 
+export type ExecutionArtifact = {
+  id: string;
+  kind: "patch" | "agent-log" | "validation-log";
+  label: string;
+  size: number;
+  created_at: string;
+  url: string;
+  repository?: string;
+  execution_id?: string;
+  summary?: string;
+  disposition?: string;
+};
+
 export type ExecutionDetail = Execution & {
   workflow_name: string;
   executor_id?: string;
   application_version?: string;
   steps: ExecutionStep[];
+  artifacts?: ExecutionArtifact[];
+  related_artifacts?: ExecutionArtifact[];
+};
+
+export type ExecutionRun = {
+  root: Execution;
+  executions: Execution[];
+  status: "in-flight" | "failed" | "completed" | "cancelled" | "unknown";
+  artifacts: ExecutionArtifact[];
+};
+
+export type ExecutionPage = {
+  latest?: ExecutionRun;
+  runs: ExecutionRun[];
+  page: number;
+  page_size: number;
+  has_previous: boolean;
+  has_next: boolean;
 };
 
 export type Dashboard = {

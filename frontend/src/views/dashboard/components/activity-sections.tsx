@@ -52,27 +52,11 @@ export const ActivitySections = ({ dashboard }: { dashboard: Dashboard }): React
               <li key={`${workflow.repo}:${workflow.path}:drift`}>
                 <strong>{workflow.repo.replace("snapcrafters/", "")}</strong>
                 <span>
-                  {workflow.path} → {workflow.expected_path}
+                  {workflow.path} to {workflow.expected_path}
                 </span>
               </li>
             ))}
             {configurationCount === 0 && <li className="muted">No disabled workflows or filename drift.</li>}
-          </ul>
-        </div>
-      </article>
-      <article className="activity-block">
-        <h3>Configuration errors · {dashboard.config_errors.length}</h3>
-        <div className="activity-block__content">
-          <ul className="compact-list">
-            {dashboard.config_errors.slice(0, 6).map((item, index) => (
-              <li key={`${item.scope ?? "config"}:${index}`}>
-                <strong>{item.scope ?? "Configuration"}</strong>
-                <span>
-                  <ExternalLink url={item.url} label={item.message} />
-                </span>
-              </li>
-            ))}
-            {dashboard.config_errors.length === 0 && <li className="muted">Inventory configuration is valid.</li>}
           </ul>
         </div>
       </article>

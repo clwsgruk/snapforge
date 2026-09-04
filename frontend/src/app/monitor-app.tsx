@@ -4,26 +4,27 @@ import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader } from "@monitor/components/page-header";
-import { StatusBar } from "@monitor/components/status-bar";
 import ConfigurationPage from "@monitor/views/configuration/configuration-page";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const pageTitle = (pathname: string): { title: string; summary: string } => {
+  if (pathname.startsWith("/workflows/runs/")) {
+    return { title: "Snapforge run", summary: "Inspect execution output, durable steps and related runs" };
+  }
   if (pathname.startsWith("/workflows")) {
     return { title: "Snapforge runs", summary: "Inspect, diagnose and control durable maintenance executions" };
   }
   if (pathname.startsWith("/configuration")) {
     return { title: "Configuration", summary: "Effective settings for the harness and its integrations" };
   }
-  return { title: "Action centre", summary: "Decisions and repository problems that need attention" };
+  return { title: "Dashboard", summary: "Decisions and repository problems that need attention" };
 };
 
 const MonitorApp = (): React.JSX.Element => {
   const location = useLocation();
   const state = useDashboard();
   const dashboard = state.dashboard;
-  const serviceHealth = dashboard?.monitor.last_error ? "unhealthy" : (dashboard?.summary.health ?? "connecting");
   const title = pageTitle(location.pathname);
 
   let page: React.JSX.Element;
@@ -43,6 +44,7 @@ const MonitorApp = (): React.JSX.Element => {
           currentUrl={location.pathname}
           failedCount={dashboard?.executions?.filter((item) => item.status === "failed").length ?? 0}
           reviewCount={dashboard?.summary.needs_review_count ?? 0}
+          configurationErrorCount={dashboard?.config_errors.length ?? 0}
         />
       }
     >
@@ -75,11 +77,6 @@ const MonitorApp = (): React.JSX.Element => {
             )}
           </ContentLayout>
         </div>
-        <StatusBar
-          serviceHealth={serviceHealth}
-          collectedAt={dashboard?.collected_at}
-          repositorySource={dashboard?.repository_source}
-        />
       </main>
     </ApplicationLayout>
   );

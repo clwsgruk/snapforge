@@ -11,8 +11,6 @@ export type DashboardState = {
   loading: boolean;
   refreshing: boolean;
   lastRefreshedAt: number | null;
-  nextRefreshAt: number | null;
-  now: number;
   refresh: () => void;
 };
 
@@ -22,8 +20,6 @@ export const useDashboard = (): DashboardState => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
-  const [nextRefreshAt, setNextRefreshAt] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now);
   const generation = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
@@ -55,7 +51,6 @@ export const useDashboard = (): DashboardState => {
     const poll = (): void => {
       void load(controller.signal).finally(() => {
         if (!active) return;
-        setNextRefreshAt(Date.now() + POLL_INTERVAL);
         timer = window.setTimeout(poll, POLL_INTERVAL);
       });
     };
@@ -67,19 +62,12 @@ export const useDashboard = (): DashboardState => {
     };
   }, [load]);
 
-  useEffect(() => {
-    const clock = window.setInterval(() => setNow(Date.now()), 1_000);
-    return (): void => window.clearInterval(clock);
-  }, []);
-
   return {
     dashboard,
     error,
     loading,
     refreshing,
     lastRefreshedAt,
-    nextRefreshAt,
-    now,
     refresh: () => {
       if (!refreshing) void load();
     },

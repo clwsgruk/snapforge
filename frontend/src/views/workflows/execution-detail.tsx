@@ -1,0 +1,406 @@
+import { Button, Chip } from "@canonical/react-ds-global";
+
+import { AppLink } from "@monitor/app/router";
+import type { Execution, ExecutionArtifact, ExecutionDetail, ExecutionStep } from "@monitor/lib/dashboard-types";
+import { relativeTime } from "@monitor/lib/format";
+import { ArtifactResult } from "@monitor/views/workflows/artifact-result";
+import {
+  describeExecution,
+  describeExecutionScope,
+  describeStep,
+} from "@monitor/views/workflows/execution-descriptions";
+import { JSONResult } from "@monitor/views/workflows/json-result";
+import { RepositoryScanGroup } from "@monitor/views/workflows/repository-scan-group";
+
+type ExecutionDetailViewProps = {
+  busy: boolean;
+  detail: ExecutionDetail | null;
+  error: { id: string; message: string } | null;
+  executions: Execution[];
+  expanded: boolean;
+  onCancel: () => void;
+  onClose: () => void;
+  returnID: string | null;
+  selectedID: string;
+  executionHref: (id: string, expanded: boolean) => string;
+};
+
+const criticality = (status: Execution["status"]): "success" | "error" | "warning" | "information" => {
+  if (status === "failed") return "error";
+  if (status === "succeeded") return "success";
+  if (status === "retrying") return "warning";
+  return "information";
+};
+const isInFlight = (status: Execution["status"]): boolean => ["queued", "running", "retrying"].includes(status);
+const fileSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+};
+const stepOutputURL = (executionID: string, stepID: number): string =>
+  `/api/v1/executions/${encodeURIComponent(executionID)}/steps/${stepID}/output`;
+const executionStepState = (stepError: string | undefined, completedAt: string | undefined): string => {
+  if (stepError) return "failed";
+  if (completedAt) return "complete";
+  return "active";
+};
+const withReturnContext = (href: string, returnID: string): string => `${href}&return=${encodeURIComponent(returnID)}`;
+const executionStatusState = (status: Execution["status"]): string => {
+  if (status === "failed" || status === "cancelled") return "failed";
+  if (status === "succeeded") return "complete";
+  return "active";
+};
+const executionStatusText = (status: Execution["status"]): string => (status === "running" ? "in progress" : status);
+const humanizeValue = (value: string): string => {
+  const words = value.replaceAll(/[._-]+/g, " ");
+  return words.length === 0 ? value : words[0].toUpperCase() + words.slice(1);
+};
+const childStepTiming = (execution: Execution): string => {
+  if (execution.status === "succeeded") return `Completed ${relativeTime(execution.updated_at)}`;
+  if (execution.status === "failed") return `Failed ${relativeTime(execution.updated_at)}`;
+  if (execution.status === "cancelled") return `Cancelled ${relativeTime(execution.updated_at)}`;
+  if (execution.status === "retrying") return `Retrying · updated ${relativeTime(execution.updated_at)}`;
+  if (execution.status === "queued") return "Queued";
+  return `In progress · updated ${relativeTime(execution.updated_at)}`;
+};
+const executionStepTiming = (step: ExecutionStep, child: Execution | undefined): string => {
+  if (child) return childStepTiming(child);
+  if (step.completed_at) return `Completed ${relativeTime(step.completed_at)}`;
+  return "In progress";
+};
+const executionNavigationTitle = (execution: Execution | undefined): string => {
+  if (!execution) return "parent run";
+  if (execution.kind === "repository-scan") return execution.repository.split("/").at(-1) ?? "repository scan";
+  return describeExecution(execution.kind).title.replace(/^Run /, "").toLowerCase();
+};
+const groupArtifactsByRepository = (artifacts: ExecutionArtifact[]): Array<[string, ExecutionArtifact[]]> =>
+  Object.entries(
+    artifacts.reduce<Record<string, ExecutionArtifact[]>>((groups, artifact) => {
+      const repository = artifact.repository ?? "Other output";
+      return { ...groups, [repository]: [...(groups[repository] ?? []), artifact] };
+    }, {}),
+  );
+type AgentDisposition = { criticality: "success" | "warning" | "error" | "information"; label: string };
+const agentDisposition = (artifact: ExecutionArtifact, hasPatch: boolean): AgentDisposition => {
+  switch (artifact.disposition) {
+    case "change-proposed":
+      return { criticality: "warning", label: "Review change" };
+    case "needs-triage":
+      return { criticality: "error", label: "Needs triage" };
+    case "blocked":
+      return { criticality: "warning", label: "Blocked" };
+    case "no-change-required":
+      return { criticality: "success", label: "No change needed" };
+    default:
+      return hasPatch
+        ? { criticality: "warning", label: "Review change" }
+        : { criticality: "success", label: "No change proposed" };
+  }
+};
+const AgentSummaries = ({ artifacts }: { artifacts: ExecutionArtifact[] }): React.JSX.Element => {
+  const hasPatch = artifacts.some((artifact) => artifact.kind === "patch");
+  return (
+    <>
+      {artifacts
+        .filter((artifact) => artifact.kind === "agent-log" && artifact.summary)
+        .map((artifact) => {
+          const disposition = agentDisposition(artifact, hasPatch);
+          return (
+            <div className="agent-summary" key={`${artifact.id}-summary`}>
+              <div className="agent-summary__heading">
+                <strong>Agent result</strong>
+                <Chip criticality={disposition.criticality} value={disposition.label} />
+              </div>
+              <p>{artifact.summary}</p>
+            </div>
+          );
+        })}
+    </>
+  );
+};
+
+export const ExecutionDetailView = ({
+  busy,
+  detail,
+  error,
+  executions,
+  expanded,
+  onCancel,
+  onClose,
+  returnID,
+  selectedID,
+  executionHref,
+}: ExecutionDetailViewProps): React.JSX.Element => {
+  const repositoryScanSteps = detail?.steps.filter((step) => step.name === "maintenance.repository-scan") ?? [];
+  const firstRepositoryScanID = repositoryScanSteps[0]?.id;
+  const navigationParentID = detail?.id === selectedID ? (detail.parent_id ?? returnID) : returnID;
+  const navigationParent = navigationParentID
+    ? executions.find((execution) => execution.id === navigationParentID)
+    : undefined;
+  const childExecutions =
+    detail?.id === selectedID
+      ? executions
+          .filter(
+            (execution) =>
+              execution.parent_id === detail.id &&
+              !(detail.kind === "maintenance.scheduled-discovery" && execution.kind === "repository-scan"),
+          )
+          .reduce<Execution[]>((ordered, execution) => {
+            const index = ordered.findIndex((candidate) => candidate.created_at > execution.created_at);
+            if (index < 0) return [...ordered, execution];
+            return [...ordered.slice(0, index), execution, ...ordered.slice(index)];
+          }, [])
+      : [];
+  const childExecutionIDs = new Set(childExecutions.map((execution) => execution.id));
+  const directArtifacts = detail?.id === selectedID ? (detail.artifacts ?? []) : [];
+  const relatedArtifactGroups =
+    detail?.id === selectedID ? groupArtifactsByRepository(detail.related_artifacts ?? []) : [];
+  const expandHref = returnID
+    ? withReturnContext(executionHref(selectedID, true), returnID)
+    : executionHref(selectedID, true);
+  const collapseHref = returnID
+    ? withReturnContext(executionHref(selectedID, false), returnID)
+    : executionHref(selectedID, false);
+  return (
+    <div className={`workflow-detail-layer${expanded ? " workflow-detail-layer--expanded" : ""}`}>
+      <section
+        aria-labelledby="workflow-detail-title"
+        className={`workflow-detail${expanded ? " workflow-detail--expanded" : ""}`}
+        role={expanded ? "region" : "dialog"}
+      >
+        <header className="workflow-detail__header">
+          <div>
+            {navigationParentID && (
+              <AppLink className="detail-back-link" href={executionHref(navigationParentID, expanded)}>
+                Back to {executionNavigationTitle(navigationParent)}
+              </AppLink>
+            )}
+            <span className="eyebrow">
+              {detail?.id === selectedID ? describeExecutionScope(detail.kind, detail.repository) : "Snapforge run"}
+            </span>
+            <h3 id="workflow-detail-title">
+              {detail?.id === selectedID ? describeExecution(detail.kind).title : "Execution details"}
+            </h3>
+          </div>
+          <div className="workflow-detail__actions">
+            {expanded ? (
+              <>
+                <AppLink className="detail-mode-link" href={collapseHref}>
+                  Collapse to fly-out
+                </AppLink>
+                <button className="detail-close detail-close--labelled" type="button" onClick={onClose}>
+                  Back to run history
+                </button>
+              </>
+            ) : (
+              <>
+                <AppLink className="detail-mode-link" href={expandHref}>
+                  Expand run
+                </AppLink>
+                <button className="detail-close" type="button" onClick={onClose} aria-label="Close execution details">
+                  ×
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+        <div className="workflow-detail__body">
+          {error?.id === selectedID && (
+            <div className="notification negative" role="alert">
+              {error.message}
+            </div>
+          )}
+          {detail?.id !== selectedID && error?.id !== selectedID && (
+            <div className="loading-state">
+              <span className="loading-indicator" /> Loading execution
+            </div>
+          )}
+          {detail?.id === selectedID && (
+            <>
+              <Chip criticality={criticality(detail.status)} value={detail.status} />
+              <dl className="detail-metadata">
+                <div>
+                  <dt>Workflow</dt>
+                  <dd title={detail.workflow_name}>{describeExecution(detail.kind).title}</dd>
+                </div>
+                <div>
+                  <dt>Attempts</dt>
+                  <dd>{detail.attempts}</dd>
+                </div>
+                <div>
+                  <dt>Started</dt>
+                  <dd>{relativeTime(detail.started_at)}</dd>
+                </div>
+                <div>
+                  <dt>Updated</dt>
+                  <dd>{relativeTime(detail.updated_at)}</dd>
+                </div>
+                {detail.queue && (
+                  <div>
+                    <dt>Queue</dt>
+                    <dd title={detail.queue}>{humanizeValue(detail.queue)}</dd>
+                  </div>
+                )}
+                {detail.parent_id && (
+                  <div>
+                    <dt>Parent</dt>
+                    <dd>
+                      <AppLink className="inline-link" href={executionHref(detail.parent_id, expanded)}>
+                        {navigationParent ? describeExecution(navigationParent.kind).title : "Parent run"}
+                      </AppLink>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              {(directArtifacts.length > 0 || relatedArtifactGroups.length > 0) && (
+                <section className="run-artifacts" aria-labelledby="run-artifacts-heading">
+                  <h4 id="run-artifacts-heading">Run output</h4>
+                  <p>
+                    {relatedArtifactGroups.length > 0
+                      ? "Patches and logs produced by this run and its child runs."
+                      : "Open patches and logs produced by this run directly in the browser."}
+                  </p>
+                  {directArtifacts.length > 0 && (
+                    <>
+                      <AgentSummaries artifacts={directArtifacts} />
+                      <ul>
+                        {directArtifacts.map((artifact) => (
+                          <li key={artifact.id}>
+                            <ArtifactResult artifact={artifact} size={fileSize(artifact.size)} workspace={expanded} />
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {relatedArtifactGroups.map(([repository, artifacts]) => (
+                    <div className="run-artifact-group" key={repository}>
+                      <strong>{repository.split("/").at(-1) ?? repository}</strong>
+                      <AgentSummaries artifacts={artifacts} />
+                      <ul>
+                        {artifacts.map((artifact) => (
+                          <li key={artifact.id}>
+                            <ArtifactResult artifact={artifact} size={fileSize(artifact.size)} workspace={expanded} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </section>
+              )}
+              {childExecutions.length > 0 && (
+                <section className="child-runs" aria-labelledby="child-runs-heading">
+                  <h4 id="child-runs-heading">Child runs</h4>
+                  <ul>
+                    {childExecutions.map((execution) => (
+                      <li key={execution.id}>
+                        <span
+                          aria-hidden="true"
+                          className={`scan-status-dot scan-status-dot--${executionStatusState(execution.status)}`}
+                        />
+                        <div>
+                          <AppLink href={withReturnContext(executionHref(execution.id, expanded), detail.id)}>
+                            {describeExecution(execution.kind).title}
+                          </AppLink>
+                          <small>
+                            {executionStatusText(execution.status)} · {relativeTime(execution.updated_at)}
+                          </small>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {detail.error && (
+                <div className="execution-error">
+                  <strong>Execution failed</strong>
+                  <pre>{detail.error}</pre>
+                </div>
+              )}
+              {isInFlight(detail.status) && (
+                <Button importance="secondary" anticipation="caution" loading={busy} onClick={onCancel}>
+                  Cancel run and children
+                </Button>
+              )}
+              <h4>Steps</h4>
+              <ol className="step-list">
+                {detail.steps.map((step) => {
+                  if (step.name === "maintenance.repository-scan" && step.child_execution_id) {
+                    if (step.id !== firstRepositoryScanID) return null;
+                    return (
+                      <RepositoryScanGroup
+                        executions={executions}
+                        executionHref={executionHref}
+                        expanded={expanded}
+                        key={step.id}
+                        parentExecutionID={detail.id}
+                        steps={repositoryScanSteps}
+                      />
+                    );
+                  }
+                  const presentation = describeStep(step.name);
+                  const childExecution = step.child_execution_id
+                    ? executions.find((execution) => execution.id === step.child_execution_id)
+                    : undefined;
+                  const stepState = childExecution
+                    ? executionStatusState(childExecution.status)
+                    : executionStepState(step.error, step.completed_at);
+                  const compactSetup =
+                    detail.kind === "maintenance.scheduled-discovery" &&
+                    (step.name === "collect-expired-artifacts" || step.name === "discover-tokenator-repositories");
+                  const timing = executionStepTiming(step, childExecution);
+                  const resultLabel =
+                    step.name === "discover-tokenator-repositories" ? "View inventory" : "View result";
+                  return (
+                    <li
+                      className={`step-list__${stepState}${compactSetup ? " step-list__compact-setup" : ""}`}
+                      key={step.id}
+                    >
+                      <span className="step-marker" aria-hidden="true" />
+                      <div>
+                        <strong>{presentation.title}</strong>
+                        {!compactSetup && <p>{presentation.description}</p>}
+                        <small>{timing}</small>
+                        {step.error && <pre>{step.error}</pre>}
+                        {step.output !== undefined && (
+                          <details className={`step-result${compactSetup ? " step-result--compact" : ""}`}>
+                            <summary>{compactSetup ? resultLabel : "JSON result"}</summary>
+                            <div className="step-result__actions">
+                              <a
+                                className="app-link"
+                                href={stepOutputURL(detail.id, step.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Open in new tab
+                              </a>
+                              <a
+                                className="app-link"
+                                href={`${stepOutputURL(detail.id, step.id)}?download=1`}
+                                download={`step-${step.id}-result.json`}
+                              >
+                                Download JSON
+                              </a>
+                            </div>
+                            <JSONResult value={step.output} />
+                          </details>
+                        )}
+                        {step.child_execution_id && !childExecutionIDs.has(step.child_execution_id) && (
+                          <AppLink
+                            className="step-child-link"
+                            href={withReturnContext(executionHref(step.child_execution_id, expanded), detail.id)}
+                          >
+                            Child run
+                          </AppLink>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};

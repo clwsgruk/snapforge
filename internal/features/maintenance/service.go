@@ -215,6 +215,11 @@ func (s *Service) Scan(repository, requestID string) (string, error) {
 // Executions returns the dashboard execution projection.
 func (s *Service) Executions(limit int) ([]execution.Projection, error) { return s.engine.List(limit) }
 
+// ExecutionPage returns a repository-backed page of aggregate parent runs.
+func (s *Service) ExecutionPage(query execution.PageQuery) (execution.Page, error) {
+	return s.engine.ListPage(query)
+}
+
 // Execution returns one durable workflow with its safe step projection.
 func (s *Service) Execution(id string) (execution.Detail, error) { return s.engine.Detail(id) }
 

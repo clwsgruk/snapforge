@@ -102,6 +102,72 @@ func TestStructuredOutputExcludesScalarValues(t *testing.T) {
 	}
 }
 
+func TestListPagePaginatesParentRunsInRepository(t *testing.T) {
+	engine, err := New(t.Context(), Config{
+		DatabasePath: filepath.Join(t.TempDir(), "monitor.db"), ApplicationVersion: "test-page",
+	})
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	dbos.RegisterWorkflow(engine.Context(), echoWorkflow, dbos.WithWorkflowName("test.page-echo"))
+	if err := engine.Launch(); err != nil {
+		t.Fatalf("Launch() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) })
+	attributes, err := Attributes("snapcrafters/example", "repository-scan", "")
+	if err != nil {
+		t.Fatalf("Attributes() failed: %v", err)
+	}
+	for _, id := range []string{"page-run-1", "page-run-2", "page-run-3"} {
+		handle, runErr := dbos.RunWorkflow(engine.Context(), echoWorkflow, id,
+			dbos.WithWorkflowID(id), dbos.WithWorkflowAttributes(attributes))
+		if runErr != nil {
+			t.Fatalf("RunWorkflow(%s) failed: %v", id, runErr)
+		}
+		if _, resultErr := handle.GetResult(); resultErr != nil {
+			t.Fatalf("GetResult(%s) failed: %v", id, resultErr)
+		}
+	}
+
+	first, err := engine.ListPage(PageQuery{Filter: RunFilterCompleted, Limit: 2})
+	if err != nil {
+		t.Fatalf("ListPage(first) failed: %v", err)
+	}
+	if len(first.Runs) != 2 || !first.HasMore || first.Latest == nil {
+		t.Fatalf("ListPage(first) = %#v, want two runs, another page, and latest run", first)
+	}
+	second, err := engine.ListPage(PageQuery{Filter: RunFilterCompleted, Offset: 2, Limit: 2})
+	if err != nil {
+		t.Fatalf("ListPage(second) failed: %v", err)
+	}
+	if len(second.Runs) != 1 || second.HasMore {
+		t.Fatalf("ListPage(second) = %#v, want final single run", second)
+	}
+}
+
+func TestAggregateRunStatusIncludesDescendantOutcome(t *testing.T) {
+	t.Parallel()
+	base := []Projection{{ID: "parent", Status: "succeeded"}}
+	cases := []struct {
+		name   string
+		child  string
+		expect string
+	}{
+		{name: "complete", child: "succeeded", expect: "completed"},
+		{name: "failed child", child: "failed", expect: "failed"},
+		{name: "active child", child: "running", expect: "in-flight"},
+		{name: "cancelled child", child: "cancelled", expect: "cancelled"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			executions := append(append([]Projection{}, base...), Projection{ID: "child", Status: test.child})
+			if got := aggregateRunStatus(executions); got != test.expect {
+				t.Fatalf("aggregateRunStatus(%s) = %q, want %q", test.child, got, test.expect)
+			}
+		})
+	}
+}
+
 func TestCancellationIsProjected(t *testing.T) {
 	databasePath := filepath.Join(t.TempDir(), "monitor.db")
 	engine, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "test-cancel"})

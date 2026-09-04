@@ -53,11 +53,15 @@ const stepDescriptions: Record<string, ExecutionPresentation> = {
   },
   "collect-repository": {
     title: "Collect repository state",
-    description: "Reads workflows, issues, pull requests, and configuration from GitHub.",
+    description: "Checks GitHub Actions, issues, pull requests, and repository settings.",
   },
   "publish-repository-findings": {
     title: "Publish repository findings",
-    description: "Updates durable findings from the latest repository observation.",
+    description: "Records any issues found during this repository inspection.",
+  },
+  "maintenance.finding": {
+    title: "Classify detected issue",
+    description: "Classifies the issue and starts the appropriate follow-up work.",
   },
   "classify-finding": {
     title: "Classify finding",
@@ -123,6 +127,12 @@ export const describeExecution = (kind: string): ExecutionPresentation =>
     title: humanize(kind),
     description: `Executes the durable ${kind} workflow for this repository.`,
   };
+
+export const describeExecutionScope = (kind: string, repository: string): string => {
+  if (repository) return repository;
+  if (kind === "maintenance.scheduled-discovery") return "Scheduled discovery";
+  return "Harness";
+};
 
 export const describeStep = (name: string): ExecutionPresentation => {
   const known = stepDescriptions[name];

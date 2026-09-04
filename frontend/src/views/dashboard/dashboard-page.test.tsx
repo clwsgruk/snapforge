@@ -54,11 +54,42 @@ afterEach(() => {
 test("makes repository identity and the original failure prominent", () => {
   render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
   expect(screen.getByText("snapcrafters/example")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open failed run" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open failed workflow for snapcrafters/example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/42",
   );
   expect(screen.getByText("Build stable snap")).toBeInTheDocument();
+  expect(screen.getByText("A failure explanation has not been recorded yet.")).toBeInTheDocument();
+});
+
+test("shows the latest durable classification as the failure reason", () => {
+  const withReason: Dashboard = {
+    ...dashboard,
+    findings: dashboard.findings?.map((finding) => ({ ...finding, kind: "failed-run" })),
+    classification_history: [
+      {
+        id: "classification-1",
+        finding_id: "finding-1",
+        repository: "snapcrafters/example",
+        revision: 2,
+        classifier_id: "unsupported-snapcraft-base",
+        disposition: "blocked",
+        confidence: 1,
+        summary: "The build service's Snapcraft version does not support the snap's required base.",
+        evidence: ["Base 'core20' is not supported by this version of Snapcraft."],
+        authoritative: true,
+        created_at: "2026-09-02T12:01:00Z",
+      },
+    ],
+  };
+  render(<DashboardPage dashboard={withReason} onChanged={() => {}} />);
+  expect(screen.getByRole("columnheader", { name: "Why it failed" })).toBeInTheDocument();
+  expect(screen.getByText("Build service Snapcraft does not support core20.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open failed workflow for snapcrafters/example" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/example/actions/runs/42",
+  );
+  expect(screen.queryByText("Open failed run")).not.toBeInTheDocument();
 });
 
 test("shows running GitHub workflows separately from Snapforge runs", () => {
@@ -79,10 +110,10 @@ test("shows running GitHub workflows separately from Snapforge runs", () => {
     ],
   };
   render(<DashboardPage dashboard={withRunningWorkflow} onChanged={() => {}} />);
-  expect(screen.getByText("Active Snapforge runs")).toBeInTheDocument();
+  expect(screen.queryByText("Active Snapforge runs")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "GitHub workflows currently running" })).toBeInTheDocument();
   expect(screen.getByText("Build candidate snap")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open running workflow" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open running workflow for snapcrafters/example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/43",
   );

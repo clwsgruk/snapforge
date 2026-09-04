@@ -152,11 +152,12 @@ logs, and snap files do not enter either journal; they are content-addressed
 under `<state-dir>/artifacts` with a 10 GiB default capacity (warning at 80%,
 cleanup beginning at 90%). Active and submitted proposal evidence is pinned.
 
-The dashboard provides a read-only, application-owned view of every recent
-DBOS execution and its step timing/error metadata. It deliberately omits step
-inputs and outputs. The workflow page links to DBOS Console for deeper
-management; a deployment must be connected to DBOS Conductor before Console
-can observe it. The raw DBOS administration server is not exposed through the
+The dashboard provides an application-owned view of every recent DBOS
+execution, its step timing/error metadata, and expandable structured step
+outputs. Structured results can also be opened or downloaded as JSON. Patches,
+agent logs, and validation logs referenced by an execution are available through
+execution-scoped, read-only browser links; filesystem paths and built snaps are
+not exposed. The raw DBOS administration server is not exposed through the
 dashboard because it also contains mutation endpoints.
 
 ## Verification

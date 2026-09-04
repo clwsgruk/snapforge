@@ -78,7 +78,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                 <span className="action-card__header-end">
                   <Chip criticality={classification || blocked ? "warning" : "information"} value={actionLabel} />
                   <span aria-hidden="true" className="action-card__indicator">
-                    {isExpanded ? "−" : "+"}
+                    {isExpanded ? "Hide" : "Show"}
                   </span>
                 </span>
               </button>
