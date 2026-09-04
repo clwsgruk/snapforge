@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AppLink } from "@monitor/app/router";
 import type { Execution, ExecutionStep } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
-import { describeExecution } from "@monitor/views/workflows/execution-descriptions";
+import { describeExecution, executionOutcomeText } from "@monitor/views/workflows/execution-descriptions";
 import "@monitor/views/workflows/repository-scan-group.css";
 
 type RepositoryScanGroupProps = {
@@ -36,6 +36,9 @@ const statusText = (status: Execution["status"]): string => {
   return status;
 };
 
+const executionState = (execution: Execution): string =>
+  execution.kind === "github-fyi" && execution.outcome === "disabled" ? "neutral" : statusState(execution.status);
+
 const repositoryName = (repository: string): string => repository.split("/").at(-1) ?? repository;
 
 const fallbackRepository = (executionID: string): string => {
@@ -55,7 +58,7 @@ const executionLabel = (execution: Execution): string => {
   if (execution.kind === "finding") return "Classification";
   if (execution.kind === "remediation") return "Remediation";
   if (execution.kind === "automatic-rerun") return "Rerun";
-  if (execution.kind === "github-fyi") return "GitHub FYI";
+  if (execution.kind === "github-fyi") return "FYI check";
   return describeExecution(execution.kind).title;
 };
 
@@ -113,13 +116,13 @@ const DownstreamExecutions = ({
   <ul className="downstream-execution-list">
     {nodes.map((node) => (
       <li key={node.execution.id}>
-        <span aria-hidden="true" className={`scan-status-dot scan-status-dot--${statusState(node.execution.status)}`} />
+        <span aria-hidden="true" className={`scan-status-dot scan-status-dot--${executionState(node.execution)}`} />
         <div>
           <AppLink href={withReturnContext(executionHref(node.execution.id, expanded), returnID)}>
             {executionLabel(node.execution)}
           </AppLink>
           <small>
-            {statusText(node.execution.status)} · {relativeTime(node.execution.updated_at)}
+            {executionOutcomeText(node.execution)} · {relativeTime(node.execution.updated_at)}
           </small>
           {node.children.length > 0 && (
             <DownstreamExecutions
@@ -154,12 +157,12 @@ const ScanRow = ({
 }): React.JSX.Element => {
   const { scan, summary, tree } = pipeline;
   const name = repositoryName(scan.repository);
-  const label = routine ? "Scan succeeded" : `${executionLabel(summary)} ${statusText(summary.status)}`;
+  const label = routine ? "Scan succeeded" : `${executionLabel(summary)} ${executionOutcomeText(summary)}`;
   return (
     <li className={`repository-scan-row${routine ? " repository-scan-row--routine" : ""}`}>
       <span
         aria-label={label}
-        className={`scan-status-dot scan-status-dot--${statusState(routine ? scan.status : summary.status)}`}
+        className={`scan-status-dot scan-status-dot--${routine ? statusState(scan.status) : executionState(summary)}`}
         role="img"
         title={label}
       />
@@ -181,7 +184,7 @@ const ScanRow = ({
         <small>
           {routine
             ? relativeTime(scan.updated_at)
-            : `${executionLabel(summary)} ${statusText(summary.status)} · ${relativeTime(summary.updated_at)}`}
+            : `${executionLabel(summary)} ${executionOutcomeText(summary)} · ${relativeTime(summary.updated_at)}`}
         </small>
         {!routine && isOpen && tree.length > 0 && (
           <div className="repository-scan-row__downstream">

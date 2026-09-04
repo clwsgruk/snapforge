@@ -141,6 +141,7 @@ export type Execution = {
   error?: string;
   queue?: string;
   schedule_name?: string;
+  outcome?: "disabled" | "not-needed" | "comment-sent";
 };
 
 export type ExecutionStep = {

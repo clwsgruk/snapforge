@@ -25,8 +25,8 @@ const runDescriptions: Record<string, ExecutionPresentation> = {
     description: "Requests the single automatic retry allowed for a transient GitHub failure.",
   },
   "github-fyi": {
-    title: "Send GitHub FYI",
-    description: "Checks participation and adds an FYI mention when the operator is not subscribed.",
+    title: "Check GitHub FYI",
+    description: "Checks whether an FYI mention is enabled and needed before attempting a comment.",
   },
   remediation: {
     title: "Coordinate remediation",
@@ -131,6 +131,20 @@ export const describeExecution = (kind: string): ExecutionPresentation =>
     title: humanize(kind),
     description: `Executes the durable ${kind} workflow for this repository.`,
   };
+
+export const executionOutcomeText = (execution: {
+  kind: string;
+  outcome?: "disabled" | "not-needed" | "comment-sent";
+  status: string;
+}): string => {
+  if (execution.kind === "github-fyi") {
+    if (execution.outcome === "disabled") return "disabled";
+    if (execution.outcome === "not-needed") return "not needed";
+    if (execution.outcome === "comment-sent") return "comment sent";
+    if (execution.status === "succeeded") return "check complete";
+  }
+  return execution.status === "running" ? "in progress" : execution.status;
+};
 
 export const describeExecutionScope = (kind: string, repository: string): string => {
   if (repository) return repository;

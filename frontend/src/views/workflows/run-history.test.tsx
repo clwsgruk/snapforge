@@ -42,7 +42,7 @@ const data: ExecutionPage = {
 
 afterEach(cleanup);
 
-test("selects a run from the row and reserves expansion for the toggle", () => {
+test("uses the sidebar as the only run detail surface", () => {
   const onSelect = vi.fn<(id: string) => void>();
   render(<RunHistory actions={[]} data={data} selectedID={null} onSelect={onSelect} />);
 
@@ -50,12 +50,7 @@ test("selects a run from the row and reserves expansion for the toggle", () => {
   fireEvent.click(row);
   expect(onSelect).toHaveBeenCalledExactlyOnceWith("scheduled:one");
   expect(screen.queryByRole("heading", { name: "Failed work" })).not.toBeInTheDocument();
-
-  const toggle = screen.getByRole("button", { name: "Expand Run scheduled discovery" });
-  fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(onSelect).toHaveBeenCalledOnce();
-  expect(screen.getByRole("heading", { name: "Failed work" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Expand Run/ })).not.toBeInTheDocument();
   expect(screen.queryByText(/Starts the regular inventory scan/)).not.toBeInTheDocument();
 });
 

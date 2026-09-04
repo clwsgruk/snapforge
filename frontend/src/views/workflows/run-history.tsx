@@ -1,5 +1,4 @@
 import { Chip } from "@canonical/react-ds-global";
-import { useState } from "react";
 
 import type {
   ActionItem,
@@ -9,8 +8,7 @@ import type {
   ExecutionRun,
 } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
-import { describeExecution, describeExecutionScope } from "@monitor/views/workflows/execution-descriptions";
-import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
+import { describeExecution } from "@monitor/views/workflows/execution-descriptions";
 import "@monitor/views/workflows/run-history.css";
 
 type Criticality = "success" | "error" | "warning" | "information";
@@ -27,7 +25,6 @@ const statusPresentation = (
   return { criticality: "information", label: "Unknown" };
 };
 
-const repositoryName = (repository: string): string => repository.split("/").at(-1) ?? repository;
 const runRepositories = (run: ExecutionRun): string[] => [
   ...new Set(run.executions.map((item) => item.repository).filter(Boolean)),
 ];
@@ -44,29 +41,11 @@ const agentArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
   run.artifacts.filter((artifact) => artifact.kind === "agent-log" && artifact.summary);
 const patchArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
   run.artifacts.filter((artifact) => artifact.kind === "patch");
-const artifactRepository = (artifact: ExecutionArtifact, run: ExecutionRun): string =>
-  artifact.repository || run.root.repository;
 const runUpdatedAt = (run: ExecutionRun): string =>
   run.executions.reduce(
     (latest, item) => (Date.parse(item.updated_at) > Date.parse(latest) ? item.updated_at : latest),
     run.root.updated_at,
   );
-
-const outcomePresentation = (
-  artifact: ExecutionArtifact,
-  run: ExecutionRun,
-): { criticality: Criticality; label: string } => {
-  if (artifact.disposition === "needs-triage") return { criticality: "error", label: "Needs triage" };
-  if (artifact.disposition === "blocked") return { criticality: "warning", label: "Blocked" };
-  if (artifact.disposition === "no-change-required") return { criticality: "success", label: "No change needed" };
-  const repository = artifactRepository(artifact, run);
-  const hasPatch = patchArtifacts(run).some(
-    (patch) => artifactRepository(patch, run) === repository || patch.execution_id === artifact.execution_id,
-  );
-  return hasPatch || artifact.disposition === "change-proposed"
-    ? { criticality: "warning", label: "Review change" }
-    : { criticality: "success", label: "No change proposed" };
-};
 
 const runOutcomeText = (run: ExecutionRun, actions: ActionItem[]): string => {
   const failed = failedExecutions(run).length;
@@ -83,66 +62,6 @@ const runOutcomeText = (run: ExecutionRun, actions: ActionItem[]): string => {
   if (parts.length > 0) return parts.join(" · ");
   const executions = run.executions.length;
   return `${executions} ${executions === 1 ? "execution" : "executions"} · no action required`;
-};
-
-const RunOutcomes = ({ run }: { run: ExecutionRun }): React.JSX.Element => {
-  const agents = agentArtifacts(run);
-  const failures = failedExecutions(run);
-  if (agents.length === 0 && failures.length === 0) {
-    return <p className="run-history__routine">No failures or proposed changes were produced by this run.</p>;
-  }
-  return (
-    <div className="run-outcomes">
-      {agents.length > 0 && (
-        <section aria-label="Agent results">
-          <h4>Agent results</h4>
-          <ul>
-            {agents.map((artifact) => {
-              const disposition = outcomePresentation(artifact, run);
-              const repository = artifactRepository(artifact, run);
-              const patch = patchArtifacts(run).find(
-                (candidate) =>
-                  artifactRepository(candidate, run) === repository || candidate.execution_id === artifact.execution_id,
-              );
-              return (
-                <li key={artifact.id}>
-                  <div className="run-outcome__heading">
-                    <strong>{repositoryName(repository)}</strong>
-                    <Chip criticality={disposition.criticality} value={disposition.label} />
-                  </div>
-                  <p>{artifact.summary}</p>
-                  <div className="run-outcome__links">
-                    {patch && (
-                      <a href={patch.url} target="_blank" rel="noreferrer">
-                        View patch
-                      </a>
-                    )}
-                    <a href={artifact.url} target="_blank" rel="noreferrer">
-                      View agent log
-                    </a>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-      {failures.length > 0 && (
-        <section aria-label="Failed work">
-          <h4>Failed work</h4>
-          <ul>
-            {failures.map((item) => (
-              <li className="run-outcome--failure" key={item.id}>
-                <strong>{describeExecutionScope(item.kind, item.repository)}</strong>
-                <span>{describeExecution(item.kind).title}</span>
-                {item.error && <p>{conciseExecutionError(item.error)}</p>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  );
 };
 
 export const LatestRunSummary = ({
@@ -206,14 +125,6 @@ export const RunHistory = ({
   selectedID: string | null;
   onSelect: (id: string) => void;
 }): React.JSX.Element => {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const toggle = (id: string): void =>
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   return (
     <>
       <div className="run-history-heading">
@@ -234,7 +145,6 @@ export const RunHistory = ({
             </tr>
           </thead>
           {data.runs.map((run) => {
-            const isExpanded = expanded.has(run.root.id);
             const status = statusPresentation(run.status, waitingExecutions(run, actions).length > 0);
             const repositoryCount = runRepositories(run).length;
             const title = describeExecution(run.root.kind).title;
@@ -252,28 +162,13 @@ export const RunHistory = ({
                   tabIndex={0}
                 >
                   <td>
-                    <div className="parent-run-primary">
-                      <button
-                        aria-controls={`run-${run.root.id}`}
-                        aria-expanded={isExpanded}
-                        aria-label={`${isExpanded ? "Collapse" : "Expand"} ${title}`}
-                        className="parent-run-toggle"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggle(run.root.id);
-                        }}
-                        type="button"
-                      >
-                        <span className="parent-run-toggle__marker" aria-hidden="true" />
-                      </button>
-                      <span className="parent-run-identity">
-                        <strong>{title}</strong>
-                        <small>
-                          {repositoryCount} {repositoryCount === 1 ? "repository" : "repositories"} ·{" "}
-                          {run.executions.length} {run.executions.length === 1 ? "work item" : "work items"}
-                        </small>
-                      </span>
-                    </div>
+                    <span className="parent-run-identity">
+                      <strong>{title}</strong>
+                      <small>
+                        {repositoryCount} {repositoryCount === 1 ? "repository" : "repositories"} ·{" "}
+                        {run.executions.length} {run.executions.length === 1 ? "work item" : "work items"}
+                      </small>
+                    </span>
                   </td>
                   <td className="parent-run-table__outcome">{runOutcomeText(run, actions)}</td>
                   <td>
@@ -281,13 +176,6 @@ export const RunHistory = ({
                   </td>
                   <td>{relativeTime(runUpdatedAt(run))}</td>
                 </tr>
-                {isExpanded && (
-                  <tr className="parent-run-details" id={`run-${run.root.id}`}>
-                    <td colSpan={4}>
-                      <RunOutcomes run={run} />
-                    </td>
-                  </tr>
-                )}
               </tbody>
             );
           })}

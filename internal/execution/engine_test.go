@@ -102,6 +102,51 @@ func TestStructuredOutputExcludesScalarValues(t *testing.T) {
 	}
 }
 
+func TestNotificationOutcome(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		status dbos.WorkflowStatus
+		want   string
+	}{
+		{
+			name: "writes comment",
+			status: dbos.WorkflowStatus{
+				ID: "notify:finding-1:writes", Status: dbos.WorkflowStatusSuccess, Output: true,
+			},
+			want: "comment-sent",
+		},
+		{
+			name: "participation makes comment unnecessary",
+			status: dbos.WorkflowStatus{
+				ID: "notify:finding-1:writes", Status: dbos.WorkflowStatusSuccess, Output: false,
+			},
+			want: "not-needed",
+		},
+		{
+			name: "writes disabled",
+			status: dbos.WorkflowStatus{
+				ID: "notify:finding-1:observe", Status: dbos.WorkflowStatusSuccess,
+			},
+			want: "disabled",
+		},
+		{
+			name: "failed notification",
+			status: dbos.WorkflowStatus{
+				ID: "notify:finding-1:writes", Status: dbos.WorkflowStatusError,
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			if got := notificationOutcome(test.status, "github-fyi"); got != test.want {
+				t.Fatalf("notificationOutcome() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestOperatorVisibleStepExcludesDBOSCoordination(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"DBOS.recv", "DBOS.sleep", "DBOS.getResult"} {

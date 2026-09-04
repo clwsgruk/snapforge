@@ -208,13 +208,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByText(/Starts the regular inventory scan/)).toHaveCount(0);
   await expect(page.locator(".parent-run-table tbody")).toHaveCount(2);
   const scheduledRun = page.locator(".parent-run-table tbody").nth(1);
-  await scheduledRun.getByRole("button", { name: "Expand Run scheduled discovery" }).click();
-  await expect(scheduledRun.getByRole("button", { name: "Collapse Run scheduled discovery" })).toBeVisible();
-  await expect(scheduledRun.getByRole("heading", { name: "Agent results" })).toBeVisible();
-  await expect(scheduledRun.getByText("Review change", { exact: true })).toBeVisible();
-  await expect(scheduledRun.getByText("Stage remediation 1 failed after 2 attempts", { exact: false })).toBeVisible();
-  await expect(scheduledRun).not.toContainText("MaxStepRetriesExceeded");
-  await expect(scheduledRun.getByRole("link", { name: "View patch" })).toBeVisible();
+  await expect(scheduledRun.getByRole("button", { name: /Expand Run/ })).toHaveCount(0);
   await scheduledRun.locator(".parent-run-row").click();
   await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toBeVisible();
   await page.getByRole("button", { name: "Close execution details" }).click();
@@ -368,12 +362,8 @@ test("capture key pages for design review", async ({ page }) => {
   await page.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
   await page.goto("/workflows?view=failed");
   await expect(page.locator(".parent-run-table tbody").first()).toHaveCSS("display", "block");
-  await page
-    .locator(".parent-run-table tbody")
-    .nth(1)
-    .getByRole("button", { name: "Expand Run scheduled discovery" })
-    .click();
-  await expect(page.getByRole("heading", { name: "Agent results" })).toBeVisible();
+  await page.locator(".parent-run-table tbody").nth(1).locator(".parent-run-row").click();
+  await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toHaveCSS("width", "390px");
   await page.screenshot({ path: "test-results/workflows-history-mobile.png", fullPage: true });
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("width", "390px");

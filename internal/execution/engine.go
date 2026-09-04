@@ -233,6 +233,7 @@ type Projection struct {
 	Error        string    `json:"error,omitempty"`
 	Queue        string    `json:"queue,omitempty"`
 	ScheduleName string    `json:"schedule_name,omitempty"`
+	Outcome      string    `json:"outcome,omitempty"`
 }
 
 // Detail is the safe, stable execution detail exposed to the dashboard.
@@ -320,10 +321,28 @@ func project(workflow dbos.WorkflowStatus) Projection {
 	if result.Kind == "" {
 		result.Kind = workflow.Name
 	}
+	result.Outcome = notificationOutcome(workflow, result.Kind)
 	if workflow.Error != nil {
 		result.Error = workflow.Error.Error()
 	}
 	return result
+}
+
+func notificationOutcome(workflow dbos.WorkflowStatus, kind string) string {
+	if kind != "github-fyi" || workflow.Status != dbos.WorkflowStatusSuccess {
+		return ""
+	}
+	if strings.HasSuffix(workflow.ID, ":observe") {
+		return "disabled"
+	}
+	written, ok := workflow.Output.(bool)
+	if !ok {
+		return ""
+	}
+	if written {
+		return "comment-sent"
+	}
+	return "not-needed"
 }
 
 func attribute(workflow dbos.WorkflowStatus, key string) string {

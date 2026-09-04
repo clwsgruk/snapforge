@@ -161,6 +161,9 @@
 .scan-status-dot--active {
   background: var(--color-foreground-primary-information);
 }
+.scan-status-dot--neutral {
+  background: var(--color-border-muted);
+}
 .step-list small {
   color: var(--color-text-muted);
 }

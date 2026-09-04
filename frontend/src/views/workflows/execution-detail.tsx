@@ -15,6 +15,7 @@ import {
   describeExecution,
   describeExecutionScope,
   describeStep,
+  executionOutcomeText,
 } from "@monitor/views/workflows/execution-descriptions";
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
 import { JSONResult } from "@monitor/views/workflows/json-result";
@@ -42,6 +43,8 @@ const criticality = (status: Execution["status"]): "success" | "error" | "warnin
   if (status === "retrying") return "warning";
   return "information";
 };
+const executionCriticality = (execution: Execution): "success" | "error" | "warning" | "information" =>
+  execution.kind === "github-fyi" && execution.outcome === "disabled" ? "information" : criticality(execution.status);
 const isInFlight = (status: Execution["status"]): boolean => ["queued", "running", "retrying"].includes(status);
 const fileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -61,7 +64,6 @@ const executionStatusState = (status: Execution["status"]): string => {
   if (status === "succeeded") return "complete";
   return "active";
 };
-const executionStatusText = (status: Execution["status"]): string => (status === "running" ? "in progress" : status);
 const humanizeValue = (value: string): string => {
   const words = value.replaceAll(/[._-]+/g, " ");
   return words.length === 0 ? value : words[0].toUpperCase() + words.slice(1);
@@ -244,8 +246,8 @@ export const ExecutionDetailView = ({
           {detail?.id === selectedID && (
             <>
               <Chip
-                criticality={needsDecision ? "warning" : criticality(detail.status)}
-                value={needsDecision ? "Needs decision" : detail.status}
+                criticality={needsDecision ? "warning" : executionCriticality(detail)}
+                value={needsDecision ? "Needs decision" : executionOutcomeText(detail)}
               />
               <dl className="detail-metadata">
                 <div>
@@ -331,14 +333,18 @@ export const ExecutionDetailView = ({
                       <li key={execution.id}>
                         <span
                           aria-hidden="true"
-                          className={`scan-status-dot scan-status-dot--${executionStatusState(execution.status)}`}
+                          className={`scan-status-dot scan-status-dot--${
+                            execution.kind === "github-fyi" && execution.outcome === "disabled"
+                              ? "neutral"
+                              : executionStatusState(execution.status)
+                          }`}
                         />
                         <div>
                           <AppLink href={withReturnContext(executionHref(execution.id, expanded), detail.id)}>
                             {describeExecution(execution.kind).title}
                           </AppLink>
                           <small>
-                            {executionStatusText(execution.status)} · {relativeTime(execution.updated_at)}
+                            {executionOutcomeText(execution)} · {relativeTime(execution.updated_at)}
                           </small>
                         </div>
                       </li>
