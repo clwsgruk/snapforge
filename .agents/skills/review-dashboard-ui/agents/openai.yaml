@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Dashboard UI"
+  short_description: "Review Snapforge dashboard behavior and visuals"
+  default_prompt: "Use $review-dashboard-ui to review and iterate on the Snapforge dashboard UI."
