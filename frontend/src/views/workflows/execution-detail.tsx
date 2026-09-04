@@ -1,19 +1,28 @@
 import { Button, Chip } from "@canonical/react-ds-global";
 
 import { AppLink } from "@monitor/app/router";
-import type { Execution, ExecutionArtifact, ExecutionDetail, ExecutionStep } from "@monitor/lib/dashboard-types";
+import type {
+  ActionItem,
+  Execution,
+  ExecutionArtifact,
+  ExecutionDetail,
+  ExecutionStep,
+} from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { ArtifactReadiness } from "@monitor/views/workflows/artifact-readiness";
 import { ArtifactResult } from "@monitor/views/workflows/artifact-result";
 import {
   describeExecution,
   describeExecutionScope,
   describeStep,
 } from "@monitor/views/workflows/execution-descriptions";
+import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
 import { JSONResult } from "@monitor/views/workflows/json-result";
 import { RepositoryScanGroup } from "@monitor/views/workflows/repository-scan-group";
 
 type ExecutionDetailViewProps = {
   busy: boolean;
+  actions: ActionItem[];
   detail: ExecutionDetail | null;
   error: { id: string; message: string } | null;
   executions: Execution[];
@@ -81,7 +90,13 @@ const groupArtifactsByRepository = (artifacts: ExecutionArtifact[]): Array<[stri
     }, {}),
   );
 type AgentDisposition = { criticality: "success" | "warning" | "error" | "information"; label: string };
-const agentDisposition = (artifact: ExecutionArtifact, hasPatch: boolean): AgentDisposition => {
+const agentDisposition = (
+  artifact: ExecutionArtifact,
+  hasPatch: boolean,
+  status: Execution["status"] | undefined,
+): AgentDisposition => {
+  if (hasPatch && status === "failed") return { criticality: "error", label: "Not ready" };
+  if (hasPatch && status && isInFlight(status)) return { criticality: "information", label: "In progress" };
   switch (artifact.disposition) {
     case "change-proposed":
       return { criticality: "warning", label: "Review change" };
@@ -97,14 +112,20 @@ const agentDisposition = (artifact: ExecutionArtifact, hasPatch: boolean): Agent
         : { criticality: "success", label: "No change proposed" };
   }
 };
-const AgentSummaries = ({ artifacts }: { artifacts: ExecutionArtifact[] }): React.JSX.Element => {
+const AgentSummaries = ({
+  artifacts,
+  status,
+}: {
+  artifacts: ExecutionArtifact[];
+  status?: Execution["status"];
+}): React.JSX.Element => {
   const hasPatch = artifacts.some((artifact) => artifact.kind === "patch");
   return (
     <>
       {artifacts
         .filter((artifact) => artifact.kind === "agent-log" && artifact.summary)
         .map((artifact) => {
-          const disposition = agentDisposition(artifact, hasPatch);
+          const disposition = agentDisposition(artifact, hasPatch, status);
           return (
             <div className="agent-summary" key={`${artifact.id}-summary`}>
               <div className="agent-summary__heading">
@@ -120,6 +141,7 @@ const AgentSummaries = ({ artifacts }: { artifacts: ExecutionArtifact[] }): Reac
 };
 
 export const ExecutionDetailView = ({
+  actions,
   busy,
   detail,
   error,
@@ -262,7 +284,8 @@ export const ExecutionDetailView = ({
                   </p>
                   {directArtifacts.length > 0 && (
                     <>
-                      <AgentSummaries artifacts={directArtifacts} />
+                      <ArtifactReadiness actions={actions} artifacts={directArtifacts} execution={detail} />
+                      <AgentSummaries artifacts={directArtifacts} status={detail.status} />
                       <ul>
                         {directArtifacts.map((artifact) => (
                           <li key={artifact.id}>
@@ -272,19 +295,25 @@ export const ExecutionDetailView = ({
                       </ul>
                     </>
                   )}
-                  {relatedArtifactGroups.map(([repository, artifacts]) => (
-                    <div className="run-artifact-group" key={repository}>
-                      <strong>{repository.split("/").at(-1) ?? repository}</strong>
-                      <AgentSummaries artifacts={artifacts} />
-                      <ul>
-                        {artifacts.map((artifact) => (
-                          <li key={artifact.id}>
-                            <ArtifactResult artifact={artifact} size={fileSize(artifact.size)} workspace={expanded} />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                  {relatedArtifactGroups.map(([repository, artifacts]) => {
+                    const artifactExecution = executions.find((execution) =>
+                      artifacts.some((artifact) => artifact.execution_id === execution.id),
+                    );
+                    return (
+                      <div className="run-artifact-group" key={repository}>
+                        <strong>{repository.split("/").at(-1) ?? repository}</strong>
+                        <ArtifactReadiness actions={actions} artifacts={artifacts} execution={artifactExecution} />
+                        <AgentSummaries artifacts={artifacts} status={artifactExecution?.status} />
+                        <ul>
+                          {artifacts.map((artifact) => (
+                            <li key={artifact.id}>
+                              <ArtifactResult artifact={artifact} size={fileSize(artifact.size)} workspace={expanded} />
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
                 </section>
               )}
               {childExecutions.length > 0 && (
@@ -312,8 +341,12 @@ export const ExecutionDetailView = ({
               )}
               {detail.error && (
                 <div className="execution-error">
-                  <strong>Execution failed</strong>
-                  <pre>{detail.error}</pre>
+                  <strong>What happened</strong>
+                  <p>{conciseExecutionError(detail.error)}</p>
+                  <details>
+                    <summary>Technical details</summary>
+                    <pre>{detail.error}</pre>
+                  </details>
                 </div>
               )}
               {isInFlight(detail.status) && (
@@ -324,6 +357,7 @@ export const ExecutionDetailView = ({
               <h4>Steps</h4>
               <ol className="step-list">
                 {detail.steps.map((step) => {
+                  if (step.name.startsWith("DBOS.")) return null;
                   if (step.name === "maintenance.repository-scan" && step.child_execution_id) {
                     if (step.id !== firstRepositoryScanID) return null;
                     return (

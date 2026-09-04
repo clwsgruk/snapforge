@@ -1,6 +1,7 @@
 import { Button, Chip } from "@canonical/react-ds-global";
 import { useState } from "react";
 
+import { useLocation } from "@monitor/app/router";
 import { ExternalLink } from "@monitor/components/external-link";
 import { decideAction, type DecisionInput } from "@monitor/lib/dashboard-action";
 import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
@@ -9,13 +10,14 @@ import { relativeTime } from "@monitor/lib/format";
 type ActionQueueProps = { dashboard: Dashboard; onChanged: () => void };
 
 export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.JSX.Element => {
+  const location = useLocation();
   const actions = (dashboard.action_items ?? []).filter((item) => item.state === "pending");
   const findings = new Map((dashboard.findings ?? []).map((item) => [item.id, item]));
   const writesEnabled = dashboard.configuration["write-actions"] === true;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guidance, setGuidance] = useState<Record<string, string>>({});
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(() => new URLSearchParams(location.search).get("action"));
 
   const decide = async (item: ActionItem, decision: DecisionInput): Promise<void> => {
     if (!dashboard.csrf_token) {
@@ -63,7 +65,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
           const isExpanded = expanded === item.id;
           const detailsID = `action-details-${encodeURIComponent(item.id)}`;
           return (
-            <article className="action-card" key={item.id}>
+            <article className="action-card" id={`action-${encodeURIComponent(item.id)}`} key={item.id}>
               <button
                 aria-controls={detailsID}
                 aria-expanded={isExpanded}

@@ -102,6 +102,20 @@ func TestStructuredOutputExcludesScalarValues(t *testing.T) {
 	}
 }
 
+func TestOperatorVisibleStepExcludesDBOSCoordination(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"DBOS.recv", "DBOS.sleep", "DBOS.getResult"} {
+		if operatorVisibleStep(name) {
+			t.Errorf("operatorVisibleStep(%q) = true, want DBOS coordination hidden", name)
+		}
+	}
+	for _, name := range []string{"classify-finding", "maintenance.rerun"} {
+		if !operatorVisibleStep(name) {
+			t.Errorf("operatorVisibleStep(%q) = false, want application step visible", name)
+		}
+	}
+}
+
 func TestListPagePaginatesParentRunsInRepository(t *testing.T) {
 	engine, err := New(t.Context(), Config{
 		DatabasePath: filepath.Join(t.TempDir(), "monitor.db"), ApplicationVersion: "test-page",

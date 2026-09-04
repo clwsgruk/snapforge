@@ -1000,6 +1000,28 @@ body {
   margin-block: var(--dimension-150);
   padding: var(--dimension-150);
 }
+.execution-error > p {
+  font-size: var(--dimension-size-fontSize-300);
+  line-height: 1.4;
+  margin: var(--dimension-050) 0 0;
+}
+.execution-error details {
+  margin-block-start: var(--dimension-100);
+}
+.execution-error summary {
+  color: var(--color-text-branded);
+  cursor: pointer;
+  font-size: var(--dimension-size-fontSize-250);
+  font-weight: var(--typography-weight-medium);
+  inline-size: fit-content;
+}
+.execution-error pre {
+  background: var(--color-background);
+  margin-block: var(--dimension-100) 0;
+  max-block-size: 16rem;
+  overflow: auto;
+  padding: var(--dimension-100);
+}
 .run-artifacts {
   border-block: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   margin-block: var(--dimension-200);
@@ -1028,6 +1050,38 @@ body {
   display: block;
   font-size: var(--dimension-size-fontSize-300);
   margin-block-end: var(--dimension-050);
+}
+.artifact-readiness {
+  background: var(--color-background-information-default);
+  border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-information);
+  margin-block: var(--dimension-050) var(--dimension-100);
+  padding: var(--dimension-100) var(--dimension-150);
+}
+.artifact-readiness--ready {
+  background: var(--color-background-warning-default);
+  border-inline-start-color: var(--color-foreground-primary-warning);
+}
+.artifact-readiness--failed {
+  background: var(--color-background-negative-default);
+  border-inline-start-color: var(--color-foreground-primary-error);
+}
+.artifact-readiness > strong {
+  font-size: var(--dimension-size-fontSize-300);
+}
+.artifact-readiness > p {
+  font-size: var(--dimension-size-fontSize-250);
+  line-height: 1.4;
+  margin: var(--dimension-025) 0;
+}
+.artifact-readiness > a {
+  color: var(--color-text-branded);
+  font-size: var(--dimension-size-fontSize-250);
+  font-weight: var(--typography-weight-medium);
+  text-decoration: none;
+}
+.artifact-readiness > a:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--dimension-050);
 }
 .agent-summary {
   background: var(--color-background-alt);

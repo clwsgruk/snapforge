@@ -62,15 +62,20 @@ func (h *Handler) relatedExecutionArtifacts(ctx context.Context, root execution.
 	}
 	result := make([]executionArtifact, 0)
 	visited := map[string]bool{root.ID: true}
-	queue := make([]string, 0)
+	type descendant struct {
+		id       string
+		parentID string
+	}
+	queue := make([]descendant, 0)
 	for _, step := range root.Steps {
 		if step.ChildExecutionID != "" {
-			queue = append(queue, step.ChildExecutionID)
+			queue = append(queue, descendant{id: step.ChildExecutionID, parentID: root.ID})
 		}
 	}
 	for len(queue) > 0 && len(visited) < maximumRelatedExecutions {
-		executionID := queue[0]
+		candidate := queue[0]
 		queue = queue[1:]
+		executionID := candidate.id
 		if visited[executionID] {
 			continue
 		}
@@ -79,9 +84,16 @@ func (h *Handler) relatedExecutionArtifacts(ctx context.Context, root execution.
 		if detailErr != nil {
 			continue
 		}
+		// RunWorkflow returns an existing execution when an ID is reused. It
+		// may therefore appear in a new step result without being a descendant
+		// of this run. Trust the persisted parent binding before attributing
+		// its artifacts to the current execution tree.
+		if detail.ParentID != candidate.parentID {
+			continue
+		}
 		for _, step := range detail.Steps {
 			if step.ChildExecutionID != "" && !visited[step.ChildExecutionID] {
-				queue = append(queue, step.ChildExecutionID)
+				queue = append(queue, descendant{id: step.ChildExecutionID, parentID: detail.ID})
 			}
 		}
 		for _, item := range h.executionArtifacts(ctx, detail) {

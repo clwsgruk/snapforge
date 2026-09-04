@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Execution, ExecutionArtifact, ExecutionPage, ExecutionRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { describeExecution, describeExecutionScope } from "@monitor/views/workflows/execution-descriptions";
+import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
 
 type Criticality = "success" | "error" | "warning" | "information";
 
@@ -28,6 +29,11 @@ const patchArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
   run.artifacts.filter((artifact) => artifact.kind === "patch");
 const artifactRepository = (artifact: ExecutionArtifact, run: ExecutionRun): string =>
   artifact.repository || run.root.repository;
+const runUpdatedAt = (run: ExecutionRun): string =>
+  run.executions.reduce(
+    (latest, item) => (Date.parse(item.updated_at) > Date.parse(latest) ? item.updated_at : latest),
+    run.root.updated_at,
+  );
 
 const outcomePresentation = (
   artifact: ExecutionArtifact,
@@ -43,11 +49,6 @@ const outcomePresentation = (
   return hasPatch || artifact.disposition === "change-proposed"
     ? { criticality: "warning", label: "Review change" }
     : { criticality: "success", label: "No change proposed" };
-};
-
-const conciseError = (error: string): string => {
-  const singleLine = error.replaceAll(/\s+/g, " ").trim();
-  return singleLine.length > 180 ? `${singleLine.slice(0, 179)}…` : singleLine;
 };
 
 const runOutcomeText = (run: ExecutionRun): string => {
@@ -115,7 +116,7 @@ const RunOutcomes = ({ run }: { run: ExecutionRun }): React.JSX.Element => {
               <li key={item.id}>
                 <strong>{describeExecutionScope(item.kind, item.repository)}</strong>
                 <span>{describeExecution(item.kind).title}</span>
-                {item.error && <p>{conciseError(item.error)}</p>}
+                {item.error && <p>{conciseExecutionError(item.error)}</p>}
               </li>
             ))}
           </ul>
@@ -239,7 +240,7 @@ export const RunHistory = ({
                   <td>
                     <Chip criticality={status.criticality} value={status.label} />
                   </td>
-                  <td>{relativeTime(run.root.updated_at)}</td>
+                  <td>{relativeTime(runUpdatedAt(run))}</td>
                 </tr>
                 {isExpanded && (
                   <tr className="parent-run-details" id={`run-${run.root.id}`}>

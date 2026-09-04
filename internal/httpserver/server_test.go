@@ -304,19 +304,29 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	}
 	snap := put("snap-build", "binary snap content")
 	unrelated := put("agent-log", "not referenced by this execution\n")
+	stalePatch := put("patch", "stale patch from a reused workflow ID\n")
 	stepOutput, err := json.Marshal(map[string]any{"patch": patch, "log": agentLog, "validation": validation, "snap": snap})
 	if err != nil {
 		t.Fatalf("marshal step output: %v", err)
 	}
 	root := execution.Detail{Projection: execution.Projection{ID: "scheduled-1", Kind: "maintenance.scheduled-discovery",
 		Status: "succeeded"}, Steps: []execution.StepProjection{{ID: 1, Name: "scan",
-		ChildExecutionID: "parent-1"}}}
+		ChildExecutionID: "parent-1"}, {ID: 2, Name: "reused-scan", ChildExecutionID: "stale-child"}}}
 	parent := execution.Detail{Projection: execution.Projection{ID: "parent-1", ParentID: root.ID,
 		Repository: "snapcrafters/example", Status: "succeeded"},
 		Steps: []execution.StepProjection{{ID: 1, Name: "persist-artifacts", Output: stepOutput}}}
 	child := execution.Detail{Projection: execution.Projection{ID: "agent:child-1", ParentID: parent.ID,
 		Repository: "snapcrafters/example", Status: "succeeded"}}
-	control := &fakeControl{details: map[string]execution.Detail{root.ID: root, parent.ID: parent, child.ID: child}}
+	staleOutput, err := json.Marshal(map[string]any{"patch": stalePatch})
+	if err != nil {
+		t.Fatalf("marshal stale step output: %v", err)
+	}
+	stale := execution.Detail{Projection: execution.Projection{ID: "stale-child", ParentID: "older-scheduled-run",
+		Repository: "snapcrafters/example", Status: "succeeded"},
+		Steps: []execution.StepProjection{{ID: 1, Name: "persist-artifacts", Output: staleOutput}}}
+	control := &fakeControl{details: map[string]execution.Detail{
+		root.ID: root, parent.ID: parent, child.ID: child, stale.ID: stale,
+	}}
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-04T12:00:00Z"
 	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,

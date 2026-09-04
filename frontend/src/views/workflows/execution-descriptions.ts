@@ -111,9 +111,9 @@ const stepDescriptions: Record<string, ExecutionPresentation> = {
     title: "Start snap validation run",
     description: "Delegates the build and test work to a child Snapforge run.",
   },
-  "DBOS.getResult": {
-    title: "Wait for child run",
-    description: "Waits durably for a delegated Snapforge run to return its result.",
+  "maintenance.rerun": {
+    title: "Rerun failed GitHub jobs",
+    description: "Retries the jobs from the original failed GitHub Actions run.",
   },
 };
 

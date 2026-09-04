@@ -227,6 +227,7 @@ const WorkflowsPage = ({
       </div>
       {selectedID && (
         <ExecutionDetailView
+          actions={dashboard?.action_items ?? []}
           busy={busy}
           detail={detail}
           error={detailError}

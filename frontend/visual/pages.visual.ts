@@ -104,6 +104,20 @@ const dashboard = {
       nonce: "visual",
       created_at: "2026-09-03T14:14:00Z",
     },
+    {
+      id: "approve:proposal-discord",
+      kind: "remediation-approval",
+      repository: "snapcrafters/discord",
+      finding_id: "finding-discord",
+      execution_id: "remediate:finding-discord:1",
+      proposal_id: "proposal-discord",
+      title: "Approve pull request: update the upstream archive",
+      summary: "The patch passed snap validation and was staged to clwsgruk/discord.",
+      state: "pending",
+      binding_hash: "visual-approval",
+      nonce: "visual-approval",
+      created_at: "2026-09-03T14:29:00Z",
+    },
   ],
   executions: [
     {
@@ -188,6 +202,8 @@ const dashboard = {
       attempts: 1,
       created_at: "2026-09-03T12:02:06Z",
       updated_at: "2026-09-03T12:04:00Z",
+      error:
+        "DBOS Error MaxStepRetriesExceeded: Step stage-remediation-1 has exceeded its maximum of 2 retries: authenticated GitHub actor did not create expected fork clwsgruk/code",
     },
     {
       id: "validate:finding-old:1",
@@ -336,6 +352,14 @@ test("capture key pages for design review", async ({ page }) => {
         started_at: "2026-09-03T14:20:05Z",
         child_execution_id: "repository-scan:snapcrafters-routine:98",
       },
+      { id: 5, name: "DBOS.recv", completed_at: "2026-09-03T14:20:06Z" },
+      { id: 6, name: "DBOS.sleep", completed_at: "2026-09-03T14:20:07Z" },
+      {
+        id: 7,
+        name: "DBOS.getResult",
+        completed_at: "2026-09-03T14:20:08Z",
+        error: "DBOS Error MaxStepRetriesExceeded: repeated child failure",
+      },
     ];
     const patchArtifact = {
       id: "0000000000000000000000000000000000000000000000000000000000000000",
@@ -418,14 +442,26 @@ test("capture key pages for design review", async ({ page }) => {
   await scheduledRun.getByRole("button", { name: /Run scheduled discovery/ }).click();
   await expect(scheduledRun.getByRole("heading", { name: "Agent results" })).toBeVisible();
   await expect(scheduledRun.getByText("Review change", { exact: true })).toBeVisible();
+  await expect(scheduledRun.getByText("Stage remediation 1 failed after 2 attempts", { exact: false })).toBeVisible();
+  await expect(scheduledRun).not.toContainText("MaxStepRetriesExceeded");
   await expect(scheduledRun.getByRole("link", { name: "View patch" })).toBeVisible();
   await page.screenshot({ path: "test-results/workflows-history-desktop.png", fullPage: true });
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("link", { name: "Open DBOS Console" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
+  await expect(page.locator(".workflow-detail")).not.toContainText("DBOS.recv");
+  await expect(page.locator(".workflow-detail")).not.toContainText("DBOS.sleep");
+  await expect(page.locator(".workflow-detail")).not.toContainText("DBOS.getResult");
   await expect(page.getByText("Pins the exact source revision the proposed fix will be based on.")).toBeVisible();
   await expect(page.getByText("Latest parent run", { exact: true })).toBeVisible();
   await expect(page.getByText("Patch", { exact: true })).toBeVisible();
+  const approvalLink = page.getByRole("link", { name: "Review and decide on the Dashboard" });
+  await expect(approvalLink).toBeVisible();
+  await approvalLink.click();
+  const approvalCard = page.locator(".action-card").filter({ hasText: "Approve pull request" });
+  await expect(approvalCard.locator(".action-card__header")).toHaveAttribute("aria-expanded", "true");
+  await expect(approvalCard.getByRole("button", { name: "Approve and open PR" })).toBeVisible();
+  await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await page.getByText("Patch", { exact: true }).click();
   await expect(page.locator(".diff-line--addition")).toContainText("+base: core22");
   await expect(page.getByRole("link", { name: "Open standalone" })).toBeVisible();
@@ -502,11 +538,17 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByText("Repository scans", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Run output" })).toBeVisible();
   await expect(page.locator(".run-artifact-group").getByText("code", { exact: true })).toBeVisible();
-  await expect(page.getByText("Review change", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not ready", { exact: true })).toBeVisible();
   await expect(page.getByText("Removed the conflicting architecture input", { exact: false })).toBeVisible();
   await page.goto("/workflows/runs/remediate%3Afinding-discord%3A1?view=in-flight");
   await page.reload();
   await expect(page.getByRole("region", { name: "remediation" })).toBeVisible();
+  await page.goto("/workflows?view=failed&execution=remediate%3Afinding-code%3A1");
+  await expect(page.getByText("What happened", { exact: true })).toBeVisible();
+  await expect(page.getByText("Patch is not ready for approval", { exact: true })).toBeVisible();
+  await expect(page.getByText("The authenticated GitHub account could not create the expected fork.")).toBeVisible();
+  await expect(page.getByText("DBOS Error MaxStepRetriesExceeded", { exact: false })).not.toBeVisible();
+  await expect(page.getByText("Technical details", { exact: true })).toBeVisible();
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
   await page.screenshot({ path: "test-results/configuration-desktop.png", fullPage: true });

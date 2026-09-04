@@ -193,6 +193,9 @@ func (e *Engine) Detail(id string) (Detail, error) {
 		Steps:              make([]StepProjection, 0, len(steps)),
 	}
 	for _, step := range steps {
+		if !operatorVisibleStep(step.StepName) {
+			continue
+		}
 		projected := StepProjection{ID: step.StepID, Name: step.StepName, ChildExecutionID: step.ChildWorkflowID,
 			StartedAt: step.StartedAt, CompletedAt: step.CompletedAt, Output: structuredOutput(step.Output)}
 		if step.Error != nil {
@@ -201,6 +204,15 @@ func (e *Engine) Detail(id string) (Detail, error) {
 		result.Steps = append(result.Steps, projected)
 	}
 	return result, nil
+}
+
+// operatorVisibleStep excludes DBOS coordination operations from the stable
+// execution projection. Application steps already describe the durable work;
+// SDK calls such as recv, sleep, and getResult are journal implementation
+// details and can otherwise duplicate the outcome of their associated child
+// workflow.
+func operatorVisibleStep(name string) bool {
+	return !strings.HasPrefix(name, "DBOS.")
 }
 
 // Projection is the stable execution shape exposed to the dashboard.
