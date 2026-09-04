@@ -64,6 +64,19 @@ bun run test:production
 Run `git diff --check` and inspect scoped `git status` before committing. Do not
 commit generated `dist` assets; the Docker build regenerates them.
 
+## Commit history
+
+- Every commit subject MUST use Conventional Commits syntax:
+  `<type>(optional-scope): <imperative summary>`.
+- Allowed types are `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`,
+  `ci`, `chore`, `revert`, and `style`.
+- Use a scope when it materially identifies the affected capability, such as
+  `dashboard`, `maintenance`, or `execution`.
+- Keep commits logically atomic. Before committing, inspect adjacent local
+  commits and squash fixups or iterative follow-ups that belong to one change.
+- Never leave bare-prose, `WIP`, `fixup!`, or temporary commit subjects in
+  shared history.
+
 ## Go style
 
 - Follow the [Google Go style guide](https://google.github.io/styleguide/go/),
