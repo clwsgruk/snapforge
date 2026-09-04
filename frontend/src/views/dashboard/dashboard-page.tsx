@@ -1,7 +1,7 @@
 import { ExternalLink } from "@monitor/components/external-link";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { ActionQueue } from "@monitor/views/dashboard/components/action-queue";
-import { ActivitySections } from "@monitor/views/dashboard/components/activity-sections";
+import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
 
 type DashboardPageProps = { dashboard: Dashboard | null; onChanged: () => void };
@@ -34,7 +34,24 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
         </div>
         <GitHubWorkflowTable dashboard={dashboard} runs={failed} variant="failed" />
       </section>
-      <ActivitySections dashboard={dashboard} />
+      <section className="attention-panel" aria-labelledby="testing-issues-heading">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">Repository testing</span>
+            <h2 id="testing-issues-heading">Testing issues</h2>
+          </div>
+        </div>
+        <GitHubItemTable items={dashboard.testing_issues.slice(0, 8)} variant="testing-issue" />
+      </section>
+      <section className="attention-panel" aria-labelledby="pull-requests-heading">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">Proposed changes</span>
+            <h2 id="pull-requests-heading">Open pull requests</h2>
+          </div>
+        </div>
+        <GitHubItemTable items={dashboard.pull_requests.slice(0, 8)} variant="pull-request" />
+      </section>
     </>
   );
 };

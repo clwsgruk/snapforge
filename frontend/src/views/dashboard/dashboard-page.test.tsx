@@ -120,6 +120,55 @@ test("shows running GitHub workflows separately from Snapforge runs", () => {
   expect(screen.queryByRole("link", { name: "View Snapforge runs" })).not.toBeInTheDocument();
 });
 
+test("presents testing issues and pull requests as GitHub work tables without workflow configuration", () => {
+  const withGitHubWork: Dashboard = {
+    ...dashboard,
+    testing_issues: [
+      {
+        repo: "snapcrafters/example",
+        number: 12,
+        title: "Automated testing",
+        url: "https://github.com/snapcrafters/example/issues/12",
+        updatedAt: "2026-09-02T11:00:00Z",
+      },
+    ],
+    pull_requests: [
+      {
+        repo: "snapcrafters/example",
+        number: 34,
+        title: "Update stable release",
+        url: "https://github.com/snapcrafters/example/pull/34",
+        baseRefName: "candidate",
+        headRefName: "update-stable",
+        updatedAt: "2026-09-02T11:30:00Z",
+      },
+    ],
+    disabled_workflows: [
+      {
+        repo: "snapcrafters/example",
+        name: "Disabled release",
+        path: ".github/workflows/release.yml",
+        role: "release-to-candidate",
+        state: "disabled",
+      },
+    ],
+  };
+  render(<DashboardPage dashboard={withGitHubWork} onChanged={() => {}} />);
+  expect(screen.getByRole("table", { name: "Open testing issues" })).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: "Open pull requests" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open testing issue 12 for snapcrafters/example" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/example/issues/12",
+  );
+  expect(screen.getByRole("link", { name: "Open pull request 34 for snapcrafters/example" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/example/pull/34",
+  );
+  expect(screen.getByText("update-stable → candidate")).toBeInTheDocument();
+  expect(screen.queryByText(/GitHub workflow configuration/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Disabled release")).not.toBeInTheDocument();
+});
+
 test("starts remediation with optional human guidance", async () => {
   const withAction: Dashboard = {
     ...dashboard,

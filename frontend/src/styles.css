@@ -247,7 +247,6 @@ body {
 }
 .action-queue,
 .attention-panel,
-.activity-grid,
 .workflows-page,
 .configuration-page,
 .notification,
@@ -404,7 +403,6 @@ body {
   margin: var(--dimension-100) 0 0;
 }
 
-.compact-list,
 .step-list {
   list-style: none;
   margin: var(--dimension-150) 0 0;
@@ -483,29 +481,6 @@ body {
   margin: 0;
   padding: var(--dimension-150);
 }
-.activity-grid {
-  display: grid;
-  gap: var(--dimension-400);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.activity-block {
-  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  padding-block-start: var(--dimension-150);
-}
-.activity-block h3 {
-  margin: 0;
-}
-.compact-list li {
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  display: grid;
-  gap: var(--dimension-025);
-  padding-block: var(--dimension-100);
-}
-.compact-list li span {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-300);
-}
-
 .workflow-tabs {
   margin-block: var(--dimension-200);
 }
@@ -1590,9 +1565,6 @@ pre {
   .app-header {
     padding-inline: var(--dimension-200);
   }
-  .activity-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .configuration-list div {
     gap: var(--dimension-050);
     grid-template-columns: 1fr;
@@ -1643,9 +1615,6 @@ pre {
   .workflow-detail__header,
   .workflow-detail__actions {
     flex-wrap: wrap;
-  }
-  .activity-grid {
-    grid-template-columns: 1fr;
   }
   .section-heading,
   .configuration-intro,
