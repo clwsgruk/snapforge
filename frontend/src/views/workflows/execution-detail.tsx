@@ -402,8 +402,7 @@ export const ExecutionDetailView = ({
                     detail.kind === "maintenance.scheduled-discovery" &&
                     (step.name === "collect-expired-artifacts" || step.name === "discover-tokenator-repositories");
                   const timing = executionStepTiming(step, childExecution);
-                  const resultLabel =
-                    step.name === "discover-tokenator-repositories" ? "View inventory" : "View result";
+                  const showResult = step.output !== undefined && step.name !== "discover-tokenator-repositories";
                   return (
                     <li
                       className={`step-list__${stepState}${compactSetup ? " step-list__compact-setup" : ""}`}
@@ -423,9 +422,9 @@ export const ExecutionDetailView = ({
                             </details>
                           </div>
                         )}
-                        {step.output !== undefined && (
+                        {showResult && (
                           <details className={`step-result${compactSetup ? " step-result--compact" : ""}`}>
-                            <summary>{compactSetup ? resultLabel : "JSON result"}</summary>
+                            <summary>{compactSetup ? "View result" : "JSON result"}</summary>
                             <div className="step-result__actions">
                               <a
                                 className="app-link"

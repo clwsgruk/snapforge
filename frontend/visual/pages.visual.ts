@@ -2,6 +2,30 @@ import { expect, test } from "@playwright/test";
 
 import { dashboard } from "./dashboard-fixture";
 
+const scheduledSteps = [
+  {
+    id: 1,
+    name: "collect-expired-artifacts",
+    completed_at: "2026-09-03T12:00:01Z",
+  },
+  {
+    id: 2,
+    name: "discover-tokenator-repositories",
+    completed_at: "2026-09-03T12:00:02Z",
+    output: ["code", "routine"],
+  },
+  {
+    id: 3,
+    name: "maintenance.repository-scan",
+    child_execution_id: "repository-scan:snapcrafters-code:98",
+  },
+  {
+    id: 4,
+    name: "maintenance.repository-scan",
+    child_execution_id: "repository-scan:snapcrafters-routine:98",
+  },
+];
+
 test("capture key pages for design review", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
   await page.route("**/api/v1/executions?**", (route) => {
@@ -148,13 +172,16 @@ test("capture key pages for design review", async ({ page }) => {
       summary: "Removed the conflicting architecture input so the snap manifest remains authoritative.",
       disposition: "change-proposed",
     };
+    let steps: object[] = workflowSteps;
+    if (selected.kind === "repository-scan") steps = repositorySteps;
+    if (selected.kind === "maintenance.scheduled-discovery") steps = scheduledSteps;
     return route.fulfill({
       json: {
         ...selected,
         workflow_name: "maintenance.remediate",
         executor_id: "snapforge-staging",
         application_version: "visual",
-        steps: selected.kind === "repository-scan" ? repositorySteps : workflowSteps,
+        steps,
         artifacts: selected.kind === "maintenance.scheduled-discovery" ? [] : [patchArtifact],
         related_artifacts:
           selected.kind === "maintenance.scheduled-discovery"
@@ -303,6 +330,12 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByText("Latest parent run", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Child runs" })).toHaveCount(0);
   await expect(page.getByText("Repository scans", { exact: true })).toBeVisible();
+  await expect(page.getByText("View inventory", { exact: true })).toHaveCount(0);
+  const compactStepTimes = page.locator(".step-list__compact-setup small");
+  await expect(compactStepTimes).toHaveCount(2);
+  const firstTime = await compactStepTimes.nth(0).boundingBox();
+  const secondTime = await compactStepTimes.nth(1).boundingBox();
+  expect(firstTime?.x).toBe(secondTime?.x);
   await expect(page.getByRole("heading", { name: "Run output" })).toBeVisible();
   await expect(page.locator(".run-artifact-group").getByText("code", { exact: true })).toBeVisible();
   await expect(page.getByText("Not ready", { exact: true })).toBeVisible();
