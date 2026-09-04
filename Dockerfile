@@ -55,22 +55,22 @@ RUN tar -xzf /tmp/chisel.tar.gz -C /usr/local/bin chisel && \
         openssh-client_config && \
     install -D -m 0755 /usr/bin/gh /rootfs/usr/bin/gh && \
     install -D -m 0644 /usr/share/doc/gh/copyright /rootfs/usr/share/doc/gh/copyright && \
-    install -d -o 10001 -g 10001 -m 0750 \
+    install -d -o 1000 -g 1000 -m 0750 \
         /rootfs/home/snapcrafters-monitor \
         /rootfs/var/lib/pebble/default/layers \
         /rootfs/var/lib/snapcrafters-monitor && \
-    install -o 10001 -g 10001 -m 0644 /tmp/001-snapcrafters-monitor.yaml \
+    install -o 1000 -g 1000 -m 0644 /tmp/001-snapcrafters-monitor.yaml \
         /rootfs/var/lib/pebble/default/layers/001-snapcrafters-monitor.yaml && \
-    printf 'snapcrafters-monitor:x:10001:\n' >>/rootfs/etc/group && \
-    printf 'snapcrafters-monitor:x:10001:10001:Snapcrafters Monitor:/home/snapcrafters-monitor:/bin/sh\n' >>/rootfs/etc/passwd && \
-    chown -R 10001:10001 /rootfs/var/lib/pebble/default
+    printf 'snapcrafters-monitor:x:1000:\n' >>/rootfs/etc/group && \
+    printf 'snapcrafters-monitor:x:1000:1000:Snapcrafters Monitor:/home/snapcrafters-monitor:/bin/sh\n' >>/rootfs/etc/passwd && \
+    chown -R 1000:1000 /rootfs/var/lib/pebble/default
 
 FROM scratch AS runtime
 COPY --from=runtime-rootfs /rootfs /
 COPY --from=pebble /go/bin/pebble /usr/bin/pebble
 COPY --from=pebble /out/pebble/copyright /usr/share/doc/pebble/copyright
 COPY --from=backend /out/snapcrafters-monitor /usr/local/bin/snapcrafters-monitor
-USER 10001:10001
+USER 1000:1000
 ENV HOME=/home/snapcrafters-monitor \
     GH_CONFIG_DIR=/run/host-gh \
     PEBBLE=/var/lib/pebble/default \
