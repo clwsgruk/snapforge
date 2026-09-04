@@ -72,23 +72,20 @@ body {
   color: var(--color-text-contrasted);
 }
 .ds.side-navigation.monitor-navigation.collapsed {
-  --sidenav-row-columns: var(--sidenav-start) 0 0;
+  --sidenav-row-columns: 1fr;
   inline-size: 4rem;
 }
 .monitor-navigation.collapsed .side-navigation-header {
   gap: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   padding-inline: 0;
 }
-.monitor-navigation.collapsed .side-navigation-header .brand,
-.monitor-navigation.collapsed .side-navigation-header > .ds.collapse-toggle {
-  justify-content: center;
-}
 .monitor-navigation.collapsed .side-navigation-header .brand {
-  grid-column: 1;
+  display: none;
 }
 .monitor-navigation.collapsed .side-navigation-header > .ds.collapse-toggle {
-  grid-column: 2;
+  grid-column: 1;
+  justify-self: center;
 }
 .monitor-navigation.collapsed .side-navigation-header .title,
 .monitor-navigation.collapsed .nav-tree > .group > .header,
@@ -98,6 +95,8 @@ body {
 }
 .monitor-navigation.collapsed .side-navigation-header,
 .monitor-navigation.collapsed .side-navigation-item > .row {
+  gap: 0;
+  grid-template-columns: 1fr;
   padding-inline: 0;
 }
 .brand-mark {

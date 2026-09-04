@@ -321,6 +321,41 @@ test("capture key pages for design review", async ({ page }) => {
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
   await page.screenshot({ path: "test-results/configuration-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 864, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Collapse navigation" }).click();
+  await expect(page.locator(".monitor-navigation")).toHaveCSS("width", "64px");
+  for (const tableShell of await page.locator(".github-workflow-table-shell").all()) {
+    const dimensions = await tableShell.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(864);
+  await page.screenshot({ path: "test-results/dashboard-tablet-collapsed.png", fullPage: true });
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/");
+  const compactNavigation = page.locator(".monitor-navigation");
+  await expect(compactNavigation).toHaveAttribute("data-expanded", "false");
+  await expect(compactNavigation).toHaveCSS("width", "64px");
+  await expect(compactNavigation.locator(".brand")).toBeHidden();
+  const compactNavigationBox = await compactNavigation.boundingBox();
+  const expandNavigationBox = await page.getByRole("button", { name: "Expand navigation" }).boundingBox();
+  expect(compactNavigationBox).not.toBeNull();
+  expect(expandNavigationBox).not.toBeNull();
+  expect((expandNavigationBox?.x ?? 0) + (expandNavigationBox?.width ?? 0) / 2).toBe(
+    (compactNavigationBox?.x ?? 0) + (compactNavigationBox?.width ?? 0) / 2,
+  );
+  for (const tableShell of await page.locator(".github-workflow-table-shell").all()) {
+    const dimensions = await tableShell.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
+  await page.screenshot({ path: "test-results/dashboard-compact.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Needs your decision" })).toBeVisible();

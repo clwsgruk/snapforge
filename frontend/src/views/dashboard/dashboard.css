@@ -103,20 +103,20 @@
   overflow-x: auto;
 }
 .github-workflow-table {
-  min-inline-size: 64rem;
+  min-inline-size: 0;
   table-layout: fixed;
 }
 .github-workflow-table__work {
-  inline-size: 28%;
+  inline-size: 27%;
 }
 .github-workflow-table__context {
-  inline-size: 38%;
+  inline-size: 35%;
 }
 .github-workflow-table__run {
   inline-size: 20%;
 }
 .github-workflow-table__status {
-  inline-size: 14%;
+  inline-size: 18%;
 }
 .github-workflow-table__identity,
 .github-workflow-table__metadata {
@@ -146,16 +146,16 @@
   min-inline-size: 0;
 }
 .github-workflow-table--failed .github-workflow-table__work {
-  inline-size: 28%;
+  inline-size: 25%;
 }
 .github-workflow-table--failed .github-workflow-table__context {
-  inline-size: 42%;
+  inline-size: 39%;
 }
 .github-workflow-table--failed .github-workflow-table__run {
-  inline-size: 18%;
+  inline-size: 20%;
 }
 .github-workflow-table--failed .github-workflow-table__status {
-  inline-size: 12%;
+  inline-size: 16%;
 }
 .monitor-table .github-workflow-table__status-cell {
   text-align: center;
@@ -170,6 +170,58 @@
   border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   margin: 0;
   padding: var(--dimension-150);
+}
+
+@media (max-width: 64rem) {
+  .github-workflow-table th,
+  .github-workflow-table td {
+    padding-inline: var(--dimension-050);
+  }
+  .github-workflow-table__identity strong,
+  .github-workflow-table__reason,
+  .github-workflow-table__title > span,
+  .github-workflow-table__title > a {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 48rem) {
+  .github-workflow-table-shell {
+    overflow-x: visible;
+  }
+  .github-workflow-table {
+    min-inline-size: 0;
+  }
+  .github-workflow-table,
+  .github-workflow-table tbody,
+  .github-workflow-table tr,
+  .github-workflow-table td {
+    display: block;
+  }
+  .github-workflow-table thead {
+    display: none;
+  }
+  .github-workflow-table tr {
+    border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--dimension-100);
+  }
+  .github-workflow-table td {
+    border: 0;
+    min-inline-size: 0;
+    padding-block: var(--dimension-050);
+  }
+  .github-workflow-table td:first-child,
+  .github-workflow-table td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .github-workflow-table td:nth-child(4) {
+    align-self: end;
+    grid-column: 2;
+    grid-row: 3;
+  }
 }
 
 @media (max-width: 32rem) {
