@@ -11,7 +11,7 @@ import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const pageTitle = (pathname: string): { title: string; summary: string } => {
   if (pathname.startsWith("/workflows")) {
-    return { title: "Durable workflows", summary: "Inspect, diagnose and control maintenance executions" };
+    return { title: "Snapforge runs", summary: "Inspect, diagnose and control durable maintenance executions" };
   }
   if (pathname.startsWith("/configuration")) {
     return { title: "Configuration", summary: "Effective settings for the harness and its integrations" };

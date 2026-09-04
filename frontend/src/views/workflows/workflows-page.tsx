@@ -87,7 +87,7 @@ const WorkflowsPage = ({
 
   const tabs = {
     key: "workflow-views",
-    label: "Workflow status",
+    label: "Snapforge run status",
     items: views.map((item) => ({
       key: item,
       label: item === "in-flight" ? "In flight" : item[0].toUpperCase() + item.slice(1),
@@ -99,7 +99,7 @@ const WorkflowsPage = ({
       <div className="section-heading">
         <div>
           <span className="eyebrow">DBOS execution journal</span>
-          <h2 id="workflow-list-heading">Workflow history</h2>
+          <h2 id="workflow-list-heading">Run history</h2>
         </div>
         <a className="section-link" href="https://console.dbos.dev" target="_blank" rel="noreferrer">
           Open DBOS Console ↗
@@ -110,7 +110,7 @@ const WorkflowsPage = ({
         connected to DBOS Conductor.
       </p>
       <Tabs
-        aria-label="Filter workflows by status"
+        aria-label="Filter Snapforge runs by status"
         className="workflow-tabs"
         currentUrl={`/workflows?view=${view}`}
         LinkComponent={AppLink}
@@ -162,7 +162,7 @@ const WorkflowsPage = ({
           </table>
           {executions.length === 0 && (
             <div className="empty-state compact-empty">
-              <h3>No {view} workflows</h3>
+              <h3>No {view} runs</h3>
               <p>Choose another status to inspect the journal.</p>
             </div>
           )}
@@ -173,7 +173,7 @@ const WorkflowsPage = ({
               <header className="workflow-detail__header">
                 <div>
                   <span className="eyebrow">
-                    {detail?.id === selectedID ? detail.repository || "Harness" : "Workflow"}
+                    {detail?.id === selectedID ? detail.repository || "Harness" : "Snapforge run"}
                   </span>
                   <h3 id="workflow-detail-title">{detail?.id === selectedID ? detail.kind : "Execution details"}</h3>
                 </div>
@@ -202,7 +202,7 @@ const WorkflowsPage = ({
                     <Chip criticality={criticality(detail.status)} value={detail.status} />
                     <dl className="detail-metadata">
                       <div>
-                        <dt>Workflow</dt>
+                        <dt>DBOS workflow</dt>
                         <dd>{detail.workflow_name}</dd>
                       </div>
                       <div>
@@ -252,7 +252,7 @@ const WorkflowsPage = ({
                         loading={busy}
                         onClick={() => void cancel()}
                       >
-                        Cancel workflow and children
+                        Cancel run and children
                       </Button>
                     )}
                     <h4>Durable steps</h4>
@@ -275,7 +275,7 @@ const WorkflowsPage = ({
                                   )
                                 }
                               >
-                                Open child workflow
+                                Open child run
                               </button>
                             )}
                           </div>

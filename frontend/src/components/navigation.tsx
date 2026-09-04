@@ -27,7 +27,7 @@ export const Navigation = ({ failedCount, reviewCount, currentUrl }: NavigationP
             icon: "home",
             slot: countBadge(reviewCount, "warning"),
           },
-          { url: "/workflows", label: "Workflows", icon: "status", slot: countBadge(failedCount, "error") },
+          { url: "/workflows", label: "Snapforge runs", icon: "status", slot: countBadge(failedCount, "error") },
         ],
       },
     ],

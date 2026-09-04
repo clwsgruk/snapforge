@@ -26,10 +26,10 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
         <div className="section-heading">
           <div>
             <span className="eyebrow">Current signal</span>
-            <h2 id="failures-heading">Failed workflows</h2>
+            <h2 id="failures-heading">Failed GitHub workflows</h2>
           </div>
           <AppLink className="section-link" href="/workflows">
-            View durable workflows
+            View Snapforge runs
           </AppLink>
         </div>
         <ul className="failure-list">
@@ -46,7 +46,7 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
               <Chip criticality="error" value={run.conclusion ?? "failed"} />
             </li>
           ))}
-          {failed.length === 0 && <li className="muted">No failed workflows in the latest observation.</li>}
+          {failed.length === 0 && <li className="muted">No failed GitHub workflows in the latest observation.</li>}
         </ul>
       </section>
       <ActivitySections dashboard={dashboard} />

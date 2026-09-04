@@ -39,7 +39,7 @@ export const ActivitySections = ({ dashboard }: { dashboard: Dashboard }): React
         </div>
       </article>
       <article className="activity-block">
-        <h3>Workflow configuration · {configurationCount}</h3>
+        <h3>GitHub workflow configuration · {configurationCount}</h3>
         <div className="activity-block__content">
           <ul className="compact-list">
             {dashboard.disabled_workflows.slice(0, 4).map((workflow) => (
