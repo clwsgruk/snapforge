@@ -10,7 +10,7 @@ import { getExecutionPage } from "@monitor/views/workflows/lib/get-execution-pag
 import { LatestRunSummary, RunHistory } from "@monitor/views/workflows/run-history";
 
 type View = "in-flight" | "failed" | "completed" | "cancelled" | "all";
-const views: View[] = ["in-flight", "failed", "completed", "cancelled", "all"];
+const views: View[] = ["all", "in-flight", "failed", "completed", "cancelled"];
 const isView = (value: string | null): value is View => value !== null && views.some((view) => view === value);
 const positivePage = (value: string | null): number => {
   const parsed = Number(value);

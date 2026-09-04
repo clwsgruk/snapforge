@@ -132,7 +132,7 @@ const RunOutcomes = ({ run }: { run: ExecutionRun }): React.JSX.Element => {
           <h4>Failed work</h4>
           <ul>
             {failures.map((item) => (
-              <li key={item.id}>
+              <li className="run-outcome--failure" key={item.id}>
                 <strong>{describeExecutionScope(item.kind, item.repository)}</strong>
                 <span>{describeExecution(item.kind).title}</span>
                 {item.error && <p>{conciseExecutionError(item.error)}</p>}
@@ -164,7 +164,6 @@ export const LatestRunSummary = ({
         <div>
           <span className="eyebrow">Latest parent run</span>
           <h2 id="latest-run-heading">{describeExecution(run.root.kind).title}</h2>
-          <p>{describeExecution(run.root.kind).description}</p>
         </div>
         <Chip criticality={status.criticality} value={status.label} />
       </div>
@@ -238,26 +237,43 @@ export const RunHistory = ({
             const isExpanded = expanded.has(run.root.id);
             const status = statusPresentation(run.status, waitingExecutions(run, actions).length > 0);
             const repositoryCount = runRepositories(run).length;
+            const title = describeExecution(run.root.kind).title;
             return (
               <tbody className={run.root.id === selectedID ? "is-selected" : undefined} key={run.root.id}>
-                <tr>
+                <tr
+                  aria-label={`Open details for ${title}`}
+                  className="parent-run-row"
+                  onClick={() => onSelect(run.root.id)}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                    event.preventDefault();
+                    onSelect(run.root.id);
+                  }}
+                  tabIndex={0}
+                >
                   <td>
-                    <button
-                      className="parent-run-toggle"
-                      type="button"
-                      aria-expanded={isExpanded}
-                      aria-controls={`run-${run.root.id}`}
-                      onClick={() => toggle(run.root.id)}
-                    >
-                      <span className="parent-run-toggle__marker" aria-hidden="true" />
-                      <span>
-                        <strong>{describeExecution(run.root.kind).title}</strong>
+                    <div className="parent-run-primary">
+                      <button
+                        aria-controls={`run-${run.root.id}`}
+                        aria-expanded={isExpanded}
+                        aria-label={`${isExpanded ? "Collapse" : "Expand"} ${title}`}
+                        className="parent-run-toggle"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle(run.root.id);
+                        }}
+                        type="button"
+                      >
+                        <span className="parent-run-toggle__marker" aria-hidden="true" />
+                      </button>
+                      <span className="parent-run-identity">
+                        <strong>{title}</strong>
                         <small>
                           {repositoryCount} {repositoryCount === 1 ? "repository" : "repositories"} ·{" "}
                           {run.executions.length} {run.executions.length === 1 ? "work item" : "work items"}
                         </small>
                       </span>
-                    </button>
+                    </div>
                   </td>
                   <td className="parent-run-table__outcome">{runOutcomeText(run, actions)}</td>
                   <td>
@@ -268,12 +284,6 @@ export const RunHistory = ({
                 {isExpanded && (
                   <tr className="parent-run-details" id={`run-${run.root.id}`}>
                     <td colSpan={4}>
-                      <div className="parent-run-details__summary">
-                        <span>{describeExecution(run.root.kind).description}</span>
-                        <button className="inline-link" type="button" onClick={() => onSelect(run.root.id)}>
-                          Open run details
-                        </button>
-                      </div>
                       <RunOutcomes run={run} />
                     </td>
                   </tr>
