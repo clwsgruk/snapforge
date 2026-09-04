@@ -102,36 +102,52 @@ func TestStructuredOutputExcludesScalarValues(t *testing.T) {
 	}
 }
 
-func TestNotificationOutcome(t *testing.T) {
+func TestWorkflowOutcome(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name   string
-		status dbos.WorkflowStatus
-		want   string
+		name            string
+		kind            string
+		status          dbos.WorkflowStatus
+		wantOutcome     string
+		wantDisposition string
 	}{
 		{
 			name: "writes comment",
+			kind: "github-fyi",
 			status: dbos.WorkflowStatus{
-				ID: "notify:finding-1:writes", Status: dbos.WorkflowStatusSuccess, Output: true,
+				ID: "notify:finding-1:writes", Status: dbos.WorkflowStatusSuccess, Output: "true",
 			},
-			want: "comment-sent",
+			wantOutcome: "comment-sent",
 		},
 		{
 			name: "participation makes comment unnecessary",
+			kind: "github-fyi",
 			status: dbos.WorkflowStatus{
 				ID: "notify:finding-1:writes", Status: dbos.WorkflowStatusSuccess, Output: false,
 			},
-			want: "not-needed",
+			wantOutcome: "not-needed",
 		},
 		{
 			name: "writes disabled",
+			kind: "github-fyi",
 			status: dbos.WorkflowStatus{
 				ID: "notify:finding-1:observe", Status: dbos.WorkflowStatusSuccess,
 			},
-			want: "disabled",
+			wantOutcome: "disabled",
+		},
+		{
+			name: "finding result",
+			kind: "finding",
+			status: dbos.WorkflowStatus{
+				Status: dbos.WorkflowStatusSuccess,
+				Output: `{"finding_id":"finding-1","disposition":"non-transient","outcome":"remediation-disabled"}`,
+			},
+			wantOutcome:     "remediation-disabled",
+			wantDisposition: "non-transient",
 		},
 		{
 			name: "failed notification",
+			kind: "github-fyi",
 			status: dbos.WorkflowStatus{
 				ID: "notify:finding-1:writes", Status: dbos.WorkflowStatusError,
 			},
@@ -140,8 +156,9 @@ func TestNotificationOutcome(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := notificationOutcome(test.status, "github-fyi"); got != test.want {
-				t.Fatalf("notificationOutcome() = %q, want %q", got, test.want)
+			outcome, disposition := workflowOutcome(test.status, test.kind)
+			if outcome != test.wantOutcome || disposition != test.wantDisposition {
+				t.Fatalf("workflowOutcome() = (%q, %q), want (%q, %q)", outcome, disposition, test.wantOutcome, test.wantDisposition)
 			}
 		})
 	}

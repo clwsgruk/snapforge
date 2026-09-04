@@ -234,6 +234,7 @@ type Projection struct {
 	Queue        string    `json:"queue,omitempty"`
 	ScheduleName string    `json:"schedule_name,omitempty"`
 	Outcome      string    `json:"outcome,omitempty"`
+	Disposition  string    `json:"disposition,omitempty"`
 }
 
 // Detail is the safe, stable execution detail exposed to the dashboard.
@@ -338,28 +339,60 @@ func project(workflow dbos.WorkflowStatus) Projection {
 	if result.Kind == "" {
 		result.Kind = workflow.Name
 	}
-	result.Outcome = notificationOutcome(workflow, result.Kind)
+	result.Outcome, result.Disposition = workflowOutcome(workflow, result.Kind)
 	if workflow.Error != nil {
 		result.Error = workflow.Error.Error()
 	}
 	return result
 }
 
-func notificationOutcome(workflow dbos.WorkflowStatus, kind string) string {
-	if kind != "github-fyi" || workflow.Status != dbos.WorkflowStatusSuccess {
-		return ""
+func workflowOutcome(workflow dbos.WorkflowStatus, kind string) (string, string) {
+	if workflow.Status != dbos.WorkflowStatusSuccess {
+		return "", ""
 	}
-	if strings.HasSuffix(workflow.ID, ":observe") {
-		return "disabled"
+	if kind == "github-fyi" {
+		if strings.HasSuffix(workflow.ID, ":observe") {
+			return "disabled", ""
+		}
+		var written bool
+		if decodeWorkflowOutput(workflow.Output, &written) != nil {
+			return "", ""
+		}
+		if written {
+			return "comment-sent", ""
+		}
+		return "not-needed", ""
 	}
-	written, ok := workflow.Output.(bool)
-	if !ok {
-		return ""
+	var result struct {
+		Outcome     string `json:"outcome"`
+		Disposition string `json:"disposition"`
 	}
-	if written {
-		return "comment-sent"
+	if decodeWorkflowOutput(workflow.Output, &result) != nil {
+		return "", ""
 	}
-	return "not-needed"
+	return result.Outcome, result.Disposition
+}
+
+func decodeWorkflowOutput(output, target any) error {
+	if output == nil {
+		return errors.New("workflow output is empty")
+	}
+	var data []byte
+	switch value := output.(type) {
+	case string:
+		data = []byte(value)
+	case []byte:
+		data = value
+	case json.RawMessage:
+		data = value
+	default:
+		var err error
+		data, err = json.Marshal(value)
+		if err != nil {
+			return err
+		}
+	}
+	return json.Unmarshal(data, target)
 }
 
 func attribute(workflow dbos.WorkflowStatus, key string) string {

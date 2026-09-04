@@ -31,11 +31,6 @@ const statusState = (status: Execution["status"]): string => {
   return "active";
 };
 
-const statusText = (status: Execution["status"]): string => {
-  if (status === "running") return "in progress";
-  return status;
-};
-
 const executionState = (execution: Execution): string =>
   execution.kind === "github-fyi" && execution.outcome === "disabled" ? "neutral" : statusState(execution.status);
 
@@ -91,6 +86,27 @@ const buildExecutionTree = (rootID: string, executions: Execution[]): ExecutionN
 const flattenTree = (nodes: ExecutionNode[]): Execution[] =>
   nodes.flatMap((node) => [node.execution, ...flattenTree(node.children)]);
 
+const presentableTree = (nodes: ExecutionNode[]): ExecutionNode[] =>
+  nodes.flatMap((node) => {
+    const children = presentableTree(node.children);
+    if (node.execution.kind === "finding" && node.execution.outcome === "notification-checked" && children.length > 0) {
+      return children;
+    }
+    return [{ ...node, children }];
+  });
+
+const sentenceCase = (value: string): string => (value ? value[0].toUpperCase() + value.slice(1) : value);
+
+const executionSummary = (execution: Execution): string => {
+  const outcome = executionOutcomeText(execution);
+  if (execution.kind === "github-fyi") return `FYI ${outcome}`;
+  if (execution.outcome) return sentenceCase(outcome);
+  return `${executionLabel(execution)} ${outcome}`;
+};
+
+const executionReason = (execution: Execution): string =>
+  execution.disposition ? sentenceCase(execution.disposition.replaceAll("-", " ")) : executionOutcomeText(execution);
+
 const summaryExecution = (scan: Execution, descendants: Execution[]): Execution => {
   const remediations = descendants.filter((execution) => execution.kind === "remediation");
   const remediation =
@@ -122,7 +138,7 @@ const DownstreamExecutions = ({
             {executionLabel(node.execution)}
           </AppLink>
           <small>
-            {executionOutcomeText(node.execution)} · {relativeTime(node.execution.updated_at)}
+            {executionReason(node.execution)} · {relativeTime(node.execution.updated_at)}
           </small>
           {node.children.length > 0 && (
             <DownstreamExecutions
@@ -156,8 +172,9 @@ const ScanRow = ({
   toggle?: () => void;
 }): React.JSX.Element => {
   const { scan, summary, tree } = pipeline;
+  const downstream = presentableTree(tree);
   const name = repositoryName(scan.repository);
-  const label = routine ? "Scan succeeded" : `${executionLabel(summary)} ${executionOutcomeText(summary)}`;
+  const label = routine ? "Scan succeeded" : executionSummary(summary);
   return (
     <li className={`repository-scan-row${routine ? " repository-scan-row--routine" : ""}`}>
       <span
@@ -184,17 +201,14 @@ const ScanRow = ({
         <small>
           {routine
             ? relativeTime(scan.updated_at)
-            : `${executionLabel(summary)} ${executionOutcomeText(summary)} · ${relativeTime(summary.updated_at)}`}
+            : `${executionSummary(summary)} · ${relativeTime(summary.updated_at)}`}
         </small>
-        {!routine && isOpen && tree.length > 0 && (
+        {!routine && isOpen && downstream.length > 0 && (
           <div className="repository-scan-row__downstream">
-            <small>
-              Scan {statusText(scan.status)} · {relativeTime(scan.updated_at)}
-            </small>
             <DownstreamExecutions
               executionHref={executionHref}
               expanded={expanded}
-              nodes={tree}
+              nodes={downstream}
               returnID={parentExecutionID}
             />
           </div>

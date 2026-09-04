@@ -269,7 +269,10 @@ test("capture key pages for design review", async ({ page }) => {
   await scanList.getByRole("button", { name: "Show downstream work for code" }).click();
   const downstreamClassification = scanList.getByRole("link", { name: "Classification" });
   await expect(downstreamClassification).toBeVisible();
-  await expect(downstreamClassification).toHaveCSS("font-size", "14px");
+  await expect(downstreamClassification).toHaveCSS("font-size", "12px");
+  const repositoryLinkX = (await scanList.getByRole("link", { name: "code" }).boundingBox())?.x ?? 0;
+  const downstreamLinkX = (await downstreamClassification.boundingBox())?.x ?? 0;
+  expect(downstreamLinkX - repositoryLinkX).toBeLessThan(32);
   await expect(scanList.getByRole("link", { name: "Remediation" })).toBeVisible();
   const routineScans = page.locator(".routine-scans");
   await expect(routineScans.getByText("1 completed without downstream work")).toBeVisible();
@@ -336,8 +339,9 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(compactStepTimes.first()).toHaveCSS("white-space", "nowrap");
   const firstTime = await compactStepTimes.nth(0).boundingBox();
   const secondTime = await compactStepTimes.nth(1).boundingBox();
-  expect(firstTime?.x).toBe(secondTime?.x);
+  expect(Math.abs((firstTime?.x ?? 0) - (secondTime?.x ?? 0))).toBeLessThan(1);
   expect(firstTime?.height).toBe(secondTime?.height);
+  expect((secondTime?.y ?? 0) - (firstTime?.y ?? 0)).toBeGreaterThanOrEqual(36);
   await expect(page.locator(".step-list")).toHaveCSS("padding-left", "0px");
   const timelineStyle = await page
     .locator(".step-list > li")

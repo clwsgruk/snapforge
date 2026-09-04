@@ -352,7 +352,7 @@ pre {
   display: grid;
   gap: var(--dimension-100);
   grid-template-columns: var(--dimension-150) 1fr;
-  padding-block-end: var(--dimension-150);
+  padding-block-end: var(--dimension-300);
   position: relative;
 }
 .step-list > li:not(:last-child)::before {
@@ -383,7 +383,7 @@ pre {
   gap: var(--dimension-025);
 }
 .step-list > li.step-list__compact-setup {
-  padding-block-end: var(--dimension-100);
+  padding-block-end: var(--dimension-250);
 }
 .step-list > li.step-list__compact-setup > div {
   align-items: baseline;

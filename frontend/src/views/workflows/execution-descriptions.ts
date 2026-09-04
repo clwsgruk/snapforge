@@ -132,17 +132,14 @@ export const describeExecution = (kind: string): ExecutionPresentation =>
     description: `Executes the durable ${kind} workflow for this repository.`,
   };
 
-export const executionOutcomeText = (execution: {
-  kind: string;
-  outcome?: "disabled" | "not-needed" | "comment-sent";
-  status: string;
-}): string => {
+export const executionOutcomeText = (execution: { kind: string; outcome?: string; status: string }): string => {
   if (execution.kind === "github-fyi") {
     if (execution.outcome === "disabled") return "disabled";
     if (execution.outcome === "not-needed") return "not needed";
     if (execution.outcome === "comment-sent") return "comment sent";
     if (execution.status === "succeeded") return "check complete";
   }
+  if (execution.outcome) return humanize(execution.outcome).toLowerCase();
   return execution.status === "running" ? "in progress" : execution.status;
 };
 
