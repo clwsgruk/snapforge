@@ -147,8 +147,8 @@ func TestStartingHealth(t *testing.T) {
 	handler := MustNewHandler(dashboard.New(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
-	if response.Code != stdhttp.StatusServiceUnavailable {
-		t.Fatalf("status=%d", response.Code)
+	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), `"status":"starting"`) {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 

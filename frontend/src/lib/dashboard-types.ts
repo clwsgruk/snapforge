@@ -243,6 +243,6 @@ export type Dashboard = {
     failed_count: number;
     in_progress_count: number;
     needs_review_count: number;
-    health: "healthy" | "attention" | "degraded";
+    health: "starting" | "healthy" | "attention" | "degraded";
   };
 };

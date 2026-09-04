@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
@@ -36,6 +35,24 @@ func TestCurrentIncludesDurableAuditAndConfiguration(t *testing.T) {
 	}
 	if len(view.AuditLog) != 1 || view.AuditLog[0].Action != "rerun" || string(view.Configuration["write-actions"]) != "false" {
 		t.Fatalf("view audit=%#v configuration=%v", view.AuditLog, view.Configuration)
+	}
+}
+
+func TestCurrentIncludesConfigurationBeforeFirstSnapshot(t *testing.T) {
+	store, err := state.New(t.TempDir())
+	if err != nil {
+		t.Fatalf("state.New() failed: %v", err)
+	}
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
+	if err := store.SaveConfiguration(t.Context(), map[string]any{"runner-root": "/var/lib/runner"}); err != nil {
+		t.Fatalf("SaveConfiguration() failed: %v", err)
+	}
+	view, err := New(store).Current(t.Context())
+	if err != nil {
+		t.Fatalf("Current() failed: %v", err)
+	}
+	if view.Summary.Health != "starting" || string(view.Configuration["runner-root"]) != `"/var/lib/runner"` {
+		t.Fatalf("health=%q configuration=%v", view.Summary.Health, view.Configuration)
 	}
 }
 
@@ -73,9 +90,12 @@ func TestSummaryHealth(t *testing.T) {
 	}
 }
 
-func TestNoSnapshotErrorPropagates(t *testing.T) {
-	_, err := New(repository{err: ErrNoSnapshot}).Current(t.Context())
-	if !errors.Is(err, ErrNoSnapshot) {
-		t.Fatalf("err=%v", err)
+func TestNoSnapshotReturnsStartingView(t *testing.T) {
+	view, err := New(repository{err: ErrNoSnapshot}).Current(t.Context())
+	if err != nil {
+		t.Fatalf("Current() failed: %v", err)
+	}
+	if view.Summary.Health != "starting" {
+		t.Fatalf("health=%q, want starting", view.Summary.Health)
 	}
 }

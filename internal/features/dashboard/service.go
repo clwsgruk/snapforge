@@ -97,11 +97,10 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			return View{}, err
 		}
 	}
-	if !hasSnapshot && len(findings) == 0 && len(executions) == 0 {
-		return View{}, ErrNoSnapshot
-	}
 	health := "healthy"
-	if len(current.ConfigErrors) > 0 {
+	if !hasSnapshot {
+		health = "starting"
+	} else if len(current.ConfigErrors) > 0 {
 		health = "degraded"
 	} else if len(current.FailedRuns) > 0 || openFailureCount(findings) > 0 {
 		health = "attention"
