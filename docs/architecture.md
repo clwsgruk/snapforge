@@ -1,4 +1,4 @@
-# Code structural strategy
+# Architecture
 
 Snapcrafters Monitor is organised feature-first and layer-second. The backend is Go and the frontend is TypeScript/React, so each side expresses the same boundaries with its native module system.
 
@@ -54,22 +54,28 @@ Current shared packages have multiple consumers or are process-level adapters:
 - `execution`: the embedded DBOS SQLite runtime and dashboard projection;
 - `agent`: provider-neutral agent profiles and the rootless Podman adapter;
 - `artifact`: bounded content-addressed storage outside the workflow journal;
+- `command`: cancellable subprocess execution shared by host-side adapters;
+- `diagnostic`: bounded diagnostic output shared across process boundaries;
+- `failure`: normalized execution failures used by the runtime and dashboard;
+- `workflow`: canonical workflow roles shared by collection and triage;
 - `runner`: the local Unix-socket isolation boundary used by agent and validation clients;
 - `snapshot`: legacy observation compatibility used by collection, dashboard, and state;
 - `github`: the GitHub client used by collection, notification, and recovery;
 - `state`: transactional SQLite persistence for application records and the decision outbox;
 - `telemetry`: process metrics shared by the GitHub and HTTP adapters and the command wiring;
-- `httpserver`: route registration, HTTP middleware, and embedded frontend delivery.
+- `httpserver`: route registration, HTTP middleware, and embedded frontend delivery;
+- `jsonfile`: strict, atomic JSON persistence used by isolated process adapters;
+- `codex`: the Codex-specific agent adapter.
 
 Do not introduce `domain`, `application`, `infrastructure`, `platform`, `api`, `types`, `common`, `util`, or `helpers` buckets. Those names hide ownership and recreate a horizontal architecture.
 
 ### Dependencies
 
-Dependencies point from features toward shared capabilities. Shared packages do not import feature packages. The exceptions at the process edge are explicit:
+Dependencies normally point from features toward shared capabilities. The
+explicit orchestration and process-edge exceptions are:
 
-- `httpserver` adapts the dashboard and monitor features to HTTP;
 - `maintenance` orchestrates collection, triage, recovery, notification, remediation, and validation;
-- `httpserver` exposes dashboard reads and authenticated maintenance decisions;
+- `httpserver` adapts dashboard reads and authenticated maintenance controls to HTTP.
 
 The architecture test records these cross-feature edges. Add a new edge deliberately, and prefer extracting a narrow shared capability if dependencies become bidirectional. Go's compiler rejects import cycles, but an acyclic graph can still contain the wrong ownership.
 
@@ -148,7 +154,7 @@ The frontend's `main.tsx` mounts the application shell. The shell selects a page
 
 - A feature change normally touches its feature directory plus at most one shared capability.
 - Removing a feature directory removes most of that feature's behaviour.
-- Shared infrastructure never imports feature packages.
+- Shared capabilities do not import feature packages; explicit process adapters may compose them.
 - Cross-feature imports are explicit, acyclic, and checked against the declared dependency map.
 - There are no horizontal layer buckets or junk-drawer packages.
 - Production Go files stay at or below 500 lines.

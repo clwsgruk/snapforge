@@ -13,9 +13,12 @@ and application state use the same embedded `monitor.db`; large logs, patches,
 snap builds, and agent output live in a bounded content-addressed artifact store
 outside the workflow journal.
 
+See the [documentation index](docs/index.md) for the design and operational
+guides maintained with the application.
+
 ## Architecture
 
-The backend and frontend are organised feature-first, with shared packages introduced only after a concrete second consumer exists. The full conventions and rationale are in [CODE-STRUCTURE.md](CODE-STRUCTURE.md).
+The backend and frontend are organised feature-first, with shared packages introduced only after a concrete second consumer exists. The full conventions and rationale are in [the architecture guide](docs/architecture.md).
 
 ```text
 cmd/snapcrafters-monitor/  process entry and Cobra command families
@@ -65,6 +68,9 @@ empty state. New state is committed transactionally by SQLite.
 
 Never commit `/var/lib/snapcrafters-monitor`, `monitor.db` (including its WAL
 and shared-memory files), copied auth files, or remediation worktrees.
+
+The implemented write and approval boundaries are described in the
+[safety model](docs/safety-model.md).
 
 ## Local development
 
@@ -117,7 +123,7 @@ the Ubuntu slices needed for GitHub and Git operations; it has no package
 manager. Pebble runs as PID 1 and manages the monitor process from the bundled
 service layer. No secret belongs in this repository or the image. The separate
 rootless runner and its read-only provider credentials are described in
-[docs/HERMES-RUNNER.md](docs/HERMES-RUNNER.md).
+[Hermes maintenance runner contract](docs/hermes-runner.md).
 
 ```bash
 docker build -t snapcrafters-monitor:local .

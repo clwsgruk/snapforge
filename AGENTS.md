@@ -1,48 +1,38 @@
-# AGENTS.md - Snapcrafters Monitor
+# Repository guidance
 
-These instructions apply to this repository.
+These instructions apply throughout Snapcrafters Monitor. More specific
+instructions are inherited from `internal/features/AGENTS.md` and
+`frontend/AGENTS.md` when working in those trees. Product documentation starts
+at [docs/index.md](docs/index.md); keep durable explanation there instead of
+expanding agent instructions with background material.
 
-## Runtime architecture
+## Boundaries
 
-- The service is a Go binary with the React production bundle embedded at build
-  time from `internal/httpserver/dist/`.
-- The Dockerfile builds the frontend, copies its output into the Go build
-  context, and then compiles the binary. Frontend source is not read at runtime.
-- The live service runs separately from this source checkout. The deployment
-  configuration and operational runbook live in the private Hermes workspace.
-- Runtime state is stored in `monitor.db` in the `snapcrafters-monitor-state`
-  named volume and must remain outside git.
+- The release is a Go binary with the production React bundle embedded from
+  `internal/httpserver/dist/`. Frontend source is not read at runtime.
+- This repository owns application source, tests, and the image build. The
+  private `clwsgruk/workspace` repository owns the live Hermes deployment,
+  credentials, Compose configuration, and operational runbook.
+- Runtime state belongs in the `snapcrafters-monitor-state` volume. Never add
+  `monitor.db`, its WAL/SHM files, credentials, remediation worktrees, or logs
+  to git.
+- Keep `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=false` unless writes were separately
+  and explicitly authorized. See [the safety model](docs/safety-model.md).
 
-## Code structure
+## Structure
 
-- Follow [CODE-STRUCTURE.md](CODE-STRUCTURE.md): Go capabilities live in
-  `internal/features/<name>`, and frontend features in `frontend/src/views/<name>`.
-- Shared Go packages at `internal/<capability>` require a concrete second
-  consumer. Do not recreate horizontal layer or junk-drawer directories.
-- Nested guidance in `internal/features/AGENTS.md` and `frontend/AGENTS.md`
-  applies when editing those trees.
+Follow [the architecture guide](docs/architecture.md). In summary:
 
-## Frontend changes are not deployed by git
+- backend capabilities live in `internal/features/<name>`;
+- frontend route features live in `frontend/src/views/<name>`;
+- shared Go packages at `internal/<capability>` require a concrete second
+  consumer; and
+- horizontal layers and catch-all `common`, `util`, or `helpers` packages are
+  not valid ownership boundaries.
 
-A commit, push, local `bun run build`, or browser refresh does not update the
-live dashboard. The running image and container must be rebuilt and recreated
-before the embedded frontend changes are visible.
+## Development workflow
 
-For any frontend change, distinguish these outcomes explicitly:
-
-1. **Source complete:** checks pass and the change is committed/pushed, but the
-   live service is unchanged.
-2. **Deployment complete:** a new image was built, Compose recreated the
-   service, health checks pass, and the tailnet endpoint serves the new bundle.
-
-Never report a frontend change as complete if deployment was part of the
-request or clearly expected but only the source was updated. If deployment is
-not approved or this is not the intended host, say that the live UI remains on
-the previous image.
-
-## Development checks
-
-Use the repository toolchains:
+Use the repository toolchain for a complete change:
 
 ```bash
 mise run install
@@ -51,7 +41,7 @@ mise run check
 mise run test
 ```
 
-For a frontend-only iteration, the equivalent focused commands are:
+For a frontend-only iteration, the focused equivalent is:
 
 ```bash
 cd frontend
@@ -62,69 +52,46 @@ bun run test:production
 ```
 
 Run `git diff --check` and inspect scoped `git status` before committing. Do not
-commit generated `dist` assets; the Docker build regenerates them.
+commit generated files under `internal/httpserver/dist/`; builds regenerate
+them.
 
-## Commit history
+Go source follows the Google Go style guide and is formatted with
+`mise run format:go`. Document packages and exported names, handle returned
+errors deliberately, prefer keyed non-trivial struct literals, and derive test
+contexts from `t.Context()`.
 
-- Every commit subject MUST use Conventional Commits syntax:
-  `<type>(optional-scope): <imperative summary>`.
+## Commits
+
+- Use Conventional Commits: `<type>(optional-scope): <imperative summary>`.
 - Allowed types are `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`,
   `ci`, `chore`, `revert`, and `style`.
-- Use a scope when it materially identifies the affected capability, such as
-  `dashboard`, `maintenance`, or `execution`.
-- Keep commits logically atomic. Before committing, inspect adjacent local
-  commits and squash fixups or iterative follow-ups that belong to one change.
-- Never leave bare-prose, `WIP`, `fixup!`, or temporary commit subjects in
-  shared history.
+- Keep commits logically atomic. Inspect adjacent local commits and fold in
+  fixups that belong to the same change; never leave `WIP`, `fixup!`, or
+  bare-prose subjects in shared history.
+- Commit without signing and push the completed branch autonomously. Do not
+  wait for a separate request to push source-complete work.
 
-## Go style
+## Source and deployment completion
 
-- Format Go source with `mise run format:go`; `mise run check` enforces gofumpt.
-- Follow the [Google Go style guide](https://google.github.io/styleguide/go/),
-  including its normative style decisions, unless repository-specific guidance
-  is more restrictive.
-- Give every package one package comment and every top-level exported name a
-  complete doc comment. The standard Go check enables `revive` to enforce these
-  contracts.
-- Use short, consistent receiver names, normally one or two letters derived from
-  the receiver type.
-- Handle returned errors explicitly. Discard an error only when failure cannot
-  affect behavior, and add an adjacent comment explaining why that is safe.
-- Prefer keyed fields for non-trivial struct literals and an options or input
-  struct when a helper would otherwise need a long positional parameter list.
-- In tests, derive contexts from `t.Context()`, make failures identify the
-  operation, input, actual value, and expected value as applicable, and use
-  type-appropriate comparisons instead of `reflect.DeepEqual`.
+A commit, push, local frontend build, or browser refresh does not deploy the
+embedded UI.
 
-## Deployment boundary
+- **Source complete** means checks pass and the requested commit/push is done;
+  the live service remains unchanged.
+- **Deployment complete** additionally means a new image was built, Compose
+  recreated the service, health checks passed, and the tailnet endpoint served
+  the new bundle.
 
-This repository owns application source, tests, and the image build. It does
-not own a live deployment. On the Hermes host, deployment is driven by the
-Compose configuration and runbook in the `clwsgruk/workspace` repository.
+Do not imply a live UI change from source work alone. When deployment is
+requested, follow the external Hermes runbook and report image/container
+recreation, health, and served-asset evidence.
 
-Do not add host credentials, runtime state, TSDProxy configuration, or a
-host-specific Compose file here. Build the image locally with:
+Before handoff, report checks and commit/push status and confirm scoped
+`git status` contains no runtime state, generated assets, credentials, or logs.
 
-```bash
-docker build -t snapcrafters-monitor:local .
-```
+## Dashboard time semantics
 
-Keep `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=false` unless write actions were
-separately and explicitly approved.
-
-## Refresh semantics
-
-- The dashboard browser polls `/api/v1/dashboard` every minute. UI labels such
-  as “Last refresh” and “Next refresh” refer to that client polling cycle.
-- `collected_at` and the status-bar snapshot age refer to the latest monitor
-  observation.
-- The backend scheduler normally runs hourly. Do not present the browser poll
-  countdown as the next backend collection time.
-
-## Completion evidence
-
-Before a source handoff, report the checks, commit, and push result. If a live
-deployment was also requested, follow the external Hermes runbook and report
-image/container recreation, health, and evidence that the new asset is served.
-Inspect scoped `git status` and confirm no runtime state, generated artifacts,
-credentials, or logs were added.
+The browser polls `/api/v1/dashboard` every minute, so “Last refresh” and “Next
+refresh” describe client polling. `collected_at` and snapshot age describe the
+latest monitor observation. The backend scheduler normally runs hourly; do not
+present the browser countdown as its next collection time.

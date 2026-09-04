@@ -2,7 +2,7 @@
 
 These instructions apply below `internal/features/`.
 
-- Follow [CODE-STRUCTURE.md](../../CODE-STRUCTURE.md): one package per domain capability, with files split by cohesive responsibility.
+- Follow [the architecture guide](../../docs/architecture.md): one package per domain capability, with files split by cohesive responsibility.
 - Keep interfaces in the consuming feature package. Depend on shared `internal/<capability>` packages, not concrete adapter types.
 - Do not add horizontal `handlers`, `services`, `repositories`, `types`, `utils`, or `helpers` buckets.
 - Add cross-feature imports deliberately and update `internal/architecture/dependencies_test.go`. Extract a narrow shared capability if an edge would become bidirectional.
