@@ -192,12 +192,14 @@ func TestExecutionDetailAPI(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	detail := execution.Detail{Projection: execution.Projection{ID: "workflow-1", Repository: "snapcrafters/example", Status: "running"},
-		WorkflowName: "maintenance.repository-scan", Steps: []execution.StepProjection{{ID: 1, Name: "collect-repository"}}}
+		WorkflowName: "maintenance.repository-scan", Steps: []execution.StepProjection{{ID: 1, Name: "collect-repository",
+			Output: json.RawMessage(`{"status":"collected"}`)}}}
 	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
 		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}}, &fakeControl{detail: detail}, nil, ApprovalConfig{})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/executions/workflow-1", nil))
-	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), `"name":"collect-repository"`) {
+	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), `"name":"collect-repository"`) ||
+		!strings.Contains(response.Body.String(), `"output":{"status":"collected"}`) {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }

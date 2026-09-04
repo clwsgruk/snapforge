@@ -1,0 +1,149 @@
+type ExecutionPresentation = {
+  title: string;
+  description: string;
+};
+
+const runDescriptions: Record<string, ExecutionPresentation> = {
+  "maintenance.discovery": {
+    title: "Discover repositories",
+    description: "Reads the inventory and starts an inspection for each repository.",
+  },
+  "maintenance.scheduled-discovery": {
+    title: "Run scheduled discovery",
+    description: "Starts the regular inventory scan from the DBOS cron schedule.",
+  },
+  "repository-scan": {
+    title: "Inspect repository",
+    description: "Collects current GitHub state and publishes findings for this repository.",
+  },
+  finding: {
+    title: "Classify finding",
+    description: "Classifies one observed problem and selects its next maintenance action.",
+  },
+  "automatic-rerun": {
+    title: "Rerun failed jobs",
+    description: "Requests the single automatic retry allowed for a transient GitHub failure.",
+  },
+  "github-fyi": {
+    title: "Send GitHub FYI",
+    description: "Checks participation and adds an FYI mention when the operator is not subscribed.",
+  },
+  remediation: {
+    title: "Coordinate remediation",
+    description: "Coordinates agent work, snap validation, staging, and approval for one finding.",
+  },
+  "agent-remediation": {
+    title: "Generate proposed fix",
+    description: "Invokes the configured coding agent in its isolated container.",
+  },
+  "snap-validation": {
+    title: "Build and test snap",
+    description: "Builds the changed snap and runs its validation commands.",
+  },
+};
+
+const stepDescriptions: Record<string, ExecutionPresentation> = {
+  "discover-tokenator-repositories": {
+    title: "Read repository inventory",
+    description: "Loads the repositories managed by Snapforge from tokenator.",
+  },
+  "collect-expired-artifacts": {
+    title: "Clean up expired artifacts",
+    description: "Removes execution artifacts whose retention period has elapsed.",
+  },
+  "collect-repository": {
+    title: "Collect repository state",
+    description: "Reads workflows, issues, pull requests, and configuration from GitHub.",
+  },
+  "publish-repository-findings": {
+    title: "Publish repository findings",
+    description: "Updates durable findings from the latest repository observation.",
+  },
+  "classify-finding": {
+    title: "Classify finding",
+    description: "Runs the matching classifiers and records the selected disposition.",
+  },
+  "queue-classification-review": {
+    title: "Request classification decision",
+    description: "Adds an operator decision when classification is not authoritative.",
+  },
+  "record-human-classification": {
+    title: "Record operator classification",
+    description: "Persists the operator's decision as the authoritative classification.",
+  },
+  "queue-blocked-notification": {
+    title: "Queue blocked-failure notice",
+    description: "Adds an acknowledgement item for a failure blocked outside the repository.",
+  },
+  "participation-aware-fyi": {
+    title: "Check and send FYI",
+    description: "Mentions the operator only when they are not already participating on GitHub.",
+  },
+  "rerun-failed-jobs": {
+    title: "Rerun failed GitHub jobs",
+    description: "Requests one retry of the failed jobs in the original GitHub Actions run.",
+  },
+  "resolve-remediation-base": {
+    title: "Resolve remediation base",
+    description: "Pins the exact source revision the proposed fix will be based on.",
+  },
+  "invoke-remediation-agent": {
+    title: "Invoke remediation agent",
+    description: "Runs the configured coding agent and collects its proposed patch.",
+  },
+  "build-and-test-snap": {
+    title: "Build and test snap",
+    description: "Builds the proposed snap and runs the repository's snap tests.",
+  },
+  "submit-approved-pull-request": {
+    title: "Open approved pull request",
+    description: "Submits the staged change to GitHub after explicit operator approval.",
+  },
+  "maintenance.agent-remediation": {
+    title: "Start remediation agent run",
+    description: "Delegates patch generation to a child Snapforge run.",
+  },
+  "maintenance.snap-validation": {
+    title: "Start snap validation run",
+    description: "Delegates the build and test work to a child Snapforge run.",
+  },
+  "DBOS.getResult": {
+    title: "Wait for child run",
+    description: "Waits durably for a delegated Snapforge run to return its result.",
+  },
+};
+
+const humanize = (value: string): string => {
+  const words = value.replace(/^maintenance[.-]/, "").replaceAll(/[._-]+/g, " ");
+  return words.length === 0 ? "Run maintenance work" : words[0].toUpperCase() + words.slice(1);
+};
+
+export const describeExecution = (kind: string): ExecutionPresentation =>
+  runDescriptions[kind] ?? {
+    title: humanize(kind),
+    description: `Executes the durable ${kind} workflow for this repository.`,
+  };
+
+export const describeStep = (name: string): ExecutionPresentation => {
+  const known = stepDescriptions[name];
+  if (known) return known;
+  if (/^stage-remediation-\d+$/.test(name)) {
+    return { title: "Stage proposed fix", description: "Commits the patch to a branch in the operator-owned fork." };
+  }
+  if (/^persist-agent-artifacts-\d+$/.test(name)) {
+    return { title: "Store agent artifacts", description: "Stores the patch and agent log outside the DBOS journal." };
+  }
+  if (/^persist-validation-\d+$/.test(name)) {
+    return { title: "Store validation evidence", description: "Stores build logs and snap artifacts for review." };
+  }
+  if (/^queue-remediation-approval-\d+$/.test(name)) {
+    return {
+      title: "Request pull request approval",
+      description: "Queues the validated proposal for operator approval.",
+    };
+  }
+  if (/^persist-no-change-remediation-\d+$/.test(name)) {
+    return { title: "Record no-change result", description: "Preserves the agent result when no patch was produced." };
+  }
+  return { title: humanize(name), description: `Executes the durable ${name} step.` };
+};

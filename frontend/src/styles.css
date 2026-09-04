@@ -329,13 +329,42 @@ body {
   background: var(--color-background-container);
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-warning);
-  padding: var(--dimension-250);
 }
 .action-card__header {
   align-items: start;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
   display: flex;
+  font: inherit;
   gap: var(--dimension-200);
+  inline-size: 100%;
   justify-content: space-between;
+  padding: var(--dimension-250);
+  text-align: start;
+}
+.action-card__header:hover {
+  background: var(--color-background-hover);
+}
+.action-card__header:focus-visible {
+  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
+  outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
+}
+.action-card__header-end {
+  align-items: center;
+  display: flex;
+  gap: var(--dimension-150);
+}
+.action-card__indicator {
+  font-size: var(--dimension-size-fontSize-500);
+  line-height: 1;
+  min-inline-size: var(--dimension-250);
+  text-align: center;
+}
+.action-card__body {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding: 0 var(--dimension-250) var(--dimension-250);
 }
 .action-card h3 {
   font-size: var(--dimension-size-fontSize-400);
@@ -481,6 +510,15 @@ body {
   gap: var(--dimension-025);
   max-inline-size: 22rem;
 }
+.workflow-work-cell > span,
+.step-list-intro,
+.step-list li p {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-300);
+}
+.workflow-work-cell > span {
+  line-height: 1.35;
+}
 .workflow-table small {
   color: var(--color-text-muted);
   overflow: hidden;
@@ -525,6 +563,26 @@ body {
   min-block-size: 0;
   overflow-y: auto;
   padding: var(--dimension-250);
+}
+.step-list-intro {
+  line-height: 1.45;
+  margin: calc(-1 * var(--dimension-100)) 0 var(--dimension-150);
+}
+.step-list li p {
+  line-height: 1.4;
+  margin: var(--dimension-025) 0;
+}
+.step-result {
+  margin-block-start: var(--dimension-100);
+}
+.step-result summary {
+  color: var(--color-link);
+  cursor: pointer;
+  font-weight: var(--typography-weight-medium);
+}
+.step-result pre {
+  max-block-size: 24rem;
+  overflow: auto;
 }
 .detail-close {
   background: transparent;
@@ -787,7 +845,13 @@ pre {
     flex-direction: column;
   }
   .action-card {
+    padding: 0;
+  }
+  .action-card__header {
     padding: var(--dimension-150);
+  }
+  .action-card__body {
+    padding: 0 var(--dimension-150) var(--dimension-150);
   }
   .action-card__controls .ds.button {
     inline-size: 100%;

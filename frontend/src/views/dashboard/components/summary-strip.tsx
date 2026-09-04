@@ -30,7 +30,7 @@ export const SummaryStrip = ({
   <section className="summary-strip" id="overview" aria-label="Monitor summary">
     <SummaryMetric label="Repositories" value={repositories} />
     <SummaryMetric label="Failed GitHub workflows" tone="negative" value={failed} />
-    <SummaryMetric label="Running now" tone="information" value={inProgress} />
+    <SummaryMetric label="Active Snapforge runs" tone="information" value={inProgress} />
     <SummaryMetric label="Needs review" tone="caution" value={needsReview} />
   </section>
 );

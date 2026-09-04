@@ -146,6 +146,7 @@ export type Execution = {
 export type ExecutionStep = {
   id: number;
   name: string;
+  output?: unknown;
   child_execution_id?: string;
   started_at?: string;
   completed_at?: string;

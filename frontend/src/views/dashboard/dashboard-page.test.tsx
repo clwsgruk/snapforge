@@ -61,6 +61,34 @@ test("makes repository identity and the original failure prominent", () => {
   expect(screen.getByText("Build stable snap")).toBeInTheDocument();
 });
 
+test("shows running GitHub workflows separately from Snapforge runs", () => {
+  const withRunningWorkflow: Dashboard = {
+    ...dashboard,
+    in_progress_runs: [
+      {
+        repo: "snapcrafters/example",
+        id: 43,
+        name: "Release",
+        display_title: "Build candidate snap",
+        role: "release-to-candidate",
+        status: "in_progress",
+        run_attempt: 2,
+        updated_at: "2026-09-02T12:00:00Z",
+        html_url: "https://github.com/snapcrafters/example/actions/runs/43",
+      },
+    ],
+  };
+  render(<DashboardPage dashboard={withRunningWorkflow} onChanged={() => {}} />);
+  expect(screen.getByText("Active Snapforge runs")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "GitHub workflows currently running" })).toBeInTheDocument();
+  expect(screen.getByText("Build candidate snap")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open running workflow" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/example/actions/runs/43",
+  );
+  expect(screen.queryByRole("link", { name: "View Snapforge runs" })).not.toBeInTheDocument();
+});
+
 test("starts remediation with optional human guidance", async () => {
   const withAction: Dashboard = {
     ...dashboard,
@@ -85,6 +113,11 @@ test("starts remediation with optional human guidance", async () => {
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response(JSON.stringify({ status: "accepted" }), { status: 202 }));
   render(<DashboardPage dashboard={withAction} onChanged={changed} />);
+  const actionToggle = screen.getByRole("button", { name: /Build failed/ });
+  expect(actionToggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByLabelText(/Guidance for the remediation agent/)).not.toBeInTheDocument();
+  fireEvent.click(actionToggle);
+  expect(actionToggle).toHaveAttribute("aria-expanded", "true");
   fireEvent.change(screen.getByLabelText(/Guidance for the remediation agent/), {
     target: { value: "Keep the existing grade." },
   });
@@ -122,8 +155,13 @@ test("explains dismissal and the single rerun", () => {
     ],
   };
   render(<DashboardPage dashboard={withAction} onChanged={() => {}} />);
+  const actionToggle = screen.getByRole("button", { name: /Build failed/ });
+  expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
+  fireEvent.click(actionToggle);
   expect(screen.getByRole("button", { name: "Rerun failed jobs once" })).toBeInTheDocument();
   expect(screen.getByText(/Dismiss closes this review/)).toBeInTheDocument();
+  fireEvent.click(actionToggle);
+  expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
 });
 
 test("offers acknowledgement without remediation for an externally blocked failure", async () => {
@@ -153,6 +191,7 @@ test("offers acknowledgement without remediation for an externally blocked failu
   expect(screen.getByText("Blocked")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Start remediation" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Build blocked by unsupported Snapcraft base/ }));
   fireEvent.click(screen.getByRole("button", { name: "Acknowledge" }));
   await waitFor(() => expect(changed).toHaveBeenCalledOnce());
   expect(fetchMock).toHaveBeenCalledWith(

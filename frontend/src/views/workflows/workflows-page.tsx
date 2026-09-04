@@ -6,6 +6,7 @@ import { cancelExecution } from "@monitor/lib/dashboard-action";
 import type { Dashboard, Execution, ExecutionDetail } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { getExecution } from "@monitor/lib/get-execution";
+import { describeExecution, describeStep } from "@monitor/views/workflows/execution-descriptions";
 
 type View = "in-flight" | "failed" | "completed" | "cancelled" | "all";
 const views: View[] = ["in-flight", "failed", "completed", "cancelled", "all"];
@@ -147,7 +148,8 @@ const WorkflowsPage = ({
                   </td>
                   <td data-heading="Work">
                     <div className="workflow-work-cell">
-                      <span>{item.kind}</span>
+                      <strong>{describeExecution(item.kind).title}</strong>
+                      <span>{describeExecution(item.kind).description}</span>
                       <small>{item.id}</small>
                     </div>
                   </td>
@@ -175,7 +177,9 @@ const WorkflowsPage = ({
                   <span className="eyebrow">
                     {detail?.id === selectedID ? detail.repository || "Harness" : "Snapforge run"}
                   </span>
-                  <h3 id="workflow-detail-title">{detail?.id === selectedID ? detail.kind : "Execution details"}</h3>
+                  <h3 id="workflow-detail-title">
+                    {detail?.id === selectedID ? describeExecution(detail.kind).title : "Execution details"}
+                  </h3>
                 </div>
                 <button
                   className="detail-close"
@@ -256,31 +260,46 @@ const WorkflowsPage = ({
                       </Button>
                     )}
                     <h4>Durable steps</h4>
+                    <p className="step-list-intro">
+                      DBOS checkpoints each step so completed work is not repeated after a restart. Structured results
+                      can be expanded below; large logs and build artifacts remain external references.
+                    </p>
                     <ol className="step-list">
-                      {detail.steps.map((step) => (
-                        <li className={step.error ? "step-list__failed" : ""} key={step.id}>
-                          <span>{step.id}</span>
-                          <div>
-                            <strong>{step.name}</strong>
-                            <small>
-                              {step.completed_at ? `Completed ${relativeTime(step.completed_at)}` : "In progress"}
-                            </small>
-                            {step.error && <pre>{step.error}</pre>}
-                            {step.child_execution_id && (
-                              <button
-                                className="inline-link"
-                                onClick={() =>
-                                  navigate(
-                                    `/workflows?view=all&execution=${encodeURIComponent(step.child_execution_id ?? "")}`,
-                                  )
-                                }
-                              >
-                                Open child run
-                              </button>
-                            )}
-                          </div>
-                        </li>
-                      ))}
+                      {detail.steps.map((step) => {
+                        const presentation = describeStep(step.name);
+                        return (
+                          <li className={step.error ? "step-list__failed" : ""} key={step.id}>
+                            <span>{step.id}</span>
+                            <div>
+                              <strong>{presentation.title}</strong>
+                              <p>{presentation.description}</p>
+                              <small>
+                                {step.name} ·{" "}
+                                {step.completed_at ? `Completed ${relativeTime(step.completed_at)}` : "In progress"}
+                              </small>
+                              {step.error && <pre>{step.error}</pre>}
+                              {step.output !== undefined && (
+                                <details className="step-result">
+                                  <summary>View JSON result</summary>
+                                  <pre>{JSON.stringify(step.output, null, 2)}</pre>
+                                </details>
+                              )}
+                              {step.child_execution_id && (
+                                <button
+                                  className="inline-link"
+                                  onClick={() =>
+                                    navigate(
+                                      `/workflows?view=all&execution=${encodeURIComponent(step.child_execution_id ?? "")}`,
+                                    )
+                                  }
+                                >
+                                  Open child run
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ol>
                   </>
                 )}

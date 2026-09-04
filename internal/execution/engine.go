@@ -2,7 +2,9 @@
 package execution
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -162,8 +164,8 @@ func (e *Engine) List(limit int) ([]Projection, error) {
 }
 
 // Detail returns one harness-owned workflow and its durable step history.
-// Step inputs and outputs are deliberately excluded because they may contain
-// repository evidence or agent context that should not be exposed by the UI.
+// Step inputs remain private. Structured step outputs are projected for the
+// operator UI; large execution artifacts remain in the artifact store.
 func (e *Engine) Detail(id string) (Detail, error) {
 	if strings.TrimSpace(id) == "" {
 		return Detail{}, errors.New("execution ID is required")
@@ -179,7 +181,7 @@ func (e *Engine) Detail(id string) (Detail, error) {
 	if len(workflows) != 1 || workflows[0].ID != id {
 		return Detail{}, fmt.Errorf("execution %s was not found", id)
 	}
-	steps, err := dbos.GetWorkflowSteps(e.context, id, dbos.WithStepsLoadOutput(false), dbos.WithStepsLimit(500))
+	steps, err := dbos.GetWorkflowSteps(e.context, id, dbos.WithStepsLoadOutput(true), dbos.WithStepsLimit(500))
 	if err != nil {
 		return Detail{}, fmt.Errorf("load DBOS workflow steps %s: %w", id, err)
 	}
@@ -192,7 +194,7 @@ func (e *Engine) Detail(id string) (Detail, error) {
 	}
 	for _, step := range steps {
 		projected := StepProjection{ID: step.StepID, Name: step.StepName, ChildExecutionID: step.ChildWorkflowID,
-			StartedAt: step.StartedAt, CompletedAt: step.CompletedAt}
+			StartedAt: step.StartedAt, CompletedAt: step.CompletedAt, Output: structuredOutput(step.Output)}
 		if step.Error != nil {
 			projected.Error = step.Error.Error()
 		}
@@ -228,14 +230,41 @@ type Detail struct {
 	Steps              []StepProjection `json:"steps"`
 }
 
-// StepProjection describes one durable workflow step without its input or output.
+// StepProjection describes one durable workflow step and any structured output.
 type StepProjection struct {
-	ID               int       `json:"id"`
-	Name             string    `json:"name"`
-	ChildExecutionID string    `json:"child_execution_id,omitempty"`
-	StartedAt        time.Time `json:"started_at,omitempty"`
-	CompletedAt      time.Time `json:"completed_at,omitempty"`
-	Error            string    `json:"error,omitempty"`
+	ID               int             `json:"id"`
+	Name             string          `json:"name"`
+	ChildExecutionID string          `json:"child_execution_id,omitempty"`
+	StartedAt        time.Time       `json:"started_at,omitempty"`
+	CompletedAt      time.Time       `json:"completed_at,omitempty"`
+	Error            string          `json:"error,omitempty"`
+	Output           json.RawMessage `json:"output,omitempty"`
+}
+
+func structuredOutput(value any) json.RawMessage {
+	if value == nil {
+		return nil
+	}
+	var data []byte
+	switch output := value.(type) {
+	case string:
+		data = []byte(output)
+	case []byte:
+		data = output
+	case json.RawMessage:
+		data = output
+	default:
+		var err error
+		data, err = json.Marshal(output)
+		if err != nil {
+			return nil
+		}
+	}
+	data = bytes.TrimSpace(data)
+	if len(data) == 0 || (data[0] != '{' && data[0] != '[') || !json.Valid(data) {
+		return nil
+	}
+	return append(json.RawMessage(nil), data...)
 }
 
 // RuntimeStatus summarizes the durable executor without exposing DBOS internals.

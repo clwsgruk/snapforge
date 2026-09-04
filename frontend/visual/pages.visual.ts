@@ -29,7 +29,19 @@ const dashboard = {
       html_url: "https://github.com/snapcrafters/spotify/actions/runs/772",
     },
   ],
-  in_progress_runs: [{ repo: "snapcrafters/code", id: 773, name: "Build", role: "update" }],
+  in_progress_runs: [
+    {
+      repo: "snapcrafters/code",
+      id: 773,
+      name: "Build",
+      display_title: "Update code to 1.104.0",
+      role: "update",
+      status: "in_progress",
+      run_attempt: 1,
+      updated_at: "2026-09-03T14:50:00Z",
+      html_url: "https://github.com/snapcrafters/code/actions/runs/773",
+    },
+  ],
   disabled_workflows: [],
   workflow_filename_drift: [],
   pull_requests: [
@@ -154,6 +166,7 @@ test("capture key pages for design review", async ({ page }) => {
             name: "resolve-remediation-base",
             started_at: "2026-09-03T14:20:00Z",
             completed_at: "2026-09-03T14:20:03Z",
+            output: { branch: "main", sha: "31e783beb151" },
           },
           { id: 2, name: "invoke-remediation-agent", started_at: "2026-09-03T14:20:04Z" },
         ],
@@ -163,9 +176,17 @@ test("capture key pages for design review", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Needs your decision" })).toBeVisible();
+  const actionToggle = page.locator(".action-card__header").first();
+  await expect(actionToggle).toHaveAttribute("aria-expanded", "false");
+  await actionToggle.click();
+  await expect(actionToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "Start remediation" })).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard-desktop.png", fullPage: true });
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("heading", { name: "Durable steps" })).toBeVisible();
+  await expect(page.getByText("Pins the exact source revision the proposed fix will be based on.")).toBeVisible();
+  await page.getByText("View JSON result").click();
+  await expect(page.getByText('"branch": "main"')).toBeVisible();
   await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("height", "1000px");
   await expect(page.locator(".workflow-table tbody td").nth(1)).toHaveCSS("display", "table-cell");
   await expect(page.locator(".workflow-table tbody td").nth(1)).toHaveCSS("border-bottom-style", "solid");
@@ -176,6 +197,8 @@ test("capture key pages for design review", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Needs your decision" })).toBeVisible();
+  await page.locator(".action-card__header").first().click();
+  await expect(page.getByRole("button", { name: "Start remediation" })).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("width", "390px");

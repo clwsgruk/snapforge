@@ -15,6 +15,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guidance, setGuidance] = useState<Record<string, string>>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   const decide = async (item: ActionItem, decision: DecisionInput): Promise<void> => {
     if (!dashboard.csrf_token) {
@@ -59,127 +60,148 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
           let actionLabel = "PR approval";
           if (classification) actionLabel = "Triage";
           if (blocked) actionLabel = "Blocked";
+          const isExpanded = expanded === item.id;
+          const detailsID = `action-details-${encodeURIComponent(item.id)}`;
           return (
             <article className="action-card" key={item.id}>
-              <header className="action-card__header">
+              <button
+                aria-controls={detailsID}
+                aria-expanded={isExpanded}
+                className="action-card__header"
+                onClick={() => setExpanded(isExpanded ? null : item.id)}
+                type="button"
+              >
                 <div>
                   <span className="eyebrow">{item.repository}</span>
                   <h3>{item.title.replace(/^Classify\s+/, "")}</h3>
                 </div>
-                <Chip criticality={classification || blocked ? "warning" : "information"} value={actionLabel} />
-              </header>
-              <p className="action-card__summary">{item.summary}</p>
-              <div className="action-card__meta">
-                <span>Queued {relativeTime(item.created_at)}</span>
-                {finding?.source_url && <ExternalLink url={finding.source_url} label="Inspect the failed run" />}
-              </div>
-              {blocked && (
-                <>
-                  <div className="action-card__controls">
-                    <Button
-                      importance="primary"
-                      disabled={busy === item.id}
-                      onClick={() => void decide(item, { state: "acknowledged" })}
-                    >
-                      Acknowledge
-                    </Button>
+                <span className="action-card__header-end">
+                  <Chip criticality={classification || blocked ? "warning" : "information"} value={actionLabel} />
+                  <span aria-hidden="true" className="action-card__indicator">
+                    {isExpanded ? "−" : "+"}
+                  </span>
+                </span>
+              </button>
+              {isExpanded && (
+                <div className="action-card__body" id={detailsID}>
+                  <p className="action-card__summary">{item.summary}</p>
+                  <div className="action-card__meta">
+                    <span>Queued {relativeTime(item.created_at)}</span>
+                    {finding?.source_url && <ExternalLink url={finding.source_url} label="Inspect the failed run" />}
                   </div>
-                  <p className="control-help">
-                    No rerun or remediation will be attempted. The finding remains visible until a later observation
-                    resolves it.
-                  </p>
-                </>
-              )}
-              {!blocked && classification && (
-                <>
-                  <label className="guidance-field">
-                    <span>
-                      Guidance for the remediation agent <small>optional</small>
-                    </span>
-                    <textarea
-                      value={guidance[item.id] ?? ""}
-                      onChange={(event) => setGuidance((current) => ({ ...current, [item.id]: event.target.value }))}
-                      maxLength={4000}
-                      placeholder="Useful constraints, likely causes, files to preserve, or validation expectations…"
-                    />
-                  </label>
-                  <div className="action-card__controls">
-                    <Button
-                      importance="primary"
-                      anticipation="constructive"
-                      disabled={busy === item.id || !writesEnabled}
-                      onClick={() =>
-                        void decide(item, {
-                          state: "approved",
-                          disposition: "non-transient",
-                          guidance: guidance[item.id]?.trim(),
-                        })
-                      }
-                    >
-                      Start remediation
-                    </Button>
-                    <Button
-                      importance="secondary"
-                      disabled={busy === item.id || !writesEnabled}
-                      onClick={() => void decide(item, { state: "approved", disposition: "transient" })}
-                    >
-                      Rerun failed jobs once
-                    </Button>
-                    <Button
-                      importance="tertiary"
-                      anticipation="destructive"
-                      disabled={busy === item.id}
-                      onClick={() => void decide(item, { state: "rejected" })}
-                    >
-                      Dismiss this review
-                    </Button>
-                  </div>
-                  <p className="control-help">
-                    {writesEnabled
-                      ? "Dismiss closes this review without a rerun or remediation. The finding remains visible until a later observation resolves it."
-                      : "Remediation and reruns are unavailable because GitHub write actions are disabled for this deployment."}
-                  </p>
-                </>
-              )}
-              {!blocked && !classification && (
-                <>
-                  <label className="guidance-field">
-                    <span>Revision guidance</span>
-                    <textarea
-                      value={guidance[item.id] ?? ""}
-                      onChange={(event) => setGuidance((current) => ({ ...current, [item.id]: event.target.value }))}
-                      maxLength={4000}
-                      placeholder="Explain what the next agent attempt should change…"
-                    />
-                  </label>
-                  <div className="action-card__controls">
-                    <Button
-                      importance="primary"
-                      anticipation="constructive"
-                      disabled={busy === item.id || !writesEnabled}
-                      onClick={() => void decide(item, { state: "approved" })}
-                    >
-                      Approve and open PR
-                    </Button>
-                    <Button
-                      importance="secondary"
-                      disabled={busy === item.id || !(guidance[item.id] ?? "").trim()}
-                      onClick={() =>
-                        void decide(item, { state: "revision-requested", guidance: guidance[item.id]?.trim() })
-                      }
-                    >
-                      Request agent revision
-                    </Button>
-                    <Button
-                      importance="tertiary"
-                      anticipation="destructive"
-                      disabled={busy === item.id}
-                      onClick={() => void decide(item, { state: "rejected" })}
-                    >
-                      Decline proposal
-                    </Button>
-                  </div>
-                </>
+                  {blocked && (
+                    <>
+                      <div className="action-card__controls">
+                        <Button
+                          importance="primary"
+                          disabled={busy === item.id}
+                          onClick={() => void decide(item, { state: "acknowledged" })}
+                        >
+                          Acknowledge
+                        </Button>
+                      </div>
+                      <p className="control-help">
+                        No rerun or remediation will be attempted. The finding remains visible until a later observation
+                        resolves it.
+                      </p>
+                    </>
+                  )}
+                  {!blocked && classification && (
+                    <>
+                      <label className="guidance-field">
+                        <span>
+                          Guidance for the remediation agent <small>optional</small>
+                        </span>
+                        <textarea
+                          value={guidance[item.id] ?? ""}
+                          onChange={(event) =>
+                            setGuidance((current) => ({ ...current, [item.id]: event.target.value }))
+                          }
+                          maxLength={4000}
+                          placeholder="Useful constraints, likely causes, files to preserve, or validation expectations…"
+                        />
+                      </label>
+                      <div className="action-card__controls">
+                        <Button
+                          importance="primary"
+                          anticipation="constructive"
+                          disabled={busy === item.id || !writesEnabled}
+                          onClick={() =>
+                            void decide(item, {
+                              state: "approved",
+                              disposition: "non-transient",
+                              guidance: guidance[item.id]?.trim(),
+                            })
+                          }
+                        >
+                          Start remediation
+                        </Button>
+                        <Button
+                          importance="secondary"
+                          disabled={busy === item.id || !writesEnabled}
+                          onClick={() => void decide(item, { state: "approved", disposition: "transient" })}
+                        >
+                          Rerun failed jobs once
+                        </Button>
+                        <Button
+                          importance="tertiary"
+                          anticipation="destructive"
+                          disabled={busy === item.id}
+                          onClick={() => void decide(item, { state: "rejected" })}
+                        >
+                          Dismiss this review
+                        </Button>
+                      </div>
+                      <p className="control-help">
+                        {writesEnabled
+                          ? "Dismiss closes this review without a rerun or remediation. The finding remains visible until a later observation resolves it."
+                          : "Remediation and reruns are unavailable because GitHub write actions are disabled for this deployment."}
+                      </p>
+                    </>
+                  )}
+                  {!blocked && !classification && (
+                    <>
+                      <label className="guidance-field">
+                        <span>Revision guidance</span>
+                        <textarea
+                          value={guidance[item.id] ?? ""}
+                          onChange={(event) =>
+                            setGuidance((current) => ({ ...current, [item.id]: event.target.value }))
+                          }
+                          maxLength={4000}
+                          placeholder="Explain what the next agent attempt should change…"
+                        />
+                      </label>
+                      <div className="action-card__controls">
+                        <Button
+                          importance="primary"
+                          anticipation="constructive"
+                          disabled={busy === item.id || !writesEnabled}
+                          onClick={() => void decide(item, { state: "approved" })}
+                        >
+                          Approve and open PR
+                        </Button>
+                        <Button
+                          importance="secondary"
+                          disabled={busy === item.id || !(guidance[item.id] ?? "").trim()}
+                          onClick={() =>
+                            void decide(item, { state: "revision-requested", guidance: guidance[item.id]?.trim() })
+                          }
+                        >
+                          Request agent revision
+                        </Button>
+                        <Button
+                          importance="tertiary"
+                          anticipation="destructive"
+                          disabled={busy === item.id}
+                          onClick={() => void decide(item, { state: "rejected" })}
+                        >
+                          Decline proposal
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
             </article>
           );

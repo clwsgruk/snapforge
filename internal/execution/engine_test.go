@@ -10,7 +10,16 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
-func echoWorkflow(_ dbos.Context, input string) (string, error) { return input, nil }
+type echoStepResult struct {
+	Value string `json:"value"`
+}
+
+func echoWorkflow(ctx dbos.Context, input string) (string, error) {
+	result, err := dbos.RunAsStep(ctx, func(context.Context) (echoStepResult, error) {
+		return echoStepResult{Value: input}, nil
+	}, dbos.WithStepName("echo-input"))
+	return result.Value, err
+}
 
 func waitingWorkflow(ctx dbos.Context, _ string) (string, error) {
 	_, err := dbos.Recv[string](ctx, "never", time.Hour)
@@ -76,8 +85,20 @@ func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
 	if detail.ID != "test-scan-1" || detail.WorkflowName != "test.echo" || detail.Steps == nil {
 		t.Fatalf("Detail() = %#v, want projected workflow and steps", detail)
 	}
+	if len(detail.Steps) != 1 || string(detail.Steps[0].Output) != `{"value":"done"}` {
+		t.Fatalf("Detail().Steps = %#v, want structured step output", detail.Steps)
+	}
 	if detail.Queue != "" {
 		t.Fatalf("Detail().Queue = %q, want internal DBOS queue hidden", detail.Queue)
+	}
+}
+
+func TestStructuredOutputExcludesScalarValues(t *testing.T) {
+	if output := structuredOutput("plain text"); output != nil {
+		t.Fatalf("structuredOutput(plain text) = %s, want nil", output)
+	}
+	if output := structuredOutput(map[string]string{"status": "passed"}); string(output) != `{"status":"passed"}` {
+		t.Fatalf("structuredOutput(map) = %s, want JSON object", output)
 	}
 }
 
