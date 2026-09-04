@@ -2,6 +2,7 @@ import { Chip } from "@canonical/react-ds-global";
 
 import type { ClassificationRevision, Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { repositoryName } from "@monitor/lib/repository";
 
 const roleLabel = (role: string): string =>
   ({
@@ -88,47 +89,50 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
           </tr>
         </thead>
         <tbody>
-          {runs.map((run) => (
-            <tr key={`${run.repo}:${run.id}`}>
-              <td data-heading="Workflow">
-                <div className="github-workflow-table__identity">
-                  <strong>{run.repo}</strong>
-                  <span className="github-workflow-table__title">
-                    {run.html_url ? (
-                      <a
-                        className="app-link github-workflow-table__run-link"
-                        href={run.html_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${failed ? "failed" : "running"} workflow for ${run.repo}`}
-                      >
-                        {run.display_title ?? run.name}
-                      </a>
-                    ) : (
-                      <span>{run.display_title ?? run.name}</span>
-                    )}
-                  </span>
-                </div>
-              </td>
-              <td className="github-workflow-table__reason" data-heading={failed ? "Why it failed" : "Activity"}>
-                {failed ? failureReason(dashboard, run) : activity(run)}
-              </td>
-              <td data-heading="Run">
-                <div className="github-workflow-table__metadata">
-                  <span>{roleLabel(run.role)}</span>
-                  <small>
-                    Attempt {run.run_attempt ?? 1} · {relativeTime(run.updated_at)}
-                  </small>
-                </div>
-              </td>
-              <td className={failed ? "github-workflow-table__status-cell" : undefined} data-heading="Status">
-                <Chip
-                  criticality={failed ? "error" : "information"}
-                  value={failed ? (run.conclusion ?? "failed") : (run.status?.replaceAll("_", " ") ?? "in progress")}
-                />
-              </td>
-            </tr>
-          ))}
+          {runs.map((run) => {
+            const repository = repositoryName(run.repo);
+            return (
+              <tr key={`${run.repo}:${run.id}`}>
+                <td data-heading="Workflow">
+                  <div className="github-workflow-table__identity">
+                    <strong>{repository}</strong>
+                    <span className="github-workflow-table__title">
+                      {run.html_url ? (
+                        <a
+                          className="app-link github-workflow-table__run-link"
+                          href={run.html_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${failed ? "failed" : "running"} workflow for ${repository}`}
+                        >
+                          {run.display_title ?? run.name}
+                        </a>
+                      ) : (
+                        <span>{run.display_title ?? run.name}</span>
+                      )}
+                    </span>
+                  </div>
+                </td>
+                <td className="github-workflow-table__reason" data-heading={failed ? "Why it failed" : "Activity"}>
+                  {failed ? failureReason(dashboard, run) : activity(run)}
+                </td>
+                <td data-heading="Run">
+                  <div className="github-workflow-table__metadata">
+                    <span>{roleLabel(run.role)}</span>
+                    <small>
+                      Attempt {run.run_attempt ?? 1} · {relativeTime(run.updated_at)}
+                    </small>
+                  </div>
+                </td>
+                <td className={failed ? "github-workflow-table__status-cell" : undefined} data-heading="Status">
+                  <Chip
+                    criticality={failed ? "error" : "information"}
+                    value={failed ? (run.conclusion ?? "failed") : (run.status?.replaceAll("_", " ") ?? "in progress")}
+                  />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {runs.length === 0 && (

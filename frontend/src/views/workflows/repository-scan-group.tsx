@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AppLink } from "@monitor/app/router";
 import type { Execution, ExecutionStep } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { repositoryName } from "@monitor/lib/repository";
 import { describeExecution, executionOutcomeText } from "@monitor/views/workflows/execution-descriptions";
 import "@monitor/views/workflows/repository-scan-group.css";
 
@@ -33,8 +34,6 @@ const statusState = (status: Execution["status"]): string => {
 
 const executionState = (execution: Execution): string =>
   execution.kind === "github-fyi" && execution.outcome === "disabled" ? "neutral" : statusState(execution.status);
-
-const repositoryName = (repository: string): string => repository.split("/").at(-1) ?? repository;
 
 const fallbackRepository = (executionID: string): string => {
   const withoutPrefix = executionID.replace(/^repository-scan:/, "");

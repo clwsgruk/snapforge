@@ -1,3 +1,5 @@
+import { repositoryName } from "@monitor/lib/repository";
+
 type ExecutionPresentation = {
   title: string;
   description: string;
@@ -144,7 +146,7 @@ export const executionOutcomeText = (execution: { kind: string; outcome?: string
 };
 
 export const describeExecutionScope = (kind: string, repository: string): string => {
-  if (repository) return repository;
+  if (repository) return repositoryName(repository);
   if (kind === "maintenance.scheduled-discovery") return "Scheduled discovery";
   return "Harness";
 };

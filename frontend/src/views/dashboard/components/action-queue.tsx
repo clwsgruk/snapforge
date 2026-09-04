@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocation } from "@monitor/app/router";
 import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { repositoryName } from "@monitor/lib/repository";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { decideAction, type DecisionInput } from "@monitor/views/dashboard/lib/decide-action";
 
@@ -70,7 +71,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                 type="button"
               >
                 <div>
-                  <span className="eyebrow">{item.repository}</span>
+                  <span className="eyebrow">{repositoryName(item.repository)}</span>
                   <h3>{item.title.replace(/^Classify\s+/, "")}</h3>
                 </div>
                 <span className="action-card__header-end">

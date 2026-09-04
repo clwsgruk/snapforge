@@ -11,6 +11,7 @@ import type {
   Finding,
 } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { repositoryName } from "@monitor/lib/repository";
 import { ArtifactReadiness } from "@monitor/views/workflows/artifact-readiness";
 import { ArtifactResult } from "@monitor/views/workflows/artifact-result";
 import {
@@ -89,7 +90,7 @@ const executionStepTiming = (step: ExecutionStep, child: Execution | undefined):
 };
 const executionNavigationTitle = (execution: Execution | undefined): string => {
   if (!execution) return "parent run";
-  if (execution.kind === "repository-scan") return execution.repository.split("/").at(-1) ?? "repository scan";
+  if (execution.kind === "repository-scan") return repositoryName(execution.repository) || "repository scan";
   return describeExecution(execution.kind).title.replace(/^Run /, "").toLowerCase();
 };
 const groupArtifactsByRepository = (artifacts: ExecutionArtifact[]): Array<[string, ExecutionArtifact[]]> =>
@@ -298,7 +299,7 @@ export const ExecutionDetailView = ({
                     );
                     return (
                       <div className="run-artifact-group" key={repository}>
-                        <strong>{repository.split("/").at(-1) ?? repository}</strong>
+                        <strong>{repositoryName(repository)}</strong>
                         <ArtifactReadiness actions={actions} artifacts={artifacts} execution={artifactExecution} />
                         <AgentSummaries artifacts={artifacts} status={artifactExecution?.status} />
                         <ul>

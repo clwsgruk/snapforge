@@ -2,12 +2,11 @@ import { Chip } from "@canonical/react-ds-global";
 
 import type { Issue, PullRequest } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { repositoryName } from "@monitor/lib/repository";
 
 type GitHubItemTableProps =
   | { items: Issue[]; variant: "testing-issue" }
   | { items: PullRequest[]; variant: "pull-request" };
-
-const repositoryName = (repository: string): string => repository.replace(/^snapcrafters\//, "");
 
 type TableItem = {
   repo: string;
@@ -53,38 +52,41 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => (
-            <tr key={`${item.repo}:${item.number}`}>
-              <td data-heading={issues ? "Testing issue" : "Pull request"}>
-                <div className="github-workflow-table__identity">
-                  <strong>{item.repo}</strong>
-                  <span className="github-workflow-table__title">
-                    <a
-                      aria-label={`Open ${issues ? "testing issue" : "pull request"} ${item.number} for ${item.repo}`}
-                      className="app-link github-workflow-table__run-link"
-                      href={item.url}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      {item.title}
-                    </a>
-                  </span>
-                </div>
-              </td>
-              <td className="github-workflow-table__reason" data-heading="Context">
-                {item.context}
-              </td>
-              <td data-heading="Updated">
-                <div className="github-workflow-table__metadata">
-                  <span>#{item.number}</span>
-                  <small>{relativeTime(item.updatedAt)}</small>
-                </div>
-              </td>
-              <td className="github-workflow-table__status-cell" data-heading="Status">
-                <Chip criticality={item.status === "draft" ? "warning" : "information"} value={item.status} />
-              </td>
-            </tr>
-          ))}
+          {items.map((item) => {
+            const repository = repositoryName(item.repo);
+            return (
+              <tr key={`${item.repo}:${item.number}`}>
+                <td data-heading={issues ? "Testing issue" : "Pull request"}>
+                  <div className="github-workflow-table__identity">
+                    <strong>{repository}</strong>
+                    <span className="github-workflow-table__title">
+                      <a
+                        aria-label={`Open ${issues ? "testing issue" : "pull request"} ${item.number} for ${repository}`}
+                        className="app-link github-workflow-table__run-link"
+                        href={item.url}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        {item.title}
+                      </a>
+                    </span>
+                  </div>
+                </td>
+                <td className="github-workflow-table__reason" data-heading="Context">
+                  {item.context}
+                </td>
+                <td data-heading="Updated">
+                  <div className="github-workflow-table__metadata">
+                    <span>#{item.number}</span>
+                    <small>{relativeTime(item.updatedAt)}</small>
+                  </div>
+                </td>
+                <td className="github-workflow-table__status-cell" data-heading="Status">
+                  <Chip criticality={item.status === "draft" ? "warning" : "information"} value={item.status} />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {items.length === 0 && (

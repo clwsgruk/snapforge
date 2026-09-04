@@ -53,8 +53,9 @@ afterEach(() => {
 
 test("makes repository identity and the original failure prominent", () => {
   render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
-  expect(screen.getByText("snapcrafters/example")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open failed workflow for snapcrafters/example" })).toHaveAttribute(
+  expect(screen.getByText("example")).toBeInTheDocument();
+  expect(screen.queryByText("snapcrafters/example")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open failed workflow for example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/42",
   );
@@ -92,7 +93,7 @@ test("shows the latest durable classification as the failure reason", () => {
   render(<DashboardPage dashboard={withReason} onChanged={() => {}} />);
   expect(screen.getByRole("columnheader", { name: "Why it failed" })).toBeInTheDocument();
   expect(screen.getByText("Build service Snapcraft does not support core20.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open failed workflow for snapcrafters/example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open failed workflow for example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/42",
   );
@@ -120,7 +121,7 @@ test("shows running GitHub workflows separately from Snapforge runs", () => {
   expect(screen.queryByText("Active Snapforge runs")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "GitHub workflows currently running" })).toBeInTheDocument();
   expect(screen.getByText("Build candidate snap")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open running workflow for snapcrafters/example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open running workflow for example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/43",
   );
@@ -163,11 +164,11 @@ test("presents testing issues and pull requests as GitHub work tables without wo
   render(<DashboardPage dashboard={withGitHubWork} onChanged={() => {}} />);
   expect(screen.getByRole("table", { name: "Open testing issues" })).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Open pull requests" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open testing issue 12 for snapcrafters/example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open testing issue 12 for example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/issues/12",
   );
-  expect(screen.getByRole("link", { name: "Open pull request 34 for snapcrafters/example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open pull request 34 for example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/pull/34",
   );

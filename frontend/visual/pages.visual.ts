@@ -227,7 +227,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(failedWorkflows.locator("th", { hasText: "Why it failed" })).toBeVisible();
   await expect(failedWorkflows.getByText(/configured download URL returns HTTP 404/)).toBeVisible();
   await expect(failedWorkflows.getByText("Open failed run")).toHaveCount(0);
-  await expect(failedWorkflows.getByRole("link", { name: "Open failed workflow for snapcrafters/discord" })).toHaveText(
+  await expect(failedWorkflows.getByRole("link", { name: "Open failed workflow for discord" })).toHaveText(
     "Update Discord to 0.0.112",
   );
   await expect(failedWorkflows.locator("tbody tr").first().locator("td").last()).toHaveCSS("text-align", "center");
