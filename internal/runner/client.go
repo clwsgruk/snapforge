@@ -19,8 +19,8 @@ type Client struct {
 	http *http.Client
 }
 
-// NewClient returns a runner client that has no TCP transport.
-func NewClient(socket string) (*Client, error) {
+// New returns a runner client that has no TCP transport.
+func New(socket string) (*Client, error) {
 	if socket == "" {
 		return nil, errors.New("runner socket is required")
 	}
@@ -31,16 +31,26 @@ func NewClient(socket string) (*Client, error) {
 }
 
 // Run implements agent.Runner while sending only a profile name across the process boundary.
-func (c *Client) Run(ctx context.Context, profile agent.Profile, task agent.Task, workspace, output string) (agent.Result, error) {
+func (c *Client) Run(ctx context.Context, input agent.RunInput) (agent.Result, error) {
 	var result agent.Result
-	err := c.post(ctx, "/v1/agent", agentRequest{Profile: profile.Name, Task: task, Workspace: workspace, Output: output}, &result)
+	err := c.post(ctx, "/v1/agent", agentRequest{
+		Profile: input.Profile.Name, Task: input.Task, Workspace: input.Workspace, Output: input.OutputDirectory,
+	}, &result)
 	return result, err
 }
 
+// Command identifies one whitelisted command execution and its local paths.
+type Command struct {
+	Name      string   `json:"name"`
+	Arguments []string `json:"arguments"`
+	Directory string   `json:"directory"`
+	LogPath   string   `json:"log_path"`
+}
+
 // RunCommand executes a whitelisted validation command on the dedicated runner.
-func (c *Client) RunCommand(ctx context.Context, name string, arguments []string, directory, logPath string) (int, time.Duration, error) {
+func (c *Client) RunCommand(ctx context.Context, command Command) (int, time.Duration, error) {
 	var result commandResult
-	err := c.post(ctx, "/v1/command", commandRequest{Name: name, Arguments: arguments, Directory: directory, LogPath: logPath}, &result)
+	err := c.post(ctx, "/v1/command", command, &result)
 	return result.ExitCode, time.Duration(result.DurationMS) * time.Millisecond, err
 }
 
@@ -74,13 +84,6 @@ type agentRequest struct {
 	Task      agent.Task `json:"task"`
 	Workspace string     `json:"workspace"`
 	Output    string     `json:"output"`
-}
-
-type commandRequest struct {
-	Name      string   `json:"name"`
-	Arguments []string `json:"arguments"`
-	Directory string   `json:"directory"`
-	LogPath   string   `json:"log_path"`
 }
 
 type commandResult struct {

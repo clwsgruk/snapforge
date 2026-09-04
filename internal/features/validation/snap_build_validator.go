@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -14,7 +13,15 @@ import (
 
 // CommandRunner executes validation commands on the dedicated worker.
 type CommandRunner interface {
-	Run(context.Context, string, []string, string, string) (int, time.Duration, error)
+	Run(context.Context, Command) (int, time.Duration, error)
+}
+
+// Command identifies one validation command and the paths it may access.
+type Command struct {
+	Name      string
+	Arguments []string
+	Directory string
+	LogPath   string
 }
 
 // SnapBuildValidator builds a native snap with Snapcraft's LXD provider and runs declared tests.
@@ -50,7 +57,7 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		// The artifact is normally moved below; cleanup is best-effort on failed builds.
 		_ = os.Remove(projectSnapPath)
 	}()
-	exitCode, duration, err := v.Runner.Run(ctx, "snapcraft", []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, input.Workspace, buildLog)
+	exitCode, duration, err := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, Directory: input.Workspace, LogPath: buildLog})
 	result.Commands = append(result.Commands, CommandResult{Name: "snapcraft pack --use-lxd", ExitCode: exitCode, DurationMS: duration.Milliseconds(), LogPath: buildLog})
 	if err != nil || exitCode != 0 {
 		if !logContains(buildLog, "The device already exists") {
@@ -58,7 +65,7 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 			return result, errors.Join(err, fmt.Errorf("snap build exited with status %d", exitCode))
 		}
 		cleanLog := filepath.Join(input.OutputDir, "snapcraft-clean.log")
-		cleanExitCode, cleanDuration, cleanErr := v.Runner.Run(ctx, "snapcraft", []string{"clean", "--use-lxd"}, input.Workspace, cleanLog)
+		cleanExitCode, cleanDuration, cleanErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"clean", "--use-lxd"}, Directory: input.Workspace, LogPath: cleanLog})
 		result.Commands = append(result.Commands, CommandResult{
 			Name: "snapcraft clean --use-lxd", ExitCode: cleanExitCode,
 			DurationMS: cleanDuration.Milliseconds(), LogPath: cleanLog,
@@ -68,7 +75,7 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 			return result, errors.Join(cleanErr, fmt.Errorf("snapcraft LXD recovery exited with status %d", cleanExitCode))
 		}
 		retryLog := filepath.Join(input.OutputDir, "snapcraft-build-retry.log")
-		exitCode, duration, err = v.Runner.Run(ctx, "snapcraft", []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, input.Workspace, retryLog)
+		exitCode, duration, err = v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, Directory: input.Workspace, LogPath: retryLog})
 		result.Commands = append(result.Commands, CommandResult{
 			Name: "snapcraft pack --use-lxd (retry)", ExitCode: exitCode,
 			DurationMS: duration.Milliseconds(), LogPath: retryLog,
@@ -86,7 +93,7 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 	result.SnapPaths = []string{snapOutput}
 	if _, err := os.Stat(filepath.Join(input.Workspace, "spread.yaml")); err == nil {
 		testLog := filepath.Join(input.OutputDir, "snapcraft-test.log")
-		exitCode, duration, runErr := v.Runner.Run(ctx, "snapcraft", []string{"test"}, input.Workspace, testLog)
+		exitCode, duration, runErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"test"}, Directory: input.Workspace, LogPath: testLog})
 		result.Commands = append(result.Commands, CommandResult{Name: "snapcraft test", ExitCode: exitCode, DurationMS: duration.Milliseconds(), LogPath: testLog})
 		if runErr != nil || exitCode != 0 {
 			result.Status = "failed"
@@ -105,28 +112,4 @@ func logContains(path, text string) bool {
 	defer func() { _ = file.Close() }() // A failed close cannot affect a read-only diagnostic.
 	contents, err := io.ReadAll(io.LimitReader(file, 1<<20))
 	return err == nil && strings.Contains(string(contents), text)
-}
-
-// LocalCommandRunner executes commands for a dedicated, credential-free validation worker.
-type LocalCommandRunner struct{}
-
-// Run captures command output in a bounded external artifact file.
-func (LocalCommandRunner) Run(ctx context.Context, name string, arguments []string, directory, logPath string) (int, time.Duration, error) {
-	started := time.Now()
-	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
-	if err != nil {
-		return 1, 0, err
-	}
-	command := exec.CommandContext(ctx, name, arguments...)
-	command.Dir, command.Stdout, command.Stderr = directory, log, log
-	runErr := command.Run()
-	closeErr := log.Close()
-	exitCode := 0
-	var exitError *exec.ExitError
-	if errors.As(runErr, &exitError) {
-		exitCode, runErr = exitError.ExitCode(), nil
-	} else if runErr != nil {
-		exitCode = 1
-	}
-	return exitCode, time.Since(started), errors.Join(runErr, closeErr)
 }

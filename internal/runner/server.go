@@ -125,7 +125,9 @@ func (s *server) agent(writer http.ResponseWriter, request *http.Request) {
 		writeFailure(writer, http.StatusRequestTimeout, "agent request was cancelled while queued")
 		return
 	}
-	result, err := s.podman.Run(request.Context(), profile, input.Task, input.Workspace, input.Output)
+	result, err := s.podman.Run(request.Context(), agent.RunInput{
+		Profile: profile, Task: input.Task, Workspace: input.Workspace, OutputDirectory: input.Output,
+	})
 	if err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -158,7 +160,7 @@ func prepareSharedDirectory(path string) error {
 }
 
 func (s *server) command(writer http.ResponseWriter, request *http.Request) {
-	var input commandRequest
+	var input Command
 	if !decodeRequest(writer, request, &input) {
 		return
 	}
@@ -170,7 +172,7 @@ func (s *server) command(writer http.ResponseWriter, request *http.Request) {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	exitCode, duration, err := s.commands.Run(request.Context(), input.Name, input.Arguments, input.Directory, input.LogPath)
+	exitCode, duration, err := s.commands.Run(request.Context(), input)
 	if err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -275,27 +277,27 @@ func decodeRequest(writer http.ResponseWriter, request *http.Request, target any
 func writeFailure(writer http.ResponseWriter, status int, message string) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(status)
-	_ = json.NewEncoder(writer).Encode(map[string]string{"error": message})
+	_ = json.NewEncoder(writer).Encode(map[string]string{"error": message}) // The response status is already committed.
 }
 
 func writeResult(writer http.ResponseWriter, value any) {
 	writer.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(writer).Encode(value)
+	_ = json.NewEncoder(writer).Encode(value) // The response body cannot be recovered after a partial write.
 }
 
 type localCommands struct{}
 
-func (localCommands) Run(ctx context.Context, name string, arguments []string, directory, logPath string) (int, time.Duration, error) {
+func (localCommands) Run(ctx context.Context, input Command) (int, time.Duration, error) {
 	started := time.Now()
-	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	log, err := os.OpenFile(input.LogPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		return 1, 0, err
 	}
 	if err := log.Chmod(0o644); err != nil {
 		return 1, 0, errors.Join(err, log.Close())
 	}
-	command := exec.CommandContext(ctx, name, arguments...)
-	command.Dir, command.Stdout, command.Stderr = directory, log, log
+	command := exec.CommandContext(ctx, input.Name, input.Arguments...)
+	command.Dir, command.Stdout, command.Stderr = input.Directory, log, log
 	runErr := command.Run()
 	closeErr := log.Close()
 	exitCode := 0

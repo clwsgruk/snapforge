@@ -86,7 +86,7 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 		"assets/app.js":   {Data: []byte(`console.log("test")`)},
 		"icons/error.svg": {Data: []byte(`<svg id="error"></svg>`)},
 	}
-	handler := newHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), assets)
+	handler := newHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), assets)
 	api := httptest.NewRecorder()
 	handler.ServeHTTP(api, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/dashboard", nil))
 	if api.Code != stdhttp.StatusOK || !strings.Contains(api.Body.String(), `"repository_count":1`) || !strings.Contains(api.Body.String(), `"last_finished":"2026-09-02T00:01:00Z"`) {
@@ -122,9 +122,10 @@ func TestExecutionPageAPIUsesRepositoryPagination(t *testing.T) {
 		Runs:   []execution.Run{{Root: root, Executions: []execution.Projection{root}, Status: "completed"}},
 		Offset: 10, Limit: 10, HasMore: true,
 	}}
-	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
-		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}},
-		control, nil, nil, ApprovalConfig{})
+	handler := newControlHandler(ControlHandlerOptions{
+		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: control,
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet,
 		"/api/v1/executions?view=completed&page=2&page_size=10", nil))
@@ -143,7 +144,7 @@ func TestExecutionPageAPIUsesRepositoryPagination(t *testing.T) {
 }
 
 func TestStartingHealth(t *testing.T) {
-	handler := MustNewHandler(dashboard.NewService(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.New(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 	if response.Code != stdhttp.StatusServiceUnavailable {
@@ -155,7 +156,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	status := execution.RuntimeStatus{LastFinished: "2026-09-02T01:00:00Z", LastError: "collect: authentication failed"}
-	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 	if response.Code != stdhttp.StatusServiceUnavailable || !strings.Contains(response.Body.String(), `"status":"unhealthy"`) {
@@ -166,7 +167,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 func TestUnknownAPIRouteReturnsJSONNotFrontend(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
-	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 	if response.Code != stdhttp.StatusNotFound || !strings.HasPrefix(response.Header().Get("Content-Type"), "application/json") {
@@ -178,7 +179,7 @@ func TestMetricsEndpointIncludesApplicationMetrics(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	metrics := telemetry.New()
-	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), metrics)
+	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), metrics)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/metrics", nil))
 	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), "snapcrafters_monitor_cycles_total") {
@@ -191,7 +192,7 @@ func TestRequestLogCapturesResponseStatusAndBytes(t *testing.T) {
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	var output bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&output, nil))
-	handler := MustNewHandler(dashboard.NewService(repository{snapshot: snapshot}), nil, logger)
+	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, logger)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 	logLine := output.String()
@@ -204,9 +205,11 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	control, decisions := &fakeControl{}, &fakeDecisions{}
-	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
-		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}}, control, decisions,
-		nil, ApprovalConfig{Approver: "jon@example.com", IdentityHeader: "Tailscale-User-Login", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}})
+	handler := newControlHandler(ControlHandlerOptions{
+		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: control, Decisions: decisions,
+		Approval: ApprovalConfig{Approver: "jon@example.com", IdentityHeader: "Tailscale-User-Login", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}},
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 
 	dashboardResponse := httptest.NewRecorder()
 	handler.ServeHTTP(dashboardResponse, httptest.NewRequest(stdhttp.MethodGet, "https://monitor.example/api/v1/dashboard", nil))
@@ -268,8 +271,10 @@ func TestExecutionDetailAPI(t *testing.T) {
 			Output: json.RawMessage(`{"status":"collected"}`),
 		}},
 	}
-	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
-		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}}, &fakeControl{detail: detail}, nil, nil, ApprovalConfig{})
+	handler := newControlHandler(ControlHandlerOptions{
+		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: &fakeControl{detail: detail},
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/executions/workflow-1", nil))
 	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), `"name":"collect-repository"`) ||
@@ -298,7 +303,7 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state.New() failed: %v", err)
 	}
-	defer func() { _ = metadata.Close() }()
+	defer func() { _ = metadata.Close() }() // Test assertions report the behavior under test, not temporary database cleanup.
 	artifacts, err := artifact.New(filepath.Join(t.TempDir(), "artifacts"), metadata, artifact.DefaultCapacity)
 	if err != nil {
 		t.Fatalf("artifact.New() failed: %v", err)
@@ -370,9 +375,10 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	}}
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-04T12:00:00Z"
-	handler := newControlHandler(dashboard.NewService(repository{snapshot: snapshot}), nil,
-		slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{"index.html": {Data: []byte("ok")}}, control, nil,
-		artifacts, ApprovalConfig{})
+	handler := newControlHandler(ControlHandlerOptions{
+		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: control, Artifacts: artifacts,
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 
 	detailResponse := httptest.NewRecorder()
 	handler.ServeHTTP(detailResponse, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/executions/agent:child-1", nil))

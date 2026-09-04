@@ -113,8 +113,10 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			}
 			server := &http.Server{
 				Addr: listenAddress,
-				Handler: web.MustNewControlHandler(dashboard.NewService(store, maintenanceService), maintenanceService,
-					maintenanceService, store, artifactStore, approval, slog.Default(), metrics),
+				Handler: web.MustNewControlHandler(web.ControlHandlerOptions{
+					Dashboard: dashboard.New(store, maintenanceService), Monitor: maintenanceService,
+					Control: maintenanceService, Decisions: store, Artifacts: artifactStore, Approval: approval, Logger: slog.Default(),
+				}, metrics),
 				ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 				WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 			}
@@ -213,7 +215,7 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 			continue
 		}
 		if client == nil {
-			client, err = runner.NewClient(t.runnerPath(t.settings.RunnerSocket))
+			client, err = runner.New(t.runnerPath(t.settings.RunnerSocket))
 		}
 		if err != nil {
 			return nil, nil, err
@@ -231,18 +233,28 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 			Runner: client, Profile: profile,
 			WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs"),
 		})
-		config.Validators, err = validation.NewRegistry(validation.SnapBuildValidator{Runner: runner.ValidationClient{Client: client}})
+		config.Validators, err = validation.New(validation.SnapBuildValidator{Runner: validationRunner{client: client}})
 		if err != nil {
 			return nil, nil, err
 		}
 		config.Artifacts, config.Stager = artifacts, remediation.GitHubStager{Owner: "clwsgruk", WorkspaceRoot: filepath.Join(t.stateDir(), "staging")}
 		remediationConfigured = true
 	}
-	service, err := maintenance.New(config, engine, store, gateway, slog.Default())
+	service, err := maintenance.New(config, maintenance.Dependencies{
+		Engine: engine, Store: store, Gateway: gateway, Logger: slog.Default(),
+	})
 	if err != nil {
 		return nil, nil, err
 	}
 	return engine, service, nil
+}
+
+type validationRunner struct{ client *runner.Client }
+
+func (r validationRunner) Run(ctx context.Context, command validation.Command) (int, time.Duration, error) {
+	return r.client.RunCommand(ctx, runner.Command{
+		Name: command.Name, Arguments: command.Arguments, Directory: command.Directory, LogPath: command.LogPath,
+	})
 }
 
 func (t *commandTree) runnerPath(value string) string {

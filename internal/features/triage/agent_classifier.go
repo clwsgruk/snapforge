@@ -28,11 +28,15 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 	executionID := input.Finding.ID + "-classification"
 	workspace := filepath.Join(a.WorkspaceRoot, executionID)
 	output := filepath.Join(a.OutputRoot, executionID)
-	result, err := a.Runner.Run(ctx, a.Profile, agent.Task{
-		ExecutionID: executionID, Purpose: agent.Classify, Repository: input.Finding.Repository,
-		RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef,
-		Context: append([]string{input.Finding.Summary}, input.Lines...), OutputContract: "maintenance-classification-v1",
-	}, workspace, output)
+	result, err := a.Runner.Run(ctx, agent.RunInput{
+		Profile: a.Profile,
+		Task: agent.Task{
+			ExecutionID: executionID, Purpose: agent.Classify, Repository: input.Finding.Repository,
+			RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef,
+			Context: append([]string{input.Finding.Summary}, input.Lines...), OutputContract: "maintenance-classification-v1",
+		},
+		Workspace: workspace, OutputDirectory: output,
+	})
 	if err != nil {
 		return Signal{}, err
 	}

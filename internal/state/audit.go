@@ -96,10 +96,10 @@ func cycleID(value any) int64 {
 	case float64:
 		return int64(current)
 	case json.Number:
-		result, _ := current.Int64()
+		result, _ := current.Int64() // Invalid legacy values intentionally map to the absent cycle ID.
 		return result
 	default:
-		result, _ := strconv.ParseInt(fmt.Sprint(value), 10, 64)
+		result, _ := strconv.ParseInt(fmt.Sprint(value), 10, 64) // Invalid legacy values intentionally map to the absent cycle ID.
 		return result
 	}
 }

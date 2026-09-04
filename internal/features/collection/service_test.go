@@ -165,7 +165,7 @@ func readTestObject(t *testing.T, stateDir, path string) map[string]any {
 	if err != nil {
 		t.Fatalf("open test store: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	var value map[string]any
 	if err := store.ReadDocument(t.Context(), path, &value); err != nil {
 		t.Fatalf("decode fixture %s: %v", path, err)
@@ -179,7 +179,7 @@ func readLatestTestObject(t *testing.T, stateDir, kind string) map[string]any {
 	if err != nil {
 		t.Fatalf("open test store: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	value := map[string]any{}
 	if _, err := store.LatestDocument(t.Context(), kind, &value); err != nil {
 		t.Fatalf("read latest %s: %v", kind, err)

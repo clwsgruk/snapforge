@@ -11,7 +11,7 @@ func TestLatestCycleSnapshotAggregatesLatestRepositoryObservations(t *testing.T)
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	if _, err := store.SaveDocument(t.Context(), "repository_inventory", "current", map[string]any{
 		"repositories": []string{"beta", "alpha"},
 	}); err != nil {
@@ -70,7 +70,7 @@ func TestLatestCycleSnapshotFallsBackToLegacyCycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 
 	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-03T00:00:00Z", Repositories: []string{"legacy"}}
 	reference, err := store.SaveDocument(t.Context(), "observation", "legacy", observation)

@@ -60,8 +60,8 @@ func (s *Service) Collect(ctx context.Context, options Options) (string, error) 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	tokenatorConfig, parseErrors := ParseTokenatorConfig(tokenatorText)
-	repositories := ParseTokenatorRepositories(tokenatorText)
+	tokenatorConfig, parseErrors := parseTokenatorConfig(tokenatorText)
+	repositories := parseTokenatorRepositories(tokenatorText)
 	configErrors := makeConfigErrors(options, fetchOK, parseErrors, repositories)
 	for _, item := range configErrors {
 		if item["scope"] != "fetch" {

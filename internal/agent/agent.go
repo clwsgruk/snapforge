@@ -62,8 +62,16 @@ type Result struct {
 	LogPath      string   `json:"log_path"`
 }
 
+// RunInput identifies one isolated agent execution and its local directories.
+type RunInput struct {
+	Profile         Profile
+	Task            Task
+	Workspace       string
+	OutputDirectory string
+}
+
 // Runner executes one task in an isolated runtime and returns only local outputs.
 // Implementations must never give the agent GitHub credentials or a container socket.
 type Runner interface {
-	Run(context.Context, Profile, Task, string, string) (Result, error)
+	Run(context.Context, RunInput) (Result, error)
 }

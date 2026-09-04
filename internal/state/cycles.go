@@ -61,11 +61,11 @@ func (s *Store) CompleteCycle(ctx context.Context, completion CycleCompletion) (
 		return "", fmt.Errorf("begin cycle completion: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
-	if err := linkCycleDocument(ctx, tx, completion.CycleID, "observation", 0, observationID); err != nil {
+	if err := linkCycleDocument(ctx, tx, cycleDocumentLink{CycleID: completion.CycleID, Role: "observation", DocumentID: observationID}); err != nil {
 		return "", err
 	}
 	for ordinal, id := range classificationIDs {
-		if err := linkCycleDocument(ctx, tx, completion.CycleID, "classification", ordinal, id); err != nil {
+		if err := linkCycleDocument(ctx, tx, cycleDocumentLink{CycleID: completion.CycleID, Role: "classification", Ordinal: ordinal, DocumentID: id}); err != nil {
 			return "", err
 		}
 	}
@@ -187,16 +187,23 @@ func snapshotFromObservation(observation snapshot.Observation) snapshot.Snapshot
 	return result
 }
 
-func linkCycleDocument(ctx context.Context, tx *sql.Tx, cycleID int64, role string, ordinal int, documentID int64) error {
+type cycleDocumentLink struct {
+	CycleID    int64
+	Role       string
+	Ordinal    int
+	DocumentID int64
+}
+
+func linkCycleDocument(ctx context.Context, tx *sql.Tx, link cycleDocumentLink) error {
 	result, err := tx.ExecContext(ctx, `INSERT INTO cycle_documents(cycle_id, role, ordinal, document_id)
-		SELECT ?, ?, ?, id FROM documents WHERE id=? AND kind=?`, cycleID, role, ordinal, documentID, role)
+		SELECT ?, ?, ?, id FROM documents WHERE id=? AND kind=?`, link.CycleID, link.Role, link.Ordinal, link.DocumentID, link.Role)
 	if err != nil {
-		return fmt.Errorf("link cycle %s document: %w", role, err)
+		return fmt.Errorf("link cycle %s document: %w", link.Role, err)
 	}
 	if changed, err := result.RowsAffected(); err != nil {
-		return fmt.Errorf("read linked cycle %s count: %w", role, err)
+		return fmt.Errorf("read linked cycle %s count: %w", link.Role, err)
 	} else if changed != 1 {
-		return fmt.Errorf("document %d is not a %s document", documentID, role)
+		return fmt.Errorf("document %d is not a %s document", link.DocumentID, link.Role)
 	}
 	return nil
 }

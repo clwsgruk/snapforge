@@ -36,12 +36,16 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	}
 	workspace := filepath.Join(r.WorkspaceRoot, executionID)
 	output := filepath.Join(r.OutputRoot, executionID)
-	result, err := r.Runner.Run(ctx, r.Profile, agent.Task{
-		ExecutionID: executionID, Purpose: agent.Remediate, Repository: input.Finding.Repository,
-		RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.ContextRef, Guidance: input.Guidance,
-		Context:        append([]string{input.Finding.Summary, input.Classification.Summary}, input.Classification.Evidence...),
-		OutputContract: "maintenance-agent-result-v1",
-	}, workspace, output)
+	result, err := r.Runner.Run(ctx, agent.RunInput{
+		Profile: r.Profile,
+		Task: agent.Task{
+			ExecutionID: executionID, Purpose: agent.Remediate, Repository: input.Finding.Repository,
+			RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.ContextRef, Guidance: input.Guidance,
+			Context:        append([]string{input.Finding.Summary, input.Classification.Summary}, input.Classification.Evidence...),
+			OutputContract: "maintenance-agent-result-v1",
+		},
+		Workspace: workspace, OutputDirectory: output,
+	})
 	if err != nil {
 		return Result{}, err
 	}

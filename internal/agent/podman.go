@@ -37,42 +37,42 @@ func (Podman) Preflight(ctx context.Context) error {
 }
 
 // Run executes one provider profile in a bounded, socket-free container.
-func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, outputDirectory string) (Result, error) {
-	if err := validateProfile(profile, task.Purpose); err != nil {
+func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
+	if err := validateProfile(input.Profile, input.Task.Purpose); err != nil {
 		return Result{}, err
 	}
 	if err := p.Preflight(ctx); err != nil {
 		return Result{}, err
 	}
-	runContext, cancel := context.WithTimeout(ctx, profile.Timeout)
+	runContext, cancel := context.WithTimeout(ctx, input.Profile.Timeout)
 	defer cancel()
-	workspace, err := safeDirectory(workspace)
+	workspace, err := safeDirectory(input.Workspace)
 	if err != nil {
 		return Result{}, fmt.Errorf("workspace: %w", err)
 	}
-	outputDirectory, err = safeDirectory(outputDirectory)
+	outputDirectory, err := safeDirectory(input.OutputDirectory)
 	if err != nil {
 		return Result{}, fmt.Errorf("output directory: %w", err)
 	}
-	taskJSON, err := json.Marshal(task)
+	taskJSON, err := json.Marshal(input.Task)
 	if err != nil {
 		return Result{}, fmt.Errorf("encode agent task: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(outputDirectory, "task.json"), taskJSON, 0o640); err != nil {
 		return Result{}, fmt.Errorf("write agent task: %w", err)
 	}
-	name := "maintenance-" + safeName(task.ExecutionID)
+	name := "maintenance-" + safeName(input.Task.ExecutionID)
 	workspaceMode := "rw"
-	if task.Purpose == Classify {
+	if input.Task.Purpose == Classify {
 		workspaceMode = "ro"
 	}
 	arguments := []string{
 		"run", "--rm", "--name", name, "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
-		"--network", profile.Network, "--pids-limit", fmt.Sprint(profile.PIDs), "--cpus", profile.CPUs, "--memory", profile.Memory,
+		"--network", input.Profile.Network, "--pids-limit", fmt.Sprint(input.Profile.PIDs), "--cpus", input.Profile.CPUs, "--memory", input.Profile.Memory,
 		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g", "--volume", workspace + ":/workspace:" + workspaceMode + ",Z",
 		"--volume", outputDirectory + ":/output:rw,Z", "--workdir", "/workspace",
 	}
-	for _, credential := range profile.Credentials {
+	for _, credential := range input.Profile.Credentials {
 		source, err := filepath.Abs(credential.Source)
 		if err != nil || credential.Target == "" || !filepath.IsAbs(credential.Target) {
 			return Result{}, errors.New("agent credential mounts require absolute source and target paths")
@@ -83,12 +83,12 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 		}
 		arguments = append(arguments, "--volume", source+":"+credential.Target+":ro,Z")
 	}
-	for key, value := range profile.Environment {
+	for key, value := range input.Profile.Environment {
 		arguments = append(arguments, "--env", key+"="+value)
 	}
 	arguments = append(arguments, workspaceGitEnvironment()...)
-	arguments = append(arguments, "--env", "MAINTENANCE_TASK=/output/task.json", "--env", "MAINTENANCE_OUTPUT=/output", profile.Image)
-	arguments = append(arguments, profile.Command...)
+	arguments = append(arguments, "--env", "MAINTENANCE_TASK=/output/task.json", "--env", "MAINTENANCE_OUTPUT=/output", input.Profile.Image)
+	arguments = append(arguments, input.Profile.Command...)
 	command := exec.CommandContext(runContext, "podman", arguments...)
 	logFile, err := os.OpenFile(filepath.Join(outputDirectory, "execution.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
 	if err != nil {
@@ -115,7 +115,7 @@ func (p Podman) Run(ctx context.Context, profile Profile, task Task, workspace, 
 		return Result{}, fmt.Errorf("decode agent result: %w", err)
 	}
 	result.LogPath = filepath.Join(outputDirectory, "execution.log")
-	if task.Purpose == Remediate {
+	if input.Task.Purpose == Remediate {
 		intent := workspaceGitCommand(runContext, workspace, "add", "--intent-to-add", "--all")
 		if output, err := intent.CombinedOutput(); err != nil {
 			return Result{}, fmt.Errorf("include new files in canonical patch: %w: %s", err, output)

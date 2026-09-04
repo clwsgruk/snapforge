@@ -138,7 +138,7 @@ func TestLocalCommandsMakesExistingLogReadableToHarness(t *testing.T) {
 	if err := os.WriteFile(logPath, []byte("old"), 0o600); err != nil {
 		t.Fatalf("seed private validation log: %v", err)
 	}
-	if _, _, err := (localCommands{}).Run(t.Context(), "true", nil, directory, logPath); err != nil {
+	if _, _, err := (localCommands{}).Run(t.Context(), Command{Name: "true", Directory: directory, LogPath: logPath}); err != nil {
 		t.Fatalf("run validation command: %v", err)
 	}
 	info, err := os.Stat(logPath)

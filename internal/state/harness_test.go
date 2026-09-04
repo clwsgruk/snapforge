@@ -13,7 +13,7 @@ func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
 	now := time.Now().UTC()
 	item := harness.ActionItem{
 		ID: "action-1", Kind: "remediation-approval", Repository: "snapcrafters/example",
@@ -53,7 +53,7 @@ func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
 	old := harness.ActionItem{
 		ID: "review-old", Kind: "classification-review", Repository: "snapcrafters/example",
 		FindingID: "finding-1", ExecutionID: "finding-workflow-old", Title: "Classify", State: harness.ActionPending,
@@ -100,7 +100,7 @@ func TestActiveProposalForFindingOnlyBlocksUnresolvedProposal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
 	now := time.Now().UTC()
 	finding := harness.Finding{
 		ID: "finding-1", Repository: "snapcrafters/example", Kind: "workflow-failure",

@@ -14,13 +14,13 @@ type fakeRunner struct {
 	produceSnap bool
 }
 
-func (f *fakeRunner) Run(_ context.Context, _ string, arguments []string, directory, _ string) (int, time.Duration, error) {
+func (f *fakeRunner) Run(_ context.Context, command Command) (int, time.Duration, error) {
 	f.calls++
 	if f.produceSnap {
-		if filepath.IsAbs(arguments[len(arguments)-1]) {
+		if filepath.IsAbs(command.Arguments[len(command.Arguments)-1]) {
 			return 1, time.Second, errors.New("snap output must be project-relative")
 		}
-		if err := os.WriteFile(filepath.Join(directory, arguments[len(arguments)-1]), []byte("snap"), 0o640); err != nil {
+		if err := os.WriteFile(filepath.Join(command.Directory, command.Arguments[len(command.Arguments)-1]), []byte("snap"), 0o640); err != nil {
 			return 1, time.Second, err
 		}
 	}
@@ -56,21 +56,21 @@ type staleLXDRunner struct {
 	calls int
 }
 
-func (r *staleLXDRunner) Run(_ context.Context, _ string, arguments []string, directory, logPath string) (int, time.Duration, error) {
+func (r *staleLXDRunner) Run(_ context.Context, command Command) (int, time.Duration, error) {
 	r.calls++
 	switch r.calls {
 	case 1:
-		if err := os.WriteFile(logPath, []byte("Error: The device already exists\n"), 0o640); err != nil {
+		if err := os.WriteFile(command.LogPath, []byte("Error: The device already exists\n"), 0o640); err != nil {
 			return 1, time.Second, err
 		}
 		return 1, time.Second, nil
 	case 2:
-		if arguments[0] != "clean" {
+		if command.Arguments[0] != "clean" {
 			return 1, time.Second, errors.New("second command must clean the managed instance")
 		}
 		return 0, time.Second, nil
 	case 3:
-		return 0, time.Second, os.WriteFile(filepath.Join(directory, arguments[len(arguments)-1]), []byte("snap"), 0o640)
+		return 0, time.Second, os.WriteFile(filepath.Join(command.Directory, command.Arguments[len(command.Arguments)-1]), []byte("snap"), 0o640)
 	default:
 		return 1, time.Second, errors.New("unexpected validation command")
 	}

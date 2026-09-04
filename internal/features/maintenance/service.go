@@ -46,6 +46,21 @@ type Config struct {
 	AgentClassifier   triage.Classifier
 }
 
+// Gateway provides the GitHub operations needed by maintenance workflows.
+type Gateway interface {
+	collection.Gateway
+	recovery.GitHub
+	notification.GitHub
+}
+
+// Dependencies supplies process-owned services to the maintenance feature.
+type Dependencies struct {
+	Engine  *execution.Engine
+	Store   *state.Store
+	Gateway Gateway
+	Logger  *slog.Logger
+}
+
 // Service registers and starts the maintenance workflow harness.
 type Service struct {
 	config      Config
@@ -68,13 +83,8 @@ type Service struct {
 }
 
 // New assembles maintenance workflows without launching DBOS.
-func New(config Config, engine *execution.Engine, store *state.Store, gateway interface {
-	collection.Gateway
-	recovery.GitHub
-	notification.GitHub
-}, logger *slog.Logger,
-) (*Service, error) {
-	if engine == nil || store == nil || gateway == nil {
+func New(config Config, dependencies Dependencies) (*Service, error) {
+	if dependencies.Engine == nil || dependencies.Store == nil || dependencies.Gateway == nil {
 		return nil, errors.New("maintenance engine, store, and GitHub gateway are required")
 	}
 	if config.Schedule == "" {
@@ -86,19 +96,19 @@ func New(config Config, engine *execution.Engine, store *state.Store, gateway in
 	if config.ValidationTimeout <= 0 {
 		config.ValidationTimeout = 2 * time.Hour
 	}
-	if logger == nil {
-		logger = slog.Default()
+	if dependencies.Logger == nil {
+		dependencies.Logger = slog.Default()
 	}
-	notifier, err := notification.New(gateway, config.NotificationUser)
+	notifier, err := notification.New(dependencies.Gateway, config.NotificationUser)
 	if err != nil {
 		return nil, err
 	}
 	s := &Service{
-		config: config, engine: engine, store: store, collector: collection.New(gateway),
-		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.NewRerunner(gateway), notifier: notifier, logger: logger,
+		config: config, engine: dependencies.Engine, store: dependencies.Store, collector: collection.New(dependencies.Gateway),
+		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), notifier: notifier, logger: dependencies.Logger,
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
 	}
-	ctx := engine.Context()
+	ctx := dependencies.Engine.Context()
 	s.discoveryQ, err = dbos.RegisterQueue(ctx, discoveryQueueName,
 		dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {

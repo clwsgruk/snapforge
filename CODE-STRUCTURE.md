@@ -58,7 +58,7 @@ Current shared packages have multiple consumers or are process-level adapters:
 - `snapshot`: legacy observation compatibility used by collection, dashboard, and state;
 - `github`: the GitHub client used by collection, notification, and recovery;
 - `state`: transactional SQLite persistence for application records and the decision outbox;
-- `command`, `diagnostic`, and `telemetry`: named process infrastructure;
+- `telemetry`: process metrics shared by the GitHub and HTTP adapters and the command wiring;
 - `httpserver`: route registration, HTTP middleware, and embedded frontend delivery.
 
 Do not introduce `domain`, `application`, `infrastructure`, `platform`, `api`, `types`, `common`, `util`, or `helpers` buckets. Those names hide ownership and recreate a horizontal architecture.

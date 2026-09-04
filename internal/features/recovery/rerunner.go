@@ -30,8 +30,8 @@ type RerunResult struct {
 // Rerunner requests exactly one failed-job rerun and detects a prior request after recovery.
 type Rerunner struct{ github GitHub }
 
-// NewRerunner returns a guarded GitHub Actions rerunner.
-func NewRerunner(github GitHub) *Rerunner { return &Rerunner{github: github} }
+// New returns a guarded GitHub Actions rerunner.
+func New(github GitHub) *Rerunner { return &Rerunner{github: github} }
 
 // RerunFailedJobs requests a rerun unless GitHub already exposes a later attempt.
 func (r *Rerunner) RerunFailedJobs(ctx context.Context, input RerunInput) (RerunResult, error) {

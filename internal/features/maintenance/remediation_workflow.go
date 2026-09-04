@@ -353,7 +353,7 @@ func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseS
 			StagingBranch: stage.Branch, StagingCommitSHA: stage.CommitSHA, Status: harness.ProposalAwaitingApproval,
 			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 		}
-		bindingBytes, _ := json.Marshal([]string{proposal.BaseSHA, proposal.PatchHash, proposal.ValidationHash, proposal.StagingCommitSHA})
+		bindingBytes, _ := json.Marshal([]string{proposal.BaseSHA, proposal.PatchHash, proposal.ValidationHash, proposal.StagingCommitSHA}) // A string slice has no unsupported JSON values.
 		binding := sha256.Sum256(bindingBytes)
 		nonce := make([]byte, 24)
 		if _, err := rand.Read(nonce); err != nil {

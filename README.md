@@ -30,7 +30,7 @@ frontend/src/views/        route/page features
 - `internal/harness`, `internal/execution`, `internal/agent`,
   `internal/artifact`, and `internal/runner`: durable records, DBOS, provider-neutral
   agent contracts, large-output storage, and the Unix-socket worker boundary.
-- `internal/github`, `internal/state`, `internal/command`, and `internal/telemetry`: named
+- `internal/github`, `internal/state`, and `internal/telemetry`: named
   process infrastructure rather than horizontal layer buckets.
 - `internal/httpserver`: cross-cutting JSON endpoints, middleware, and the
   `go:embed` frontend.

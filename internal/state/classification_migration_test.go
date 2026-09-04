@@ -12,7 +12,7 @@ func TestClassificationDispositionMigrationPreservesRowsAndAcceptsBlocked(t *tes
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
 	finding := harness.Finding{
 		ID: "finding-1", Repository: "snapcrafters/example", Kind: "failed-run",
 		Fingerprint: "failed-run:test:abc", ObservationRef: "db://documents/1",

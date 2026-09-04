@@ -45,8 +45,8 @@ type Registry struct {
 	validators []Validator
 }
 
-// NewRegistry returns a registry that requires every configured validator to pass.
-func NewRegistry(validators ...Validator) (*Registry, error) {
+// New returns a registry that requires every configured validator to pass.
+func New(validators ...Validator) (*Registry, error) {
 	if len(validators) == 0 {
 		return nil, errors.New("at least one validator is required")
 	}

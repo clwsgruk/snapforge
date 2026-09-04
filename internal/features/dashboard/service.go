@@ -52,8 +52,8 @@ type Summary struct {
 	Health           string `json:"health"`
 }
 
-// NewService returns a dashboard service backed by repository.
-func NewService(repository CycleRepository, providers ...ExecutionProvider) *Service {
+// New returns a dashboard service backed by repository.
+func New(repository CycleRepository, providers ...ExecutionProvider) *Service {
 	s := &Service{repository: repository}
 	if len(providers) > 0 {
 		s.executions = providers[0]

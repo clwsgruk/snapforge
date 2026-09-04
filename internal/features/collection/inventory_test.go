@@ -28,14 +28,14 @@ repos:
 `
 
 func TestParseTokenatorLiveFormat(t *testing.T) {
-	config, problems := ParseTokenatorConfig(liveTokenatorConfig)
+	config, problems := parseTokenatorConfig(liveTokenatorConfig)
 	if len(problems) != 0 {
 		t.Fatalf("unexpected parse problems: %v", problems)
 	}
 	if config.Organisation != "snapcrafters" || len(config.Repositories) != 3 {
 		t.Fatalf("unexpected config: %#v", config)
 	}
-	if got := config.Repositories[0].Tracks; !slices.Equal(got, []TokenatorTrack{DefaultTokenatorTrack}) {
+	if got := config.Repositories[0].Tracks; !slices.Equal(got, []tokenatorTrack{defaultTokenatorTrack}) {
 		t.Fatalf("unexpected shorthand tracks: %#v", got)
 	}
 	if got := config.Repositories[1].Tracks[0].Branch; got != "2204" {
@@ -44,7 +44,7 @@ func TestParseTokenatorLiveFormat(t *testing.T) {
 }
 
 func TestParseTokenatorSupportsSingleKeyEntries(t *testing.T) {
-	config, problems := ParseTokenatorConfig(`
+	config, problems := parseTokenatorConfig(`
 snaps:
   - name: android-studio
   - gimp:
@@ -59,7 +59,7 @@ snaps:
 
 func TestParseTokenatorFailsClosed(t *testing.T) {
 	for _, text := range []string{"", "repos: [\n - name: example"} {
-		config, problems := ParseTokenatorConfig(text)
+		config, problems := parseTokenatorConfig(text)
 		if len(config.Repositories) != 0 || len(problems) == 0 {
 			t.Fatalf("malformed input should freeze inventory: %#v, %v", config, problems)
 		}
@@ -67,7 +67,7 @@ func TestParseTokenatorFailsClosed(t *testing.T) {
 }
 
 func TestParseTokenatorReportsBadAndDuplicateEntries(t *testing.T) {
-	config, problems := ParseTokenatorConfig("repos:\n  - name: example\n  - 12\n  - name: example\n")
+	config, problems := parseTokenatorConfig("repos:\n  - name: example\n  - 12\n  - name: example\n")
 	if len(config.Repositories) != 1 || len(problems) != 2 {
 		t.Fatalf("unexpected result: %#v, %v", config, problems)
 	}

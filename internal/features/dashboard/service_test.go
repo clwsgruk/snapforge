@@ -19,7 +19,7 @@ func TestCurrentIncludesDurableAuditAndConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state.New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-03T00:00:00Z", RepositorySource: snapshot.RepositorySource}
 	observationReference, err := store.SaveDocument(t.Context(), "observation", "test", observation)
 	if err != nil {
@@ -38,7 +38,7 @@ func TestCurrentIncludesDurableAuditAndConfiguration(t *testing.T) {
 	if _, err := store.CompleteCycle(t.Context(), state.CycleCompletion{CycleID: cycleID, CollectedAt: observation.CollectedAt, ObservationReference: observationReference}); err != nil {
 		t.Fatalf("CompleteCycle() failed: %v", err)
 	}
-	view, err := NewService(store).Current(t.Context())
+	view, err := New(store).Current(t.Context())
 	if err != nil {
 		t.Fatalf("Current() failed: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestSummaryHealth(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			view, err := NewService(repository{snapshot: test.snapshot}).Current(t.Context())
+			view, err := New(repository{snapshot: test.snapshot}).Current(t.Context())
 			if err != nil {
 				t.Fatalf("Current() failed: %v", err)
 			}
@@ -82,7 +82,7 @@ func TestSummaryHealth(t *testing.T) {
 }
 
 func TestNoSnapshotErrorPropagates(t *testing.T) {
-	_, err := NewService(repository{err: ErrNoSnapshot}).Current(t.Context())
+	_, err := New(repository{err: ErrNoSnapshot}).Current(t.Context())
 	if !errors.Is(err, ErrNoSnapshot) {
 		t.Fatalf("err=%v", err)
 	}

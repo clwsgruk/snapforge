@@ -9,28 +9,24 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// TokenatorTrack describes a monitored Snap track and source branch.
-type TokenatorTrack struct {
+type tokenatorTrack struct {
 	Name        string `json:"name" yaml:"name"`
 	Branch      string `json:"branch" yaml:"branch"`
 	Environment string `json:"environment" yaml:"environment"`
 }
 
-// TokenatorRepository describes a repository in the Tokenator inventory.
-type TokenatorRepository struct {
+type tokenatorRepository struct {
 	Name   string           `json:"name"`
 	Snaps  []string         `json:"snaps"`
-	Tracks []TokenatorTrack `json:"tracks"`
+	Tracks []tokenatorTrack `json:"tracks"`
 }
 
-// TokenatorConfig is the normalized Tokenator inventory document.
-type TokenatorConfig struct {
+type tokenatorConfig struct {
 	Organisation string                `json:"org"`
-	Repositories []TokenatorRepository `json:"repos"`
+	Repositories []tokenatorRepository `json:"repos"`
 }
 
-// DefaultTokenatorTrack is used when an inventory entry omits track details.
-var DefaultTokenatorTrack = TokenatorTrack{Name: "latest", Branch: "candidate", Environment: "Candidate Branch"}
+var defaultTokenatorTrack = tokenatorTrack{Name: "latest", Branch: "candidate", Environment: "Candidate Branch"}
 
 var skippedTokenatorRepositories = map[string]bool{
 	"snapcrafters": true, "tokenator": true, "latest": true, "lts": true,
@@ -39,9 +35,8 @@ var skippedTokenatorRepositories = map[string]bool{
 
 var repositoryNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
-// ParseTokenatorConfig parses and validates a Tokenator YAML document.
-func ParseTokenatorConfig(text string) (TokenatorConfig, []string) {
-	empty := TokenatorConfig{Repositories: []TokenatorRepository{}}
+func parseTokenatorConfig(text string) (tokenatorConfig, []string) {
+	empty := tokenatorConfig{Repositories: []tokenatorRepository{}}
 	if strings.TrimSpace(text) == "" {
 		return empty, []string{"tokenator.yaml is empty or unavailable"}
 	}
@@ -54,7 +49,7 @@ func ParseTokenatorConfig(text string) (TokenatorConfig, []string) {
 		return empty, []string{problem}
 	}
 	errors := make([]string, 0)
-	repositories := make([]TokenatorRepository, 0, len(entries))
+	repositories := make([]tokenatorRepository, 0, len(entries))
 	seen := make(map[string]bool)
 	for index, entry := range entries {
 		repository, ok := parseTokenatorEntry(entry, &errors)
@@ -69,13 +64,12 @@ func ParseTokenatorConfig(text string) (TokenatorConfig, []string) {
 		seen[repository.Name] = true
 		repositories = append(repositories, repository)
 	}
-	slices.SortFunc(repositories, func(left, right TokenatorRepository) int { return strings.Compare(left.Name, right.Name) })
-	return TokenatorConfig{Organisation: organisation, Repositories: repositories}, errors
+	slices.SortFunc(repositories, func(left, right tokenatorRepository) int { return strings.Compare(left.Name, right.Name) })
+	return tokenatorConfig{Organisation: organisation, Repositories: repositories}, errors
 }
 
-// ParseTokenatorRepositories returns valid repository names from Tokenator YAML.
-func ParseTokenatorRepositories(text string) []string {
-	config, _ := ParseTokenatorConfig(text)
+func parseTokenatorRepositories(text string) []string {
+	config, _ := parseTokenatorConfig(text) // Compatibility callers consume valid repository names despite unrelated entry errors.
 	names := make([]string, 0, len(config.Repositories))
 	for _, repository := range config.Repositories {
 		if !skippedTokenatorRepositories[repository.Name] {
@@ -103,7 +97,7 @@ func tokenatorEntries(root any) ([]any, string, string) {
 	}
 }
 
-func parseTokenatorEntry(entry any, errors *[]string) (TokenatorRepository, bool) {
+func parseTokenatorEntry(entry any, errors *[]string) (tokenatorRepository, bool) {
 	var name string
 	body := map[string]any{}
 	switch value := entry.(type) {
@@ -121,33 +115,33 @@ func parseTokenatorEntry(entry any, errors *[]string) (TokenatorRepository, bool
 				}
 			}
 		} else {
-			return TokenatorRepository{}, false
+			return tokenatorRepository{}, false
 		}
 	default:
-		return TokenatorRepository{}, false
+		return tokenatorRepository{}, false
 	}
 	name = strings.TrimPrefix(name, "snapcrafters/")
 	if name == "" || !repositoryNamePattern.MatchString(name) {
-		return TokenatorRepository{}, false
+		return tokenatorRepository{}, false
 	}
 	snaps := scalarList(body["snaps"])
 	if len(snaps) == 0 {
 		snaps = []string{name}
 	}
 	tracks := parseTokenatorTracks(body["tracks"], errors, name)
-	return TokenatorRepository{Name: name, Snaps: snaps, Tracks: tracks}, true
+	return tokenatorRepository{Name: name, Snaps: snaps, Tracks: tracks}, true
 }
 
-func parseTokenatorTracks(value any, errors *[]string, repository string) []TokenatorTrack {
+func parseTokenatorTracks(value any, errors *[]string, repository string) []tokenatorTrack {
 	if value == nil {
-		return []TokenatorTrack{DefaultTokenatorTrack}
+		return []tokenatorTrack{defaultTokenatorTrack}
 	}
 	items, ok := value.([]any)
 	if !ok {
 		*errors = append(*errors, fmt.Sprintf("entry %q: tracks is not a list", repository))
-		return []TokenatorTrack{DefaultTokenatorTrack}
+		return []tokenatorTrack{defaultTokenatorTrack}
 	}
-	tracks := make([]TokenatorTrack, 0, len(items))
+	tracks := make([]tokenatorTrack, 0, len(items))
 	for _, item := range items {
 		switch track := item.(type) {
 		case map[string]any:
@@ -156,17 +150,17 @@ func parseTokenatorTracks(value any, errors *[]string, repository string) []Toke
 				*errors = append(*errors, fmt.Sprintf("entry %q: track without a name", repository))
 				continue
 			}
-			tracks = append(tracks, TokenatorTrack{Name: name, Branch: cleanScalar(track["branch"]), Environment: cleanScalar(track["environment"])})
+			tracks = append(tracks, tokenatorTrack{Name: name, Branch: cleanScalar(track["branch"]), Environment: cleanScalar(track["environment"])})
 		default:
 			if scalar := cleanScalar(track); scalar != "" {
-				tracks = append(tracks, TokenatorTrack{Name: scalar})
+				tracks = append(tracks, tokenatorTrack{Name: scalar})
 			} else {
 				*errors = append(*errors, fmt.Sprintf("entry %q: unrecognised track shape", repository))
 			}
 		}
 	}
 	if len(tracks) == 0 {
-		return []TokenatorTrack{DefaultTokenatorTrack}
+		return []tokenatorTrack{defaultTokenatorTrack}
 	}
 	return tracks
 }

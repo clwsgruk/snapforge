@@ -28,6 +28,121 @@ const (
 
 var artifactDigestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
+type executionRunResponse struct {
+	execution.Run
+	Artifacts []executionArtifact `json:"artifacts"`
+}
+
+type executionPageResponse struct {
+	Latest      *executionRunResponse  `json:"latest,omitempty"`
+	Runs        []executionRunResponse `json:"runs"`
+	Page        int                    `json:"page"`
+	PageSize    int                    `json:"page_size"`
+	HasPrevious bool                   `json:"has_previous"`
+	HasNext     bool                   `json:"has_next"`
+}
+
+func (h *Handler) executionPage(writer http.ResponseWriter, request *http.Request) {
+	if h.executionPages == nil {
+		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Execution history is not configured."})
+		return
+	}
+	page, err := positiveQueryInt(request, "page", 1, 100000)
+	if err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	pageSize, err := positiveQueryInt(request, "page_size", 10, 50)
+	if err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	filter := execution.RunFilter(request.URL.Query().Get("view"))
+	if filter == "" {
+		filter = execution.RunFilterInFlight
+	}
+	if !filter.Valid() {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "Unsupported execution history view."})
+		return
+	}
+	result, err := h.executionPages.ExecutionPage(execution.PageQuery{
+		Filter: filter,
+		Offset: (page - 1) * pageSize,
+		Limit:  pageSize,
+	})
+	if err != nil {
+		h.logger.Error("load execution history failed", "error", err)
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Execution history could not be loaded."})
+		return
+	}
+	response := executionPageResponse{
+		Runs: make([]executionRunResponse, 0, len(result.Runs)), Page: page, PageSize: pageSize,
+		HasPrevious: page > 1, HasNext: result.HasMore,
+	}
+	enriched := make(map[string]executionRunResponse, len(result.Runs)+1)
+	enrich := func(run execution.Run) executionRunResponse {
+		if cached, ok := enriched[run.Root.ID]; ok {
+			return cached
+		}
+		item := h.executionRun(request.Context(), run)
+		enriched[run.Root.ID] = item
+		return item
+	}
+	if result.Latest != nil {
+		latest := enrich(*result.Latest)
+		response.Latest = &latest
+	}
+	for _, run := range result.Runs {
+		response.Runs = append(response.Runs, enrich(run))
+	}
+	writer.Header().Set("Cache-Control", "no-store")
+	writeJSON(writer, http.StatusOK, response)
+}
+
+func (h *Handler) executionRun(ctx context.Context, run execution.Run) executionRunResponse {
+	response := executionRunResponse{Run: run, Artifacts: []executionArtifact{}}
+	if h.executions == nil || h.artifacts == nil {
+		return response
+	}
+	detail, err := h.executions.Execution(run.Root.ID)
+	if err != nil {
+		return response
+	}
+	direct := h.executionArtifacts(ctx, detail)
+	response.Artifacts = append(direct, h.relatedExecutionArtifacts(ctx, detail, direct)...)
+	return response
+}
+
+func positiveQueryInt(request *http.Request, name string, fallback, maximum int) (int, error) {
+	raw := request.URL.Query().Get(name)
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 1 || value > maximum {
+		return 0, fmt.Errorf("%s must be between 1 and %d", name, maximum)
+	}
+	return value, nil
+}
+
+func (h *Handler) executionDetail(writer http.ResponseWriter, request *http.Request) {
+	if h.executions == nil {
+		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Execution details are not configured."})
+		return
+	}
+	detail, err := h.executions.Execution(request.PathValue("id"))
+	if err != nil {
+		writeJSON(writer, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	writer.Header().Set("Cache-Control", "no-store")
+	artifacts := h.executionArtifacts(request.Context(), detail)
+	writeJSON(writer, http.StatusOK, executionDetailResponse{
+		Detail: detail, Artifacts: artifacts,
+		RelatedArtifacts: h.relatedExecutionArtifacts(request.Context(), detail, artifacts),
+	})
+}
+
 type executionArtifact struct {
 	Reference   string    `json:"-"`
 	Digest      string    `json:"id"`
@@ -147,13 +262,13 @@ func (h *Handler) executionArtifacts(ctx context.Context, detail execution.Detai
 		file, record, err := h.artifacts.Open(ctx, reference)
 		if err != nil || record.Repository != detail.Repository {
 			if file != nil {
-				_ = file.Close()
+				_ = file.Close() // A rejected artifact contributes no response data.
 			}
 			continue
 		}
 		if record.Kind == "validation" {
 			payload, readErr := io.ReadAll(io.LimitReader(file, maximumManifestSize+1))
-			_ = file.Close()
+			_ = file.Close() // Read errors already exclude the manifest from discovery.
 			if readErr == nil && len(payload) <= maximumManifestSize {
 				collectArtifactReferences(payload, &references)
 			}
@@ -163,7 +278,7 @@ func (h *Handler) executionArtifacts(ctx context.Context, detail execution.Detai
 		if record.Kind == "agent-log" {
 			agentResult = extractAgentResult(file, record.Size)
 		}
-		_ = file.Close()
+		_ = file.Close() // The artifact metadata and bounded agent result are already copied.
 		if !browserArtifactKind(record.Kind) {
 			continue
 		}

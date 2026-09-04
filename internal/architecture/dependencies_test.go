@@ -20,6 +20,8 @@ var allowedFeatureDependencies = map[string]map[string]bool{
 	"maintenance": {"collection": true, "notification": true, "recovery": true, "remediation": true, "triage": true, "validation": true},
 }
 
+var processAdapters = map[string]bool{"github": true, "httpserver": true, "runner": true}
+
 func TestFeatureFirstStructure(t *testing.T) {
 	t.Parallel()
 	root := internalRoot(t)
@@ -51,6 +53,51 @@ func TestPackageDependenciesRespectFeatureBoundaries(t *testing.T) {
 			assertAllowedDependency(t, relative, importPath(spec))
 		}
 	})
+}
+
+func TestSharedPackagesHaveMultipleConsumers(t *testing.T) {
+	t.Parallel()
+	internal := internalRoot(t)
+	repository := filepath.Dir(internal)
+	consumers := make(map[string]map[string]bool)
+	walkGoFiles(t, repository, func(path, relative string) {
+		if strings.HasSuffix(relative, "_test.go") {
+			return
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Errorf("parse %s: %v", relative, err)
+			return
+		}
+		for _, spec := range parsed.Imports {
+			imported := strings.TrimPrefix(importPath(spec), internalImport)
+			parts := strings.Split(imported, "/")
+			if imported == importPath(spec) || len(parts) != 1 {
+				continue
+			}
+			if consumers[parts[0]] == nil {
+				consumers[parts[0]] = make(map[string]bool)
+			}
+			consumers[parts[0]][filepath.ToSlash(filepath.Dir(relative))] = true
+		}
+	})
+
+	entries, err := os.ReadDir(internal)
+	if err != nil {
+		t.Fatalf("read internal packages: %v", err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() || name == "features" || name == "architecture" || processAdapters[name] {
+			continue
+		}
+		if !hasProductionGoFiles(t, filepath.Join(internal, name)) {
+			continue
+		}
+		if len(consumers[name]) < 2 {
+			t.Errorf("internal/%s has %d production consumer packages; shared capabilities require at least two", name, len(consumers[name]))
+		}
+	}
 }
 
 func TestGoogleGoStyleConventions(t *testing.T) {
@@ -159,6 +206,21 @@ func countLines(t *testing.T, path string) int {
 		t.Errorf("scan %s: %v", path, err)
 	}
 	return lines
+}
+
+func hasProductionGoFiles(t *testing.T, path string) bool {
+	t.Helper()
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		t.Errorf("read package directory %s: %v", path, err)
+		return false
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") && !strings.HasSuffix(entry.Name(), "_test.go") {
+			return true
+		}
+	}
+	return false
 }
 
 func importPath(spec *ast.ImportSpec) string {

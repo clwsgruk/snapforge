@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/workflow"
 )
 
 var (
@@ -15,37 +14,22 @@ var (
 	activeStatuses     = map[string]bool{"queued": true, "requested": true, "waiting": true, "pending": true, "in_progress": true}
 )
 
-// WorkflowRole returns the policy role inferred for run.
-func WorkflowRole(run snapshot.WorkflowRun) string {
+func workflowRole(run snapshot.WorkflowRun) string {
 	if run.Role != "" {
 		return run.Role
 	}
-	return workflow.InferRole(run.Path, run.Name, run.Event, run.DisplayTitle)
+	return inferWorkflowRole(run.Path, run.Name, run.Event, run.DisplayTitle)
 }
 
-// RunKind returns the identity kind and value used to group run history.
-func RunKind(run snapshot.WorkflowRun) (string, string) {
-	role := WorkflowRole(run)
+func runKind(run snapshot.WorkflowRun) (string, string) {
+	role := workflowRole(run)
 	if run.Path != "" && (role == "release-to-candidate" || role == "pull-request") {
 		return role, fmt.Sprintf("role:%s:path:%s", role, run.Path)
 	}
 	return role, "role:" + role
 }
 
-// FailedRunIdentity returns the stable inventory identity for a failed run.
-func FailedRunIdentity(run snapshot.WorkflowRun) string {
-	if run.Repository == "" {
-		return ""
-	}
-	kind := run.WorkflowKind
-	if kind == "" {
-		_, kind = RunKind(run)
-	}
-	return fmt.Sprintf("failed-run:%s:%s", run.Repository, kind)
-}
-
-// RunsForExistingWorkflows removes runs whose workflows no longer exist.
-func RunsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.Workflow) []snapshot.WorkflowRun {
+func runsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.Workflow) []snapshot.WorkflowRun {
 	ids := make(map[int64]bool)
 	paths := make(map[string]bool)
 	for _, workflow := range workflows {
@@ -68,8 +52,7 @@ func RunsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.
 	return current
 }
 
-// RunsForOpenPullRequests removes pull-request runs without an open pull request.
-func RunsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapshot.PullRequest, scanOK bool) []snapshot.WorkflowRun {
+func runsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapshot.PullRequest, scanOK bool) []snapshot.WorkflowRun {
 	if !scanOK {
 		return slices.Clone(runs)
 	}
@@ -83,7 +66,7 @@ func RunsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapsho
 	}
 	current := make([]snapshot.WorkflowRun, 0, len(runs))
 	for _, run := range runs {
-		if run.Event != "pull_request" && WorkflowRole(run) != "pull-request" {
+		if run.Event != "pull_request" && workflowRole(run) != "pull-request" {
 			current = append(current, run)
 			continue
 		}
@@ -101,8 +84,7 @@ func RunsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapsho
 	return current
 }
 
-// LatestFailingRunsByKind returns unresolved latest failures grouped by workflow kind.
-func LatestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
+func latestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
 	groups := groupRuns(runs)
 	selected := make([]snapshot.WorkflowRun, 0)
 	for key, group := range groups {
@@ -129,8 +111,7 @@ func LatestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun
 	return selected
 }
 
-// LatestInProgressRunsByKind returns latest active runs grouped by workflow kind.
-func LatestInProgressRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
+func latestInProgressRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
 	groups := groupRuns(runs)
 	selected := make([]snapshot.WorkflowRun, 0)
 	for key, group := range groups {
@@ -151,7 +132,7 @@ type runGroupKey struct{ role, kind string }
 func groupRuns(runs []snapshot.WorkflowRun) map[runGroupKey][]snapshot.WorkflowRun {
 	groups := make(map[runGroupKey][]snapshot.WorkflowRun)
 	for _, run := range runs {
-		role, kind := RunKind(run)
+		role, kind := runKind(run)
 		key := runGroupKey{role: role, kind: kind}
 		groups[key] = append(groups[key], run)
 	}

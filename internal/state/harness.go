@@ -264,7 +264,7 @@ func queueInvalidatedDecisions(ctx context.Context, tx *sql.Tx) (int, error) {
 	for rows.Next() {
 		var action invalidatedAction
 		if err := rows.Scan(&action.id, &action.executionID, &action.nonce, &action.bindingHash); err != nil {
-			_ = rows.Close()
+			_ = rows.Close() // The scan error remains the actionable database failure.
 			return 0, fmt.Errorf("scan invalidated classification review: %w", err)
 		}
 		actions = append(actions, action)

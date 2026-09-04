@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
-	workflowpolicy "github.com/clwsgruk/snapcrafters-monitor/internal/workflow"
 )
 
 func (s *Service) loadTokenator(ctx context.Context, options Options, now string, errorsFound *[]any) (string, bool) {
@@ -46,7 +45,7 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 	workflowValues := make([]snapshot.Workflow, 0, len(workflows))
 	for _, workflow := range workflows {
 		workflow["repo"] = repo
-		workflow["role"] = workflowpolicy.InferRole(text(workflow["path"]), text(workflow["name"]), "", "")
+		workflow["role"] = inferWorkflowRole(text(workflow["path"]), text(workflow["name"]), "", "")
 		value, err := decodeWorkflow(workflow)
 		if err != nil {
 			return nil, fmt.Errorf("decode workflow for %s: %w", repo, err)
@@ -105,17 +104,17 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 	if err != nil {
 		return nil, fmt.Errorf("decode pull requests for %s: %w", repo, err)
 	}
-	typedRuns = RunsForExistingWorkflows(typedRuns, workflowValues)
-	typedRuns = RunsForOpenPullRequests(typedRuns, typedPRs, pullRequestsOK)
-	failed, err := encodeRuns(LatestFailingRunsByKind(typedRuns))
+	typedRuns = runsForExistingWorkflows(typedRuns, workflowValues)
+	typedRuns = runsForOpenPullRequests(typedRuns, typedPRs, pullRequestsOK)
+	failed, err := encodeRuns(latestFailingRunsByKind(typedRuns))
 	if err != nil {
 		return nil, fmt.Errorf("encode failed runs for %s: %w", repo, err)
 	}
-	inProgress, err := encodeRuns(LatestInProgressRunsByKind(typedRuns))
+	inProgress, err := encodeRuns(latestInProgressRunsByKind(typedRuns))
 	if err != nil {
 		return nil, fmt.Errorf("encode active runs for %s: %w", repo, err)
 	}
-	drifts, err := workflowsToAny(workflowpolicy.FilenameDrift(workflowValues))
+	drifts, err := workflowsToAny(workflowFilenameDrift(workflowValues))
 	if err != nil {
 		return nil, fmt.Errorf("encode workflow drift for %s: %w", repo, err)
 	}

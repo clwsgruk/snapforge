@@ -12,7 +12,7 @@ func TestCreateBlockedNotificationRequiresAcknowledgementOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state.New() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
 	service := &Service{store: store}
 	input := findingInput{Finding: harness.Finding{ID: "finding-1", Repository: "snapcrafters/sublime-text"}}
 	old := harness.ActionItem{

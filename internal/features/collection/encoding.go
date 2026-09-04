@@ -6,14 +6,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/clwsgruk/snapcrafters-monitor/internal/diagnostic"
 )
 
 func collectorError(now, scope, message, stderr string) map[string]any {
-	item := map[string]any{"collected_at": now, "scope": diagnostic.Render(scope), "message": diagnostic.Render(message)}
+	item := map[string]any{"collected_at": now, "scope": renderDiagnostic(scope), "message": renderDiagnostic(message)}
 	if stderr != "" {
-		item["stderr"] = diagnostic.Render(strings.TrimSpace(stderr))
+		item["stderr"] = renderDiagnostic(strings.TrimSpace(stderr))
 	}
 	return item
 }

@@ -127,7 +127,7 @@ func TestListPagePaginatesParentRunsInRepository(t *testing.T) {
 	if err := engine.Launch(); err != nil {
 		t.Fatalf("Launch() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) })
+	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) }) // Each test uses an isolated temporary DBOS runtime.
 	attributes, err := Attributes("snapcrafters/example", "repository-scan", "")
 	if err != nil {
 		t.Fatalf("Attributes() failed: %v", err)
@@ -192,7 +192,7 @@ func TestCancellationIsProjected(t *testing.T) {
 	if err := engine.Launch(); err != nil {
 		t.Fatalf("Launch() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) })
+	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) }) // Each test uses an isolated temporary DBOS runtime.
 	attributes, err := Attributes("snapcrafters/example", "waiting", "finding-1")
 	if err != nil {
 		t.Fatalf("Attributes() failed: %v", err)
@@ -234,7 +234,7 @@ func TestRetryFailedForksImmutableExecution(t *testing.T) {
 	if err := engine.Launch(); err != nil {
 		t.Fatalf("Launch() failed: %v", err)
 	}
-	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) })
+	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) }) // Each test uses an isolated temporary DBOS runtime.
 	handle, err := dbos.RunWorkflow(engine.Context(), failingWorkflow, "input", dbos.WithWorkflowID("failed-original"))
 	if err != nil {
 		t.Fatalf("RunWorkflow() failed: %v", err)

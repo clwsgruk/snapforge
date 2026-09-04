@@ -29,8 +29,10 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		kind := firstText(run, "workflow_kind", "role", "name")
 		headSHA := text(run["head_sha"])
 		fingerprint := "failed-run:" + kind + ":" + headSHA
-		finding := newFinding(repository, "failed-run", fingerprint, reference,
-			"Workflow "+firstText(run, "name", "workflow_kind")+" failed", firstText(run, "html_url", "run_url"))
+		finding := newFinding(findingDetails{
+			Repository: repository, Kind: "failed-run", Fingerprint: fingerprint, Reference: reference,
+			Summary: "Workflow " + firstText(run, "name", "workflow_kind") + " failed", SourceURL: firstText(run, "html_url", "run_url"),
+		})
 		result = append(result, findingInput{
 			Finding: finding, ObservationRef: reference,
 			RunID: integer64(run["id"]), RunAttempt: integer(run["run_attempt"]), HeadSHA: headSHA,
@@ -38,14 +40,18 @@ func extractFindings(repository, reference string, observation map[string]any) [
 	}
 	for _, issue := range objectList(observation["testing_issues"]) {
 		number := integer(issue["number"])
-		finding := newFinding(repository, "testing-issue", fmt.Sprintf("testing-issue:%d", number), reference,
-			firstText(issue, "title"), firstText(issue, "url", "html_url"))
+		finding := newFinding(findingDetails{
+			Repository: repository, Kind: "testing-issue", Fingerprint: fmt.Sprintf("testing-issue:%d", number), Reference: reference,
+			Summary: firstText(issue, "title"), SourceURL: firstText(issue, "url", "html_url"),
+		})
 		result = append(result, findingInput{Finding: finding, ObservationRef: reference, Number: number, NotificationKind: "issue"})
 	}
 	for _, pullRequest := range objectList(observation["open_pull_requests"]) {
 		number := integer(pullRequest["number"])
-		finding := newFinding(repository, "pull-request", fmt.Sprintf("pull-request:%d", number), reference,
-			firstText(pullRequest, "title"), firstText(pullRequest, "url", "html_url"))
+		finding := newFinding(findingDetails{
+			Repository: repository, Kind: "pull-request", Fingerprint: fmt.Sprintf("pull-request:%d", number), Reference: reference,
+			Summary: firstText(pullRequest, "title"), SourceURL: firstText(pullRequest, "url", "html_url"),
+		})
 		result = append(result, findingInput{Finding: finding, ObservationRef: reference, Number: number, NotificationKind: "pull-request"})
 	}
 	return result
@@ -59,8 +65,10 @@ func hydrateRunCoordinates(input findingInput, observation map[string]any) (find
 		kind := firstText(run, "workflow_kind", "role", "name")
 		headSHA := text(run["head_sha"])
 		sourceURL := firstText(run, "html_url", "run_url")
-		candidate := newFinding(input.Finding.Repository, "failed-run", "failed-run:"+kind+":"+headSHA,
-			input.ObservationRef, "", sourceURL)
+		candidate := newFinding(findingDetails{
+			Repository: input.Finding.Repository, Kind: "failed-run", Fingerprint: "failed-run:" + kind + ":" + headSHA,
+			Reference: input.ObservationRef, SourceURL: sourceURL,
+		})
 		matchesSource := sourceURL != "" && sourceURL == input.Finding.SourceURL
 		if candidate.ID != input.Finding.ID && !matchesSource {
 			continue
@@ -75,11 +83,20 @@ func hydrateRunCoordinates(input findingInput, observation map[string]any) (find
 	return findingInput{}, fmt.Errorf("recover rerun coordinates for %s from observation %s", input.Finding.ID, input.ObservationRef)
 }
 
-func newFinding(repository, kind, fingerprint, reference, summary, sourceURL string) harness.Finding {
-	hash := sha256.Sum256([]byte(repository + "\x00" + fingerprint))
+type findingDetails struct {
+	Repository  string
+	Kind        string
+	Fingerprint string
+	Reference   string
+	Summary     string
+	SourceURL   string
+}
+
+func newFinding(details findingDetails) harness.Finding {
+	hash := sha256.Sum256([]byte(details.Repository + "\x00" + details.Fingerprint))
 	return harness.Finding{
-		ID: "finding-" + hex.EncodeToString(hash[:16]), Repository: repository, Kind: kind,
-		Fingerprint: fingerprint, Status: harness.FindingOpen, Summary: summary, SourceURL: sourceURL, ObservationRef: reference,
+		ID: "finding-" + hex.EncodeToString(hash[:16]), Repository: details.Repository, Kind: details.Kind,
+		Fingerprint: details.Fingerprint, Status: harness.FindingOpen, Summary: details.Summary, SourceURL: details.SourceURL, ObservationRef: details.Reference,
 	}
 }
 
@@ -164,10 +181,10 @@ func integer64(value any) int64 {
 			return int64(number)
 		}
 	case json.Number:
-		result, _ := number.Int64()
+		result, _ := number.Int64() // Invalid observation values are treated as missing coordinates.
 		return result
 	case string:
-		result, _ := strconv.ParseInt(strings.TrimSpace(number), 10, 64)
+		result, _ := strconv.ParseInt(strings.TrimSpace(number), 10, 64) // Invalid observation values are treated as missing coordinates.
 		return result
 	}
 	return 0

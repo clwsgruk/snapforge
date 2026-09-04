@@ -44,7 +44,7 @@ func (s *Store) migrateLegacy(ctx context.Context) error {
 		}
 		sort.Strings(paths)
 		for _, path := range paths {
-			id, err := importLegacyDocument(ctx, tx, item.kind, filepath.Base(path), path)
+			id, err := importLegacyDocument(ctx, tx, legacyDocument{Kind: item.kind, Key: filepath.Base(path), Path: path})
 			if err != nil {
 				return err
 			}
@@ -61,7 +61,7 @@ func (s *Store) migrateLegacy(ctx context.Context) error {
 		} else if err != nil {
 			return fmt.Errorf("inspect legacy %s: %w", item.name, err)
 		}
-		if _, err := importLegacyDocument(ctx, tx, item.kind, item.key, path); err != nil {
+		if _, err := importLegacyDocument(ctx, tx, legacyDocument{Kind: item.kind, Key: item.key, Path: path}); err != nil {
 			return err
 		}
 	}
@@ -80,19 +80,25 @@ func (s *Store) migrateLegacy(ctx context.Context) error {
 	return nil
 }
 
-func importLegacyDocument(ctx context.Context, tx *sql.Tx, kind, key, path string) (int64, error) {
-	payload, err := os.ReadFile(path)
+type legacyDocument struct {
+	Kind string
+	Key  string
+	Path string
+}
+
+func importLegacyDocument(ctx context.Context, tx *sql.Tx, document legacyDocument) (int64, error) {
+	payload, err := os.ReadFile(document.Path)
 	if err != nil {
-		return 0, fmt.Errorf("read legacy state %s: %w", path, err)
+		return 0, fmt.Errorf("read legacy state %s: %w", document.Path, err)
 	}
 	if !json.Valid(payload) {
-		return 0, fmt.Errorf("read legacy state %s: invalid JSON", path)
+		return 0, fmt.Errorf("read legacy state %s: invalid JSON", document.Path)
 	}
 	timestamp := now()
 	var id int64
 	if err := tx.QueryRowContext(ctx, `INSERT INTO documents(kind, document_key, created_at, updated_at, payload) VALUES(?, ?, ?, ?, ?) RETURNING id`,
-		kind, key, timestamp, timestamp, string(payload)).Scan(&id); err != nil {
-		return 0, fmt.Errorf("import legacy state %s: %w", path, err)
+		document.Kind, document.Key, timestamp, timestamp, string(payload)).Scan(&id); err != nil {
+		return 0, fmt.Errorf("import legacy state %s: %w", document.Path, err)
 	}
 	return id, nil
 }

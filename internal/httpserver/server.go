@@ -14,7 +14,6 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
-	"strconv"
 	"strings"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
@@ -87,34 +86,45 @@ func MustNewHandler(service *dashboard.Service, monitor StatusProvider, logger *
 	return newHandler(service, monitor, logger, assets, metricSets...)
 }
 
+// ControlHandlerOptions configures the dashboard and authenticated maintenance endpoints.
+type ControlHandlerOptions struct {
+	Dashboard *dashboard.Service
+	Monitor   StatusProvider
+	Control   Control
+	Decisions DecisionStore
+	Artifacts *artifact.Store
+	Approval  ApprovalConfig
+	Logger    *slog.Logger
+}
+
 // MustNewControlHandler returns the dashboard with authenticated maintenance endpoints.
-func MustNewControlHandler(service *dashboard.Service, monitor StatusProvider, control Control, decisions DecisionStore, artifacts *artifact.Store, approval ApprovalConfig, logger *slog.Logger, metricSets ...*telemetry.Metrics) http.Handler {
+func MustNewControlHandler(options ControlHandlerOptions, metricSets ...*telemetry.Metrics) http.Handler {
 	assets, err := fs.Sub(frontendAssets, "dist")
 	if err != nil {
 		panic(err)
 	}
-	return newControlHandler(service, monitor, logger, assets, control, decisions, artifacts, approval, metricSets...)
+	return newControlHandler(options, assets, metricSets...)
 }
 
 func newHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, assets fs.FS, metricSets ...*telemetry.Metrics) http.Handler {
-	return newControlHandler(service, monitor, logger, assets, nil, nil, nil, ApprovalConfig{}, metricSets...)
+	return newControlHandler(ControlHandlerOptions{Dashboard: service, Monitor: monitor, Logger: logger}, assets, metricSets...)
 }
 
-func newControlHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, assets fs.FS, control Control, decisions DecisionStore, artifacts *artifact.Store, approval ApprovalConfig, metricSets ...*telemetry.Metrics) http.Handler {
+func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets ...*telemetry.Metrics) http.Handler {
 	var metrics *telemetry.Metrics
 	if len(metricSets) > 0 {
 		metrics = metricSets[0]
 	}
-	executions, _ := control.(ExecutionReader)
-	executionPages, _ := control.(ExecutionPageReader)
+	executions, _ := options.Control.(ExecutionReader)
+	executionPages, _ := options.Control.(ExecutionPageReader)
 	h := &Handler{
-		dashboard: service,
-		monitor:   monitor,
-		logger:    logger,
+		dashboard: options.Dashboard,
+		monitor:   options.Monitor,
+		logger:    options.Logger,
 		assetFS:   assets,
 		assets:    http.FileServer(http.FS(assets)),
-		control:   control, executions: executions, executionPages: executionPages, artifacts: artifacts,
-		decisions: decisions, approval: approval,
+		control:   options.Control, executions: executions, executionPages: executionPages, artifacts: options.Artifacts,
+		decisions: options.Decisions, approval: options.Approval,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", h.health)
@@ -134,122 +144,7 @@ func newControlHandler(service *dashboard.Service, monitor StatusProvider, logge
 		mux.Handle("GET /metrics", metrics.Handler())
 	}
 	mux.HandleFunc("GET /", h.frontend)
-	return requestLog(logger, metrics, mux, securityHeaders(mux))
-}
-
-type executionRunResponse struct {
-	execution.Run
-	Artifacts []executionArtifact `json:"artifacts"`
-}
-
-type executionPageResponse struct {
-	Latest      *executionRunResponse  `json:"latest,omitempty"`
-	Runs        []executionRunResponse `json:"runs"`
-	Page        int                    `json:"page"`
-	PageSize    int                    `json:"page_size"`
-	HasPrevious bool                   `json:"has_previous"`
-	HasNext     bool                   `json:"has_next"`
-}
-
-func (h *Handler) executionPage(writer http.ResponseWriter, request *http.Request) {
-	if h.executionPages == nil {
-		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Execution history is not configured."})
-		return
-	}
-	page, err := positiveQueryInt(request, "page", 1, 100000)
-	if err != nil {
-		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	pageSize, err := positiveQueryInt(request, "page_size", 10, 50)
-	if err != nil {
-		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	filter := execution.RunFilter(request.URL.Query().Get("view"))
-	if filter == "" {
-		filter = execution.RunFilterInFlight
-	}
-	if !filter.Valid() {
-		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "Unsupported execution history view."})
-		return
-	}
-	result, err := h.executionPages.ExecutionPage(execution.PageQuery{
-		Filter: filter,
-		Offset: (page - 1) * pageSize,
-		Limit:  pageSize,
-	})
-	if err != nil {
-		h.logger.Error("load execution history failed", "error", err)
-		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Execution history could not be loaded."})
-		return
-	}
-	response := executionPageResponse{
-		Runs: make([]executionRunResponse, 0, len(result.Runs)), Page: page, PageSize: pageSize,
-		HasPrevious: page > 1, HasNext: result.HasMore,
-	}
-	enriched := make(map[string]executionRunResponse, len(result.Runs)+1)
-	enrich := func(run execution.Run) executionRunResponse {
-		if cached, ok := enriched[run.Root.ID]; ok {
-			return cached
-		}
-		item := h.executionRun(request.Context(), run)
-		enriched[run.Root.ID] = item
-		return item
-	}
-	if result.Latest != nil {
-		latest := enrich(*result.Latest)
-		response.Latest = &latest
-	}
-	for _, run := range result.Runs {
-		response.Runs = append(response.Runs, enrich(run))
-	}
-	writer.Header().Set("Cache-Control", "no-store")
-	writeJSON(writer, http.StatusOK, response)
-}
-
-func (h *Handler) executionRun(ctx context.Context, run execution.Run) executionRunResponse {
-	response := executionRunResponse{Run: run, Artifacts: []executionArtifact{}}
-	if h.executions == nil || h.artifacts == nil {
-		return response
-	}
-	detail, err := h.executions.Execution(run.Root.ID)
-	if err != nil {
-		return response
-	}
-	direct := h.executionArtifacts(ctx, detail)
-	response.Artifacts = append(direct, h.relatedExecutionArtifacts(ctx, detail, direct)...)
-	return response
-}
-
-func positiveQueryInt(request *http.Request, name string, fallback, maximum int) (int, error) {
-	raw := request.URL.Query().Get(name)
-	if raw == "" {
-		return fallback, nil
-	}
-	value, err := strconv.Atoi(raw)
-	if err != nil || value < 1 || value > maximum {
-		return 0, fmt.Errorf("%s must be between 1 and %d", name, maximum)
-	}
-	return value, nil
-}
-
-func (h *Handler) executionDetail(writer http.ResponseWriter, request *http.Request) {
-	if h.executions == nil {
-		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Execution details are not configured."})
-		return
-	}
-	detail, err := h.executions.Execution(request.PathValue("id"))
-	if err != nil {
-		writeJSON(writer, http.StatusNotFound, map[string]string{"error": err.Error()})
-		return
-	}
-	writer.Header().Set("Cache-Control", "no-store")
-	artifacts := h.executionArtifacts(request.Context(), detail)
-	writeJSON(writer, http.StatusOK, executionDetailResponse{
-		Detail: detail, Artifacts: artifacts,
-		RelatedArtifacts: h.relatedExecutionArtifacts(request.Context(), detail, artifacts),
-	})
+	return requestLog(options.Logger, metrics, mux, securityHeaders(mux))
 }
 
 func (h *Handler) health(writer http.ResponseWriter, request *http.Request) {

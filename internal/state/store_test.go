@@ -44,7 +44,7 @@ func TestConfigurationAndAuditAreStructured(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	if err := store.SaveConfiguration(t.Context(), map[string]any{"agent": "codex", "model": "gpt-test", "write-actions": false}); err != nil {
 		t.Fatalf("SaveConfiguration() failed: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestCreateDocumentDoesNotMutateEarlierDocument(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	first, err := store.CreateDocument(t.Context(), "classification", "same-key", map[string]any{"class": "first"})
 	if err != nil {
 		t.Fatalf("CreateDocument(first) failed: %v", err)
@@ -122,7 +122,7 @@ func TestLegacyJSONIsImportedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopen imported store: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	var count int
 	if err := store.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM documents WHERE kind='observation'`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("imported observation count=%d err=%v", count, err)
@@ -134,7 +134,7 @@ func TestPersistedSnapshotMigratesToSuccessfulCycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	legacy := snapshot.EmptySnapshot()
 	legacy.CollectedAt = "2026-09-03T00:00:00Z"
 	legacy.Repositories = []string{"snapcrafters/example"}
@@ -163,7 +163,7 @@ func TestConcurrentAuditWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	var group sync.WaitGroup
 	errorsFound := make(chan error, 20)
 	for index := 0; index < 20; index++ {
@@ -235,7 +235,7 @@ func TestFailedCycleDoesNotReplaceLatestSuccessfulCycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	defer func() { _ = store.Close() }()
+	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
 	observation := snapshot.Observation{SchemaVersion: 3, CollectedAt: "2026-09-01T00:00:00Z", RepositorySource: snapshot.RepositorySource}
 	reference, err := store.SaveDocument(t.Context(), "observation", "last-good", observation)
 	if err != nil {
