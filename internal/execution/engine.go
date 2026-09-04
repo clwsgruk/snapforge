@@ -214,8 +214,8 @@ type Projection struct {
 	Attempts     int       `json:"attempts"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
-	StartedAt    time.Time `json:"started_at,omitempty"`
-	CompletedAt  time.Time `json:"completed_at,omitempty"`
+	StartedAt    time.Time `json:"started_at,omitzero"`
+	CompletedAt  time.Time `json:"completed_at,omitzero"`
 	Error        string    `json:"error,omitempty"`
 	Queue        string    `json:"queue,omitempty"`
 	ScheduleName string    `json:"schedule_name,omitempty"`
@@ -235,8 +235,8 @@ type StepProjection struct {
 	ID               int             `json:"id"`
 	Name             string          `json:"name"`
 	ChildExecutionID string          `json:"child_execution_id,omitempty"`
-	StartedAt        time.Time       `json:"started_at,omitempty"`
-	CompletedAt      time.Time       `json:"completed_at,omitempty"`
+	StartedAt        time.Time       `json:"started_at,omitzero"`
+	CompletedAt      time.Time       `json:"completed_at,omitzero"`
 	Error            string          `json:"error,omitempty"`
 	Output           json.RawMessage `json:"output,omitempty"`
 }

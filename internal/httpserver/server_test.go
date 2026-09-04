@@ -202,4 +202,7 @@ func TestExecutionDetailAPI(t *testing.T) {
 		!strings.Contains(response.Body.String(), `"output":{"status":"collected"}`) {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
+	if strings.Contains(response.Body.String(), `"started_at"`) || strings.Contains(response.Body.String(), `"completed_at"`) {
+		t.Fatalf("zero optional timestamp leaked into response body=%s", response.Body.String())
+	}
 }
