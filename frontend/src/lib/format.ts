@@ -1,11 +1,3 @@
-export const roleLabel = (role: string): string =>
-  ({
-    update: "Update",
-    "release-to-candidate": "Release to candidate",
-    "promote-to-stable": "Promote to stable",
-    "pull-request": "Pull request",
-  })[role] ?? role;
-
 export const relativeTime = (value?: string): string => {
   if (!value) return "—";
   const timestamp = Date.parse(value);
@@ -20,23 +12,4 @@ export const relativeTime = (value?: string): string => {
     timeStyle: "short",
     hour12: false,
   }).format(new Date(timestamp));
-};
-
-export const clockTime = (value: number | null): string =>
-  value === null
-    ? "—"
-    : new Intl.DateTimeFormat(undefined, {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      }).format(value);
-
-export const countdown = (target: number | null, now: number): string => {
-  if (target === null) return "scheduling…";
-  const seconds = Math.max(0, Math.ceil((target - now) / 1_000));
-  if (seconds === 0) return "now";
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return minutes > 0 ? `${minutes}m ${remainder.toString().padStart(2, "0")}s` : `${seconds}s`;
 };

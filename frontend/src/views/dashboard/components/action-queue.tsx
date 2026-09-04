@@ -2,10 +2,10 @@ import { Button, Chip } from "@canonical/react-ds-global";
 import { useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
-import { ExternalLink } from "@monitor/components/external-link";
-import { decideAction, type DecisionInput } from "@monitor/lib/dashboard-action";
 import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
+import { decideAction, type DecisionInput } from "@monitor/views/dashboard/lib/decide-action";
 
 type ActionQueueProps = { dashboard: Dashboard; onChanged: () => void };
 

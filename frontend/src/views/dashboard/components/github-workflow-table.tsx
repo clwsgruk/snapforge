@@ -1,7 +1,15 @@
 import { Chip } from "@canonical/react-ds-global";
 
 import type { ClassificationRevision, Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
-import { relativeTime, roleLabel } from "@monitor/lib/format";
+import { relativeTime } from "@monitor/lib/format";
+
+const roleLabel = (role: string): string =>
+  ({
+    update: "Update",
+    "release-to-candidate": "Release to candidate",
+    "promote-to-stable": "Promote to stable",
+    "pull-request": "Pull request",
+  })[role] ?? role;
 
 type GitHubWorkflowTableProps = {
   dashboard: Dashboard;

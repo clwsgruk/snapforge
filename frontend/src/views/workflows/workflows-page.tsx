@@ -2,11 +2,11 @@ import { Tabs } from "@canonical/react-ds-global";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
-import { cancelExecution, rerunGitHubWorkflow } from "@monitor/lib/dashboard-action";
 import type { Dashboard, Execution, ExecutionDetail, ExecutionPage } from "@monitor/lib/dashboard-types";
-import { getExecution } from "@monitor/lib/get-execution";
-import { getExecutionPage } from "@monitor/lib/get-execution-page";
 import { ExecutionDetailView } from "@monitor/views/workflows/execution-detail";
+import { cancelExecution, rerunGitHubWorkflow } from "@monitor/views/workflows/lib/execution-actions";
+import { getExecution } from "@monitor/views/workflows/lib/get-execution";
+import { getExecutionPage } from "@monitor/views/workflows/lib/get-execution-page";
 import { LatestRunSummary, RunHistory } from "@monitor/views/workflows/run-history";
 
 type View = "in-flight" | "failed" | "completed" | "cancelled" | "all";

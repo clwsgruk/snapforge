@@ -1,6 +1,6 @@
-import { ExternalLink } from "@monitor/components/external-link";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { ActionQueue } from "@monitor/views/dashboard/components/action-queue";
+import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
 

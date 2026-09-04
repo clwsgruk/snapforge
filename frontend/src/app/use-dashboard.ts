@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { getDashboard } from "@monitor/app/get-dashboard";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
-import { getDashboard } from "@monitor/lib/get-dashboard";
 
 const POLL_INTERVAL = 60_000;
 
