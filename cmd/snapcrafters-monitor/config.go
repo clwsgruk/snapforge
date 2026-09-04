@@ -84,6 +84,13 @@ func (l *configLoader) load(path string) (settings, error) {
 	if err := l.viper.UnmarshalExact(&result); err != nil {
 		return settings{}, fmt.Errorf("parse config: %w", err)
 	}
+	for index := range result.AgentProfiles {
+		environment := make(map[string]string, len(result.AgentProfiles[index].Environment))
+		for key, value := range result.AgentProfiles[index].Environment {
+			environment[strings.ToUpper(key)] = value
+		}
+		result.AgentProfiles[index].Environment = environment
+	}
 	return result, validateSettings(result)
 }
 

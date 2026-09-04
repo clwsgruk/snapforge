@@ -95,6 +95,25 @@ func TestConfigUsesCurrentEnvironmentNames(t *testing.T) {
 	}
 }
 
+func TestAgentEnvironmentKeysUseEnvironmentCase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "monitor.yaml")
+	if err := os.WriteFile(path, []byte(`
+agent-profiles:
+  - name: codex
+    environment:
+      CODEX_MODEL: gpt-5.6-sol
+`), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	configured, err := newConfigLoader().load(path)
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if len(configured.AgentProfiles) != 1 || configured.AgentProfiles[0].Environment["CODEX_MODEL"] != "gpt-5.6-sol" {
+		t.Fatalf("agent environment=%v", configured.AgentProfiles)
+	}
+}
+
 func TestLegacyEnvironmentNamesAreIgnored(t *testing.T) {
 	t.Setenv("SNAPCRAFTERS_TOKENATOR_REPO", "legacy/tokenator")
 	configured, err := newConfigLoader().load("")
