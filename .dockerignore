@@ -5,6 +5,7 @@
 .ruff_cache
 .venv
 frontend/node_modules
+frontend/test-results
 internal/httpserver/dist
 coverage
 actions

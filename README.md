@@ -112,9 +112,12 @@ does not create aggregate snapshots.
 ## Container image
 
 The `Dockerfile` builds the frontend and Go binary, then runs the service as an
-unprivileged user. No secret belongs in this repository or the image. The
-separate rootless runner and its read-only provider credentials are described
-in [docs/HERMES-RUNNER.md](docs/HERMES-RUNNER.md).
+unprivileged user in a Chiseled Ubuntu 24.04 runtime. The runtime contains only
+the Ubuntu slices needed for GitHub and Git operations; it has no package
+manager. Pebble runs as PID 1 and manages the monitor process from the bundled
+service layer. No secret belongs in this repository or the image. The separate
+rootless runner and its read-only provider credentials are described in
+[docs/HERMES-RUNNER.md](docs/HERMES-RUNNER.md).
 
 ```bash
 docker build -t snapcrafters-monitor:local .
