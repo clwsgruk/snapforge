@@ -2,6 +2,7 @@ import { Chip, Tabs } from "@canonical/react-ds-global";
 
 import { AppLink } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import "@monitor/views/configuration/configuration.css";
 
 type Section = "harness" | "agent" | "tokenator";
 type ConfigValue = string | number | boolean | null;

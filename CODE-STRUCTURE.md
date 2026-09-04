@@ -104,15 +104,16 @@ frontend/src/
   views/dashboard/
     dashboard-page.tsx
     dashboard-page.test.tsx
+    dashboard.css
     components/
   views/workflows/     DBOS execution list and safe step drill-down
   views/configuration/ effective harness, agent, and Tokenator settings
   visual/              Playwright-backed design review of key routes
   main.tsx            application composition only
-  styles.css          global Pragma token-based application styles
+  styles.css          shared shell and Pragma token-based application styles
 ```
 
-All TypeScript filenames use kebab-case. Tests are colocated as `*.test.ts` or `*.test.tsx`; do not create `__tests__/`. Components, hooks, and non-UI feature logic belong in `components/`, `hooks/`, and `lib/` only when those concerns exist.
+All TypeScript filenames use kebab-case. Tests are colocated as `*.test.ts` or `*.test.tsx`; do not create `__tests__/`. Components, hooks, styles, and non-UI feature logic stay with their owning feature and use `components/`, `hooks/`, and `lib/` only when those concerns exist.
 
 Feature code uses the `@monitor/*` alias. Relative sibling imports are allowed by the Prism-derived lint policy; relative parent imports are not. Prefer explicit module imports and do not add barrel `index.ts` files merely to shorten paths.
 

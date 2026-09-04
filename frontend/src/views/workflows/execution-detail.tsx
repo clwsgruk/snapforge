@@ -19,6 +19,7 @@ import {
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
 import { JSONResult } from "@monitor/views/workflows/json-result";
 import { RepositoryScanGroup } from "@monitor/views/workflows/repository-scan-group";
+import "@monitor/views/workflows/execution-detail.css";
 
 type ExecutionDetailViewProps = {
   busy: boolean;

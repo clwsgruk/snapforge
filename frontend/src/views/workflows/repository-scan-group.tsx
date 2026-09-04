@@ -4,6 +4,7 @@ import { AppLink } from "@monitor/app/router";
 import type { Execution, ExecutionStep } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { describeExecution } from "@monitor/views/workflows/execution-descriptions";
+import "@monitor/views/workflows/repository-scan-group.css";
 
 type RepositoryScanGroupProps = {
   executions: Execution[];

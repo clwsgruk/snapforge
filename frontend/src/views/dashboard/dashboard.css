@@ -1,0 +1,192 @@
+.action-stack {
+  display: grid;
+  gap: var(--dimension-200);
+}
+.action-card {
+  background: var(--color-background-container);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-warning);
+}
+.action-card__header {
+  align-items: start;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: var(--dimension-200);
+  inline-size: 100%;
+  justify-content: space-between;
+  padding: var(--dimension-250);
+  text-align: start;
+}
+.action-card__header:hover {
+  background: var(--color-background-hover);
+}
+.action-card__header:focus-visible {
+  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
+  outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
+}
+.action-card__header-end {
+  align-items: center;
+  display: flex;
+  gap: var(--dimension-150);
+}
+.action-card__indicator {
+  font-size: var(--dimension-size-fontSize-300);
+  font-weight: var(--typography-weight-medium);
+  line-height: 1;
+  min-inline-size: var(--dimension-500);
+  text-align: center;
+}
+.action-card__body {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding: 0 var(--dimension-250) var(--dimension-250);
+}
+.action-card h3 {
+  font-size: var(--dimension-size-fontSize-400);
+  margin: var(--dimension-050) 0 0;
+}
+.action-card__summary {
+  font-size: var(--dimension-size-fontSize-350);
+  margin: var(--dimension-150) 0 var(--dimension-100);
+  max-inline-size: 60rem;
+}
+.action-card__meta {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--dimension-size-fontSize-300);
+  gap: var(--dimension-200);
+}
+.guidance-field {
+  display: grid;
+  font-size: var(--dimension-size-fontSize-300);
+  font-weight: var(--typography-weight-medium);
+  gap: var(--dimension-050);
+  margin-block-start: var(--dimension-200);
+  max-inline-size: 52rem;
+}
+.guidance-field small {
+  color: var(--color-text-muted);
+  font-weight: var(--typography-weight-regular);
+}
+.guidance-field textarea {
+  background: var(--color-background-input);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-highlighted);
+  color: var(--color-text);
+  font: inherit;
+  min-block-size: 5rem;
+  padding: var(--dimension-100);
+  resize: vertical;
+}
+.guidance-field textarea:focus-visible {
+  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
+  outline-offset: var(--dimension-stroke-thickness-medium);
+}
+.action-card__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dimension-100);
+  margin-block-start: var(--dimension-150);
+}
+.control-help {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  margin: var(--dimension-100) 0 0;
+}
+
+.github-workflow-table-shell {
+  margin-block-start: var(--dimension-150);
+  overflow-x: auto;
+}
+.github-workflow-table {
+  min-inline-size: 64rem;
+  table-layout: fixed;
+}
+.github-workflow-table__work {
+  inline-size: 28%;
+}
+.github-workflow-table__context {
+  inline-size: 38%;
+}
+.github-workflow-table__run {
+  inline-size: 20%;
+}
+.github-workflow-table__status {
+  inline-size: 14%;
+}
+.github-workflow-table__identity,
+.github-workflow-table__metadata {
+  display: grid;
+  gap: var(--dimension-025);
+  min-inline-size: 0;
+}
+.github-workflow-table__identity > span,
+.github-workflow-table__metadata,
+.github-workflow-table__reason {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-300);
+}
+.github-workflow-table__title > span,
+.github-workflow-table__title > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.github-workflow-table__title {
+  align-items: baseline;
+  display: flex;
+  gap: var(--dimension-050);
+  min-inline-size: 0;
+}
+.github-workflow-table__run-link {
+  min-inline-size: 0;
+}
+.github-workflow-table--failed .github-workflow-table__work {
+  inline-size: 28%;
+}
+.github-workflow-table--failed .github-workflow-table__context {
+  inline-size: 42%;
+}
+.github-workflow-table--failed .github-workflow-table__run {
+  inline-size: 18%;
+}
+.github-workflow-table--failed .github-workflow-table__status {
+  inline-size: 12%;
+}
+.monitor-table .github-workflow-table__status-cell {
+  text-align: center;
+}
+.github-workflow-table__reason {
+  line-height: 1.4;
+}
+.github-workflow-table__metadata small {
+  font-size: var(--dimension-size-fontSize-250);
+}
+.github-workflow-table__empty {
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  margin: 0;
+  padding: var(--dimension-150);
+}
+
+@media (max-width: 32rem) {
+  .section-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+  .action-card {
+    padding: 0;
+  }
+  .action-card__header {
+    padding: var(--dimension-150);
+  }
+  .action-card__body {
+    padding: 0 var(--dimension-150) var(--dimension-150);
+  }
+  .action-card__controls .ds.button {
+    inline-size: 100%;
+  }
+}

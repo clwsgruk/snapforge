@@ -11,6 +11,7 @@ import type {
 import { relativeTime } from "@monitor/lib/format";
 import { describeExecution, describeExecutionScope } from "@monitor/views/workflows/execution-descriptions";
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
+import "@monitor/views/workflows/run-history.css";
 
 type Criticality = "success" | "error" | "warning" | "information";
 

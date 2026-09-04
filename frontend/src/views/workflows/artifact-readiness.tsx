@@ -1,5 +1,6 @@
 import { AppLink } from "@monitor/app/router";
 import type { ActionItem, Execution, ExecutionArtifact } from "@monitor/lib/dashboard-types";
+import "@monitor/views/workflows/artifact-readiness.css";
 
 type ArtifactReadinessProps = {
   actions: ActionItem[];

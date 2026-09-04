@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { ExecutionArtifact } from "@monitor/lib/dashboard-types";
+import "@monitor/views/workflows/artifact-result.css";
 
 const previewLimit = 256 * 1024;
 
