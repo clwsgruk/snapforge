@@ -40,10 +40,15 @@ test("summarizes a completed classification by its durable outcome", () => {
     />,
   );
 
+  const scans = screen.getByText("Repository scans", { exact: true });
+  const followUp = screen.getByText("Follow-up activity", { exact: true });
+  expect(scans.compareDocumentPosition(followUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText("1 completed", { exact: true })).toBeInTheDocument();
+  expect(screen.getByText("1 flow across 1 repository", { exact: true })).toBeInTheDocument();
   expect(screen.getByText(/Remediation disabled/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Show downstream work for example" }));
+  fireEvent.click(screen.getByRole("button", { name: "Show finding flow for example" }));
   expect(screen.queryByText(/Scan succeeded/)).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Classification" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Finding handling" })).toBeInTheDocument();
   expect(screen.getByText(/Non transient/)).toBeInTheDocument();
 });
 
@@ -72,7 +77,7 @@ test("collapses a notification wrapper around the meaningful FYI check", () => {
   );
 
   expect(screen.getByText(/FYI disabled/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Show downstream work for example" }));
-  expect(screen.queryByRole("link", { name: "Classification" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Show finding flow for example" }));
+  expect(screen.queryByRole("link", { name: "Finding handling" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "FYI check" })).toBeInTheDocument();
 });

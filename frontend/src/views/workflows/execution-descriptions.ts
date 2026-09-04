@@ -17,8 +17,8 @@ const runDescriptions: Record<string, ExecutionPresentation> = {
     description: "Collects current GitHub state and publishes findings for this repository.",
   },
   finding: {
-    title: "Classify finding",
-    description: "Classifies one observed problem and selects its next maintenance action.",
+    title: "Handle finding",
+    description: "Classifies one observed problem and coordinates its next maintenance action.",
   },
   "automatic-rerun": {
     title: "Rerun failed jobs",

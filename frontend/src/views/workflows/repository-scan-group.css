@@ -1,15 +1,6 @@
 .repository-scan-group > small {
   line-height: 1.2;
 }
-.repository-scan-section {
-  display: grid;
-  gap: var(--dimension-050);
-  margin-block-start: var(--dimension-150);
-}
-.repository-scan-section > strong {
-  font-size: var(--dimension-size-fontSize-250);
-  text-transform: uppercase;
-}
 .repository-scan-list {
   display: grid;
   gap: var(--dimension-025);
@@ -26,6 +17,10 @@
 }
 .repository-scan-list--activity > li {
   background: var(--color-background-alt);
+}
+.repository-scan-list--activity,
+.repository-scan-list--exceptions {
+  margin-block-start: var(--dimension-150);
 }
 .repository-scan-list > li:hover {
   background: var(--color-background-hover);

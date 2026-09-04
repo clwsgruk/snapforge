@@ -50,7 +50,7 @@ const fallbackStepStatus = (step: ExecutionStep): Execution["status"] => {
 const withReturnContext = (href: string, returnID: string): string => `${href}&return=${encodeURIComponent(returnID)}`;
 
 const executionLabel = (execution: Execution): string => {
-  if (execution.kind === "finding") return "Classification";
+  if (execution.kind === "finding") return "Finding handling";
   if (execution.kind === "remediation") return "Remediation";
   if (execution.kind === "automatic-rerun") return "Rerun";
   if (execution.kind === "github-fyi") return "FYI check";
@@ -154,13 +154,12 @@ const DownstreamExecutions = ({
   </ul>
 );
 
-const ScanRow = ({
+const FollowUpRow = ({
   executionHref,
   expanded,
   isOpen,
   parentExecutionID,
   pipeline,
-  routine = false,
   toggle,
 }: {
   executionHref: RepositoryScanGroupProps["executionHref"];
@@ -168,42 +167,35 @@ const ScanRow = ({
   isOpen: boolean;
   parentExecutionID: string;
   pipeline: ScanPipeline;
-  routine?: boolean;
-  toggle?: () => void;
+  toggle: () => void;
 }): React.JSX.Element => {
   const { scan, summary, tree } = pipeline;
   const downstream = presentableTree(tree);
   const name = repositoryName(scan.repository);
-  const label = routine ? "Scan succeeded" : executionSummary(summary);
+  const label = executionSummary(summary);
   return (
-    <li className={`repository-scan-row${routine ? " repository-scan-row--routine" : ""}`}>
+    <li className="repository-scan-row">
       <span
         aria-label={label}
-        className={`scan-status-dot scan-status-dot--${routine ? statusState(scan.status) : executionState(summary)}`}
+        className={`scan-status-dot scan-status-dot--${executionState(summary)}`}
         role="img"
         title={label}
       />
       <div className="repository-scan-row__content">
         <div className="repository-scan-row__heading">
           <AppLink href={withReturnContext(executionHref(scan.id, expanded), parentExecutionID)}>{name}</AppLink>
-          {!routine && tree.length > 0 && (
-            <button
-              aria-expanded={isOpen}
-              aria-label={`${isOpen ? "Hide" : "Show"} downstream work for ${name}`}
-              className="repository-scan-row__toggle"
-              onClick={toggle}
-              type="button"
-            >
-              <span aria-hidden="true">›</span>
-            </button>
-          )}
+          <button
+            aria-expanded={isOpen}
+            aria-label={`${isOpen ? "Hide" : "Show"} finding flow for ${name}`}
+            className="repository-scan-row__toggle"
+            onClick={toggle}
+            type="button"
+          >
+            <span aria-hidden="true">›</span>
+          </button>
         </div>
-        <small>
-          {routine
-            ? relativeTime(scan.updated_at)
-            : `${executionSummary(summary)} · ${relativeTime(summary.updated_at)}`}
-        </small>
-        {!routine && isOpen && downstream.length > 0 && (
+        <small>{`${executionSummary(summary)} · ${relativeTime(summary.updated_at)}`}</small>
+        {isOpen && downstream.length > 0 && (
           <div className="repository-scan-row__downstream">
             <DownstreamExecutions
               executionHref={executionHref}
@@ -216,6 +208,50 @@ const ScanRow = ({
       </div>
     </li>
   );
+};
+
+const ScanRow = ({
+  executionHref,
+  expanded,
+  parentExecutionID,
+  scan,
+}: {
+  executionHref: RepositoryScanGroupProps["executionHref"];
+  expanded: boolean;
+  parentExecutionID: string;
+  scan: Execution;
+}): React.JSX.Element => {
+  const outcome = executionOutcomeText(scan);
+  return (
+    <li className="repository-scan-row repository-scan-row--routine">
+      <span
+        aria-label={`Scan ${outcome}`}
+        className={`scan-status-dot scan-status-dot--${statusState(scan.status)}`}
+        role="img"
+      />
+      <div className="repository-scan-row__content">
+        <AppLink href={withReturnContext(executionHref(scan.id, expanded), parentExecutionID)}>
+          {repositoryName(scan.repository)}
+        </AppLink>
+        <small>
+          {sentenceCase(outcome)} · {relativeTime(scan.updated_at)}
+        </small>
+      </div>
+    </li>
+  );
+};
+
+const scanSummary = (scans: ScanPipeline[]): string => {
+  const completed = scans.filter(({ scan }) => scan.status === "succeeded").length;
+  const failed = scans.filter(({ scan }) => scan.status === "failed" || scan.status === "cancelled").length;
+  const active = scans.length - completed - failed;
+  return [
+    completed > 0 ? `${completed} completed` : "",
+    failed > 0 ? `${failed} failed` : "",
+    active > 0 ? `${active} in progress` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 };
 
 export const RepositoryScanGroup = ({
@@ -244,11 +280,16 @@ export const RepositoryScanGroup = ({
     const descendants = flattenTree(tree);
     return { scan, tree, summary: summaryExecution(scan, descendants) };
   });
-  const activity = scans.filter(({ scan, tree }) => scan.status !== "succeeded" || tree.length > 0);
+  const followUps = scans.filter(({ tree }) => tree.length > 0);
+  const exceptionalScans = scans.filter(({ scan }) => scan.status !== "succeeded");
   const routine = scans.filter(({ scan, tree }) => scan.status === "succeeded" && tree.length === 0);
-  let groupState = "active";
-  if (scans.some(({ summary }) => statusState(summary.status) === "failed")) groupState = "failed";
-  else if (scans.every(({ summary }) => statusState(summary.status) === "complete")) groupState = "complete";
+  let scanGroupState = "active";
+  if (scans.some(({ scan }) => statusState(scan.status) === "failed")) scanGroupState = "failed";
+  else if (scans.every(({ scan }) => statusState(scan.status) === "complete")) scanGroupState = "complete";
+  let followUpState = "active";
+  if (followUps.some(({ summary }) => statusState(summary.status) === "failed")) followUpState = "failed";
+  else if (followUps.every(({ summary }) => statusState(summary.status) === "complete")) followUpState = "complete";
+  const followUpCount = followUps.reduce((count, { tree }) => count + tree.length, 0);
 
   const toggleScan = (scanID: string): void => {
     setOpenScans((current) => {
@@ -260,19 +301,58 @@ export const RepositoryScanGroup = ({
   };
 
   return (
-    <li className={`step-list__${groupState} step-list__scan-group`}>
-      <span className="step-marker" aria-hidden="true" />
-      <div className="repository-scan-group">
-        <strong>Repository scans</strong>
-        <small>
-          {activity.length} with activity · {routine.length} routine
-        </small>
-        {activity.length > 0 && (
-          <section className="repository-scan-section" aria-labelledby="repository-activity-heading">
-            <strong id="repository-activity-heading">Activity</strong>
-            <ul className="repository-scan-list repository-scan-list--activity">
-              {activity.map((pipeline) => (
+    <>
+      <li className={`step-list__${scanGroupState} step-list__scan-group`}>
+        <span className="step-marker" aria-hidden="true" />
+        <div className="repository-scan-group">
+          <strong>Repository scans</strong>
+          <small>{scanSummary(scans)}</small>
+          {exceptionalScans.length > 0 && (
+            <ul className="repository-scan-list repository-scan-list--exceptions">
+              {exceptionalScans.map(({ scan }) => (
                 <ScanRow
+                  executionHref={executionHref}
+                  expanded={expanded}
+                  key={scan.id}
+                  parentExecutionID={parentExecutionID}
+                  scan={scan}
+                />
+              ))}
+            </ul>
+          )}
+          {routine.length > 0 && (
+            <details className="routine-scans">
+              <summary>
+                <strong>Routine scans</strong>
+                <small>{routine.length} completed without findings</small>
+              </summary>
+              <ul className="repository-scan-list repository-scan-list--routine">
+                {routine.map(({ scan }) => (
+                  <ScanRow
+                    executionHref={executionHref}
+                    expanded={expanded}
+                    key={scan.id}
+                    parentExecutionID={parentExecutionID}
+                    scan={scan}
+                  />
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </li>
+      {followUps.length > 0 && (
+        <li className={`step-list__${followUpState} step-list__follow-up-group`}>
+          <span className="step-marker" aria-hidden="true" />
+          <div className="repository-scan-group">
+            <strong>Follow-up activity</strong>
+            <small>
+              {followUpCount} {followUpCount === 1 ? "flow" : "flows"} across {followUps.length}{" "}
+              {followUps.length === 1 ? "repository" : "repositories"}
+            </small>
+            <ul className="repository-scan-list repository-scan-list--activity">
+              {followUps.map((pipeline) => (
+                <FollowUpRow
                   executionHref={executionHref}
                   expanded={expanded}
                   isOpen={openScans.has(pipeline.scan.id)}
@@ -283,30 +363,9 @@ export const RepositoryScanGroup = ({
                 />
               ))}
             </ul>
-          </section>
-        )}
-        {routine.length > 0 && (
-          <details className="routine-scans">
-            <summary>
-              <strong>Routine inspections</strong>
-              <small>{routine.length} completed without downstream work</small>
-            </summary>
-            <ul className="repository-scan-list repository-scan-list--routine">
-              {routine.map((pipeline) => (
-                <ScanRow
-                  executionHref={executionHref}
-                  expanded={expanded}
-                  isOpen={false}
-                  key={pipeline.scan.id}
-                  parentExecutionID={parentExecutionID}
-                  pipeline={pipeline}
-                  routine
-                />
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
-    </li>
+          </div>
+        </li>
+      )}
+    </>
   );
 };
