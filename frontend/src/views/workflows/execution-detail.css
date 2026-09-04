@@ -344,6 +344,9 @@ pre {
 .step-list {
   display: grid;
   gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .step-list > li {
   display: grid;
@@ -353,11 +356,10 @@ pre {
   position: relative;
 }
 .step-list > li:not(:last-child)::before {
-  border-inline-start: var(--dimension-stroke-thickness-medium) dotted var(--color-border-muted);
+  border-inline-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   content: "";
   inset-block: var(--dimension-150) 0;
   inset-inline-start: calc(var(--dimension-050) - var(--dimension-stroke-thickness-medium));
-  opacity: 0.7;
   position: absolute;
 }
 .step-list > li > .step-marker {
@@ -385,7 +387,10 @@ pre {
 }
 .step-list > li.step-list__compact-setup > div {
   align-items: baseline;
-  grid-template-columns: minmax(0, 1fr) 6.5rem;
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.step-list__compact-setup small {
+  white-space: nowrap;
 }
 .step-list__compact-setup .step-result--compact {
   grid-column: 1 / -1;

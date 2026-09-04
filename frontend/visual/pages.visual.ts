@@ -333,9 +333,17 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByText("View inventory", { exact: true })).toHaveCount(0);
   const compactStepTimes = page.locator(".step-list__compact-setup small");
   await expect(compactStepTimes).toHaveCount(2);
+  await expect(compactStepTimes.first()).toHaveCSS("white-space", "nowrap");
   const firstTime = await compactStepTimes.nth(0).boundingBox();
   const secondTime = await compactStepTimes.nth(1).boundingBox();
   expect(firstTime?.x).toBe(secondTime?.x);
+  expect(firstTime?.height).toBe(secondTime?.height);
+  await expect(page.locator(".step-list")).toHaveCSS("padding-left", "0px");
+  const timelineStyle = await page
+    .locator(".step-list > li")
+    .first()
+    .evaluate((element) => getComputedStyle(element, "::before").borderInlineStartStyle);
+  expect(timelineStyle).toBe("solid");
   await expect(page.getByRole("heading", { name: "Run output" })).toBeVisible();
   await expect(page.locator(".run-artifact-group").getByText("code", { exact: true })).toBeVisible();
   await expect(page.getByText("Not ready", { exact: true })).toBeVisible();
