@@ -36,7 +36,8 @@ type Rerunner struct{ github GitHub }
 // New returns a guarded GitHub Actions rerunner.
 func New(github GitHub) *Rerunner { return &Rerunner{github: github} }
 
-// RerunFailedJobs requests a rerun unless GitHub already exposes a later attempt.
+// RerunFailedJobs requests a rerun unless GitHub already exposes a later
+// attempt or the observed failure has since been cancelled.
 func (r *Rerunner) RerunFailedJobs(ctx context.Context, input RerunInput) (RerunResult, error) {
 	return r.rerun(ctx, input, false)
 }
@@ -70,6 +71,9 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 		TriggeringAttempt: input.RunAttempt, CurrentAttempt: current.Attempt,
 	}
 	if current.Attempt > input.RunAttempt {
+		return result, nil
+	}
+	if !override && current.Attempt == input.RunAttempt && current.Status == "completed" && current.Conclusion == "cancelled" {
 		return result, nil
 	}
 	validConclusion := current.Conclusion == "failure" || (override && current.Conclusion == "cancelled")

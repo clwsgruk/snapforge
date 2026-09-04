@@ -254,10 +254,15 @@ func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classifica
 	if err != nil {
 		return findingResult{}, err
 	}
-	if _, err := handle.GetResult(); err != nil {
+	result, err := handle.GetResult()
+	if err != nil {
 		return findingResult{}, err
 	}
-	return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "rerun-requested"}, nil
+	outcome := "rerun-requested"
+	if !result.Requested {
+		outcome = "rerun-not-needed"
+	}
+	return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: outcome}, nil
 }
 
 func rerunExecutionID(findingID, classificationID string) string {

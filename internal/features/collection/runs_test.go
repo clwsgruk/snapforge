@@ -22,6 +22,32 @@ func TestInProgressRunDoesNotHideCompletedFailure(t *testing.T) {
 	}
 }
 
+func TestNewerInProgressRunSupersedesCancellation(t *testing.T) {
+	runs := []snapshot.WorkflowRun{
+		{Repository: "snapcrafters/example", ID: 10, Name: "Release", Status: "completed", Conclusion: "cancelled", CreatedAt: "2026-06-01T10:00:00Z"},
+		{Repository: "snapcrafters/example", ID: 11, Name: "Release", Status: "in_progress", CreatedAt: "2026-06-01T11:00:00Z"},
+	}
+
+	if failed := latestFailingRunsByKind(runs); len(failed) != 0 {
+		t.Fatalf("superseded cancellation should not remain failed, got %#v", failed)
+	}
+	active := latestInProgressRunsByKind(runs)
+	if len(active) != 1 || active[0].ID != 11 {
+		t.Fatalf("expected superseding active run 11, got %#v", active)
+	}
+}
+
+func TestCancellationWithoutNewerActiveRunRemainsFailed(t *testing.T) {
+	runs := []snapshot.WorkflowRun{
+		{Repository: "snapcrafters/example", ID: 10, Name: "Release", Status: "completed", Conclusion: "cancelled", CreatedAt: "2026-06-01T10:00:00Z"},
+	}
+
+	failed := latestFailingRunsByKind(runs)
+	if len(failed) != 1 || failed[0].ID != 10 {
+		t.Fatalf("expected cancellation 10 to remain failed, got %#v", failed)
+	}
+}
+
 func TestNewerCompletedSuccessResolvesFailureByCreatedTime(t *testing.T) {
 	runs := []snapshot.WorkflowRun{
 		{Repository: "snapcrafters/example", ID: 10, Name: "Update", Conclusion: "failure", CreatedAt: "2026-06-01T10:00:00Z", UpdatedAt: "2026-06-01T13:00:00Z"},

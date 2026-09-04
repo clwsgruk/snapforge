@@ -44,10 +44,11 @@ func TestOperatorOverrideRerunsEntireCancelledWorkflow(t *testing.T) {
 	t.Parallel()
 	github := &fakeGitHub{attempt: 1, conclusion: "cancelled"}
 	input := RerunInput{Repository: "snapcrafters/example", RunID: 42, RunAttempt: 1, HeadSHA: "abc"}
-	if _, err := New(github).RerunFailedJobs(t.Context(), input); err == nil {
-		t.Fatal("RerunFailedJobs() error = nil for cancelled workflow")
+	result, err := New(github).RerunFailedJobs(t.Context(), input)
+	if err != nil || result.Requested || github.writes != 0 {
+		t.Fatalf("RerunFailedJobs() = %#v, %v, writes=%d; want cancelled run ignored", result, err, github.writes)
 	}
-	result, err := New(github).RerunWorkflow(t.Context(), input)
+	result, err = New(github).RerunWorkflow(t.Context(), input)
 	if err != nil || !result.Requested || github.writes != 1 || github.writePath != "repos/snapcrafters/example/actions/runs/42/rerun" {
 		t.Fatalf("RerunWorkflow() = %#v, %v, writes=%d path=%q", result, err, github.writes, github.writePath)
 	}

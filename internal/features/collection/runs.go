@@ -99,6 +99,9 @@ func latestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun
 		if latestCompleted < 0 || !failingConclusions[ordered[latestCompleted].Conclusion] {
 			continue
 		}
+		if ordered[latestCompleted].Conclusion == "cancelled" && hasNewerActiveRun(ordered[:latestCompleted]) {
+			continue
+		}
 		streak, firstFailedAt := failureStreak(ordered)
 		run := ordered[latestCompleted]
 		run.Role = key.role
@@ -109,6 +112,12 @@ func latestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun
 	}
 	sortRunsByIdentity(selected)
 	return selected
+}
+
+func hasNewerActiveRun(runs []snapshot.WorkflowRun) bool {
+	return slices.ContainsFunc(runs, func(run snapshot.WorkflowRun) bool {
+		return activeStatuses[run.Status]
+	})
 }
 
 func latestInProgressRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
