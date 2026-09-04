@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
+
+const commentCooldown = 24 * time.Hour
 
 // GitHub provides reads and writes for participation-aware FYI comments.
 type GitHub interface {
@@ -21,10 +24,11 @@ type Candidate struct {
 	Kind       string
 }
 
-// Notifier adds a one-time FYI only when observable participation is absent.
+// Notifier adds a one-time FYI after the cooldown when observable participation is absent.
 type Notifier struct {
 	github GitHub
 	login  string
+	now    func() time.Time
 }
 
 // New returns a GitHub notifier for login.
@@ -32,10 +36,10 @@ func New(github GitHub, login string) (*Notifier, error) {
 	if github == nil || strings.TrimSpace(login) == "" {
 		return nil, errors.New("GitHub and notification login are required")
 	}
-	return &Notifier{github: github, login: strings.TrimPrefix(strings.ToLower(login), "@")}, nil
+	return &Notifier{github: github, login: strings.TrimPrefix(strings.ToLower(login), "@"), now: time.Now}, nil
 }
 
-// Notify comments when the target user has no observable participation.
+// Notify comments when the candidate is old enough and the target user has no observable participation.
 func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error) {
 	if candidate.Repository == "" || candidate.Number <= 0 || candidate.Kind != "issue" && candidate.Kind != "pull-request" {
 		return false, errors.New("notification candidate is invalid")
@@ -44,6 +48,9 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 	item := participationItem{}
 	if err := n.github.Get(ctx, endpoint, &item); err != nil {
 		return false, fmt.Errorf("read notification candidate: %w", err)
+	}
+	if item.CreatedAt.IsZero() || n.now().Before(item.CreatedAt.Add(commentCooldown)) {
+		return false, nil
 	}
 	if item.includes(n.login) {
 		return false, nil
@@ -69,6 +76,15 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 				return false, nil
 			}
 		}
+		reviews := []participationReview{}
+		if err := n.github.Get(ctx, fmt.Sprintf("repos/%s/pulls/%d/reviews?per_page=100", candidate.Repository, candidate.Number), &reviews); err != nil {
+			return false, fmt.Errorf("read pull request reviews: %w", err)
+		}
+		for _, review := range reviews {
+			if strings.EqualFold(review.User.Login, n.login) {
+				return false, nil
+			}
+		}
 	}
 	body := map[string]string{"body": "FYI @" + n.login}
 	if err := n.github.Do(ctx, "POST", endpoint+"/comments", body); err != nil {
@@ -81,13 +97,17 @@ type user struct {
 	Login string `json:"login"`
 }
 type participationItem struct {
-	User      user   `json:"user"`
-	Body      string `json:"body"`
-	Assignees []user `json:"assignees"`
+	User      user      `json:"user"`
+	Body      string    `json:"body"`
+	Assignees []user    `json:"assignees"`
+	CreatedAt time.Time `json:"created_at"`
 }
 type participationComment struct {
 	User user   `json:"user"`
 	Body string `json:"body"`
+}
+type participationReview struct {
+	User user `json:"user"`
 }
 
 func (i participationItem) includes(login string) bool {

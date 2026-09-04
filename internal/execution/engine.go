@@ -351,7 +351,7 @@ func workflowOutcome(workflow dbos.WorkflowStatus, kind string) (string, string)
 		return "", ""
 	}
 	if kind == "github-fyi" {
-		if strings.HasSuffix(workflow.ID, ":observe") {
+		if strings.HasSuffix(workflow.ID, ":observe") || strings.Contains(workflow.ID, ":observe:") {
 			return "disabled", ""
 		}
 		var written bool

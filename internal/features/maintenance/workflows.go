@@ -122,24 +122,27 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 		return repositoryResult{}, err
 	}
 	for _, finding := range findings {
-		suffix := fmt.Sprint(finding.RunAttempt)
+		workflowID := ""
 		if finding.NotificationKind != "" {
-			suffix = "notify"
-		}
-		if s.config.WritesEnabled {
-			suffix += ":writes"
+			workflowID = notificationFindingExecutionID(
+				finding.Finding.ID, s.config.WritesEnabled, finding.Finding.LastSeenAt,
+			)
 		} else {
-			suffix += ":observe"
-		}
-		if finding.NotificationKind == "" {
+			suffix := fmt.Sprint(finding.RunAttempt)
+			if s.config.WritesEnabled {
+				suffix += ":writes"
+			} else {
+				suffix += ":observe"
+			}
 			suffix += ":" + triagePolicyRevision
+			workflowID = "finding:" + safe(finding.Finding.ID) + ":" + suffix
 		}
 		attributes, err := execution.Attributes(input.Repository, "finding", finding.Finding.ID)
 		if err != nil {
 			return repositoryResult{}, err
 		}
 		_, err = dbos.RunWorkflow(ctx, s.findingWorkflow, finding,
-			dbos.WithWorkflowID("finding:"+safe(finding.Finding.ID)+":"+suffix), dbos.WithWorkflowAttributes(attributes))
+			dbos.WithWorkflowID(workflowID), dbos.WithWorkflowAttributes(attributes))
 		if err != nil {
 			return repositoryResult{}, err
 		}
@@ -213,7 +216,7 @@ func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (fi
 		return findingResult{}, err
 	}
 	handle, err := dbos.RunWorkflow(ctx, s.notifyWorkflow, input,
-		dbos.WithWorkflowID(notificationExecutionID(input.Finding.ID, s.config.WritesEnabled)), dbos.WithWorkflowAttributes(attributes),
+		dbos.WithWorkflowID(notificationExecutionID(input.Finding.ID, s.config.WritesEnabled, input.Finding.LastSeenAt)), dbos.WithWorkflowAttributes(attributes),
 		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(input.Finding.Repository))
 	if err != nil {
 		return findingResult{}, err
@@ -224,12 +227,20 @@ func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (fi
 	return findingResult{FindingID: input.Finding.ID, Outcome: "notification-checked"}, nil
 }
 
-func notificationExecutionID(findingID string, writesEnabled bool) string {
+func notificationExecutionID(findingID string, writesEnabled bool, observedAt time.Time) string {
+	return "notify:" + safe(findingID) + ":" + notificationExecutionSuffix(writesEnabled, observedAt)
+}
+
+func notificationFindingExecutionID(findingID string, writesEnabled bool, observedAt time.Time) string {
+	return "finding:" + safe(findingID) + ":notify:" + notificationExecutionSuffix(writesEnabled, observedAt)
+}
+
+func notificationExecutionSuffix(writesEnabled bool, observedAt time.Time) string {
 	mode := "observe"
 	if writesEnabled {
 		mode = "writes"
 	}
-	return "notify:" + safe(findingID) + ":" + mode
+	return mode + ":" + observedAt.UTC().Format("20060102T150405.000000000Z")
 }
 
 func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classification harness.Classification) (findingResult, error) {

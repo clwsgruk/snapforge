@@ -131,7 +131,7 @@ func TestWorkflowOutcome(t *testing.T) {
 			name: "writes disabled",
 			kind: "github-fyi",
 			status: dbos.WorkflowStatus{
-				ID: "notify:finding-1:observe", Status: dbos.WorkflowStatusSuccess,
+				ID: "notify:finding-1:observe:20260904T140000.000000000Z", Status: dbos.WorkflowStatusSuccess,
 			},
 			wantOutcome: "disabled",
 		},
