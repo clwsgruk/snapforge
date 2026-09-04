@@ -1,6 +1,25 @@
 .action-stack {
   display: grid;
   gap: var(--dimension-200);
+  margin-block-start: var(--dimension-200);
+}
+.empty-state.action-queue__empty {
+  align-items: baseline;
+  background: var(--color-background-default);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--dimension-050) var(--dimension-100);
+  justify-content: flex-start;
+  min-block-size: 0;
+  padding: var(--dimension-100) var(--dimension-150);
+  text-align: start;
+}
+.empty-state.action-queue__empty h3 {
+  font-size: var(--dimension-size-fontSize-350);
+}
+.empty-state.action-queue__empty p {
+  margin-block-start: 0;
 }
 .action-card {
   background: var(--color-background-container);

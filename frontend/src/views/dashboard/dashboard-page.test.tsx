@@ -62,6 +62,13 @@ test("makes repository identity and the original failure prominent", () => {
   expect(screen.getByText("A failure explanation has not been recorded yet.")).toBeInTheDocument();
 });
 
+test("keeps the empty operator queue concise", () => {
+  render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
+  expect(screen.getByText("You’re all caught up")).toBeInTheDocument();
+  expect(screen.getByText("No durable decisions are waiting.")).toBeInTheDocument();
+  expect(screen.queryByText(/Remediation runs automatically/)).not.toBeInTheDocument();
+});
+
 test("shows the latest durable classification as the failure reason", () => {
   const withReason: Dashboard = {
     ...dashboard,

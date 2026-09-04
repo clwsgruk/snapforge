@@ -45,10 +45,6 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
         </div>
         <Chip criticality={actions.length > 0 ? "warning" : "success"} value={`${actions.length} pending`} />
       </div>
-      <p className="section-intro">
-        Remediation runs automatically after you start it. A validated branch may be pushed to the clwsgruk fork, but no
-        pull request is opened until you approve the exact proposal.
-      </p>
       {error && (
         <div className="notification negative" role="alert">
           {error}
@@ -209,7 +205,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
           );
         })}
         {actions.length === 0 && (
-          <div className="empty-state compact-empty">
+          <div className="empty-state action-queue__empty">
             <h3>You’re all caught up</h3>
             <p>No durable decisions are waiting.</p>
           </div>
