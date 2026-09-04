@@ -36,17 +36,18 @@ type remediationResult struct {
 
 type agentAttemptInput struct {
 	remediationInput
-	BaseSHA string `json:"base_sha"`
+	ParentExecutionID string `json:"parent_execution_id"`
+	BaseSHA           string `json:"base_sha"`
 }
 
 type validationInput struct {
-	Repository       string `json:"repository"`
-	FindingID        string `json:"finding_id"`
-	ClassificationID string `json:"classification_id"`
-	Attempt          int    `json:"attempt"`
-	Workspace        string `json:"workspace"`
-	OutputDirectory  string `json:"output_directory"`
-	BaseSHA          string `json:"base_sha"`
+	Repository        string `json:"repository"`
+	FindingID         string `json:"finding_id"`
+	ParentExecutionID string `json:"parent_execution_id"`
+	Attempt           int    `json:"attempt"`
+	Workspace         string `json:"workspace"`
+	OutputDirectory   string `json:"output_directory"`
+	BaseSHA           string `json:"base_sha"`
 }
 
 func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, classification harness.Classification, guidance string) (findingResult, error) {
@@ -76,6 +77,10 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 	if input.Finding.Repository == "" || input.Classification.Disposition != harness.NonTransient {
 		return remediationResult{}, errors.New("remediation requires one repository and a non-transient classification")
 	}
+	parentExecutionID, err := dbos.GetWorkflowID(ctx)
+	if err != nil {
+		return remediationResult{}, err
+	}
 	base, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (struct{ Branch, SHA string }, error) {
 		branch, sha, err := s.stager.CurrentBase(stepContext, input.Finding.Repository)
 		return struct{ Branch, SHA string }{branch, sha}, err
@@ -86,7 +91,8 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 	for attempt := input.Attempt; attempt <= 3; attempt++ {
 		current := input
 		current.Attempt = attempt
-		agentResult, err := s.runAgentChild(ctx, agentAttemptInput{remediationInput: current, BaseSHA: base.SHA})
+		agentResult, err := s.runAgentChild(ctx, agentAttemptInput{remediationInput: current,
+			ParentExecutionID: parentExecutionID, BaseSHA: base.SHA})
 		if err != nil {
 			return remediationResult{}, err
 		}
@@ -101,7 +107,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			return remediationResult{}, err
 		}
 		validationResults, err := s.runValidationChild(ctx, validationInput{Repository: input.Finding.Repository, FindingID: input.Finding.ID,
-			ClassificationID: input.Classification.ID, Attempt: attempt, Workspace: agentResult.Workspace,
+			ParentExecutionID: parentExecutionID, Attempt: attempt, Workspace: agentResult.Workspace,
 			OutputDirectory: agentResult.OutputDirectory, BaseSHA: base.SHA})
 		if err != nil {
 			return remediationResult{}, err
@@ -184,7 +190,7 @@ func (s *Service) runAgentChild(ctx dbos.Context, input agentAttemptInput) (reme
 	if err != nil {
 		return remediation.Result{}, err
 	}
-	handle, err := dbos.RunWorkflow(ctx, s.agentWorkflow, input, dbos.WithWorkflowID(agentExecutionID(input.Finding.ID, input.Classification.ID, input.Attempt)),
+	handle, err := dbos.RunWorkflow(ctx, s.agentWorkflow, input, dbos.WithWorkflowID(agentExecutionID(input.ParentExecutionID, input.Attempt)),
 		dbos.WithWorkflowAttributes(attributes), dbos.WithQueue(s.agentQ))
 	if err != nil {
 		return remediation.Result{}, err
@@ -210,7 +216,7 @@ func (s *Service) runValidationChild(ctx dbos.Context, input validationInput) ([
 		return nil, err
 	}
 	handle, err := dbos.RunWorkflow(ctx, s.validationWorkflow, input,
-		dbos.WithWorkflowID(validationExecutionID(input.FindingID, input.ClassificationID, input.Attempt)),
+		dbos.WithWorkflowID(validationExecutionID(input.ParentExecutionID, input.Attempt)),
 		dbos.WithWorkflowAttributes(attributes), dbos.WithQueue(s.validationQ))
 	if err != nil {
 		return nil, err
@@ -218,12 +224,12 @@ func (s *Service) runValidationChild(ctx dbos.Context, input validationInput) ([
 	return handle.GetResult()
 }
 
-func agentExecutionID(findingID, classificationID string, attempt int) string {
-	return fmt.Sprintf("agent:%s:%s:%d", safe(findingID), safe(classificationID), attempt)
+func agentExecutionID(parentExecutionID string, attempt int) string {
+	return fmt.Sprintf("agent:%s:%d", safe(parentExecutionID), attempt)
 }
 
-func validationExecutionID(findingID, classificationID string, attempt int) string {
-	return fmt.Sprintf("validate:%s:%s:%d", safe(findingID), safe(classificationID), attempt)
+func validationExecutionID(parentExecutionID string, attempt int) string {
+	return fmt.Sprintf("validate:%s:%d", safe(parentExecutionID), attempt)
 }
 
 func (s *Service) validationWorkflow(ctx dbos.Context, input validationInput) ([]validation.Result, error) {

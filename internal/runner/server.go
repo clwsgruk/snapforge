@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -165,7 +166,7 @@ func (s *server) command(writer http.ResponseWriter, request *http.Request) {
 		writeFailure(writer, http.StatusBadRequest, "command or path is not allowed")
 		return
 	}
-	if err := prepareSnapcraftDirectory(input.Directory); err != nil {
+	if err := prepareSnapcraftDirectory(request.Context(), input.Directory); err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -177,7 +178,7 @@ func (s *server) command(writer http.ResponseWriter, request *http.Request) {
 	writeResult(writer, commandResult{ExitCode: exitCode, DurationMS: duration.Milliseconds()})
 }
 
-func prepareSnapcraftDirectory(path string) error {
+func prepareSnapcraftDirectory(ctx context.Context, path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		return fmt.Errorf("inspect Snapcraft project directory: %w", err)
@@ -188,6 +189,47 @@ func prepareSnapcraftDirectory(path string) error {
 	mode := info.Mode().Perm() | info.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) | 0o001
 	if err := os.Chmod(path, mode); err != nil {
 		return fmt.Errorf("allow LXD to traverse Snapcraft project directory: %w", err)
+	}
+	return normalizeGitWorktreeModes(ctx, path)
+}
+
+func normalizeGitWorktreeModes(ctx context.Context, path string) error {
+	if _, err := os.Stat(filepath.Join(path, ".git")); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("inspect validation Git worktree: %w", err)
+	}
+	command := exec.CommandContext(ctx, "git", gitArguments(path, "ls-files", "--stage", "-z")...)
+	command.Dir = path
+	output, err := command.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("list tracked validation files: %w: %s", err, output)
+	}
+	for entry := range bytes.SplitSeq(output, []byte{0}) {
+		metadata, name, ok := bytes.Cut(entry, []byte{'\t'})
+		fields := bytes.Fields(metadata)
+		if !ok || len(fields) == 0 || len(name) == 0 {
+			continue
+		}
+		var mode fs.FileMode
+		switch string(fields[0]) {
+		case "100644":
+			mode = 0o644
+		case "100755":
+			mode = 0o755
+		default:
+			continue
+		}
+		target := filepath.Join(path, filepath.FromSlash(string(name)))
+		relative, relErr := filepath.Rel(path, target)
+		if relErr != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("tracked validation path escapes worktree: %q", name)
+		}
+		if err := os.Chmod(target, mode); errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return fmt.Errorf("restore Git mode for %q: %w", relative, err)
+		}
 	}
 	return nil
 }
@@ -245,9 +287,12 @@ type localCommands struct{}
 
 func (localCommands) Run(ctx context.Context, name string, arguments []string, directory, logPath string) (int, time.Duration, error) {
 	started := time.Now()
-	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		return 1, 0, err
+	}
+	if err := log.Chmod(0o644); err != nil {
+		return 1, 0, errors.Join(err, log.Close())
 	}
 	command := exec.CommandContext(ctx, name, arguments...)
 	command.Dir, command.Stdout, command.Stderr = directory, log, log

@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -79,7 +80,7 @@ func TestPrepareSnapcraftDirectoryAddsTraverseOnly(t *testing.T) {
 	if err := os.Chmod(path, 0o770|os.ModeSetgid); err != nil {
 		t.Fatalf("set workspace mode: %v", err)
 	}
-	if err := prepareSnapcraftDirectory(path); err != nil {
+	if err := prepareSnapcraftDirectory(t.Context(), path); err != nil {
 		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, err)
 	}
 	info, err := os.Stat(path)
@@ -88,5 +89,63 @@ func TestPrepareSnapcraftDirectoryAddsTraverseOnly(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o771 || info.Mode()&os.ModeSetgid == 0 {
 		t.Fatalf("workspace mode = %v, want setgid 0771", info.Mode())
+	}
+}
+
+func TestPrepareSnapcraftDirectoryRestoresTrackedFileModes(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "workspace")
+	if err := os.Mkdir(path, 0o770); err != nil {
+		t.Fatalf("create workspace: %v", err)
+	}
+	if err := runGitIn(t.Context(), path, "init"); err != nil {
+		t.Fatalf("initialize Git workspace: %v", err)
+	}
+	regular, executable := filepath.Join(path, "regular"), filepath.Join(path, "executable")
+	if err := os.WriteFile(regular, []byte("regular"), 0o660); err != nil {
+		t.Fatalf("write regular file: %v", err)
+	}
+	if err := os.WriteFile(executable, []byte("#!/bin/sh\n"), 0o770); err != nil {
+		t.Fatalf("write executable file: %v", err)
+	}
+	if err := os.Chmod(regular, 0o660); err != nil {
+		t.Fatalf("set regular mode: %v", err)
+	}
+	if err := os.Chmod(executable, 0o770); err != nil {
+		t.Fatalf("set executable mode: %v", err)
+	}
+	if err := runGitIn(t.Context(), path, "add", "regular", "executable"); err != nil {
+		t.Fatalf("index workspace files: %v", err)
+	}
+	if err := prepareSnapcraftDirectory(t.Context(), path); err != nil {
+		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, err)
+	}
+	for file, want := range map[string]fs.FileMode{regular: 0o644, executable: 0o755} {
+		info, err := os.Stat(file)
+		if err != nil {
+			t.Fatalf("stat %q: %v", file, err)
+		}
+		if info.Mode().Perm() != want {
+			t.Fatalf("mode for %q = %v, want %v", file, info.Mode().Perm(), want)
+		}
+	}
+}
+
+func TestLocalCommandsMakesExistingLogReadableToHarness(t *testing.T) {
+	t.Parallel()
+	directory := t.TempDir()
+	logPath := filepath.Join(directory, "validation.log")
+	if err := os.WriteFile(logPath, []byte("old"), 0o600); err != nil {
+		t.Fatalf("seed private validation log: %v", err)
+	}
+	if _, _, err := (localCommands{}).Run(t.Context(), "true", nil, directory, logPath); err != nil {
+		t.Fatalf("run validation command: %v", err)
+	}
+	info, err := os.Stat(logPath)
+	if err != nil {
+		t.Fatalf("stat validation log: %v", err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("validation log mode = %v, want 0644", info.Mode().Perm())
 	}
 }
