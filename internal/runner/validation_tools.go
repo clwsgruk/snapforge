@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -51,10 +52,15 @@ func (s *server) validationCommandAllowed(command Command) bool {
 	if !s.allowed(command.Directory) || !s.allowed(command.LogPath) {
 		return false
 	}
+	if info, err := os.Lstat(command.LogPath); err == nil && !info.Mode().IsRegular() || err != nil && !os.IsNotExist(err) {
+		return false
+	}
 	args := command.Arguments
 	switch command.Name {
 	case "snapcraft":
-		return true
+		return slices.Equal(args, []string{"test"}) || slices.Equal(args, []string{"clean", "--use-lxd"}) ||
+			len(args) == 4 && slices.Equal(args[:3], []string{"pack", "--use-lxd", "--output"}) &&
+				filepath.Base(args[3]) == args[3] && strings.HasPrefix(args[3], ".snapcrafters-monitor-validation-") && strings.HasSuffix(args[3], ".snap")
 	case "actionlint":
 		if len(args) < 4 || !slices.Equal(args[:3], []string{"-shellcheck=", "-pyflakes=", "-oneline"}) {
 			return false

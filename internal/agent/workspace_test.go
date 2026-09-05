@@ -1,0 +1,99 @@
+package agent
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestGitEnvironmentRemovesInheritedOverrides(t *testing.T) {
+	t.Setenv("GIT_SSH_COMMAND", "untrusted-command")
+	t.Setenv("GIT_CONFIG_GLOBAL", "/untrusted/config")
+	t.Setenv("GIT_ALLOW_PROTOCOL", "file:ext")
+	t.Setenv("SNAPFORGE_TEST_PRESERVED", "present")
+	values := map[string]string{}
+	for _, entry := range GitEnvironment() {
+		key, value, _ := strings.Cut(entry, "=")
+		values[key] = value
+	}
+	if _, exists := values["GIT_SSH_COMMAND"]; exists {
+		t.Fatal("GitEnvironment retained an executable inherited override")
+	}
+	for key, expected := range map[string]string{
+		"GIT_CONFIG_NOSYSTEM":      "1",
+		"GIT_CONFIG_GLOBAL":        "/dev/null",
+		"GIT_TERMINAL_PROMPT":      "0",
+		"GIT_NO_REPLACE_OBJECTS":   "1",
+		"GIT_ALLOW_PROTOCOL":       "https",
+		"SNAPFORGE_TEST_PRESERVED": "present",
+	} {
+		if actual := values[key]; actual != expected {
+			t.Fatalf("GitEnvironment %s=%q; want=%q", key, actual, expected)
+		}
+	}
+}
+
+func TestValidateRepositoryRejectsUnsafeConfigValuesAndWrongOrigin(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		key   string
+		value string
+	}{
+		{name: "remote helper", key: "remote.origin.url", value: "safetyprobe::unused"},
+		{name: "ext helper", key: "remote.origin.url", value: "ext::sh -c true"},
+		{name: "file transport", key: "remote.origin.url", value: "file:///tmp/other-repository"},
+		{name: "SSH transport", key: "remote.origin.url", value: "git@github.com:example/project.git"},
+		{name: "wrong origin", key: "remote.origin.url", value: "https://github.com/example/another-project.git"},
+		{name: "URL credentials", key: "remote.origin.url", value: "https://secret@github.com/example/project.git"},
+		{name: "URL fragment", key: "remote.origin.url", value: "https://github.com/example/project.git#fragment"},
+		{name: "bare checkout", key: "core.bare", value: "true"},
+		{name: "format version", key: "core.repositoryformatversion", value: "999"},
+		{name: "unsafe fetch destination", key: "remote.origin.fetch", value: "+refs/heads/*:refs/heads/*"},
+		{name: "invalid boolean", key: "core.filemode", value: "unexpected"},
+		{name: "partial clone filter", key: "remote.origin.partialclonefilter", value: "tree:0"},
+		{name: "alternate branch remote", key: "branch.main.remote", value: "other"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			workspace, _ := testCheckout(t)
+			if output, err := workspaceGitCommand(t.Context(), workspace, "config", test.key, test.value).CombinedOutput(); err != nil {
+				t.Fatalf("set unsafe fixture configuration: %v: %s", err, output)
+			}
+			if err := ValidateRepository(t.Context(), workspace, "example/project"); err == nil {
+				t.Fatalf("ValidateRepository accepted %s=%q", test.key, test.value)
+			}
+		})
+	}
+}
+
+func TestValidateRepositoryAcceptsBoundPartialClone(t *testing.T) {
+	workspace, _ := testCheckout(t)
+	for key, value := range map[string]string{
+		"remote.origin.promisor":           "true",
+		"remote.origin.partialclonefilter": "blob:none",
+		"branch.main.remote":               "origin",
+		"branch.main.merge":                "refs/heads/main",
+	} {
+		if output, err := workspaceGitCommand(t.Context(), workspace, "config", key, value).CombinedOutput(); err != nil {
+			t.Fatalf("set partial-clone fixture configuration: %v: %s", err, output)
+		}
+	}
+	if err := ValidateRepository(t.Context(), workspace, "example/project"); err != nil {
+		t.Fatalf("ValidateRepository rejected a bound partial clone: %v", err)
+	}
+	if output, err := workspaceGitCommand(t.Context(), workspace, "config", "--add", "remote.origin.url", "https://github.com/example/project.git").CombinedOutput(); err != nil {
+		t.Fatalf("add duplicate origin configuration: %v: %s", err, output)
+	}
+	if err := ValidateRepository(t.Context(), workspace, "example/project"); err == nil {
+		t.Fatal("ValidateRepository accepted ambiguous duplicate origin configuration")
+	}
+}
+
+func TestRepositoryURLRejectsPathAndTransportInjection(t *testing.T) {
+	for _, repository := range []string{"", "../project", "example/..", "example/.", "example/project/extra", "example/project?query", "example/project#fragment", "example/project\n", "ext::sh -c true", "https://github.com/example/project"} {
+		if _, err := RepositoryURL(repository); err == nil {
+			t.Fatalf("RepositoryURL accepted unsafe repository %q", repository)
+		}
+	}
+	if actual, err := RepositoryURL("example/.github"); err != nil || actual != "https://github.com/example/.github.git" {
+		t.Fatalf("RepositoryURL(.github)=%q; error=%v", actual, err)
+	}
+}

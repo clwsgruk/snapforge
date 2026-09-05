@@ -46,19 +46,47 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 	}
 	runContext, cancel := context.WithTimeout(ctx, input.Profile.Timeout)
 	defer cancel()
-	workspace, err := safeDirectory(input.Workspace)
+	workspace, err := realDirectory(input.Workspace)
 	if err != nil {
 		return Result{}, fmt.Errorf("workspace: %w", err)
 	}
-	outputDirectory, err := safeDirectory(input.OutputDirectory)
+	outputDirectory, err := realDirectory(input.OutputDirectory)
 	if err != nil {
 		return Result{}, fmt.Errorf("output directory: %w", err)
+	}
+	if directoryContains(workspace, outputDirectory) || directoryContains(outputDirectory, workspace) {
+		return Result{}, errors.New("workspace and output directories must not overlap")
+	}
+	if err := ValidateRepository(runContext, workspace, input.Task.Repository); err != nil {
+		return Result{}, err
+	}
+	before, err := metadataSnapshot(workspace)
+	if err != nil {
+		return Result{}, err
+	}
+	head, err := workspaceGitCommand(runContext, workspace, "rev-parse", "HEAD").Output()
+	if err != nil || strings.TrimSpace(string(head)) != input.Task.BaseSHA {
+		return Result{}, errors.New("agent checkout HEAD does not match the recorded base")
+	}
+	outputDirectory, err = os.MkdirTemp(outputDirectory, "attempt-")
+	if err != nil {
+		return Result{}, fmt.Errorf("create trusted attempt output: %w", err)
+	}
+	if err := os.Chmod(outputDirectory, 0o770); err != nil {
+		return Result{}, fmt.Errorf("set trusted attempt output permissions: %w", err)
+	}
+	providerDirectory, err := os.MkdirTemp(outputDirectory, "provider-")
+	if err != nil {
+		return Result{}, fmt.Errorf("create isolated provider output: %w", err)
+	}
+	if err := os.Chmod(providerDirectory, 0o770); err != nil {
+		return Result{}, fmt.Errorf("set provider output permissions: %w", err)
 	}
 	taskJSON, err := json.Marshal(input.Task)
 	if err != nil {
 		return Result{}, fmt.Errorf("encode agent task: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(outputDirectory, "task.json"), taskJSON, 0o640); err != nil {
+	if err := os.WriteFile(filepath.Join(providerDirectory, "task.json"), taskJSON, 0o640); err != nil {
 		return Result{}, fmt.Errorf("write agent task: %w", err)
 	}
 	name := "maintenance-" + safeName(input.Task.ExecutionID)
@@ -70,7 +98,8 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 		"run", "--rm", "--name", name, "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
 		"--network", input.Profile.Network, "--pids-limit", fmt.Sprint(input.Profile.PIDs), "--cpus", input.Profile.CPUs, "--memory", input.Profile.Memory,
 		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g", "--volume", workspace + ":/workspace:" + workspaceMode + ",Z",
-		"--volume", outputDirectory + ":/output:rw,Z", "--workdir", "/workspace",
+		"--volume", filepath.Join(workspace, ".git") + ":/workspace/.git:ro,Z",
+		"--volume", providerDirectory + ":/output:rw,Z", "--workdir", "/workspace",
 	}
 	for _, credential := range input.Profile.Credentials {
 		source, err := filepath.Abs(credential.Source)
@@ -90,7 +119,7 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 	arguments = append(arguments, "--env", "MAINTENANCE_TASK=/output/task.json", "--env", "MAINTENANCE_OUTPUT=/output", input.Profile.Image)
 	arguments = append(arguments, input.Profile.Command...)
 	command := exec.CommandContext(runContext, "podman", arguments...)
-	logFile, err := os.OpenFile(filepath.Join(outputDirectory, "execution.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	logFile, err := createOutput(outputDirectory, "execution.log")
 	if err != nil {
 		return Result{}, fmt.Errorf("create agent log: %w", err)
 	}
@@ -106,13 +135,20 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 		}
 		return Result{}, errors.Join(runErr, closeErr, cleanupErr)
 	}
-	data, err := os.ReadFile(filepath.Join(outputDirectory, "result.json"))
-	if err != nil {
-		return Result{}, fmt.Errorf("read agent result: %w", err)
+	if err := ValidateRepository(runContext, workspace, input.Task.Repository); err != nil {
+		return Result{}, err
 	}
-	var result Result
-	if err := json.Unmarshal(data, &result); err != nil {
-		return Result{}, fmt.Errorf("decode agent result: %w", err)
+	after, err := metadataSnapshot(workspace)
+	if err != nil || before != after {
+		return Result{}, errors.New("agent changed protected Git metadata")
+	}
+	head, err = workspaceGitCommand(runContext, workspace, "rev-parse", "HEAD").Output()
+	if err != nil || strings.TrimSpace(string(head)) != input.Task.BaseSHA {
+		return Result{}, errors.New("agent changed the recorded base commit")
+	}
+	result, err := providerResult(providerDirectory)
+	if err != nil {
+		return Result{}, err
 	}
 	result.LogPath = filepath.Join(outputDirectory, "execution.log")
 	if input.Task.Purpose == Remediate {
@@ -121,11 +157,11 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 			return Result{}, fmt.Errorf("include new files in canonical patch: %w: %s", err, output)
 		}
 		patchPath := filepath.Join(outputDirectory, "change.patch")
-		patch, err := os.OpenFile(patchPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+		patch, err := createOutput(outputDirectory, "change.patch")
 		if err != nil {
 			return Result{}, fmt.Errorf("create canonical agent patch: %w", err)
 		}
-		diff := workspaceGitCommand(runContext, workspace, "diff", "--binary", "--full-index", "HEAD", "--")
+		diff := workspaceGitCommand(runContext, workspace, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--full-index", input.Task.BaseSHA, "--")
 		diff.Stdout, diff.Stderr = patch, patch
 		diffErr := diff.Run()
 		closeErr := patch.Close()
@@ -159,9 +195,10 @@ func workspaceGitEnvironment() []string {
 }
 
 func workspaceGitCommand(ctx context.Context, workspace string, arguments ...string) *exec.Cmd {
-	arguments = append([]string{"-c", "safe.directory=" + workspace}, arguments...)
+	arguments = append([]string{"-c", "safe.directory=" + workspace, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.attributesFile=/dev/null"}, arguments...)
 	command := exec.CommandContext(ctx, "git", arguments...)
 	command.Dir = workspace
+	command.Env = GitEnvironment()
 	return command
 }
 
@@ -184,16 +221,9 @@ func validateProfile(profile Profile, purpose Purpose) error {
 	return nil
 }
 
-func safeDirectory(path string) (string, error) {
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(absolute)
-	if err != nil || !info.IsDir() {
-		return "", errors.New("path must identify an existing directory")
-	}
-	return absolute, nil
+func directoryContains(root, path string) bool {
+	relative, err := filepath.Rel(root, path)
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
 func safeName(value string) string {

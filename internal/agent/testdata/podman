@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+if [ "$1" = info ]; then
+    echo true
+    exit 0
+fi
+if [ "$1" = rm ]; then
+    exit 0
+fi
+workspace=
+provider=
+metadata_readonly=false
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = --volume ]; then
+        shift
+        case "$1" in
+            *:/workspace:*) workspace=${1%%:/workspace:*} ;;
+            *:/workspace/.git:ro,Z) metadata_readonly=true ;;
+            *:/output:*) provider=${1%%:/output:*} ;;
+        esac
+    fi
+    shift
+done
+[ "$metadata_readonly" = true ]
+[ "$(dirname "$provider")" != "$workspace" ]
+case "$SNAPFORGE_TEST_MODE" in
+    interrupted) echo 'interrupted attempt output'; exit 1 ;;
+    fsmonitor) git -C "$workspace" config core.fsmonitor "touch $SNAPFORGE_TEST_MARKER" ;;
+    head) printf 'ref: refs/heads/injected\n' > "$workspace/.git/HEAD" ;;
+    index) printf 'corrupted index\n' > "$workspace/.git/index" ;;
+    patch) printf 'new content\n' > "$workspace/new-file" ;;
+    result-symlink) ln -s "$SNAPFORGE_TEST_MARKER" "$provider/result.json"; exit 0 ;;
+    output-symlinks)
+        ln -s "$SNAPFORGE_TEST_MARKER" "$provider/change.patch"
+        ln -s "$SNAPFORGE_TEST_MARKER" "$provider/execution.log"
+        printf 'new content\n' > "$workspace/new-file"
+        ;;
+esac
+printf '%s\n' '{"summary":"done","patch_path":"/untrusted/provider.patch","log_path":"/untrusted/provider.log"}' > "$provider/result.json"
+echo 'trusted captured output'

@@ -46,6 +46,12 @@ The digest-pinned agent image reads `MAINTENANCE_TASK`, edits `/workspace`, and 
 `/output/result.json`: `maintenance-agent-result-v1` summary and optional verification
 notes. The runner derives a binary-capable patch from uncommitted worktree edits.
 
+Git metadata is read-only in the container. Host Git rejects executable configuration,
+unsafe transports and cached origins that do not match the task repository. The
+container can write provider output, not host logs or patches; each invocation has
+fresh, private outputs. Provider results are bounded regular files and cannot nominate
+host paths. Artifact ingestion rejects escaping paths, symlinks and special files.
+
 ## Failure-specific validation tools
 
 Read-only `POST /v1/check-tools` checks `snapcraft`, `actionlint`, `unsquashfs` and

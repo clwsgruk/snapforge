@@ -212,8 +212,17 @@ func normalizeGitWorktreeModes(ctx context.Context, path string) error {
 	} else if err != nil {
 		return fmt.Errorf("inspect validation Git worktree: %w", err)
 	}
+	if err := agent.ValidateWorkspace(ctx, path); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return fmt.Errorf("open validation worktree: %w", err)
+	}
+	defer func() { _ = root.Close() }() // Permission updates finish before return.
 	command := exec.CommandContext(ctx, "git", gitArguments(path, "ls-files", "--stage", "-z")...)
 	command.Dir = path
+	command.Env = agent.GitEnvironment()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("list tracked validation files: %w: %s", err, output)
@@ -238,9 +247,14 @@ func normalizeGitWorktreeModes(ctx context.Context, path string) error {
 		if relErr != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("tracked validation path escapes worktree: %q", name)
 		}
-		if err := os.Chmod(target, mode); errors.Is(err, fs.ErrNotExist) {
+		info, err := root.Lstat(relative)
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
-		} else if err != nil {
+		}
+		if err != nil || !info.Mode().IsRegular() {
+			return fmt.Errorf("tracked validation file is not regular: %q", relative)
+		}
+		if err := root.Chmod(relative, mode); err != nil {
 			return fmt.Errorf("restore Git mode for %q: %w", relative, err)
 		}
 	}
@@ -248,25 +262,46 @@ func normalizeGitWorktreeModes(ctx context.Context, path string) error {
 }
 
 func (s *server) allowed(value string) bool {
+	if !filepath.IsAbs(value) || value != filepath.Clean(value) {
+		return false
+	}
 	absolute, err := filepath.Abs(value)
 	if err != nil {
 		return false
 	}
 	relative, err := filepath.Rel(s.root, absolute)
-	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return false
+	}
+	for current := absolute; ; current = filepath.Dir(current) {
+		info, err := os.Lstat(current)
+		if err == nil && info.Mode()&os.ModeSymlink != 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+		if current == s.root || current == filepath.Dir(current) {
+			return true
+		}
+	}
 }
 
 func prepareWorkspace(ctx context.Context, task agent.Task, workspace string) error {
 	if task.Repository == "" || task.BaseSHA == "" {
 		return errors.New("agent task requires repository and base SHA")
 	}
+	remote, err := agent.RepositoryURL(task.Repository)
+	if err != nil {
+		return err
+	}
 	if _, err := os.Stat(filepath.Join(workspace, ".git")); errors.Is(err, fs.ErrNotExist) {
 		if err := prepareSharedDirectory(filepath.Dir(workspace)); err != nil {
 			return err
 		}
-		if err := run(ctx, "git", "clone", "--filter=blob:none", "https://github.com/"+task.Repository+".git", workspace); err != nil {
+		if err := run(ctx, "git", "clone", "--filter=blob:none", remote, workspace); err != nil {
 			return err
 		}
+	}
+	if err := agent.ValidateRepository(ctx, workspace, task.Repository); err != nil {
+		return err
 	}
 	if err := runGitIn(ctx, workspace, "fetch", "origin", task.BaseSHA); err != nil {
 		return err
@@ -300,7 +335,7 @@ type localCommands struct{}
 
 func (localCommands) Run(ctx context.Context, input Command) (int, time.Duration, error) {
 	started := time.Now()
-	log, err := os.OpenFile(input.LogPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	log, err := openCommandLog(input.LogPath)
 	if err != nil {
 		return 1, 0, err
 	}
