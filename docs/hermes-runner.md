@@ -34,7 +34,7 @@ No host paths, credentials, networks, or write-action settings need changing.
 
 As an administrator:
 
-1. Install Podman, Snapcraft, LXD, Git, and the application binary/image.
+1. Install Podman, Snapcraft, LXD, Git, actionlint, squashfs-tools, desktop-file-utils, and the application binary/image.
 2. Create the dedicated runner user and add it to the host `lxd` group. Run `lxd init --minimal` if LXD is not initialized.
 3. Enable lingering for that user so its rootless Podman runtime survives logout: `loginctl enable-linger <runner-user>`.
 4. Create a dedicated maintenance group containing the runner identity and the monitor container GID. Pre-create the state-owned runner/socket directory with that group, the setgid bit, and mode `2770`. The socket is recreated as mode `0660`.
@@ -45,6 +45,32 @@ As an administrator:
 The agent image must be digest-pinned. It reads `MAINTENANCE_TASK`, leaves remediation edits uncommitted in `/workspace`, and writes `/output/result.json` conforming to `maintenance-agent-result-v1`, including a summary and optional verification notes. The runner derives a canonical binary-capable patch from the resulting worktree; it does not trust a provider-supplied patch. This contract permits Codex, Pi, OpenRouter-backed agents, or another implementation without changing orchestration code.
 
 ## Preflight and proof
+
+### Failure-specific validation tools
+
+Policy `triage-v7` uses DBOS runtime version `maintenance-v2`; review the
+[pending-execution upgrade boundary](dbos-pipeline.md#persistence-recovery-and-decisions)
+before updating a nonempty deployment. It also adds a read-only
+`POST /v1/check-tools` runner call. The monitor
+checks the host's executables before admitting a remediation agent, and again at
+agent invocation. The allowlisted tools are `snapcraft`, `actionlint`, `unsquashfs`
+and `desktop-file-validate`. Missing tools produce an actionable notice, not a
+fallback to build-only validation. The harness does not install packages itself.
+
+The command endpoint additionally permits narrowly constrained actionlint,
+desktop-file-validate and desktop-only unsquashfs invocations. It does not accept
+arbitrary shell commands, linter executable overrides, extraction destinations
+outside the runner root, or unscoped archive extraction. Workflow/desktop file
+reads are bounded and reject escaping symlinks.
+
+Deploy the host runner binary **and** the monitor when introducing this policy.
+An older runner lacks the preflight endpoint and fails closed. Install actionlint
+using its [official installation instructions](https://github.com/rhysd/actionlint/blob/main/docs/install.md),
+and obtain `unsquashfs` / `desktop-file-validate` from the host distribution's
+`squashfs-tools` / `desktop-file-utils` packages. Record installed versions in the
+external deployment evidence; no host changes are performed by a source commit.
+
+### Verification
 
 Run these checks as the runner user before enabling `write-actions`:
 

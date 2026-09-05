@@ -32,6 +32,11 @@ type SnapBuildValidator struct {
 // ID returns the stable validation profile identity.
 func (SnapBuildValidator) ID() string { return "snapcraft-native-lxd" }
 
+// Preflight verifies Snapcraft is installed on the dedicated runner before repair.
+func (v SnapBuildValidator) Preflight(ctx context.Context) error {
+	return checkTools(ctx, v.Runner, "snapcraft")
+}
+
 // Validate builds the snap and runs Snapcraft tests when the repository declares Spread configuration.
 func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, error) {
 	result := Result{ValidatorID: v.ID(), Status: "unavailable", Architecture: input.Architecture, Commands: []CommandResult{}, SnapPaths: []string{}, UnvalidatedArchitectures: []string{}}

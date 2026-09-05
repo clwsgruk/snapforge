@@ -67,4 +67,7 @@ func TestMissingFailedJobLogDoesNotFallBackToSuccessfulJobs(t *testing.T) {
 	if len(errorsFound) != 1 || len(detail["failed_log_excerpt"].([]string)) != 0 || len(gateway.logs) != 1 {
 		t.Fatalf("detail=%v, errors=%v, requests=%v", detail, errorsFound, gateway.logs)
 	}
+	if job := detail["job_evidence"].([]any)[0].(map[string]any); job["complete"] != false {
+		t.Fatalf("missing log marked complete: %v", job)
+	}
 }

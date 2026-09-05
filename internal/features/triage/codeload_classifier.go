@@ -12,8 +12,12 @@ type codeloadClassifier struct{}
 func (codeloadClassifier) ID() string { return "codeload-download" }
 
 func (codeloadClassifier) Classify(_ context.Context, input Input) (Signal, error) {
-	joined := strings.ToLower(strings.Join(input.Lines, "\n"))
-	if !strings.Contains(joined, "codeload.github.com") || !strings.Contains(joined, "failed to download archive") {
+	matched := false
+	for _, line := range input.Lines {
+		lower := strings.ToLower(line)
+		matched = matched || (strings.Contains(lower, "codeload.github.com") && strings.Contains(lower, "failed to download archive"))
+	}
+	if !matched {
 		return Signal{}, nil
 	}
 	return Signal{

@@ -23,6 +23,7 @@ type findingInput struct {
 	NotificationKind string          `json:"notification_kind,omitempty"`
 	RerunOverride    bool            `json:"rerun_override,omitempty"`
 	Operator         string          `json:"operator,omitempty"`
+	WorkflowPath     string          `json:"workflow_path"`
 }
 
 func extractFindings(repository, reference string, observation map[string]any) []findingInput {
@@ -37,7 +38,8 @@ func extractFindings(repository, reference string, observation map[string]any) [
 			SourceURL: (snapshot.WorkflowRun{Repository: repository, ID: integer64(run["id"]), Attempt: integer(run["run_attempt"])}).AttemptURL(),
 		})
 		result = append(result, findingInput{
-			Finding: finding, ObservationRef: reference,
+			WorkflowPath: text(run["path"]),
+			Finding:      finding, ObservationRef: reference,
 			RunID: integer64(run["id"]), RunAttempt: integer(run["run_attempt"]), HeadSHA: headSHA,
 		})
 	}
@@ -103,21 +105,6 @@ func newFinding(details findingDetails) harness.Finding {
 	}
 }
 
-func evidenceLines(details map[string]any) []string {
-	result := []string{}
-	for _, value := range anyList(details["failed_log_excerpt"]) {
-		if line := text(value); line != "" {
-			result = append(result, line)
-		}
-	}
-	for _, annotation := range objectList(details["annotations"]) {
-		if line := firstText(annotation, "message", "title"); line != "" {
-			result = append(result, line)
-		}
-	}
-	return result
-}
-
 func objectList(value any) []map[string]any {
 	result := []map[string]any{}
 	for _, item := range anyList(value) {
@@ -133,15 +120,6 @@ func text(value any) string {
 		return ""
 	}
 	return fmt.Sprint(value)
-}
-
-func firstText(value map[string]any, keys ...string) string {
-	for _, key := range keys {
-		if current := strings.TrimSpace(text(value[key])); current != "" {
-			return current
-		}
-	}
-	return ""
 }
 
 func integer(value any) int {

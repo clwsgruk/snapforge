@@ -66,6 +66,7 @@ func Serve(ctx context.Context, config ServerConfig) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/agent", h.agent)
 	mux.HandleFunc("POST /v1/command", h.command)
+	mux.HandleFunc("POST /v1/check-tools", h.checkTools)
 	httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -172,13 +173,15 @@ func (s *server) command(writer http.ResponseWriter, request *http.Request) {
 	if !decodeRequest(writer, request, &input) {
 		return
 	}
-	if input.Name != "snapcraft" || !s.allowed(input.Directory) || !s.allowed(input.LogPath) {
+	if !s.validationCommandAllowed(input) {
 		writeFailure(writer, http.StatusBadRequest, "command or path is not allowed")
 		return
 	}
-	if err := prepareSnapcraftDirectory(request.Context(), input.Directory); err != nil {
-		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
-		return
+	if input.Name == "snapcraft" {
+		if err := prepareSnapcraftDirectory(request.Context(), input.Directory); err != nil {
+			writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
 	}
 	exitCode, duration, err := s.commands.Run(request.Context(), input)
 	if err != nil {

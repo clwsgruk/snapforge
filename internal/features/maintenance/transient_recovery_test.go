@@ -83,7 +83,10 @@ func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
 			})
 			observation := map[string]any{"failed_runs": []any{map[string]any{
 				"id": int64(33958786670), "run_attempt": 2, "head_sha": "original", "workflow_kind": "release", "name": "Release",
-				"details": map[string]any{"failed_log_excerpt": []string{"snapcraft internal error: ServerError()", "Process completed with exit code 1."}},
+				"details": map[string]any{"evidence_complete": true, "job_evidence": []any{map[string]any{
+					"id": "101288812850", "name": "Release (arm64)", "conclusion": "failure", "complete": true,
+					"lines": []string{"snapcraft internal error: ServerError()", "Process completed with exit code 1."},
+				}}},
 			}}}
 			reference, err := store.CreateDocument(ctx, "observation", "attempt-2", observation)
 			if err != nil {

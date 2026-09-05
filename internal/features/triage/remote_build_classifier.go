@@ -19,8 +19,8 @@ func (remoteBuildClassifier) Classify(_ context.Context, input Input) (Signal, e
 		return Signal{}, nil
 	}
 	return Signal{
-		ClassifierID: "remote-build-artifact", Matched: true, Disposition: harness.Transient, Confidence: 0.95,
-		Summary:  "The remote build did not produce the expected snap artifact.",
-		Evidence: matchingLines(input.Lines, "timed out waiting for build", ".snap", "no snap artifact"), Authoritative: true,
+		ClassifierID: "remote-build-artifact", Matched: true, Disposition: harness.Unknown, Confidence: 0.40,
+		Summary:  "Missing output or a remote-build timeout does not establish the root cause; inspect preceding build diagnostics.",
+		Evidence: matchingLines(input.Lines, "timed out waiting for build", ".snap", "no snap artifact"),
 	}, nil
 }

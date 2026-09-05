@@ -1,0 +1,92 @@
+package validation
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// projectFile reads bounded regular files without permitting symlink traversal
+// outside the checkout. Repository contents are agent-controlled input.
+func projectFile(root *os.Root, name string) ([]byte, error) {
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return nil, fmt.Errorf("unsafe or oversized validation file %s", name)
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }() // The complete bounded read determines the result.
+	return io.ReadAll(io.LimitReader(file, 1<<20))
+}
+
+func workflowFiles(root *os.Root) ([]string, error) {
+	directory, err := root.Open(".github/workflows")
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = directory.Close() }() // Entries are copied before return.
+	entries, err := directory.ReadDir(101)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	if len(entries) > 100 {
+		return nil, errors.New("more than 100 workflow files require manual validation")
+	}
+	files := []string{}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if extension := filepath.Ext(entry.Name()); extension == ".yml" || extension == ".yaml" {
+			files = append(files, filepath.Join(".github/workflows", entry.Name()))
+		}
+	}
+	return files, nil
+}
+
+func workflowDocument(root *os.Root, name string) (*yaml.Node, error) {
+	data, err := projectFile(root, name)
+	if err != nil {
+		return nil, err
+	}
+	var node yaml.Node
+	if err := yaml.Unmarshal(data, &node); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", name, err)
+	}
+	return &node, nil
+}
+
+func inspectYAML(node *yaml.Node, visit func(string, string) error) error {
+	if node.Kind == yaml.AliasNode {
+		return errors.New("YAML aliases require manual validation")
+	}
+	if node.Kind == yaml.MappingNode {
+		for index := 0; index+1 < len(node.Content); index += 2 {
+			if node.Content[index+1].Kind == yaml.ScalarNode {
+				if err := visit(strings.ToLower(node.Content[index].Value), node.Content[index+1].Value); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for _, child := range node.Content {
+		if err := inspectYAML(child, visit); err != nil {
+			return err
+		}
+	}
+	return nil
+}

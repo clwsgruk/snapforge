@@ -8,12 +8,14 @@ import (
 
 // Input identifies an immutable checkout and native build target.
 type Input struct {
-	ExecutionID  string
-	Repository   string
-	Workspace    string
-	BaseSHA      string
-	OutputDir    string
-	Architecture string
+	ExecutionID        string
+	Repository         string
+	Workspace          string
+	BaseSHA            string
+	OutputDir          string
+	Architecture       string
+	RequiredValidators []string
+	WorkflowPath       string
 }
 
 // CommandResult records one validation command without embedding its full logs.
@@ -59,6 +61,9 @@ func (r *Registry) Validate(ctx context.Context, input Input) ([]Result, error) 
 		return nil, errors.New("validation requires one repository, workspace, and base SHA")
 	}
 	results := []Result{}
+	if !r.Supports(input.RequiredValidators) {
+		return nil, errors.New("failure-specific validation is unavailable")
+	}
 	for _, validator := range r.validators {
 		result, err := validator.Validate(ctx, input)
 		results = append(results, result)
@@ -70,4 +75,51 @@ func (r *Registry) Validate(ctx context.Context, input Input) ([]Result, error) 
 		}
 	}
 	return results, nil
+}
+
+// Supports reports whether every required failure-specific validator is configured.
+// Native snap packing alone never satisfies workflow, architecture or desktop checks.
+func (r *Registry) Supports(required []string) bool {
+	if r == nil {
+		return false
+	}
+	for _, id := range required {
+		found := false
+		for _, validator := range r.validators {
+			found = found || validator.ID() == id
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+// ToolChecker verifies executables on the dedicated runner, not on the API host.
+type ToolChecker interface {
+	CheckTools(context.Context, []string) error
+}
+
+func checkTools(ctx context.Context, runner CommandRunner, names ...string) error {
+	checker, ok := runner.(ToolChecker)
+	if !ok {
+		return errors.New("runner does not support validation tool preflight")
+	}
+	return checker.CheckTools(ctx, names)
+}
+
+// Preflight verifies configured capabilities and their tool availability before
+// any remediation agent starts. An older runner cannot silently bypass this gate.
+func (r *Registry) Preflight(ctx context.Context, required []string) error {
+	if !r.Supports(required) {
+		return errors.New("failure-specific validation is not configured")
+	}
+	for _, validator := range r.validators {
+		if checker, ok := validator.(interface{ Preflight(context.Context) error }); ok {
+			if err := checker.Preflight(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

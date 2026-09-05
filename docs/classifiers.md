@@ -1,62 +1,104 @@
 # Failure classifiers
 
-Implementation baseline: source revision `33686a5`, policy `triage-v6`, reviewed
-2026-09-05. Source completeness is not deployment completeness. See the
+Implementation policy: `triage-v7`, reviewed 2026-09-05. The historical audit below
+records the older `33686a5` / `triage-v6` baseline, not current coverage counts.
+Source completeness is not deployment completeness. See the
 [DBOS pipeline](dbos-pipeline.md) and [remediators](remediators.md).
 
 ## Decision contract
 
-The [registry](../internal/features/triage/registry.go) contains five deterministic
-rules in the order below. The [service](../internal/features/triage/classifier.go)
-returns the first matched, authoritative signal with confidence at least 0.80.
-It does not vote across classifiers or combine their confidence scores.
+The [registry](../internal/features/triage/registry.go) contains eleven deterministic
+rules. [Job-level triage](../internal/features/triage/jobs.go) evaluates rules for
+every failed job **before invoking any classification agent**:
 
-If no rule is authoritative, the optional classification agent runs. Its result
-becomes authoritative only when confidence is at least 0.80 and the disposition
-is transient, non-transient or blocked. Unknown remains non-authoritative even
-at high confidence. Without a usable agent result, the synthetic `unclassified`
-result requires human review. A classifier invocation error propagates as a
-workflow-step error; it is not a transient GitHub-build classification.
+1. Within one job, the first strong rule supplies the identity, but all rules are
+   evaluated. Conflicting dispositions/recovery paths require review. A compiler
+   or missing-toolchain diagnostic also prevents an unrelated strong rule from
+   declaring that job transient.
+2. Missing job pages, missing logs, truncated annotations or missing job identity
+   make the finding non-authoritative. Successful/skipped jobs never contribute
+   evidence. Cancelled jobs contribute annotations, not successful-job log noise.
+3. If some jobs have strong results and others do not, or strong results disagree,
+   require operator review without either agent running.
+4. Only when all jobs remain inconclusive and collection is complete can the
+   optional classification agent evaluate each non-cancelled job separately.
+   Agent confidence must be at least 0.80 with a transient, non-transient or blocked
+   disposition. Unknown is never authoritative. Results must still agree across
+   jobs before any automatic run-level action.
+
+`job-consensus` aggregates agreeing decisions, using the minimum confidence and
+the union of validation requirements. It does not average conflicting judgments.
+`incomplete-evidence`, `mixed-job-evidence` and `conflicting-evidence` are synthetic
+review outcomes, not registered pattern rules. Classification-agent workspaces
+and outputs are isolated by finding, observation, job and base SHA. The durable
+`classification-evidence` document and DBOS step result retain the per-job results
+and all matched rule signals. A classifier error is a workflow-step error, not
+evidence of a transient GitHub build failure.
 
 ```mermaid
 flowchart LR
-    Evidence["Failed-job excerpts and annotations"] --> Rules["Five deterministic rules in order"]
-    Rules -->|"Strong match"| Result["Persist authoritative disposition"]
-    Rules -->|"Abstain or weak match"| Optional{"Agent configured?"}
-    Optional -->|Yes| Agent["Classification agent"]
-    Optional -->|No| Review["Human classification review"]
-    Agent -->|"Known disposition, confidence >= 0.80"| Result
-    Agent -->|"Unknown or low confidence"| Review
-    Result --> Policy["Recovery / blocked / remediation policy"]
+    Evidence["Attempt-bound job evidence"] --> Rules["Evaluate eleven rules per job"]
+    Rules --> Safe{"Complete and non-conflicting?"}
+    Safe -->|No| Review["Human review; no agents"]
+    Safe -->|Yes| Known{"All jobs have strong results?"}
+    Known -->|Yes| Result["Persist job consensus and rule signals"]
+    Known -->|"Some do"| Review
+    Known -->|"None do"| Agent["Optional classification agent per job"]
+    Agent --> Agree{"All results authoritative and agree?"}
+    Agree -->|Yes| Result
+    Agree -->|No| Review
+    Result --> Policy["Rerun / Pages state check / blocked / validated repair"]
 ```
 
 ## Complete classifier inventory
 
-All five rules lowercase the supplied lines and use literal substring checks,
-not regular expressions, structured exception parsing or a model. Unless stated
-otherwise, the required substrings may occur on different lines. Confidence
-values below are hard-coded policy weights, not measured probabilities.
+All rules are deterministic, using case-insensitive substrings or the specified
+regular expressions. They inspect one job at a time. Confidence values are
+hard-coded policy weights, not measured probabilities.
 
 | Order / classifier ID | Deterministic? | Exact matching condition | Result |
 | --- | --- | --- | --- |
 | 1. `unsupported-snapcraft-base` | Yes | Contains `is not supported by this version of snapcraft`. | Authoritative **blocked**, confidence 1.0. No rerun or automatic base edit. |
-| 2. `codeload-download` | Yes | Contains both `codeload.github.com` and `failed to download archive`. | Authoritative **transient**, confidence 1.0. |
-| 3. `snapcraft-service` | Yes | Contains `snapcraft internal error`, plus at least one of: the contiguous phrase `snapcraft internal error: servererror()`, `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror`, `remotedisconnected`. | Authoritative **transient**, confidence 0.95. |
-| 3. `snapcraft-service` weak branch | Yes | Contains `snapcraft internal error` but none of the recognized signatures above. | Matched **unknown**, confidence 0.55, non-authoritative; later rules and then the agent may still run. |
-| 4. `launchpad-unavailable` | Yes | Contains both `git.launchpad.net` and `requested url returned error: 503`. | Authoritative **transient**, confidence 1.0. |
-| 5. `remote-build-artifact` | Yes | Contains `timed out waiting for build`, **or** contains `.snap` together with either `does not exist` or `no snap artifact`. | Authoritative **transient**, confidence 0.95. |
-| Fallback: `agent:<profile-name>` | No | Invoked only when deterministic rules produce no authoritative result. No fixed pattern catalogue. | Returns transient, non-transient, blocked or unknown, with model-supplied confidence, summary and evidence. |
+| 2. `configuration-blocked` | Yes | `lxd requires additional permissions`, or `lxd unix socket` and `not accessible: permission denied` on one line; alternatively `the requested model is not supported` with Copilot in the diagnostic, job name or workflow path. | Authoritative **blocked**, confidence 1.0; actionable runner/integration configuration guidance. |
+| 3. `repository-configuration` | Yes | Deprecated-version diagnostic naming `actions/upload-artifact: v3` (with or without backticks); `cannot use --build-on, architecture list is already set in snapcraft.yaml`; or `option 'mimetype'` and `already exists` on one line. | Authoritative **non-transient**, confidence 1.0. Requires respectively `github-workflow`, `snapcraft-architecture`, or `desktop-entry` validation. Multiple matches union the requirements. |
+| 4. `github-platform` | Yes | Check-run annotation equals `the job was not acquired by runner of type hosted even after multiple attempts` or `github actions has encountered an internal error when running your job.` after trimming/case folding. The same text in a repository log is insufficient. | Authoritative **transient**, confidence 1.0. |
+| 5. `github-pages` | Yes | Pages context: `actions/deploy-pages@` or `github-pages` in job evidence, or `pages` in workflow path. Then `no server is currently available to service your request` or `action failed with error unexpected http response: 503`. | Authoritative **transient**, confidence 0.95; bounded rerun. |
+| 5. `github-pages` state branch | Yes | Same Pages context, then `due to in progress deployment` or `deployment failed, try again later`. | Selects **transient/state-check recovery**, confidence 0.95, **not an immediate rerun**. See Pages policy below. |
+| 6. `codeload-download` | Yes | `codeload.github.com` and `failed to download archive` on the **same line**. | Authoritative **transient**, confidence 1.0. |
+| 7. `snapcraft-service` | Yes | On a line containing `snapcraft internal error`: contiguous `snapcraft internal error: servererror()`, or `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror`, `remotedisconnected`. | Authoritative **transient**, confidence 0.95. |
+| 7. `snapcraft-service` weak branch | Yes | Internal-error diagnostic without one of those signatures. | Matched **unknown**, confidence 0.55; no automatic disposition. |
+| 8. `launchpad-unavailable` | Yes | `git.launchpad.net` and `requested url returned error: 503` on the **same line**. | Authoritative **transient**, confidence 1.0. |
+| 9. `external-transport` | Yes | HTTP `500`, `502`, `503`, `504` after `requested url returned error:` or `http error`, with a failing Git URL or scoped curl diagnostic; Git `proxy connect aborted`; snap-download `(unexpected eof)`; or a proxy upstream-read failure with a 502 HTML response. Exact context constraints below. | Authoritative **transient**, confidence 0.95. |
+| 10. `build-diagnostic` | Yes | Case-insensitive regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc`. | Matched **unknown**, confidence 0.60. Conflicts with an otherwise strong diagnosis; on its own permits further classification, not a guessed patch. |
+| 11. `remote-build-artifact` | Yes | `timed out waiting for build`, or `.snap` together with `does not exist` / `no snap artifact`. | Matched **unknown**, confidence 0.40, **non-authoritative**. No missing-output or generic-timeout rerun rule. |
+| Fallback: `agent:<profile-name>` | No | Complete, wholly inconclusive job set; no fixed pattern catalogue. | Model-supplied disposition, confidence, summary and evidence; subject to job consensus. |
 | Final fallback: `unclassified` | Deterministic default, not a registered pattern rule | No usable authoritative rule and no matched agent result. | **Unknown**, non-authoritative; needs review. |
-| Operator: `human:<actor>` | Human judgment, not a registered classifier | Bound dashboard decision selects transient or non-transient. | New authoritative classification revision; retains original confidence. |
+| Operator: `human:<actor>` | Human judgment, not a registered classifier | Bound dashboard decision selects transient or non-transient. | New authoritative revision with confidence 1.0; original classification remains immutable. Validation requirements are preserved. |
 
 The two `snapcraft-service` rows are branches of **one** implementation, not two
 registered classifiers. Source files:
 [unsupported base](../internal/features/triage/unsupported_snapcraft_base_classifier.go),
+[configuration blockers](../internal/features/triage/configuration_classifier.go),
+[repository configuration](../internal/features/triage/repository_classifier.go),
+[GitHub platform](../internal/features/triage/platform_classifier.go),
+[Pages](../internal/features/triage/pages_classifier.go),
 [codeload](../internal/features/triage/codeload_classifier.go),
 [Snapcraft service](../internal/features/triage/snapcraft_service_classifier.go),
 [Launchpad](../internal/features/triage/launchpad_classifier.go),
 [remote artifact](../internal/features/triage/remote_build_classifier.go),
+[transport](../internal/features/triage/transport_classifier.go),
+[build diagnostics](../internal/features/triage/build_diagnostic_classifier.go),
 [agent](../internal/features/triage/agent_classifier.go).
+
+Transport HTTP matching uses `(?i)(requested url returned error:|http error)\s*(500|502|503|504)\b`.
+The line must also contain `fatal: unable to access 'http`, or contain `curl: (22)`
+with `curl ` and `https://` in the bounded operation context. That context includes
+up to 50 preceding retained lines and stops at a GitHub group boundary or a
+`conclusion=success` marker. Proxy CONNECT requires the same failing Git-URL line.
+Snap EOF requires `download snap ` and `(unexpected eof)` on the same line.
+HTML proxy matching requires `error reading from remote server` and
+`502 proxy error` in the operation context. These are diagnostic heuristics, not
+a structured parser of every command execution; if context is absent, abstain.
 
 ### Important non-matches and precedence
 
@@ -68,55 +110,86 @@ registered classifiers. Source files:
 - The Launchpad rule is not a general HTTP 5xx, Launchpad API or DNS rule.
 - `Could not find snap artefact` is not the spelling matched by
   `no snap artifact`. A preceding `ServerError()` still independently matches.
-- There is **no deterministic non-transient classifier**. Source defects usually
-  reach the agent or operator, rather than a deterministic repository-error rule.
-- A strong earlier match suppresses all later classifiers and the agent. Mixed
-  failures across two failed matrix jobs are still flattened into one finding's
-  evidence; a transient signature in one job can mask a source defect in another.
+- Only the three specific repository-configuration diagnostics above are
+  authoritative non-transient rules; arbitrary compiler errors are not.
+- `BadRequest()`, `NotFound()`, HTTP 403, arbitrary timeouts and `Instance is not
+  running` are not automatically transient. Root-cause and job conflicts require
+  review even when one individual rule would otherwise be authoritative.
 
 ## Evidence and recovery boundaries
 
 Production collection fetches failed jobs from the exact observed attempt, then
 their job-specific logs and annotations. Successful/cancelled/skipped jobs do not
-provide failed-job log excerpts. Each excerpt carries job identity; the default
-is 80 retained lines per failed job. The current configuration-catalog description
-still says “per observation,” an omission to correct separately.
+provide log excerpts. Cancelled-job annotations are retained; ordinary cancelled
+siblings with no annotations are excluded. The default is 80 retained log lines
+per failed job and 20 annotations per failed/cancelled job.
 
 The deterministic rules consume these excerpts plus annotation messages. They
 do not inspect the full repository or fetch more logs. Missing/expired logs,
-single-page job enumeration and bounded excerpts can therefore cause a non-match
-even when the original full log contained a recognizable signature.
-Cancelled-job annotations can also contain platform-failure evidence, but are
-currently skipped along with their logs; the audit below found concrete examples.
+and bounded excerpts can cause a non-match. Attempt jobs are paginated; a failed
+page makes the finding incomplete. Missing log/annotation reads make that job
+incomplete. A full annotation page conservatively requires review because more
+diagnostics may exist. A known platform annotation on a cancelled job does not
+require a nonexistent log. Old observations lacking job-scoped evidence require
+review/fresh collection; the harness does not reconstruct authority from flattened
+legacy evidence.
 
 An authoritative transient result requests a guarded failed-job rerun, not a
 patch. After the one automatic allowance is exhausted, the classification remains
-transient and another rerun needs operator confirmation. Neither classification
-nor remediation agents run for a strong deterministic match. Existing proposals
-created under older policy are not automatically invalidated.
+transient and another rerun needs operator confirmation. Neither agent runs for
+an authoritative transient or blocked result. A deterministic non-transient result
+can invoke the remediation agent only after validation capability/tool preflight.
+Observe mode returns `recovery-disabled` without a failed write attempt. Existing
+proposals created under older policy are not automatically invalidated.
+
+### Pages state-aware recovery
+
+The state branch performs up to **five durable checks, one minute apart**, without
+holding a GitHub-mutation queue slot. It revalidates the original workflow attempt
+and SHA before reading the exact Pages deployment. A collision message supplies
+the blocking deployment ID; otherwise the original head SHA identifies the
+deployment. Multiple conflicting IDs fail closed.
+
+- `succeed`: finish without rerun for the requested deployment; if it is the
+  different blocking deployment, the original workflow can use the bounded rerun.
+- `deployment_queued`, `deployment_in_progress`, `queued`, `in_progress`, or
+  `deployment_attempt_error`: wait and recheck. After five checks, notify the operator.
+- `deployment_failed`, `deployment_content_failed`, `deployment_cancelled`, or
+  `deployment_lost`: a different blocking deployment is terminal, so retry can
+  proceed. For the requested deployment, require operator investigation instead.
+- Unknown status, missing deployment, API failure or changed/unverifiable identity:
+  no speculative rerun; persist a `github-pages-state` blocked classification and
+  actionable notification. A newer workflow attempt finishes recovery without a
+  duplicate request.
+
+The harness never cancels a deployment and never sends these Pages state failures
+to a patch agent. GitHub's [deployment-status API](https://docs.github.com/en/rest/pages/pages#get-the-status-of-a-github-pages-deployment)
+accepts a deployment ID or commit SHA. The
+[deploy-pages status handling](https://github.com/actions/deploy-pages/blob/main/src/internal/deployment.js)
+distinguishes processing, service and content failures; a generic failure message
+alone does not establish a source defect or a service outage.
 
 ## Structural omissions
 
-1. **Evidence conflict handling:** there is no per-failed-job disposition
-   aggregation or precedence rule for “one transient job plus one source failure.”
-2. **Over-broad artifact rule:** `.snap` and `does not exist` can describe a real
-   packaging defect or unrelated path. Missing output alone does not establish
-   an infrastructure outage; underlying compiler/package errors should take
-   precedence over downstream artifact symptoms.
-3. **No operational-blocker taxonomy:** expired credentials, missing permissions,
-   depleted disk, runner configuration and external-service incompatibility
-   have no dedicated deterministic handling beyond the unsupported-base rule.
-4. **No coverage instrumentation:** the orchestration discards the returned list
-   of classifier signals and persists only the selected classification. There
-   is no durable rule-coverage or abstention metric for each observation.
-5. **Agent evidence provenance:** classification output directories use finding
-   ID, not observation/attempt ID, so successive classifications can reuse paths.
-   Persisted classification records are immutable, but raw agent evidence needs
-   a clearer attempt-specific retention contract.
+1. **Bounded evidence:** excerpt selection can omit operation context; full
+   annotation pages require review rather than further annotation pagination.
+2. **Remaining taxonomy:** authentication/quota distinctions, disk exhaustion,
+   OOM and ambiguous Snapcraft internal errors still need evidence-backed rules.
+3. **Coverage reporting:** job/rule signals are durable, but there is no aggregate
+   coverage dashboard or correctness metric. Pattern matches are not ground truth.
+4. **Repair breadth:** workflow, architecture-conflict and desktop checks are
+   narrower than full GitHub execution or an architecture matrix. See remediators.
+5. **Review choices:** operators can confirm transient/non-transient, not blocked;
+   deterministic blocked findings already receive acknowledgement-only notices.
 
 The following audit separates observed omissions from these source-level risks.
 
 ## 90-day organisational failure audit
+
+**Historical baseline:** every “current” result and omission in this audit refers
+to revision `33686a5` / `triage-v6` as measured on 2026-09-05. The policy above
+implements the follow-up changes; the counts below have not been relabelled as
+new-policy results. Counts describe the original evidence, not an accuracy claim.
 
 ### Scope and method
 
@@ -264,8 +337,8 @@ will not address this false-positive class.
 ### Observed missing recognition
 
 Counts below are **jobs containing a diagnostic**, not independent incidents or
-mutually exclusive causes. Recommendations describe omissions; no new rules are
-implemented by this documentation change.
+mutually exclusive causes. This table records the audit's original recommendations;
+the current implementation and its remaining limits are described above.
 
 | Family and observed count | Current result | Recommended deterministic handling / evidence |
 | --- | --- | --- |
@@ -312,13 +385,19 @@ Disk exhaustion and OOM remain sensible taxonomy candidates, but the explicit
 diagnostic patterns searched here produced no matches. They are **unverified
 coverage risks**, not demonstrated recurring causes in this audit.
 
-### Suggested order of follow-up work
+### Follow-up implemented in triage-v7
 
-1. Fix the artifact false positives and introduce job-level conflict handling.
-2. Add narrowly scoped transport/service rules with negative fixtures, retaining
-   the existing no-agent path and bounded rerun policy.
-3. Add configuration-blocked and workflow-specific non-transient categories;
-   ensure blocked review is actually supported by the decision contract.
-4. Expand evidence collection and failure-specific validation before broadening
-   agent repair eligibility. Preserve rule signals and coverage metrics so future
-   audits can measure correctness, not only substring matches.
+1. Missing-artifact/timeout evidence is non-authoritative, with compiler/toolchain
+   conflict guards and per-job consensus before automatic decisions.
+2. Scoped transport, GitHub-platform and Pages rules have positive/negative
+   regression tests. Pages state checks preserve the bounded rerun policy and do
+   not cancel deployments. Cancelled-job platform annotations are collected.
+3. LXD/model blockers receive actionable notices; three specific repository
+   defects require matching validation capabilities before remediation admission.
+4. Attempt-job pagination, completeness flags, durable rule signals and isolated
+   classification-agent output improve evidence handling. Workflow, architecture
+   conflict and built-desktop validators are wired behind runner-tool preflight.
+
+Remaining work is not hidden by these additions: annotation/observation coverage
+is still bounded, arbitrary credentials/quotas/internal exceptions are ambiguous,
+and full workflow execution, matrix builds and correctness metrics are not provided.

@@ -41,7 +41,7 @@ type findingResult struct {
 	Outcome     string `json:"outcome"`
 }
 
-const triagePolicyRevision = "triage-v6"
+const triagePolicyRevision = "triage-v7"
 
 func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
 	if s.artifacts != nil {
@@ -158,36 +158,24 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 	if input.NotificationKind != "" {
 		return s.delegateNotification(ctx, input)
 	}
-	classification, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.Classification, error) {
-		observation := map[string]any{}
-		if err := s.store.ReadDocument(stepContext, input.ObservationRef, &observation); err != nil {
-			return harness.Classification{}, err
-		}
-		var evidence []string
-		for _, run := range objectList(observation["failed_runs"]) {
-			if integer64(run["id"]) == input.RunID {
-				details, _ := run["details"].(map[string]any)
-				evidence = evidenceLines(details)
-			}
-		}
-		signal, _, err := s.triage.Classify(stepContext, triage.Input{Finding: input.Finding, Lines: evidence, BaseSHA: input.HeadSHA})
-		if err != nil {
-			return harness.Classification{}, err
-		}
-		classification := classificationRecord(input, signal)
-		if err := s.store.AddClassification(stepContext, classification); err != nil {
-			return harness.Classification{}, err
-		}
-		return classification, nil
+	assessment, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (classificationAssessment, error) {
+		return s.classifyFinding(stepContext, input)
 	}, dbos.WithStepName("classify-finding"), dbos.WithStepMaxRetries(2))
 	if err != nil {
 		return findingResult{}, err
 	}
+	classification := assessment.Classification
 	classification, guidance, outcome, err := s.awaitClassificationReview(ctx, input, classification)
 	if err != nil || outcome != "" {
 		return findingResult{FindingID: input.Finding.ID, Outcome: outcome}, err
 	}
 	if classification.Disposition == harness.Transient {
+		if !s.currentConfig().WritesEnabled {
+			return findingResult{FindingID: input.Finding.ID, Disposition: "transient", Outcome: "recovery-disabled"}, nil
+		}
+		if assessment.Signal.Recovery == "pages-state" {
+			return s.recoverPages(ctx, input, assessment, classification)
+		}
 		return s.delegateRerun(ctx, input, classification)
 	}
 	if classification.Disposition == harness.Blocked {
@@ -203,7 +191,10 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 			Outcome: "blocked-notification-queued",
 		}, err
 	}
-	return s.delegateRemediation(ctx, input, classification, guidance)
+	if assessment.Signal.Recovery == "pages-state" {
+		return s.pagesReview(ctx, input, classification, "Pages deployment state requires operator investigation and Pages-specific verification. A native snap build cannot justify a repair for this failure.")
+	}
+	return s.delegateRemediation(ctx, input, classification, guidance, assessment.Signal.Validation)
 }
 
 func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (findingResult, error) {
@@ -301,6 +292,9 @@ func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput
 		return classification, "", "", errors.New("classification review did not provide a valid disposition")
 	}
 	classification.Disposition, classification.Authoritative = decision.Disposition, true
+	// Explicit operator judgment supersedes the model's confidence. The original
+	// immutable classification remains available in history.
+	classification.Confidence = 1
 	classification.ClassifierID, classification.ID = "human:"+decision.Actor, classification.ID+":human"
 	classification.Revision, classification.CreatedAt = 0, time.Now().UTC()
 	_, err = dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
@@ -456,7 +450,7 @@ func (s *Service) createBlockedNotification(ctx context.Context, workflowID stri
 	}
 	item := harness.ActionItem{
 		ID: "blocked:" + classification.ID, Kind: "blocked-failure", Repository: input.Finding.Repository,
-		FindingID: input.Finding.ID, ExecutionID: workflowID, Title: "Build blocked by unsupported Snapcraft base", Summary: classification.Summary,
+		FindingID: input.Finding.ID, ExecutionID: workflowID, Title: "Action required: " + input.Finding.Summary, Summary: classification.Summary,
 		State: harness.ActionPending, BindingHash: binding, Nonce: nonce, CreatedAt: time.Now().UTC(),
 	}
 	return item, s.store.CreateActionItem(ctx, item)

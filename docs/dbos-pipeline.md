@@ -1,6 +1,6 @@
 # DBOS maintenance pipeline
 
-This describes the implementation at source revision `33686a5` (2026-09-05),
+This describes the implementation of policy `triage-v7` (2026-09-05),
 not a claim about which revision is deployed. See [classifiers](classifiers.md),
 [remediators](remediators.md), and the [safety model](safety-model.md).
 
@@ -16,9 +16,10 @@ flowchart TD
     Observe --> Publish["Upsert findings; resolve missing findings only after a clean scan"]
     Publish --> Kind{"Finding kind"}
     Kind -->|"Testing issue or open PR"| Notify["Participation-aware FYI workflow"]
-    Kind -->|"Failed workflow"| Rules["Ordered deterministic classifiers"]
+    Kind -->|"Failed workflow"| Rules["Deterministic rules per failed job"]
     Rules --> Strong{"Authoritative result at confidence >= 0.80?"}
-    Strong -->|No| Agent["Optional classification agent"]
+    Strong -->|"All inconclusive, complete evidence"| Agent["Optional classification agent per job"]
+    Strong -->|"Mixed or incomplete evidence"| Wait
     Strong -->|Yes| Record["Persist classification"]
     Agent --> Record
     Record --> Review{"Human review required?"}
@@ -27,8 +28,14 @@ flowchart TD
     Wait -->|Confirm disposition| Route{"Disposition"}
     Review -->|No| Route
     Route -->|Transient| Rerun["Revalidate exact GitHub attempt; rerun failed jobs"]
+    Route -->|"Pages state check"| Pages["Durable wait/recheck; never cancel another deployment"]
+    Pages -->|"Blocking deployment finished"| Rerun
+    Pages -->|"Requested deployment succeeded"| Stop
+    Pages -->|"Ambiguous or still busy"| Blocked
     Route -->|Blocked| Blocked["Acknowledgement-only action; no rerun or patch"]
-    Route -->|Non-transient| Remediate["Agent remediation and validation"]
+    Route -->|Non-transient| Preflight["Check required validators and runner tools"]
+    Preflight -->|Available| Remediate["Agent remediation and failure-specific validation"]
+    Preflight -->|Unavailable| Blocked
     Remediate --> Stage["Push proposed commit to operator fork"]
     Stage --> Approval["Wait for PR approval"]
     Approval -->|Approve| Submit["Revalidate base and staged commits; open PR"]
@@ -41,6 +48,9 @@ authoritative transient result also requires review after its one automatic
 rerun allowance has been used. It remains transient: retry exhaustion is not
 evidence of a repository defect. A recognized Snapcraft `ServerError()` bypasses
 both agents and follows the recovery branch, subject to that allowance.
+Mixed job dispositions, conflicting root-cause diagnostics and incomplete evidence
+go to review without an agent. A non-transient operator decision has confidence
+1.0 in its new immutable revision, but cannot bypass validator/tool requirements.
 
 The diagram is logical flow, not one long serial job. Discovery enqueues scans
 without waiting for their completion; scans similarly enqueue finding workflows.
@@ -59,12 +69,12 @@ concurrency limits per partition when partitioned queues are enabled.
 | `maintenance.scheduled-discovery` | DBOS schedule | Artifact expiry collection, inventory discovery and scan fan-out. |
 | `maintenance.discovery` | `repository-discovery`; configured global concurrency 1 | Manually enqueued inventory discovery and fan-out. |
 | `maintenance.repository-scan` | `repository-maintenance`; repository partition | Collect and persist one repository observation; publish finding children. No explicit concurrency limit is set on this queue. |
-| `maintenance.finding` | No named queue | Classify one failure or route an issue/PR to FYI; wait for classification review if needed. |
+| `maintenance.finding` | No named queue | Classify per job, preserve rule signals, aggregate consensus; route FYI, await review, or durably check Pages state. |
 | `maintenance.rerun` | `github-mutations`; repository partition; configured concurrency 1 | Guarded GitHub rerun and audit recording. |
 | `maintenance.notify` | `github-mutations`; repository partition; configured concurrency 1 | Check existing participation and cooldown before an FYI comment. |
 | `maintenance.remediate` | No named queue | Coordinate base resolution, agent, validation, staging and approval. |
 | `maintenance.agent-remediation` | `agent-remediation`; global concurrency 1 | Select a remediator and invoke the isolated runner. |
-| `maintenance.snap-validation` | `snap-validation`; global concurrency 1 | Run the required validator registry on the dedicated runner. |
+| `maintenance.snap-validation` | `snap-validation`; global concurrency 1 | Workflow checks, required architecture-conflict checks, native pack/tests, and built desktop-entry validation. |
 
 The classification agent runs inside the `classify-finding` step; it is **not**
 an `agent-remediation` queue item. Do not infer a classification-agent concurrency
@@ -85,7 +95,11 @@ a newer run is active. `failure`, `timed_out` and `cancelled` are treated as fai
 conclusions here; automatic recovery itself requires a current `failure`.
 
 Failed-job logs and annotations come from the exact observed attempt; successful
-matrix jobs are excluded. Each log has a bounded excerpt and job identity. Finding
+matrix jobs are excluded. Attempt jobs are paginated. Cancelled-job annotations
+are retained to catch hosted-runner allocation/internal Actions failures even
+when no log exists. Missing reads and full annotation pages are marked incomplete;
+they cannot silently produce an authoritative run-level action.
+Each log has a bounded excerpt and job identity. Finding
 and approval links use immutable input/observation coordinates rather than the
 mutable latest GitHub run URL.
 
@@ -93,8 +107,10 @@ mutable latest GitHub run URL.
 | --- | --- |
 | Observation | New durable document per collection, referenced as `db://documents/...`. |
 | Failed finding | Hash of repository, workflow kind and head SHA; later observations can update the finding record. |
-| Failure workflow | Finding ID + attempt number + write/observe mode + `triage-v6`. |
+| Failure workflow | Finding ID + attempt number + write/observe mode + `triage-v7`. |
 | Classification | Hash of finding ID, observation reference and classifier ID. |
+| Classification evidence | Immutable document containing job identities, selected results and matched rule signals; also retained in the DBOS classification step. |
+| Classification-agent output | Finding + observation + job ID + base SHA; jobs/attempt observations do not reuse output directories. |
 | Rerun / remediation child | Finding ID + classification ID. |
 | Agent / validation child | Remediation execution ID + remediation iteration number. |
 | Proposal | Finding, iteration and patch/validation/staged-commit hashes; approval binds base, patch, validation and staged commit. |
@@ -129,6 +145,30 @@ outputs. DBOS records step results and recovers interrupted workflows at launch;
 ordinary shutdown is deliberately not propagated as durable workflow cancellation.
 Explicit cancellation and retry/fork are separate operator operations.
 
+Policy `triage-v7` runs as DBOS application version `maintenance-v2`: the
+`classify-finding` step now returns a job-level assessment, and remediation has
+new preflight steps. These journals are incompatible with `maintenance-v1`.
+DBOS version-pins execution and recovery; the new runtime does not resume older
+pending/queued executions or reinterpret their persisted results. Their records
+remain visible. Before upgrading a nonempty deployment, drain or explicitly
+cancel obsolete work and obtain a fresh collection under the new runtime.
+Do not approve an old waiting action expecting the new runtime to continue it;
+retry/fork preserves the original application version too. No automatic state
+migration, cancellation or data wipe is performed. Client-only discovery requests
+remain versionless so the latest runtime can collect current evidence.
+
+Pages recovery runs inside the finding workflow, with at most five status checks
+one minute apart using durable DBOS sleeps. It does not hold a mutation queue slot
+while waiting. A failed status read, ambiguous state or an exhausted wait produces
+an actionable blocked notice. Only an eligible retry reaches the existing guarded
+rerun child and automatic-rerun allowance. It never cancels a Pages deployment.
+
+Before remediation starts, a read-only runner preflight checks the configured
+validation capabilities and required executables. Missing tools or an older runner
+produce a notification without invoking the remediation agent. The check repeats
+at agent invocation. The host runner must be updated alongside the application;
+see the [runner contract](hermes-runner.md).
+
 Step retries have operation-specific limits: discovery and collection use three,
 classification two, rerun two, and agent invocation one. These are DBOS step retry
 settings, **not** permission for extra GitHub reruns. External side effects still
@@ -147,30 +187,29 @@ worker. Workflow receives wait up to 365 days; action items normally expire afte
   does not scan every organisational workflow failure from the last 90 days;
   [the audit](classifiers.md#90-day-organisational-failure-audit) is a separate,
   read-only analysis.
-- **Pagination:** production collection has single-page requests for workflows,
-  issues, PRs, attempt jobs and annotations. A failure beyond those limits can be
-  missed. The audit explicitly paginates its inventory and job requests.
-- **Cancelled-job evidence:** a failed workflow can contain only cancelled jobs
-  with platform-error annotations. Collection currently drops those annotations;
-  the audit found hosted-runner allocation and internal Actions errors this way.
+- **Pagination:** workflow/issue/PR collection remains single-page. Attempt jobs
+  are paginated, with an explicit incomplete result on failure or the 10,000-job
+  safety limit. Annotation collection is bounded; a full page requires review.
 - **Concurrency:** `repository-concurrency` is passed into collection options but
   is not wired into the DBOS repository queue's concurrency setting. Finding and
   classification-agent work also has no dedicated bounded queue.
-- **Write gating:** reruns refuse writes when disabled; remediation admission
-  returns `remediation-disabled`; FYI returns without writing. The classification
-  agent is not disabled by the GitHub-write gate. A transient finding in observe
-  mode can therefore produce a failed rerun child rather than a clean “would rerun”
-  result. These distinctions matter when interpreting the dashboard.
+- **Write gating:** transient findings return `recovery-disabled` in observe mode;
+  rerun children also independently refuse writes. Remediation admission returns
+  `remediation-disabled`; FYI returns without writing. The classification agent
+  can still run for a complete, inconclusive job set while GitHub writes are disabled.
 - **Existing approvals:** changing classifier policy does not invalidate an
   already-staged proposal. Operator review is still required; deploying a rule
   fix does not retrospectively prove an old patch correct.
 - **Human classification:** the review accepts transient or non-transient, not
-  blocked. It preserves the original confidence; a low-confidence result confirmed
-  non-transient can still fail the remediator's `>= 0.80` eligibility check.
+  blocked. Operator decisions now receive confidence 1.0 without changing the
+  original record. Known validation requirements survive the decision; human
+  confirmation does not make unsupported Pages-source repair safe.
 
 ## Source map
 
 - [Workflow orchestration](../internal/features/maintenance/workflows.go)
+- [Job classification and evidence persistence](../internal/features/maintenance/classification.go)
+- [Durable Pages recovery](../internal/features/maintenance/pages_recovery.go)
 - [Remediation orchestration](../internal/features/maintenance/remediation_workflow.go)
 - [Process wiring and runner selection](../cmd/snapcrafters-monitor/server_commands.go)
 - [DBOS adapter and retry/fork](../internal/execution/engine.go)

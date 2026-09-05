@@ -4,9 +4,15 @@ package triage
 func Registry() []Classifier {
 	return []Classifier{
 		unsupportedSnapcraftBaseClassifier{},
+		configurationClassifier{},
+		repositoryClassifier{},
+		platformClassifier{},
+		pagesClassifier{},
 		codeloadClassifier{},
 		snapcraftServiceClassifier{},
 		launchpadClassifier{},
+		transportClassifier{},
+		buildDiagnosticClassifier{},
 		remoteBuildClassifier{},
 	}
 }

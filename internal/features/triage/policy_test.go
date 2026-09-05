@@ -1,0 +1,109 @@
+package triage
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+)
+
+func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
+	for _, test := range []struct {
+		name, path, job, diagnostic, annotation, classifier, recovery string
+		disposition                                                   harness.Disposition
+	}{
+		{name: "git500", diagnostic: "fatal: unable to access 'https://git.videolan.org/git/ffmpeg/nv-codec-headers.git/': The requested URL returned error: 500", classifier: "external-transport", disposition: harness.Transient},
+		{name: "curl504", diagnostic: "##[group]Run update\ncurl -fsSL https://api.github.com/repos/helm/helm/releases\n##[endgroup]\ncurl: (22) The requested URL returned error: 504", classifier: "external-transport", disposition: harness.Transient},
+		{name: "launchpad504", diagnostic: "fatal: unable to access 'https://git.launchpad.net/example/': The requested URL returned error: 504", classifier: "external-transport", disposition: harness.Transient},
+		{name: "proxy", diagnostic: "fatal: unable to access 'https://git.launchpad.net/example/': Proxy CONNECT aborted", classifier: "external-transport", disposition: harness.Transient},
+		{name: "snap-eof", diagnostic: "Download snap \"snapd\" (unexpected EOF)", classifier: "external-transport", disposition: harness.Transient},
+		{name: "proxy-html", diagnostic: "<title>502 Proxy Error</title>\n<body>\nThe proxy server could not handle the request: Error reading from remote server", classifier: "external-transport", disposition: harness.Transient},
+		{name: "runner-allocation", annotation: "The job was not acquired by Runner of type hosted even after multiple attempts", classifier: "github-platform", disposition: harness.Transient},
+		{name: "actions-internal", annotation: "GitHub Actions has encountered an internal error when running your job.", classifier: "github-platform", disposition: harness.Transient},
+		{name: "lxd-permissions", diagnostic: "LXD requires additional permissions", classifier: "configuration-blocked", disposition: harness.Blocked},
+		{name: "lxd-socket", diagnostic: "LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied", classifier: "configuration-blocked", disposition: harness.Blocked},
+		{name: "copilot-model", job: "copilot-pull-request-reviewer", diagnostic: "CAPIError: 400 The requested model is not supported.", classifier: "configuration-blocked", disposition: harness.Blocked},
+		{name: "deprecated-action", diagnostic: "This request has been automatically failed because it uses a deprecated version of `actions/upload-artifact: v3`.", classifier: "repository-configuration", disposition: harness.NonTransient},
+		{name: "architecture", diagnostic: "Cannot use --build-on, architecture list is already set in snapcraft.yaml.", classifier: "repository-configuration", disposition: harness.NonTransient},
+		{name: "desktop", diagnostic: "While reading discord.desktop: option 'MimeType' in section 'Desktop Entry' already exists", classifier: "repository-configuration", disposition: harness.NonTransient},
+		{name: "pages-outage", path: "dynamic/pages/pages-build-deployment", diagnostic: "No server is currently available to service your request", classifier: "github-pages", disposition: harness.Transient},
+		{name: "pages-retry", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment failed, try again later.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
+		{name: "pages-conflict", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment request failed due to in progress deployment. Please cancel abc first or wait for it to complete.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
+				t.Fatal("deterministic failure invoked classification agent")
+				return Signal{}, nil
+			})
+			input := Input{Finding: harness.Finding{Repository: "snapcrafters/example"}, WorkflowPath: test.path}
+			job := JobEvidence{ID: "123", Name: test.job, Conclusion: "failure", Complete: true, Lines: strings.Split(test.diagnostic, "\n")}
+			if test.annotation != "" {
+				job.Annotations = []string{test.annotation}
+				job.Conclusion = "cancelled"
+			}
+			result, jobs, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, []JobEvidence{job}, true)
+			if err != nil || !result.Authoritative || result.ClassifierID != test.classifier || result.Disposition != test.disposition || result.Recovery != test.recovery {
+				t.Fatalf("result=%+v jobs=%+v err=%v", result, jobs, err)
+			}
+			if test.disposition == harness.NonTransient && len(result.Validation) == 0 {
+				t.Fatal("repository defect omitted failure-specific validation requirement")
+			}
+		})
+	}
+}
+
+func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
+	for _, lines := range [][]string{
+		{"foo.snap does not exist"},
+		{"timed out waiting for build"},
+		{"main.cpp:12:3: error: unknown type", "foo.snap does not exist"},
+		{"rustup could not choose a version of rustc", "foo.snap does not exist"},
+		{"snapcraft internal error: BadRequest()"},
+		{"snapcraft internal error: NotFound()"},
+		{"Instance is not running"},
+		{"HTTP 503 is expected by this unit test"},
+		{"curl -f https://example.org", "curl: (22) The requested URL returned error: 403"},
+		{"curl -f https://example.org", "##[end-action outcome=success;conclusion=success]", "curl: (22) The requested URL returned error: 504"},
+		{"GitHub Actions has encountered an internal error when running your job."},
+		{"Deployment failed, try again later."},
+		{"downloaded from git.launchpad.net", "test: requested URL returned error: 503"},
+		{"codeload.github.com", "failed to download archive from an unrelated host"},
+		{"snapcraft internal error: ValueError()", "expected exception in application test: SSLEOFError"},
+	} {
+		result, _, err := New(Registry(), nil).Classify(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}, Lines: lines})
+		if err != nil || result.Authoritative {
+			t.Fatalf("lines=%v result=%+v err=%v", lines, result, err)
+		}
+	}
+}
+
+func TestJobConsensusRejectsMixedIncompleteAndSuccessfulNoise(t *testing.T) {
+	service := JobEvidence{ID: "1", Conclusion: "failure", Complete: true, Lines: []string{"snapcraft internal error: ServerError()"}}
+	source := JobEvidence{ID: "2", Conclusion: "failure", Complete: true, Lines: []string{"main.cpp:12:3: error: unknown type", "foo.snap does not exist"}}
+	blocked := JobEvidence{ID: "3", Conclusion: "failure", Complete: true, Lines: []string{"LXD requires additional permissions"}}
+	for _, test := range []struct {
+		name                    string
+		jobs                    []JobEvidence
+		complete, authoritative bool
+	}{
+		{"mixed-source", []JobEvidence{service, source}, true, false},
+		{"mixed-blocked", []JobEvidence{service, blocked}, true, false},
+		{"missing-job-page", []JobEvidence{service}, false, false},
+		{"missing-log", []JobEvidence{service, {ID: "4", Conclusion: "failure"}}, true, false},
+		{"success-noise", []JobEvidence{service, {ID: "2", Conclusion: "success", Lines: source.Lines}}, true, true},
+		{"same-job-conflict", []JobEvidence{{ID: "1", Complete: true, Conclusion: "failure", Lines: append(append([]string(nil), service.Lines...), source.Lines...)}}, true, false},
+		{"all-transient", []JobEvidence{service, {ID: "5", Complete: true, Conclusion: "failure", Lines: []string{"Download snap \"go\" (unexpected EOF)"}}}, true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
+				t.Fatal("unsafe or conclusive evidence reached agent")
+				return Signal{}, nil
+			})
+			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, test.jobs, test.complete)
+			if err != nil || result.Authoritative != test.authoritative {
+				t.Fatalf("result=%+v err=%v", result, err)
+			}
+		})
+	}
+}

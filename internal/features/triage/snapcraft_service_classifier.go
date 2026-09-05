@@ -12,7 +12,8 @@ type snapcraftServiceClassifier struct{}
 func (snapcraftServiceClassifier) ID() string { return "snapcraft-service" }
 
 func (snapcraftServiceClassifier) Classify(_ context.Context, input Input) (Signal, error) {
-	joined := strings.ToLower(strings.Join(input.Lines, "\n"))
+	internalLines := matchingLines(input.Lines, "snapcraft internal error")
+	joined := strings.ToLower(strings.Join(internalLines, "\n"))
 	if !strings.Contains(joined, "snapcraft internal error") {
 		return Signal{}, nil
 	}

@@ -12,8 +12,12 @@ type launchpadClassifier struct{}
 func (launchpadClassifier) ID() string { return "launchpad-unavailable" }
 
 func (launchpadClassifier) Classify(_ context.Context, input Input) (Signal, error) {
-	joined := strings.ToLower(strings.Join(input.Lines, "\n"))
-	if !strings.Contains(joined, "git.launchpad.net") || !strings.Contains(joined, "requested url returned error: 503") {
+	matched := false
+	for _, line := range input.Lines {
+		lower := strings.ToLower(line)
+		matched = matched || (strings.Contains(lower, "git.launchpad.net") && strings.Contains(lower, "requested url returned error: 503"))
+	}
+	if !matched {
 		return Signal{}, nil
 	}
 	return Signal{

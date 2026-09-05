@@ -210,7 +210,7 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 	if err != nil {
 		return nil, nil, fmt.Errorf("resolve executor identity: %w", err)
 	}
-	engine, err := execution.New(ctx, execution.Config{DatabasePath: store.Path(), ApplicationVersion: "maintenance-v1", ExecutorID: executorID, Logger: slog.Default()})
+	engine, err := execution.New(ctx, execution.Config{DatabasePath: store.Path(), ApplicationVersion: maintenance.RuntimeVersion, ExecutorID: executorID, Logger: slog.Default()})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -243,7 +243,8 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 			Runner: client, Profile: profile,
 			WorkspaceRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "workspaces"), OutputRoot: filepath.Join(t.runnerPath(t.settings.RunnerRoot), "outputs"),
 		})
-		config.Validators, err = validation.New(validation.SnapBuildValidator{Runner: validationRunner{client: client}})
+		checks := validationRunner{client: client}
+		config.Validators, err = validation.New(validation.WorkflowValidator{Runner: checks}, validation.ArchitectureValidator{}, validation.SnapBuildValidator{Runner: checks}, validation.DesktopEntryValidator{Runner: checks})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -273,6 +274,10 @@ func maintenancePolicy(value settings, writes bool) maintenance.Config {
 }
 
 type validationRunner struct{ client *runner.Client }
+
+func (r validationRunner) CheckTools(ctx context.Context, names []string) error {
+	return r.client.CheckTools(ctx, names)
+}
 
 func (r validationRunner) Run(ctx context.Context, command validation.Command) (int, time.Duration, error) {
 	return r.client.RunCommand(ctx, runner.Command{

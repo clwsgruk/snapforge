@@ -2,7 +2,10 @@ package triage
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"path/filepath"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
@@ -25,7 +28,8 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 	if a.Runner == nil {
 		return Signal{}, errors.New("agent classifier runner is required")
 	}
-	executionID := input.Finding.ID + "-classification"
+	identity := sha256.Sum256([]byte(input.Finding.ID + "\x00" + input.Finding.ObservationRef + "\x00" + input.JobID + "\x00" + input.BaseSHA))
+	executionID := input.Finding.ID + "-classification-" + hex.EncodeToString(identity[:12])
 	workspace := filepath.Join(a.WorkspaceRoot, executionID)
 	output := filepath.Join(a.OutputRoot, executionID)
 	result, err := a.Runner.Run(ctx, agent.RunInput{
@@ -33,7 +37,7 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 		Task: agent.Task{
 			ExecutionID: executionID, Purpose: agent.Classify, Repository: input.Finding.Repository,
 			RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef,
-			Context: append([]string{input.Finding.Summary}, input.Lines...), OutputContract: "maintenance-classification-v1",
+			Context: append([]string{input.Finding.Summary, fmt.Sprintf("Failed job %s: %s", input.JobID, input.JobName)}, input.Lines...), OutputContract: "maintenance-classification-v1",
 		},
 		Workspace: workspace, OutputDirectory: output,
 	})

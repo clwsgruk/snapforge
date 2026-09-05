@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
@@ -23,10 +24,12 @@ import (
 )
 
 type remediationInput struct {
-	Finding        harness.Finding        `json:"finding"`
-	Classification harness.Classification `json:"classification"`
-	Guidance       string                 `json:"guidance,omitempty"`
-	Attempt        int                    `json:"attempt"`
+	Finding            harness.Finding        `json:"finding"`
+	Classification     harness.Classification `json:"classification"`
+	Guidance           string                 `json:"guidance,omitempty"`
+	Attempt            int                    `json:"attempt"`
+	RequiredValidators []string               `json:"required_validators"`
+	WorkflowPath       string                 `json:"workflow_path"`
 }
 
 type remediationResult struct {
@@ -47,21 +50,43 @@ type agentAttemptInput struct {
 }
 
 type validationInput struct {
-	Repository        string `json:"repository"`
-	FindingID         string `json:"finding_id"`
-	ParentExecutionID string `json:"parent_execution_id"`
-	Attempt           int    `json:"attempt"`
-	Workspace         string `json:"workspace"`
-	OutputDirectory   string `json:"output_directory"`
-	BaseSHA           string `json:"base_sha"`
+	WorkflowPath       string   `json:"workflow_path"`
+	RequiredValidators []string `json:"required_validators"`
+	Repository         string   `json:"repository"`
+	FindingID          string   `json:"finding_id"`
+	ParentExecutionID  string   `json:"parent_execution_id"`
+	Attempt            int      `json:"attempt"`
+	Workspace          string   `json:"workspace"`
+	OutputDirectory    string   `json:"output_directory"`
+	BaseSHA            string   `json:"base_sha"`
 }
 
-func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, classification harness.Classification, guidance string) (findingResult, error) {
+func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, classification harness.Classification, guidance string, required []string) (findingResult, error) {
 	if !s.currentConfig().WritesEnabled {
 		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "remediation-disabled"}, nil
 	}
 	if len(s.remediators) == 0 || s.validators == nil || s.artifacts == nil || s.stager == nil {
 		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "remediation-unavailable"}, nil
+	}
+	preflight, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
+		if err := s.validators.Preflight(stepContext, required); err != nil {
+			return err.Error(), nil
+		}
+		return "", nil
+	}, dbos.WithStepName("check-remediation-validation-tools"))
+	if err != nil {
+		return findingResult{}, err
+	}
+	if preflight != "" {
+		workflowID, err := dbos.GetWorkflowID(ctx)
+		if err != nil {
+			return findingResult{}, err
+		}
+		classification.Summary = "Repair validation is unavailable: " + preflight + ". Required checks: " + strings.Join(required, ", ") + ". Configure the runner before requesting a repair. " + classification.Summary
+		_, err = dbos.RunAsStep(ctx, func(stepContext context.Context) (harness.ActionItem, error) {
+			return s.createBlockedNotification(stepContext, workflowID, input, classification)
+		}, dbos.WithStepName("queue-validation-unavailable"))
+		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "validation-unavailable"}, err
 	}
 	admission, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (remediationAdmission, error) {
 		proposal, found, err := s.store.ActiveProposalForFinding(stepContext, input.Finding.ID)
@@ -84,7 +109,7 @@ func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, clas
 	if err != nil {
 		return findingResult{}, err
 	}
-	_, err = dbos.RunWorkflow(ctx, s.remediationWorkflow, remediationInput{Finding: input.Finding, Classification: classification, Guidance: guidance, Attempt: 1},
+	_, err = dbos.RunWorkflow(ctx, s.remediationWorkflow, remediationInput{Finding: input.Finding, Classification: classification, Guidance: guidance, Attempt: 1, RequiredValidators: required, WorkflowPath: input.WorkflowPath},
 		dbos.WithWorkflowID(remediationExecutionID(input.Finding.ID, classification.ID)), dbos.WithWorkflowAttributes(attributes))
 	if err != nil {
 		return findingResult{}, err
@@ -132,7 +157,9 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			return remediationResult{}, err
 		}
 		validationResults, err := s.runValidationChild(ctx, validationInput{
-			Repository: input.Finding.Repository, FindingID: input.Finding.ID,
+			WorkflowPath:       input.WorkflowPath,
+			RequiredValidators: input.RequiredValidators,
+			Repository:         input.Finding.Repository, FindingID: input.Finding.ID,
 			ParentExecutionID: parentExecutionID, Attempt: attempt, Workspace: agentResult.Workspace,
 			OutputDirectory: agentResult.OutputDirectory, BaseSHA: base.SHA,
 		})
@@ -251,6 +278,9 @@ func (s *Service) runAgentChild(ctx dbos.Context, input agentAttemptInput) (reme
 
 func (s *Service) agentWorkflow(ctx dbos.Context, input agentAttemptInput) (remediation.Result, error) {
 	return dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.Result, error) {
+		if err := s.validators.Preflight(stepContext, input.RequiredValidators); err != nil {
+			return remediation.Result{}, err
+		}
 		candidate := remediation.Input{
 			ExecutionID: fmt.Sprintf("%s-%d", input.Classification.ID, input.Attempt), Finding: input.Finding,
 			Classification: input.Classification, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef, Guidance: input.Guidance,
@@ -292,8 +322,10 @@ func (s *Service) validationWorkflow(ctx dbos.Context, input validationInput) ([
 		defer cancel()
 		output := filepath.Join(input.OutputDirectory, "validation")
 		return s.validators.Validate(validationContext, validation.Input{
-			ExecutionID: fmt.Sprintf("validate-%s-%d", input.FindingID, input.Attempt),
-			Repository:  input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: config.ValidationArch,
+			WorkflowPath:       input.WorkflowPath,
+			RequiredValidators: input.RequiredValidators,
+			ExecutionID:        fmt.Sprintf("validate-%s-%d", input.FindingID, input.Attempt),
+			Repository:         input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: config.ValidationArch,
 		})
 	}, dbos.WithStepName("build-and-test-snap"))
 }

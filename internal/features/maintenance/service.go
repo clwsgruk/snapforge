@@ -25,6 +25,10 @@ import (
 )
 
 const (
+	// RuntimeVersion isolates incompatible durable step results and workflow layouts.
+	// Bump it when an existing DBOS journal cannot safely replay the new code.
+	RuntimeVersion = "maintenance-v2"
+
 	discoveryQueueName  = "repository-discovery"
 	discoveryWorkflow   = "maintenance.discovery"
 	repositoryQueueName = "repository-maintenance"
@@ -45,6 +49,8 @@ type Config struct {
 	ValidationArch    string
 	ValidationTimeout time.Duration
 	AgentClassifier   triage.Classifier
+	// PagesPollInterval defaults to one minute between at most five durable checks.
+	PagesPollInterval time.Duration
 }
 
 // Gateway provides the GitHub operations needed by maintenance workflows.
