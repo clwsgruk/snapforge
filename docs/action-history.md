@@ -1,29 +1,17 @@
 # Action history
 
-The Audit Log is an operator-facing history of completed, meaningful actions.
-It is distinct from the internal `audit_log`, which retains attempted, skipped,
-failed, and dry-run records for safety checks and deduplication.
+The dashboard Audit Log contains append-only, indefinitely retained events for
+completed service actions and authenticated operator interventions:
 
-Events are append-only, retained indefinitely, and use a stable event key so
-durable workflow retries do not produce duplicate rows.
+- GitHub comments, workflow reruns, staging pushes and PR creation;
+- operator rerun requests, cancellations, remediation approvals/rejections/revisions
+  and finding acknowledgements.
 
-The history includes successful GitHub effects performed by Snapforge:
+Stable event keys prevent duplicates during durable retries. Routine orchestration,
+including scan requests, is excluded. The internal `audit_log` separately retains
+attempted, skipped, failed and dry-run records for safety and deduplication.
 
-- comments;
-- GitHub workflow reruns;
-- staging branch pushes; and
-- pull-request creation.
-
-It also includes authenticated operator interventions:
-
-- rerun requests and run cancellations;
-- remediation approvals, rejections, and revision requests; and
-- finding acknowledgements.
-
-Routine orchestration, including scan requests, is intentionally excluded.
-Every event identifies its durable execution and actor. Repository, branch,
-commit, and external URL fields are included when the action provides them.
-The dashboard reads the stream through the paginated `/api/v1/action-events`
-endpoint and filters by repository, action, actor, or UTC time range. Selecting
-a row opens the associated execution detail; explicit external links navigate
-to GitHub without opening the execution.
+Each event identifies its execution and actor, with repository, branch, commit and
+external URL where applicable. `/api/v1/action-events` supports pagination and
+repository/action/actor/UTC-time filters. Selecting a row opens execution details;
+external links open GitHub.

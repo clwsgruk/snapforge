@@ -1,76 +1,16 @@
 # Snapcrafters Monitor
 
-A durable maintenance harness for the repositories declared by
-`snapcrafters/tokenator:tokenator.yaml`. It collects GitHub workflow, issue, and
-pull-request state, classifies failures, performs one guarded rerun for transient
-failures, and can ask an isolated agent to remediate non-transient failures. A
-validated change may be staged to a `clwsgruk` fork automatically, but a pull
-request is never created until the configured human approves the exact bound
-proposal in the dashboard.
+A durable maintenance harness for repositories in
+`snapcrafters/tokenator:tokenator.yaml`. It collects GitHub workflows, issues and
+PRs, classifies failures, reruns transient failures and delegates eligible source
+repairs to an isolated agent. Validated patches can be staged to a `clwsgruk` fork;
+opening a PR requires human approval of the exact proposal.
 
-DBOS provides durable workflows, queues, recovery, cancellation, and cron. DBOS
-and application state use the same embedded `monitor.db`; large logs, patches,
-snap builds, and agent output live in a bounded content-addressed artifact store
-outside the workflow journal.
+[Documentation](docs/index.md): [pipeline](docs/dbos-pipeline.md),
+[classifiers](docs/classifiers.md), [remediators](docs/remediators.md),
+[safety](docs/safety-model.md), [architecture](docs/architecture.md).
 
-See the [documentation index](docs/index.md) for the design and operational
-guides maintained with the application.
-
-## Architecture
-
-The backend and frontend are organised feature-first, with shared packages introduced only after a concrete second consumer exists. The full conventions and rationale are in [the architecture guide](docs/architecture.md).
-
-```text
-cmd/snapcrafters-monitor/  process entry and Cobra command families
-internal/features/         collection, maintenance, triage, recovery, remediation, validation, and dashboard
-internal/<capability>/     shared models and process adapters
-internal/httpserver/       HTTP routes, middleware, and embedded frontend
-frontend/src/views/        route/page features
-```
-
-- `internal/features`: domain capabilities, each exposed as one Go package and
-  divided into cohesive sibling files as it grows.
-- `internal/harness`, `internal/execution`, `internal/agent`,
-  `internal/artifact`, and `internal/runner`: durable records, DBOS, provider-neutral
-  agent contracts, large-output storage, and the Unix-socket worker boundary.
-- `internal/github`, `internal/state`, and `internal/telemetry`: named
-  process infrastructure rather than horizontal layer buckets.
-- `internal/httpserver`: cross-cutting JSON endpoints, middleware, and the
-  `go:embed` frontend.
-- `frontend`: React 19, TypeScript, the Pragma application/global component
-  packages and design tokens, and Vite+ (`vp`), with UI under
-  `src/views/dashboard`. Bun is the package manager and `bun.lock` is
-  authoritative.
-
-Generated frontend bundles under `internal/httpserver/dist` are ignored
-by git. Only a placeholder is tracked so a clean checkout can compile and run
-Go tests; `mise run generate` and the container build produce the assets that
-are embedded in a release binary.
-
-The Go backend uses Cobra for its command tree, Viper for strict YAML and
-environment configuration, and `go.yaml.in/yaml/v3` for Tokenator inventory.
-GitHub REST operations use the authenticated `go-gh` client. `gh` is used for
-failed-job logs and harness-owned fork/PR operations. Agent execution is
-provider-neutral; configured profiles may use Codex, Pi, OpenRouter, or another
-image implementing the task/result contract.
-
-## Safe defaults
-
-GitHub writes are disabled by default. One automatic failed-job rerun, an FYI
-comment, fork creation, and staging pushes require
-`SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=true`. PR submission additionally requires
-an authenticated dashboard decision whose nonce and binding cover the base
-SHA, patch, validation evidence, and staging commit. The target base is checked
-again immediately before submission.
-State is committed transactionally by SQLite.
-
-Never commit `/var/lib/snapcrafters-monitor`, `monitor.db` (including its WAL
-and shared-memory files), copied auth files, or remediation worktrees.
-
-The implemented write and approval boundaries are described in the
-[safety model](docs/safety-model.md).
-
-## Local development
+## Development
 
 ```bash
 mise install
@@ -82,104 +22,82 @@ mise run test
 go run ./cmd/snapcrafters-monitor serve --scheduler=false --state-dir /tmp/snapcrafters-monitor
 ```
 
-The dashboard API is `GET /api/v1/dashboard`; liveness/readiness is
-`GET /api/v1/health`; Prometheus metrics are exposed at `GET /metrics`. The
-dashboard includes open findings, immutable classification revisions, pending
-actions, and DBOS executions (queued, running, retrying, failed, cancelled, or
-succeeded). Authenticated controls can request a repository scan, cancel an
-execution, classify uncertain evidence, and approve/reject remediation.
-`snapcrafters-monitor healthcheck` checks readiness without requiring curl.
+The Go backend uses Cobra/Viper and DBOS with embedded SQLite. The frontend uses
+React/TypeScript, Pragma and Vite+; Bun and `bun.lock` manage dependencies.
+Backend features live in `internal/features/`, frontend pages in
+`frontend/src/views/`. The release binary embeds `internal/httpserver/dist/`;
+`mise run generate` builds that bundle. Generated assets are not committed.
 
-Useful commands:
+Additional checks:
 
 ```bash
-go run ./cmd/snapcrafters-monitor run --state-dir /tmp/snap-monitor
-go run ./cmd/snapcrafters-monitor runner --state-dir /tmp/snap-monitor
+cd frontend
+bun run test:production
+# Optional browser review; requires Chromium:
+bun run test:visual
 ```
 
-`run` enqueues one durable inventory discovery. `serve --scheduler` registers
-the configured cron expression with DBOS; there is no application timer loop.
+## Commands and endpoints
 
-New collection writes one immutable repository observation per execution. The
-SQLite schema and repository-observation format are the application baseline;
-older databases, aggregate snapshots, and JSON state directories are not
-imported or upgraded.
+| Command / endpoint | Purpose |
+| --- | --- |
+| `serve --scheduler` | Serve dashboard/API and register the configured DBOS cron |
+| `run` | Enqueue one durable inventory discovery |
+| `runner` | Run the dedicated host worker; see [host setup](docs/hermes-runner.md) |
+| `healthcheck` | Check readiness without curl |
+| `GET /api/v1/dashboard` | Findings, classifications, pending actions and executions |
+| `GET /api/v1/health` | Liveness/readiness |
+| `GET /metrics` | Prometheus metrics |
 
-## Container image
-
-The `Dockerfile` builds the frontend and Go binary, then runs the service as an
-unprivileged user in a Chiseled Ubuntu 24.04 runtime. The runtime contains only
-the Ubuntu slices needed for GitHub and Git operations; it has no package
-manager. Pebble runs as PID 1 and manages the monitor process from the bundled
-service layer. No secret belongs in this repository or the image. The separate
-rootless runner and its read-only provider credentials are described in
-[Hermes maintenance runner contract](docs/hermes-runner.md).
-
-```bash
-docker build -t snapcrafters-monitor:local .
-```
-
-The private `clwsgruk/workspace` repository owns the Hermes host's Compose
-configuration, credentials mounts, persistent volume, TSDProxy labels, update
-procedure, and live verification runbook. Enabling automated writes is a
-separate reviewed change.
+Authenticated dashboard controls support discovery, cancellation, classification
+review and remediation decisions. All use the same write policy and approval gates.
 
 ## Configuration
 
-Configuration is loaded by Viper from `--config PATH`, or from an optional
-`snapcrafters-monitor.yaml` in `/etc/snapcrafters-monitor` or the working
-directory. Unknown YAML keys and invalid values fail startup. Current
-`SNAPCRAFTERS_MONITOR_*` environment variables override the file. These resolved
-values are the deployment baseline shown in the dashboard. The dashboard can
-persist an explicit, revisioned override for operational settings; overrides
-are applied over the current baseline at startup and never import the legacy
-effective-configuration snapshot. Deployment and runner trust settings remain
-locked in the UI. Clearing an override immediately restores the baseline.
-Start from `config.example.yaml` for file-based configuration. Defaults:
+Use [config.example.yaml](config.example.yaml) with `--config PATH`, or place
+`snapcrafters-monitor.yaml` in `/etc/snapcrafters-monitor` or the working directory.
+Unknown YAML keys and invalid values fail startup.
 
-- listen on `:8080`;
-- register an hourly DBOS cron (`0 0 * * * *`, including seconds);
-- store state in `/var/lib/snapcrafters-monitor`;
-- use `snapcrafters/tokenator` and `tokenator.yaml` as inventory;
-- serialize scans per repository while allowing different repositories to progress;
-- leave agent profiles and the exact dashboard approver unset;
-- keep all GitHub actions disabled.
+Precedence: file/defaults → `SNAPCRAFTERS_MONITOR_*` environment → saved dashboard
+overrides. The file/environment result is the deployment baseline; clearing and
+saving an override restores it. Deployment trust and runner isolation settings
+are visible but locked. See [settings behaviour](docs/dashboard-design.md#settings).
 
-## Journal and artifacts
+Defaults: listen `:8080`; hourly cron `0 0 * * * *`; state
+`/var/lib/snapcrafters-monitor`; Tokenator inventory; no agent profiles or dashboard
+approver; GitHub writes disabled. Agent profiles may use any image implementing
+the [task/result contract](docs/hermes-runner.md#host-preparation).
 
-The DBOS journal contains compact workflow inputs/results, step status, retry
-state, messages, and references. Application tables contain findings,
-classification history, proposals, action items, decision outbox records, and
-small audit metadata. Full GitHub logs, agent transcripts, patches, validation
-logs, and snap files do not enter either journal; they are content-addressed
-under `<state-dir>/artifacts` with a 10 GiB default capacity (warning at 80%,
-cleanup beginning at 90%). Active and submitted proposal evidence is pinned.
+## Safety and state
 
-The dashboard provides an application-owned view of every recent DBOS
-execution, its step timing/error metadata, and expandable structured step
-outputs. Structured results can also be opened or downloaded as JSON. Patches,
-agent logs, and validation logs referenced by an execution are available through
-execution-scoped, read-only browser links; filesystem paths and built snaps are
-not exposed. The raw DBOS administration server is not exposed through the
-dashboard because it also contains mutation endpoints.
+Keep `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=false` unless writes are authorized.
+Enabling writes permits guarded reruns, FYI comments, fork creation and staging;
+PR submission additionally requires a nonce-bound approval of base, patch,
+validation and staging commit. Agent/validation execution has no GitHub credentials.
 
-## Verification
+DBOS and application records share `monitor.db`. The journal stores compact
+inputs/results, step state, messages and references. Large logs, patches and snaps
+live under `<state-dir>/artifacts`: default capacity 10 GiB, warning at 80%, cleanup
+at 90%. Active/submitted proposal evidence is pinned. The dashboard exposes scoped
+read-only artifacts and structured step results, not filesystem paths, built snaps
+or raw DBOS administration controls.
+
+Runtime state belongs in `snapcrafters-monitor-state`; never commit databases,
+WAL/SHM files, credentials, worktrees or logs. The service uses the current SQLite
+schema and repository-observation format without importing other state formats.
+See [DBOS persistence](docs/dbos-pipeline.md#persistence-recovery-and-decisions).
+
+## Container and deployment
 
 ```bash
-go test ./...
-go vet ./...
-cd frontend
-vp check
-vp exec vitest run
-vp build
-bun run test:production
-# Optional browser design review (installs Chromium separately):
-bun run test:visual
-cd ..
 docker build -t snapcrafters-monitor:local .
 ```
 
-The image build repeats frontend format/lint checks with one worker, plus
-frontend and Go tests and the production frontend build, before producing the
-runtime image. `vp check` remains the required host-side type-aware check; its
-Go-based TypeScript analyzer exceeds the constrained Docker builder's memory.
+The image builds/tests frontend and Go, then runs an unprivileged binary under
+Pebble in Chiseled Ubuntu 24.04, without a package manager. Host `mise run check`
+provides the type-aware frontend check; that analyzer exceeds Docker builder memory.
+
+The private `clwsgruk/workspace` repository owns Hermes Compose, credentials,
+volumes, proxy configuration and deployment procedures. Monitor and dedicated
+[host runner](docs/hermes-runner.md) must use the same release. A commit or local
+build is not a deployment: verify service recreation, health and served assets.

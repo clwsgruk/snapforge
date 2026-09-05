@@ -1,28 +1,17 @@
 # Documentation
 
-The repository keeps its durable design and operational contracts here. The
-root [README](../README.md) remains the product and development entry point;
-`AGENTS.md` files contain concise instructions for automated contributors.
+Start with the [README](../README.md) for setup and commands.
 
-## Design
+| Reference | Contents |
+| --- | --- |
+| [DBOS pipeline](dbos-pipeline.md) | Workflow diagrams, queues, identity and persistence |
+| [Classifiers](classifiers.md) | Exact patterns, determinism, review rules and evidence limits |
+| [Remediators](remediators.md) | Repair lifecycle, recovery operations and validators |
+| [Safety model](safety-model.md) | Write gates, authorization and approval bindings |
+| [Action history](action-history.md) | Audit events, retention and filtering |
+| [Dashboard design](dashboard-design.md) | Shell, settings, approval review and visual checks |
+| [Architecture](architecture.md) | Package ownership, dependencies and code conventions |
+| [Hermes runner](hermes-runner.md) | Isolation, host requirements and operational verification |
 
-- [Architecture](architecture.md) explains the feature-first package layout,
-  dependency direction, naming, and test placement.
-- [DBOS pipeline](dbos-pipeline.md) diagrams discovery, durable workflows,
-  queues, decisions, recovery and implementation boundaries.
-- [Failure classifiers](classifiers.md) inventories deterministic patterns and
-  agent fallback, with a 90-day organisational failure audit and coverage gaps.
-- [Remediators](remediators.md) inventories repair and recovery operations,
-  determinism, approval gates, validation limits and omissions.
-- [Safety model](safety-model.md) documents the implemented write boundaries,
-  live revalidation, approvals, and audit evidence.
-- [Action history](action-history.md) defines which completed service and
-  operator actions appear in the Audit Log.
-- [Dashboard design](dashboard-design.md) records the LXD visual references,
-  Pragma integration, and configuration editing patterns.
-
-## Operations
-
-- [Hermes maintenance runner](hermes-runner.md) defines the host contract for
-  the isolated runner. The private `clwsgruk/workspace` repository remains the
-  source of truth for live deployment configuration and procedures.
+Live deployment configuration and credentials belong to the private
+`clwsgruk/workspace` repository.
