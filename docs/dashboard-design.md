@@ -1,5 +1,18 @@
 # Dashboard visual design
 
+Pending PR approvals include a review section with the original failed GitHub
+run, an upstream comparison pinned to the proposal's exact base and staged commit,
+the proposed fork branch, and the expanded Snapforge patch/log viewer. Branches
+may move; the comparison and approval binding do not. Opening a PR is explicitly
+distinguished from merging it. Internal artifact references and the workflow's
+appended bookkeeping are not presented as the change description.
+
+Review metadata is loaded from the action's durable proposal and finding, not
+inferred from the latest run or limited recent-finding list. Missing, invalidated,
+or mismatched proposal evidence disables UI approval while retaining inspection,
+revision, and rejection controls. Existing backend decision authorization and
+commit/patch/validation bindings remain authoritative.
+
 The dashboard uses Pragma components and tokens, with application styles aligned
 to Canonical LXD. The visual references are the supplied LXD 6.9 screenshots
 (`scratch/lxd.png` and `scratch/compare.png`, intentionally untracked), the

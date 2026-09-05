@@ -102,6 +102,19 @@ export type ActionItem = {
   expires_at?: string;
 };
 
+export type ApprovalReview = {
+  summary: string;
+  failure_url?: string;
+  compare_url: string;
+  branch_url: string;
+  base_commit_url: string;
+  staged_commit_url: string;
+  base_sha: string;
+  staging_commit_sha: string;
+  staging_repository: string;
+  staging_branch: string;
+};
+
 export type Execution = {
   id: string;
   parent_id?: string;
@@ -229,6 +242,7 @@ export type Dashboard = {
   findings?: Finding[];
   classification_history?: ClassificationRevision[];
   action_items?: ActionItem[];
+  approval_reviews?: Record<string, ApprovalReview>;
   executions?: Execution[];
   csrf_token?: string;
   configuration: Record<string, string | number | boolean | null>;

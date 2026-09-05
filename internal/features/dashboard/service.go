@@ -40,6 +40,7 @@ type View struct {
 	Findings              []harness.Finding          `json:"findings"`
 	ClassificationHistory []harness.Classification   `json:"classification_history"`
 	ActionItems           []harness.ActionItem       `json:"action_items"`
+	ApprovalReviews       map[string]ApprovalReview  `json:"approval_reviews"`
 	Executions            []execution.Projection     `json:"executions"`
 }
 
@@ -90,6 +91,10 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			return View{}, err
 		}
 	}
+	approvalReviews, err := s.approvalReviews(ctx, actionItems)
+	if err != nil {
+		return View{}, err
+	}
 	executions := []execution.Projection{}
 	if s.executions != nil {
 		executions, err = s.executions.Executions(200)
@@ -125,10 +130,11 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 		}
 	}
 	return View{
-		Snapshot:      current,
-		AuditLog:      auditLog,
-		Configuration: configuration,
-		Findings:      findings, ClassificationHistory: classifications, ActionItems: actionItems, Executions: executions,
+		Snapshot:        current,
+		AuditLog:        auditLog,
+		Configuration:   configuration,
+		ApprovalReviews: approvalReviews,
+		Findings:        findings, ClassificationHistory: classifications, ActionItems: actionItems, Executions: executions,
 		Summary: Summary{
 			RepositoryCount:  max(len(current.Repositories), findingRepositoryCount(findings)),
 			FailedCount:      max(len(current.FailedRuns), openFailureCount(findings)),

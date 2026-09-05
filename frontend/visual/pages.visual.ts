@@ -367,6 +367,30 @@ const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {
   expect((brandTagBox?.x ?? 0) + (brandTagBox?.width ?? 0)).toBeLessThan(brandTitleBox?.x ?? 0);
 };
 
+const captureApprovalReview = async (page: Page): Promise<void> => {
+  const approvalCard = page.locator(".action-card").filter({ hasText: "Approve pull request" });
+  await expect(approvalCard.locator(".action-card__header")).toHaveAttribute("aria-expanded", "true");
+  await expect(approvalCard.getByRole("button", { name: "Approve and open PR" })).toBeEnabled();
+  await expect(approvalCard.getByRole("link", { name: "Compare changes with upstream" })).toHaveAttribute(
+    "href",
+    dashboard.approval_reviews["approve:proposal-discord"].compare_url,
+  );
+  await expect(approvalCard.getByRole("link", { name: "View failed GitHub run" })).toBeVisible();
+  await expect(approvalCard).not.toContainText("artifact://");
+  await page.screenshot({ path: "test-results/dashboard-approval-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(approvalCard.getByRole("link", { name: "Compare changes with upstream" })).toBeVisible();
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
+  await approvalCard.locator(".approval-evidence").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/dashboard-approval-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  await approvalCard.getByRole("link", { name: "Review patch and logs" }).click();
+  await expect(page).toHaveURL(/\/workflows\/runs\/remediate%3Afinding-discord%3A1/);
+  await expect(page.getByRole("heading", { name: "Run output", exact: true })).toBeVisible();
+};
+
 test("capture key pages for design review", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
   await page.route("**/api/v1/configuration", (route) => route.fulfill({ json: configuration }));
@@ -576,9 +600,7 @@ test("capture key pages for design review", async ({ page }) => {
   const approvalLink = page.getByRole("link", { name: "Review and decide on the Dashboard" });
   await expect(approvalLink).toBeVisible();
   await approvalLink.click();
-  const approvalCard = page.locator(".action-card").filter({ hasText: "Approve pull request" });
-  await expect(approvalCard.locator(".action-card__header")).toHaveAttribute("aria-expanded", "true");
-  await expect(approvalCard.getByRole("button", { name: "Approve and open PR" })).toBeVisible();
+  await captureApprovalReview(page);
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await page.getByText("Patch", { exact: true }).click();
   await expect(page.locator(".diff-line--addition")).toContainText("+base: core22");

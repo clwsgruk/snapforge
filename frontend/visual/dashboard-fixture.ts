@@ -132,13 +132,27 @@ export const dashboard = {
       execution_id: "remediate:finding-discord:1",
       proposal_id: "proposal-discord",
       title: "Approve pull request: update the upstream archive",
-      summary: "The patch passed snap validation and was staged to clwsgruk/discord.",
+      summary: `Updated the upstream archive URL. Validation passed; staged commit ${"b".repeat(40)}. Agent log: artifact://sha256/${"c".repeat(64)}`,
       state: "pending",
       binding_hash: "visual-approval",
       nonce: "visual-approval",
       created_at: "2026-09-03T14:29:00Z",
     },
   ],
+  approval_reviews: {
+    "approve:proposal-discord": {
+      summary: "Updated the upstream archive URL so the release build can download the source again.",
+      failure_url: "https://github.com/snapcrafters/discord/actions/runs/773",
+      compare_url: `https://github.com/snapcrafters/discord/compare/${"a".repeat(40)}...${"b".repeat(40)}`,
+      branch_url: "https://github.com/clwsgruk/discord/tree/maintenance%2Ffinding-discord-1",
+      base_commit_url: `https://github.com/snapcrafters/discord/commit/${"a".repeat(40)}`,
+      staged_commit_url: `https://github.com/clwsgruk/discord/commit/${"b".repeat(40)}`,
+      base_sha: "a".repeat(40),
+      staging_commit_sha: "b".repeat(40),
+      staging_repository: "clwsgruk/discord",
+      staging_branch: "maintenance/finding-discord-1",
+    },
+  },
   executions: [
     {
       id: "sched-hourly-repository-discovery-2026-09-03T12:00:00Z",

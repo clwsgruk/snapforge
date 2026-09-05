@@ -5,6 +5,7 @@ import { useLocation } from "@monitor/app/router";
 import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
+import { ApprovalEvidence } from "@monitor/views/dashboard/components/approval-evidence";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { decideAction, type DecisionInput } from "@monitor/views/dashboard/lib/decide-action";
 
@@ -56,6 +57,8 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
           const finding = item.finding_id ? findings.get(item.finding_id) : undefined;
           const classification = item.kind === "classification-review";
           const blocked = item.kind === "blocked-failure";
+          const approval = item.kind === "remediation-approval";
+          const review = dashboard.approval_reviews?.[item.id];
           let actionLabel = "PR approval";
           if (classification) actionLabel = "Triage";
           if (blocked) actionLabel = "Blocked";
@@ -83,11 +86,22 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
               </button>
               {isExpanded && (
                 <div className="action-card__body" id={detailsID}>
-                  <p className="action-card__summary">{item.summary}</p>
+                  <p className="action-card__summary">
+                    {(review?.summary ?? item.summary).replace(/artifact:\/\/\S+/g, "(see patch and logs)")}
+                  </p>
                   <div className="action-card__meta">
                     <span>Queued {relativeTime(item.created_at)}</span>
-                    {finding?.source_url && <ExternalLink url={finding.source_url} label="Inspect the failed run" />}
+                    {!approval && finding?.source_url && (
+                      <ExternalLink url={finding.source_url} label="Inspect the failed run" />
+                    )}
                   </div>
+                  {approval && (
+                    <ApprovalEvidence
+                      review={review}
+                      executionID={item.execution_id}
+                      failureURL={finding?.source_url}
+                    />
+                  )}
                   {blocked && (
                     <>
                       <div className="action-card__controls">
@@ -175,7 +189,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                         <Button
                           importance="primary"
                           anticipation="constructive"
-                          disabled={busy === item.id || !writesEnabled}
+                          disabled={busy === item.id || !writesEnabled || !review?.compare_url}
                           onClick={() => void decide(item, { state: "approved" })}
                         >
                           Approve and open PR

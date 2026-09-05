@@ -1,0 +1,113 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { ActionQueue } from "@monitor/views/dashboard/components/action-queue";
+
+const base = "a".repeat(40);
+const head = "b".repeat(40);
+const fixture: Dashboard = {
+  schema_version: 3,
+  application_version: "test",
+  collected_at: "2026-09-05T12:00:00Z",
+  repository_source: "test",
+  repositories: [],
+  failed_runs: [],
+  in_progress_runs: [],
+  disabled_workflows: [],
+  workflow_filename_drift: [],
+  pull_requests: [],
+  testing_issues: [],
+  config_errors: [],
+  audit_log: [],
+  configuration: { "write-actions": true },
+  csrf_token: "csrf",
+  monitor: { running: true },
+  summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
+  action_items: [
+    {
+      id: "approve:one",
+      kind: "remediation-approval",
+      repository: "snapcrafters/example",
+      finding_id: "finding",
+      execution_id: "remediate:one",
+      proposal_id: "proposal",
+      title: "Approve timeout fix",
+      summary: `Fix the timeout. Validation passed; staged commit ${head}. Agent log: artifact://sha256/${"c".repeat(64)}`,
+      state: "pending",
+      binding_hash: "bound-hash",
+      nonce: "bound-nonce",
+      created_at: "2026-09-05T12:00:00Z",
+    },
+  ],
+  approval_reviews: {
+    "approve:one": {
+      summary: "Fix the timeout.",
+      failure_url: "https://github.com/snapcrafters/example/actions/runs/42",
+      compare_url: `https://github.com/snapcrafters/example/compare/${base}...${head}`,
+      branch_url: "https://github.com/operator/example/tree/maintenance%2Ffix",
+      base_commit_url: `https://github.com/snapcrafters/example/commit/${base}`,
+      staged_commit_url: `https://github.com/operator/example/commit/${head}`,
+      base_sha: base,
+      staging_commit_sha: head,
+      staging_repository: "operator/example",
+      staging_branch: "maintenance/fix",
+    },
+  },
+};
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+test("shows exact review links without opaque artifact URLs, even outside the finding list", async () => {
+  const onChanged = vi.fn<() => void>();
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 202 }));
+  render(<ActionQueue dashboard={fixture} onChanged={onChanged} />);
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+  expect(screen.getByText("Fix the timeout.")).toBeInTheDocument();
+  expect(screen.queryByText(/artifact:\/\//)).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "View failed GitHub run" })).toHaveAttribute(
+    "href",
+    fixture.approval_reviews?.["approve:one"].failure_url,
+  );
+  expect(screen.getByRole("link", { name: "Compare changes with upstream" })).toHaveAttribute(
+    "href",
+    `https://github.com/snapcrafters/example/compare/${base}...${head}`,
+  );
+  expect(screen.getByRole("link", { name: "Review patch and logs" })).toHaveAttribute(
+    "href",
+    "/workflows/runs/remediate%3Aone",
+  );
+  expect(screen.getByRole("link", { name: "operator/example:maintenance/fix" })).toHaveAttribute(
+    "href",
+    "https://github.com/operator/example/tree/maintenance%2Ffix",
+  );
+  expect(screen.getByText(/It does not merge it/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Approve and open PR" }));
+  await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/v1/actions/approve%3Aone/decision",
+    expect.objectContaining({
+      body: JSON.stringify({ nonce: "bound-nonce", binding_hash: "bound-hash", state: "approved" }),
+    }),
+  );
+});
+
+test("missing review details disable approval without hiding the execution or leaking references", () => {
+  render(<ActionQueue dashboard={{ ...fixture, approval_reviews: {} }} onChanged={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+  expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
+  expect(screen.getByText(/Proposal review details are unavailable/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Review patch and logs" })).toBeInTheDocument();
+  expect(screen.queryByText(/artifact:\/\//)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Decline proposal" })).toBeEnabled();
+});
+
+test("review links do not bypass disabled write actions", () => {
+  render(<ActionQueue dashboard={{ ...fixture, configuration: { "write-actions": false } }} onChanged={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+  expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
+  expect(screen.getByRole("link", { name: "Compare changes with upstream" })).toBeInTheDocument();
+});
