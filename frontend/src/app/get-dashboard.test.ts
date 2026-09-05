@@ -4,6 +4,7 @@ import { getDashboard } from "@monitor/app/get-dashboard";
 
 const response = {
   schema_version: 3,
+  application_version: "1234567890abcdef",
   collected_at: "2026-09-04T17:00:04Z",
   repository_source: "snapcrafters/tokenator:tokenator.yaml",
   repositories: [],

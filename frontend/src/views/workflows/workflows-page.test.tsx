@@ -13,6 +13,7 @@ const emptyPage = {
 };
 const dashboard: Dashboard = {
   schema_version: 3,
+  application_version: "1234567890abcdef",
   collected_at: "2026-09-05T09:00:00Z",
   repository_source: "snapcrafters/tokenator:tokenator.yaml",
   repositories: [],

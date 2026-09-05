@@ -6,6 +6,7 @@ const isDashboard = (value: unknown): value is Dashboard => {
   if (!isRecord(value) || !isRecord(value.summary) || !isRecord(value.monitor)) return false;
   return (
     typeof value.schema_version === "number" &&
+    typeof value.application_version === "string" &&
     typeof value.collected_at === "string" &&
     typeof value.repository_source === "string" &&
     Array.isArray(value.repositories) &&

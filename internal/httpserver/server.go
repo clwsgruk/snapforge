@@ -27,6 +27,8 @@ import (
 	"github.com/felixge/httpsnoop"
 )
 
+var applicationVersion = "development"
+
 // StatusProvider returns current monitor scheduling status.
 type StatusProvider interface {
 	RuntimeStatus() execution.RuntimeStatus
@@ -261,9 +263,10 @@ func (h *Handler) currentDashboard(writer http.ResponseWriter, request *http.Req
 	http.SetCookie(writer, &http.Cookie{Name: "monitor_csrf", Value: csrfToken, Path: "/api/v1/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	writeJSON(writer, http.StatusOK, struct {
 		dashboard.View
-		Monitor   execution.RuntimeStatus `json:"monitor"`
-		CSRFToken string                  `json:"csrf_token"`
-	}{View: view, Monitor: h.monitorStatus(), CSRFToken: csrfToken})
+		ApplicationVersion string                  `json:"application_version"`
+		Monitor            execution.RuntimeStatus `json:"monitor"`
+		CSRFToken          string                  `json:"csrf_token"`
+	}{View: view, ApplicationVersion: applicationVersion, Monitor: h.monitorStatus(), CSRFToken: csrfToken})
 }
 
 func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {

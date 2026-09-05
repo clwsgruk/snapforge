@@ -16,6 +16,7 @@ RUN bunx --bun vp fmt --check --threads=1 && \
     bun run test:production
 
 FROM golang:1.26.7-bookworm AS backend
+ARG APP_REVISION=development
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -25,7 +26,9 @@ COPY internal/ internal/
 COPY fixtures/ fixtures/
 COPY --from=web /src/internal/httpserver/dist/ internal/httpserver/dist/
 RUN CGO_ENABLED=0 go test ./... && \
-    CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/snapcrafters-monitor ./cmd/snapcrafters-monitor
+    CGO_ENABLED=0 go build -trimpath \
+        -ldflags="-s -w -X github.com/clwsgruk/snapcrafters-monitor/internal/httpserver.applicationVersion=${APP_REVISION}" \
+        -o /out/snapcrafters-monitor ./cmd/snapcrafters-monitor
 
 FROM golang:1.26.7-bookworm AS pebble
 ARG PEBBLE_VERSION

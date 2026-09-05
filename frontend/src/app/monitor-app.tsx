@@ -4,6 +4,7 @@ import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader } from "@monitor/components/page-header";
+import { StatusBar } from "@monitor/components/status-bar";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 import ConfigurationPage from "@monitor/views/configuration/configuration-page";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
@@ -61,7 +62,7 @@ const MonitorApp = (): React.JSX.Element => {
         Skip to main content
       </a>
       <main className="main-panel" id="main-content">
-        <PageHeader {...title} {...state} />
+        <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
         <div className="app-content">
           <ContentLayout>
             {state.error && (
@@ -86,6 +87,7 @@ const MonitorApp = (): React.JSX.Element => {
             )}
           </ContentLayout>
         </div>
+        <StatusBar lastUpdatedAt={state.lastRefreshedAt} version={dashboard?.application_version} />
       </main>
     </ApplicationLayout>
   );

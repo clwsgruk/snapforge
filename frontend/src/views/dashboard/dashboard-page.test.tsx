@@ -6,6 +6,7 @@ import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 
 const dashboard: Dashboard = {
   schema_version: 3,
+  application_version: "1234567890abcdef",
   collected_at: "2026-09-02T12:00:00Z",
   repository_source: "snapcrafters/tokenator:tokenator.yaml",
   repositories: ["snapcrafters/example"],

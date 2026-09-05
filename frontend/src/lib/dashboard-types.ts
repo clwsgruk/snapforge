@@ -214,6 +214,7 @@ export type ActionEventPage = {
 
 export type Dashboard = {
   schema_version: number;
+  application_version: string;
   collected_at: string;
   repository_source: string;
   repositories: string[];

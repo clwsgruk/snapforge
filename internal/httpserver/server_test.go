@@ -91,7 +91,9 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 	handler := newHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), assets)
 	api := httptest.NewRecorder()
 	handler.ServeHTTP(api, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/dashboard", nil))
-	if api.Code != stdhttp.StatusOK || !strings.Contains(api.Body.String(), `"repository_count":1`) || !strings.Contains(api.Body.String(), `"last_finished":"2026-09-02T00:01:00Z"`) {
+	if api.Code != stdhttp.StatusOK || !strings.Contains(api.Body.String(), `"repository_count":1`) ||
+		!strings.Contains(api.Body.String(), `"application_version":"development"`) ||
+		!strings.Contains(api.Body.String(), `"last_finished":"2026-09-02T00:01:00Z"`) {
 		t.Fatalf("status=%d body=%s", api.Code, api.Body.String())
 	}
 	page := httptest.NewRecorder()

@@ -158,7 +158,7 @@ git -C "$source_dir" archive --format=tar HEAD | \
 
 printf 'Building %s on snapforge-staging...\n' "$image"
 ssh "${ssh_options[@]}" "$ssh_target" \
-  "docker build --progress=plain --label 'org.opencontainers.image.revision=$revision' --tag '$image' '$remote_context'"
+  "docker build --progress=plain --build-arg 'APP_REVISION=$revision' --label 'org.opencontainers.image.revision=$revision' --tag '$image' '$remote_context'"
 
 printf 'Activating and validating %s...\n' "$image"
 ssh "${ssh_options[@]}" "$ssh_target" \

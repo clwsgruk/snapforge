@@ -32,6 +32,7 @@ export const Navigation = ({
     items: [
       {
         key: "primary",
+        label: "Operations",
         items: [
           {
             url: "/",
@@ -51,6 +52,7 @@ export const Navigation = ({
     items: [
       {
         key: "settings",
+        label: "Administration",
         items: [
           {
             url: "/configuration/harness",
