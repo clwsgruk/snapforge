@@ -31,8 +31,8 @@ func (g runDetailGateway) Get(_ context.Context, _ string, target any) error {
 
 func (runDetailGateway) Do(context.Context, string, string, any) error { return nil }
 
-func (runDetailGateway) FailedRunLog(context.Context, string, string, string) (string, string, int, error) {
-	return "", "", 0, nil
+func (runDetailGateway) JobLog(context.Context, string, string) (string, error) {
+	return "", nil
 }
 
 func TestGitHubRunDetailCombinesTriggerWithCurrentRunState(t *testing.T) {

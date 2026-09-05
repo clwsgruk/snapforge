@@ -17,8 +17,8 @@ type fakeGateway struct{}
 
 func (fakeGateway) Get(context.Context, string, any) error        { return nil }
 func (fakeGateway) Do(context.Context, string, string, any) error { return nil }
-func (fakeGateway) FailedRunLog(context.Context, string, string, string) (string, string, int, error) {
-	return "", "", 0, nil
+func (fakeGateway) JobLog(context.Context, string, string) (string, error) {
+	return "", nil
 }
 
 func TestServiceRegistersDBOSOnApplicationDatabase(t *testing.T) {

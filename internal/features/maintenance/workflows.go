@@ -41,7 +41,7 @@ type findingResult struct {
 	Outcome     string `json:"outcome"`
 }
 
-const triagePolicyRevision = "triage-v5"
+const triagePolicyRevision = "triage-v6"
 
 func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
 	if s.artifacts != nil {
@@ -174,15 +174,6 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 		if err != nil {
 			return harness.Classification{}, err
 		}
-		priorRerun, err := s.store.HasPriorSuccess(stepContext, "automatic-rerun:"+input.Finding.ID)
-		if err != nil {
-			return harness.Classification{}, err
-		}
-		if priorRerun && signal.Disposition != harness.Blocked {
-			signal.Disposition, signal.Authoritative = harness.NonTransient, true
-			signal.Confidence = max(signal.Confidence, 0.80)
-			signal.Summary = "The finding persisted after its single automatic rerun. " + signal.Summary
-		}
 		classification := classificationRecord(input, signal)
 		if err := s.store.AddClassification(stepContext, classification); err != nil {
 			return harness.Classification{}, err
@@ -276,7 +267,18 @@ func rerunExecutionID(findingID, classificationID string) string {
 
 func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification) (harness.Classification, string, string, error) {
 	if classification.Authoritative {
-		return classification, "", "", nil
+		if classification.Disposition != harness.Transient {
+			return classification, "", "", nil
+		}
+		priorRerun, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
+			return s.store.HasPriorSuccess(stepContext, "automatic-rerun:"+input.Finding.ID)
+		}, dbos.WithStepName("check-automatic-rerun-budget"))
+		if err != nil || !priorRerun {
+			return classification, "", "", err
+		}
+		// Retry exhaustion is a policy decision, not evidence of a repository bug.
+		// Preserve the classification and require an operator before another rerun.
+		classification.Summary = "This failure is still transient, but its automatic rerun allowance is exhausted. Confirm transient to request another rerun. " + classification.Summary
 	}
 	workflowID, err := dbos.GetWorkflowID(ctx)
 	if err != nil {

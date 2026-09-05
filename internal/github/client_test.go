@@ -1,8 +1,6 @@
 package github
 
 import (
-	"archive/zip"
-	"bytes"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -82,30 +80,18 @@ func TestDoAcceptsSuccessfulEmptyResponse(t *testing.T) {
 	}
 }
 
-func TestFailedRunLogPathSelectsAttempt(t *testing.T) {
-	path := failedRunLogPath("snapcrafters/sublime-text", "31590168357", "2")
-	want := "repos/snapcrafters/sublime-text/actions/runs/31590168357/attempts/2/logs"
+func TestJobLogPathSelectsImmutableJob(t *testing.T) {
+	path := jobLogPath("snapcrafters/audacity", "101288812850")
+	want := "repos/snapcrafters/audacity/actions/jobs/101288812850/logs"
 	if path != want {
-		t.Fatalf("failedRunLogPath() = %q, want %q", path, want)
+		t.Fatalf("jobLogPath() = %q, want %q", path, want)
 	}
 }
 
-func TestFailedRunLogContentsExpandsArchive(t *testing.T) {
-	var archive bytes.Buffer
-	writer := zip.NewWriter(&archive)
-	entry, err := writer.Create("release-arm64.txt")
-	if err != nil {
-		t.Fatalf("Create() failed: %v", err)
-	}
-	diagnostic := "Base 'core20' is not supported by this version of Snapcraft."
-	if _, err := io.WriteString(entry, diagnostic); err != nil {
-		t.Fatalf("WriteString() failed: %v", err)
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatalf("Close() failed: %v", err)
-	}
-	contents, err := failedRunLogContents(&archive)
-	if err != nil || !strings.Contains(contents, diagnostic) {
-		t.Fatalf("failedRunLogContents() = %q, %v, want diagnostic", contents, err)
+func TestJobLogContentsReadsPlainText(t *testing.T) {
+	diagnostic := "snapcraft internal error: ServerError()\n"
+	contents, err := jobLogContents(strings.NewReader(diagnostic))
+	if err != nil || contents != diagnostic {
+		t.Fatalf("jobLogContents() = %q, %v, want diagnostic", contents, err)
 	}
 }

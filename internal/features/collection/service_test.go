@@ -22,6 +22,25 @@ func TestTrimLinesKeepsLateFailures(t *testing.T) {
 	}
 }
 
+func TestTrimLinesReservesTerminalFailureDespiteEarlierErrorNoise(t *testing.T) {
+	lines := []string{"setup"}
+	for i := 0; i < 1000; i++ {
+		lines = append(lines, fmt.Sprintf("%d Command errors (if any): b''", i))
+	}
+	lines = append(lines, "snapcraft internal error: ServerError()", "Process completed with exit code 1.", "cleanup")
+	for _, limit := range []int{8, 40, 160} {
+		excerpt := trimLines(strings.Join(lines, "\n"), limit)
+		if len(excerpt) > limit || !strings.Contains(strings.Join(excerpt, "\n"), "snapcraft internal error: ServerError()") {
+			t.Fatalf("limit=%d excerpt=%v, want terminal failure", limit, excerpt)
+		}
+	}
+	for _, limit := range []int{-1, 0, 1} {
+		if excerpt := trimLines(strings.Join(lines, "\n"), limit); len(excerpt) > max(0, limit) {
+			t.Fatalf("limit=%d excerpt=%v, want bounded excerpt", limit, excerpt)
+		}
+	}
+}
+
 func TestTrimLinesKeepsUnsupportedDiagnostics(t *testing.T) {
 	lines := []string{}
 	for i := 0; i < 20; i++ {
@@ -43,8 +62,8 @@ func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {
 	return ctx.Err()
 }
 
-func (blockingGateway) FailedRunLog(context.Context, string, string, string) (string, string, int, error) {
-	return "", "", 0, nil
+func (blockingGateway) JobLog(context.Context, string, string) (string, error) {
+	return "", nil
 }
 
 func TestCollectStopsWhenContextIsCancelled(t *testing.T) {

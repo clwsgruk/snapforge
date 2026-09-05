@@ -3,6 +3,7 @@ package collection
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -16,6 +17,9 @@ func collectorError(now, scope, message, stderr string) map[string]any {
 }
 
 func trimLines(value string, limit int) []string {
+	if limit <= 0 {
+		return []string{}
+	}
 	lines := []string{}
 	for _, line := range strings.Split(value, "\n") {
 		if strings.TrimSpace(line) != "" {
@@ -33,24 +37,32 @@ func trimLines(value string, limit int) []string {
 	if tail < 1 {
 		tail = 1
 	}
-	selected := append([]string{}, lines[:head]...)
-	for _, line := range lines {
-		lower := strings.ToLower(line)
+	// Reserve terminal context before selecting diagnostics. Earlier benign
+	// "Command errors (if any): b''" lines must not consume the entire budget.
+	selected := map[int]bool{}
+	for index := len(lines) - tail; index < len(lines); index++ {
+		selected[index] = true
+	}
+	for index := len(lines) - 1; index >= 0 && len(selected) < limit-head; index-- {
+		lower := strings.ToLower(lines[index])
 		if strings.Contains(lower, "error") || strings.Contains(lower, "failed") || strings.Contains(lower, "timed out") ||
 			strings.Contains(lower, "not supported") {
-			selected = append(selected, line)
+			selected[index] = true
 		}
 	}
-	selected = append(selected, lines[len(lines)-tail:]...)
-	unique := []string{}
-	seen := map[string]bool{}
-	for _, line := range selected {
-		if !seen[line] && len(unique) < limit {
-			seen[line] = true
-			unique = append(unique, line)
-		}
+	for index := 0; index < head && len(selected) < limit; index++ {
+		selected[index] = true
 	}
-	return unique
+	indices := make([]int, 0, len(selected))
+	for index := range selected {
+		indices = append(indices, index)
+	}
+	sort.Ints(indices)
+	result := make([]string, 0, len(indices))
+	for _, index := range indices {
+		result = append(result, lines[index])
+	}
+	return result
 }
 
 func clone(value map[string]any) map[string]any {

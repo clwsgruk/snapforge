@@ -141,9 +141,26 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		Jobs []map[string]any `json:"jobs"`
 	}{}
 	s.get(ctx, fmt.Sprintf("repos/%s/actions/runs/%s/attempts/%s/jobs?per_page=100", repo, runID, attempt), &jobResponse, repo+" run "+runID, now, errorsFound)
-	jobs := jobResponse.Jobs
+	jobs := []map[string]any{}
 	annotations := []any{}
-	for _, job := range jobs {
+	jobLogs := []any{}
+	logLines := []string{}
+	for _, job := range jobResponse.Jobs {
+		if text(job["conclusion"]) != "failure" && text(job["conclusion"]) != "timed_out" && text(job["conclusion"]) != "startup_failure" {
+			continue
+		}
+		jobs = append(jobs, job)
+		jobID := text(job["id"])
+		log, err := s.github.JobLog(ctx, repo, jobID)
+		if err != nil {
+			*errorsFound = append(*errorsFound, collectorError(now, repo+" job "+jobID, "failed to read job log for attempt "+attempt, err.Error()))
+		} else {
+			lines := trimLines(log, options.FailedLogLines)
+			jobLogs = append(jobLogs, map[string]any{"job_id": jobID, "name": job["name"], "url": job["html_url"], "lines": lines})
+			for _, line := range lines {
+				logLines = append(logLines, fmt.Sprintf("[job %s: %s] %s", jobID, text(job["name"]), line))
+			}
+		}
 		url := text(job["check_run_url"])
 		parts := strings.Split(url, "/check-runs/")
 		if len(parts) != 2 {
@@ -153,16 +170,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		s.get(ctx, fmt.Sprintf("repos/%s/check-runs/%s/annotations?per_page=%d", repo, parts[1], options.FailedAnnotationLimit), &items, repo+" run "+runID, now, errorsFound)
 		annotations = append(annotations, mapsToAny(items)...)
 	}
-	stdout, stderr, code, logErr := s.github.FailedRunLog(ctx, repo, runID, attempt)
-	logLines := []string{}
-	if logErr != nil {
-		*errorsFound = append(*errorsFound, collectorError(now, repo+" run "+runID, "failed to execute failed-log request for attempt "+attempt, logErr.Error()))
-	} else if code == 0 {
-		logLines = trimLines(stdout, options.FailedLogLines)
-	} else {
-		*errorsFound = append(*errorsFound, collectorError(now, repo+" run "+runID, "failed to read failed log excerpt for attempt "+attempt, stderr))
-	}
-	return map[string]any{"collected_at": now, "repo": repo, "run_id": run["id"], "run_url": run["html_url"], "attempt": attempt, "attempt_url": fmt.Sprintf("https://github.com/%s/actions/runs/%s/attempts/%s", repo, runID, attempt), "failed_jobs": jobs, "annotations": annotations, "failed_log_excerpt": logLines, "log_excerpt_line_limit": len(logLines)}
+	return map[string]any{"collected_at": now, "repo": repo, "run_id": run["id"], "run_url": run["html_url"], "attempt": attempt, "attempt_url": fmt.Sprintf("https://github.com/%s/actions/runs/%s/attempts/%s", repo, runID, attempt), "failed_jobs": jobs, "annotations": annotations, "failed_job_logs": jobLogs, "failed_log_excerpt": logLines, "log_excerpt_line_limit": len(logLines)}
 }
 
 func (s *Service) get(ctx context.Context, path string, target any, scope, now string, errorsFound *[]any) bool {

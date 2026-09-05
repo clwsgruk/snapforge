@@ -1,0 +1,39 @@
+package triage
+
+import (
+	"context"
+	"testing"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+)
+
+func TestSnapcraftServerErrorNeverInvokesAgent(t *testing.T) {
+	agent := classifierFunc(func(context.Context, Input) (Signal, error) {
+		t.Error("agent invoked for deterministic Snapcraft service failure")
+		return Signal{}, nil
+	})
+	diagnostic := "2026-09-05T10:42:58.4948885Z snapcraft internal error: ServerError()"
+	result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
+		Finding: harness.Finding{Repository: "snapcrafters/audacity", Kind: "failed-run"},
+		Lines:   []string{"Building: arm64", diagnostic, "Could not find build log", "Could not find snap artefact 'audacity_3.7.9_arm64.snap'", "Process completed with exit code 1."},
+	})
+	if err != nil || result.ClassifierID != "snapcraft-service" || result.Disposition != harness.Transient || !result.Authoritative || len(signals) != 1 {
+		t.Fatalf("classification=%+v, signals=%v, error=%v", result, signals, err)
+	}
+	if len(result.Evidence) != 1 || result.Evidence[0] != diagnostic {
+		t.Fatalf("evidence=%v, want exact service diagnostic", result.Evidence)
+	}
+}
+
+func TestUnrelatedServerErrorsAreNotAuthoritativeServiceFailures(t *testing.T) {
+	for _, lines := range [][]string{
+		{"application test failed: ServerError()"},
+		{"snapcraft internal error: ValueError()", "application test failed: ServerError()"},
+		{"snapcraft internal error: BadRequest()"},
+	} {
+		result, err := (snapcraftServiceClassifier{}).Classify(t.Context(), Input{Lines: lines})
+		if err != nil || result.Authoritative || result.Disposition == harness.Transient {
+			t.Fatalf("classification of %v=%+v, error=%v, want no authoritative transient", lines, result, err)
+		}
+	}
+}

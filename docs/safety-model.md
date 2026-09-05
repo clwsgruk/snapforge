@@ -29,8 +29,16 @@ rerun. Immediately before writing, the recovery service reads the GitHub run and
 requires the observed repository, run ID, attempt, head SHA, completed state,
 and failure conclusion still to match. A later attempt is treated as an already
 completed request, and a cancelled run is not automatically rerun. A successful
-automatic rerun is recorded under a finding-specific deduplication key; a
-persisting finding is subsequently treated as non-transient.
+automatic rerun is recorded under a finding-specific deduplication key. A
+persisting transient finding retains its evidence-backed classification and
+requires an operator decision before another rerun; exhausting the allowance
+never turns a transient or unknown failure into a non-transient one.
+
+Snapcraft's `snapcraft internal error: ServerError()` is classified as transient
+by the deterministic service-error rule, without invoking the classification or
+remediation agent. Evidence is collected from failed jobs in the exact observed
+attempt, not successful matrix jobs. Each failed job retains its own bounded
+excerpt and source URL, with terminal diagnostics protected from earlier noise.
 
 An authenticated operator can request a full rerun from a failed automatic-rerun
 execution. The live run must still be failed or cancelled; the attempt and

@@ -21,7 +21,7 @@ type Options struct {
 // Gateway provides the GitHub reads required during collection.
 type Gateway interface {
 	Get(context.Context, string, any) error
-	FailedRunLog(context.Context, string, string, string) (stdout, stderr string, exitCode int, err error)
+	JobLog(context.Context, string, string) (string, error)
 }
 
 // Service collects observations from GitHub and Tokenator.

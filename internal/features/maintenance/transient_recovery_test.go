@@ -1,0 +1,162 @@
+package maintenance
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/dbos-inc/dbos-transact-golang/dbos"
+)
+
+type transientGateway struct {
+	fakeGateway
+	posts atomic.Int32
+}
+
+func (g *transientGateway) Get(_ context.Context, path string, target any) error {
+	if path != "repos/snapcrafters/audacity/actions/runs/33958786670" {
+		return fmt.Errorf("unexpected GitHub read: %s", path)
+	}
+	return json.Unmarshal([]byte(`{"run_attempt":2,"head_sha":"original","status":"completed","conclusion":"failure"}`), target)
+}
+
+func (g *transientGateway) Do(_ context.Context, method, path string, _ any) error {
+	if method != "POST" || path != "repos/snapcrafters/audacity/actions/runs/33958786670/rerun-failed-jobs" {
+		return fmt.Errorf("unexpected GitHub mutation: %s %s", method, path)
+	}
+	g.posts.Add(1)
+	return nil
+}
+
+type unexpectedClassifier struct{ calls atomic.Int32 }
+
+func (*unexpectedClassifier) ID() string { return "unexpected-agent" }
+func (c *unexpectedClassifier) Classify(context.Context, triage.Input) (triage.Signal, error) {
+	c.calls.Add(1)
+	return triage.Signal{}, fmt.Errorf("classification agent must not run for ServerError")
+}
+
+func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
+	for _, priorRerun := range []bool{false, true} {
+		t.Run(fmt.Sprintf("prior-rerun-%t", priorRerun), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			root := t.TempDir()
+			store, err := state.New(root)
+			if err != nil {
+				t.Fatalf("open state: %v", err)
+			}
+			t.Cleanup(func() {
+				if err := store.Close(); err != nil {
+					t.Errorf("close state: %v", err)
+				}
+			})
+			engine, err := execution.New(ctx, execution.Config{DatabasePath: filepath.Join(root, "monitor.db"), ApplicationVersion: "test"})
+			if err != nil {
+				t.Fatalf("create engine: %v", err)
+			}
+			gateway, classifier := &transientGateway{}, &unexpectedClassifier{}
+			s, err := New(Config{WritesEnabled: true, NotificationUser: "operator", AgentClassifier: classifier}, Dependencies{
+				Engine: engine, Store: store, Gateway: gateway, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+			})
+			if err != nil {
+				t.Fatalf("create service: %v", err)
+			}
+			if err := engine.Launch(); err != nil {
+				t.Fatalf("launch engine: %v", err)
+			}
+			t.Cleanup(func() {
+				if err := engine.Shutdown(time.Second); err != nil {
+					t.Errorf("shutdown engine: %v", err)
+				}
+			})
+			observation := map[string]any{"failed_runs": []any{map[string]any{
+				"id": int64(33958786670), "run_attempt": 2, "head_sha": "original", "workflow_kind": "release", "name": "Release",
+				"details": map[string]any{"failed_log_excerpt": []string{"snapcraft internal error: ServerError()", "Process completed with exit code 1."}},
+			}}}
+			reference, err := store.CreateDocument(ctx, "observation", "attempt-2", observation)
+			if err != nil {
+				t.Fatalf("store observation: %v", err)
+			}
+			input := extractFindings("snapcrafters/audacity", reference, observation)[0]
+			if err := store.UpsertFinding(ctx, input.Finding); err != nil {
+				t.Fatalf("store finding: %v", err)
+			}
+			if priorRerun {
+				if _, err := store.AppendAudit(ctx, map[string]any{"repo": input.Finding.Repository, "action": "automatic-rerun", "status": "succeeded", "dedupe_key": "automatic-rerun:" + input.Finding.ID}); err != nil {
+					t.Fatalf("record previous automatic rerun: %v", err)
+				}
+			}
+			handle, err := dbos.RunWorkflow(engine.Context(), s.findingWorkflow, input, dbos.WithWorkflowID("server-error-finding"))
+			if err != nil {
+				t.Fatalf("start finding workflow: %v", err)
+			}
+			if priorRerun {
+				item := waitForTransientReview(ctx, t, store)
+				if gateway.posts.Load() != 0 || item.Kind != "classification-review" || !strings.Contains(item.Summary, "still transient") {
+					t.Fatalf("posts=%d, action=%+v, want explicit rerun review", gateway.posts.Load(), item)
+				}
+				decision := harness.Decision{ActionID: item.ID, Nonce: item.Nonce, BindingHash: item.BindingHash, State: harness.ActionApproved, Disposition: harness.Transient, Actor: "operator"}
+				if _, err := store.DecideActionItem(ctx, decision); err != nil {
+					t.Fatalf("confirm another transient rerun: %v", err)
+				}
+				if err := s.SendDecision(item.ExecutionID, decision); err != nil {
+					t.Fatalf("deliver review decision: %v", err)
+				}
+			}
+			result, err := handle.GetResult()
+			if err != nil || result.Disposition != "transient" || result.Outcome != "rerun-requested" || gateway.posts.Load() != 1 || classifier.calls.Load() != 0 {
+				t.Fatalf("result=%+v, error=%v, posts=%d, agent calls=%d", result, err, gateway.posts.Load(), classifier.calls.Load())
+			}
+			classifications, err := store.Classifications(ctx, input.Finding.ID, 10)
+			if err != nil || len(classifications) == 0 {
+				t.Fatalf("classifications=%v, error=%v", classifications, err)
+			}
+			for _, classification := range classifications {
+				if classification.Disposition != harness.Transient || !classification.Authoritative {
+					t.Fatalf("classification changed after retry exhaustion: %+v", classification)
+				}
+			}
+			detail, err := engine.Detail("server-error-finding")
+			if err != nil {
+				t.Fatalf("read workflow: %v", err)
+			}
+			for _, step := range detail.Steps {
+				if strings.Contains(step.Name, "remediat") {
+					t.Fatalf("transient workflow entered remediation: %+v", step)
+				}
+			}
+		})
+	}
+}
+
+func waitForTransientReview(ctx context.Context, t *testing.T, store *state.Store) harness.ActionItem {
+	t.Helper()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		items, err := store.ActionItems(ctx, harness.ActionPending, 10)
+		if err != nil {
+			t.Fatalf("read pending review: %v", err)
+		}
+		if len(items) == 1 {
+			return items[0]
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("waiting for transient review: %v", ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
