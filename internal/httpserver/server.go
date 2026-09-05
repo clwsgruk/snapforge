@@ -34,6 +34,7 @@ type StatusProvider interface {
 
 // Control exposes authenticated maintenance mutations to the HTTP adapter.
 type Control interface {
+	Discover(string) (string, error)
 	Scan(string, string) (string, error)
 	Cancel(string, string) error
 	ManualRerun(string, string, string) (string, error)
@@ -144,6 +145,7 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 	mux.HandleFunc("GET /api/v1/executions/{id}", h.executionDetail)
 	mux.HandleFunc("GET /api/v1/executions/{id}/artifacts/{digest}", h.executionArtifact)
 	mux.HandleFunc("GET /api/v1/executions/{id}/steps/{step}/output", h.executionStepOutput)
+	mux.HandleFunc("POST /api/v1/runs", h.authorize(h.startRun))
 	mux.HandleFunc("POST /api/v1/repositories/{owner}/{repository}/scans", h.authorize(h.scanRepository))
 	mux.HandleFunc("POST /api/v1/executions/{id}/cancel", h.authorize(h.cancelExecution))
 	mux.HandleFunc("POST /api/v1/executions/{id}/rerun", h.authorize(h.rerunExecution))
@@ -304,6 +306,20 @@ func (h *Handler) trustedProxy(remoteAddress string) bool {
 		}
 	}
 	return false
+}
+
+func (h *Handler) startRun(writer http.ResponseWriter, _ *http.Request) {
+	requestID, err := randomToken(12)
+	if err != nil {
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Run request could not be created."})
+		return
+	}
+	executionID, err := h.control.Discover(requestID)
+	if err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusAccepted, map[string]string{"execution_id": executionID})
 }
 
 func (h *Handler) scanRepository(writer http.ResponseWriter, request *http.Request) {

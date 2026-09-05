@@ -1,10 +1,14 @@
-import { Tabs } from "@canonical/react-ds-global";
+import { Button, Tabs } from "@canonical/react-ds-global";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import type { Dashboard, Execution, ExecutionDetail, ExecutionPage } from "@monitor/lib/dashboard-types";
 import { ExecutionDetailView } from "@monitor/views/workflows/execution-detail";
-import { cancelExecution, rerunGitHubWorkflow } from "@monitor/views/workflows/lib/execution-actions";
+import {
+  cancelExecution,
+  rerunGitHubWorkflow,
+  startDiscoveryRun,
+} from "@monitor/views/workflows/lib/execution-actions";
 import { getExecution } from "@monitor/views/workflows/lib/get-execution";
 import { getExecutionPage } from "@monitor/views/workflows/lib/get-execution-page";
 import { LatestRunSummary, RunHistory } from "@monitor/views/workflows/run-history";
@@ -70,6 +74,8 @@ const WorkflowsPage = ({
     error: string | null;
   }>({ id: "", detail: null, error: null });
   const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const [historyState, setHistoryState] = useState<{
     key: string;
     data: ExecutionPage | null;
@@ -158,6 +164,21 @@ const WorkflowsPage = ({
     }
   };
 
+  const startRun = async (): Promise<void> => {
+    if (!dashboard?.csrf_token) return;
+    setStarting(true);
+    setStartError(null);
+    try {
+      const executionID = await startDiscoveryRun(dashboard.csrf_token);
+      onChanged();
+      navigate(historyURL("all", 1, executionID));
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : "Run request failed.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const rerun = async (): Promise<void> => {
     if (!detail || !dashboard?.csrf_token) return;
     setBusy(true);
@@ -232,6 +253,26 @@ const WorkflowsPage = ({
       aria-labelledby={expanded ? undefined : "workflow-list-heading"}
     >
       <div className="workflows-index">
+        <div className="workflow-run-control">
+          <div>
+            <span className="eyebrow">Manual discovery</span>
+            <p>Refresh the inventory and scan every discovered repository now.</p>
+          </div>
+          <Button
+            importance="primary"
+            disabled={!dashboard?.csrf_token}
+            loading={starting}
+            onClick={() => void startRun()}
+          >
+            Run now
+          </Button>
+        </div>
+        {startError && (
+          <div className="notification negative" role="alert">
+            <strong>Run could not be started</strong>
+            <span>{startError}</span>
+          </div>
+        )}
         {history?.latest && (
           <LatestRunSummary actions={dashboard?.action_items ?? []} run={history.latest} onSelect={selectExecution} />
         )}

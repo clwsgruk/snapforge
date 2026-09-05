@@ -1,6 +1,18 @@
 .workflow-tabs {
   margin-block: var(--dimension-200);
 }
+.workflow-run-control {
+  align-items: center;
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  display: flex;
+  gap: var(--dimension-300);
+  justify-content: space-between;
+  padding-block-end: var(--dimension-250);
+}
+.workflow-run-control p {
+  color: var(--color-text-muted);
+  margin: var(--dimension-050) 0 0;
+}
 .latest-run {
   background: var(--color-background-alt);
   border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-information);
@@ -101,6 +113,12 @@
 .parent-run-row:focus-visible {
   outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
   outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
+}
+@media (max-width: 40rem) {
+  .workflow-run-control {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 .parent-run-identity {
   display: grid;

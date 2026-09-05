@@ -31,12 +31,13 @@ type repository struct {
 }
 
 type fakeControl struct {
-	scans   int
-	reruns  int
-	detail  execution.Detail
-	details map[string]execution.Detail
-	page    execution.Page
-	queries []execution.PageQuery
+	discoveries int
+	scans       int
+	reruns      int
+	detail      execution.Detail
+	details     map[string]execution.Detail
+	page        execution.Page
+	queries     []execution.PageQuery
 }
 
 func (c *fakeControl) ExecutionPage(query execution.PageQuery) (execution.Page, error) {
@@ -44,6 +45,7 @@ func (c *fakeControl) ExecutionPage(query execution.PageQuery) (execution.Page, 
 	return c.page, nil
 }
 
+func (c *fakeControl) Discover(string) (string, error)  { c.discoveries++; return "discovery-1", nil }
 func (c *fakeControl) Scan(_, _ string) (string, error) { c.scans++; return "scan-1", nil }
 func (*fakeControl) Cancel(string, string) error        { return nil }
 func (c *fakeControl) ManualRerun(string, string, string) (string, error) {
@@ -266,6 +268,19 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	handler.ServeHTTP(forbidden, request)
 	if forbidden.Code != stdhttp.StatusForbidden || control.scans != 0 {
 		t.Fatalf("untrusted identity status=%d scans=%d", forbidden.Code, control.scans)
+	}
+
+	startRequest := httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/runs", nil)
+	startRequest.RemoteAddr = "127.0.0.1:1234"
+	startRequest.Header.Set("Origin", "https://monitor.example")
+	startRequest.Header.Set("Tailscale-User-Login", "jon@example.com")
+	startRequest.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	startRequest.AddCookie(cookies[0])
+	startResponse := httptest.NewRecorder()
+	handler.ServeHTTP(startResponse, startRequest)
+	if startResponse.Code != stdhttp.StatusAccepted || control.discoveries != 1 ||
+		!strings.Contains(startResponse.Body.String(), "discovery-1") {
+		t.Fatalf("start run status=%d discoveries=%d body=%s", startResponse.Code, control.discoveries, startResponse.Body.String())
 	}
 
 	request = httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/repositories/snapcrafters/example/scans", nil)

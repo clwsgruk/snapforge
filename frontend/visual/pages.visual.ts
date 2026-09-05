@@ -137,6 +137,15 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
   await page.screenshot({ path: "test-results/audit-log-mobile.png", fullPage: true });
 };
 
+const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
+  await page.goto("/workflows?view=failed");
+  const runControl = page.locator(".workflow-run-control");
+  await expect(runControl).toHaveCSS("flex-direction", "column");
+  await expect(runControl.getByRole("button", { name: "Run now" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: "test-results/workflows-index-mobile.png", fullPage: true });
+};
+
 const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {
   const brandTag = page.locator('.monitor-navigation img[src="/branding/snapforge-tag.svg"]');
   await expect(brandTag).toBeVisible();
@@ -531,7 +540,7 @@ test("capture key pages for design review", async ({ page }) => {
   await page.locator(".action-card__header").first().click();
   await expect(page.getByRole("button", { name: "Start remediation" })).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
-  await page.goto("/workflows?view=failed");
+  await captureWorkflowsIndexMobile(page);
   await expect(page.locator(".parent-run-table tbody").first()).toHaveCSS("display", "block");
   await page.locator(".parent-run-table tbody").nth(1).locator(".parent-run-row").click();
   await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toHaveCSS("width", "390px");

@@ -68,6 +68,11 @@ approver identity and a same-origin, strict-cookie CSRF token. Direct requests,
 untrusted forwarding addresses, missing or invalid tokens, and an unset approver
 fail closed.
 
+An authenticated operator may also start an immediate repository-discovery run.
+That control schedules the same inventory and repository workflows as the hourly
+collector; it does not bypass the configured write-actions policy or downstream
+approval gates.
+
 ## Operational evidence
 
 DBOS records durable workflow and step outcomes, while the application store

@@ -6,6 +6,29 @@ const responseError = async (response: Response, fallback: string): Promise<Erro
   return new Error(fallback);
 };
 
+const executionID = async (response: Response, fallback: string): Promise<string> => {
+  if (!response.ok) throw await responseError(response, fallback);
+  const result: unknown = await response.json();
+  if (
+    typeof result !== "object" ||
+    result === null ||
+    !("execution_id" in result) ||
+    typeof result.execution_id !== "string"
+  ) {
+    throw new Error("Run response did not include an execution ID.");
+  }
+  return result.execution_id;
+};
+
+export const startDiscoveryRun = async (csrfToken: string): Promise<string> => {
+  const response = await fetch("/api/v1/runs", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  return executionID(response, `Run request failed with HTTP ${response.status}.`);
+};
+
 export const cancelExecution = async (id: string, csrfToken: string): Promise<void> => {
   const response = await fetch(`/api/v1/executions/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
@@ -23,17 +46,5 @@ export const rerunGitHubWorkflow = async (id: string, csrfToken: string): Promis
     credentials: "same-origin",
     headers: { "X-CSRF-Token": csrfToken },
   });
-  if (!response.ok) {
-    throw await responseError(response, `Rerun failed with HTTP ${response.status}.`);
-  }
-  const result: unknown = await response.json();
-  if (
-    typeof result !== "object" ||
-    result === null ||
-    !("execution_id" in result) ||
-    typeof result.execution_id !== "string"
-  ) {
-    throw new Error("Rerun response did not include an execution ID.");
-  }
-  return result.execution_id;
+  return executionID(response, `Rerun failed with HTTP ${response.status}.`);
 };
