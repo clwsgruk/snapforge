@@ -173,6 +173,19 @@ func (s *Store) initialize(ctx context.Context) error {
 			PRIMARY KEY(reference, execution_id, kind)
 		)`,
 		`CREATE INDEX IF NOT EXISTS artifact_links_execution ON artifact_links(execution_id, created_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS artifact_retention (
+			reference TEXT NOT NULL,
+			execution_id TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			expires_at TEXT NOT NULL DEFAULT '',
+			pinned INTEGER NOT NULL CHECK(pinned IN (0, 1)),
+			PRIMARY KEY(reference, execution_id, kind),
+			FOREIGN KEY(reference, execution_id, kind) REFERENCES artifact_links(reference, execution_id, kind) ON DELETE CASCADE
+		)`,
+		// Preserve every existing link's protection until its owner releases it.
+		`INSERT OR IGNORE INTO artifact_retention(reference, execution_id, kind, expires_at, pinned)
+			SELECT l.reference, l.execution_id, l.kind, a.expires_at, a.pinned
+			FROM artifact_links l JOIN artifacts a ON a.reference=l.reference`,
 		`CREATE TABLE IF NOT EXISTS findings (
 			id TEXT PRIMARY KEY,
 			repository TEXT NOT NULL,

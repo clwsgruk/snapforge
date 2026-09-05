@@ -70,9 +70,9 @@ func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	started := make(chan struct{})
 	result := make(chan error, 1)
-	options := Options{StateDir: t.TempDir(), TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml"}
+	options := Options{TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml"}
 	go func() {
-		_, err := New(blockingGateway{started: started}).DiscoverRepositories(ctx, options)
+		_, err := New(blockingGateway{started: started}, nil).DiscoverRepositories(ctx, options)
 		result <- err
 	}()
 	<-started

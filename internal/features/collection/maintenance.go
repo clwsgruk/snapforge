@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
 )
 
 // DiscoverRepositories reads and validates the Tokenator repository inventory.
@@ -31,12 +30,10 @@ func (s *Service) DiscoverRepositories(ctx context.Context, options Options) ([]
 	if configErrors := makeConfigErrors(options, true, parseErrors, repositories); len(configErrors) > 0 {
 		return nil, fmt.Errorf("tokenator repository inventory has %d configuration errors", len(configErrors))
 	}
-	store, err := state.New(options.StateDir)
-	if err != nil {
-		return nil, fmt.Errorf("open state store for repository inventory: %w", err)
+	if s.store == nil {
+		return nil, errors.New("collection persistence is not configured")
 	}
-	defer func() { _ = store.Close() }() // The inventory is committed before return.
-	if _, err := store.SaveDocument(ctx, "repository_inventory", "current", map[string]any{
+	if _, err := s.store.SaveDocument(ctx, "repository_inventory", "current", map[string]any{
 		"collected_at": collectedAt, "repositories": repositories,
 	}); err != nil {
 		return nil, fmt.Errorf("save repository inventory: %w", err)
@@ -50,11 +47,9 @@ func (s *Service) CollectRepository(ctx context.Context, options Options, reposi
 	if name == "" || strings.Contains(name, "/") {
 		return "", fmt.Errorf("invalid Snapcrafters repository %q", repository)
 	}
-	store, err := state.New(options.StateDir)
-	if err != nil {
-		return "", fmt.Errorf("open state store: %w", err)
+	if s.store == nil {
+		return "", errors.New("collection persistence is not configured")
 	}
-	defer func() { _ = store.Close() }() // The observation is committed before return.
 	capturedAt := s.now().UTC()
 	collectedAt := capturedAt.Truncate(time.Second).Format(time.RFC3339)
 	errorsFound := []any{}
@@ -87,11 +82,11 @@ func (s *Service) CollectRepository(ctx context.Context, options Options, reposi
 	}
 	hash := sha256.Sum256(fingerprintData)
 	observation["material_fingerprint"] = hex.EncodeToString(hash[:])
-	reference, err := store.CreateDocument(ctx, "repository_observation", fullName+":"+capturedAt.Format("20060102T150405.000000000Z"), observation)
+	reference, err := s.store.CreateDocument(ctx, "repository_observation", fullName+":"+capturedAt.Format("20060102T150405.000000000Z"), observation)
 	if err != nil {
 		return "", fmt.Errorf("save repository observation: %w", err)
 	}
-	if err := store.CacheDocument(ctx, "repository-observation", name, reference); err != nil {
+	if err := s.store.CacheDocument(ctx, "repository-observation", name, reference); err != nil {
 		return "", fmt.Errorf("publish latest repository observation: %w", err)
 	}
 	return reference, nil

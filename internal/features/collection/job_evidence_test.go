@@ -46,7 +46,7 @@ func TestCancelledPlatformAnnotationIsCollectedWithoutJobLog(t *testing.T) {
 		{"id": 2, "conclusion": "success"},
 	}, annotations: []map[string]any{{"message": "The job was not acquired by Runner of type hosted even after multiple attempts"}}}
 	errorsFound := []any{}
-	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 3}, Options{FailedLogLines: 80}, "now", &errorsFound)
+	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 3}, Options{FailedLogLines: 80}, "now", &errorsFound)
 	evidence := detail["job_evidence"].([]any)
 	if len(evidence) != 1 || len(gateway.logs) != 0 || len(errorsFound) != 0 || detail["evidence_complete"] != true {
 		t.Fatalf("detail=%v logs=%v errors=%v", detail, gateway.logs, errorsFound)
@@ -64,7 +64,7 @@ func TestAttemptJobPaginationCompleteness(t *testing.T) {
 			gateway.jobs = append(gateway.jobs, map[string]any{"id": i + 1, "conclusion": "success"})
 		}
 		errorsFound := []any{}
-		detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
+		detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
 		if detail["evidence_complete"] != !fail {
 			t.Fatalf("fail=%t detail=%v errors=%v", fail, detail, errorsFound)
 		}
@@ -77,7 +77,7 @@ func TestAttemptJobPaginationCompleteness(t *testing.T) {
 func TestAnnotationTruncationAndMissingLogMarkJobIncomplete(t *testing.T) {
 	gateway := &jobEvidenceGateway{jobs: []map[string]any{{"id": 1, "conclusion": "failure", "check_run_url": "https://api.github.com/check-runs/1"}}, annotations: []map[string]any{{"message": "error one"}, {"message": "error two"}}}
 	errorsFound := []any{}
-	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1}, Options{FailedLogLines: 80, FailedAnnotationLimit: 2}, "now", &errorsFound)
+	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1}, Options{FailedLogLines: 80, FailedAnnotationLimit: 2}, "now", &errorsFound)
 	job := detail["job_evidence"].([]any)[0].(map[string]any)
 	if job["complete"] != false {
 		t.Fatalf("truncated annotations marked complete: %v", job)

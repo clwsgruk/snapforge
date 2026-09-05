@@ -67,7 +67,7 @@ func (r *policyRemediator) Remediate(context.Context, remediation.Input) (remedi
 	if err := os.WriteFile(path, []byte("No source change required."), 0o640); err != nil {
 		return remediation.Result{}, err
 	}
-	return remediation.Result{LogPath: path}, nil
+	return remediation.Result{LogPath: path, OutputDirectory: r.root}, nil
 }
 
 type policyStager struct{}

@@ -110,7 +110,7 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 		return nil, err
 	}
 	s := &Service{
-		engine: dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway),
+		engine: dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway, dependencies.Store),
 		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), logger: dependencies.Logger,
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
 	}
@@ -180,6 +180,19 @@ func (s *Service) UpdatePolicy(config Config) error {
 }
 
 func (s *Service) currentConfig() Config { return *s.config.Load() }
+
+// DisableWrites immediately closes the mutation gate after a policy recovery failure.
+func (s *Service) DisableWrites() {
+	for {
+		current := s.config.Load()
+		next := *current
+		next.WritesEnabled = false
+		next.Collection.DryRun = true
+		if s.config.CompareAndSwap(current, &next) {
+			return
+		}
+	}
+}
 
 // PauseSchedule disables the durable discovery cron if it was registered previously.
 func (s *Service) PauseSchedule() error {

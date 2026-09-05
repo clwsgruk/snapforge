@@ -41,7 +41,7 @@ func (g *failedJobGateway) JobLog(_ context.Context, repository, id string) (str
 func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) {
 	gateway := &failedJobGateway{}
 	errorsFound := []any{}
-	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/audacity", "id": int64(33958786670), "run_attempt": 2}, Options{FailedLogLines: 40, FailedAnnotationLimit: 10}, "now", &errorsFound)
+	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/audacity", "id": int64(33958786670), "run_attempt": 2}, Options{FailedLogLines: 40, FailedAnnotationLimit: 10}, "now", &errorsFound)
 	if len(errorsFound) != 0 || len(gateway.logs) != 1 || gateway.logs[0] != "snapcrafters/audacity:101288812850" {
 		t.Fatalf("requests=%v, errors=%v, want only failed arm64 job", gateway.logs, errorsFound)
 	}
@@ -63,7 +63,7 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 func TestMissingFailedJobLogDoesNotFallBackToSuccessfulJobs(t *testing.T) {
 	gateway := &failedJobGateway{logError: errors.New("logs expired")}
 	errorsFound := []any{}
-	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/audacity", "id": int64(33958786670), "run_attempt": 2}, Options{FailedLogLines: 40}, "now", &errorsFound)
+	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/audacity", "id": int64(33958786670), "run_attempt": 2}, Options{FailedLogLines: 40}, "now", &errorsFound)
 	if len(errorsFound) != 1 || len(detail["failed_log_excerpt"].([]string)) != 0 || len(gateway.logs) != 1 {
 		t.Fatalf("detail=%v, errors=%v, requests=%v", detail, errorsFound, gateway.logs)
 	}

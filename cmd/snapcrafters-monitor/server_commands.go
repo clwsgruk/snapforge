@@ -116,6 +116,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			} else if err := maintenanceService.PauseSchedule(); err != nil {
 				return fmt.Errorf("pause maintenance schedule: %w", err)
 			}
+			configurationService.SetRecoveryFailureHandler(maintenanceService.DisableWrites)
 			configurationService.SetApplier(func(applyContext context.Context, values map[string]any) error {
 				next, err := t.settings.withConfiguration(values)
 				if err != nil {
@@ -263,7 +264,7 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 func maintenancePolicy(value settings, writes bool) maintenance.Config {
 	return maintenance.Config{
 		Collection: collection.Options{
-			StateDir: value.StateDir, TokenatorRepository: value.TokenatorRepository, TokenatorPath: value.TokenatorPath,
+			TokenatorRepository: value.TokenatorRepository, TokenatorPath: value.TokenatorPath,
 			FailedLogLines: value.FailedLogLines, FailedAnnotationLimit: value.FailedAnnotationLimit,
 			RunsPerRepository: value.RunsPerRepository, WorkflowRunsPerWorkflow: value.WorkflowRunsPerWorkflow,
 			RepositoryConcurrency: value.RepositoryConcurrency, DryRun: !writes,

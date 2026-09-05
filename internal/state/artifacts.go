@@ -29,6 +29,12 @@ func (s *Store) RecordArtifact(ctx context.Context, record artifact.Record) erro
 		VALUES(?, ?, ?, ?, ?)`, record.Reference, record.ExecutionID, record.Repository, record.Kind, formatTimestamp(record.CreatedAt)); err != nil {
 		return fmt.Errorf("link artifact to execution: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO artifact_retention(reference, execution_id, kind, expires_at, pinned)
+		VALUES(?, ?, ?, ?, ?) ON CONFLICT(reference, execution_id, kind) DO UPDATE SET
+		expires_at=CASE WHEN artifact_retention.expires_at='' OR excluded.expires_at='' THEN '' ELSE max(artifact_retention.expires_at, excluded.expires_at) END,
+		pinned=max(artifact_retention.pinned, excluded.pinned)`, record.Reference, record.ExecutionID, record.Kind, formatTimestamp(record.ExpiresAt), record.Pinned); err != nil {
+		return fmt.Errorf("record artifact retention: %w", err)
+	}
 	return tx.Commit()
 }
 
@@ -60,11 +66,34 @@ func (s *Store) DeleteArtifact(ctx context.Context, reference string) error {
 	return err
 }
 
-// SetExecutionArtifactRetention changes lifecycle policy for all blobs linked to an execution.
+// SetExecutionArtifactRetention changes one execution's lifecycle policy.
+// A shared blob stays pinned while any linked execution pins it, and otherwise
+// keeps the longest retention deadline (an empty deadline means indefinite).
 func (s *Store) SetExecutionArtifactRetention(ctx context.Context, executionID string, pinned bool, expiresAt time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE artifacts SET pinned=?, expires_at=? WHERE reference IN
-		(SELECT reference FROM artifact_links WHERE execution_id=?)`, pinned, formatTimestamp(expiresAt), executionID)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin artifact retention update: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // Harmless after commit.
+	updated, err := tx.ExecContext(ctx, `UPDATE artifact_retention SET pinned=?, expires_at=? WHERE execution_id=?`, pinned, formatTimestamp(expiresAt), executionID)
+	if err != nil {
+		return fmt.Errorf("update execution artifact retention: %w", err)
+	}
+	count, err := updated.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("inspect updated artifact retention: %w", err)
+	}
+	if pinned && count == 0 {
+		return errors.New("cannot pin an execution with no retained artifacts")
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE artifacts SET
+		pinned=(SELECT max(r.pinned) FROM artifact_retention r WHERE r.reference=artifacts.reference),
+		expires_at=CASE WHEN EXISTS(SELECT 1 FROM artifact_retention r WHERE r.reference=artifacts.reference AND r.expires_at='')
+			THEN '' ELSE (SELECT max(r.expires_at) FROM artifact_retention r WHERE r.reference=artifacts.reference) END
+		WHERE reference IN (SELECT reference FROM artifact_retention WHERE execution_id=?)`, executionID); err != nil {
+		return fmt.Errorf("aggregate shared artifact retention: %w", err)
+	}
+	return tx.Commit()
 }
 
 func (s *Store) queryArtifacts(ctx context.Context, suffix string, arguments ...any) ([]artifact.Record, error) {

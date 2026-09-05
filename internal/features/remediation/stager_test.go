@@ -1,0 +1,180 @@
+package remediation
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type stagingFixture struct {
+	upstream string
+	fork     string
+	base     string
+	patch    string
+	stager   GitHubStager
+}
+
+func stagingTestFixture(t *testing.T) stagingFixture {
+	t.Helper()
+	root := t.TempDir()
+	f := stagingFixture{upstream: filepath.Join(root, "upstream"), fork: filepath.Join(root, "fork.git"), patch: filepath.Join(root, "change.patch")}
+	gitTest(t, "", "init", f.upstream)
+	gitTest(t, f.upstream, "config", "user.name", "Test")
+	gitTest(t, f.upstream, "config", "user.email", "test@example.invalid")
+	writeTestFile(t, filepath.Join(f.upstream, "app.txt"), "before\n")
+	gitTest(t, f.upstream, "add", "app.txt")
+	gitTest(t, f.upstream, "-c", "commit.gpgsign=false", "commit", "-m", "base")
+	f.base = strings.TrimSpace(gitTest(t, f.upstream, "rev-parse", "HEAD"))
+	writeTestFile(t, filepath.Join(f.upstream, "app.txt"), "after\n")
+	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
+	gitTest(t, "", "init", "--bare", f.fork)
+	f.stager = GitHubStager{Owner: "operator", WorkspaceRoot: filepath.Join(root, "staging")}
+	f.stager.command = func(ctx context.Context, directory, name string, args ...string) (string, error) {
+		if name == "gh" {
+			return "example", nil
+		}
+		args = append([]string(nil), args...)
+		if len(args) > 2 && args[0] == "clone" {
+			args[2] = f.upstream
+		}
+		if len(args) == 4 && args[0] == "remote" && args[1] == "add" {
+			args[3] = f.fork
+		}
+		return outputIn(ctx, directory, name, args...)
+	}
+	return f
+}
+
+func (f stagingFixture) input() StageInput {
+	return StageInput{Repository: "snapcrafters/example", FindingID: "finding-1", PatchPath: f.patch, BaseSHA: f.base, Summary: "repair"}
+}
+
+func gitTest(t *testing.T, directory string, args ...string) string {
+	t.Helper()
+	result, err := outputIn(t.Context(), directory, "git", args...)
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return result
+}
+
+func writeTestFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("write fixture %s: %v", path, err)
+	}
+}
+
+func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
+	for _, point := range []string{"clone", "fetch", "checkout", "apply", "commit", "push"} {
+		t.Run(point, func(t *testing.T) {
+			f := stagingTestFixture(t)
+			run := f.stager.command
+			interrupted := false
+			f.stager.command = func(ctx context.Context, dir, name string, args ...string) (string, error) {
+				result, err := run(ctx, dir, name, args...)
+				if err == nil && !interrupted && name == "git" && strings.Contains(" "+strings.Join(args, " ")+" ", " "+point+" ") {
+					interrupted = true
+					return "", errors.New("interrupted after " + point)
+				}
+				return result, err
+			}
+			if _, err := f.stager.Stage(t.Context(), f.input()); err == nil {
+				t.Fatal("interrupted staging unexpectedly succeeded")
+			}
+			if !interrupted {
+				t.Fatalf("did not exercise interruption after %s", point)
+			}
+			result, err := f.stager.Stage(t.Context(), f.input())
+			if err != nil {
+				t.Fatalf("retry staging after %s: %v", point, err)
+			}
+			verifyStaged(t, f, result, "after\n")
+			entries, err := os.ReadDir(f.stager.WorkspaceRoot)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("temporary staging entries=%v error=%v", entries, err)
+			}
+		})
+	}
+}
+
+func verifyStaged(t *testing.T, f stagingFixture, result StageResult, want string) {
+	t.Helper()
+	if got := gitTest(t, f.fork, "show", result.CommitSHA+":app.txt"); got != want {
+		t.Fatalf("staged content=%q want=%q", got, want)
+	}
+	if parent := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format=%P", result.CommitSHA)); parent != f.base {
+		t.Fatalf("staged parent=%q want=%q", parent, f.base)
+	}
+}
+
+func TestStageBindsChangedPatchAndBaseToDifferentBranches(t *testing.T) {
+	f := stagingTestFixture(t)
+	first, err := f.stager.Stage(t.Context(), f.input())
+	if err != nil {
+		t.Fatalf("stage first patch: %v", err)
+	}
+	retry, err := f.stager.Stage(t.Context(), f.input())
+	if err != nil || retry != first {
+		t.Fatalf("idempotent retry=%+v first=%+v error=%v", retry, first, err)
+	}
+	writeTestFile(t, filepath.Join(f.upstream, "app.txt"), "revised\n")
+	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
+	revised, err := f.stager.Stage(t.Context(), f.input())
+	if err != nil || revised.Branch == first.Branch {
+		t.Fatalf("revised staging=%+v first=%+v error=%v", revised, first, err)
+	}
+	verifyStaged(t, f, revised, "revised\n")
+	writeTestFile(t, filepath.Join(f.upstream, "new.txt"), "new base\n")
+	gitTest(t, f.upstream, "add", "new.txt")
+	gitTest(t, f.upstream, "-c", "commit.gpgsign=false", "commit", "-m", "new base")
+	f.base = strings.TrimSpace(gitTest(t, f.upstream, "rev-parse", "HEAD"))
+	newBase, err := f.stager.Stage(t.Context(), f.input())
+	if err != nil || newBase.Branch == revised.Branch {
+		t.Fatalf("changed base staging=%+v error=%v", newBase, err)
+	}
+	verifyStaged(t, f, newBase, "revised\n")
+}
+
+func TestStageLeaseRejectsConcurrentBranchCreation(t *testing.T) {
+	f := stagingTestFixture(t)
+	gitTest(t, f.fork, "fetch", f.upstream, f.base)
+	run := f.stager.command
+	f.stager.command = func(ctx context.Context, dir, name string, args ...string) (string, error) {
+		result, err := run(ctx, dir, name, args...)
+		if err == nil && name == "git" && len(args) > 0 && args[0] == "ls-remote" {
+			gitTest(t, f.fork, "update-ref", args[len(args)-1], f.base)
+		}
+		return result, err
+	}
+	if _, err := f.stager.Stage(t.Context(), f.input()); err == nil {
+		t.Fatal("staging overwrote concurrently created branch")
+	}
+	f.stager.command = run
+	if _, err := f.stager.Stage(t.Context(), f.input()); err == nil || !strings.Contains(err.Error(), "does not match") {
+		t.Fatalf("retry accepted wrong remote identity: %v", err)
+	}
+}
+
+func TestStageRemoteReadFailureNeverPushes(t *testing.T) {
+	f := stagingTestFixture(t)
+	run := f.stager.command
+	pushes := 0
+	f.stager.command = func(ctx context.Context, dir, name string, args ...string) (string, error) {
+		if name == "git" && len(args) > 0 {
+			if args[0] == "ls-remote" {
+				return "", errors.New("remote unavailable")
+			}
+			if args[0] == "push" {
+				pushes++
+			}
+		}
+		return run(ctx, dir, name, args...)
+	}
+	if _, err := f.stager.Stage(t.Context(), f.input()); err == nil || pushes != 0 {
+		t.Fatalf("remote failure error=%v pushes=%d", err, pushes)
+	}
+}

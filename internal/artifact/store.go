@@ -53,6 +53,11 @@ func (s *Store) RetainExecution(ctx context.Context, executionID string, pinned 
 	if executionID == "" {
 		return errors.New("artifact execution ID is required")
 	}
+	lock, err := s.lockLifecycle(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Close() }() // Closing releases the advisory lock; no buffered data is written.
 	return s.metadata.SetExecutionArtifactRetention(ctx, executionID, pinned, expiresAt)
 }
 
@@ -95,12 +100,19 @@ func (s *Store) Put(ctx context.Context, record Record, reader io.Reader, maxByt
 	hash := sha256.New()
 	written, copyErr := io.Copy(io.MultiWriter(temporary, hash), io.LimitReader(reader, maxBytes+1))
 	closeErr := temporary.Close()
-	if copyErr != nil || closeErr != nil {
-		return Record{}, errors.Join(fmt.Errorf("write artifact: %w", copyErr), closeErr)
+	if err := errors.Join(copyErr, closeErr); err != nil {
+		return Record{}, fmt.Errorf("write artifact: %w", err)
 	}
 	if written > maxBytes {
 		return Record{}, fmt.Errorf("artifact exceeds %d-byte limit", maxBytes)
 	}
+	// Temporary copies are not GC candidates. Only publishing their content and
+	// retention must exclude collection; large reads must not block artifact views.
+	lock, err := s.lockLifecycle(ctx)
+	if err != nil {
+		return Record{}, err
+	}
+	defer func() { _ = lock.Close() }() // Closing releases the advisory lock; no buffered data is written.
 	digest := hex.EncodeToString(hash.Sum(nil))
 	directory := filepath.Join(s.root, "sha256", digest[:2])
 	if err := os.MkdirAll(directory, 0o750); err != nil {
@@ -126,6 +138,11 @@ func (s *Store) Put(ctx context.Context, record Record, reader io.Reader, maxByt
 
 // Open returns a verified local artifact stream and metadata.
 func (s *Store) Open(ctx context.Context, reference string) (*os.File, Record, error) {
+	lock, err := s.lockLifecycle(ctx)
+	if err != nil {
+		return nil, Record{}, err
+	}
+	defer func() { _ = lock.Close() }() // The returned descriptor remains valid if later collection unlinks its path.
 	record, err := s.metadata.Artifact(ctx, reference)
 	if err != nil {
 		return nil, Record{}, err
@@ -142,6 +159,11 @@ func (s *Store) Open(ctx context.Context, reference string) (*os.File, Record, e
 
 // Collect removes expired artifacts and then enforces the configured capacity.
 func (s *Store) Collect(ctx context.Context) (int, error) {
+	lock, err := s.lockLifecycle(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = lock.Close() }() // Closing releases the advisory lock; no buffered data is written.
 	removed := 0
 	expired, err := s.metadata.ExpiredArtifacts(ctx, time.Now().UTC(), 1000)
 	if err != nil {

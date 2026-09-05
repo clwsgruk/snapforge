@@ -37,7 +37,7 @@ func TestServiceRegistersDBOSOnApplicationDatabase(t *testing.T) {
 		t.Fatalf("execution.New() failed: %v", err)
 	}
 	service, err := New(Config{
-		Collection: collection.Options{StateDir: root}, Schedule: "0 0 * * * *", NotificationUser: "jnsgruk",
+		Collection: collection.Options{}, Schedule: "0 0 * * * *", NotificationUser: "jnsgruk",
 	}, Dependencies{Engine: engine, Store: store, Gateway: fakeGateway{}, Logger: slog.Default()})
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)

@@ -55,20 +55,32 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 	if item.includes(n.login) {
 		return false, nil
 	}
-	comments := []participationComment{}
-	if err := n.github.Get(ctx, endpoint+"/comments?per_page=100", &comments); err != nil {
+	participated, err := n.scanParticipation(ctx, endpoint+"/comments", func(path string) (int, bool, error) {
+		var comments []participationComment
+		if err := n.github.Get(ctx, path, &comments); err != nil {
+			return 0, false, err
+		}
+		for _, comment := range comments {
+			if comment.includes(n.login) {
+				return len(comments), true, nil
+			}
+		}
+		return len(comments), false, nil
+	})
+	if err != nil {
 		return false, fmt.Errorf("read notification comments: %w", err)
 	}
-	for _, comment := range comments {
-		if comment.includes(n.login) {
-			return false, nil
-		}
+	if participated {
+		return false, nil
 	}
 	if candidate.Kind == "pull-request" {
+		pull := fmt.Sprintf("repos/%s/pulls/%d", candidate.Repository, candidate.Number)
+		// GitHub's requested-reviewers endpoint returns all users in one response;
+		// unlike comments and reviews, it has no documented pagination contract.
 		var reviewers struct {
 			Users []user `json:"users"`
 		}
-		if err := n.github.Get(ctx, fmt.Sprintf("repos/%s/pulls/%d/requested_reviewers", candidate.Repository, candidate.Number), &reviewers); err != nil {
+		if err := n.github.Get(ctx, pull+"/requested_reviewers", &reviewers); err != nil {
 			return false, fmt.Errorf("read requested reviewers: %w", err)
 		}
 		for _, reviewer := range reviewers.Users {
@@ -76,14 +88,23 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 				return false, nil
 			}
 		}
-		reviews := []participationReview{}
-		if err := n.github.Get(ctx, fmt.Sprintf("repos/%s/pulls/%d/reviews?per_page=100", candidate.Repository, candidate.Number), &reviews); err != nil {
+		participated, err = n.scanParticipation(ctx, pull+"/reviews", func(path string) (int, bool, error) {
+			var reviews []participationReview
+			if err := n.github.Get(ctx, path, &reviews); err != nil {
+				return 0, false, err
+			}
+			for _, review := range reviews {
+				if strings.EqualFold(review.User.Login, n.login) {
+					return len(reviews), true, nil
+				}
+			}
+			return len(reviews), false, nil
+		})
+		if err != nil {
 			return false, fmt.Errorf("read pull request reviews: %w", err)
 		}
-		for _, review := range reviews {
-			if strings.EqualFold(review.User.Login, n.login) {
-				return false, nil
-			}
+		if participated {
+			return false, nil
 		}
 	}
 	body := map[string]string{"body": "FYI @" + n.login}
@@ -91,6 +112,28 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 		return false, fmt.Errorf("write FYI comment: %w", err)
 	}
 	return true, nil
+}
+
+// scanParticipation fails closed if bounded pagination cannot prove absence.
+func (n *Notifier) scanParticipation(ctx context.Context, endpoint string, read func(string) (int, bool, error)) (bool, error) {
+	const maxPages = 100
+	for page := 1; page <= maxPages; page++ {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		path := endpoint + "?per_page=100"
+		if page > 1 {
+			path += fmt.Sprintf("&page=%d", page)
+		}
+		count, participated, err := read(path)
+		if err != nil || participated {
+			return participated, err
+		}
+		if count < 100 {
+			return false, nil
+		}
+	}
+	return false, errors.New("participation exceeds the 100-page safety limit")
 }
 
 type user struct {

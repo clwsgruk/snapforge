@@ -1,0 +1,172 @@
+package maintenance
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/features/validation"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/dbos-inc/dbos-transact-golang/dbos"
+)
+
+type writePolicyRemediator struct {
+	directory string
+	calls     atomic.Int32
+}
+
+func (*writePolicyRemediator) ID() string                     { return "policy-repair" }
+func (*writePolicyRemediator) Matches(remediation.Input) bool { return true }
+func (r *writePolicyRemediator) Remediate(context.Context, remediation.Input) (remediation.Result, error) {
+	r.calls.Add(1)
+	return remediation.Result{
+		Workspace: r.directory, OutputDirectory: r.directory, Summary: "Test repair",
+		PatchPath: filepath.Join(r.directory, "change.patch"), LogPath: filepath.Join(r.directory, "execution.log"),
+	}, nil
+}
+
+type writePolicyValidator struct{ afterValidation, afterPreflight func() }
+
+func (writePolicyValidator) ID() string { return "policy-validator" }
+func (v writePolicyValidator) Preflight(context.Context) error {
+	if v.afterPreflight != nil {
+		v.afterPreflight()
+	}
+	return nil
+}
+
+func (v writePolicyValidator) Validate(context.Context, validation.Input) (validation.Result, error) {
+	if v.afterValidation != nil {
+		v.afterValidation()
+	}
+	return validation.Result{ValidatorID: v.ID(), Status: "passed"}, nil
+}
+
+type writePolicyStager struct{ stages, submissions atomic.Int32 }
+
+func (*writePolicyStager) CurrentBase(context.Context, string) (string, string, error) {
+	return "main", "base", nil
+}
+
+func (s *writePolicyStager) Stage(context.Context, remediation.StageInput) (remediation.StageResult, error) {
+	s.stages.Add(1)
+	return remediation.StageResult{Repository: "operator/example", Branch: "repair", CommitSHA: "staged"}, nil
+}
+
+func (s *writePolicyStager) Submit(context.Context, remediation.SubmitInput) (string, error) {
+	s.submissions.Add(1)
+	return "https://github.com/snapcrafters/example/pull/1", nil
+}
+
+func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
+	for _, disableAt := range []string{"before-agent", "after-preflight", "after-validation", "awaiting-approval", "never"} {
+		t.Run(disableAt, func(t *testing.T) {
+			root := t.TempDir()
+			store, err := state.New(root)
+			if err != nil {
+				t.Fatalf("open policy test state: %v", err)
+			}
+			t.Cleanup(func() {
+				if err := store.Close(); err != nil {
+					t.Errorf("close policy test state: %v", err)
+				}
+			})
+			engine, err := execution.New(t.Context(), execution.Config{DatabasePath: store.Path(), ApplicationVersion: "write-policy-test"})
+			if err != nil {
+				t.Fatalf("create policy test engine: %v", err)
+			}
+			blobs, err := artifact.New(filepath.Join(root, "artifacts"), store, 1<<20)
+			if err != nil {
+				t.Fatalf("create policy test artifacts: %v", err)
+			}
+			for _, name := range []string{"change.patch", "execution.log"} {
+				if err := os.WriteFile(filepath.Join(root, name), []byte("fixture"), 0o600); err != nil {
+					t.Fatalf("write policy test output: %v", err)
+				}
+			}
+			var service *Service
+			validator := writePolicyValidator{
+				afterPreflight: func() {
+					if disableAt == "after-preflight" {
+						service.DisableWrites()
+					}
+				},
+				afterValidation: func() {
+					if disableAt == "after-validation" {
+						service.DisableWrites()
+					}
+				},
+			}
+			validators, err := validation.New(validator)
+			if err != nil {
+				t.Fatalf("create policy test validators: %v", err)
+			}
+			repair, stager := &writePolicyRemediator{directory: root}, &writePolicyStager{}
+			service, err = New(Config{
+				WritesEnabled: disableAt != "before-agent", NotificationUser: "operator", Artifacts: blobs,
+				Remediators: []remediation.Remediator{repair}, Validators: validators, Stager: stager,
+			}, Dependencies{Engine: engine, Store: store, Gateway: fakeGateway{}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+			if err != nil {
+				t.Fatalf("create policy test service: %v", err)
+			}
+			if err := engine.Launch(); err != nil {
+				t.Fatalf("launch policy test engine: %v", err)
+			}
+			t.Cleanup(func() {
+				if err := engine.Shutdown(5 * time.Second); err != nil {
+					t.Errorf("shutdown policy test engine: %v", err)
+				}
+			})
+			finding := harness.Finding{ID: "finding", Repository: "snapcrafters/example", Kind: "failed-run", Fingerprint: "test", Status: "open", Summary: "Test failure", ObservationRef: "db://documents/1"}
+			if err := store.UpsertFinding(t.Context(), finding); err != nil {
+				t.Fatalf("store policy test finding: %v", err)
+			}
+			input := remediationInput{Finding: finding, Classification: harness.Classification{
+				ID: "classification", FindingID: finding.ID, Repository: finding.Repository,
+				Disposition: harness.NonTransient, Authoritative: true, Confidence: 1,
+			}, Attempt: 1}
+			handle, err := dbos.RunWorkflow(engine.Context(), service.remediationWorkflow, input, dbos.WithWorkflowID("test-repair"))
+			if err != nil {
+				t.Fatalf("start policy test remediation: %v", err)
+			}
+			if disableAt == "awaiting-approval" || disableAt == "never" {
+				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+				defer cancel()
+				item := waitForTransientReview(ctx, t, store)
+				if disableAt == "awaiting-approval" {
+					service.DisableWrites()
+				}
+				decision := harness.Decision{ActionID: item.ID, State: harness.ActionApproved, Nonce: item.Nonce, BindingHash: item.BindingHash, Actor: "operator"}
+				if _, err := store.DecideActionItem(ctx, decision); err != nil {
+					t.Fatalf("record policy test approval: %v", err)
+				}
+				if err := service.SendDecision(item.ExecutionID, decision); err != nil {
+					t.Fatalf("deliver policy test approval: %v", err)
+				}
+			}
+			result, err := handle.GetResult()
+			if disableAt == "never" {
+				if err != nil || result.Outcome != "pull-request-submitted" || stager.submissions.Load() != 1 {
+					t.Fatalf("enabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "GitHub writes are disabled") || stager.submissions.Load() != 0 {
+				t.Fatalf("disabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
+			}
+			beforeAgent := disableAt == "before-agent" || disableAt == "after-preflight"
+			if (beforeAgent && repair.calls.Load() != 0) ||
+				((beforeAgent || disableAt == "after-validation") && stager.stages.Load() != 0) {
+				t.Fatalf("disabled operations ran: agents=%d stages=%d", repair.calls.Load(), stager.stages.Load())
+			}
+		})
+	}
+}

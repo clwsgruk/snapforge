@@ -7,6 +7,9 @@ YAML `write-actions`, or a confirmed dashboard override. This gates reruns, comm
 forks, staging and PRs without bypassing action-specific guards. Unclear authorization
 means writes stay disabled.
 
+Remediation rechecks write policy at agent invocation, staging and approved PR
+submission, including after queue/approval waits. Already-admitted operations may finish.
+
 Agent containers and validation execution have no GitHub credentials. The private
 `clwsgruk/workspace` repository owns live credentials, deployment and operator policy.
 
@@ -38,6 +41,10 @@ repair. The agent edits a worktree; the runner derives a patch. All validators m
 pass before the harness applies it to the recorded base and pushes a finding-specific
 fork branch. Staging does not create a PR.
 
+Staging copies and verifies the stored patch, uses a fresh checkout, and binds the
+branch to base and result tree. Retries reuse only matching commits; concurrent branch
+creation fails closed rather than overwriting another change.
+
 A proposal binds base SHA, patch hash, validation hash and staging commit. PRs require
 authenticated, nonce-bound approval and fresh target/staging commit checks; changes
 fail closed. Rejection stops work; revision repeats agent/validation within the
@@ -58,3 +65,8 @@ policy and approvals as scheduled work.
 DBOS stores workflow/step outcomes; application records hold classifications,
 proposals, decisions and [action history](action-history.md). Large outputs use the
 bounded artifact store. Success requires verifying remote effects and served assets.
+
+Shared artifacts retain every execution's pin and the longest expiry. Publication,
+retention and collection are serialized across processes using the artifact root's
+permanent `.lifecycle.lock`; all mutations must use the artifact store on a local
+volume supporting advisory locks. Never remove that lock file while services run.
