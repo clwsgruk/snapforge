@@ -260,6 +260,7 @@ const WorkflowsPage = ({
           </div>
           <Button
             importance="primary"
+            anticipation="constructive"
             disabled={!dashboard?.csrf_token}
             loading={starting}
             onClick={() => void startRun()}

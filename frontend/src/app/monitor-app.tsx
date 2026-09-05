@@ -1,4 +1,5 @@
 import { ApplicationLayout, ContentLayout } from "@canonical/react-ds-app";
+import { useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
@@ -30,6 +31,7 @@ const pageTitle = (pathname: string): { title: string; summary: string } => {
 };
 
 const MonitorApp = (): React.JSX.Element => {
+  const [actionsContainer, setActionsContainer] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const state = useDashboard();
   const dashboard = state.dashboard;
@@ -41,7 +43,14 @@ const MonitorApp = (): React.JSX.Element => {
   } else if (location.pathname.startsWith("/workflows")) {
     page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
   } else if (location.pathname.startsWith("/configuration")) {
-    page = <ConfigurationPage dashboard={dashboard} pathname={location.pathname} onChanged={state.refresh} />;
+    page = (
+      <ConfigurationPage
+        actionsContainer={actionsContainer}
+        dashboard={dashboard}
+        pathname={location.pathname}
+        onChanged={state.refresh}
+      />
+    );
   } else {
     page = <DashboardPage dashboard={dashboard} onChanged={state.refresh} />;
   }
@@ -87,6 +96,7 @@ const MonitorApp = (): React.JSX.Element => {
             )}
           </ContentLayout>
         </div>
+        <div ref={setActionsContainer} className="page-actions" />
         <StatusBar lastUpdatedAt={state.lastRefreshedAt} version={dashboard?.application_version} />
       </main>
     </ApplicationLayout>

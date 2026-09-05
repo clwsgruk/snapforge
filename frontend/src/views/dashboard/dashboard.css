@@ -5,7 +5,7 @@
 }
 .empty-state.action-queue__empty {
   align-items: baseline;
-  background: var(--color-background-default);
+  background: var(--color-background);
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   flex-direction: row;
   flex-wrap: wrap;
@@ -22,7 +22,7 @@
   margin-block-start: 0;
 }
 .action-card {
-  background: var(--color-background-container);
+  background: var(--color-background);
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-warning);
 }
@@ -93,8 +93,9 @@
   font-weight: var(--typography-weight-regular);
 }
 .guidance-field textarea {
-  background: var(--color-background-input);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-highlighted);
+  background: var(--color-background-container);
+  border: 0;
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-text-muted);
   color: var(--color-text);
   font: inherit;
   min-block-size: 5rem;

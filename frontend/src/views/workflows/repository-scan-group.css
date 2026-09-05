@@ -51,7 +51,7 @@
   padding: 0;
 }
 .repository-scan-row__toggle:hover {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
 }
 .repository-scan-row__toggle span {
   transform: rotate(0);
@@ -65,7 +65,7 @@
   padding-block-start: var(--dimension-100);
 }
 .repository-scan-list a {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   font-weight: var(--typography-weight-medium);
   inline-size: fit-content;
   text-decoration: none;

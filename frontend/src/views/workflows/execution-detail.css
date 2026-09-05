@@ -35,7 +35,7 @@
   gap: var(--dimension-150);
 }
 .detail-mode-link {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
   text-decoration: none;
@@ -45,7 +45,7 @@
   text-underline-offset: var(--dimension-050);
 }
 .detail-back-link {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   display: block;
   font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
@@ -73,14 +73,14 @@
   margin-block-start: var(--dimension-050);
 }
 .step-result summary {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   cursor: pointer;
   font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
   inline-size: fit-content;
 }
 .step-result summary:hover {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   text-decoration: underline;
   text-underline-offset: var(--dimension-050);
 }
@@ -114,7 +114,7 @@
   min-block-size: 1.4em;
 }
 .json-token--key {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
 }
 .json-token--string {
   color: var(--color-foreground-primary-success);
@@ -138,7 +138,7 @@
   padding: var(--dimension-050);
 }
 .detail-close--labelled {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
 }
@@ -197,7 +197,7 @@
   padding-block-start: var(--dimension-150);
 }
 .technical-execution > summary {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   cursor: pointer;
   font-weight: var(--typography-weight-medium);
   inline-size: fit-content;
@@ -213,7 +213,7 @@
   display: none;
 }
 .github-rerun {
-  background: var(--color-background-default);
+  background: var(--color-background);
   border: 1px solid var(--color-border-muted);
   border-radius: var(--dimension-075);
   margin-block: var(--dimension-200);
@@ -269,7 +269,7 @@
   padding-block-start: var(--dimension-150);
 }
 .execution-report > summary {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   cursor: pointer;
   font-weight: var(--typography-weight-medium);
   inline-size: fit-content;
@@ -288,7 +288,7 @@
   gap: var(--dimension-025);
 }
 .child-runs a {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   font-weight: var(--typography-weight-medium);
   inline-size: fit-content;
   text-decoration: none;
@@ -316,7 +316,7 @@
   margin-block-start: var(--dimension-100);
 }
 .execution-error summary {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   cursor: pointer;
   font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);

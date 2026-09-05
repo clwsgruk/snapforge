@@ -1,3 +1,5 @@
+@import "@canonical/styles/fonts";
+
 :root {
   color-scheme: light;
   font-synthesis: none;
@@ -13,16 +15,16 @@ body {
   margin: 0;
 }
 .app-link {
-  color: var(--color-text-branded);
-  font-weight: var(--typography-weight-medium);
+  color: var(--color-foreground-primary-information);
+  font-weight: var(--typography-weight-regular);
   text-decoration: none;
   text-underline-offset: var(--dimension-050);
 }
 .app-link:visited {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
 }
 .app-link:hover {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   text-decoration: underline;
 }
 .app-link:focus-visible {
@@ -38,6 +40,7 @@ body {
 .ds.side-navigation.monitor-navigation {
   background: color-mix(in srgb, var(--color-background-contrasted) 86%, var(--color-text-contrasted));
   block-size: 100%;
+  box-sizing: border-box;
   color: var(--color-text-contrasted);
   gap: 0;
   inline-size: 13.5rem;
@@ -49,8 +52,8 @@ body {
 .monitor-navigation .side-navigation-header,
 .monitor-navigation .side-navigation-item > .row {
   align-items: center;
-  color: var(--color-text-contrasted);
-  padding-inline: var(--dimension-100);
+  color: color-mix(in srgb, var(--color-text-contrasted) 75%, transparent);
+  padding-inline: var(--dimension-200);
 }
 .monitor-navigation .side-navigation-header {
   block-size: 3.5rem;
@@ -60,11 +63,16 @@ body {
 .monitor-navigation .side-navigation-item > .row {
   block-size: 2.25rem;
   font-size: var(--dimension-size-fontSize-250);
+  column-gap: var(--dimension-200);
+}
+.monitor-navigation .side-navigation-item .label {
+  font-size: var(--dimension-size-fontSize-300);
+  font-weight: var(--typography-weight-regular);
 }
 .monitor-navigation .side-navigation-header .title {
   align-self: center;
-  font-size: var(--dimension-size-fontSize-300);
-  font-weight: var(--typography-weight-medium);
+  font-size: var(--dimension-size-fontSize-500);
+  font-weight: var(--typography-weight-regular);
   margin-inline-start: var(--dimension-100);
 }
 .monitor-navigation .nav-tree > .group > .header {
@@ -89,6 +97,8 @@ body {
   block-size: 2.5rem;
   bottom: 0;
   color: var(--color-text-contrasted);
+  box-sizing: border-box;
+  display: flex;
   inline-size: 100%;
   justify-content: flex-end;
   padding-inline: var(--dimension-100);
@@ -134,21 +144,30 @@ body {
 .ds.chip {
   --chip-solid-background: var(--color-foreground-primary-information);
 
-  background-color: var(--chip-solid-background);
-  border-color: var(--chip-solid-background);
-  border-radius: var(--dimension-radius-full);
+  background-color: transparent;
+  align-items: center;
+  gap: var(--dimension-050);
+  border: 0;
+  border-radius: 0;
   box-sizing: border-box;
-  color: var(--color-palette-white);
-  font-size: var(--dimension-size-fontSize-250);
-  font-variant-caps: all-small-caps;
-  font-weight: var(--typography-weight-bold);
-  letter-spacing: 0.04em;
+  color: var(--color-text);
+  font-size: var(--dimension-size-fontSize-300);
+  font-variant-caps: normal;
+  font-weight: var(--typography-weight-regular);
   line-height: 1rem;
   margin: 0;
   max-inline-size: 100%;
   min-block-size: 1.5rem;
-  padding: var(--dimension-025) var(--dimension-100);
+  padding: 0;
   vertical-align: middle;
+}
+.ds.chip::before {
+  background: var(--chip-solid-background);
+  block-size: var(--dimension-100);
+  border-radius: var(--dimension-radius-full);
+  content: "";
+  flex: none;
+  inline-size: var(--dimension-100);
 }
 .ds.chip.success {
   --chip-solid-background: var(--color-foreground-primary-success);
@@ -164,7 +183,7 @@ body {
 }
 .ds.chip:hover:not(:has(.dismiss)),
 .ds.chip:active:not(:has(.dismiss)) {
-  background-color: var(--chip-solid-background);
+  background-color: transparent;
 }
 .ds.chip > .value {
   min-inline-size: 0;
@@ -191,19 +210,19 @@ body {
 }
 .main-panel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   block-size: 100%;
   min-block-size: 0;
   min-inline-size: 0;
 }
 .app-header {
   align-items: center;
-  background: var(--color-background-default);
+  background: var(--color-background);
   border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   display: flex;
   gap: var(--dimension-400);
   justify-content: flex-start;
-  min-block-size: var(--dimension-900);
+  min-block-size: var(--dimension-700);
   padding: var(--dimension-100) var(--dimension-400);
   position: relative;
 }
@@ -214,6 +233,7 @@ body {
   font-size: var(--dimension-size-fontSize-500);
   line-height: var(--dimension-400);
   margin: 0;
+  font-weight: var(--typography-weight-regular);
 }
 .app-header__metadata {
   align-items: baseline;
@@ -243,7 +263,7 @@ body {
 }
 
 .app-content {
-  background: var(--color-background-default);
+  background: var(--color-background);
   min-block-size: 0;
   overflow-y: auto;
   padding: var(--dimension-400);
@@ -251,9 +271,25 @@ body {
 .app-content > .ds.content-layout {
   --grid-row-gap: var(--dimension-400);
 }
+.app-content > .ds.content-layout:has(.configuration-page) {
+  align-content: stretch;
+  grid-template-rows: 1fr;
+  min-block-size: 100%;
+}
+.monitor-application .ds.button {
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--typography-weight-regular);
+  min-block-size: 2.25rem;
+}
+.monitor-application pre,
+.monitor-application code {
+  font-family: var(--typography-fontFamily-monospace);
+  font-size: var(--dimension-size-fontSize-300);
+}
 .status-bar {
   align-items: center;
-  background: var(--color-background-default);
+  background: var(--color-background);
   border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   color: var(--color-text-muted);
   display: flex;
@@ -291,6 +327,7 @@ body {
 }
 .section-heading h2,
 .configuration-intro h2 {
+  font-weight: var(--typography-weight-regular);
   font-size: var(--dimension-size-fontSize-500);
   line-height: var(--dimension-500);
   margin: var(--dimension-025) 0 0;
@@ -310,7 +347,7 @@ body {
 }
 .section-link,
 .inline-link {
-  color: var(--color-text);
+  color: var(--color-foreground-primary-information);
   font: inherit;
   font-weight: var(--typography-weight-medium);
 }
@@ -323,7 +360,7 @@ body {
   text-decoration: none;
 }
 .inline-link:hover {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   text-decoration: underline;
   text-underline-offset: var(--dimension-050);
 }
@@ -341,8 +378,12 @@ body {
 }
 .monitor-table th {
   color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-300);
+  font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
+  text-transform: uppercase;
+}
+.monitor-table td strong {
+  font-weight: var(--typography-weight-regular);
 }
 .empty-state,
 .loading-state {
@@ -406,6 +447,11 @@ body {
   }
   .app-header {
     padding-inline: var(--dimension-200);
+  }
+}
+@media (max-width: 32rem) {
+  .section-heading {
+    align-items: flex-start;
   }
 }
 @media (prefers-reduced-motion: reduce) {

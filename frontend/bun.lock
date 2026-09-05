@@ -26,6 +26,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@canonical/react-ds-app@0.37.0": "patches/@canonical%2Freact-ds-app@0.37.0.patch",
+  },
   "overrides": {
     "nanoid": "3.3.18",
     "vite": "npm:@voidzero-dev/vite-plus-core@0.3.0",

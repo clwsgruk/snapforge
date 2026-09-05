@@ -12,6 +12,8 @@ root [README](../README.md) remains the product and development entry point;
   live revalidation, approvals, and audit evidence.
 - [Action history](action-history.md) defines which completed service and
   operator actions appear in the Audit Log.
+- [Dashboard design](dashboard-design.md) records the LXD visual references,
+  Pragma integration, and configuration editing patterns.
 
 ## Operations
 

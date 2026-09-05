@@ -1,0 +1,11 @@
+diff --git a/dist/esm/lib/SideNavigation/common/Item/Item.js b/dist/esm/lib/SideNavigation/common/Item/Item.js
+index b155b96b1eb05c5f9ac53fc7312dc5c85235d726..6e5cc51ba982d42783b57a7d1403670eb5288a43 100644
+--- a/dist/esm/lib/SideNavigation/common/Item/Item.js
++++ b/dist/esm/lib/SideNavigation/common/Item/Item.js
+@@ -21,5 +21,5 @@ const componentCssClassName = "ds side-navigation-item";
+ // NavItem fields not spread to the DOM.
+-key: _key, items, className, ...props }) => {
++items, className, parentUrl: _parentUrl, depth: _depth, ...props }) => {
+     const Link = LinkComponent;
+     const hasSubitems = (items?.length ?? 0) > 0;
+     const content = (_jsxs(_Fragment, { children: [_jsx("span", { className: "start p", children: icon ? _jsx(Icon, { icon: icon }) : null }), _jsx("span", { className: "label p", children: label }), hasSubitems ? (_jsx(Icon, { icon: "chevron-down", className: "end caret" })) : slot ? (_jsx("span", { className: "end slot", children: slot })) : null] }));

@@ -41,7 +41,7 @@
 .artifact-preview__toolbar button {
   background: transparent;
   border: 0;
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   cursor: pointer;
   font: inherit;
   font-weight: var(--typography-weight-medium);
@@ -88,7 +88,7 @@
   color: var(--color-foreground-primary-information);
 }
 .diff-line--hunk {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   font-weight: var(--typography-weight-medium);
 }
 .diff-line--addition {

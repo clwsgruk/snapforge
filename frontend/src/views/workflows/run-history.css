@@ -139,7 +139,7 @@
   white-space: nowrap;
 }
 .run-pagination a {
-  color: var(--color-text-branded);
+  color: var(--color-foreground-primary-information);
   font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
   text-decoration: none;

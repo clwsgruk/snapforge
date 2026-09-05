@@ -2,6 +2,22 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { dashboard } from "./dashboard-fixture";
 
+const browserErrors = new WeakMap<Page, string[]>();
+test.beforeEach(({ page }) => {
+  const errors: string[] = [];
+  browserErrors.set(page, errors);
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400 && /\/(icons|assets)\//.test(response.url())) errors.push(response.url());
+  });
+});
+test.afterEach(({ page }) => {
+  expect(browserErrors.get(page)).toEqual([]);
+});
+
 const scheduledSteps = [
   {
     id: 1,
@@ -253,6 +269,16 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
   expect(columns.split(" ")).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: "test-results/audit-log-mobile.png", fullPage: true });
+  expect(
+    await page.locator(".audit-table-shell").evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  await page.goto("/configuration/harness");
+  await page.getByRole("button", { name: "Edit Notification User", exact: true }).click();
+  await page.getByRole("textbox", { name: "Notification User override" }).fill("snapforge-bot");
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeInViewport();
+  await expect(page.getByRole("textbox", { name: "Notification User override" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: "test-results/configuration-mobile.png", fullPage: true });
 };
 
 const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
@@ -266,8 +292,15 @@ const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
 
 const captureConfigurationDesktop = async (page: Page): Promise<void> => {
   await page.goto("/configuration/harness");
+  await page.getByRole("button", { name: "Edit Notification User", exact: true }).click();
   await page.getByRole("textbox", { name: "Notification User override" }).fill("snapforge-bot");
   await expect(page.getByText("1 unsaved change")).toBeVisible();
+  const saveBar = await page.locator(".configuration-save-bar").boundingBox();
+  const statusBar = await page.locator(".status-bar").boundingBox();
+  expect(saveBar).not.toBeNull();
+  expect(statusBar).not.toBeNull();
+  expect(Math.abs(saveBar!.y + saveBar!.height - statusBar!.y)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(1000);
   await page.screenshot({ path: "test-results/configuration-edit-desktop.png", fullPage: true });
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
@@ -462,8 +495,8 @@ test("capture key pages for design review", async ({ page }) => {
   );
   await expect(failedWorkflows.locator("tbody tr").first().locator("td").last()).toHaveCSS("text-align", "center");
   const failedStatus = failedWorkflows.locator(".ds.chip").first();
-  await expect(failedStatus).toHaveCSS("color", "oklch(1 0 0)");
-  await expect(failedStatus).toHaveCSS("font-variant-caps", "all-small-caps");
+  await expect(failedStatus).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(failedStatus).toHaveCSS("font-variant-caps", "normal");
   const failedWorkflowCells = failedWorkflows.locator("tbody tr").first().locator("td");
   for (let index = 0; index < (await failedWorkflowCells.count()); index += 1) {
     await expect(failedWorkflowCells.nth(index)).toHaveCSS("display", "table-cell");
@@ -680,4 +713,30 @@ test("capture key pages for design review", async ({ page }) => {
   await page.getByRole("link", { name: "Expand run" }).click();
   await expect(page.getByRole("region", { name: "remediation" })).toHaveCSS("position", "static");
   await page.screenshot({ path: "test-results/workflows-expanded-mobile.png", fullPage: true });
+});
+
+test("capture a quiet dashboard without pending decisions", async ({ page }) => {
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...dashboard,
+        findings: [],
+        action_items: [],
+        failed_runs: [],
+        in_progress_runs: [],
+        executions: [],
+        summary: {
+          ...dashboard.summary,
+          failed_count: 0,
+          in_progress_count: 0,
+          needs_review_count: 0,
+          health: "healthy",
+        },
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await expect(page.getByText("You’re all caught up")).toBeVisible();
+  await page.screenshot({ path: "test-results/dashboard-quiet-desktop.png", fullPage: true });
 });

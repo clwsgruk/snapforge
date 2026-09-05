@@ -426,7 +426,7 @@ export const ExecutionDetailView = ({
                     </Button>
                   )}
                   {detail.kind === "automatic-rerun" && detail.status === "failed" && (
-                    <Button importance="primary" loading={busy} onClick={onRerun}>
+                    <Button importance="primary" anticipation="constructive" loading={busy} onClick={onRerun}>
                       Re-run GitHub workflow
                     </Button>
                   )}

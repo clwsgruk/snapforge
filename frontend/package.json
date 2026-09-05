@@ -36,5 +36,8 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@0.3.0",
     "vitest": "4.1.11"
   },
-  "packageManager": "bun@1.4.0"
+  "packageManager": "bun@1.4.0",
+  "patchedDependencies": {
+    "@canonical/react-ds-app@0.37.0": "patches/@canonical%2Freact-ds-app@0.37.0.patch"
+  }
 }

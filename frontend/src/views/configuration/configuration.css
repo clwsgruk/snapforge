@@ -1,5 +1,25 @@
-.configuration-page > .ds.tabs {
-  margin-block-end: var(--dimension-300);
+.configuration-page {
+  display: grid;
+  column-gap: var(--dimension-400);
+  grid-template-columns: 10rem minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  min-inline-size: 0;
+}
+.configuration-page > .ds.tabs .tabs-list {
+  flex-direction: column;
+  border: 0;
+}
+.configuration-page > .ds.tabs .tabs-link {
+  border: 0;
+  border-inline-start: var(--dimension-025) solid transparent;
+  inline-size: 100%;
+}
+.configuration-page > .ds.tabs [data-active] .tabs-link {
+  background: var(--color-background-container);
+  border-inline-start-color: var(--color-foreground-primary-information);
+}
+.configuration-details {
+  min-inline-size: 0;
 }
 .configuration-intro {
   align-items: start;
@@ -20,7 +40,7 @@
 .configuration-row {
   display: grid;
   gap: var(--dimension-300);
-  grid-template-columns: minmax(15rem, 1.5fr) minmax(11rem, 1fr) minmax(16rem, 1.25fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr);
 }
 .configuration-table__header {
   background: var(--color-background-muted);
@@ -28,6 +48,7 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
+  text-transform: uppercase;
   padding: var(--dimension-100) var(--dimension-150);
 }
 .configuration-row {
@@ -40,6 +61,9 @@
 .configuration-row small {
   display: block;
 }
+.configuration-row strong {
+  font-weight: var(--typography-weight-regular);
+}
 .configuration-row small {
   color: var(--color-text-muted);
   margin-block-start: var(--dimension-025);
@@ -51,15 +75,16 @@
 }
 .configuration-row input,
 .configuration-row select {
-  background: var(--color-background-default);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-high-contrast);
-  border-radius: var(--dimension-radius-small);
+  background: var(--color-background-container);
+  border: 0;
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-text-muted);
+  border-radius: 0;
   box-sizing: border-box;
   color: var(--color-text);
   font: inherit;
   inline-size: 100%;
   min-block-size: 2.5rem;
-  padding: var(--dimension-075) var(--dimension-100);
+  padding: var(--dimension-050) var(--dimension-100);
 }
 .configuration-row input:focus,
 .configuration-row select:focus {
@@ -72,6 +97,19 @@
   display: flex;
   gap: var(--dimension-100);
 }
+.configuration-override {
+  align-items: center;
+  display: flex;
+  gap: var(--dimension-100);
+}
+.configuration-override > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.configuration-override > .ds.button {
+  flex: none;
+  padding-inline: var(--dimension-100);
+}
 .configuration-control__unit {
   color: var(--color-text-muted);
   flex: none;
@@ -79,17 +117,13 @@
 }
 .configuration-save-bar {
   align-items: center;
-  background: var(--color-background-default);
+  background: var(--color-background);
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  bottom: calc(-1 * var(--dimension-400));
-  box-shadow: 0 -0.25rem 0.75rem color-mix(in srgb, var(--color-text) 10%, transparent);
+  grid-column: 1 / -1;
   display: flex;
   gap: var(--dimension-300);
   justify-content: space-between;
-  margin: var(--dimension-400) calc(-1 * var(--dimension-400)) 0;
   padding: var(--dimension-150) var(--dimension-400);
-  position: sticky;
-  z-index: 2;
 }
 .configuration-save-bar > div:first-child {
   display: grid;
@@ -112,8 +146,26 @@
   flex: none;
   gap: var(--dimension-100);
 }
+.page-actions > .configuration-save-bar {
+  border-inline: 0;
+}
 
 @media (max-width: 64rem) {
+  .configuration-page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+  .configuration-page > .ds.tabs .tabs-list {
+    flex-direction: row;
+    margin-block-end: var(--dimension-300);
+  }
+  .configuration-page > .ds.tabs .tabs-link {
+    border-inline-start: 0;
+    border-block-end: var(--dimension-025) solid transparent;
+  }
+  .configuration-page > .ds.tabs [data-active] .tabs-link {
+    border-block-end-color: var(--color-foreground-primary-information);
+  }
   .configuration-table__header {
     display: none;
   }
@@ -125,6 +177,11 @@
   .configuration-baseline::before {
     content: "Deployment default: ";
     font-weight: var(--typography-weight-medium);
+  }
+}
+@media (max-width: 48rem) {
+  .configuration-save-bar {
+    padding-inline: var(--dimension-200);
   }
 }
 @media (max-width: 32rem) {

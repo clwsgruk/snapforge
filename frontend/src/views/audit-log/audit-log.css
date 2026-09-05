@@ -3,6 +3,7 @@
   min-inline-size: 0;
 }
 .audit-log-intro h2 {
+  font-weight: var(--typography-weight-regular);
   font-size: var(--dimension-size-fontSize-500);
   line-height: var(--dimension-500);
   margin: var(--dimension-025) 0 0;
@@ -30,9 +31,10 @@
 }
 .audit-filters select,
 .audit-filters input {
-  background: var(--color-background-input);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-high-contrast);
-  border-radius: var(--dimension-radius-small);
+  background: var(--color-background-container);
+  border: 0;
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-text-muted);
+  border-radius: 0;
   box-sizing: border-box;
   color: var(--color-text);
   font: inherit;
@@ -41,8 +43,7 @@
   padding-inline: var(--dimension-100);
 }
 .audit-table-shell {
-  background: var(--color-background-container);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  background: var(--color-background);
   overflow-x: auto;
 }
 .audit-table {
@@ -91,5 +92,27 @@
 @media (max-width: 36rem) {
   .audit-filters {
     grid-template-columns: 1fr;
+  }
+  .audit-table {
+    min-inline-size: 0;
+  }
+  .audit-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    block-size: 1px;
+    inline-size: 1px;
+    overflow: hidden;
+  }
+  .audit-table tbody tr {
+    border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--dimension-100);
+  }
+  .audit-table tbody td {
+    border: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    padding-block: var(--dimension-050);
   }
 }
