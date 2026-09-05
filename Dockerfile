@@ -7,6 +7,7 @@ ARG PEBBLE_VERSION=v1.32.2
 FROM oven/bun:1.4.0-debian AS web
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/bun.lock ./
+COPY frontend/patches/ ./patches/
 RUN bun install --frozen-lockfile
 COPY frontend/ ./
 RUN bunx --bun vp fmt --check --threads=1 && \
