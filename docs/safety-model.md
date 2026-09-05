@@ -7,7 +7,10 @@ private `clwsgruk/workspace` repository.
 ## Default posture
 
 The monitor is GitHub-read-only unless `write-actions` is enabled through
-`SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=true` or current YAML configuration. That switch gates GitHub reruns,
+`SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=true`, current YAML configuration, or an
+explicitly confirmed dashboard override. The revisioned dashboard mutation uses
+the same trusted-proxy identity, exact-approver, same-origin, and CSRF checks as
+other controls. That switch gates GitHub reruns,
 participation-aware comments, fork creation, staging pushes, and pull-request
 submission. It does not bypass the action-specific checks described below.
 

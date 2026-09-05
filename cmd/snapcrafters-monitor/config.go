@@ -150,6 +150,38 @@ func (s settings) configuration() map[string]any {
 	return values
 }
 
+func (s settings) withConfiguration(values map[string]any) (settings, error) {
+	boolean := func(key string) bool { value, _ := values[key].(bool); return value }
+	text := func(key string) string { value, _ := values[key].(string); return value }
+	integer64 := func(key string) int64 {
+		switch value := values[key].(type) {
+		case int:
+			return int64(value)
+		case int64:
+			return value
+		case time.Duration:
+			return int64(value)
+		case float64:
+			return int64(value)
+		default:
+			return 0
+		}
+	}
+	s.SchedulerEnabled = boolean("scheduler-enabled")
+	s.MaintenanceSchedule = text("maintenance-schedule")
+	s.WriteActions = boolean("write-actions")
+	s.NotificationUser = text("notification-user")
+	s.TokenatorRepository = text("tokenator-repository")
+	s.TokenatorPath = text("tokenator-path")
+	s.FailedLogLines = int(integer64("failed-log-max-lines"))
+	s.FailedAnnotationLimit = int(integer64("failed-annotation-limit"))
+	s.RunsPerRepository = int(integer64("runs-per-repo"))
+	s.WorkflowRunsPerWorkflow = int(integer64("workflow-runs-per-workflow"))
+	s.RepositoryConcurrency = int(integer64("repository-concurrency"))
+	s.ValidationTimeout = time.Duration(integer64("validation-timeout"))
+	return s, validateSettings(s)
+}
+
 func validateSettings(value settings) error {
 	if value.StateDir == "" {
 		return errors.New("parse config: state-dir must not be empty")

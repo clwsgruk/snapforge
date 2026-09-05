@@ -85,6 +85,7 @@ type Handler struct {
 	artifacts      *artifact.Store
 	decisions      DecisionStore
 	actionEvents   ActionEventReader
+	configuration  ConfigurationControl
 	approval       ApprovalConfig
 }
 
@@ -100,14 +101,15 @@ func MustNewHandler(service *dashboard.Service, monitor StatusProvider, logger *
 
 // ControlHandlerOptions configures the dashboard and authenticated maintenance endpoints.
 type ControlHandlerOptions struct {
-	Dashboard    *dashboard.Service
-	Monitor      StatusProvider
-	Control      Control
-	Decisions    DecisionStore
-	ActionEvents ActionEventReader
-	Artifacts    *artifact.Store
-	Approval     ApprovalConfig
-	Logger       *slog.Logger
+	Dashboard     *dashboard.Service
+	Monitor       StatusProvider
+	Control       Control
+	Decisions     DecisionStore
+	ActionEvents  ActionEventReader
+	Configuration ConfigurationControl
+	Artifacts     *artifact.Store
+	Approval      ApprovalConfig
+	Logger        *slog.Logger
 }
 
 // MustNewControlHandler returns the dashboard with authenticated maintenance endpoints.
@@ -137,11 +139,13 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 		assetFS:   assets,
 		assets:    http.FileServer(http.FS(assets)),
 		control:   options.Control, executions: executions, executionPages: executionPages, artifacts: options.Artifacts,
-		decisions: options.Decisions, actionEvents: options.ActionEvents, approval: options.Approval,
+		decisions: options.Decisions, actionEvents: options.ActionEvents, configuration: options.Configuration, approval: options.Approval,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
+	mux.HandleFunc("GET /api/v1/configuration", h.configurationSnapshot)
+	mux.HandleFunc("PATCH /api/v1/configuration", h.authorize(h.updateConfiguration))
 	mux.HandleFunc("GET /api/v1/action-events", h.actionEventPage)
 	mux.HandleFunc("GET /api/v1/executions", h.executionPage)
 	mux.HandleFunc("GET /api/v1/executions/{id}", h.executionDetail)

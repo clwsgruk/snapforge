@@ -204,6 +204,20 @@ func TestEffectiveConfigurationPublishesSafeAgentProfile(t *testing.T) {
 	}
 }
 
+func TestCurrentConfigurationRoundTripsWithoutOverrides(t *testing.T) {
+	configured, err := newConfigLoader().load("")
+	if err != nil {
+		t.Fatalf("load defaults: %v", err)
+	}
+	resolved, err := configured.withConfiguration(configured.configuration())
+	if err != nil {
+		t.Fatalf("resolve current configuration: %v", err)
+	}
+	if resolved.ValidationTimeout != configured.ValidationTimeout || resolved.RepositoryConcurrency != configured.RepositoryConcurrency {
+		t.Fatalf("resolved settings = %+v, want validation timeout %s and concurrency %d", resolved, configured.ValidationTimeout, configured.RepositoryConcurrency)
+	}
+}
+
 func TestStoredConfigurationIsNotImported(t *testing.T) {
 	stateDir := t.TempDir()
 	store, err := state.New(stateDir)

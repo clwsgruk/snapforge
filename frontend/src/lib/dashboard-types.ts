@@ -247,3 +247,21 @@ export type Dashboard = {
     health: "starting" | "healthy" | "attention" | "degraded";
   };
 };
+
+export type ConfigurationSetting = {
+  key: string;
+  section: "harness" | "agent" | "tokenator";
+  label: string;
+  description: string;
+  type: "boolean" | "integer" | "duration" | "string";
+  baseline: unknown;
+  override?: unknown;
+  effective: unknown;
+  editable: boolean;
+};
+
+export type ConfigurationSnapshot = {
+  revision: number;
+  settings: ConfigurationSetting[];
+  csrf_token?: string;
+};

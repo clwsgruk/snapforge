@@ -19,6 +19,7 @@ import (
 	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/collection"
+	appconfiguration "github.com/clwsgruk/snapcrafters-monitor/internal/features/configuration"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/maintenance"
 	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
@@ -68,11 +69,6 @@ func (t *commandTree) serveCommand() *cobra.Command {
 		Short: "Run the dashboard and durable maintenance harness",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			listenAddress := choose(command, "listen", listen, t.settings.Listen)
-			schedulerEnabled := choose(command, "scheduler", scheduler, t.settings.SchedulerEnabled)
-			if listenAddress == "" {
-				return usageError("serve: listen must not be empty")
-			}
 			store, err := state.New(t.stateDir())
 			if err != nil {
 				return fmt.Errorf("initialise state store: %w", err)
@@ -80,6 +76,22 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			defer func() { _ = store.Close() }() // Shutdown has already completed before the command returns.
 			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
+			configurationService, err := appconfiguration.New(ctx, store, t.settings.configuration())
+			if err != nil {
+				return fmt.Errorf("load configuration overrides: %w", err)
+			}
+			t.settings, err = t.settings.withConfiguration(configurationService.Effective())
+			if err != nil {
+				return fmt.Errorf("apply configuration overrides: %w", err)
+			}
+			if err := store.SaveConfiguration(ctx, t.settings.configuration()); err != nil {
+				return err
+			}
+			listenAddress := choose(command, "listen", listen, t.settings.Listen)
+			schedulerEnabled := choose(command, "scheduler", scheduler, t.settings.SchedulerEnabled)
+			if listenAddress == "" {
+				return usageError("serve: listen must not be empty")
+			}
 			metrics := telemetry.New()
 			github, err := github.New(metrics)
 			if err != nil {
@@ -104,6 +116,25 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			} else if err := maintenanceService.PauseSchedule(); err != nil {
 				return fmt.Errorf("pause maintenance schedule: %w", err)
 			}
+			configurationService.SetApplier(func(applyContext context.Context, values map[string]any) error {
+				next, err := t.settings.withConfiguration(values)
+				if err != nil {
+					return err
+				}
+				if err := maintenanceService.UpdatePolicy(maintenancePolicy(next, next.WriteActions)); err != nil {
+					return err
+				}
+				enabled := choose(command, "scheduler", scheduler, next.SchedulerEnabled)
+				if enabled {
+					err = maintenanceService.ApplySchedule()
+				} else {
+					err = maintenanceService.PauseSchedule()
+				}
+				if err != nil {
+					return err
+				}
+				return store.SaveConfiguration(applyContext, values)
+			})
 			if err := maintenanceService.DeliverDecisions(ctx); err != nil {
 				slog.Warn("decision outbox delivery will retry after the next dashboard decision", "error", err)
 			}
@@ -116,6 +147,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 				Handler: web.MustNewControlHandler(web.ControlHandlerOptions{
 					Dashboard: dashboard.New(store, maintenanceService), Monitor: maintenanceService,
 					Control: maintenanceService, Decisions: store, ActionEvents: store, Artifacts: artifactStore, Approval: approval, Logger: slog.Default(),
+					Configuration: configurationService,
 				}, metrics),
 				ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 				WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
@@ -182,15 +214,7 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 	if err != nil {
 		return nil, nil, err
 	}
-	config := maintenance.Config{
-		Collection: collection.Options{
-			StateDir: t.stateDir(), TokenatorRepository: t.settings.TokenatorRepository, TokenatorPath: t.settings.TokenatorPath,
-			FailedLogLines: t.settings.FailedLogLines, FailedAnnotationLimit: t.settings.FailedAnnotationLimit,
-			RunsPerRepository: t.settings.RunsPerRepository, WorkflowRunsPerWorkflow: t.settings.WorkflowRunsPerWorkflow,
-			RepositoryConcurrency: 1, DryRun: !writes,
-		}, Schedule: t.settings.MaintenanceSchedule, WritesEnabled: writes, NotificationUser: t.settings.NotificationUser,
-		ValidationArch: "amd64", ValidationTimeout: t.settings.ValidationTimeout,
-	}
+	config := maintenancePolicy(t.settings, writes)
 	var client *runner.Client
 	remediationConfigured := false
 	for _, profile := range t.settings.AgentProfiles {
@@ -230,6 +254,19 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 		return nil, nil, err
 	}
 	return engine, service, nil
+}
+
+func maintenancePolicy(value settings, writes bool) maintenance.Config {
+	return maintenance.Config{
+		Collection: collection.Options{
+			StateDir: value.StateDir, TokenatorRepository: value.TokenatorRepository, TokenatorPath: value.TokenatorPath,
+			FailedLogLines: value.FailedLogLines, FailedAnnotationLimit: value.FailedAnnotationLimit,
+			RunsPerRepository: value.RunsPerRepository, WorkflowRunsPerWorkflow: value.WorkflowRunsPerWorkflow,
+			RepositoryConcurrency: value.RepositoryConcurrency, DryRun: !writes,
+		},
+		Schedule: value.MaintenanceSchedule, WritesEnabled: writes, NotificationUser: value.NotificationUser,
+		ValidationArch: "amd64", ValidationTimeout: value.ValidationTimeout,
+	}
 }
 
 type validationRunner struct{ client *runner.Client }

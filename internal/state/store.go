@@ -21,6 +21,9 @@ const databaseName = "monitor.db"
 // ErrNoDocument reports that a requested state document does not exist.
 var ErrNoDocument = errors.New("state document not found")
 
+// ErrConflict reports that state changed after a caller read it.
+var ErrConflict = errors.New("state revision conflict")
+
 // AuditEntry is one append-only record of an attempted monitor action.
 type AuditEntry struct {
 	ID          int64           `json:"id"`
@@ -96,6 +99,16 @@ func (s *Store) initialize(ctx context.Context) error {
 			value TEXT NOT NULL CHECK(json_valid(value)),
 			updated_at TEXT NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS configuration_overrides (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL CHECK(json_valid(value)),
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS configuration_override_revision (
+			id INTEGER PRIMARY KEY CHECK(id = 1),
+			revision INTEGER NOT NULL CHECK(revision >= 0)
+		)`,
+		`INSERT OR IGNORE INTO configuration_override_revision(id, revision) VALUES(1, 0)`,
 		`CREATE TABLE IF NOT EXISTS cache_entries (
 			namespace TEXT NOT NULL,
 			cache_key TEXT NOT NULL,
@@ -405,4 +418,64 @@ func (s *Store) Configuration(ctx context.Context) (map[string]json.RawMessage, 
 		result[key] = append(json.RawMessage(nil), value...)
 	}
 	return result, rows.Err()
+}
+
+// ConfigurationOverrides returns the operator override revision and values.
+func (s *Store) ConfigurationOverrides(ctx context.Context) (int64, map[string]json.RawMessage, error) {
+	var revision int64
+	if err := s.db.QueryRowContext(ctx, `SELECT revision FROM configuration_override_revision WHERE id=1`).Scan(&revision); err != nil {
+		return 0, nil, fmt.Errorf("read configuration override revision: %w", err)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT key, value FROM configuration_overrides ORDER BY key`)
+	if err != nil {
+		return 0, nil, fmt.Errorf("read configuration overrides: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	values := map[string]json.RawMessage{}
+	for rows.Next() {
+		var key string
+		var value []byte
+		if err := rows.Scan(&key, &value); err != nil {
+			return 0, nil, fmt.Errorf("scan configuration override: %w", err)
+		}
+		values[key] = append(json.RawMessage(nil), value...)
+	}
+	return revision, values, rows.Err()
+}
+
+// UpdateConfigurationOverrides atomically applies changes at an expected revision.
+// A JSON null value clears an override and restores its deployment baseline.
+func (s *Store) UpdateConfigurationOverrides(ctx context.Context, expected int64, changes map[string]json.RawMessage) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("begin configuration override update: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecContext(ctx, `UPDATE configuration_override_revision SET revision=revision+1 WHERE id=1 AND revision=?`, expected)
+	if err != nil {
+		return 0, fmt.Errorf("advance configuration override revision: %w", err)
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("count configuration override revision update: %w", err)
+	}
+	if updated != 1 {
+		return 0, ErrConflict
+	}
+	for key, value := range changes {
+		if string(value) == "null" {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM configuration_overrides WHERE key=?`, key); err != nil {
+				return 0, fmt.Errorf("clear configuration override %s: %w", key, err)
+			}
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO configuration_overrides(key, value, updated_at) VALUES(?, ?, ?)
+			ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`, key, string(value), now()); err != nil {
+			return 0, fmt.Errorf("save configuration override %s: %w", key, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit configuration override update: %w", err)
+	}
+	return expected + 1, nil
 }

@@ -40,7 +40,7 @@ body {
   block-size: 100%;
   color: var(--color-text-contrasted);
   gap: 0;
-  inline-size: 19.5rem;
+  inline-size: 13.5rem;
   overflow: hidden;
   padding-block-end: 3rem;
   position: relative;
@@ -50,31 +50,25 @@ body {
 .monitor-navigation .side-navigation-item > .row {
   align-items: center;
   color: var(--color-text-contrasted);
-  padding-inline: var(--dimension-150);
+  padding-inline: var(--dimension-100);
 }
 .monitor-navigation .side-navigation-header {
-  block-size: 5rem;
-  gap: var(--dimension-150);
+  block-size: 3.5rem;
+  gap: var(--dimension-100);
   grid-template-columns: var(--sidenav-start) 1fr;
 }
 .monitor-navigation .side-navigation-item > .row {
-  block-size: 3rem;
+  block-size: 2.25rem;
+  font-size: var(--dimension-size-fontSize-250);
 }
 .monitor-navigation .side-navigation-header .title {
   align-self: center;
-  font-size: var(--dimension-size-fontSize-400);
+  font-size: var(--dimension-size-fontSize-300);
   font-weight: var(--typography-weight-medium);
   margin-inline-start: var(--dimension-100);
 }
 .monitor-navigation .nav-tree > .group > .header {
-  align-items: end;
-  block-size: 2.5rem;
-  color: color-mix(in srgb, currentColor 68%, transparent);
-  font-size: var(--dimension-size-fontSize-200);
-  font-weight: var(--typography-weight-medium);
-  letter-spacing: 0.06em;
-  padding-block-end: var(--dimension-050);
-  text-transform: uppercase;
+  display: none;
 }
 .monitor-navigation > .footer {
   border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
@@ -92,12 +86,12 @@ body {
   border: 0;
   border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 0;
-  block-size: 3rem;
+  block-size: 2.5rem;
   bottom: 0;
   color: var(--color-text-contrasted);
   inline-size: 100%;
   justify-content: flex-end;
-  padding-inline: var(--dimension-150);
+  padding-inline: var(--dimension-100);
   position: absolute;
   right: 0;
 }
@@ -133,9 +127,9 @@ body {
   padding-inline: 0;
 }
 .snapforge-tag {
-  block-size: 2.25rem;
+  block-size: 1.875rem;
   display: block;
-  inline-size: 1.5rem;
+  inline-size: 1.25rem;
 }
 .ds.chip {
   --chip-solid-background: var(--color-foreground-primary-information);

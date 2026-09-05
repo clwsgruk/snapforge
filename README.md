@@ -129,9 +129,12 @@ separate reviewed change.
 Configuration is loaded by Viper from `--config PATH`, or from an optional
 `snapcrafters-monitor.yaml` in `/etc/snapcrafters-monitor` or the working
 directory. Unknown YAML keys and invalid values fail startup. Current
-`SNAPCRAFTERS_MONITOR_*` environment variables override the file. The effective
-configuration is stored in `monitor.db` for dashboard display, but is not read
-back as startup configuration.
+`SNAPCRAFTERS_MONITOR_*` environment variables override the file. These resolved
+values are the deployment baseline shown in the dashboard. The dashboard can
+persist an explicit, revisioned override for operational settings; overrides
+are applied over the current baseline at startup and never import the legacy
+effective-configuration snapshot. Deployment and runner trust settings remain
+locked in the UI. Clearing an override immediately restores the baseline.
 Start from `config.example.yaml` for file-based configuration. Defaults:
 
 - listen on `:8080`;

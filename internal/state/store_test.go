@@ -1,6 +1,7 @@
 package state
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,39 @@ import (
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
+
+func TestConfigurationOverridesAreRevisionedAndClearable(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	revision, values, err := store.ConfigurationOverrides(t.Context())
+	if err != nil {
+		t.Fatalf("read empty configuration overrides: %v", err)
+	}
+	if revision != 0 || len(values) != 0 {
+		t.Fatalf("initial overrides = %d, %v", revision, values)
+	}
+	revision, err = store.UpdateConfigurationOverrides(t.Context(), 0, map[string]json.RawMessage{"notification-user": json.RawMessage(`"operator"`)})
+	if err != nil {
+		t.Fatalf("save configuration override: %v", err)
+	}
+	if _, err := store.UpdateConfigurationOverrides(t.Context(), 0, map[string]json.RawMessage{}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale override update error = %v, want conflict", err)
+	}
+	revision, err = store.UpdateConfigurationOverrides(t.Context(), revision, map[string]json.RawMessage{"notification-user": json.RawMessage("null")})
+	if err != nil {
+		t.Fatalf("clear configuration override: %v", err)
+	}
+	_, values, err = store.ConfigurationOverrides(t.Context())
+	if err != nil {
+		t.Fatalf("read cleared configuration overrides: %v", err)
+	}
+	if revision != 2 || len(values) != 0 {
+		t.Fatalf("cleared overrides = %d, %v", revision, values)
+	}
+}
 
 func TestConfigurationAndAuditAreStructured(t *testing.T) {
 	store, err := New(t.TempDir())

@@ -57,7 +57,7 @@ type validationInput struct {
 }
 
 func (s *Service) delegateRemediation(ctx dbos.Context, input findingInput, classification harness.Classification, guidance string) (findingResult, error) {
-	if !s.config.WritesEnabled {
+	if !s.currentConfig().WritesEnabled {
 		return findingResult{FindingID: input.Finding.ID, Disposition: string(classification.Disposition), Outcome: "remediation-disabled"}, nil
 	}
 	if len(s.remediators) == 0 || s.validators == nil || s.artifacts == nil || s.stager == nil {
@@ -287,12 +287,13 @@ func validationExecutionID(parentExecutionID string, attempt int) string {
 
 func (s *Service) validationWorkflow(ctx dbos.Context, input validationInput) ([]validation.Result, error) {
 	return dbos.RunAsStep(ctx, func(stepContext context.Context) ([]validation.Result, error) {
-		validationContext, cancel := context.WithTimeout(stepContext, s.config.ValidationTimeout)
+		config := s.currentConfig()
+		validationContext, cancel := context.WithTimeout(stepContext, config.ValidationTimeout)
 		defer cancel()
 		output := filepath.Join(input.OutputDirectory, "validation")
 		return s.validators.Validate(validationContext, validation.Input{
 			ExecutionID: fmt.Sprintf("validate-%s-%d", input.FindingID, input.Attempt),
-			Repository:  input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: s.config.ValidationArch,
+			Repository:  input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: config.ValidationArch,
 		})
 	}, dbos.WithStepName("build-and-test-snap"))
 }

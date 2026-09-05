@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
@@ -63,14 +64,13 @@ type Dependencies struct {
 
 // Service registers and starts the maintenance workflow harness.
 type Service struct {
-	config      Config
+	config      atomic.Pointer[Config]
 	engine      *execution.Engine
 	store       *state.Store
 	gateway     Gateway
 	collector   *collection.Service
 	triage      *triage.Service
 	rerunner    *recovery.Rerunner
-	notifier    *notification.Notifier
 	discoveryQ  dbos.Queue
 	repositoryQ dbos.Queue
 	mutationQ   dbos.Queue
@@ -100,16 +100,17 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 	if dependencies.Logger == nil {
 		dependencies.Logger = slog.Default()
 	}
-	notifier, err := notification.New(dependencies.Gateway, config.NotificationUser)
-	if err != nil {
+	if _, err := notification.New(dependencies.Gateway, config.NotificationUser); err != nil {
 		return nil, err
 	}
 	s := &Service{
-		config: config, engine: dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway),
-		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), notifier: notifier, logger: dependencies.Logger,
+		engine: dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway),
+		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), logger: dependencies.Logger,
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
 	}
+	s.config.Store(&config)
 	ctx := dependencies.Engine.Context()
+	var err error
 	s.discoveryQ, err = dbos.RegisterQueue(ctx, discoveryQueueName,
 		dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
@@ -147,13 +148,32 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 
 // ApplySchedule creates or updates the durable hourly discovery schedule after launch.
 func (s *Service) ApplySchedule() error {
+	config := s.currentConfig()
 	if err := dbos.ApplySchedules(s.engine.Context(), []dbos.ScheduleSpec{{
-		ScheduleName: discoverySchedule, Schedule: s.config.Schedule, Workflow: s.scheduledDiscovery,
+		ScheduleName: discoverySchedule, Schedule: config.Schedule, Workflow: s.scheduledDiscovery,
 	}}); err != nil {
 		return err
 	}
 	return dbos.ResumeSchedule(s.engine.Context(), discoverySchedule)
 }
+
+// UpdatePolicy atomically changes settings read by future workflow decisions.
+func (s *Service) UpdatePolicy(config Config) error {
+	current := s.currentConfig()
+	config.Remediators = current.Remediators
+	config.Validators = current.Validators
+	config.Artifacts = current.Artifacts
+	config.Stager = current.Stager
+	config.ValidationArch = current.ValidationArch
+	config.AgentClassifier = current.AgentClassifier
+	if _, err := notification.New(s.gateway, config.NotificationUser); err != nil {
+		return err
+	}
+	s.config.Store(&config)
+	return nil
+}
+
+func (s *Service) currentConfig() Config { return *s.config.Load() }
 
 // PauseSchedule disables the durable discovery cron if it was registered previously.
 func (s *Service) PauseSchedule() error {
@@ -254,7 +274,7 @@ func (s *Service) Cancel(id, actor string) error {
 // ManualRerun enqueues an operator-approved full GitHub workflow rerun for a
 // failed automatic-rerun execution. The original execution remains immutable.
 func (s *Service) ManualRerun(executionID, requestID, actor string) (string, error) {
-	if !s.config.WritesEnabled {
+	if !s.currentConfig().WritesEnabled {
 		return "", errors.New("GitHub writes are disabled")
 	}
 	if strings.TrimSpace(requestID) == "" {

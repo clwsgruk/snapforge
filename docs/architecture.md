@@ -111,7 +111,7 @@ frontend/src/
     dashboard.css
     components/
   views/workflows/     DBOS execution list and safe step drill-down
-  views/configuration/ effective harness, agent, and Tokenator settings
+  views/configuration/ baseline, override, and effective runtime settings
   visual/              Playwright-backed design review of key routes
   main.tsx            application composition only
   styles.css          shared shell and Pragma token-based application styles

@@ -41,7 +41,7 @@ const MonitorApp = (): React.JSX.Element => {
   } else if (location.pathname.startsWith("/workflows")) {
     page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
   } else if (location.pathname.startsWith("/configuration")) {
-    page = <ConfigurationPage dashboard={dashboard} pathname={location.pathname} />;
+    page = <ConfigurationPage dashboard={dashboard} pathname={location.pathname} onChanged={state.refresh} />;
   } else {
     page = <DashboardPage dashboard={dashboard} onChanged={state.refresh} />;
   }

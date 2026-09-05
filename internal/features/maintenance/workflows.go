@@ -60,7 +60,7 @@ func (s *Service) discoveryWorkflow(ctx dbos.Context, scheduledAt time.Time) (di
 
 func (s *Service) discoverAndEnqueue(ctx dbos.Context, scheduledAt time.Time) (discoveryResult, error) {
 	repositories, err := dbos.RunAsStep(ctx, func(stepContext context.Context) ([]string, error) {
-		return s.collector.DiscoverRepositories(stepContext, s.config.Collection)
+		return s.collector.DiscoverRepositories(stepContext, s.currentConfig().Collection)
 	}, dbos.WithStepName("discover-tokenator-repositories"), dbos.WithStepMaxRetries(3), dbos.WithStepBaseInterval(time.Second))
 	if err != nil {
 		return discoveryResult{}, err
@@ -92,7 +92,7 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 		return repositoryResult{}, errors.New("repository workflow input is invalid")
 	}
 	reference, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
-		return s.collector.CollectRepository(stepContext, s.config.Collection, input.Repository)
+		return s.collector.CollectRepository(stepContext, s.currentConfig().Collection, input.Repository)
 	}, dbos.WithStepName("collect-repository"), dbos.WithStepMaxRetries(3), dbos.WithStepBaseInterval(5*time.Second))
 	if err != nil {
 		return repositoryResult{}, err
@@ -126,11 +126,11 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 		workflowID := ""
 		if finding.NotificationKind != "" {
 			workflowID = notificationFindingExecutionID(
-				finding.Finding.ID, s.config.WritesEnabled, finding.Finding.LastSeenAt,
+				finding.Finding.ID, s.currentConfig().WritesEnabled, finding.Finding.LastSeenAt,
 			)
 		} else {
 			suffix := fmt.Sprint(finding.RunAttempt)
-			if s.config.WritesEnabled {
+			if s.currentConfig().WritesEnabled {
 				suffix += ":writes"
 			} else {
 				suffix += ":observe"
@@ -221,7 +221,7 @@ func (s *Service) delegateNotification(ctx dbos.Context, input findingInput) (fi
 		return findingResult{}, err
 	}
 	handle, err := dbos.RunWorkflow(ctx, s.notifyWorkflow, input,
-		dbos.WithWorkflowID(notificationExecutionID(input.Finding.ID, s.config.WritesEnabled, input.Finding.LastSeenAt)), dbos.WithWorkflowAttributes(attributes),
+		dbos.WithWorkflowID(notificationExecutionID(input.Finding.ID, s.currentConfig().WritesEnabled, input.Finding.LastSeenAt)), dbos.WithWorkflowAttributes(attributes),
 		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(input.Finding.Repository))
 	if err != nil {
 		return findingResult{}, err
@@ -308,7 +308,7 @@ func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput
 }
 
 func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.RerunResult, error) {
-	if !s.config.WritesEnabled {
+	if !s.currentConfig().WritesEnabled {
 		return recovery.RerunResult{}, errors.New("GitHub writes are disabled")
 	}
 	workflowID, err := dbos.GetWorkflowID(ctx)
@@ -374,8 +374,13 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 }
 
 func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, error) {
-	if !s.config.WritesEnabled {
+	config := s.currentConfig()
+	if !config.WritesEnabled {
 		return false, nil
+	}
+	notifier, err := notification.New(s.gateway, config.NotificationUser)
+	if err != nil {
+		return false, err
 	}
 	workflowID, err := dbos.GetWorkflowID(ctx)
 	if err != nil {
@@ -387,7 +392,7 @@ func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, er
 		if err != nil || prior {
 			return false, err
 		}
-		written, err := s.notifier.Notify(stepContext, notification.Candidate{
+		written, err := notifier.Notify(stepContext, notification.Candidate{
 			Repository: input.Finding.Repository, Number: input.Number, Kind: input.NotificationKind,
 		})
 		status := "succeeded"

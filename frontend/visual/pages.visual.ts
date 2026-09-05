@@ -117,6 +117,124 @@ const actionEventPage = {
   },
 };
 
+const configuration = {
+  revision: 0,
+  csrf_token: "visual",
+  settings: [
+    {
+      key: "scheduler-enabled",
+      section: "harness",
+      label: "Scheduler Enabled",
+      description: "Run repository discovery on the configured schedule.",
+      type: "boolean",
+      baseline: true,
+      effective: true,
+      editable: true,
+    },
+    {
+      key: "maintenance-schedule",
+      section: "harness",
+      label: "Maintenance Schedule",
+      description: "Cron schedule used for automatic repository discovery.",
+      type: "string",
+      baseline: "0 0 * * * *",
+      effective: "0 0 * * * *",
+      editable: true,
+    },
+    {
+      key: "write-actions",
+      section: "harness",
+      label: "Write Actions",
+      description: "Allow approved workflows to make external GitHub changes.",
+      type: "boolean",
+      baseline: false,
+      override: true,
+      effective: true,
+      editable: true,
+    },
+    {
+      key: "notification-user",
+      section: "harness",
+      label: "Notification User",
+      description: "GitHub user used for participation-aware notifications.",
+      type: "string",
+      baseline: "jnsgruk",
+      effective: "jnsgruk",
+      editable: true,
+    },
+    {
+      key: "validation-timeout",
+      section: "harness",
+      label: "Validation Timeout",
+      description: "Maximum validation runtime in nanoseconds.",
+      type: "duration",
+      baseline: 7200000000000,
+      effective: 7200000000000,
+      editable: true,
+    },
+    {
+      key: "agent-profile-1-name",
+      section: "agent",
+      label: "Agent Profile 1 Name",
+      description: "Managed by the deployment and locked in the dashboard.",
+      type: "string",
+      baseline: "codex",
+      effective: "codex",
+      editable: false,
+    },
+    {
+      key: "agent-profile-1-model",
+      section: "agent",
+      label: "Agent Profile 1 Model",
+      description: "Managed by the deployment and locked in the dashboard.",
+      type: "string",
+      baseline: "gpt-5.6-codex",
+      effective: "gpt-5.6-codex",
+      editable: false,
+    },
+    {
+      key: "agent-profile-1-memory",
+      section: "agent",
+      label: "Agent Profile 1 Memory",
+      description: "Managed by the deployment and locked in the dashboard.",
+      type: "string",
+      baseline: "4g",
+      effective: "4g",
+      editable: false,
+    },
+    {
+      key: "runner-root",
+      section: "agent",
+      label: "Runner Root",
+      description: "Managed by the deployment and locked in the dashboard.",
+      type: "string",
+      baseline: "runner",
+      effective: "runner",
+      editable: false,
+    },
+    {
+      key: "tokenator-repository",
+      section: "tokenator",
+      label: "Tokenator Repository",
+      description: "Repository containing the Snapcrafters inventory.",
+      type: "string",
+      baseline: "snapcrafters/tokenator",
+      effective: "snapcrafters/tokenator",
+      editable: true,
+    },
+    {
+      key: "tokenator-path",
+      section: "tokenator",
+      label: "Tokenator Path",
+      description: "Inventory path within the Tokenator repository.",
+      type: "string",
+      baseline: "tokenator.yaml",
+      effective: "tokenator.yaml",
+      editable: true,
+    },
+  ],
+};
+
 const captureAuditDesktop = async (page: Page): Promise<void> => {
   await page.goto("/audit-log");
   await expect(page.getByRole("heading", { name: "Action history" })).toBeVisible();
@@ -146,6 +264,16 @@ const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
   await page.screenshot({ path: "test-results/workflows-index-mobile.png", fullPage: true });
 };
 
+const captureConfigurationDesktop = async (page: Page): Promise<void> => {
+  await page.goto("/configuration/harness");
+  await page.getByRole("textbox", { name: "Notification User override" }).fill("snapforge-bot");
+  await expect(page.getByText("1 unsaved change")).toBeVisible();
+  await page.screenshot({ path: "test-results/configuration-edit-desktop.png", fullPage: true });
+  await page.goto("/configuration/agent");
+  await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
+  await page.screenshot({ path: "test-results/configuration-desktop.png", fullPage: true });
+};
+
 const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {
   const brandTag = page.locator('.monitor-navigation img[src="/branding/snapforge-tag.svg"]');
   await expect(brandTag).toBeVisible();
@@ -158,6 +286,7 @@ const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {
 
 test("capture key pages for design review", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
+  await page.route("**/api/v1/configuration", (route) => route.fulfill({ json: configuration }));
   await page.route("**/api/v1/action-events?**", (route) => route.fulfill({ json: actionEventPage }));
   await page.route("**/api/v1/executions?**", (route) => {
     const view = new URL(route.request().url()).searchParams.get("view") ?? "in-flight";
@@ -495,9 +624,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByText("The authenticated GitHub account could not create the expected fork.")).toBeVisible();
   await expect(page.getByText("DBOS Error MaxStepRetriesExceeded", { exact: false })).not.toBeVisible();
   await expect(page.getByText("Technical details", { exact: true })).toBeVisible();
-  await page.goto("/configuration/agent");
-  await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
-  await page.screenshot({ path: "test-results/configuration-desktop.png", fullPage: true });
+  await captureConfigurationDesktop(page);
   await captureAuditDesktop(page);
   await page.setViewportSize({ width: 864, height: 900 });
   await page.goto("/");
