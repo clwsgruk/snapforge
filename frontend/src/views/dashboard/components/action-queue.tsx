@@ -2,6 +2,7 @@ import { Button, Chip } from "@canonical/react-ds-global";
 import { useRef, useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
+import { EmptyState } from "@monitor/components/empty-state";
 import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -216,12 +217,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
             </article>
           );
         })}
-        {actions.length === 0 && (
-          <div className="empty-state action-queue__empty">
-            <h3>You’re all caught up</h3>
-            <p>No durable decisions are waiting.</p>
-          </div>
-        )}
+        {actions.length === 0 && <EmptyState>No decisions pending.</EmptyState>}
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
+import { EmptyTableRow } from "@monitor/components/empty-state";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { ActionEvent, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
@@ -175,7 +176,9 @@ const AuditLogPage = ({
             <span className="loading-indicator" /> Loading action history
           </div>
         )}
-        {pageData && <ActionEventTable events={pageData.events} selectedID={selectedID} onSelect={selectExecution} />}
+        {pageData && (!loadError || pageData.events.length > 0) && (
+          <ActionEventTable events={pageData.events} selectedID={selectedID} onSelect={selectExecution} />
+        )}
         {pageData && (pageData.has_previous || pageData.has_next) && (
           <nav className="run-pagination" aria-label="Action history pages">
             {pageData.has_previous ? (
@@ -224,13 +227,6 @@ const ActionEventTable = ({
   selectedID: string | null;
   onSelect: (id: string) => void;
 }): React.JSX.Element => {
-  if (events.length === 0)
-    return (
-      <div className="empty-state compact-empty">
-        <h3>No actions found</h3>
-        <p>Adjust the filters or check back after Snapforge completes an action.</p>
-      </div>
-    );
   return (
     <div className="audit-table-shell">
       <table className="monitor-table audit-table">
@@ -243,6 +239,7 @@ const ActionEventTable = ({
           </tr>
         </thead>
         <tbody>
+          {events.length === 0 && <EmptyTableRow columns={4}>No actions found.</EmptyTableRow>}
           {events.map((event) => (
             <tr
               aria-label={`Open run for ${actionLabel(event.action)}`}

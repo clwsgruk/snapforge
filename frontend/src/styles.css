@@ -397,10 +397,17 @@ body {
   padding: var(--dimension-400);
   text-align: center;
 }
-.compact-empty {
-  background: var(--color-background-container);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  min-block-size: 8rem;
+.quiet-empty,
+.monitor-table td.quiet-empty {
+  background: transparent;
+  border: 0;
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-300);
+  line-height: 1.5;
+  margin: 0;
+  padding: var(--dimension-150);
+  text-align: start;
 }
 .empty-state h3,
 .empty-state p {

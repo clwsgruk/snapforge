@@ -825,6 +825,6 @@ test("capture a quiet dashboard without pending decisions", async ({ page }) => 
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
-  await expect(page.getByText("You’re all caught up")).toBeVisible();
+  await expect(page.getByText("No decisions pending.")).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard-quiet-desktop.png", fullPage: true });
 });

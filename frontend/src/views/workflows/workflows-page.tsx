@@ -12,6 +12,13 @@ import { useExecutionController } from "@monitor/views/workflows/use-execution-c
 
 type View = "in-flight" | "failed" | "completed" | "cancelled" | "all";
 const views: View[] = ["all", "in-flight", "failed", "completed", "cancelled"];
+const emptyMessages: Record<View, string> = {
+  all: "No runs yet.",
+  "in-flight": "No runs in progress.",
+  failed: "No failed runs.",
+  completed: "No completed runs yet.",
+  cancelled: "No cancelled runs.",
+};
 const isView = (value: string | null): value is View => value !== null && views.some((view) => view === value);
 const positivePage = (value: string | null): number => {
   const parsed = Number(value);
@@ -142,21 +149,16 @@ const WorkflowsPage = ({
         <span>Loading durable parent runs</span>
       </div>
     );
-  } else if (history) {
+  } else if (history && (!historyError || history.runs.length > 0)) {
     historyContent = (
       <>
         <RunHistory
           actions={dashboard?.action_items ?? []}
           data={history}
+          emptyMessage={emptyMessages[view]}
           selectedID={selectedID}
           onSelect={selectExecution}
         />
-        {history.runs.length === 0 && (
-          <div className="empty-state compact-empty">
-            <h3>No {view} parent runs</h3>
-            <p>Choose another status to inspect the execution history.</p>
-          </div>
-        )}
         {(history.has_previous || history.has_next) && (
           <nav className="run-pagination" aria-label="Run history pages">
             {history.has_previous ? (
@@ -164,7 +166,7 @@ const WorkflowsPage = ({
             ) : (
               <span aria-disabled="true">Previous</span>
             )}
-            <span>Page {history.page}</span>
+            {history.runs.length > 0 && <span>Page {history.page}</span>}
             {history.has_next ? (
               <AppLink href={historyURL(view, page + 1)}>Next</AppLink>
             ) : (

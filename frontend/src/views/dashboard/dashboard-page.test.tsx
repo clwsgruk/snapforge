@@ -64,8 +64,8 @@ test("makes repository identity and the original failure prominent", () => {
 
 test("keeps the empty operator queue concise", () => {
   render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
-  expect(screen.getByText("You’re all caught up")).toBeInTheDocument();
-  expect(screen.getByText("No durable decisions are waiting.")).toBeInTheDocument();
+  expect(screen.getByText("No decisions pending.")).toHaveClass("quiet-empty");
+  expect(screen.queryByText("You’re all caught up")).not.toBeInTheDocument();
   expect(screen.queryByText(/Remediation runs automatically/)).not.toBeInTheDocument();
 });
 

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
@@ -65,6 +65,7 @@ describe("AuditLogPage", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("shows completed action context and opens the associated run", async () => {
@@ -90,5 +91,24 @@ describe("AuditLogPage", () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
+  });
+
+  it("replaces a stale empty table with a refresh error", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ ...actionPage, events: [] })))
+        .mockRejectedValue(new Error("Refresh unavailable")),
+    );
+    await act(async () => {
+      render(<AuditLogPage dashboard={null} onChanged={() => {}} />);
+    });
+    expect(screen.getByRole("cell", { name: "No actions found." })).toHaveAttribute("colspan", "4");
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByRole("alert")).toHaveTextContent("Refresh unavailable");
+    expect(screen.queryByText("No actions found.")).not.toBeInTheDocument();
   });
 });

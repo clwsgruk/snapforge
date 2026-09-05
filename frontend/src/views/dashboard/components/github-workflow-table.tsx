@@ -1,5 +1,6 @@
 import { Chip } from "@canonical/react-ds-global";
 
+import { EmptyTableRow } from "@monitor/components/empty-state";
 import type { ClassificationRevision, Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -74,6 +75,13 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
           </tr>
         </thead>
         <tbody>
+          {runs.length === 0 && (
+            <EmptyTableRow columns={4}>
+              {failed
+                ? "No failed GitHub workflows in the latest observation."
+                : "No GitHub workflows are currently running."}
+            </EmptyTableRow>
+          )}
           {runs.map((run) => {
             const repository = repositoryName(run.repo);
             return (
@@ -120,13 +128,6 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
           })}
         </tbody>
       </table>
-      {runs.length === 0 && (
-        <p className="muted github-workflow-table__empty">
-          {failed
-            ? "No failed GitHub workflows in the latest observation."
-            : "No GitHub workflows are currently running."}
-        </p>
-      )}
     </div>
   );
 };

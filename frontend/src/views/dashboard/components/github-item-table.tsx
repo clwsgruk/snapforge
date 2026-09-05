@@ -1,5 +1,6 @@
 import { Chip } from "@canonical/react-ds-global";
 
+import { EmptyTableRow } from "@monitor/components/empty-state";
 import type { Issue, PullRequest } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -52,6 +53,9 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
           </tr>
         </thead>
         <tbody>
+          {items.length === 0 && (
+            <EmptyTableRow columns={4}>{issues ? "No open testing issues." : "No open pull requests."}</EmptyTableRow>
+          )}
           {items.map((item) => {
             const repository = repositoryName(item.repo);
             return (
@@ -89,11 +93,6 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
           })}
         </tbody>
       </table>
-      {items.length === 0 && (
-        <p className="muted github-workflow-table__empty">
-          {issues ? "No open testing issues." : "No open pull requests."}
-        </p>
-      )}
     </div>
   );
 };

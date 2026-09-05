@@ -3,24 +3,6 @@
   gap: var(--dimension-200);
   margin-block-start: var(--dimension-200);
 }
-.empty-state.action-queue__empty {
-  align-items: baseline;
-  background: var(--color-background);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: var(--dimension-050) var(--dimension-100);
-  justify-content: flex-start;
-  min-block-size: 0;
-  padding: var(--dimension-100) var(--dimension-150);
-  text-align: start;
-}
-.empty-state.action-queue__empty h3 {
-  font-size: var(--dimension-size-fontSize-350);
-}
-.empty-state.action-queue__empty p {
-  margin-block-start: 0;
-}
 .action-card {
   background: var(--color-background);
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
@@ -219,11 +201,6 @@
 .github-workflow-table__metadata small {
   font-size: var(--dimension-size-fontSize-250);
 }
-.github-workflow-table__empty {
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  margin: 0;
-  padding: var(--dimension-150);
-}
 
 @media (max-width: 64rem) {
   .github-workflow-table th,
@@ -255,7 +232,7 @@
   .github-workflow-table thead {
     display: none;
   }
-  .github-workflow-table tr {
+  .github-workflow-table tr:not(.empty-table-row) {
     border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

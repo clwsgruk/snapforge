@@ -49,10 +49,13 @@
 .audit-table {
   min-inline-size: 48rem;
 }
-.audit-table tbody tr {
+.audit-table:has(.empty-table-row) {
+  min-inline-size: 0;
+}
+.audit-table tbody tr:not(.empty-table-row) {
   cursor: pointer;
 }
-.audit-table tbody tr:hover,
+.audit-table tbody tr:not(.empty-table-row):hover,
 .audit-table tbody tr.is-selected {
   background: var(--color-background-hover);
 }
@@ -115,7 +118,7 @@
     inline-size: 1px;
     overflow: hidden;
   }
-  .audit-table tbody tr {
+  .audit-table tbody tr:not(.empty-table-row) {
     border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
     display: grid;
     grid-template-columns: minmax(0, 1fr);

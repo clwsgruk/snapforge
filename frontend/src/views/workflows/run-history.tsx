@@ -1,5 +1,6 @@
 import { Chip } from "@canonical/react-ds-global";
 
+import { EmptyTableRow } from "@monitor/components/empty-state";
 import type {
   ActionItem,
   Execution,
@@ -113,11 +114,13 @@ export const LatestRunSummary = ({
 export const RunHistory = ({
   data,
   actions,
+  emptyMessage = "No runs yet.",
   selectedID,
   onSelect,
 }: {
   data: ExecutionPage;
   actions: ActionItem[];
+  emptyMessage?: string;
   selectedID: string | null;
   onSelect: (id: string) => void;
 }): React.JSX.Element => {
@@ -128,7 +131,7 @@ export const RunHistory = ({
           <span className="eyebrow">Durable parent runs</span>
           <h2 id="workflow-list-heading">Run history</h2>
         </div>
-        <span className="muted">Page {data.page}</span>
+        {data.runs.length > 0 && <span className="muted">Page {data.page}</span>}
       </div>
       <div className="workflow-table-shell">
         <table className="monitor-table parent-run-table">
@@ -140,6 +143,11 @@ export const RunHistory = ({
               <th>Started</th>
             </tr>
           </thead>
+          {data.runs.length === 0 && (
+            <tbody>
+              <EmptyTableRow columns={4}>{emptyMessage}</EmptyTableRow>
+            </tbody>
+          )}
           {data.runs.map((run) => {
             const status = statusPresentation(run.status, waitingExecutions(run, actions).length > 0);
             const repositoryCount = runRepositories(run).length;

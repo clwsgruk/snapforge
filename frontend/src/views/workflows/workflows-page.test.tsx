@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { deferred } from "@monitor/test-deferred";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const emptyPage = {
@@ -40,6 +41,7 @@ const dashboard: Dashboard = {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   window.history.replaceState(null, "", "/");
 });
 
@@ -106,4 +108,49 @@ test("starts a discovery run and opens its details", async () => {
   );
   await waitFor(() => expect(window.location.search).toBe("?view=all&execution=discovery%3Amanual-1"));
   expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test.each([
+  ["all", "No runs yet."],
+  ["in-flight", "No runs in progress."],
+  ["failed", "No failed runs."],
+  ["completed", "No completed runs yet."],
+  ["cancelled", "No cancelled runs."],
+])("shows a quiet table row for empty %s history", async (view, message) => {
+  window.history.replaceState(null, "", `/workflows?view=${view}`);
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(emptyPage))));
+  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
+  expect(await screen.findByRole("cell", { name: message })).toHaveAttribute("colspan", "4");
+  expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+  expect(screen.queryByText("Page 1")).not.toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "Run history pages" })).not.toBeInTheDocument();
+});
+
+test("does not describe loading or failed history as empty", async () => {
+  const response = deferred<Response>();
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(response.promise));
+  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading durable parent runs");
+  expect(screen.queryByText("No runs yet.")).not.toBeInTheDocument();
+  response.reject(new Error("Connection unavailable"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Connection unavailable");
+  expect(screen.queryByText("No runs yet.")).not.toBeInTheDocument();
+});
+
+test("replaces a stale empty result with the refresh error", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(emptyPage)))
+      .mockRejectedValue(new Error("Refresh unavailable")),
+  );
+  await act(async () => {
+    render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
+  });
+  expect(screen.getByText("No runs yet.")).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(screen.getByRole("alert")).toHaveTextContent("Refresh unavailable");
+  expect(screen.queryByText("No runs yet.")).not.toBeInTheDocument();
 });
