@@ -43,7 +43,7 @@ const fixture: Dashboard = {
   approval_reviews: {
     "approve:one": {
       summary: "Fix the timeout.",
-      failure_url: "https://github.com/snapcrafters/example/actions/runs/42",
+      failure_url: "https://github.com/snapcrafters/example/actions/runs/42/attempts/2",
       compare_url: `https://github.com/snapcrafters/example/compare/${base}...${head}`,
       branch_url: "https://github.com/operator/example/tree/maintenance%2Ffix",
       base_commit_url: `https://github.com/snapcrafters/example/commit/${base}`,
@@ -110,4 +110,51 @@ test("review links do not bypass disabled write actions", () => {
   fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
   expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
   expect(screen.getByRole("link", { name: "Compare changes with upstream" })).toBeInTheDocument();
+});
+
+const laterFinding = {
+  id: "finding",
+  repository: "snapcrafters/example",
+  kind: "failed-run",
+  status: "open" as const,
+  summary: "Later failure",
+  source_url: "https://github.com/snapcrafters/example/actions/runs/42/attempts/3",
+  first_seen_at: "2026-09-05T12:00:00Z",
+  last_seen_at: "2026-09-05T13:00:00Z",
+};
+
+test("triage links use the original action attempt, not a newer finding", () => {
+  render(
+    <ActionQueue
+      dashboard={{
+        ...fixture,
+        findings: [laterFinding],
+        action_items: fixture.action_items?.map((item) => ({ ...item, kind: "classification-review" })),
+        action_source_urls: { "approve:one": "https://github.com/snapcrafters/example/actions/runs/42/attempts/2" },
+      }}
+      onChanged={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+  expect(screen.getByRole("link", { name: "Inspect the failed run" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/example/actions/runs/42/attempts/2",
+  );
+});
+
+test("unavailable original evidence does not silently link to the latest finding", () => {
+  render(
+    <ActionQueue
+      dashboard={{
+        ...fixture,
+        findings: [laterFinding],
+        approval_reviews: {},
+        action_source_urls: {},
+      }}
+      onChanged={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+  expect(screen.queryByRole("link", { name: "View failed GitHub run" })).not.toBeInTheDocument();
+  expect(screen.getByText("Failed attempt unavailable")).toBeInTheDocument();
 });

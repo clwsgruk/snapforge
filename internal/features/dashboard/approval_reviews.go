@@ -32,7 +32,6 @@ type ApprovalReview struct {
 
 type approvalRepository interface {
 	Proposal(context.Context, string) (harness.Proposal, error)
-	Finding(context.Context, string) (harness.Finding, error)
 }
 
 var (
@@ -40,7 +39,7 @@ var (
 	reviewCommit     = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
-func (s *Service) approvalReviews(ctx context.Context, actions []harness.ActionItem) (map[string]ApprovalReview, error) {
+func (s *Service) approvalReviews(ctx context.Context, actions []harness.ActionItem, sources map[string]string) (map[string]ApprovalReview, error) {
 	reviews := make(map[string]ApprovalReview)
 	repository, ok := s.repository.(approvalRepository)
 	if !ok {
@@ -64,13 +63,7 @@ func (s *Service) approvalReviews(ctx context.Context, actions []harness.ActionI
 		if !ok {
 			continue
 		}
-		finding, err := repository.Finding(ctx, action.FindingID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("load approval finding %s: %w", action.FindingID, err)
-		}
-		if err == nil && finding.Repository == action.Repository {
-			review.FailureURL = finding.SourceURL
-		}
+		review.FailureURL = sources[action.ID]
 		reviews[action.ID] = review
 	}
 	return reviews, nil

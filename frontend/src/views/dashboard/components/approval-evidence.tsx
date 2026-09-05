@@ -7,8 +7,10 @@ export const ApprovalEvidence = ({ review, executionID, failureURL }: ApprovalEv
   <section className="approval-evidence" aria-label="Review proposed changes">
     <h4>Review proposed changes</h4>
     <div className="approval-evidence__links">
-      {(review?.failure_url || failureURL) && (
+      {review?.failure_url || failureURL ? (
         <ExternalLink url={review?.failure_url || failureURL} label="View failed GitHub run" />
+      ) : (
+        <span className="control-help">Failed attempt unavailable</span>
       )}
       {review?.compare_url && <ExternalLink url={review.compare_url} label="Compare changes with upstream" />}
       {executionID && (

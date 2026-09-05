@@ -14,7 +14,6 @@ type ActionQueueProps = { dashboard: Dashboard; onChanged: () => void };
 export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.JSX.Element => {
   const location = useLocation();
   const actions = (dashboard.action_items ?? []).filter((item) => item.state === "pending");
-  const findings = new Map((dashboard.findings ?? []).map((item) => [item.id, item]));
   const writesEnabled = dashboard.configuration["write-actions"] === true;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,11 +53,11 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
       )}
       <div className="action-stack">
         {actions.map((item) => {
-          const finding = item.finding_id ? findings.get(item.finding_id) : undefined;
           const classification = item.kind === "classification-review";
           const blocked = item.kind === "blocked-failure";
           const approval = item.kind === "remediation-approval";
           const review = dashboard.approval_reviews?.[item.id];
+          const sourceURL = dashboard.action_source_urls?.[item.id];
           let actionLabel = "PR approval";
           if (classification) actionLabel = "Triage";
           if (blocked) actionLabel = "Blocked";
@@ -91,16 +90,10 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                   </p>
                   <div className="action-card__meta">
                     <span>Queued {relativeTime(item.created_at)}</span>
-                    {!approval && finding?.source_url && (
-                      <ExternalLink url={finding.source_url} label="Inspect the failed run" />
-                    )}
+                    {!approval && sourceURL && <ExternalLink url={sourceURL} label="Inspect the failed run" />}
                   </div>
                   {approval && (
-                    <ApprovalEvidence
-                      review={review}
-                      executionID={item.execution_id}
-                      failureURL={finding?.source_url}
-                    />
+                    <ApprovalEvidence review={review} executionID={item.execution_id} failureURL={sourceURL} />
                   )}
                   {blocked && (
                     <>

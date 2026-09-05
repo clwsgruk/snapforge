@@ -242,6 +242,7 @@ export type Dashboard = {
   findings?: Finding[];
   classification_history?: ClassificationRevision[];
   action_items?: ActionItem[];
+  action_source_urls?: Record<string, string>;
   approval_reviews?: Record<string, ApprovalReview>;
   executions?: Execution[];
   csrf_token?: string;

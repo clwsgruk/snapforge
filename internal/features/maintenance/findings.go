@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
 )
 
 type findingInput struct {
@@ -32,7 +33,8 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		fingerprint := "failed-run:" + kind + ":" + headSHA
 		finding := newFinding(findingDetails{
 			Repository: repository, Kind: "failed-run", Fingerprint: fingerprint, Reference: reference,
-			Summary: "Workflow " + text(run["name"]) + " failed", SourceURL: text(run["html_url"]),
+			Summary:   "Workflow " + text(run["name"]) + " failed",
+			SourceURL: (snapshot.WorkflowRun{Repository: repository, ID: integer64(run["id"]), Attempt: integer(run["run_attempt"])}).AttemptURL(),
 		})
 		result = append(result, findingInput{
 			Finding: finding, ObservationRef: reference,

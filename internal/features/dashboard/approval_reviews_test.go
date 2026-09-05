@@ -48,15 +48,16 @@ func reviewFixture(t *testing.T) (harness.ActionItem, harness.Proposal) {
 	return a, p
 }
 
-func TestApprovalReviewUsesBoundCommitsAndDirectFindingLookup(t *testing.T) {
+func TestApprovalReviewUsesBoundCommitsAndExecutionSource(t *testing.T) {
 	a, p := reviewFixture(t)
 	r := reviewStore{proposal: p, finding: harness.Finding{Repository: p.Repository, SourceURL: "https://github.com/snapcrafters/example/actions/runs/42"}}
-	reviews, err := New(r).approvalReviews(t.Context(), []harness.ActionItem{a})
+	source := "https://github.com/snapcrafters/example/actions/runs/42/attempts/2"
+	reviews, err := New(r).approvalReviews(t.Context(), []harness.ActionItem{a}, map[string]string{a.ID: source})
 	if err != nil {
 		t.Fatalf("load approval reviews: %v", err)
 	}
 	review, ok := reviews[a.ID]
-	if !ok || review.Summary != "Fix the release timeout." || review.FailureURL != r.finding.SourceURL {
+	if !ok || review.Summary != "Fix the release timeout." || review.FailureURL != source {
 		t.Fatalf("review = %+v, present=%v", review, ok)
 	}
 	if review.CompareURL != "https://github.com/snapcrafters/example/compare/"+p.BaseSHA+"..."+p.StagingCommitSHA || review.BranchURL != "https://github.com/operator/renamed-fork/tree/maintenance%2Ffinding-1" {
@@ -94,7 +95,7 @@ func TestApprovalReviewRejectsMissingMismatchedOrUnsafeEvidence(t *testing.T) {
 			case "decided":
 				a.State = harness.ActionApproved
 			}
-			reviews, err := New(r).approvalReviews(t.Context(), []harness.ActionItem{a})
+			reviews, err := New(r).approvalReviews(t.Context(), []harness.ActionItem{a}, nil)
 			if err != nil || len(reviews) != 0 {
 				t.Fatalf("reviews=%+v, error=%v", reviews, err)
 			}
@@ -105,7 +106,7 @@ func TestApprovalReviewRejectsMissingMismatchedOrUnsafeEvidence(t *testing.T) {
 func TestApprovalReviewPropagatesStorageFailure(t *testing.T) {
 	a, p := reviewFixture(t)
 	want := errors.New("storage unavailable")
-	_, err := New(reviewStore{proposal: p, err: want}).approvalReviews(t.Context(), []harness.ActionItem{a})
+	_, err := New(reviewStore{proposal: p, err: want}).approvalReviews(t.Context(), []harness.ActionItem{a}, nil)
 	if !errors.Is(err, want) {
 		t.Fatalf("review error=%v, want storage failure", err)
 	}
@@ -135,7 +136,8 @@ func TestCurrentIncludesPersistedApprovalReview(t *testing.T) {
 	if err := store.CreateActionItem(t.Context(), a); err != nil {
 		t.Fatalf("persist action: %v", err)
 	}
-	view, err := New(store).Current(t.Context())
+	provider := actionSourceFixture{source: "https://github.com/snapcrafters/example/actions/runs/42/attempts/2"}
+	view, err := New(store, provider).Current(t.Context())
 	if err != nil {
 		t.Fatalf("load current dashboard: %v", err)
 	}

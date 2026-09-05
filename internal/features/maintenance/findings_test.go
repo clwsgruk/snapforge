@@ -19,6 +19,9 @@ func TestExtractFindingsPreservesLargeJSONRunID(t *testing.T) {
 	if findings[0].RunID != 32958248855 {
 		t.Fatalf("extractFindings() run ID = %d, want 32958248855", findings[0].RunID)
 	}
+	if findings[0].Finding.SourceURL != "https://github.com/snapcrafters/example/actions/runs/32958248855/attempts/14" {
+		t.Fatalf("source URL=%q, want observed attempt 14", findings[0].Finding.SourceURL)
+	}
 }
 
 func TestHydrateRunCoordinatesLoadsFindingObservation(t *testing.T) {

@@ -40,6 +40,7 @@ type View struct {
 	Findings              []harness.Finding          `json:"findings"`
 	ClassificationHistory []harness.Classification   `json:"classification_history"`
 	ActionItems           []harness.ActionItem       `json:"action_items"`
+	ActionSourceURLs      map[string]string          `json:"action_source_urls"`
 	ApprovalReviews       map[string]ApprovalReview  `json:"approval_reviews"`
 	Executions            []execution.Projection     `json:"executions"`
 }
@@ -91,7 +92,19 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			return View{}, err
 		}
 	}
-	approvalReviews, err := s.approvalReviews(ctx, actionItems)
+	current.FailedRuns = append([]snapshot.WorkflowRun{}, current.FailedRuns...)
+	findings = append([]harness.Finding{}, findings...)
+	for index, run := range current.FailedRuns {
+		pinned := run.AttemptURL()
+		current.FailedRuns[index].URL = pinned
+		for index := range findings {
+			if findings[index].Kind == "failed-run" && findings[index].Repository == run.Repository && findings[index].SourceURL == run.URL {
+				findings[index].SourceURL = pinned
+			}
+		}
+	}
+	sources := s.actionSources(actionItems)
+	approvalReviews, err := s.approvalReviews(ctx, actionItems, sources)
 	if err != nil {
 		return View{}, err
 	}
@@ -130,11 +143,12 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 		}
 	}
 	return View{
-		Snapshot:        current,
-		AuditLog:        auditLog,
-		Configuration:   configuration,
-		ApprovalReviews: approvalReviews,
-		Findings:        findings, ClassificationHistory: classifications, ActionItems: actionItems, Executions: executions,
+		Snapshot:         current,
+		AuditLog:         auditLog,
+		Configuration:    configuration,
+		ApprovalReviews:  approvalReviews,
+		ActionSourceURLs: sources,
+		Findings:         findings, ClassificationHistory: classifications, ActionItems: actionItems, Executions: executions,
 		Summary: Summary{
 			RepositoryCount:  max(len(current.Repositories), findingRepositoryCount(findings)),
 			FailedCount:      max(len(current.FailedRuns), openFailureCount(findings)),

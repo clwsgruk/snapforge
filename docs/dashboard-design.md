@@ -7,8 +7,12 @@ may move; the comparison and approval binding do not. Opening a PR is explicitly
 distinguished from merging it. Internal artifact references and the workflow's
 appended bookkeeping are not presented as the change description.
 
-Review metadata is loaded from the action's durable proposal and finding, not
-inferred from the latest run or limited recent-finding list. Missing, invalidated,
+Review metadata is loaded from the action's durable proposal. Failure links use
+the action execution's immutable input and original observation, including the
+GitHub run attempt (`/actions/runs/<id>/attempts/<attempt>`). They never follow
+a later rerun or the mutable latest-finding record. Missing attempt evidence is
+reported as unavailable rather than linking to a potentially different attempt.
+The failed-workflow table likewise links to the observed attempt. Missing, invalidated,
 or mismatched proposal evidence disables UI approval while retaining inspection,
 revision, and rejection controls. Existing backend decision authorization and
 commit/patch/validation bindings remain authoritative.
