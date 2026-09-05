@@ -279,4 +279,5 @@ export type ConfigurationSnapshot = {
   revision: number;
   settings: ConfigurationSetting[];
   csrf_token?: string;
+  recovery_error?: string;
 };

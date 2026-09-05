@@ -150,17 +150,25 @@ export const RunHistory = ({
                 <tr
                   aria-label={`Open details for ${title}`}
                   className="parent-run-row"
-                  onClick={() => onSelect(run.root.id)}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-                    event.preventDefault();
+                  onClick={(event) => {
+                    event.currentTarget.querySelector("button")?.focus();
                     onSelect(run.root.id);
                   }}
-                  tabIndex={0}
                 >
                   <td>
                     <span className="parent-run-identity">
-                      <strong>{title}</strong>
+                      <button
+                        className="run-row-open"
+                        type="button"
+                        aria-label={`Open details for ${title}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          event.currentTarget.focus();
+                          onSelect(run.root.id);
+                        }}
+                      >
+                        {title}
+                      </button>
                       <small>
                         {repositoryCount} {repositoryCount === 1 ? "repository" : "repositories"} ·{" "}
                         {run.executions.length} {run.executions.length === 1 ? "work item" : "work items"}

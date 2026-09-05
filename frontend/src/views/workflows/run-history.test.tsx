@@ -46,7 +46,7 @@ test("uses the sidebar as the only run detail surface", () => {
   const onSelect = vi.fn<(id: string) => void>();
   render(<RunHistory actions={[]} data={data} selectedID={null} onSelect={onSelect} />);
 
-  const row = screen.getByLabelText("Open details for Run scheduled discovery");
+  const row = screen.getByRole("button", { name: "Open details for Run scheduled discovery" });
   fireEvent.click(row);
   expect(onSelect).toHaveBeenCalledExactlyOnceWith("scheduled:one");
   expect(screen.queryByRole("heading", { name: "Failed work" })).not.toBeInTheDocument();

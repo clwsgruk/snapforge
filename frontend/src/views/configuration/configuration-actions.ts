@@ -3,7 +3,12 @@ import type { ConfigurationSnapshot } from "@monitor/lib/dashboard-types";
 const parseJSON = (text: string): unknown => JSON.parse(text) as unknown;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isSnapshot = (value: unknown): value is ConfigurationSnapshot => {
-  return isRecord(value) && typeof value.revision === "number" && Array.isArray(value.settings);
+  return (
+    isRecord(value) &&
+    typeof value.revision === "number" &&
+    Array.isArray(value.settings) &&
+    (value.recovery_error === undefined || typeof value.recovery_error === "string")
+  );
 };
 const parseSnapshot = async (response: Response): Promise<ConfigurationSnapshot> => {
   const value = parseJSON(await response.text());

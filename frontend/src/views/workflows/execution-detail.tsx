@@ -1,4 +1,5 @@
 import { Button, Chip } from "@canonical/react-ds-global";
+import { useEffect, useRef } from "react";
 
 import { AppLink } from "@monitor/app/router";
 import type {
@@ -12,6 +13,7 @@ import type {
 } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
+import { AgentSummaries } from "@monitor/views/workflows/agent-summaries";
 import { ArtifactReadiness } from "@monitor/views/workflows/artifact-readiness";
 import { ArtifactResult } from "@monitor/views/workflows/artifact-result";
 import {
@@ -23,6 +25,8 @@ import {
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
 import { GitHubRerunSummary } from "@monitor/views/workflows/github-rerun-summary";
 import { JSONResult } from "@monitor/views/workflows/json-result";
+import { withReturnContext } from "@monitor/views/workflows/lib/execution-navigation";
+import { descendantExecutions } from "@monitor/views/workflows/lib/execution-tree";
 import { RepositoryCaseSummary } from "@monitor/views/workflows/repository-case-summary";
 import { RepositoryScanGroup } from "@monitor/views/workflows/repository-scan-group";
 import "@monitor/views/workflows/execution-detail.css";
@@ -66,7 +70,6 @@ const executionStepState = (stepError: string | undefined, completedAt: string |
   if (completedAt) return "complete";
   return "active";
 };
-const withReturnContext = (href: string, returnID: string): string => `${href}&return=${encodeURIComponent(returnID)}`;
 const executionStatusState = (status: Execution["status"]): string => {
   if (status === "failed" || status === "cancelled") return "failed";
   if (status === "succeeded") return "complete";
@@ -101,72 +104,6 @@ const groupArtifactsByRepository = (artifacts: ExecutionArtifact[]): Array<[stri
       return { ...groups, [repository]: [...(groups[repository] ?? []), artifact] };
     }, {}),
   );
-const descendantExecutions = (rootID: string, executions: Execution[]): Execution[] => {
-  const descendants: Execution[] = [];
-  const pending = [rootID];
-  const visited = new Set(pending);
-  while (pending.length > 0) {
-    const parentID = pending.shift();
-    for (const execution of executions) {
-      if (execution.parent_id !== parentID || visited.has(execution.id)) continue;
-      visited.add(execution.id);
-      pending.push(execution.id);
-      descendants.push(execution);
-    }
-  }
-  return descendants;
-};
-type AgentDisposition = { criticality: "success" | "warning" | "error" | "information"; label: string };
-const agentDisposition = (
-  artifact: ExecutionArtifact,
-  hasPatch: boolean,
-  status: Execution["status"] | undefined,
-): AgentDisposition => {
-  if (hasPatch && status === "failed") return { criticality: "error", label: "Not ready" };
-  if (hasPatch && status && isInFlight(status)) return { criticality: "information", label: "In progress" };
-  switch (artifact.disposition) {
-    case "change-proposed":
-      return { criticality: "warning", label: "Review change" };
-    case "needs-triage":
-      return { criticality: "error", label: "Needs triage" };
-    case "blocked":
-      return { criticality: "warning", label: "Blocked" };
-    case "no-change-required":
-      return { criticality: "success", label: "No change needed" };
-    default:
-      return hasPatch
-        ? { criticality: "warning", label: "Review change" }
-        : { criticality: "success", label: "No change proposed" };
-  }
-};
-const AgentSummaries = ({
-  artifacts,
-  status,
-}: {
-  artifacts: ExecutionArtifact[];
-  status?: Execution["status"];
-}): React.JSX.Element => {
-  const hasPatch = artifacts.some((artifact) => artifact.kind === "patch");
-  return (
-    <>
-      {artifacts
-        .filter((artifact) => artifact.kind === "agent-log" && artifact.summary)
-        .map((artifact) => {
-          const disposition = agentDisposition(artifact, hasPatch, status);
-          return (
-            <div className="agent-summary" key={`${artifact.id}-summary`}>
-              <div className="agent-summary__heading">
-                <strong>Agent result</strong>
-                <Chip criticality={disposition.criticality} value={disposition.label} />
-              </div>
-              <p>{artifact.summary}</p>
-            </div>
-          );
-        })}
-    </>
-  );
-};
-
 export const ExecutionDetailView = ({
   actions,
   busy,
@@ -184,6 +121,18 @@ export const ExecutionDetailView = ({
   indexLabel = "run history",
   findings,
 }: ExecutionDetailViewProps): React.JSX.Element => {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    return (): void => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    if (selectedID && (expanded || heading.current?.closest('[role="dialog"]'))) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [expanded, selectedID]);
   const repositoryScanSteps = detail?.steps.filter((step) => step.name === "maintenance.repository-scan") ?? [];
   const firstRepositoryScanID = repositoryScanSteps[0]?.id;
   const navigationParentID = detail?.id === selectedID ? (detail.parent_id ?? returnID) : returnID;
@@ -248,7 +197,7 @@ export const ExecutionDetailView = ({
             <span className="eyebrow">
               {detail?.id === selectedID ? describeExecutionScope(detail.kind, detail.repository) : "Snapforge run"}
             </span>
-            <h3 id="workflow-detail-title">
+            <h3 id="workflow-detail-title" ref={heading} tabIndex={-1}>
               {detail?.id === selectedID ? describeExecution(detail.kind).title : "Execution details"}
             </h3>
           </div>

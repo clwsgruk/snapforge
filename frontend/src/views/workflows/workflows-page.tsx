@@ -2,16 +2,13 @@ import { Button, Tabs } from "@canonical/react-ds-global";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
-import type { Dashboard, Execution, ExecutionDetail, ExecutionPage } from "@monitor/lib/dashboard-types";
+import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import type { Dashboard, Execution, ExecutionPage } from "@monitor/lib/dashboard-types";
 import { ExecutionDetailView } from "@monitor/views/workflows/execution-detail";
-import {
-  cancelExecution,
-  rerunGitHubWorkflow,
-  startDiscoveryRun,
-} from "@monitor/views/workflows/lib/execution-actions";
-import { getExecution } from "@monitor/views/workflows/lib/get-execution";
+import { startDiscoveryRun } from "@monitor/views/workflows/lib/execution-actions";
 import { getExecutionPage } from "@monitor/views/workflows/lib/get-execution-page";
 import { LatestRunSummary, RunHistory } from "@monitor/views/workflows/run-history";
+import { useExecutionController } from "@monitor/views/workflows/use-execution-controller";
 
 type View = "in-flight" | "failed" | "completed" | "cancelled" | "all";
 const views: View[] = ["all", "in-flight", "failed", "completed", "cancelled"];
@@ -68,29 +65,32 @@ const WorkflowsPage = ({
   const view: View = isView(requestedView) ? requestedView : "all";
   const page = positivePage(params.get("page"));
   const historyKey = `${view}:${page}`;
-  const [detailState, setDetailState] = useState<{
-    id: string;
-    detail: ExecutionDetail | null;
-    error: string | null;
-  }>({ id: "", detail: null, error: null });
-  const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  const [historyState, setHistoryState] = useState<{
-    key: string;
-    data: ExecutionPage | null;
-    error: string | null;
-  }>({ key: "", data: null, error: null });
-  const history = historyState.key === historyKey ? historyState.data : null;
-  const historyError = historyState.key === historyKey ? historyState.error : null;
-  const historyLoading = historyState.key !== historyKey;
-  const detail = detailState.id === selectedID ? detailState.detail : null;
-  const detailError =
-    detailState.id === selectedID && detailState.error ? { id: detailState.id, message: detailState.error } : null;
+  const readHistory = useCallback((signal: AbortSignal) => getExecutionPage(view, page, signal), [page, view]);
+  const {
+    data: history,
+    error: historyError,
+    loading: historyLoading,
+    refresh: refreshHistory,
+  } = usePolledResource(historyKey, readHistory, "Execution history could not be loaded.");
   const executions = useMemo(() => executionContext(history, dashboard), [dashboard, history]);
 
   const closeDetail = useCallback((): void => navigate(historyURL(view, page)), [page, view]);
   const selectExecution = useCallback((id: string): void => navigate(historyURL(view, page, id)), [page, view]);
+  const {
+    detail,
+    error: detailError,
+    busy,
+    cancel,
+    rerun,
+  } = useExecutionController({
+    selectedID,
+    csrfToken: dashboard?.csrf_token,
+    onChanged,
+    refreshHistory,
+    selectExecution,
+  });
   const executionHref = useCallback(
     (id: string, asExpanded: boolean): string => {
       const query = new URLSearchParams({ view });
@@ -101,44 +101,6 @@ const WorkflowsPage = ({
   );
 
   useEffect(() => {
-    const controller = new AbortController();
-    const load = (): void => {
-      void getExecutionPage(view, page, controller.signal)
-        .then((data) => setHistoryState({ key: historyKey, data, error: null }))
-        .catch((error: unknown) => {
-          if (!(error instanceof DOMException && error.name === "AbortError"))
-            setHistoryState({
-              key: historyKey,
-              data: null,
-              error: error instanceof Error ? error.message : "Execution history could not be loaded.",
-            });
-        });
-    };
-    load();
-    const interval = window.setInterval(load, 60_000);
-    return (): void => {
-      controller.abort();
-      window.clearInterval(interval);
-    };
-  }, [historyKey, page, view]);
-
-  useEffect(() => {
-    if (!selectedID) return (): void => {};
-    const controller = new AbortController();
-    void getExecution(selectedID, controller.signal)
-      .then((result) => setDetailState({ id: selectedID, detail: result, error: null }))
-      .catch((error: unknown) => {
-        if (!(error instanceof DOMException && error.name === "AbortError"))
-          setDetailState({
-            id: selectedID,
-            detail: null,
-            error: error instanceof Error ? error.message : "Execution details could not be loaded.",
-          });
-      });
-    return (): void => controller.abort();
-  }, [selectedID]);
-
-  useEffect(() => {
     if (!selectedID || expanded) return (): void => {};
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key === "Escape") closeDetail();
@@ -147,53 +109,19 @@ const WorkflowsPage = ({
     return (): void => window.removeEventListener("keydown", closeOnEscape);
   }, [closeDetail, expanded, selectedID]);
 
-  const cancel = async (): Promise<void> => {
-    if (!detail || !dashboard?.csrf_token) return;
-    setBusy(true);
-    try {
-      await cancelExecution(detail.id, dashboard.csrf_token);
-      onChanged();
-    } catch (error) {
-      setDetailState({
-        id: detail.id,
-        detail,
-        error: error instanceof Error ? error.message : "Cancellation failed.",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const startRun = async (): Promise<void> => {
     if (!dashboard?.csrf_token) return;
     setStarting(true);
     setStartError(null);
     try {
       const executionID = await startDiscoveryRun(dashboard.csrf_token);
+      refreshHistory();
       onChanged();
       navigate(historyURL("all", 1, executionID));
     } catch (error) {
       setStartError(error instanceof Error ? error.message : "Run request failed.");
     } finally {
       setStarting(false);
-    }
-  };
-
-  const rerun = async (): Promise<void> => {
-    if (!detail || !dashboard?.csrf_token) return;
-    setBusy(true);
-    try {
-      const executionID = await rerunGitHubWorkflow(detail.id, dashboard.csrf_token);
-      onChanged();
-      selectExecution(executionID);
-    } catch (error) {
-      setDetailState({
-        id: detail.id,
-        detail,
-        error: error instanceof Error ? error.message : "GitHub workflow rerun failed.",
-      });
-    } finally {
-      setBusy(false);
     }
   };
 

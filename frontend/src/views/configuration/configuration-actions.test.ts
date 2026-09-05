@@ -6,6 +6,16 @@ const snapshot = { revision: 2, settings: [] };
 
 afterEach(() => vi.unstubAllGlobals());
 
+test("validates recovery state in configuration responses", async () => {
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...snapshot, recovery_error: "Reconciliation required" })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...snapshot, recovery_error: {} })));
+  vi.stubGlobal("fetch", fetchMock);
+  await expect(getConfiguration()).resolves.toHaveProperty("recovery_error", "Reconciliation required");
+  await expect(getConfiguration()).rejects.toThrow("Configuration response was invalid.");
+});
+
 test("loads the revisioned configuration snapshot", async () => {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(snapshot), { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);

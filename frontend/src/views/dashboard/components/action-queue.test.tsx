@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { deferred } from "@monitor/test-deferred";
 import { ActionQueue } from "@monitor/views/dashboard/components/action-queue";
 
 const base = "a".repeat(40);
@@ -59,6 +60,40 @@ const fixture: Dashboard = {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+test("keeps each action pending independently and prevents duplicate decisions", async () => {
+  const first = deferred<Response>();
+  const second = deferred<Response>();
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise);
+  const actions = fixture.action_items ?? [];
+  render(
+    <ActionQueue
+      dashboard={{
+        ...fixture,
+        action_items: [
+          ...actions,
+          ...actions.map((item) => ({ ...item, id: "approve:two", title: "Second proposal" })),
+        ],
+      }}
+      onChanged={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Decline proposal" }));
+  fireEvent.click(screen.getByRole("button", { name: /Second proposal/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Decline proposal" }));
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+  expect(screen.getByRole("button", { name: "Decline proposal" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Decline proposal" }));
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await act(async () => second.resolve(new Response("{}")));
+  expect(screen.getByRole("button", { name: "Decline proposal" })).toBeDisabled();
+  await act(async () => first.resolve(new Response("{}")));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Decline proposal" })).toBeEnabled());
 });
 
 test("shows exact review links without opaque artifact URLs, even outside the finding list", async () => {

@@ -16,19 +16,18 @@ type ConfigurationControl interface {
 	Update(context.Context, configuration.Update) (configuration.Snapshot, error)
 }
 
-func (h *Handler) configurationSnapshot(writer http.ResponseWriter, _ *http.Request) {
+func (h *Handler) configurationSnapshot(writer http.ResponseWriter, request *http.Request) {
 	if h.configuration == nil {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Dashboard configuration is not available."})
 		return
 	}
-	csrfToken, err := randomToken(32)
+	token, err := csrfToken(writer, request)
 	if err != nil {
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Configuration token could not be created."})
 		return
 	}
-	http.SetCookie(writer, &http.Cookie{Name: "monitor_csrf", Value: csrfToken, Path: "/api/v1/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	writer.Header().Set("Cache-Control", "no-store")
-	writeJSON(writer, http.StatusOK, configurationResponse{Snapshot: h.configuration.Snapshot(), CSRFToken: csrfToken})
+	writeJSON(writer, http.StatusOK, configurationResponse{Snapshot: h.configuration.Snapshot(), CSRFToken: token})
 }
 
 func (h *Handler) updateConfiguration(writer http.ResponseWriter, request *http.Request) {

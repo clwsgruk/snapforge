@@ -11,6 +11,7 @@ import type {
 import { relativeTime } from "@monitor/lib/format";
 import { executionOutcomeText } from "@monitor/views/workflows/execution-descriptions";
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
+import { descendantExecutions } from "@monitor/views/workflows/lib/execution-tree";
 import "@monitor/views/workflows/repository-case-summary.css";
 
 type CaseFinding = Pick<Finding, "id" | "status" | "summary" | "source_url">;
@@ -44,22 +45,6 @@ const publishedFindings = (detail: ExecutionDetail): CaseFinding[] => {
       },
     ];
   });
-};
-
-const descendantsOf = (rootID: string, executions: Execution[]): Execution[] => {
-  const result: Execution[] = [];
-  const pending = [rootID];
-  const visited = new Set(pending);
-  while (pending.length > 0) {
-    const parentID = pending.shift();
-    for (const execution of executions) {
-      if (execution.parent_id !== parentID || visited.has(execution.id)) continue;
-      visited.add(execution.id);
-      pending.push(execution.id);
-      result.push(execution);
-    }
-  }
-  return result;
 };
 
 const humanize = (value: string): string => {
@@ -140,7 +125,7 @@ export const RepositoryCaseSummary = ({
   executions,
   findings,
 }: RepositoryCaseSummaryProps): React.JSX.Element => {
-  const descendants = descendantsOf(detail.id, executions);
+  const descendants = descendantExecutions(detail.id, executions);
   const findingExecutions = descendants.filter(
     (execution) => execution.parent_id === detail.id && execution.finding_id,
   );
@@ -156,7 +141,7 @@ export const RepositoryCaseSummary = ({
     const observed = published.find((finding) => finding.id === findingID);
     const finding = stored ?? observed ?? { id: findingID, status: "open" as const, summary: "Repository finding" };
     const execution = findingExecutions.find((candidate) => candidate.finding_id === findingID);
-    const related = execution ? descendantsOf(execution.id, executions) : [];
+    const related = execution ? descendantExecutions(execution.id, executions) : [];
     const representative = representativeExecution(execution, related);
     const classification = latestClassification(findingID, classifications);
     const action = latestAction(findingID, actions);
@@ -165,20 +150,37 @@ export const RepositoryCaseSummary = ({
 
   if (cases.length === 0) {
     const failed = detail.status === "failed" || detail.status === "cancelled";
+    const complete = detail.status === "succeeded";
+    let title = "Repository inspection in progress";
+    let label = "In progress";
+    let summary = "Findings are not available until the repository inspection completes.";
+    if (failed) {
+      title = "Repository inspection failed";
+      label = detail.status === "cancelled" ? "Cancelled" : "Failed";
+      summary = "The repository inspection did not complete.";
+    } else if (complete) {
+      title = "No findings";
+      label = "Quiet";
+      summary = "The repository was inspected and needed no follow-up work.";
+    } else if (detail.status === "queued") {
+      title = "Repository inspection queued";
+      label = "Queued";
+    } else if (detail.status === "unknown") {
+      title = "Repository inspection status unavailable";
+      label = "Unknown";
+      summary = "No completed inspection result is available.";
+    }
+    const criticality = failed ? "error" : "information";
     return (
-      <section className={`repository-case repository-case--${failed ? "failed" : "quiet"}`}>
+      <section className={`repository-case repository-case--${complete ? "quiet" : criticality}`}>
         <div className="repository-case__heading">
           <div>
             <span className="eyebrow">Repository outcome</span>
-            <h4>{failed ? "Repository inspection failed" : "No findings"}</h4>
+            <h4>{title}</h4>
           </div>
-          <Chip criticality={failed ? "error" : "success"} value={failed ? "Failed" : "Quiet"} />
+          <Chip criticality={complete ? "success" : criticality} value={label} />
         </div>
-        <p>
-          {detail.error
-            ? conciseExecutionError(detail.error)
-            : "The repository was inspected and needed no follow-up work."}
-        </p>
+        <p>{detail.error ? conciseExecutionError(detail.error) : summary}</p>
       </section>
     );
   }

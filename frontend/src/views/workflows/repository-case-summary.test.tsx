@@ -52,6 +52,28 @@ const classification: ClassificationRevision = {
 
 afterEach(cleanup);
 
+test.each([
+  ["queued", "Queued"],
+  ["running", "In progress"],
+  ["retrying", "In progress"],
+  ["unknown", "Unknown"],
+  ["failed", "Failed"],
+  ["cancelled", "Cancelled"],
+] as const)("does not claim quiet completion for a %s inspection", (status, label) => {
+  render(
+    <RepositoryCaseSummary
+      actions={[]}
+      classifications={[]}
+      detail={{ ...scan(), status }}
+      executions={[]}
+      findings={[]}
+    />,
+  );
+  expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.queryByText("Quiet")).not.toBeInTheDocument();
+  expect(screen.queryByText(/was inspected and needed no follow-up/)).not.toBeInTheDocument();
+});
+
 test("summarizes a quiet repository without exposing workflow plumbing", () => {
   render(<RepositoryCaseSummary actions={[]} classifications={[]} detail={scan()} executions={[]} findings={[]} />);
 

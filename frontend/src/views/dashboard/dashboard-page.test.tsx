@@ -91,7 +91,9 @@ test("shows the latest durable classification as the failure reason", () => {
   };
   render(<DashboardPage dashboard={withReason} onChanged={() => {}} />);
   expect(screen.getByRole("columnheader", { name: "Why it failed" })).toBeInTheDocument();
-  expect(screen.getByText("Build service Snapcraft does not support core20.")).toBeInTheDocument();
+  expect(
+    screen.getByText("The build service's Snapcraft version does not support the snap's required base."),
+  ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open failed workflow for example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/42",

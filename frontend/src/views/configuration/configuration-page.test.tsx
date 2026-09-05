@@ -108,6 +108,32 @@ test("preserves a rejected draft and allows retry", async () => {
   expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 });
 
+test("shows a recovery failure and disables editing on load", async () => {
+  vi.mocked(getConfiguration).mockResolvedValue({ ...snapshot, recovery_error: "Runtime rollback failed." });
+  render(<ConfigurationPage dashboard={null} pathname="/configuration/harness" onChanged={() => {}} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Configuration requires recovery");
+  expect(screen.getByRole("button", { name: "Edit Notification user" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Edit Write actions" })).toBeDisabled();
+});
+
+test("refreshes recovery state after a failed apply without losing the draft", async () => {
+  vi.mocked(getConfiguration)
+    .mockResolvedValueOnce(snapshot)
+    .mockResolvedValue({ ...snapshot, recovery_error: "Runtime rollback failed." });
+  vi.mocked(updateConfiguration).mockRejectedValue(new Error("Configuration apply failed."));
+  render(<ConfigurationPage dashboard={null} pathname="/configuration/harness" onChanged={() => {}} />);
+  await openEditor();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "new-bot" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByText("Configuration requires recovery")).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toHaveValue("new-bot");
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Use default for Notification user" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(updateConfiguration).toHaveBeenCalledOnce();
+});
+
 test("requires explicit confirmation before enabling external writes", async () => {
   render(<ConfigurationPage dashboard={null} pathname="/configuration/harness" onChanged={() => {}} />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit Write actions" }));

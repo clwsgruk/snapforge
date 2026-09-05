@@ -1,5 +1,5 @@
 import { Button, Chip } from "@canonical/react-ds-global";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
 import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
@@ -15,17 +15,20 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
   const location = useLocation();
   const actions = (dashboard.action_items ?? []).filter((item) => item.state === "pending");
   const writesEnabled = dashboard.configuration["write-actions"] === true;
-  const [busy, setBusy] = useState<string | null>(null);
+  const pending = useRef(new Set<string>());
+  const [busy, setBusy] = useState(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [guidance, setGuidance] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState<string | null>(() => new URLSearchParams(location.search).get("action"));
 
   const decide = async (item: ActionItem, decision: DecisionInput): Promise<void> => {
+    if (pending.current.has(item.id)) return;
     if (!dashboard.csrf_token) {
       setError("Dashboard controls are unavailable because no request token was issued.");
       return;
     }
-    setBusy(item.id);
+    pending.current.add(item.id);
+    setBusy(new Set(pending.current));
     setError(null);
     try {
       await decideAction(item, dashboard.csrf_token, decision);
@@ -33,7 +36,8 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The decision could not be recorded.");
     } finally {
-      setBusy(null);
+      pending.current.delete(item.id);
+      setBusy(new Set(pending.current));
     }
   };
 
@@ -100,7 +104,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                       <div className="action-card__controls">
                         <Button
                           importance="primary"
-                          disabled={busy === item.id}
+                          disabled={busy.has(item.id)}
                           onClick={() => void decide(item, { state: "acknowledged" })}
                         >
                           Acknowledge
@@ -131,7 +135,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                         <Button
                           importance="primary"
                           anticipation="constructive"
-                          disabled={busy === item.id || !writesEnabled}
+                          disabled={busy.has(item.id) || !writesEnabled}
                           onClick={() =>
                             void decide(item, {
                               state: "approved",
@@ -144,7 +148,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                         </Button>
                         <Button
                           importance="secondary"
-                          disabled={busy === item.id || !writesEnabled}
+                          disabled={busy.has(item.id) || !writesEnabled}
                           onClick={() => void decide(item, { state: "approved", disposition: "transient" })}
                         >
                           Rerun failed jobs once
@@ -152,7 +156,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                         <Button
                           importance="tertiary"
                           anticipation="destructive"
-                          disabled={busy === item.id}
+                          disabled={busy.has(item.id)}
                           onClick={() => void decide(item, { state: "rejected" })}
                         >
                           Dismiss this review
@@ -182,14 +186,14 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                         <Button
                           importance="primary"
                           anticipation="constructive"
-                          disabled={busy === item.id || !writesEnabled || !review?.compare_url}
+                          disabled={busy.has(item.id) || !writesEnabled || !review?.compare_url}
                           onClick={() => void decide(item, { state: "approved" })}
                         >
                           Approve and open PR
                         </Button>
                         <Button
                           importance="secondary"
-                          disabled={busy === item.id || !(guidance[item.id] ?? "").trim()}
+                          disabled={busy.has(item.id) || !(guidance[item.id] ?? "").trim()}
                           onClick={() =>
                             void decide(item, { state: "revision-requested", guidance: guidance[item.id]?.trim() })
                           }
@@ -199,7 +203,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                         <Button
                           importance="tertiary"
                           anticipation="destructive"
-                          disabled={busy === item.id}
+                          disabled={busy.has(item.id)}
                           onClick={() => void decide(item, { state: "rejected" })}
                         >
                           Decline proposal

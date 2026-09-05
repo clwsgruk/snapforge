@@ -5,6 +5,7 @@ import type { Execution, ExecutionStep } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 import { describeExecution, executionOutcomeText } from "@monitor/views/workflows/execution-descriptions";
+import { withReturnContext } from "@monitor/views/workflows/lib/execution-navigation";
 import "@monitor/views/workflows/repository-scan-group.css";
 
 type RepositoryScanGroupProps = {
@@ -45,8 +46,6 @@ const fallbackStepStatus = (step: ExecutionStep): Execution["status"] => {
   if (step.completed_at) return "succeeded";
   return "unknown";
 };
-
-const withReturnContext = (href: string, returnID: string): string => `${href}&return=${encodeURIComponent(returnID)}`;
 
 const executionLabel = (execution: Execution): string => {
   if (execution.kind === "finding") return "Finding handling";

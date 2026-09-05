@@ -462,3 +462,13 @@ body {
     animation: none;
   }
 }
+.run-row-open {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--typography-weight-medium);
+  padding: 0;
+  text-align: start;
+}

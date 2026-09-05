@@ -20,6 +20,10 @@ drafts; revisioned saves persist overrides, cancel discards them, and clearing/s
 restores the baseline. Enabling writes requires confirmation. The save bar stays
 above the status bar; settings and audit rows stack on narrow screens.
 
+Failed saves attempt persistence/runtime rollback independently of browser cancellation.
+Unresolved recovery disables writes and editing, displays the error, and requires
+operator reconciliation; a restart is safe only after storage is verified.
+
 Editable tuning: free-text model (`CODEX_MODEL`), fractional CPU, memory (whole bytes
 or `b`/`k`/`m`/`g`, minimum 6 MiB), process limit and timeout. Saved values apply to
 new runner requests, not dispatched work.
@@ -38,6 +42,11 @@ Metadata uses the durable proposal and immutable input/observation. Failure link
 use `/actions/runs/<id>/attempts/<attempt>`; missing attempts show as unavailable.
 Missing, invalidated or mismatched evidence disables approval, not inspection,
 revision or rejection. The backend enforces [authorization](safety-model.md#dashboard-authorization).
+
+Run details and histories poll serially and refresh after controls complete; stale
+responses cannot replace the selected run. Keyboard-accessible row buttons open
+details, focus enters the view and returns on close. Diagnosis text comes from the
+backend; unfinished scans never display a successful “Quiet” result.
 
 ## Styling and verification
 

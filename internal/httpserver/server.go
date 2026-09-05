@@ -258,19 +258,18 @@ func (h *Handler) currentDashboard(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	writer.Header().Set("Cache-Control", "no-store")
-	csrfToken, err := randomToken(32)
+	token, err := csrfToken(writer, request)
 	if err != nil {
 		h.logger.Error("create CSRF token failed", "error", err)
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Dashboard token could not be created."})
 		return
 	}
-	http.SetCookie(writer, &http.Cookie{Name: "monitor_csrf", Value: csrfToken, Path: "/api/v1/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	writeJSON(writer, http.StatusOK, struct {
 		dashboard.View
 		ApplicationVersion string                  `json:"application_version"`
 		Monitor            execution.RuntimeStatus `json:"monitor"`
 		CSRFToken          string                  `json:"csrf_token"`
-	}{View: view, ApplicationVersion: applicationVersion, Monitor: h.monitorStatus(), CSRFToken: csrfToken})
+	}{View: view, ApplicationVersion: applicationVersion, Monitor: h.monitorStatus(), CSRFToken: token})
 }
 
 func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {

@@ -66,6 +66,7 @@
   min-inline-size: 10rem;
 }
 .audit-table td > strong,
+.audit-table td > .run-row-open,
 .audit-table td > small,
 .audit-table td > span {
   display: block;
@@ -80,6 +81,17 @@
   display: inline-block;
   font-size: var(--dimension-size-fontSize-250);
   margin-block-start: var(--dimension-050);
+  position: relative;
+}
+.audit-external-link .visually-hidden {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
 }
 .audit-log-page--expanded .audit-log-index {
   display: none;

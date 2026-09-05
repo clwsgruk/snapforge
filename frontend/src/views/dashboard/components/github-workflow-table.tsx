@@ -30,18 +30,7 @@ const firstSentence = (text: string): string => {
 };
 
 const classifiedReason = (classification: ClassificationRevision): string => {
-  const evidence = classification.evidence.join(" ");
-  const unsupportedBase = evidence.match(/Base '([^']+)' is not supported/);
-  if (unsupportedBase?.[1]) return `Build service Snapcraft does not support ${unsupportedBase[1]}.`;
-  if (/maximum execution time of 6h0m0s/i.test(evidence)) return "GitHub Actions timed out after 6 hours.";
-  if (/Cannot use --build-on, architecture list is already set/i.test(evidence))
-    return "Snapcraft rejected conflicting architecture and build-on settings.";
-  if (/file '.+\.snap' does not exist/i.test(evidence))
-    return "The remote build did not produce the expected snap artifact.";
-  if (/SSLEOFError|UNEXPECTED_EOF_WHILE_READING/i.test(evidence))
-    return "Snapcraft lost its connection to a remote service.";
-  const summary = classification.summary.replace(/^The finding persisted after its single automatic rerun\.\s*/, "");
-  return firstSentence(summary);
+  return firstSentence(classification.summary);
 };
 
 const failureReason = (dashboard: Dashboard, run: WorkflowRun): string => {

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
-import type { ActionEvent, ActionEventPage, Dashboard, ExecutionDetail } from "@monitor/lib/dashboard-types";
+import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import type { ActionEvent, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 import { getActionEvents, type ActionEventFilters } from "@monitor/views/audit-log/lib/get-action-events";
 import { ExecutionDetailView } from "@monitor/views/workflows/execution-detail";
-import { cancelExecution, rerunGitHubWorkflow } from "@monitor/views/workflows/lib/execution-actions";
-import { getExecution } from "@monitor/views/workflows/lib/get-execution";
+import { useExecutionController } from "@monitor/views/workflows/use-execution-controller";
 import "@monitor/views/audit-log/audit-log.css";
 
 const actionLabels: Record<string, string> = {
@@ -76,57 +76,13 @@ const AuditLogPage = ({
   const expanded = expandedID !== null;
   const selectedID = expandedID ?? params.get("execution");
   const returnID = params.get("return");
-  const [refreshRevision, setRefreshRevision] = useState(0);
-  const requestKey = `${JSON.stringify(filters)}:${page}:${refreshRevision}`;
-  const [history, setHistory] = useState<{ key: string; data: ActionEventPage | null; error: string | null }>({
-    key: "",
-    data: null,
-    error: null,
-  });
-  const [detail, setDetail] = useState<{ id: string; data: ExecutionDetail | null; error: string | null }>({
-    id: "",
-    data: null,
-    error: null,
-  });
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const load = (): void => {
-      void getActionEvents(filters, page, controller.signal)
-        .then((data) => setHistory({ key: requestKey, data, error: null }))
-        .catch((error: unknown) => {
-          if (!(error instanceof DOMException && error.name === "AbortError"))
-            setHistory({
-              key: requestKey,
-              data: null,
-              error: error instanceof Error ? error.message : "Action history could not be loaded.",
-            });
-        });
-    };
-    load();
-    const interval = window.setInterval(load, 60_000);
-    return (): void => {
-      controller.abort();
-      window.clearInterval(interval);
-    };
-  }, [filters, page, requestKey]);
-
-  useEffect(() => {
-    if (!selectedID) return (): void => {};
-    const controller = new AbortController();
-    void getExecution(selectedID, controller.signal)
-      .then((data) => setDetail({ id: selectedID, data, error: null }))
-      .catch((error: unknown) => {
-        if (!(error instanceof DOMException && error.name === "AbortError"))
-          setDetail({
-            id: selectedID,
-            data: null,
-            error: error instanceof Error ? error.message : "Execution details could not be loaded.",
-          });
-      });
-    return (): void => controller.abort();
-  }, [selectedID]);
+  const requestKey = `${JSON.stringify(filters)}:${page}`;
+  const readHistory = useCallback((signal: AbortSignal) => getActionEvents(filters, page, signal), [filters, page]);
+  const {
+    data: pageData,
+    error: loadError,
+    refresh: refreshHistory,
+  } = usePolledResource(requestKey, readHistory, "Action history could not be loaded.");
 
   useEffect(() => {
     if (!selectedID || expanded) return (): void => {};
@@ -142,46 +98,19 @@ const AuditLogPage = ({
   const executionHref = (id: string, asExpanded: boolean): string => auditURL(filters, page, id, asExpanded);
   const setFilter = (name: keyof ActionEventFilters, value: string): void =>
     navigate(auditURL({ ...filters, [name]: value }, 1));
-  const pageData = history.key === requestKey ? history.data : null;
-  const loadError = history.key === requestKey ? history.error : null;
-  const selectedDetail = detail.id === selectedID ? detail.data : null;
-  const detailError = detail.id === selectedID && detail.error ? { id: detail.id, message: detail.error } : null;
-
-  const cancel = async (): Promise<void> => {
-    if (!selectedDetail || !dashboard?.csrf_token) return;
-    setBusy(true);
-    try {
-      await cancelExecution(selectedDetail.id, dashboard.csrf_token);
-      onChanged();
-      setRefreshRevision((current) => current + 1);
-    } catch (error) {
-      setDetail({
-        id: selectedDetail.id,
-        data: selectedDetail,
-        error: error instanceof Error ? error.message : "Cancellation failed.",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const rerun = async (): Promise<void> => {
-    if (!selectedDetail || !dashboard?.csrf_token) return;
-    setBusy(true);
-    try {
-      const id = await rerunGitHubWorkflow(selectedDetail.id, dashboard.csrf_token);
-      onChanged();
-      setRefreshRevision((current) => current + 1);
-      selectExecution(id);
-    } catch (error) {
-      setDetail({
-        id: selectedDetail.id,
-        data: selectedDetail,
-        error: error instanceof Error ? error.message : "GitHub workflow rerun failed.",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const {
+    detail: selectedDetail,
+    error: detailError,
+    busy,
+    cancel,
+    rerun,
+  } = useExecutionController({
+    selectedID,
+    csrfToken: dashboard?.csrf_token,
+    onChanged,
+    refreshHistory,
+    selectExecution,
+  });
 
   return (
     <section className={`audit-log-page${expanded ? " audit-log-page--expanded" : ""}`}>
@@ -319,17 +248,24 @@ const ActionEventTable = ({
               aria-label={`Open run for ${actionLabel(event.action)}`}
               className={event.execution_id === selectedID ? "is-selected" : undefined}
               key={event.id}
-              onClick={() => onSelect(event.execution_id)}
-              onKeyDown={(keyEvent) => {
-                if (keyEvent.target !== keyEvent.currentTarget || (keyEvent.key !== "Enter" && keyEvent.key !== " "))
-                  return;
-                keyEvent.preventDefault();
+              onClick={(clickEvent) => {
+                clickEvent.currentTarget.querySelector("button")?.focus();
                 onSelect(event.execution_id);
               }}
-              tabIndex={0}
             >
               <td>
-                <strong>{actionLabel(event.action)}</strong>
+                <button
+                  className="run-row-open"
+                  type="button"
+                  aria-label={`Open run for ${actionLabel(event.action)}`}
+                  onClick={(clickEvent) => {
+                    clickEvent.stopPropagation();
+                    clickEvent.currentTarget.focus();
+                    onSelect(event.execution_id);
+                  }}
+                >
+                  {actionLabel(event.action)}
+                </button>
                 {event.external_url && (
                   <a
                     className="app-link audit-external-link"

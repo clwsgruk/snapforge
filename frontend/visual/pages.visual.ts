@@ -285,6 +285,11 @@ const captureAuditDesktop = async (page: Page): Promise<void> => {
   await page.goto("/audit-log");
   await expect(page.getByRole("heading", { name: "Action history" })).toBeVisible();
   await expect(page.getByRole("link", { name: /View pull request/ })).toHaveAttribute("target", "_blank");
+  const actionBox = await page.getByRole("button", { name: "Open run for Opened pull request" }).boundingBox();
+  const sourceBox = await page.getByRole("link", { name: /View pull request/ }).boundingBox();
+  expect(actionBox).not.toBeNull();
+  expect(sourceBox).not.toBeNull();
+  expect(sourceBox?.y ?? 0).toBeGreaterThanOrEqual((actionBox?.y ?? 0) + (actionBox?.height ?? 0));
   await page.getByRole("row", { name: "Open run for Pushed branch" }).click();
   await expect(page.getByRole("dialog", { name: "remediation" })).toBeVisible();
   await page.getByRole("button", { name: "Close execution details" }).click();
@@ -389,6 +394,17 @@ const captureApprovalReview = async (page: Page): Promise<void> => {
   await approvalCard.getByRole("link", { name: "Review patch and logs" }).click();
   await expect(page).toHaveURL(/\/workflows\/runs\/remediate%3Afinding-discord%3A1/);
   await expect(page.getByRole("heading", { name: "Run output", exact: true })).toBeVisible();
+};
+
+const verifyRunKeyboardNavigation = async (page: Page): Promise<void> => {
+  await expect(page.getByRole("heading", { name: "Run scheduled discovery" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  const opener = page.getByRole("button", { name: "Open details for Run scheduled discovery" });
+  await expect(opener).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
 };
 
 test("capture key pages for design review", async ({ page }) => {
@@ -586,7 +602,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(scheduledRun.getByRole("button", { name: /Expand Run/ })).toHaveCount(0);
   await scheduledRun.locator(".parent-run-row").click();
   await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toBeVisible();
-  await page.getByRole("button", { name: "Close execution details" }).click();
+  await verifyRunKeyboardNavigation(page);
   await page.screenshot({ path: "test-results/workflows-history-desktop.png", fullPage: true });
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("link", { name: "Open DBOS Console" })).toHaveCount(0);

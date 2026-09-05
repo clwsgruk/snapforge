@@ -117,6 +117,8 @@ const ConfigurationPage = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [writesConfirmed, setWritesConfirmed] = useState(false);
+  const recoveryError = snapshot?.recovery_error;
+  const controlsDisabled = busy || Boolean(recoveryError);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -156,6 +158,7 @@ const ConfigurationPage = ({
     if (key === "write-actions") setWritesConfirmed(false);
   };
   const save = async (): Promise<void> => {
+    if (controlsDisabled) return;
     const csrfToken = snapshot?.csrf_token ?? dashboard?.csrf_token;
     if (!snapshot || !csrfToken) {
       setError("Dashboard controls are unavailable because no request token was issued.");
@@ -172,6 +175,13 @@ const ConfigurationPage = ({
       onChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Configuration could not be saved.");
+      // A failed apply may leave the server in a fail-closed recovery state.
+      // Refresh that state without discarding the operator's unsaved changes.
+      try {
+        setSnapshot(await getConfiguration());
+      } catch {
+        // The original save error remains visible when status cannot be refreshed.
+      }
     } finally {
       setBusy(false);
     }
@@ -197,6 +207,13 @@ const ConfigurationPage = ({
         navigationRoot={tabs}
       />
       <div className="configuration-details">
+        {recoveryError && (
+          <div className="notification negative" role="alert">
+            <strong>Configuration requires recovery</strong>
+            <span>{recoveryError}</span>
+            <span>Editing is disabled until the service configuration is reconciled.</span>
+          </div>
+        )}
         <div className="configuration-intro">
           <div>
             <h2 id="configuration-heading">{sections[section].title}</h2>
@@ -236,7 +253,7 @@ const ConfigurationPage = ({
                     <div className="configuration-override">
                       {editing[setting.key] ? (
                         <SettingControl
-                          disabled={busy}
+                          disabled={controlsDisabled}
                           setting={setting}
                           value={value}
                           onChange={(next) => change(setting.key, next)}
@@ -248,7 +265,7 @@ const ConfigurationPage = ({
                         importance="tertiary"
                         icon={editing[setting.key] ? "close" : "edit"}
                         aria-label={`${editing[setting.key] ? "Use default for" : "Edit"} ${setting.label}`}
-                        disabled={busy}
+                        disabled={controlsDisabled}
                         onClick={() => {
                           if (editing[setting.key]) change(setting.key, null);
                           setEditing((current) => ({ ...current, [setting.key]: !current[setting.key] }));
@@ -309,7 +326,7 @@ const ConfigurationPage = ({
                 importance="primary"
                 anticipation="constructive"
                 loading={busy}
-                disabled={enablesWrites && !writesConfirmed}
+                disabled={controlsDisabled || (enablesWrites && !writesConfirmed)}
                 onClick={() => void save()}
               >
                 Save changes
