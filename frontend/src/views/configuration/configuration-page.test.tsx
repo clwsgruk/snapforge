@@ -120,3 +120,76 @@ test("requires explicit confirmation before enabling external writes", async () 
     expect(updateConfiguration).toHaveBeenCalledWith(3, { "write-actions": true }, "request-token", true),
   );
 });
+
+test("edits agent resource strings and converts timeout seconds to nanoseconds", async () => {
+  vi.mocked(getConfiguration).mockResolvedValue({
+    revision: 3,
+    csrf_token: "request-token",
+    settings: [
+      {
+        key: "agent-profile-1-model",
+        section: "agent",
+        label: "Model",
+        description: "Future model.",
+        type: "string",
+        baseline: "original",
+        effective: "original",
+        editable: true,
+      },
+      {
+        key: "agent-profile-1-cpus",
+        section: "agent",
+        label: "CPUs",
+        description: "CPU limit.",
+        type: "string",
+        baseline: "4",
+        effective: "4",
+        editable: true,
+      },
+      {
+        key: "agent-profile-1-memory",
+        section: "agent",
+        label: "Memory",
+        description: "Memory limit.",
+        type: "string",
+        baseline: "8g",
+        effective: "8g",
+        editable: true,
+      },
+      {
+        key: "agent-profile-1-timeout",
+        section: "agent",
+        label: "Timeout",
+        description: "Runtime limit.",
+        type: "duration",
+        baseline: 3600000000000,
+        effective: 3600000000000,
+        editable: true,
+      },
+    ],
+  });
+  render(<ConfigurationPage dashboard={null} pathname="/configuration/agent" onChanged={() => {}} />);
+  for (const [label, value] of [
+    ["Model", "new-model"],
+    ["CPUs", "0.5"],
+    ["Memory", "512m"],
+    ["Timeout", "120"],
+  ]) {
+    fireEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
+    fireEvent.change(screen.getByLabelText(`${label} override`), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(updateConfiguration).toHaveBeenCalledWith(
+      3,
+      {
+        "agent-profile-1-model": "new-model",
+        "agent-profile-1-cpus": "0.5",
+        "agent-profile-1-memory": "512m",
+        "agent-profile-1-timeout": 120000000000,
+      },
+      "request-token",
+      false,
+    ),
+  );
+});

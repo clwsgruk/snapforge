@@ -16,7 +16,14 @@ import (
 
 // Client calls a dedicated runner over a local Unix socket.
 type Client struct {
-	http *http.Client
+	http    *http.Client
+	options func(string) (agent.RuntimeOptions, error)
+}
+
+// WithRuntimeOptions returns a client that resolves tuning immediately before
+// each request. The provider must be safe for concurrent calls.
+func (c *Client) WithRuntimeOptions(provider func(string) (agent.RuntimeOptions, error)) *Client {
+	return &Client{http: c.http, options: provider}
 }
 
 // New returns a runner client that has no TCP transport.
@@ -30,12 +37,23 @@ func New(socket string) (*Client, error) {
 	return &Client{http: &http.Client{Transport: transport}}, nil
 }
 
-// Run implements agent.Runner while sending only a profile name across the process boundary.
+// Run sends a host-owned profile name and optional validated runtime tuning.
 func (c *Client) Run(ctx context.Context, input agent.RunInput) (agent.Result, error) {
 	var result agent.Result
-	err := c.post(ctx, "/v1/agent", agentRequest{
+	request := agentRequest{
 		Profile: input.Profile.Name, Task: input.Task, Workspace: input.Workspace, Output: input.OutputDirectory,
-	}, &result)
+	}
+	if c.options != nil {
+		options, err := c.options(input.Profile.Name)
+		if err != nil {
+			return result, err
+		}
+		if err := options.Validate(); err != nil {
+			return result, err
+		}
+		request.Options = &options
+	}
+	err := c.post(ctx, "/v1/agent", request, &result)
 	return result, err
 }
 
@@ -80,10 +98,11 @@ func (c *Client) post(ctx context.Context, path string, input, output any) error
 }
 
 type agentRequest struct {
-	Profile   string     `json:"profile"`
-	Task      agent.Task `json:"task"`
-	Workspace string     `json:"workspace"`
-	Output    string     `json:"output"`
+	Options   *agent.RuntimeOptions `json:"options,omitempty"`
+	Profile   string                `json:"profile"`
+	Task      agent.Task            `json:"task"`
+	Workspace string                `json:"workspace"`
+	Output    string                `json:"output"`
 }
 
 type commandResult struct {

@@ -202,21 +202,21 @@ const configuration = {
       key: "agent-profile-1-model",
       section: "agent",
       label: "Agent Profile 1 Model",
-      description: "Managed by the deployment and locked in the dashboard.",
+      description: "Model used by future agent runs.",
       type: "string",
       baseline: "gpt-5.6-codex",
       effective: "gpt-5.6-codex",
-      editable: false,
+      editable: true,
     },
     {
       key: "agent-profile-1-memory",
       section: "agent",
       label: "Agent Profile 1 Memory",
-      description: "Managed by the deployment and locked in the dashboard.",
+      description: "Memory limit for future runs, for example 8g or 512m (minimum 6m).",
       type: "string",
       baseline: "4g",
       effective: "4g",
-      editable: false,
+      editable: true,
     },
     {
       key: "runner-root",
@@ -227,6 +227,36 @@ const configuration = {
       baseline: "runner",
       effective: "runner",
       editable: false,
+    },
+    {
+      key: "agent-profile-1-cpus",
+      section: "agent",
+      label: "Agent Profile 1 CPUs",
+      description: "CPU limit for future runs; fractional values are supported.",
+      type: "string",
+      baseline: "4",
+      effective: "4",
+      editable: true,
+    },
+    {
+      key: "agent-profile-1-pids",
+      section: "agent",
+      label: "Agent Profile 1 PIDs",
+      description: "Maximum processes in each future agent container.",
+      type: "integer",
+      baseline: 512,
+      effective: 512,
+      editable: true,
+    },
+    {
+      key: "agent-profile-1-timeout",
+      section: "agent",
+      label: "Agent Profile 1 Timeout",
+      description: "Maximum runtime for future agent attempts.",
+      type: "duration",
+      baseline: 2700000000000,
+      effective: 2700000000000,
+      editable: true,
     },
     {
       key: "tokenator-repository",
@@ -305,6 +335,26 @@ const captureConfigurationDesktop = async (page: Page): Promise<void> => {
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
   await page.screenshot({ path: "test-results/configuration-desktop.png", fullPage: true });
+  await page.getByRole("button", { name: "Edit Agent Profile 1 Model", exact: true }).click();
+  await page.getByRole("textbox", { name: "Agent Profile 1 Model override" }).fill("new-model");
+  await page.getByRole("button", { name: "Edit Agent Profile 1 CPUs", exact: true }).click();
+  await page.getByRole("textbox", { name: "Agent Profile 1 CPUs override" }).fill("0.5");
+  await expect(page.getByText("2 unsaved changes")).toBeVisible();
+  await page.screenshot({ path: "test-results/configuration-agent-edit-desktop.png", fullPage: true });
+  await expectNavigationToggleCentered(page);
+  await page.getByRole("button", { name: "Collapse navigation" }).click();
+  await expectNavigationToggleCentered(page);
+  await page.getByRole("button", { name: "Expand navigation" }).click();
+};
+
+const expectNavigationToggleCentered = async (page: Page): Promise<void> => {
+  const toggle = page.locator(".monitor-navigation .collapse-toggle");
+  const button = await toggle.boundingBox();
+  const icon = await toggle.locator(".ds.icon").boundingBox();
+  expect(button).not.toBeNull();
+  expect(icon).not.toBeNull();
+  expect(icon!.y - button!.y).toBeGreaterThanOrEqual(8);
+  expect(Math.abs(icon!.y + icon!.height / 2 - button!.y - button!.height / 2)).toBeLessThanOrEqual(1);
 };
 
 const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {

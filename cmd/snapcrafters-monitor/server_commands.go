@@ -101,7 +101,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			engine, maintenanceService, err := t.maintenanceService(ctx, store, github, artifactStore)
+			engine, maintenanceService, err := t.maintenanceService(ctx, store, github, artifactStore, configurationService)
 			if err != nil {
 				return err
 			}
@@ -201,11 +201,11 @@ func (t *commandTree) retryExecutionCommand() *cobra.Command {
 	}
 }
 
-func (t *commandTree) maintenanceService(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store) (*execution.Engine, *maintenance.Service, error) {
-	return t.maintenanceServiceWithWrites(ctx, store, gateway, artifacts, t.settings.WriteActions)
+func (t *commandTree) maintenanceService(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store, configuration *appconfiguration.Service) (*execution.Engine, *maintenance.Service, error) {
+	return t.maintenanceServiceWithWrites(ctx, store, gateway, artifacts, t.settings.WriteActions, configuration)
 }
 
-func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store, writes bool) (*execution.Engine, *maintenance.Service, error) {
+func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store, writes bool, configuration *appconfiguration.Service) (*execution.Engine, *maintenance.Service, error) {
 	executorID, err := os.Hostname()
 	if err != nil {
 		return nil, nil, fmt.Errorf("resolve executor identity: %w", err)
@@ -223,6 +223,9 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 		}
 		if client == nil {
 			client, err = runner.New(t.runnerPath(t.settings.RunnerSocket))
+			if err == nil {
+				client = client.WithRuntimeOptions(profileOptions(t.settings, configuration))
+			}
 		}
 		if err != nil {
 			return nil, nil, err

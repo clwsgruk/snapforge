@@ -90,6 +90,7 @@ body {
   box-shadow: inset var(--dimension-050) 0 currentColor;
 }
 .monitor-navigation .collapse-toggle {
+  align-items: center;
   background: transparent;
   border: 0;
   border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
@@ -102,6 +103,7 @@ body {
   inline-size: 100%;
   justify-content: flex-end;
   padding-inline: var(--dimension-100);
+  padding-block: 0;
   position: absolute;
   right: 0;
 }

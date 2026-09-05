@@ -11,6 +11,25 @@ Run two processes from the same application release:
 
 They share only the configured runner root and a mode `0660` Unix socket owned by a dedicated maintenance group. If the monitor is containerized, map that group GID and bind-mount the runner root at the same absolute path on both sides so returned paths cannot be reinterpreted. Do not mount a Podman, Docker, or LXD socket into the monitor service. The runner talks to local LXD through the host CLI; agent containers receive neither socket.
 
+## Runtime tuning
+
+The monitor sends a configured profile name plus typed runtime options for model,
+CPU quota, memory limit, process limit, and timeout. The runner validates these
+options before preparing a workspace and overlays them onto a copy of its own
+profile. It never accepts replacement images, commands, networks, arbitrary
+environment variables, capabilities, or credential mounts in these requests.
+Only the `CODEX_MODEL` environment entry is tunable through the model field.
+
+The monitor resolves saved overrides before each request. Already dispatched
+requests, including those waiting for the runner's execution slot, retain their
+original options. The host's configured profiles are never mutated by tuning.
+
+Deploy the monitor and host runner binary together when introducing this protocol
+extension. An older runner rejects the new fields instead of silently ignoring
+them. Recreating only the Compose monitor service is insufficient; the external
+deployment runbook must update and restart the dedicated host runner as well.
+No host paths, credentials, networks, or write-action settings need changing.
+
 ## One-time host preparation
 
 As an administrator:

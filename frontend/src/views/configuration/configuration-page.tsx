@@ -12,7 +12,11 @@ type Draft = string | number | boolean | null;
 
 const sections: Record<Section, { title: string; description: string }> = {
   harness: { title: "Maintenance harness", description: "Scheduling, collection, validation and GitHub write policy." },
-  agent: { title: "Agent runtime", description: "Remediation profiles and the rootless container execution boundary." },
+  agent: {
+    title: "Agent runtime",
+    description:
+      "Tune models and resource limits for future agent runs. Existing attempts keep their original settings.",
+  },
   tokenator: { title: "Tokenator inventory", description: "The source used to discover the Snapcrafters estate." },
 };
 const isSection = (value: string | undefined): value is Section =>

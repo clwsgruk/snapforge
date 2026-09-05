@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
 )
 
 // Store persists revisioned configuration overrides.
@@ -253,6 +255,20 @@ func validateValue(key, valueType string, raw json.RawMessage) error {
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil || strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%s must not be empty", key)
+		}
+		if parts := profileSetting.FindStringSubmatch(key); parts != nil {
+			var err error
+			switch parts[1] {
+			case "model":
+				err = agent.ValidateModel(value)
+			case "cpus":
+				err = agent.ValidateCPUs(value)
+			case "memory":
+				err = agent.ValidateMemory(value)
+			}
+			if err != nil {
+				return fmt.Errorf("%s: %w", key, err)
+			}
 		}
 	}
 	return nil

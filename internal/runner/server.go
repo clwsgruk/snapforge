@@ -110,6 +110,14 @@ func (s *server) agent(writer http.ResponseWriter, request *http.Request) {
 		writeFailure(writer, http.StatusBadRequest, "unknown profile or path outside runner root")
 		return
 	}
+	if input.Options != nil {
+		var err error
+		profile, err = input.Options.Apply(profile)
+		if err != nil {
+			writeFailure(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	if err := prepareWorkspace(request.Context(), input.Task, input.Workspace); err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
 		return

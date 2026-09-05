@@ -22,6 +22,21 @@ writes still requires explicit confirmation. The save bar occupies a separate
 shell row above the status bar, outside the scrolling form. On narrow screens,
 settings and audit rows stack without horizontal overflow.
 
+Agent model (`CODEX_MODEL`), CPU quota, memory limit, process limit, and timeout
+are editable runtime tuning. CPU quotas can be fractional; memory uses a whole
+number of bytes or a `b`, `k`, `m`, or `g` suffix, with a minimum of 6 MiB.
+Inputs are checked against the supported
+[Podman resource formats](https://docs.podman.io/en/latest/markdown/podman-run.1.html).
+Model names are free text rather than a hard-coded provider list. Changes are
+resolved for each new runner request; requests already dispatched keep their
+original options. Clearing an override restores the deployment baseline.
+
+Profile names, images, commands, capabilities, network configuration, credential
+mounts, service paths, and dashboard access policy remain deployment-managed.
+They define execution identity, isolation, or service topology rather than tuning.
+The monitor and host runner must run the same application release; see the
+[runner contract](hermes-runner.md#runtime-tuning).
+
 Cross-feature styling belongs in `frontend/src/styles.css`; feature styling stays
 with its view. The Bun patch for `@canonical/react-ds-app@0.37.0` removes a React
 special-key read and prevents navigation-only `parentUrl`/`depth` metadata from

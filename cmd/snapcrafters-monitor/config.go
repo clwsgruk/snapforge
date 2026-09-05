@@ -179,6 +179,22 @@ func (s settings) withConfiguration(values map[string]any) (settings, error) {
 	s.WorkflowRunsPerWorkflow = int(integer64("workflow-runs-per-workflow"))
 	s.RepositoryConcurrency = int(integer64("repository-concurrency"))
 	s.ValidationTimeout = time.Duration(integer64("validation-timeout"))
+	s.AgentProfiles = append([]agent.Profile(nil), s.AgentProfiles...)
+	for index, profile := range s.AgentProfiles {
+		prefix := fmt.Sprintf("agent-profile-%d", index+1)
+		options := profile.Options()
+		options.CPUs, options.Memory = text(prefix+"-cpus"), text(prefix+"-memory")
+		options.PIDs, options.Timeout = int(integer64(prefix+"-pids")), time.Duration(integer64(prefix+"-timeout"))
+		if _, exists := values[prefix+"-model"]; exists {
+			model := text(prefix + "-model")
+			options.Model = &model
+		}
+		updated, err := options.Apply(profile)
+		if err != nil {
+			return settings{}, fmt.Errorf("%s: %w", prefix, err)
+		}
+		s.AgentProfiles[index] = updated
+	}
 	return s, validateSettings(s)
 }
 

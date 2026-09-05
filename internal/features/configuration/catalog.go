@@ -1,6 +1,9 @@
 package configuration
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 type definition struct {
 	section     string
@@ -24,7 +27,20 @@ var editable = map[string]definition{
 	"tokenator-path":             {"tokenator", "string", "Inventory path within the Tokenator repository.", true},
 }
 
+var profileSetting = regexp.MustCompile(`^agent-profile-[1-9][0-9]*-(model|cpus|memory|pids|timeout)$`)
+
+var profileDefinitions = map[string]definition{
+	"model":   {section: "agent", valueType: "string", description: "Model used by future agent runs.", editable: true},
+	"cpus":    {section: "agent", valueType: "string", description: "CPU limit for future runs; fractional values such as 0.5 are supported.", editable: true},
+	"memory":  {section: "agent", valueType: "string", description: "Memory limit for future runs, for example 8g or 512m (minimum 6m).", editable: true},
+	"pids":    {section: "agent", valueType: "integer", description: "Maximum processes in each future agent container.", editable: true},
+	"timeout": {section: "agent", valueType: "duration", description: "Maximum runtime for future agent attempts.", editable: true},
+}
+
 func describe(key string) definition {
+	if parts := profileSetting.FindStringSubmatch(key); parts != nil {
+		return profileDefinitions[parts[1]]
+	}
 	if value, ok := editable[key]; ok {
 		return value
 	}
@@ -39,7 +55,11 @@ func describe(key string) definition {
 	if strings.HasSuffix(key, "enabled") || key == "guardrails-enabled" {
 		valueType = "boolean"
 	}
-	return definition{section: section, valueType: valueType, description: "Managed by the deployment and locked in the dashboard."}
+	description := "Deployment-managed service path or access policy; changing it requires a coordinated deployment."
+	if section == "agent" {
+		description = "Deployment-managed profile identity or isolation setting; not changed by runtime tuning."
+	}
+	return definition{section: section, valueType: valueType, description: description}
 }
 
 func label(key string) string {
@@ -47,6 +67,10 @@ func label(key string) string {
 	for index := range words {
 		if words[index] == "cpus" {
 			words[index] = "CPUs"
+			continue
+		}
+		if words[index] == "pids" {
+			words[index] = "PIDs"
 			continue
 		}
 		words[index] = strings.ToUpper(words[index][:1]) + words[index][1:]

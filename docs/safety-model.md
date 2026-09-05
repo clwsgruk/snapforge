@@ -71,6 +71,12 @@ approver identity and a same-origin, strict-cookie CSRF token. Direct requests,
 untrusted forwarding addresses, missing or invalid tokens, and an unset approver
 fail closed.
 
+Agent runtime tuning uses the same authorization checks. Only model, CPU, memory,
+process limit, and timeout are editable; resource limits must remain positive and
+bounded. The dedicated runner validates these fields again and applies them to a
+copy of its host-owned profile. Its image, executable command, network, capability
+allowlist, and credential mounts cannot be supplied or changed by dashboard tuning.
+
 An authenticated operator may also start an immediate repository-discovery run.
 That control schedules the same inventory and repository workflows as the hourly
 collector; it does not bypass the configured write-actions policy or downstream
