@@ -1,17 +1,16 @@
 # Action history
 
-The dashboard Audit Log contains append-only, indefinitely retained events for
-completed service actions and authenticated operator interventions:
+The Audit Log retains append-only events indefinitely for completed service actions
+and authenticated operator interventions:
 
 - GitHub comments, workflow reruns, staging pushes and PR creation;
 - operator rerun requests, cancellations, remediation approvals/rejections/revisions
   and finding acknowledgements.
 
-Stable event keys prevent duplicates during durable retries. Routine orchestration,
-including scan requests, is excluded. The internal `audit_log` separately retains
-attempted, skipped, failed and dry-run records for safety and deduplication.
+Stable keys deduplicate retries. Routine orchestration, including scan requests,
+is excluded. Internal `audit_log` records attempted, skipped, failed and dry-run actions
+separately for safety and deduplication.
 
-Each event identifies its execution and actor, with repository, branch, commit and
-external URL where applicable. `/api/v1/action-events` supports pagination and
-repository/action/actor/UTC-time filters. Selecting a row opens execution details;
-external links open GitHub.
+Events identify execution, actor and applicable repository/branch/commit/GitHub URL.
+`/api/v1/action-events` is paginated with repository/action/actor/UTC-time filters.
+Rows open execution details; external links open GitHub.

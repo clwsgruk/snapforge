@@ -8,10 +8,9 @@ The [registry](../internal/features/remediation/registry.go) contains one remedi
 | --- | --- | --- | --- |
 | `agent` / `AgentRemediator` | Non-deterministic repair; deterministic admission | Authoritative non-transient classification at confidence `>= 0.80`, writes enabled, runner and required validation available | Edited checkout, summary, verification claims, log and optional patch |
 
-There are no deterministic source-editing remediators. Selection requires exactly
-one match; zero or multiple matches fail. Process wiring uses the first profile
-with remediation capability, independently of classification-profile selection.
-Models are not selected by failure type.
+Selection requires exactly one match. Wiring uses the first remediation-capable
+profile, independently of classification; models are not chosen by failure type.
+No deterministic source-editing remediator exists.
 
 ## Agent repair lifecycle
 
@@ -36,32 +35,28 @@ flowchart TD
     Check -->|Yes| PR["Reuse or open ready-for-review PR"]
 ```
 
-The base is the current default-branch SHA, resolved once per remediation workflow;
-it need not equal the failed run's head. Fork owner is `clwsgruk`; the loop permits
-three total iterations. There is no automatic rebase/reapproval.
+Base: default-branch SHA resolved once per workflow, not necessarily the failed
+run's head. Fork owner: `clwsgruk`. Limit: three iterations; no automatic rebase/reapproval.
 
-The agent receives finding and classification summaries/evidence, an observation
-reference, base SHA and optional human guidance—not necessarily full failed-job
-logs or an accessible observation URL. The runner derives the patch from the
-worktree. Agent containers have no GitHub credentials; staging and PR operations
-belong to the authenticated harness.
+Agent input: finding/classification evidence, observation reference, base SHA and
+optional human guidance. Full failed-job logs and an accessible observation URL
+are not guaranteed. The runner derives the patch; the authenticated harness owns
+staging and PR submission. Agents have no GitHub credentials.
 
 Required validators are unioned across jobs and preserved through human decisions.
-Missing capabilities/tools produce `validation-unavailable` before admission;
-preflight repeats before each agent invocation. See the
-[runner contract](hermes-runner.md#failure-specific-validation-tools) and
-[approval guards](safety-model.md#remediation-and-pull-requests).
+Preflight runs at admission and each agent invocation; missing tools/capabilities
+produce `validation-unavailable`. See [tools](hermes-runner.md#failure-specific-validation-tools)
+and [approval guards](safety-model.md#remediation-and-pull-requests).
 
 ## Recovery and support operations
 
-These operations are deterministic procedures, not registered source remediators.
-Their success depends on external state.
+These deterministic procedures depend on external state; they are not source remediators.
 
 | Operation | Behaviour / guard |
 | --- | --- |
-| Failed-job rerun | One automatic rerun per finding; reread exact attempt/head and require completed failure. Further reruns require confirmation; a later attempt prevents duplicates. |
-| Operator full rerun | Explicit control on a failed automatic-rerun execution; permits failed/cancelled runs with attempt/head guards. |
-| Pages recovery | Up to five read-only status checks, one minute apart; finish, retry or review according to [deployment state](classifiers.md#pages-state-aware-recovery). Never cancel or patch. |
+| Failed-job rerun | One automatic rerun per finding; completed failure and attempt/head guards. Further reruns require confirmation. See [recovery policy](safety-model.md#classification-and-recovery). |
+| Operator full rerun | Explicit control on a failed automatic-rerun execution; failed/cancelled runs with attempt/head guards. |
+| Pages recovery | Finish, wait, retry or review according to [deployment state](classifiers.md#pages-state-aware-recovery); never cancel or patch. |
 | Configuration blocker | Acknowledgement-only notice for unsupported base, LXD permissions or Copilot model; no automatic configuration edit. |
 | FYI notification | Participation and cooldown checks before a comment; see [safety](safety-model.md#participation-aware-notifications). |
 | LXD device-conflict cleanup | On `The device already exists` in the first bounded validation log, run `snapcraft clean --use-lxd` and retry packing once. |
@@ -69,9 +64,8 @@ Their success depends on external state.
 
 ## Validation
 
-Four deterministic strategies run in order. All must report `passed`; failure or
-unavailable evidence stops staging. The architecture check runs only when required;
-workflow, native build and desktop checks apply to every patch.
+Four deterministic strategies run in order; all must pass. Architecture validation
+is conditional on classification requirements; the others apply to every patch.
 
 | Validator | Checks | Limits |
 | --- | --- | --- |
@@ -82,15 +76,13 @@ workflow, native build and desktop checks apply to every patch.
 
 ## Limits
 
-- No general reproduce-before/verify-after requirement. Agent verification text
-  is a claim; a passing native build alone does not prove the original cause fixed.
-- No full architecture matrix, failed-job architecture inference, external CI,
-  store/publishing, Pages or version-sync execution validation.
-  Empty `UnvalidatedArchitectures` does not prove all targets were tested.
-- No structured no-patch escalation such as “still transient” or “credentials
-  required”; the no-patch result is `no-change-required`.
-- Classification changes do not invalidate proposals. Branch/worktree cleanup
-  and automatic proposal revalidation are not a complete lifecycle.
+- No required reproduction of the original failure. Agent verification is a claim;
+  a passing native build is not proof of repair.
+- No architecture matrix/inference or external CI, store, Pages or version-sync
+  execution validation. Empty `UnvalidatedArchitectures` does not mean full coverage.
+- No-patch results are `no-change-required`, without structured escalation.
+- Proposals survive classification changes. Automatic proposal revalidation and
+  branch/worktree cleanup are incomplete.
 
 Source: [agent](../internal/features/remediation/agent_remediator.go),
 [workflow](../internal/features/maintenance/remediation_workflow.go),

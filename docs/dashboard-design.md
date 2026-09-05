@@ -10,22 +10,19 @@ The dashboard uses Pragma components and tokens with
 - Status text alongside coloured dots; locally served Ubuntu Sans and Ubuntu Sans Mono.
 - Bottom status bar: `Version: <commit>` on the left, browser last update on the right.
 
-Browser polling runs every minute. “Last refresh” and “Next refresh” describe that
-polling; `collected_at` and snapshot age describe monitor observation, not the next
-hourly collection.
+“Last refresh” / “Next refresh” refer to minute-by-minute browser polling.
+`collected_at` / snapshot age refer to the normally hourly monitor observation.
 
 ## Settings
 
-Secondary navigation selects sections of the configuration/default/override table.
-Pencil controls edit overrides; clearing and saving restores the deployment baseline.
-Drafts stay local until a revisioned save succeeds; cancel discards them. Enabling
-external writes requires confirmation. The save bar sits above the status bar,
-outside the scrolling form. Settings and audit rows stack on narrow screens.
+Secondary navigation selects configuration sections. Pencil controls edit local
+drafts; revisioned saves persist overrides, cancel discards them, and clearing/saving
+restores the baseline. Enabling writes requires confirmation. The save bar stays
+above the status bar; settings and audit rows stack on narrow screens.
 
-Editable agent tuning: model (`CODEX_MODEL`), CPU, memory, process limit and timeout.
-CPU can be fractional; memory accepts whole bytes or `b`, `k`, `m`, `g` suffixes,
-minimum 6 MiB. Model names are free text. New runner requests use saved options;
-already-dispatched requests keep theirs.
+Editable tuning: free-text model (`CODEX_MODEL`), fractional CPU, memory (whole bytes
+or `b`/`k`/`m`/`g`, minimum 6 MiB), process limit and timeout. Saved values apply to
+new runner requests, not dispatched work.
 
 Profile names, images, commands, capabilities, networks, credential mounts, service
 paths and access policy stay visible but deployment-managed. See the
@@ -33,16 +30,14 @@ paths and access policy stay visible but deployment-managed. See the
 
 ## Approval review
 
-Reviews show the original failed attempt, a GitHub comparison pinned to the exact
-base/staged commits, the proposed fork branch and an expanded patch/log viewer.
-Creating a PR is distinct from merging it; opaque artifact references and appended
-bookkeeping are not change descriptions.
+Reviews show the failed attempt, GitHub comparison pinned to base/staged commits,
+fork branch, change summary and expanded patch/log viewer. Approval creates a PR;
+it does not merge it.
 
-Metadata comes from the durable proposal and execution's immutable input/observation.
-Failure links use `/actions/runs/<id>/attempts/<attempt>`; missing attempt evidence
-is shown as unavailable. Missing, invalidated or mismatched proposal evidence
-disables approval while retaining inspection, revision and rejection. Backend
-[authorization and bindings](safety-model.md#dashboard-authorization) remain authoritative.
+Metadata uses the durable proposal and immutable input/observation. Failure links
+use `/actions/runs/<id>/attempts/<attempt>`; missing attempts show as unavailable.
+Missing, invalidated or mismatched evidence disables approval, not inspection,
+revision or rejection. The backend enforces [authorization](safety-model.md#dashboard-authorization).
 
 ## Styling and verification
 
@@ -50,7 +45,6 @@ Shared styles belong in `frontend/src/styles.css`; feature styles stay with view
 The Bun patch for `@canonical/react-ds-app@0.37.0` filters navigation-only DOM
 properties and removes a React special-key read.
 
-Use the dashboard review skill's deterministic Playwright suite and inspect every
-screenshot. Cover desktop/tablet/mobile, editable/locked settings, decisions, run
-history, expanded executions, code previews and audit rows. Screenshots and embedded
-build assets are generated evidence, not committed source.
+Use the dashboard review skill's deterministic Playwright suite; inspect every
+desktop/tablet/mobile screenshot across settings, decisions, history, execution
+details, code and audit views. Screenshots and build assets remain untracked.

@@ -1,7 +1,7 @@
 # Hermes maintenance runner contract
 
-The private `clwsgruk/workspace` repository owns deployment configuration and the
-operational runbook. This contract defines the application's host requirements.
+Host requirements for the application. Deployment configuration and the operational
+runbook belong to private `clwsgruk/workspace`.
 
 ## Process boundary
 
@@ -12,19 +12,16 @@ Run both processes from the same release:
 | `snapcrafters-monitor serve` | DBOS, `monitor.db`, GitHub credentials, dashboard and PR submission |
 | `snapcrafters-monitor runner` | Host binary under a dedicated non-root login user; rootless Podman and Snapcraft/LXD; no GitHub token |
 
-Share the runner root and a maintenance-group Unix socket, mode `0660`. For a
-containerized monitor, map the group GID and mount the root at the same absolute
-path on both sides. Do not mount Podman, Docker or LXD sockets into the monitor
-or agent containers. The host runner accesses LXD through its CLI.
+Share the runner root at the same absolute path and a maintenance-group Unix socket
+with mode `0660`; map that GID into the monitor container. Never mount Podman, Docker
+or LXD sockets into monitor/agent containers. The host runner uses the LXD CLI.
 
 ## Runtime tuning
 
-Requests select a host-owned profile plus typed model, CPU, memory, process-limit
-and timeout options. The runner validates them and overlays a profile copy;
-only `CODEX_MODEL` is tunable through the model field. Requests cannot supply
-replacement images, commands, networks, arbitrary environment, capabilities or
-credential mounts. Dispatched requests retain their options, including while
-queued; host profiles are not mutated.
+Requests select a host-owned profile and validated model (`CODEX_MODEL`), CPU,
+memory, process-limit and timeout options. Images, commands, networks, arbitrary
+environment, capabilities and credential mounts are not tunable. Options apply to
+a profile copy; dispatched/queued requests retain theirs.
 
 ## Host preparation
 
@@ -45,22 +42,19 @@ queued; host profiles are not mutated.
 6. Store provider credentials under the runner identity with mode `0600` and no
    group/world access. Only declaring profiles receive read-only credential mounts.
 
-The digest-pinned agent image reads `MAINTENANCE_TASK`, leaves uncommitted edits
-in `/workspace` and writes `/output/result.json` using `maintenance-agent-result-v1`
-(summary and optional verification notes). The runner derives a binary-capable
-patch from the worktree rather than trusting a provider-supplied patch.
+The digest-pinned agent image reads `MAINTENANCE_TASK`, edits `/workspace`, and writes
+`/output/result.json`: `maintenance-agent-result-v1` summary and optional verification
+notes. The runner derives a binary-capable patch from uncommitted worktree edits.
 
 ## Failure-specific validation tools
 
-The read-only `POST /v1/check-tools` endpoint checks `snapcraft`, `actionlint`,
-`unsquashfs` and `desktop-file-validate` before remediation admission and each agent
-invocation. Missing capabilities/tools fail closed with a notice; the harness does
-not install packages or substitute build-only validation.
+Read-only `POST /v1/check-tools` checks `snapcraft`, `actionlint`, `unsquashfs` and
+`desktop-file-validate` at remediation admission and each agent invocation. Missing
+tools/capabilities produce a notice, not installation or build-only validation.
 
-The command endpoint permits constrained actionlint, desktop-file-validate and
-desktop-only unsquashfs invocations. It rejects arbitrary shells, linter executable
-overrides, extraction outside the runner root and unscoped archive extraction.
-Workflow/desktop reads are bounded and reject escaping symlinks.
+Commands constrain actionlint, desktop-file-validate and desktop-only unsquashfs:
+no arbitrary shells, linter executable overrides or unscoped/out-of-root extraction.
+Workflow/desktop reads are bounded; escaping symlinks are rejected.
 
 ## Verification
 
@@ -82,18 +76,13 @@ Use a disposable container on the configured network to verify:
   `no-new-privileges`;
 - a representative snap packs through LXD and declared Snapcraft tests run.
 
-Record tool versions and checks in the external runbook before enabling writes.
-Start/restart both runner and monitor, observing the
-[DBOS version boundary](dbos-pipeline.md#persistence-recovery-and-decisions).
-Verify health, served frontend assets, execution projection and hourly schedule.
-A manual scan must produce repository-scoped children. With separately authorized
-writes, a controlled repair must produce agent/validation evidence and a fork
-branch, with a PR created only after bound dashboard approval.
+Record versions/checks in the external runbook. Verify both processes' health,
+served assets, execution projection, hourly schedule and repository children from a
+manual scan. Observe the [DBOS version boundary](dbos-pipeline.md#persistence-recovery-and-decisions).
+With separately authorized writes, verify repair evidence, fork staging and PR
+creation only after bound approval.
 
 ## Tailscale dashboard boundary
 
-The Tailscale-aware reverse proxy must overwrite the identity header and forward
-from configured trusted CIDRs. Set `dashboard-approver` to the exact human identity.
-Mutations also require same-origin, strict-cookie CSRF protection; direct requests,
-wrong/missing identity or tokens, and an unset approver fail closed. See
-[dashboard authorization](safety-model.md#dashboard-authorization).
+Set `dashboard-approver` to the exact human identity. The Tailscale-aware proxy and
+CSRF configuration must satisfy [dashboard authorization](safety-model.md#dashboard-authorization).

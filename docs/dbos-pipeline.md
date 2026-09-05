@@ -1,9 +1,7 @@
 # DBOS maintenance pipeline
 
-The harness collects immutable observations, classifies failed jobs, and routes
-them to guarded recovery, human review or validated repair. See
-[classifiers](classifiers.md), [remediators](remediators.md) and [safety](safety-model.md)
-for each stage's decision rules.
+The harness routes immutable observations through [classification](classifiers.md),
+[recovery or repair](remediators.md), and [approval gates](safety-model.md).
 
 ## End-to-end flow
 
@@ -32,16 +30,14 @@ flowchart TD
     Approval -->|Revise| Repair
 ```
 
-Discovery enqueues scans without waiting; scans enqueue finding workflows the same
-way. A finding waits for rerun/FYI children but returns `remediation-started` after
-launching remediation. The remediation parent waits for agent and validation
-children, then for the operator. Only clean scans resolve absent findings.
+Discovery → scan → finding is asynchronous fan-out. Findings wait for rerun/FYI
+children, but return `remediation-started` when launching repairs. Remediation waits
+for agent, validation and operator decisions. Only clean scans resolve absent findings.
 
 ## Workflow and queue inventory
 
-Names below have the `maintenance.` prefix. The
-[service](../internal/features/maintenance/service.go) registers all nine workflows.
-DBOS applies partitioned-queue concurrency limits per partition.
+The [service](../internal/features/maintenance/service.go) registers these nine
+`maintenance.*` workflows. Partitioned concurrency limits apply per partition.
 
 | Workflow | Queue / partition | Responsibility |
 | --- | --- | --- |
@@ -62,17 +58,14 @@ queue. Finding/classification work has no dedicated concurrency bound.
 ## Collection and identity
 
 [Collection](../internal/features/collection/repository.go) skips archived/disabled
-repositories and reads workflows, open testing issues, PRs and recent runs.
-[Run selection](../internal/features/collection/runs.go) retains the latest completed
-failure per workflow kind, filters removed workflows/closed PRs when scans succeed,
-and suppresses an older cancelled run while a newer run is active. Failing
-conclusions include `failure`, `timed_out` and `cancelled`; automatic reruns require
-`failure`.
+repositories. [Run selection](../internal/features/collection/runs.go) retains the
+latest completed failure per workflow kind, excludes removed workflows/closed PRs
+on successful scans, and suppresses older cancellations while a newer run is active.
+Failure conclusions: `failure`, `timed_out`, `cancelled`; automatic reruns require `failure`.
 
-Workflow/issue/PR collection is single-page. Attempt jobs are paginated to a
-10,000-job safety limit; failed pages mark evidence incomplete. Log/annotation
-bounds and job-consensus rules are defined in [classifiers](classifiers.md#evidence-and-limits).
-This is a live-state monitor, not a historical failure archive.
+Workflow/issue/PR reads are single-page; attempt jobs are paginated to 10,000 jobs.
+Failed pages mark evidence incomplete. See [evidence limits](classifiers.md#evidence-and-limits).
+Collection observes live state, not a historical archive.
 
 | Record | Identity / binding |
 | --- | --- |
@@ -86,9 +79,9 @@ This is a live-state monitor, not a historical failure archive.
 | Agent / validation child | Remediation execution + iteration |
 | Proposal | Finding, iteration, patch/validation/staged-commit hashes; approval also binds base SHA |
 
-Reusing a DBOS ID returns the existing execution and its original parent/input.
-GitHub attempts, remediation iterations and DBOS recovery attempts are separate
-counters. Failure links use the observed GitHub attempt, not the latest run URL.
+DBOS ID reuse returns the original execution, parent and input. GitHub attempts,
+remediation iterations and DBOS recoveries are separate counters. Failure links
+identify the observed GitHub attempt.
 
 ## Persistence, recovery and decisions
 
@@ -106,25 +99,20 @@ sequenceDiagram
     DBOS->>DBOS: Resume workflow and verify action and disposition
 ```
 
-Application tables and DBOS share `monitor.db`; large artifacts live outside the
-journal. DBOS persists step results and recovers interrupted workflows at launch.
-Ordinary shutdown does not durably cancel work.
+Application tables and DBOS share `monitor.db`; artifacts live outside the journal.
+DBOS recovers interrupted workflows at launch. Shutdown does not cancel work.
 
-Runtime version is `maintenance-v2`. Execution, recovery and retry/fork are
-version-pinned: incompatible journals remain visible but cannot resume on this
-runtime. Drain or explicitly cancel incompatible work before changing runtime
-versions; use fresh collection for current evidence. Approving a version-pinned
-action does not migrate it. There is no automatic migration, cancellation or wipe.
-Client-only discovery is versionless and runs on the latest runtime.
+Runtime version: `maintenance-v2`. Execution, recovery and retry/fork are
+version-pinned. Incompatible executions remain visible but cannot resume, including
+through approval; they require draining or explicit cancellation. No automatic
+migration, cancellation or wipe occurs. Client-only discovery uses the latest runtime.
 
-Step retry settings: discovery/collection 3, classification/rerun 2, agent invocation
-1. These do not grant additional GitHub reruns or exactly-once external writes;
-the [safety guards](safety-model.md) still apply.
+Step retries: discovery/collection 3, classification/rerun 2, agent invocation 1.
+These grant neither extra GitHub reruns nor exactly-once external writes.
 
-Decision delivery runs at startup and after dashboard decisions, without an
-independent periodic relay. Receives wait up to 365 days; action items normally
-expire after 30 days. There is no automatic timeout escalation. Classification
-changes do not invalidate staged proposals.
+Decisions are delivered at startup and on dashboard submission, without periodic
+relay. Receives wait up to 365 days; actions normally expire after 30 days, without
+timeout escalation. Classification changes do not invalidate staged proposals.
 
 Source: [orchestration](../internal/features/maintenance/workflows.go),
 [classification](../internal/features/maintenance/classification.go),

@@ -1,19 +1,17 @@
 # Failure classifiers
 
-Classifiers assign `transient`, `non-transient`, `blocked` or `unknown` to
-attempt-bound job evidence. Policy ID: `triage-v7`. The
-[registry](../internal/features/triage/registry.go) contains eleven deterministic
-rules and an optional agent fallback.
+Policy `triage-v7` assigns `transient`, `non-transient`, `blocked` or `unknown` to
+attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
+eleven deterministic rules and an optional agent fallback.
 
 ## Decision contract
 
-1. Evaluate every deterministic rule for every failed job. The first strong match
-   supplies the identity; conflicting dispositions or recovery paths require review.
-2. Require complete evidence and agreement across jobs before taking a run-level
-   action. Mixed known/unknown jobs, conflicting build diagnostics and incomplete
-   evidence go to human review without either agent.
-3. Only a complete, wholly inconclusive job set may invoke the classification
-   agent, separately for each non-cancelled job. Its results must also agree.
+1. Run every deterministic rule per failed job. The first strong match supplies
+   identity; conflicting dispositions or recovery paths require review.
+2. Require complete, agreeing job evidence for run-level action. Mixed known/unknown
+   jobs, conflicting build diagnostics or incomplete evidence require review, without agents.
+3. Only a complete, wholly inconclusive job set permits classification-agent fallback,
+   per non-cancelled job. Agent results must also agree.
 
 ```mermaid
 flowchart LR
@@ -29,11 +27,10 @@ flowchart LR
     Agree -->|No| Review
 ```
 
-Strong results require confidence `>= 0.80`. Confidence is a policy weight, not a
-measured probability. `job-consensus` uses the minimum confidence and union of
-required validators. The immutable classification evidence retains job identities,
-selected results and all matched signals. Classifier errors fail the workflow step;
-they do not classify the GitHub failure.
+Strong confidence is `>= 0.80`, a policy weight rather than measured probability.
+`job-consensus` takes minimum confidence and unions required validators. Evidence
+retains job identities, results and every matched signal. Classifier errors fail
+the step; they are not diagnoses.
 
 ## Deterministic rules
 
@@ -60,9 +57,8 @@ are authoritative; unknown results are not.
 | 10. `build-diagnostic` | Regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc` | Unknown / 0.60; conflicts with an otherwise strong diagnosis |
 | 11. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
 
-Repeated IDs are branches of one rule. Multiple repository-defect matches retain
-all required validators. A build diagnostic alone permits further classification,
-not an automatic patch.
+Repeated IDs are branches of one rule. Defect matches retain all required validators;
+a build diagnostic alone cannot authorize repair.
 
 ### Transport scope
 
@@ -85,18 +81,16 @@ not an automatic patch.
 | `incomplete-evidence`, `mixed-job-evidence`, `conflicting-evidence` | Deterministic guards | Human review; no agent fallback |
 | `human:<actor>` | Human judgment | Transient or non-transient, authoritative at 1.0; preserves the original record and required validators |
 
-Transient results use [guarded recovery](remediators.md#recovery-and-support-operations),
-blocked results produce acknowledgement-only notices, and non-transient results
-require validation preflight before remediation. GitHub writes being disabled does
-not disable classification-agent use for eligible evidence.
+Transient → [recovery](remediators.md#recovery-and-support-operations); blocked →
+acknowledgement; non-transient → validation preflight and repair. Disabling GitHub
+writes does not disable eligible classification-agent use.
 
 ## Pages state-aware recovery
 
-Pages context is `actions/deploy-pages@` or `github-pages` in job evidence, or
-`pages` in the workflow path. State recovery performs at most five durable checks,
-one minute apart, without holding a mutation queue slot. It revalidates the original
-run and checks the blocking deployment ID from a collision message, otherwise the
-original head SHA. Conflicting IDs require review.
+Pages context: `actions/deploy-pages@` or `github-pages` in job evidence, or `pages`
+in the workflow path. Recovery revalidates the run and checks a collision's blocking
+deployment ID, otherwise the original head SHA. Conflicting IDs require review.
+Checks are durable: maximum five, one minute apart, without holding a mutation slot.
 
 | Deployment status | Requested deployment | Different blocking deployment |
 | --- | --- | --- |
@@ -105,26 +99,22 @@ original head SHA. Conflicting IDs require review.
 | `deployment_failed`, `deployment_content_failed`, `deployment_cancelled`, `deployment_lost` | Operator review | Allow guarded rerun |
 | Unknown, unreadable or still busy after five checks | Operator review | Operator review |
 
-A newer workflow attempt ends recovery without a duplicate request. Unverifiable
-identity requires review. The harness never cancels deployments or invokes a patch
-agent for Pages-state failures. See the
+A newer attempt ends recovery; unverifiable identity requires review. Pages-state
+failures never trigger deployment cancellation or agent repair. See the
 [status API](https://docs.github.com/en/rest/pages/pages#get-the-status-of-a-github-pages-deployment)
 and [recovery implementation](../internal/features/recovery/pages.go).
 
 ## Evidence and limits
 
-Collection uses the exact observed attempt. Successful/skipped jobs are excluded;
-cancelled jobs contribute annotations, not logs. Ordinary cancellations without
-annotations are ignored. Defaults are 80 retained log lines per failed job and
-20 annotations per failed/cancelled job.
+Evidence uses the observed attempt: successful/skipped jobs and unannotated
+cancellations are excluded. Cancelled jobs supply annotations only. Defaults:
+80 retained log lines per failed job; 20 annotations per failed/cancelled job.
 
-Missing job identity, failed reads, missing logs or full annotation pages require
-review. A known platform annotation on a cancelled job needs no log. Attempt jobs
-are paginated; excerpts and annotations remain bounded. Observations without
-job-scoped evidence cannot support automatic action.
+Missing identity/logs, failed reads or full annotation pages require review.
+Known platform annotations on cancelled jobs need no log. Job-scoped evidence is
+required for automatic action; pagination does not remove excerpt/annotation bounds.
 
 `ServerError()` alone, `BadRequest()`, `NotFound()`, `MissingSchema()`, HTTP 403,
 generic timeouts, remote ref-lock conflicts and `Instance is not running` do not
-establish a transient cause. There are no dedicated authentication/quota, disk-full
-or OOM rules, nor aggregate classifier accuracy metrics. Native validation does not
-prove every failure repaired; see [validation limits](remediators.md#validation).
+establish a transient cause. No dedicated authentication/quota, disk-full or OOM
+rules or aggregate accuracy metrics exist. See also [validation limits](remediators.md#limits).
