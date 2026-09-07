@@ -16,13 +16,13 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
+	"github.com/clwsgruk/snapforge/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/dashboard"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/state"
+	"github.com/clwsgruk/snapforge/internal/telemetry"
 )
 
 type repository struct {
@@ -218,7 +218,7 @@ func TestMetricsEndpointIncludesApplicationMetrics(t *testing.T) {
 	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), metrics)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/metrics", nil))
-	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), "snapcrafters_monitor_cycles_total") {
+	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), "snapforge_cycles_total") {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }

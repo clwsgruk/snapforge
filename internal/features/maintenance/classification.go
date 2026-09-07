@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 type classificationAssessment struct {

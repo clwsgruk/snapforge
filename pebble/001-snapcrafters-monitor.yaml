@@ -1,9 +1,0 @@
-summary: Snapcrafters Monitor service
-
-services:
-  snapcrafters-monitor:
-    override: replace
-    summary: Monitor Snapcrafters repositories
-    command: /bin/sh -c 'if gh auth status >/dev/null 2>&1; then gh auth setup-git; fi; exec snapcrafters-monitor "$@"' snapcrafters-monitor [ serve ]
-    startup: enabled
-    on-failure: restart

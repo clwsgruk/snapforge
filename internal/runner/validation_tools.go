@@ -60,7 +60,7 @@ func (s *server) validationCommandAllowed(command Command) bool {
 	case "snapcraft":
 		return slices.Equal(args, []string{"test"}) || slices.Equal(args, []string{"clean", "--use-lxd"}) ||
 			len(args) == 4 && slices.Equal(args[:3], []string{"pack", "--use-lxd", "--output"}) &&
-				filepath.Base(args[3]) == args[3] && strings.HasPrefix(args[3], ".snapcrafters-monitor-validation-") && strings.HasSuffix(args[3], ".snap")
+				filepath.Base(args[3]) == args[3] && strings.HasPrefix(args[3], ".snapforge-validation-") && strings.HasSuffix(args[3], ".snap")
 	case "actionlint":
 		if len(args) < 4 || !slices.Equal(args[:3], []string{"-shellcheck=", "-pyflakes=", "-oneline"}) {
 			return false

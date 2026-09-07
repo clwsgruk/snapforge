@@ -9,8 +9,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
+	"github.com/clwsgruk/snapforge/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
 )
 
 // stageValidatedPatch gives authenticated Git a private copy of the exact stored

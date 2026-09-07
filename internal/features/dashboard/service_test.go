@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 type repository struct {

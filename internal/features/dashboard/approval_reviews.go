@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 // ApprovalReview exposes the exact proposal behind a pending decision, without

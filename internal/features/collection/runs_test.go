@@ -3,7 +3,7 @@ package collection
 import (
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestInProgressRunDoesNotHideCompletedFailure(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type findingInput struct {

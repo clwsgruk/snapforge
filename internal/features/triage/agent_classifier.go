@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 // AgentClassifier delegates ambiguous findings through a provider-neutral profile.

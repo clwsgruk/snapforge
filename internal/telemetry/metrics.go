@@ -44,29 +44,29 @@ func New() *Metrics {
 	m := &Metrics{
 		registry: registry,
 		httpRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "snapcrafters_monitor_http_requests_total", Help: "HTTP requests by route, method, and response status.",
+			Name: "snapforge_http_requests_total", Help: "HTTP requests by route, method, and response status.",
 		}, []string{"route", "method", "code"}),
 		httpDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "snapcrafters_monitor_http_request_duration_seconds", Help: "HTTP request duration by route and method.",
+			Name: "snapforge_http_request_duration_seconds", Help: "HTTP request duration by route and method.",
 		}, []string{"route", "method"}),
-		httpInFlight: prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapcrafters_monitor_http_requests_in_flight", Help: "HTTP requests currently being served."}),
+		httpInFlight: prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapforge_http_requests_in_flight", Help: "HTTP requests currently being served."}),
 		cycles: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "snapcrafters_monitor_cycles_total", Help: "Monitor cycles by result.",
+			Name: "snapforge_cycles_total", Help: "Monitor cycles by result.",
 		}, []string{"result"}),
 		cycleDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "snapcrafters_monitor_cycle_duration_seconds", Help: "Monitor cycle duration by result.",
+			Name: "snapforge_cycle_duration_seconds", Help: "Monitor cycle duration by result.",
 		}, []string{"result"}),
-		cycleRunning:        prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapcrafters_monitor_cycle_running", Help: "Whether a monitor cycle is currently running."}),
-		lastSuccess:         prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapcrafters_monitor_last_success_unixtime", Help: "Unix timestamp of the last successful monitor cycle."}),
-		snapshotCollectedAt: prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapcrafters_monitor_snapshot_collected_unixtime", Help: "Unix timestamp represented by the latest snapshot."}),
+		cycleRunning:        prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapforge_cycle_running", Help: "Whether a monitor cycle is currently running."}),
+		lastSuccess:         prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapforge_last_success_unixtime", Help: "Unix timestamp of the last successful monitor cycle."}),
+		snapshotCollectedAt: prometheus.NewGauge(prometheus.GaugeOpts{Name: "snapforge_snapshot_collected_unixtime", Help: "Unix timestamp represented by the latest snapshot."}),
 		snapshotValues: prometheus.NewGaugeVec(prometheus.GaugeOpts{
-			Name: "snapcrafters_monitor_snapshot_items", Help: "Counts in the latest snapshot by bounded item kind.",
+			Name: "snapforge_snapshot_items", Help: "Counts in the latest snapshot by bounded item kind.",
 		}, []string{"kind"}),
 		githubRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "snapcrafters_monitor_github_requests_total", Help: "GitHub operations by method and result.",
+			Name: "snapforge_github_requests_total", Help: "GitHub operations by method and result.",
 		}, []string{"method", "result"}),
 		githubDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "snapcrafters_monitor_github_request_duration_seconds", Help: "GitHub operation duration by method.",
+			Name: "snapforge_github_request_duration_seconds", Help: "GitHub operation duration by method.",
 		}, []string{"method"}),
 	}
 	registry.MustRegister(

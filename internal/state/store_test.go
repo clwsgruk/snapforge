@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestConfigurationOverridesAreRevisionedAndClearable(t *testing.T) {

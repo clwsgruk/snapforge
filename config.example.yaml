@@ -1,6 +1,6 @@
 # Non-secret service configuration. CLI flags override these values; existing
-# SNAPCRAFTERS_MONITOR_* environment variables override this file.
-state-dir: /var/lib/snapcrafters-monitor
+# SNAPFORGE_* environment variables override this file.
+state-dir: /var/lib/snapforge
 listen: :8080
 scheduler-enabled: true
 maintenance-schedule: "0 0 * * * *" # DBOS cron with seconds: hourly on the hour
@@ -19,8 +19,8 @@ dashboard-trusted-proxies:
 tokenator-repository: snapcrafters/tokenator
 tokenator-path: tokenator.yaml
 
-runner-socket: /var/lib/snapcrafters-monitor/runner.sock
-runner-root: /var/lib/snapcrafters-monitor/runner
+runner-socket: /var/lib/snapforge/runner.sock
+runner-root: /var/lib/snapforge/runner
 validation-timeout: 2h
 agent-profiles: []
 # Example provider-neutral profile (the image must implement the documented

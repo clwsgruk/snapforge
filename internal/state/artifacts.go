@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/artifact"
 )
 
 // RecordArtifact persists metadata for a content-addressed artifact.

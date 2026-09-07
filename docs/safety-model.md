@@ -2,7 +2,7 @@
 
 ## Default posture
 
-GitHub writes default to disabled. Enable via `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=true`,
+GitHub writes default to disabled. Enable via `SNAPFORGE_WRITE_ACTIONS=true`,
 YAML `write-actions`, or a confirmed dashboard override. This gates reruns, comments,
 forks, staging and PRs without bypassing action-specific guards. Unclear authorization
 means writes stay disabled.

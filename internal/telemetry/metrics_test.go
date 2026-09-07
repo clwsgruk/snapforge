@@ -23,10 +23,10 @@ func TestMetricsExposeBoundedServiceSignals(t *testing.T) {
 	metrics.Handler().ServeHTTP(response, httptest.NewRequest("GET", "/metrics", nil))
 	body := response.Body.String()
 	for _, wanted := range []string{
-		`snapcrafters_monitor_http_requests_total{code="200",method="GET",route="GET /api/v1/health"} 1`,
-		`snapcrafters_monitor_github_requests_total{method="GET",result="error"} 1`,
-		`snapcrafters_monitor_cycles_total{result="success"} 1`,
-		`snapcrafters_monitor_snapshot_items{kind="repositories"} 2`,
+		`snapforge_http_requests_total{code="200",method="GET",route="GET /api/v1/health"} 1`,
+		`snapforge_github_requests_total{method="GET",result="error"} 1`,
+		`snapforge_cycles_total{result="success"} 1`,
+		`snapforge_snapshot_items{kind="repositories"} 2`,
 	} {
 		if !strings.Contains(body, wanted) {
 			t.Fatalf("missing metric %q", wanted)

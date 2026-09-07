@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 // Input is the immutable context supplied to one remediation attempt.

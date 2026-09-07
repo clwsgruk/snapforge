@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/recovery"
+	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/recovery"
 )
 
 const githubRunDetailTimeout = 5 * time.Second

@@ -50,7 +50,7 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		return result, fmt.Errorf("set validation output permissions: %w", err)
 	}
 	buildLog := filepath.Join(input.OutputDir, "snapcraft-build.log")
-	projectSnap, err := os.CreateTemp(input.Workspace, ".snapcrafters-monitor-validation-*.snap")
+	projectSnap, err := os.CreateTemp(input.Workspace, ".snapforge-validation-*.snap")
 	if err != nil {
 		return result, fmt.Errorf("reserve project-local snap path: %w", err)
 	}

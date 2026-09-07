@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/state"
 	"github.com/spf13/viper"
 )
 
-const defaultStateDir = "/var/lib/snapcrafters-monitor"
+const defaultStateDir = "/var/lib/snapforge"
 
 type settings struct {
 	StateDir                string          `mapstructure:"state-dir"`
@@ -45,11 +45,11 @@ type configLoader struct {
 
 func newConfigLoader() *configLoader {
 	v := viper.New()
-	v.SetConfigName("snapcrafters-monitor")
+	v.SetConfigName("snapforge")
 	v.SetConfigType("yaml")
-	v.AddConfigPath("/etc/snapcrafters-monitor")
+	v.AddConfigPath("/etc/snapforge")
 	v.AddConfigPath(".")
-	v.SetEnvPrefix("SNAPCRAFTERS_MONITOR")
+	v.SetEnvPrefix("SNAPFORGE")
 	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
 	v.AutomaticEnv()
 	defaults := map[string]any{

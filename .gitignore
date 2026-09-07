@@ -7,7 +7,7 @@
 /internal/httpserver/dist/*
 !/internal/httpserver/dist/.gitkeep
 /coverage/
-/snapcrafters-monitor.yaml
+/snapforge.yaml
 /actions/
 /classifications/
 /logs/

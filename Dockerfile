@@ -28,8 +28,8 @@ COPY fixtures/ fixtures/
 COPY --from=web /src/internal/httpserver/dist/ internal/httpserver/dist/
 RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath \
-        -ldflags="-s -w -X github.com/clwsgruk/snapcrafters-monitor/internal/httpserver.applicationVersion=${APP_REVISION}" \
-        -o /out/snapcrafters-monitor ./cmd/snapcrafters-monitor
+        -ldflags="-s -w -X github.com/clwsgruk/snapforge/internal/httpserver.applicationVersion=${APP_REVISION}" \
+        -o /out/snapforge ./cmd/snapforge
 
 FROM golang:1.26.7-bookworm AS pebble
 ARG PEBBLE_VERSION
@@ -44,7 +44,7 @@ RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y ca-certificates gh && \
     rm -rf /var/lib/apt/lists/*
 ADD https://github.com/canonical/chisel/releases/download/${CHISEL_VERSION}/chisel_${CHISEL_VERSION}_linux_${TARGETARCH}.tar.gz /tmp/chisel.tar.gz
-COPY pebble/001-snapcrafters-monitor.yaml /tmp/001-snapcrafters-monitor.yaml
+COPY pebble/001-snapforge.yaml /tmp/001-snapforge.yaml
 RUN tar -xzf /tmp/chisel.tar.gz -C /usr/local/bin chisel && \
     mkdir /rootfs && \
     chisel cut --release ubuntu-${UBUNTU_RELEASE} --root /rootfs \
@@ -60,27 +60,27 @@ RUN tar -xzf /tmp/chisel.tar.gz -C /usr/local/bin chisel && \
     install -D -m 0755 /usr/bin/gh /rootfs/usr/bin/gh && \
     install -D -m 0644 /usr/share/doc/gh/copyright /rootfs/usr/share/doc/gh/copyright && \
     install -d -o 1000 -g 1000 -m 0750 \
-        /rootfs/home/snapcrafters-monitor \
+        /rootfs/home/snapforge \
         /rootfs/var/lib/pebble/default/layers \
-        /rootfs/var/lib/snapcrafters-monitor && \
-    install -o 1000 -g 1000 -m 0644 /tmp/001-snapcrafters-monitor.yaml \
-        /rootfs/var/lib/pebble/default/layers/001-snapcrafters-monitor.yaml && \
-    printf 'snapcrafters-monitor:x:1000:\n' >>/rootfs/etc/group && \
-    printf 'snapcrafters-monitor:x:1000:1000:Snapcrafters Monitor:/home/snapcrafters-monitor:/bin/sh\n' >>/rootfs/etc/passwd && \
+        /rootfs/var/lib/snapforge && \
+    install -o 1000 -g 1000 -m 0644 /tmp/001-snapforge.yaml \
+        /rootfs/var/lib/pebble/default/layers/001-snapforge.yaml && \
+    printf 'snapforge:x:1000:\n' >>/rootfs/etc/group && \
+    printf 'snapforge:x:1000:1000:Snapforge:/home/snapforge:/bin/sh\n' >>/rootfs/etc/passwd && \
     chown -R 1000:1000 /rootfs/var/lib/pebble/default
 
 FROM scratch AS runtime
 COPY --from=runtime-rootfs /rootfs /
 COPY --from=pebble /go/bin/pebble /usr/bin/pebble
 COPY --from=pebble /out/pebble/copyright /usr/share/doc/pebble/copyright
-COPY --from=backend /out/snapcrafters-monitor /usr/local/bin/snapcrafters-monitor
+COPY --from=backend /out/snapforge /usr/local/bin/snapforge
 USER 1000:1000
-ENV HOME=/home/snapcrafters-monitor \
+ENV HOME=/home/snapforge \
     GH_CONFIG_DIR=/run/host-gh \
     PEBBLE=/var/lib/pebble/default \
-    SNAPCRAFTERS_MONITOR_LISTEN=:8080 \
-    SNAPCRAFTERS_MONITOR_STATE_DIR=/var/lib/snapcrafters-monitor
+    SNAPFORGE_LISTEN=:8080 \
+    SNAPFORGE_STATE_DIR=/var/lib/snapforge
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["snapcrafters-monitor", "healthcheck"]
-ENTRYPOINT ["/usr/bin/pebble", "enter", "--verbose", "--args", "snapcrafters-monitor"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["snapforge", "healthcheck"]
+ENTRYPOINT ["/usr/bin/pebble", "enter", "--verbose", "--args", "snapforge"]
 CMD ["serve"]

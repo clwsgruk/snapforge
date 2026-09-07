@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 type runDetailGateway struct {

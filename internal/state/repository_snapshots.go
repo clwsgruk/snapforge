@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type repositoryObservation struct {

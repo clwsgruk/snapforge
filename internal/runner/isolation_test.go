@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 func TestCommandLogRejectsSymlinksAndFIFOsWithoutChangingTargets(t *testing.T) {
@@ -124,12 +124,12 @@ func TestSnapcraftAllowsOnlyHarnessValidationArguments(t *testing.T) {
 		arguments []string
 		allowed   bool
 	}{
-		{arguments: []string{"pack", "--use-lxd", "--output", ".snapcrafters-monitor-validation-123.snap"}, allowed: true},
+		{arguments: []string{"pack", "--use-lxd", "--output", ".snapforge-validation-123.snap"}, allowed: true},
 		{arguments: []string{"clean", "--use-lxd"}, allowed: true},
 		{arguments: []string{"test"}, allowed: true},
 		{arguments: []string{"pack", "--destructive-mode"}},
 		{arguments: []string{"pack", "--use-lxd", "--output", "/tmp/outside.snap"}},
-		{arguments: []string{"pack", "--use-lxd", "--output", "../.snapcrafters-monitor-validation-123.snap"}},
+		{arguments: []string{"pack", "--use-lxd", "--output", "../.snapforge-validation-123.snap"}},
 		{arguments: []string{"login"}},
 	} {
 		command := Command{Name: "snapcraft", Arguments: test.arguments, Directory: root, LogPath: filepath.Join(root, "log")}

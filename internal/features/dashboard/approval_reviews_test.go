@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 type reviewStore struct {

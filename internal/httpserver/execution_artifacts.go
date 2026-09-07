@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/execution"
 )
 
 const (

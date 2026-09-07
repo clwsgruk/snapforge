@@ -6,14 +6,14 @@ keep_images=2
 skip_local_checks=false
 ssh_target="${DEPLOY_STAGING_SSH_TARGET:-jon@snapforge-staging.tailnet-d5da.ts.net}"
 ssh_identity="${DEPLOY_STAGING_SSH_IDENTITY:-/home/jon/.ssh/snapforge_staging_codex}"
-deploy_dir="${DEPLOY_STAGING_CONFIG_DIR:-/home/jon/.config/snapcrafters-monitor-staging}"
+deploy_dir="${DEPLOY_STAGING_CONFIG_DIR:-/home/jon/.config/snapforge-staging}"
 endpoint="${DEPLOY_STAGING_ENDPOINT:-https://snapforge-staging.tailnet-d5da.ts.net}"
 
 usage() {
   cat <<'EOF'
 Usage: deploy.sh [options]
 
-Deploy the current committed Snapcrafters Monitor revision to snapforge-staging.
+Deploy the current committed Snapforge revision to snapforge-staging.
 
 Options:
   --source DIR          Source checkout (default: current Git worktree)
@@ -91,7 +91,7 @@ fi
 branch=$(git -C "$source_dir" branch --show-current)
 revision=$(git -C "$source_dir" rev-parse HEAD)
 short_revision=$(git -C "$source_dir" rev-parse --short=12 HEAD)
-image="snapcrafters-monitor:staging-${short_revision}"
+image="snapforge:staging-${short_revision}"
 
 if [[ $branch != main ]]; then
   printf 'Refusing to deploy branch %q; staging deploys main only.\n' "$branch" >&2
@@ -139,11 +139,11 @@ ssh_options=(
 
 printf '%s\n' 'Checking staging host and deployment configuration...'
 ssh "${ssh_options[@]}" "$ssh_target" \
-  "bash -lc 'test -f \"$deploy_dir/compose.yaml\" && test -f \"$deploy_dir/.env\" && grep -Eq \"^SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=(true|false)$\" \"$deploy_dir/.env\" && docker info >/dev/null'"
+  "bash -lc 'test -f \"$deploy_dir/compose.yaml\" && test -f \"$deploy_dir/.env\" && grep -Eq \"^SNAPFORGE_WRITE_ACTIONS=(true|false)$\" \"$deploy_dir/.env\" && docker info >/dev/null'"
 
 remote_context=$(ssh "${ssh_options[@]}" "$ssh_target" \
-  "mktemp -d /tmp/snapcrafters-monitor-deploy-${short_revision}.XXXXXX")
-if [[ ! $remote_context =~ ^/tmp/snapcrafters-monitor-deploy-[0-9a-f]+\.[A-Za-z0-9]+$ ]]; then
+  "mktemp -d /tmp/snapforge-deploy-${short_revision}.XXXXXX")
+if [[ ! $remote_context =~ ^/tmp/snapforge-deploy-[0-9a-f]+\.[A-Za-z0-9]+$ ]]; then
   printf 'Unexpected remote build context: %s\n' "$remote_context" >&2
   exit 1
 fi
@@ -170,12 +170,12 @@ image=$2
 revision=$3
 endpoint=$4
 keep_images=$5
-container=snapcrafters-monitor-staging
+container=snapforge-staging
 
 cd "$deploy_dir"
 previous_image=$(docker inspect "$container" --format '{{.Config.Image}}' 2>/dev/null || true)
-write_actions=$(sed -n 's/^SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=//p' .env)
-env_backup=$(mktemp /tmp/snapcrafters-monitor-env.XXXXXX)
+write_actions=$(sed -n 's/^SNAPFORGE_WRITE_ACTIONS=//p' .env)
+env_backup=$(mktemp /tmp/snapforge-env.XXXXXX)
 env_next=$(mktemp "$deploy_dir/.env.deploy.XXXXXX")
 cp .env "$env_backup"
 
@@ -202,9 +202,9 @@ trap 'rollback 143' TERM
 
 awk -v image="$image" '
   BEGIN { found = 0 }
-  /^SNAPCRAFTERS_MONITOR_IMAGE=/ { print "SNAPCRAFTERS_MONITOR_IMAGE=" image; found = 1; next }
+  /^SNAPFORGE_IMAGE=/ { print "SNAPFORGE_IMAGE=" image; found = 1; next }
   { print }
-  END { if (!found) print "SNAPCRAFTERS_MONITOR_IMAGE=" image }
+  END { if (!found) print "SNAPFORGE_IMAGE=" image }
 ' .env >"$env_next"
 chmod --reference=.env "$env_next"
 mv "$env_next" .env
@@ -226,7 +226,7 @@ for _ in $(seq 1 36); do
 done
 if [[ $healthy != true ]]; then
   docker compose ps >&2 || true
-  docker compose logs --tail=100 snapcrafters-monitor >&2 || true
+  docker compose logs --tail=100 snapforge >&2 || true
   false
 fi
 
@@ -235,15 +235,15 @@ running_revision=$(docker image inspect "$running_image" --format '{{index .Conf
 [[ $running_image == "$image" ]]
 [[ $running_revision == "$revision" ]]
 
-docker exec "$container" snapcrafters-monitor \
-  --config /etc/snapcrafters-monitor/staging.yaml healthcheck
+docker exec "$container" snapforge \
+  --config /etc/snapforge/staging.yaml healthcheck
 curl --fail --silent --show-error --retry 4 --retry-delay 2 \
   http://127.0.0.1:8080/api/v1/health >/dev/null
 curl --fail --silent --show-error --retry 4 --retry-delay 2 \
   "$endpoint/api/v1/health" >/dev/null
 
-local_html=$(mktemp /tmp/snapcrafters-monitor-local-html.XXXXXX)
-served_html=$(mktemp /tmp/snapcrafters-monitor-served-html.XXXXXX)
+local_html=$(mktemp /tmp/snapforge-local-html.XXXXXX)
+served_html=$(mktemp /tmp/snapforge-served-html.XXXXXX)
 curl --fail --silent --show-error http://127.0.0.1:8080/ >"$local_html"
 curl --fail --silent --show-error --retry 4 --retry-delay 2 "$endpoint/" >"$served_html"
 cmp "$local_html" "$served_html"
@@ -260,7 +260,7 @@ removed_count=0
 rollback_image=none
 
 mapfile -t staging_images < <(
-  docker image ls --filter 'reference=snapcrafters-monitor:staging-*' \
+  docker image ls --filter 'reference=snapforge:staging-*' \
     --format '{{.Repository}}:{{.Tag}} {{.ID}}'
 )
 for entry in "${staging_images[@]}"; do

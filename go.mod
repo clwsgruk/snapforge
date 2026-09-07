@@ -1,4 +1,4 @@
-module github.com/clwsgruk/snapcrafters-monitor
+module github.com/clwsgruk/snapforge
 
 go 1.26.0
 

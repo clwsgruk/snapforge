@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/artifact"
 )
 
 func TestSharedArtifactSurvivesAnotherExecutionsRelease(t *testing.T) {

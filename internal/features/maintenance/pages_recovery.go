@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/recovery"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/features/recovery"
+	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 

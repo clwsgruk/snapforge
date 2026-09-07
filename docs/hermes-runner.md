@@ -9,8 +9,8 @@ Run both processes from the same release:
 
 | Process | Owns |
 | --- | --- |
-| `snapcrafters-monitor serve` | DBOS, `monitor.db`, GitHub credentials, dashboard and PR submission |
-| `snapcrafters-monitor runner` | Host binary under a dedicated non-root login user; rootless Podman and Snapcraft/LXD; no GitHub token |
+| `snapforge serve` | DBOS, `monitor.db`, GitHub credentials, dashboard and PR submission |
+| `snapforge runner` | Host binary under a dedicated non-root login user; rootless Podman and Snapcraft/LXD; no GitHub token |
 
 Share the runner root at the same absolute path and a maintenance-group Unix socket
 with mode `0660`; map that GID into the monitor container. Never mount Podman, Docker
@@ -64,13 +64,13 @@ Workflow/desktop reads are bounded; escaping symlinks are rejected.
 
 ## Verification
 
-Keep `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=false` during preflight. As the runner user:
+Keep `SNAPFORGE_WRITE_ACTIONS=false` during preflight. As the runner user:
 
 ```bash
 podman info --format '{{.Host.Security.Rootless}}'
 snapcraft version
 lxc info
-snapcrafters-monitor --config /path/to/config.yaml runner
+snapforge --config /path/to/config.yaml runner
 ```
 
 Use a disposable container on the configured network to verify:

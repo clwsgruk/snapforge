@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // DiscoverRepositories reads and validates the Tokenator repository inventory.

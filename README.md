@@ -1,4 +1,4 @@
-# Snapcrafters Monitor
+# Snapforge
 
 A durable maintenance harness for repositories in
 `snapcrafters/tokenator:tokenator.yaml`: collect GitHub activity, classify failures,
@@ -18,7 +18,7 @@ mise run generate
 mise run format:go
 mise run check
 mise run test
-go run ./cmd/snapcrafters-monitor serve --scheduler=false --state-dir /tmp/snapcrafters-monitor
+go run ./cmd/snapforge serve --scheduler=false --state-dir /tmp/snapforge
 ```
 
 Stack: Go, Cobra/Viper, DBOS/SQLite and React/TypeScript with Pragma, Vite+ and Bun.
@@ -51,22 +51,22 @@ Dashboard controls provide authenticated discovery, cancellation and review.
 ## Configuration
 
 Use [config.example.yaml](config.example.yaml) with `--config PATH`, or place
-`snapcrafters-monitor.yaml` in `/etc/snapcrafters-monitor` or the working directory.
+`snapforge.yaml` in `/etc/snapforge` or the working directory.
 Unknown YAML keys and invalid values fail startup.
 
-Precedence: file/defaults → `SNAPCRAFTERS_MONITOR_*` environment → saved dashboard
+Precedence: file/defaults → `SNAPFORGE_*` environment → saved dashboard
 overrides. The file/environment result is the deployment baseline; clearing and
 saving an override restores it. Deployment trust and runner isolation settings
 are visible but locked. See [settings behaviour](docs/dashboard-design.md#settings).
 
 Defaults: listen `:8080`; hourly cron `0 0 * * * *`; state
-`/var/lib/snapcrafters-monitor`; Tokenator inventory; no agent profiles or dashboard
+`/var/lib/snapforge`; Tokenator inventory; no agent profiles or dashboard
 approver; GitHub writes disabled. Agent images must implement
 the [task/result contract](docs/hermes-runner.md#host-preparation).
 
 ## Safety and state
 
-Keep `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=false` unless writes are authorized.
+Keep `SNAPFORGE_WRITE_ACTIONS=false` unless writes are authorized.
 The [safety model](docs/safety-model.md) defines write gates, isolation and approvals.
 
 DBOS and application records share `monitor.db`. Logs, patches and snaps live under
@@ -74,14 +74,14 @@ DBOS and application records share `monitor.db`. Logs, patches and snaps live un
 Active/submitted proposal evidence is pinned. Dashboard artifact access is scoped
 and read-only; filesystem paths, built snaps and raw DBOS controls are not exposed.
 
-Runtime state belongs in `snapcrafters-monitor-state`; never commit databases,
+Runtime state belongs in `snapforge-state`; never commit databases,
 WAL/SHM files, credentials, worktrees or logs.
 See [DBOS persistence](docs/dbos-pipeline.md#persistence-recovery-and-decisions).
 
 ## Container and deployment
 
 ```bash
-docker build -t snapcrafters-monitor:local .
+docker build -t snapforge:local .
 ```
 
 The image builds/tests frontend and Go, then runs an unprivileged binary under

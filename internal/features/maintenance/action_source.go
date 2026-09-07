@@ -1,6 +1,6 @@
 package maintenance
 
-import "github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+import "github.com/clwsgruk/snapforge/internal/snapshot"
 
 // ActionSourceURL returns the source attempt from the action execution's original
 // input and immutable observation. A newer finding or GitHub rerun cannot move it.

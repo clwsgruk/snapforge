@@ -17,7 +17,7 @@ type commandTree struct {
 func newRootCommand() *cobra.Command {
 	t := &commandTree{loader: newConfigLoader()}
 	root := &cobra.Command{
-		Use:           "snapcrafters-monitor",
+		Use:           "snapforge",
 		Short:         "Monitor Snapcrafters GitHub workflows",
 		SilenceErrors: true,
 		SilenceUsage:  true,

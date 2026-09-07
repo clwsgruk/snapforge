@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 type classifierFunc func(context.Context, Input) (Signal, error)

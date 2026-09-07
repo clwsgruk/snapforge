@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 func TestSnapcraftServerErrorNeverInvokesAgent(t *testing.T) {

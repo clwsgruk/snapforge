@@ -4,7 +4,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/runner"
+	"github.com/clwsgruk/snapforge/internal/runner"
 	"github.com/spf13/cobra"
 )
 

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 const (

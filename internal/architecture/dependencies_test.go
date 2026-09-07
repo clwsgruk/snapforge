@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-const internalImport = "github.com/clwsgruk/snapcrafters-monitor/internal/"
+const internalImport = "github.com/clwsgruk/snapforge/internal/"
 
 var allowedFeatureDependencies = map[string]map[string]bool{
 	"maintenance": {"collection": true, "notification": true, "recovery": true, "remediation": true, "triage": true, "validation": true},

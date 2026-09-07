@@ -27,7 +27,7 @@ for (const [, font] of fonts) {
   if (!(await Bun.file(fontURL).exists())) throw new Error(`Production font is missing: ${font}`);
 }
 
-const browser = new Window({ url: "https://snapcrafters-monitor.example/" });
+const browser = new Window({ url: "https://snapforge.example/" });
 Object.assign(globalThis, {
   window: browser,
   document: browser.document,

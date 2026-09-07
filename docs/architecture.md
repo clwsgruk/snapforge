@@ -6,7 +6,7 @@ Go capabilities live under `internal/features/`; React/TypeScript pages under
 ## Layout
 
 ```text
-cmd/snapcrafters-monitor/   process wiring and Cobra commands
+cmd/snapforge/   process wiring and Cobra commands
 internal/
   features/
     collection/            inventory and GitHub observations

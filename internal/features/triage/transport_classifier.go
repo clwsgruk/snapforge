@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 var serverResponse = regexp.MustCompile(`(?i)(requested url returned error:|http error)\s*(500|502|503|504)\b`)

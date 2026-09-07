@@ -5,8 +5,8 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 // AgentRemediator delegates non-transient findings to a configured agent profile.

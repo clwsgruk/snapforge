@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 var compilerDiagnostic = regexp.MustCompile(`(?i)\S+\.(c|cpp|h|hpp):[0-9]+:[0-9]+: (fatal )?error:`)

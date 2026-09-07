@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 // ServerConfig constrains all runner-owned paths and profiles.

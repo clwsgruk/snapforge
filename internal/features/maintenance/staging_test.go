@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 type patchInspectingStager struct {

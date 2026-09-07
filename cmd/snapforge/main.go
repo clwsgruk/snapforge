@@ -1,4 +1,4 @@
-// The snapcrafters-monitor command collects, classifies, and displays
+// The snapforge command collects, classifies, and displays
 // Snapcrafters workflow health.
 package main
 

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/configuration"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/features/configuration"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 func TestProfileOptionsResolveSavedChangesAndDefaultsPerDispatch(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/execution"
 )
 
 func TestRuntimeStatusDoesNotAttributeChildFailureToMonitorCycle(t *testing.T) {

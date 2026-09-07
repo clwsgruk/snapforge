@@ -1,6 +1,6 @@
 package dashboard
 
-import "github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+import "github.com/clwsgruk/snapforge/internal/harness"
 
 // ActionSourceProvider resolves immutable source evidence for an action execution.
 // An empty URL indicates unavailable evidence and must not fall back to a newer run.

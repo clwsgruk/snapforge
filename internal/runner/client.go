@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 // Client calls a dedicated runner over a local Unix socket.

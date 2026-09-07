@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/configuration"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/features/configuration"
+	"github.com/clwsgruk/snapforge/internal/features/dashboard"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type csrfConfiguration struct{ updates int }

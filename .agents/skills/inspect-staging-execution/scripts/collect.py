@@ -17,7 +17,7 @@ from typing import Any
 DEFAULT_ENDPOINT = "https://snapforge-staging.tailnet-d5da.ts.net"
 DEFAULT_SSH_TARGET = "jon@snapforge-staging.tailnet-d5da.ts.net"
 DEFAULT_IDENTITY = "/home/jon/.ssh/snapforge_staging_codex"
-CONTAINER = "snapcrafters-monitor-staging"
+CONTAINER = "snapforge-staging"
 
 
 def parse_args() -> argparse.Namespace:
@@ -122,7 +122,7 @@ def collect_graph(endpoint: str, target_id: str, maximum: int) -> tuple[list[dic
 
 REMOTE_SCRIPT = r"""
 set -eu
-container=snapcrafters-monitor-staging
+container=snapforge-staging
 image=$(docker inspect "$container" --format '{{.Config.Image}}')
 printf 'IMAGE\t%s\n' "$image"
 state=$(docker inspect "$container" --format '{{.State.Status}}')
@@ -132,7 +132,7 @@ printf 'STATE\t%s\n' "$state"
 printf 'HEALTH\t%s\n' "$health"
 printf 'REVISION\t%s\n' "$revision"
 docker inspect "$container" --format '{{range .Config.Env}}{{println .}}{{end}}' |
-  sed -n 's/^SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=/WRITE_ACTIONS\t/p'
+  sed -n 's/^SNAPFORGE_WRITE_ACTIONS=/WRITE_ACTIONS\t/p'
 if [ "${1:-0}" = 1 ]; then
   docker logs --since 48h --tail 5000 "$container" 2>&1 | sed 's/^/LOG\t/'
 fi

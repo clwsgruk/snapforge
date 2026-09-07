@@ -3,7 +3,7 @@ package collection
 import (
 	"encoding/json"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func makeConfigErrors(options Options, fetchOK bool, parseErrors, repositories []string) []map[string]any {

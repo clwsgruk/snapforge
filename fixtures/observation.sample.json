@@ -333,7 +333,7 @@
       "stderr": ""
     }
   ],
-  "inventory_path": "/home/jon/.local/state/hermes/snapcrafters-monitor/inventory.json",
+  "inventory_path": "/home/jon/.local/state/hermes/snapforge/inventory.json",
   "notes": [
     "Collector does not classify failures or decide actions.",
     "Collector does not invoke Codex, rerun workflows, create PRs, or send notifications.",

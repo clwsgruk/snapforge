@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (s *Service) loadTokenator(ctx context.Context, options Options, now string, errorsFound *[]any) (string, bool) {

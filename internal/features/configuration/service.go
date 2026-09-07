@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 // Store persists revisioned configuration overrides.

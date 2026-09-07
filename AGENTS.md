@@ -1,6 +1,6 @@
 # Repository guidance
 
-These instructions apply throughout Snapcrafters Monitor. More specific
+These instructions apply throughout Snapforge. More specific
 instructions are inherited from `internal/features/AGENTS.md` and
 `frontend/AGENTS.md` when working in those trees. Product documentation starts
 at [docs/index.md](docs/index.md); keep durable explanation there instead of
@@ -13,10 +13,10 @@ expanding agent instructions with background material.
 - This repository owns application source, tests, and the image build. The
   private `clwsgruk/workspace` repository owns the live Hermes deployment,
   credentials, Compose configuration, and operational runbook.
-- Runtime state belongs in the `snapcrafters-monitor-state` volume. Never add
+- Runtime state belongs in the `snapforge-state` volume. Never add
   `monitor.db`, its WAL/SHM files, credentials, remediation worktrees, or logs
   to git.
-- Keep `SNAPCRAFTERS_MONITOR_WRITE_ACTIONS=false` unless writes were separately
+- Keep `SNAPFORGE_WRITE_ACTIONS=false` unless writes were separately
   and explicitly authorized. See [the safety model](docs/safety-model.md).
 
 ## Structure

@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/configuration"
+	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/features/configuration"
 )
 
 // profileOptions resolves a fresh, detached settings snapshot for each dispatch.

@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/notification"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/recovery"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/notification"
+	"github.com/clwsgruk/snapforge/internal/features/recovery"
+	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/state"
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 

@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 func run(ctx context.Context, name string, arguments ...string) error {

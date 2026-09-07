@@ -18,12 +18,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
+	"github.com/clwsgruk/snapforge/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/dashboard"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/state"
+	"github.com/clwsgruk/snapforge/internal/telemetry"
 	"github.com/felixge/httpsnoop"
 )
 

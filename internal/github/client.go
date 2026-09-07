@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
+	"github.com/clwsgruk/snapforge/internal/telemetry"
 )
 
 const jobLogSizeLimit = 64 << 20

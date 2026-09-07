@@ -15,21 +15,21 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/execution"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/collection"
-	appconfiguration "github.com/clwsgruk/snapcrafters-monitor/internal/features/configuration"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/dashboard"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/maintenance"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/remediation"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/triage"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/validation"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/github"
-	web "github.com/clwsgruk/snapcrafters-monitor/internal/httpserver"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/runner"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/telemetry"
+	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/collection"
+	appconfiguration "github.com/clwsgruk/snapforge/internal/features/configuration"
+	"github.com/clwsgruk/snapforge/internal/features/dashboard"
+	"github.com/clwsgruk/snapforge/internal/features/maintenance"
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
+	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/features/validation"
+	"github.com/clwsgruk/snapforge/internal/github"
+	web "github.com/clwsgruk/snapforge/internal/httpserver"
+	"github.com/clwsgruk/snapforge/internal/runner"
+	"github.com/clwsgruk/snapforge/internal/state"
+	"github.com/clwsgruk/snapforge/internal/telemetry"
 	"github.com/spf13/cobra"
 )
 
@@ -158,7 +158,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 				stop()
 				return err
 			}
-			slog.Info("starting Snapcrafters monitor", "address", listener.Addr().String(), "state_dir", store.Root())
+			slog.Info("starting Snapforge", "address", listener.Addr().String(), "state_dir", store.Root())
 			err = serveUntilCanceled(ctx, server, listener, 10*time.Second)
 			stop()
 			return errors.Join(err, engine.Shutdown(10*time.Second))

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/features/configuration"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/features/configuration"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 // ConfigurationControl exposes revisioned dashboard configuration.

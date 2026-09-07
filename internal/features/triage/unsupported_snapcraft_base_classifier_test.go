@@ -3,7 +3,7 @@ package triage
 import (
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 func TestUnsupportedSnapcraftBaseClassifier(t *testing.T) {

@@ -3,8 +3,8 @@ package maintenance
 import (
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 func TestCreateBlockedNotificationRequiresAcknowledgementOnly(t *testing.T) {

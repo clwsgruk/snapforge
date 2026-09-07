@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 // JobEvidence binds diagnostics to one immutable job, never a successful sibling.

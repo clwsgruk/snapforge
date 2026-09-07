@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/artifact"
+	"github.com/clwsgruk/snapforge/internal/artifact"
 )
 
 type artifactFile struct {

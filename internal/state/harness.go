@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 // UpsertFinding records the latest observation while preserving stable identity and first-seen time.

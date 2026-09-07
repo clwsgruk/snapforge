@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 func TestClientSendsCurrentTuningWithoutHostExecutionSettings(t *testing.T) {

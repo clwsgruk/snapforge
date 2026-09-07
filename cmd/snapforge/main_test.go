@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/agent"
-	"github.com/clwsgruk/snapcrafters-monitor/internal/state"
+	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -31,7 +31,7 @@ func TestHealthcheck(t *testing.T) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	t.Setenv("SNAPCRAFTERS_MONITOR_HEALTH_URL", "://invalid")
+	t.Setenv("SNAPFORGE_HEALTH_URL", "://invalid")
 	if err := run([]string{"--state-dir", t.TempDir(), "healthcheck", "--url", server.URL}); err != nil {
 		t.Fatalf("run(healthcheck) failed: %v", err)
 	}
@@ -66,7 +66,7 @@ scheduler-enabled: false
 	if configured.StateDir != "/tmp/snapcrafters-test" || configured.SchedulerEnabled {
 		t.Fatalf("unexpected config: %#v", configured)
 	}
-	t.Setenv("SNAPCRAFTERS_MONITOR_TOKENATOR_REPOSITORY", "example/tokenator")
+	t.Setenv("SNAPFORGE_TOKENATOR_REPOSITORY", "example/tokenator")
 	configured, err = newConfigLoader().load(path)
 	if err != nil {
 		t.Fatalf("reload config with environment: %v", err)
@@ -84,8 +84,8 @@ scheduler-enabled: false
 }
 
 func TestConfigUsesCurrentEnvironmentNames(t *testing.T) {
-	t.Setenv("SNAPCRAFTERS_MONITOR_STATE_DIR", "/tmp/from-environment")
-	t.Setenv("SNAPCRAFTERS_MONITOR_TOKENATOR_REPOSITORY", "example/tokenator")
+	t.Setenv("SNAPFORGE_STATE_DIR", "/tmp/from-environment")
+	t.Setenv("SNAPFORGE_TOKENATOR_REPOSITORY", "example/tokenator")
 	configured, err := newConfigLoader().load("")
 	if err != nil {
 		t.Fatalf("load environment config: %v", err)
@@ -161,7 +161,7 @@ func TestRunnerPreflightDoesNotOpenApplicationDatabase(t *testing.T) {
 
 func TestEffectiveConfigurationIsPersistedForDashboard(t *testing.T) {
 	stateDir := t.TempDir()
-	t.Setenv("SNAPCRAFTERS_MONITOR_NOTIFICATION_USER", "current-operator")
+	t.Setenv("SNAPFORGE_NOTIFICATION_USER", "current-operator")
 	loader := newConfigLoader()
 	configured, err := loader.load("")
 	if err != nil {

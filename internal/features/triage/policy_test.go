@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clwsgruk/snapcrafters-monitor/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
