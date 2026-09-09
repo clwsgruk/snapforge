@@ -35,13 +35,18 @@ type repositoryResult struct {
 	Findings       int    `json:"findings"`
 }
 
+type publicationResult struct {
+	Findings           []findingInput `json:"findings"`
+	InvalidatedReviews int            `json:"invalidated_reviews"`
+}
+
 type findingResult struct {
 	FindingID   string `json:"finding_id"`
 	Disposition string `json:"disposition,omitempty"`
 	Outcome     string `json:"outcome"`
 }
 
-const triagePolicyRevision = "triage-v7"
+const triagePolicyRevision = "triage-v8"
 
 func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
 	if s.artifacts != nil {
@@ -97,10 +102,10 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 	if err != nil {
 		return repositoryResult{}, err
 	}
-	findings, err := dbos.RunAsStep(ctx, func(stepContext context.Context) ([]findingInput, error) {
+	publication, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (publicationResult, error) {
 		observation := map[string]any{}
 		if err := s.store.ReadDocument(stepContext, reference, &observation); err != nil {
-			return nil, err
+			return publicationResult{}, err
 		}
 		items := extractFindings(input.Repository, reference, observation)
 		now := time.Now().UTC()
@@ -108,21 +113,31 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 		for index := range items {
 			items[index].Finding.FirstSeenAt, items[index].Finding.LastSeenAt = now, now
 			if err := s.store.UpsertFinding(stepContext, items[index].Finding); err != nil {
-				return nil, err
+				return publicationResult{}, err
 			}
 			seen = append(seen, items[index].Finding.ID)
 		}
+		invalidated := 0
 		if len(anyList(observation["collector_errors"])) == 0 {
-			if err := s.store.ResolveMissingFindings(stepContext, input.Repository, seen, now); err != nil {
-				return nil, err
+			var err error
+			invalidated, err = s.store.ResolveMissingFindings(stepContext, input.Repository, seen, now)
+			if err != nil {
+				return publicationResult{}, err
 			}
 		}
-		return items, nil
+		return publicationResult{Findings: items, InvalidatedReviews: invalidated}, nil
 	}, dbos.WithStepName("publish-repository-findings"), dbos.WithStepMaxRetries(3))
 	if err != nil {
 		return repositoryResult{}, err
 	}
-	for _, finding := range findings {
+	if publication.InvalidatedReviews > 0 {
+		if _, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
+			return true, s.DeliverDecisions(stepContext)
+		}, dbos.WithStepName("deliver-invalidated-decisions")); err != nil {
+			return repositoryResult{}, err
+		}
+	}
+	for _, finding := range publication.Findings {
 		workflowID := ""
 		if finding.NotificationKind != "" {
 			workflowID = notificationFindingExecutionID(
@@ -148,7 +163,7 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 			return repositoryResult{}, err
 		}
 	}
-	return repositoryResult{ObservationRef: reference, Findings: len(findings)}, nil
+	return repositoryResult{ObservationRef: reference, Findings: len(publication.Findings)}, nil
 }
 
 func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (findingResult, error) {
@@ -165,7 +180,7 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 		return findingResult{}, err
 	}
 	classification := assessment.Classification
-	classification, guidance, outcome, err := s.awaitClassificationReview(ctx, input, classification)
+	classification, guidance, outcome, err := s.awaitClassificationReview(ctx, input, classification, assessment.Signal.Recovery)
 	if err != nil || outcome != "" {
 		return findingResult{FindingID: input.Finding.ID, Outcome: outcome}, err
 	}
@@ -176,7 +191,7 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 		if assessment.Signal.Recovery == "pages-state" {
 			return s.recoverPages(ctx, input, assessment, classification)
 		}
-		return s.delegateRerun(ctx, input, classification)
+		return s.delegateRerun(ctx, input, classification, assessment.Signal.Recovery == triage.RecoveryGitHubTimeout)
 	}
 	if classification.Disposition == harness.Blocked {
 		workflowID, workflowErr := dbos.GetWorkflowID(ctx)
@@ -230,11 +245,12 @@ func notificationExecutionSuffix(writesEnabled bool, observedAt time.Time) strin
 	return mode + ":" + observedAt.UTC().Format("20060102T150405.000000000Z")
 }
 
-func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classification harness.Classification) (findingResult, error) {
+func (s *Service) delegateRerun(ctx dbos.Context, input findingInput, classification harness.Classification, allowTimeout bool) (findingResult, error) {
 	attributes, err := execution.Attributes(input.Finding.Repository, "automatic-rerun", input.Finding.ID)
 	if err != nil {
 		return findingResult{}, err
 	}
+	input.AllowTimeoutRerun = allowTimeout
 	handle, err := dbos.RunWorkflow(ctx, s.rerunWorkflow, input,
 		dbos.WithWorkflowID(rerunExecutionID(input.Finding.ID, classification.ID)), dbos.WithWorkflowAttributes(attributes),
 		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(input.Finding.Repository))
@@ -256,9 +272,12 @@ func rerunExecutionID(findingID, classificationID string) string {
 	return "rerun:" + safe(findingID) + ":" + safe(classificationID)
 }
 
-func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification) (harness.Classification, string, string, error) {
+func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification, recovery string) (harness.Classification, string, string, error) {
 	if classification.Authoritative {
 		if classification.Disposition != harness.Transient {
+			return classification, "", "", nil
+		}
+		if recovery == triage.RecoveryGitHubTimeout {
 			return classification, "", "", nil
 		}
 		priorRerun, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
@@ -340,6 +359,7 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 		}
 		result, err := rerun(stepContext, recovery.RerunInput{
 			Repository: input.Finding.Repository, RunID: input.RunID, RunAttempt: input.RunAttempt, HeadSHA: input.HeadSHA,
+			AllowTimeout: input.AllowTimeoutRerun,
 		})
 		status := "succeeded"
 		if err != nil {

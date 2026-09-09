@@ -53,3 +53,19 @@ func TestOperatorOverrideRerunsEntireCancelledWorkflow(t *testing.T) {
 		t.Fatalf("RerunWorkflow() = %#v, %v, writes=%d path=%q", result, err, github.writes, github.writePath)
 	}
 }
+
+func TestFailedJobRerunAllowsAuthoritativelyTimedOutConclusion(t *testing.T) {
+	for _, conclusion := range []string{"cancelled", "timed_out"} {
+		t.Run(conclusion, func(t *testing.T) {
+			t.Parallel()
+			github := &fakeGitHub{attempt: 1, conclusion: conclusion}
+			input := RerunInput{
+				Repository: "snapcrafters/example", RunID: 42, RunAttempt: 1, HeadSHA: "abc", AllowTimeout: true,
+			}
+			result, err := New(github).RerunFailedJobs(t.Context(), input)
+			if err != nil || !result.Requested || github.writes != 1 || github.writePath != "repos/snapcrafters/example/actions/runs/42/rerun-failed-jobs" {
+				t.Fatalf("RerunFailedJobs() = %#v, %v, writes=%d path=%q", result, err, github.writes, github.writePath)
+			}
+		})
+	}
+}

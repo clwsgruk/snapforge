@@ -21,6 +21,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		{name: "proxy-html", diagnostic: "<title>502 Proxy Error</title>\n<body>\nThe proxy server could not handle the request: Error reading from remote server", classifier: "external-transport", disposition: harness.Transient},
 		{name: "runner-allocation", annotation: "The job was not acquired by Runner of type hosted even after multiple attempts", classifier: "github-platform", disposition: harness.Transient},
 		{name: "actions-internal", annotation: "GitHub Actions has encountered an internal error when running your job.", classifier: "github-platform", disposition: harness.Transient},
+		{name: "job-timeout", annotation: "The job has exceeded the maximum execution time of 6h0m0s", classifier: "github-job-timeout", recovery: RecoveryGitHubTimeout, disposition: harness.Transient},
 		{name: "lxd-permissions", diagnostic: "LXD requires additional permissions", classifier: "configuration-blocked", disposition: harness.Blocked},
 		{name: "lxd-socket", diagnostic: "LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied", classifier: "configuration-blocked", disposition: harness.Blocked},
 		{name: "copilot-model", job: "copilot-pull-request-reviewer", diagnostic: "CAPIError: 400 The requested model is not supported.", classifier: "configuration-blocked", disposition: harness.Blocked},
@@ -53,6 +54,14 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 	}
 }
 
+func TestSingleUnclassifiedJobUsesSingularReviewMessage(t *testing.T) {
+	job := JobEvidence{ID: "123", Name: "release", Conclusion: "cancelled", Complete: true, Annotations: []string{"The operation was canceled."}}
+	result, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, []JobEvidence{job}, true)
+	if err != nil || result.ClassifierID != "unclassified-job" || result.Summary != "The failed job does not have an authoritative recovery or repair decision; review this job." {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}
+
 func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 	for _, lines := range [][]string{
 		{"foo.snap does not exist"},
@@ -70,6 +79,7 @@ func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 		{"downloaded from git.launchpad.net", "test: requested URL returned error: 503"},
 		{"codeload.github.com", "failed to download archive from an unrelated host"},
 		{"snapcraft internal error: ValueError()", "expected exception in application test: SSLEOFError"},
+		{"The job has exceeded the maximum execution time of 6h0m0s"},
 	} {
 		result, _, err := New(Registry(), nil).Classify(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}, Lines: lines})
 		if err != nil || result.Authoritative {

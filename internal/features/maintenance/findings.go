@@ -14,16 +14,17 @@ import (
 )
 
 type findingInput struct {
-	Finding          harness.Finding `json:"finding"`
-	ObservationRef   string          `json:"observation_ref"`
-	RunID            int64           `json:"run_id,omitempty"`
-	RunAttempt       int             `json:"run_attempt,omitempty"`
-	HeadSHA          string          `json:"head_sha,omitempty"`
-	Number           int             `json:"number,omitempty"`
-	NotificationKind string          `json:"notification_kind,omitempty"`
-	RerunOverride    bool            `json:"rerun_override,omitempty"`
-	Operator         string          `json:"operator,omitempty"`
-	WorkflowPath     string          `json:"workflow_path"`
+	Finding           harness.Finding `json:"finding"`
+	ObservationRef    string          `json:"observation_ref"`
+	RunID             int64           `json:"run_id,omitempty"`
+	RunAttempt        int             `json:"run_attempt,omitempty"`
+	HeadSHA           string          `json:"head_sha,omitempty"`
+	Number            int             `json:"number,omitempty"`
+	NotificationKind  string          `json:"notification_kind,omitempty"`
+	RerunOverride     bool            `json:"rerun_override,omitempty"`
+	AllowTimeoutRerun bool            `json:"allow_timeout_rerun,omitempty"`
+	Operator          string          `json:"operator,omitempty"`
+	WorkflowPath      string          `json:"workflow_path"`
 }
 
 func extractFindings(repository, reference string, observation map[string]any) []findingInput {

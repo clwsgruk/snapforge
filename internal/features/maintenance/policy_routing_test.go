@@ -26,9 +26,10 @@ import (
 
 type policyGateway struct {
 	fakeGateway
-	statuses []string
-	posts    atomic.Int32
-	checks   atomic.Int32
+	statuses   []string
+	conclusion string
+	posts      atomic.Int32
+	checks     atomic.Int32
 }
 
 func (g *policyGateway) Get(_ context.Context, path string, target any) error {
@@ -43,7 +44,15 @@ func (g *policyGateway) Get(_ context.Context, path string, target any) error {
 		}
 		return json.Unmarshal(payload, target)
 	}
-	return json.Unmarshal([]byte(`{"run_attempt":1,"head_sha":"original","status":"completed","conclusion":"failure"}`), target)
+	conclusion := g.conclusion
+	if conclusion == "" {
+		conclusion = "failure"
+	}
+	payload, err := json.Marshal(map[string]any{"run_attempt": 1, "head_sha": "original", "status": "completed", "conclusion": conclusion})
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(payload, target)
 }
 
 func (g *policyGateway) Do(_ context.Context, method, path string, _ any) error {
@@ -98,13 +107,14 @@ func (v policyValidator) Validate(context.Context, validation.Input) (validation
 func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 	serviceJob := triage.JobEvidence{ID: "1", Complete: true, Conclusion: "failure", Lines: []string{"snapcraft internal error: ServerError()"}}
 	for _, test := range []struct {
-		name, diagnostic, annotation, path, jobName, outcome, validator string
-		statuses                                                        []string
-		review, confirm, mixed, incomplete, observe, missingTool        bool
-		posts, checks, repairs                                          int32
+		name, diagnostic, annotation, path, jobName, outcome, validator, conclusion string
+		statuses                                                                    []string
+		review, confirm, mixed, incomplete, observe, missingTool, priorRerun        bool
+		posts, checks, repairs                                                      int32
 	}{
 		{name: "transport", diagnostic: "Download snap \"go\" (unexpected EOF)", outcome: "rerun-requested", posts: 1},
 		{name: "platform", annotation: "The job was not acquired by Runner of type hosted even after multiple attempts", outcome: "rerun-requested", posts: 1},
+		{name: "timeout-bypasses-rerun-budget", annotation: "The job has exceeded the maximum execution time of 6h0m0s", conclusion: "cancelled", priorRerun: true, outcome: "rerun-requested", posts: 1},
 		{name: "lxd", diagnostic: "LXD requires additional permissions", outcome: "blocked-notification-queued"},
 		{name: "copilot", diagnostic: "The requested model is not supported", jobName: "copilot-pull-request-reviewer", outcome: "blocked-notification-queued"},
 		{name: "pages-wait", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment request failed due to in progress deployment. Please cancel other first or wait for it to complete.", statuses: []string{"deployment_in_progress", "succeed"}, outcome: "rerun-requested", posts: 1, checks: 2},
@@ -151,7 +161,7 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 			if err != nil {
 				t.Fatalf("create policy validators: %v", err)
 			}
-			gateway, classifier, remediator := &policyGateway{statuses: test.statuses}, &unexpectedClassifier{}, &policyRemediator{root: root}
+			gateway, classifier, remediator := &policyGateway{statuses: test.statuses, conclusion: test.conclusion}, &unexpectedClassifier{}, &policyRemediator{root: root}
 			s, err := New(Config{
 				WritesEnabled: !test.observe, NotificationUser: "operator", AgentClassifier: classifier, PagesPollInterval: time.Millisecond,
 				Remediators: []remediation.Remediator{remediator}, Validators: validators, Artifacts: artifacts, Stager: policyStager{},
@@ -187,6 +197,14 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 			input := extractFindings("snapcrafters/example", reference, observation)[0]
 			if err := store.UpsertFinding(t.Context(), input.Finding); err != nil {
 				t.Fatalf("store policy finding: %v", err)
+			}
+			if test.priorRerun {
+				if _, err := store.AppendAudit(t.Context(), map[string]any{
+					"repo": input.Finding.Repository, "action": "automatic-rerun", "status": "succeeded",
+					"dedupe_key": "automatic-rerun:" + input.Finding.ID,
+				}); err != nil {
+					t.Fatalf("record previous automatic rerun: %v", err)
+				}
 			}
 			handle, err := dbos.RunWorkflow(engine.Context(), s.findingWorkflow, input, dbos.WithWorkflowID("policy-finding"))
 			if err != nil {

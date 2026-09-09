@@ -6,6 +6,7 @@ func Registry() []Classifier {
 		unsupportedSnapcraftBaseClassifier{},
 		configurationClassifier{},
 		repositoryClassifier{},
+		githubTimeoutClassifier{},
 		platformClassifier{},
 		pagesClassifier{},
 		codeloadClassifier{},

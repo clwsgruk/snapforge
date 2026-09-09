@@ -61,7 +61,9 @@ queue. Finding/classification work has no dedicated concurrency bound.
 repositories. [Run selection](../internal/features/collection/runs.go) retains the
 latest completed failure per workflow kind, excludes removed workflows/closed PRs
 on successful scans, and suppresses older cancellations while a newer run is active.
-Failure conclusions: `failure`, `timed_out`, `cancelled`; automatic reruns require `failure`.
+Failure conclusions: `failure`, `timed_out`, `cancelled`; automatic reruns require
+`failure` except when a trusted check-run annotation proves a cancelled job hit
+GitHub's maximum execution time.
 
 Workflow/issue/PR reads are single-page; attempt jobs are paginated to 10,000 jobs.
 Failed pages mark evidence incomplete. See [evidence limits](classifiers.md#evidence-and-limits).
@@ -71,7 +73,7 @@ Collection observes live state, not a historical archive.
 | --- | --- |
 | Observation | Immutable document per collection: `db://documents/...` |
 | Failed finding | Hash of repository, workflow kind and head SHA |
-| Failure workflow | Finding + attempt + write/observe mode + `triage-v7` |
+| Failure workflow | Finding + attempt + write/observe mode + `triage-v8` |
 | Classification | Hash of finding, observation reference and classifier ID |
 | Classification evidence | Job results and matched signals, stored as a document and step result |
 | Classification-agent output | Finding + observation + job ID + base SHA |
@@ -110,9 +112,10 @@ migration, cancellation or wipe occurs. Client-only discovery uses the latest ru
 Step retries: discovery/collection 3, classification/rerun 2, agent invocation 1.
 These grant neither extra GitHub reruns nor exactly-once external writes.
 
-Decisions are delivered at startup and on dashboard submission, without periodic
-relay. Receives wait up to 365 days; actions normally expire after 30 days, without
-timeout escalation. Classification changes do not invalidate staged proposals.
+Decisions are delivered at startup, on dashboard submission and when resolving a
+finding invalidates its pending triage review. Receives wait up to 365 days; actions
+normally expire after 30 days, without timeout escalation. Classification changes do
+not invalidate staged proposals.
 
 Source: [orchestration](../internal/features/maintenance/workflows.go),
 [classification](../internal/features/maintenance/classification.go),

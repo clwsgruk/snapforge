@@ -99,6 +99,77 @@ func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
 	}
 }
 
+func TestResolvedFindingInvalidatesAndQueuesClassificationReview(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	now := time.Now().UTC()
+	finding := harness.Finding{
+		ID: "finding-resolved", Repository: "snapcrafters/example", Kind: "failed-run", Fingerprint: "failure",
+		Status: harness.FindingOpen, Summary: "failed", ObservationRef: "db://documents/1", FirstSeenAt: now, LastSeenAt: now,
+	}
+	if err := store.UpsertFinding(t.Context(), finding); err != nil {
+		t.Fatalf("UpsertFinding() failed: %v", err)
+	}
+	item := harness.ActionItem{
+		ID: "review-resolved", Kind: "classification-review", Repository: finding.Repository, FindingID: finding.ID,
+		ExecutionID: "finding-workflow", Title: "Classify", State: harness.ActionPending,
+		BindingHash: "binding", Nonce: "nonce", CreatedAt: now,
+	}
+	if err := store.CreateActionItem(t.Context(), item); err != nil {
+		t.Fatalf("CreateActionItem() failed: %v", err)
+	}
+	invalidated, err := store.ResolveMissingFindings(t.Context(), finding.Repository, nil, now.Add(time.Minute))
+	if err != nil || invalidated != 1 {
+		t.Fatalf("ResolveMissingFindings() invalidated=%d, err=%v", invalidated, err)
+	}
+	items, err := store.ActionItems(t.Context(), "", 10)
+	if err != nil || len(items) != 1 || items[0].State != harness.ActionInvalidated {
+		t.Fatalf("ActionItems() = %#v, %v", items, err)
+	}
+	pending, err := store.PendingDecisions(t.Context(), 10)
+	if err != nil || len(pending) != 1 || pending[0].ExecutionID != item.ExecutionID {
+		t.Fatalf("PendingDecisions() = %#v, %v", pending, err)
+	}
+}
+
+func TestDecisionReconciliationInvalidatesReviewForPreviouslyResolvedFinding(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() failed: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	now := time.Now().UTC()
+	finding := harness.Finding{
+		ID: "finding-previously-resolved", Repository: "snapcrafters/example", Kind: "failed-run", Fingerprint: "failure",
+		Status: harness.FindingOpen, Summary: "failed", ObservationRef: "db://documents/1", FirstSeenAt: now, LastSeenAt: now,
+	}
+	if err := store.UpsertFinding(t.Context(), finding); err != nil {
+		t.Fatalf("UpsertFinding() failed: %v", err)
+	}
+	item := harness.ActionItem{
+		ID: "review-previously-resolved", Kind: "classification-review", Repository: finding.Repository, FindingID: finding.ID,
+		ExecutionID: "finding-workflow", Title: "Classify", State: harness.ActionPending,
+		BindingHash: "binding", Nonce: "nonce", CreatedAt: now,
+	}
+	if err := store.CreateActionItem(t.Context(), item); err != nil {
+		t.Fatalf("CreateActionItem() failed: %v", err)
+	}
+	if _, err := store.db.ExecContext(t.Context(), `UPDATE findings SET status='resolved', resolved_at=? WHERE id=?`, formatTimestamp(now), finding.ID); err != nil {
+		t.Fatalf("simulate previously resolved finding: %v", err)
+	}
+	queued, err := store.QueueInvalidatedDecisions(t.Context())
+	if err != nil || queued != 1 {
+		t.Fatalf("QueueInvalidatedDecisions() queued=%d, err=%v", queued, err)
+	}
+	items, err := store.ActionItems(t.Context(), "", 10)
+	if err != nil || len(items) != 1 || items[0].State != harness.ActionInvalidated {
+		t.Fatalf("ActionItems() = %#v, %v", items, err)
+	}
+}
+
 func TestActiveProposalForFindingOnlyBlocksUnresolvedProposal(t *testing.T) {
 	store, err := New(t.TempDir())
 	if err != nil {

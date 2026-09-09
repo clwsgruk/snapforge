@@ -15,10 +15,11 @@ type GitHub interface {
 
 // RerunInput binds one recovery attempt to an observed workflow attempt and revision.
 type RerunInput struct {
-	Repository string `json:"repository"`
-	RunID      int64  `json:"run_id"`
-	RunAttempt int    `json:"run_attempt"`
-	HeadSHA    string `json:"head_sha"`
+	Repository   string `json:"repository"`
+	RunID        int64  `json:"run_id"`
+	RunAttempt   int    `json:"run_attempt"`
+	HeadSHA      string `json:"head_sha"`
+	AllowTimeout bool   `json:"allow_timeout,omitempty"`
 }
 
 // RerunResult describes whether a rerun was requested or already observed.
@@ -37,7 +38,8 @@ type Rerunner struct{ github GitHub }
 func New(github GitHub) *Rerunner { return &Rerunner{github: github} }
 
 // RerunFailedJobs requests a rerun unless GitHub already exposes a later
-// attempt or the observed failure has since been cancelled.
+// attempt or the observed failure has since been cancelled without an
+// authoritative timeout classification.
 func (r *Rerunner) RerunFailedJobs(ctx context.Context, input RerunInput) (RerunResult, error) {
 	return r.rerun(ctx, input, false)
 }
@@ -73,10 +75,12 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 	if current.Attempt > input.RunAttempt {
 		return result, nil
 	}
-	if !override && current.Attempt == input.RunAttempt && current.Status == "completed" && current.Conclusion == "cancelled" {
+	if !override && !input.AllowTimeout && current.Attempt == input.RunAttempt && current.Status == "completed" && current.Conclusion == "cancelled" {
 		return result, nil
 	}
-	validConclusion := current.Conclusion == "failure" || (override && current.Conclusion == "cancelled")
+	validConclusion := current.Conclusion == "failure" ||
+		((override || input.AllowTimeout) && current.Conclusion == "cancelled") ||
+		(input.AllowTimeout && current.Conclusion == "timed_out")
 	if current.Attempt != input.RunAttempt || current.Status != "completed" || !validConclusion {
 		return RerunResult{}, fmt.Errorf("workflow run is no longer the observed failed attempt: attempt=%d status=%s conclusion=%s", current.Attempt, current.Status, current.Conclusion)
 	}

@@ -78,6 +78,9 @@ func (s *Service) ClassifyJobs(ctx context.Context, input Input, jobs []JobEvide
 	first := results[0].Selected
 	for _, result := range results {
 		if !result.Selected.Authoritative || result.Selected.Disposition != first.Disposition || result.Selected.Recovery != first.Recovery {
+			if len(results) == 1 {
+				return aggregateReview("unclassified-job", "The failed job does not have an authoritative recovery or repair decision; review this job.", results), results, nil
+			}
 			return aggregateReview("mixed-job-evidence", "Failed jobs do not share an authoritative recovery or repair decision; review each job.", results), results, nil
 		}
 	}

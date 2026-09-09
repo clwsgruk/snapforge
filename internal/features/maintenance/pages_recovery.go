@@ -51,7 +51,7 @@ func (s *Service) recoverPages(ctx dbos.Context, input findingInput, assessment 
 		case "resolved":
 			return findingResult{FindingID: input.Finding.ID, Disposition: "transient", Outcome: "pages-already-resolved"}, nil
 		case "retry":
-			return s.delegateRerun(ctx, input, classification)
+			return s.delegateRerun(ctx, input, classification, false)
 		case "wait":
 			if index < 4 {
 				if _, err := dbos.Sleep(ctx, interval); err != nil {

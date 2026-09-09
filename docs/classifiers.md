@@ -1,8 +1,8 @@
 # Failure classifiers
 
-Policy `triage-v7` assigns `transient`, `non-transient`, `blocked` or `unknown` to
+Policy `triage-v8` assigns `transient`, `non-transient`, `blocked` or `unknown` to
 attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
-eleven deterministic rules and an optional agent fallback.
+twelve deterministic rules and an optional agent fallback.
 
 ## Decision contract
 
@@ -46,16 +46,17 @@ are authoritative; unknown results are not.
 | 3. `repository-configuration` | Deprecated-version diagnostic naming `actions/upload-artifact: v3`, with or without backticks | Non-transient / 1.0; requires `github-workflow` validation |
 | 3. `repository-configuration` | `cannot use --build-on, architecture list is already set in snapcraft.yaml` | Non-transient / 1.0; requires `snapcraft-architecture` validation |
 | 3. `repository-configuration` | `option 'mimetype'` and `already exists` | Non-transient / 1.0; requires `desktop-entry` validation |
-| 4. `github-platform` | Annotation equals `the job was not acquired by runner of type hosted even after multiple attempts` or `github actions has encountered an internal error when running your job.`, after trimming | Transient / 1.0; repository log text alone is insufficient |
-| 5. `github-pages` | Pages context plus `no server is currently available to service your request` or `action failed with error unexpected http response: 503` | Transient / 0.95 |
-| 5. `github-pages` | Pages context plus `due to in progress deployment` or `deployment failed, try again later` | Transient / 0.95; state check, not immediate rerun |
-| 6. `codeload-download` | `codeload.github.com` and `failed to download archive` | Transient / 1.0 |
-| 7. `snapcraft-service` | `snapcraft internal error: servererror()`; or a line containing `snapcraft internal error` and `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror` or `remotedisconnected` | Transient / 0.95 |
-| 7. `snapcraft-service` | Other `snapcraft internal error` | Unknown / 0.55 |
-| 8. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503` | Transient / 1.0 |
-| 9. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted`, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
-| 10. `build-diagnostic` | Regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc` | Unknown / 0.60; conflicts with an otherwise strong diagnosis |
-| 11. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
+| 4. `github-job-timeout` | Check-run annotation equals GitHub's `the job has exceeded the maximum execution time of <duration>` message | Transient / 1.0; retry even when GitHub concludes the run was cancelled; timeout retries do not exhaust |
+| 5. `github-platform` | Annotation equals `the job was not acquired by runner of type hosted even after multiple attempts` or `github actions has encountered an internal error when running your job.`, after trimming | Transient / 1.0; repository log text alone is insufficient |
+| 6. `github-pages` | Pages context plus `no server is currently available to service your request` or `action failed with error unexpected http response: 503` | Transient / 0.95 |
+| 6. `github-pages` | Pages context plus `due to in progress deployment` or `deployment failed, try again later` | Transient / 0.95; state check, not immediate rerun |
+| 7. `codeload-download` | `codeload.github.com` and `failed to download archive` | Transient / 1.0 |
+| 8. `snapcraft-service` | `snapcraft internal error: servererror()`; or a line containing `snapcraft internal error` and `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror` or `remotedisconnected` | Transient / 0.95 |
+| 8. `snapcraft-service` | Other `snapcraft internal error` | Unknown / 0.55 |
+| 9. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503` | Transient / 1.0 |
+| 10. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted`, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
+| 11. `build-diagnostic` | Regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc` | Unknown / 0.60; conflicts with an otherwise strong diagnosis |
+| 12. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
 
 Repeated IDs are branches of one rule. Defect matches retain all required validators;
 a build diagnostic alone cannot authorize repair.
@@ -77,7 +78,7 @@ a build diagnostic alone cannot authorize repair.
 | ID | Determinism | Decision |
 | --- | --- | --- |
 | `agent:<profile>` | Non-deterministic | Model-supplied disposition, confidence and evidence; authoritative only at `>= 0.80` for transient, non-transient or blocked |
-| `unclassified` | Deterministic default | Unknown when no usable result exists |
+| `unclassified`, `unclassified-job` | Deterministic defaults | Unknown when no usable result exists; the job form produces a singular review message |
 | `incomplete-evidence`, `mixed-job-evidence`, `conflicting-evidence` | Deterministic guards | Human review; no agent fallback |
 | `human:<actor>` | Human judgment | Transient or non-transient, authoritative at 1.0; preserves the original record and required validators |
 
@@ -115,6 +116,7 @@ Known platform annotations on cancelled jobs need no log. Job-scoped evidence is
 required for automatic action; pagination does not remove excerpt/annotation bounds.
 
 `ServerError()` alone, `BadRequest()`, `NotFound()`, `MissingSchema()`, HTTP 403,
-generic timeouts, remote ref-lock conflicts and `Instance is not running` do not
-establish a transient cause. No dedicated authentication/quota, disk-full or OOM
+generic log timeouts, remote ref-lock conflicts and `Instance is not running` do not
+establish a transient cause. GitHub's bounded job-timeout annotation is the explicit
+exception. No dedicated authentication/quota, disk-full or OOM
 rules or aggregate accuracy metrics exist. See also [validation limits](remediators.md#limits).
