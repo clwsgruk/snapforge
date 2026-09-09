@@ -1,6 +1,6 @@
 # Failure classifiers
 
-Policy `triage-v8` assigns `transient`, `non-transient`, `blocked` or `unknown` to
+Policy `triage-v9` assigns `transient`, `non-transient`, `blocked` or `unknown` to
 attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
 twelve deterministic rules and an optional agent fallback.
 

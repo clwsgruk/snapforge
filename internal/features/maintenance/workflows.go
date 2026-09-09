@@ -46,7 +46,7 @@ type findingResult struct {
 	Outcome     string `json:"outcome"`
 }
 
-const triagePolicyRevision = "triage-v8"
+const triagePolicyRevision = "triage-v9"
 
 func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
 	if s.artifacts != nil {
