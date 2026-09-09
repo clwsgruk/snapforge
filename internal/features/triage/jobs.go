@@ -3,6 +3,7 @@ package triage
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
@@ -35,7 +36,7 @@ func (s *Service) ClassifyJobs(ctx context.Context, input Input, jobs []JobEvide
 	results := []JobResult{}
 	known, unknown := false, false
 	for _, job := range jobs {
-		if job.Conclusion == "success" || job.Conclusion == "skipped" {
+		if job.Conclusion == "success" || job.Conclusion == "skipped" || isDependentMatrixCancellation(job) {
 			continue
 		}
 		candidate := jobInput(input, job)
@@ -100,6 +101,19 @@ func (s *Service) ClassifyJobs(ctx context.Context, input Input, jobs []JobEvide
 		}
 	}
 	return aggregate, results, nil
+}
+
+func isDependentMatrixCancellation(job JobEvidence) bool {
+	if job.Conclusion != "cancelled" {
+		return false
+	}
+	for _, annotation := range job.Annotations {
+		lower := strings.ToLower(strings.TrimSpace(annotation))
+		if strings.HasPrefix(lower, "the strategy configuration was canceled because ") && strings.HasSuffix(lower, " failed") {
+			return true
+		}
+	}
+	return false
 }
 
 func jobInput(input Input, job JobEvidence) Input {

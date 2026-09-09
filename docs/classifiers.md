@@ -53,7 +53,7 @@ are authoritative; unknown results are not.
 | 7. `codeload-download` | `codeload.github.com` and `failed to download archive` | Transient / 1.0 |
 | 8. `snapcraft-service` | `snapcraft internal error: servererror()`; or a line containing `snapcraft internal error` and `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror` or `remotedisconnected` | Transient / 0.95 |
 | 8. `snapcraft-service` | Other `snapcraft internal error` | Unknown / 0.55 |
-| 9. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503` | Transient / 1.0 |
+| 9. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503`; or an apt `Failed to fetch` from `ftpmaster.internal/ubuntu` with `Could not connect` / `Unable to connect` to that host | Transient / 1.0 |
 | 10. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted`, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
 | 11. `build-diagnostic` | Regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc` | Unknown / 0.60; conflicts with an otherwise strong diagnosis |
 | 12. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
@@ -114,6 +114,10 @@ cancellations are excluded. Cancelled jobs supply annotations only. Defaults:
 Missing identity/logs, failed reads or full annotation pages require review.
 Known platform annotations on cancelled jobs need no log. Job-scoped evidence is
 required for automatic action; pagination does not remove excerpt/annotation bounds.
+Matrix jobs explicitly annotated by GitHub as cancelled because another matrix job
+failed are dependent symptoms and do not participate in failed-job consensus. Manual
+cancellations and cancellations with independent platform diagnostics retain their
+existing classification requirements.
 
 `ServerError()` alone, `BadRequest()`, `NotFound()`, `MissingSchema()`, HTTP 403,
 generic log timeouts, remote ref-lock conflicts and `Instance is not running` do not

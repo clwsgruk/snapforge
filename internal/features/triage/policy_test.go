@@ -16,6 +16,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		{name: "git500", diagnostic: "fatal: unable to access 'https://git.videolan.org/git/ffmpeg/nv-codec-headers.git/': The requested URL returned error: 500", classifier: "external-transport", disposition: harness.Transient},
 		{name: "curl504", diagnostic: "##[group]Run update\ncurl -fsSL https://api.github.com/repos/helm/helm/releases\n##[endgroup]\ncurl: (22) The requested URL returned error: 504", classifier: "external-transport", disposition: harness.Transient},
 		{name: "launchpad504", diagnostic: "fatal: unable to access 'https://git.launchpad.net/example/': The requested URL returned error: 504", classifier: "external-transport", disposition: harness.Transient},
+		{name: "launchpad-archive-timeout", diagnostic: "E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Could not connect to ftpmaster.internal:80 (10.0.0.1), connection timed out", classifier: "launchpad-unavailable", disposition: harness.Transient},
 		{name: "proxy", diagnostic: "fatal: unable to access 'https://git.launchpad.net/example/': Proxy CONNECT aborted", classifier: "external-transport", disposition: harness.Transient},
 		{name: "snap-eof", diagnostic: "Download snap \"snapd\" (unexpected EOF)", classifier: "external-transport", disposition: harness.Transient},
 		{name: "proxy-html", diagnostic: "<title>502 Proxy Error</title>\n<body>\nThe proxy server could not handle the request: Error reading from remote server", classifier: "external-transport", disposition: harness.Transient},
@@ -59,6 +60,24 @@ func TestSingleUnclassifiedJobUsesSingularReviewMessage(t *testing.T) {
 	result, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, []JobEvidence{job}, true)
 	if err != nil || result.ClassifierID != "unclassified-job" || result.Summary != "The failed job does not have an authoritative recovery or repair decision; review this job." {
 		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}
+
+func TestDependentMatrixCancellationsDoNotBlockFailedJobDecision(t *testing.T) {
+	jobs := []JobEvidence{
+		{ID: "1", Name: "release.armhf", Conclusion: "failure", Complete: true, Lines: []string{"E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Unable to connect to ftpmaster.internal:80:"}},
+		{ID: "2", Name: "release.amd64", Conclusion: "cancelled", Complete: true, Annotations: []string{`The strategy configuration was canceled because "release.armhf" failed`, "The operation was canceled."}},
+	}
+	agent := classifierFunc(func(context.Context, Input) (Signal, error) {
+		t.Fatal("deterministic failure invoked classification agent")
+		return Signal{}, nil
+	})
+	result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, jobs, true)
+	if err != nil || !result.Authoritative || result.ClassifierID != "launchpad-unavailable" || result.Disposition != harness.Transient {
+		t.Fatalf("result=%+v jobs=%+v err=%v", result, results, err)
+	}
+	if len(results) != 1 || results[0].Job.ID != "1" {
+		t.Fatalf("results=%+v, want only causal failed job", results)
 	}
 }
 
