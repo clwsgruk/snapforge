@@ -2,7 +2,7 @@
 
 Policy `triage-v10` assigns `transient`, `non-transient`, `blocked` or `unknown` to
 attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
-twelve deterministic rules and an optional agent fallback.
+thirteen deterministic rules and an optional agent fallback.
 
 ## Decision contract
 
@@ -56,7 +56,8 @@ are authoritative; unknown results are not.
 | 9. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503`; or an apt `Failed to fetch` from `ftpmaster.internal/ubuntu` with `Could not connect` / `Unable to connect` to that host | Transient / 1.0 |
 | 10. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted`, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
 | 11. `build-diagnostic` | Regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc` | Unknown / 0.60; conflicts with an otherwise strong diagnosis |
-| 12. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
+| 12. `remote-build-request` | `build request failed` | Transient / 0.95 |
+| 13. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
 
 Repeated IDs are branches of one rule. Defect matches retain all required validators;
 a build diagnostic alone cannot authorize repair.

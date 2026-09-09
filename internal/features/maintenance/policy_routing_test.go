@@ -113,6 +113,7 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 		posts, checks, repairs                                                      int32
 	}{
 		{name: "transport", diagnostic: "Download snap \"go\" (unexpected EOF)", outcome: "rerun-requested", posts: 1},
+		{name: "remote-build-request", diagnostic: "Build request failed", outcome: "rerun-requested", posts: 1},
 		{name: "platform", annotation: "The job was not acquired by Runner of type hosted even after multiple attempts", outcome: "rerun-requested", posts: 1},
 		{name: "timeout-bypasses-rerun-budget", annotation: "The job has exceeded the maximum execution time of 6h0m0s", conclusion: "cancelled", priorRerun: true, outcome: "rerun-requested", posts: 1},
 		{name: "lxd", diagnostic: "LXD requires additional permissions", outcome: "blocked-notification-queued"},

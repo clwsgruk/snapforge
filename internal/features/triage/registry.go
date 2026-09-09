@@ -14,6 +14,7 @@ func Registry() []Classifier {
 		launchpadClassifier{},
 		transportClassifier{},
 		buildDiagnosticClassifier{},
+		remoteBuildRequestClassifier{},
 		remoteBuildClassifier{},
 	}
 }

@@ -32,6 +32,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		{name: "pages-outage", path: "dynamic/pages/pages-build-deployment", diagnostic: "No server is currently available to service your request", classifier: "github-pages", disposition: harness.Transient},
 		{name: "pages-retry", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment failed, try again later.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
 		{name: "pages-conflict", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment request failed due to in progress deployment. Please cancel abc first or wait for it to complete.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
+		{name: "remote-build-request", diagnostic: "Build request failed", classifier: "remote-build-request", disposition: harness.Transient},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
