@@ -87,7 +87,6 @@ func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 		{"timed out waiting for build"},
 		{"main.cpp:12:3: error: unknown type", "foo.snap does not exist"},
 		{"rustup could not choose a version of rustc", "foo.snap does not exist"},
-		{"snapcraft internal error: BadRequest()"},
 		{"snapcraft internal error: NotFound()"},
 		{"Instance is not running"},
 		{"HTTP 503 is expected by this unit test"},

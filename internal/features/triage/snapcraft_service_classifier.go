@@ -17,7 +17,7 @@ func (snapcraftServiceClassifier) Classify(_ context.Context, input Input) (Sign
 	if !strings.Contains(joined, "snapcraft internal error") {
 		return Signal{}, nil
 	}
-	for _, signature := range []string{"snapcraft internal error: servererror()", "ssleoferror", "contentdecodingerror", "chunkedencodingerror", "incompleteread", "connectionreseterror", "remotedisconnected"} {
+	for _, signature := range []string{"snapcraft internal error: servererror()", "snapcraft internal error: badrequest()", "ssleoferror", "contentdecodingerror", "chunkedencodingerror", "incompleteread", "connectionreseterror", "remotedisconnected"} {
 		if strings.Contains(joined, signature) {
 			return Signal{
 				ClassifierID: "snapcraft-service", Matched: true, Disposition: harness.Transient, Confidence: 0.95,

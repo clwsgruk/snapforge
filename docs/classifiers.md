@@ -51,7 +51,7 @@ are authoritative; unknown results are not.
 | 6. `github-pages` | Pages context plus `no server is currently available to service your request` or `action failed with error unexpected http response: 503` | Transient / 0.95 |
 | 6. `github-pages` | Pages context plus `due to in progress deployment` or `deployment failed, try again later` | Transient / 0.95; state check, not immediate rerun |
 | 7. `codeload-download` | `codeload.github.com` and `failed to download archive` | Transient / 1.0 |
-| 8. `snapcraft-service` | `snapcraft internal error: servererror()`; or a line containing `snapcraft internal error` and `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror` or `remotedisconnected` | Transient / 0.95 |
+| 8. `snapcraft-service` | `snapcraft internal error: servererror()` or `snapcraft internal error: badrequest()`; or a line containing `snapcraft internal error` and `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror` or `remotedisconnected` | Transient / 0.95 |
 | 8. `snapcraft-service` | Other `snapcraft internal error` | Unknown / 0.55 |
 | 9. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503`; or an apt `Failed to fetch` from `ftpmaster.internal/ubuntu` with `Could not connect` / `Unable to connect` to that host | Transient / 1.0 |
 | 10. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted`, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
@@ -119,7 +119,7 @@ failed are dependent symptoms and do not participate in failed-job consensus. Ma
 cancellations and cancellations with independent platform diagnostics retain their
 existing classification requirements.
 
-`ServerError()` alone, `BadRequest()`, `NotFound()`, `MissingSchema()`, HTTP 403,
+`ServerError()` alone, `NotFound()`, `MissingSchema()`, HTTP 403,
 generic log timeouts, remote ref-lock conflicts and `Instance is not running` do not
 establish a transient cause. GitHub's bounded job-timeout annotation is the explicit
 exception. No dedicated authentication/quota, disk-full or OOM
