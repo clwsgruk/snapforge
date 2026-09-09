@@ -163,3 +163,18 @@ func waitForTransientReview(ctx context.Context, t *testing.T, store *state.Stor
 		}
 	}
 }
+
+func TestAutomaticRerunBudgetExceptions(t *testing.T) {
+	for _, test := range []struct {
+		recovery string
+		want     bool
+	}{
+		{recovery: "", want: false},
+		{recovery: triage.RecoveryGitHubTimeout, want: true},
+		{recovery: triage.RecoverySnapcraftBadRequest, want: true},
+	} {
+		if got := bypassesAutomaticRerunBudget(test.recovery); got != test.want {
+			t.Errorf("bypassesAutomaticRerunBudget(%q)=%t, want %t", test.recovery, got, test.want)
+		}
+	}
+}

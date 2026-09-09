@@ -54,7 +54,7 @@ These deterministic procedures depend on external state; they are not source rem
 
 | Operation | Behaviour / guard |
 | --- | --- |
-| Failed-job rerun | One automatic rerun per finding for ordinary transient failures; authoritative GitHub job timeouts always retry. Completed conclusion and attempt/head guards still apply. See [recovery policy](safety-model.md#classification-and-recovery). |
+| Failed-job rerun | One automatic rerun per finding for ordinary transient failures; authoritative GitHub job timeouts and exact Snapcraft internal `BadRequest()` service failures always retry. Completed conclusion and attempt/head guards still apply. See [recovery policy](safety-model.md#classification-and-recovery). |
 | Operator full rerun | Explicit control on a failed automatic-rerun execution; failed/cancelled runs with attempt/head guards. |
 | Pages recovery | Finish, wait, retry or review according to [deployment state](classifiers.md#pages-state-aware-recovery); never cancel or patch. |
 | Configuration blocker | Acknowledgement-only notice for unsupported base, LXD permissions or Copilot model; no automatic configuration edit. |

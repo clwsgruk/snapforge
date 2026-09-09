@@ -2,6 +2,7 @@ package triage
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
@@ -26,6 +27,9 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 			}
 			if len(result.Evidence) != 1 || result.Evidence[0] != diagnostic {
 				t.Fatalf("evidence=%v, want exact service diagnostic", result.Evidence)
+			}
+			if strings.Contains(strings.ToLower(diagnostic), "badrequest") && result.Recovery != RecoverySnapcraftBadRequest {
+				t.Fatalf("recovery=%q, want %q", result.Recovery, RecoverySnapcraftBadRequest)
 			}
 		})
 	}

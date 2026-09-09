@@ -46,7 +46,7 @@ type findingResult struct {
 	Outcome     string `json:"outcome"`
 }
 
-const triagePolicyRevision = "triage-v9"
+const triagePolicyRevision = "triage-v10"
 
 func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
 	if s.artifacts != nil {
@@ -277,7 +277,7 @@ func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput
 		if classification.Disposition != harness.Transient {
 			return classification, "", "", nil
 		}
-		if recovery == triage.RecoveryGitHubTimeout {
+		if bypassesAutomaticRerunBudget(recovery) {
 			return classification, "", "", nil
 		}
 		priorRerun, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {

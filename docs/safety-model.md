@@ -23,7 +23,8 @@ One automatic failed-job rerun is allowed per finding for ordinary transient
 failures. Recovery rereads repository, run, attempt and head SHA, requires a
 completed failure, and stops on a later attempt. A cancelled run is eligible only
 when its check-run annotation authoritatively identifies GitHub's maximum job
-execution timeout; those timeout retries bypass the per-finding allowance.
+execution timeout. Those timeout retries and exact Snapcraft internal
+`BadRequest()` service failures bypass the per-finding allowance.
 Successful ordinary requests are deduplicated by finding; further reruns require
 confirmation.
 
