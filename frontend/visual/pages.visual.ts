@@ -372,6 +372,28 @@ const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {
   expect((brandTagBox?.x ?? 0) + (brandTagBox?.width ?? 0)).toBeLessThan(brandTitleBox?.x ?? 0);
 };
 
+const expectCollapsedBrandTagCentered = async (page: Page): Promise<void> => {
+  const navigation = page.locator(".monitor-navigation");
+  const brand = navigation.locator(".brand");
+  await expect(brand).toBeVisible();
+  const brandBox = await brand.boundingBox();
+  const navigationBox = await navigation.boundingBox();
+  expect(brandBox).not.toBeNull();
+  expect(navigationBox).not.toBeNull();
+  expect((brandBox?.x ?? 0) + (brandBox?.width ?? 0) / 2).toBe(
+    (navigationBox?.x ?? 0) + (navigationBox?.width ?? 0) / 2,
+  );
+};
+
+const expectMobileWorkflowSeparators = async (page: Page): Promise<void> => {
+  const row = page.locator(".github-workflow-table tbody tr:not(.empty-table-row)").first();
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toHaveCSS("border-bottom-style", "solid");
+  for (const cell of await row.locator("td").all()) {
+    await expect(cell).toHaveCSS("border-bottom-style", "none");
+  }
+};
+
 const captureApprovalReview = async (page: Page): Promise<void> => {
   const approvalCard = page.locator(".action-card").filter({ hasText: "Approve pull request" });
   await expect(approvalCard.locator(".action-card__header")).toHaveAttribute("aria-expanded", "true");
@@ -766,7 +788,7 @@ test("capture key pages for design review", async ({ page }) => {
   const compactNavigation = page.locator(".monitor-navigation");
   await expect(compactNavigation).toHaveAttribute("data-expanded", "false");
   await expect(compactNavigation).toHaveCSS("width", "64px");
-  await expect(compactNavigation.locator(".brand")).toBeHidden();
+  await expectCollapsedBrandTagCentered(page);
   const compactNavigationBox = await compactNavigation.boundingBox();
   const expandNavigationBox = await page.getByRole("button", { name: "Expand navigation" }).boundingBox();
   expect(compactNavigationBox).not.toBeNull();
@@ -789,6 +811,8 @@ test("capture key pages for design review", async ({ page }) => {
   await page.locator(".action-card__header").first().click();
   await expect(page.getByRole("button", { name: "Start remediation" })).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
+  await expectMobileWorkflowSeparators(page);
+  await page.screenshot({ path: "test-results/dashboard-mobile-tables.png", fullPage: true });
   await captureWorkflowsIndexMobile(page);
   await expect(page.locator(".parent-run-table tbody").first()).toHaveCSS("display", "block");
   await page.locator(".parent-run-table tbody").nth(1).locator(".parent-run-row").click();

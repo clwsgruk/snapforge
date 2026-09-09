@@ -1,6 +1,13 @@
 @import "@canonical/styles/fonts";
 
 :root {
+  --monitor-navigation-background: color-mix(
+    in srgb,
+    var(--color-background-contrasted) 86%,
+    var(--color-text-contrasted)
+  );
+
+  background: var(--monitor-navigation-background);
   color-scheme: light;
   font-synthesis: none;
 }
@@ -10,7 +17,7 @@ body,
   block-size: 100%;
 }
 body {
-  background: var(--color-background);
+  background: var(--monitor-navigation-background);
   color: var(--color-text);
   margin: 0;
 }
@@ -38,7 +45,7 @@ body {
   min-block-size: 100%;
 }
 .ds.side-navigation.monitor-navigation {
-  background: color-mix(in srgb, var(--color-background-contrasted) 86%, var(--color-text-contrasted));
+  background: var(--monitor-navigation-background);
   block-size: 100%;
   box-sizing: border-box;
   color: var(--color-text-contrasted);
@@ -117,7 +124,7 @@ body {
   padding-inline: 0;
 }
 .monitor-navigation.collapsed .side-navigation-header .brand {
-  display: none;
+  justify-content: center;
 }
 .monitor-navigation.collapsed .side-navigation-header > .ds.collapse-toggle {
   justify-self: center;
@@ -211,6 +218,7 @@ body {
   inset-inline-start: 0;
 }
 .main-panel {
+  background: var(--color-background);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   block-size: 100%;
