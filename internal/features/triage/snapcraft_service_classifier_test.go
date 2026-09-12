@@ -12,6 +12,7 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 	for _, diagnostic := range []string{
 		"2026-09-05T10:42:58.4948885Z snapcraft internal error: ServerError()",
 		"2026-09-09T15:55:06.4087954Z snapcraft internal error: BadRequest()",
+		"2026-09-11T17:52:15Z snapcraft internal error: SSLEOFError(8, 'EOF occurred in violation of protocol (_ssl.c:2406)')",
 	} {
 		t.Run(diagnostic, func(t *testing.T) {
 			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
