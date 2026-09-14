@@ -1,6 +1,6 @@
 # Failure classifiers
 
-Policy `triage-v10` assigns `transient`, `non-transient`, `blocked` or `unknown` to
+Policy `triage-v11` assigns `transient`, `non-transient`, `blocked` or `unknown` to
 attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
 thirteen deterministic rules and an optional agent fallback.
 
@@ -111,6 +111,10 @@ and [recovery implementation](../internal/features/recovery/pages.go).
 Evidence uses the observed attempt: successful/skipped jobs and unannotated
 cancellations are excluded. Cancelled jobs supply annotations only. Defaults:
 80 retained log lines per failed job; 20 annotations per failed/cancelled job.
+Log excerpts reserve startup and terminal context, prioritize actionable diagnostics
+such as missing files, permission failures, compiler errors and fatal process errors,
+and retain adjacent command context before filling the remaining budget with generic
+failure lines.
 
 Missing identity/logs, failed reads or full annotation pages require review.
 Known platform annotations on cancelled jobs need no log. Job-scoped evidence is

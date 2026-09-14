@@ -43,11 +43,21 @@ func trimLines(value string, limit int) []string {
 	for index := len(lines) - tail; index < len(lines); index++ {
 		selected[index] = true
 	}
-	for index := len(lines) - 1; index >= 0 && len(selected) < limit-head; index-- {
-		lower := strings.ToLower(lines[index])
-		if strings.Contains(lower, "error") || strings.Contains(lower, "failed") || strings.Contains(lower, "timed out") ||
-			strings.Contains(lower, "not supported") {
-			selected[index] = true
+	// Prefer actionable diagnostics over generic wrapper failures. Include one
+	// adjacent line on either side so an agent can distinguish a root cause from
+	// the command which merely propagated it.
+	for priority := 2; priority >= 1; priority-- {
+		for index := len(lines) - 1; index >= 0 && len(selected) < limit-head; index-- {
+			if diagnosticPriority(lines[index]) != priority {
+				continue
+			}
+			start, end := index, index
+			if priority == 2 {
+				start, end = max(0, index-1), min(len(lines)-1, index+1)
+			}
+			for contextIndex := start; contextIndex <= end && len(selected) < limit-head; contextIndex++ {
+				selected[contextIndex] = true
+			}
 		}
 	}
 	for index := 0; index < head && len(selected) < limit; index++ {
@@ -63,6 +73,25 @@ func trimLines(value string, limit int) []string {
 		result = append(result, lines[index])
 	}
 	return result
+}
+
+func diagnosticPriority(line string) int {
+	lower := strings.ToLower(line)
+	for _, marker := range []string{
+		"cannot ", "can't ", "no such file or directory", "does not exist", "not found",
+		"permission denied", "undefined reference", "command not found", "module not found",
+		"fatal:", " error:", "panic:", "segmentation fault",
+	} {
+		if strings.Contains(lower, marker) {
+			return 2
+		}
+	}
+	for _, marker := range []string{"error", "failed", "failure", "timed out", "timeout", "not supported"} {
+		if strings.Contains(lower, marker) {
+			return 1
+		}
+	}
+	return 0
 }
 
 func clone(value map[string]any) map[string]any {

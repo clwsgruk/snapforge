@@ -54,6 +54,30 @@ func TestTrimLinesKeepsUnsupportedDiagnostics(t *testing.T) {
 	}
 }
 
+func TestTrimLinesKeepsMissingInstallSourceAheadOfWrapperNoise(t *testing.T) {
+	lines := []string{"runner setup"}
+	for i := 0; i < 200; i++ {
+		lines = append(lines, fmt.Sprintf("build output %d", i))
+	}
+	lines = append(lines,
+		"install -m 644 NEWS README /build/install/usr/local/share/doc/opentyrian/",
+		"install: cannot stat 'README': No such file or directory",
+		"make: *** [Makefile:148: install] Error 1",
+	)
+	for i := 0; i < 50; i++ {
+		lines = append(lines, "Error: Instance is not running")
+	}
+	lines = append(lines, "Process completed with exit code 1.")
+
+	excerpt := trimLines(strings.Join(lines, "\n"), 40)
+	joined := strings.Join(excerpt, "\n")
+	if !strings.Contains(joined, "install -m 644 NEWS README") ||
+		!strings.Contains(joined, "cannot stat 'README': No such file or directory") ||
+		len(excerpt) > 40 {
+		t.Fatalf("excerpt=%v, want bounded missing-source diagnostic with command context", excerpt)
+	}
+}
+
 type blockingGateway struct{ started chan struct{} }
 
 func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {
