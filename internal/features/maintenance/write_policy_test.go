@@ -52,18 +52,24 @@ func (v writePolicyValidator) Validate(context.Context, validation.Input) (valid
 	return validation.Result{ValidatorID: v.ID(), Status: "passed"}, nil
 }
 
-type writePolicyStager struct{ stages, submissions atomic.Int32 }
+type writePolicyStager struct {
+	stages, submissions atomic.Int32
+	stageInput          atomic.Pointer[remediation.StageInput]
+	submitInput         atomic.Pointer[remediation.SubmitInput]
+}
 
 func (*writePolicyStager) CurrentBase(context.Context, string) (string, string, error) {
 	return "main", "base", nil
 }
 
-func (s *writePolicyStager) Stage(context.Context, remediation.StageInput) (remediation.StageResult, error) {
+func (s *writePolicyStager) Stage(_ context.Context, input remediation.StageInput) (remediation.StageResult, error) {
+	s.stageInput.Store(&input)
 	s.stages.Add(1)
 	return remediation.StageResult{Repository: "operator/example", Branch: "repair", CommitSHA: "staged"}, nil
 }
 
-func (s *writePolicyStager) Submit(context.Context, remediation.SubmitInput) (string, error) {
+func (s *writePolicyStager) Submit(_ context.Context, input remediation.SubmitInput) (string, error) {
+	s.submitInput.Store(&input)
 	s.submissions.Add(1)
 	return "https://github.com/snapcrafters/example/pull/1", nil
 }
@@ -158,6 +164,14 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 			if disableAt == "never" {
 				if err != nil || result.Outcome != "pull-request-submitted" || stager.submissions.Load() != 1 {
 					t.Fatalf("enabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
+				}
+				stage, submitted := stager.stageInput.Load(), stager.submitInput.Load()
+				if stage.Summary != "fix(example): repair snap build" || submitted.Title != stage.Summary {
+					t.Fatalf("published repair lacks consistent Conventional Commit subjects: stage=%+v submit=%+v", stage, submitted)
+				}
+				if !strings.Contains(submitted.Body, "@operator this validated repair is ready for review.") ||
+					!strings.Contains(submitted.Body, "Staging commit: `staged`") {
+					t.Fatalf("PR description lacks operator mention or validated commit: %s", submitted.Body)
 				}
 			} else if err == nil || !strings.Contains(err.Error(), "GitHub writes are disabled") || stager.submissions.Load() != 0 {
 				t.Fatalf("disabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())

@@ -50,6 +50,10 @@ Full failed-job logs and an accessible observation URL
 are not guaranteed. The runner derives the patch; the authenticated harness owns
 staging and PR submission. Agents have no GitHub credentials.
 
+Staged commits and PR titles use `fix(<repository>): <imperative repair summary>`
+Conventional Commit subjects. PR descriptions mention the configured
+`notification-user` immediately so the operator can review the submitted repair.
+
 Required validators are unioned across jobs and preserved through human decisions.
 Preflight runs at admission and each agent invocation; missing tools/capabilities
 produce `validation-unavailable`. See [tools](hermes-runner.md#failure-specific-validation-tools)

@@ -197,7 +197,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			}
 			result, err := s.stageValidatedPatch(stepContext, remediation.StageInput{
 				Repository: input.Finding.Repository,
-				FindingID:  input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: "maintenance: " + input.Finding.Summary, BaseSHA: base.SHA,
+				FindingID:  input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: remediationCommitMessage(input), BaseSHA: base.SHA,
 			}, patch)
 			if err != nil {
 				return remediation.StageResult{}, err
@@ -253,7 +253,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			url, err := s.stager.Submit(stepContext, remediation.SubmitInput{
 				Repository:        proposal.Repository,
 				StagingRepository: proposal.StagingRepository, Branch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA, BaseSHA: proposal.BaseSHA,
-				Title: "maintenance: " + input.Finding.Summary, Body: proposalBody(input, proposal),
+				Title: remediationCommitMessage(input), Body: proposalBody(input, proposal, s.currentConfig().NotificationUser),
 			})
 			if err != nil {
 				return "", err
@@ -413,9 +413,4 @@ func (s *Service) expireProposalArtifacts(ctx dbos.Context, executionID, stepNam
 		return true, s.artifacts.RetainExecution(stepContext, executionID, false, time.Now().UTC().Add(90*24*time.Hour))
 	}, dbos.WithStepName(stepName))
 	return err
-}
-
-func proposalBody(input remediationInput, proposal harness.Proposal) string {
-	return fmt.Sprintf("Automated remediation for `%s`.\n\nClassification: %s\n\nPatch: `%s`\nValidation: `%s`\nStaging commit: `%s`",
-		input.Finding.ID, input.Classification.Summary, proposal.PatchHash, proposal.ValidationHash, proposal.StagingCommitSHA)
 }
