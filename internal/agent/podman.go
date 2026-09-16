@@ -72,7 +72,9 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("create trusted attempt output: %w", err)
 	}
-	if err := os.Chmod(outputDirectory, 0o770); err != nil {
+	// Keep the inherited shared group on files created by the host runner,
+	// whose primary group differs from the application's maintenance group.
+	if err := os.Chmod(outputDirectory, 0o770|os.ModeSetgid); err != nil {
 		return Result{}, fmt.Errorf("set trusted attempt output permissions: %w", err)
 	}
 	providerDirectory, err := os.MkdirTemp(outputDirectory, "provider-")

@@ -13,7 +13,10 @@ func (remoteBuildRequestClassifier) ID() string { return "remote-build-request" 
 
 func (remoteBuildRequestClassifier) Classify(_ context.Context, input Input) (Signal, error) {
 	for _, line := range input.Lines {
-		if !strings.Contains(strings.ToLower(line), "build request failed") {
+		lower := strings.ToLower(line)
+		generatedRepositoryMissing := strings.Contains(lower, "could not find repository at path ~") &&
+			strings.Contains(lower, "-craft-remote-build/+git/snapcraft-")
+		if !strings.Contains(lower, "build request failed") && !generatedRepositoryMissing {
 			continue
 		}
 		return Signal{

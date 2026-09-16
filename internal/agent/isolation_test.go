@@ -81,6 +81,22 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 				t.Fatalf("no-change result retained provider patch path: %q", result.PatchPath)
 			}
 			trustedOutput := filepath.Dir(result.LogPath)
+			info, statErr := os.Stat(trustedOutput)
+			if statErr != nil || info.Mode()&os.ModeSetgid == 0 {
+				t.Fatalf("trusted output must retain the shared group for new artifacts: info=%v, error=%v", info, statErr)
+			}
+			for _, path := range []string{result.LogPath, result.PatchPath} {
+				if path == "" {
+					continue
+				}
+				fileInfo, err := os.Stat(path)
+				if err != nil {
+					t.Fatalf("stat artifact: %v", err)
+				}
+				if fileInfo.Sys().(*syscall.Stat_t).Gid != info.Sys().(*syscall.Stat_t).Gid || fileInfo.Mode().Perm()&0o040 == 0 {
+					t.Fatalf("artifact %q must be readable by its output directory's shared group", path)
+				}
+			}
 			if filepath.Dir(trustedOutput) != output || !strings.HasPrefix(filepath.Base(trustedOutput), "attempt-") {
 				t.Fatalf("trusted attempt directory=%q; expected a private child of %q", trustedOutput, output)
 			}

@@ -34,6 +34,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		{name: "pages-retry", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment failed, try again later.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
 		{name: "pages-conflict", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment request failed due to in progress deployment. Please cancel abc first or wait for it to complete.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
 		{name: "remote-build-request", diagnostic: "Build request failed", classifier: "remote-build-request", disposition: harness.Transient},
+		{name: "remote-source-upload", diagnostic: "Could not find repository at path ~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-terraform-ee4c2fcabb3ea945b93173a962b70673\nCould not find build log\nCould not find snap artefact 'terraform_1.16.3_arm64.snap'", classifier: "remote-build-request", disposition: harness.Transient},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
@@ -86,6 +87,8 @@ func TestDependentMatrixCancellationsDoNotBlockFailedJobDecision(t *testing.T) {
 func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 	for _, lines := range [][]string{
 		{"foo.snap does not exist"},
+		{"Could not find repository at path ~example/project/+git/source"},
+		{"Could not find repository at path /tmp/snapcraft-project"},
 		{"timed out waiting for build"},
 		{"main.cpp:12:3: error: unknown type", "foo.snap does not exist"},
 		{"rustup could not choose a version of rustc", "foo.snap does not exist"},
