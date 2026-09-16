@@ -12,10 +12,12 @@ import (
 type fakeRunner struct {
 	calls       int
 	produceSnap bool
+	directory   string
 }
 
 func (f *fakeRunner) Run(_ context.Context, command Command) (int, time.Duration, error) {
 	f.calls++
+	f.directory = command.Directory
 	if f.produceSnap {
 		if filepath.IsAbs(command.Arguments[len(command.Arguments)-1]) {
 			return 1, time.Second, errors.New("snap output must be project-relative")

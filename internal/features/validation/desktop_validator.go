@@ -44,7 +44,7 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 	exit, duration, err := v.Runner.Run(ctx, Command{Name: "unsquashfs", Arguments: []string{"-no-progress", "-d", directory, filepath.Join(input.OutputDir, "validation.snap"), "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, Directory: input.Workspace, LogPath: log})
 	result.Commands = append(result.Commands, CommandResult{Name: "unsquashfs (desktop files only)", ExitCode: exit, DurationMS: duration.Milliseconds(), LogPath: log})
 	if err != nil || exit != 0 {
-		return result, errors.Join(err, fmt.Errorf("desktop extraction exited with status %d", exit))
+		return result, commandFailure("desktop extraction", exit, err)
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {
@@ -70,7 +70,7 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 			return err
 		}
 		if err := uniqueDesktopKeys(string(data)); err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+			return &Failure{Reason: fmt.Sprintf("%s: %v", path, err)}
 		}
 		files = append(files, filepath.Join(directory, path))
 		return nil
@@ -79,14 +79,14 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 		return result, err
 	}
 	if len(files) == 0 && slices.Contains(input.RequiredValidators, v.ID()) {
-		return result, errors.New("no built desktop entry was available to verify the reported defect")
+		return result, &Failure{Reason: "no built desktop entry was available to verify the reported defect"}
 	}
 	if len(files) > 0 {
 		log = filepath.Join(input.OutputDir, "desktop-validate.log")
 		exit, duration, err = v.Runner.Run(ctx, Command{Name: "desktop-file-validate", Arguments: files, Directory: input.Workspace, LogPath: log})
 		result.Commands = append(result.Commands, CommandResult{Name: "desktop-file-validate", ExitCode: exit, DurationMS: duration.Milliseconds(), LogPath: log})
 		if err != nil || exit != 0 {
-			return result, errors.Join(err, fmt.Errorf("desktop-file-validate exited with status %d", exit))
+			return result, commandFailure("desktop-file-validate", exit, err)
 		}
 	}
 	result.Status = "passed"

@@ -207,10 +207,21 @@ func prepareSnapcraftDirectory(ctx context.Context, path string) error {
 }
 
 func normalizeGitWorktreeModes(ctx context.Context, path string) error {
-	if _, err := os.Stat(filepath.Join(path, ".git")); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return fmt.Errorf("inspect validation Git worktree: %w", err)
+	// A workflow may select a project below the checkout root. Restore Git
+	// modes from that owning checkout before LXD copies the selected project.
+	for {
+		_, err := os.Stat(filepath.Join(path, ".git"))
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("inspect validation Git worktree: %w", err)
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return nil
+		}
+		path = parent
 	}
 	if err := agent.ValidateWorkspace(ctx, path); err != nil {
 		return err

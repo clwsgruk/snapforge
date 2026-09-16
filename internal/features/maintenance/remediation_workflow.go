@@ -1,7 +1,6 @@
 package maintenance
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -143,6 +142,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 	if err != nil {
 		return remediationResult{}, err
 	}
+	validationFailed := false
 	for attempt := input.Attempt; attempt <= 3; attempt++ {
 		current := input
 		current.Attempt = attempt
@@ -156,6 +156,9 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 		if agentResult.PatchPath == "" {
 			if err := s.persistNoChange(ctx, current, agentResult); err != nil {
 				return remediationResult{}, err
+			}
+			if validationFailed {
+				return remediationResult{Outcome: "validation-failed"}, nil
 			}
 			return remediationResult{Outcome: "no-change-required"}, nil
 		}
@@ -176,6 +179,17 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 		validationRecord, err := s.persistValidation(ctx, current, agentResult.OutputDirectory, validationResults)
 		if err != nil {
 			return remediationResult{}, err
+		}
+		if !validationPassed(validationResults) {
+			validationFailed = true
+			if attempt == 3 {
+				return remediationResult{Outcome: "validation-failed"}, nil
+			}
+			input.Guidance, err = s.validationFeedback(ctx, current, patch, validationResults, agentResult.OutputDirectory)
+			if err != nil {
+				return remediationResult{}, err
+			}
+			continue
 		}
 		stage, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.StageResult, error) {
 			if !s.currentConfig().WritesEnabled {
@@ -335,24 +349,6 @@ func validationExecutionID(parentExecutionID string, attempt int) string {
 	return fmt.Sprintf("validate:%s:%d", safe(parentExecutionID), attempt)
 }
 
-func (s *Service) validationWorkflow(ctx dbos.Context, input validationInput) ([]validation.Result, error) {
-	return dbos.RunAsStep(ctx, func(stepContext context.Context) ([]validation.Result, error) {
-		config := s.currentConfig()
-		validationContext, cancel := context.WithTimeout(stepContext, config.ValidationTimeout)
-		defer cancel()
-		output, err := prepareValidationOutput(input.OutputDirectory)
-		if err != nil {
-			return nil, err
-		}
-		return s.validators.Validate(validationContext, validation.Input{
-			WorkflowPath:       input.WorkflowPath,
-			RequiredValidators: input.RequiredValidators,
-			ExecutionID:        fmt.Sprintf("validate-%s-%d", input.FindingID, input.Attempt),
-			Repository:         input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: config.ValidationArch,
-		})
-	}, dbos.WithStepName("build-and-test-snap"))
-}
-
 func (s *Service) persistAgentArtifacts(ctx dbos.Context, input remediationInput, result remediation.Result) (artifact.Record, artifact.Record, error) {
 	records, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (agentArtifactRecords, error) {
 		patch, err := s.putFile(stepContext, input, artifactFile{Kind: "patch", Root: result.OutputDirectory, Path: result.PatchPath, Limit: 50 << 20})
@@ -363,39 +359,6 @@ func (s *Service) persistAgentArtifacts(ctx dbos.Context, input remediationInput
 		return agentArtifactRecords{Patch: patch, Log: log}, err
 	}, dbos.WithStepName(fmt.Sprintf("persist-agent-artifacts-%d", input.Attempt)))
 	return records.Patch, records.Log, err
-}
-
-func (s *Service) persistValidation(ctx dbos.Context, input remediationInput, directory string, results []validation.Result) (artifact.Record, error) {
-	return dbos.RunAsStep(ctx, func(stepContext context.Context) (artifact.Record, error) {
-		stored := append([]validation.Result(nil), results...)
-		for resultIndex := range stored {
-			stored[resultIndex].Commands = append([]validation.CommandResult(nil), results[resultIndex].Commands...)
-			for commandIndex := range stored[resultIndex].Commands {
-				path := stored[resultIndex].Commands[commandIndex].LogPath
-				record, err := s.putFile(stepContext, input, artifactFile{Kind: "validation-log", Root: directory, Path: path, Limit: 100 << 20})
-				if err != nil {
-					return artifact.Record{}, err
-				}
-				stored[resultIndex].Commands[commandIndex].LogPath = record.Reference
-			}
-			stored[resultIndex].SnapPaths = append([]string(nil), results[resultIndex].SnapPaths...)
-			for snapIndex, path := range stored[resultIndex].SnapPaths {
-				record, err := s.putFile(stepContext, input, artifactFile{Kind: "snap-build", Root: directory, Path: path, Limit: 5 << 30})
-				if err != nil {
-					return artifact.Record{}, err
-				}
-				stored[resultIndex].SnapPaths[snapIndex] = record.Reference
-			}
-		}
-		payload, err := json.Marshal(stored)
-		if err != nil {
-			return artifact.Record{}, err
-		}
-		return s.artifacts.Put(stepContext, artifact.Record{
-			ExecutionID: input.Classification.ID, Repository: input.Finding.Repository,
-			Kind: "validation", Pinned: true,
-		}, bytes.NewReader(payload), 1<<20)
-	}, dbos.WithStepName(fmt.Sprintf("persist-validation-%d", input.Attempt)))
 }
 
 func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseSHA string, patch, log, validationRecord artifact.Record,

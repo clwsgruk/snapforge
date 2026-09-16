@@ -65,7 +65,7 @@ func workflowDocument(root *os.Root, name string) (*yaml.Node, error) {
 	}
 	var node yaml.Node
 	if err := yaml.Unmarshal(data, &node); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", name, err)
+		return nil, &Failure{Reason: fmt.Sprintf("parse %s: %v", name, err)}
 	}
 	return &node, nil
 }

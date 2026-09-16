@@ -25,7 +25,9 @@ flowchart TD
     Agent --> Patch{"Patch produced?"}
     Patch -->|No| Done["No change required; retain log"]
     Patch -->|Yes| Validate["Run all configured validators"]
-    Validate -->|Fail| Stop["Stop; no staging or PR"]
+    Validate -->|"Rejected; attempts remain"| Feedback["Retain logs; previous patch and diagnostics to agent"]
+    Feedback --> Agent
+    Validate -->|"Worker error or three attempts exhausted"| Stop["Stop; no staging or PR"]
     Validate -->|Pass| Stage["Commit/push fork branch; persist proposal"]
     Stage --> Review["Human review"]
     Review -->|Reject| Done
@@ -39,7 +41,12 @@ Base: default-branch SHA resolved once per workflow, not necessarily the failed
 run's head. Fork owner: `clwsgruk`. Limit: three iterations; no automatic rebase/reapproval.
 
 Agent input: finding/classification evidence, observation reference, base SHA and
-optional human guidance. Full failed-job logs and an accessible observation URL
+optional human guidance. Completed validation rejections retain their evidence and
+feed bounded failed-command log excerpts and the previous complete patch into the
+next repair. Validation and human revision requests share the three-iteration
+limit; exhausted checks report `validation-failed` without staging or a PR. Worker,
+filesystem and cancellation errors stop execution without requesting a source repair.
+Full failed-job logs and an accessible observation URL
 are not guaranteed. The runner derives the patch; the authenticated harness owns
 staging and PR submission. Agents have no GitHub credentials.
 
@@ -71,7 +78,7 @@ is conditional on classification requirements; the others apply to every patch.
 | --- | --- | --- |
 | [`github-workflow`](../internal/features/validation/workflow_validator.go) | Parse workflow YAML; reject `actions/upload-artifact@v3`; run actionlint with shellcheck/pyflakes disabled; retain the required failed workflow | Does not execute workflows, verify GitHub permissions or resolve arbitrary action SHAs. Bounded reads; escaping symlinks and YAML aliases fail closed. |
 | [`snapcraft-architecture`](../internal/features/validation/architecture_validator.go) | Check project `architectures` against workflow `--build-on` / `build-on` | Not a matrix build. Opaque external CI arguments with a local architecture list fail closed; removing the list or verifiable conflicting flags can pass. |
-| [`snapcraft-native-lxd`](../internal/features/validation/snap_build_validator.go) | `snapcraft pack --use-lxd`; retain snap; run `snapcraft test` when root `spread.yaml` exists | Native amd64 only; one device-conflict cleanup/retry |
+| [`snapcraft-native-lxd`](../internal/features/validation/snap_build_validator.go) | `snapcraft pack --use-lxd`; retain snap; run `snapcraft test` when root `spread.yaml` exists | Native amd64 only; workflow-selected literal `snapcraft-project-root` when present; one device-conflict cleanup/retry |
 | [`desktop-entry`](../internal/features/validation/desktop_validator.go) | Extract `meta/gui/*.desktop` and `usr/share/applications/*.desktop` from the built snap; reject duplicate keys; run desktop-file-validate | At most 100 bounded regular entries. A required desktop repair must produce an entry. Does not test application launch. |
 
 ## Limits

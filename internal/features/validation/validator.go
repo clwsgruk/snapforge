@@ -30,6 +30,7 @@ type CommandResult struct {
 type Result struct {
 	ValidatorID              string          `json:"validator_id"`
 	Status                   string          `json:"status"`
+	Diagnostic               string          `json:"diagnostic,omitempty"`
 	Architecture             string          `json:"architecture"`
 	Commands                 []CommandResult `json:"commands"`
 	SnapPaths                []string        `json:"snap_paths"`
@@ -66,6 +67,10 @@ func (r *Registry) Validate(ctx context.Context, input Input) ([]Result, error) 
 	}
 	for _, validator := range r.validators {
 		result, err := validator.Validate(ctx, input)
+		var failure *Failure
+		if errors.As(err, &failure) {
+			result.Diagnostic = failure.Error()
+		}
 		results = append(results, result)
 		if err != nil {
 			return results, err

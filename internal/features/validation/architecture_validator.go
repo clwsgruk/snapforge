@@ -40,7 +40,7 @@ func (v ArchitectureValidator) Validate(_ context.Context, input Input) (Result,
 	}
 	var project map[string]any
 	if err := yaml.Unmarshal(data, &project); err != nil {
-		return result, err
+		return result, &Failure{Reason: fmt.Sprintf("parse Snapcraft architecture configuration: %v", err)}
 	}
 	if architectures, exists := project["architectures"]; !exists || architectures == nil {
 		result.Status = "passed"
@@ -60,7 +60,7 @@ func (v ArchitectureValidator) Validate(_ context.Context, input Input) (Result,
 		}
 		err = inspectYAML(document, func(key, value string) error {
 			if key == "build-on" || (key == "run" && strings.Contains(value, "--build-on")) {
-				return fmt.Errorf("%s supplies build-on while snapcraft.yaml declares architectures", name)
+				return &Failure{Reason: fmt.Sprintf("%s supplies build-on while snapcraft.yaml declares architectures", name)}
 			}
 			if key == "uses" && strings.Contains(strings.ToLower(value), "snapcrafters/ci") {
 				return fmt.Errorf("%s delegates build arguments to external CI; remove the conflicting project architectures or obtain failure-specific validation of that external command", name)

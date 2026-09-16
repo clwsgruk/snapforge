@@ -149,3 +149,32 @@ func TestLocalCommandsMakesExistingLogReadableToHarness(t *testing.T) {
 		t.Fatalf("validation log mode = %v, want 0644", info.Mode().Perm())
 	}
 }
+
+func TestPrepareNestedSnapcraftProjectRestoresOwningWorktreeModes(t *testing.T) {
+	t.Parallel()
+	workspace := t.TempDir()
+	if err := runGitIn(t.Context(), workspace, "init"); err != nil {
+		t.Fatalf("initialize nested project worktree: %v", err)
+	}
+	project := filepath.Join(workspace, "sdk")
+	if err := os.Mkdir(project, 0o770); err != nil {
+		t.Fatalf("create nested SDK project: %v", err)
+	}
+	path := filepath.Join(project, "snapcraft.yaml")
+	if err := os.WriteFile(path, []byte("name: sdk\n"), 0o660); err != nil {
+		t.Fatalf("write nested project manifest: %v", err)
+	}
+	if err := os.Chmod(path, 0o660); err != nil {
+		t.Fatalf("seed group restricted manifest mode: %v", err)
+	}
+	if err := runGitIn(t.Context(), workspace, "add", "sdk/snapcraft.yaml"); err != nil {
+		t.Fatalf("track nested project manifest: %v", err)
+	}
+	if err := prepareSnapcraftDirectory(t.Context(), project); err != nil {
+		t.Fatalf("prepare nested Snapcraft project: %v", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0o644 {
+		t.Fatalf("nested project file mode=%v error=%v, want 0644", info, err)
+	}
+}

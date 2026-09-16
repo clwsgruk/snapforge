@@ -36,7 +36,7 @@ func (v WorkflowValidator) Validate(ctx context.Context, input Input) (Result, e
 	}
 	if (slices.Contains(input.RequiredValidators, v.ID()) && len(files) == 0) ||
 		(len(input.RequiredValidators) > 0 && input.WorkflowPath != "" && !slices.Contains(files, input.WorkflowPath)) {
-		return result, errors.New("the failed workflow must remain present for validation")
+		return result, &Failure{Reason: "the failed workflow must remain present for validation"}
 	}
 	arguments := []string{"-shellcheck=", "-pyflakes=", "-oneline"}
 	for _, name := range files {
@@ -46,7 +46,7 @@ func (v WorkflowValidator) Validate(ctx context.Context, input Input) (Result, e
 		}
 		if err := inspectYAML(document, func(key, value string) error {
 			if key == "uses" && strings.ToLower(value) == "actions/upload-artifact@v3" {
-				return fmt.Errorf("%s still uses retired actions/upload-artifact@v3", name)
+				return &Failure{Reason: fmt.Sprintf("%s still uses retired actions/upload-artifact@v3", name)}
 			}
 			return nil
 		}); err != nil {
@@ -66,7 +66,7 @@ func (v WorkflowValidator) Validate(ctx context.Context, input Input) (Result, e
 	exit, duration, err := v.Runner.Run(ctx, Command{Name: "actionlint", Arguments: arguments, Directory: input.Workspace, LogPath: log})
 	result.Commands = []CommandResult{{Name: "actionlint (workflow syntax and expressions)", ExitCode: exit, DurationMS: duration.Milliseconds(), LogPath: log}}
 	if err != nil || exit != 0 {
-		return result, errors.Join(err, fmt.Errorf("actionlint exited with status %d", exit))
+		return result, commandFailure("actionlint", exit, err)
 	}
 	result.Status = "passed"
 	return result, nil

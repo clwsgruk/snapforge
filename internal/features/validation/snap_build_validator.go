@@ -46,11 +46,15 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 	if err := os.MkdirAll(input.OutputDir, 0o770); err != nil {
 		return result, fmt.Errorf("create validation output: %w", err)
 	}
-	if err := os.Chmod(input.OutputDir, 0o770); err != nil {
+	if err := os.Chmod(input.OutputDir, 0o770|os.ModeSetgid); err != nil {
 		return result, fmt.Errorf("set validation output permissions: %w", err)
 	}
+	projectDirectory, err := snapProjectDirectory(input)
+	if err != nil {
+		return result, fmt.Errorf("resolve workflow Snapcraft project: %w", err)
+	}
 	buildLog := filepath.Join(input.OutputDir, "snapcraft-build.log")
-	projectSnap, err := os.CreateTemp(input.Workspace, ".snapforge-validation-*.snap")
+	projectSnap, err := os.CreateTemp(projectDirectory, ".snapforge-validation-*.snap")
 	if err != nil {
 		return result, fmt.Errorf("reserve project-local snap path: %w", err)
 	}
@@ -62,32 +66,35 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		// The artifact is normally moved below; cleanup is best-effort on failed builds.
 		_ = os.Remove(projectSnapPath)
 	}()
-	exitCode, duration, err := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, Directory: input.Workspace, LogPath: buildLog})
+	exitCode, duration, err := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, Directory: projectDirectory, LogPath: buildLog})
 	result.Commands = append(result.Commands, CommandResult{Name: "snapcraft pack --use-lxd", ExitCode: exitCode, DurationMS: duration.Milliseconds(), LogPath: buildLog})
 	if err != nil || exitCode != 0 {
+		if err != nil {
+			return result, commandFailure("snap build", exitCode, err)
+		}
 		if !logContains(buildLog, "The device already exists") {
 			result.Status = "failed"
-			return result, errors.Join(err, fmt.Errorf("snap build exited with status %d", exitCode))
+			return result, commandFailure("snap build", exitCode, err)
 		}
 		cleanLog := filepath.Join(input.OutputDir, "snapcraft-clean.log")
-		cleanExitCode, cleanDuration, cleanErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"clean", "--use-lxd"}, Directory: input.Workspace, LogPath: cleanLog})
+		cleanExitCode, cleanDuration, cleanErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"clean", "--use-lxd"}, Directory: projectDirectory, LogPath: cleanLog})
 		result.Commands = append(result.Commands, CommandResult{
 			Name: "snapcraft clean --use-lxd", ExitCode: cleanExitCode,
 			DurationMS: cleanDuration.Milliseconds(), LogPath: cleanLog,
 		})
 		if cleanErr != nil || cleanExitCode != 0 {
 			result.Status = "failed"
-			return result, errors.Join(cleanErr, fmt.Errorf("snapcraft LXD recovery exited with status %d", cleanExitCode))
+			return result, commandFailure("snapcraft LXD recovery", cleanExitCode, cleanErr)
 		}
 		retryLog := filepath.Join(input.OutputDir, "snapcraft-build-retry.log")
-		exitCode, duration, err = v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, Directory: input.Workspace, LogPath: retryLog})
+		exitCode, duration, err = v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, Directory: projectDirectory, LogPath: retryLog})
 		result.Commands = append(result.Commands, CommandResult{
 			Name: "snapcraft pack --use-lxd (retry)", ExitCode: exitCode,
 			DurationMS: duration.Milliseconds(), LogPath: retryLog,
 		})
 		if err != nil || exitCode != 0 {
 			result.Status = "failed"
-			return result, errors.Join(err, fmt.Errorf("snap build retry exited with status %d", exitCode))
+			return result, commandFailure("snap build retry", exitCode, err)
 		}
 	}
 	snapOutput := filepath.Join(input.OutputDir, "validation.snap")
@@ -96,13 +103,13 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		return result, fmt.Errorf("move snap artifact into validation output: %w", err)
 	}
 	result.SnapPaths = []string{snapOutput}
-	if _, err := os.Stat(filepath.Join(input.Workspace, "spread.yaml")); err == nil {
+	if _, err := os.Stat(filepath.Join(projectDirectory, "spread.yaml")); err == nil {
 		testLog := filepath.Join(input.OutputDir, "snapcraft-test.log")
-		exitCode, duration, runErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"test"}, Directory: input.Workspace, LogPath: testLog})
+		exitCode, duration, runErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"test"}, Directory: projectDirectory, LogPath: testLog})
 		result.Commands = append(result.Commands, CommandResult{Name: "snapcraft test", ExitCode: exitCode, DurationMS: duration.Milliseconds(), LogPath: testLog})
 		if runErr != nil || exitCode != 0 {
 			result.Status = "failed"
-			return result, errors.Join(runErr, fmt.Errorf("snap tests exited with status %d", exitCode))
+			return result, commandFailure("snap tests", exitCode, runErr)
 		}
 	}
 	result.Status = "passed"
