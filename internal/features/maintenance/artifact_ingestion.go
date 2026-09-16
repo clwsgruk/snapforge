@@ -83,5 +83,10 @@ func prepareValidationOutput(directory string) (string, error) {
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return "", errors.New("validation output must be a directory, not a symlink")
 	}
+	// The application's umask may remove group write access at creation.
+	// The host runner needs that access and must inherit the shared group.
+	if err := root.Chmod("validation", 0o770|os.ModeSetgid); err != nil {
+		return "", fmt.Errorf("set shared validation output permissions: %w", err)
+	}
 	return filepath.Join(directory, "validation"), nil
 }

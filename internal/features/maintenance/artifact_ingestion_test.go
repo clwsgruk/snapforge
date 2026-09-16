@@ -58,3 +58,25 @@ func TestValidationOutputRejectsAgentControlledDirectory(t *testing.T) {
 		t.Fatalf("prepare safe validation output=%q err=%v", path, err)
 	}
 }
+
+func TestValidationOutputRestoresSharedPermissions(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		directory := t.TempDir()
+		path := filepath.Join(directory, "validation")
+		if existing {
+			if err := os.Mkdir(path, 0o750); err != nil {
+				t.Fatalf("seed directory without group write access: %v", err)
+			}
+		}
+		if _, err := prepareValidationOutput(directory); err != nil {
+			t.Fatalf("prepare validation output: %v", err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatalf("stat validation output: %v", err)
+		}
+		if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
+			t.Fatalf("validation output mode=%v, want setgid 0770", info.Mode())
+		}
+	}
+}
