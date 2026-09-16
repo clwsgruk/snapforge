@@ -22,6 +22,15 @@ func (r *projectRunner) CheckTools(context.Context, []string) error { return r.t
 
 func (r *projectRunner) Run(_ context.Context, command Command) (int, time.Duration, error) {
 	r.commands = append(r.commands, command)
+	if command.Name == "unsquashfs" {
+		// A host worker cannot restore snap permissions on an API-owned root.
+		if _, err := os.Lstat(command.Arguments[2]); !errors.Is(err, os.ErrNotExist) {
+			return 1, 0, errors.New("extraction root must be created by the worker")
+		}
+		if err := os.Mkdir(command.Arguments[2], 0o770); err != nil {
+			return 1, 0, err
+		}
+	}
 	if command.Name == "unsquashfs" && r.desktop != "" {
 		path := filepath.Join(command.Arguments[2], "meta/gui/example.desktop")
 		if err := os.MkdirAll(filepath.Dir(path), 0o770); err != nil {

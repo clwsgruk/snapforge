@@ -24,6 +24,10 @@ func TestValidationCommandAllowlistRejectsArbitraryFlagsAndPaths(t *testing.T) {
 		}
 	}
 	handler := &server{root: root}
+	extraction := filepath.Join(output, "desktop-check-test")
+	if err := os.Mkdir(extraction, 0o770); err != nil {
+		t.Fatalf("create desktop extraction reservation: %v", err)
+	}
 	for _, test := range []struct {
 		name      string
 		arguments []string
@@ -33,6 +37,9 @@ func TestValidationCommandAllowlistRejectsArbitraryFlagsAndPaths(t *testing.T) {
 		{"actionlint", []string{"-shellcheck=/bin/sh", "-pyflakes=", "-oneline", workflow}, false},
 		{"actionlint", []string{"-shellcheck=", "-pyflakes=", "-oneline", "/etc/passwd"}, false},
 		{"unsquashfs", []string{"-no-progress", "-d", output, snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, true},
+		{"unsquashfs", []string{"-no-progress", "-d", filepath.Join(extraction, "rootfs"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, true},
+		{"unsquashfs", []string{"-no-progress", "-d", filepath.Join(extraction, "arbitrary"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, false},
+		{"unsquashfs", []string{"-no-progress", "-d", filepath.Join(output, "missing", "rootfs"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, false},
 		{"unsquashfs", []string{"-no-progress", "-d", "/etc", snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, false},
 		{"unsquashfs", []string{"-no-progress", "-d", output, snap, "*", "*"}, false},
 		{"desktop-file-validate", []string{desktop}, true},
@@ -50,6 +57,12 @@ func TestValidationCommandAllowlistRejectsArbitraryFlagsAndPaths(t *testing.T) {
 	}
 	if handler.validationPath(escape) {
 		t.Fatal("validation allowed symlink outside runner root")
+	}
+	if err := os.Symlink("/etc", filepath.Join(extraction, "rootfs")); err != nil {
+		t.Fatalf("create escaping extraction symlink: %v", err)
+	}
+	if handler.validationExtractionPath(filepath.Join(extraction, "rootfs")) {
+		t.Fatal("extraction allowed symlink outside runner root")
 	}
 }
 

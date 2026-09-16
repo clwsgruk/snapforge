@@ -37,9 +37,12 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 	if err != nil {
 		return result, err
 	}
-	if err := os.Chmod(directory, 0o770); err != nil {
+	if err := os.Chmod(directory, 0o770|os.ModeSetgid); err != nil {
 		return result, err
 	}
+	// The worker must create the extraction root itself: unsquashfs restores
+	// directory permissions and cannot chmod a directory owned by the API user.
+	directory = filepath.Join(directory, "rootfs")
 	log := filepath.Join(input.OutputDir, "desktop-extract.log")
 	exit, duration, err := v.Runner.Run(ctx, Command{Name: "unsquashfs", Arguments: []string{"-no-progress", "-d", directory, filepath.Join(input.OutputDir, "validation.snap"), "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, Directory: input.Workspace, LogPath: log})
 	result.Commands = append(result.Commands, CommandResult{Name: "unsquashfs (desktop files only)", ExitCode: exit, DurationMS: duration.Milliseconds(), LogPath: log})

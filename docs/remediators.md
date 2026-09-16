@@ -84,6 +84,9 @@ is conditional on classification requirements; the others apply to every patch.
 Built snaps are temporary inputs to validation, including desktop extraction. The
 validation suite removes them on success or failure; only command logs and structured
 results are retained as artifacts. Snapforge does not archive built snap files.
+Desktop extraction uses a worker-created root inside the shared output reservation,
+so restoring snap directory permissions does not require ownership of API-created
+directories.
 
 ## Limits
 

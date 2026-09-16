@@ -74,7 +74,7 @@ func (s *server) validationCommandAllowed(command Command) bool {
 		return true
 	case "unsquashfs":
 		return len(args) == 6 && args[0] == "-no-progress" && args[1] == "-d" &&
-			s.validationPath(args[2]) && s.validationPath(args[3]) && filepath.Base(args[3]) == "validation.snap" &&
+			s.validationExtractionPath(args[2]) && s.validationPath(args[3]) && filepath.Base(args[3]) == "validation.snap" &&
 			args[4] == "meta/gui/*.desktop" && args[5] == "usr/share/applications/*.desktop"
 	case "desktop-file-validate":
 		if len(args) == 0 || len(args) > 100 {
@@ -88,6 +88,26 @@ func (s *server) validationCommandAllowed(command Command) bool {
 		return true
 	}
 	return false
+}
+
+func (s *server) validationExtractionPath(path string) bool {
+	if s.validationPath(path) {
+		return true
+	}
+	// Permit the worker to create only a fresh root within an existing trusted
+	// desktop-check reservation. Other validation paths must already exist.
+	if !filepath.IsAbs(path) || !s.allowed(path) || filepath.Base(path) != "rootfs" {
+		return false
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		return false
+	}
+	parent := filepath.Dir(path)
+	if !strings.HasPrefix(filepath.Base(parent), "desktop-check-") || !s.validationPath(parent) {
+		return false
+	}
+	info, err := os.Lstat(parent)
+	return err == nil && info.IsDir()
 }
 
 func (s *server) validationPath(path string) bool {
