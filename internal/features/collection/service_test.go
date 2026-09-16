@@ -110,3 +110,20 @@ func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 		t.Fatal("collector did not stop after cancellation")
 	}
 }
+
+func TestTrimLinesRetainsRemoteSourceSubmissionFailure(t *testing.T) {
+	diagnostic := "Could not find repository at path ~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-terraform-ee4c2fcabb3ea945b93173a962b70673"
+	lines := strings.Split(strings.Repeat("setup output\n", 100), "\n")
+	lines = append(lines, "Starting new build. It may take a while to upload large projects.", diagnostic,
+		"For more information, check out: https://documentation.ubuntu.com/snapcraft/9.0.1/explanation/remote-build",
+		"Full execution log: '/home/runner/.local/state/snapcraft/log/snapcraft.log'",
+		"ls: cannot access 'terraform_arm64.txt': No such file or directory",
+		"ls: cannot access 'snapcraft-terraform*arm64*.txt': No such file or directory",
+		"Could not find build log", "Could not find snap artefact 'terraform_1.16.3_arm64.snap'",
+		"##[error]Process completed with exit code 1.")
+	lines = append(lines, strings.Split(strings.Repeat("Post job cleanup\n", 40), "\n")...)
+	excerpt := trimLines(strings.Join(lines, "\n"), 80)
+	if len(excerpt) > 80 || !strings.Contains(strings.Join(excerpt, "\n"), diagnostic) {
+		t.Fatalf("excerpt=%v, want bounded remote source submission diagnostic", excerpt)
+	}
+}

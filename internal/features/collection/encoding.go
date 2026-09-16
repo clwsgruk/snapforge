@@ -81,6 +81,7 @@ func diagnosticPriority(line string) int {
 		"cannot ", "can't ", "no such file or directory", "does not exist", "not found",
 		"permission denied", "undefined reference", "command not found", "module not found",
 		"fatal:", " error:", "panic:", "segmentation fault",
+		"could not find repository at path",
 	} {
 		if strings.Contains(lower, marker) {
 			return 2
