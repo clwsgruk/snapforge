@@ -1,6 +1,6 @@
 # Failure classifiers
 
-Policy `triage-v11` assigns `transient`, `non-transient`, `blocked` or `unknown` to
+Policy `triage-v12` assigns `transient`, `non-transient`, `blocked` or `unknown` to
 attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
 thirteen deterministic rules and an optional agent fallback.
 
@@ -54,7 +54,7 @@ are authoritative; unknown results are not.
 | 8. `snapcraft-service` | `snapcraft internal error: servererror()` or `snapcraft internal error: badrequest()`; or a line containing `snapcraft internal error` and `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror` or `remotedisconnected` | Transient / 0.95; exact `badrequest()` retries do not exhaust |
 | 8. `snapcraft-service` | Other `snapcraft internal error` | Unknown / 0.55 |
 | 9. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503`; or an apt `Failed to fetch` from `ftpmaster.internal/ubuntu` with `Could not connect` / `Unable to connect` to that host | Transient / 1.0 |
-| 10. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted`, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
+| 10. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted` or exact GnuTLS premature TLS termination, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
 | 11. `build-diagnostic` | Regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc` | Unknown / 0.60; conflicts with an otherwise strong diagnosis |
 | 12. `remote-build-request` | `build request failed` | Transient / 0.95 |
 | 13. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
@@ -67,6 +67,9 @@ a build diagnostic alone cannot authorize repair.
 - HTTP regex: `(?i)(requested url returned error:|http error)\s*(500|502|503|504)\b`.
   The line must also contain `fatal: unable to access 'http`, or `curl: (22)` with
   `curl ` and `https://` in the operation context.
+- Git TLS termination requires `fatal: unable to access 'http` and
+  `GnuTLS recv error (-110): The TLS connection was non-properly terminated.`
+  on the same line. Other TLS errors, including certificate failures, abstain.
 - Proxy CONNECT requires the failing Git-URL line. Snap EOF requires `download snap `
   and `(unexpected eof)` on one line.
 - Proxy upstream-read failures require `error reading from remote server` with

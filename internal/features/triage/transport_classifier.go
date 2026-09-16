@@ -32,10 +32,11 @@ func (transportClassifier) Classify(_ context.Context, input Input) (Signal, err
 		gitFailure := strings.Contains(lower, "fatal: unable to access 'http")
 		curlFailure := strings.Contains(lower, "curl: (22)") && strings.Contains(context, "https://") && strings.Contains(context, "curl ")
 		httpFailure := serverResponse.MatchString(line) && (gitFailure || curlFailure)
+		tlsTermination := gitFailure && strings.Contains(lower, "gnutls recv error (-110): the tls connection was non-properly terminated.")
 		proxyFailure := strings.Contains(lower, "proxy connect aborted") && gitFailure
 		snapEOF := strings.Contains(lower, "download snap ") && strings.Contains(lower, "(unexpected eof)")
 		proxyRead := strings.Contains(lower, "error reading from remote server") && strings.Contains(context, "502 proxy error")
-		if !httpFailure && !proxyFailure && !snapEOF && !proxyRead {
+		if !httpFailure && !tlsTermination && !proxyFailure && !snapEOF && !proxyRead {
 			continue
 		}
 		return Signal{
