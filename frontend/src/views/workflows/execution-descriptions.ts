@@ -161,7 +161,10 @@ export const describeStep = (name: string): ExecutionPresentation => {
     return { title: "Store agent artifacts", description: "Stores the patch and agent log outside the DBOS journal." };
   }
   if (/^persist-validation-\d+$/.test(name)) {
-    return { title: "Store validation evidence", description: "Stores build logs and snap artifacts for review." };
+    return {
+      title: "Store validation evidence",
+      description: "Stores validation results and command logs for review.",
+    };
   }
   if (/^queue-remediation-approval-\d+$/.test(name)) {
     return {

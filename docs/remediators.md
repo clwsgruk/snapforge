@@ -78,8 +78,12 @@ is conditional on classification requirements; the others apply to every patch.
 | --- | --- | --- |
 | [`github-workflow`](../internal/features/validation/workflow_validator.go) | Parse workflow YAML; reject `actions/upload-artifact@v3`; run actionlint with shellcheck/pyflakes disabled; retain the required failed workflow | Does not execute workflows, verify GitHub permissions or resolve arbitrary action SHAs. Bounded reads; escaping symlinks and YAML aliases fail closed. |
 | [`snapcraft-architecture`](../internal/features/validation/architecture_validator.go) | Check project `architectures` against workflow `--build-on` / `build-on` | Not a matrix build. Opaque external CI arguments with a local architecture list fail closed; removing the list or verifiable conflicting flags can pass. |
-| [`snapcraft-native-lxd`](../internal/features/validation/snap_build_validator.go) | `snapcraft pack --use-lxd`; retain snap; run `snapcraft test` when root `spread.yaml` exists | Native amd64 only; workflow-selected literal `snapcraft-project-root` when present; one device-conflict cleanup/retry |
+| [`snapcraft-native-lxd`](../internal/features/validation/snap_build_validator.go) | `snapcraft pack --use-lxd`; run `snapcraft test` when the selected project declares `spread.yaml` | Native amd64 only; workflow-selected literal `snapcraft-project-root` when present; one device-conflict cleanup/retry |
 | [`desktop-entry`](../internal/features/validation/desktop_validator.go) | Extract `meta/gui/*.desktop` and `usr/share/applications/*.desktop` from the built snap; reject duplicate keys; run desktop-file-validate | At most 100 bounded regular entries. A required desktop repair must produce an entry. Does not test application launch. |
+
+Built snaps are temporary inputs to validation, including desktop extraction. The
+validation suite removes them on success or failure; only command logs and structured
+results are retained as artifacts. Snapforge does not archive built snap files.
 
 ## Limits
 

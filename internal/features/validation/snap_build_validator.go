@@ -39,7 +39,7 @@ func (v SnapBuildValidator) Preflight(ctx context.Context) error {
 
 // Validate builds the snap and runs Snapcraft tests when the repository declares Spread configuration.
 func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, error) {
-	result := Result{ValidatorID: v.ID(), Status: "unavailable", Architecture: input.Architecture, Commands: []CommandResult{}, SnapPaths: []string{}, UnvalidatedArchitectures: []string{}}
+	result := Result{ValidatorID: v.ID(), Status: "unavailable", Architecture: input.Architecture, Commands: []CommandResult{}, UnvalidatedArchitectures: []string{}}
 	if v.Runner == nil {
 		return result, errors.New("snapcraft validation worker is unavailable")
 	}
@@ -63,7 +63,9 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		return result, fmt.Errorf("prepare project-local snap path: %w", err)
 	}
 	defer func() {
-		// The artifact is normally moved below; cleanup is best-effort on failed builds.
+		// Successful output moves to validation.snap for subsequent validators.
+		// Project-local cleanup is best-effort on failed builds; the registry
+		// removes validation.snap after all dependent checks finish.
 		_ = os.Remove(projectSnapPath)
 	}()
 	exitCode, duration, err := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)}, Directory: projectDirectory, LogPath: buildLog})
@@ -102,7 +104,6 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		result.Status = "failed"
 		return result, fmt.Errorf("move snap artifact into validation output: %w", err)
 	}
-	result.SnapPaths = []string{snapOutput}
 	if _, err := os.Stat(filepath.Join(projectDirectory, "spread.yaml")); err == nil {
 		testLog := filepath.Join(input.OutputDir, "snapcraft-test.log")
 		exitCode, duration, runErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"test"}, Directory: projectDirectory, LogPath: testLog})

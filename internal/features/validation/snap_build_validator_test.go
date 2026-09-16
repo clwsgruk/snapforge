@@ -49,8 +49,8 @@ func TestSnapBuildRequiresProducedSnap(t *testing.T) {
 		t.Fatalf("Validate() = %#v, %v, want passed", result, err)
 	}
 	wantPath := filepath.Join(output, "validation.snap")
-	if len(result.SnapPaths) != 1 || result.SnapPaths[0] != wantPath {
-		t.Fatalf("SnapPaths = %q, want [%q]", result.SnapPaths, wantPath)
+	if _, err := os.Stat(wantPath); err != nil {
+		t.Fatalf("temporary snap unavailable to subsequent validators: %v", err)
 	}
 }
 

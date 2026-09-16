@@ -52,14 +52,6 @@ func (s *Service) persistValidation(ctx dbos.Context, input remediationInput, di
 				}
 				stored[resultIndex].Commands[commandIndex].LogPath = record.Reference
 			}
-			stored[resultIndex].SnapPaths = append([]string(nil), results[resultIndex].SnapPaths...)
-			for snapIndex, path := range stored[resultIndex].SnapPaths {
-				record, err := s.putFile(stepContext, input, artifactFile{Kind: "snap-build", Root: directory, Path: path, Limit: 5 << 30})
-				if err != nil {
-					return artifact.Record{}, err
-				}
-				stored[resultIndex].SnapPaths[snapIndex] = record.Reference
-			}
 		}
 		payload, err := json.Marshal(stored)
 		if err != nil {

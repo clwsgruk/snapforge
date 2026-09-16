@@ -4,6 +4,8 @@ package validation
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 )
 
 // Input identifies an immutable checkout and native build target.
@@ -33,7 +35,6 @@ type Result struct {
 	Diagnostic               string          `json:"diagnostic,omitempty"`
 	Architecture             string          `json:"architecture"`
 	Commands                 []CommandResult `json:"commands"`
-	SnapPaths                []string        `json:"snap_paths"`
 	UnvalidatedArchitectures []string        `json:"unvalidated_architectures"`
 }
 
@@ -57,11 +58,19 @@ func New(validators ...Validator) (*Registry, error) {
 }
 
 // Validate runs required validators in order, stopping on unavailable or failed evidence.
-func (r *Registry) Validate(ctx context.Context, input Input) ([]Result, error) {
+// It removes the transient built snap after all dependent checks finish, including
+// on failure, while preserving command logs and structured results.
+func (r *Registry) Validate(ctx context.Context, input Input) (results []Result, err error) {
+	defer func() {
+		if cleanupErr := removeValidationSnap(input.OutputDir); cleanupErr != nil {
+			// Cleanup failure is operational, even when a completed check also failed.
+			err = fmt.Errorf("remove temporary validation snap: %w (validation error: %v)", cleanupErr, err)
+		}
+	}()
 	if input.Repository == "" || input.Workspace == "" || input.BaseSHA == "" {
 		return nil, errors.New("validation requires one repository, workspace, and base SHA")
 	}
-	results := []Result{}
+	results = []Result{}
 	if !r.Supports(input.RequiredValidators) {
 		return nil, errors.New("failure-specific validation is unavailable")
 	}
@@ -125,6 +134,26 @@ func (r *Registry) Preflight(ctx context.Context, required []string) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// removeValidationSnap removes only the transient snap, preserving logs and
+// extracted desktop files. The registry calls it after every validator returns.
+func removeValidationSnap(directory string) error {
+	if directory == "" {
+		return nil
+	}
+	root, err := os.OpenRoot(directory)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }() // Removal determines cleanup success.
+	if err := root.Remove("validation.snap"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	return nil
 }
