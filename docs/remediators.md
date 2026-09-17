@@ -54,8 +54,11 @@ Staged commits and PR titles use `fix(<repository>): <imperative repair summary>
 Conventional Commit subjects. PR descriptions start with the issue and a link to
 the original failure or issue when available, followed by the repair agent's short
 summary of the root cause and changes. Agents are instructed to reference verified
-upstream commits, releases, or external changes and distinguish hypotheses from
-confirmed causes. Older outputs with an empty summary fall back to the classification.
+upstream commits or source changes for dependency regressions, explain how those
+changes interact with the build configuration, and distinguish hypotheses from
+confirmed causes. A downstream version bump alone is insufficient evidence of
+the upstream cause; unavailable introducing commits should be stated explicitly
+with a verified upstream source or issue link instead. Older outputs with an empty summary fall back to the classification.
 
 A collapsed **Snapforge Metadata** details box contains finding, proposal and
 execution IDs, classification, patch and validation SHA-256 digests, links to the
