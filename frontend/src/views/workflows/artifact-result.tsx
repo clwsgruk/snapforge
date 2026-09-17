@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ExecutionArtifact } from "@monitor/lib/dashboard-types";
 import "@monitor/views/workflows/artifact-result.css";
@@ -9,9 +9,10 @@ type ArtifactResultProps = {
   artifact: ExecutionArtifact;
   size: string;
   workspace?: boolean;
+  initiallyOpen?: boolean;
 };
 
-type Preview = { text: string; truncated: boolean };
+type Preview = { text: string; truncated: boolean; url: string };
 
 const diffLineKind = (line: string): string => {
   if (/^(diff --git|index |--- |\+\+\+ )/.test(line)) return "meta";
@@ -42,33 +43,46 @@ const artifactFilename = (artifact: ExecutionArtifact): string => {
   return "validation.log";
 };
 
-export const ArtifactResult = ({ artifact, size, workspace = false }: ArtifactResultProps): React.JSX.Element => {
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export const ArtifactResult = ({
+  artifact,
+  size,
+  workspace = false,
+  initiallyOpen = false,
+}: ArtifactResultProps): React.JSX.Element => {
+  const [open, setOpen] = useState(initiallyOpen);
+  const [loaded, setPreview] = useState<Preview | null>(null);
+  const [failure, setError] = useState<{ url: string; message: string } | null>(null);
+  const preview = loaded?.url === artifact.url ? loaded : null;
+  const error = failure?.url === artifact.url ? failure.message : null;
+  const loading = open && !preview && !error;
   const [wrapped, setWrapped] = useState(true);
   const [copyLabel, setCopyLabel] = useState("Copy");
 
-  const load = async (): Promise<void> => {
-    if (preview || loading) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const response = await fetch(artifact.url, {
-        headers: { Accept: "text/plain", Range: `bytes=0-${previewLimit - 1}` },
-      });
-      if (!response.ok) throw new Error(`Preview request failed (${response.status})`);
-      const text = await response.text();
-      const contentRange = response.headers.get("Content-Range");
-      const range = contentRange?.match(/^bytes \d+-(\d+)\/(\d+)$/);
-      const truncated = range ? Number(range[1]) + 1 < Number(range[2]) : false;
-      setPreview({ text, truncated });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Preview could not be loaded.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const controller = new AbortController();
+    const load = async (): Promise<void> => {
+      try {
+        const response = await fetch(artifact.url, {
+          headers: { Accept: "text/plain", Range: `bytes=0-${previewLimit - 1}` },
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Preview request failed (${response.status})`);
+        const text = await response.text();
+        const range = response.headers.get("Content-Range")?.match(/^bytes \d+-(\d+)\/(\d+)$/);
+        if (!controller.signal.aborted)
+          setPreview({ url: artifact.url, text, truncated: range ? Number(range[1]) + 1 < Number(range[2]) : false });
+      } catch (cause) {
+        if (!controller.signal.aborted)
+          setError({
+            url: artifact.url,
+            message: cause instanceof Error ? cause.message : "Preview could not be loaded.",
+          });
+      }
+    };
+    void load();
+    return (): void => controller.abort();
+  }, [artifact.url, open]);
 
   const copy = async (): Promise<void> => {
     if (!preview) return;
@@ -82,9 +96,14 @@ export const ArtifactResult = ({ artifact, size, workspace = false }: ArtifactRe
 
   return (
     <details
+      open={open}
       className={`artifact-result artifact-result--${artifact.kind}`}
       onToggle={(event) => {
-        if (event.currentTarget.open) void load();
+        if (event.currentTarget.open && error) {
+          setPreview(null);
+          setError(null);
+        }
+        setOpen(event.currentTarget.open);
       }}
     >
       <summary>

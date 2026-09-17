@@ -38,10 +38,22 @@ const waitingExecutions = (run: ExecutionRun, actions: ActionItem[]): Execution[
   );
   return activeExecutions(run).filter((execution) => pending.has(execution.id));
 };
+const currentArtifacts = (run: ExecutionRun): ExecutionArtifact[] => {
+  if (!run.remediations?.length) return run.artifacts;
+  const grouped = new Set(
+    run.remediations.flatMap((remediation) =>
+      remediation.attempts.flatMap((attempt) => attempt.artifacts.map((artifact) => artifact.id)),
+    ),
+  );
+  return [
+    ...run.artifacts.filter((artifact) => !grouped.has(artifact.id)),
+    ...run.remediations.flatMap((remediation) => remediation.attempts.at(-1)?.artifacts ?? []),
+  ];
+};
 const agentArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
-  run.artifacts.filter((artifact) => artifact.kind === "agent-log" && artifact.summary);
+  currentArtifacts(run).filter((artifact) => artifact.kind === "agent-log" && artifact.summary);
 const patchArtifacts = (run: ExecutionRun): ExecutionArtifact[] =>
-  run.artifacts.filter((artifact) => artifact.kind === "patch");
+  currentArtifacts(run).filter((artifact) => artifact.kind === "patch");
 const runStartedAt = (run: ExecutionRun): string => run.root.started_at || run.root.created_at;
 
 const runOutcomeText = (run: ExecutionRun, actions: ActionItem[]): string => {
@@ -50,12 +62,14 @@ const runOutcomeText = (run: ExecutionRun, actions: ActionItem[]): string => {
   const active = activeExecutions(run).length - waiting;
   const patches = patchArtifacts(run).length;
   const agents = agentArtifacts(run).length;
+  const attempts = run.remediations?.reduce((total, remediation) => total + remediation.attempts.length, 0) ?? 0;
   const parts: string[] = [];
   if (failed > 0) parts.push(`${failed} failed`);
   if (waiting > 0) parts.push(`${waiting} ${waiting === 1 ? "needs" : "need"} your decision`);
   if (active > 0) parts.push(`${active} active`);
   if (patches > 0) parts.push(`${patches} ${patches === 1 ? "change" : "changes"} proposed`);
-  if (agents > 0) parts.push(`${agents} agent ${agents === 1 ? "result" : "results"}`);
+  if (attempts > 0) parts.push(`${attempts} agent ${attempts === 1 ? "attempt" : "attempts"}`);
+  else if (agents > 0) parts.push(`${agents} agent ${agents === 1 ? "result" : "results"}`);
   if (parts.length > 0) return parts.join(" · ");
   const executions = run.executions.length;
   return `${executions} ${executions === 1 ? "execution" : "executions"} · no action required`;

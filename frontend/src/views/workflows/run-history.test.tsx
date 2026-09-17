@@ -42,6 +42,34 @@ const data: ExecutionPage = {
 
 afterEach(cleanup);
 
+test("counts the current change separately from historical agent attempts", () => {
+  const patch = {
+    id: "patch",
+    kind: "patch" as const,
+    label: "Patch",
+    size: 20,
+    created_at: run.root.created_at,
+    url: "/patch",
+  };
+  const item: ExecutionRun = {
+    ...run,
+    executions: [],
+    artifacts: [patch, { ...patch, id: "old-patch" }],
+    remediations: [
+      {
+        execution: run.root,
+        attempts: [
+          { number: 1, status: "failed", artifacts: [{ ...patch, id: "old-patch" }], validation: [] },
+          { number: 2, status: "failed", artifacts: [patch], validation: [] },
+          { number: 3, status: "passed", artifacts: [patch], validation: [] },
+        ],
+      },
+    ],
+  };
+  render(<RunHistory actions={[]} data={{ ...data, runs: [item] }} selectedID={null} onSelect={() => {}} />);
+  expect(screen.getByText("1 change proposed · 3 agent attempts")).toBeVisible();
+});
+
 test("uses the sidebar as the only run detail surface", () => {
   const onSelect = vi.fn<(id: string) => void>();
   render(<RunHistory actions={[]} data={data} selectedID={null} onSelect={onSelect} />);

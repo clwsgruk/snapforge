@@ -157,6 +157,20 @@ export type ExecutionArtifact = {
   disposition?: string;
 };
 
+export type RemediationAttempt = {
+  number: number;
+  status: "unknown" | "agent-running" | "validating" | "passed" | "failed" | "cancelled" | "no-change";
+  started_at?: string;
+  completed_at?: string;
+  artifacts: ExecutionArtifact[];
+  validation: { name: string; status: string; diagnostic?: string; logs: ExecutionArtifact[] }[];
+};
+
+export type RemediationRun = {
+  execution: Execution;
+  attempts: RemediationAttempt[];
+};
+
 export type ExecutionDetail = Execution & {
   workflow_name: string;
   executor_id?: string;
@@ -165,6 +179,7 @@ export type ExecutionDetail = Execution & {
   steps: ExecutionStep[];
   artifacts?: ExecutionArtifact[];
   related_artifacts?: ExecutionArtifact[];
+  remediations?: RemediationRun[];
 };
 
 export type GitHubRun = {
@@ -187,6 +202,7 @@ export type ExecutionRun = {
   executions: Execution[];
   status: "in-flight" | "failed" | "completed" | "cancelled" | "unknown";
   artifacts: ExecutionArtifact[];
+  remediations?: RemediationRun[];
 };
 
 export type ExecutionPage = {

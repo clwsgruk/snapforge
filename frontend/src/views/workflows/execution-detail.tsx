@@ -27,6 +27,7 @@ import { GitHubRerunSummary } from "@monitor/views/workflows/github-rerun-summar
 import { JSONResult } from "@monitor/views/workflows/json-result";
 import { withReturnContext } from "@monitor/views/workflows/lib/execution-navigation";
 import { descendantExecutions } from "@monitor/views/workflows/lib/execution-tree";
+import { RemediationOutput } from "@monitor/views/workflows/remediation-output";
 import { RepositoryCaseSummary } from "@monitor/views/workflows/repository-case-summary";
 import { RepositoryScanGroup } from "@monitor/views/workflows/repository-scan-group";
 import "@monitor/views/workflows/execution-detail.css";
@@ -56,6 +57,10 @@ const criticality = (status: Execution["status"]): "success" | "error" | "warnin
   return "information";
 };
 const executionCriticality = (execution: Execution): "success" | "error" | "warning" | "information" =>
+  ["validation-failed", "revision-limit-reached"].includes(execution.outcome ?? "")
+    ? "error"
+    : executionStatusCriticality(execution);
+const executionStatusCriticality = (execution: Execution): "success" | "error" | "warning" | "information" =>
   execution.kind === "github-fyi" && execution.outcome === "disabled" ? "information" : criticality(execution.status);
 const isInFlight = (status: Execution["status"]): boolean => ["queued", "running", "retrying"].includes(status);
 const fileSize = (bytes: number): string => {
@@ -153,9 +158,25 @@ export const ExecutionDetailView = ({
             return [...ordered.slice(0, index), execution, ...ordered.slice(index)];
           }, [])
       : [];
-  const directArtifacts = detail?.id === selectedID ? (detail.artifacts ?? []) : [];
+  const remediations = detail?.id === selectedID ? (detail.remediations ?? []) : [];
+  const groupedArtifacts = new Set(
+    remediations.flatMap((run) =>
+      run.attempts.flatMap((attempt) => attempt.artifacts.map((artifact) => `${run.execution.id}:${artifact.id}`)),
+    ),
+  );
+  const groupedIDs = new Set(
+    remediations.flatMap((run) => run.attempts.flatMap((attempt) => attempt.artifacts.map((artifact) => artifact.id))),
+  );
+  const directArtifacts =
+    detail?.id === selectedID ? (detail.artifacts ?? []).filter((artifact) => !groupedIDs.has(artifact.id)) : [];
   const relatedArtifactGroups =
-    detail?.id === selectedID ? groupArtifactsByRepository(detail.related_artifacts ?? []) : [];
+    detail?.id === selectedID
+      ? groupArtifactsByRepository(
+          (detail.related_artifacts ?? []).filter(
+            (artifact) => !groupedArtifacts.has(`${artifact.execution_id}:${artifact.id}`),
+          ),
+        )
+      : [];
   const expandHref = returnID
     ? withReturnContext(executionHref(selectedID, true), returnID)
     : executionHref(selectedID, true);
@@ -252,14 +273,20 @@ export const ExecutionDetailView = ({
                 />
               )}
               {detail.kind === "automatic-rerun" && detail.github_run && <GitHubRerunSummary run={detail.github_run} />}
-              {(directArtifacts.length > 0 || relatedArtifactGroups.length > 0) && (
+              {(remediations.length > 0 || directArtifacts.length > 0 || relatedArtifactGroups.length > 0) && (
                 <section className="run-artifacts" aria-labelledby="run-artifacts-heading">
                   <h4 id="run-artifacts-heading">Run output</h4>
-                  <p>
-                    {relatedArtifactGroups.length > 0
-                      ? "Patches and logs produced by this run and its child runs."
-                      : "Open patches and logs produced by this run directly in the browser."}
-                  </p>
+                  {remediations.map((run) => (
+                    <div className="run-artifact-group" key={run.execution.id}>
+                      {run.execution.id !== detail.id && (
+                        <AppLink href={executionHref(run.execution.id, expanded)}>
+                          {repositoryName(run.execution.repository)} · Remediation{" "}
+                          {relativeTime(run.execution.started_at || run.execution.created_at)}
+                        </AppLink>
+                      )}
+                      <RemediationOutput run={run} expanded={expanded} actions={actions} />
+                    </div>
+                  ))}
                   {directArtifacts.length > 0 && (
                     <>
                       <ArtifactReadiness actions={actions} artifacts={directArtifacts} execution={detail} />

@@ -31,6 +31,13 @@ test.each([
   { artifacts: [null] },
   { related_artifacts: {} },
   { github_run: {} },
+  { remediations: {} },
+  { remediations: [{ execution: {}, attempts: [] }] },
+  {
+    remediations: [
+      { execution: detail, attempts: [{ number: 1, status: "passed", artifacts: [], validation: [null] }] },
+    ],
+  },
   { status: "invented" },
 ])("rejects malformed nested execution data: %j", async (invalid) => {
   vi.stubGlobal(

@@ -20,6 +20,42 @@ const isArtifact = (value: unknown): value is ExecutionArtifact =>
   [value.repository, value.execution_id, value.summary, value.disposition].every(optionalString);
 const optionalArtifacts = (value: unknown): boolean =>
   value === undefined || (Array.isArray(value) && value.every(isArtifact));
+const optionalRemediations = (value: unknown): boolean =>
+  value === undefined ||
+  (Array.isArray(value) &&
+    value.every(
+      (run) =>
+        isRecord(run) &&
+        isRecord(run.execution) &&
+        typeof run.execution.id === "string" &&
+        typeof run.execution.repository === "string" &&
+        typeof run.execution.status === "string" &&
+        optionalString(run.execution.outcome) &&
+        Array.isArray(run.attempts) &&
+        run.attempts.every(
+          (attempt) =>
+            isRecord(attempt) &&
+            Number.isSafeInteger(attempt.number) &&
+            Number(attempt.number) > 0 &&
+            typeof attempt.status === "string" &&
+            ["unknown", "agent-running", "validating", "passed", "failed", "cancelled", "no-change"].includes(
+              attempt.status,
+            ) &&
+            [attempt.started_at, attempt.completed_at].every(optionalString) &&
+            Array.isArray(attempt.artifacts) &&
+            attempt.artifacts.every(isArtifact) &&
+            Array.isArray(attempt.validation) &&
+            attempt.validation.every(
+              (check) =>
+                isRecord(check) &&
+                typeof check.name === "string" &&
+                typeof check.status === "string" &&
+                optionalString(check.diagnostic) &&
+                Array.isArray(check.logs) &&
+                check.logs.every(isArtifact),
+            ),
+        ),
+    ));
 const isGitHubRun = (value: unknown): value is GitHubRun =>
   isRecord(value) &&
   [value.id, value.triggering_attempt, value.current_attempt, value.rerun_count].every(Number.isSafeInteger) &&
@@ -54,6 +90,7 @@ const isExecutionDetail = (value: unknown): value is ExecutionDetail =>
   value.steps.every(isStep) &&
   optionalArtifacts(value.artifacts) &&
   optionalArtifacts(value.related_artifacts) &&
+  optionalRemediations(value.remediations) &&
   (value.github_run === undefined || isGitHubRun(value.github_run));
 
 export const getExecution = async (id: string, signal?: AbortSignal): Promise<ExecutionDetail> => {

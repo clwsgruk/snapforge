@@ -48,6 +48,24 @@ responses cannot replace the selected run. Keyboard-accessible row buttons open
 details, focus enters the view and returns on close. Diagnosis text comes from the
 backend; unfinished scans never display a successful “Quiet” result.
 
+## Remediation output
+
+The run fly-out opens on the latest agent attempt, with its summary and patch,
+validation and agent-log tabs. Earlier attempts are collapsed in chronological
+order. The expanded run keeps attempt navigation beside the same output; selecting
+an attempt switches all its artifacts together and marks older output as superseded.
+The submitted, validated attempt is labelled “Final result”. In-progress, failed,
+cancelled and unconfirmed output remains explicitly distinct from validated output.
+
+The API derives attempt membership from numbered persistence steps and the bound
+agent/validation child workflows. These numbers are separate from DBOS execution
+retry counts. Validation status and command-log associations come from the persisted
+validation manifest, not workflow completion, timestamps or numbered file labels.
+Identical content can belong to several attempts. A new attempt remains visible
+before it produces artifacts; missing or expired evidence is not inferred as success.
+Older records without reliable attempt provenance retain the existing artifact view.
+History counts current patches separately from the number of agent attempts.
+
 ## Styling and verification
 
 Shared styles belong in `frontend/src/styles.css`; feature styles stay with views.

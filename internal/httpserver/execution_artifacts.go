@@ -30,7 +30,8 @@ var artifactDigestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 type executionRunResponse struct {
 	execution.Run
-	Artifacts []executionArtifact `json:"artifacts"`
+	Artifacts    []executionArtifact `json:"artifacts"`
+	Remediations []remediationRun    `json:"remediations"`
 }
 
 type executionPageResponse struct {
@@ -108,6 +109,7 @@ func (h *Handler) executionRun(ctx context.Context, run execution.Run) execution
 	if err != nil {
 		return response
 	}
+	response.Remediations = h.remediationRuns(ctx, detail)
 	direct := h.executionArtifacts(ctx, detail)
 	response.Artifacts = append(direct, h.relatedExecutionArtifacts(ctx, detail, direct)...)
 	return response
@@ -138,7 +140,7 @@ func (h *Handler) executionDetail(writer http.ResponseWriter, request *http.Requ
 	writer.Header().Set("Cache-Control", "no-store")
 	artifacts := h.executionArtifacts(request.Context(), detail)
 	writeJSON(writer, http.StatusOK, executionDetailResponse{
-		Detail: detail, Artifacts: artifacts,
+		Detail: detail, Artifacts: artifacts, Remediations: h.remediationRuns(request.Context(), detail),
 		RelatedArtifacts: h.relatedExecutionArtifacts(request.Context(), detail, artifacts),
 	})
 }
@@ -161,6 +163,7 @@ type executionDetailResponse struct {
 	execution.Detail
 	Artifacts        []executionArtifact `json:"artifacts"`
 	RelatedArtifacts []executionArtifact `json:"related_artifacts"`
+	Remediations     []remediationRun    `json:"remediations"`
 }
 
 func (h *Handler) relatedExecutionArtifacts(ctx context.Context, root execution.Detail,
