@@ -50,10 +50,20 @@ type Task struct {
 	OutputContract string   `json:"output_contract"`
 }
 
+// Commit describes one logical change for the authenticated harness to commit.
+// Paths are exact repository-relative filenames, each assigned to only one commit.
+type Commit struct {
+	Subject string   `json:"subject"`
+	Body    string   `json:"body"`
+	Paths   []string `json:"paths"`
+}
+
 // Result is the provider-neutral structured output from an agent attempt.
 type Result struct {
 	Status       string   `json:"status"`
 	Summary      string   `json:"summary"`
+	PRTitle      string   `json:"pr_title,omitempty"`
+	Commits      []Commit `json:"commits,omitempty"`
 	Disposition  string   `json:"disposition,omitempty"`
 	Confidence   float64  `json:"confidence,omitempty"`
 	Evidence     []string `json:"evidence,omitempty"`

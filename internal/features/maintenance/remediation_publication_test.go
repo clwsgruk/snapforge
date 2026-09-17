@@ -4,8 +4,23 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
+
+func TestRemediationTitleUsesRepairPurpose(t *testing.T) {
+	input := remediationInput{
+		Finding:            harness.Finding{Repository: "snapcrafters/webkitgtk-sdk", Summary: "Release workflow failed"},
+		RequiredValidators: []string{"github-workflow"},
+	}
+	result := remediation.Result{PRTitle: "fix(webkitgtk): guard WebDriver logging when disabled"}
+	if got := remediationCommitMessage(input, result); got != result.PRTitle {
+		t.Fatalf("title=%q want=%q", got, result.PRTitle)
+	}
+	if got := remediationCommitMessage(input, remediation.Result{}); got != "fix(webkitgtk-sdk): repair GitHub workflow configuration" {
+		t.Fatalf("legacy title=%q", got)
+	}
+}
 
 func TestProposalBody(t *testing.T) {
 	input := remediationInput{

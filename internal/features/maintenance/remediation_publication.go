@@ -5,10 +5,17 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
-func remediationCommitMessage(input remediationInput) string {
+func remediationCommitMessage(input remediationInput, result remediation.Result) string {
+	if result.PRTitle != "" {
+		return result.PRTitle
+	}
+	if len(result.Commits) > 0 {
+		return result.Commits[0].Subject
+	}
 	_, scope, _ := strings.Cut(input.Finding.Repository, "/")
 	summary := "repair snap build"
 	switch {

@@ -3,12 +3,15 @@ package remediation
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 // StageInput identifies validated local changes that may be pushed to an operator-owned fork.
@@ -17,6 +20,7 @@ type StageInput struct {
 	PatchPath  string
 	FindingID  string
 	Summary    string
+	Commits    []agent.Commit
 	BaseSHA    string
 }
 
@@ -98,7 +102,15 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		return StageResult{}, err
 	}
 	tree = strings.TrimSpace(tree)
-	identity := sha256.Sum256([]byte(input.Repository + "\x00" + input.BaseSHA + "\x00" + tree))
+	plan, err := json.Marshal(input.Commits)
+	if err != nil {
+		return StageResult{}, fmt.Errorf("encode commit plan: %w", err)
+	}
+	identityInput := input.Repository + "\x00" + input.BaseSHA + "\x00" + tree
+	if len(input.Commits) > 0 {
+		identityInput += "\x00" + string(plan)
+	}
+	identity := sha256.Sum256([]byte(identityInput))
 	branch := "maintenance/" + safeBranch(input.FindingID) + fmt.Sprintf("-%x", identity[:8])
 	commands := [][]string{
 		{"config", "user.name", "clwsgruk"},
@@ -122,7 +134,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		return StageResult{}, errors.New("agent remediation produced no repository changes")
 	}
 	if strings.TrimSpace(status) != "" {
-		if _, err := s.run(ctx, workspace, "git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "-m", input.Summary); err != nil {
+		if err := s.commitChanges(ctx, workspace, input, tree); err != nil {
 			return StageResult{}, err
 		}
 	}
@@ -145,12 +157,29 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		if _, err := s.run(ctx, workspace, "git", "fetch", "maintenance-fork", fields[0]); err != nil {
 			return StageResult{}, err
 		}
-		bound, err := s.run(ctx, workspace, "git", "show", "-s", "--format=%T %P", fields[0])
+		bound, err := s.run(ctx, workspace, "git", "show", "-s", "--format=%T", fields[0])
 		if err != nil {
 			return StageResult{}, err
 		}
-		if strings.TrimSpace(bound) != tree+" "+input.BaseSHA {
+		if strings.TrimSpace(bound) != tree {
 			return StageResult{}, errors.New("staging branch does not match validated tree and base")
+		}
+		if _, err := s.run(ctx, workspace, "git", "merge-base", "--is-ancestor", input.BaseSHA, fields[0]); err != nil {
+			return StageResult{}, errors.New("staging branch does not match validated tree and base")
+		}
+		// Compare all parent trees and descriptions, so retries cannot reuse a
+		// branch with a different commit split or messages.
+		format := "--format=%T %s%n%b"
+		local, err := s.run(ctx, workspace, "git", "log", "--reverse", format, input.BaseSHA+"..HEAD")
+		if err != nil {
+			return StageResult{}, err
+		}
+		remote, err := s.run(ctx, workspace, "git", "log", "--reverse", format, input.BaseSHA+".."+fields[0])
+		if err != nil {
+			return StageResult{}, err
+		}
+		if local != remote {
+			return StageResult{}, errors.New("staging branch does not match commit plan")
 		}
 		return StageResult{Repository: fork, Branch: branch, CommitSHA: fields[0]}, nil
 	}

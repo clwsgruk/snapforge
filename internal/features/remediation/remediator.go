@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
@@ -22,6 +23,8 @@ type Input struct {
 type Result struct {
 	RemediatorID    string
 	Summary         string
+	PRTitle         string
+	Commits         []agent.Commit
 	Workspace       string
 	OutputDirectory string
 	PatchPath       string

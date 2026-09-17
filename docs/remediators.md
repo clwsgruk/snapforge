@@ -50,8 +50,21 @@ Full failed-job logs and an accessible observation URL
 are not guaranteed. The runner derives the patch; the authenticated harness owns
 staging and PR submission. Agents have no GitHub credentials.
 
-Staged commits and PR titles use `fix(<repository>): <imperative repair summary>`
-Conventional Commit subjects. PR descriptions start with the issue and a link to
+PR titles summarize the actual repair or the main purpose of the PR using
+`<type>(optional-scope): <imperative summary>` Conventional Commit subjects;
+failed workflow names and validator categories are not repair summaries. Agents
+return `pr_title` and an ordered `commits` plan with `subject`, `body`, and exact
+repository-relative `paths` for each logical change. Primary repairs and unrelated
+drive-by fixes, including workflow issues caught by actionlint, use separate
+commits with their own descriptions explaining what changed and why. Each changed
+file belongs to exactly one commit; changes to the same file stay together.
+The harness validates complete path coverage, creates the commits, and verifies
+the final tree matches the validated patch before pushing. Commit plans participate
+in staging branch identity, and retries verify the complete sequence of trees and
+messages. Older outputs without these fields retain the single-commit staging and
+`fix(<repository>): <repair category>` title fallback.
+
+PR descriptions start with the issue and a link to
 the original failure or issue when available, followed by the repair agent's short
 summary of the root cause and changes. Agents are instructed to reference verified
 upstream commits or source changes for dependency regressions, explain how those

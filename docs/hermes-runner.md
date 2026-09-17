@@ -44,7 +44,10 @@ a profile copy; dispatched/queued requests retain theirs.
 
 The digest-pinned agent image reads `MAINTENANCE_TASK`, edits `/workspace`, and writes
 `/output/result.json`: `maintenance-agent-result-v1` summary and optional verification
-notes. The runner derives a binary-capable patch from uncommitted worktree edits.
+notes. Remediation outputs also include `pr_title` and an ordered `commits` array
+of `{subject, body, paths}` as described in [remediators](remediators.md).
+The runner derives a binary-capable patch from uncommitted worktree edits;
+the authenticated harness creates the planned commits, not the container.
 
 Git metadata is read-only in the container. Host Git rejects executable configuration,
 unsafe transports and cached origins that do not match the task repository. The

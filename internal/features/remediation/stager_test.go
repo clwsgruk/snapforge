@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
 type stagingFixture struct {
@@ -182,5 +184,74 @@ func TestStageRemoteReadFailureNeverPushes(t *testing.T) {
 	}
 	if _, err := f.stager.Stage(t.Context(), f.input()); err == nil || pushes != 0 {
 		t.Fatalf("remote failure error=%v pushes=%d", err, pushes)
+	}
+}
+
+func TestStageSeparatesRepairAndWorkflowFix(t *testing.T) {
+	f := stagingTestFixture(t)
+	writeTestFile(t, filepath.Join(f.upstream, "workflow.yml"), "fixed trigger\n")
+	gitTest(t, f.upstream, "add", "--intent-to-add", "workflow.yml")
+	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
+	input := f.input()
+	input.Commits = []agent.Commit{
+		{Subject: "fix(app): guard disabled logging", Body: "Skip the missing channel when logging is disabled.", Paths: []string{"app.txt"}},
+		{Subject: "ci: correct workflow trigger", Body: "Remove the invalid trigger filter caught by actionlint.", Paths: []string{"workflow.yml"}},
+	}
+	staged, err := f.stager.Stage(t.Context(), input)
+	if err != nil {
+		t.Fatalf("stage repair and workflow commits: %v", err)
+	}
+	first := strings.TrimSpace(gitTest(t, f.fork, "rev-parse", staged.CommitSHA+"^"))
+	for i, sha := range []string{first, staged.CommitSHA} {
+		if got := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format=%B", sha)); got != input.Commits[i].Subject+"\n\n"+input.Commits[i].Body {
+			t.Fatalf("commit %d message=%q", i, got)
+		}
+		if got := strings.TrimSpace(gitTest(t, f.fork, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)); got != input.Commits[i].Paths[0] {
+			t.Fatalf("commit %d files=%q", i, got)
+		}
+	}
+	if parent := strings.TrimSpace(gitTest(t, f.fork, "rev-parse", first+"^")); parent != f.base {
+		t.Fatalf("first parent=%q want=%q", parent, f.base)
+	}
+	if got := gitTest(t, f.fork, "show", staged.CommitSHA+":app.txt"); got != "after\n" {
+		t.Fatalf("final repair=%q", got)
+	}
+	retry, err := f.stager.Stage(t.Context(), input)
+	if err != nil || retry != staged {
+		t.Fatalf("retry=%+v want=%+v error=%v", retry, staged, err)
+	}
+	input.Commits[1].Body = "Clarify the actionlint repair."
+	revised, err := f.stager.Stage(t.Context(), input)
+	if err != nil || revised.Branch == staged.Branch {
+		t.Fatalf("revised plan=%+v error=%v", revised, err)
+	}
+}
+
+func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		commits []agent.Commit
+	}{
+		{name: "unassigned file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt"}}}},
+		{name: "missing file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"other.txt"}}}},
+		{name: "duplicate file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt", "app.txt"}}}},
+		{name: "invalid subject", commits: []agent.Commit{{Subject: "workflow failed", Body: "Explain repair.", Paths: []string{"app.txt"}}}},
+		{name: "missing description", commits: []agent.Commit{{Subject: "fix: repair", Paths: []string{"app.txt"}}}},
+		{name: "escaping path", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"../app.txt"}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := stagingTestFixture(t)
+			writeTestFile(t, filepath.Join(f.upstream, "workflow.yml"), "fixed trigger\n")
+			gitTest(t, f.upstream, "add", "--intent-to-add", "workflow.yml")
+			writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
+			input := f.input()
+			input.Commits = tc.commits
+			if _, err := f.stager.Stage(t.Context(), input); err == nil {
+				t.Fatal("invalid plan accepted")
+			}
+			if refs := gitTest(t, f.fork, "for-each-ref", "refs/heads/"); strings.TrimSpace(refs) != "" {
+				t.Fatalf("invalid plan pushed branch: %s", refs)
+			}
+		})
 	}
 }

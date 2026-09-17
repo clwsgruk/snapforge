@@ -1,0 +1,73 @@
+package remediation
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path"
+	"regexp"
+	"strings"
+)
+
+var subjectPattern = regexp.MustCompile(`^(feat|fix|refactor|perf|test|docs|build|ci|chore|revert|style)(\([a-zA-Z0-9._/-]+\))?!?: [^\s].*$`)
+
+func conventionalSubject(subject string) bool {
+	return !strings.ContainsAny(subject, "\r\n") && subjectPattern.MatchString(subject)
+}
+
+func (s GitHubStager) commitChanges(ctx context.Context, workspace string, input StageInput, tree string) error {
+	commit := func(subject, body string) error {
+		args := []string{"-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "-m", subject}
+		if body != "" {
+			args = append(args, "-m", body)
+		}
+		_, err := s.run(ctx, workspace, "git", args...)
+		return err
+	}
+	// Retain compatibility with results from agents using the original contract.
+	if len(input.Commits) == 0 {
+		return commit(input.Summary, "")
+	}
+	changed, err := s.run(ctx, workspace, "git", "diff", "--cached", "--name-only", "--no-renames", "-z")
+	if err != nil {
+		return err
+	}
+	unassigned := make(map[string]bool)
+	for _, filename := range strings.Split(strings.TrimSuffix(changed, "\x00"), "\x00") {
+		unassigned[filename] = true
+	}
+	for _, c := range input.Commits {
+		if !conventionalSubject(c.Subject) || strings.TrimSpace(c.Body) == "" || len(c.Paths) == 0 {
+			return errors.New("each planned commit requires a Conventional Commit subject, description, and paths")
+		}
+		for _, filename := range c.Paths {
+			if filename == "." || path.IsAbs(filename) || path.Clean(filename) != filename || strings.HasPrefix(filename, "../") || strings.ContainsRune(filename, '\x00') || !unassigned[filename] {
+				return fmt.Errorf("commit path %q must identify an unassigned changed file", filename)
+			}
+			delete(unassigned, filename)
+		}
+	}
+	if len(unassigned) != 0 {
+		return errors.New("commit plan must assign every changed file exactly once")
+	}
+	if _, err := s.run(ctx, workspace, "git", "reset", "--mixed", input.BaseSHA); err != nil {
+		return err
+	}
+	for _, c := range input.Commits {
+		args := append([]string{"--literal-pathspecs", "add", "--all", "--"}, c.Paths...)
+		if _, err := s.run(ctx, workspace, "git", args...); err != nil {
+			return err
+		}
+		if err := commit(c.Subject, c.Body); err != nil {
+			return err
+		}
+	}
+	final, err := s.run(ctx, workspace, "git", "rev-parse", "HEAD^{tree}")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(final) != tree {
+		return errors.New("planned commits do not reproduce the validated tree")
+	}
+	return nil
+}

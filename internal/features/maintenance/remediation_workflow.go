@@ -197,7 +197,8 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			}
 			result, err := s.stageValidatedPatch(stepContext, remediation.StageInput{
 				Repository: input.Finding.Repository,
-				FindingID:  input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: remediationCommitMessage(input), BaseSHA: base.SHA,
+				FindingID:  input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: remediationCommitMessage(input, agentResult), BaseSHA: base.SHA,
+				Commits: agentResult.Commits,
 			}, patch)
 			if err != nil {
 				return remediation.StageResult{}, err
@@ -253,7 +254,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			url, err := s.stager.Submit(stepContext, remediation.SubmitInput{
 				Repository:        proposal.Repository,
 				StagingRepository: proposal.StagingRepository, Branch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA, BaseSHA: proposal.BaseSHA,
-				Title: remediationCommitMessage(input), Body: proposalBody(input, proposal, agentResult.Summary, s.currentConfig().NotificationUser),
+				Title: remediationCommitMessage(input, agentResult), Body: proposalBody(input, proposal, agentResult.Summary, s.currentConfig().NotificationUser),
 			})
 			if err != nil {
 				return "", err

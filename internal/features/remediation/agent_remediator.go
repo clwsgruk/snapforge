@@ -43,6 +43,7 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 			RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.ContextRef, Guidance: input.Guidance,
 			Context: append([]string{
 				input.Finding.Summary, input.Classification.Summary,
+				"Return pr_title as a Conventional Commit subject: <type>(optional-scope): <imperative summary>. The title must summarize the actual repair or the main purpose of the PR; do not use the failed workflow name, finding summary, or validator category as the title. Return commits as an ordered array of {subject, body, paths}, with a Conventional Commit subject and a separate description explaining what changed and why for each logical change. Keep the primary repair and unrelated drive-by fixes (including workflow issues caught by actionlint) in separate commits. Assign every changed file exactly once using exact repository-relative paths; keep changes to the same file together. Do not run git commit; the authenticated harness creates these commits from the validated patch.",
 				"Write the result summary as a concise pull request description for a human reviewer: briefly explain the issue, the root cause, and what the patch changes (including secondary changes). Link to the failing CI run or issue when available. For dependency regressions, investigate upstream source history and link the specific commit or source change that introduced the failing code; a downstream version-bump commit or release link alone is insufficient. Explain how that change interacts with this build configuration to cause the failure. If the introducing change cannot be established, say so and link the verified upstream source or issue instead. Reference other verified external changes where relevant. Distinguish confirmed causes from hypotheses; do not invent links or claim an upstream regression without evidence. Keep it concise, but include enough causal detail for a reviewer to assess the repair; use up to three short paragraphs or a short paragraph and a few bullets. Omit internal finding IDs, patch and validation hashes, staging details, agent process, and validation results; Snapforge adds those separately as metadata.",
 				input.Finding.SourceURL,
 			}, input.Classification.Evidence...),
@@ -53,8 +54,12 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
+	if result.PRTitle != "" && !conventionalSubject(result.PRTitle) {
+		return Result{}, errors.New("agent PR title must be a Conventional Commit subject")
+	}
 	return Result{
 		RemediatorID: r.ID(), Summary: result.Summary, Workspace: workspace, OutputDirectory: output,
+		PRTitle: result.PRTitle, Commits: result.Commits,
 		PatchPath: result.PatchPath, LogPath: result.LogPath, Verification: result.Verification,
 	}, nil
 }
