@@ -58,6 +58,11 @@ repository-relative `paths` for each logical change. Primary repairs and unrelat
 drive-by fixes, including workflow issues caught by actionlint, use separate
 commits with their own descriptions explaining what changed and why. Each changed
 file belongs to exactly one commit; changes to the same file stay together.
+Every commit message line is limited to 99 columns. The harness rejects longer
+subjects, wraps body prose at word boundaries while preserving paragraphs and
+indentation, and rejects tokens that cannot fit without splitting (such as long
+URLs). PR titles have the same 99-column subject limit. Body wrapping happens
+before deriving staging branch identity so retries bind the published messages.
 The harness validates complete path coverage, creates the commits, and verifies
 the final tree matches the validated patch before pushing. Commit plans participate
 in staging branch identity, and retries verify the complete sequence of trees and

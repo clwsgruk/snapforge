@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 )
@@ -58,6 +59,19 @@ type GitHubStager struct {
 
 // Stage commits local changes and pushes them to an owner-specific fork without creating a PR.
 func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult, error) {
+	// Normalize before deriving branch identity, so retries bind the messages
+	// that will actually be committed rather than the agent's original wrapping.
+	input.Commits = append([]agent.Commit(nil), input.Commits...)
+	for i := range input.Commits {
+		body, err := wrapCommitBody(input.Commits[i].Body)
+		if err != nil {
+			return StageResult{}, fmt.Errorf("format commit %d: %w", i+1, err)
+		}
+		input.Commits[i].Body = body
+	}
+	if len(input.Commits) == 0 && (utf8.RuneCountInString(input.Summary) > commitMessageWidth || strings.ContainsAny(input.Summary, "\r\n\t")) {
+		return StageResult{}, errors.New("commit subject must be a single line of at most 99 columns")
+	}
 	name, err := repositoryName(input.Repository)
 	if err != nil {
 		return StageResult{}, err

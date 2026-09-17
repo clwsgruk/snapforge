@@ -236,6 +236,8 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 		{name: "missing file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"other.txt"}}}},
 		{name: "duplicate file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt", "app.txt"}}}},
 		{name: "invalid subject", commits: []agent.Commit{{Subject: "workflow failed", Body: "Explain repair.", Paths: []string{"app.txt"}}}},
+		{name: "long subject", commits: []agent.Commit{{Subject: "fix: " + strings.Repeat("a", 95), Body: "Explain repair.", Paths: []string{"app.txt"}}}},
+		{name: "long token", commits: []agent.Commit{{Subject: "fix: repair", Body: strings.Repeat("a", 100), Paths: []string{"app.txt"}}}},
 		{name: "missing description", commits: []agent.Commit{{Subject: "fix: repair", Paths: []string{"app.txt"}}}},
 		{name: "escaping path", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"../app.txt"}}}},
 	} {
@@ -253,5 +255,34 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 				t.Fatalf("invalid plan pushed branch: %s", refs)
 			}
 		})
+	}
+}
+
+func TestStageWrapsPublishedCommitMessages(t *testing.T) {
+	f := stagingTestFixture(t)
+	input := f.input()
+	input.Commits = []agent.Commit{{Subject: "fix: repair logging", Body: strings.Repeat("word ", 20) + "end\n\nExplain the repair.", Paths: []string{"app.txt"}}}
+	staged, err := f.stager.Stage(t.Context(), input)
+	if err != nil {
+		t.Fatalf("stage wrapped commit: %v", err)
+	}
+	want := "fix: repair logging\n\n" + strings.TrimSpace(strings.Repeat("word ", 20)) + "\nend\n\nExplain the repair."
+	if got := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format=%B", staged.CommitSHA)); got != want {
+		t.Fatalf("published message=%q want=%q", got, want)
+	}
+	// An agent's equivalent pre-wrapped plan must reuse the same branch.
+	input.Commits[0].Body = strings.TrimPrefix(want, "fix: repair logging\n\n")
+	retry, err := f.stager.Stage(t.Context(), input)
+	if err != nil || retry != staged {
+		t.Fatalf("pre-wrapped retry=%+v want=%+v error=%v", retry, staged, err)
+	}
+}
+
+func TestStageRejectsLongLegacySubject(t *testing.T) {
+	f := stagingTestFixture(t)
+	input := f.input()
+	input.Summary = "fix: " + strings.Repeat("a", 95)
+	if _, err := f.stager.Stage(t.Context(), input); err == nil {
+		t.Fatal("accepted a legacy subject exceeding 99 columns")
 	}
 }

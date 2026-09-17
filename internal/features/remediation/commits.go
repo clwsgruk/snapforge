@@ -7,12 +7,49 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
+
+const commitMessageWidth = 99
 
 var subjectPattern = regexp.MustCompile(`^(feat|fix|refactor|perf|test|docs|build|ci|chore|revert|style)(\([a-zA-Z0-9._/-]+\))?!?: [^\s].*$`)
 
 func conventionalSubject(subject string) bool {
-	return !strings.ContainsAny(subject, "\r\n") && subjectPattern.MatchString(subject)
+	return !strings.ContainsAny(subject, "\r\n\t") && utf8.RuneCountInString(subject) <= commitMessageWidth && subjectPattern.MatchString(subject)
+}
+
+// wrapCommitBody preserves existing line breaks and indentation while wrapping
+// prose at word boundaries. Tokens such as URLs are never silently split.
+func wrapCommitBody(body string) (string, error) {
+	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	var wrapped []string
+	for _, line := range lines {
+		line = strings.ReplaceAll(line, "\t", "        ")
+		if utf8.RuneCountInString(line) <= commitMessageWidth {
+			wrapped = append(wrapped, line)
+			continue
+		}
+		indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
+		current := indent
+		for _, word := range strings.Fields(line) {
+			if utf8.RuneCountInString(indent+word) > commitMessageWidth {
+				return "", errors.New("commit body contains a token that cannot fit within 99 columns")
+			}
+			if current == indent {
+				current += word
+			} else if utf8.RuneCountInString(current+" "+word) <= commitMessageWidth {
+				current += " " + word
+			} else {
+				wrapped = append(wrapped, current)
+				current = indent + word
+			}
+		}
+		if utf8.RuneCountInString(current) > commitMessageWidth {
+			return "", errors.New("commit body indentation exceeds 99 columns")
+		}
+		wrapped = append(wrapped, current)
+	}
+	return strings.Join(wrapped, "\n"), nil
 }
 
 func (s GitHubStager) commitChanges(ctx context.Context, workspace string, input StageInput, tree string) error {
