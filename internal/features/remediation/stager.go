@@ -101,8 +101,8 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	identity := sha256.Sum256([]byte(input.Repository + "\x00" + input.BaseSHA + "\x00" + tree))
 	branch := "maintenance/" + safeBranch(input.FindingID) + fmt.Sprintf("-%x", identity[:8])
 	commands := [][]string{
-		{"config", "user.name", "Snapcrafters maintenance"},
-		{"config", "user.email", "maintenance@snapcrafters.org"},
+		{"config", "user.name", "clwsgruk"},
+		{"config", "user.email", "clwsgruk@agentmail.to"},
 		{"checkout", "-B", branch},
 	}
 	for _, arguments := range commands {

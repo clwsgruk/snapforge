@@ -103,6 +103,12 @@ func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
 
 func verifyStaged(t *testing.T, f stagingFixture, result StageResult, want string) {
 	t.Helper()
+	const wantIdentity = "clwsgruk <clwsgruk@agentmail.to>"
+	for _, format := range []string{"%an <%ae>", "%cn <%ce>"} {
+		if got := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format="+format, result.CommitSHA)); got != wantIdentity {
+			t.Fatalf("staged identity (%s)=%q want=%q", format, got, wantIdentity)
+		}
+	}
 	if got := gitTest(t, f.fork, "show", result.CommitSHA+":app.txt"); got != want {
 		t.Fatalf("staged content=%q want=%q", got, want)
 	}
