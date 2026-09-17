@@ -41,7 +41,11 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 		Task: agent.Task{
 			ExecutionID: executionID, Purpose: agent.Remediate, Repository: input.Finding.Repository,
 			RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.ContextRef, Guidance: input.Guidance,
-			Context:        append([]string{input.Finding.Summary, input.Classification.Summary}, input.Classification.Evidence...),
+			Context: append([]string{
+				input.Finding.Summary, input.Classification.Summary,
+				"Write the result summary as a concise pull request description for a human reviewer: briefly explain the issue, the root cause, and what the patch changes (including secondary changes). Link to the failing CI run or issue when available, and to verified upstream commits, releases, or external changes that caused the failure. Distinguish confirmed causes from hypotheses; do not invent links or claim an upstream regression without evidence. Use two short paragraphs or a short paragraph and a few bullets. Omit internal finding IDs, patch and validation hashes, staging details, agent process, and validation results; Snapforge adds those separately as metadata.",
+				input.Finding.SourceURL,
+			}, input.Classification.Evidence...),
 			OutputContract: "maintenance-agent-result-v1",
 		},
 		Workspace: workspace, OutputDirectory: output,

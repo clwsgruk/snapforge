@@ -170,8 +170,13 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 					t.Fatalf("published repair lacks consistent Conventional Commit subjects: stage=%+v submit=%+v", stage, submitted)
 				}
 				if !strings.Contains(submitted.Body, "@operator this validated repair is ready for review.") ||
-					!strings.Contains(submitted.Body, "Staging commit: `staged`") {
+					!strings.Contains(submitted.Body, "<summary>Snapforge Metadata</summary>") ||
+					!strings.Contains(submitted.Body, "/commit/staged)") {
 					t.Fatalf("PR description lacks operator mention or validated commit: %s", submitted.Body)
+				}
+				review, _, _ := strings.Cut(submitted.Body, "<details>")
+				if !strings.Contains(review, "Test repair") {
+					t.Fatalf("PR description lacks the repair agent summary: %s", submitted.Body)
 				}
 			} else if err == nil || !strings.Contains(err.Error(), "GitHub writes are disabled") || stager.submissions.Load() != 0 {
 				t.Fatalf("disabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())

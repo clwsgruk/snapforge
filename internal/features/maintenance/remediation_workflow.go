@@ -253,7 +253,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			url, err := s.stager.Submit(stepContext, remediation.SubmitInput{
 				Repository:        proposal.Repository,
 				StagingRepository: proposal.StagingRepository, Branch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA, BaseSHA: proposal.BaseSHA,
-				Title: remediationCommitMessage(input), Body: proposalBody(input, proposal, s.currentConfig().NotificationUser),
+				Title: remediationCommitMessage(input), Body: proposalBody(input, proposal, agentResult.Summary, s.currentConfig().NotificationUser),
 			})
 			if err != nil {
 				return "", err

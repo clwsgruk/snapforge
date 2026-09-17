@@ -51,8 +51,16 @@ are not guaranteed. The runner derives the patch; the authenticated harness owns
 staging and PR submission. Agents have no GitHub credentials.
 
 Staged commits and PR titles use `fix(<repository>): <imperative repair summary>`
-Conventional Commit subjects. PR descriptions mention the configured
-`notification-user` immediately so the operator can review the submitted repair.
+Conventional Commit subjects. PR descriptions start with the issue and a link to
+the original failure or issue when available, followed by the repair agent's short
+summary of the root cause and changes. Agents are instructed to reference verified
+upstream commits, releases, or external changes and distinguish hypotheses from
+confirmed causes. Older outputs with an empty summary fall back to the classification.
+
+A collapsed **Snapforge Metadata** details box contains finding, proposal and
+execution IDs, classification, patch and validation SHA-256 digests, links to the
+base and staging commits, and the configured `notification-user` mention. Digests
+remain plain identifiers: they are not Git commit hashes or public artifact URLs.
 
 Required validators are unioned across jobs and preserved through human decisions.
 Preflight runs at admission and each agent invocation; missing tools/capabilities
