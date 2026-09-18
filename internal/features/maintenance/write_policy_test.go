@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -254,6 +255,52 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 			if !tc.wantError {
 				if err != nil || result.Outcome != tc.wantOutcome || stager.submissions.Load() != tc.wantSubmissions {
 					t.Fatalf("enabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
+				}
+
+				steps, stepsErr := dbos.GetWorkflowSteps(engine.Context(), "test-repair")
+				if stepsErr != nil {
+					t.Fatalf("read remediation journal: %v", stepsErr)
+				}
+
+				type journalStep struct {
+					id            int
+					name, childID string
+				}
+
+				wantJournal := []journalStep{
+					{id: 0, name: "resolve-remediation-base"},
+					{id: 1, name: "maintenance.agent-remediation", childID: "agent:test-repair:1"},
+					{id: 2, name: "DBOS.getResult", childID: "agent:test-repair:1"},
+					{id: 3, name: "persist-agent-artifacts-1"},
+					{id: 4, name: "maintenance.snap-validation", childID: "validate:test-repair:1"},
+					{id: 5, name: "DBOS.getResult", childID: "validate:test-repair:1"},
+					{id: 6, name: "persist-validation-1"},
+					{id: 7, name: "stage-remediation-1"},
+					{id: 8, name: "queue-remediation-approval-1"},
+					{id: 9, name: "DBOS.recv"},
+					{id: 11, name: "record-remediation-approval"},
+					{id: 12, name: "submit-approved-pull-request"},
+					{id: 13, name: "record-submitted-pull-request"},
+				}
+
+				var gotJournal []journalStep
+
+				for _, step := range steps {
+					// Recv reserves timeout step 10 but only records it if the
+					// approval was not already pending when the listener starts.
+					if step.StepName == "DBOS.sleep" {
+						if step.StepID != 10 || step.ChildWorkflowID != "" {
+							t.Errorf("timeout journal step = %+v, want sleep at 10 without child", step)
+						}
+
+						continue
+					}
+
+					gotJournal = append(gotJournal, journalStep{id: int(step.StepID), name: step.StepName, childID: step.ChildWorkflowID})
+				}
+
+				if !slices.Equal(gotJournal, wantJournal) {
+					t.Errorf("remediation journal = %+v, want %+v", gotJournal, wantJournal)
 				}
 
 				stage, submitted := stager.stageInput.Load(), stager.submitInput.Load()
