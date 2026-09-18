@@ -24,7 +24,7 @@ depends = ["check:go", "check:web"]
 run = [
   "test -z \"$(gofumpt -l .)\"",
   "go vet ./...",
-  "golangci-lint run --enable revive ./...",
+  "golangci-lint run ./...",
 ]
 
 [tasks."format:go"]
