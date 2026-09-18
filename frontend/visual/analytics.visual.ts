@@ -82,6 +82,13 @@ for (const width of [1440, 864, 768, 390]) {
     const drawer = page.getByRole("dialog", { name: "external-transport" });
 
     await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("heading", { name: "external-transport", exact: true })).toBeFocused();
+    await drawer.getByText("Assessment details", { exact: true }).click();
+    await expect(drawer.getByText(analyticsDetail.evaluation.attempt.head_sha, { exact: true })).toBeVisible();
+    await drawer.getByText("Assessment details", { exact: true }).click();
+    await drawer.getByText("Evidence provenance", { exact: true }).click();
+    await expect(drawer.locator(".analytics-provenance code")).toHaveText(analyticsDetail.evaluation.digest);
+    await drawer.getByText("Evidence provenance", { exact: true }).click();
     await expect(drawer.getByRole("link", { name: "View failed job" })).toHaveAttribute(
       "href",
       analyticsDetail.evaluation.attempt.job_url,
@@ -109,6 +116,12 @@ for (const width of [1440, 864, 768, 390]) {
       fullPage: false,
       animations: "disabled",
     });
+    await drawer.getByText("Evaluation history (1)", { exact: true }).scrollIntoViewIfNeeded();
+    await expect(drawer.getByRole("button", { name: "Close matching evidence", exact: true })).toBeVisible();
+    expect(await drawer.evaluate((element) => element.scrollTop)).toBe(0);
+    expect(await drawer.locator(".analytics-drawer-content").evaluate((element) => element.scrollTop)).toBeGreaterThan(
+      0,
+    );
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -151,3 +164,32 @@ test("analytics preserves stale data and explains empty or expired evidence", as
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("cell", { name: /No classifier matches/ })).toBeVisible();
 });
+
+for (const width of [1440, 390]) {
+  test(`incomplete matching evidence at ${width}px`, async ({ page }) => {
+    await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
+    await page.route("**/api/v1/analytics/classifiers?**", (route) => route.fulfill({ json: analyticsOverview }));
+    await page.route("**/api/v1/analytics/matches?**", (route) => route.fulfill({ json: analyticsPage }));
+    await page.route("**/api/v1/analytics/matches/1", (route) =>
+      route.fulfill({
+        json: {
+          ...analyticsDetail,
+          evaluation: { ...analyticsDetail.evaluation, complete: false, incomplete_reasons: ["omitted-diagnostics"] },
+        },
+      }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/analytics?match=1");
+
+    const drawer = page.getByRole("dialog", { name: "external-transport" });
+
+    await expect(
+      drawer.getByText("Incomplete evidence: omitted-diagnostics. The match remains counted."),
+    ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `test-results/analytics-incomplete-${width}.png`, animations: "disabled" });
+    await drawer.getByRole("button", { name: "Close matching evidence" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page).not.toHaveURL(/match=/);
+  });
+}

@@ -2,6 +2,7 @@ import { Button } from "@canonical/react-ds-global";
 import { useEffect, useRef } from "react";
 
 import { AppLink } from "@monitor/app/router";
+import { DetailPanelHeader, DetailPanelClose } from "@monitor/components/detail-panel";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type {
   ActionItem,
@@ -258,10 +259,10 @@ export const ExecutionDetailView = ({
     <div className={`workflow-detail-layer${expanded ? " workflow-detail-layer--expanded" : ""}`}>
       <section
         aria-labelledby="workflow-detail-title"
-        className={`workflow-detail${expanded ? " workflow-detail--expanded" : ""}`}
+        className={`detail-panel workflow-detail${expanded ? " workflow-detail--expanded" : ""}`}
         role={expanded ? "region" : "dialog"}
       >
-        <header className="workflow-detail__header">
+        <DetailPanelHeader className="workflow-detail__header">
           <div>
             {navigationParentID && (
               <AppLink className="detail-back-link" href={executionHref(navigationParentID, expanded)}>
@@ -281,23 +282,21 @@ export const ExecutionDetailView = ({
                 <AppLink className="detail-mode-link" href={collapseHref}>
                   Collapse to fly-out
                 </AppLink>
-                <button className="detail-close detail-close--labelled" type="button" onClick={onClose}>
+                <DetailPanelClose label={`Back to ${indexLabel}`} onClick={onClose}>
                   Back to {indexLabel}
-                </button>
+                </DetailPanelClose>
               </>
             ) : (
               <>
                 <AppLink className="detail-mode-link" href={expandHref}>
                   Expand run
                 </AppLink>
-                <button className="detail-close" type="button" onClick={onClose} aria-label="Close execution details">
-                  ×
-                </button>
+                <DetailPanelClose label="Close execution details" onClick={onClose} />
               </>
             )}
           </div>
-        </header>
-        <div className="workflow-detail__body">
+        </DetailPanelHeader>
+        <div className="detail-panel__body workflow-detail__body">
           {error?.id === selectedID && (
             <div className="notification negative" role="alert">
               {error.message}

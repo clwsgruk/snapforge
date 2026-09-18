@@ -15,24 +15,29 @@ export const MatchingEvidence = ({
   return (
     <>
       <h3>Matching evidence</h3>
-      <p>
+      <p className="analytics-evidence-description">
         Supporting lines and context retained by the classifier. Repeated text can have several references; these are
         not exact trigger spans.
       </p>
       <pre className="analytics-evidence">
         {match.evidence.length ? match.evidence.join("\n") : "No matching excerpt was recorded."}
       </pre>
-      <p className="analytics-note">
-        {evaluation.redacted ? "Credential-like values were redacted." : "Display redaction applied."} Input digest:{" "}
-        <code>{evaluation.digest}</code>
-      </p>
+      <details className="analytics-provenance">
+        <summary>Evidence provenance</summary>
+        <p className="analytics-note">
+          {evaluation.redacted ? "Credential-like values were redacted." : "Display redaction applied."} Input digest:{" "}
+          <code>{evaluation.digest}</code>
+        </p>
+      </details>
       {evaluation.input_expired && (
         <p role="status">Expanded input has expired. Matching excerpts and counts remain available.</p>
       )}
       {!evaluation.input_expired && input && (
         <details>
           <summary>Expanded classifier input</summary>
-          <p>Original line numbers are shown when available. Gaps separate non-contiguous segments.</p>
+          <p className="analytics-evidence-description">
+            Original line numbers are shown when available. Gaps separate non-contiguous segments.
+          </p>
           <div className="analytics-input">
             {(input.lines ?? []).map((line, index) => {
               const source = input.line_sources?.[index];
@@ -60,7 +65,7 @@ export const MatchingEvidence = ({
               );
             })}
           </div>
-          {(input.annotations?.length ?? 0) > 0 && <h4>Annotations</h4>}
+          {(input.annotations?.length ?? 0) > 0 && <h4 className="analytics-annotations-title">Annotations</h4>}
           {(input.annotations ?? []).map((annotation, index) => (
             <pre className="analytics-evidence" key={index}>
               {index + 1}. {annotation}

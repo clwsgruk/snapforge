@@ -6,27 +6,10 @@
 }
 .workflow-detail {
   animation: workflow-detail-enter 180ms ease-out;
-  background: var(--color-background);
-  border-inline-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  block-size: 100%;
-  box-shadow: -0.5rem 0 1.5rem color-mix(in srgb, var(--color-background-contrasted) 18%, transparent);
-  box-sizing: border-box;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
   inset-block: 0;
   inset-inline-end: 0;
-  max-inline-size: calc(100vw - 4rem);
   pointer-events: auto;
   position: absolute;
-  inline-size: 40rem;
-}
-.workflow-detail__header {
-  align-items: start;
-  background: var(--color-background);
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  display: flex;
-  justify-content: space-between;
-  padding: var(--dimension-250);
 }
 .workflow-detail__actions {
   align-items: center;
@@ -55,15 +38,6 @@
 .detail-back-link:hover {
   text-decoration: underline;
   text-underline-offset: var(--dimension-050);
-}
-.workflow-detail__header h3 {
-  font-size: var(--dimension-size-fontSize-400);
-  margin: var(--dimension-050) 0 0;
-}
-.workflow-detail__body {
-  min-block-size: 0;
-  overflow-y: auto;
-  padding: var(--dimension-250);
 }
 .step-list li p {
   line-height: 1.4;
@@ -124,21 +98,6 @@
 .json-token--boolean,
 .json-token--null {
   color: var(--color-foreground-primary-warning);
-  font-weight: var(--typography-weight-medium);
-}
-.detail-close {
-  background: transparent;
-  border: 0;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  flex: 0 0 auto;
-  font-size: var(--dimension-size-fontSize-500);
-  line-height: 1;
-  padding: var(--dimension-050);
-}
-.detail-close--labelled {
-  color: var(--color-foreground-primary-information);
-  font-size: var(--dimension-size-fontSize-250);
   font-weight: var(--typography-weight-medium);
 }
 .workflow-detail-layer--expanded {
@@ -421,10 +380,6 @@
 }
 
 @media (max-width: 48rem) {
-  .workflow-detail {
-    inline-size: 100vw;
-    max-inline-size: 100vw;
-  }
   .workflow-detail--expanded {
     inline-size: 100%;
     max-inline-size: none;

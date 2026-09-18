@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { AppLink } from "@monitor/app/router";
+import { DetailPanelHeader, DetailPanelClose } from "@monitor/components/detail-panel";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 
 import { githubLink, readMatch, utcDate } from "./analytics-api";
@@ -18,6 +20,7 @@ export const MatchDetail = ({
   onSelect: (id: number) => void;
 }): React.JSX.Element => {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const read = useCallback((signal: AbortSignal) => readMatch(id, signal), [id]);
   const { data, error } = usePolledResource(id, read, "Matching evidence could not be loaded.");
 
@@ -26,6 +29,7 @@ export const MatchDetail = ({
     const element = dialog.current;
 
     element?.showModal();
+    heading.current?.focus({ preventScroll: true });
 
     return (): void => {
       element?.close();
@@ -42,28 +46,32 @@ export const MatchDetail = ({
   return createPortal(
     <dialog
       ref={dialog}
-      className="analytics-drawer"
+      className="detail-panel analytics-drawer"
       aria-labelledby="match-detail-title"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
-      <header>
+      <DetailPanelHeader>
         <div>
-          <span className="analytics-eyebrow">Classifier match</span>
-          <h2 id="match-detail-title">{match?.classifier ?? "Matching evidence"}</h2>
+          <span className="eyebrow">Classifier match</span>
+          <h3 id="match-detail-title" ref={heading} tabIndex={-1}>
+            {match?.classifier ?? "Matching evidence"}
+          </h3>
         </div>
-        <Button type="button" autoFocus onClick={onClose} aria-label="Close matching evidence">
-          Close
-        </Button>
-      </header>
-      <div className="analytics-drawer-content">
+        <DetailPanelClose label="Close matching evidence" onClick={onClose} />
+      </DetailPanelHeader>
+      <div className="detail-panel__body analytics-drawer-content">
         {error && <p role="alert">{error}</p>}
         {!data && !error && <p role="status">Loading matching evidence…</p>}
         {evaluation && match && (
           <>
-            <p>{match.summary}</p>
+            <StatusIndicator
+              tone={match.disposition === "unknown" ? "warning" : "information"}
+              label={match.disposition}
+            />
+            <p className="analytics-match-summary">{match.summary}</p>
             <dl className="analytics-detail-facts">
               <div>
                 <dt>Repository</dt>
@@ -77,55 +85,62 @@ export const MatchDetail = ({
               </div>
               <div>
                 <dt>Failure time</dt>
-                <dd>
-                  {utcDate(evaluation.attempt.failed_at)} UTC ({evaluation.attempt.time_source})
-                </dd>
+                <dd>{utcDate(evaluation.attempt.failed_at)} UTC</dd>
               </div>
               <div>
                 <dt>Classification</dt>
                 <dd>
-                  {match.disposition} · {Math.round(match.confidence * 100)}% confidence · {match.role}
-                </dd>
-              </div>
-              <div>
-                <dt>Family and policy</dt>
-                <dd>
-                  {match.family || "Historical family unavailable"} · {evaluation.policy_revision}
-                </dd>
-              </div>
-              <div>
-                <dt>Assessment</dt>
-                <dd>
-                  {evaluation.origin} · evidence v{evaluation.evidence_version || "unknown"}
-                </dd>
-              </div>
-              <div>
-                <dt>Commit</dt>
-                <dd>
-                  <code>{evaluation.attempt.head_sha || "Unavailable"}</code>
+                  {Math.round(match.confidence * 100)}% confidence · {match.role}
                 </dd>
               </div>
             </dl>
-            <nav aria-label="Failure links" className="analytics-actions">
+            <details className="analytics-assessment">
+              <summary>Assessment details</summary>
+              <dl className="analytics-detail-facts">
+                <div>
+                  <dt>Family and policy</dt>
+                  <dd>
+                    {match.family || "Historical family unavailable"} · {evaluation.policy_revision}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Assessment</dt>
+                  <dd>
+                    {evaluation.origin} · evidence v{evaluation.evidence_version || "unknown"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Commit</dt>
+                  <dd>
+                    <code>{evaluation.attempt.head_sha || "Unavailable"}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Failure time source</dt>
+                  <dd>{evaluation.attempt.time_source}</dd>
+                </div>
+              </dl>
+            </details>
+            <nav aria-label="Failure links" className="analytics-failure-links">
               {jobURL && (
-                <a href={jobURL} target="_blank" rel="noreferrer">
+                <a className="app-link" href={jobURL} target="_blank" rel="noreferrer">
                   View failed job ↗
                 </a>
               )}
               {attemptURL && (
-                <a href={attemptURL} target="_blank" rel="noreferrer">
+                <a className="app-link" href={attemptURL} target="_blank" rel="noreferrer">
                   View workflow attempt ↗
                 </a>
               )}
               {evaluation.execution_id && (
-                <AppLink href={`/workflows/runs/${encodeURIComponent(evaluation.execution_id)}`}>
+                <AppLink className="app-link" href={`/workflows/runs/${encodeURIComponent(evaluation.execution_id)}`}>
                   View Snapforge run
                 </AppLink>
               )}
               {!jobURL && !attemptURL && <span>Verified external failure links are unavailable.</span>}
             </nav>
             {!evaluation.complete && (
-              <p className="notification caution">
+              <p className="analytics-incomplete">
                 Incomplete evidence: {evaluation.incomplete_reasons.join(", ")}. The match remains counted.
               </p>
             )}
