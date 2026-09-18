@@ -6,16 +6,19 @@
   grid-template-rows: 1fr auto;
   min-inline-size: 0;
 }
-.configuration-page > .ds.tabs .tabs-list {
+/* Pragma 0.37 Tabs exposes list/item classes but no vertical orientation prop.
+ * Use those public slots to present configuration sections vertically. Remove
+ * this layout/selection override when Tabs supports that presentation directly. */
+.configuration-page .configuration-tabs .configuration-tabs-list {
   flex-direction: column;
   border: 0;
 }
-.configuration-page > .ds.tabs .tabs-link {
+.configuration-page .configuration-tabs .configuration-tab > a {
   border: 0;
   border-inline-start: var(--dimension-025) solid transparent;
   inline-size: 100%;
 }
-.configuration-page > .ds.tabs [data-active] .tabs-link {
+.configuration-page .configuration-tabs .configuration-tab > a[aria-current="page"] {
   background: var(--color-background-container);
   border-inline-start-color: var(--color-foreground-primary-information);
 }
@@ -156,15 +159,15 @@
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr auto;
   }
-  .configuration-page > .ds.tabs .tabs-list {
+  .configuration-page .configuration-tabs .configuration-tabs-list {
     flex-direction: row;
     margin-block-end: var(--dimension-300);
   }
-  .configuration-page > .ds.tabs .tabs-link {
+  .configuration-page .configuration-tabs .configuration-tab > a {
     border-inline-start: 0;
     border-block-end: var(--dimension-025) solid transparent;
   }
-  .configuration-page > .ds.tabs [data-active] .tabs-link {
+  .configuration-page .configuration-tabs .configuration-tab > a[aria-current="page"] {
     border-block-end-color: var(--color-foreground-primary-information);
   }
   .configuration-table__header {

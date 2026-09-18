@@ -230,6 +230,7 @@ const ConfigurationPage = ({
     label: "Configuration areas",
     items: (["harness", "agent", "tokenator"] as Section[]).map((item) => ({
       key: item,
+      className: "configuration-tab",
       label: item === "tokenator" ? "Tokenator" : item[0].toUpperCase() + item.slice(1),
       url: `/configuration/${item}`,
     })),
@@ -241,6 +242,8 @@ const ConfigurationPage = ({
   return (
     <section className="configuration-page" aria-labelledby="configuration-heading">
       <Tabs
+        className="configuration-tabs"
+        listClassName="configuration-tabs-list"
         aria-label="Configuration areas"
         currentUrl={`/configuration/${section}`}
         LinkComponent={AppLink}
