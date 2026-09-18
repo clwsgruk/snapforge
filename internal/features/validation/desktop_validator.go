@@ -56,11 +56,20 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 	// directory permissions and cannot chmod a directory owned by the API user.
 	directory = filepath.Join(directory, "rootfs")
 	log := filepath.Join(input.OutputDir, "desktop-extract.log")
-	exit, duration, err := v.Runner.Run(ctx, Command{Name: "unsquashfs", Arguments: []string{"-no-progress", "-d", directory, filepath.Join(input.OutputDir, "validation.snap"), "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, Directory: input.Workspace, LogPath: log})
+	extraction, err := runCommand(ctx, v.Runner, "unsquashfs (desktop files only)", Command{
+		Name: "unsquashfs",
+		Arguments: []string{
+			"-no-progress", "-d", directory,
+			filepath.Join(input.OutputDir, "validation.snap"),
+			"meta/gui/*.desktop", "usr/share/applications/*.desktop",
+		},
+		Directory: input.Workspace,
+		LogPath:   log,
+	})
+	result.Commands = append(result.Commands, extraction)
 
-	result.Commands = append(result.Commands, CommandResult{Name: "unsquashfs (desktop files only)", ExitCode: exit, DurationMS: duration.Milliseconds(), LogPath: log})
-	if err != nil || exit != 0 {
-		return result, commandFailure("desktop extraction", exit, err)
+	if err != nil || extraction.ExitCode != 0 {
+		return result, commandFailure("desktop extraction", extraction.ExitCode, err)
 	}
 
 	root, err := os.OpenRoot(directory)
@@ -113,11 +122,16 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 
 	if len(files) > 0 {
 		log = filepath.Join(input.OutputDir, "desktop-validate.log")
-		exit, duration, err = v.Runner.Run(ctx, Command{Name: "desktop-file-validate", Arguments: files, Directory: input.Workspace, LogPath: log})
+		evidence, runErr := runCommand(ctx, v.Runner, "desktop-file-validate", Command{
+			Name:      "desktop-file-validate",
+			Arguments: files,
+			Directory: input.Workspace,
+			LogPath:   log,
+		})
+		result.Commands = append(result.Commands, evidence)
 
-		result.Commands = append(result.Commands, CommandResult{Name: "desktop-file-validate", ExitCode: exit, DurationMS: duration.Milliseconds(), LogPath: log})
-		if err != nil || exit != 0 {
-			return result, commandFailure("desktop-file-validate", exit, err)
+		if runErr != nil || evidence.ExitCode != 0 {
+			return result, commandFailure("desktop-file-validate", evidence.ExitCode, runErr)
 		}
 	}
 
