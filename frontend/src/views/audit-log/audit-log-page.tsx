@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import { EmptyTableRow } from "@monitor/components/empty-state";
+import { FilterField } from "@monitor/components/filter-field";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { ActionEvent, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
@@ -138,8 +139,7 @@ const AuditLogPage = ({
           </div>
         </div>
         <div className="audit-filters" aria-label="Filter action history">
-          <label>
-            <span>Repository</span>
+          <FilterField label="Repository">
             <select value={filters.repository} onChange={(event) => setFilter("repository", event.target.value)}>
               <option value="">All repositories</option>
               {(pageData?.facets.repositories ?? []).map((repository) => (
@@ -148,9 +148,8 @@ const AuditLogPage = ({
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            <span>Action</span>
+          </FilterField>
+          <FilterField label="Action">
             <select value={filters.action} onChange={(event) => setFilter("action", event.target.value)}>
               <option value="">All actions</option>
               {(pageData?.facets.actions ?? []).map((action) => (
@@ -159,9 +158,8 @@ const AuditLogPage = ({
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            <span>Actor</span>
+          </FilterField>
+          <FilterField label="Actor">
             <select value={filters.actor} onChange={(event) => setFilter("actor", event.target.value)}>
               <option value="">All actors</option>
               {(pageData?.facets.actors ?? []).map((actor) => (
@@ -170,15 +168,13 @@ const AuditLogPage = ({
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            <span>From</span>
+          </FilterField>
+          <FilterField label="From">
             <input type="date" value={filters.from} onChange={(event) => setFilter("from", event.target.value)} />
-          </label>
-          <label>
-            <span>To</span>
+          </FilterField>
+          <FilterField label="To">
             <input type="date" value={filters.to} onChange={(event) => setFilter("to", event.target.value)} />
-          </label>
+          </FilterField>
         </div>
         {loadError && (
           <div className="notification negative" role="alert">

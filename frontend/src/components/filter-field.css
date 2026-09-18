@@ -1,0 +1,24 @@
+.filter-field {
+  display: grid;
+  gap: var(--dimension-050);
+  min-inline-size: 0;
+}
+.filter-field > span {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  font-weight: var(--filter-field-label-weight, var(--typography-weight-regular));
+}
+.filter-field > :where(select, input) {
+  background: var(--color-background-container);
+  border: 0;
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-text-muted);
+  border-radius: 0;
+  box-sizing: border-box;
+  color: var(--color-text);
+  font: inherit;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--dimension-500);
+  padding-block: var(--filter-field-padding-block, var(--dimension-100));
+  padding-inline: var(--dimension-100);
+}

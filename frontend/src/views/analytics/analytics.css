@@ -34,28 +34,6 @@
 .analytics-filters--advanced {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.analytics-filters label {
-  display: grid;
-  gap: var(--dimension-050);
-  min-inline-size: 0;
-}
-.analytics-filters label > span {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-}
-.analytics-filters select,
-.analytics-filters input {
-  inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: 2.5rem;
-  box-sizing: border-box;
-  background: var(--color-background-container);
-  color: var(--color-text);
-  border: 0;
-  border-block-end: 1px solid var(--color-text-muted);
-  padding: var(--dimension-100);
-  font: inherit;
-}
 .analytics-filter-area details {
   margin-block-start: var(--dimension-150);
 }

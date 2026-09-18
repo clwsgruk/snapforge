@@ -13,34 +13,13 @@
   margin: var(--dimension-050) 0 0;
 }
 .audit-filters {
+  --filter-field-label-weight: var(--typography-weight-medium);
+  --filter-field-padding-block: 0;
   align-items: end;
   display: grid;
   gap: var(--dimension-150);
   grid-template-columns: repeat(3, minmax(10rem, 1fr)) repeat(2, minmax(9rem, 0.75fr));
   margin-block: var(--dimension-300);
-}
-.audit-filters label {
-  display: grid;
-  gap: var(--dimension-050);
-  min-inline-size: 0;
-}
-.audit-filters label > span {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-  font-weight: var(--typography-weight-medium);
-}
-.audit-filters select,
-.audit-filters input {
-  background: var(--color-background-container);
-  border: 0;
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-text-muted);
-  border-radius: 0;
-  box-sizing: border-box;
-  color: var(--color-text);
-  font: inherit;
-  inline-size: 100%;
-  min-block-size: 2.5rem;
-  padding-inline: var(--dimension-100);
 }
 .audit-table-shell {
   background: var(--color-background);

@@ -1,5 +1,7 @@
 import { Button } from "@canonical/react-ds-global";
 
+import { FilterField } from "@monitor/components/filter-field";
+
 import type { Overview } from "./analytics-types";
 
 type Props = {
@@ -19,8 +21,7 @@ export const AnalyticsFilters = ({ params, overview, onChange }: Props): React.J
   to.setUTCDate(today.getUTCDate() + 1);
 
   const select = (name: string, label: string, choices: string[], allLabel: string): React.JSX.Element => (
-    <label>
-      <span>{label}</span>
+    <FilterField label={label}>
       <select value={params.get(name) ?? ""} onChange={(event) => onChange(name, event.target.value)}>
         <option value="">{allLabel}</option>
         {[...new Set([...choices, ...(params.get(name) ? [params.get(name)!] : [])])].map((value) => (
@@ -29,7 +30,7 @@ export const AnalyticsFilters = ({ params, overview, onChange }: Props): React.J
           </option>
         ))}
       </select>
-    </label>
+    </FilterField>
   );
 
   return (
@@ -38,22 +39,20 @@ export const AnalyticsFilters = ({ params, overview, onChange }: Props): React.J
         {select("repository", "Repository", overview?.repository_facets ?? [], "All repositories")}
         {select("classifier", "Classifier", overview?.classifier_facets ?? [], "All classifiers")}
         {select("disposition", "Disposition", ["transient", "non-transient", "blocked", "unknown"], "All dispositions")}
-        <label>
-          <span>From (UTC, inclusive)</span>
+        <FilterField label="From (UTC, inclusive)">
           <input
             type="date"
             value={params.get("from")?.slice(0, 10) ?? from.toISOString().slice(0, 10)}
             onChange={(event) => onChange("from", event.target.value ? `${event.target.value}T00:00:00Z` : "")}
           />
-        </label>
-        <label>
-          <span>To (UTC, exclusive)</span>
+        </FilterField>
+        <FilterField label="To (UTC, exclusive)">
           <input
             type="date"
             value={params.get("to")?.slice(0, 10) ?? to.toISOString().slice(0, 10)}
             onChange={(event) => onChange("to", event.target.value ? `${event.target.value}T00:00:00Z` : "")}
           />
-        </label>
+        </FilterField>
       </div>
       <div className="analytics-actions">
         <Button type="button" onClick={() => onChange("disposition", "transient")}>
