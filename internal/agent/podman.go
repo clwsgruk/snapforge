@@ -2,14 +2,12 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -60,14 +58,12 @@ func (Podman) Preflight(ctx context.Context) error {
 
 // Run executes one provider profile in a bounded, socket-free container.
 func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
-	validateProfileErr := validateProfile(input.Profile, input.Task.Purpose)
-	if validateProfileErr != nil {
-		return Result{}, validateProfileErr
+	if err := validateProfile(input.Profile, input.Task.Purpose); err != nil {
+		return Result{}, err
 	}
 
-	preflightErr := p.Preflight(ctx)
-	if preflightErr != nil {
-		return Result{}, preflightErr
+	if err := p.Preflight(ctx); err != nil {
+		return Result{}, err
 	}
 
 	runContext, cancel := context.WithTimeout(ctx, input.Profile.Timeout)
@@ -87,9 +83,8 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 		return Result{}, errOverlappingDirectories
 	}
 
-	validateRepositoryErr := ValidateRepository(runContext, workspace, input.Task.Repository)
-	if validateRepositoryErr != nil {
-		return Result{}, validateRepositoryErr
+	if err := ValidateRepository(runContext, workspace, input.Task.Repository); err != nil {
+		return Result{}, err
 	}
 
 	before, err := metadataSnapshot(workspace)
@@ -102,72 +97,18 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 		return Result{}, errCheckoutBaseMismatch
 	}
 
-	outputDirectory, err = os.MkdirTemp(outputDirectory, "attempt-")
+	outputDirectory, providerDirectory, err := prepareAttemptOutput(outputDirectory, input.Task)
 	if err != nil {
-		return Result{}, fmt.Errorf("create trusted attempt output: %w", err)
-	}
-	// Keep the inherited shared group on files created by the host runner,
-	// whose primary group differs from the application's maintenance group.
-	chmodErr := os.Chmod(outputDirectory, 0o770|os.ModeSetgid)
-	if chmodErr != nil {
-		return Result{}, fmt.Errorf("set trusted attempt output permissions: %w", chmodErr)
-	}
-
-	providerDirectory, err := os.MkdirTemp(outputDirectory, "provider-")
-	if err != nil {
-		return Result{}, fmt.Errorf("create isolated provider output: %w", err)
-	}
-
-	chmodErr2 := os.Chmod(providerDirectory, 0o770)
-	if chmodErr2 != nil {
-		return Result{}, fmt.Errorf("set provider output permissions: %w", chmodErr2)
-	}
-
-	taskJSON, err := json.Marshal(input.Task)
-	if err != nil {
-		return Result{}, fmt.Errorf("encode agent task: %w", err)
-	}
-
-	writeFileErr := os.WriteFile(filepath.Join(providerDirectory, "task.json"), taskJSON, 0o640)
-	if writeFileErr != nil {
-		return Result{}, fmt.Errorf("write agent task: %w", writeFileErr)
+		return Result{}, err
 	}
 
 	name := "maintenance-" + safeName(input.Task.ExecutionID)
 
-	workspaceMode := "rw"
-	if input.Task.Purpose == Classify {
-		workspaceMode = "ro"
+	arguments, err := containerArguments(input.Profile, input.Task.Purpose, workspace, providerDirectory, name)
+	if err != nil {
+		return Result{}, err
 	}
 
-	arguments := []string{
-		"run", "--rm", "--name", name, "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
-		"--network", input.Profile.Network, "--pids-limit", strconv.Itoa(input.Profile.PIDs), "--cpus", input.Profile.CPUs, "--memory", input.Profile.Memory,
-		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g", "--volume", workspace + ":/workspace:" + workspaceMode + ",Z",
-		"--volume", filepath.Join(workspace, ".git") + ":/workspace/.git:ro,Z",
-		"--volume", providerDirectory + ":/output:rw,Z", "--workdir", "/workspace",
-	}
-	for _, credential := range input.Profile.Credentials {
-		source, err := filepath.Abs(credential.Source)
-		if err != nil || credential.Target == "" || !filepath.IsAbs(credential.Target) {
-			return Result{}, errInvalidCredentialPaths
-		}
-
-		info, err := os.Lstat(source)
-		if err != nil || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
-			return Result{}, errUnsafeCredentialSource
-		}
-
-		arguments = append(arguments, "--volume", source+":"+credential.Target+":ro,Z")
-	}
-
-	for key, value := range input.Profile.Environment {
-		arguments = append(arguments, "--env", key+"="+value)
-	}
-
-	arguments = append(arguments, workspaceGitEnvironment()...)
-	arguments = append(arguments, "--env", "MAINTENANCE_TASK=/output/task.json", "--env", "MAINTENANCE_OUTPUT=/output", input.Profile.Image)
-	arguments = append(arguments, input.Profile.Command...)
 	command := exec.CommandContext(runContext, "podman", arguments...)
 
 	logFile, err := createOutput(outputDirectory, "execution.log")
@@ -192,9 +133,8 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 		return Result{}, errors.Join(runErr, closeErr, cleanupErr)
 	}
 
-	validateRepositoryErr2 := ValidateRepository(runContext, workspace, input.Task.Repository)
-	if validateRepositoryErr2 != nil {
-		return Result{}, validateRepositoryErr2
+	if err := ValidateRepository(runContext, workspace, input.Task.Repository); err != nil {
+		return Result{}, err
 	}
 
 	after, err := metadataSnapshot(workspace)
@@ -215,48 +155,10 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 	result.LogPath = filepath.Join(outputDirectory, "execution.log")
 
 	if input.Task.Purpose == Remediate {
-		intent := workspaceGitCommand(runContext, workspace, "add", "--intent-to-add", "--all")
-
-		combinedOutputOutput, combinedOutputErr := intent.CombinedOutput()
-		if combinedOutputErr != nil {
-			return Result{}, fmt.Errorf("include new files in canonical patch: %w: %s", combinedOutputErr, combinedOutputOutput)
-		}
-
-		patchPath := filepath.Join(outputDirectory, "change.patch")
-
-		patch, err := createOutput(outputDirectory, "change.patch")
+		result.PatchPath, err = canonicalPatch(runContext, workspace, input.Task.BaseSHA, outputDirectory)
 		if err != nil {
-			return Result{}, fmt.Errorf("create canonical agent patch: %w", err)
+			return Result{}, err
 		}
-
-		diff := workspaceGitCommand(runContext, workspace, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--full-index", input.Task.BaseSHA, "--")
-		diff.Stdout, diff.Stderr = patch, patch
-		diffErr := diff.Run()
-
-		closeErr := patch.Close()
-		if diffErr != nil || closeErr != nil {
-			if diffErr != nil {
-				diffErr = fmt.Errorf("generate canonical agent patch: %w", diffErr)
-			}
-
-			return Result{}, errors.Join(diffErr, closeErr)
-		}
-
-		info, err := os.Stat(patchPath)
-		if err != nil {
-			return Result{}, fmt.Errorf("inspect canonical agent patch: %w", err)
-		}
-
-		if info.Size() == 0 {
-			removeErr := os.Remove(patchPath)
-			if removeErr != nil {
-				return Result{}, fmt.Errorf("remove empty canonical agent patch: %w", removeErr)
-			}
-
-			return result, nil
-		}
-
-		result.PatchPath = patchPath
 	}
 
 	return result, nil
