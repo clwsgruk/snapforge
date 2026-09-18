@@ -111,41 +111,18 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		return StageResult{}, fmt.Errorf("create isolated staging checkout: %w", err)
 	}
 
-	defer func() { _ = os.RemoveAll(workspace) }() // Only this invocation's private temporary checkout is disposable.
+	// Only this invocation's private checkout is disposable. Cleanup is best effort:
+	// a removal failure must not reclassify a successfully published commit.
+	defer func() { _ = os.RemoveAll(workspace) }()
 
-	_, runErr := s.run(ctx, "", "git", "clone", "--filter=blob:none", "https://github.com/"+input.Repository+".git", workspace)
-	if runErr != nil {
-		return StageResult{}, runErr
-	}
-
-	_, runErr2 := s.run(ctx, workspace, "git", "fetch", "origin", input.BaseSHA)
-	if runErr2 != nil {
-		return StageResult{}, runErr2
-	}
-
-	_, runErr3 := s.run(ctx, workspace, "git", "checkout", "--detach", input.BaseSHA)
-	if runErr3 != nil {
-		return StageResult{}, runErr3
-	}
-
-	_, runErr4 := s.run(ctx, workspace, "git", "apply", "--index", input.PatchPath)
-	if runErr4 != nil {
-		return StageResult{}, fmt.Errorf("apply validated patch in fresh staging checkout: %w", runErr4)
+	if err := s.prepareStagingCheckout(ctx, workspace, input); err != nil {
+		return StageResult{}, err
 	}
 
 	fork := s.Owner + "/" + name
 
-	_, runErr5 := s.run(ctx, "", "gh", "repo", "view", fork, "--json", "name")
-	if runErr5 != nil {
-		_, runErr6 := s.run(ctx, "", "gh", "repo", "fork", input.Repository, "--clone=false")
-		if runErr6 != nil {
-			return StageResult{}, fmt.Errorf("create staging fork: %w", runErr6)
-		}
-
-		_, runErr7 := s.run(ctx, "", "gh", "repo", "view", fork, "--json", "name")
-		if runErr7 != nil {
-			return StageResult{}, fmt.Errorf("authenticated GitHub actor did not create expected fork %s: %w", fork, runErr7)
-		}
+	if err := s.ensureStagingFork(ctx, input.Repository, fork); err != nil {
+		return StageResult{}, err
 	}
 
 	tree, err := s.run(ctx, workspace, "git", "write-tree")
@@ -174,9 +151,9 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		{"checkout", "-B", branch},
 	}
 	for _, arguments := range commands {
-		_, runErr8 := s.run(ctx, workspace, "git", arguments...)
-		if runErr8 != nil {
-			return StageResult{}, runErr8
+		_, configureErr := s.run(ctx, workspace, "git", arguments...)
+		if configureErr != nil {
+			return StageResult{}, configureErr
 		}
 	}
 
@@ -203,9 +180,9 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 
 	remote := "https://github.com/" + fork + ".git"
 
-	_, runErr9 := s.run(ctx, workspace, "git", "remote", "add", "maintenance-fork", remote)
-	if runErr9 != nil {
-		return StageResult{}, runErr9
+	_, remoteErr := s.run(ctx, workspace, "git", "remote", "add", "maintenance-fork", remote)
+	if remoteErr != nil {
+		return StageResult{}, remoteErr
 	}
 
 	sha, err := s.run(ctx, workspace, "git", "rev-parse", "HEAD")
@@ -213,58 +190,18 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		return StageResult{}, err
 	}
 
-	remoteRef, err := s.run(ctx, workspace, "git", "ls-remote", "maintenance-fork", "refs/heads/"+branch)
+	existingSHA, exists, err := s.existingStagingCommit(ctx, workspace, input.BaseSHA, branch, tree)
 	if err != nil {
-		return StageResult{}, fmt.Errorf("inspect staging branch: %w", err)
+		return StageResult{}, err
 	}
 
-	if fields := strings.Fields(remoteRef); len(fields) > 0 {
-		if len(fields) != 2 || fields[1] != "refs/heads/"+branch {
-			return StageResult{}, errInvalidStagingRef
-		}
-
-		_, runErr10 := s.run(ctx, workspace, "git", "fetch", "maintenance-fork", fields[0])
-		if runErr10 != nil {
-			return StageResult{}, runErr10
-		}
-
-		bound, err := s.run(ctx, workspace, "git", "show", "-s", "--format=%T", fields[0])
-		if err != nil {
-			return StageResult{}, err
-		}
-
-		if strings.TrimSpace(bound) != tree {
-			return StageResult{}, errStagingTreeMismatch
-		}
-
-		_, runErr11 := s.run(ctx, workspace, "git", "merge-base", "--is-ancestor", input.BaseSHA, fields[0])
-		if runErr11 != nil {
-			return StageResult{}, errStagingTreeMismatch
-		}
-		// Compare all parent trees and descriptions, so retries cannot reuse a
-		// branch with a different commit split or messages.
-		format := "--format=%T %s%n%b"
-
-		local, err := s.run(ctx, workspace, "git", "log", "--reverse", format, input.BaseSHA+"..HEAD")
-		if err != nil {
-			return StageResult{}, err
-		}
-
-		remote, err := s.run(ctx, workspace, "git", "log", "--reverse", format, input.BaseSHA+".."+fields[0])
-		if err != nil {
-			return StageResult{}, err
-		}
-
-		if local != remote {
-			return StageResult{}, errStagingPlanMismatch
-		}
-
-		return StageResult{Repository: fork, Branch: branch, CommitSHA: fields[0]}, nil
+	if exists {
+		return StageResult{Repository: fork, Branch: branch, CommitSHA: existingSHA}, nil
 	}
 	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
-	_, runErr12 := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
-	if runErr12 != nil {
-		return StageResult{}, runErr12
+	_, pushErr := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
+	if pushErr != nil {
+		return StageResult{}, pushErr
 	}
 
 	return StageResult{Repository: fork, Branch: branch, CommitSHA: strings.TrimSpace(sha)}, nil
