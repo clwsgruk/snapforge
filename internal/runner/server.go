@@ -21,7 +21,7 @@ import (
 var (
 	errInvalidProfileNames      = errors.New("runner profiles require unique non-empty names")
 	errSocketPathOccupied       = errors.New("runner socket path exists and is not a Unix socket")
-	errInvalidRoot              = errors.New("runner root must be an explicit absolute directory")
+	errInvalidRoot              = errors.New("runner root must be a non-empty directory other than the filesystem root")
 	errInvalidSharedPermissions = errors.New("shared directory must grant its group read, write, and traverse access")
 	errInvalidProjectPath       = errors.New("snapcraft project path must identify a directory")
 	errEscapingValidationPath   = errors.New("tracked validation path escapes worktree")
@@ -30,13 +30,18 @@ var (
 )
 
 // ServerConfig constrains all runner-owned paths and profiles.
+// Root must be non-empty and must not resolve to the filesystem root.
+// Relative roots are resolved against the process working directory, supporting
+// callers that configure a relative state directory.
 type ServerConfig struct {
 	Socket   string
 	Root     string
 	Profiles []agent.Profile
 }
 
-// Serve runs the local runner until ctx is cancelled.
+// Serve runs the local runner until ctx is cancelled. Cancellation allows up to
+// 15 seconds for active requests to finish, then closes their connections.
+// A graceful shutdown deadline is returned as an error.
 func Serve(ctx context.Context, config ServerConfig) error {
 	root, err := prepareRoot(config.Root)
 	if err != nil {
@@ -95,23 +100,20 @@ func Serve(ctx context.Context, config ServerConfig) error {
 	mux.HandleFunc("POST /v1/check-tools", h.checkTools)
 	httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 
-	go func() {
-		<-ctx.Done()
-
-		_ = httpServer.Shutdown(context.Background()) // Cancellation is the expected runner shutdown path.
-	}()
-
-	err = httpServer.Serve(listener)
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
-	}
-
-	return err
+	return serveHTTP(ctx, httpServer, listener, 15*time.Second)
 }
 
 func prepareRoot(path string) (string, error) {
+	if path == "" {
+		return "", errInvalidRoot
+	}
+
 	root, err := filepath.Abs(path)
-	if err != nil || root == string(filepath.Separator) {
+	if err != nil {
+		return "", fmt.Errorf("resolve runner root: %w", err)
+	}
+
+	if root == string(filepath.Separator) {
 		return "", errInvalidRoot
 	}
 
