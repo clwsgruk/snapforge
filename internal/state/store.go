@@ -433,19 +433,3 @@ func (s *Store) CacheDocument(ctx context.Context, namespace, key, reference str
 
 	return nil
 }
-
-// CachedDocument returns the document reference associated with a cache key.
-func (s *Store) CachedDocument(ctx context.Context, namespace, key string) (string, error) {
-	var id int64
-
-	err := s.db.QueryRowContext(ctx, `SELECT document_id FROM cache_entries WHERE namespace=? AND cache_key=?`, namespace, key).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNoDocument
-	}
-
-	if err != nil {
-		return "", fmt.Errorf("read %s cache entry: %w", namespace, err)
-	}
-
-	return documentReference(id), nil
-}

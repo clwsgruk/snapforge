@@ -17,8 +17,6 @@ type logExcerpt struct {
 	OmittedDiagnostics bool
 }
 
-func trimLines(value string, limit int) []string { return extractLog(value, limit).Lines }
-
 func extractLog(value string, limit int) logExcerpt {
 	lines, sources := []string{}, []lineSource{}
 	segment := 1

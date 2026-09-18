@@ -1,10 +1,7 @@
 // Package snapshot defines monitor observations and the dashboard read model.
 package snapshot
 
-import (
-	"errors"
-	"time"
-)
+import "errors"
 
 // RepositorySource identifies the canonical monitored-repository inventory.
 const RepositorySource = "snapcrafters/tokenator:tokenator.yaml"
@@ -129,10 +126,4 @@ func EmptySnapshot() Snapshot {
 		TestingIssues:         []Issue{},
 		ConfigErrors:          []ConfigError{},
 	}
-}
-
-// CollectedTime parses the RFC3339 snapshot collection timestamp.
-// It returns a parse error for empty snapshots and malformed timestamps.
-func (s Snapshot) CollectedTime() (time.Time, error) {
-	return time.Parse(time.RFC3339, s.CollectedAt)
 }

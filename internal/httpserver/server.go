@@ -94,17 +94,6 @@ type Handler struct {
 	approval       ApprovalConfig
 }
 
-// MustNewHandler returns the production dashboard HTTP handler.
-// It panics if the compile-time embedded asset tree is internally invalid.
-func MustNewHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, metricSets ...*telemetry.Metrics) http.Handler {
-	assets, err := fs.Sub(frontendAssets, "dist")
-	if err != nil {
-		panic(err)
-	}
-
-	return newHandler(service, monitor, logger, assets, metricSets...)
-}
-
 // ControlHandlerOptions configures the dashboard and authenticated maintenance endpoints.
 type ControlHandlerOptions struct {
 	Analytics     *analytics.Service
@@ -127,10 +116,6 @@ func MustNewControlHandler(options ControlHandlerOptions, metricSets ...*telemet
 	}
 
 	return newControlHandler(options, assets, metricSets...)
-}
-
-func newHandler(service *dashboard.Service, monitor StatusProvider, logger *slog.Logger, assets fs.FS, metricSets ...*telemetry.Metrics) http.Handler {
-	return newControlHandler(ControlHandlerOptions{Dashboard: service, Monitor: monitor, Logger: logger}, assets, metricSets...)
 }
 
 func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets ...*telemetry.Metrics) http.Handler {

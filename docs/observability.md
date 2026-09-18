@@ -61,12 +61,17 @@ Independent registries have independent collectors. Samples survive process
 restart through durable inventory/cache state; the scrape completion time does
 not survive or change the stored observation timestamps.
 
-## Legacy signals
+## HTTP and GitHub requests
 
-`snapforge_cycles_total`, `snapforge_cycle_duration_seconds`,
+HTTP request counters and durations use route and method labels, with response
+status on counters. The HTTP in-flight gauge counts active local requests.
+GitHub operation counters use method and success/error result labels; durations
+use method labels.
+
+The unused caller-owned cycle recorder and its metric families have been
+removed: `snapforge_cycles_total`, `snapforge_cycle_duration_seconds`,
 `snapforge_cycle_running`, `snapforge_last_success_unixtime`,
-`snapforge_snapshot_collected_unixtime` and `snapforge_snapshot_items` retain
-their caller-owned cycle semantics. Durable maintenance does not wire that
-recorder, so its zero values are not evidence of missing observations or a
-failed scheduler. Use activity and observation coverage for durable maintenance.
-HTTP and GitHub request metrics retain their existing meanings.
+`snapforge_snapshot_collected_unixtime` and `snapforge_snapshot_items`.
+Dashboards and alerts referencing those names should use maintenance activity
+and durable observation coverage instead. The removed recorder was not wired
+into durable maintenance, so those signals did not represent current work.

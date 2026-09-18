@@ -107,7 +107,7 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 		"assets/app.js":   {Data: []byte(`console.log("test")`)},
 		"icons/error.svg": {Data: []byte(`<svg id="error"></svg>`)},
 	}
-	handler := newHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.DiscardHandler), assets)
+	handler := newControlHandler(ControlHandlerOptions{Dashboard: dashboard.New(repository{snapshot: snapshot}), Monitor: statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, Logger: slog.New(slog.DiscardHandler)}, assets)
 	api := httptest.NewRecorder()
 	handler.ServeHTTP(api, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/dashboard", nil))
 
@@ -164,7 +164,7 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 }
 
 func TestStartingHealth(t *testing.T) {
-	handler := MustNewHandler(dashboard.New(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.DiscardHandler))
+	handler := MustNewControlHandler(ControlHandlerOptions{Dashboard: dashboard.New(repository{err: dashboard.ErrNoSnapshot}), Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 
@@ -177,7 +177,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	status := execution.RuntimeStatus{LastFinished: "2026-09-02T01:00:00Z", LastError: "collect: authentication failed"}
-	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.DiscardHandler))
+	handler := MustNewControlHandler(ControlHandlerOptions{Dashboard: dashboard.New(repository{snapshot: snapshot}), Monitor: statusProvider{status: status}, Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 
@@ -189,7 +189,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 func TestUnknownAPIRouteReturnsJSONNotFrontend(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
-	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.DiscardHandler))
+	handler := MustNewControlHandler(ControlHandlerOptions{Dashboard: dashboard.New(repository{snapshot: snapshot}), Logger: slog.New(slog.DiscardHandler)})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 
@@ -240,11 +240,11 @@ func TestMetricsEndpointIncludesApplicationMetrics(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	metrics := telemetry.New()
-	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.DiscardHandler), metrics)
+	handler := MustNewControlHandler(ControlHandlerOptions{Dashboard: dashboard.New(repository{snapshot: snapshot}), Logger: slog.New(slog.DiscardHandler)}, metrics)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/metrics", nil))
 
-	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), "snapforge_cycles_total") {
+	if response.Code != stdhttp.StatusOK || !strings.Contains(response.Body.String(), "snapforge_http_requests_in_flight") {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }
@@ -256,7 +256,7 @@ func TestRequestLogCapturesResponseStatusAndBytes(t *testing.T) {
 	var output bytes.Buffer
 
 	logger := slog.New(slog.NewTextHandler(&output, nil))
-	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, logger)
+	handler := MustNewControlHandler(ControlHandlerOptions{Dashboard: dashboard.New(repository{snapshot: snapshot}), Logger: logger})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 
