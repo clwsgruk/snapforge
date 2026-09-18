@@ -5,14 +5,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 )
 
-var errUnexpectedGitHubGET = errors.New("unexpected GitHub GET")
+var (
+	errUnexpectedGitHubGET = errors.New("unexpected GitHub GET")
+	errNotificationGateway = errors.New("notification gateway unavailable")
+)
 
 type fakeGitHub struct {
 	responses map[string]string
+	getErrors map[string]error
+	postErr   error
 	gets      []string
 	posts     []fakePost
 }
@@ -25,6 +31,10 @@ type fakePost struct {
 
 func (f *fakeGitHub) Get(_ context.Context, path string, target any) error {
 	f.gets = append(f.gets, path)
+
+	if err := f.getErrors[path]; err != nil {
+		return err
+	}
 
 	payload, ok := f.responses[path]
 	if !ok {
@@ -42,7 +52,7 @@ func (f *fakeGitHub) Get(_ context.Context, path string, target any) error {
 func (f *fakeGitHub) Do(_ context.Context, method, path string, body any) error {
 	f.posts = append(f.posts, fakePost{method: method, path: path, body: body})
 
-	return nil
+	return f.postErr
 }
 
 func newTestNotifier(t *testing.T, github *fakeGitHub, now time.Time) *Notifier {
@@ -58,63 +68,96 @@ func newTestNotifier(t *testing.T, github *fakeGitHub, now time.Time) *Notifier 
 	return notifier
 }
 
-func TestNotifyWaitsUntilCandidateIs24HoursOld(t *testing.T) {
+func TestNotifyCooldown(t *testing.T) {
 	now := time.Date(2026, time.September, 4, 14, 0, 0, 0, time.UTC)
 	endpoint := "repos/snapcrafters/example/issues/42"
-	github := &fakeGitHub{responses: map[string]string{
-		endpoint: `{"created_at":"2026-09-03T14:00:01Z","user":{"login":"someone-else"}}`,
-	}}
 
-	written, err := newTestNotifier(t, github, now).Notify(t.Context(), Candidate{
-		Repository: "snapcrafters/example", Number: 42, Kind: "issue",
-	})
-	if err != nil {
-		t.Fatalf("Notify() error = %v", err)
+	tests := []struct {
+		name        string
+		createdAt   time.Time
+		wantWritten bool
+		wantGets    []string
+	}{
+		{
+			name:     "missing timestamp",
+			wantGets: []string{endpoint},
+		},
+		{
+			name:      "future timestamp",
+			createdAt: now.Add(time.Second),
+			wantGets:  []string{endpoint},
+		},
+		{
+			name:      "one second before cooldown",
+			createdAt: now.Add(-commentCooldown + time.Second),
+			wantGets:  []string{endpoint},
+		},
+		{
+			name:        "exact cooldown boundary",
+			createdAt:   now.Add(-commentCooldown),
+			wantWritten: true,
+			wantGets:    []string{endpoint, endpoint + "/comments?per_page=100"},
+		},
+		{
+			name:        "older candidate",
+			createdAt:   now.Add(-2 * commentCooldown),
+			wantWritten: true,
+			wantGets:    []string{endpoint, endpoint + "/comments?per_page=100"},
+		},
 	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			item := participationItem{CreatedAt: test.createdAt, User: user{Login: "someone-else"}}
 
-	if written {
-		t.Fatal("Notify() written = true, want false during cooldown")
-	}
+			data, err := json.Marshal(item)
+			if err != nil {
+				t.Fatalf("encode candidate: %v", err)
+			}
 
-	if len(github.gets) != 1 {
-		t.Fatalf("GitHub GETs = %v, want only candidate lookup during cooldown", github.gets)
-	}
+			github := &fakeGitHub{responses: map[string]string{endpoint: string(data), endpoint + "/comments?per_page=100": "[]"}}
 
-	if len(github.posts) != 0 {
-		t.Fatalf("GitHub posts = %v, want none during cooldown", github.posts)
-	}
-}
+			written, err := newTestNotifier(t, github, now).Notify(t.Context(), Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
+			if err != nil {
+				t.Fatalf("Notify error = %v", err)
+			}
 
-func TestNotifyAllowsCommentAt24HourBoundary(t *testing.T) {
-	now := time.Date(2026, time.September, 4, 14, 0, 0, 0, time.UTC)
-	endpoint := "repos/snapcrafters/example/issues/42"
-	github := &fakeGitHub{responses: map[string]string{
-		endpoint:                            `{"created_at":"2026-09-03T14:00:00Z","user":{"login":"someone-else"}}`,
-		endpoint + "/comments?per_page=100": `[]`,
-	}}
+			if written != test.wantWritten {
+				t.Errorf("written = %t, want %t", written, test.wantWritten)
+			}
 
-	written, err := newTestNotifier(t, github, now).Notify(t.Context(), Candidate{
-		Repository: "snapcrafters/example", Number: 42, Kind: "issue",
-	})
-	if err != nil {
-		t.Fatalf("Notify() error = %v", err)
-	}
+			if !slices.Equal(github.gets, test.wantGets) {
+				t.Errorf("GETs = %v, want %v", github.gets, test.wantGets)
+			}
 
-	if !written {
-		t.Fatal("Notify() written = false, want true at cooldown boundary")
-	}
+			wantPosts := 0
+			if test.wantWritten {
+				wantPosts = 1
+			}
 
-	if len(github.posts) != 1 {
-		t.Fatalf("GitHub posts = %v, want one", github.posts)
-	}
+			if len(github.posts) != wantPosts {
+				t.Fatalf("posts = %v, want %d", github.posts, wantPosts)
+			}
 
-	if github.posts[0].method != "POST" || github.posts[0].path != endpoint+"/comments" {
-		t.Fatalf("GitHub post = %#v, want POST to issue comments", github.posts[0])
-	}
+			if wantPosts == 1 {
+				post := github.posts[0]
+				if post.method != "POST" {
+					t.Errorf("method = %q, want POST", post.method)
+				}
 
-	body, ok := github.posts[0].body.(map[string]string)
-	if !ok || body["body"] != "FYI @jnsgruk" {
-		t.Fatalf("GitHub post body = %#v, want FYI mention", github.posts[0].body)
+				if post.path != endpoint+"/comments" {
+					t.Errorf("path = %q, want %q", post.path, endpoint+"/comments")
+				}
+
+				body, ok := post.body.(map[string]string)
+				if !ok {
+					t.Fatalf("post body = %T, want map[string]string", post.body)
+				}
+
+				if body["body"] != "FYI @jnsgruk" || len(body) != 1 {
+					t.Errorf("body = %v, want only body=FYI @jnsgruk", body)
+				}
+			}
+		})
 	}
 }
 
@@ -129,14 +172,61 @@ func TestNotifySkipsExistingParticipation(t *testing.T) {
 		comments  string
 		reviewers string
 		reviews   string
+		wantGets  []string
 	}{
-		{name: "issue author", kind: "issue", item: `{"created_at":"` + createdAt + `","user":{"login":"JNSGRUK"}}`, comments: `[]`},
-		{name: "issue body mention", kind: "issue", item: `{"created_at":"` + createdAt + `","user":{"login":"other"},"body":"cc @jnsgruk"}`, comments: `[]`},
-		{name: "assignee", kind: "issue", item: `{"created_at":"` + createdAt + `","user":{"login":"other"},"assignees":[{"login":"jnsgruk"}]}`, comments: `[]`},
-		{name: "comment author", kind: "issue", item: `{"created_at":"` + createdAt + `","user":{"login":"other"}}`, comments: `[{"user":{"login":"jnsgruk"}}]`},
-		{name: "comment mention", kind: "issue", item: `{"created_at":"` + createdAt + `","user":{"login":"other"}}`, comments: `[{"user":{"login":"other"},"body":"asked @JNSGRUK"}]`},
-		{name: "requested reviewer", kind: "pull-request", item: `{"created_at":"` + createdAt + `","user":{"login":"other"}}`, comments: `[]`, reviewers: `{"users":[{"login":"jnsgruk"}]}`, reviews: `[]`},
-		{name: "submitted review", kind: "pull-request", item: `{"created_at":"` + createdAt + `","user":{"login":"other"}}`, comments: `[]`, reviewers: `{"users":[]}`, reviews: `[{"user":{"login":"JNSGRUK"}}]`},
+		{
+			name:     "issue author",
+			kind:     "issue",
+			item:     `{"created_at":"` + createdAt + `","user":{"login":"JNSGRUK"}}`,
+			comments: `[]`,
+			wantGets: []string{"repos/snapcrafters/example/issues/42"},
+		},
+		{
+			name:     "issue body mention",
+			kind:     "issue",
+			item:     `{"created_at":"` + createdAt + `","user":{"login":"other"},"body":"cc @jnsgruk"}`,
+			comments: `[]`,
+			wantGets: []string{"repos/snapcrafters/example/issues/42"},
+		},
+		{
+			name:     "assignee",
+			kind:     "issue",
+			item:     `{"created_at":"` + createdAt + `","user":{"login":"other"},"assignees":[{"login":"jnsgruk"}]}`,
+			comments: `[]`,
+			wantGets: []string{"repos/snapcrafters/example/issues/42"},
+		},
+		{
+			name:     "comment author",
+			kind:     "issue",
+			item:     `{"created_at":"` + createdAt + `","user":{"login":"other"}}`,
+			comments: `[{"user":{"login":"jnsgruk"}}]`,
+			wantGets: []string{"repos/snapcrafters/example/issues/42", "repos/snapcrafters/example/issues/42/comments?per_page=100"},
+		},
+		{
+			name:     "comment mention",
+			kind:     "issue",
+			item:     `{"created_at":"` + createdAt + `","user":{"login":"other"}}`,
+			comments: `[{"user":{"login":"other"},"body":"asked @JNSGRUK"}]`,
+			wantGets: []string{"repos/snapcrafters/example/issues/42", "repos/snapcrafters/example/issues/42/comments?per_page=100"},
+		},
+		{
+			name:      "requested reviewer",
+			kind:      "pull-request",
+			item:      `{"created_at":"` + createdAt + `","user":{"login":"other"}}`,
+			comments:  `[]`,
+			reviewers: `{"users":[{"login":"jnsgruk"}]}`,
+			reviews:   `[]`,
+			wantGets:  []string{"repos/snapcrafters/example/issues/42", "repos/snapcrafters/example/issues/42/comments?per_page=100", "repos/snapcrafters/example/pulls/42/requested_reviewers"},
+		},
+		{
+			name:      "submitted review",
+			kind:      "pull-request",
+			item:      `{"created_at":"` + createdAt + `","user":{"login":"other"}}`,
+			comments:  `[]`,
+			reviewers: `{"users":[]}`,
+			reviews:   `[{"user":{"login":"JNSGRUK"}}]`,
+			wantGets:  []string{"repos/snapcrafters/example/issues/42", "repos/snapcrafters/example/issues/42/comments?per_page=100", "repos/snapcrafters/example/pulls/42/requested_reviewers", "repos/snapcrafters/example/pulls/42/reviews?per_page=100"},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -162,8 +252,118 @@ func TestNotifySkipsExistingParticipation(t *testing.T) {
 				t.Fatal("Notify() written = true, want false for existing participation")
 			}
 
+			if !slices.Equal(github.gets, test.wantGets) {
+				t.Errorf("GETs = %v, want %v", github.gets, test.wantGets)
+			}
+
 			if len(github.posts) != 0 {
 				t.Fatalf("GitHub posts = %v, want none", github.posts)
+			}
+		})
+	}
+}
+
+func TestNotifyOperationOutcomes(t *testing.T) {
+	issue := "repos/snapcrafters/example/issues/42"
+	comments := issue + "/comments?per_page=100"
+	reviewers := "repos/snapcrafters/example/pulls/42/requested_reviewers"
+	reviews := "repos/snapcrafters/example/pulls/42/reviews?per_page=100"
+	unavailable := errNotificationGateway
+
+	tests := []struct {
+		name             string
+		candidate        Candidate
+		failGet          string
+		postErr, wantErr error
+		wantWritten      bool
+		wantGets         []string
+		wantPosts        int
+	}{
+		{
+			name:        "nonparticipating pull request",
+			candidate:   Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			wantWritten: true,
+			wantGets:    []string{issue, comments, reviewers, reviews},
+			wantPosts:   1,
+		},
+		{
+			name:      "candidate read failure",
+			candidate: Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			failGet:   issue,
+			wantErr:   unavailable,
+			wantGets:  []string{issue},
+		},
+		{
+			name:      "comment read failure",
+			candidate: Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			failGet:   comments,
+			wantErr:   unavailable,
+			wantGets:  []string{issue, comments},
+		},
+		{
+			name:      "reviewer read failure",
+			candidate: Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			failGet:   reviewers,
+			wantErr:   unavailable,
+			wantGets:  []string{issue, comments, reviewers},
+		},
+		{
+			name:      "review read failure",
+			candidate: Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			failGet:   reviews,
+			wantErr:   unavailable,
+			wantGets:  []string{issue, comments, reviewers, reviews},
+		},
+		{
+			name:      "comment write failure",
+			candidate: Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"},
+			postErr:   unavailable,
+			wantErr:   unavailable,
+			wantGets:  []string{issue, comments},
+			wantPosts: 1,
+		},
+		{
+			name:      "missing repository",
+			candidate: Candidate{Number: 42, Kind: "issue"},
+			wantErr:   errInvalidNotificationCandidate,
+		},
+		{
+			name:      "missing number",
+			candidate: Candidate{Repository: "snapcrafters/example", Kind: "issue"},
+			wantErr:   errInvalidNotificationCandidate,
+		},
+		{
+			name:      "unknown kind",
+			candidate: Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "discussion"},
+			wantErr:   errInvalidNotificationCandidate,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			github := &fakeGitHub{responses: map[string]string{issue: `{"created_at":"2026-09-01T00:00:00Z","user":{"login":"other"}}`, comments: "[]", reviewers: `{"users":[]}`, reviews: "[]"}, getErrors: map[string]error{test.failGet: unavailable}, postErr: test.postErr}
+
+			written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).Notify(t.Context(), test.candidate)
+			if !errors.Is(err, test.wantErr) {
+				t.Errorf("Notify error = %v, want %v", err, test.wantErr)
+			}
+
+			if written != test.wantWritten {
+				t.Errorf("written = %t, want %t", written, test.wantWritten)
+			}
+
+			if !slices.Equal(github.gets, test.wantGets) {
+				t.Errorf("GETs = %v, want %v", github.gets, test.wantGets)
+			}
+
+			if len(github.posts) != test.wantPosts {
+				t.Fatalf("posts = %v, want %d", github.posts, test.wantPosts)
+			}
+
+			if test.wantPosts == 1 {
+				post := github.posts[0]
+				if post.method != "POST" || post.path != issue+"/comments" {
+					t.Errorf("write = %s %s, want POST %s/comments", post.method, post.path, issue)
+				}
 			}
 		})
 	}
