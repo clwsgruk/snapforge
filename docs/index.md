@@ -8,6 +8,7 @@ Start with the [README](../README.md) for setup and commands.
 | [Classifiers](classifiers.md) | Exact patterns, determinism, review rules and evidence limits |
 | [Remediators](remediators.md) | Repair lifecycle, recovery operations and validators |
 | [Safety model](safety-model.md) | Write gates, authorization and approval bindings |
+| [Classifier analytics](classifier-analytics.md) | Match history, evidence, collection coverage and retention |
 | [Action history](action-history.md) | Audit events, retention and filtering |
 | [Dashboard design](dashboard-design.md) | Shell, settings, approval review and visual checks |
 | [Architecture](architecture.md) | Package ownership, dependencies and code conventions |
