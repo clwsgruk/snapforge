@@ -9,17 +9,7 @@ import (
 )
 
 func TestSharedArtifactSurvivesAnotherExecutionsRelease(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("open artifact metadata: %v", err)
-	}
-
-	t.Cleanup(func() {
-		closeErr := store.Close()
-		if closeErr != nil {
-			t.Errorf("close artifact metadata: %v", closeErr)
-		}
-	})
+	store := newTestStore(t)
 
 	blobs, err := artifact.New(t.TempDir(), store, 1024)
 	if err != nil {
@@ -184,17 +174,7 @@ func TestArtifactRetentionBootstrapAndReopenPreserveEachOwner(t *testing.T) {
 }
 
 func TestArtifactRetentionIndefiniteAndMultipleKinds(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("open retention metadata: %v", err)
-	}
-
-	t.Cleanup(func() {
-		closeErr := store.Close()
-		if closeErr != nil {
-			t.Errorf("close retention metadata: %v", closeErr)
-		}
-	})
+	store := newTestStore(t)
 
 	past, future := time.Now().UTC().Add(-time.Hour), time.Now().UTC().Add(time.Hour)
 	reference := retentionRecord(t, store, "a", "patch", true, time.Time{})

@@ -2,6 +2,7 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -9,12 +10,7 @@ import (
 )
 
 func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
+	store := newTestStore(t)
 
 	now := time.Now().UTC()
 	item := harness.ActionItem{
@@ -31,30 +27,58 @@ func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {
 	wrong := harness.Decision{ActionID: item.ID, Nonce: "wrong", BindingHash: item.BindingHash, State: harness.ActionApproved, Actor: "jon@example.com"}
 
 	_, decideActionItemErr := store.DecideActionItem(t.Context(), wrong)
-	if decideActionItemErr == nil {
-		t.Fatal("DecideActionItem() wrong nonce error = nil")
+	if !errors.Is(decideActionItemErr, errStaleActionItem) {
+		t.Errorf("DecideActionItem(wrong nonce) error = %v, want stale action", decideActionItemErr)
 	}
 
 	decision := harness.Decision{ActionID: item.ID, Nonce: item.Nonce, BindingHash: item.BindingHash, State: harness.ActionApproved, Actor: "jon@example.com"}
 
 	decided, err := store.DecideActionItem(t.Context(), decision)
-	if err != nil || decided.State != harness.ActionApproved || decided.DecidedBy != decision.Actor {
-		t.Fatalf("DecideActionItem() = %#v, %v", decided, err)
+	if err != nil {
+		t.Fatalf("DecideActionItem() failed: %v", err)
+	}
+
+	if decided.State != harness.ActionApproved {
+		t.Errorf("decided State = %q, want approved", decided.State)
+	}
+
+	if decided.DecidedBy != decision.Actor {
+		t.Errorf("DecidedBy = %q, want %q", decided.DecidedBy, decision.Actor)
 	}
 
 	events, err := store.ActionEvents(t.Context(), ActionEventQuery{})
-	if err != nil || len(events.Events) != 1 || events.Events[0].Action != "approved-remediation" || events.Events[0].ActorIdentity != decision.Actor {
-		t.Fatalf("ActionEvents() = %#v, %v", events.Events, err)
+	if err != nil {
+		t.Fatalf("ActionEvents() failed: %v", err)
+	}
+
+	if len(events.Events) != 1 {
+		t.Fatalf("ActionEvents() count = %d, want 1", len(events.Events))
+	}
+
+	if events.Events[0].Action != "approved-remediation" {
+		t.Errorf("event Action = %q, want approved-remediation", events.Events[0].Action)
+	}
+
+	if events.Events[0].ActorIdentity != decision.Actor {
+		t.Errorf("event ActorIdentity = %q, want %q", events.Events[0].ActorIdentity, decision.Actor)
 	}
 
 	_, decideActionItemErr2 := store.DecideActionItem(t.Context(), decision)
-	if decideActionItemErr2 == nil {
-		t.Fatal("DecideActionItem() replay error = nil")
+	if !errors.Is(decideActionItemErr2, errStaleActionItem) {
+		t.Errorf("DecideActionItem(replay) error = %v, want stale action", decideActionItemErr2)
 	}
 
 	pending, err := store.PendingDecisions(t.Context(), 10)
-	if err != nil || len(pending) != 1 || pending[0].ExecutionID != item.ExecutionID {
-		t.Fatalf("PendingDecisions() = %#v, %v", pending, err)
+	if err != nil {
+		t.Fatalf("PendingDecisions() failed: %v", err)
+	}
+
+	if len(pending) != 1 {
+		t.Fatalf("PendingDecisions() count = %d, want 1", len(pending))
+	}
+
+	if pending[0].ExecutionID != item.ExecutionID {
+		t.Errorf("pending ExecutionID = %q, want %q", pending[0].ExecutionID, item.ExecutionID)
 	}
 
 	markDecisionDeliveredErr := store.MarkDecisionDelivered(t.Context(), item.ID)
@@ -69,12 +93,7 @@ func TestDecisionIsBoundSingleUseAndQueuedTransactionally(t *testing.T) {
 }
 
 func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
+	store := newTestStore(t)
 
 	old := harness.ActionItem{
 		ID: "review-old", Kind: "classification-review", Repository: "snapcrafters/example",
@@ -110,8 +129,16 @@ func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
 	}
 
 	pending, err := store.PendingDecisions(t.Context(), 10)
-	if err != nil || len(pending) != 1 || pending[0].ExecutionID != old.ExecutionID {
-		t.Fatalf("PendingDecisions() = %#v, %v", pending, err)
+	if err != nil {
+		t.Fatalf("PendingDecisions() failed: %v", err)
+	}
+
+	if len(pending) != 1 {
+		t.Fatalf("PendingDecisions() count = %d, want 1", len(pending))
+	}
+
+	if pending[0].ExecutionID != old.ExecutionID {
+		t.Errorf("pending ExecutionID = %q, want %q", pending[0].ExecutionID, old.ExecutionID)
 	}
 
 	var decision harness.Decision
@@ -121,8 +148,16 @@ func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
 		t.Fatalf("decode pending decision: %v", unmarshalErr)
 	}
 
-	if decision.ActionID != old.ID || decision.State != harness.ActionRejected || decision.Actor != "snapforge" {
-		t.Fatalf("queued decision = %#v", decision)
+	if decision.ActionID != old.ID {
+		t.Errorf("queued ActionID = %q, want %q", decision.ActionID, old.ID)
+	}
+
+	if decision.State != harness.ActionRejected {
+		t.Errorf("queued State = %q, want rejected", decision.State)
+	}
+
+	if decision.Actor != "snapforge" {
+		t.Errorf("queued Actor = %q, want snapforge", decision.Actor)
 	}
 
 	queued, err := store.QueueInvalidatedDecisions(t.Context())
@@ -132,12 +167,7 @@ func TestSupersededClassificationReviewQueuesDismissal(t *testing.T) {
 }
 
 func TestResolvedFindingInvalidatesAndQueuesClassificationReview(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	t.Cleanup(func() { _ = store.Close() })
+	store := newTestStore(t)
 
 	now := time.Now().UTC()
 	finding := harness.Finding{
@@ -167,23 +197,34 @@ func TestResolvedFindingInvalidatesAndQueuesClassificationReview(t *testing.T) {
 	}
 
 	items, err := store.ActionItems(t.Context(), "", 10)
-	if err != nil || len(items) != 1 || items[0].State != harness.ActionInvalidated {
-		t.Fatalf("ActionItems() = %#v, %v", items, err)
+	if err != nil {
+		t.Fatalf("ActionItems() failed: %v", err)
+	}
+
+	if len(items) != 1 {
+		t.Fatalf("ActionItems() count = %d, want 1", len(items))
+	}
+
+	if items[0].State != harness.ActionInvalidated {
+		t.Errorf("action State = %q, want invalidated", items[0].State)
 	}
 
 	pending, err := store.PendingDecisions(t.Context(), 10)
-	if err != nil || len(pending) != 1 || pending[0].ExecutionID != item.ExecutionID {
-		t.Fatalf("PendingDecisions() = %#v, %v", pending, err)
+	if err != nil {
+		t.Fatalf("PendingDecisions() failed: %v", err)
+	}
+
+	if len(pending) != 1 {
+		t.Fatalf("PendingDecisions() count = %d, want 1", len(pending))
+	}
+
+	if pending[0].ExecutionID != item.ExecutionID {
+		t.Errorf("pending ExecutionID = %q, want %q", pending[0].ExecutionID, item.ExecutionID)
 	}
 }
 
 func TestDecisionReconciliationInvalidatesReviewForPreviouslyResolvedFinding(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	t.Cleanup(func() { _ = store.Close() })
+	store := newTestStore(t)
 
 	now := time.Now().UTC()
 	finding := harness.Finding{
@@ -218,18 +259,21 @@ func TestDecisionReconciliationInvalidatesReviewForPreviouslyResolvedFinding(t *
 	}
 
 	items, err := store.ActionItems(t.Context(), "", 10)
-	if err != nil || len(items) != 1 || items[0].State != harness.ActionInvalidated {
-		t.Fatalf("ActionItems() = %#v, %v", items, err)
+	if err != nil {
+		t.Fatalf("ActionItems() failed: %v", err)
+	}
+
+	if len(items) != 1 {
+		t.Fatalf("ActionItems() count = %d, want 1", len(items))
+	}
+
+	if items[0].State != harness.ActionInvalidated {
+		t.Errorf("action State = %q, want invalidated", items[0].State)
 	}
 }
 
 func TestActiveProposalForFindingOnlyBlocksUnresolvedProposal(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	t.Cleanup(func() { _ = store.Close() }) // TempDir cleanup remains authoritative for this test database.
+	store := newTestStore(t)
 
 	now := time.Now().UTC()
 	finding := harness.Finding{

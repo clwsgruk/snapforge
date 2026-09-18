@@ -2,6 +2,7 @@ package state
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,19 +10,6 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/classifierstats"
 )
-
-func analyticsTestStore(t *testing.T) *Store {
-	t.Helper()
-
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("open analytics test store: %v", err)
-	}
-
-	t.Cleanup(func() { _ = store.Close() })
-
-	return store
-}
 
 func testEvaluation(id, job string) classifierstats.Evaluation {
 	return classifierstats.Evaluation{
@@ -80,7 +68,7 @@ func recordEvaluations(t *testing.T, store *Store, evaluations ...classifierstat
 }
 
 func TestClassifierCanonicalCountsAndHistory(t *testing.T) {
-	store := analyticsTestStore(t)
+	store := newTestStore(t)
 	first := testEvaluation("first", "1")
 	first.Complete = false
 	support := first.Matches[0]
@@ -108,13 +96,29 @@ func TestClassifierCanonicalCountsAndHistory(t *testing.T) {
 		t.Fatalf("read overview: %v", err)
 	}
 
-	if overview.Matches != 2 || overview.Jobs != 1 || overview.Incomplete != 1 {
-		t.Fatalf("counts inflated by retries, replay, errors or exclusions: %+v", overview)
+	if overview.Matches != 2 {
+		t.Errorf("canonical Matches = %d, want 2", overview.Matches)
+	}
+
+	if overview.Jobs != 1 {
+		t.Errorf("canonical Jobs = %d, want 1", overview.Jobs)
+	}
+
+	if overview.Incomplete != 1 {
+		t.Errorf("canonical Incomplete = %d, want 1", overview.Incomplete)
 	}
 
 	page, err := store.ClassifierPage(t.Context(), query)
-	if err != nil || len(page.Items) != 2 || page.Items[0].ID == 0 {
-		t.Fatalf("read match page: %+v, %v", page, err)
+	if err != nil {
+		t.Fatalf("ClassifierPage() failed: %v", err)
+	}
+
+	if len(page.Items) != 2 {
+		t.Fatalf("page item count = %d, want 2", len(page.Items))
+	}
+
+	if page.Items[0].ID == 0 {
+		t.Fatalf("first match ID = 0, want persisted ID")
 	}
 
 	detail, err := store.ClassifierDetail(t.Context(), page.Items[0].ID)
@@ -122,8 +126,16 @@ func TestClassifierCanonicalCountsAndHistory(t *testing.T) {
 		t.Fatalf("read match detail: %v", err)
 	}
 
-	if detail.Evaluation.ID != "first" || len(detail.Evaluation.Matches) != 2 || len(detail.History) != 3 {
-		t.Fatalf("lost original assessment or sibling/history matches: %+v", detail)
+	if detail.Evaluation.ID != "first" {
+		t.Errorf("detail Evaluation.ID = %q, want first", detail.Evaluation.ID)
+	}
+
+	if len(detail.Evaluation.Matches) != 2 {
+		t.Errorf("detail match count = %d, want 2", len(detail.Evaluation.Matches))
+	}
+
+	if len(detail.History) != 3 {
+		t.Errorf("detail history count = %d, want 3", len(detail.History))
 	}
 
 	query.Origin = "historical-replay"
@@ -135,7 +147,7 @@ func TestClassifierCanonicalCountsAndHistory(t *testing.T) {
 }
 
 func TestClassifierPagesRemainPinnedAcrossInserts(t *testing.T) {
-	store := analyticsTestStore(t)
+	store := newTestStore(t)
 
 	for index := 1; index <= 3; index++ {
 		id := strconv.Itoa(index)
@@ -146,8 +158,25 @@ func TestClassifierPagesRemainPinnedAcrossInserts(t *testing.T) {
 	query.Limit = 2
 
 	first, err := store.ClassifierPage(t.Context(), query)
-	if err != nil || len(first.Items) != 2 || first.NextCursor == 0 {
-		t.Fatalf("first cursor page: %+v, %v", first, err)
+	if err != nil {
+		t.Fatalf("ClassifierPage(first) failed: %v", err)
+	}
+
+	if len(first.Items) != 2 {
+		t.Fatalf("first page item count = %d, want 2", len(first.Items))
+	}
+
+	firstIDs := []string{first.Items[0].EvaluationID, first.Items[1].EvaluationID}
+	if !slices.Equal(firstIDs, []string{"3", "2"}) {
+		t.Errorf("first EvaluationIDs = %q, want [3 2]", firstIDs)
+	}
+
+	if first.NextCursor != first.Items[1].ID {
+		t.Errorf("first NextCursor = %d, want last item ID %d", first.NextCursor, first.Items[1].ID)
+	}
+
+	if first.AsOf != query.AsOf {
+		t.Errorf("first AsOf = %d, want query watermark %d", first.AsOf, query.AsOf)
 	}
 
 	recordEvaluations(t, store, testEvaluation("new", "new"))
@@ -155,18 +184,42 @@ func TestClassifierPagesRemainPinnedAcrossInserts(t *testing.T) {
 	query.Cursor = first.NextCursor
 
 	second, err := store.ClassifierPage(t.Context(), query)
-	if err != nil || len(second.Items) != 1 || second.Items[0].EvaluationID != "1" {
-		t.Fatalf("pinned second page: %+v, %v", second, err)
+	if err != nil {
+		t.Fatalf("ClassifierPage(second) failed: %v", err)
+	}
+
+	if len(second.Items) != 1 {
+		t.Fatalf("second page item count = %d, want 1", len(second.Items))
+	}
+
+	if second.Items[0].EvaluationID != "1" {
+		t.Errorf("second EvaluationID = %q, want 1", second.Items[0].EvaluationID)
+	}
+
+	if second.NextCursor != 0 {
+		t.Errorf("second NextCursor = %d, want 0 at end", second.NextCursor)
+	}
+
+	if second.AsOf != first.AsOf {
+		t.Errorf("second AsOf = %d, want original %d", second.AsOf, first.AsOf)
 	}
 
 	overview, err := store.ClassifierOverview(t.Context(), query)
-	if err != nil || overview.Matches != 3 {
-		t.Fatalf("overview did not share page watermark: %+v, %v", overview, err)
+	if err != nil {
+		t.Fatalf("ClassifierOverview() failed: %v", err)
+	}
+
+	if overview.Matches != 3 {
+		t.Errorf("pinned Matches = %d, want 3", overview.Matches)
+	}
+
+	if overview.AsOf != first.AsOf {
+		t.Errorf("overview AsOf = %d, want page watermark %d", overview.AsOf, first.AsOf)
 	}
 }
 
 func TestClassifierProjectionIsAtomicAndRetentionPreservesCounts(t *testing.T) {
-	store := analyticsTestStore(t)
+	store := newTestStore(t)
 	valid := testEvaluation("valid", "1")
 	invalid := testEvaluation("invalid", "2")
 	invalid.Matches = append(invalid.Matches, invalid.Matches[0])
@@ -200,7 +253,7 @@ func TestClassifierProjectionIsAtomicAndRetentionPreservesCounts(t *testing.T) {
 }
 
 func TestClassifierRetentionExpiresDuplicateDocuments(t *testing.T) {
-	store := analyticsTestStore(t)
+	store := newTestStore(t)
 	payload := map[string]any{
 		"jobs": []any{map[string]any{
 			"job":     map[string]any{"id": "1", "lines": []string{"private expanded input"}, "annotations": []string{"raw annotation"}},
