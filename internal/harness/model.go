@@ -19,6 +19,9 @@ const (
 )
 
 // Finding is one stable repository-scoped problem across repeated observations.
+// ID, Repository, Fingerprint and ObservationRef are required by state.Store.
+// UpsertFinding supplies an open status and first/last observation times when unset.
+// A zero ResolvedAt means the finding has not been resolved.
 type Finding struct {
 	ID             string        `json:"id"`
 	Repository     string        `json:"repository"`
@@ -48,6 +51,9 @@ const (
 )
 
 // Classification is one immutable revision in a finding's triage history.
+// AddClassification supplies CreatedAt and allocates a revision when Revision <= 0.
+// Triage requires finite confidence in [0, 1]; Authoritative identifies a resolved
+// policy outcome, rather than candidate evidence.
 type Classification struct {
 	ID            string      `json:"id"`
 	FindingID     string      `json:"finding_id"`
@@ -81,6 +87,10 @@ const (
 )
 
 // ActionItem is one durable dashboard notification or decision request.
+// CreateActionItem requires ID, Repository, BindingHash and Nonce; it supplies
+// a pending state and creation time when unset. A zero ExpiresAt means no expiry;
+// a zero DecidedAt means no decision has been recorded. BindingHash is an opaque
+// binding to kind-specific inputs, and Nonce identifies the decision challenge.
 type ActionItem struct {
 	ID          string      `json:"id"`
 	Kind        string      `json:"kind"`
@@ -100,7 +110,8 @@ type ActionItem struct {
 	Guidance    string      `json:"guidance,omitempty"`
 }
 
-// Decision is the authenticated input for resolving one action item.
+// Decision is input authenticated by its consumer for resolving one action item.
+// The decision boundary verifies Actor, Nonce and BindingHash against the action.
 type Decision struct {
 	ActionID    string      `json:"action_id"`
 	Nonce       string      `json:"nonce"`
@@ -137,6 +148,9 @@ const (
 )
 
 // Proposal records an immutable patch and its staging/submission state.
+// SaveProposal requires identity, finding, execution, repository and an explicit
+// status. It supplies CreatedAt and defaults UpdatedAt to CreatedAt when unset.
+// Patch and validation bindings stay fixed as publication status changes.
 type Proposal struct {
 	ID                string         `json:"id"`
 	FindingID         string         `json:"finding_id"`

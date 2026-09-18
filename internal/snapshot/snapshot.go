@@ -83,6 +83,8 @@ type ConfigError struct {
 }
 
 // Observation contains facts gathered during one collection run.
+// Collection writes CollectedAt in UTC RFC3339 format, truncated to seconds.
+// Upstream workflow timestamps retain their separate GitHub provenance.
 type Observation struct {
 	SchemaVersion         int           `json:"schema_version"`
 	CollectedAt           string        `json:"collected_at"`
@@ -98,6 +100,7 @@ type Observation struct {
 }
 
 // Snapshot is the dashboard state assembled from a successful monitor cycle.
+// CollectedAt is the latest observation timestamp in RFC3339 format.
 type Snapshot struct {
 	SchemaVersion         int           `json:"schema_version"`
 	CollectedAt           string        `json:"collected_at"`
@@ -128,7 +131,8 @@ func EmptySnapshot() Snapshot {
 	}
 }
 
-// CollectedTime parses the snapshot collection timestamp.
+// CollectedTime parses the RFC3339 snapshot collection timestamp.
+// It returns a parse error for empty snapshots and malformed timestamps.
 func (s Snapshot) CollectedTime() (time.Time, error) {
 	return time.Parse(time.RFC3339, s.CollectedAt)
 }
