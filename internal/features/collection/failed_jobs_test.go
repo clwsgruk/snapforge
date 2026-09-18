@@ -75,12 +75,20 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 		t.Fatalf("failed jobs=%v", jobs)
 	}
 
-	logs := detail["failed_job_logs"].([]any)
+	logs, ok := detail["failed_job_logs"].([]any)
+	if !ok {
+		t.Fatalf("job logs have type %T, want []any", detail["failed_job_logs"])
+	}
+
 	if len(logs) != 1 {
 		t.Fatalf("job log count = %d, want 1", len(logs))
 	}
 
-	log := logs[0].(map[string]any)
+	log, ok := logs[0].(map[string]any)
+	if !ok {
+		t.Fatalf("job log has type %T, want map[string]any", logs[0])
+	}
+
 	if log["job_id"] != "101288812850" {
 		t.Errorf("job log ID = %v, want failed job", log["job_id"])
 	}
