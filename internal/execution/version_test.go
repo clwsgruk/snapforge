@@ -33,13 +33,6 @@ func TestApplicationVersionIsolatesIncompatibleJournals(t *testing.T) {
 		t.Fatalf("create old engine: %v", err)
 	}
 
-	dbos.RegisterWorkflow(old.Context(), oldLayoutWorkflow, dbos.WithWorkflowName("test.upgrade"))
-
-	launchErr := old.Launch()
-	if launchErr != nil {
-		t.Fatalf("launch old engine: %v", launchErr)
-	}
-
 	oldStopped := false
 
 	t.Cleanup(func() {
@@ -50,6 +43,13 @@ func TestApplicationVersionIsolatesIncompatibleJournals(t *testing.T) {
 			}
 		}
 	})
+
+	dbos.RegisterWorkflow(old.Context(), oldLayoutWorkflow, dbos.WithWorkflowName("test.upgrade"))
+
+	launchErr := old.Launch()
+	if launchErr != nil {
+		t.Fatalf("launch old engine: %v", launchErr)
+	}
 
 	_, runWorkflowErr := dbos.RunWorkflow(old.Context(), oldLayoutWorkflow, "", dbos.WithWorkflowID("old-pending"))
 	if runWorkflowErr != nil {
@@ -72,13 +72,6 @@ func TestApplicationVersionIsolatesIncompatibleJournals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create current engine: %v", err)
 	}
-	// The same step name now has a structured output, incompatible with the old journal.
-	dbos.RegisterWorkflow(current.Context(), echoWorkflow, dbos.WithWorkflowName("test.upgrade"))
-
-	launchErr2 := current.Launch()
-	if launchErr2 != nil {
-		t.Fatalf("launch current engine: %v", launchErr2)
-	}
 
 	t.Cleanup(func() {
 		shutdownErr3 := current.Shutdown(time.Second)
@@ -87,12 +80,20 @@ func TestApplicationVersionIsolatesIncompatibleJournals(t *testing.T) {
 		}
 	})
 
+	// The same step name now has a structured output, incompatible with the old journal.
+	dbos.RegisterWorkflow(current.Context(), echoWorkflow, dbos.WithWorkflowName("test.upgrade"))
+
+	launchErr2 := current.Launch()
+	if launchErr2 != nil {
+		t.Fatalf("launch current engine: %v", launchErr2)
+	}
+
 	handle, err := dbos.RunWorkflow(current.Context(), echoWorkflow, "current", dbos.WithWorkflowID("new-execution"))
 	if err != nil {
 		t.Fatalf("start current workflow: %v", err)
 	}
 
-	getResultResult, getResultErr := handle.GetResult()
+	getResultResult, getResultErr := handle.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 	if getResultErr != nil || getResultResult != "current" {
 		t.Fatalf("current workflow result=%q err=%v", getResultResult, getResultErr)
 	}
