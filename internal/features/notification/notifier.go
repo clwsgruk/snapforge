@@ -37,13 +37,16 @@ type Notifier struct {
 	now    func() time.Time
 }
 
-// New returns a GitHub notifier for login.
+// New returns a GitHub notifier for login, ignoring surrounding whitespace, case,
+// and one optional leading @. Callers provide a valid GitHub username.
 func New(github GitHub, login string) (*Notifier, error) {
-	if github == nil || strings.TrimSpace(login) == "" {
+	login = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(login), "@"))
+
+	if github == nil || login == "" {
 		return nil, errMissingNotificationDependencies
 	}
 
-	return &Notifier{github: github, login: strings.TrimPrefix(strings.ToLower(login), "@"), now: time.Now}, nil
+	return &Notifier{github: github, login: login, now: time.Now}, nil
 }
 
 // Notify comments when the candidate is old enough and the target user has no observable participation.
@@ -209,5 +212,37 @@ func (c participationComment) includes(login string) bool {
 }
 
 func mentions(body, login string) bool {
-	return strings.Contains(strings.ToLower(body), "@"+strings.ToLower(login))
+	if login == "" {
+		return false
+	}
+
+	body = strings.ToLower(body)
+	mention := "@" + strings.ToLower(login)
+
+	// Treat punctuation as a delimiter, but exclude username continuations,
+	// embedded email addresses and repeated @ sequences. A dot can precede an
+	// email address's @, while a dot after a mention can end a sentence.
+	for offset := 0; offset < len(body); {
+		match := strings.Index(body[offset:], mention)
+		if match < 0 {
+			return false
+		}
+
+		start := offset + match
+		end := start + len(mention)
+		validStart := start == 0 || !mentionTokenCharacter(body[start-1]) && body[start-1] != '.'
+		validEnd := end == len(body) || !mentionTokenCharacter(body[end])
+
+		if validStart && validEnd {
+			return true
+		}
+
+		offset = end
+	}
+
+	return false
+}
+
+func mentionTokenCharacter(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '@'
 }
