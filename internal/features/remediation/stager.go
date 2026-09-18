@@ -279,21 +279,21 @@ func (s GitHubStager) run(ctx context.Context, directory, name string, arguments
 }
 
 // CurrentBase returns the target repository's current default branch and commit.
-func (GitHubStager) CurrentBase(ctx context.Context, repository string) (string, string, error) {
-	branch, err := output(ctx, "gh", "repo", "view", repository, "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name")
+func (s GitHubStager) CurrentBase(ctx context.Context, repository string) (string, string, error) {
+	branch, err := s.run(ctx, "", "gh", "repo", "view", repository, "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name")
 	if err != nil {
 		return "", "", err
 	}
 
 	branch = strings.TrimSpace(branch)
-	sha, err := output(ctx, "gh", "api", "repos/"+repository+"/git/ref/heads/"+branch, "--jq", ".object.sha")
+	sha, err := s.run(ctx, "", "gh", "api", "repos/"+repository+"/git/ref/heads/"+branch, "--jq", ".object.sha")
 
 	return branch, strings.TrimSpace(sha), err
 }
 
 // Submit creates a ready-for-review pull request for an approved staging commit.
-func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, error) {
-	branch, sha, err := (GitHubStager{}).CurrentBase(ctx, input.Repository)
+func (s GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, error) {
+	branch, sha, err := s.CurrentBase(ctx, input.Repository)
 	if err != nil {
 		return "", err
 	}
@@ -302,7 +302,7 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 		return "", errChangedTargetBranch
 	}
 
-	stagingSHA, err := output(ctx, "gh", "api", "repos/"+input.StagingRepository+"/git/ref/heads/"+input.Branch, "--jq", ".object.sha")
+	stagingSHA, err := s.run(ctx, "", "gh", "api", "repos/"+input.StagingRepository+"/git/ref/heads/"+input.Branch, "--jq", ".object.sha")
 	if err != nil {
 		return "", err
 	}
@@ -313,7 +313,7 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 
 	owner, _, _ := strings.Cut(input.StagingRepository, "/")
 
-	existing, err := output(ctx, "gh", "pr", "list", "--repo", input.Repository, "--state", "open", "--head", owner+":"+input.Branch,
+	existing, err := s.run(ctx, "", "gh", "pr", "list", "--repo", input.Repository, "--state", "open", "--head", owner+":"+input.Branch,
 		"--json", "url", "--jq", ".[0].url")
 	if err != nil {
 		return "", err
@@ -323,7 +323,7 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 		return strings.TrimSpace(existing), nil
 	}
 
-	url, err := output(ctx, "gh", "pr", "create", "--repo", input.Repository, "--base", branch,
+	url, err := s.run(ctx, "", "gh", "pr", "create", "--repo", input.Repository, "--base", branch,
 		"--head", owner+":"+input.Branch, "--title", input.Title, "--body", input.Body)
 
 	return strings.TrimSpace(url), err
@@ -347,10 +347,6 @@ func safeBranch(value string) string {
 	}
 
 	return value
-}
-
-func output(ctx context.Context, name string, arguments ...string) (string, error) {
-	return outputIn(ctx, "", name, arguments...)
 }
 
 func outputIn(ctx context.Context, directory, name string, arguments ...string) (string, error) {

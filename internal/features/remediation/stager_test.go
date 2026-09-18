@@ -276,35 +276,109 @@ func TestStageSeparatesRepairAndWorkflowFix(t *testing.T) {
 	}
 }
 
-func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		commits []agent.Commit
-	}{
-		{name: "unassigned file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt"}}}},
-		{name: "missing file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"other.txt"}}}},
-		{name: "duplicate file", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt", "app.txt"}}}},
-		{name: "invalid subject", commits: []agent.Commit{{Subject: "workflow failed", Body: "Explain repair.", Paths: []string{"app.txt"}}}},
-		{name: "long subject", commits: []agent.Commit{{Subject: "fix: " + strings.Repeat("a", 95), Body: "Explain repair.", Paths: []string{"app.txt"}}}},
-		{name: "long token", commits: []agent.Commit{{Subject: "fix: repair", Body: strings.Repeat("a", 100), Paths: []string{"app.txt"}}}},
-		{name: "missing description", commits: []agent.Commit{{Subject: "fix: repair", Paths: []string{"app.txt"}}}},
-		{name: "escaping path", commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"../app.txt"}}}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := stagingTestFixture(t)
-			writeTestFile(t, filepath.Join(f.upstream, "workflow.yml"), "fixed trigger\n")
-			gitTest(t, f.upstream, "add", "--intent-to-add", "workflow.yml")
-			writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
-			input := f.input()
-			input.Commits = tc.commits
+func stagingPlanTestFixture(t *testing.T) stagingFixture {
+	t.Helper()
+	f := stagingTestFixture(t)
+	writeTestFile(t, filepath.Join(f.upstream, "workflow.yml"), "fixed trigger\n")
+	gitTest(t, f.upstream, "add", "--intent-to-add", "workflow.yml")
+	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
 
-			_, stageErr := f.stager.Stage(t.Context(), input)
-			if stageErr == nil {
-				t.Fatal("invalid plan accepted")
+	return f
+}
+
+func TestStageAcceptsCompleteCommitPlan(t *testing.T) {
+	f := stagingPlanTestFixture(t)
+	input := f.input()
+	input.Commits = []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt", "workflow.yml"}}}
+
+	staged, err := f.stager.Stage(t.Context(), input)
+	if err != nil {
+		t.Fatalf("Stage(valid plan) failed: %v", err)
+	}
+
+	head := strings.TrimSpace(gitTest(t, f.fork, "rev-parse", "refs/heads/"+staged.Branch))
+	if head != staged.CommitSHA {
+		t.Errorf("published commit = %q, want staged SHA %q", head, staged.CommitSHA)
+	}
+}
+
+func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
+	tests := []struct {
+		name      string
+		subject   string
+		body      string
+		paths     []string
+		wantError error
+	}{
+		{
+			name:      "unassigned file",
+			subject:   "fix: repair",
+			body:      "Explain repair.",
+			paths:     []string{"app.txt"},
+			wantError: errIncompleteCommitPlan,
+		},
+		{
+			name:      "missing file",
+			subject:   "fix: repair",
+			body:      "Explain repair.",
+			paths:     []string{"other.txt", "workflow.yml"},
+			wantError: errInvalidCommitPath,
+		},
+		{
+			name:      "duplicate file",
+			subject:   "fix: repair",
+			body:      "Explain repair.",
+			paths:     []string{"app.txt", "app.txt", "workflow.yml"},
+			wantError: errInvalidCommitPath,
+		},
+		{
+			name:      "invalid subject",
+			subject:   "workflow failed",
+			body:      "Explain repair.",
+			paths:     []string{"app.txt", "workflow.yml"},
+			wantError: errInvalidPlannedCommit,
+		},
+		{
+			name:      "long subject",
+			subject:   "fix: " + strings.Repeat("a", 95),
+			body:      "Explain repair.",
+			paths:     []string{"app.txt", "workflow.yml"},
+			wantError: errInvalidPlannedCommit,
+		},
+		{
+			name:      "long token",
+			subject:   "fix: repair",
+			body:      strings.Repeat("a", 100),
+			paths:     []string{"app.txt", "workflow.yml"},
+			wantError: errCommitTokenTooWide,
+		},
+		{
+			name:      "missing description",
+			subject:   "fix: repair",
+			paths:     []string{"app.txt", "workflow.yml"},
+			wantError: errInvalidPlannedCommit,
+		},
+		{
+			name:      "escaping path",
+			subject:   "fix: repair",
+			body:      "Explain repair.",
+			paths:     []string{"../app.txt", "workflow.yml"},
+			wantError: errInvalidCommitPath,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			f := stagingPlanTestFixture(t)
+			input := f.input()
+			input.Commits = []agent.Commit{{Subject: tc.subject, Body: tc.body, Paths: tc.paths}}
+
+			_, err := f.stager.Stage(t.Context(), input)
+			if !errors.Is(err, tc.wantError) {
+				t.Errorf("Stage() error = %v, want %v", err, tc.wantError)
 			}
 
 			if refs := gitTest(t, f.fork, "for-each-ref", "refs/heads/"); strings.TrimSpace(refs) != "" {
-				t.Fatalf("invalid plan pushed branch: %s", refs)
+				t.Errorf("invalid plan pushed branch: %s", refs)
 			}
 		})
 	}
