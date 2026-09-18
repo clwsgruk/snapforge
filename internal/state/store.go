@@ -354,6 +354,8 @@ func (s *Store) CreateDocument(ctx context.Context, kind, key string, value any)
 }
 
 // ReadDocument decodes a document reference into target.
+// Numbers in dynamically typed fields are json.Number; typed targets retain
+// their declared numeric types.
 func (s *Store) ReadDocument(ctx context.Context, reference string, target any) error {
 	id, err := parseDocumentReference(reference)
 	if err != nil {
@@ -369,9 +371,9 @@ func (s *Store) ReadDocument(ctx context.Context, reference string, target any) 
 		return fmt.Errorf("read document: %w", scanErr)
 	}
 
-	unmarshalErr := json.Unmarshal([]byte(payload), target)
-	if unmarshalErr != nil {
-		return fmt.Errorf("decode document: %w", unmarshalErr)
+	decodeErr := decodeDocumentJSON([]byte(payload), target)
+	if decodeErr != nil {
+		return fmt.Errorf("decode document: %w", decodeErr)
 	}
 
 	return nil
@@ -391,6 +393,8 @@ func (s *jsonScanner) Scan(value any) error {
 }
 
 // LatestDocument decodes the newest document of kind into target and returns its reference.
+// Numbers in dynamically typed fields are json.Number; typed targets retain
+// their declared numeric types.
 func (s *Store) LatestDocument(ctx context.Context, kind string, target any) (string, error) {
 	var (
 		id      int64
@@ -406,9 +410,9 @@ func (s *Store) LatestDocument(ctx context.Context, kind string, target any) (st
 		return "", fmt.Errorf("read latest %s document: %w", kind, err)
 	}
 
-	unmarshalErr := json.Unmarshal([]byte(payload), target)
-	if unmarshalErr != nil {
-		return "", fmt.Errorf("decode latest %s document: %w", kind, unmarshalErr)
+	decodeErr := decodeDocumentJSON([]byte(payload), target)
+	if decodeErr != nil {
+		return "", fmt.Errorf("decode latest %s document: %w", kind, decodeErr)
 	}
 
 	return documentReference(id), nil
