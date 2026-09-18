@@ -76,7 +76,7 @@ func TestSnapBuildRunsInSelectedProject(t *testing.T) {
 
 	writeProject(t, workspace, ".github/workflows/sdk.yml", "on: push\njobs:\n  release:\n    steps:\n      - uses: snapcrafters/ci/release-to-candidate@main\n        with:\n          snapcraft-project-root: sdk\n")
 
-	runner := &fakeRunner{produceSnap: true}
+	runner := &packArtifactRunner{produceSnap: true}
 
 	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: workspace, OutputDir: output, WorkflowPath: ".github/workflows/sdk.yml"})
 	if err != nil || result.Status != "passed" {
