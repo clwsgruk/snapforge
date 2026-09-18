@@ -289,7 +289,11 @@ func scanFinding(row rowScanner) (harness.Finding, error) {
 
 	item.Status = harness.FindingStatus(status)
 	if err == nil {
-		err = parseTimestamps(map[string]*time.Time{first: &item.FirstSeenAt, last: &item.LastSeenAt, resolved: &item.ResolvedAt})
+		err = parseTimestamps(
+			timestampField{name: "first_seen_at", source: first, target: &item.FirstSeenAt},
+			timestampField{name: "last_seen_at", source: last, target: &item.LastSeenAt},
+			timestampField{name: "resolved_at", source: resolved, target: &item.ResolvedAt},
+		)
 	}
 
 	return item, err
@@ -332,24 +336,33 @@ func scanProposal(row rowScanner) (harness.Proposal, error) {
 
 	item.Status = harness.ProposalStatus(status)
 	if err == nil {
-		err = parseTimestamps(map[string]*time.Time{created: &item.CreatedAt, updated: &item.UpdatedAt})
+		err = parseTimestamps(
+			timestampField{name: "created_at", source: created, target: &item.CreatedAt},
+			timestampField{name: "updated_at", source: updated, target: &item.UpdatedAt},
+		)
 	}
 
 	return item, err
 }
 
-func parseTimestamps(values map[string]*time.Time) error {
-	for source, target := range values {
-		if source == "" {
+type timestampField struct {
+	name   string
+	source string
+	target *time.Time
+}
+
+func parseTimestamps(fields ...timestampField) error {
+	for _, field := range fields {
+		if field.source == "" {
 			continue
 		}
 
-		value, err := time.Parse(time.RFC3339Nano, source)
+		value, err := time.Parse(time.RFC3339Nano, field.source)
 		if err != nil {
-			return err
+			return fmt.Errorf("parse %s: %w", field.name, err)
 		}
 
-		*target = value
+		*field.target = value
 	}
 
 	return nil
