@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "remote-build-push",
+  "purpose": "Snapcraft generated Launchpad repository push failure is transient with ordinary retry limits.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "2026-09-18T14:24:13.6599715Z Git operation failed with: Could not push 'HEAD' to '***git.launchpad.net/~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-ruff-5c78f158adcefe88f2b3b768c7f6efda' with refspec 'refs/heads/candidate:refs/heads/main' for the git repository in '/home/runner/.cache/snapcraft/remote-build/snapcraft-ruff-5c78f158adcefe88f2b3b768c7f6efda/repo'."
+    }
+  ],
+  "expected": {
+    "classifier": "remote-build-push",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "remote-build-push"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

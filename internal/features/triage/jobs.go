@@ -232,12 +232,26 @@ func isDependentMatrixCancellation(job JobEvidence) bool {
 			continue
 		}
 
-		if lower != "the operation was canceled." && lower != "the operation was cancelled." {
+		if !matrixCancellationNotice(lower) {
 			return false
 		}
 	}
 
 	return dependent
+}
+
+// matrixCancellationNotice accepts only generic cancellation fallout and the
+// hosted-runner migration notice. Independent failures still participate.
+func matrixCancellationNotice(annotation string) bool {
+	if annotation == "the operation was canceled." || annotation == "the operation was cancelled." ||
+		annotation == "process completed with exit code 1." {
+		return true
+	}
+
+	annotation = strings.Trim(annotation, "\"")
+
+	return strings.HasPrefix(annotation, "the ubuntu-latest label will migrate to ubuntu ") &&
+		strings.Contains(annotation, ". for more information, see https://github.com/actions/runner-images/issues/")
 }
 
 func jobInput(input Input, job JobEvidence) Input {

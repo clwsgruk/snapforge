@@ -4,7 +4,7 @@ import "slices"
 
 // PolicyRevision changes whenever classification semantics change. Maintenance
 // includes it in durable finding workflow identity, independently of evidence format.
-const PolicyRevision = "triage-v14"
+const PolicyRevision = "triage-v15"
 
 // StrongConfidence is a policy weight, not a measured probability of correctness.
 const StrongConfidence = 0.80

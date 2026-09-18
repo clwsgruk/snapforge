@@ -35,6 +35,26 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 			wantConstraints:    []RecoveryPolicy{RecoveryOrdinary},
 		},
 		{
+			name: "dependent with wrapper and runner notice",
+			annotations: []string{
+				dependent, "Process completed with exit code 1.",
+				`"The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"`,
+			},
+			complete:           true,
+			id:                 "2",
+			wantExcludedReason: "dependent-matrix-cancellation",
+			wantAuthoritative:  true,
+			wantConstraints:    []RecoveryPolicy{RecoveryOrdinary},
+		},
+		{
+			name:            "independent exit code",
+			annotations:     []string{dependent, "Process completed with exit code 128."},
+			complete:        true,
+			id:              "2",
+			wantReview:      true,
+			wantConstraints: []RecoveryPolicy{RecoveryOrdinary},
+		},
+		{
 			name:            "timeout",
 			wantReview:      true,
 			wantConstraints: []RecoveryPolicy{RecoveryOrdinary, RecoveryGitHubTimeout},

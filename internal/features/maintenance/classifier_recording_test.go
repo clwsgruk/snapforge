@@ -132,6 +132,9 @@ func TestMigrationPreservesOriginalObservationAndRetiredID(t *testing.T) {
 			}},
 		}},
 	}
+	// This simulates a historical journal without policy metadata. Its identity
+	// must use a historical policy rather than the current classification policy.
+	assessment.Classification.ID = classificationID(input.Finding.ID, input.ObservationRef, "triage-v14", signal.ClassifierID)
 	for range 2 {
 		_, createDocumentErr := store.CreateDocument(t.Context(), "classification-evidence", assessment.Classification.ID, assessment)
 		if createDocumentErr != nil {

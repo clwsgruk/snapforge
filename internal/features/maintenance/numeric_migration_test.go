@@ -43,6 +43,8 @@ func TestHistoricalMigrationPreservesExactLargeSourceAndDefaults(t *testing.T) {
 					Matches: []triage.Match{{ClassifierID: "github-pages", Matched: true, Disposition: harness.Transient}},
 				}},
 			}
+			// Unversioned historical journals used a historical policy identity.
+			assessment.Classification.ID = classificationID(input.Finding.ID, ref, "triage-v14", signal.ClassifierID)
 
 			assessmentRef, err := store.CreateDocument(t.Context(), "classification-evidence", assessment.Classification.ID, assessment)
 			if err != nil {

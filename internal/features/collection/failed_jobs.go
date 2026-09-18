@@ -56,7 +56,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 
 				*errorsFound = append(*errorsFound, collectorError(now, repo+" job "+jobID, "failed to read job log for attempt "+attempt, err.Error()))
 			} else {
-				excerpt = extractLog(log, options.FailedLogLines)
+				excerpt = extractFailureLog(log, options.FailedLogLines)
 				lines = excerpt.Lines
 				jobComplete = jobComplete && len(lines) > 0
 				jobLogs = append(jobLogs, map[string]any{

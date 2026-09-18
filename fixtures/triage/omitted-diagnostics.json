@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "omitted-diagnostics",
-  "purpose": "Discarding actionable diagnostics makes evidence insufficient.",
+  "purpose": "Expanding the initial excerpt recovers all compiler diagnostics and permits agent analysis.",
   "jobs": [
     {
       "id": "1",
@@ -10,7 +10,7 @@
     }
   ],
   "expected": {
-    "classifier": "incomplete-evidence",
+    "classifier": "unclassified-job",
     "disposition": "unknown",
     "authoritative": false,
     "recovery": "",
@@ -22,7 +22,8 @@
       "build-diagnostic"
     ],
     "excluded": [],
-    "agent_calls": 0
+    "agent_calls": 1
   },
-  "line_limit": 8
+  "line_limit": 8,
+  "intentional_change": "triage-v15 expands diagnostic-overflow excerpts up to a bounded acquisition budget; this log no longer has omitted diagnostics."
 }

@@ -17,6 +17,21 @@ type logExcerpt struct {
 	OmittedDiagnostics bool
 }
 
+// extractFailureLog expands a diagnostic-overflow excerpt before declaring the
+// evidence incomplete. The configured display budget remains the starting point;
+// acquisition is bounded even for jobs with thousands of compiler diagnostics.
+func extractFailureLog(value string, limit int) logExcerpt {
+	excerpt := extractLog(value, limit)
+
+	maximum := max(limit, 4096)
+	for excerpt.OmittedDiagnostics && limit > 0 && limit < maximum {
+		limit = min(limit*2, maximum)
+		excerpt = extractLog(value, limit)
+	}
+
+	return excerpt
+}
+
 func extractLog(value string, limit int) logExcerpt {
 	lines, sources := []string{}, []lineSource{}
 	segment := 1

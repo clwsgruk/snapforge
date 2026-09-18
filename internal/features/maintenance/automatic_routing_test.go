@@ -25,6 +25,14 @@ func TestAutomaticRecoveryRouting(t *testing.T) {
 						Conclusion: "failure",
 						Log:        "snapcraft internal error: BadRequest()",
 					},
+					{
+						ID: "3", Conclusion: "cancelled",
+						Annotations: []string{
+							`The strategy configuration was canceled because "release.arm64" failed`,
+							"Process completed with exit code 1.",
+							`"The ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026. For more information, see https://github.com/actions/runner-images/issues/14748"`,
+						},
+					},
 				},
 			},
 
@@ -59,6 +67,28 @@ func TestAutomaticRecoveryRouting(t *testing.T) {
 				},
 			},
 
+			wantOutcome: "rerun-requested",
+			wantEffects: policyEffects{posts: 1},
+		},
+		{
+			name: "remote-build-push",
+			observation: replayCollection{
+				Jobs: []replayJob{{
+					ID: "2", Conclusion: "failure",
+					Log: "Git operation failed with: Could not push 'HEAD' to '***git.launchpad.net/~bot/bot-craft-remote-build/+git/snapcraft-example-hash' with refspec 'refs/heads/candidate:refs/heads/main' for the git repository in '/home/runner/.cache/snapcraft/remote-build/snapcraft-example-hash/repo'.",
+				}},
+			},
+			wantOutcome: "rerun-requested",
+			wantEffects: policyEffects{posts: 1},
+		},
+		{
+			name: "git-fetch-eof",
+			observation: replayCollection{
+				Jobs: []replayJob{{
+					ID: "2", Conclusion: "failure",
+					Log: "Cloning into 'snapcraft-example-hash'...\nfatal: early EOF\nfatal: fetch-pack: invalid index-pack output",
+				}},
+			},
 			wantOutcome: "rerun-requested",
 			wantEffects: policyEffects{posts: 1},
 		},

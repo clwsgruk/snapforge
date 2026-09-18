@@ -1,8 +1,8 @@
 # Failure classifiers
 
-Policy `triage-v14` assigns `transient`, `non-transient`, `blocked` or `unknown` to
+Policy `triage-v15` assigns `transient`, `non-transient`, `blocked` or `unknown` to
 attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
-20 deterministic rules and a separately configured optional classification agent.
+22 deterministic rules and a separately configured optional classification agent.
 The policy revision is owned by [triage](../internal/features/triage/policy.go).
 
 ## Ownership and contracts
@@ -90,6 +90,8 @@ may originate in logs or annotations; trusted platform rules inspect annotations
 | `external-transport` | External service: scoped HTTP 500/502/503/504, Git proxy/TLS termination, snap EOF, proxy upstream-read failure | Transient / 0.95 |
 | `build-diagnostic` | Diagnostic symptom: C/C++ error with file/line/column, or rustup unable to choose rustc | Unknown / 0.60; conditional automatic-diagnosis veto |
 | `remote-build-request` | Snapcraft remote build: exact normalized `build request failed` in proven remote-build context, or diagnostic beginning with a missing generated Launchpad repository path | Transient / 0.95 |
+| `remote-build-push` | Snapcraft remote build: diagnostic-shaped failed HEAD push to a generated Launchpad `-craft-remote-build/+git/snapcraft-` repository from Snapcraft's remote-build cache | Transient / 0.95; ordinary recovery |
+| `git-fetch-eof` | External service: clone progress followed by exact `fatal: early EOF` and `fatal: fetch-pack: invalid index-pack output` in continuous operation context | Transient / 0.95; ordinary recovery |
 | `remote-build-artifact` | Diagnostic symptom: remote wait timeout, or missing `.snap` output in the job | Unknown / 0.40; cannot justify rerun alone |
 
 A job containing both Pages rules or both ordinary Snapcraft service failure and
@@ -127,6 +129,13 @@ Persisted matches retain supporting log/annotation references as well as display
   (optional Run/group/sudo prefix) in continuous context. A documentation URL alone
   is insufficient. The specific missing-repository diagnostic must start with
   `could not find repository at path ~` and name `-craft-remote-build/+git/snapcraft-`.
+- Generated-repository push failures must identify both the Launchpad destination
+  and a source checkout beneath `.cache/snapcraft/remote-build/snapcraft-.../repo`.
+  HTTPS and GitHub-masked destination URLs are recognized. Ordinary repository
+  pushes and quoted error messages abstain. The diagnosis does not bypass retry limits.
+- Git pack truncation requires clone progress, early EOF, and invalid index-pack
+  output in that order within proven continuous context. Either fatal message alone
+  is insufficient; an earlier successful operation cannot supply clone context.
 
 Historical unversioned flat excerpts remain readable but cannot establish multi-line
 context. Same-line signatures and trusted annotations remain usable. Future evidence
@@ -139,12 +148,16 @@ Cancelled jobs supply annotations only; ordinary unannotated cancellations are o
 by collection. A matrix cancellation is excluded only when its identity and evidence
 are complete and every annotation establishes dependency or recognized cancellation
 boilerplate. Independent timeout/platform annotations keep the job in consensus.
+Recognized boilerplate includes the generic exit-code-1 wrapper and GitHub's
+Ubuntu runner-image migration notice. Other failure annotations remain participating.
 Excluded jobs remain in the assessment with an explicit reason.
 
-Defaults are 80 retained log lines and 20 annotations per failed/cancelled job.
-Startup/terminal context and actionable diagnostics are prioritized. `omitted_diagnostics`
-records diagnostic overflow; triage treats it as insufficient evidence. The known empty
-`Command errors (if any): b''` wrapper is not diagnostic overflow. A bounded excerpt
+Defaults start at 80 retained log lines and 20 annotations per failed/cancelled job.
+Startup/terminal context and actionable diagnostics are prioritized. If diagnostics
+were omitted, collection doubles the excerpt budget until no diagnostic overflow
+remains or it reaches 4096 lines (or the configured initial budget, if larger).
+`omitted_diagnostics` records remaining overflow; triage treats it as insufficient
+evidence. The known empty `Command errors (if any): b''` wrapper is not diagnostic overflow. A bounded excerpt
 alone is not incomplete: missing reads, identities, full annotation pages, or lost
 potential diagnostic evidence are the relevant preconditions.
 

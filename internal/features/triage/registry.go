@@ -23,6 +23,8 @@ func Registry() []Rule {
 		transportClassifier{},
 		buildDiagnosticClassifier{},
 		remoteBuildRequestClassifier{},
+		remoteBuildPushClassifier{},
+		gitFetchEOFClassifier{},
 		remoteBuildClassifier{},
 	}
 }
