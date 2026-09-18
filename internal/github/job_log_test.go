@@ -16,6 +16,7 @@ func (f logTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 
 func TestJobLogFollowsDownloadRedirect(t *testing.T) {
 	diagnostic := "snapcraft internal error: ServerError()\n"
+
 	for _, missing := range []bool{false, true} {
 		t.Run(map[bool]string{false: "available", true: "unavailable"}[missing], func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -23,12 +24,15 @@ func TestJobLogFollowsDownloadRedirect(t *testing.T) {
 				case "/repos/snapcrafters/audacity/actions/jobs/101288812850/logs":
 					if missing {
 						http.Error(writer, "expired", http.StatusNotFound)
+
 						return
 					}
+
 					http.Redirect(writer, request, "/download", http.StatusFound)
 				case "/download":
-					if _, err := io.WriteString(writer, diagnostic); err != nil {
-						t.Errorf("write log: %v", err)
+					_, writeStringErr := io.WriteString(writer, diagnostic)
+					if writeStringErr != nil {
+						t.Errorf("write log: %v", writeStringErr)
 					}
 				default:
 					t.Errorf("unexpected log request: %s", request.URL.Path)
@@ -36,18 +40,22 @@ func TestJobLogFollowsDownloadRedirect(t *testing.T) {
 				}
 			}))
 			defer server.Close()
+
 			endpoint, err := url.Parse(server.URL)
 			if err != nil {
 				t.Fatalf("parse test endpoint: %v", err)
 			}
+
 			rest, err := api.NewRESTClient(api.ClientOptions{Host: "github.com", AuthToken: "test", Transport: logTransport(func(request *http.Request) (*http.Response, error) {
 				local := request.Clone(request.Context())
 				local.URL.Scheme, local.URL.Host = endpoint.Scheme, endpoint.Host
+
 				return http.DefaultTransport.RoundTrip(local)
 			})})
 			if err != nil {
 				t.Fatalf("create REST client: %v", err)
 			}
+
 			contents, err := (&Client{rest: rest}).JobLog(t.Context(), "snapcrafters/audacity", "101288812850")
 			if missing {
 				if err == nil || contents != "" {

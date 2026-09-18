@@ -69,8 +69,10 @@ func TestHistoricalClassificationAssessment(t *testing.T) {
 }`
 
 	var assessment classificationAssessment
-	if err := json.Unmarshal([]byte(payload), &assessment); err != nil {
-		t.Fatalf("decode historical classification step: %v", err)
+
+	unmarshalErr := json.Unmarshal([]byte(payload), &assessment)
+	if unmarshalErr != nil {
+		t.Fatalf("decode historical classification step: %v", unmarshalErr)
 	}
 
 	if assessment.PolicyRevision != "" {
@@ -126,6 +128,7 @@ func TestFindingIdentityBindsPolicyWithoutChangingAttempt(t *testing.T) {
 	}
 
 	current := findingExecutionID(input, true, triage.PolicyRevision)
+
 	previousPolicy := findingExecutionID(input, true, "triage-v13")
 	if current == previousPolicy {
 		t.Errorf("policy revision omitted from workflow identity: %s", current)
@@ -142,6 +145,7 @@ func TestFindingIdentityBindsPolicyWithoutChangingAttempt(t *testing.T) {
 	}
 
 	input.RunAttempt++
+
 	nextAttempt := findingExecutionID(input, true, triage.PolicyRevision)
 	if current == nextAttempt {
 		t.Fatal("new attempt reused workflow identity")
@@ -164,6 +168,7 @@ func TestClassificationIdentityIsStable(t *testing.T) {
 	}
 
 	first := classificationRecord(input, decision)
+
 	second := classificationRecord(input, decision)
 	if first.ID != second.ID {
 		t.Fatalf("same policy classification changed identity: %q %q", first.ID, second.ID)
@@ -176,8 +181,10 @@ func storeLegacyObservation(t *testing.T, store *state.Store, input findingInput
 	t.Helper()
 
 	observation := map[string]any{}
-	if err := store.ReadDocument(t.Context(), input.ObservationRef, &observation); err != nil {
-		t.Fatalf("read observation for legacy replay: %v", err)
+
+	readDocumentErr := store.ReadDocument(t.Context(), input.ObservationRef, &observation)
+	if readDocumentErr != nil {
+		t.Fatalf("read observation for legacy replay: %v", readDocumentErr)
 	}
 
 	for _, run := range objectList(observation["failed_runs"]) {

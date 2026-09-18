@@ -24,17 +24,21 @@ func renderDiagnostic(value string) string { return renderDiagnosticLimit(value,
 
 func renderDiagnosticLimit(value string, limit int) string {
 	value = ansiPattern.ReplaceAllString(value, "")
+
 	var clean strings.Builder
+
 	for _, character := range value {
 		if unicode.Is(unicode.Cf, character) {
 			continue
 		}
+
 		if unicode.IsControl(character) && character != '\n' && character != '\r' && character != '\t' {
 			clean.WriteRune(' ')
 		} else {
 			clean.WriteRune(character)
 		}
 	}
+
 	value = urlPattern.ReplaceAllString(clean.String(), "[REDACTED URL]")
 	value = regexp.MustCompile(`(?:\r\n|\r|\n)[ \t]+`).ReplaceAllString(value, " ")
 	value = authorizationPattern.ReplaceAllString(value, "$1 [REDACTED]")
@@ -44,18 +48,24 @@ func renderDiagnosticLimit(value string, limit int) string {
 		if unicode.IsControl(character) {
 			return ' '
 		}
+
 		return character
 	}, value)
+
 	if limit < 1 {
 		return ""
 	}
+
 	if utf8.RuneCountInString(value) <= limit {
 		return value
 	}
+
 	marker := []rune(truncationMarker)
 	if limit <= len(marker) {
 		return string(marker[:limit])
 	}
+
 	runes := []rune(value)
+
 	return string(runes[:limit-len(marker)]) + truncationMarker
 }

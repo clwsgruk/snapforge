@@ -15,30 +15,40 @@ func run(ctx context.Context, name string, arguments ...string) error {
 	if name == "git" {
 		command.Env = agent.GitEnvironment()
 	}
-	if output, err := command.CombinedOutput(); err != nil {
-		return fmt.Errorf("%s: %w: %s", name, err, output)
+
+	combinedOutputOutput, combinedOutputErr := command.CombinedOutput()
+	if combinedOutputErr != nil {
+		return fmt.Errorf("%s: %w: %s", name, combinedOutputErr, combinedOutputOutput)
 	}
+
 	return nil
 }
 
 func runIn(ctx context.Context, directory, name string, arguments ...string) error {
 	command := exec.CommandContext(ctx, name, arguments...)
+
 	command.Dir = directory
 	if name == "git" {
 		command.Env = agent.GitEnvironment()
 	}
-	if output, err := command.CombinedOutput(); err != nil {
-		return fmt.Errorf("%s: %w: %s", name, err, output)
+
+	combinedOutputOutput, combinedOutputErr := command.CombinedOutput()
+	if combinedOutputErr != nil {
+		return fmt.Errorf("%s: %w: %s", name, combinedOutputErr, combinedOutputOutput)
 	}
+
 	return nil
 }
 
 func runGitIn(ctx context.Context, directory string, arguments ...string) error {
-	if _, err := os.Lstat(filepath.Join(directory, ".git")); err == nil {
-		if err := agent.ValidateWorkspace(ctx, directory); err != nil {
-			return err
+	_, lstatErr := os.Lstat(filepath.Join(directory, ".git"))
+	if lstatErr == nil {
+		validateWorkspaceErr := agent.ValidateWorkspace(ctx, directory)
+		if validateWorkspaceErr != nil {
+			return validateWorkspaceErr
 		}
 	}
+
 	return runIn(ctx, directory, "git", gitArguments(directory, arguments...)...)
 }
 

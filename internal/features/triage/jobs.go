@@ -74,6 +74,7 @@ func (s *Service) evaluateJobs(ctx context.Context, input Input, jobs []JobEvide
 				Job:            job,
 				ExcludedReason: "dependent-matrix-cancellation",
 			})
+
 			continue
 		}
 
@@ -181,6 +182,7 @@ func jobConsensus(results []JobResult) Signal {
 
 	for _, result := range results {
 		selected := result.Selected
+
 		agrees := selected.Disposition == first.Disposition && selected.Recovery == first.Recovery
 		if !selected.Authoritative || !agrees {
 			return aggregateReview(
@@ -223,6 +225,7 @@ func isDependentMatrixCancellation(job JobEvidence) bool {
 		lower := strings.ToLower(strings.TrimSpace(annotation))
 		if strings.HasPrefix(lower, "the strategy configuration was canceled because ") && strings.HasSuffix(lower, " failed") {
 			dependent = true
+
 			continue
 		}
 
@@ -265,6 +268,7 @@ func aggregateReview(id, summary string, results []JobResult) Signal {
 		signal.Evidence = append(signal.Evidence, result.reviewEvidence()...)
 		signal.Validation = appendUnique(signal.Validation, result.Selected.Validation...)
 		signal.Constraints = appendPolicies(signal.Constraints, result.Selected.Constraints...)
+
 		signal.Constraints = appendPolicies(signal.Constraints, result.Selected.Recovery)
 		if result.Selected.Requires(RecoveryPagesState) {
 			signal.Recovery = RecoveryPagesState

@@ -36,6 +36,7 @@ func New(github GitHub, login string) (*Notifier, error) {
 	if github == nil || strings.TrimSpace(login) == "" {
 		return nil, errors.New("GitHub and notification login are required")
 	}
+
 	return &Notifier{github: github, login: strings.TrimPrefix(strings.ToLower(login), "@"), now: time.Now}, nil
 }
 
@@ -44,35 +45,47 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 	if candidate.Repository == "" || candidate.Number <= 0 || candidate.Kind != "issue" && candidate.Kind != "pull-request" {
 		return false, errors.New("notification candidate is invalid")
 	}
+
 	endpoint := fmt.Sprintf("repos/%s/issues/%d", candidate.Repository, candidate.Number)
 	item := participationItem{}
-	if err := n.github.Get(ctx, endpoint, &item); err != nil {
-		return false, fmt.Errorf("read notification candidate: %w", err)
+
+	getErr := n.github.Get(ctx, endpoint, &item)
+	if getErr != nil {
+		return false, fmt.Errorf("read notification candidate: %w", getErr)
 	}
+
 	if item.CreatedAt.IsZero() || n.now().Before(item.CreatedAt.Add(commentCooldown)) {
 		return false, nil
 	}
+
 	if item.includes(n.login) {
 		return false, nil
 	}
+
 	participated, err := n.scanParticipation(ctx, endpoint+"/comments", func(path string) (int, bool, error) {
 		var comments []participationComment
-		if err := n.github.Get(ctx, path, &comments); err != nil {
-			return 0, false, err
+
+		getErr2 := n.github.Get(ctx, path, &comments)
+		if getErr2 != nil {
+			return 0, false, getErr2
 		}
+
 		for _, comment := range comments {
 			if comment.includes(n.login) {
 				return len(comments), true, nil
 			}
 		}
+
 		return len(comments), false, nil
 	})
 	if err != nil {
 		return false, fmt.Errorf("read notification comments: %w", err)
 	}
+
 	if participated {
 		return false, nil
 	}
+
 	if candidate.Kind == "pull-request" {
 		pull := fmt.Sprintf("repos/%s/pulls/%d", candidate.Repository, candidate.Number)
 		// GitHub's requested-reviewers endpoint returns all users in one response;
@@ -80,37 +93,50 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 		var reviewers struct {
 			Users []user `json:"users"`
 		}
-		if err := n.github.Get(ctx, pull+"/requested_reviewers", &reviewers); err != nil {
-			return false, fmt.Errorf("read requested reviewers: %w", err)
+
+		getErr3 := n.github.Get(ctx, pull+"/requested_reviewers", &reviewers)
+		if getErr3 != nil {
+			return false, fmt.Errorf("read requested reviewers: %w", getErr3)
 		}
+
 		for _, reviewer := range reviewers.Users {
 			if strings.EqualFold(reviewer.Login, n.login) {
 				return false, nil
 			}
 		}
+
 		participated, err = n.scanParticipation(ctx, pull+"/reviews", func(path string) (int, bool, error) {
 			var reviews []participationReview
-			if err := n.github.Get(ctx, path, &reviews); err != nil {
-				return 0, false, err
+
+			getErr4 := n.github.Get(ctx, path, &reviews)
+			if getErr4 != nil {
+				return 0, false, getErr4
 			}
+
 			for _, review := range reviews {
 				if strings.EqualFold(review.User.Login, n.login) {
 					return len(reviews), true, nil
 				}
 			}
+
 			return len(reviews), false, nil
 		})
 		if err != nil {
 			return false, fmt.Errorf("read pull request reviews: %w", err)
 		}
+
 		if participated {
 			return false, nil
 		}
 	}
+
 	body := map[string]string{"body": "FYI @" + n.login}
-	if err := n.github.Do(ctx, "POST", endpoint+"/comments", body); err != nil {
-		return false, fmt.Errorf("write FYI comment: %w", err)
+
+	doErr := n.github.Do(ctx, "POST", endpoint+"/comments", body)
+	if doErr != nil {
+		return false, fmt.Errorf("write FYI comment: %w", doErr)
 	}
+
 	return true, nil
 }
 
@@ -118,21 +144,26 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 func (n *Notifier) scanParticipation(ctx context.Context, endpoint string, read func(string) (int, bool, error)) (bool, error) {
 	const maxPages = 100
 	for page := 1; page <= maxPages; page++ {
-		if err := ctx.Err(); err != nil {
-			return false, err
+		errErr := ctx.Err()
+		if errErr != nil {
+			return false, errErr
 		}
+
 		path := endpoint + "?per_page=100"
 		if page > 1 {
 			path += fmt.Sprintf("&page=%d", page)
 		}
+
 		count, participated, err := read(path)
 		if err != nil || participated {
 			return participated, err
 		}
+
 		if count < 100 {
 			return false, nil
 		}
 	}
+
 	return false, errors.New("participation exceeds the 100-page safety limit")
 }
 
@@ -157,11 +188,13 @@ func (i participationItem) includes(login string) bool {
 	if strings.EqualFold(i.User.Login, login) || mentions(i.Body, login) {
 		return true
 	}
+
 	for _, assignee := range i.Assignees {
 		if strings.EqualFold(assignee.Login, login) {
 			return true
 		}
 	}
+
 	return false
 }
 

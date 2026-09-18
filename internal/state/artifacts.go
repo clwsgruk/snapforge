@@ -17,6 +17,7 @@ func (s *Store) RecordArtifact(ctx context.Context, record artifact.Record) erro
 		return fmt.Errorf("begin artifact metadata: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after commit.
+
 	_, err = tx.ExecContext(ctx, `INSERT INTO artifacts(reference, execution_id, repository, kind, sha256, size, path, created_at, expires_at, pinned)
 		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(reference) DO UPDATE SET expires_at=CASE WHEN artifacts.expires_at='' OR excluded.expires_at='' THEN '' ELSE max(artifacts.expires_at, excluded.expires_at) END,
@@ -25,16 +26,21 @@ func (s *Store) RecordArtifact(ctx context.Context, record artifact.Record) erro
 	if err != nil {
 		return fmt.Errorf("record artifact: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO artifact_links(reference, execution_id, repository, kind, created_at)
-		VALUES(?, ?, ?, ?, ?)`, record.Reference, record.ExecutionID, record.Repository, record.Kind, formatTimestamp(record.CreatedAt)); err != nil {
-		return fmt.Errorf("link artifact to execution: %w", err)
+
+	_, execContextErr := tx.ExecContext(ctx, `INSERT OR IGNORE INTO artifact_links(reference, execution_id, repository, kind, created_at)
+		VALUES(?, ?, ?, ?, ?)`, record.Reference, record.ExecutionID, record.Repository, record.Kind, formatTimestamp(record.CreatedAt))
+	if execContextErr != nil {
+		return fmt.Errorf("link artifact to execution: %w", execContextErr)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO artifact_retention(reference, execution_id, kind, expires_at, pinned)
+
+	_, execContextErr2 := tx.ExecContext(ctx, `INSERT INTO artifact_retention(reference, execution_id, kind, expires_at, pinned)
 		VALUES(?, ?, ?, ?, ?) ON CONFLICT(reference, execution_id, kind) DO UPDATE SET
 		expires_at=CASE WHEN artifact_retention.expires_at='' OR excluded.expires_at='' THEN '' ELSE max(artifact_retention.expires_at, excluded.expires_at) END,
-		pinned=max(artifact_retention.pinned, excluded.pinned)`, record.Reference, record.ExecutionID, record.Kind, formatTimestamp(record.ExpiresAt), record.Pinned); err != nil {
-		return fmt.Errorf("record artifact retention: %w", err)
+		pinned=max(artifact_retention.pinned, excluded.pinned)`, record.Reference, record.ExecutionID, record.Kind, formatTimestamp(record.ExpiresAt), record.Pinned)
+	if execContextErr2 != nil {
+		return fmt.Errorf("record artifact retention: %w", execContextErr2)
 	}
+
 	return tx.Commit()
 }
 
@@ -46,7 +52,9 @@ func (s *Store) Artifact(ctx context.Context, reference string) (artifact.Record
 // ArtifactUsage returns the total number of bytes referenced by artifact metadata.
 func (s *Store) ArtifactUsage(ctx context.Context) (int64, error) {
 	var size int64
+
 	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM artifacts`).Scan(&size)
+
 	return size, err
 }
 
@@ -63,6 +71,7 @@ func (s *Store) OldestUnpinnedArtifacts(ctx context.Context, limit int) ([]artif
 // DeleteArtifact deletes metadata after its corresponding file is removed.
 func (s *Store) DeleteArtifact(ctx context.Context, reference string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM artifacts WHERE reference=?`, reference)
+
 	return err
 }
 
@@ -75,24 +84,30 @@ func (s *Store) SetExecutionArtifactRetention(ctx context.Context, executionID s
 		return fmt.Errorf("begin artifact retention update: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // Harmless after commit.
+
 	updated, err := tx.ExecContext(ctx, `UPDATE artifact_retention SET pinned=?, expires_at=? WHERE execution_id=?`, pinned, formatTimestamp(expiresAt), executionID)
 	if err != nil {
 		return fmt.Errorf("update execution artifact retention: %w", err)
 	}
+
 	count, err := updated.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("inspect updated artifact retention: %w", err)
 	}
+
 	if pinned && count == 0 {
 		return errors.New("cannot pin an execution with no retained artifacts")
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE artifacts SET
+
+	_, execContextErr := tx.ExecContext(ctx, `UPDATE artifacts SET
 		pinned=(SELECT max(r.pinned) FROM artifact_retention r WHERE r.reference=artifacts.reference),
 		expires_at=CASE WHEN EXISTS(SELECT 1 FROM artifact_retention r WHERE r.reference=artifacts.reference AND r.expires_at='')
 			THEN '' ELSE (SELECT max(r.expires_at) FROM artifact_retention r WHERE r.reference=artifacts.reference) END
-		WHERE reference IN (SELECT reference FROM artifact_retention WHERE execution_id=?)`, executionID); err != nil {
-		return fmt.Errorf("aggregate shared artifact retention: %w", err)
+		WHERE reference IN (SELECT reference FROM artifact_retention WHERE execution_id=?)`, executionID)
+	if execContextErr != nil {
+		return fmt.Errorf("aggregate shared artifact retention: %w", execContextErr)
 	}
+
 	return tx.Commit()
 }
 
@@ -102,14 +117,18 @@ func (s *Store) queryArtifacts(ctx context.Context, suffix string, arguments ...
 		return nil, fmt.Errorf("query artifacts: %w", err)
 	}
 	defer func() { _ = rows.Close() }() // Results are copied before return.
+
 	result := []artifact.Record{}
+
 	for rows.Next() {
 		record, err := scanArtifact(rows)
 		if err != nil {
 			return nil, err
 		}
+
 		result = append(result, record)
 	}
+
 	return result, rows.Err()
 }
 
@@ -118,21 +137,28 @@ const artifactSelect = `SELECT reference, execution_id, repository, kind, sha256
 type rowScanner interface{ Scan(...any) error }
 
 func scanArtifact(row rowScanner) (artifact.Record, error) {
-	var record artifact.Record
-	var created, expires string
-	var pinned int
+	var (
+		record           artifact.Record
+		created, expires string
+		pinned           int
+	)
+
 	err := row.Scan(&record.Reference, &record.ExecutionID, &record.Repository, &record.Kind, &record.SHA256, &record.Size, &record.Path, &created, &expires, &pinned)
 	if errors.Is(err, sql.ErrNoRows) {
 		return artifact.Record{}, errors.New("artifact not found")
 	}
+
 	if err != nil {
 		return artifact.Record{}, fmt.Errorf("scan artifact: %w", err)
 	}
+
 	record.Pinned = pinned != 0
+
 	record.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 	if err == nil && expires != "" {
 		record.ExpiresAt, err = time.Parse(time.RFC3339Nano, expires)
 	}
+
 	return record, err
 }
 
@@ -140,5 +166,6 @@ func formatTimestamp(value time.Time) string {
 	if value.IsZero() {
 		return ""
 	}
+
 	return value.UTC().Format(time.RFC3339Nano)
 }

@@ -27,6 +27,7 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 				},
 				Lines: []string{"Building: arm64", diagnostic, "Could not find build log", "Could not find snap artefact 'audacity_3.7.9_arm64.snap'", "Process completed with exit code 1."},
 			})
+
 			wantID := "snapcraft-service"
 			if strings.Contains(diagnostic, "BadRequest") {
 				wantID = "snapcraft-bad-request"

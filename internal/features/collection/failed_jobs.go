@@ -34,10 +34,12 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		lines := []string{}
 		excerpt := logExcerpt{}
 		jobComplete := annotationsOK
+
 		if conclusion != "cancelled" {
 			log, err := s.github.JobLog(ctx, repo, jobID)
 			if err != nil {
 				jobComplete = false
+
 				*errorsFound = append(*errorsFound, collectorError(now, repo+" job "+jobID, "failed to read job log for attempt "+attempt, err.Error()))
 			} else {
 				excerpt = extractLog(log, options.FailedLogLines)
@@ -142,6 +144,7 @@ func (s *Service) jobAnnotations(ctx context.Context, repo string, job map[strin
 	}
 
 	items := []map[string]any{}
+
 	path := fmt.Sprintf("repos/%s/check-runs/%s/annotations?per_page=%d", repo, parts[1], min(limit, 100))
 	if !s.get(ctx, path, &items, repo+" job "+text(job["id"]), now, errorsFound) {
 		return nil, false

@@ -18,6 +18,7 @@ func (pagesStateClassifier) Classify(_ context.Context, input Input) (Match, err
 
 	for index, line := range input.Lines {
 		lower := strings.ToLower(line)
+
 		if !pagesOperation(input, index) {
 			continue
 		}

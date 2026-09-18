@@ -17,10 +17,12 @@ func (f classifierFunc) Classify(ctx context.Context, input Input) (Signal, erro
 
 func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
 	t.Parallel()
+
 	finding := harness.Finding{
 		ID:         "finding-1",
 		Repository: "snapcrafters/example",
 	}
+
 	result, signals, err := New(Registry(), nil).Classify(t.Context(), Input{
 		Finding: finding,
 		Lines:   []string{"failed to download archive https://codeload.github.com/example"},
@@ -36,6 +38,7 @@ func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
 
 func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 	t.Parallel()
+
 	agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 		return Signal{
 			Matched:     true,
@@ -43,6 +46,7 @@ func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 			Confidence:  0.99,
 		}, nil
 	})
+
 	result, _, err := New(nil, agent).Classify(t.Context(), Input{
 		Finding: harness.Finding{
 			ID:         "finding-1",

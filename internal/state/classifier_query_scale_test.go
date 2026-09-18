@@ -21,37 +21,53 @@ func TestClassifierQueryAtOneHundredThousandJobs(t *testing.T) {
 		SELECT id,'rule-'||(sequence%20),'test','deterministic','transient','representative','{}' FROM classifier_evaluations`,
 	}
 	for _, statement := range statements {
-		if _, err := store.db.ExecContext(t.Context(), statement); err != nil {
-			t.Fatalf("seed large classifier history: %v", err)
+		_, execContextErr := store.db.ExecContext(t.Context(), statement)
+		if execContextErr != nil {
+			t.Fatalf("seed large classifier history: %v", execContextErr)
 		}
 	}
+
 	query := testClassifierQuery(t, store)
 	started := time.Now()
+
 	overview, err := store.ClassifierOverview(t.Context(), query)
 	if err != nil || overview.Matches != 100000 || overview.Jobs != 100000 {
 		t.Fatalf("large history counts: matches=%d jobs=%d error=%v", overview.Matches, overview.Jobs, err)
 	}
+
 	t.Logf("100,000-job overview took %s", time.Since(started))
 
 	query.Classifier = "rule-7"
 	where, args := classifierWhere(query)
+
 	rows, err := store.db.QueryContext(t.Context(), "EXPLAIN QUERY PLAN SELECT m.id"+classifierJoin+where, args...)
 	if err != nil {
 		t.Fatalf("explain classifier query: %v", err)
 	}
+
 	defer func() { _ = rows.Close() }() // Read failures are reported by Scan or Rows.Err.
+
 	plan := ""
+
 	for rows.Next() {
-		var id, parent, unused int
-		var detail string
-		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
-			t.Fatalf("read classifier query plan: %v", err)
+		var (
+			id, parent, unused int
+			detail             string
+		)
+
+		scanErr := rows.Scan(&id, &parent, &unused, &detail)
+		if scanErr != nil {
+			t.Fatalf("read classifier query plan: %v", scanErr)
 		}
+
 		plan += detail + "\n"
 	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("read classifier query plan rows: %v", err)
+
+	errErr := rows.Err()
+	if errErr != nil {
+		t.Fatalf("read classifier query plan rows: %v", errErr)
 	}
+
 	if !strings.Contains(plan, "SEARCH m USING INDEX") {
 		t.Fatalf("classifier filter did not use an indexed match lookup:\n%s", plan)
 	}
@@ -59,6 +75,7 @@ func TestClassifierQueryAtOneHundredThousandJobs(t *testing.T) {
 
 func TestClassifierTimeBoundariesAndFacets(t *testing.T) {
 	store := analyticsTestStore(t)
+
 	for index, timestamp := range []string{
 		"2026-09-01T12:00:00Z", "2026-09-01T12:00:00.5Z", "2026-09-01T12:00:01Z",
 	} {
@@ -68,19 +85,25 @@ func TestClassifierTimeBoundariesAndFacets(t *testing.T) {
 		evaluation.Matches[0].Classifier = fmt.Sprintf("rule-%d", index)
 		recordEvaluations(t, store, evaluation)
 	}
+
 	query := testClassifierQuery(t, store)
 	query.From = "2026-09-01T12:00:00Z"
 	query.To = "2026-09-01T12:00:01Z"
+
 	overview, err := store.ClassifierOverview(t.Context(), query)
 	if err != nil || overview.Matches != 2 {
 		t.Fatalf("inclusive/exclusive subsecond boundaries: %+v, %v", overview, err)
 	}
+
 	query.Repository = "snapcrafters/repo-0"
+
 	overview, err = store.ClassifierOverview(t.Context(), query)
 	if err != nil || len(overview.RepositoryFacets) != 2 || len(overview.ClassifierFacets) != 1 {
 		t.Fatalf("facet did not omit only its own filter: %+v, %v", overview, err)
 	}
+
 	query.Repository = "' OR 1=1 --"
+
 	overview, err = store.ClassifierOverview(t.Context(), query)
 	if err != nil || overview.Matches != 0 {
 		t.Fatalf("repository filter was not parameterized: %+v, %v", overview, err)

@@ -10,44 +10,62 @@ import (
 )
 
 func oldLayoutWorkflow(ctx dbos.Context, _ string) (string, error) {
-	if _, err := dbos.RunAsStep(ctx, func(context.Context) (string, error) {
+	_, runAsStepErr := dbos.RunAsStep(ctx, func(context.Context) (string, error) {
 		return "old flat result", nil
-	}, dbos.WithStepName("echo-input")); err != nil {
-		return "", err
+	}, dbos.WithStepName("echo-input"))
+	if runAsStepErr != nil {
+		return "", runAsStepErr
 	}
-	if err := dbos.SetEvent(ctx, "ready", true); err != nil {
-		return "", err
+
+	setEventErr := dbos.SetEvent(ctx, "ready", true)
+	if setEventErr != nil {
+		return "", setEventErr
 	}
+
 	return dbos.Recv[string](ctx, "decision", time.Hour)
 }
 
 func TestApplicationVersionIsolatesIncompatibleJournals(t *testing.T) {
 	databasePath := filepath.Join(t.TempDir(), "monitor.db")
+
 	old, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "old-layout", ExecutorID: "upgrade-test"})
 	if err != nil {
 		t.Fatalf("create old engine: %v", err)
 	}
+
 	dbos.RegisterWorkflow(old.Context(), oldLayoutWorkflow, dbos.WithWorkflowName("test.upgrade"))
-	if err := old.Launch(); err != nil {
-		t.Fatalf("launch old engine: %v", err)
+
+	launchErr := old.Launch()
+	if launchErr != nil {
+		t.Fatalf("launch old engine: %v", launchErr)
 	}
+
 	oldStopped := false
+
 	t.Cleanup(func() {
 		if !oldStopped {
-			if err := old.Shutdown(5 * time.Second); err != nil {
-				t.Errorf("clean up old engine: %v", err)
+			shutdownErr := old.Shutdown(5 * time.Second)
+			if shutdownErr != nil {
+				t.Errorf("clean up old engine: %v", shutdownErr)
 			}
 		}
 	})
-	if _, err := dbos.RunWorkflow(old.Context(), oldLayoutWorkflow, "", dbos.WithWorkflowID("old-pending")); err != nil {
-		t.Fatalf("start old workflow: %v", err)
+
+	_, runWorkflowErr := dbos.RunWorkflow(old.Context(), oldLayoutWorkflow, "", dbos.WithWorkflowID("old-pending"))
+	if runWorkflowErr != nil {
+		t.Fatalf("start old workflow: %v", runWorkflowErr)
 	}
-	if ready, err := dbos.GetEvent[bool](old.Context(), "old-pending", "ready", 5*time.Second); err != nil || !ready {
-		t.Fatalf("wait for old persisted step: ready=%v err=%v", ready, err)
+
+	operationReady, operationErr := dbos.GetEvent[bool](old.Context(), "old-pending", "ready", 5*time.Second)
+	if operationErr != nil || !operationReady {
+		t.Fatalf("wait for old persisted step: ready=%v err=%v", operationReady, operationErr)
 	}
-	if err := old.Shutdown(5 * time.Second); err != nil {
-		t.Fatalf("stop old engine: %v", err)
+
+	shutdownErr2 := old.Shutdown(5 * time.Second)
+	if shutdownErr2 != nil {
+		t.Fatalf("stop old engine: %v", shutdownErr2)
 	}
+
 	oldStopped = true
 
 	current, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "new-layout", ExecutorID: "upgrade-test"})
@@ -56,28 +74,38 @@ func TestApplicationVersionIsolatesIncompatibleJournals(t *testing.T) {
 	}
 	// The same step name now has a structured output, incompatible with the old journal.
 	dbos.RegisterWorkflow(current.Context(), echoWorkflow, dbos.WithWorkflowName("test.upgrade"))
-	if err := current.Launch(); err != nil {
-		t.Fatalf("launch current engine: %v", err)
+
+	launchErr2 := current.Launch()
+	if launchErr2 != nil {
+		t.Fatalf("launch current engine: %v", launchErr2)
 	}
+
 	t.Cleanup(func() {
-		if err := current.Shutdown(time.Second); err != nil {
-			t.Errorf("stop current engine: %v", err)
+		shutdownErr3 := current.Shutdown(time.Second)
+		if shutdownErr3 != nil {
+			t.Errorf("stop current engine: %v", shutdownErr3)
 		}
 	})
+
 	handle, err := dbos.RunWorkflow(current.Context(), echoWorkflow, "current", dbos.WithWorkflowID("new-execution"))
 	if err != nil {
 		t.Fatalf("start current workflow: %v", err)
 	}
-	if result, err := handle.GetResult(); err != nil || result != "current" {
-		t.Fatalf("current workflow result=%q err=%v", result, err)
+
+	getResultResult, getResultErr := handle.GetResult()
+	if getResultErr != nil || getResultResult != "current" {
+		t.Fatalf("current workflow result=%q err=%v", getResultResult, getResultErr)
 	}
+
 	detail, err := current.Detail("old-pending")
 	if err != nil {
 		t.Fatalf("read preserved old workflow: %v", err)
 	}
+
 	if detail.ApplicationVersion != "old-layout" || detail.Status != "running" || detail.Attempts != 1 || !detail.CompletedAt.IsZero() || detail.Error != "" {
 		t.Fatalf("old journal was changed by current runtime: %+v", detail)
 	}
+
 	if len(detail.Steps) != 1 || detail.Steps[0].Name != "echo-input" {
 		t.Fatalf("old workflow steps=%+v, want unchanged old step", detail.Steps)
 	}

@@ -15,11 +15,13 @@ func profileOptions(baseline settings, service *configuration.Service) func(stri
 		if err != nil {
 			return agent.RuntimeOptions{}, err
 		}
+
 		for _, profile := range current.AgentProfiles {
 			if profile.Name == name {
 				return profile.Options(), nil
 			}
 		}
+
 		return agent.RuntimeOptions{}, fmt.Errorf("agent profile %q is not configured", name)
 	}
 }

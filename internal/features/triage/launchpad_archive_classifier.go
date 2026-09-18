@@ -19,6 +19,7 @@ func (launchpadArchiveClassifier) Classify(_ context.Context, input Input) (Matc
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
 		archiveFetch := strings.Contains(lower, "e: failed to fetch http://ftpmaster.internal/ubuntu/")
+
 		connectionFailure := strings.Contains(lower, "could not connect to ftpmaster.internal:") ||
 			strings.Contains(lower, "unable to connect to ftpmaster.internal:")
 		if archiveFetch && connectionFailure {

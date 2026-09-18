@@ -19,6 +19,7 @@ func (lxdClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
 		additionalPermissions := strings.Contains(lower, "lxd requires additional permissions")
+
 		socketDenied := strings.Contains(lower, "lxd unix socket") &&
 			strings.Contains(lower, "not accessible: permission denied")
 		if additionalPermissions || socketDenied {

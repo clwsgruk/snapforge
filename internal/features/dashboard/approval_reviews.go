@@ -41,31 +41,39 @@ var (
 
 func (s *Service) approvalReviews(ctx context.Context, actions []harness.ActionItem, sources map[string]string) (map[string]ApprovalReview, error) {
 	reviews := make(map[string]ApprovalReview)
+
 	repository, ok := s.repository.(approvalRepository)
 	if !ok {
 		return reviews, nil
 	}
+
 	for _, action := range actions {
 		if action.Kind != "remediation-approval" || action.State != harness.ActionPending || action.ProposalID == "" {
 			continue
 		}
+
 		proposal, err := repository.Proposal(ctx, action.ProposalID)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue // Missing review evidence must not hide other dashboard work.
 		}
+
 		if err != nil {
 			return nil, fmt.Errorf("load approval proposal %s: %w", action.ProposalID, err)
 		}
+
 		if proposal.ID != action.ProposalID || proposal.Repository != action.Repository || proposal.FindingID != action.FindingID || proposal.ExecutionID != action.ExecutionID || proposal.Status != harness.ProposalAwaitingApproval {
 			continue
 		}
+
 		review, ok := proposalReview(action, proposal)
 		if !ok {
 			continue
 		}
+
 		review.FailureURL = sources[action.ID]
 		reviews[action.ID] = review
 	}
+
 	return reviews, nil
 }
 
@@ -73,15 +81,19 @@ func proposalReview(action harness.ActionItem, proposal harness.Proposal) (Appro
 	if !reviewRepository.MatchString(proposal.Repository) || !reviewRepository.MatchString(proposal.StagingRepository) || !reviewCommit.MatchString(proposal.BaseSHA) || !reviewCommit.MatchString(proposal.StagingCommitSHA) || proposal.StagingBranch == "" {
 		return ApprovalReview{}, false
 	}
+
 	bindingBytes, _ := json.Marshal([]string{proposal.BaseSHA, proposal.PatchHash, proposal.ValidationHash, proposal.StagingCommitSHA}) // A string slice always encodes.
+
 	binding := sha256.Sum256(bindingBytes)
 	if action.BindingHash != hex.EncodeToString(binding[:]) {
 		return ApprovalReview{}, false
 	}
+
 	upstream := "https://github.com/" + proposal.Repository
 	staging := "https://github.com/" + proposal.StagingRepository
 	// The workflow's appended bookkeeping is presented as structured links instead.
 	summary, _, _ := strings.Cut(action.Summary, " Validation passed; staged commit ")
+
 	return ApprovalReview{
 		Summary: summary,
 		// Both commits belong to the same fork network. Pin the diff to the approved

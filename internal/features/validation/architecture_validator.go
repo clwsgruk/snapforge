@@ -24,53 +24,71 @@ func (v ArchitectureValidator) Validate(_ context.Context, input Input) (Result,
 	result := Result{ValidatorID: v.ID(), Status: "failed"}
 	if !slices.Contains(input.RequiredValidators, v.ID()) {
 		result.Status = "passed"
+
 		return result, nil
 	}
+
 	root, err := os.OpenRoot(input.Workspace)
 	if err != nil {
 		return result, err
 	}
+
 	defer func() { _ = root.Close() }() // Reads complete before return.
+
 	data, err := projectFile(root, "snapcraft.yaml")
 	if errors.Is(err, fs.ErrNotExist) {
 		data, err = projectFile(root, "snap/snapcraft.yaml")
 	}
+
 	if err != nil {
 		return result, fmt.Errorf("read Snapcraft architecture configuration: %w", err)
 	}
+
 	var project map[string]any
-	if err := yaml.Unmarshal(data, &project); err != nil {
-		return result, &Failure{Reason: fmt.Sprintf("parse Snapcraft architecture configuration: %v", err)}
+
+	unmarshalErr := yaml.Unmarshal(data, &project)
+	if unmarshalErr != nil {
+		return result, &Failure{Reason: fmt.Sprintf("parse Snapcraft architecture configuration: %v", unmarshalErr)}
 	}
+
 	if architectures, exists := project["architectures"]; !exists || architectures == nil {
 		result.Status = "passed"
+
 		return result, nil
 	}
+
 	files, err := workflowFiles(root)
 	if err != nil {
 		return result, err
 	}
+
 	if slices.Contains(input.RequiredValidators, v.ID()) && len(files) == 0 {
 		return result, errors.New("architecture conflict cannot be verified without the workflow")
 	}
+
 	for _, name := range files {
 		document, err := workflowDocument(root, name)
 		if err != nil {
 			return result, err
 		}
+
 		err = inspectYAML(document, func(key, value string) error {
 			if key == "build-on" || (key == "run" && strings.Contains(value, "--build-on")) {
 				return &Failure{Reason: fmt.Sprintf("%s supplies build-on while snapcraft.yaml declares architectures", name)}
 			}
+
 			if key == "uses" && strings.Contains(strings.ToLower(value), "snapcrafters/ci") {
 				return fmt.Errorf("%s delegates build arguments to external CI; remove the conflicting project architectures or obtain failure-specific validation of that external command", name)
 			}
+
 			return nil
 		})
 		if err != nil {
 			return result, err
 		}
 	}
+
 	result.Status = "passed"
+
 	return result, nil
 }

@@ -14,6 +14,7 @@ func TestRemoteBuildRequestFailureNeverInvokesAgent(t *testing.T) {
 		return Signal{}, nil
 	})
 	diagnostic := "Build request failed"
+
 	result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
 		Finding: harness.Finding{
 			Repository: "snapcrafters/terraform",

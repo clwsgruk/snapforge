@@ -11,14 +11,17 @@ import (
 )
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
-		if err.Error() != "" {
-			fmt.Fprintln(os.Stderr, err)
+	runErr := run(os.Args[1:])
+	if runErr != nil {
+		if runErr.Error() != "" {
+			fmt.Fprintln(os.Stderr, runErr)
 		}
+
 		var exitError interface{ ExitCode() int }
-		if errors.As(err, &exitError) {
+		if errors.As(runErr, &exitError) {
 			os.Exit(exitError.ExitCode())
 		}
+
 		os.Exit(1)
 	}
 }
@@ -29,6 +32,7 @@ func run(args []string) error {
 	command.SetIn(os.Stdin)
 	command.SetOut(os.Stdout)
 	command.SetErr(os.Stderr)
+
 	return command.Execute()
 }
 
@@ -48,5 +52,6 @@ func noArgs(command *cobra.Command, args []string) error {
 	if len(args) != 0 {
 		return usageError(fmt.Sprintf("%s: accepts no arguments", command.Name()))
 	}
+
 	return nil
 }

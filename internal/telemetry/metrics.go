@@ -75,12 +75,15 @@ func New() *Metrics {
 		m.cycles, m.cycleDuration, m.cycleRunning, m.lastSuccess,
 		m.snapshotCollectedAt, m.snapshotValues, m.githubRequests, m.githubDuration,
 	)
+
 	for _, result := range []string{"success", "error", "canceled"} {
 		m.cycles.WithLabelValues(result)
 	}
+
 	for _, kind := range []string{"repositories", "failed_runs", "in_progress_runs", "classifications", "actions", "needs_review"} {
 		m.snapshotValues.WithLabelValues(kind)
 	}
+
 	return m
 }
 
@@ -101,6 +104,7 @@ func (m *Metrics) HTTPFinished(route, method string, code int, duration time.Dur
 	if m == nil {
 		return
 	}
+
 	m.httpInFlight.Dec()
 	m.httpRequests.WithLabelValues(route, method, strconv.Itoa(code)).Inc()
 	m.httpDuration.WithLabelValues(route, method).Observe(duration.Seconds())
@@ -118,17 +122,22 @@ func (m *Metrics) CycleFinished(started time.Time, result string, stats Snapshot
 	if m == nil {
 		return
 	}
+
 	m.cycleRunning.Set(0)
 	m.cycles.WithLabelValues(result).Inc()
 	m.cycleDuration.WithLabelValues(result).Observe(time.Since(started).Seconds())
+
 	if result != "success" {
 		return
 	}
+
 	now := time.Now()
 	m.lastSuccess.Set(float64(now.Unix()))
+
 	if !stats.CollectedAt.IsZero() {
 		m.snapshotCollectedAt.Set(float64(stats.CollectedAt.Unix()))
 	}
+
 	values := map[string]int{
 		"repositories": stats.Repositories, "failed_runs": stats.FailedRuns, "in_progress_runs": stats.InProgressRuns,
 		"classifications": stats.Classifications, "actions": stats.Actions, "needs_review": stats.NeedsReview,
@@ -143,10 +152,12 @@ func (m *Metrics) GitHubFinished(method string, started time.Time, err error) {
 	if m == nil {
 		return
 	}
+
 	result := "success"
 	if err != nil {
 		result = "error"
 	}
+
 	m.githubRequests.WithLabelValues(method, result).Inc()
 	m.githubDuration.WithLabelValues(method).Observe(time.Since(started).Seconds())
 }

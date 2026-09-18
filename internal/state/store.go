@@ -52,24 +52,34 @@ func New(root string) (*Store, error) {
 	if root == "" || root == "." {
 		return nil, errors.New("state directory must be explicit")
 	}
-	if err := os.MkdirAll(root, 0o750); err != nil {
-		return nil, fmt.Errorf("create state directory: %w", err)
+
+	mkdirAllErr := os.MkdirAll(root, 0o750)
+	if mkdirAllErr != nil {
+		return nil, fmt.Errorf("create state directory: %w", mkdirAllErr)
 	}
+
 	path := filepath.Join(root, databaseName)
 	dsn := "file:" + url.PathEscape(path) + "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=synchronous(NORMAL)"
+
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open state database: %w", err)
 	}
+
 	db.SetMaxOpenConns(4)
 	db.SetMaxIdleConns(4)
 	store := &Store{root: root, db: db}
-	if err := store.initialize(context.Background()); err != nil {
-		return nil, errors.Join(err, db.Close())
+
+	initializeErr := store.initialize(context.Background())
+	if initializeErr != nil {
+		return nil, errors.Join(initializeErr, db.Close())
 	}
-	if err := os.Chmod(path, 0o640); err != nil {
-		return nil, errors.Join(fmt.Errorf("set state database permissions: %w", err), db.Close())
+
+	chmodErr := os.Chmod(path, 0o640)
+	if chmodErr != nil {
+		return nil, errors.Join(fmt.Errorf("set state database permissions: %w", chmodErr), db.Close())
 	}
+
 	return store, nil
 }
 
@@ -263,19 +273,26 @@ func (s *Store) initialize(ctx context.Context) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS decision_outbox_delivery ON decision_outbox(delivered_at, created_at)`,
 	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin database initialization: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
+
 	for _, statement := range append(statements, classifierSchema...) {
-		if _, err := tx.ExecContext(ctx, statement); err != nil {
-			return fmt.Errorf("initialize database: %w", err)
+		_, execContextErr := tx.ExecContext(ctx, statement)
+		if execContextErr != nil {
+			return fmt.Errorf("initialize database: %w", execContextErr)
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit database initialization: %w", err)
+
+	commitErr := tx.Commit()
+	if commitErr != nil {
+		return fmt.Errorf("commit database initialization: %w", commitErr)
 	}
+
 	return nil
 }
 
@@ -284,12 +301,16 @@ func (s *Store) SaveDocument(ctx context.Context, kind, key string, value any) (
 	if strings.TrimSpace(kind) == "" || strings.TrimSpace(key) == "" {
 		return "", errors.New("document kind and key are required")
 	}
+
 	payload, err := json.Marshal(value)
 	if err != nil {
 		return "", fmt.Errorf("encode %s document: %w", kind, err)
 	}
+
 	timestamp := now()
+
 	var id int64
+
 	err = s.db.QueryRowContext(ctx, `
 		INSERT INTO documents(kind, document_key, created_at, updated_at, payload)
 		VALUES(?, ?, ?, ?, ?)
@@ -298,6 +319,7 @@ func (s *Store) SaveDocument(ctx context.Context, kind, key string, value any) (
 	if err != nil {
 		return "", fmt.Errorf("save %s document: %w", kind, err)
 	}
+
 	return documentReference(id), nil
 }
 
@@ -306,17 +328,22 @@ func (s *Store) CreateDocument(ctx context.Context, kind, key string, value any)
 	if strings.TrimSpace(kind) == "" || strings.TrimSpace(key) == "" {
 		return "", errors.New("document kind and key are required")
 	}
+
 	payload, err := json.Marshal(value)
 	if err != nil {
 		return "", fmt.Errorf("encode %s document: %w", kind, err)
 	}
+
 	timestamp := now()
+
 	var id int64
+
 	err = s.db.QueryRowContext(ctx, `INSERT INTO documents(kind, document_key, created_at, updated_at, payload)
 		VALUES(?, ? || ':' || lower(hex(randomblob(16))), ?, ?, ?) RETURNING id`, kind, key, timestamp, timestamp, string(payload)).Scan(&id)
 	if err != nil {
 		return "", fmt.Errorf("create %s document: %w", kind, err)
 	}
+
 	return documentReference(id), nil
 }
 
@@ -326,15 +353,21 @@ func (s *Store) ReadDocument(ctx context.Context, reference string, target any) 
 	if err != nil {
 		return err
 	}
+
 	var payload string
-	if err := s.db.QueryRowContext(ctx, `SELECT payload FROM documents WHERE id=?`, id).Scan(&payload); errors.Is(err, sql.ErrNoRows) {
+
+	scanErr := s.db.QueryRowContext(ctx, `SELECT payload FROM documents WHERE id=?`, id).Scan(&payload)
+	if errors.Is(scanErr, sql.ErrNoRows) {
 		return ErrNoDocument
-	} else if err != nil {
-		return fmt.Errorf("read document: %w", err)
+	} else if scanErr != nil {
+		return fmt.Errorf("read document: %w", scanErr)
 	}
-	if err := json.Unmarshal([]byte(payload), target); err != nil {
-		return fmt.Errorf("decode document: %w", err)
+
+	unmarshalErr := json.Unmarshal([]byte(payload), target)
+	if unmarshalErr != nil {
+		return fmt.Errorf("decode document: %w", unmarshalErr)
 	}
+
 	return nil
 }
 
@@ -347,23 +380,31 @@ func (s *jsonScanner) Scan(value any) error {
 	if !ok {
 		return fmt.Errorf("JSON database value has type %T", value)
 	}
+
 	return json.Unmarshal([]byte(contents), s.target)
 }
 
 // LatestDocument decodes the newest document of kind into target and returns its reference.
 func (s *Store) LatestDocument(ctx context.Context, kind string, target any) (string, error) {
-	var id int64
-	var payload string
+	var (
+		id      int64
+		payload string
+	)
+
 	err := s.db.QueryRowContext(ctx, `SELECT id, payload FROM documents WHERE kind=? ORDER BY created_at DESC, id DESC LIMIT 1`, kind).Scan(&id, &payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNoDocument
 	}
+
 	if err != nil {
 		return "", fmt.Errorf("read latest %s document: %w", kind, err)
 	}
-	if err := json.Unmarshal([]byte(payload), target); err != nil {
-		return "", fmt.Errorf("decode latest %s document: %w", kind, err)
+
+	unmarshalErr := json.Unmarshal([]byte(payload), target)
+	if unmarshalErr != nil {
+		return "", fmt.Errorf("decode latest %s document: %w", kind, unmarshalErr)
 	}
+
 	return documentReference(id), nil
 }
 
@@ -373,122 +414,28 @@ func (s *Store) CacheDocument(ctx context.Context, namespace, key, reference str
 	if err != nil {
 		return err
 	}
+
 	_, err = s.db.ExecContext(ctx, `INSERT INTO cache_entries(namespace, cache_key, document_id, updated_at) VALUES(?, ?, ?, ?)
 		ON CONFLICT(namespace, cache_key) DO UPDATE SET document_id=excluded.document_id, updated_at=excluded.updated_at`, namespace, key, id, now())
 	if err != nil {
 		return fmt.Errorf("save %s cache entry: %w", namespace, err)
 	}
+
 	return nil
 }
 
 // CachedDocument returns the document reference associated with a cache key.
 func (s *Store) CachedDocument(ctx context.Context, namespace, key string) (string, error) {
 	var id int64
+
 	err := s.db.QueryRowContext(ctx, `SELECT document_id FROM cache_entries WHERE namespace=? AND cache_key=?`, namespace, key).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNoDocument
 	}
+
 	if err != nil {
 		return "", fmt.Errorf("read %s cache entry: %w", namespace, err)
 	}
+
 	return documentReference(id), nil
-}
-
-// SaveConfiguration persists the complete effective process configuration.
-func (s *Store) SaveConfiguration(ctx context.Context, values map[string]any) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin configuration update: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
-	for key, value := range values {
-		payload, err := json.Marshal(value)
-		if err != nil {
-			return fmt.Errorf("encode configuration %s: %w", key, err)
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO configuration(key, value, updated_at) VALUES(?, ?, ?)
-			ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`, key, string(payload), now()); err != nil {
-			return fmt.Errorf("save configuration %s: %w", key, err)
-		}
-	}
-	return tx.Commit()
-}
-
-// Configuration returns all persisted configuration values.
-func (s *Store) Configuration(ctx context.Context) (map[string]json.RawMessage, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT key, value FROM configuration ORDER BY key`)
-	if err != nil {
-		return nil, fmt.Errorf("read configuration: %w", err)
-	}
-	defer func() { _ = rows.Close() }() // The returned values are already copied from the rows.
-	result := map[string]json.RawMessage{}
-	for rows.Next() {
-		var key string
-		var value []byte
-		if err := rows.Scan(&key, &value); err != nil {
-			return nil, fmt.Errorf("scan configuration: %w", err)
-		}
-		result[key] = append(json.RawMessage(nil), value...)
-	}
-	return result, rows.Err()
-}
-
-// ConfigurationOverrides returns the operator override revision and values.
-func (s *Store) ConfigurationOverrides(ctx context.Context) (int64, map[string]json.RawMessage, error) {
-	var revision int64
-	if err := s.db.QueryRowContext(ctx, `SELECT revision FROM configuration_override_revision WHERE id=1`).Scan(&revision); err != nil {
-		return 0, nil, fmt.Errorf("read configuration override revision: %w", err)
-	}
-	rows, err := s.db.QueryContext(ctx, `SELECT key, value FROM configuration_overrides ORDER BY key`)
-	if err != nil {
-		return 0, nil, fmt.Errorf("read configuration overrides: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	values := map[string]json.RawMessage{}
-	for rows.Next() {
-		var key string
-		var value []byte
-		if err := rows.Scan(&key, &value); err != nil {
-			return 0, nil, fmt.Errorf("scan configuration override: %w", err)
-		}
-		values[key] = append(json.RawMessage(nil), value...)
-	}
-	return revision, values, rows.Err()
-}
-
-// UpdateConfigurationOverrides atomically applies changes at an expected revision.
-// A JSON null value clears an override and restores its deployment baseline.
-func (s *Store) UpdateConfigurationOverrides(ctx context.Context, expected int64, changes map[string]json.RawMessage) (int64, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("begin configuration override update: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	result, err := tx.ExecContext(ctx, `UPDATE configuration_override_revision SET revision=revision+1 WHERE id=1 AND revision=?`, expected)
-	if err != nil {
-		return 0, fmt.Errorf("advance configuration override revision: %w", err)
-	}
-	updated, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("count configuration override revision update: %w", err)
-	}
-	if updated != 1 {
-		return 0, ErrConflict
-	}
-	for key, value := range changes {
-		if string(value) == "null" {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM configuration_overrides WHERE key=?`, key); err != nil {
-				return 0, fmt.Errorf("clear configuration override %s: %w", key, err)
-			}
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO configuration_overrides(key, value, updated_at) VALUES(?, ?, ?)
-			ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`, key, string(value), now()); err != nil {
-			return 0, fmt.Errorf("save configuration override %s: %w", key, err)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit configuration override update: %w", err)
-	}
-	return expected + 1, nil
 }

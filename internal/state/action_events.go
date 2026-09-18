@@ -68,16 +68,20 @@ func (s *Store) AppendActionEvent(ctx context.Context, event ActionEvent) (int64
 	event.EventKey = strings.TrimSpace(event.EventKey)
 	event.Action = strings.TrimSpace(event.Action)
 	event.ActorIdentity = strings.TrimSpace(event.ActorIdentity)
+
 	event.ExecutionID = strings.TrimSpace(event.ExecutionID)
 	if event.EventKey == "" || event.Action == "" || event.ActorIdentity == "" || event.ExecutionID == "" {
 		return 0, errors.New("action event key, action, actor, and execution are required")
 	}
+
 	if event.ActorType != ActionActorSnapforge && event.ActorType != ActionActorOperator {
 		return 0, errors.New("action event actor type is invalid")
 	}
+
 	if event.OccurredAt == "" {
 		event.OccurredAt = now()
 	}
+
 	result, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO action_events(
 		event_key, occurred_at, action, actor_type, actor_identity, execution_id, repository, branch, commit_sha, external_url, external_label
 	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, event.EventKey, event.OccurredAt, event.Action, event.ActorType,
@@ -85,21 +89,28 @@ func (s *Store) AppendActionEvent(ctx context.Context, event ActionEvent) (int64
 	if err != nil {
 		return 0, fmt.Errorf("append action event: %w", err)
 	}
+
 	changed, err := result.RowsAffected()
 	if err != nil {
 		return 0, fmt.Errorf("read appended action event result: %w", err)
 	}
+
 	if changed == 1 {
 		id, err := result.LastInsertId()
 		if err != nil {
 			return 0, fmt.Errorf("read appended action event ID: %w", err)
 		}
+
 		return id, nil
 	}
+
 	var id int64
-	if err := s.db.QueryRowContext(ctx, `SELECT id FROM action_events WHERE event_key=?`, event.EventKey).Scan(&id); err != nil {
-		return 0, fmt.Errorf("read existing action event: %w", err)
+
+	scanErr := s.db.QueryRowContext(ctx, `SELECT id FROM action_events WHERE event_key=?`, event.EventKey).Scan(&id)
+	if scanErr != nil {
+		return 0, fmt.Errorf("read existing action event: %w", scanErr)
 	}
+
 	return id, nil
 }
 
@@ -108,27 +119,34 @@ func (s *Store) ActionEvents(ctx context.Context, query ActionEventQuery) (Actio
 	if query.Page <= 0 {
 		query.Page = 1
 	}
+
 	if query.PageSize <= 0 || query.PageSize > 100 {
 		query.PageSize = 25
 	}
+
 	where, arguments := actionEventWhere(query)
 	arguments = append(arguments, query.PageSize+1, (query.Page-1)*query.PageSize)
+
 	rows, err := s.db.QueryContext(ctx, actionEventSelect+where+` ORDER BY occurred_at DESC, id DESC LIMIT ? OFFSET ?`, arguments...)
 	if err != nil {
 		return ActionEventPage{}, fmt.Errorf("list action events: %w", err)
 	}
+
 	events, err := scanActionEvents(rows)
 	if err != nil {
 		return ActionEventPage{}, err
 	}
+
 	hasNext := len(events) > query.PageSize
 	if hasNext {
 		events = events[:query.PageSize]
 	}
+
 	facets, err := s.actionEventFacets(ctx)
 	if err != nil {
 		return ActionEventPage{}, err
 	}
+
 	return ActionEventPage{
 		Events: events, Page: query.Page, PageSize: query.PageSize,
 		HasPrevious: query.Page > 1, HasNext: hasNext, Facets: facets,
@@ -141,6 +159,7 @@ const actionEventSelect = `SELECT id, event_key, occurred_at, action, actor_type
 func actionEventWhere(query ActionEventQuery) (string, []any) {
 	clauses := []string{}
 	arguments := []any{}
+
 	filters := []struct {
 		column string
 		value  string
@@ -151,37 +170,48 @@ func actionEventWhere(query ActionEventQuery) (string, []any) {
 			arguments = append(arguments, strings.TrimSpace(filter.value))
 		}
 	}
+
 	if !query.From.IsZero() {
 		clauses = append(clauses, "occurred_at>=?")
 		arguments = append(arguments, formatTimestamp(query.From))
 	}
+
 	if !query.To.IsZero() {
 		clauses = append(clauses, "occurred_at<=?")
 		arguments = append(arguments, formatTimestamp(query.To))
 	}
+
 	if len(clauses) == 0 {
 		return "", arguments
 	}
+
 	return " WHERE " + strings.Join(clauses, " AND "), arguments
 }
 
 func scanActionEvents(rows *sql.Rows) ([]ActionEvent, error) {
 	defer func() { _ = rows.Close() }()
+
 	events := []ActionEvent{}
+
 	for rows.Next() {
 		var event ActionEvent
-		if err := rows.Scan(&event.ID, &event.EventKey, &event.OccurredAt, &event.Action, &event.ActorType,
+
+		scanErr := rows.Scan(&event.ID, &event.EventKey, &event.OccurredAt, &event.Action, &event.ActorType,
 			&event.ActorIdentity, &event.ExecutionID, &event.Repository, &event.Branch, &event.CommitSHA,
-			&event.ExternalURL, &event.ExternalLabel); err != nil {
-			return nil, fmt.Errorf("scan action event: %w", err)
+			&event.ExternalURL, &event.ExternalLabel)
+		if scanErr != nil {
+			return nil, fmt.Errorf("scan action event: %w", scanErr)
 		}
+
 		events = append(events, event)
 	}
+
 	return events, rows.Err()
 }
 
 func (s *Store) actionEventFacets(ctx context.Context) (ActionEventFacets, error) {
 	facets := ActionEventFacets{Repositories: []string{}, Actions: []string{}, Actors: []string{}}
+
 	values := []struct {
 		column string
 		target *[]string
@@ -191,20 +221,28 @@ func (s *Store) actionEventFacets(ctx context.Context) (ActionEventFacets, error
 		if err != nil {
 			return ActionEventFacets{}, fmt.Errorf("list action event %s facets: %w", value.column, err)
 		}
+
 		for rows.Next() {
 			var item string
-			if err := rows.Scan(&item); err != nil {
+
+			scanErr := rows.Scan(&item)
+			if scanErr != nil {
 				_ = rows.Close()
-				return ActionEventFacets{}, fmt.Errorf("scan action event %s facet: %w", value.column, err)
+
+				return ActionEventFacets{}, fmt.Errorf("scan action event %s facet: %w", value.column, scanErr)
 			}
+
 			*value.target = append(*value.target, item)
 		}
+
 		err = errors.Join(rows.Err(), rows.Close())
 		if err != nil {
 			return ActionEventFacets{}, fmt.Errorf("read action event %s facets: %w", value.column, err)
 		}
+
 		slices.Sort(*value.target)
 	}
+
 	return facets, nil
 }
 
@@ -225,9 +263,11 @@ func actionForDecision(item harness.ActionItem, decision harness.Decision) strin
 		if decision.State == harness.ActionApproved && decision.Disposition == harness.Transient {
 			return "requested-rerun"
 		}
+
 		if decision.State == harness.ActionApproved && decision.Disposition == harness.NonTransient {
 			return "approved-remediation"
 		}
+
 		return "acknowledged-finding"
 	default:
 		return ""

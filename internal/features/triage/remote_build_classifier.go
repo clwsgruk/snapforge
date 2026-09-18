@@ -16,6 +16,7 @@ func (remoteBuildClassifier) Family() string { return "diagnostic-symptom" }
 func (remoteBuildClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	joined := strings.ToLower(strings.Join(diagnosticLines(input), "\n"))
 	timedOut := strings.Contains(joined, "timed out waiting for build")
+
 	missing := strings.Contains(joined, ".snap") && (strings.Contains(joined, "does not exist") || strings.Contains(joined, "no snap artifact"))
 	if !timedOut && !missing {
 		return Match{}, nil

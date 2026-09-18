@@ -17,29 +17,37 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create metadata store: %v", err)
 	}
+
 	t.Cleanup(func() {
-		if err := metadata.Close(); err != nil {
-			t.Errorf("close metadata store: %v", err)
+		closeErr := metadata.Close()
+		if closeErr != nil {
+			t.Errorf("close metadata store: %v", closeErr)
 		}
 	})
+
 	store, err := artifact.New(filepath.Join(t.TempDir(), "artifacts"), metadata, artifact.DefaultCapacity)
 	if err != nil {
 		t.Fatalf("create artifact store: %v", err)
 	}
+
 	put := func(kind, content string) artifact.Record {
 		t.Helper()
+
 		record, err := store.Put(t.Context(), artifact.Record{ExecutionID: "classification", Repository: "snapcrafters/example", Kind: kind}, strings.NewReader(content), 1<<20)
 		if err != nil {
 			t.Fatalf("persist %s artifact: %v", kind, err)
 		}
+
 		return record
 	}
 	encode := func(value any) json.RawMessage {
 		t.Helper()
+
 		data, err := json.Marshal(value)
 		if err != nil {
 			t.Fatalf("encode fixture output: %v", err)
 		}
+
 		return data
 	}
 	patch := put("patch", "same patch in both attempts")
@@ -58,23 +66,29 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	}}
 	control := &fakeControl{details: map[string]execution.Detail{owner.ID: owner}}
 	h := &Handler{executions: control, artifacts: store}
+
 	runs := h.remediationRuns(t.Context(), owner)
 	if len(runs) != 1 || len(runs[0].Attempts) != 2 {
 		t.Fatalf("runs = %+v", runs)
 	}
+
 	first, last := runs[0].Attempts[0], runs[0].Attempts[1]
 	if first.Number != 1 || last.Number != 2 || first.Status != "failed" || last.Status != "passed" {
 		t.Fatalf("attempt ordering/status: %+v", runs[0].Attempts)
 	}
+
 	if first.Artifacts[0].Digest != last.Artifacts[0].Digest {
 		t.Fatal("identical patch lost its per-attempt membership")
 	}
+
 	if first.Artifacts[1].Summary != "First repair" || last.Artifacts[1].Summary != "Final repair" {
 		t.Fatal("agent summaries crossed attempts")
 	}
+
 	if len(last.Validation) != 1 || len(last.Validation[0].Logs) != 2 || last.Validation[0].Logs[0].Size != 0 {
 		t.Fatalf("command log association = %+v", last.Validation)
 	}
+
 	if strings.Contains(string(encode(runs)), artifactReferencePrefix) {
 		t.Fatal("response leaked internal artifact references")
 	}
@@ -85,6 +99,7 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	control.details[child.ID] = child
 	owner.Steps = append(owner.Steps, execution.StepProjection{ID: 5, ChildExecutionID: child.ID})
 	control.details[owner.ID] = owner
+
 	runs = h.remediationRuns(t.Context(), child)
 	if len(runs[0].Attempts) != 3 || runs[0].Attempts[2].Number != 3 || runs[0].Attempts[2].Status != "agent-running" || len(runs[0].Attempts[2].Artifacts) != 0 {
 		t.Fatalf("active attempt = %+v", runs)
@@ -93,6 +108,7 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	// Content-addressed metadata retains the first repository that wrote a
 	// blob. The persisted reference, not that metadata, establishes membership.
 	other := owner
+
 	other.Repository = "snapcrafters/another"
 	if got := h.remediationAttempts(t.Context(), other); len(got) != 2 || got[1].Status != "passed" {
 		t.Fatalf("shared validation manifest = %+v", got)
@@ -107,12 +123,15 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 
 	// Root roll-ups must reject a reused child from another execution tree.
 	control.details[owner.ID] = owner
+
 	root := execution.Detail{Projection: execution.Projection{ID: "new-root"}, Steps: []execution.StepProjection{{ChildExecutionID: owner.ID}}}
 	if got := h.remediationRuns(t.Context(), root); len(got) != 0 {
 		t.Fatalf("included unrelated remediation: %+v", got)
 	}
+
 	owner.ParentID = root.ID
 	control.details[owner.ID] = owner
+
 	if got := h.remediationRuns(t.Context(), root); len(got) != 1 {
 		t.Fatalf("omitted bound remediation: %+v", got)
 	}

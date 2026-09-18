@@ -68,11 +68,14 @@ func New(ctx context.Context, store Store, baseline map[string]any) (*Service, e
 	if err != nil {
 		return nil, err
 	}
+
 	s := &Service{store: store, baseline: cloneValues(baseline), overrides: cloneRaw(overrides), revision: revision}
+
 	s.resolved, err = effective(s.baseline, s.overrides)
 	if err != nil {
 		return nil, fmt.Errorf("load configuration overrides: %w", err)
 	}
+
 	return s, nil
 }
 
@@ -85,6 +88,7 @@ func (s *Service) SetApplier(apply Applier) { s.mu.Lock(); defer s.mu.Unlock(); 
 func (s *Service) SetRecoveryFailureHandler(handler func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	s.onRecoveryFailure = handler
 }
 
@@ -92,6 +96,7 @@ func (s *Service) SetRecoveryFailureHandler(handler func()) {
 func (s *Service) Effective() map[string]any {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
 	return cloneValues(s.resolved)
 }
 
@@ -99,6 +104,7 @@ func (s *Service) Effective() map[string]any {
 func (s *Service) Snapshot() Snapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
 	return s.snapshotLocked(s.resolved)
 }
 
@@ -106,53 +112,71 @@ func (s *Service) Snapshot() Snapshot {
 func (s *Service) Update(ctx context.Context, update Update) (Snapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.recoveryError != "" {
 		return Snapshot{}, fmt.Errorf("configuration recovery requires operator reconciliation: %s", s.recoveryError)
 	}
+
 	if update.Revision != s.revision {
 		return Snapshot{}, ErrConflict
 	}
+
 	changes := make(map[string]json.RawMessage, len(update.Changes))
 	candidate := cloneRaw(s.overrides)
+
 	for key, raw := range update.Changes {
 		definition := describe(key)
 		if _, exists := s.baseline[key]; !exists || !definition.editable {
 			return Snapshot{}, fmt.Errorf("%s cannot be changed from the dashboard", key)
 		}
+
 		if string(raw) == "null" {
 			delete(candidate, key)
 			changes[key] = json.RawMessage("null")
+
 			continue
 		}
-		if err := validateValue(key, definition.valueType, raw); err != nil {
-			return Snapshot{}, err
+
+		validateValueErr := validateValue(key, definition.valueType, raw)
+		if validateValueErr != nil {
+			return Snapshot{}, validateValueErr
 		}
+
 		candidate[key] = append(json.RawMessage(nil), raw...)
 		changes[key] = append(json.RawMessage(nil), raw...)
 	}
+
 	oldOverrides := s.overrides
 	oldEffective := s.resolved
+
 	newEffective, err := effective(s.baseline, candidate)
 	if err != nil {
 		return Snapshot{}, err
 	}
+
 	oldWrites, _ := oldEffective["write-actions"].(bool)
+
 	newWrites, _ := newEffective["write-actions"].(bool)
 	if !oldWrites && newWrites && !update.ConfirmWriteActions {
 		return Snapshot{}, errors.New("enabling write actions requires explicit confirmation")
 	}
+
 	newRevision, err := s.store.UpdateConfigurationOverrides(ctx, s.revision, changes)
 	if err != nil {
 		return Snapshot{}, err
 	}
+
 	if s.apply != nil {
-		if err := s.apply(ctx, cloneValues(newEffective)); err != nil {
-			return Snapshot{}, s.restore(ctx, oldOverrides, candidate, oldEffective, newRevision, err)
+		applyErr := s.apply(ctx, cloneValues(newEffective))
+		if applyErr != nil {
+			return Snapshot{}, s.restore(ctx, oldOverrides, candidate, oldEffective, newRevision, applyErr)
 		}
 	}
+
 	s.revision = newRevision
 	s.overrides = candidate
 	s.resolved = newEffective
+
 	return s.snapshotLocked(newEffective), nil
 }
 
@@ -164,16 +188,21 @@ func (s *Service) snapshotLocked(effectiveValues map[string]any) Snapshot {
 	for key := range s.baseline {
 		keys = append(keys, key)
 	}
+
 	slices.Sort(keys)
+
 	settings := make([]Setting, 0, len(keys))
 	for _, key := range keys {
 		definition := describe(key)
+
 		item := Setting{Key: key, Section: definition.section, Label: label(key), Description: definition.description, Type: definition.valueType, Baseline: cloneValue(s.baseline[key]), Effective: cloneValue(effectiveValues[key]), Editable: definition.editable}
 		if _, ok := s.overrides[key]; ok {
 			item.Override = cloneValue(effectiveValues[key])
 		}
+
 		settings = append(settings, item)
 	}
+
 	return Snapshot{Revision: s.revision, Settings: settings, RecoveryError: s.recoveryError}
 }
 
@@ -183,12 +212,17 @@ func effective(baseline map[string]any, overrides map[string]json.RawMessage) (m
 		if _, exists := baseline[key]; !exists {
 			continue
 		}
+
 		var value any
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return nil, fmt.Errorf("decode %s override: %w", key, err)
+
+		unmarshalErr := json.Unmarshal(raw, &value)
+		if unmarshalErr != nil {
+			return nil, fmt.Errorf("decode %s override: %w", key, unmarshalErr)
 		}
+
 		result[key] = cloneValue(value)
 	}
+
 	return result, nil
 }
 
@@ -201,6 +235,7 @@ func cloneValue(value any) any {
 		for index, item := range value {
 			result[index] = cloneValue(item)
 		}
+
 		return result
 	case map[string]any:
 		return cloneValues(value)
@@ -216,6 +251,7 @@ func cloneValues(values map[string]any) map[string]any {
 	for key, value := range values {
 		result[key] = cloneValue(value)
 	}
+
 	return result
 }
 
@@ -224,19 +260,23 @@ func cloneRaw(values map[string]json.RawMessage) map[string]json.RawMessage {
 	for key, value := range values {
 		result[key] = append(json.RawMessage(nil), value...)
 	}
+
 	return result
 }
 
 func reversalChanges(old, current map[string]json.RawMessage) map[string]json.RawMessage {
 	result := map[string]json.RawMessage{}
+
 	for key := range current {
 		if _, ok := old[key]; !ok {
 			result[key] = json.RawMessage("null")
 		}
 	}
+
 	for key, value := range old {
 		result[key] = append(json.RawMessage(nil), value...)
 	}
+
 	return result
 }
 
@@ -244,21 +284,29 @@ func validateValue(key, valueType string, raw json.RawMessage) error {
 	switch valueType {
 	case "boolean":
 		var value bool
-		if err := json.Unmarshal(raw, &value); err != nil {
+
+		unmarshalErr := json.Unmarshal(raw, &value)
+		if unmarshalErr != nil {
 			return fmt.Errorf("%s must be enabled or disabled", key)
 		}
 	case "integer", "duration":
 		var value int64
-		if err := json.Unmarshal(raw, &value); err != nil || value <= 0 {
+
+		unmarshalErr2 := json.Unmarshal(raw, &value)
+		if unmarshalErr2 != nil || value <= 0 {
 			return fmt.Errorf("%s must be a positive whole number", key)
 		}
 	default:
 		var value string
-		if err := json.Unmarshal(raw, &value); err != nil || strings.TrimSpace(value) == "" {
+
+		unmarshalErr3 := json.Unmarshal(raw, &value)
+		if unmarshalErr3 != nil || strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%s must not be empty", key)
 		}
+
 		if parts := profileSetting.FindStringSubmatch(key); parts != nil {
 			var err error
+
 			switch parts[1] {
 			case "model":
 				err = agent.ValidateModel(value)
@@ -267,10 +315,12 @@ func validateValue(key, valueType string, raw json.RawMessage) error {
 			case "memory":
 				err = agent.ValidateMemory(value)
 			}
+
 			if err != nil {
 				return fmt.Errorf("%s: %w", key, err)
 			}
 		}
 	}
+
 	return nil
 }

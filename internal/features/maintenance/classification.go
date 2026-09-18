@@ -25,19 +25,25 @@ type classificationAssessment struct {
 
 func (s *Service) classifyFinding(ctx context.Context, input findingInput) (classificationAssessment, error) {
 	var cached classificationAssessment
+
 	reference, checkpointErr := s.store.ClassificationCheckpoint(ctx, assessmentKey(input), &cached)
 	if checkpointErr == nil {
 		return cached, s.finishAssessment(ctx, cached, reference)
 	}
+
 	if !errors.Is(checkpointErr, state.ErrNoDocument) {
 		return cached, checkpointErr
 	}
+
 	observation := map[string]any{}
-	if err := s.store.ReadDocument(ctx, input.ObservationRef, &observation); err != nil {
-		return classificationAssessment{}, err
+
+	readDocumentErr := s.store.ReadDocument(ctx, input.ObservationRef, &observation)
+	if readDocumentErr != nil {
+		return classificationAssessment{}, readDocumentErr
 	}
 
 	var jobs []triage.JobEvidence
+
 	complete := false
 	workflowPath := ""
 	source := assessmentSource{
@@ -59,13 +65,15 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 		details, _ := run["details"].(map[string]any)
 		complete, _ = details["evidence_complete"].(bool)
 		source.Complete = complete
+
 		payload, err := json.Marshal(details["job_evidence"])
 		if err != nil {
 			return classificationAssessment{}, fmt.Errorf("encode job evidence: %w", err)
 		}
 
-		if err := json.Unmarshal(payload, &jobs); err != nil {
-			return classificationAssessment{}, fmt.Errorf("decode job evidence: %w", err)
+		unmarshalErr := json.Unmarshal(payload, &jobs)
+		if unmarshalErr != nil {
+			return classificationAssessment{}, fmt.Errorf("decode job evidence: %w", unmarshalErr)
 		}
 
 		break
@@ -91,6 +99,7 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 				failed.Jobs = append(failed.Jobs, triage.JobResult{Job: job})
 			}
 		}
+
 		return classificationAssessment{}, errors.Join(err, s.recordAssessment(ctx, failed, "", "live"))
 	}
 
@@ -103,16 +112,20 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 		Jobs:                results,
 		WorkflowPath:        workflowPath,
 	}
+
 	reference, err = s.store.SaveClassificationCheckpoint(ctx, assessmentKey(input), assessment, &assessment)
 	if err != nil {
 		return classificationAssessment{}, err
 	}
+
 	return assessment, s.finishAssessment(ctx, assessment, reference)
 }
 
 func (s *Service) finishAssessment(ctx context.Context, a classificationAssessment, reference string) error {
-	if err := s.store.AddClassification(ctx, a.Classification); err != nil {
-		return err
+	addClassificationErr := s.store.AddClassification(ctx, a.Classification)
+	if addClassificationErr != nil {
+		return addClassificationErr
 	}
+
 	return s.recordAssessment(ctx, a, reference, "live")
 }

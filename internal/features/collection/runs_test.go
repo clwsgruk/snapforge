@@ -14,9 +14,11 @@ func TestInProgressRunDoesNotHideCompletedFailure(t *testing.T) {
 
 	failed := latestFailingRunsByKind(runs)
 	active := latestInProgressRunsByKind(runs)
+
 	if len(failed) != 1 || failed[0].ID != 10 {
 		t.Fatalf("expected outstanding run 10, got %#v", failed)
 	}
+
 	if len(active) != 1 || active[0].ID != 11 {
 		t.Fatalf("expected active run 11, got %#v", active)
 	}
@@ -31,6 +33,7 @@ func TestNewerInProgressRunSupersedesCancellation(t *testing.T) {
 	if failed := latestFailingRunsByKind(runs); len(failed) != 0 {
 		t.Fatalf("superseded cancellation should not remain failed, got %#v", failed)
 	}
+
 	active := latestInProgressRunsByKind(runs)
 	if len(active) != 1 || active[0].ID != 11 {
 		t.Fatalf("expected superseding active run 11, got %#v", active)
@@ -63,6 +66,7 @@ func TestReleaseWorkflowPathsRemainDistinct(t *testing.T) {
 		{Repository: "snapcrafters/example", ID: 30, Name: "Release content", Path: ".github/workflows/release-content.yml", Conclusion: "success", CreatedAt: "2026-06-01T12:05:00Z"},
 		{Repository: "snapcrafters/example", ID: 40, Name: "Release SDK", Path: ".github/workflows/release-sdk.yml", Conclusion: "failure", CreatedAt: "2026-06-01T12:00:00Z"},
 	}
+
 	failed := latestFailingRunsByKind(runs)
 	if len(failed) != 1 || failed[0].ID != 40 {
 		t.Fatalf("expected SDK failure to remain, got %#v", failed)
@@ -86,6 +90,7 @@ func TestWorkflowFilenameDriftOnlyRecognisesKnownAliases(t *testing.T) {
 		{Repository: "snapcrafters/example", Path: ".github/workflows/release-to-candidate.yaml", Name: "Release", State: "active"},
 		{Repository: "snapcrafters/example-sdk", Path: ".github/workflows/release-sdk.yml", Name: "Release SDK", State: "active"},
 	}
+
 	drift := workflowFilenameDrift(workflows)
 	if len(drift) != 1 || drift[0].ExpectedPath != ".github/workflows/release-to-candidate.yml" {
 		t.Fatalf("unexpected drift: %#v", drift)
@@ -95,6 +100,7 @@ func TestWorkflowFilenameDriftOnlyRecognisesKnownAliases(t *testing.T) {
 func TestPullRequestRunMatchesOpenPullRequestHeadSHA(t *testing.T) {
 	runs := []snapshot.WorkflowRun{{Repository: "snapcrafters/example", ID: 50, Name: "PR", Event: "pull_request", HeadSHA: "abc123"}}
 	pullRequests := []snapshot.PullRequest{{Repository: "snapcrafters/example", Number: 7, HeadSHA: "abc123"}}
+
 	current := runsForOpenPullRequests(runs, pullRequests, true)
 	if len(current) != 1 || current[0].ID != 50 {
 		t.Fatalf("expected head-SHA match, got %#v", current)

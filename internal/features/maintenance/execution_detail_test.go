@@ -22,10 +22,12 @@ func (g runDetailGateway) Get(_ context.Context, _ string, target any) error {
 	if g.err != nil {
 		return g.err
 	}
+
 	data, err := json.Marshal(g.response)
 	if err != nil {
 		return err
 	}
+
 	return json.Unmarshal(data, target)
 }
 
@@ -40,11 +42,14 @@ func TestGitHubRunDetailCombinesTriggerWithCurrentRunState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state.New() failed: %v", err)
 	}
+
 	t.Cleanup(func() {
-		if err := store.Close(); err != nil {
-			t.Errorf("store.Close() failed: %v", err)
+		closeErr := store.Close()
+		if closeErr != nil {
+			t.Errorf("store.Close() failed: %v", closeErr)
 		}
 	})
+
 	observationRef, err := store.CreateDocument(t.Context(), "observation", "example", map[string]any{
 		"failed_runs": []map[string]any{{
 			"id": 42, "run_attempt": 2, "head_sha": "abc", "name": "Publish",
@@ -54,13 +59,17 @@ func TestGitHubRunDetailCombinesTriggerWithCurrentRunState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateDocument() failed: %v", err)
 	}
+
 	finding := harness.Finding{
 		ID: "finding-1", Repository: "snapcrafters/example", Kind: "failed-run", Fingerprint: "failed-run:publish:abc",
 		Status: harness.FindingOpen, SourceURL: "https://github.com/snapcrafters/example/actions/runs/42", ObservationRef: observationRef,
 	}
-	if err := store.UpsertFinding(t.Context(), finding); err != nil {
-		t.Fatalf("UpsertFinding() failed: %v", err)
+
+	upsertFindingErr := store.UpsertFinding(t.Context(), finding)
+	if upsertFindingErr != nil {
+		t.Fatalf("UpsertFinding() failed: %v", upsertFindingErr)
 	}
+
 	service := &Service{
 		store: store,
 		gateway: runDetailGateway{response: map[string]any{
@@ -82,16 +91,20 @@ func TestGitHubRunDetailCombinesTriggerWithCurrentRunState(t *testing.T) {
 	if run == nil {
 		t.Fatal("githubRunDetail() = nil")
 	}
+
 	if run.TriggeringAttempt != 2 || run.CurrentAttempt != 4 || run.RerunCount != 3 {
 		t.Fatalf("attempts = trigger %d current %d reruns %d, want 2, 4, 3",
 			run.TriggeringAttempt, run.CurrentAttempt, run.RerunCount)
 	}
+
 	if run.Requested == nil || !*run.Requested || run.RequestedAttempt != 3 {
 		t.Fatalf("request = %v attempt %d, want true and 3", run.Requested, run.RequestedAttempt)
 	}
+
 	if run.Status != "completed" || run.Conclusion != "success" || run.RefreshedAt.IsZero() {
 		t.Fatalf("live state = status %q conclusion %q refreshed %v", run.Status, run.Conclusion, run.RefreshedAt)
 	}
+
 	wantUpdated := time.Date(2026, 9, 4, 13, 5, 0, 0, time.UTC)
 	if !run.UpdatedAt.Equal(wantUpdated) {
 		t.Fatalf("updated at = %v, want %v", run.UpdatedAt, wantUpdated)
@@ -104,6 +117,7 @@ func TestAttachRerunResultRecordsAlreadyAdvancedRun(t *testing.T) {
 		Name: "rerun-failed-jobs", Output: json.RawMessage(
 			`{"run_id":42,"triggering_attempt":1,"requested":false,"current_attempt":2}`),
 	}})
+
 	if run.ID != 42 || run.TriggeringAttempt != 1 || run.CurrentAttempt != 2 || run.RerunCount != 1 ||
 		run.Requested == nil || *run.Requested || run.RequestedAttempt != 0 {
 		t.Fatalf("run = %#v, want already-advanced attempt 2", run)

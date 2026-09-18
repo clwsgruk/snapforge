@@ -13,5 +13,6 @@ func journalAssessment(assessment classificationAssessment) classificationAssess
 		job.Annotations = nil
 		job.LineSources = nil
 	}
+
 	return assessment
 }

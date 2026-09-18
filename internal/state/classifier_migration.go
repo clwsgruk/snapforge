@@ -19,15 +19,21 @@ func (s *Store) ClassificationDocuments(ctx context.Context, after int64, limit 
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }() // Read failures are reported by Scan or Rows.Err.
+
 	result := []ClassificationDocument{}
+
 	for rows.Next() {
 		var d ClassificationDocument
-		if err := rows.Scan(&d.ID, &d.CreatedAt, &jsonScanner{&d.Payload}); err != nil {
-			return nil, err
+
+		scanErr := rows.Scan(&d.ID, &d.CreatedAt, &jsonScanner{&d.Payload})
+		if scanErr != nil {
+			return nil, scanErr
 		}
+
 		d.Reference = documentReference(d.ID)
 		result = append(result, d)
 	}
+
 	return result, rows.Err()
 }
 
@@ -45,14 +51,20 @@ func (s *Store) ClassificationObservations(ctx context.Context, jobID string) ([
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }() // Read failures are reported by Scan or Rows.Err.
+
 	result := []ClassificationDocument{}
+
 	for rows.Next() {
 		var d ClassificationDocument
-		if err := rows.Scan(&d.ID, &d.CreatedAt, &jsonScanner{&d.Payload}); err != nil {
-			return nil, err
+
+		scanErr := rows.Scan(&d.ID, &d.CreatedAt, &jsonScanner{&d.Payload})
+		if scanErr != nil {
+			return nil, scanErr
 		}
+
 		d.Reference = documentReference(d.ID)
 		result = append(result, d)
 	}
+
 	return result, rows.Err()
 }

@@ -25,6 +25,7 @@ func TestWrapCommitBody(t *testing.T) {
 			if err != nil || got != tc.want {
 				t.Fatalf("wrap body=%q want=%q error=%v", got, tc.want, err)
 			}
+
 			for _, line := range strings.Split(got, "\n") {
 				if utf8.RuneCountInString(line) > 99 {
 					t.Fatalf("wrapped line exceeds 99 columns: %q", line)
@@ -36,7 +37,8 @@ func TestWrapCommitBody(t *testing.T) {
 
 func TestWrapCommitBodyRejectsUnsplittableTokens(t *testing.T) {
 	for _, body := range []string{strings.Repeat("a", 100), "https://example.com/" + strings.Repeat("a", 100), strings.Repeat(" ", 100)} {
-		if _, err := wrapCommitBody(body); err == nil {
+		_, wrapCommitBodyErr := wrapCommitBody(body)
+		if wrapCommitBodyErr == nil {
 			t.Fatalf("accepted body exceeding 99 columns: %q", body)
 		}
 	}
@@ -46,6 +48,7 @@ func TestConventionalSubjectWidth(t *testing.T) {
 	if !conventionalSubject("fix: " + strings.Repeat("é", 94)) {
 		t.Fatal("rejected a 99-column subject")
 	}
+
 	if conventionalSubject("fix: " + strings.Repeat("é", 95)) {
 		t.Fatal("accepted a 100-column subject")
 	}

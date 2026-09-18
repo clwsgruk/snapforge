@@ -18,21 +18,27 @@ func (s *Store) lockLifecycle(ctx context.Context) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open artifact lifecycle lock: %w", err)
 	}
+
 	for {
-		if err := ctx.Err(); err != nil {
-			return nil, errors.Join(err, file.Close())
+		errErr := ctx.Err()
+		if errErr != nil {
+			return nil, errors.Join(errErr, file.Close())
 		}
+
 		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
 			return file, nil
 		}
+
 		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EAGAIN) {
 			return nil, errors.Join(fmt.Errorf("acquire artifact lifecycle lock: %w", err), file.Close())
 		}
+
 		timer := time.NewTimer(10 * time.Millisecond)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
+
 			return nil, errors.Join(ctx.Err(), file.Close())
 		case <-timer.C:
 		}

@@ -19,6 +19,7 @@ func (retiredActionClassifier) Classify(_ context.Context, input Input) (Match, 
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
 		quoted := strings.Contains(lower, "deprecated version of `actions/upload-artifact: v3`")
+
 		unquoted := strings.Contains(lower, "deprecated version of actions/upload-artifact: v3")
 		if quoted || unquoted {
 			evidence = appendUnique(evidence, line)

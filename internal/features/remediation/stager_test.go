@@ -38,15 +38,19 @@ func stagingTestFixture(t *testing.T) stagingFixture {
 		if name == "gh" {
 			return "example", nil
 		}
+
 		args = append([]string(nil), args...)
 		if len(args) > 2 && args[0] == "clone" {
 			args[2] = f.upstream
 		}
+
 		if len(args) == 4 && args[0] == "remote" && args[1] == "add" {
 			args[3] = f.fork
 		}
+
 		return outputIn(ctx, directory, name, args...)
 	}
+
 	return f
 }
 
@@ -56,17 +60,21 @@ func (f stagingFixture) input() StageInput {
 
 func gitTest(t *testing.T, directory string, args ...string) string {
 	t.Helper()
+
 	result, err := outputIn(t.Context(), directory, "git", args...)
 	if err != nil {
 		t.Fatalf("git %v: %v", args, err)
 	}
+
 	return result
 }
 
 func writeTestFile(t *testing.T, path, body string) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write fixture %s: %v", path, err)
+
+	writeFileErr := os.WriteFile(path, []byte(body), 0o600)
+	if writeFileErr != nil {
+		t.Fatalf("write fixture %s: %v", path, writeFileErr)
 	}
 }
 
@@ -80,21 +88,29 @@ func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
 				result, err := run(ctx, dir, name, args...)
 				if err == nil && !interrupted && name == "git" && strings.Contains(" "+strings.Join(args, " ")+" ", " "+point+" ") {
 					interrupted = true
+
 					return "", errors.New("interrupted after " + point)
 				}
+
 				return result, err
 			}
-			if _, err := f.stager.Stage(t.Context(), f.input()); err == nil {
+
+			_, stageErr := f.stager.Stage(t.Context(), f.input())
+			if stageErr == nil {
 				t.Fatal("interrupted staging unexpectedly succeeded")
 			}
+
 			if !interrupted {
 				t.Fatalf("did not exercise interruption after %s", point)
 			}
+
 			result, err := f.stager.Stage(t.Context(), f.input())
 			if err != nil {
 				t.Fatalf("retry staging after %s: %v", point, err)
 			}
+
 			verifyStaged(t, f, result, "after\n")
+
 			entries, err := os.ReadDir(f.stager.WorkspaceRoot)
 			if err != nil || len(entries) != 0 {
 				t.Fatalf("temporary staging entries=%v error=%v", entries, err)
@@ -105,15 +121,18 @@ func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
 
 func verifyStaged(t *testing.T, f stagingFixture, result StageResult, want string) {
 	t.Helper()
+
 	const wantIdentity = "clwsgruk <clwsgruk@agentmail.to>"
 	for _, format := range []string{"%an <%ae>", "%cn <%ce>"} {
 		if got := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format="+format, result.CommitSHA)); got != wantIdentity {
 			t.Fatalf("staged identity (%s)=%q want=%q", format, got, wantIdentity)
 		}
 	}
+
 	if got := gitTest(t, f.fork, "show", result.CommitSHA+":app.txt"); got != want {
 		t.Fatalf("staged content=%q want=%q", got, want)
 	}
+
 	if parent := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format=%P", result.CommitSHA)); parent != f.base {
 		t.Fatalf("staged parent=%q want=%q", parent, f.base)
 	}
@@ -121,29 +140,36 @@ func verifyStaged(t *testing.T, f stagingFixture, result StageResult, want strin
 
 func TestStageBindsChangedPatchAndBaseToDifferentBranches(t *testing.T) {
 	f := stagingTestFixture(t)
+
 	first, err := f.stager.Stage(t.Context(), f.input())
 	if err != nil {
 		t.Fatalf("stage first patch: %v", err)
 	}
+
 	retry, err := f.stager.Stage(t.Context(), f.input())
 	if err != nil || retry != first {
 		t.Fatalf("idempotent retry=%+v first=%+v error=%v", retry, first, err)
 	}
+
 	writeTestFile(t, filepath.Join(f.upstream, "app.txt"), "revised\n")
 	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
+
 	revised, err := f.stager.Stage(t.Context(), f.input())
 	if err != nil || revised.Branch == first.Branch {
 		t.Fatalf("revised staging=%+v first=%+v error=%v", revised, first, err)
 	}
+
 	verifyStaged(t, f, revised, "revised\n")
 	writeTestFile(t, filepath.Join(f.upstream, "new.txt"), "new base\n")
 	gitTest(t, f.upstream, "add", "new.txt")
 	gitTest(t, f.upstream, "-c", "commit.gpgsign=false", "commit", "-m", "new base")
 	f.base = strings.TrimSpace(gitTest(t, f.upstream, "rev-parse", "HEAD"))
+
 	newBase, err := f.stager.Stage(t.Context(), f.input())
 	if err != nil || newBase.Branch == revised.Branch {
 		t.Fatalf("changed base staging=%+v error=%v", newBase, err)
 	}
+
 	verifyStaged(t, f, newBase, "revised\n")
 }
 
@@ -156,14 +182,20 @@ func TestStageLeaseRejectsConcurrentBranchCreation(t *testing.T) {
 		if err == nil && name == "git" && len(args) > 0 && args[0] == "ls-remote" {
 			gitTest(t, f.fork, "update-ref", args[len(args)-1], f.base)
 		}
+
 		return result, err
 	}
-	if _, err := f.stager.Stage(t.Context(), f.input()); err == nil {
+
+	_, stageErr := f.stager.Stage(t.Context(), f.input())
+	if stageErr == nil {
 		t.Fatal("staging overwrote concurrently created branch")
 	}
+
 	f.stager.command = run
-	if _, err := f.stager.Stage(t.Context(), f.input()); err == nil || !strings.Contains(err.Error(), "does not match") {
-		t.Fatalf("retry accepted wrong remote identity: %v", err)
+
+	_, stageErr2 := f.stager.Stage(t.Context(), f.input())
+	if stageErr2 == nil || !strings.Contains(stageErr2.Error(), "does not match") {
+		t.Fatalf("retry accepted wrong remote identity: %v", stageErr2)
 	}
 }
 
@@ -176,14 +208,18 @@ func TestStageRemoteReadFailureNeverPushes(t *testing.T) {
 			if args[0] == "ls-remote" {
 				return "", errors.New("remote unavailable")
 			}
+
 			if args[0] == "push" {
 				pushes++
 			}
 		}
+
 		return run(ctx, dir, name, args...)
 	}
-	if _, err := f.stager.Stage(t.Context(), f.input()); err == nil || pushes != 0 {
-		t.Fatalf("remote failure error=%v pushes=%d", err, pushes)
+
+	_, stageErr := f.stager.Stage(t.Context(), f.input())
+	if stageErr == nil || pushes != 0 {
+		t.Fatalf("remote failure error=%v pushes=%d", stageErr, pushes)
 	}
 }
 
@@ -197,30 +233,38 @@ func TestStageSeparatesRepairAndWorkflowFix(t *testing.T) {
 		{Subject: "fix(app): guard disabled logging", Body: "Skip the missing channel when logging is disabled.", Paths: []string{"app.txt"}},
 		{Subject: "ci: correct workflow trigger", Body: "Remove the invalid trigger filter caught by actionlint.", Paths: []string{"workflow.yml"}},
 	}
+
 	staged, err := f.stager.Stage(t.Context(), input)
 	if err != nil {
 		t.Fatalf("stage repair and workflow commits: %v", err)
 	}
+
 	first := strings.TrimSpace(gitTest(t, f.fork, "rev-parse", staged.CommitSHA+"^"))
 	for i, sha := range []string{first, staged.CommitSHA} {
 		if got := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format=%B", sha)); got != input.Commits[i].Subject+"\n\n"+input.Commits[i].Body {
 			t.Fatalf("commit %d message=%q", i, got)
 		}
+
 		if got := strings.TrimSpace(gitTest(t, f.fork, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)); got != input.Commits[i].Paths[0] {
 			t.Fatalf("commit %d files=%q", i, got)
 		}
 	}
+
 	if parent := strings.TrimSpace(gitTest(t, f.fork, "rev-parse", first+"^")); parent != f.base {
 		t.Fatalf("first parent=%q want=%q", parent, f.base)
 	}
+
 	if got := gitTest(t, f.fork, "show", staged.CommitSHA+":app.txt"); got != "after\n" {
 		t.Fatalf("final repair=%q", got)
 	}
+
 	retry, err := f.stager.Stage(t.Context(), input)
 	if err != nil || retry != staged {
 		t.Fatalf("retry=%+v want=%+v error=%v", retry, staged, err)
 	}
+
 	input.Commits[1].Body = "Clarify the actionlint repair."
+
 	revised, err := f.stager.Stage(t.Context(), input)
 	if err != nil || revised.Branch == staged.Branch {
 		t.Fatalf("revised plan=%+v error=%v", revised, err)
@@ -248,9 +292,12 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 			writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
 			input := f.input()
 			input.Commits = tc.commits
-			if _, err := f.stager.Stage(t.Context(), input); err == nil {
+
+			_, stageErr := f.stager.Stage(t.Context(), input)
+			if stageErr == nil {
 				t.Fatal("invalid plan accepted")
 			}
+
 			if refs := gitTest(t, f.fork, "for-each-ref", "refs/heads/"); strings.TrimSpace(refs) != "" {
 				t.Fatalf("invalid plan pushed branch: %s", refs)
 			}
@@ -262,16 +309,19 @@ func TestStageWrapsPublishedCommitMessages(t *testing.T) {
 	f := stagingTestFixture(t)
 	input := f.input()
 	input.Commits = []agent.Commit{{Subject: "fix: repair logging", Body: strings.Repeat("word ", 20) + "end\n\nExplain the repair.", Paths: []string{"app.txt"}}}
+
 	staged, err := f.stager.Stage(t.Context(), input)
 	if err != nil {
 		t.Fatalf("stage wrapped commit: %v", err)
 	}
+
 	want := "fix: repair logging\n\n" + strings.TrimSpace(strings.Repeat("word ", 20)) + "\nend\n\nExplain the repair."
 	if got := strings.TrimSpace(gitTest(t, f.fork, "show", "-s", "--format=%B", staged.CommitSHA)); got != want {
 		t.Fatalf("published message=%q want=%q", got, want)
 	}
 	// An agent's equivalent pre-wrapped plan must reuse the same branch.
 	input.Commits[0].Body = strings.TrimPrefix(want, "fix: repair logging\n\n")
+
 	retry, err := f.stager.Stage(t.Context(), input)
 	if err != nil || retry != staged {
 		t.Fatalf("pre-wrapped retry=%+v want=%+v error=%v", retry, staged, err)
@@ -282,7 +332,9 @@ func TestStageRejectsLongLegacySubject(t *testing.T) {
 	f := stagingTestFixture(t)
 	input := f.input()
 	input.Summary = "fix: " + strings.Repeat("a", 95)
-	if _, err := f.stager.Stage(t.Context(), input); err == nil {
+
+	_, stageErr := f.stager.Stage(t.Context(), input)
+	if stageErr == nil {
 		t.Fatal("accepted a legacy subject exceeding 99 columns")
 	}
 }

@@ -55,19 +55,25 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 	if r.github == nil || input.Repository == "" || input.RunID <= 0 || input.RunAttempt <= 0 || input.HeadSHA == "" {
 		return RerunResult{}, errors.New("rerun requires GitHub, repository, run, attempt, and head SHA")
 	}
+
 	var current struct {
 		Attempt    int    `json:"run_attempt"`
 		HeadSHA    string `json:"head_sha"`
 		Status     string `json:"status"`
 		Conclusion string `json:"conclusion"`
 	}
+
 	path := fmt.Sprintf("repos/%s/actions/runs/%d", input.Repository, input.RunID)
-	if err := r.github.Get(ctx, path, &current); err != nil {
-		return RerunResult{}, fmt.Errorf("revalidate workflow run: %w", err)
+
+	getErr := r.github.Get(ctx, path, &current)
+	if getErr != nil {
+		return RerunResult{}, fmt.Errorf("revalidate workflow run: %w", getErr)
 	}
+
 	if current.HeadSHA != input.HeadSHA {
 		return RerunResult{}, errors.New("workflow run head SHA changed")
 	}
+
 	result := RerunResult{
 		RunID: input.RunID, RunURL: fmt.Sprintf("https://github.com/%s/actions/runs/%d", input.Repository, input.RunID),
 		TriggeringAttempt: input.RunAttempt, CurrentAttempt: current.Attempt,
@@ -75,23 +81,31 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 	if current.Attempt > input.RunAttempt {
 		return result, nil
 	}
+
 	if !override && !input.AllowTimeout && current.Attempt == input.RunAttempt && current.Status == "completed" && current.Conclusion == "cancelled" {
 		return result, nil
 	}
+
 	validConclusion := current.Conclusion == "failure" ||
 		((override || input.AllowTimeout) && current.Conclusion == "cancelled") ||
 		(input.AllowTimeout && current.Conclusion == "timed_out")
 	if current.Attempt != input.RunAttempt || current.Status != "completed" || !validConclusion {
 		return RerunResult{}, fmt.Errorf("workflow run is no longer the observed failed attempt: attempt=%d status=%s conclusion=%s", current.Attempt, current.Status, current.Conclusion)
 	}
+
 	action := "rerun-failed-jobs"
 	if override {
 		action = "rerun"
 	}
+
 	endpoint := fmt.Sprintf("repos/%s/actions/runs/%d/%s", input.Repository, input.RunID, action)
-	if err := r.github.Do(ctx, "POST", endpoint, nil); err != nil {
-		return RerunResult{}, fmt.Errorf("request failed-job rerun: %w", err)
+
+	doErr := r.github.Do(ctx, "POST", endpoint, nil)
+	if doErr != nil {
+		return RerunResult{}, fmt.Errorf("request failed-job rerun: %w", doErr)
 	}
+
 	result.Requested = true
+
 	return result, nil
 }

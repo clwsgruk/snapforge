@@ -16,36 +16,49 @@ func (s *Store) CreateActionItem(ctx context.Context, item harness.ActionItem) e
 	if item.ID == "" || item.Repository == "" || item.BindingHash == "" || item.Nonce == "" {
 		return errors.New("action identity, repository, binding hash, and nonce are required")
 	}
+
 	if item.CreatedAt.IsZero() {
 		item.CreatedAt = time.Now().UTC()
 	}
+
 	if item.State == "" {
 		item.State = harness.ActionPending
 	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin create action item: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
+
 	if item.FindingID != "" && (item.Kind == "classification-review" || item.Kind == "blocked-failure") {
-		if _, err := tx.ExecContext(ctx, `UPDATE action_items SET state='invalidated' WHERE finding_id=? AND id<>? AND state='pending'
-			AND kind IN ('classification-review', 'blocked-failure')`, item.FindingID, item.ID); err != nil {
-			return fmt.Errorf("invalidate superseded triage action items: %w", err)
+		_, execContextErr := tx.ExecContext(ctx, `UPDATE action_items SET state='invalidated' WHERE finding_id=? AND id<>? AND state='pending'
+			AND kind IN ('classification-review', 'blocked-failure')`, item.FindingID, item.ID)
+		if execContextErr != nil {
+			return fmt.Errorf("invalidate superseded triage action items: %w", execContextErr)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO action_items(id, kind, repository, finding_id, execution_id, proposal_id, title, summary,
+
+	_, execContextErr2 := tx.ExecContext(ctx, `INSERT OR IGNORE INTO action_items(id, kind, repository, finding_id, execution_id, proposal_id, title, summary,
 		state, binding_hash, nonce, created_at, expires_at, decided_at, decided_by, guidance)
 		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, item.ID, item.Kind, item.Repository, item.FindingID,
 		item.ExecutionID, item.ProposalID, item.Title, item.Summary, item.State, item.BindingHash, item.Nonce,
-		formatTimestamp(item.CreatedAt), formatTimestamp(item.ExpiresAt), formatTimestamp(item.DecidedAt), item.DecidedBy, item.Guidance); err != nil {
-		return fmt.Errorf("create action item: %w", err)
+		formatTimestamp(item.CreatedAt), formatTimestamp(item.ExpiresAt), formatTimestamp(item.DecidedAt), item.DecidedBy, item.Guidance)
+	if execContextErr2 != nil {
+		return fmt.Errorf("create action item: %w", execContextErr2)
 	}
-	if _, err := queueInvalidatedDecisions(ctx, tx); err != nil {
-		return err
+
+	_, queueInvalidatedDecisionsErr := queueInvalidatedDecisions(ctx, tx)
+	if queueInvalidatedDecisionsErr != nil {
+		return queueInvalidatedDecisionsErr
 	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit create action item: %w", err)
+
+	commitErr := tx.Commit()
+	if commitErr != nil {
+		return fmt.Errorf("commit create action item: %w", commitErr)
 	}
+
 	return nil
 }
 
@@ -58,16 +71,22 @@ func (s *Store) QueueInvalidatedDecisions(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("begin invalidated decision reconciliation: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
-	if _, err := invalidateResolvedTriageActions(ctx, tx, ""); err != nil {
-		return 0, err
+
+	_, invalidateResolvedTriageActionsErr := invalidateResolvedTriageActions(ctx, tx, "")
+	if invalidateResolvedTriageActionsErr != nil {
+		return 0, invalidateResolvedTriageActionsErr
 	}
+
 	queued, err := queueInvalidatedDecisions(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit invalidated decision reconciliation: %w", err)
+
+	commitErr := tx.Commit()
+	if commitErr != nil {
+		return 0, fmt.Errorf("commit invalidated decision reconciliation: %w", commitErr)
 	}
+
 	return queued, nil
 }
 
@@ -76,18 +95,23 @@ func invalidateResolvedTriageActions(ctx context.Context, tx *sql.Tx, repository
 		AND kind IN ('classification-review', 'blocked-failure')
 		AND EXISTS (SELECT 1 FROM findings WHERE findings.id=action_items.finding_id AND findings.status='resolved')`
 	arguments := []any{}
+
 	if repository != "" {
 		query += ` AND action_items.repository=?`
+
 		arguments = append(arguments, repository)
 	}
+
 	result, err := tx.ExecContext(ctx, query, arguments...)
 	if err != nil {
 		return 0, fmt.Errorf("invalidate resolved triage action items: %w", err)
 	}
+
 	changed, err := result.RowsAffected()
 	if err != nil {
 		return 0, fmt.Errorf("count invalidated triage action items: %w", err)
 	}
+
 	return int(changed), nil
 }
 
@@ -99,23 +123,36 @@ func queueInvalidatedDecisions(ctx context.Context, tx *sql.Tx) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("list invalidated classification reviews: %w", err)
 	}
+
 	type invalidatedAction struct{ id, executionID, nonce, bindingHash string }
+
 	actions := []invalidatedAction{}
+
 	for rows.Next() {
 		var action invalidatedAction
-		if err := rows.Scan(&action.id, &action.executionID, &action.nonce, &action.bindingHash); err != nil {
+
+		scanErr := rows.Scan(&action.id, &action.executionID, &action.nonce, &action.bindingHash)
+		if scanErr != nil {
 			_ = rows.Close() // The scan error remains the actionable database failure.
-			return 0, fmt.Errorf("scan invalidated classification review: %w", err)
+
+			return 0, fmt.Errorf("scan invalidated classification review: %w", scanErr)
 		}
+
 		actions = append(actions, action)
 	}
-	if err := rows.Close(); err != nil {
-		return 0, fmt.Errorf("close invalidated classification reviews: %w", err)
+
+	closeErr := rows.Close()
+	if closeErr != nil {
+		return 0, fmt.Errorf("close invalidated classification reviews: %w", closeErr)
 	}
-	if err := rows.Err(); err != nil {
-		return 0, fmt.Errorf("iterate invalidated classification reviews: %w", err)
+
+	errErr := rows.Err()
+	if errErr != nil {
+		return 0, fmt.Errorf("iterate invalidated classification reviews: %w", errErr)
 	}
+
 	timestamp := now()
+
 	for _, action := range actions {
 		payload, err := json.Marshal(harness.Decision{
 			ActionID: action.id, Nonce: action.nonce, BindingHash: action.bindingHash,
@@ -124,11 +161,14 @@ func queueInvalidatedDecisions(ctx context.Context, tx *sql.Tx) (int, error) {
 		if err != nil {
 			return 0, fmt.Errorf("encode invalidated decision %s: %w", action.id, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO decision_outbox(action_id, execution_id, payload, created_at)
-			VALUES(?, ?, ?, ?)`, action.id, action.executionID, string(payload), timestamp); err != nil {
-			return 0, fmt.Errorf("queue invalidated decision %s: %w", action.id, err)
+
+		_, execContextErr := tx.ExecContext(ctx, `INSERT OR IGNORE INTO decision_outbox(action_id, execution_id, payload, created_at)
+			VALUES(?, ?, ?, ?)`, action.id, action.executionID, string(payload), timestamp)
+		if execContextErr != nil {
+			return 0, fmt.Errorf("queue invalidated decision %s: %w", action.id, execContextErr)
 		}
 	}
+
 	return len(actions), nil
 }
 
@@ -137,26 +177,36 @@ func (s *Store) ActionItems(ctx context.Context, state harness.ActionState, limi
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
+
 	query, arguments := actionItemSelect, []any{}
 	if state != "" {
 		query += ` WHERE state=?`
+
 		arguments = append(arguments, state)
 	}
+
 	query += ` ORDER BY created_at DESC, id LIMIT ?`
+
 	arguments = append(arguments, limit)
+
 	rows, err := s.db.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list action items: %w", err)
 	}
+
 	defer func() { _ = rows.Close() }() // Results are copied before return.
+
 	result := []harness.ActionItem{}
+
 	for rows.Next() {
 		item, err := scanActionItem(rows)
 		if err != nil {
 			return nil, err
 		}
+
 		result = append(result, item)
 	}
+
 	return result, rows.Err()
 }
 
@@ -165,51 +215,66 @@ func (s *Store) DecideActionItem(ctx context.Context, decision harness.Decision)
 	if decision.State != harness.ActionApproved && decision.State != harness.ActionRejected && decision.State != harness.ActionRevision && decision.State != harness.ActionAcknowledged {
 		return harness.ActionItem{}, errors.New("unsupported action decision")
 	}
+
 	if len(decision.Guidance) > 4000 {
 		return harness.ActionItem{}, errors.New("decision guidance exceeds 4000 characters")
 	}
+
 	timestamp := time.Now().UTC()
+
 	payload, err := json.Marshal(decision)
 	if err != nil {
 		return harness.ActionItem{}, fmt.Errorf("encode action decision: %w", err)
 	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return harness.ActionItem{}, fmt.Errorf("begin action decision: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after commit.
+
 	result, err := tx.ExecContext(ctx, `UPDATE action_items SET state=?, decided_at=?, decided_by=?, guidance=?
 		WHERE id=? AND state='pending' AND nonce=? AND binding_hash=? AND (expires_at='' OR expires_at>?)`, decision.State,
 		formatTimestamp(timestamp), decision.Actor, decision.Guidance, decision.ActionID, decision.Nonce, decision.BindingHash, formatTimestamp(timestamp))
 	if err != nil {
 		return harness.ActionItem{}, fmt.Errorf("decide action item: %w", err)
 	}
+
 	changed, err := result.RowsAffected()
 	if err != nil || changed != 1 {
 		return harness.ActionItem{}, errors.New("action item is stale, expired, or already decided")
 	}
+
 	item, err := scanActionItem(tx.QueryRowContext(ctx, actionItemSelect+` WHERE id=?`, decision.ActionID))
 	if err != nil {
 		return harness.ActionItem{}, err
 	}
+
 	if item.ExecutionID != "" && item.Kind != "blocked-failure" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO decision_outbox(action_id, execution_id, payload, created_at)
-			VALUES(?, ?, ?, ?)`, item.ID, item.ExecutionID, string(payload), formatTimestamp(timestamp)); err != nil {
-			return harness.ActionItem{}, fmt.Errorf("queue action decision delivery: %w", err)
+		_, execContextErr := tx.ExecContext(ctx, `INSERT INTO decision_outbox(action_id, execution_id, payload, created_at)
+			VALUES(?, ?, ?, ?)`, item.ID, item.ExecutionID, string(payload), formatTimestamp(timestamp))
+		if execContextErr != nil {
+			return harness.ActionItem{}, fmt.Errorf("queue action decision delivery: %w", execContextErr)
 		}
 	}
+
 	action := actionForDecision(item, decision)
 	if action != "" && item.ExecutionID != "" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO action_events(
+		_, execContextErr2 := tx.ExecContext(ctx, `INSERT INTO action_events(
 			event_key, occurred_at, action, actor_type, actor_identity, execution_id, repository
 		) VALUES(?, ?, ?, ?, ?, ?, ?)`, "decision:"+item.ID, formatTimestamp(timestamp), action,
-			ActionActorOperator, decision.Actor, item.ExecutionID, item.Repository); err != nil {
-			return harness.ActionItem{}, fmt.Errorf("record action decision event: %w", err)
+			ActionActorOperator, decision.Actor, item.ExecutionID, item.Repository)
+		if execContextErr2 != nil {
+			return harness.ActionItem{}, fmt.Errorf("record action decision event: %w", execContextErr2)
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return harness.ActionItem{}, fmt.Errorf("commit action decision: %w", err)
+
+	commitErr := tx.Commit()
+	if commitErr != nil {
+		return harness.ActionItem{}, fmt.Errorf("commit action decision: %w", commitErr)
 	}
+
 	return item, nil
 }
 
@@ -218,27 +283,38 @@ func (s *Store) PendingDecisions(ctx context.Context, limit int) ([]harness.Pend
 	if limit <= 0 || limit > 100 {
 		limit = 100
 	}
+
 	rows, err := s.db.QueryContext(ctx, `SELECT action_id, execution_id, payload FROM decision_outbox WHERE delivered_at='' ORDER BY created_at LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list pending decisions: %w", err)
 	}
+
 	defer func() { _ = rows.Close() }() // Results are copied before return.
+
 	result := []harness.PendingDecision{}
+
 	for rows.Next() {
-		var item harness.PendingDecision
-		var payload string
-		if err := rows.Scan(&item.ActionID, &item.ExecutionID, &payload); err != nil {
-			return nil, fmt.Errorf("scan pending decision: %w", err)
+		var (
+			item    harness.PendingDecision
+			payload string
+		)
+
+		scanErr := rows.Scan(&item.ActionID, &item.ExecutionID, &payload)
+		if scanErr != nil {
+			return nil, fmt.Errorf("scan pending decision: %w", scanErr)
 		}
+
 		item.Payload = json.RawMessage(payload)
 		result = append(result, item)
 	}
+
 	return result, rows.Err()
 }
 
 // MarkDecisionDelivered records that DBOS durably accepted an outbox message.
 func (s *Store) MarkDecisionDelivered(ctx context.Context, actionID string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE decision_outbox SET delivered_at=? WHERE action_id=?`, now(), actionID)
+
 	return err
 }
 
@@ -246,13 +322,18 @@ const actionItemSelect = `SELECT id, kind, repository, finding_id, execution_id,
 	nonce, created_at, expires_at, decided_at, decided_by, guidance FROM action_items`
 
 func scanActionItem(row rowScanner) (harness.ActionItem, error) {
-	var item harness.ActionItem
-	var state, created, expires, decided string
+	var (
+		item                             harness.ActionItem
+		state, created, expires, decided string
+	)
+
 	err := row.Scan(&item.ID, &item.Kind, &item.Repository, &item.FindingID, &item.ExecutionID, &item.ProposalID,
 		&item.Title, &item.Summary, &state, &item.BindingHash, &item.Nonce, &created, &expires, &decided, &item.DecidedBy, &item.Guidance)
+
 	item.State = harness.ActionState(state)
 	if err == nil {
 		err = parseTimestamps(map[string]*time.Time{created: &item.CreatedAt, expires: &item.ExpiresAt, decided: &item.DecidedAt})
 	}
+
 	return item, err
 }

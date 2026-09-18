@@ -11,23 +11,31 @@ import (
 
 func TestValidationCommandAllowlistRejectsArbitraryFlagsAndPaths(t *testing.T) {
 	root := t.TempDir()
+
 	workspace, output := filepath.Join(root, "workspace"), filepath.Join(root, "output")
 	for _, directory := range []string{filepath.Join(workspace, ".github/workflows"), output} {
-		if err := os.MkdirAll(directory, 0o770); err != nil {
-			t.Fatalf("create validation directory: %v", err)
+		mkdirAllErr := os.MkdirAll(directory, 0o770)
+		if mkdirAllErr != nil {
+			t.Fatalf("create validation directory: %v", mkdirAllErr)
 		}
 	}
+
 	workflow, snap, desktop := filepath.Join(workspace, ".github/workflows/build.yml"), filepath.Join(output, "validation.snap"), filepath.Join(output, "app.desktop")
 	for _, path := range []string{workflow, snap, desktop} {
-		if err := os.WriteFile(path, []byte("fixture"), 0o640); err != nil {
-			t.Fatalf("write validation fixture: %v", err)
+		writeFileErr := os.WriteFile(path, []byte("fixture"), 0o640)
+		if writeFileErr != nil {
+			t.Fatalf("write validation fixture: %v", writeFileErr)
 		}
 	}
+
 	handler := &server{root: root}
 	extraction := filepath.Join(output, "desktop-check-test")
-	if err := os.Mkdir(extraction, 0o770); err != nil {
-		t.Fatalf("create desktop extraction reservation: %v", err)
+
+	mkdirErr := os.Mkdir(extraction, 0o770)
+	if mkdirErr != nil {
+		t.Fatalf("create desktop extraction reservation: %v", mkdirErr)
 	}
+
 	for _, test := range []struct {
 		name      string
 		arguments []string
@@ -51,16 +59,23 @@ func TestValidationCommandAllowlistRejectsArbitraryFlagsAndPaths(t *testing.T) {
 			t.Fatalf("command=%+v allowed=%t want=%t", command, actual, test.allowed)
 		}
 	}
+
 	escape := filepath.Join(output, "escape.desktop")
-	if err := os.Symlink("/etc/passwd", escape); err != nil {
-		t.Fatalf("create escaping validation symlink: %v", err)
+
+	symlinkErr := os.Symlink("/etc/passwd", escape)
+	if symlinkErr != nil {
+		t.Fatalf("create escaping validation symlink: %v", symlinkErr)
 	}
+
 	if handler.validationPath(escape) {
 		t.Fatal("validation allowed symlink outside runner root")
 	}
-	if err := os.Symlink("/etc", filepath.Join(extraction, "rootfs")); err != nil {
-		t.Fatalf("create escaping extraction symlink: %v", err)
+
+	symlinkErr2 := os.Symlink("/etc", filepath.Join(extraction, "rootfs"))
+	if symlinkErr2 != nil {
+		t.Fatalf("create escaping extraction symlink: %v", symlinkErr2)
 	}
+
 	if handler.validationExtractionPath(filepath.Join(extraction, "rootfs")) {
 		t.Fatal("extraction allowed symlink outside runner root")
 	}
@@ -71,6 +86,7 @@ func TestToolPreflightRejectsUnknownToolWithoutExecutingIt(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/v1/check-tools", bytes.NewBufferString(`["/bin/sh"]`))
 	response := httptest.NewRecorder()
 	handler.checkTools(response, request)
+
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}

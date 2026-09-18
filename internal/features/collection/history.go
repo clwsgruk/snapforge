@@ -12,13 +12,16 @@ import (
 // the gap and retry it without advancing the repository watermark.
 func (s *Service) CollectAttemptEvidence(ctx context.Context, run map[string]any, options Options) (map[string]any, error) {
 	errorsFound := []any{}
+
 	details := s.failedDetail(ctx, run, options, s.now().UTC().Format("2006-01-02T15:04:05Z"), &errorsFound)
 	if len(errorsFound) > 0 {
 		messages := []string{}
 		for _, e := range errorsFound {
 			messages = append(messages, fmt.Sprint(e))
 		}
+
 		return details, fmt.Errorf("historical evidence incomplete: %s", strings.Join(messages, "; "))
 	}
+
 	return details, nil
 }

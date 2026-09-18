@@ -17,15 +17,19 @@ func (s *Store) UpsertFinding(ctx context.Context, finding harness.Finding) erro
 	if finding.ID == "" || finding.Repository == "" || finding.Fingerprint == "" || finding.ObservationRef == "" {
 		return errors.New("finding ID, repository, fingerprint, and observation reference are required")
 	}
+
 	if finding.FirstSeenAt.IsZero() {
 		finding.FirstSeenAt = time.Now().UTC()
 	}
+
 	if finding.LastSeenAt.IsZero() {
 		finding.LastSeenAt = finding.FirstSeenAt
 	}
+
 	if finding.Status == "" {
 		finding.Status = harness.FindingOpen
 	}
+
 	_, err := s.db.ExecContext(ctx, `INSERT INTO findings(id, repository, kind, fingerprint, status, summary, source_url, observation_ref, first_seen_at, last_seen_at, resolved_at)
 		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(repository, fingerprint) DO UPDATE SET status='open', summary=excluded.summary, source_url=excluded.source_url,
@@ -35,6 +39,7 @@ func (s *Store) UpsertFinding(ctx context.Context, finding harness.Finding) erro
 	if err != nil {
 		return fmt.Errorf("upsert finding: %w", err)
 	}
+
 	return nil
 }
 
@@ -44,32 +49,44 @@ func (s *Store) ResolveMissingFindings(ctx context.Context, repository string, s
 	if repository == "" {
 		return 0, errors.New("repository is required")
 	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("begin resolve missing findings: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
+
 	query := `UPDATE findings SET status='resolved', resolved_at=? WHERE repository=? AND status='open'`
 	arguments := []any{formatTimestamp(resolvedAt), repository}
+
 	if len(seenIDs) > 0 {
 		query += ` AND id NOT IN (` + strings.TrimSuffix(strings.Repeat("?,", len(seenIDs)), ",") + `)`
 		for _, id := range seenIDs {
 			arguments = append(arguments, id)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, query, arguments...); err != nil {
-		return 0, fmt.Errorf("resolve missing findings: %w", err)
+
+	_, execContextErr := tx.ExecContext(ctx, query, arguments...)
+	if execContextErr != nil {
+		return 0, fmt.Errorf("resolve missing findings: %w", execContextErr)
 	}
+
 	invalidated, err := invalidateResolvedTriageActions(ctx, tx, repository)
 	if err != nil {
 		return 0, err
 	}
-	if _, err := queueInvalidatedDecisions(ctx, tx); err != nil {
-		return 0, err
+
+	_, queueInvalidatedDecisionsErr := queueInvalidatedDecisions(ctx, tx)
+	if queueInvalidatedDecisionsErr != nil {
+		return 0, queueInvalidatedDecisionsErr
 	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit resolve missing findings: %w", err)
+
+	commitErr := tx.Commit()
+	if commitErr != nil {
+		return 0, fmt.Errorf("commit resolve missing findings: %w", commitErr)
 	}
+
 	return invalidated, nil
 }
 
@@ -78,26 +95,36 @@ func (s *Store) Findings(ctx context.Context, status harness.FindingStatus, limi
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
+
 	query, arguments := findingSelect, []any{}
 	if status != "" {
 		query += ` WHERE status=?`
+
 		arguments = append(arguments, status)
 	}
+
 	query += ` ORDER BY last_seen_at DESC, id LIMIT ?`
+
 	arguments = append(arguments, limit)
+
 	rows, err := s.db.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list findings: %w", err)
 	}
+
 	defer func() { _ = rows.Close() }() // Results are copied before return.
+
 	result := []harness.Finding{}
+
 	for rows.Next() {
 		finding, err := scanFinding(rows)
 		if err != nil {
 			return nil, err
 		}
+
 		result = append(result, finding)
 	}
+
 	return result, rows.Err()
 }
 
@@ -111,21 +138,27 @@ func (s *Store) AddClassification(ctx context.Context, classification harness.Cl
 	if classification.ID == "" || classification.FindingID == "" || classification.Repository == "" || classification.ClassifierID == "" {
 		return errors.New("classification identity, finding, repository, and classifier are required")
 	}
+
 	if classification.Confidence < 0 || classification.Confidence > 1 {
 		return errors.New("classification confidence must be between zero and one")
 	}
+
 	evidence, err := json.Marshal(classification.Evidence)
 	if err != nil {
 		return fmt.Errorf("encode classification evidence: %w", err)
 	}
+
 	if classification.CreatedAt.IsZero() {
 		classification.CreatedAt = time.Now().UTC()
 	}
+
 	if classification.Revision <= 0 {
-		if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(revision), 0)+1 FROM classifications WHERE finding_id=?`, classification.FindingID).Scan(&classification.Revision); err != nil {
-			return fmt.Errorf("select classification revision: %w", err)
+		scanErr := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(revision), 0)+1 FROM classifications WHERE finding_id=?`, classification.FindingID).Scan(&classification.Revision)
+		if scanErr != nil {
+			return fmt.Errorf("select classification revision: %w", scanErr)
 		}
 	}
+
 	_, err = s.db.ExecContext(ctx, `INSERT OR IGNORE INTO classifications(id, finding_id, repository, revision, classifier_id, disposition, confidence, summary, evidence, authoritative, created_at)
 		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, classification.ID, classification.FindingID, classification.Repository,
 		classification.Revision, classification.ClassifierID, classification.Disposition, classification.Confidence,
@@ -133,6 +166,7 @@ func (s *Store) AddClassification(ctx context.Context, classification harness.Cl
 	if err != nil {
 		return fmt.Errorf("add classification: %w", err)
 	}
+
 	return nil
 }
 
@@ -141,27 +175,38 @@ func (s *Store) Classifications(ctx context.Context, findingID string, limit int
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
+
 	query := classificationSelect
 	arguments := []any{}
+
 	if findingID != "" {
 		query += ` WHERE finding_id=?`
+
 		arguments = append(arguments, findingID)
 	}
+
 	query += ` ORDER BY created_at DESC, revision DESC LIMIT ?`
+
 	arguments = append(arguments, limit)
+
 	rows, err := s.db.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list classifications: %w", err)
 	}
+
 	defer func() { _ = rows.Close() }() // Results are copied before return.
+
 	result := []harness.Classification{}
+
 	for rows.Next() {
 		item, err := scanClassification(rows)
 		if err != nil {
 			return nil, err
 		}
+
 		result = append(result, item)
 	}
+
 	return result, rows.Err()
 }
 
@@ -170,12 +215,15 @@ func (s *Store) SaveProposal(ctx context.Context, proposal harness.Proposal) err
 	if proposal.ID == "" || proposal.FindingID == "" || proposal.ExecutionID == "" || proposal.Repository == "" {
 		return errors.New("proposal identity, finding, execution, and repository are required")
 	}
+
 	if proposal.CreatedAt.IsZero() {
 		proposal.CreatedAt = time.Now().UTC()
 	}
+
 	if proposal.UpdatedAt.IsZero() {
 		proposal.UpdatedAt = proposal.CreatedAt
 	}
+
 	_, err := s.db.ExecContext(ctx, `INSERT INTO proposals(id, finding_id, execution_id, repository, base_sha, patch_ref, patch_hash,
 		validation_ref, validation_hash, staging_repository, staging_branch, staging_commit_sha, pull_request_url, status, created_at, updated_at)
 		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -188,6 +236,7 @@ func (s *Store) SaveProposal(ctx context.Context, proposal harness.Proposal) err
 	if err != nil {
 		return fmt.Errorf("save proposal: %w", err)
 	}
+
 	return nil
 }
 
@@ -206,9 +255,11 @@ func (s *Store) ActiveProposalForFinding(ctx context.Context, findingID string) 
 	if errors.Is(err, sql.ErrNoRows) {
 		return harness.Proposal{}, false, nil
 	}
+
 	if err != nil {
 		return harness.Proposal{}, false, fmt.Errorf("find active remediation proposal: %w", err)
 	}
+
 	return proposal, true, nil
 }
 
@@ -220,44 +271,62 @@ const (
 )
 
 func scanFinding(row rowScanner) (harness.Finding, error) {
-	var item harness.Finding
-	var status, first, last, resolved string
+	var (
+		item                          harness.Finding
+		status, first, last, resolved string
+	)
+
 	err := row.Scan(&item.ID, &item.Repository, &item.Kind, &item.Fingerprint, &status, &item.Summary, &item.SourceURL,
 		&item.ObservationRef, &first, &last, &resolved)
+
 	item.Status = harness.FindingStatus(status)
 	if err == nil {
 		err = parseTimestamps(map[string]*time.Time{first: &item.FirstSeenAt, last: &item.LastSeenAt, resolved: &item.ResolvedAt})
 	}
+
 	return item, err
 }
 
 func scanClassification(row rowScanner) (harness.Classification, error) {
-	var item harness.Classification
-	var disposition, evidence, created string
-	var authoritative int
+	var (
+		item                           harness.Classification
+		disposition, evidence, created string
+		authoritative                  int
+	)
+
 	err := row.Scan(&item.ID, &item.FindingID, &item.Repository, &item.Revision, &item.ClassifierID, &disposition,
 		&item.Confidence, &item.Summary, &evidence, &authoritative, &created)
 	if err != nil {
 		return item, err
 	}
+
 	item.Disposition, item.Authoritative = harness.Disposition(disposition), authoritative != 0
-	if err := json.Unmarshal([]byte(evidence), &item.Evidence); err != nil {
-		return item, err
+
+	unmarshalErr := json.Unmarshal([]byte(evidence), &item.Evidence)
+	if unmarshalErr != nil {
+		return item, unmarshalErr
 	}
+
 	item.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
+
 	return item, err
 }
 
 func scanProposal(row rowScanner) (harness.Proposal, error) {
-	var item harness.Proposal
-	var status, created, updated string
+	var (
+		item                     harness.Proposal
+		status, created, updated string
+	)
+
 	err := row.Scan(&item.ID, &item.FindingID, &item.ExecutionID, &item.Repository, &item.BaseSHA, &item.PatchRef,
 		&item.PatchHash, &item.ValidationRef, &item.ValidationHash, &item.StagingRepository, &item.StagingBranch,
 		&item.StagingCommitSHA, &item.PullRequestURL, &status, &created, &updated)
+
 	item.Status = harness.ProposalStatus(status)
 	if err == nil {
 		err = parseTimestamps(map[string]*time.Time{created: &item.CreatedAt, updated: &item.UpdatedAt})
 	}
+
 	return item, err
 }
 
@@ -266,11 +335,14 @@ func parseTimestamps(values map[string]*time.Time) error {
 		if source == "" {
 			continue
 		}
+
 		value, err := time.Parse(time.RFC3339Nano, source)
 		if err != nil {
 			return err
 		}
+
 		*target = value
 	}
+
 	return nil
 }

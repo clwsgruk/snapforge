@@ -12,6 +12,7 @@ func TestMetricsExposeBoundedServiceSignals(t *testing.T) {
 	metrics := New()
 	metrics.HTTPStarted()
 	metrics.HTTPFinished("GET /api/v1/health", "GET", 200, 10*time.Millisecond)
+
 	started := time.Now().Add(-time.Second)
 	metrics.GitHubFinished("GET", started, errors.New("failed"))
 	metrics.CycleStarted()
@@ -21,6 +22,7 @@ func TestMetricsExposeBoundedServiceSignals(t *testing.T) {
 
 	response := httptest.NewRecorder()
 	metrics.Handler().ServeHTTP(response, httptest.NewRequest("GET", "/metrics", nil))
+
 	body := response.Body.String()
 	for _, wanted := range []string{
 		`snapforge_http_requests_total{code="200",method="GET",route="GET /api/v1/health"} 1`,

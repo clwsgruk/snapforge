@@ -19,25 +19,34 @@ func (s *Service) DiscoverRepositories(ctx context.Context, options Options) ([]
 	errorsFound := []any{}
 	collectedAt := s.now().UTC().Truncate(time.Second).Format(time.RFC3339)
 	contents, ok := s.loadTokenator(ctx, options, collectedAt, &errorsFound)
-	if err := ctx.Err(); err != nil {
-		return nil, err
+
+	errErr := ctx.Err()
+	if errErr != nil {
+		return nil, errErr
 	}
+
 	if !ok {
 		return nil, errors.New("fetch Tokenator repository inventory")
 	}
+
 	config, parseErrors := parseTokenatorConfig(contents)
+
 	repositories := tokenatorRepositoryNames(config)
 	if configErrors := makeConfigErrors(options, true, parseErrors, repositories); len(configErrors) > 0 {
 		return nil, fmt.Errorf("tokenator repository inventory has %d configuration errors", len(configErrors))
 	}
+
 	if s.store == nil {
 		return nil, errors.New("collection persistence is not configured")
 	}
-	if _, err := s.store.SaveDocument(ctx, "repository_inventory", "current", map[string]any{
+
+	_, saveDocumentErr := s.store.SaveDocument(ctx, "repository_inventory", "current", map[string]any{
 		"collected_at": collectedAt, "repositories": repositories,
-	}); err != nil {
-		return nil, fmt.Errorf("save repository inventory: %w", err)
+	})
+	if saveDocumentErr != nil {
+		return nil, fmt.Errorf("save repository inventory: %w", saveDocumentErr)
 	}
+
 	return repositories, nil
 }
 
@@ -47,17 +56,22 @@ func (s *Service) CollectRepository(ctx context.Context, options Options, reposi
 	if name == "" || strings.Contains(name, "/") {
 		return "", fmt.Errorf("invalid Snapcrafters repository %q", repository)
 	}
+
 	if s.store == nil {
 		return "", errors.New("collection persistence is not configured")
 	}
+
 	capturedAt := s.now().UTC()
 	collectedAt := capturedAt.Truncate(time.Second).Format(time.RFC3339)
 	errorsFound := []any{}
+
 	facts, err := s.collectRepository(ctx, name, options, collectedAt, &errorsFound)
 	if err != nil {
 		return "", err
 	}
+
 	fullName := "snapcrafters/" + name
+
 	observation := map[string]any{
 		"schema_version": 3, "collected_at": collectedAt, "dry_run": options.DryRun,
 		"repository_source": snapshot.RepositorySource, "repository": fullName,
@@ -69,25 +83,33 @@ func (s *Service) CollectRepository(ctx context.Context, options Options, reposi
 		observation["repositories"] = []string{name}
 		observation["workflows"], observation["workflow_filename_drift"] = facts.workflows, facts.drifts
 		observation["testing_issues"], observation["open_pull_requests"] = facts.issues, facts.pullRequests
+
 		observation["failed_runs"], observation["in_progress_runs"] = facts.failedRuns, facts.inProgressRuns
 		for _, value := range facts.failedRuns {
 			run, _ := value.(map[string]any)
 			run["details"] = s.failedDetail(ctx, run, options, collectedAt, &errorsFound)
 		}
 	}
+
 	observation["collector_errors"] = errorsFound
+
 	fingerprintData, err := json.Marshal(observation)
 	if err != nil {
 		return "", fmt.Errorf("encode repository observation fingerprint: %w", err)
 	}
+
 	hash := sha256.Sum256(fingerprintData)
 	observation["material_fingerprint"] = hex.EncodeToString(hash[:])
+
 	reference, err := s.store.CreateDocument(ctx, "repository_observation", fullName+":"+capturedAt.Format("20060102T150405.000000000Z"), observation)
 	if err != nil {
 		return "", fmt.Errorf("save repository observation: %w", err)
 	}
-	if err := s.store.CacheDocument(ctx, "repository-observation", name, reference); err != nil {
-		return "", fmt.Errorf("publish latest repository observation: %w", err)
+
+	cacheDocumentErr := s.store.CacheDocument(ctx, "repository-observation", name, reference)
+	if cacheDocumentErr != nil {
+		return "", fmt.Errorf("publish latest repository observation: %w", cacheDocumentErr)
 	}
+
 	return reference, nil
 }

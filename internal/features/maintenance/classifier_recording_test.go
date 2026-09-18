@@ -42,21 +42,27 @@ func TestClassifierRecordingPreservesEvidenceAndIdentity(t *testing.T) {
 			}},
 		}},
 	}
+
 	evaluations, err := assessmentEvaluations(assessment, "db://documents/1", "live")
 	if err != nil || len(evaluations) != 1 {
 		t.Fatalf("adapt assessment: %+v, %v", evaluations, err)
 	}
+
 	first := evaluations[0]
 	if first.Attempt.TimeSource != "job-completed-at" || first.Attempt.RunAttempt != 2 || !first.Complete {
 		t.Fatalf("lost job coordinates or completeness: %+v", first)
 	}
+
 	if !first.Redacted || strings.Contains(string(first.Input), "private-token") {
 		t.Fatalf("input was not redacted: %s", first.Input)
 	}
+
 	if first.Matches[0].Role != "unavailable" || !strings.Contains(string(first.Matches[0].References), `"Line":9`) {
 		t.Fatalf("invented old role or lost evidence position: %+v", first.Matches)
 	}
+
 	assessment.Source.Complete = false
+
 	changed, err := assessmentEvaluations(assessment, "db://documents/2", "live")
 	if err != nil || changed[0].ID == first.ID || changed[0].Complete {
 		t.Fatalf("run completeness was omitted from evaluation identity: %+v, %v", changed, err)
@@ -68,23 +74,32 @@ func TestClassificationCheckpointAvoidsRepeatedAgentCalls(t *testing.T) {
 		if fixture.Expected.AgentCalls == 0 || fixture.Expected.Error != "" {
 			continue
 		}
+
 		store := newReplayStore(t)
 		input := collectReplayObservation(t, store, fixture.collectionInput())
-		if err := store.UpsertFinding(t.Context(), input.Finding); err != nil {
-			t.Fatalf("store replay finding: %v", err)
+
+		upsertFindingErr := store.UpsertFinding(t.Context(), input.Finding)
+		if upsertFindingErr != nil {
+			t.Fatalf("store replay finding: %v", upsertFindingErr)
 		}
+
 		agent := &replayClassifier{outputs: fixture.Agent}
+
 		service := &Service{store: store, triage: triage.New(triage.Registry(), agent)}
 		for range 2 {
-			if _, err := service.classifyFinding(t.Context(), input); err != nil {
-				t.Fatalf("classify replay: %v", err)
+			_, classifyFindingErr := service.classifyFinding(t.Context(), input)
+			if classifyFindingErr != nil {
+				t.Fatalf("classify replay: %v", classifyFindingErr)
 			}
 		}
+
 		if agent.calls != fixture.Expected.AgentCalls {
 			t.Fatalf("checkpoint retried agent: calls=%d, want=%d", agent.calls, fixture.Expected.AgentCalls)
 		}
+
 		return
 	}
+
 	t.Fatal("no successful agent fixture available")
 }
 
@@ -94,6 +109,7 @@ func TestMigrationPreservesOriginalObservationAndRetiredID(t *testing.T) {
 		Jobs: []replayJob{{ID: "123", Name: "Build", Conclusion: "failure", Log: "service temporarily unavailable"}},
 	})
 	signal := triage.Signal{ClassifierID: "github-pages", Disposition: harness.Transient}
+
 	assessment := classificationAssessment{
 		Classification: classificationRecord(input, signal),
 		Signal:         signal,
@@ -105,24 +121,30 @@ func TestMigrationPreservesOriginalObservationAndRetiredID(t *testing.T) {
 		}},
 	}
 	for range 2 {
-		if _, err := store.CreateDocument(t.Context(), "classification-evidence", assessment.Classification.ID, assessment); err != nil {
-			t.Fatalf("write historical assessment: %v", err)
+		_, createDocumentErr := store.CreateDocument(t.Context(), "classification-evidence", assessment.Classification.ID, assessment)
+		if createDocumentErr != nil {
+			t.Fatalf("write historical assessment: %v", createDocumentErr)
 		}
 	}
 	// An unrelated newer observation must never supply this assessment's URL.
-	if _, err := store.CreateDocument(t.Context(), "repository_observation", "newer", map[string]any{"failed_runs": []any{}}); err != nil {
-		t.Fatalf("write newer observation: %v", err)
+	_, createDocumentErr2 := store.CreateDocument(t.Context(), "repository_observation", "newer", map[string]any{"failed_runs": []any{}})
+	if createDocumentErr2 != nil {
+		t.Fatalf("write newer observation: %v", createDocumentErr2)
 	}
+
 	service := &Service{store: store}
 	for range 2 {
-		if done, err := service.MigrateClassifierHistory(t.Context()); err != nil || !done {
-			t.Fatalf("migrate saved assessments: done=%t, error=%v", done, err)
+		migrateClassifierHistoryDone, migrateClassifierHistoryErr := service.MigrateClassifierHistory(t.Context())
+		if migrateClassifierHistoryErr != nil || !migrateClassifierHistoryDone {
+			t.Fatalf("migrate saved assessments: done=%t, error=%v", migrateClassifierHistoryDone, migrateClassifierHistoryErr)
 		}
 	}
+
 	watermark, err := store.ClassifierWatermark(t.Context())
 	if err != nil {
 		t.Fatalf("read migration watermark: %v", err)
 	}
+
 	page, err := store.ClassifierPage(t.Context(), classifierstats.Query{
 		From: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339),
 		To:   time.Now().UTC().Add(time.Hour).Format(time.RFC3339),
@@ -131,16 +153,21 @@ func TestMigrationPreservesOriginalObservationAndRetiredID(t *testing.T) {
 	if err != nil || len(page.Items) != 1 {
 		t.Fatalf("read migrated matches: %+v, %v", page, err)
 	}
+
 	row := page.Items[0]
 	if row.Classifier != "github-pages" || row.PolicyRevision != "legacy-unknown" || row.Attempt.RunID != 1 {
 		t.Fatalf("migration rewrote historical identity: %+v", row)
 	}
+
 	detail, err := store.ClassifierDetail(t.Context(), row.ID)
 	if err != nil {
 		t.Fatalf("read migrated evidence: %v", err)
 	}
+
 	var inputEvidence triage.JobEvidence
-	if err := json.Unmarshal(detail.Evaluation.Input, &inputEvidence); err != nil || inputEvidence.Lines[0] != "legacy evidence" {
-		t.Fatalf("migration replaced saved input: %+v, %v", inputEvidence, err)
+
+	unmarshalErr := json.Unmarshal(detail.Evaluation.Input, &inputEvidence)
+	if unmarshalErr != nil || inputEvidence.Lines[0] != "legacy evidence" {
+		t.Fatalf("migration replaced saved input: %+v, %v", inputEvidence, unmarshalErr)
 	}
 }

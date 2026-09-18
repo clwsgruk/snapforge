@@ -25,6 +25,7 @@ func TestAgentRemediatorPreservesPublicationPlan(t *testing.T) {
 		},
 	}
 	r := AgentRemediator{Runner: repairRunner{result: want}}
+
 	got, err := r.Remediate(t.Context(), Input{})
 	if err != nil || got.PRTitle != want.PRTitle || !slices.EqualFunc(got.Commits, want.Commits, func(a, b agent.Commit) bool {
 		return a.Subject == b.Subject && a.Body == b.Body && slices.Equal(a.Paths, b.Paths)
@@ -36,7 +37,9 @@ func TestAgentRemediatorPreservesPublicationPlan(t *testing.T) {
 func TestAgentRemediatorRejectsInvalidPRTitle(t *testing.T) {
 	for _, title := range []string{"Release workflow failed", "fix: guard logging\nextra", "fix: "} {
 		r := AgentRemediator{Runner: repairRunner{result: agent.Result{PRTitle: title}}}
-		if _, err := r.Remediate(t.Context(), Input{}); err == nil {
+
+		_, remediateErr := r.Remediate(t.Context(), Input{})
+		if remediateErr == nil {
 			t.Fatalf("accepted invalid PR title %q", title)
 		}
 	}

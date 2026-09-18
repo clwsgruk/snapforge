@@ -67,140 +67,193 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		if err != nil {
 			return StageResult{}, fmt.Errorf("format commit %d: %w", i+1, err)
 		}
+
 		input.Commits[i].Body = body
 	}
+
 	if len(input.Commits) == 0 && (utf8.RuneCountInString(input.Summary) > commitMessageWidth || strings.ContainsAny(input.Summary, "\r\n\t")) {
 		return StageResult{}, errors.New("commit subject must be a single line of at most 99 columns")
 	}
+
 	name, err := repositoryName(input.Repository)
 	if err != nil {
 		return StageResult{}, err
 	}
+
 	if strings.TrimSpace(s.Owner) == "" {
 		return StageResult{}, errors.New("staging fork owner is required")
 	}
+
 	if s.WorkspaceRoot == "" || input.PatchPath == "" || input.BaseSHA == "" {
 		return StageResult{}, errors.New("staging workspace, patch, and base SHA are required")
 	}
-	if err := os.MkdirAll(s.WorkspaceRoot, 0o750); err != nil {
-		return StageResult{}, fmt.Errorf("create staging root: %w", err)
+
+	mkdirAllErr := os.MkdirAll(s.WorkspaceRoot, 0o750)
+	if mkdirAllErr != nil {
+		return StageResult{}, fmt.Errorf("create staging root: %w", mkdirAllErr)
 	}
+
 	workspace, err := os.MkdirTemp(s.WorkspaceRoot, "stage-")
 	if err != nil {
 		return StageResult{}, fmt.Errorf("create isolated staging checkout: %w", err)
 	}
+
 	defer func() { _ = os.RemoveAll(workspace) }() // Only this invocation's private temporary checkout is disposable.
-	if _, err := s.run(ctx, "", "git", "clone", "--filter=blob:none", "https://github.com/"+input.Repository+".git", workspace); err != nil {
-		return StageResult{}, err
+
+	_, runErr := s.run(ctx, "", "git", "clone", "--filter=blob:none", "https://github.com/"+input.Repository+".git", workspace)
+	if runErr != nil {
+		return StageResult{}, runErr
 	}
-	if _, err := s.run(ctx, workspace, "git", "fetch", "origin", input.BaseSHA); err != nil {
-		return StageResult{}, err
+
+	_, runErr2 := s.run(ctx, workspace, "git", "fetch", "origin", input.BaseSHA)
+	if runErr2 != nil {
+		return StageResult{}, runErr2
 	}
-	if _, err := s.run(ctx, workspace, "git", "checkout", "--detach", input.BaseSHA); err != nil {
-		return StageResult{}, err
+
+	_, runErr3 := s.run(ctx, workspace, "git", "checkout", "--detach", input.BaseSHA)
+	if runErr3 != nil {
+		return StageResult{}, runErr3
 	}
-	if _, err := s.run(ctx, workspace, "git", "apply", "--index", input.PatchPath); err != nil {
-		return StageResult{}, fmt.Errorf("apply validated patch in fresh staging checkout: %w", err)
+
+	_, runErr4 := s.run(ctx, workspace, "git", "apply", "--index", input.PatchPath)
+	if runErr4 != nil {
+		return StageResult{}, fmt.Errorf("apply validated patch in fresh staging checkout: %w", runErr4)
 	}
+
 	fork := s.Owner + "/" + name
-	if _, err := s.run(ctx, "", "gh", "repo", "view", fork, "--json", "name"); err != nil {
-		if _, err := s.run(ctx, "", "gh", "repo", "fork", input.Repository, "--clone=false"); err != nil {
-			return StageResult{}, fmt.Errorf("create staging fork: %w", err)
+
+	_, runErr5 := s.run(ctx, "", "gh", "repo", "view", fork, "--json", "name")
+	if runErr5 != nil {
+		_, runErr6 := s.run(ctx, "", "gh", "repo", "fork", input.Repository, "--clone=false")
+		if runErr6 != nil {
+			return StageResult{}, fmt.Errorf("create staging fork: %w", runErr6)
 		}
-		if _, err := s.run(ctx, "", "gh", "repo", "view", fork, "--json", "name"); err != nil {
-			return StageResult{}, fmt.Errorf("authenticated GitHub actor did not create expected fork %s: %w", fork, err)
+
+		_, runErr7 := s.run(ctx, "", "gh", "repo", "view", fork, "--json", "name")
+		if runErr7 != nil {
+			return StageResult{}, fmt.Errorf("authenticated GitHub actor did not create expected fork %s: %w", fork, runErr7)
 		}
 	}
+
 	tree, err := s.run(ctx, workspace, "git", "write-tree")
 	if err != nil {
 		return StageResult{}, err
 	}
+
 	tree = strings.TrimSpace(tree)
+
 	plan, err := json.Marshal(input.Commits)
 	if err != nil {
 		return StageResult{}, fmt.Errorf("encode commit plan: %w", err)
 	}
+
 	identityInput := input.Repository + "\x00" + input.BaseSHA + "\x00" + tree
 	if len(input.Commits) > 0 {
 		identityInput += "\x00" + string(plan)
 	}
+
 	identity := sha256.Sum256([]byte(identityInput))
 	branch := "maintenance/" + safeBranch(input.FindingID) + fmt.Sprintf("-%x", identity[:8])
+
 	commands := [][]string{
 		{"config", "user.name", "clwsgruk"},
 		{"config", "user.email", "clwsgruk@agentmail.to"},
 		{"checkout", "-B", branch},
 	}
 	for _, arguments := range commands {
-		if _, err := s.run(ctx, workspace, "git", arguments...); err != nil {
-			return StageResult{}, err
+		_, runErr8 := s.run(ctx, workspace, "git", arguments...)
+		if runErr8 != nil {
+			return StageResult{}, runErr8
 		}
 	}
+
 	status, err := s.run(ctx, workspace, "git", "status", "--porcelain")
 	if err != nil {
 		return StageResult{}, err
 	}
+
 	head, err := s.run(ctx, workspace, "git", "rev-parse", "HEAD")
 	if err != nil {
 		return StageResult{}, err
 	}
+
 	if strings.TrimSpace(status) == "" && strings.TrimSpace(head) == input.BaseSHA {
 		return StageResult{}, errors.New("agent remediation produced no repository changes")
 	}
+
 	if strings.TrimSpace(status) != "" {
-		if err := s.commitChanges(ctx, workspace, input, tree); err != nil {
-			return StageResult{}, err
+		commitChangesErr := s.commitChanges(ctx, workspace, input, tree)
+		if commitChangesErr != nil {
+			return StageResult{}, commitChangesErr
 		}
 	}
+
 	remote := "https://github.com/" + fork + ".git"
-	if _, err := s.run(ctx, workspace, "git", "remote", "add", "maintenance-fork", remote); err != nil {
-		return StageResult{}, err
+
+	_, runErr9 := s.run(ctx, workspace, "git", "remote", "add", "maintenance-fork", remote)
+	if runErr9 != nil {
+		return StageResult{}, runErr9
 	}
+
 	sha, err := s.run(ctx, workspace, "git", "rev-parse", "HEAD")
 	if err != nil {
 		return StageResult{}, err
 	}
+
 	remoteRef, err := s.run(ctx, workspace, "git", "ls-remote", "maintenance-fork", "refs/heads/"+branch)
 	if err != nil {
 		return StageResult{}, fmt.Errorf("inspect staging branch: %w", err)
 	}
+
 	if fields := strings.Fields(remoteRef); len(fields) > 0 {
 		if len(fields) != 2 || fields[1] != "refs/heads/"+branch {
 			return StageResult{}, errors.New("unexpected staging branch reference")
 		}
-		if _, err := s.run(ctx, workspace, "git", "fetch", "maintenance-fork", fields[0]); err != nil {
-			return StageResult{}, err
+
+		_, runErr10 := s.run(ctx, workspace, "git", "fetch", "maintenance-fork", fields[0])
+		if runErr10 != nil {
+			return StageResult{}, runErr10
 		}
+
 		bound, err := s.run(ctx, workspace, "git", "show", "-s", "--format=%T", fields[0])
 		if err != nil {
 			return StageResult{}, err
 		}
+
 		if strings.TrimSpace(bound) != tree {
 			return StageResult{}, errors.New("staging branch does not match validated tree and base")
 		}
-		if _, err := s.run(ctx, workspace, "git", "merge-base", "--is-ancestor", input.BaseSHA, fields[0]); err != nil {
+
+		_, runErr11 := s.run(ctx, workspace, "git", "merge-base", "--is-ancestor", input.BaseSHA, fields[0])
+		if runErr11 != nil {
 			return StageResult{}, errors.New("staging branch does not match validated tree and base")
 		}
 		// Compare all parent trees and descriptions, so retries cannot reuse a
 		// branch with a different commit split or messages.
 		format := "--format=%T %s%n%b"
+
 		local, err := s.run(ctx, workspace, "git", "log", "--reverse", format, input.BaseSHA+"..HEAD")
 		if err != nil {
 			return StageResult{}, err
 		}
+
 		remote, err := s.run(ctx, workspace, "git", "log", "--reverse", format, input.BaseSHA+".."+fields[0])
 		if err != nil {
 			return StageResult{}, err
 		}
+
 		if local != remote {
 			return StageResult{}, errors.New("staging branch does not match commit plan")
 		}
+
 		return StageResult{Repository: fork, Branch: branch, CommitSHA: fields[0]}, nil
 	}
 	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
-	if _, err := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch); err != nil {
-		return StageResult{}, err
+	_, runErr12 := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
+	if runErr12 != nil {
+		return StageResult{}, runErr12
 	}
+
 	return StageResult{Repository: fork, Branch: branch, CommitSHA: strings.TrimSpace(sha)}, nil
 }
 
@@ -208,6 +261,7 @@ func (s GitHubStager) run(ctx context.Context, directory, name string, arguments
 	if s.command != nil {
 		return s.command(ctx, directory, name, arguments...)
 	}
+
 	return outputIn(ctx, directory, name, arguments...)
 }
 
@@ -217,8 +271,10 @@ func (GitHubStager) CurrentBase(ctx context.Context, repository string) (string,
 	if err != nil {
 		return "", "", err
 	}
+
 	branch = strings.TrimSpace(branch)
 	sha, err := output(ctx, "gh", "api", "repos/"+repository+"/git/ref/heads/"+branch, "--jq", ".object.sha")
+
 	return branch, strings.TrimSpace(sha), err
 }
 
@@ -228,27 +284,35 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 	if err != nil {
 		return "", err
 	}
+
 	if sha != input.BaseSHA {
 		return "", errors.New("target default branch changed after remediation approval was prepared")
 	}
+
 	stagingSHA, err := output(ctx, "gh", "api", "repos/"+input.StagingRepository+"/git/ref/heads/"+input.Branch, "--jq", ".object.sha")
 	if err != nil {
 		return "", err
 	}
+
 	if strings.TrimSpace(stagingSHA) != input.StagingCommitSHA {
 		return "", errors.New("staging branch changed after remediation approval was prepared")
 	}
+
 	owner := strings.Split(input.StagingRepository, "/")[0]
+
 	existing, err := output(ctx, "gh", "pr", "list", "--repo", input.Repository, "--state", "open", "--head", owner+":"+input.Branch,
 		"--json", "url", "--jq", ".[0].url")
 	if err != nil {
 		return "", err
 	}
+
 	if strings.TrimSpace(existing) != "" {
 		return strings.TrimSpace(existing), nil
 	}
+
 	url, err := output(ctx, "gh", "pr", "create", "--repo", input.Repository, "--base", branch,
 		"--head", owner+":"+input.Branch, "--title", input.Title, "--body", input.Body)
+
 	return strings.TrimSpace(url), err
 }
 
@@ -257,15 +321,18 @@ func repositoryName(repository string) (string, error) {
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
 		return "", errors.New("repository must be owner/name")
 	}
+
 	return parts[1], nil
 }
 
 func safeBranch(value string) string {
 	value = strings.NewReplacer(":", "-", "/", "-", " ", "-").Replace(strings.ToLower(value))
+
 	value = strings.Trim(value, "-.")
 	if len(value) > 80 {
 		value = value[:80]
 	}
+
 	return value
 }
 
@@ -275,13 +342,16 @@ func output(ctx context.Context, name string, arguments ...string) (string, erro
 
 func outputIn(ctx context.Context, directory, name string, arguments ...string) (string, error) {
 	command := exec.CommandContext(ctx, name, arguments...)
+
 	command.Dir = filepath.Clean(directory)
 	if directory == "" {
 		command.Dir = ""
 	}
+
 	data, err := command.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%s %s: %w: %s", name, strings.Join(arguments, " "), err, strings.TrimSpace(string(data)))
 	}
+
 	return string(data), nil
 }

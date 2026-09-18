@@ -19,6 +19,7 @@ func TestClassifierAnalyticsRoutes(t *testing.T) {
 		t.Fatalf("open analytics store: %v", err)
 	}
 	defer func() { _ = store.Close() }()
+
 	handler := newControlHandler(ControlHandlerOptions{
 		Analytics: analytics.New(store),
 		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -39,6 +40,7 @@ func TestClassifierAnalyticsRoutes(t *testing.T) {
 		t.Run(test.path, func(t *testing.T) {
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
+
 			if response.Code != test.code || !strings.Contains(response.Body.String(), test.body) {
 				t.Fatalf("GET %s returned %d: %s", test.path, response.Code, response.Body.String())
 			}

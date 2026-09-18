@@ -17,15 +17,20 @@ func (e *Engine) ReadInput(id string, target any) error {
 	if err != nil {
 		return fmt.Errorf("load workflow input: %w", err)
 	}
+
 	if len(workflows) != 1 || workflows[0].ID != id {
 		return fmt.Errorf("workflow %s was not found", id)
 	}
+
 	data := structuredOutput(workflows[0].Input)
 	if len(data) == 0 {
 		return fmt.Errorf("workflow %s has no structured input", id)
 	}
-	if err := json.Unmarshal(data, target); err != nil {
-		return fmt.Errorf("decode workflow input: %w", err)
+
+	unmarshalErr := json.Unmarshal(data, target)
+	if unmarshalErr != nil {
+		return fmt.Errorf("decode workflow input: %w", unmarshalErr)
 	}
+
 	return nil
 }

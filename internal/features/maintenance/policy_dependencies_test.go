@@ -77,8 +77,10 @@ func (*policyRemediator) Matches(remediation.Input) bool { return true }
 func (r *policyRemediator) Remediate(context.Context, remediation.Input) (remediation.Result, error) {
 	r.calls.Add(1)
 	path := filepath.Join(r.root, "agent.log")
-	if err := os.WriteFile(path, []byte("No source change required."), 0o640); err != nil {
-		return remediation.Result{}, err
+
+	writeFileErr := os.WriteFile(path, []byte("No source change required."), 0o640)
+	if writeFileErr != nil {
+		return remediation.Result{}, writeFileErr
 	}
 
 	return remediation.Result{

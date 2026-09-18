@@ -25,30 +25,39 @@ func TestSnapProjectFollowsFailedWorkflow(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			workspace := t.TempDir()
 			for _, name := range []string{"sdk", "content"} {
-				if err := os.Mkdir(filepath.Join(workspace, name), 0o770); err != nil {
-					t.Fatalf("create selected project fixture: %v", err)
+				mkdirErr := os.Mkdir(filepath.Join(workspace, name), 0o770)
+				if mkdirErr != nil {
+					t.Fatalf("create selected project fixture: %v", mkdirErr)
 				}
 			}
-			if err := os.Symlink(filepath.Join(workspace, "sdk"), filepath.Join(workspace, "linked")); err != nil {
-				t.Fatalf("create project symlink fixture: %v", err)
+
+			symlinkErr := os.Symlink(filepath.Join(workspace, "sdk"), filepath.Join(workspace, "linked"))
+			if symlinkErr != nil {
+				t.Fatalf("create project symlink fixture: %v", symlinkErr)
 			}
+
 			workflow := "on: push\njobs:\n  release:\n    steps:\n      - uses: snapcrafters/ci/release-to-candidate@main\n"
 			if test.value != "" {
 				workflow += "        with:\n          snapcraft-project-root: '" + test.value + "'\n"
 			}
+
 			if test.second != "" {
 				workflow += "      - uses: snapcrafters/ci/call-for-testing@main\n        with:\n          snapcraft-project-root: '" + test.second + "'\n"
 			}
+
 			writeProject(t, workspace, ".github/workflows/sdk.yml", workflow)
+
 			directory, err := snapProjectDirectory(Input{Workspace: workspace, WorkflowPath: ".github/workflows/sdk.yml"})
 			if (err == nil) != test.valid {
 				t.Fatalf("project=%s error=%v", directory, err)
 			}
+
 			if test.valid {
 				want := workspace
 				if test.value != "" {
 					want = filepath.Join(workspace, test.value)
 				}
+
 				if directory != want {
 					t.Fatalf("project=%s want=%s", directory, want)
 				}
@@ -59,18 +68,25 @@ func TestSnapProjectFollowsFailedWorkflow(t *testing.T) {
 
 func TestSnapBuildRunsInSelectedProject(t *testing.T) {
 	workspace, output := t.TempDir(), t.TempDir()
-	if err := os.Mkdir(filepath.Join(workspace, "sdk"), 0o770); err != nil {
-		t.Fatalf("create SDK project fixture: %v", err)
+
+	mkdirErr := os.Mkdir(filepath.Join(workspace, "sdk"), 0o770)
+	if mkdirErr != nil {
+		t.Fatalf("create SDK project fixture: %v", mkdirErr)
 	}
+
 	writeProject(t, workspace, ".github/workflows/sdk.yml", "on: push\njobs:\n  release:\n    steps:\n      - uses: snapcrafters/ci/release-to-candidate@main\n        with:\n          snapcraft-project-root: sdk\n")
+
 	runner := &fakeRunner{produceSnap: true}
+
 	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: workspace, OutputDir: output, WorkflowPath: ".github/workflows/sdk.yml"})
 	if err != nil || result.Status != "passed" {
 		t.Fatalf("result=%+v error=%v", result, err)
 	}
+
 	if runner.directory != filepath.Join(workspace, "sdk") {
 		t.Fatalf("Snapcraft ran in %q instead of the selected SDK project", runner.directory)
 	}
+
 	contents, err := os.ReadFile(filepath.Join(output, "validation.snap"))
 	if err != nil || !strings.Contains(string(contents), "snap") {
 		t.Fatalf("snap=%s error=%v", contents, err)

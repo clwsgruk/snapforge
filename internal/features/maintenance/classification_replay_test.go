@@ -14,13 +14,15 @@ func TestCollectedClassificationReplay(t *testing.T) {
 	for _, fixture := range loadClassificationReplays(t) {
 		t.Run(fixture.ID, func(t *testing.T) {
 			store := newReplayStore(t)
+
 			input := collectReplayObservation(t, store, fixture.collectionInput())
 			if fixture.Legacy {
 				input = storeLegacyObservation(t, store, input)
 			}
 
-			if err := store.UpsertFinding(t.Context(), input.Finding); err != nil {
-				t.Fatalf("store replay finding: %v", err)
+			upsertFindingErr := store.UpsertFinding(t.Context(), input.Finding)
+			if upsertFindingErr != nil {
+				t.Fatalf("store replay finding: %v", upsertFindingErr)
 			}
 
 			agent := &replayClassifier{outputs: fixture.Agent}
@@ -112,8 +114,10 @@ func assertPersistedAssessment(t *testing.T, store *state.Store, want classifica
 	t.Helper()
 
 	var persisted classificationAssessment
-	if _, err := store.LatestDocument(t.Context(), "classification-evidence", &persisted); err != nil {
-		t.Fatalf("reload classification evidence: %v", err)
+
+	_, latestDocumentErr := store.LatestDocument(t.Context(), "classification-evidence", &persisted)
+	if latestDocumentErr != nil {
+		t.Fatalf("reload classification evidence: %v", latestDocumentErr)
 	}
 
 	if persisted.PolicyRevision != triage.PolicyRevision {
@@ -149,8 +153,9 @@ func newReplayStore(t *testing.T) *state.Store {
 	}
 
 	t.Cleanup(func() {
-		if err := store.Close(); err != nil {
-			t.Errorf("close replay state: %v", err)
+		closeErr := store.Close()
+		if closeErr != nil {
+			t.Errorf("close replay state: %v", closeErr)
 		}
 	})
 
@@ -168,6 +173,7 @@ func (*replayClassifier) ID() string { return "agent:replay" }
 
 func (r *replayClassifier) Classify(context.Context, triage.Input) (triage.Signal, error) {
 	index := r.calls
+
 	r.calls++
 	if index >= len(r.outputs) {
 		return triage.Signal{}, nil

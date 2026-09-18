@@ -30,36 +30,47 @@ func (r *Rerunner) CheckPages(ctx context.Context, input PagesInput) (PagesResul
 	if input.Run.Repository == "" || input.Run.RunID <= 0 || input.Run.RunAttempt <= 0 || input.Run.HeadSHA == "" || !deploymentIdentity.MatchString(input.DeploymentID) {
 		return review, nil
 	}
+
 	var run struct {
 		Attempt    int    `json:"run_attempt"`
 		HeadSHA    string `json:"head_sha"`
 		Status     string `json:"status"`
 		Conclusion string `json:"conclusion"`
 	}
-	if err := r.github.Get(ctx, fmt.Sprintf("repos/%s/actions/runs/%d", input.Run.Repository, input.Run.RunID), &run); err != nil {
-		return review, fmt.Errorf("revalidate Pages run: %w", err)
+
+	getErr := r.github.Get(ctx, fmt.Sprintf("repos/%s/actions/runs/%d", input.Run.Repository, input.Run.RunID), &run)
+	if getErr != nil {
+		return review, fmt.Errorf("revalidate Pages run: %w", getErr)
 	}
+
 	if run.HeadSHA != input.Run.HeadSHA {
 		return review, nil
 	}
+
 	if run.Attempt > input.Run.RunAttempt || run.Conclusion == "success" {
 		return PagesResult{Action: "resolved", Summary: "The observed workflow has already advanced; no duplicate recovery is needed."}, nil
 	}
+
 	if run.Attempt != input.Run.RunAttempt || run.Status != "completed" || run.Conclusion != "failure" {
 		return review, nil
 	}
+
 	var deployment struct {
 		Status string `json:"status"`
 	}
-	if err := r.github.Get(ctx, fmt.Sprintf("repos/%s/pages/deployments/%s", input.Run.Repository, input.DeploymentID), &deployment); err != nil {
-		return review, fmt.Errorf("read Pages deployment status: %w", err)
+
+	getErr2 := r.github.Get(ctx, fmt.Sprintf("repos/%s/pages/deployments/%s", input.Run.Repository, input.DeploymentID), &deployment)
+	if getErr2 != nil {
+		return review, fmt.Errorf("read Pages deployment status: %w", getErr2)
 	}
+
 	review.Status = deployment.Status
 	switch deployment.Status {
 	case "succeed":
 		if input.Conflict {
 			return PagesResult{Action: "retry", Status: deployment.Status, Summary: "The blocking deployment completed; the original failed workflow may be retried."}, nil
 		}
+
 		return PagesResult{Action: "resolved", Status: deployment.Status, Summary: "The requested Pages deployment already succeeded; no rerun is needed."}, nil
 	case "deployment_queued", "deployment_in_progress", "queued", "in_progress", "deployment_attempt_error":
 		return PagesResult{Action: "wait", Status: deployment.Status, Summary: "Pages is still processing the deployment; wait without cancelling it."}, nil
@@ -71,5 +82,6 @@ func (r *Rerunner) CheckPages(ctx context.Context, input PagesInput) (PagesResul
 		// message is not enough evidence for an authoritative service diagnosis.
 		review.Summary = "Pages reported " + deployment.Status + "; inspect deployment/content diagnostics before requesting another run. No automatic patch or rerun is justified."
 	}
+
 	return review, nil
 }

@@ -30,12 +30,15 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	if r.Runner == nil {
 		return Result{}, errors.New("agent runner is required")
 	}
+
 	executionID := input.ExecutionID
 	if executionID == "" {
 		executionID = input.Classification.ID
 	}
+
 	workspace := filepath.Join(r.WorkspaceRoot, executionID)
 	output := filepath.Join(r.OutputRoot, executionID)
+
 	result, err := r.Runner.Run(ctx, agent.RunInput{
 		Profile: r.Profile,
 		Task: agent.Task{
@@ -54,9 +57,11 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
+
 	if result.PRTitle != "" && !conventionalSubject(result.PRTitle) {
 		return Result{}, errors.New("agent PR title must be a Conventional Commit subject of at most 99 columns")
 	}
+
 	return Result{
 		RemediatorID: r.ID(), Summary: result.Summary, Workspace: workspace, OutputDirectory: output,
 		PRTitle: result.PRTitle, Commits: result.Commits,

@@ -41,24 +41,30 @@ func describe(key string) definition {
 	if parts := profileSetting.FindStringSubmatch(key); parts != nil {
 		return profileDefinitions[parts[1]]
 	}
+
 	if value, ok := editable[key]; ok {
 		return value
 	}
+
 	section := "harness"
 	if strings.HasPrefix(key, "agent-profile-") || strings.HasPrefix(key, "runner-") {
 		section = "agent"
 	}
+
 	if strings.HasPrefix(key, "tokenator-") {
 		section = "tokenator"
 	}
+
 	valueType := "string"
 	if strings.HasSuffix(key, "enabled") || key == "guardrails-enabled" {
 		valueType = "boolean"
 	}
+
 	description := "Deployment-managed service path or access policy; changing it requires a coordinated deployment."
 	if section == "agent" {
 		description = "Deployment-managed profile identity or isolation setting; not changed by runtime tuning."
 	}
+
 	return definition{section: section, valueType: valueType, description: description}
 }
 
@@ -67,13 +73,18 @@ func label(key string) string {
 	for index := range words {
 		if words[index] == "cpus" {
 			words[index] = "CPUs"
+
 			continue
 		}
+
 		if words[index] == "pids" {
 			words[index] = "PIDs"
+
 			continue
 		}
+
 		words[index] = strings.ToUpper(words[index][:1]) + words[index][1:]
 	}
+
 	return strings.Join(words, " ")
 }

@@ -13,5 +13,6 @@ func (r WorkflowRun) AttemptURL() string {
 	if r.ID <= 0 || r.Attempt <= 0 || !runRepository.MatchString(r.Repository) {
 		return ""
 	}
+
 	return fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", r.Repository, r.ID, r.Attempt)
 }

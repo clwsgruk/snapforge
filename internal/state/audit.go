@@ -15,7 +15,9 @@ func (s *Store) AppendAudit(ctx context.Context, record map[string]any) (int64, 
 	if err != nil {
 		return 0, fmt.Errorf("encode audit metadata: %w", err)
 	}
+
 	entry := auditFields(record)
+
 	result, err := s.db.ExecContext(ctx, `INSERT INTO audit_log(
 		recorded_at, repository, action, mode, status, dedupe_key, url, issue_number, pr_number, error_code, reason, metadata
 	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, entry.RecordedAt, entry.Repository, entry.Action, entry.Mode, entry.Status,
@@ -23,13 +25,16 @@ func (s *Store) AppendAudit(ctx context.Context, record map[string]any) (int64, 
 	if err != nil {
 		return 0, fmt.Errorf("append audit record: %w", err)
 	}
+
 	return result.LastInsertId()
 }
 
 // HasPriorSuccess reports whether an action key already has a successful or indeterminate audit entry.
 func (s *Store) HasPriorSuccess(ctx context.Context, dedupeKey string) (bool, error) {
 	var found int
+
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM audit_log WHERE dedupe_key=? AND status IN ('succeeded', 'indeterminate'))`, dedupeKey).Scan(&found)
+
 	return found != 0, err
 }
 
@@ -38,23 +43,33 @@ func (s *Store) AuditLog(ctx context.Context, limit int) ([]AuditEntry, error) {
 	if limit <= 0 {
 		limit = 100
 	}
+
 	rows, err := s.db.QueryContext(ctx, `SELECT id, recorded_at, repository, action, mode, status, dedupe_key, url,
 		issue_number, pr_number, error_code, reason, metadata FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read audit log: %w", err)
 	}
+
 	defer func() { _ = rows.Close() }() // Entries are copied before returning.
+
 	entries := []AuditEntry{}
+
 	for rows.Next() {
-		var entry AuditEntry
-		var metadata string
-		if err := rows.Scan(&entry.ID, &entry.RecordedAt, &entry.Repository, &entry.Action, &entry.Mode, &entry.Status,
-			&entry.DedupeKey, &entry.URL, &entry.IssueNumber, &entry.PRNumber, &entry.ErrorCode, &entry.Reason, &metadata); err != nil {
-			return nil, fmt.Errorf("scan audit log: %w", err)
+		var (
+			entry    AuditEntry
+			metadata string
+		)
+
+		scanErr := rows.Scan(&entry.ID, &entry.RecordedAt, &entry.Repository, &entry.Action, &entry.Mode, &entry.Status,
+			&entry.DedupeKey, &entry.URL, &entry.IssueNumber, &entry.PRNumber, &entry.ErrorCode, &entry.Reason, &metadata)
+		if scanErr != nil {
+			return nil, fmt.Errorf("scan audit log: %w", scanErr)
 		}
+
 		entry.Metadata = json.RawMessage(metadata)
 		entries = append(entries, entry)
 	}
+
 	return entries, rows.Err()
 }
 
@@ -65,10 +80,12 @@ func parseDocumentReference(reference string) (int64, error) {
 	if !strings.HasPrefix(reference, prefix) {
 		return 0, fmt.Errorf("invalid database document reference %q", reference)
 	}
+
 	id, err := strconv.ParseInt(strings.TrimPrefix(reference, prefix), 10, 64)
 	if err != nil || id <= 0 {
 		return 0, fmt.Errorf("invalid database document reference %q", reference)
 	}
+
 	return id, nil
 }
 
@@ -79,10 +96,12 @@ func auditFields(record map[string]any) AuditEntry {
 		IssueNumber: text(record["issue_number"]), PRNumber: text(record["pr_number"]), ErrorCode: text(record["error_code"]),
 		Reason: text(record["reason"]),
 	}
+
 	entry.URL = text(record["url"])
 	if entry.RecordedAt == "" {
 		entry.RecordedAt = now()
 	}
+
 	return entry
 }
 
@@ -90,6 +109,7 @@ func text(value any) string {
 	if value == nil {
 		return ""
 	}
+
 	return fmt.Sprint(value)
 }
 

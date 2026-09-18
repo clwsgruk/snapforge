@@ -27,25 +27,32 @@ func newRootCommand() *cobra.Command {
 			if err != nil {
 				return usageError(err.Error())
 			}
+
 			if command.Flags().Changed("state-dir") && t.stateDirOverride == "" {
 				return usageError("state-dir must not be empty")
 			}
+
 			root := loaded.StateDir
 			if t.stateDirOverride != "" {
 				root = filepath.Clean(t.stateDirOverride)
 			}
+
 			if command.Name() == "runner" {
 				// The host runner is deliberately outside the application-state
 				// boundary. It consumes only its static profile and path config.
 				loaded.StateDir = root
 				t.settings = loaded
+
 				return nil
 			}
+
 			loaded, err = t.loader.prepareState(loaded, root, command.Name() != "healthcheck")
 			if err != nil {
 				return usageError(err.Error())
 			}
+
 			t.settings = loaded
+
 			return nil
 		},
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -64,6 +71,7 @@ func newRootCommand() *cobra.Command {
 		t.healthcheckCommand(),
 		t.runnerCommand(),
 	)
+
 	return root
 }
 
@@ -71,5 +79,6 @@ func (t *commandTree) stateDir() string {
 	if t.stateDirOverride != "" {
 		return filepath.Clean(t.stateDirOverride)
 	}
+
 	return filepath.Clean(t.settings.StateDir)
 }

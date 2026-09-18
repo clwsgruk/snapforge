@@ -36,6 +36,7 @@ func evidenceReferences(input Input, evidence []string) []EvidenceReference {
 			}
 
 			reference := EvidenceReference{Kind: "log"}
+
 			if valid {
 				source := input.LineSources[index]
 				reference.Line = source.Line
@@ -119,6 +120,7 @@ func diagnosticText(line string) string {
 
 func agentEvidence(input Input) []string {
 	result := []string{}
+
 	valid := validSources(input.Lines, input.LineSources, input.EvidenceVersion)
 	if !valid && len(input.Lines) > 0 {
 		result = append(result, "Log excerpt has unknown continuity; adjacent text may come from unrelated operations.")
@@ -167,6 +169,7 @@ func matchingLines(lines []string, fragments ...string) []string {
 		for _, fragment := range fragments {
 			if strings.Contains(lower, fragment) {
 				result = appendUnique(result, line)
+
 				break
 			}
 		}

@@ -19,12 +19,16 @@ func (c *Client) CheckTools(ctx context.Context, names []string) error {
 	var response struct {
 		Ready bool `json:"ready"`
 	}
-	if err := c.post(ctx, "/v1/check-tools", names, &response); err != nil {
-		return err
+
+	postErr := c.post(ctx, "/v1/check-tools", names, &response)
+	if postErr != nil {
+		return postErr
 	}
+
 	if !response.Ready {
 		return fmt.Errorf("runner validation tools are unavailable")
 	}
+
 	return nil
 }
 
@@ -33,16 +37,22 @@ func (s *server) checkTools(writer http.ResponseWriter, request *http.Request) {
 	if !decodeRequest(writer, request, &names) {
 		return
 	}
+
 	for _, name := range names {
 		if !slices.Contains(validationTools, name) {
 			writeFailure(writer, http.StatusBadRequest, "unknown validation tool")
+
 			return
 		}
-		if _, err := exec.LookPath(name); err != nil {
+
+		_, lookPathErr := exec.LookPath(name)
+		if lookPathErr != nil {
 			writeFailure(writer, http.StatusUnprocessableEntity, "required runner tool is missing: "+name)
+
 			return
 		}
 	}
+
 	writeResult(writer, struct {
 		Ready bool `json:"ready"`
 	}{Ready: true})
@@ -52,9 +62,12 @@ func (s *server) validationCommandAllowed(command Command) bool {
 	if !s.allowed(command.Directory) || !s.allowed(command.LogPath) {
 		return false
 	}
-	if info, err := os.Lstat(command.LogPath); err == nil && !info.Mode().IsRegular() || err != nil && !os.IsNotExist(err) {
+
+	lstatInfo, lstatErr := os.Lstat(command.LogPath)
+	if lstatErr == nil && !lstatInfo.Mode().IsRegular() || lstatErr != nil && !os.IsNotExist(lstatErr) {
 		return false
 	}
+
 	args := command.Arguments
 	switch command.Name {
 	case "snapcraft":
@@ -65,12 +78,14 @@ func (s *server) validationCommandAllowed(command Command) bool {
 		if len(args) < 4 || !slices.Equal(args[:3], []string{"-shellcheck=", "-pyflakes=", "-oneline"}) {
 			return false
 		}
+
 		for _, arg := range args[3:] {
 			relative, err := filepath.Rel(command.Directory, arg)
 			if err != nil || filepath.Dir(relative) != ".github/workflows" || !s.validationPath(arg) {
 				return false
 			}
 		}
+
 		return true
 	case "unsquashfs":
 		return len(args) == 6 && args[0] == "-no-progress" && args[1] == "-d" &&
@@ -80,13 +95,16 @@ func (s *server) validationCommandAllowed(command Command) bool {
 		if len(args) == 0 || len(args) > 100 {
 			return false
 		}
+
 		for _, arg := range args {
 			if !strings.HasSuffix(arg, ".desktop") || !s.validationPath(arg) {
 				return false
 			}
 		}
+
 		return true
 	}
+
 	return false
 }
 
@@ -99,14 +117,19 @@ func (s *server) validationExtractionPath(path string) bool {
 	if !filepath.IsAbs(path) || !s.allowed(path) || filepath.Base(path) != "rootfs" {
 		return false
 	}
-	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+
+	_, lstatErr := os.Lstat(path)
+	if !os.IsNotExist(lstatErr) {
 		return false
 	}
+
 	parent := filepath.Dir(path)
 	if !strings.HasPrefix(filepath.Base(parent), "desktop-check-") || !s.validationPath(parent) {
 		return false
 	}
+
 	info, err := os.Lstat(parent)
+
 	return err == nil && info.IsDir()
 }
 
@@ -114,6 +137,8 @@ func (s *server) validationPath(path string) bool {
 	if !filepath.IsAbs(path) || !s.allowed(path) {
 		return false
 	}
+
 	resolved, err := filepath.EvalSymlinks(path)
+
 	return err == nil && s.allowed(resolved)
 }

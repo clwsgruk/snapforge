@@ -21,13 +21,17 @@ func Redact(value string) string {
 		if err != nil {
 			return "[invalid URL]"
 		}
+
 		parsed.User = nil
 		if parsed.RawQuery != "" {
 			parsed.RawQuery = "redacted"
 		}
+
 		parsed.Fragment = ""
+
 		return parsed.String()
 	})
+
 	return githubToken.ReplaceAllString(credential.ReplaceAllString(value, "${1}[redacted]"), "[redacted]")
 }
 
@@ -37,17 +41,24 @@ func RedactJSON(raw json.RawMessage) (json.RawMessage, bool, error) {
 	if len(raw) == 0 {
 		return json.RawMessage(`null`), false, nil
 	}
+
 	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return nil, false, err
+
+	unmarshalErr := json.Unmarshal(raw, &value)
+	if unmarshalErr != nil {
+		return nil, false, unmarshalErr
 	}
+
 	changed := false
+
 	var walk func(any) any
+
 	walk = func(v any) any {
 		switch item := v.(type) {
 		case string:
 			clean := Redact(item)
 			changed = changed || clean != item
+
 			return clean
 		case []any:
 			for i := range item {
@@ -63,8 +74,10 @@ func RedactJSON(raw json.RawMessage) (json.RawMessage, bool, error) {
 				}
 			}
 		}
+
 		return v
 	}
 	raw, err := json.Marshal(walk(value))
+
 	return raw, changed, err
 }

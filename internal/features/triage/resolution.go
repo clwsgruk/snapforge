@@ -31,8 +31,10 @@ func (s *Service) classifyRules(ctx context.Context, input Input) (Signal, []Mat
 		match.ClassifierID = rule.ID()
 		match.Family = rule.Family()
 		match.EvidenceReferences = evidenceReferences(input, match.Evidence)
-		if err := validateDiagnosis(match.Disposition, match.Confidence, match.Evidence, match.Recovery); err != nil {
-			return Signal{}, matches, fmt.Errorf("classifier %s: %w", rule.ID(), err)
+
+		validateDiagnosisErr := validateDiagnosis(match.Disposition, match.Confidence, match.Evidence, match.Recovery)
+		if validateDiagnosisErr != nil {
+			return Signal{}, matches, fmt.Errorf("classifier %s: %w", rule.ID(), validateDiagnosisErr)
 		}
 
 		matches = append(matches, match)
@@ -58,16 +60,19 @@ func resolveMatches(matches []Match) Signal {
 			m.Role = "supporting"
 		}
 	}
+
 	return decision
 }
 
 func resolveDecision(matches []Match) Signal {
 	var decision Signal
+
 	requiresReview := false
 	conflictsWithAutomatic := false
 
 	for _, match := range matches {
 		conflictsWithAutomatic = conflictsWithAutomatic || match.ConflictsWithAutomatic
+
 		requiresReview = requiresReview || match.HumanReview
 		if match.Disposition == harness.Unknown || match.Confidence < StrongConfidence {
 			continue

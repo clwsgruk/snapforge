@@ -18,6 +18,7 @@ func (s *Store) ExpireClassifierInputs(ctx context.Context, before time.Time) (i
 	if err != nil {
 		return 0, err
 	}
+
 	return result.RowsAffected()
 }
 
@@ -33,45 +34,66 @@ func (s *Store) RedactClassificationDocuments(ctx context.Context, before time.T
 	if err != nil {
 		return 0, err
 	}
+
 	type expired struct {
 		id      int64
 		payload []byte
 	}
+
 	batch := []expired{}
+
 	for rows.Next() {
 		var item expired
-		if err := rows.Scan(&item.id, &item.payload); err != nil {
+
+		scanErr := rows.Scan(&item.id, &item.payload)
+		if scanErr != nil {
 			_ = rows.Close() // Preserve the primary scan error.
-			return 0, err
+
+			return 0, scanErr
 		}
+
 		batch = append(batch, item)
 	}
-	if err := rows.Err(); err != nil {
+
+	errErr := rows.Err()
+	if errErr != nil {
 		_ = rows.Close() // Preserve the primary iteration error.
-		return 0, err
+
+		return 0, errErr
 	}
-	if err := rows.Close(); err != nil {
-		return 0, err
+
+	closeErr := rows.Close()
+	if closeErr != nil {
+		return 0, closeErr
 	}
+
 	for _, item := range batch {
 		clean, _, err := classifierstats.RedactJSON(item.payload)
 		if err != nil {
 			return 0, err
 		}
+
 		var value map[string]any
-		if err := json.Unmarshal(clean, &value); err != nil {
-			return 0, err
+
+		unmarshalErr := json.Unmarshal(clean, &value)
+		if unmarshalErr != nil {
+			return 0, unmarshalErr
 		}
+
 		expireExpandedInput(value)
 		value["analytics_input_expired"] = true
+
 		payload, err := json.Marshal(value)
 		if err != nil {
 			return 0, err
 		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE documents SET payload=? WHERE id=?`, string(payload), item.id); err != nil {
-			return 0, err
+
+		_, execContextErr := s.db.ExecContext(ctx, `UPDATE documents SET payload=? WHERE id=?`, string(payload), item.id)
+		if execContextErr != nil {
+			return 0, execContextErr
 		}
 	}
+
 	return len(batch), nil
 }
 

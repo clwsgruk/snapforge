@@ -34,6 +34,7 @@ func New(store Store) *Service { return &Service{store: store} }
 func (s *Service) Query(ctx context.Context, values url.Values) (classifierstats.Query, error) {
 	now := time.Now().UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+
 	q := classifierstats.Query{
 		Repository:  values.Get("repository"),
 		Classifier:  values.Get("classifier"),
@@ -50,6 +51,7 @@ func (s *Service) Query(ctx context.Context, values url.Values) (classifierstats
 			return q, fmt.Errorf("%w: filter is too long", ErrInvalidQuery)
 		}
 	}
+
 	for _, item := range []struct {
 		value   string
 		allowed []string
@@ -63,49 +65,61 @@ func (s *Service) Query(ctx context.Context, values url.Values) (classifierstats
 		for _, a := range item.allowed {
 			found = found || item.value == a
 		}
+
 		if !found {
 			return q, fmt.Errorf("%w: invalid analytics filter", ErrInvalidQuery)
 		}
 	}
+
 	for key, target := range map[string]*string{"from": &q.From, "to": &q.To} {
 		if raw := values.Get(key); raw != "" {
 			v, err := time.Parse(time.RFC3339, raw)
 			if err != nil {
 				return q, fmt.Errorf("%w: dates must be RFC3339 timestamps", ErrInvalidQuery)
 			}
+
 			*target = v.UTC().Format(time.RFC3339Nano)
 		}
 	}
+
 	from, _ := time.Parse(time.RFC3339, q.From)
+
 	to, _ := time.Parse(time.RFC3339, q.To)
 	if !to.After(from) || to.Sub(from) > 366*24*time.Hour {
 		return q, fmt.Errorf("%w: date range must be positive and at most 366 days", ErrInvalidQuery)
 	}
+
 	for key, target := range map[string]*int64{"as_of": &q.AsOf, "cursor": &q.Cursor} {
 		if raw := values.Get(key); raw != "" {
 			v, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil || v < 0 {
 				return q, fmt.Errorf("%w: cursor and as_of must be nonnegative integers", ErrInvalidQuery)
 			}
+
 			*target = v
 		}
 	}
+
 	if raw := values.Get("limit"); raw != "" {
 		v, err := strconv.Atoi(raw)
 		if err != nil || v < 1 || v > 100 {
 			return q, fmt.Errorf("%w: limit must be between 1 and 100", ErrInvalidQuery)
 		}
+
 		q.Limit = v
 	}
+
 	watermark, err := s.store.ClassifierWatermark(ctx)
 	if err != nil {
 		return q, fmt.Errorf("read analytics snapshot: %w", err)
 	}
+
 	if !values.Has("as_of") {
 		q.AsOf = watermark
 	} else if q.AsOf > watermark {
 		return q, fmt.Errorf("%w: as_of is ahead of the current snapshot", ErrInvalidQuery)
 	}
+
 	return q, nil
 }
 
@@ -115,7 +129,9 @@ func (s *Service) Overview(ctx context.Context, q classifierstats.Query) (classi
 	if err != nil {
 		return overview, err
 	}
+
 	overview.Days = completeDailyBuckets(q, overview.Days)
+
 	return overview, nil
 }
 

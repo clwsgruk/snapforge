@@ -18,6 +18,7 @@ func (remoteBuildRequestClassifier) Classify(_ context.Context, input Input) (Ma
 		lower := diagnosticText(line)
 		generatedRepositoryMissing := strings.HasPrefix(lower, "could not find repository at path ~") &&
 			strings.Contains(lower, "-craft-remote-build/+git/snapcraft-")
+
 		submissionFailed := lower == "build request failed" && remoteBuildOperation(input, index)
 		if !submissionFailed && !generatedRepositoryMissing {
 			continue
@@ -40,6 +41,7 @@ func remoteBuildOperation(input Input, index int) bool {
 		command := diagnosticText(line)
 		command = strings.TrimPrefix(command, "##[group]")
 		command = strings.TrimPrefix(command, "run ")
+
 		command = strings.TrimPrefix(command, "sudo ")
 		if command == "snapcraft remote-build" || strings.HasPrefix(command, "snapcraft remote-build ") {
 			return true

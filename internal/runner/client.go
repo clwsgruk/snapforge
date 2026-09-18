@@ -31,15 +31,18 @@ func New(socket string) (*Client, error) {
 	if socket == "" {
 		return nil, errors.New("runner socket is required")
 	}
+
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 	}}
+
 	return &Client{http: &http.Client{Transport: transport}}, nil
 }
 
 // Run sends a host-owned profile name and optional validated runtime tuning.
 func (c *Client) Run(ctx context.Context, input agent.RunInput) (agent.Result, error) {
 	var result agent.Result
+
 	request := agentRequest{
 		Profile: input.Profile.Name, Task: input.Task, Workspace: input.Workspace, Output: input.OutputDirectory,
 	}
@@ -48,12 +51,17 @@ func (c *Client) Run(ctx context.Context, input agent.RunInput) (agent.Result, e
 		if err != nil {
 			return result, err
 		}
-		if err := options.Validate(); err != nil {
-			return result, err
+
+		validateErr := options.Validate()
+		if validateErr != nil {
+			return result, validateErr
 		}
+
 		request.Options = &options
 	}
+
 	err := c.post(ctx, "/v1/agent", request, &result)
+
 	return result, err
 }
 
@@ -68,7 +76,9 @@ type Command struct {
 // RunCommand executes a whitelisted validation command on the dedicated runner.
 func (c *Client) RunCommand(ctx context.Context, command Command) (int, time.Duration, error) {
 	var result commandResult
+
 	err := c.post(ctx, "/v1/command", command, &result)
+
 	return result.ExitCode, time.Duration(result.DurationMS) * time.Millisecond, err
 }
 
@@ -77,23 +87,31 @@ func (c *Client) post(ctx context.Context, path string, input, output any) error
 	if err != nil {
 		return err
 	}
+
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://runner"+path, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
+
 	request.Header.Set("Content-Type", "application/json")
+
 	response, err := c.http.Do(request)
 	if err != nil {
 		return fmt.Errorf("call maintenance runner: %w", err)
 	}
+
 	defer func() { _ = response.Body.Close() }() // The response has been fully decoded before return.
+
 	if response.StatusCode != http.StatusOK {
 		var failure struct {
 			Error string `json:"error"`
 		}
+
 		_ = json.NewDecoder(response.Body).Decode(&failure) // A generic status error remains useful if decoding fails.
+
 		return fmt.Errorf("maintenance runner returned %s: %s", response.Status, failure.Error)
 	}
+
 	return json.NewDecoder(response.Body).Decode(output)
 }
 

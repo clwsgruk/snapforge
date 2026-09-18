@@ -83,13 +83,17 @@ func readClassificationReplay(t *testing.T, path string) classificationReplay {
 	}
 
 	var fixture classificationReplay
+
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&fixture); err != nil {
-		t.Fatalf("decode replay %s: %v", path, err)
+
+	decodeErr := decoder.Decode(&fixture)
+	if decodeErr != nil {
+		t.Fatalf("decode replay %s: %v", path, decodeErr)
 	}
 
-	if err := decoder.Decode(new(any)); err != io.EOF {
+	decodeErr2 := decoder.Decode(new(any))
+	if decodeErr2 != io.EOF {
 		t.Fatalf("replay %s must contain exactly one JSON document", path)
 	}
 

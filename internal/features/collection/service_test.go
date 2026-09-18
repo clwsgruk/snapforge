@@ -14,8 +14,10 @@ func TestTrimLinesKeepsLateFailures(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		lines = append(lines, fmt.Sprintf("setup %d", i))
 	}
+
 	lines = append(lines, "snapcraft internal error: BadRequest()", "Process completed with exit code 1.")
 	excerpt := trimLines(strings.Join(lines, "\n"), 8)
+
 	joined := strings.Join(excerpt, "\n")
 	if !strings.Contains(joined, "BadRequest") || !strings.Contains(joined, "exit code 1") || len(excerpt) > 8 {
 		t.Fatalf("excerpt=%v", excerpt)
@@ -27,6 +29,7 @@ func TestTrimLinesReservesTerminalFailureDespiteEarlierErrorNoise(t *testing.T) 
 	for i := 0; i < 1000; i++ {
 		lines = append(lines, fmt.Sprintf("%d Command errors (if any): b''", i))
 	}
+
 	lines = append(lines, "snapcraft internal error: ServerError()", "Process completed with exit code 1.", "cleanup")
 	for _, limit := range []int{8, 40, 160} {
 		excerpt := trimLines(strings.Join(lines, "\n"), limit)
@@ -34,6 +37,7 @@ func TestTrimLinesReservesTerminalFailureDespiteEarlierErrorNoise(t *testing.T) 
 			t.Fatalf("limit=%d excerpt=%v, want terminal failure", limit, excerpt)
 		}
 	}
+
 	for _, limit := range []int{-1, 0, 1} {
 		if excerpt := trimLines(strings.Join(lines, "\n"), limit); len(excerpt) > max(0, limit) {
 			t.Fatalf("limit=%d excerpt=%v, want bounded excerpt", limit, excerpt)
@@ -46,8 +50,10 @@ func TestTrimLinesKeepsUnsupportedDiagnostics(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		lines = append(lines, fmt.Sprintf("build output %d", i))
 	}
+
 	diagnostic := "Base 'core20' is not supported by this version of Snapcraft."
 	lines = append(lines[:10], append([]string{diagnostic}, lines[10:]...)...)
+
 	excerpt := trimLines(strings.Join(lines, "\n"), 8)
 	if joined := strings.Join(excerpt, "\n"); !strings.Contains(joined, diagnostic) || len(excerpt) > 8 {
 		t.Fatalf("excerpt=%v, want bounded unsupported-base diagnostic", excerpt)
@@ -59,6 +65,7 @@ func TestTrimLinesKeepsMissingInstallSourceAheadOfWrapperNoise(t *testing.T) {
 	for i := 0; i < 200; i++ {
 		lines = append(lines, fmt.Sprintf("build output %d", i))
 	}
+
 	lines = append(lines,
 		"install -m 644 NEWS README /build/install/usr/local/share/doc/opentyrian/",
 		"install: cannot stat 'README': No such file or directory",
@@ -67,9 +74,11 @@ func TestTrimLinesKeepsMissingInstallSourceAheadOfWrapperNoise(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		lines = append(lines, "Error: Instance is not running")
 	}
+
 	lines = append(lines, "Process completed with exit code 1.")
 
 	excerpt := trimLines(strings.Join(lines, "\n"), 40)
+
 	joined := strings.Join(excerpt, "\n")
 	if !strings.Contains(joined, "install -m 644 NEWS README") ||
 		!strings.Contains(joined, "cannot stat 'README': No such file or directory") ||
@@ -83,6 +92,7 @@ type blockingGateway struct{ started chan struct{} }
 func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {
 	close(g.started)
 	<-ctx.Done()
+
 	return ctx.Err()
 }
 
@@ -94,13 +104,16 @@ func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	started := make(chan struct{})
 	result := make(chan error, 1)
+
 	options := Options{TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml"}
 	go func() {
 		_, err := New(blockingGateway{started: started}, nil).DiscoverRepositories(ctx, options)
 		result <- err
 	}()
+
 	<-started
 	cancel()
+
 	select {
 	case err := <-result:
 		if !errors.Is(err, context.Canceled) {
@@ -122,6 +135,7 @@ func TestTrimLinesRetainsRemoteSourceSubmissionFailure(t *testing.T) {
 		"Could not find build log", "Could not find snap artefact 'terraform_1.16.3_arm64.snap'",
 		"##[error]Process completed with exit code 1.")
 	lines = append(lines, strings.Split(strings.Repeat("Post job cleanup\n", 40), "\n")...)
+
 	excerpt := trimLines(strings.Join(lines, "\n"), 80)
 	if len(excerpt) > 80 || !strings.Contains(strings.Join(excerpt, "\n"), diagnostic) {
 		t.Fatalf("excerpt=%v, want bounded remote source submission diagnostic", excerpt)

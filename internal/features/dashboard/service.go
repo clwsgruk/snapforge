@@ -60,19 +60,23 @@ func New(repository Repository, providers ...ExecutionProvider) *Service {
 	if len(providers) > 0 {
 		s.executions = providers[0]
 	}
+
 	return s
 }
 
 // Current returns the dashboard view for the latest repository observations.
 func (s *Service) Current(ctx context.Context) (View, error) {
 	current, err := s.repository.LatestSnapshot(ctx)
+
 	hasSnapshot := err == nil
 	if err != nil && !errors.Is(err, ErrNoSnapshot) {
 		return View{}, err
 	}
+
 	if errors.Is(err, ErrNoSnapshot) {
 		current = snapshot.EmptySnapshot()
 	}
+
 	findings, classifications, actionItems := []harness.Finding{}, []harness.Classification{}, []harness.ActionItem{}
 	if repository, ok := s.repository.(interface {
 		Findings(context.Context, harness.FindingStatus, int) ([]harness.Finding, error)
@@ -83,19 +87,24 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 		if err != nil {
 			return View{}, err
 		}
+
 		classifications, err = repository.Classifications(ctx, "", 200)
 		if err != nil {
 			return View{}, err
 		}
+
 		actionItems, err = repository.ActionItems(ctx, "", 200)
 		if err != nil {
 			return View{}, err
 		}
 	}
+
 	current.FailedRuns = append([]snapshot.WorkflowRun{}, current.FailedRuns...)
 	findings = append([]harness.Finding{}, findings...)
+
 	for index, run := range current.FailedRuns {
 		pinned := run.AttemptURL()
+
 		current.FailedRuns[index].URL = pinned
 		for index := range findings {
 			if findings[index].Kind == "failed-run" && findings[index].Repository == run.Repository && findings[index].SourceURL == run.URL {
@@ -103,11 +112,14 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			}
 		}
 	}
+
 	sources := s.actionSources(actionItems)
+
 	approvalReviews, err := s.approvalReviews(ctx, actionItems, sources)
 	if err != nil {
 		return View{}, err
 	}
+
 	executions := []execution.Projection{}
 	if s.executions != nil {
 		executions, err = s.executions.Executions(200)
@@ -115,6 +127,7 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			return View{}, err
 		}
 	}
+
 	health := "healthy"
 	if !hasSnapshot {
 		health = "starting"
@@ -123,7 +136,9 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 	} else if len(current.FailedRuns) > 0 || openFailureCount(findings) > 0 {
 		health = "attention"
 	}
+
 	needsReview := len(current.ConfigErrors) + pendingActionCount(actionItems)
+
 	auditLog := []state.AuditEntry{}
 	if repository, ok := s.repository.(interface {
 		AuditLog(context.Context, int) ([]state.AuditEntry, error)
@@ -133,6 +148,7 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			return View{}, err
 		}
 	}
+
 	configuration := map[string]json.RawMessage{}
 	if repository, ok := s.repository.(interface {
 		Configuration(context.Context) (map[string]json.RawMessage, error)
@@ -142,6 +158,7 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 			return View{}, err
 		}
 	}
+
 	return View{
 		Snapshot:         current,
 		AuditLog:         auditLog,
@@ -161,31 +178,37 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 
 func openFailureCount(findings []harness.Finding) int {
 	result := 0
+
 	for _, finding := range findings {
 		if finding.Status == harness.FindingOpen && finding.Kind == "failed-run" {
 			result++
 		}
 	}
+
 	return result
 }
 
 func pendingActionCount(items []harness.ActionItem) int {
 	result := 0
+
 	for _, item := range items {
 		if item.State == harness.ActionPending {
 			result++
 		}
 	}
+
 	return result
 }
 
 func activeExecutionCount(items []execution.Projection) int {
 	result := 0
+
 	for _, item := range items {
 		if item.Status == "running" || item.Status == "queued" || item.Status == "retrying" {
 			result++
 		}
 	}
+
 	return result
 }
 
@@ -194,5 +217,6 @@ func findingRepositoryCount(findings []harness.Finding) int {
 	for _, finding := range findings {
 		repositories[finding.Repository] = true
 	}
+
 	return len(repositories)
 }

@@ -42,17 +42,22 @@ type Remediator interface {
 // Select returns the single matching remediator or an error if ownership is ambiguous.
 func Select(registry []Remediator, input Input) (Remediator, error) {
 	var selected Remediator
+
 	for _, current := range registry {
 		if !current.Matches(input) {
 			continue
 		}
+
 		if selected != nil {
 			return nil, errors.New("more than one remediator matched the finding")
 		}
+
 		selected = current
 	}
+
 	if selected == nil {
 		return nil, errors.New("no remediator matched the finding")
 	}
+
 	return selected, nil
 }

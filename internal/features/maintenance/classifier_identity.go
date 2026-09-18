@@ -14,6 +14,7 @@ import (
 
 func digest(data []byte) string {
 	sum := sha256.Sum256(data)
+
 	return hex.EncodeToString(sum[:])
 }
 
@@ -25,6 +26,7 @@ func assessmentKey(input findingInput) string {
 		input.ObservationRef,
 		triage.PolicyRevision,
 	)
+
 	return "resolved:" + digest([]byte(identity))
 }
 
@@ -37,6 +39,7 @@ func evaluationIdentity(evaluation classifierstats.Evaluation) string {
 		evaluation.Origin,
 		evaluation.Error,
 	}, "\x00")
+
 	return digest([]byte(identity))
 }
 
@@ -45,20 +48,24 @@ func applicationRevision() string {
 	if !ok {
 		return "development"
 	}
+
 	for _, setting := range info.Settings {
 		if setting.Key == "vcs.revision" {
 			return setting.Value
 		}
 	}
+
 	return "development"
 }
 
 func recordedAttempt(assessment classificationAssessment, job triage.JobEvidence, index int) classifierstats.Attempt {
 	source := assessment.Source
+
 	jobIdentity := job.ID
 	if jobIdentity == "" {
 		jobIdentity = fmt.Sprintf("unknown-%d", index)
 	}
+
 	identity := fmt.Sprintf("%s\x00%d\x00%d\x00%s",
 		source.Repository, source.RunID, source.RunAttempt, jobIdentity)
 
@@ -67,7 +74,9 @@ func recordedAttempt(assessment classificationAssessment, job triage.JobEvidence
 		attemptURL = fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d",
 			source.Repository, source.RunID, source.RunAttempt)
 	}
+
 	failedAt, timeSource := failureTimestamp(job, source, assessment.Classification.CreatedAt)
+
 	return classifierstats.Attempt{
 		ID:           digest([]byte(identity)),
 		Repository:   source.Repository,
@@ -85,12 +94,16 @@ func recordedAttempt(assessment classificationAssessment, job triage.JobEvidence
 }
 
 func failureTimestamp(job triage.JobEvidence, source assessmentSource, recordedAt time.Time) (string, string) {
-	if completedAt, err := time.Parse(time.RFC3339Nano, job.CompletedAt); err == nil {
-		return completedAt.UTC().Format(time.RFC3339Nano), "job-completed-at"
+	parseCompletedAt, parseErr := time.Parse(time.RFC3339Nano, job.CompletedAt)
+	if parseErr == nil {
+		return parseCompletedAt.UTC().Format(time.RFC3339Nano), "job-completed-at"
 	}
-	if completedAt, err := time.Parse(time.RFC3339Nano, source.CompletedAt); err == nil {
-		return completedAt.UTC().Format(time.RFC3339Nano), "run-updated-at"
+
+	parseCompletedAt2, parseErr2 := time.Parse(time.RFC3339Nano, source.CompletedAt)
+	if parseErr2 == nil {
+		return parseCompletedAt2.UTC().Format(time.RFC3339Nano), "run-updated-at"
 	}
+
 	return recordedAt.UTC().Format(time.RFC3339Nano), "recorded-at"
 }
 
@@ -100,5 +113,6 @@ func assessmentProfile(matches []triage.Match) string {
 			return "rules+agent"
 		}
 	}
+
 	return "rules"
 }

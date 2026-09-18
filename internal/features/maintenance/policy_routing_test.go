@@ -204,16 +204,19 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
+
 			store, err := state.New(root)
 			if err != nil {
 				t.Fatalf("open policy state: %v", err)
 			}
 
 			t.Cleanup(func() {
-				if err := store.Close(); err != nil {
-					t.Errorf("close policy state: %v", err)
+				closeErr := store.Close()
+				if closeErr != nil {
+					t.Errorf("close policy state: %v", closeErr)
 				}
 			})
+
 			engine, err := execution.New(t.Context(), execution.Config{
 				DatabasePath:       filepath.Join(root, "monitor.db"),
 				ApplicationVersion: "policy-test",
@@ -267,13 +270,15 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				t.Fatalf("create policy service: %v", err)
 			}
 
-			if err := engine.Launch(); err != nil {
-				t.Fatalf("launch policy engine: %v", err)
+			launchErr := engine.Launch()
+			if launchErr != nil {
+				t.Fatalf("launch policy engine: %v", launchErr)
 			}
 
 			t.Cleanup(func() {
-				if err := engine.Shutdown(time.Second); err != nil {
-					t.Errorf("shutdown policy engine: %v", err)
+				shutdownErr := engine.Shutdown(time.Second)
+				if shutdownErr != nil {
+					t.Errorf("shutdown policy engine: %v", shutdownErr)
 				}
 			})
 
@@ -298,18 +303,21 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				Jobs:         jobs,
 				WorkflowPath: test.path,
 			})
-			if err := store.UpsertFinding(t.Context(), input.Finding); err != nil {
-				t.Fatalf("store policy finding: %v", err)
+
+			upsertFindingErr := store.UpsertFinding(t.Context(), input.Finding)
+			if upsertFindingErr != nil {
+				t.Fatalf("store policy finding: %v", upsertFindingErr)
 			}
 
 			if test.priorRerun {
-				if _, err := store.AppendAudit(t.Context(), map[string]any{
+				_, appendAuditErr := store.AppendAudit(t.Context(), map[string]any{
 					"repo":       input.Finding.Repository,
 					"action":     "automatic-rerun",
 					"status":     "succeeded",
 					"dedupe_key": "automatic-rerun:" + input.Finding.ID,
-				}); err != nil {
-					t.Fatalf("record previous automatic rerun: %v", err)
+				})
+				if appendAuditErr != nil {
+					t.Fatalf("record previous automatic rerun: %v", appendAuditErr)
 				}
 			}
 
@@ -321,7 +329,9 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 			if test.review {
 				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 				defer cancel()
+
 				item := waitForTransientReview(ctx, t, store)
+
 				decision := harness.Decision{
 					ActionID:    item.ID,
 					State:       harness.ActionRejected,
@@ -333,12 +343,14 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 					decision.State, decision.Disposition = harness.ActionApproved, harness.NonTransient
 				}
 
-				if _, err := store.DecideActionItem(ctx, decision); err != nil {
-					t.Fatalf("record policy review: %v", err)
+				_, decideActionItemErr := store.DecideActionItem(ctx, decision)
+				if decideActionItemErr != nil {
+					t.Fatalf("record policy review: %v", decideActionItemErr)
 				}
 
-				if err := s.SendDecision(item.ExecutionID, decision); err != nil {
-					t.Fatalf("deliver policy review: %v", err)
+				sendDecisionErr := s.SendDecision(item.ExecutionID, decision)
+				if sendDecisionErr != nil {
+					t.Fatalf("deliver policy review: %v", sendDecisionErr)
 				}
 			}
 
@@ -385,8 +397,9 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 					t.Fatalf("retrieve admitted remediation: %v", err)
 				}
 
-				if result, err := repair.GetResult(); err != nil || result.Outcome != "no-change-required" {
-					t.Fatalf("repair=%+v err=%v", result, err)
+				getResultResult, getResultErr := repair.GetResult()
+				if getResultErr != nil || getResultResult.Outcome != "no-change-required" {
+					t.Fatalf("repair=%+v err=%v", getResultResult, getResultErr)
 				}
 			}
 
@@ -395,8 +408,9 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				t.Fatalf("repeat completed finding: %v", repeatErr)
 			}
 
-			if repeatedResult, repeatErr := repeated.GetResult(); repeatErr != nil || repeatedResult.Outcome != result.Outcome {
-				t.Fatalf("repeated result=%+v err=%v", repeatedResult, repeatErr)
+			getResultRepeatedResult, getResultRepeatErr := repeated.GetResult()
+			if getResultRepeatErr != nil || getResultRepeatedResult.Outcome != result.Outcome {
+				t.Fatalf("repeated result=%+v err=%v", getResultRepeatedResult, getResultRepeatErr)
 			}
 
 			if got := gateway.posts.Load(); got != test.posts {

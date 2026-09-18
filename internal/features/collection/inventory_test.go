@@ -32,12 +32,15 @@ func TestParseTokenatorLiveFormat(t *testing.T) {
 	if len(problems) != 0 {
 		t.Fatalf("unexpected parse problems: %v", problems)
 	}
+
 	if config.Organisation != "snapcrafters" || len(config.Repositories) != 3 {
 		t.Fatalf("unexpected config: %#v", config)
 	}
+
 	if got := config.Repositories[0].Tracks; !slices.Equal(got, []tokenatorTrack{defaultTokenatorTrack}) {
 		t.Fatalf("unexpected shorthand tracks: %#v", got)
 	}
+
 	if got := config.Repositories[1].Tracks[0].Branch; got != "2204" {
 		t.Fatalf("numeric branch was not normalized: %q", got)
 	}

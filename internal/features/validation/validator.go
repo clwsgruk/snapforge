@@ -54,6 +54,7 @@ func New(validators ...Validator) (*Registry, error) {
 	if len(validators) == 0 {
 		return nil, errors.New("at least one validator is required")
 	}
+
 	return &Registry{validators: validators}, nil
 }
 
@@ -62,32 +63,41 @@ func New(validators ...Validator) (*Registry, error) {
 // on failure, while preserving command logs and structured results.
 func (r *Registry) Validate(ctx context.Context, input Input) (results []Result, err error) {
 	defer func() {
-		if cleanupErr := removeValidationSnap(input.OutputDir); cleanupErr != nil {
+		removeValidationSnapCleanupErr := removeValidationSnap(input.OutputDir)
+		if removeValidationSnapCleanupErr != nil {
 			// Cleanup failure is operational, even when a completed check also failed.
-			err = fmt.Errorf("remove temporary validation snap: %w (validation error: %v)", cleanupErr, err)
+			err = fmt.Errorf("remove temporary validation snap: %w (validation error: %v)", removeValidationSnapCleanupErr, err)
 		}
 	}()
+
 	if input.Repository == "" || input.Workspace == "" || input.BaseSHA == "" {
 		return nil, errors.New("validation requires one repository, workspace, and base SHA")
 	}
+
 	results = []Result{}
+
 	if !r.Supports(input.RequiredValidators) {
 		return nil, errors.New("failure-specific validation is unavailable")
 	}
+
 	for _, validator := range r.validators {
 		result, err := validator.Validate(ctx, input)
+
 		var failure *Failure
 		if errors.As(err, &failure) {
 			result.Diagnostic = failure.Error()
 		}
+
 		results = append(results, result)
 		if err != nil {
 			return results, err
 		}
+
 		if result.Status != "passed" {
 			return results, errors.New("required validation did not pass")
 		}
 	}
+
 	return results, nil
 }
 
@@ -97,15 +107,18 @@ func (r *Registry) Supports(required []string) bool {
 	if r == nil {
 		return false
 	}
+
 	for _, id := range required {
 		found := false
 		for _, validator := range r.validators {
 			found = found || validator.ID() == id
 		}
+
 		if !found {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -119,6 +132,7 @@ func checkTools(ctx context.Context, runner CommandRunner, names ...string) erro
 	if !ok {
 		return errors.New("runner does not support validation tool preflight")
 	}
+
 	return checker.CheckTools(ctx, names)
 }
 
@@ -128,13 +142,16 @@ func (r *Registry) Preflight(ctx context.Context, required []string) error {
 	if !r.Supports(required) {
 		return errors.New("failure-specific validation is not configured")
 	}
+
 	for _, validator := range r.validators {
 		if checker, ok := validator.(interface{ Preflight(context.Context) error }); ok {
-			if err := checker.Preflight(ctx); err != nil {
-				return err
+			preflightErr := checker.Preflight(ctx)
+			if preflightErr != nil {
+				return preflightErr
 			}
 		}
 	}
+
 	return nil
 }
 
@@ -144,16 +161,22 @@ func removeValidationSnap(directory string) error {
 	if directory == "" {
 		return nil
 	}
+
 	root, err := os.OpenRoot(directory)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = root.Close() }() // Removal determines cleanup success.
-	if err := root.Remove("validation.snap"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+
+	removeErr := root.Remove("validation.snap")
+	if removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+		return removeErr
 	}
+
 	return nil
 }

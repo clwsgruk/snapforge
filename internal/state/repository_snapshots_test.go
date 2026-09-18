@@ -10,10 +10,12 @@ func TestLatestSnapshotAggregatesLatestRepositoryObservations(t *testing.T) {
 		t.Fatalf("New() failed: %v", err)
 	}
 	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
-	if _, err := store.SaveDocument(t.Context(), "repository_inventory", "current", map[string]any{
+
+	_, saveDocumentErr := store.SaveDocument(t.Context(), "repository_inventory", "current", map[string]any{
 		"repositories": []string{"beta", "alpha"},
-	}); err != nil {
-		t.Fatalf("SaveDocument(inventory) failed: %v", err)
+	})
+	if saveDocumentErr != nil {
+		t.Fatalf("SaveDocument(inventory) failed: %v", saveDocumentErr)
 	}
 
 	observations := []map[string]any{
@@ -36,9 +38,12 @@ func TestLatestSnapshotAggregatesLatestRepositoryObservations(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateDocument(%d) failed: %v", index, err)
 		}
+
 		repository := []string{"alpha", "beta", "alpha"}[index]
-		if err := store.CacheDocument(t.Context(), "repository-observation", repository, reference); err != nil {
-			t.Fatalf("CacheDocument(%d) failed: %v", index, err)
+
+		cacheDocumentErr := store.CacheDocument(t.Context(), "repository-observation", repository, reference)
+		if cacheDocumentErr != nil {
+			t.Fatalf("CacheDocument(%d) failed: %v", index, cacheDocumentErr)
 		}
 	}
 
@@ -46,18 +51,23 @@ func TestLatestSnapshotAggregatesLatestRepositoryObservations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LatestSnapshot() failed: %v", err)
 	}
+
 	if current.CollectedAt != "2026-09-03T00:02:00Z" {
 		t.Errorf("collected_at=%q, want latest repository time", current.CollectedAt)
 	}
+
 	if len(current.Repositories) != 2 || current.Repositories[0] != "alpha" || current.Repositories[1] != "beta" {
 		t.Errorf("repositories=%v, want [alpha beta]", current.Repositories)
 	}
+
 	if len(current.FailedRuns) != 0 || len(current.InProgressRuns) != 1 || current.InProgressRuns[0].ID != 2 {
 		t.Errorf("runs failed=%v in_progress=%v, want only latest alpha observation", current.FailedRuns, current.InProgressRuns)
 	}
+
 	if len(current.DisabledWorkflows) != 1 || current.DisabledWorkflows[0].Repository != "snapcrafters/beta" {
 		t.Errorf("disabled_workflows=%v, want beta workflow", current.DisabledWorkflows)
 	}
+
 	if len(current.ConfigErrors) != 1 || current.ConfigErrors[0].Message != "GitHub request failed" {
 		t.Errorf("config_errors=%v, want collector error", current.ConfigErrors)
 	}

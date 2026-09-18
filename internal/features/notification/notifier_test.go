@@ -22,28 +22,36 @@ type fakePost struct {
 
 func (f *fakeGitHub) Get(_ context.Context, path string, target any) error {
 	f.gets = append(f.gets, path)
+
 	payload, ok := f.responses[path]
 	if !ok {
 		return errors.New("unexpected GitHub GET: " + path)
 	}
-	if err := json.Unmarshal([]byte(payload), target); err != nil {
-		return errors.New("decode fake GitHub response: " + err.Error())
+
+	unmarshalErr := json.Unmarshal([]byte(payload), target)
+	if unmarshalErr != nil {
+		return errors.New("decode fake GitHub response: " + unmarshalErr.Error())
 	}
+
 	return nil
 }
 
 func (f *fakeGitHub) Do(_ context.Context, method, path string, body any) error {
 	f.posts = append(f.posts, fakePost{method: method, path: path, body: body})
+
 	return nil
 }
 
 func newTestNotifier(t *testing.T, github *fakeGitHub, now time.Time) *Notifier {
 	t.Helper()
+
 	notifier, err := New(github, "jnsgruk")
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
+
 	notifier.now = func() time.Time { return now }
+
 	return notifier
 }
 
@@ -60,12 +68,15 @@ func TestNotifyWaitsUntilCandidateIs24HoursOld(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Notify() error = %v", err)
 	}
+
 	if written {
 		t.Fatal("Notify() written = true, want false during cooldown")
 	}
+
 	if len(github.gets) != 1 {
 		t.Fatalf("GitHub GETs = %v, want only candidate lookup during cooldown", github.gets)
 	}
+
 	if len(github.posts) != 0 {
 		t.Fatalf("GitHub posts = %v, want none during cooldown", github.posts)
 	}
@@ -85,15 +96,19 @@ func TestNotifyAllowsCommentAt24HourBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Notify() error = %v", err)
 	}
+
 	if !written {
 		t.Fatal("Notify() written = false, want true at cooldown boundary")
 	}
+
 	if len(github.posts) != 1 {
 		t.Fatalf("GitHub posts = %v, want one", github.posts)
 	}
+
 	if github.posts[0].method != "POST" || github.posts[0].path != endpoint+"/comments" {
 		t.Fatalf("GitHub post = %#v, want POST to issue comments", github.posts[0])
 	}
+
 	body, ok := github.posts[0].body.(map[string]string)
 	if !ok || body["body"] != "FYI @jnsgruk" {
 		t.Fatalf("GitHub post body = %#v, want FYI mention", github.posts[0].body)
@@ -103,6 +118,7 @@ func TestNotifyAllowsCommentAt24HourBoundary(t *testing.T) {
 func TestNotifySkipsExistingParticipation(t *testing.T) {
 	now := time.Date(2026, time.September, 4, 14, 0, 0, 0, time.UTC)
 	createdAt := "2026-09-02T14:00:00Z"
+
 	tests := []struct {
 		name      string
 		kind      string
@@ -122,6 +138,7 @@ func TestNotifySkipsExistingParticipation(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			endpoint := "repos/snapcrafters/example/issues/42"
+
 			github := &fakeGitHub{responses: map[string]string{
 				endpoint:                            test.item,
 				endpoint + "/comments?per_page=100": test.comments,
@@ -130,15 +147,18 @@ func TestNotifySkipsExistingParticipation(t *testing.T) {
 				github.responses["repos/snapcrafters/example/pulls/42/requested_reviewers"] = test.reviewers
 				github.responses["repos/snapcrafters/example/pulls/42/reviews?per_page=100"] = test.reviews
 			}
+
 			written, err := newTestNotifier(t, github, now).Notify(t.Context(), Candidate{
 				Repository: "snapcrafters/example", Number: 42, Kind: test.kind,
 			})
 			if err != nil {
 				t.Fatalf("Notify() error = %v", err)
 			}
+
 			if written {
 				t.Fatal("Notify() written = true, want false for existing participation")
 			}
+
 			if len(github.posts) != 0 {
 				t.Fatalf("GitHub posts = %v, want none", github.posts)
 			}

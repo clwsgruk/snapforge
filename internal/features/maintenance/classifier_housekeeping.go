@@ -19,34 +19,44 @@ func (s *Service) ConfigureAnalytics(historyDays, retentionDays int) {
 func (s *Service) MaintainClassifierHistory(ctx context.Context) {
 	timer := time.NewTimer(0)
 	defer timer.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
 		}
+
 		done, err := s.MigrateClassifierHistory(ctx)
 		interval := time.Second
+
 		if err != nil {
 			s.logger.Error("project classifier history", "error", err)
+
 			interval = time.Minute
 		} else if done {
 			days := s.currentConfig().AnalyticsRetentionDays
 			if days <= 0 {
 				days = 180
 			}
+
 			before := time.Now().UTC().AddDate(0, 0, -days)
-			if _, err := s.store.ExpireClassifierInputs(ctx, before); err != nil {
-				s.logger.Error("expire classifier inputs", "error", err)
+
+			_, expireClassifierInputsErr := s.store.ExpireClassifierInputs(ctx, before)
+			if expireClassifierInputsErr != nil {
+				s.logger.Error("expire classifier inputs", "error", expireClassifierInputsErr)
 			}
+
 			count, err := s.store.RedactClassificationDocuments(ctx, before)
 			if err != nil {
 				s.logger.Error("expire legacy classifier inputs", "error", err)
 			}
+
 			if count < 100 {
 				interval = time.Minute
 			}
 		}
+
 		timer.Reset(interval)
 	}
 }

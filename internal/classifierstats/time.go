@@ -12,5 +12,6 @@ func NormalizeTimestamp(value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	return parsed.UTC().Format(TimestampFormat), nil
 }

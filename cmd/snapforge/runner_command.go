@@ -16,6 +16,7 @@ func (t *commandTree) runnerCommand() *cobra.Command {
 		RunE: func(command *cobra.Command, _ []string) error {
 			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
+
 			return runner.Serve(ctx, runner.ServerConfig{Socket: t.runnerPath(t.settings.RunnerSocket), Root: t.runnerPath(t.settings.RunnerRoot), Profiles: t.settings.AgentProfiles})
 		},
 	}

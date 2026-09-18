@@ -47,6 +47,7 @@ func New(parent context.Context, config Config) (*Engine, error) {
 	if strings.TrimSpace(config.DatabasePath) == "" {
 		return nil, errors.New("DBOS database path is required")
 	}
+
 	databasePath, err := filepath.Abs(config.DatabasePath)
 	if err != nil {
 		return nil, fmt.Errorf("resolve DBOS database path: %w", err)
@@ -55,6 +56,7 @@ func New(parent context.Context, config Config) (*Engine, error) {
 	// signal context into DBOS would durably cancel workflows that are merely
 	// waiting for a future executor or human decision.
 	runtimeParent := context.WithoutCancel(parent)
+
 	ctx, err := dbos.NewContext(runtimeParent, dbos.Config{
 		AppName:            ApplicationName,
 		ApplicationVersion: config.ApplicationVersion,
@@ -65,6 +67,7 @@ func New(parent context.Context, config Config) (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initialise DBOS: %w", err)
 	}
+
 	return &Engine{context: ctx}, nil
 }
 
@@ -73,19 +76,25 @@ func (e *Engine) Context() dbos.Context { return e.context }
 
 // Launch migrates DBOS state, recovers interrupted workflows, and starts workers.
 func (e *Engine) Launch() error {
-	if err := dbos.Launch(e.context); err != nil {
-		return fmt.Errorf("launch DBOS: %w", err)
+	launchErr := dbos.Launch(e.context)
+	if launchErr != nil {
+		return fmt.Errorf("launch DBOS: %w", launchErr)
 	}
+
 	e.running.Store(true)
+
 	return nil
 }
 
 // Shutdown stops workers after allowing the supplied grace period.
 func (e *Engine) Shutdown(timeout time.Duration) error {
 	e.running.Store(false)
-	if err := dbos.Shutdown(e.context, timeout); err != nil {
-		return fmt.Errorf("shut down DBOS: %w", err)
+
+	shutdownErr := dbos.Shutdown(e.context, timeout)
+	if shutdownErr != nil {
+		return fmt.Errorf("shut down DBOS: %w", shutdownErr)
 	}
+
 	return nil
 }
 
@@ -97,9 +106,12 @@ func (e *Engine) Cancel(id string) error {
 	if strings.TrimSpace(id) == "" {
 		return errors.New("execution ID is required")
 	}
-	if err := dbos.CancelWorkflow(e.context, id, dbos.WithCancelChildren()); err != nil {
-		return fmt.Errorf("cancel execution %s: %w", id, err)
+
+	cancelWorkflowErr := dbos.CancelWorkflow(e.context, id, dbos.WithCancelChildren())
+	if cancelWorkflowErr != nil {
+		return fmt.Errorf("cancel execution %s: %w", id, cancelWorkflowErr)
 	}
+
 	return nil
 }
 
@@ -109,10 +121,12 @@ func RetryFailed(ctx context.Context, databasePath, id string) (string, error) {
 	if strings.TrimSpace(databasePath) == "" || strings.TrimSpace(id) == "" {
 		return "", errors.New("database path and execution ID are required")
 	}
+
 	databasePath, err := filepath.Abs(databasePath)
 	if err != nil {
 		return "", fmt.Errorf("resolve DBOS database path: %w", err)
 	}
+
 	client, err := dbos.NewClient(ctx, dbos.ClientConfig{
 		DatabaseURL: "sqlite:" + databasePath,
 		AppName:     ApplicationName,
@@ -120,18 +134,23 @@ func RetryFailed(ctx context.Context, databasePath, id string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("connect DBOS client: %w", err)
 	}
+
 	defer func() { _ = dbos.Shutdown(client, 5*time.Second) }() // Client shutdown does not own workflow execution.
+
 	handle, err := dbos.RetrieveWorkflow[any](client, id)
 	if err != nil {
 		return "", fmt.Errorf("retrieve execution %s: %w", id, err)
 	}
+
 	status, err := handle.GetStatus()
 	if err != nil {
 		return "", fmt.Errorf("read execution %s status: %w", id, err)
 	}
+
 	if status.Status != dbos.WorkflowStatusError {
 		return "", fmt.Errorf("execution %s has status %s, want ERROR", id, status.Status)
 	}
+
 	retry, err := dbos.ForkWorkflow[any](client, dbos.ForkWorkflowInput{
 		OriginalWorkflowID: id,
 		QueueName:          status.QueueName,
@@ -140,6 +159,7 @@ func RetryFailed(ctx context.Context, databasePath, id string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("fork failed execution %s: %w", id, err)
 	}
+
 	return retry.GetWorkflowID(), nil
 }
 
@@ -148,6 +168,7 @@ func (e *Engine) List(limit int) ([]Projection, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
+
 	workflows, err := dbos.ListWorkflows(e.context,
 		dbos.WithFilterApplicationName(ApplicationName),
 		dbos.WithFilterLimit(limit),
@@ -156,10 +177,12 @@ func (e *Engine) List(limit int) ([]Projection, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list DBOS workflows: %w", err)
 	}
+
 	result := make([]Projection, 0, len(workflows))
 	for _, workflow := range workflows {
 		result = append(result, project(workflow))
 	}
+
 	return result, nil
 }
 
@@ -170,6 +193,7 @@ func (e *Engine) Detail(id string) (Detail, error) {
 	if strings.TrimSpace(id) == "" {
 		return Detail{}, errors.New("execution ID is required")
 	}
+
 	workflows, err := dbos.ListWorkflows(e.context,
 		dbos.WithFilterApplicationName(ApplicationName),
 		dbos.WithFilterWorkflowIDs(id),
@@ -178,13 +202,16 @@ func (e *Engine) Detail(id string) (Detail, error) {
 	if err != nil {
 		return Detail{}, fmt.Errorf("load DBOS workflow %s: %w", id, err)
 	}
+
 	if len(workflows) != 1 || workflows[0].ID != id {
 		return Detail{}, fmt.Errorf("execution %s was not found", id)
 	}
+
 	steps, err := dbos.GetWorkflowSteps(e.context, id, dbos.WithStepsLoadOutput(true), dbos.WithStepsLimit(500))
 	if err != nil {
 		return Detail{}, fmt.Errorf("load DBOS workflow steps %s: %w", id, err)
 	}
+
 	result := Detail{
 		Projection:         project(workflows[0]),
 		WorkflowName:       workflows[0].Name,
@@ -196,6 +223,7 @@ func (e *Engine) Detail(id string) (Detail, error) {
 		if !operatorVisibleStep(step.StepName) {
 			continue
 		}
+
 		projected := StepProjection{
 			ID: step.StepID, Name: step.StepName, ChildExecutionID: step.ChildWorkflowID,
 			StartedAt: step.StartedAt, CompletedAt: step.CompletedAt, Output: structuredOutput(step.Output),
@@ -203,8 +231,10 @@ func (e *Engine) Detail(id string) (Detail, error) {
 		if step.Error != nil {
 			projected.Error = step.Error.Error()
 		}
+
 		result.Steps = append(result.Steps, projected)
 	}
+
 	return result, nil
 }
 
@@ -278,7 +308,9 @@ func structuredOutput(value any) json.RawMessage {
 	if value == nil {
 		return nil
 	}
+
 	var data []byte
+
 	switch output := value.(type) {
 	case string:
 		data = []byte(output)
@@ -288,15 +320,18 @@ func structuredOutput(value any) json.RawMessage {
 		data = output
 	default:
 		var err error
+
 		data, err = json.Marshal(output)
 		if err != nil {
 			return nil
 		}
 	}
+
 	data = bytes.TrimSpace(data)
 	if len(data) == 0 || (data[0] != '{' && data[0] != '[') || !json.Valid(data) {
 		return nil
 	}
+
 	return append(json.RawMessage(nil), data...)
 }
 
@@ -312,6 +347,7 @@ type RuntimeStatus struct {
 
 func project(workflow dbos.WorkflowStatus) Projection {
 	status := "unknown"
+
 	switch workflow.Status {
 	case dbos.WorkflowStatusEnqueued:
 		status = "queued"
@@ -326,10 +362,12 @@ func project(workflow dbos.WorkflowStatus) Projection {
 	case dbos.WorkflowStatusCancelled:
 		status = "cancelled"
 	}
+
 	queue := workflow.QueueName
 	if strings.HasPrefix(queue, "_dbos_") {
 		queue = ""
 	}
+
 	result := Projection{
 		ID: workflow.ID, ParentID: workflow.ParentWorkflowID, Kind: attribute(workflow, KindAttribute),
 		Repository: attribute(workflow, RepositoryAttribute), FindingID: attribute(workflow, FindingAttribute),
@@ -339,10 +377,12 @@ func project(workflow dbos.WorkflowStatus) Projection {
 	if result.Kind == "" {
 		result.Kind = workflow.Name
 	}
+
 	result.Outcome, result.Disposition = workflowOutcome(workflow, result.Kind)
 	if workflow.Error != nil {
 		result.Error = workflow.Error.Error()
 	}
+
 	return result
 }
 
@@ -350,19 +390,24 @@ func workflowOutcome(workflow dbos.WorkflowStatus, kind string) (string, string)
 	if workflow.Status != dbos.WorkflowStatusSuccess {
 		return "", ""
 	}
+
 	if kind == "github-fyi" {
 		if strings.HasSuffix(workflow.ID, ":observe") || strings.Contains(workflow.ID, ":observe:") {
 			return "disabled", ""
 		}
+
 		var written bool
 		if decodeWorkflowOutput(workflow.Output, &written) != nil {
 			return "", ""
 		}
+
 		if written {
 			return "comment-sent", ""
 		}
+
 		return "not-needed", ""
 	}
+
 	var result struct {
 		Outcome     string `json:"outcome"`
 		Disposition string `json:"disposition"`
@@ -370,6 +415,7 @@ func workflowOutcome(workflow dbos.WorkflowStatus, kind string) (string, string)
 	if decodeWorkflowOutput(workflow.Output, &result) != nil {
 		return "", ""
 	}
+
 	return result.Outcome, result.Disposition
 }
 
@@ -377,7 +423,9 @@ func decodeWorkflowOutput(output, target any) error {
 	if output == nil {
 		return errors.New("workflow output is empty")
 	}
+
 	var data []byte
+
 	switch value := output.(type) {
 	case string:
 		data = []byte(value)
@@ -387,11 +435,13 @@ func decodeWorkflowOutput(output, target any) error {
 		data = value
 	default:
 		var err error
+
 		data, err = json.Marshal(value)
 		if err != nil {
 			return err
 		}
 	}
+
 	return json.Unmarshal(data, target)
 }
 
@@ -399,6 +449,7 @@ func attribute(workflow dbos.WorkflowStatus, key string) string {
 	if value, ok := workflow.Attributes[key].(string); ok {
 		return value
 	}
+
 	return ""
 }
 
@@ -407,9 +458,11 @@ func Attributes(repository, kind, findingID string) (map[string]any, error) {
 	if strings.TrimSpace(repository) == "" || strings.TrimSpace(kind) == "" {
 		return nil, errors.New("every durable execution must concern exactly one repository and have a kind")
 	}
+
 	result := map[string]any{RepositoryAttribute: repository, KindAttribute: kind}
 	if findingID != "" {
 		result[FindingAttribute] = findingID
 	}
+
 	return result, nil
 }

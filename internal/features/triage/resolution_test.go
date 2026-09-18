@@ -169,8 +169,9 @@ func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
 		}}, nil),
 		New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return Signal{}, sentinel })),
 	} {
-		if _, _, err := service.Classify(t.Context(), input); !errors.Is(err, sentinel) {
-			t.Fatalf("error=%v", err)
+		_, _, classifyErr := service.Classify(t.Context(), input)
+		if !errors.Is(classifyErr, sentinel) {
+			t.Fatalf("error=%v", classifyErr)
 		}
 	}
 
@@ -183,7 +184,9 @@ func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
 				Evidence:    []string{"diagnostic"},
 			}, nil
 		}))
-		if _, _, err := service.Classify(t.Context(), input); err == nil {
+
+		_, _, classifyErr2 := service.Classify(t.Context(), input)
+		if classifyErr2 == nil {
 			t.Fatalf("accepted confidence %v", confidence)
 		}
 	}
@@ -216,7 +219,9 @@ func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
 		},
 	} {
 		service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return signal, nil }))
-		if _, _, err := service.Classify(t.Context(), input); err == nil {
+
+		_, _, classifyErr3 := service.Classify(t.Context(), input)
+		if classifyErr3 == nil {
 			t.Fatalf("accepted signal %+v", signal)
 		}
 	}
@@ -263,6 +268,7 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 
 					return Signal{}, nil
 				})
+
 				result, matches, err := New(Registry(), agent).Classify(t.Context(), input)
 				if err != nil {
 					t.Fatalf("classify conflicting evidence: %v", err)

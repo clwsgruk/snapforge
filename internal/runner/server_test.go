@@ -10,14 +10,17 @@ import (
 
 func TestPrepareRootSetsSharedMode(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "runner")
+
 	root, err := prepareRoot(path)
 	if err != nil {
 		t.Fatalf("prepareRoot(%q) failed: %v", path, err)
 	}
+
 	info, err := os.Stat(root)
 	if err != nil {
 		t.Fatalf("stat runner root: %v", err)
 	}
+
 	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
 		t.Fatalf("runner root mode = %v, want setgid 0770", info.Mode())
 	}
@@ -26,10 +29,12 @@ func TestPrepareRootSetsSharedMode(t *testing.T) {
 func TestGitArgumentsTrustOnlyJobDirectory(t *testing.T) {
 	workspace := filepath.Join(t.TempDir(), "workspace")
 	arguments := gitArguments(workspace, "status", "--porcelain")
+
 	wantConfig := "safe.directory=" + workspace
 	if !slices.Contains(arguments, wantConfig) {
 		t.Fatalf("Git arguments = %q, want %q", arguments, wantConfig)
 	}
+
 	if slices.Contains(arguments, "safe.directory=*") {
 		t.Fatalf("Git arguments = %q, must not trust every directory", arguments)
 	}
@@ -37,36 +42,50 @@ func TestGitArgumentsTrustOnlyJobDirectory(t *testing.T) {
 
 func TestPrepareSharedDirectoryAcceptsExistingGroupWritableDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "output")
-	if err := os.Mkdir(path, 0o770); err != nil {
-		t.Fatalf("create shared directory: %v", err)
+
+	mkdirErr := os.Mkdir(path, 0o770)
+	if mkdirErr != nil {
+		t.Fatalf("create shared directory: %v", mkdirErr)
 	}
-	if err := os.Chmod(path, 0o770); err != nil {
-		t.Fatalf("set shared directory mode: %v", err)
+
+	chmodErr := os.Chmod(path, 0o770)
+	if chmodErr != nil {
+		t.Fatalf("set shared directory mode: %v", chmodErr)
 	}
-	if err := prepareSharedDirectory(path); err != nil {
-		t.Fatalf("prepareSharedDirectory(%q) failed: %v", path, err)
+
+	prepareSharedDirectoryErr := prepareSharedDirectory(path)
+	if prepareSharedDirectoryErr != nil {
+		t.Fatalf("prepareSharedDirectory(%q) failed: %v", path, prepareSharedDirectoryErr)
 	}
 }
 
 func TestPrepareSharedDirectoryRejectsExistingPrivateDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "output")
-	if err := os.Mkdir(path, 0o700); err != nil {
-		t.Fatalf("create private directory: %v", err)
+
+	mkdirErr := os.Mkdir(path, 0o700)
+	if mkdirErr != nil {
+		t.Fatalf("create private directory: %v", mkdirErr)
 	}
-	if err := prepareSharedDirectory(path); err == nil {
+
+	prepareSharedDirectoryErr := prepareSharedDirectory(path)
+	if prepareSharedDirectoryErr == nil {
 		t.Fatalf("prepareSharedDirectory(%q) succeeded, want group access error", path)
 	}
 }
 
 func TestPrepareSharedDirectoryCreatesSetgidDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "output")
-	if err := prepareSharedDirectory(path); err != nil {
-		t.Fatalf("prepareSharedDirectory(%q) failed: %v", path, err)
+
+	prepareSharedDirectoryErr := prepareSharedDirectory(path)
+	if prepareSharedDirectoryErr != nil {
+		t.Fatalf("prepareSharedDirectory(%q) failed: %v", path, prepareSharedDirectoryErr)
 	}
+
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("stat shared directory: %v", err)
 	}
+
 	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
 		t.Fatalf("shared directory mode = %v, want setgid 0770", info.Mode())
 	}
@@ -74,19 +93,27 @@ func TestPrepareSharedDirectoryCreatesSetgidDirectory(t *testing.T) {
 
 func TestPrepareSnapcraftDirectoryAddsTraverseOnly(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "workspace")
-	if err := os.Mkdir(path, 0o770); err != nil {
-		t.Fatalf("create workspace: %v", err)
+
+	mkdirErr := os.Mkdir(path, 0o770)
+	if mkdirErr != nil {
+		t.Fatalf("create workspace: %v", mkdirErr)
 	}
-	if err := os.Chmod(path, 0o770|os.ModeSetgid); err != nil {
-		t.Fatalf("set workspace mode: %v", err)
+
+	chmodErr := os.Chmod(path, 0o770|os.ModeSetgid)
+	if chmodErr != nil {
+		t.Fatalf("set workspace mode: %v", chmodErr)
 	}
-	if err := prepareSnapcraftDirectory(t.Context(), path); err != nil {
-		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, err)
+
+	prepareSnapcraftDirectoryErr := prepareSnapcraftDirectory(t.Context(), path)
+	if prepareSnapcraftDirectoryErr != nil {
+		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, prepareSnapcraftDirectoryErr)
 	}
+
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("stat workspace: %v", err)
 	}
+
 	if info.Mode().Perm() != 0o771 || info.Mode()&os.ModeSetgid == 0 {
 		t.Fatalf("workspace mode = %v, want setgid 0771", info.Mode())
 	}
@@ -95,36 +122,55 @@ func TestPrepareSnapcraftDirectoryAddsTraverseOnly(t *testing.T) {
 func TestPrepareSnapcraftDirectoryRestoresTrackedFileModes(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "workspace")
-	if err := os.Mkdir(path, 0o770); err != nil {
-		t.Fatalf("create workspace: %v", err)
+
+	mkdirErr := os.Mkdir(path, 0o770)
+	if mkdirErr != nil {
+		t.Fatalf("create workspace: %v", mkdirErr)
 	}
-	if err := runGitIn(t.Context(), path, "init"); err != nil {
-		t.Fatalf("initialize Git workspace: %v", err)
+
+	runGitInErr := runGitIn(t.Context(), path, "init")
+	if runGitInErr != nil {
+		t.Fatalf("initialize Git workspace: %v", runGitInErr)
 	}
+
 	regular, executable := filepath.Join(path, "regular"), filepath.Join(path, "executable")
-	if err := os.WriteFile(regular, []byte("regular"), 0o660); err != nil {
-		t.Fatalf("write regular file: %v", err)
+
+	writeFileErr := os.WriteFile(regular, []byte("regular"), 0o660)
+	if writeFileErr != nil {
+		t.Fatalf("write regular file: %v", writeFileErr)
 	}
-	if err := os.WriteFile(executable, []byte("#!/bin/sh\n"), 0o770); err != nil {
-		t.Fatalf("write executable file: %v", err)
+
+	writeFileErr2 := os.WriteFile(executable, []byte("#!/bin/sh\n"), 0o770)
+	if writeFileErr2 != nil {
+		t.Fatalf("write executable file: %v", writeFileErr2)
 	}
-	if err := os.Chmod(regular, 0o660); err != nil {
-		t.Fatalf("set regular mode: %v", err)
+
+	chmodErr := os.Chmod(regular, 0o660)
+	if chmodErr != nil {
+		t.Fatalf("set regular mode: %v", chmodErr)
 	}
-	if err := os.Chmod(executable, 0o770); err != nil {
-		t.Fatalf("set executable mode: %v", err)
+
+	chmodErr2 := os.Chmod(executable, 0o770)
+	if chmodErr2 != nil {
+		t.Fatalf("set executable mode: %v", chmodErr2)
 	}
-	if err := runGitIn(t.Context(), path, "add", "regular", "executable"); err != nil {
-		t.Fatalf("index workspace files: %v", err)
+
+	runGitInErr2 := runGitIn(t.Context(), path, "add", "regular", "executable")
+	if runGitInErr2 != nil {
+		t.Fatalf("index workspace files: %v", runGitInErr2)
 	}
-	if err := prepareSnapcraftDirectory(t.Context(), path); err != nil {
-		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, err)
+
+	prepareSnapcraftDirectoryErr := prepareSnapcraftDirectory(t.Context(), path)
+	if prepareSnapcraftDirectoryErr != nil {
+		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, prepareSnapcraftDirectoryErr)
 	}
+
 	for file, want := range map[string]fs.FileMode{regular: 0o644, executable: 0o755} {
 		info, err := os.Stat(file)
 		if err != nil {
 			t.Fatalf("stat %q: %v", file, err)
 		}
+
 		if info.Mode().Perm() != want {
 			t.Fatalf("mode for %q = %v, want %v", file, info.Mode().Perm(), want)
 		}
@@ -135,16 +181,22 @@ func TestLocalCommandsMakesExistingLogReadableToHarness(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()
 	logPath := filepath.Join(directory, "validation.log")
-	if err := os.WriteFile(logPath, []byte("old"), 0o600); err != nil {
-		t.Fatalf("seed private validation log: %v", err)
+
+	writeFileErr := os.WriteFile(logPath, []byte("old"), 0o600)
+	if writeFileErr != nil {
+		t.Fatalf("seed private validation log: %v", writeFileErr)
 	}
-	if _, _, err := (localCommands{}).Run(t.Context(), Command{Name: "true", Directory: directory, LogPath: logPath}); err != nil {
-		t.Fatalf("run validation command: %v", err)
+
+	_, _, runErr := (localCommands{}).Run(t.Context(), Command{Name: "true", Directory: directory, LogPath: logPath})
+	if runErr != nil {
+		t.Fatalf("run validation command: %v", runErr)
 	}
+
 	info, err := os.Stat(logPath)
 	if err != nil {
 		t.Fatalf("stat validation log: %v", err)
 	}
+
 	if info.Mode().Perm() != 0o644 {
 		t.Fatalf("validation log mode = %v, want 0644", info.Mode().Perm())
 	}
@@ -153,26 +205,41 @@ func TestLocalCommandsMakesExistingLogReadableToHarness(t *testing.T) {
 func TestPrepareNestedSnapcraftProjectRestoresOwningWorktreeModes(t *testing.T) {
 	t.Parallel()
 	workspace := t.TempDir()
-	if err := runGitIn(t.Context(), workspace, "init"); err != nil {
-		t.Fatalf("initialize nested project worktree: %v", err)
+
+	runGitInErr := runGitIn(t.Context(), workspace, "init")
+	if runGitInErr != nil {
+		t.Fatalf("initialize nested project worktree: %v", runGitInErr)
 	}
+
 	project := filepath.Join(workspace, "sdk")
-	if err := os.Mkdir(project, 0o770); err != nil {
-		t.Fatalf("create nested SDK project: %v", err)
+
+	mkdirErr := os.Mkdir(project, 0o770)
+	if mkdirErr != nil {
+		t.Fatalf("create nested SDK project: %v", mkdirErr)
 	}
+
 	path := filepath.Join(project, "snapcraft.yaml")
-	if err := os.WriteFile(path, []byte("name: sdk\n"), 0o660); err != nil {
-		t.Fatalf("write nested project manifest: %v", err)
+
+	writeFileErr := os.WriteFile(path, []byte("name: sdk\n"), 0o660)
+	if writeFileErr != nil {
+		t.Fatalf("write nested project manifest: %v", writeFileErr)
 	}
-	if err := os.Chmod(path, 0o660); err != nil {
-		t.Fatalf("seed group restricted manifest mode: %v", err)
+
+	chmodErr := os.Chmod(path, 0o660)
+	if chmodErr != nil {
+		t.Fatalf("seed group restricted manifest mode: %v", chmodErr)
 	}
-	if err := runGitIn(t.Context(), workspace, "add", "sdk/snapcraft.yaml"); err != nil {
-		t.Fatalf("track nested project manifest: %v", err)
+
+	runGitInErr2 := runGitIn(t.Context(), workspace, "add", "sdk/snapcraft.yaml")
+	if runGitInErr2 != nil {
+		t.Fatalf("track nested project manifest: %v", runGitInErr2)
 	}
-	if err := prepareSnapcraftDirectory(t.Context(), project); err != nil {
-		t.Fatalf("prepare nested Snapcraft project: %v", err)
+
+	prepareSnapcraftDirectoryErr := prepareSnapcraftDirectory(t.Context(), project)
+	if prepareSnapcraftDirectoryErr != nil {
+		t.Fatalf("prepare nested Snapcraft project: %v", prepareSnapcraftDirectoryErr)
 	}
+
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0o644 {
 		t.Fatalf("nested project file mode=%v error=%v, want 0644", info, err)

@@ -35,6 +35,7 @@ type replayGateway struct {
 
 func (g replayGateway) Get(_ context.Context, path string, target any) error {
 	endpoint, _, _ := strings.Cut(path, "?")
+
 	value, err := g.response(endpoint)
 	if err != nil {
 		return err
@@ -177,8 +178,10 @@ func collectReplayObservation(t *testing.T, store *state.Store, input replayColl
 	}
 
 	observation := map[string]any{}
-	if err := store.ReadDocument(t.Context(), reference, &observation); err != nil {
-		t.Fatalf("reload observation: %v", err)
+
+	readDocumentErr := store.ReadDocument(t.Context(), reference, &observation)
+	if readDocumentErr != nil {
+		t.Fatalf("reload observation: %v", readDocumentErr)
 	}
 
 	findings := extractFindings("snapcrafters/example", reference, observation)

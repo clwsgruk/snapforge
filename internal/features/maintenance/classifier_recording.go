@@ -28,6 +28,7 @@ func (s *Service) recordAssessment(ctx context.Context, assessment classificatio
 	if err != nil {
 		return fmt.Errorf("adapt classifier assessment: %w", err)
 	}
+
 	return s.store.RecordClassifierEvaluations(ctx, evaluations)
 }
 
@@ -42,11 +43,13 @@ func assessmentEvaluations(assessment classificationAssessment, reference, origi
 		if err != nil {
 			return nil, fmt.Errorf("adapt job %q: %w", result.Job.ID, err)
 		}
+
 		evaluation.Origin = origin
 		evaluation.EvidenceRef = reference
 		evaluation.ID = evaluationIdentity(evaluation)
 		evaluations = append(evaluations, evaluation)
 	}
+
 	return evaluations, nil
 }
 
@@ -55,14 +58,17 @@ func jobEvaluation(assessment classificationAssessment, result triage.JobResult,
 	if err != nil {
 		return classifierstats.Evaluation{}, fmt.Errorf("encode input: %w", err)
 	}
+
 	redactedInput, redacted, err := classifierstats.RedactJSON(input)
 	if err != nil {
 		return classifierstats.Evaluation{}, fmt.Errorf("redact input: %w", err)
 	}
+
 	jobDecision, err := redactedDecision(result.Selected)
 	if err != nil {
 		return classifierstats.Evaluation{}, err
 	}
+
 	runDecision, err := redactedDecision(assessment.Signal)
 	if err != nil {
 		return classifierstats.Evaluation{}, err
@@ -72,7 +78,9 @@ func jobEvaluation(assessment classificationAssessment, result triage.JobResult,
 	if policy == "" {
 		policy = "legacy-unknown"
 	}
+
 	reasons := triage.IncompleteReasons(result.Job, assessment.Source.Complete)
+
 	evaluation := classifierstats.Evaluation{
 		Attempt:             recordedAttempt(assessment, result.Job, index),
 		PolicyRevision:      policy,
@@ -95,19 +103,23 @@ func jobEvaluation(assessment classificationAssessment, result triage.JobResult,
 	if evaluation.ApplicationRevision == "" {
 		evaluation.ApplicationRevision = "legacy-unknown"
 	}
+
 	if assessment.InputExpired {
 		evaluation.Input = nil
 		evaluation.InputExpired = true
 		evaluation.Complete = false
 		evaluation.IncompleteReasons = append(evaluation.IncompleteReasons, "input-expired-before-migration")
 	}
+
 	if assessment.Error != "" {
 		evaluation.Status = "error"
 		evaluation.Error = classifierstats.Redact(assessment.Error)
+
 		return evaluation, nil
 	}
 
 	evaluation.Matches, err = recordedMatches(result.Matches)
+
 	return evaluation, err
 }
 
@@ -116,15 +128,18 @@ func redactedDecision(decision triage.Signal) (json.RawMessage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode decision: %w", err)
 	}
+
 	redacted, _, err := classifierstats.RedactJSON(encoded)
 	if err != nil {
 		return nil, fmt.Errorf("redact decision: %w", err)
 	}
+
 	return redacted, nil
 }
 
 func assessmentInputDigest(assessment classificationAssessment, input []byte) string {
 	context := fmt.Sprintf("%s\x00%s\x00%t\x00",
 		assessment.Source.HeadSHA, assessment.WorkflowPath, assessment.Source.Complete)
+
 	return digest(append([]byte(context), input...))
 }

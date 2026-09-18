@@ -46,12 +46,15 @@ func TestTrimmedEvidenceCannotBorrowSuccessfulOperation(t *testing.T) {
 		}
 
 		var job triage.JobEvidence
-		if err := json.Unmarshal(payload, &job); err != nil {
-			t.Fatalf("decode excerpt: %v", err)
+
+		unmarshalErr := json.Unmarshal(payload, &job)
+		if unmarshalErr != nil {
+			t.Fatalf("decode excerpt: %v", unmarshalErr)
 		}
 
 		input := triage.Input{Finding: harness.Finding{Repository: "example/repo"}}
 		service := triage.New(triage.Registry(), nil)
+
 		result, _, err := service.ClassifyJobs(t.Context(), input, []triage.JobEvidence{job}, true)
 		if err != nil || result.Authoritative {
 			t.Fatalf("limit=%d result=%+v err=%v", limit, result, err)

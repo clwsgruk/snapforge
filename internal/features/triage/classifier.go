@@ -92,14 +92,16 @@ func (s *Service) classifyAgent(ctx context.Context, input Input, matches []Matc
 		return unclassifiedSignal(input), matches, nil
 	}
 
-	if err := validateAgent(signal); err != nil {
-		return Signal{}, matches, fmt.Errorf("classifier %s: %w", s.agent.ID(), err)
+	validateAgentErr := validateAgent(signal)
+	if validateAgentErr != nil {
+		return Signal{}, matches, fmt.Errorf("classifier %s: %w", s.agent.ID(), validateAgentErr)
 	}
 
 	// Validation has established a known disposition. Only a strong, non-unknown
 	// diagnosis can authorize action, and an explicit review request still wins.
 	signal.ClassifierID = s.agent.ID()
 	signal.Family = "agent"
+
 	signal.Authoritative = !signal.ReviewRequired &&
 		signal.Disposition != harness.Unknown && signal.Confidence >= StrongConfidence
 	if signal.Authoritative {
@@ -110,9 +112,11 @@ func (s *Service) classifyAgent(ctx context.Context, input Input, matches []Matc
 	if signal.Authoritative {
 		role = "representative"
 	}
+
 	if signal.ReviewRequired {
 		role = "review-only"
 	}
+
 	matches = append(matches, Match{
 		Role:         role,
 		ClassifierID: signal.ClassifierID,
@@ -131,8 +135,9 @@ func (s *Service) classifyAgent(ctx context.Context, input Input, matches []Matc
 }
 
 func validateAgent(signal Signal) error {
-	if err := validateDiagnosis(signal.Disposition, signal.Confidence, signal.Evidence, signal.Recovery); err != nil {
-		return err
+	validateDiagnosisErr := validateDiagnosis(signal.Disposition, signal.Confidence, signal.Evidence, signal.Recovery)
+	if validateDiagnosisErr != nil {
+		return validateDiagnosisErr
 	}
 
 	// Agents diagnose ambiguity; they cannot manufacture platform-specific recovery

@@ -63,6 +63,7 @@ func TestTransportContextRequiresContinuousProvenance(t *testing.T) {
 			}
 
 			lines = append(lines, "curl: (22) The requested URL returned error: 504")
+
 			sources := contiguousSources(lines)
 			if tc.gap {
 				sources[len(sources)-1].Line += 100
@@ -154,6 +155,7 @@ func TestPagesContextAndLegacyStandaloneDiagnostics(t *testing.T) {
 	}
 
 	lines := []string{"##[group]Run actions/deploy-pages@v4", "Deployment failed, try again later."}
+
 	result, err := (pagesStateClassifier{}).Classify(t.Context(), Input{
 		Lines:           lines,
 		LineSources:     contiguousSources(lines),
@@ -170,6 +172,7 @@ func TestPagesContextAndLegacyStandaloneDiagnostics(t *testing.T) {
 		Lines:      []string{"fatal: unable to access 'https://example.org': The requested URL returned error: 503"},
 	}
 	input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+
 	decision, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), input, []JobEvidence{job}, true)
 	if err != nil || !decision.Authoritative {
 		t.Fatalf("legacy same-line decision=%+v err=%v", decision, err)
@@ -218,6 +221,7 @@ func FuzzTransportCannotCrossGap(f *testing.F) {
 				},
 			},
 		}
+
 		result, err := (transportClassifier{}).Classify(t.Context(), input)
 		if err != nil || result.Matched {
 			t.Fatalf("crossed gap: %+v err=%v", result, err)

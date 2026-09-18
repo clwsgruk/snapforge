@@ -83,6 +83,7 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 					return Signal{}, nil
 				})
 				input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+
 				result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
 				if err != nil {
 					t.Fatalf("classify cancelled job: %v", err)
@@ -153,6 +154,7 @@ func TestJobAgentConsensus(t *testing.T) {
 			calls := 0
 			agent := classifierFunc(func(_ context.Context, input Input) (Signal, error) {
 				calls++
+
 				if tc.wantError {
 					return Signal{}, errors.New("provider unavailable")
 				}
@@ -184,6 +186,7 @@ func TestJobAgentConsensus(t *testing.T) {
 				},
 			}
 			input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+
 			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
 			if (err != nil) != tc.wantError {
 				t.Fatalf("classification error = %v, want error = %v", err, tc.wantError)
@@ -268,8 +271,10 @@ func TestHistoricalSignalRecoveryDecoding(t *testing.T) {
 		}
 
 		var result Signal
-		if err := json.Unmarshal(payload, &result); err != nil {
-			t.Fatalf("decode historical decision: %v", err)
+
+		unmarshalErr := json.Unmarshal(payload, &result)
+		if unmarshalErr != nil {
+			t.Fatalf("decode historical decision: %v", unmarshalErr)
 		}
 
 		wantKnown := policy != "future"

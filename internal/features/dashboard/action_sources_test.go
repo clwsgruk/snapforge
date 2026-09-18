@@ -26,10 +26,12 @@ func TestActionSourcesNeverGuessWhenExecutionEvidenceIsMissing(t *testing.T) {
 func TestCurrentPinsFailedRunWithoutMutatingObservation(t *testing.T) {
 	observed := snapshot.EmptySnapshot()
 	observed.FailedRuns = []snapshot.WorkflowRun{{Repository: "snapcrafters/example", ID: 42, Attempt: 2, URL: "https://github.com/snapcrafters/example/actions/runs/42"}}
+
 	view, err := New(repository{snapshot: observed}).Current(t.Context())
 	if err != nil {
 		t.Fatalf("load dashboard: %v", err)
 	}
+
 	if view.FailedRuns[0].URL != observed.FailedRuns[0].URL+"/attempts/2" {
 		t.Fatalf("failed-run URL=%q, want observed attempt 2", view.FailedRuns[0].URL)
 	}

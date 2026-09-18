@@ -31,51 +31,70 @@ func Serve(ctx context.Context, config ServerConfig) error {
 	if err != nil {
 		return err
 	}
+
 	profiles := map[string]agent.Profile{}
 	for _, profile := range config.Profiles {
 		if profile.Name == "" || profiles[profile.Name].Name != "" {
 			return errors.New("runner profiles require unique non-empty names")
 		}
+
 		profiles[profile.Name] = profile
 	}
-	if err := (agent.Podman{}).Preflight(ctx); err != nil {
-		return err
+
+	preflightErr := (agent.Podman{}).Preflight(ctx)
+	if preflightErr != nil {
+		return preflightErr
 	}
-	if err := os.MkdirAll(filepath.Dir(config.Socket), 0o700); err != nil {
-		return err
+
+	mkdirAllErr := os.MkdirAll(filepath.Dir(config.Socket), 0o700)
+	if mkdirAllErr != nil {
+		return mkdirAllErr
 	}
-	if info, statErr := os.Lstat(config.Socket); statErr == nil {
-		if info.Mode()&os.ModeSocket == 0 {
+
+	lstatInfo, lstatStatErr := os.Lstat(config.Socket)
+	if lstatStatErr == nil {
+		if lstatInfo.Mode()&os.ModeSocket == 0 {
 			return errors.New("runner socket path exists and is not a Unix socket")
 		}
-		if err := os.Remove(config.Socket); err != nil {
-			return err
+
+		removeErr := os.Remove(config.Socket)
+		if removeErr != nil {
+			return removeErr
 		}
-	} else if !errors.Is(statErr, fs.ErrNotExist) {
-		return statErr
+	} else if !errors.Is(lstatStatErr, fs.ErrNotExist) {
+		return lstatStatErr
 	}
+
 	listener, err := net.Listen("unix", config.Socket)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = listener.Close() }() // Shutdown or serving errors determine the result.
-	if err := os.Chmod(config.Socket, 0o660); err != nil {
-		return errors.Join(err, listener.Close())
+
+	chmodErr := os.Chmod(config.Socket, 0o660)
+	if chmodErr != nil {
+		return errors.Join(chmodErr, listener.Close())
 	}
+
 	h := &server{root: root, profiles: profiles, podman: agent.Podman{}, commands: localCommands{}, agentSlot: make(chan struct{}, 1)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/agent", h.agent)
 	mux.HandleFunc("POST /v1/command", h.command)
 	mux.HandleFunc("POST /v1/check-tools", h.checkTools)
 	httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+
 	go func() {
 		<-ctx.Done()
+
 		_ = httpServer.Shutdown(context.Background()) // Cancellation is the expected runner shutdown path.
 	}()
+
 	err = httpServer.Serve(listener)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
+
 	return err
 }
 
@@ -84,12 +103,17 @@ func prepareRoot(path string) (string, error) {
 	if err != nil || root == string(filepath.Separator) {
 		return "", errors.New("runner root must be an explicit absolute directory")
 	}
-	if err := os.MkdirAll(root, 0o770); err != nil {
-		return "", err
+
+	mkdirAllErr := os.MkdirAll(root, 0o770)
+	if mkdirAllErr != nil {
+		return "", mkdirAllErr
 	}
-	if err := os.Chmod(root, 0o770|os.ModeSetgid); err != nil {
-		return "", err
+
+	chmodErr := os.Chmod(root, 0o770|os.ModeSetgid)
+	if chmodErr != nil {
+		return "", chmodErr
 	}
+
 	return root, nil
 }
 
@@ -106,65 +130,89 @@ func (s *server) agent(writer http.ResponseWriter, request *http.Request) {
 	if !decodeRequest(writer, request, &input) {
 		return
 	}
+
 	profile, ok := s.profiles[input.Profile]
 	if !ok || !s.allowed(input.Workspace) || !s.allowed(input.Output) {
 		writeFailure(writer, http.StatusBadRequest, "unknown profile or path outside runner root")
+
 		return
 	}
+
 	if input.Options != nil {
 		var err error
+
 		profile, err = input.Options.Apply(profile)
 		if err != nil {
 			writeFailure(writer, http.StatusBadRequest, err.Error())
+
 			return
 		}
 	}
-	if err := prepareWorkspace(request.Context(), input.Task, input.Workspace); err != nil {
-		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+
+	prepareWorkspaceErr := prepareWorkspace(request.Context(), input.Task, input.Workspace)
+	if prepareWorkspaceErr != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, prepareWorkspaceErr.Error())
+
 		return
 	}
-	if err := prepareSharedDirectory(input.Output); err != nil {
-		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+
+	prepareSharedDirectoryErr := prepareSharedDirectory(input.Output)
+	if prepareSharedDirectoryErr != nil {
+		writeFailure(writer, http.StatusUnprocessableEntity, prepareSharedDirectoryErr.Error())
+
 		return
 	}
+
 	select {
 	case s.agentSlot <- struct{}{}:
 		defer func() { <-s.agentSlot }()
 	case <-request.Context().Done():
 		writeFailure(writer, http.StatusRequestTimeout, "agent request was cancelled while queued")
+
 		return
 	}
+
 	result, err := s.podman.Run(request.Context(), agent.RunInput{
 		Profile: profile, Task: input.Task, Workspace: input.Workspace, OutputDirectory: input.Output,
 	})
 	if err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+
 		return
 	}
+
 	writeResult(writer, result)
 }
 
 func prepareSharedDirectory(path string) error {
 	_, statErr := os.Stat(path)
+
 	created := errors.Is(statErr, fs.ErrNotExist)
 	if statErr != nil && !created {
 		return statErr
 	}
-	if err := os.MkdirAll(path, 0o770); err != nil {
-		return err
+
+	mkdirAllErr := os.MkdirAll(path, 0o770)
+	if mkdirAllErr != nil {
+		return mkdirAllErr
 	}
+
 	if created {
-		if err := os.Chmod(path, 0o770|os.ModeSetgid); err != nil {
-			return err
+		chmodErr := os.Chmod(path, 0o770|os.ModeSetgid)
+		if chmodErr != nil {
+			return chmodErr
 		}
 	}
+
 	info, err := os.Stat(path)
 	if err != nil {
 		return err
 	}
+
 	if !info.IsDir() || info.Mode().Perm()&0o070 != 0o070 {
 		return errors.New("shared directory must grant its group read, write, and traverse access")
 	}
+
 	return nil
 }
 
@@ -173,21 +221,29 @@ func (s *server) command(writer http.ResponseWriter, request *http.Request) {
 	if !decodeRequest(writer, request, &input) {
 		return
 	}
+
 	if !s.validationCommandAllowed(input) {
 		writeFailure(writer, http.StatusBadRequest, "command or path is not allowed")
+
 		return
 	}
+
 	if input.Name == "snapcraft" {
-		if err := prepareSnapcraftDirectory(request.Context(), input.Directory); err != nil {
-			writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+		prepareSnapcraftDirectoryErr := prepareSnapcraftDirectory(request.Context(), input.Directory)
+		if prepareSnapcraftDirectoryErr != nil {
+			writeFailure(writer, http.StatusUnprocessableEntity, prepareSnapcraftDirectoryErr.Error())
+
 			return
 		}
 	}
+
 	exitCode, duration, err := s.commands.Run(request.Context(), input)
 	if err != nil {
 		writeFailure(writer, http.StatusUnprocessableEntity, err.Error())
+
 		return
 	}
+
 	writeResult(writer, commandResult{ExitCode: exitCode, DurationMS: duration.Milliseconds()})
 }
 
@@ -196,13 +252,18 @@ func prepareSnapcraftDirectory(ctx context.Context, path string) error {
 	if err != nil {
 		return fmt.Errorf("inspect Snapcraft project directory: %w", err)
 	}
+
 	if !info.IsDir() {
 		return errors.New("snapcraft project path must identify a directory")
 	}
+
 	mode := info.Mode().Perm() | info.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) | 0o001
-	if err := os.Chmod(path, mode); err != nil {
-		return fmt.Errorf("allow LXD to traverse Snapcraft project directory: %w", err)
+
+	chmodErr := os.Chmod(path, mode)
+	if chmodErr != nil {
+		return fmt.Errorf("allow LXD to traverse Snapcraft project directory: %w", chmodErr)
 	}
+
 	return normalizeGitWorktreeModes(ctx, path)
 }
 
@@ -214,37 +275,50 @@ func normalizeGitWorktreeModes(ctx context.Context, path string) error {
 		if err == nil {
 			break
 		}
+
 		if !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("inspect validation Git worktree: %w", err)
 		}
+
 		parent := filepath.Dir(path)
 		if parent == path {
 			return nil
 		}
+
 		path = parent
 	}
-	if err := agent.ValidateWorkspace(ctx, path); err != nil {
-		return err
+
+	validateWorkspaceErr := agent.ValidateWorkspace(ctx, path)
+	if validateWorkspaceErr != nil {
+		return validateWorkspaceErr
 	}
+
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return fmt.Errorf("open validation worktree: %w", err)
 	}
+
 	defer func() { _ = root.Close() }() // Permission updates finish before return.
+
 	command := exec.CommandContext(ctx, "git", gitArguments(path, "ls-files", "--stage", "-z")...)
 	command.Dir = path
 	command.Env = agent.GitEnvironment()
+
 	output, err := command.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("list tracked validation files: %w: %s", err, output)
 	}
+
 	for entry := range bytes.SplitSeq(output, []byte{0}) {
 		metadata, name, ok := bytes.Cut(entry, []byte{'\t'})
+
 		fields := bytes.Fields(metadata)
 		if !ok || len(fields) == 0 || len(name) == 0 {
 			continue
 		}
+
 		var mode fs.FileMode
+
 		switch string(fields[0]) {
 		case "100644":
 			mode = 0o644
@@ -253,22 +327,29 @@ func normalizeGitWorktreeModes(ctx context.Context, path string) error {
 		default:
 			continue
 		}
+
 		target := filepath.Join(path, filepath.FromSlash(string(name)))
+
 		relative, relErr := filepath.Rel(path, target)
 		if relErr != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("tracked validation path escapes worktree: %q", name)
 		}
+
 		info, err := root.Lstat(relative)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
+
 		if err != nil || !info.Mode().IsRegular() {
 			return fmt.Errorf("tracked validation file is not regular: %q", relative)
 		}
-		if err := root.Chmod(relative, mode); err != nil {
-			return fmt.Errorf("restore Git mode for %q: %w", relative, err)
+
+		chmodErr := root.Chmod(relative, mode)
+		if chmodErr != nil {
+			return fmt.Errorf("restore Git mode for %q: %w", relative, chmodErr)
 		}
 	}
+
 	return nil
 }
 
@@ -276,19 +357,23 @@ func (s *server) allowed(value string) bool {
 	if !filepath.IsAbs(value) || value != filepath.Clean(value) {
 		return false
 	}
+
 	absolute, err := filepath.Abs(value)
 	if err != nil {
 		return false
 	}
+
 	relative, err := filepath.Rel(s.root, absolute)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return false
 	}
+
 	for current := absolute; ; current = filepath.Dir(current) {
 		info, err := os.Lstat(current)
 		if err == nil && info.Mode()&os.ModeSymlink != 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return false
 		}
+
 		if current == s.root || current == filepath.Dir(current) {
 			return true
 		}
@@ -299,24 +384,35 @@ func prepareWorkspace(ctx context.Context, task agent.Task, workspace string) er
 	if task.Repository == "" || task.BaseSHA == "" {
 		return errors.New("agent task requires repository and base SHA")
 	}
+
 	remote, err := agent.RepositoryURL(task.Repository)
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(workspace, ".git")); errors.Is(err, fs.ErrNotExist) {
-		if err := prepareSharedDirectory(filepath.Dir(workspace)); err != nil {
-			return err
+
+	_, statErr := os.Stat(filepath.Join(workspace, ".git"))
+	if errors.Is(statErr, fs.ErrNotExist) {
+		prepareSharedDirectoryErr := prepareSharedDirectory(filepath.Dir(workspace))
+		if prepareSharedDirectoryErr != nil {
+			return prepareSharedDirectoryErr
 		}
-		if err := run(ctx, "git", "clone", "--filter=blob:none", remote, workspace); err != nil {
-			return err
+
+		runErr := run(ctx, "git", "clone", "--filter=blob:none", remote, workspace)
+		if runErr != nil {
+			return runErr
 		}
 	}
-	if err := agent.ValidateRepository(ctx, workspace, task.Repository); err != nil {
-		return err
+
+	validateRepositoryErr := agent.ValidateRepository(ctx, workspace, task.Repository)
+	if validateRepositoryErr != nil {
+		return validateRepositoryErr
 	}
-	if err := runGitIn(ctx, workspace, "fetch", "origin", task.BaseSHA); err != nil {
-		return err
+
+	runGitInErr := runGitIn(ctx, workspace, "fetch", "origin", task.BaseSHA)
+	if runGitInErr != nil {
+		return runGitInErr
 	}
+
 	return runGitIn(ctx, workspace, "checkout", "--detach", task.BaseSHA)
 }
 
@@ -324,10 +420,14 @@ func decodeRequest(writer http.ResponseWriter, request *http.Request, target any
 	request.Body = http.MaxBytesReader(writer, request.Body, 1<<20)
 	decoder := json.NewDecoder(request.Body)
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
+
+	decodeErr := decoder.Decode(target)
+	if decodeErr != nil {
 		writeFailure(writer, http.StatusBadRequest, "invalid request")
+
 		return false
 	}
+
 	return true
 }
 
@@ -346,23 +446,29 @@ type localCommands struct{}
 
 func (localCommands) Run(ctx context.Context, input Command) (int, time.Duration, error) {
 	started := time.Now()
+
 	log, err := openCommandLog(input.LogPath)
 	if err != nil {
 		return 1, 0, err
 	}
-	if err := log.Chmod(0o644); err != nil {
-		return 1, 0, errors.Join(err, log.Close())
+
+	chmodErr := log.Chmod(0o644)
+	if chmodErr != nil {
+		return 1, 0, errors.Join(chmodErr, log.Close())
 	}
+
 	command := exec.CommandContext(ctx, input.Name, input.Arguments...)
 	command.Dir, command.Stdout, command.Stderr = input.Directory, log, log
 	runErr := command.Run()
 	closeErr := log.Close()
 	exitCode := 0
+
 	var exitError *exec.ExitError
 	if errors.As(runErr, &exitError) {
 		exitCode, runErr = exitError.ExitCode(), nil
 	} else if runErr != nil {
 		exitCode = 1
 	}
+
 	return exitCode, time.Since(started), errors.Join(runErr, closeErr)
 }

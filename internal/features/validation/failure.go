@@ -15,5 +15,6 @@ func commandFailure(name string, exit int, err error) error {
 	if err != nil {
 		return fmt.Errorf("run %s: %w", name, err)
 	}
+
 	return &Failure{Reason: fmt.Sprintf("%s exited with status %d", name, exit)}
 }

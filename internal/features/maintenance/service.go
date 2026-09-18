@@ -99,56 +99,72 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 	if dependencies.Engine == nil || dependencies.Store == nil || dependencies.Gateway == nil {
 		return nil, errors.New("maintenance engine, store, and GitHub gateway are required")
 	}
+
 	if config.Schedule == "" {
 		config.Schedule = "0 0 * * * *"
 	}
+
 	if config.ValidationArch == "" {
 		config.ValidationArch = "amd64"
 	}
+
 	if config.ValidationTimeout <= 0 {
 		config.ValidationTimeout = 2 * time.Hour
 	}
+
 	if dependencies.Logger == nil {
 		dependencies.Logger = slog.Default()
 	}
-	if _, err := notification.New(dependencies.Gateway, config.NotificationUser); err != nil {
-		return nil, err
+
+	_, newErr := notification.New(dependencies.Gateway, config.NotificationUser)
+	if newErr != nil {
+		return nil, newErr
 	}
+
 	s := &Service{
 		engine: dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway, dependencies.Store),
 		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), logger: dependencies.Logger,
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
 	}
 	s.config.Store(&config)
+
 	ctx := dependencies.Engine.Context()
+
 	var err error
+
 	s.discoveryQ, err = dbos.RegisterQueue(ctx, discoveryQueueName,
 		dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
 		return nil, fmt.Errorf("register discovery queue: %w", err)
 	}
+
 	s.repositoryQ, err = dbos.RegisterQueue(ctx, repositoryQueueName,
 		dbos.WithPartitionQueue(), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
 		return nil, fmt.Errorf("register repository queue: %w", err)
 	}
+
 	s.agentQ, err = dbos.RegisterQueue(ctx, "agent-remediation", dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
 		return nil, fmt.Errorf("register agent queue: %w", err)
 	}
+
 	s.validationQ, err = dbos.RegisterQueue(ctx, "snap-validation", dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
 		return nil, fmt.Errorf("register validation queue: %w", err)
 	}
+
 	s.mutationQ, err = dbos.RegisterQueue(ctx, mutationQueueName,
 		dbos.WithPartitionQueue(), dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
 		return nil, fmt.Errorf("register mutation queue: %w", err)
 	}
+
 	s.historyQ, err = dbos.RegisterQueue(ctx, "classifier-history", dbos.WithPartitionQueue(), dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
 	if err != nil {
 		return nil, fmt.Errorf("register classifier history queue: %w", err)
 	}
+
 	dbos.RegisterWorkflow(ctx, s.classifierHistoryWorkflow, dbos.WithWorkflowName("maintenance.classifier-history"))
 	dbos.RegisterWorkflow(ctx, s.scheduledDiscovery, dbos.WithWorkflowName("maintenance.scheduled-discovery"))
 	dbos.RegisterWorkflow(ctx, s.discoveryWorkflow, dbos.WithWorkflowName(discoveryWorkflow))
@@ -159,17 +175,21 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 	dbos.RegisterWorkflow(ctx, s.remediationWorkflow, dbos.WithWorkflowName("maintenance.remediate"))
 	dbos.RegisterWorkflow(ctx, s.agentWorkflow, dbos.WithWorkflowName("maintenance.agent-remediation"))
 	dbos.RegisterWorkflow(ctx, s.validationWorkflow, dbos.WithWorkflowName("maintenance.snap-validation"))
+
 	return s, nil
 }
 
 // ApplySchedule creates or updates the durable hourly discovery schedule after launch.
 func (s *Service) ApplySchedule() error {
 	config := s.currentConfig()
-	if err := dbos.ApplySchedules(s.engine.Context(), []dbos.ScheduleSpec{{
+
+	applySchedulesErr := dbos.ApplySchedules(s.engine.Context(), []dbos.ScheduleSpec{{
 		ScheduleName: discoverySchedule, Schedule: config.Schedule, Workflow: s.scheduledDiscovery,
-	}}); err != nil {
-		return err
+	}})
+	if applySchedulesErr != nil {
+		return applySchedulesErr
 	}
+
 	return dbos.ResumeSchedule(s.engine.Context(), discoverySchedule)
 }
 
@@ -184,10 +204,14 @@ func (s *Service) UpdatePolicy(config Config) error {
 	config.AgentClassifier = current.AgentClassifier
 	config.AnalyticsHistoryDays = current.AnalyticsHistoryDays
 	config.AnalyticsRetentionDays = current.AnalyticsRetentionDays
-	if _, err := notification.New(s.gateway, config.NotificationUser); err != nil {
-		return err
+
+	_, newErr := notification.New(s.gateway, config.NotificationUser)
+	if newErr != nil {
+		return newErr
 	}
+
 	s.config.Store(&config)
+
 	return nil
 }
 
@@ -199,6 +223,7 @@ func (s *Service) DisableWrites() {
 		current := s.config.Load()
 		next := *current
 		next.WritesEnabled = false
+
 		next.Collection.DryRun = true
 		if s.config.CompareAndSwap(current, &next) {
 			return
@@ -212,11 +237,13 @@ func (s *Service) PauseSchedule() error {
 	if err != nil {
 		return err
 	}
+
 	for _, schedule := range schedules {
 		if schedule.ScheduleName == discoverySchedule {
 			return dbos.PauseSchedule(s.engine.Context(), discoverySchedule)
 		}
 	}
+
 	return nil
 }
 
@@ -225,11 +252,13 @@ func (s *Service) Discover(requestID string) (string, error) {
 	if strings.TrimSpace(requestID) == "" {
 		return "", errors.New("discovery request ID is required")
 	}
+
 	handle, err := dbos.Enqueue[discoveryResult](s.engine.Context(), discoveryQueueName, discoveryWorkflow, time.Now().UTC(),
 		dbos.WithEnqueueWorkflowID("discovery:"+safe(requestID)))
 	if err != nil {
 		return "", fmt.Errorf("enqueue repository discovery: %w", err)
 	}
+
 	return handle.GetWorkflowID(), nil
 }
 
@@ -239,6 +268,7 @@ func EnqueueDiscovery(ctx context.Context, databasePath, requestID string) (stri
 	if strings.TrimSpace(databasePath) == "" || strings.TrimSpace(requestID) == "" {
 		return "", errors.New("database path and discovery request ID are required")
 	}
+
 	client, err := dbos.NewClient(ctx, dbos.ClientConfig{
 		DatabaseURL: "sqlite:" + databasePath,
 		AppName:     execution.ApplicationName,
@@ -246,12 +276,15 @@ func EnqueueDiscovery(ctx context.Context, databasePath, requestID string) (stri
 	if err != nil {
 		return "", fmt.Errorf("connect DBOS client: %w", err)
 	}
+
 	defer func() { _ = dbos.Shutdown(client, 5*time.Second) }() // Client shutdown does not own workflow execution.
+
 	handle, err := dbos.Enqueue[discoveryResult](client, discoveryQueueName, discoveryWorkflow, time.Now().UTC(),
 		dbos.WithEnqueueWorkflowID("discovery:"+safe(requestID)))
 	if err != nil {
 		return "", fmt.Errorf("enqueue repository discovery: %w", err)
 	}
+
 	return handle.GetWorkflowID(), nil
 }
 
@@ -261,17 +294,21 @@ func (s *Service) Scan(repository, requestID string) (string, error) {
 	if repository == "" || strings.TrimSpace(requestID) == "" {
 		return "", errors.New("repository and request ID are required")
 	}
+
 	attributes, err := execution.Attributes(repository, "repository-scan", "")
 	if err != nil {
 		return "", err
 	}
+
 	workflowID := "repository-scan:" + safe(repository) + ":" + safe(requestID)
+
 	handle, err := dbos.RunWorkflow(s.engine.Context(), s.repositoryWorkflow, RepositoryInput{Repository: repository},
 		dbos.WithWorkflowID(workflowID), dbos.WithWorkflowAttributes(attributes), dbos.WithQueue(s.repositoryQ),
 		dbos.WithQueuePartitionKey(repository))
 	if err != nil {
 		return "", fmt.Errorf("enqueue repository scan: %w", err)
 	}
+
 	return handle.GetWorkflowID(), nil
 }
 
@@ -288,17 +325,22 @@ func (s *Service) Cancel(id, actor string) error {
 	if strings.TrimSpace(actor) == "" {
 		return errors.New("cancellation actor is required")
 	}
+
 	detail, err := s.engine.Detail(id)
 	if err != nil {
 		return err
 	}
-	if err := s.engine.Cancel(id); err != nil {
-		return err
+
+	cancelErr := s.engine.Cancel(id)
+	if cancelErr != nil {
+		return cancelErr
 	}
+
 	_, err = s.store.AppendActionEvent(s.engine.Context(), state.ActionEvent{
 		EventKey: "cancelled-run:" + id, Action: "cancelled-run", ActorType: state.ActionActorOperator,
 		ActorIdentity: actor, ExecutionID: id, Repository: detail.Repository,
 	})
+
 	return err
 }
 
@@ -308,34 +350,43 @@ func (s *Service) ManualRerun(executionID, requestID, actor string) (string, err
 	if !s.currentConfig().WritesEnabled {
 		return "", errors.New("GitHub writes are disabled")
 	}
+
 	if strings.TrimSpace(requestID) == "" {
 		return "", errors.New("rerun request ID is required")
 	}
+
 	if strings.TrimSpace(actor) == "" {
 		return "", errors.New("rerun actor is required")
 	}
+
 	detail, err := s.engine.Detail(executionID)
 	if err != nil {
 		return "", err
 	}
+
 	if detail.Kind != "automatic-rerun" || detail.Status != "failed" || detail.FindingID == "" {
 		return "", errors.New("only failed GitHub rerun executions can be overridden")
 	}
+
 	finding, err := s.store.Finding(s.engine.Context(), detail.FindingID)
 	if err != nil {
 		return "", fmt.Errorf("load rerun finding: %w", err)
 	}
+
 	input := findingInput{Finding: finding, ObservationRef: finding.ObservationRef, RerunOverride: true, Operator: actor}
+
 	attributes, err := execution.Attributes(finding.Repository, "automatic-rerun", finding.ID)
 	if err != nil {
 		return "", err
 	}
+
 	handle, err := dbos.RunWorkflow(s.engine.Context(), s.rerunWorkflow, input,
 		dbos.WithWorkflowID("rerun-override:"+safe(finding.ID)+":"+safe(requestID)), dbos.WithWorkflowAttributes(attributes),
 		dbos.WithQueue(s.mutationQ), dbos.WithQueuePartitionKey(finding.Repository))
 	if err != nil {
 		return "", fmt.Errorf("enqueue GitHub workflow rerun override: %w", err)
 	}
+
 	return handle.GetWorkflowID(), nil
 }
 
@@ -346,25 +397,35 @@ func (s *Service) SendDecision(executionID string, decision harness.Decision) er
 
 // DeliverDecisions drains the transactional dashboard-decision outbox into DBOS.
 func (s *Service) DeliverDecisions(ctx context.Context) error {
-	if _, err := s.store.QueueInvalidatedDecisions(ctx); err != nil {
-		return err
+	_, queueInvalidatedDecisionsErr := s.store.QueueInvalidatedDecisions(ctx)
+	if queueInvalidatedDecisionsErr != nil {
+		return queueInvalidatedDecisionsErr
 	}
+
 	items, err := s.store.PendingDecisions(ctx, 100)
 	if err != nil {
 		return err
 	}
+
 	for _, item := range items {
 		var decision harness.Decision
-		if err := json.Unmarshal(item.Payload, &decision); err != nil {
-			return fmt.Errorf("decode decision %s: %w", item.ActionID, err)
+
+		unmarshalErr := json.Unmarshal(item.Payload, &decision)
+		if unmarshalErr != nil {
+			return fmt.Errorf("decode decision %s: %w", item.ActionID, unmarshalErr)
 		}
-		if err := s.SendDecision(item.ExecutionID, decision); err != nil {
-			return fmt.Errorf("deliver decision %s: %w", item.ActionID, err)
+
+		sendDecisionErr := s.SendDecision(item.ExecutionID, decision)
+		if sendDecisionErr != nil {
+			return fmt.Errorf("deliver decision %s: %w", item.ActionID, sendDecisionErr)
 		}
-		if err := s.store.MarkDecisionDelivered(ctx, item.ActionID); err != nil {
-			return fmt.Errorf("mark decision %s delivered: %w", item.ActionID, err)
+
+		markDecisionDeliveredErr := s.store.MarkDecisionDelivered(ctx, item.ActionID)
+		if markDecisionDeliveredErr != nil {
+			return fmt.Errorf("mark decision %s delivered: %w", item.ActionID, markDecisionDeliveredErr)
 		}
 	}
+
 	return nil
 }
 
@@ -374,27 +435,34 @@ func (s *Service) RuntimeStatus() execution.RuntimeStatus {
 	if err != nil {
 		return execution.RuntimeStatus{Running: s.engine.Running(), Engine: "dbos-sqlite", LastError: err.Error()}
 	}
+
 	return summarizeRuntimeStatus(s.engine.Running(), executions)
 }
 
 func summarizeRuntimeStatus(running bool, executions []execution.Projection) execution.RuntimeStatus {
 	status := execution.RuntimeStatus{Running: running, Engine: "dbos-sqlite"}
+
 	for _, item := range executions {
 		if item.Kind != "repository-scan" && item.Kind != "maintenance.discovery" {
 			continue
 		}
+
 		status.LastCycle = item.ID
 		if !item.StartedAt.IsZero() {
 			status.LastStarted = item.StartedAt.UTC().Format(time.RFC3339)
 		}
+
 		if !item.CompletedAt.IsZero() {
 			status.LastFinished = item.CompletedAt.UTC().Format(time.RFC3339)
 		}
+
 		if item.Status == "failed" {
 			status.LastError = item.Error
 		}
+
 		break
 	}
+
 	return status
 }
 
@@ -403,16 +471,20 @@ func normalizeRepository(value string) string {
 	if value == "" {
 		return ""
 	}
+
 	if !strings.Contains(value, "/") {
 		value = "snapcrafters/" + value
 	}
+
 	if !strings.HasPrefix(value, "snapcrafters/") || strings.Count(value, "/") != 1 {
 		return ""
 	}
+
 	return value
 }
 
 func safe(value string) string {
 	value = strings.NewReplacer("/", "-", ":", "-", " ", "-").Replace(strings.ToLower(value))
+
 	return strings.Trim(value, "-")
 }

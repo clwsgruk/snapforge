@@ -18,11 +18,13 @@ func (pagesClassifier) Classify(_ context.Context, input Input) (Match, error) {
 
 	for index, line := range input.Lines {
 		lower := strings.ToLower(line)
+
 		if !pagesOperation(input, index) {
 			continue
 		}
 
 		unavailable := strings.Contains(lower, "no server is currently available to service your request")
+
 		http503 := strings.Contains(lower, "action failed with error unexpected http response: 503")
 		if unavailable || http503 {
 			evidence = appendUnique(evidence, line)

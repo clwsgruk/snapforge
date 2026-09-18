@@ -52,6 +52,7 @@ func newConfigLoader() *configLoader {
 	v.SetEnvPrefix("SNAPFORGE")
 	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
 	v.AutomaticEnv()
+
 	defaults := map[string]any{
 		"state-dir": defaultStateDir, "listen": ":8080", "scheduler-enabled": true,
 		"maintenance-schedule": "0 0 * * * *", "write-actions": false, "notification-user": "jnsgruk",
@@ -67,6 +68,7 @@ func newConfigLoader() *configLoader {
 	for key, value := range defaults {
 		v.SetDefault(key, value)
 	}
+
 	return &configLoader{viper: v}
 }
 
@@ -74,42 +76,58 @@ func (l *configLoader) load(path string) (settings, error) {
 	if path != "" {
 		l.viper.SetConfigFile(path)
 	}
-	if err := l.viper.ReadInConfig(); err != nil {
+
+	readInConfigErr := l.viper.ReadInConfig()
+	if readInConfigErr != nil {
 		var missing viper.ConfigFileNotFoundError
-		if path != "" || !errors.As(err, &missing) {
-			return settings{}, fmt.Errorf("load config: %w", err)
+		if path != "" || !errors.As(readInConfigErr, &missing) {
+			return settings{}, fmt.Errorf("load config: %w", readInConfigErr)
 		}
 	}
+
 	var result settings
-	if err := l.viper.UnmarshalExact(&result); err != nil {
-		return settings{}, fmt.Errorf("parse config: %w", err)
+
+	unmarshalExactErr := l.viper.UnmarshalExact(&result)
+	if unmarshalExactErr != nil {
+		return settings{}, fmt.Errorf("parse config: %w", unmarshalExactErr)
 	}
+
 	for index := range result.AgentProfiles {
 		environment := make(map[string]string, len(result.AgentProfiles[index].Environment))
 		for key, value := range result.AgentProfiles[index].Environment {
 			environment[strings.ToUpper(key)] = value
 		}
+
 		result.AgentProfiles[index].Environment = environment
 	}
+
 	return result, validateSettings(result)
 }
 
 func (l *configLoader) prepareState(current settings, root string, persist bool) (settings, error) {
 	current.StateDir = root
-	if err := validateSettings(current); err != nil {
-		return settings{}, err
+
+	validateSettingsErr := validateSettings(current)
+	if validateSettingsErr != nil {
+		return settings{}, validateSettingsErr
 	}
+
 	if !persist {
 		return current, nil
 	}
+
 	store, err := state.New(root)
 	if err != nil {
 		return settings{}, fmt.Errorf("open configuration database: %w", err)
 	}
+
 	defer func() { _ = store.Close() }() // The configuration write completes before return.
-	if err := store.SaveConfiguration(context.Background(), current.configuration()); err != nil {
-		return settings{}, err
+
+	saveConfigurationErr := store.SaveConfiguration(context.Background(), current.configuration())
+	if saveConfigurationErr != nil {
+		return settings{}, saveConfigurationErr
 	}
+
 	return current, nil
 }
 
@@ -126,13 +144,16 @@ func (s settings) configuration() map[string]any {
 		"failed-annotation-limit": s.FailedAnnotationLimit, "runs-per-repo": s.RunsPerRepository,
 		"workflow-runs-per-workflow": s.WorkflowRunsPerWorkflow, "repository-concurrency": s.RepositoryConcurrency,
 	}
+
 	values["agent-profile-count"] = len(s.AgentProfiles)
 	for index, profile := range s.AgentProfiles {
 		prefix := fmt.Sprintf("agent-profile-%d", index+1)
+
 		capabilities := make([]string, 0, len(profile.Capabilities))
 		for _, capability := range profile.Capabilities {
 			capabilities = append(capabilities, string(capability))
 		}
+
 		values[prefix+"-name"] = profile.Name
 		values[prefix+"-image"] = profile.Image
 		values[prefix+"-command"] = strings.Join(profile.Command, " ")
@@ -142,17 +163,27 @@ func (s settings) configuration() map[string]any {
 		values[prefix+"-memory"] = profile.Memory
 		values[prefix+"-pids"] = profile.PIDs
 		values[prefix+"-timeout"] = profile.Timeout
+
 		values[prefix+"-read-only-auth-mounts"] = len(profile.Credentials)
 		if model := profile.Environment["CODEX_MODEL"]; model != "" {
 			values[prefix+"-model"] = model
 		}
 	}
+
 	return values
 }
 
 func (s settings) withConfiguration(values map[string]any) (settings, error) {
-	boolean := func(key string) bool { value, _ := values[key].(bool); return value }
-	text := func(key string) string { value, _ := values[key].(string); return value }
+	boolean := func(key string) bool {
+		value, _ := values[key].(bool)
+
+		return value
+	}
+	text := func(key string) string {
+		value, _ := values[key].(string)
+
+		return value
+	}
 	integer64 := func(key string) int64 {
 		switch value := values[key].(type) {
 		case int:
@@ -179,22 +210,27 @@ func (s settings) withConfiguration(values map[string]any) (settings, error) {
 	s.WorkflowRunsPerWorkflow = int(integer64("workflow-runs-per-workflow"))
 	s.RepositoryConcurrency = int(integer64("repository-concurrency"))
 	s.ValidationTimeout = time.Duration(integer64("validation-timeout"))
+
 	s.AgentProfiles = append([]agent.Profile(nil), s.AgentProfiles...)
 	for index, profile := range s.AgentProfiles {
 		prefix := fmt.Sprintf("agent-profile-%d", index+1)
 		options := profile.Options()
 		options.CPUs, options.Memory = text(prefix+"-cpus"), text(prefix+"-memory")
+
 		options.PIDs, options.Timeout = int(integer64(prefix+"-pids")), time.Duration(integer64(prefix+"-timeout"))
 		if _, exists := values[prefix+"-model"]; exists {
 			model := text(prefix + "-model")
 			options.Model = &model
 		}
+
 		updated, err := options.Apply(profile)
 		if err != nil {
 			return settings{}, fmt.Errorf("%s: %w", prefix, err)
 		}
+
 		s.AgentProfiles[index] = updated
 	}
+
 	return s, validateSettings(s)
 }
 
@@ -202,27 +238,35 @@ func validateSettings(value settings) error {
 	if value.StateDir == "" {
 		return errors.New("parse config: state-dir must not be empty")
 	}
+
 	if value.Listen == "" || value.HealthURL == "" {
 		return errors.New("parse config: listen and health-url must not be empty")
 	}
+
 	if value.TokenatorRepository == "" || value.TokenatorPath == "" {
 		return errors.New("parse config: Tokenator repository and path must not be empty")
 	}
+
 	if !value.GuardrailsEnabled {
 		return errors.New("parse config: guardrails-enabled must remain true")
 	}
+
 	if strings.TrimSpace(value.MaintenanceSchedule) == "" || strings.TrimSpace(value.NotificationUser) == "" {
 		return errors.New("parse config: maintenance-schedule and notification-user must not be empty")
 	}
+
 	if value.DashboardIdentityHeader == "" || len(value.DashboardTrustedProxies) == 0 {
 		return errors.New("parse config: dashboard identity header and trusted proxies must not be empty")
 	}
+
 	if value.RunnerSocket == "" || value.RunnerRoot == "" {
 		return errors.New("parse config: runner socket and root must not be empty")
 	}
+
 	if value.ValidationTimeout <= 0 {
 		return errors.New("parse config: validation timeout must be positive")
 	}
+
 	for _, item := range []namedInt{
 		{name: "failed-log-max-lines", value: value.FailedLogLines},
 		{name: "failed-annotation-limit", value: value.FailedAnnotationLimit},
@@ -234,5 +278,6 @@ func validateSettings(value settings) error {
 			return fmt.Errorf("parse config: %s must be positive", item.name)
 		}
 	}
+
 	return nil
 }

@@ -30,6 +30,7 @@ type findingInput struct {
 
 func extractFindings(repository, reference string, observation map[string]any) []findingInput {
 	result := []findingInput{}
+
 	for _, run := range objectList(observation["failed_runs"]) {
 		kind := text(run["workflow_kind"])
 		headSHA := text(run["head_sha"])
@@ -45,6 +46,7 @@ func extractFindings(repository, reference string, observation map[string]any) [
 			RunID: integer64(run["id"]), RunAttempt: integer(run["run_attempt"]), HeadSHA: headSHA,
 		})
 	}
+
 	for _, issue := range objectList(observation["testing_issues"]) {
 		number := integer(issue["number"])
 		finding := newFinding(findingDetails{
@@ -53,6 +55,7 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		})
 		result = append(result, findingInput{Finding: finding, ObservationRef: reference, Number: number, NotificationKind: "issue"})
 	}
+
 	for _, pullRequest := range objectList(observation["open_pull_requests"]) {
 		number := integer(pullRequest["number"])
 		finding := newFinding(findingDetails{
@@ -61,6 +64,7 @@ func extractFindings(repository, reference string, observation map[string]any) [
 		})
 		result = append(result, findingInput{Finding: finding, ObservationRef: reference, Number: number, NotificationKind: "pull-request"})
 	}
+
 	return result
 }
 
@@ -68,6 +72,7 @@ func hydrateRunCoordinates(input findingInput, observation map[string]any) (find
 	if input.RunID > 0 && input.RunAttempt > 0 && input.HeadSHA != "" {
 		return input, nil
 	}
+
 	for _, run := range objectList(observation["failed_runs"]) {
 		kind := text(run["workflow_kind"])
 		headSHA := text(run["head_sha"])
@@ -76,17 +81,21 @@ func hydrateRunCoordinates(input findingInput, observation map[string]any) (find
 			Repository: input.Finding.Repository, Kind: "failed-run", Fingerprint: "failed-run:" + kind + ":" + headSHA,
 			Reference: input.ObservationRef, SourceURL: sourceURL,
 		})
+
 		matchesSource := sourceURL != "" && sourceURL == input.Finding.SourceURL
 		if candidate.ID != input.Finding.ID && !matchesSource {
 			continue
 		}
+
 		input.RunID = integer64(run["id"])
 		input.RunAttempt = integer(run["run_attempt"])
+
 		input.HeadSHA = headSHA
 		if input.RunID > 0 && input.RunAttempt > 0 && input.HeadSHA != "" {
 			return input, nil
 		}
 	}
+
 	return findingInput{}, fmt.Errorf("recover rerun coordinates for %s from observation %s", input.Finding.ID, input.ObservationRef)
 }
 
@@ -101,6 +110,7 @@ type findingDetails struct {
 
 func newFinding(details findingDetails) harness.Finding {
 	hash := sha256.Sum256([]byte(details.Repository + "\x00" + details.Fingerprint))
+
 	return harness.Finding{
 		ID: "finding-" + hex.EncodeToString(hash[:16]), Repository: details.Repository, Kind: details.Kind,
 		Fingerprint: details.Fingerprint, Status: harness.FindingOpen, Summary: details.Summary, SourceURL: details.SourceURL, ObservationRef: details.Reference,
@@ -109,18 +119,27 @@ func newFinding(details findingDetails) harness.Finding {
 
 func objectList(value any) []map[string]any {
 	result := []map[string]any{}
+
 	for _, item := range anyList(value) {
 		if object, ok := item.(map[string]any); ok {
 			result = append(result, object)
 		}
 	}
+
 	return result
 }
-func anyList(value any) []any { result, _ := value.([]any); return result }
+
+func anyList(value any) []any {
+	result, _ := value.([]any)
+
+	return result
+}
+
 func text(value any) string {
 	if value == nil {
 		return ""
 	}
+
 	return fmt.Sprint(value)
 }
 
@@ -129,6 +148,7 @@ func integer(value any) int {
 	if strconv.IntSize == 32 && (result < math.MinInt32 || result > math.MaxInt32) {
 		return 0
 	}
+
 	return int(result)
 }
 
@@ -165,10 +185,13 @@ func integer64(value any) int64 {
 		}
 	case json.Number:
 		result, _ := number.Int64() // Invalid observation values are treated as missing coordinates.
+
 		return result
 	case string:
 		result, _ := strconv.ParseInt(strings.TrimSpace(number), 10, 64) // Invalid observation values are treated as missing coordinates.
+
 		return result
 	}
+
 	return 0
 }
