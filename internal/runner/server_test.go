@@ -27,6 +27,38 @@ func TestPrepareRootSetsSharedMode(t *testing.T) {
 	}
 }
 
+func TestPrepareRootResolvesRelativeDirectory(t *testing.T) {
+	workingDirectory := t.TempDir()
+	t.Chdir(workingDirectory)
+
+	root, err := prepareRoot("runner")
+	if err != nil {
+		t.Fatalf("prepare relative runner root: %v", err)
+	}
+
+	if want := filepath.Join(workingDirectory, "runner"); root != want {
+		t.Fatalf("root = %q, want %q", root, want)
+	}
+}
+
+func TestPrepareRootRejectsEmptyOrFilesystemRoots(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		path string
+	}{
+		{name: "empty", path: ""},
+		{name: "filesystem root", path: "/"},
+		{name: "cleaned filesystem root", path: "/tmp/.."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root, err := prepareRoot(test.path)
+			if !errors.Is(err, errInvalidRoot) || root != "" {
+				t.Fatalf("prepareRoot(%q) = %q, %v; want empty root and errInvalidRoot", test.path, root, err)
+			}
+		})
+	}
+}
+
 func TestGitArgumentsTrustOnlyJobDirectory(t *testing.T) {
 	workspace := filepath.Join(t.TempDir(), "workspace")
 	arguments := gitArguments(workspace, "status", "--porcelain")
