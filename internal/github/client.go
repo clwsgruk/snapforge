@@ -41,9 +41,17 @@ func New(metrics ...*telemetry.Metrics) (*Client, error) {
 }
 
 // Get decodes the GitHub REST resource at path into target.
+// Dynamic numeric fields use json.Number to retain exact source values.
 func (c *Client) Get(ctx context.Context, path string, target any) error {
 	started := time.Now()
-	err := c.rest.DoWithContext(ctx, http.MethodGet, path, nil, target)
+
+	var response json.RawMessage
+
+	err := c.rest.DoWithContext(ctx, http.MethodGet, path, nil, &response)
+	if err == nil && len(response) != 0 {
+		err = decodeJSONResponse(response, target)
+	}
+
 	c.metrics.GitHubFinished(http.MethodGet, started, err)
 
 	return err
