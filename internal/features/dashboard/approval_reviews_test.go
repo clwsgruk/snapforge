@@ -14,6 +14,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/state"
 )
 
+var errStorageUnavailable = errors.New("storage unavailable")
+
 type reviewStore struct {
 	repository
 	proposal harness.Proposal
@@ -116,7 +118,7 @@ func TestApprovalReviewRejectsMissingMismatchedOrUnsafeEvidence(t *testing.T) {
 
 func TestApprovalReviewPropagatesStorageFailure(t *testing.T) {
 	a, p := reviewFixture(t)
-	want := errors.New("storage unavailable")
+	want := errStorageUnavailable
 
 	_, err := New(reviewStore{proposal: p, err: want}).approvalReviews(t.Context(), []harness.ActionItem{a}, nil)
 	if !errors.Is(err, want) {

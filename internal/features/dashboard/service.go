@@ -129,6 +129,7 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 	}
 
 	health := "healthy"
+
 	switch {
 	case !hasSnapshot:
 		health = "starting"

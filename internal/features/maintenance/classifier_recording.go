@@ -11,6 +11,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 )
 
+var errMissingAssessmentTimestamp = errors.New("assessment has no recorded timestamp")
+
 // assessmentSource is captured from the exact observation, never a current finding.
 type assessmentSource struct {
 	Repository     string `json:"repository"`
@@ -34,7 +36,7 @@ func (s *Service) recordAssessment(ctx context.Context, assessment classificatio
 
 func assessmentEvaluations(assessment classificationAssessment, reference, origin string) ([]classifierstats.Evaluation, error) {
 	if assessment.Classification.CreatedAt.IsZero() {
-		return nil, errors.New("assessment has no recorded timestamp")
+		return nil, errMissingAssessmentTimestamp
 	}
 
 	evaluations := make([]classifierstats.Evaluation, 0, len(assessment.Jobs))

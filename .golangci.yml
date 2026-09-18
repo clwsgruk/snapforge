@@ -46,6 +46,6 @@ linters:
     - wsl_v5
 
 issues:
-  # Show the full cleanup backlog instead of capping repeated diagnostics.
+  # Report every diagnostic instead of capping repeated findings.
   max-issues-per-linter: 0
   max-same-issues: 0

@@ -8,6 +8,13 @@ import (
 	"strings"
 )
 
+var (
+	errInvalidProjectRoot      = errors.New("workflow Snapcraft project root must be a literal path within the checkout")
+	errAmbiguousProject        = errors.New("workflow selects multiple Snapcraft projects; validation requires an unambiguous project")
+	errInvalidProjectDirectory = errors.New("snapcraft project must be an existing directory without symlinks")
+	errProjectNotDirectory     = errors.New("snapcraft project root must identify a directory")
+)
+
 // snapProjectDirectory resolves the literal Snapcraft project selected by the
 // failed workflow. It never guesses between projects in a multi-snap repository.
 func snapProjectDirectory(input Input) (string, error) {
@@ -36,12 +43,12 @@ func snapProjectDirectory(input Input) (string, error) {
 
 		value = strings.TrimSpace(value)
 		if value == "" || strings.Contains(value, "${{") || !filepath.IsLocal(value) {
-			return errors.New("workflow Snapcraft project root must be a literal path within the checkout")
+			return errInvalidProjectRoot
 		}
 
 		value = filepath.Clean(value)
 		if project != "" && project != value {
-			return errors.New("workflow selects multiple Snapcraft projects; validation requires an unambiguous project")
+			return errAmbiguousProject
 		}
 
 		project = value
@@ -60,7 +67,7 @@ func snapProjectDirectory(input Input) (string, error) {
 
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil || resolved != path {
-		return "", fmt.Errorf("snapcraft project must be an existing directory without symlinks: %s", project)
+		return "", fmt.Errorf("%w: %s", errInvalidProjectDirectory, project)
 	}
 
 	info, err := os.Stat(path)
@@ -69,7 +76,7 @@ func snapProjectDirectory(input Input) (string, error) {
 	}
 
 	if !info.IsDir() {
-		return "", errors.New("snapcraft project root must identify a directory")
+		return "", errProjectNotDirectory
 	}
 
 	return path, nil

@@ -2,9 +2,12 @@ package collection
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 )
+
+var errIncompleteHistoricalEvidence = errors.New("historical evidence incomplete")
 
 // CollectAttemptEvidence reads one exact historical attempt. It only retrieves
 // GitHub data; no findings, notifications or mutation workflows are created.
@@ -20,7 +23,7 @@ func (s *Service) CollectAttemptEvidence(ctx context.Context, run map[string]any
 			messages = append(messages, fmt.Sprint(e))
 		}
 
-		return details, fmt.Errorf("historical evidence incomplete: %s", strings.Join(messages, "; "))
+		return details, fmt.Errorf("%w: %s", errIncompleteHistoricalEvidence, strings.Join(messages, "; "))
 	}
 
 	return details, nil

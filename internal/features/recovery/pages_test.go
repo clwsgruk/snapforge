@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+var errDeploymentUnavailable = errors.New("404 deployment unavailable")
+
 type pagesGateway struct {
 	fakeGitHub
 	status      string
@@ -20,7 +22,7 @@ func (g *pagesGateway) Get(ctx context.Context, path string, target any) error {
 	g.reads = append(g.reads, path)
 	if strings.Contains(path, "/pages/deployments/") {
 		if g.unavailable {
-			return errors.New("404 deployment unavailable")
+			return errDeploymentUnavailable
 		}
 
 		payload, err := json.Marshal(map[string]string{"status": g.status})

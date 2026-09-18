@@ -3,6 +3,7 @@ package remediation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,10 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 )
+
+var errStageInterrupted = errors.New("staging interrupted")
+
+var errRemoteUnavailable = errors.New("remote unavailable")
 
 type stagingFixture struct {
 	upstream string
@@ -89,7 +94,7 @@ func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
 				if err == nil && !interrupted && name == "git" && strings.Contains(" "+strings.Join(args, " ")+" ", " "+point+" ") {
 					interrupted = true
 
-					return "", errors.New("interrupted after " + point)
+					return "", fmt.Errorf("%w: after %s", errStageInterrupted, point)
 				}
 
 				return result, err
@@ -206,7 +211,7 @@ func TestStageRemoteReadFailureNeverPushes(t *testing.T) {
 	f.stager.command = func(ctx context.Context, dir, name string, args ...string) (string, error) {
 		if name == "git" && len(args) > 0 {
 			if args[0] == "ls-remote" {
-				return "", errors.New("remote unavailable")
+				return "", errRemoteUnavailable
 			}
 
 			if args[0] == "push" {

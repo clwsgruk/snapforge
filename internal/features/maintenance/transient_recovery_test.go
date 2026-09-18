@@ -19,6 +19,12 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var (
+	errUnexpectedGitHubRead          = errors.New("unexpected GitHub read")
+	errUnexpectedGitHubMutation      = errors.New("unexpected GitHub mutation")
+	errUnexpectedClassificationAgent = errors.New("classification agent must not run for ServerError")
+)
+
 type transientGateway struct {
 	fakeGateway
 	posts atomic.Int32
@@ -26,7 +32,7 @@ type transientGateway struct {
 
 func (g *transientGateway) Get(_ context.Context, path string, target any) error {
 	if path != "repos/snapcrafters/audacity/actions/runs/33958786670" {
-		return fmt.Errorf("unexpected GitHub read: %s", path)
+		return fmt.Errorf("%w: %s", errUnexpectedGitHubRead, path)
 	}
 
 	return json.Unmarshal([]byte(`{"run_attempt":2,"head_sha":"original","status":"completed","conclusion":"failure"}`), target)
@@ -34,7 +40,7 @@ func (g *transientGateway) Get(_ context.Context, path string, target any) error
 
 func (g *transientGateway) Do(_ context.Context, method, path string, _ any) error {
 	if method != "POST" || path != "repos/snapcrafters/audacity/actions/runs/33958786670/rerun-failed-jobs" {
-		return fmt.Errorf("unexpected GitHub mutation: %s %s", method, path)
+		return fmt.Errorf("%w: %s %s", errUnexpectedGitHubMutation, method, path)
 	}
 
 	g.posts.Add(1)
@@ -48,7 +54,7 @@ func (*unexpectedClassifier) ID() string { return "unexpected-agent" }
 func (c *unexpectedClassifier) Classify(context.Context, triage.Input) (triage.Signal, error) {
 	c.calls.Add(1)
 
-	return triage.Signal{}, errors.New("classification agent must not run for ServerError")
+	return triage.Signal{}, errUnexpectedClassificationAgent
 }
 
 func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {

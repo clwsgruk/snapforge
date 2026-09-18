@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,10 @@ import (
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 )
+
+var errUnexpectedHistoryRequest = errors.New("unexpected history request")
+
+var errExpiredLog = errors.New("log has expired")
 
 // The embedded nil Gateway makes any accidental mutation call fail the test.
 type historyGateway struct {
@@ -48,7 +53,7 @@ func (g *historyGateway) Get(_ context.Context, path string, target any) error {
 	case "repos/snapcrafters/example/check-runs/123/annotations":
 		value = []any{map[string]string{"message": "The job has exceeded the maximum execution time of 6h0m0s."}}
 	default:
-		return errors.New("unexpected history request: " + path)
+		return fmt.Errorf("%w: %s", errUnexpectedHistoryRequest, path)
 	}
 
 	payload, err := json.Marshal(value)
@@ -62,7 +67,7 @@ func (g *historyGateway) Get(_ context.Context, path string, target any) error {
 func (g *historyGateway) JobLog(context.Context, string, string) (string, error) {
 	g.logReads++
 	if g.unavailable {
-		return "", errors.New("log has expired")
+		return "", errExpiredLog
 	}
 
 	return "Error: The operation was canceled.\nThe job has exceeded the maximum execution time of 360 minutes.", nil

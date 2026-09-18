@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+var (
+	errInvalidSnapOutput           = errors.New("snap output must be project-relative")
+	errMissingInstanceCleanup      = errors.New("second command must clean the managed instance")
+	errUnexpectedValidationCommand = errors.New("unexpected validation command")
+)
+
 type fakeRunner struct {
 	calls       int
 	produceSnap bool
@@ -21,7 +27,7 @@ func (f *fakeRunner) Run(_ context.Context, command Command) (int, time.Duration
 	f.directory = command.Directory
 	if f.produceSnap {
 		if filepath.IsAbs(command.Arguments[len(command.Arguments)-1]) {
-			return 1, time.Second, errors.New("snap output must be project-relative")
+			return 1, time.Second, errInvalidSnapOutput
 		}
 
 		writeFileErr := os.WriteFile(filepath.Join(command.Directory, command.Arguments[len(command.Arguments)-1]), []byte("snap"), 0o640)
@@ -81,14 +87,14 @@ func (r *staleLXDRunner) Run(_ context.Context, command Command) (int, time.Dura
 		return 1, time.Second, nil
 	case 2:
 		if command.Arguments[0] != "clean" {
-			return 1, time.Second, errors.New("second command must clean the managed instance")
+			return 1, time.Second, errMissingInstanceCleanup
 		}
 
 		return 0, time.Second, nil
 	case 3:
 		return 0, time.Second, os.WriteFile(filepath.Join(command.Directory, command.Arguments[len(command.Arguments)-1]), []byte("snap"), 0o640)
 	default:
-		return 1, time.Second, errors.New("unexpected validation command")
+		return 1, time.Second, errUnexpectedValidationCommand
 	}
 }
 

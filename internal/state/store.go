@@ -16,6 +16,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+var (
+	errMissingStateDirectory   = errors.New("state directory must be explicit")
+	errMissingDocumentIdentity = errors.New("document kind and key are required")
+	errInvalidJSONValueType    = errors.New("unsupported JSON database value type")
+)
+
 const databaseName = "monitor.db"
 
 // ErrNoDocument reports that a requested state document does not exist.
@@ -50,7 +56,7 @@ type Store struct {
 // New opens or creates the state database rooted at root.
 func New(root string) (*Store, error) {
 	if root == "" || root == "." {
-		return nil, errors.New("state directory must be explicit")
+		return nil, errMissingStateDirectory
 	}
 
 	mkdirAllErr := os.MkdirAll(root, 0o750)
@@ -299,7 +305,7 @@ func (s *Store) initialize(ctx context.Context) error {
 // SaveDocument upserts a JSON document and returns its stable database reference.
 func (s *Store) SaveDocument(ctx context.Context, kind, key string, value any) (string, error) {
 	if strings.TrimSpace(kind) == "" || strings.TrimSpace(key) == "" {
-		return "", errors.New("document kind and key are required")
+		return "", errMissingDocumentIdentity
 	}
 
 	payload, err := json.Marshal(value)
@@ -326,7 +332,7 @@ func (s *Store) SaveDocument(ctx context.Context, kind, key string, value any) (
 // CreateDocument inserts an immutable JSON document and returns its database reference.
 func (s *Store) CreateDocument(ctx context.Context, kind, key string, value any) (string, error) {
 	if strings.TrimSpace(kind) == "" || strings.TrimSpace(key) == "" {
-		return "", errors.New("document kind and key are required")
+		return "", errMissingDocumentIdentity
 	}
 
 	payload, err := json.Marshal(value)
@@ -378,7 +384,7 @@ func newJSONScanner(target any) *jsonScanner { return &jsonScanner{target: targe
 func (s *jsonScanner) Scan(value any) error {
 	contents, ok := value.(string)
 	if !ok {
-		return fmt.Errorf("JSON database value has type %T", value)
+		return fmt.Errorf("%w: %T", errInvalidJSONValueType, value)
 	}
 
 	return json.Unmarshal([]byte(contents), s.target)

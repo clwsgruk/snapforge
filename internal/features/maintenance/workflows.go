@@ -20,6 +20,12 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var (
+	errInvalidRepositoryInput   = errors.New("repository workflow input is invalid")
+	errInvalidFindingInput      = errors.New("finding workflow requires one repository")
+	errInvalidReviewDisposition = errors.New("classification review did not provide a valid disposition")
+)
+
 // RepositoryInput identifies one independently durable repository scan.
 type RepositoryInput struct {
 	Repository string `json:"repository"`
@@ -106,7 +112,7 @@ func (s *Service) discoverAndEnqueue(ctx dbos.Context, scheduledAt time.Time) (d
 
 func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (repositoryResult, error) {
 	if normalizeRepository(input.Repository) != input.Repository {
-		return repositoryResult{}, errors.New("repository workflow input is invalid")
+		return repositoryResult{}, errInvalidRepositoryInput
 	}
 
 	reference, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
@@ -192,7 +198,7 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 
 func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (findingResult, error) {
 	if input.Finding.Repository == "" {
-		return findingResult{}, errors.New("finding workflow requires one repository")
+		return findingResult{}, errInvalidFindingInput
 	}
 
 	if input.NotificationKind != "" {
@@ -340,7 +346,7 @@ func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput
 	}
 
 	if decision.Disposition != harness.Transient && decision.Disposition != harness.NonTransient {
-		return classification, "", "", errors.New("classification review did not provide a valid disposition")
+		return classification, "", "", errInvalidReviewDisposition
 	}
 
 	classification.Disposition, classification.Authoritative = decision.Disposition, true
@@ -358,7 +364,7 @@ func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput
 
 func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.RerunResult, error) {
 	if !s.currentConfig().WritesEnabled {
-		return recovery.RerunResult{}, errors.New("GitHub writes are disabled")
+		return recovery.RerunResult{}, errWritesDisabled
 	}
 
 	workflowID, err := dbos.GetWorkflowID(ctx)

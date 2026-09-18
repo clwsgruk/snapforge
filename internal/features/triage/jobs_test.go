@@ -10,6 +10,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var errProviderUnavailable = errors.New("provider unavailable")
+
 func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 	dependent := `The strategy configuration was canceled because "release.armhf" failed`
 
@@ -156,7 +158,7 @@ func TestJobAgentConsensus(t *testing.T) {
 				calls++
 
 				if tc.wantError {
-					return Signal{}, errors.New("provider unavailable")
+					return Signal{}, errProviderUnavailable
 				}
 
 				index := calls - 1

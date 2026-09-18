@@ -24,6 +24,17 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var (
+	errMissingMaintenanceDependencies = errors.New("maintenance engine, store, and GitHub gateway are required")
+	errMissingDiscoveryRequestID      = errors.New("discovery request ID is required")
+	errMissingDiscoveryCoordinates    = errors.New("database path and discovery request ID are required")
+	errMissingRepositoryRequest       = errors.New("repository and request ID are required")
+	errMissingCancellationActor       = errors.New("cancellation actor is required")
+	errMissingRerunRequestID          = errors.New("rerun request ID is required")
+	errMissingRerunActor              = errors.New("rerun actor is required")
+	errInvalidRerunOverride           = errors.New("only failed GitHub rerun executions can be overridden")
+)
+
 const (
 	// RuntimeVersion isolates incompatible durable step results and workflow layouts.
 	// Bump it when an existing DBOS journal cannot safely replay the new code.
@@ -97,7 +108,7 @@ type Service struct {
 // New assembles maintenance workflows without launching DBOS.
 func New(config Config, dependencies Dependencies) (*Service, error) {
 	if dependencies.Engine == nil || dependencies.Store == nil || dependencies.Gateway == nil {
-		return nil, errors.New("maintenance engine, store, and GitHub gateway are required")
+		return nil, errMissingMaintenanceDependencies
 	}
 
 	if config.Schedule == "" {
@@ -250,7 +261,7 @@ func (s *Service) PauseSchedule() error {
 // Discover enqueues an immediate inventory discovery and returns its durable ID.
 func (s *Service) Discover(requestID string) (string, error) {
 	if strings.TrimSpace(requestID) == "" {
-		return "", errors.New("discovery request ID is required")
+		return "", errMissingDiscoveryRequestID
 	}
 
 	handle, err := dbos.Enqueue[discoveryResult](s.engine.Context(), discoveryQueueName, discoveryWorkflow, time.Now().UTC(),
@@ -266,7 +277,7 @@ func (s *Service) Discover(requestID string) (string, error) {
 // command cannot compete with or cancel work owned by the service executor.
 func EnqueueDiscovery(ctx context.Context, databasePath, requestID string) (string, error) {
 	if strings.TrimSpace(databasePath) == "" || strings.TrimSpace(requestID) == "" {
-		return "", errors.New("database path and discovery request ID are required")
+		return "", errMissingDiscoveryCoordinates
 	}
 
 	client, err := dbos.NewClient(ctx, dbos.ClientConfig{
@@ -292,7 +303,7 @@ func EnqueueDiscovery(ctx context.Context, databasePath, requestID string) (stri
 func (s *Service) Scan(repository, requestID string) (string, error) {
 	repository = normalizeRepository(repository)
 	if repository == "" || strings.TrimSpace(requestID) == "" {
-		return "", errors.New("repository and request ID are required")
+		return "", errMissingRepositoryRequest
 	}
 
 	attributes, err := execution.Attributes(repository, "repository-scan", "")
@@ -323,7 +334,7 @@ func (s *Service) ExecutionPage(query execution.PageQuery) (execution.Page, erro
 // Cancel requests cancellation of a durable workflow and its children and records the authenticated operator.
 func (s *Service) Cancel(id, actor string) error {
 	if strings.TrimSpace(actor) == "" {
-		return errors.New("cancellation actor is required")
+		return errMissingCancellationActor
 	}
 
 	detail, err := s.engine.Detail(id)
@@ -348,15 +359,15 @@ func (s *Service) Cancel(id, actor string) error {
 // failed automatic-rerun execution. The original execution remains immutable.
 func (s *Service) ManualRerun(executionID, requestID, actor string) (string, error) {
 	if !s.currentConfig().WritesEnabled {
-		return "", errors.New("GitHub writes are disabled")
+		return "", errWritesDisabled
 	}
 
 	if strings.TrimSpace(requestID) == "" {
-		return "", errors.New("rerun request ID is required")
+		return "", errMissingRerunRequestID
 	}
 
 	if strings.TrimSpace(actor) == "" {
-		return "", errors.New("rerun actor is required")
+		return "", errMissingRerunActor
 	}
 
 	detail, err := s.engine.Detail(executionID)
@@ -365,7 +376,7 @@ func (s *Service) ManualRerun(executionID, requestID, actor string) (string, err
 	}
 
 	if detail.Kind != "automatic-rerun" || detail.Status != "failed" || detail.FindingID == "" {
-		return "", errors.New("only failed GitHub rerun executions can be overridden")
+		return "", errInvalidRerunOverride
 	}
 
 	finding, err := s.store.Finding(s.engine.Context(), detail.FindingID)
@@ -427,43 +438,6 @@ func (s *Service) DeliverDecisions(ctx context.Context) error {
 	}
 
 	return nil
-}
-
-// RuntimeStatus reports the durable engine state.
-func (s *Service) RuntimeStatus() execution.RuntimeStatus {
-	executions, err := s.engine.List(100)
-	if err != nil {
-		return execution.RuntimeStatus{Running: s.engine.Running(), Engine: "dbos-sqlite", LastError: err.Error()}
-	}
-
-	return summarizeRuntimeStatus(s.engine.Running(), executions)
-}
-
-func summarizeRuntimeStatus(running bool, executions []execution.Projection) execution.RuntimeStatus {
-	status := execution.RuntimeStatus{Running: running, Engine: "dbos-sqlite"}
-
-	for _, item := range executions {
-		if item.Kind != "repository-scan" && item.Kind != "maintenance.discovery" {
-			continue
-		}
-
-		status.LastCycle = item.ID
-		if !item.StartedAt.IsZero() {
-			status.LastStarted = item.StartedAt.UTC().Format(time.RFC3339)
-		}
-
-		if !item.CompletedAt.IsZero() {
-			status.LastFinished = item.CompletedAt.UTC().Format(time.RFC3339)
-		}
-
-		if item.Status == "failed" {
-			status.LastError = item.Error
-		}
-
-		break
-	}
-
-	return status
 }
 
 func normalizeRepository(value string) string {

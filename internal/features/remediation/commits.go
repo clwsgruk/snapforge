@@ -10,6 +10,15 @@ import (
 	"unicode/utf8"
 )
 
+var (
+	errCommitTokenTooWide   = errors.New("commit body contains a token that cannot fit within 99 columns")
+	errCommitIndentTooWide  = errors.New("commit body indentation exceeds 99 columns")
+	errInvalidPlannedCommit = errors.New("each planned commit requires a Conventional Commit subject, description, and paths")
+	errInvalidCommitPath    = errors.New("commit path must identify an unassigned changed file")
+	errIncompleteCommitPlan = errors.New("commit plan must assign every changed file exactly once")
+	errCommitTreeMismatch   = errors.New("planned commits do not reproduce the validated tree")
+)
+
 const commitMessageWidth = 99
 
 var subjectPattern = regexp.MustCompile(`^(feat|fix|refactor|perf|test|docs|build|ci|chore|revert|style)(\([a-zA-Z0-9._/-]+\))?!?: [^\s].*$`)
@@ -38,7 +47,7 @@ func wrapCommitBody(body string) (string, error) {
 		current := indent
 		for word := range strings.FieldsSeq(line) {
 			if utf8.RuneCountInString(indent+word) > commitMessageWidth {
-				return "", errors.New("commit body contains a token that cannot fit within 99 columns")
+				return "", errCommitTokenTooWide
 			}
 
 			switch {
@@ -53,7 +62,7 @@ func wrapCommitBody(body string) (string, error) {
 		}
 
 		if utf8.RuneCountInString(current) > commitMessageWidth {
-			return "", errors.New("commit body indentation exceeds 99 columns")
+			return "", errCommitIndentTooWide
 		}
 
 		wrapped = append(wrapped, current)
@@ -90,12 +99,12 @@ func (s GitHubStager) commitChanges(ctx context.Context, workspace string, input
 
 	for _, c := range input.Commits {
 		if !conventionalSubject(c.Subject) || strings.TrimSpace(c.Body) == "" || len(c.Paths) == 0 {
-			return errors.New("each planned commit requires a Conventional Commit subject, description, and paths")
+			return errInvalidPlannedCommit
 		}
 
 		for _, filename := range c.Paths {
 			if filename == "." || path.IsAbs(filename) || path.Clean(filename) != filename || strings.HasPrefix(filename, "../") || strings.ContainsRune(filename, '\x00') || !unassigned[filename] {
-				return fmt.Errorf("commit path %q must identify an unassigned changed file", filename)
+				return fmt.Errorf("%w: %q", errInvalidCommitPath, filename)
 			}
 
 			delete(unassigned, filename)
@@ -103,7 +112,7 @@ func (s GitHubStager) commitChanges(ctx context.Context, workspace string, input
 	}
 
 	if len(unassigned) != 0 {
-		return errors.New("commit plan must assign every changed file exactly once")
+		return errIncompleteCommitPlan
 	}
 
 	_, runErr := s.run(ctx, workspace, "git", "reset", "--mixed", input.BaseSHA)
@@ -131,7 +140,7 @@ func (s GitHubStager) commitChanges(ctx context.Context, workspace string, input
 	}
 
 	if strings.TrimSpace(final) != tree {
-		return errors.New("planned commits do not reproduce the validated tree")
+		return errCommitTreeMismatch
 	}
 
 	return nil

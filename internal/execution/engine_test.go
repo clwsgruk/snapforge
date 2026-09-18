@@ -10,6 +10,8 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var errTestFailure = errors.New("test failure")
+
 type echoStepResult struct {
 	Value string `json:"value"`
 }
@@ -29,7 +31,7 @@ func waitingWorkflow(ctx dbos.Context, _ string) (string, error) {
 }
 
 func failingWorkflow(_ dbos.Context, _ string) (string, error) {
-	return "", errors.New("test failure")
+	return "", errTestFailure
 }
 
 func TestEngineContextSurvivesParentCancellation(t *testing.T) {

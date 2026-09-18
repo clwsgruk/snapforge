@@ -16,6 +16,12 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var (
+	errInvalidRemediationInput  = errors.New("remediation requires one repository and a non-transient classification")
+	errWritesDisabled           = errors.New("GitHub writes are disabled")
+	errProposalDecisionMismatch = errors.New("received a decision for a different remediation proposal")
+)
+
 type remediationInput struct {
 	Finding            harness.Finding        `json:"finding"`
 	Classification     harness.Classification `json:"classification"`
@@ -134,7 +140,7 @@ func remediationExecutionID(findingID, classificationID string) string {
 
 func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) (remediationResult, error) {
 	if input.Finding.Repository == "" || input.Classification.Disposition != harness.NonTransient {
-		return remediationResult{}, errors.New("remediation requires one repository and a non-transient classification")
+		return remediationResult{}, errInvalidRemediationInput
 	}
 
 	parentExecutionID, err := dbos.GetWorkflowID(ctx)
@@ -216,7 +222,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 
 		stage, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.StageResult, error) {
 			if !s.currentConfig().WritesEnabled {
-				return remediation.StageResult{}, errors.New("GitHub writes are disabled")
+				return remediation.StageResult{}, errWritesDisabled
 			}
 
 			result, err := s.stageValidatedPatch(stepContext, remediation.StageInput{
@@ -252,7 +258,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 		}
 
 		if decision.ActionID != item.ID {
-			return remediationResult{}, errors.New("received a decision for a different remediation proposal")
+			return remediationResult{}, errProposalDecisionMismatch
 		}
 
 		if decision.State == harness.ActionRevision {
@@ -292,7 +298,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 
 		url, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
 			if !s.currentConfig().WritesEnabled {
-				return "", errors.New("GitHub writes are disabled")
+				return "", errWritesDisabled
 			}
 
 			url, err := s.stager.Submit(stepContext, remediation.SubmitInput{
@@ -361,7 +367,7 @@ func (s *Service) runAgentChild(ctx dbos.Context, input agentAttemptInput) (reme
 func (s *Service) agentWorkflow(ctx dbos.Context, input agentAttemptInput) (remediation.Result, error) {
 	return dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.Result, error) {
 		if !s.currentConfig().WritesEnabled {
-			return remediation.Result{}, errors.New("GitHub writes are disabled")
+			return remediation.Result{}, errWritesDisabled
 		}
 
 		preflightErr := s.validators.Preflight(stepContext, input.RequiredValidators)
@@ -380,7 +386,7 @@ func (s *Service) agentWorkflow(ctx dbos.Context, input agentAttemptInput) (reme
 		}
 		// Tool preflight may block while the operator disables writes.
 		if !s.currentConfig().WritesEnabled {
-			return remediation.Result{}, errors.New("GitHub writes are disabled")
+			return remediation.Result{}, errWritesDisabled
 		}
 
 		return owner.Remediate(stepContext, candidate)

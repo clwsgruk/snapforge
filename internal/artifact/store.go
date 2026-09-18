@@ -14,6 +14,15 @@ import (
 	"time"
 )
 
+var (
+	errMissingExecutionID       = errors.New("artifact execution ID is required")
+	errMissingStoreDependencies = errors.New("explicit artifact root and metadata store are required")
+	errIncompleteArtifact       = errors.New("artifact execution, repository, and kind are required")
+	errInvalidSizeLimit         = errors.New("artifact size limit must be positive")
+	errArtifactTooLarge         = errors.New("artifact exceeds size limit")
+	errInvalidArtifactPath      = errors.New("artifact metadata contains an invalid path")
+)
+
 const (
 	// DefaultCapacity is the initial artifact storage ceiling.
 	DefaultCapacity int64 = 10 * 1024 * 1024 * 1024
@@ -51,7 +60,7 @@ type Metadata interface {
 // RetainExecution updates every artifact linked to an execution as proposal state changes.
 func (s *Store) RetainExecution(ctx context.Context, executionID string, pinned bool, expiresAt time.Time) error {
 	if executionID == "" {
-		return errors.New("artifact execution ID is required")
+		return errMissingExecutionID
 	}
 
 	lock, err := s.lockLifecycle(ctx)
@@ -74,7 +83,7 @@ type Store struct {
 // New returns an artifact store rooted outside git.
 func New(root string, metadata Metadata, capacity int64) (*Store, error) {
 	if root == "" || root == "." || metadata == nil {
-		return nil, errors.New("explicit artifact root and metadata store are required")
+		return nil, errMissingStoreDependencies
 	}
 
 	if capacity <= 0 {
@@ -94,11 +103,11 @@ func New(root string, metadata Metadata, capacity int64) (*Store, error) {
 // Put stores a bounded stream and records its retention metadata.
 func (s *Store) Put(ctx context.Context, record Record, reader io.Reader, maxBytes int64) (Record, error) {
 	if record.ExecutionID == "" || record.Repository == "" || record.Kind == "" {
-		return Record{}, errors.New("artifact execution, repository, and kind are required")
+		return Record{}, errIncompleteArtifact
 	}
 
 	if maxBytes <= 0 {
-		return Record{}, errors.New("artifact size limit must be positive")
+		return Record{}, errInvalidSizeLimit
 	}
 
 	temporary, err := os.CreateTemp(s.root, ".artifact-*")
@@ -119,7 +128,7 @@ func (s *Store) Put(ctx context.Context, record Record, reader io.Reader, maxByt
 	}
 
 	if written > maxBytes {
-		return Record{}, fmt.Errorf("artifact exceeds %d-byte limit", maxBytes)
+		return Record{}, fmt.Errorf("%w: maximum %d bytes", errArtifactTooLarge, maxBytes)
 	}
 	// Temporary copies are not GC candidates. Only publishing their content and
 	// retention must exclude collection; large reads must not block artifact views.
@@ -178,7 +187,7 @@ func (s *Store) Open(ctx context.Context, reference string) (*os.File, Record, e
 	}
 
 	if !strings.HasPrefix(reference, "artifact://sha256/") || filepath.Clean(record.Path) != record.Path || !pathWithin(s.root, record.Path) {
-		return nil, Record{}, errors.New("artifact metadata contains an invalid path")
+		return nil, Record{}, errInvalidArtifactPath
 	}
 
 	file, err := os.Open(record.Path)

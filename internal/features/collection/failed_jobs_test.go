@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+var errLogsExpired = errors.New("logs expired")
+
 type failedJobGateway struct {
 	paths    []string
 	logs     []string
@@ -69,7 +71,7 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 }
 
 func TestMissingFailedJobLogDoesNotFallBackToSuccessfulJobs(t *testing.T) {
-	gateway := &failedJobGateway{logError: errors.New("logs expired")}
+	gateway := &failedJobGateway{logError: errLogsExpired}
 	errorsFound := []any{}
 
 	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/audacity", "id": int64(33958786670), "run_attempt": 2}, Options{FailedLogLines: 40}, "now", &errorsFound)

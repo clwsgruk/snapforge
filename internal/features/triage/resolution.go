@@ -11,6 +11,14 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errInvalidRuleIdentity   = errors.New("classifier returned an invalid rule identity")
+	errInvalidDisposition    = errors.New("invalid classification disposition")
+	errInvalidConfidence     = errors.New("classification confidence must be finite and within [0,1]")
+	errUnknownRecoveryPolicy = errors.New("unknown recovery policy")
+	errMissingEvidence       = errors.New("actionable classification requires supporting evidence")
+)
+
 func (s *Service) classifyRules(ctx context.Context, input Input) (Signal, []Match, error) {
 	matches := []Match{}
 
@@ -25,7 +33,7 @@ func (s *Service) classifyRules(ctx context.Context, input Input) (Signal, []Mat
 		}
 
 		if rule.ID() == "" || rule.Family() == "" || (match.ClassifierID != "" && match.ClassifierID != rule.ID()) {
-			return Signal{}, matches, errors.New("classifier returned an invalid rule identity")
+			return Signal{}, matches, errInvalidRuleIdentity
 		}
 
 		match.ClassifierID = rule.ID()
@@ -116,15 +124,15 @@ func resolveDecision(matches []Match) Signal {
 
 func validateDiagnosis(disposition harness.Disposition, confidence float64, evidence []string, recovery RecoveryPolicy) error {
 	if disposition != harness.Transient && disposition != harness.NonTransient && disposition != harness.Blocked && disposition != harness.Unknown {
-		return errors.New("invalid classification disposition")
+		return errInvalidDisposition
 	}
 
 	if math.IsNaN(confidence) || math.IsInf(confidence, 0) || confidence < 0 || confidence > 1 {
-		return errors.New("classification confidence must be finite and within [0,1]")
+		return errInvalidConfidence
 	}
 
 	if !recovery.Valid() {
-		return errors.New("unknown recovery policy")
+		return errUnknownRecoveryPolicy
 	}
 
 	if disposition != harness.Unknown && confidence >= StrongConfidence {
@@ -134,7 +142,7 @@ func validateDiagnosis(disposition harness.Disposition, confidence float64, evid
 			}
 		}
 
-		return errors.New("actionable classification requires supporting evidence")
+		return errMissingEvidence
 	}
 
 	return nil

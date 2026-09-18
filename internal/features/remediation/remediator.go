@@ -9,6 +9,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errAmbiguousRemediator = errors.New("more than one remediator matched the finding")
+	errNoRemediator        = errors.New("no remediator matched the finding")
+)
+
 // Input is the immutable context supplied to one remediation attempt.
 type Input struct {
 	ExecutionID    string
@@ -49,14 +54,14 @@ func Select(registry []Remediator, input Input) (Remediator, error) {
 		}
 
 		if selected != nil {
-			return nil, errors.New("more than one remediator matched the finding")
+			return nil, errAmbiguousRemediator
 		}
 
 		selected = current
 	}
 
 	if selected == nil {
-		return nil, errors.New("no remediator matched the finding")
+		return nil, errNoRemediator
 	}
 
 	return selected, nil

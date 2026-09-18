@@ -10,6 +10,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/artifact"
 )
 
+var (
+	errNoRetainedArtifacts = errors.New("cannot pin an execution with no retained artifacts")
+	errArtifactNotFound    = errors.New("artifact not found")
+)
+
 // RecordArtifact persists metadata for a content-addressed artifact.
 func (s *Store) RecordArtifact(ctx context.Context, record artifact.Record) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -96,7 +101,7 @@ func (s *Store) SetExecutionArtifactRetention(ctx context.Context, executionID s
 	}
 
 	if pinned && count == 0 {
-		return errors.New("cannot pin an execution with no retained artifacts")
+		return errNoRetainedArtifacts
 	}
 
 	_, execContextErr := tx.ExecContext(ctx, `UPDATE artifacts SET
@@ -145,7 +150,7 @@ func scanArtifact(row rowScanner) (artifact.Record, error) {
 
 	err := row.Scan(&record.Reference, &record.ExecutionID, &record.Repository, &record.Kind, &record.SHA256, &record.Size, &record.Path, &created, &expires, &pinned)
 	if errors.Is(err, sql.ErrNoRows) {
-		return artifact.Record{}, errors.New("artifact not found")
+		return artifact.Record{}, errArtifactNotFound
 	}
 
 	if err != nil {

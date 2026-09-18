@@ -10,6 +10,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var errEvaluationFailed = errors.New("evaluation failed")
+
 type fixedRule struct {
 	id    string
 	match Match
@@ -159,7 +161,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 }
 
 func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
-	sentinel := errors.New("evaluation failed")
+	sentinel := errEvaluationFailed
 	input := Input{Finding: harness.Finding{Repository: "example/repo"}}
 
 	for _, service := range []*Service{

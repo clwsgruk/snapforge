@@ -8,6 +8,12 @@ import (
 	"testing"
 )
 
+var (
+	errInventoryUnavailable   = errors.New("inventory unavailable")
+	errObservationUnavailable = errors.New("observation unavailable")
+	errPublicationUnavailable = errors.New("publication unavailable")
+)
+
 type observationStore struct {
 	fail  string
 	saved []string
@@ -16,7 +22,7 @@ type observationStore struct {
 func (s *observationStore) SaveDocument(context.Context, string, string, any) (string, error) {
 	s.saved = append(s.saved, "inventory")
 	if s.fail == "inventory" {
-		return "", errors.New("inventory unavailable")
+		return "", errInventoryUnavailable
 	}
 
 	return "inventory-ref", nil
@@ -25,7 +31,7 @@ func (s *observationStore) SaveDocument(context.Context, string, string, any) (s
 func (s *observationStore) CreateDocument(context.Context, string, string, any) (string, error) {
 	s.saved = append(s.saved, "observation")
 	if s.fail == "observation" {
-		return "", errors.New("observation unavailable")
+		return "", errObservationUnavailable
 	}
 
 	return "observation-ref", nil
@@ -34,7 +40,7 @@ func (s *observationStore) CreateDocument(context.Context, string, string, any) 
 func (s *observationStore) CacheDocument(context.Context, string, string, string) error {
 	s.saved = append(s.saved, "publication")
 	if s.fail == "publication" {
-		return errors.New("publication unavailable")
+		return errPublicationUnavailable
 	}
 
 	return nil

@@ -12,6 +12,18 @@ import (
 	"github.com/spf13/viper"
 )
 
+var (
+	errEmptyStateDir            = errors.New("parse config: state-dir must not be empty")
+	errEmptyListenAddress       = errors.New("parse config: listen and health-url must not be empty")
+	errEmptyTokenatorSource     = errors.New("parse config: Tokenator repository and path must not be empty")
+	errGuardrailsDisabled       = errors.New("parse config: guardrails-enabled must remain true")
+	errEmptyMaintenanceSettings = errors.New("parse config: maintenance-schedule and notification-user must not be empty")
+	errEmptyDashboardTrust      = errors.New("parse config: dashboard identity header and trusted proxies must not be empty")
+	errEmptyRunnerSettings      = errors.New("parse config: runner socket and root must not be empty")
+	errInvalidValidationTimeout = errors.New("parse config: validation timeout must be positive")
+	errNonPositiveSetting       = errors.New("parse config: setting must be positive")
+)
+
 const defaultStateDir = "/var/lib/snapforge"
 
 type settings struct {
@@ -236,35 +248,35 @@ func (s settings) withConfiguration(values map[string]any) (settings, error) {
 
 func validateSettings(value settings) error {
 	if value.StateDir == "" {
-		return errors.New("parse config: state-dir must not be empty")
+		return errEmptyStateDir
 	}
 
 	if value.Listen == "" || value.HealthURL == "" {
-		return errors.New("parse config: listen and health-url must not be empty")
+		return errEmptyListenAddress
 	}
 
 	if value.TokenatorRepository == "" || value.TokenatorPath == "" {
-		return errors.New("parse config: Tokenator repository and path must not be empty")
+		return errEmptyTokenatorSource
 	}
 
 	if !value.GuardrailsEnabled {
-		return errors.New("parse config: guardrails-enabled must remain true")
+		return errGuardrailsDisabled
 	}
 
 	if strings.TrimSpace(value.MaintenanceSchedule) == "" || strings.TrimSpace(value.NotificationUser) == "" {
-		return errors.New("parse config: maintenance-schedule and notification-user must not be empty")
+		return errEmptyMaintenanceSettings
 	}
 
 	if value.DashboardIdentityHeader == "" || len(value.DashboardTrustedProxies) == 0 {
-		return errors.New("parse config: dashboard identity header and trusted proxies must not be empty")
+		return errEmptyDashboardTrust
 	}
 
 	if value.RunnerSocket == "" || value.RunnerRoot == "" {
-		return errors.New("parse config: runner socket and root must not be empty")
+		return errEmptyRunnerSettings
 	}
 
 	if value.ValidationTimeout <= 0 {
-		return errors.New("parse config: validation timeout must be positive")
+		return errInvalidValidationTimeout
 	}
 
 	for _, item := range []namedInt{
@@ -275,7 +287,7 @@ func validateSettings(value settings) error {
 		{name: "repository-concurrency", value: value.RepositoryConcurrency},
 	} {
 		if item.value <= 0 {
-			return fmt.Errorf("parse config: %s must be positive", item.name)
+			return fmt.Errorf("%w: %s", errNonPositiveSetting, item.name)
 		}
 	}
 

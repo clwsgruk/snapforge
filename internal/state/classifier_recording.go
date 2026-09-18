@@ -10,6 +10,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/classifierstats"
 )
 
+var errInvalidEvaluationIdentity = errors.New("classifier evaluation requires immutable identity and time")
+
 // RecordClassifierEvaluations atomically projects a resolved assessment. Stable
 // IDs make workflow retries idempotent. The first successful assessment in each
 // live/history scope is canonical, including incomplete or unmatched evidence.
@@ -22,7 +24,7 @@ func (s *Store) RecordClassifierEvaluations(ctx context.Context, values []classi
 
 	for _, e := range values {
 		if e.ID == "" || e.Attempt.ID == "" || e.Attempt.Repository == "" || e.RecordedAt == "" {
-			return errors.New("classifier evaluation requires immutable identity and time")
+			return errInvalidEvaluationIdentity
 		}
 
 		failedAt, err := classifierstats.NormalizeTimestamp(e.Attempt.FailedAt)

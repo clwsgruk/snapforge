@@ -14,6 +14,13 @@ import (
 	"github.com/clwsgruk/snapforge/internal/features/validation"
 )
 
+var (
+	errPagesStatusUnavailable = errors.New("GitHub Pages status unavailable")
+	errUnexpectedMutation     = errors.New("unexpected mutation")
+	errUnexpectedStaging      = errors.New("unexpected staging")
+	errUnexpectedPRSubmission = errors.New("unexpected PR submission")
+)
+
 type policyGateway struct {
 	fakeGateway
 	statuses   []string
@@ -26,7 +33,7 @@ func (g *policyGateway) Get(_ context.Context, path string, target any) error {
 	if strings.Contains(path, "/pages/deployments/") {
 		index := int(g.checks.Add(1)) - 1
 		if len(g.statuses) == 0 {
-			return errors.New("Pages status unavailable")
+			return errPagesStatusUnavailable
 		}
 
 		payload, err := json.Marshal(map[string]string{"status": g.statuses[min(index, len(g.statuses)-1)]})
@@ -57,7 +64,7 @@ func (g *policyGateway) Get(_ context.Context, path string, target any) error {
 
 func (g *policyGateway) Do(_ context.Context, method, path string, _ any) error {
 	if method != "POST" || !strings.HasSuffix(path, "/rerun-failed-jobs") {
-		return fmt.Errorf("unexpected mutation %s %s", method, path)
+		return fmt.Errorf("%w %s %s", errUnexpectedMutation, method, path)
 	}
 
 	g.posts.Add(1)
@@ -96,11 +103,11 @@ func (policyStager) CurrentBase(context.Context, string) (string, string, error)
 }
 
 func (policyStager) Stage(context.Context, remediation.StageInput) (remediation.StageResult, error) {
-	return remediation.StageResult{}, errors.New("unexpected staging")
+	return remediation.StageResult{}, errUnexpectedStaging
 }
 
 func (policyStager) Submit(context.Context, remediation.SubmitInput) (string, error) {
-	return "", errors.New("unexpected PR submission")
+	return "", errUnexpectedPRSubmission
 }
 
 type policyValidator struct {

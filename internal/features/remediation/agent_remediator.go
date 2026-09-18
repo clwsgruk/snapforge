@@ -9,6 +9,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errMissingAgentRunner = errors.New("agent runner is required")
+	errInvalidPRTitle     = errors.New("agent PR title must be a Conventional Commit subject of at most 99 columns")
+)
+
 // AgentRemediator delegates non-transient findings to a configured agent profile.
 type AgentRemediator struct {
 	Runner        agent.Runner
@@ -28,7 +33,7 @@ func (AgentRemediator) Matches(input Input) bool {
 // Remediate runs the selected profile and returns its local patch and log paths.
 func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, error) {
 	if r.Runner == nil {
-		return Result{}, errors.New("agent runner is required")
+		return Result{}, errMissingAgentRunner
 	}
 
 	executionID := input.ExecutionID
@@ -59,7 +64,7 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	}
 
 	if result.PRTitle != "" && !conventionalSubject(result.PRTitle) {
-		return Result{}, errors.New("agent PR title must be a Conventional Commit subject of at most 99 columns")
+		return Result{}, errInvalidPRTitle
 	}
 
 	return Result{

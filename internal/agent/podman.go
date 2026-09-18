@@ -14,6 +14,22 @@ import (
 	"time"
 )
 
+var (
+	errPodmanUnavailable      = errors.New("rootless Podman is not installed")
+	errRootlessModeRequired   = errors.New("agent runner requires Podman rootless mode under a non-root account")
+	errDockerSocketConfigured = errors.New("agent runner refuses a configured Docker socket")
+	errOverlappingDirectories = errors.New("workspace and output directories must not overlap")
+	errCheckoutBaseMismatch   = errors.New("agent checkout HEAD does not match the recorded base")
+	errInvalidCredentialPaths = errors.New("agent credential mounts require absolute source and target paths")
+	errUnsafeCredentialSource = errors.New("agent credential sources must exist, not be symlinks, and deny group/world access")
+	errChangedGitMetadata     = errors.New("agent changed protected Git metadata")
+	errChangedBaseCommit      = errors.New("agent changed the recorded base commit")
+	errIncompleteProfile      = errors.New("agent profile requires a name, digest-pinned image, and command")
+	errUnsupportedPurpose     = errors.New("agent profile does not support purpose")
+	errInvalidProfileLimits   = errors.New("agent profile requires network and positive resource limits")
+	errSecretEnvironment      = errors.New("agent profile environment appears secret; use a read-only credential mount")
+)
+
 // Podman runs agent profiles with the rootless Podman CLI.
 type Podman struct{}
 
@@ -21,7 +37,7 @@ type Podman struct{}
 func (Podman) Preflight(ctx context.Context) error {
 	path, err := exec.LookPath("podman")
 	if err != nil {
-		return errors.New("rootless Podman is not installed")
+		return errPodmanUnavailable
 	}
 
 	command := exec.CommandContext(ctx, path, "info", "--format", "{{.Host.Security.Rootless}}")
@@ -32,11 +48,11 @@ func (Podman) Preflight(ctx context.Context) error {
 	}
 
 	if strings.TrimSpace(string(output)) != "true" || os.Geteuid() == 0 {
-		return errors.New("agent runner requires Podman rootless mode under a non-root account")
+		return errRootlessModeRequired
 	}
 
 	if socket := os.Getenv("DOCKER_HOST"); socket != "" {
-		return errors.New("agent runner refuses a configured Docker socket")
+		return errDockerSocketConfigured
 	}
 
 	return nil
@@ -68,7 +84,7 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 	}
 
 	if directoryContains(workspace, outputDirectory) || directoryContains(outputDirectory, workspace) {
-		return Result{}, errors.New("workspace and output directories must not overlap")
+		return Result{}, errOverlappingDirectories
 	}
 
 	validateRepositoryErr := ValidateRepository(runContext, workspace, input.Task.Repository)
@@ -83,7 +99,7 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 
 	head, err := workspaceGitCommand(runContext, workspace, "rev-parse", "HEAD").Output()
 	if err != nil || strings.TrimSpace(string(head)) != input.Task.BaseSHA {
-		return Result{}, errors.New("agent checkout HEAD does not match the recorded base")
+		return Result{}, errCheckoutBaseMismatch
 	}
 
 	outputDirectory, err = os.MkdirTemp(outputDirectory, "attempt-")
@@ -134,12 +150,12 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 	for _, credential := range input.Profile.Credentials {
 		source, err := filepath.Abs(credential.Source)
 		if err != nil || credential.Target == "" || !filepath.IsAbs(credential.Target) {
-			return Result{}, errors.New("agent credential mounts require absolute source and target paths")
+			return Result{}, errInvalidCredentialPaths
 		}
 
 		info, err := os.Lstat(source)
 		if err != nil || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
-			return Result{}, errors.New("agent credential sources must exist, not be symlinks, and deny group/world access")
+			return Result{}, errUnsafeCredentialSource
 		}
 
 		arguments = append(arguments, "--volume", source+":"+credential.Target+":ro,Z")
@@ -183,12 +199,12 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 
 	after, err := metadataSnapshot(workspace)
 	if err != nil || before != after {
-		return Result{}, errors.New("agent changed protected Git metadata")
+		return Result{}, errChangedGitMetadata
 	}
 
 	head, err = workspaceGitCommand(runContext, workspace, "rev-parse", "HEAD").Output()
 	if err != nil || strings.TrimSpace(string(head)) != input.Task.BaseSHA {
-		return Result{}, errors.New("agent changed the recorded base commit")
+		return Result{}, errChangedBaseCommit
 	}
 
 	result, err := providerResult(providerDirectory)
@@ -265,21 +281,21 @@ func workspaceGitCommand(ctx context.Context, workspace string, arguments ...str
 
 func validateProfile(profile Profile, purpose Purpose) error {
 	if profile.Name == "" || profile.Image == "" || !strings.Contains(profile.Image, "@sha256:") || len(profile.Command) == 0 {
-		return errors.New("agent profile requires a name, digest-pinned image, and command")
+		return errIncompleteProfile
 	}
 
 	if !slices.Contains(profile.Capabilities, purpose) {
-		return fmt.Errorf("agent profile %s does not support %s", profile.Name, purpose)
+		return fmt.Errorf("%w: %s (%s)", errUnsupportedPurpose, profile.Name, purpose)
 	}
 
 	if profile.Network == "" || profile.CPUs == "" || profile.Memory == "" || profile.PIDs <= 0 || profile.Timeout <= 0 {
-		return errors.New("agent profile requires network and positive resource limits")
+		return errInvalidProfileLimits
 	}
 
 	for key := range profile.Environment {
 		upper := strings.ToUpper(key)
 		if strings.Contains(upper, "TOKEN") || strings.Contains(upper, "SECRET") || strings.Contains(upper, "PASSWORD") || strings.Contains(upper, "API_KEY") {
-			return fmt.Errorf("agent profile environment %s appears secret; use a read-only credential mount", key)
+			return fmt.Errorf("%w: %s", errSecretEnvironment, key)
 		}
 	}
 

@@ -18,6 +18,17 @@ import (
 	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
+var (
+	errInvalidProfileNames      = errors.New("runner profiles require unique non-empty names")
+	errSocketPathOccupied       = errors.New("runner socket path exists and is not a Unix socket")
+	errInvalidRoot              = errors.New("runner root must be an explicit absolute directory")
+	errInvalidSharedPermissions = errors.New("shared directory must grant its group read, write, and traverse access")
+	errInvalidProjectPath       = errors.New("snapcraft project path must identify a directory")
+	errEscapingValidationPath   = errors.New("tracked validation path escapes worktree")
+	errNonRegularValidationFile = errors.New("tracked validation file is not regular")
+	errInvalidAgentTask         = errors.New("agent task requires repository and base SHA")
+)
+
 // ServerConfig constrains all runner-owned paths and profiles.
 type ServerConfig struct {
 	Socket   string
@@ -35,7 +46,7 @@ func Serve(ctx context.Context, config ServerConfig) error {
 	profiles := map[string]agent.Profile{}
 	for _, profile := range config.Profiles {
 		if profile.Name == "" || profiles[profile.Name].Name != "" {
-			return errors.New("runner profiles require unique non-empty names")
+			return errInvalidProfileNames
 		}
 
 		profiles[profile.Name] = profile
@@ -54,7 +65,7 @@ func Serve(ctx context.Context, config ServerConfig) error {
 	lstatInfo, lstatStatErr := os.Lstat(config.Socket)
 	if lstatStatErr == nil {
 		if lstatInfo.Mode()&os.ModeSocket == 0 {
-			return errors.New("runner socket path exists and is not a Unix socket")
+			return errSocketPathOccupied
 		}
 
 		removeErr := os.Remove(config.Socket)
@@ -101,7 +112,7 @@ func Serve(ctx context.Context, config ServerConfig) error {
 func prepareRoot(path string) (string, error) {
 	root, err := filepath.Abs(path)
 	if err != nil || root == string(filepath.Separator) {
-		return "", errors.New("runner root must be an explicit absolute directory")
+		return "", errInvalidRoot
 	}
 
 	mkdirAllErr := os.MkdirAll(root, 0o770)
@@ -210,7 +221,7 @@ func prepareSharedDirectory(path string) error {
 	}
 
 	if !info.IsDir() || info.Mode().Perm()&0o070 != 0o070 {
-		return errors.New("shared directory must grant its group read, write, and traverse access")
+		return errInvalidSharedPermissions
 	}
 
 	return nil
@@ -254,7 +265,7 @@ func prepareSnapcraftDirectory(ctx context.Context, path string) error {
 	}
 
 	if !info.IsDir() {
-		return errors.New("snapcraft project path must identify a directory")
+		return errInvalidProjectPath
 	}
 
 	mode := info.Mode().Perm() | info.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) | 0o001
@@ -332,7 +343,7 @@ func normalizeGitWorktreeModes(ctx context.Context, path string) error {
 
 		relative, relErr := filepath.Rel(path, target)
 		if relErr != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-			return fmt.Errorf("tracked validation path escapes worktree: %q", name)
+			return fmt.Errorf("%w: %q", errEscapingValidationPath, name)
 		}
 
 		info, err := root.Lstat(relative)
@@ -341,7 +352,7 @@ func normalizeGitWorktreeModes(ctx context.Context, path string) error {
 		}
 
 		if err != nil || !info.Mode().IsRegular() {
-			return fmt.Errorf("tracked validation file is not regular: %q", relative)
+			return fmt.Errorf("%w: %q", errNonRegularValidationFile, relative)
 		}
 
 		chmodErr := root.Chmod(relative, mode)
@@ -382,7 +393,7 @@ func (s *server) allowed(value string) bool {
 
 func prepareWorkspace(ctx context.Context, task agent.Task, workspace string) error {
 	if task.Repository == "" || task.BaseSHA == "" {
-		return errors.New("agent task requires repository and base SHA")
+		return errInvalidAgentTask
 	}
 
 	remote, err := agent.RepositoryURL(task.Repository)

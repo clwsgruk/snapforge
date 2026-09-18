@@ -13,6 +13,15 @@ import (
 	"github.com/clwsgruk/snapforge/internal/artifact"
 )
 
+var (
+	errRelativeOutputRoot         = errors.New("output root must be absolute")
+	errInvalidOutputRoot          = errors.New("output root must be an existing directory without symlinks")
+	errArtifactOutsideOutput      = errors.New("artifact path is outside its execution output")
+	errInvalidArtifactFile        = errors.New("artifact output must be a regular file, not a symlink or device")
+	errNonRegularArtifact         = errors.New("artifact output is not a regular file")
+	errInvalidValidationDirectory = errors.New("validation output must be a directory, not a symlink")
+)
+
 type artifactFile struct {
 	Kind      string
 	Root      string
@@ -36,12 +45,12 @@ func (s *Service) putFile(ctx context.Context, input remediationInput, source ar
 
 func outputRoot(directory string) (*os.Root, error) {
 	if !filepath.IsAbs(directory) {
-		return nil, errors.New("output root must be absolute")
+		return nil, errRelativeOutputRoot
 	}
 
 	resolved, err := filepath.EvalSymlinks(directory)
 	if err != nil || resolved != filepath.Clean(directory) {
-		return nil, errors.New("output root must be an existing directory without symlinks")
+		return nil, errInvalidOutputRoot
 	}
 
 	return os.OpenRoot(directory)
@@ -56,12 +65,12 @@ func openArtifactOutput(directory, path string) (*os.File, error) {
 
 	name, err := filepath.Rel(directory, path)
 	if err != nil || !filepath.IsLocal(name) {
-		return nil, errors.New("artifact path is outside its execution output")
+		return nil, errArtifactOutsideOutput
 	}
 
 	info, err := root.Lstat(name)
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, errors.New("artifact output must be a regular file, not a symlink or device")
+		return nil, errInvalidArtifactFile
 	}
 	// Nonblocking and no-follow also reject a FIFO/symlink swapped after Lstat.
 	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
@@ -71,7 +80,7 @@ func openArtifactOutput(directory, path string) (*os.File, error) {
 
 	info, err = file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, errors.Join(errors.New("artifact output is not a regular file"), err, file.Close())
+		return nil, errors.Join(errNonRegularArtifact, err, file.Close())
 	}
 
 	return file, nil
@@ -91,7 +100,7 @@ func prepareValidationOutput(directory string) (string, error) {
 
 	info, err := root.Lstat("validation")
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return "", errors.New("validation output must be a directory, not a symlink")
+		return "", errInvalidValidationDirectory
 	}
 	// The application's umask may remove group write access at creation.
 	// The host runner needs that access and must inherit the shared group.

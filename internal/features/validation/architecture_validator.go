@@ -12,6 +12,11 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+var (
+	errMissingArchitectureWorkflow = errors.New("architecture conflict cannot be verified without the workflow")
+	errExternalBuildArguments      = errors.New("workflow delegates build arguments to external CI; remove the conflicting project architectures or obtain failure-specific validation of that external command")
+)
+
 // ArchitectureValidator checks the specific Snapcraft --build-on/config conflict.
 // It is not proof of successful builds on every architecture.
 type ArchitectureValidator struct{}
@@ -63,7 +68,7 @@ func (v ArchitectureValidator) Validate(_ context.Context, input Input) (Result,
 	}
 
 	if slices.Contains(input.RequiredValidators, v.ID()) && len(files) == 0 {
-		return result, errors.New("architecture conflict cannot be verified without the workflow")
+		return result, errMissingArchitectureWorkflow
 	}
 
 	for _, name := range files {
@@ -78,7 +83,7 @@ func (v ArchitectureValidator) Validate(_ context.Context, input Input) (Result,
 			}
 
 			if key == "uses" && strings.Contains(strings.ToLower(value), "snapcrafters/ci") {
-				return fmt.Errorf("%s delegates build arguments to external CI; remove the conflicting project architectures or obtain failure-specific validation of that external command", name)
+				return fmt.Errorf("%w: %s", errExternalBuildArguments, name)
 			}
 
 			return nil

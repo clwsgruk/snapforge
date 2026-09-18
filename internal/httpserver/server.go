@@ -24,6 +24,13 @@ import (
 	"github.com/felixge/httpsnoop"
 )
 
+var (
+	errInvalidPage      = errors.New("page must be a positive integer")
+	errInvalidPageSize  = errors.New("page_size must be between 1 and 100")
+	errInvalidTimestamp = errors.New("value must be an RFC3339 timestamp")
+	errInvalidTimeRange = errors.New("from must not be after to")
+)
+
 var applicationVersion = "development"
 
 // StatusProvider returns current monitor scheduling status.
@@ -211,14 +218,14 @@ func parseActionEventQuery(request *http.Request) (state.ActionEventQuery, error
 	if value := values.Get("page"); value != "" {
 		query.Page, err = strconv.Atoi(value)
 		if err != nil || query.Page <= 0 {
-			return state.ActionEventQuery{}, errors.New("page must be a positive integer")
+			return state.ActionEventQuery{}, errInvalidPage
 		}
 	}
 
 	if value := values.Get("page_size"); value != "" {
 		query.PageSize, err = strconv.Atoi(value)
 		if err != nil || query.PageSize <= 0 || query.PageSize > 100 {
-			return state.ActionEventQuery{}, errors.New("page_size must be between 1 and 100")
+			return state.ActionEventQuery{}, errInvalidPageSize
 		}
 	}
 
@@ -226,13 +233,13 @@ func parseActionEventQuery(request *http.Request) (state.ActionEventQuery, error
 		if raw := values.Get(value); raw != "" {
 			*target, err = time.Parse(time.RFC3339, raw)
 			if err != nil {
-				return state.ActionEventQuery{}, fmt.Errorf("%s must be an RFC3339 timestamp", value)
+				return state.ActionEventQuery{}, fmt.Errorf("%w: %s", errInvalidTimestamp, value)
 			}
 		}
 	}
 
 	if !query.From.IsZero() && !query.To.IsZero() && query.From.After(query.To) {
-		return state.ActionEventQuery{}, errors.New("from must not be after to")
+		return state.ActionEventQuery{}, errInvalidTimeRange
 	}
 
 	return query, nil

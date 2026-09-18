@@ -17,6 +17,16 @@ import (
 	_ "github.com/dbos-inc/dbos-transact-golang/dbos/driver/sqlite" // Register DBOS's pure-Go SQLite backend.
 )
 
+var (
+	errMissingDatabasePath         = errors.New("DBOS database path is required")
+	errMissingExecutionID          = errors.New("execution ID is required")
+	errMissingExecutionCoordinates = errors.New("database path and execution ID are required")
+	errExecutionNotFailed          = errors.New("execution is not in ERROR status")
+	errExecutionNotFound           = errors.New("execution was not found")
+	errEmptyWorkflowOutput         = errors.New("workflow output is empty")
+	errInvalidWorkflowAttributes   = errors.New("every durable execution must concern exactly one repository and have a kind")
+)
+
 const (
 	// ApplicationName is the stable DBOS application identity.
 	ApplicationName = "snapcrafters-maintenance"
@@ -45,7 +55,7 @@ type Engine struct {
 // New returns an unlaunched durable execution engine.
 func New(parent context.Context, config Config) (*Engine, error) {
 	if strings.TrimSpace(config.DatabasePath) == "" {
-		return nil, errors.New("DBOS database path is required")
+		return nil, errMissingDatabasePath
 	}
 
 	databasePath, err := filepath.Abs(config.DatabasePath)
@@ -104,7 +114,7 @@ func (e *Engine) Running() bool { return e.running.Load() }
 // Cancel requests durable cancellation of an execution and its children.
 func (e *Engine) Cancel(id string) error {
 	if strings.TrimSpace(id) == "" {
-		return errors.New("execution ID is required")
+		return errMissingExecutionID
 	}
 
 	cancelWorkflowErr := dbos.CancelWorkflow(e.context, id, dbos.WithCancelChildren())
@@ -119,7 +129,7 @@ func (e *Engine) Cancel(id string) error {
 // immutable input, application version, queue, partition, and attributes.
 func RetryFailed(ctx context.Context, databasePath, id string) (string, error) {
 	if strings.TrimSpace(databasePath) == "" || strings.TrimSpace(id) == "" {
-		return "", errors.New("database path and execution ID are required")
+		return "", errMissingExecutionCoordinates
 	}
 
 	databasePath, err := filepath.Abs(databasePath)
@@ -148,7 +158,7 @@ func RetryFailed(ctx context.Context, databasePath, id string) (string, error) {
 	}
 
 	if status.Status != dbos.WorkflowStatusError {
-		return "", fmt.Errorf("execution %s has status %s, want ERROR", id, status.Status)
+		return "", fmt.Errorf("%w: %s (status %s)", errExecutionNotFailed, id, status.Status)
 	}
 
 	retry, err := dbos.ForkWorkflow[any](client, dbos.ForkWorkflowInput{
@@ -191,7 +201,7 @@ func (e *Engine) List(limit int) ([]Projection, error) {
 // operator UI; large execution artifacts remain in the artifact store.
 func (e *Engine) Detail(id string) (Detail, error) {
 	if strings.TrimSpace(id) == "" {
-		return Detail{}, errors.New("execution ID is required")
+		return Detail{}, errMissingExecutionID
 	}
 
 	workflows, err := dbos.ListWorkflows(e.context,
@@ -204,7 +214,7 @@ func (e *Engine) Detail(id string) (Detail, error) {
 	}
 
 	if len(workflows) != 1 || workflows[0].ID != id {
-		return Detail{}, fmt.Errorf("execution %s was not found", id)
+		return Detail{}, fmt.Errorf("%w: %s", errExecutionNotFound, id)
 	}
 
 	steps, err := dbos.GetWorkflowSteps(e.context, id, dbos.WithStepsLoadOutput(true), dbos.WithStepsLimit(500))
@@ -421,7 +431,7 @@ func workflowOutcome(workflow dbos.WorkflowStatus, kind string) (string, string)
 
 func decodeWorkflowOutput(output, target any) error {
 	if output == nil {
-		return errors.New("workflow output is empty")
+		return errEmptyWorkflowOutput
 	}
 
 	var data []byte
@@ -456,7 +466,7 @@ func attribute(workflow dbos.WorkflowStatus, key string) string {
 // Attributes returns the mandatory metadata for one repository-scoped workflow.
 func Attributes(repository, kind, findingID string) (map[string]any, error) {
 	if strings.TrimSpace(repository) == "" || strings.TrimSpace(kind) == "" {
-		return nil, errors.New("every durable execution must concern exactly one repository and have a kind")
+		return nil, errInvalidWorkflowAttributes
 	}
 
 	result := map[string]any{RepositoryAttribute: repository, KindAttribute: kind}

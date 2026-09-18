@@ -13,6 +13,13 @@ import (
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
+var (
+	errInventoryFetchFailed          = errors.New("fetch Tokenator repository inventory")
+	errInvalidInventory              = errors.New("tokenator repository inventory has configuration errors")
+	errMissingPersistence            = errors.New("collection persistence is not configured")
+	errInvalidSnapcraftersRepository = errors.New("invalid Snapcrafters repository")
+)
+
 // DiscoverRepositories reads and validates the Tokenator repository inventory.
 // It performs no per-repository scans.
 func (s *Service) DiscoverRepositories(ctx context.Context, options Options) ([]string, error) {
@@ -26,18 +33,18 @@ func (s *Service) DiscoverRepositories(ctx context.Context, options Options) ([]
 	}
 
 	if !ok {
-		return nil, errors.New("fetch Tokenator repository inventory")
+		return nil, errInventoryFetchFailed
 	}
 
 	config, parseErrors := parseTokenatorConfig(contents)
 
 	repositories := tokenatorRepositoryNames(config)
 	if configErrors := makeConfigErrors(options, true, parseErrors, repositories); len(configErrors) > 0 {
-		return nil, fmt.Errorf("tokenator repository inventory has %d configuration errors", len(configErrors))
+		return nil, fmt.Errorf("%w: %d errors", errInvalidInventory, len(configErrors))
 	}
 
 	if s.store == nil {
-		return nil, errors.New("collection persistence is not configured")
+		return nil, errMissingPersistence
 	}
 
 	_, saveDocumentErr := s.store.SaveDocument(ctx, "repository_inventory", "current", map[string]any{
@@ -54,11 +61,11 @@ func (s *Service) DiscoverRepositories(ctx context.Context, options Options) ([]
 func (s *Service) CollectRepository(ctx context.Context, options Options, repository string) (string, error) {
 	name := strings.TrimPrefix(strings.TrimSpace(repository), "snapcrafters/")
 	if name == "" || strings.Contains(name, "/") {
-		return "", fmt.Errorf("invalid Snapcrafters repository %q", repository)
+		return "", fmt.Errorf("%w %q", errInvalidSnapcraftersRepository, repository)
 	}
 
 	if s.store == nil {
-		return "", errors.New("collection persistence is not configured")
+		return "", errMissingPersistence
 	}
 
 	capturedAt := s.now().UTC()

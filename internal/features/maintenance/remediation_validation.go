@@ -14,6 +14,8 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var errFeedbackPatchTooLarge = errors.New("previous patch exceeds the bounded validation feedback size; operator review is required")
+
 func (s *Service) validationWorkflow(ctx dbos.Context, input validationInput) ([]validation.Result, error) {
 	return dbos.RunAsStep(ctx, func(stepContext context.Context) ([]validation.Result, error) {
 		config := s.currentConfig()
@@ -139,7 +141,7 @@ func (s *Service) validationFeedback(ctx dbos.Context, input remediationInput, p
 		}
 
 		if len(contents) > 256<<10 {
-			return "", errors.New("previous patch exceeds the bounded validation feedback size; operator review is required")
+			return "", errFeedbackPatchTooLarge
 		}
 
 		fmt.Fprintf(&feedback, "Previous complete patch (%s):\n%s\n", patch.Reference, contents)

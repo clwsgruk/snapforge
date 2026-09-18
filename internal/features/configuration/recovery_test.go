@@ -8,6 +8,13 @@ import (
 	"testing"
 )
 
+var (
+	errRollbackStorageUnavailable = errors.New("rollback storage unavailable")
+	errApplyInterrupted           = errors.New("apply interrupted")
+	errInitialApplicationFailed   = errors.New("initial application failed")
+	errRuntimeRestorationFailed   = errors.New("runtime restoration failed")
+)
+
 type recoveringStore struct {
 	memoryStore
 	writes       int
@@ -22,7 +29,7 @@ func (s *recoveringStore) UpdateConfigurationOverrides(ctx context.Context, revi
 
 	s.writes++
 	if s.failRollback && s.writes == 2 {
-		return 0, errors.New("rollback storage unavailable")
+		return 0, errRollbackStorageUnavailable
 	}
 
 	return s.memoryStore.UpdateConfigurationOverrides(ctx, revision, changes)
@@ -55,7 +62,7 @@ func TestCancelledUpdateStillRestoresRuntimeAndPersistence(t *testing.T) {
 		if calls == 1 {
 			cancel()
 
-			return errors.New("apply interrupted")
+			return errApplyInterrupted
 		}
 
 		return nil
@@ -86,11 +93,11 @@ func TestFailedCompensationDisablesWritesAndFaultsSettings(t *testing.T) {
 			s.SetApplier(func(context.Context, map[string]any) error {
 				calls++
 				if calls == 1 {
-					return errors.New("initial application failed")
+					return errInitialApplicationFailed
 				}
 
 				if !storageFailure {
-					return errors.New("runtime restoration failed")
+					return errRuntimeRestorationFailed
 				}
 
 				return nil

@@ -9,13 +9,15 @@ import (
 	"time"
 )
 
+var errFailed = errors.New("failed")
+
 func TestMetricsExposeBoundedServiceSignals(t *testing.T) {
 	metrics := New()
 	metrics.HTTPStarted()
 	metrics.HTTPFinished("GET /api/v1/health", "GET", 200, 10*time.Millisecond)
 
 	started := time.Now().Add(-time.Second)
-	metrics.GitHubFinished("GET", started, errors.New("failed"))
+	metrics.GitHubFinished("GET", started, errFailed)
 	metrics.CycleStarted()
 	metrics.CycleFinished(started, "success", SnapshotStats{
 		CollectedAt: time.Unix(100, 0), Repositories: 2, FailedRuns: 1,

@@ -15,6 +15,16 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var (
+	errInvalidHistoryRepository    = errors.New("invalid history repository")
+	errInvalidHistoricalRun        = errors.New("historical run has invalid coordinates or exceeds 100 attempts")
+	errHistoricalAttemptMismatch   = errors.New("historical attempt response does not match the requested coordinates")
+	errHistoricalAttemptIncomplete = errors.New("historical attempt is not completed")
+	errHistorySearchLimit          = errors.New("historical enumeration reached GitHub’s 1,000-result search limit; narrow the configured history window")
+	errIncompleteHistoricalJobs    = errors.New("historical job enumeration is incomplete")
+	errIncompleteHistoricalInput   = errors.New("historical job input is incomplete")
+)
+
 type historyInput struct {
 	Repository string
 	Until      time.Time
@@ -52,7 +62,7 @@ func (s *Service) classifierHistoryWorkflow(ctx dbos.Context, input historyInput
 // deterministic-only triage service cannot enqueue recovery or invoke agents.
 func (s *Service) collectClassifierHistory(ctx context.Context, input historyInput) error {
 	if normalizeRepository(input.Repository) != input.Repository {
-		return errors.New("invalid history repository")
+		return errInvalidHistoryRepository
 	}
 
 	days := s.currentConfig().AnalyticsHistoryDays
@@ -119,7 +129,7 @@ func (s *Service) collectHistoryWindow(ctx context.Context, repository string, s
 
 			attempts := integer(run["run_attempt"])
 			if runID <= 0 || attempts < 1 || attempts > 100 {
-				return errors.New("historical run has invalid coordinates or exceeds 100 attempts")
+				return errInvalidHistoricalRun
 			}
 
 			for attempt := 1; attempt <= attempts; attempt++ {
@@ -143,11 +153,11 @@ func (s *Service) collectHistoryWindow(ctx context.Context, repository string, s
 				}
 
 				if integer64(exact["id"]) != runID || integer(exact["run_attempt"]) != attempt {
-					return errors.New("historical attempt response does not match the requested coordinates")
+					return errHistoricalAttemptMismatch
 				}
 
 				if text(exact["status"]) != "completed" {
-					return errors.New("historical attempt is not completed")
+					return errHistoricalAttemptIncomplete
 				}
 
 				if text(exact["conclusion"]) == "success" || text(exact["conclusion"]) == "skipped" {
@@ -170,7 +180,7 @@ func (s *Service) collectHistoryWindow(ctx context.Context, repository string, s
 		}
 	}
 
-	return errors.New("historical enumeration reached GitHub’s 1,000-result search limit; narrow the configured history window")
+	return errHistorySearchLimit
 }
 
 func (s *Service) classifyHistoricalAttempt(ctx context.Context, run map[string]any) error {
@@ -213,12 +223,12 @@ func (s *Service) classifyHistoricalAttempt(ctx context.Context, run map[string]
 		},
 	}
 	if !complete && collectionErr == nil {
-		collectionErr = errors.New("historical job enumeration is incomplete")
+		collectionErr = errIncompleteHistoricalJobs
 	}
 
 	for _, job := range jobs {
 		if !job.Complete && collectionErr == nil {
-			collectionErr = errors.New("historical job input is incomplete")
+			collectionErr = errIncompleteHistoricalInput
 		}
 	}
 

@@ -15,6 +15,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/telemetry"
 )
 
+var (
+	errJobLogHTTPStatus = errors.New("GitHub job log returned HTTP")
+	errJobLogTooLarge   = errors.New("GitHub job log exceeds the 64 MiB limit")
+)
+
 const jobLogSizeLimit = 64 << 20
 
 // Client performs the GitHub operations required by the monitor.
@@ -91,7 +96,7 @@ func (c *Client) JobLog(ctx context.Context, repository, jobID string) (string, 
 	defer func() { _ = response.Body.Close() }() // The response has no reusable resources after this method returns.
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		err := fmt.Errorf("GitHub job log returned HTTP %d", response.StatusCode)
+		err := fmt.Errorf("%w %d", errJobLogHTTPStatus, response.StatusCode)
 		c.metrics.GitHubFinished("failed-log", started, err)
 
 		return "", err
@@ -114,7 +119,7 @@ func jobLogContents(reader io.Reader) (string, error) {
 	}
 
 	if len(data) > jobLogSizeLimit {
-		return "", errors.New("GitHub job log exceeds the 64 MiB limit")
+		return "", errJobLogTooLarge
 	}
 
 	return string(data), nil

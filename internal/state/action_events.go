@@ -12,6 +12,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errIncompleteActionEvent = errors.New("action event key, action, actor, and execution are required")
+	errInvalidActorType      = errors.New("action event actor type is invalid")
+)
+
 const (
 	// ActionActorSnapforge identifies an action performed by the maintenance service.
 	ActionActorSnapforge = "snapforge"
@@ -71,11 +76,11 @@ func (s *Store) AppendActionEvent(ctx context.Context, event ActionEvent) (int64
 
 	event.ExecutionID = strings.TrimSpace(event.ExecutionID)
 	if event.EventKey == "" || event.Action == "" || event.ActorIdentity == "" || event.ExecutionID == "" {
-		return 0, errors.New("action event key, action, actor, and execution are required")
+		return 0, errIncompleteActionEvent
 	}
 
 	if event.ActorType != ActionActorSnapforge && event.ActorType != ActionActorOperator {
-		return 0, errors.New("action event actor type is invalid")
+		return 0, errInvalidActorType
 	}
 
 	if event.OccurredAt == "" {

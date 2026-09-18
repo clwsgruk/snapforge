@@ -12,6 +12,12 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+var (
+	errInvalidValidationFile = errors.New("unsafe or oversized validation file")
+	errWorkflowFileLimit     = errors.New("more than 100 workflow files require manual validation")
+	errYAMLAlias             = errors.New("YAML aliases require manual validation")
+)
+
 // projectFile reads bounded regular files without permitting symlink traversal
 // outside the checkout. Repository contents are agent-controlled input.
 func projectFile(root *os.Root, name string) ([]byte, error) {
@@ -21,7 +27,7 @@ func projectFile(root *os.Root, name string) ([]byte, error) {
 	}
 
 	if !info.Mode().IsRegular() || info.Size() > 1<<20 {
-		return nil, fmt.Errorf("unsafe or oversized validation file %s", name)
+		return nil, fmt.Errorf("%w %s", errInvalidValidationFile, name)
 	}
 
 	file, err := root.Open(name)
@@ -52,7 +58,7 @@ func workflowFiles(root *os.Root) ([]string, error) {
 	}
 
 	if len(entries) > 100 {
-		return nil, errors.New("more than 100 workflow files require manual validation")
+		return nil, errWorkflowFileLimit
 	}
 
 	files := []string{}
@@ -88,7 +94,7 @@ func workflowDocument(root *os.Root, name string) (*yaml.Node, error) {
 
 func inspectYAML(node *yaml.Node, visit func(string, string) error) error {
 	if node.Kind == yaml.AliasNode {
-		return errors.New("YAML aliases require manual validation")
+		return errYAMLAlias
 	}
 
 	if node.Kind == yaml.MappingNode {

@@ -13,6 +13,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errMissingClassifierRunner = errors.New("agent classifier runner is required")
+	errInvalidAgentDisposition = errors.New("agent returned an invalid classification disposition")
+)
+
 // AgentClassifier delegates ambiguous findings through a provider-neutral profile.
 type AgentClassifier struct {
 	Runner        agent.Runner
@@ -27,7 +32,7 @@ func (a AgentClassifier) ID() string { return "agent:" + a.Profile.Name }
 // Classify runs the agent only after deterministic classifiers abstain or return weak signals.
 func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, error) {
 	if a.Runner == nil {
-		return Signal{}, errors.New("agent classifier runner is required")
+		return Signal{}, errMissingClassifierRunner
 	}
 
 	identityParts := []string{
@@ -69,7 +74,7 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 
 	disposition := harness.Disposition(result.Disposition)
 	if disposition != harness.Transient && disposition != harness.NonTransient && disposition != harness.Blocked && disposition != harness.Unknown {
-		return Signal{}, errors.New("agent returned an invalid classification disposition")
+		return Signal{}, errInvalidAgentDisposition
 	}
 
 	return Signal{

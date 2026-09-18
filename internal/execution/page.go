@@ -8,6 +8,12 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var (
+	errInvalidPageOffset = errors.New("execution page offset cannot be negative")
+	errInvalidPageLimit  = errors.New("execution page limit is out of range")
+	errInvalidRunFilter  = errors.New("unsupported execution run filter")
+)
+
 const (
 	rootBatchSize   = 50
 	childBatchSize  = 200
@@ -58,15 +64,15 @@ type Page struct {
 // to reconstruct or truncate parent-child relationships.
 func (e *Engine) ListPage(query PageQuery) (Page, error) {
 	if query.Offset < 0 {
-		return Page{}, errors.New("execution page offset cannot be negative")
+		return Page{}, errInvalidPageOffset
 	}
 
 	if query.Limit <= 0 || query.Limit > maximumPageSize {
-		return Page{}, fmt.Errorf("execution page limit must be between 1 and %d", maximumPageSize)
+		return Page{}, fmt.Errorf("%w: must be between 1 and %d", errInvalidPageLimit, maximumPageSize)
 	}
 
 	if !validRunFilter(query.Filter) {
-		return Page{}, fmt.Errorf("unsupported execution run filter %q", query.Filter)
+		return Page{}, fmt.Errorf("%w %q", errInvalidRunFilter, query.Filter)
 	}
 
 	page := Page{Runs: []Run{}, Offset: query.Offset, Limit: query.Limit}

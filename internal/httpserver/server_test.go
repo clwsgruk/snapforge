@@ -21,6 +21,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/telemetry"
 )
 
+var errExecutionNotFound = errors.New("execution not found")
+
 type repository struct {
 	snapshot snapshot.Snapshot
 	err      error
@@ -64,7 +66,7 @@ func (c *fakeControl) Execution(id string) (execution.Detail, error) {
 	if c.details != nil {
 		detail, ok := c.details[id]
 		if !ok {
-			return execution.Detail{}, errors.New("execution not found")
+			return execution.Detail{}, errExecutionNotFound
 		}
 
 		return detail, nil

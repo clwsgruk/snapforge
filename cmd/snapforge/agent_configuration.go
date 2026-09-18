@@ -1,11 +1,14 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/features/configuration"
 )
+
+var errProfileNotConfigured = errors.New("agent profile is not configured")
 
 // profileOptions resolves a fresh, detached settings snapshot for each dispatch.
 // Running attempts keep their original options; saved changes affect later requests.
@@ -22,6 +25,6 @@ func profileOptions(baseline settings, service *configuration.Service) func(stri
 			}
 		}
 
-		return agent.RuntimeOptions{}, fmt.Errorf("agent profile %q is not configured", name)
+		return agent.RuntimeOptions{}, fmt.Errorf("%w: %q", errProfileNotConfigured, name)
 	}
 }

@@ -8,6 +8,15 @@ import (
 	"os"
 )
 
+var (
+	errMissingValidators       = errors.New("at least one validator is required")
+	errInvalidValidationInput  = errors.New("validation requires one repository, workspace, and base SHA")
+	errValidationUnavailable   = errors.New("failure-specific validation is unavailable")
+	errValidationRejected      = errors.New("required validation did not pass")
+	errPreflightUnsupported    = errors.New("runner does not support validation tool preflight")
+	errValidationNotConfigured = errors.New("failure-specific validation is not configured")
+)
+
 // Input identifies an immutable checkout and native build target.
 type Input struct {
 	ExecutionID        string
@@ -52,7 +61,7 @@ type Registry struct {
 // New returns a registry that requires every configured validator to pass.
 func New(validators ...Validator) (*Registry, error) {
 	if len(validators) == 0 {
-		return nil, errors.New("at least one validator is required")
+		return nil, errMissingValidators
 	}
 
 	return &Registry{validators: validators}, nil
@@ -66,18 +75,19 @@ func (r *Registry) Validate(ctx context.Context, input Input) (results []Result,
 		removeValidationSnapCleanupErr := removeValidationSnap(input.OutputDir)
 		if removeValidationSnapCleanupErr != nil {
 			// Cleanup failure is operational, even when a completed check also failed.
-			err = fmt.Errorf("remove temporary validation snap: %w (validation error: %v)", removeValidationSnapCleanupErr, err)
+			// Retain the validation error as diagnostic text, not an unwrap target.
+			err = fmt.Errorf("remove temporary validation snap: %w (validation error: %s)", removeValidationSnapCleanupErr, fmt.Sprint(err))
 		}
 	}()
 
 	if input.Repository == "" || input.Workspace == "" || input.BaseSHA == "" {
-		return nil, errors.New("validation requires one repository, workspace, and base SHA")
+		return nil, errInvalidValidationInput
 	}
 
 	results = []Result{}
 
 	if !r.Supports(input.RequiredValidators) {
-		return nil, errors.New("failure-specific validation is unavailable")
+		return nil, errValidationUnavailable
 	}
 
 	for _, validator := range r.validators {
@@ -93,7 +103,7 @@ func (r *Registry) Validate(ctx context.Context, input Input) (results []Result,
 		}
 
 		if result.Status != "passed" {
-			return results, errors.New("required validation did not pass")
+			return results, errValidationRejected
 		}
 	}
 
@@ -129,7 +139,7 @@ type ToolChecker interface {
 func checkTools(ctx context.Context, runner CommandRunner, names ...string) error {
 	checker, ok := runner.(ToolChecker)
 	if !ok {
-		return errors.New("runner does not support validation tool preflight")
+		return errPreflightUnsupported
 	}
 
 	return checker.CheckTools(ctx, names)
@@ -139,7 +149,7 @@ func checkTools(ctx context.Context, runner CommandRunner, names ...string) erro
 // any remediation agent starts. An older runner cannot silently bypass this gate.
 func (r *Registry) Preflight(ctx context.Context, required []string) error {
 	if !r.Supports(required) {
-		return errors.New("failure-specific validation is not configured")
+		return errValidationNotConfigured
 	}
 
 	for _, validator := range r.validators {

@@ -10,6 +10,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var errInvalidRepository = errors.New("triage requires one repository")
+
 // JobEvidence binds diagnostics to one immutable job, never a successful sibling.
 type JobEvidence struct {
 	CompletedAt        string       `json:"completed_at,omitempty"`
@@ -39,7 +41,7 @@ type JobResult struct {
 // review. Excluded matrix cancellations remain in the returned audit results.
 func (s *Service) ClassifyJobs(ctx context.Context, input Input, jobs []JobEvidence, complete bool) (Signal, []JobResult, error) {
 	if input.Finding.Repository == "" {
-		return Signal{}, nil, errors.New("triage requires one repository")
+		return Signal{}, nil, errInvalidRepository
 	}
 
 	evaluation, err := s.evaluateJobs(ctx, input, jobs, complete)

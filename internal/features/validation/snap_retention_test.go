@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+var errWorkerUnavailable = errors.New("worker unavailable")
+
 type snapConsumer struct {
 	err error
 }
@@ -34,7 +36,7 @@ func TestRegistryDiscardsSnapAfterDependentValidation(t *testing.T) {
 	}{
 		{name: "success"},
 		{name: "rejected", err: &Failure{Reason: "desktop entry rejected"}},
-		{name: "worker error", err: errors.New("worker unavailable")},
+		{name: "worker error", err: errWorkerUnavailable},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			workspace, output := t.TempDir(), t.TempDir()

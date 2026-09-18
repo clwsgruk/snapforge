@@ -10,6 +10,11 @@ import (
 	"time"
 )
 
+var (
+	errWorkerExtractionRequired = errors.New("extraction root must be created by the worker")
+	errMissingActionlint        = errors.New("actionlint missing on host")
+)
+
 type projectRunner struct {
 	commands    []Command
 	toolError   error
@@ -26,7 +31,7 @@ func (r *projectRunner) Run(_ context.Context, command Command) (int, time.Durat
 		// A host worker cannot restore snap permissions on an API-owned root.
 		_, lstatErr := os.Lstat(command.Arguments[2])
 		if !errors.Is(lstatErr, os.ErrNotExist) {
-			return 1, 0, errors.New("extraction root must be created by the worker")
+			return 1, 0, errWorkerExtractionRequired
 		}
 
 		mkdirErr := os.Mkdir(command.Arguments[2], 0o770)
@@ -184,7 +189,7 @@ func TestPreflightRequiresSpecificValidationAndHostTools(t *testing.T) {
 		t.Fatal("native packing satisfied unrelated validation")
 	}
 
-	runner := &projectRunner{toolError: errors.New("actionlint missing on host")}
+	runner := &projectRunner{toolError: errMissingActionlint}
 
 	registry, err := New(WorkflowValidator{Runner: runner})
 	if err != nil {

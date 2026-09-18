@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+var errJobPageUnavailable = errors.New("job page unavailable")
+
 type jobEvidenceGateway struct {
 	jobs            []map[string]any
 	annotations     []map[string]any
@@ -22,7 +24,7 @@ func (g *jobEvidenceGateway) Get(_ context.Context, path string, target any) err
 	var value any = map[string]any{"jobs": g.jobs}
 	if strings.Contains(path, "&page=2") {
 		if g.secondPageError {
-			return errors.New("job page unavailable")
+			return errJobPageUnavailable
 		}
 
 		value = map[string]any{"jobs": []map[string]any{{"id": 101, "conclusion": "failure", "check_run_url": "https://api.github.com/check-runs/101"}}}

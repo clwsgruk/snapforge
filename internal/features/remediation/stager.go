@@ -15,6 +15,19 @@ import (
 	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
+var (
+	errInvalidCommitSubject   = errors.New("commit subject must be a single line of at most 99 columns")
+	errMissingForkOwner       = errors.New("staging fork owner is required")
+	errIncompleteStagingInput = errors.New("staging workspace, patch, and base SHA are required")
+	errNoRepositoryChanges    = errors.New("agent remediation produced no repository changes")
+	errInvalidStagingRef      = errors.New("unexpected staging branch reference")
+	errStagingTreeMismatch    = errors.New("staging branch does not match validated tree and base")
+	errStagingPlanMismatch    = errors.New("staging branch does not match commit plan")
+	errChangedTargetBranch    = errors.New("target default branch changed after remediation approval was prepared")
+	errChangedStagingBranch   = errors.New("staging branch changed after remediation approval was prepared")
+	errInvalidRepository      = errors.New("repository must be owner/name")
+)
+
 // StageInput identifies validated local changes that may be pushed to an operator-owned fork.
 type StageInput struct {
 	Repository string
@@ -72,7 +85,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	}
 
 	if len(input.Commits) == 0 && (utf8.RuneCountInString(input.Summary) > commitMessageWidth || strings.ContainsAny(input.Summary, "\r\n\t")) {
-		return StageResult{}, errors.New("commit subject must be a single line of at most 99 columns")
+		return StageResult{}, errInvalidCommitSubject
 	}
 
 	name, err := repositoryName(input.Repository)
@@ -81,11 +94,11 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	}
 
 	if strings.TrimSpace(s.Owner) == "" {
-		return StageResult{}, errors.New("staging fork owner is required")
+		return StageResult{}, errMissingForkOwner
 	}
 
 	if s.WorkspaceRoot == "" || input.PatchPath == "" || input.BaseSHA == "" {
-		return StageResult{}, errors.New("staging workspace, patch, and base SHA are required")
+		return StageResult{}, errIncompleteStagingInput
 	}
 
 	mkdirAllErr := os.MkdirAll(s.WorkspaceRoot, 0o750)
@@ -178,7 +191,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	}
 
 	if strings.TrimSpace(status) == "" && strings.TrimSpace(head) == input.BaseSHA {
-		return StageResult{}, errors.New("agent remediation produced no repository changes")
+		return StageResult{}, errNoRepositoryChanges
 	}
 
 	if strings.TrimSpace(status) != "" {
@@ -207,7 +220,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 
 	if fields := strings.Fields(remoteRef); len(fields) > 0 {
 		if len(fields) != 2 || fields[1] != "refs/heads/"+branch {
-			return StageResult{}, errors.New("unexpected staging branch reference")
+			return StageResult{}, errInvalidStagingRef
 		}
 
 		_, runErr10 := s.run(ctx, workspace, "git", "fetch", "maintenance-fork", fields[0])
@@ -221,12 +234,12 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		}
 
 		if strings.TrimSpace(bound) != tree {
-			return StageResult{}, errors.New("staging branch does not match validated tree and base")
+			return StageResult{}, errStagingTreeMismatch
 		}
 
 		_, runErr11 := s.run(ctx, workspace, "git", "merge-base", "--is-ancestor", input.BaseSHA, fields[0])
 		if runErr11 != nil {
-			return StageResult{}, errors.New("staging branch does not match validated tree and base")
+			return StageResult{}, errStagingTreeMismatch
 		}
 		// Compare all parent trees and descriptions, so retries cannot reuse a
 		// branch with a different commit split or messages.
@@ -243,7 +256,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		}
 
 		if local != remote {
-			return StageResult{}, errors.New("staging branch does not match commit plan")
+			return StageResult{}, errStagingPlanMismatch
 		}
 
 		return StageResult{Repository: fork, Branch: branch, CommitSHA: fields[0]}, nil
@@ -286,7 +299,7 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 	}
 
 	if sha != input.BaseSHA {
-		return "", errors.New("target default branch changed after remediation approval was prepared")
+		return "", errChangedTargetBranch
 	}
 
 	stagingSHA, err := output(ctx, "gh", "api", "repos/"+input.StagingRepository+"/git/ref/heads/"+input.Branch, "--jq", ".object.sha")
@@ -295,7 +308,7 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 	}
 
 	if strings.TrimSpace(stagingSHA) != input.StagingCommitSHA {
-		return "", errors.New("staging branch changed after remediation approval was prepared")
+		return "", errChangedStagingBranch
 	}
 
 	owner, _, _ := strings.Cut(input.StagingRepository, "/")
@@ -319,7 +332,7 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 func repositoryName(repository string) (string, error) {
 	parts := strings.Split(repository, "/")
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		return "", errors.New("repository must be owner/name")
+		return "", errInvalidRepository
 	}
 
 	return parts[1], nil

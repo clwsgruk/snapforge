@@ -2,12 +2,15 @@ package httpserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/clwsgruk/snapforge/internal/execution"
 )
+
+var errInvalidQueryRange = errors.New("query value is out of range")
 
 type executionRunResponse struct {
 	execution.Run
@@ -124,7 +127,7 @@ func positiveQueryInt(request *http.Request, name string, fallback, maximum int)
 
 	value, err := strconv.Atoi(raw)
 	if err != nil || value < 1 || value > maximum {
-		return 0, fmt.Errorf("%s must be between 1 and %d", name, maximum)
+		return 0, fmt.Errorf("%w: %s must be between 1 and %d", errInvalidQueryRange, name, maximum)
 	}
 
 	return value, nil

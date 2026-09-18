@@ -11,6 +11,8 @@ import (
 	"time"
 )
 
+var errMissingSnapcraftRunner = errors.New("snapcraft validation worker is unavailable")
+
 // CommandRunner executes validation commands on the dedicated worker.
 type CommandRunner interface {
 	Run(context.Context, Command) (int, time.Duration, error)
@@ -41,7 +43,7 @@ func (v SnapBuildValidator) Preflight(ctx context.Context) error {
 func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, error) {
 	result := Result{ValidatorID: v.ID(), Status: "unavailable", Architecture: input.Architecture, Commands: []CommandResult{}, UnvalidatedArchitectures: []string{}}
 	if v.Runner == nil {
-		return result, errors.New("snapcraft validation worker is unavailable")
+		return result, errMissingSnapcraftRunner
 	}
 
 	mkdirAllErr := os.MkdirAll(input.OutputDir, 0o770)

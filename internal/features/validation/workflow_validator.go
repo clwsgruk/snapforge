@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+var errMissingWorkflowRunner = errors.New("workflow validation runner is unavailable")
+
 // WorkflowValidator checks workflow syntax/expressions and retired artifact uses.
 // It does not execute workflow scripts or publish anything.
 type WorkflowValidator struct{ Runner CommandRunner }
@@ -73,7 +75,7 @@ func (v WorkflowValidator) Validate(ctx context.Context, input Input) (Result, e
 	if v.Runner == nil {
 		result.Status = "unavailable"
 
-		return result, errors.New("workflow validation runner is unavailable")
+		return result, errMissingWorkflowRunner
 	}
 
 	log := filepath.Join(input.OutputDir, "actionlint.log")

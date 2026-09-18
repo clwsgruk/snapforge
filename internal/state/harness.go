@@ -12,10 +12,18 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errIncompleteFinding        = errors.New("finding ID, repository, fingerprint, and observation reference are required")
+	errMissingRepository        = errors.New("repository is required")
+	errIncompleteClassification = errors.New("classification identity, finding, repository, and classifier are required")
+	errInvalidConfidence        = errors.New("classification confidence must be between zero and one")
+	errIncompleteProposal       = errors.New("proposal identity, finding, execution, and repository are required")
+)
+
 // UpsertFinding records the latest observation while preserving stable identity and first-seen time.
 func (s *Store) UpsertFinding(ctx context.Context, finding harness.Finding) error {
 	if finding.ID == "" || finding.Repository == "" || finding.Fingerprint == "" || finding.ObservationRef == "" {
-		return errors.New("finding ID, repository, fingerprint, and observation reference are required")
+		return errIncompleteFinding
 	}
 
 	if finding.FirstSeenAt.IsZero() {
@@ -47,7 +55,7 @@ func (s *Store) UpsertFinding(ctx context.Context, finding harness.Finding) erro
 // seenIDs and invalidates triage decisions whose findings are now resolved.
 func (s *Store) ResolveMissingFindings(ctx context.Context, repository string, seenIDs []string, resolvedAt time.Time) (int, error) {
 	if repository == "" {
-		return 0, errors.New("repository is required")
+		return 0, errMissingRepository
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -136,11 +144,11 @@ func (s *Store) Finding(ctx context.Context, id string) (harness.Finding, error)
 // AddClassification appends an immutable classification revision.
 func (s *Store) AddClassification(ctx context.Context, classification harness.Classification) error {
 	if classification.ID == "" || classification.FindingID == "" || classification.Repository == "" || classification.ClassifierID == "" {
-		return errors.New("classification identity, finding, repository, and classifier are required")
+		return errIncompleteClassification
 	}
 
 	if classification.Confidence < 0 || classification.Confidence > 1 {
-		return errors.New("classification confidence must be between zero and one")
+		return errInvalidConfidence
 	}
 
 	evidence, err := json.Marshal(classification.Evidence)
@@ -213,7 +221,7 @@ func (s *Store) Classifications(ctx context.Context, findingID string, limit int
 // SaveProposal creates or updates a proposal without weakening immutable binding fields.
 func (s *Store) SaveProposal(ctx context.Context, proposal harness.Proposal) error {
 	if proposal.ID == "" || proposal.FindingID == "" || proposal.ExecutionID == "" || proposal.Repository == "" {
-		return errors.New("proposal identity, finding, execution, and repository are required")
+		return errIncompleteProposal
 	}
 
 	if proposal.CreatedAt.IsZero() {

@@ -22,6 +22,8 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var errWorkerPermissionDenied = errors.New("worker permission denied")
+
 type feedbackRemediator struct {
 	root   string
 	mu     sync.Mutex
@@ -63,7 +65,7 @@ func (v *feedbackValidator) Validate(_ context.Context, input validation.Input) 
 
 	result := validation.Result{ValidatorID: v.ID(), Status: "failed"}
 	if v.workerError {
-		return result, errors.New("worker permission denied")
+		return result, errWorkerPermissionDenied
 	}
 
 	if v.recover && call > 1 {

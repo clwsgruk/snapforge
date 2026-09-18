@@ -9,6 +9,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errInvalidFinding     = errors.New("triage requires one repository-scoped finding")
+	errInvalidAgentPolicy = errors.New("agent cannot supply recovery exceptions or validator requirements")
+)
+
 // Input contains one repository finding and its bounded evidence.
 type Input struct {
 	Finding         harness.Finding
@@ -67,7 +72,7 @@ func New(deterministic []Rule, agent Classifier) *Service {
 // intended for isolated evaluation; production finding decisions use ClassifyJobs.
 func (s *Service) Classify(ctx context.Context, input Input) (Signal, []Match, error) {
 	if input.Finding.Repository == "" {
-		return Signal{}, nil, errors.New("triage requires one repository-scoped finding")
+		return Signal{}, nil, errInvalidFinding
 	}
 
 	signal, matches, err := s.classifyRules(ctx, input)
@@ -143,7 +148,7 @@ func validateAgent(signal Signal) error {
 	// Agents diagnose ambiguity; they cannot manufacture platform-specific recovery
 	// exceptions, validators, or an independent recovery contract.
 	if signal.Recovery != RecoveryOrdinary || len(signal.Constraints) != 0 || len(signal.Validation) != 0 {
-		return errors.New("agent cannot supply recovery exceptions or validator requirements")
+		return errInvalidAgentPolicy
 	}
 
 	return nil

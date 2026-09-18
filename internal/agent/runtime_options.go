@@ -10,6 +10,14 @@ import (
 	"time"
 )
 
+var (
+	errInvalidProcessLimits = errors.New("process limit and timeout must be positive")
+	errInvalidCPUs          = errors.New("CPUs must be a positive number, for example 0.5 or 4")
+	errInvalidMemoryFormat  = errors.New("memory must be bytes or a whole number with b, k, m, or g suffix, for example 8g")
+	errInvalidMemoryRange   = errors.New("memory must be at least 6m and fit within a signed 64-bit byte count")
+	errInvalidModel         = errors.New("model must be a non-empty single-line value")
+)
+
 // RuntimeOptions contains operator-tunable values, never executable code,
 // arbitrary environment variables, network policy, or credential mounts.
 type RuntimeOptions struct {
@@ -45,7 +53,7 @@ func (o RuntimeOptions) Validate() error {
 	}
 
 	if o.PIDs <= 0 || o.Timeout <= 0 {
-		return errors.New("process limit and timeout must be positive")
+		return errInvalidProcessLimits
 	}
 
 	if o.Model != nil {
@@ -59,7 +67,7 @@ func (o RuntimeOptions) Validate() error {
 func ValidateCPUs(value string) error {
 	cpus, err := strconv.ParseFloat(value, 64)
 	if err != nil || math.IsNaN(cpus) || math.IsInf(cpus, 0) || cpus <= 0 {
-		return errors.New("CPUs must be a positive number, for example 0.5 or 4")
+		return errInvalidCPUs
 	}
 
 	return nil
@@ -69,14 +77,14 @@ func ValidateCPUs(value string) error {
 func ValidateMemory(value string) error {
 	parts := memorySize.FindStringSubmatch(value)
 	if parts == nil {
-		return errors.New("memory must be bytes or a whole number with b, k, m, or g suffix, for example 8g")
+		return errInvalidMemoryFormat
 	}
 
 	amount, err := strconv.ParseUint(parts[1], 10, 64)
 
 	shift := map[string]uint{"": 0, "b": 0, "k": 10, "m": 20, "g": 30}[strings.ToLower(parts[2])]
 	if err != nil || amount > math.MaxInt64>>shift || amount<<shift < 6*1024*1024 {
-		return errors.New("memory must be at least 6m and fit within a signed 64-bit byte count")
+		return errInvalidMemoryRange
 	}
 
 	return nil
@@ -85,7 +93,7 @@ func ValidateMemory(value string) error {
 // ValidateModel accepts a non-empty model identifier without control lines.
 func ValidateModel(value string) error {
 	if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\x00\r\n") {
-		return errors.New("model must be a non-empty single-line value")
+		return errInvalidModel
 	}
 
 	return nil

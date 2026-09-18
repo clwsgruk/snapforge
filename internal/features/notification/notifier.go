@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+var (
+	errMissingNotificationDependencies = errors.New("GitHub and notification login are required")
+	errInvalidNotificationCandidate    = errors.New("notification candidate is invalid")
+	errParticipationPageLimit          = errors.New("participation exceeds the 100-page safety limit")
+)
+
 const commentCooldown = 24 * time.Hour
 
 // GitHub provides reads and writes for participation-aware FYI comments.
@@ -34,7 +40,7 @@ type Notifier struct {
 // New returns a GitHub notifier for login.
 func New(github GitHub, login string) (*Notifier, error) {
 	if github == nil || strings.TrimSpace(login) == "" {
-		return nil, errors.New("GitHub and notification login are required")
+		return nil, errMissingNotificationDependencies
 	}
 
 	return &Notifier{github: github, login: strings.TrimPrefix(strings.ToLower(login), "@"), now: time.Now}, nil
@@ -43,7 +49,7 @@ func New(github GitHub, login string) (*Notifier, error) {
 // Notify comments when the candidate is old enough and the target user has no observable participation.
 func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error) {
 	if candidate.Repository == "" || candidate.Number <= 0 || candidate.Kind != "issue" && candidate.Kind != "pull-request" {
-		return false, errors.New("notification candidate is invalid")
+		return false, errInvalidNotificationCandidate
 	}
 
 	endpoint := fmt.Sprintf("repos/%s/issues/%d", candidate.Repository, candidate.Number)
@@ -164,7 +170,7 @@ func (n *Notifier) scanParticipation(ctx context.Context, endpoint string, read 
 		}
 	}
 
-	return false, errors.New("participation exceeds the 100-page safety limit")
+	return false, errParticipationPageLimit
 }
 
 type user struct {

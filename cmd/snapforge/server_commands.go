@@ -34,6 +34,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var errUnhealthyStatus = errors.New("healthcheck: unexpected HTTP status")
+
 func (t *commandTree) healthcheckCommand() *cobra.Command {
 	var url string
 
@@ -58,7 +60,7 @@ func (t *commandTree) healthcheckCommand() *cobra.Command {
 			defer func() { _ = response.Body.Close() }() // No response body data is consumed or persisted.
 
 			if response.StatusCode != http.StatusOK {
-				return fmt.Errorf("healthcheck: unexpected HTTP status %s", response.Status)
+				return fmt.Errorf("%w %s", errUnhealthyStatus, response.Status)
 			}
 
 			return nil

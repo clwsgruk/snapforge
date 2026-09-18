@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+var errNotFound = errors.New("not found")
+
 type memoryMetadata struct{ records map[string]Record }
 
 func (m *memoryMetadata) RecordArtifact(_ context.Context, record Record) error {
@@ -23,7 +25,7 @@ func (m *memoryMetadata) RecordArtifact(_ context.Context, record Record) error 
 func (m *memoryMetadata) Artifact(_ context.Context, reference string) (Record, error) {
 	record, ok := m.records[reference]
 	if !ok {
-		return Record{}, errors.New("not found")
+		return Record{}, errNotFound
 	}
 
 	return record, nil

@@ -2,9 +2,15 @@ package execution
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
+)
+
+var (
+	errWorkflowNotFound     = errors.New("workflow was not found")
+	errMissingWorkflowInput = errors.New("workflow has no structured input")
 )
 
 // ReadInput decodes an application-owned workflow's immutable input for internal
@@ -19,12 +25,12 @@ func (e *Engine) ReadInput(id string, target any) error {
 	}
 
 	if len(workflows) != 1 || workflows[0].ID != id {
-		return fmt.Errorf("workflow %s was not found", id)
+		return fmt.Errorf("%w: %s", errWorkflowNotFound, id)
 	}
 
 	data := structuredOutput(workflows[0].Input)
 	if len(data) == 0 {
-		return fmt.Errorf("workflow %s has no structured input", id)
+		return fmt.Errorf("%w: %s", errMissingWorkflowInput, id)
 	}
 
 	unmarshalErr := json.Unmarshal(data, target)

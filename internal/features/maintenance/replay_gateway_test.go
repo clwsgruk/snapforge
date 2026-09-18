@@ -12,6 +12,14 @@ import (
 	"github.com/clwsgruk/snapforge/internal/state"
 )
 
+var (
+	errUnexpectedReplayRequest     = errors.New("unexpected replay request")
+	errAnnotationsUnavailable      = errors.New("annotations unavailable")
+	errUnexpectedAnnotationRequest = errors.New("unexpected annotation request")
+	errLogUnavailable              = errors.New("log unavailable")
+	errUnexpectedReplayJob         = errors.New("unexpected replay job")
+)
+
 type replayJob struct {
 	ID                     string   `json:"id"`
 	Name                   string   `json:"name,omitempty"`
@@ -107,7 +115,7 @@ func (g replayGateway) response(endpoint string) (any, error) {
 		return map[string]any{"jobs": jobs}, nil
 
 	default:
-		return nil, fmt.Errorf("unexpected replay request %s", endpoint)
+		return nil, fmt.Errorf("%w %s", errUnexpectedReplayRequest, endpoint)
 	}
 }
 
@@ -118,7 +126,7 @@ func (g replayGateway) annotations(endpoint string) ([]map[string]string, error)
 		}
 
 		if job.AnnotationsUnavailable {
-			return nil, errors.New("annotations unavailable")
+			return nil, errAnnotationsUnavailable
 		}
 
 		items := make([]map[string]string, 0, len(job.Annotations))
@@ -130,7 +138,7 @@ func (g replayGateway) annotations(endpoint string) ([]map[string]string, error)
 		return items, nil
 	}
 
-	return nil, fmt.Errorf("unexpected annotation request %s", endpoint)
+	return nil, fmt.Errorf("%w %s", errUnexpectedAnnotationRequest, endpoint)
 }
 
 func (g replayGateway) JobLog(_ context.Context, _, id string) (string, error) {
@@ -140,13 +148,13 @@ func (g replayGateway) JobLog(_ context.Context, _, id string) (string, error) {
 		}
 
 		if job.LogUnavailable {
-			return "", errors.New("log unavailable")
+			return "", errLogUnavailable
 		}
 
 		return job.Log, nil
 	}
 
-	return "", fmt.Errorf("unexpected replay job %s", id)
+	return "", fmt.Errorf("%w %s", errUnexpectedReplayJob, id)
 }
 
 func collectReplayObservation(t *testing.T, store *state.Store, input replayCollection) findingInput {

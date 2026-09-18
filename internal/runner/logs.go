@@ -8,12 +8,17 @@ import (
 	"syscall"
 )
 
+var (
+	errSymlinkLogDirectory = errors.New("command log directory must not contain symlinks")
+	errNonRegularLog       = errors.New("command log must be a regular file")
+)
+
 func openCommandLog(path string) (*os.File, error) {
 	directory := filepath.Dir(path)
 
 	resolved, err := filepath.EvalSymlinks(directory)
 	if err != nil || resolved != directory {
-		return nil, errors.New("command log directory must not contain symlinks")
+		return nil, errSymlinkLogDirectory
 	}
 
 	root, err := os.OpenRoot(directory)
@@ -31,7 +36,7 @@ func openCommandLog(path string) (*os.File, error) {
 
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, errors.Join(errors.New("command log must be a regular file"), err, file.Close())
+		return nil, errors.Join(errNonRegularLog, err, file.Close())
 	}
 
 	truncateErr := file.Truncate(0)

@@ -11,10 +11,17 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
+var (
+	errIncompleteActionIdentity  = errors.New("action identity, repository, binding hash, and nonce are required")
+	errUnsupportedActionDecision = errors.New("unsupported action decision")
+	errGuidanceTooLong           = errors.New("decision guidance exceeds 4000 characters")
+	errStaleActionItem           = errors.New("action item is stale, expired, or already decided")
+)
+
 // CreateActionItem persists a dashboard decision with an immutable binding and nonce.
 func (s *Store) CreateActionItem(ctx context.Context, item harness.ActionItem) error {
 	if item.ID == "" || item.Repository == "" || item.BindingHash == "" || item.Nonce == "" {
-		return errors.New("action identity, repository, binding hash, and nonce are required")
+		return errIncompleteActionIdentity
 	}
 
 	if item.CreatedAt.IsZero() {
@@ -213,11 +220,11 @@ func (s *Store) ActionItems(ctx context.Context, state harness.ActionState, limi
 // DecideActionItem atomically resolves a still-current dashboard decision.
 func (s *Store) DecideActionItem(ctx context.Context, decision harness.Decision) (harness.ActionItem, error) {
 	if decision.State != harness.ActionApproved && decision.State != harness.ActionRejected && decision.State != harness.ActionRevision && decision.State != harness.ActionAcknowledged {
-		return harness.ActionItem{}, errors.New("unsupported action decision")
+		return harness.ActionItem{}, errUnsupportedActionDecision
 	}
 
 	if len(decision.Guidance) > 4000 {
-		return harness.ActionItem{}, errors.New("decision guidance exceeds 4000 characters")
+		return harness.ActionItem{}, errGuidanceTooLong
 	}
 
 	timestamp := time.Now().UTC()
@@ -243,7 +250,7 @@ func (s *Store) DecideActionItem(ctx context.Context, decision harness.Decision)
 
 	changed, err := result.RowsAffected()
 	if err != nil || changed != 1 {
-		return harness.ActionItem{}, errors.New("action item is stale, expired, or already decided")
+		return harness.ActionItem{}, errStaleActionItem
 	}
 
 	item, err := scanActionItem(tx.QueryRowContext(ctx, actionItemSelect+` WHERE id=?`, decision.ActionID))

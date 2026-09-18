@@ -30,8 +30,7 @@ autofix linters in the pinned golangci-lint release alongside its standard check
 `mise run check:go` reports findings without changing source. To apply available
 fixes, run `mise exec -- golangci-lint run --fix ./...`, then `mise run format:go`
 and review the diff. Autofix support does not mean every finding can be fixed
-automatically. The initial configuration exposes the existing cleanup backlog;
-Go lint checks will fail until those findings are resolved.
+automatically.
 
 Additional checks:
 

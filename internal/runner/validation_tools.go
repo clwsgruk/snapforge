@@ -11,6 +11,8 @@ import (
 	"strings"
 )
 
+var errValidationToolsUnavailable = errors.New("runner validation tools are unavailable")
+
 var validationTools = []string{"snapcraft", "actionlint", "unsquashfs", "desktop-file-validate"}
 
 // CheckTools verifies availability of named validation tools on the host runner.
@@ -26,7 +28,7 @@ func (c *Client) CheckTools(ctx context.Context, names []string) error {
 	}
 
 	if !response.Ready {
-		return errors.New("runner validation tools are unavailable")
+		return errValidationToolsUnavailable
 	}
 
 	return nil

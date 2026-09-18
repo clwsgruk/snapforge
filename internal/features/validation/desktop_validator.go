@@ -11,6 +11,12 @@ import (
 	"strings"
 )
 
+var (
+	errMissingDesktopRunner = errors.New("desktop validation runner is unavailable")
+	errDesktopEntryLimit    = errors.New("more than 100 desktop entries require manual validation")
+	errDuplicateDesktopKey  = errors.New("duplicate desktop entry key")
+)
+
 // DesktopEntryValidator validates the actual desktop files in the built snap,
 // including generated files absent from the repository checkout.
 type DesktopEntryValidator struct{ Runner CommandRunner }
@@ -29,7 +35,7 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 	if v.Runner == nil {
 		result.Status = "unavailable"
 
-		return result, errors.New("desktop validation runner is unavailable")
+		return result, errMissingDesktopRunner
 	}
 
 	mkdirAllErr := os.MkdirAll(input.OutputDir, 0o770)
@@ -80,7 +86,7 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 		}
 
 		if len(files) >= 100 {
-			return errors.New("more than 100 desktop entries require manual validation")
+			return errDesktopEntryLimit
 		}
 
 		data, err := projectFile(root, path)
@@ -143,7 +149,7 @@ func uniqueDesktopKeys(contents string) error {
 
 		identity := section + "\x00" + strings.TrimSpace(key)
 		if seen[identity] {
-			return fmt.Errorf("duplicate desktop entry key %s in %s", key, section)
+			return fmt.Errorf("%w %s in %s", errDuplicateDesktopKey, key, section)
 		}
 
 		seen[identity] = true

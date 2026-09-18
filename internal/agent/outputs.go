@@ -10,6 +10,13 @@ import (
 	"syscall"
 )
 
+var (
+	errInvalidOutputFile = errors.New("output must be a bounded regular file")
+	errOutputTooLarge    = errors.New("output exceeds byte limit")
+	errSymlinkDirectory  = errors.New("directory must not contain symlink components")
+	errInvalidDirectory  = errors.New("path must identify an existing directory")
+)
+
 func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
 	// Verify the opened descriptor, not a preceding path lookup. NONBLOCK and
 	// NOFOLLOW prevent a substituted FIFO or symlink from stalling or escaping
@@ -26,7 +33,7 @@ func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
 	}
 
 	if !info.Mode().IsRegular() || info.Size() > limit {
-		return nil, fmt.Errorf("%s must be a bounded regular file", name)
+		return nil, fmt.Errorf("%w: %s", errInvalidOutputFile, name)
 	}
 
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
@@ -35,7 +42,7 @@ func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
 	}
 
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%s exceeds the %d-byte limit", name, limit)
+		return nil, fmt.Errorf("%w: %s (maximum %d bytes)", errOutputTooLarge, name, limit)
 	}
 
 	return data, nil
@@ -83,12 +90,12 @@ func realDirectory(path string) (string, error) {
 
 	resolved, err := filepath.EvalSymlinks(absolute)
 	if err != nil || resolved != absolute {
-		return "", errors.New("directory must not contain symlink components")
+		return "", errSymlinkDirectory
 	}
 
 	info, err := os.Lstat(absolute)
 	if err != nil || !info.IsDir() {
-		return "", errors.New("path must identify an existing directory")
+		return "", errInvalidDirectory
 	}
 
 	return absolute, nil

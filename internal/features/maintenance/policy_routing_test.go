@@ -17,6 +17,8 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
+var errMissingActionlint = errors.New("required runner tool is missing: actionlint")
+
 func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 	serviceJob := replayJob{
 		ID:         "1",
@@ -235,7 +237,7 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 			}
 
 			if test.missingTool {
-				validator.preflight = errors.New("required runner tool is missing: actionlint")
+				validator.preflight = errMissingActionlint
 			}
 
 			validators, err := validation.New(validator)

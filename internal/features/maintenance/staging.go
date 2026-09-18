@@ -13,6 +13,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 )
 
+var errPatchMismatch = errors.New("stored patch does not match validated artifact")
+
 // stageValidatedPatch gives authenticated Git a private copy of the exact stored
 // patch. Runner output paths can change during validation or durable retries.
 func (s *Service) stageValidatedPatch(ctx context.Context, input remediation.StageInput, patch artifact.Record) (remediation.StageResult, error) {
@@ -39,11 +41,11 @@ func (s *Service) stageValidatedPatch(ctx context.Context, input remediation.Sta
 	}
 
 	if written > 50<<20 || written != patch.Size || hex.EncodeToString(hash.Sum(nil)) != patch.SHA256 {
-		return remediation.StageResult{}, errors.New("stored patch does not match validated artifact")
+		return remediation.StageResult{}, errPatchMismatch
 	}
 
 	if !s.currentConfig().WritesEnabled {
-		return remediation.StageResult{}, errors.New("GitHub writes are disabled")
+		return remediation.StageResult{}, errWritesDisabled
 	}
 
 	input.PatchPath = privatePatch.Name()

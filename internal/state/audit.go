@@ -3,11 +3,14 @@ package state
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 )
+
+var errInvalidDocumentReference = errors.New("invalid database document reference")
 
 // AppendAudit appends a structured action record to the audit log.
 func (s *Store) AppendAudit(ctx context.Context, record map[string]any) (int64, error) {
@@ -78,12 +81,12 @@ func documentReference(id int64) string { return "db://documents/" + strconv.For
 func parseDocumentReference(reference string) (int64, error) {
 	const prefix = "db://documents/"
 	if !strings.HasPrefix(reference, prefix) {
-		return 0, fmt.Errorf("invalid database document reference %q", reference)
+		return 0, fmt.Errorf("%w %q", errInvalidDocumentReference, reference)
 	}
 
 	id, err := strconv.ParseInt(strings.TrimPrefix(reference, prefix), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, fmt.Errorf("invalid database document reference %q", reference)
+		return 0, fmt.Errorf("%w %q", errInvalidDocumentReference, reference)
 	}
 
 	return id, nil

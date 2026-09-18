@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
+
+var errUnexpectedGitHubGET = errors.New("unexpected GitHub GET")
 
 type fakeGitHub struct {
 	responses map[string]string
@@ -25,12 +28,12 @@ func (f *fakeGitHub) Get(_ context.Context, path string, target any) error {
 
 	payload, ok := f.responses[path]
 	if !ok {
-		return errors.New("unexpected GitHub GET: " + path)
+		return fmt.Errorf("%w: %s", errUnexpectedGitHubGET, path)
 	}
 
 	unmarshalErr := json.Unmarshal([]byte(payload), target)
 	if unmarshalErr != nil {
-		return errors.New("decode fake GitHub response: " + unmarshalErr.Error())
+		return fmt.Errorf("decode fake GitHub response: %w", unmarshalErr)
 	}
 
 	return nil

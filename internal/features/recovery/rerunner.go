@@ -7,6 +7,12 @@ import (
 	"fmt"
 )
 
+var (
+	errInvalidRerunInput = errors.New("rerun requires GitHub, repository, run, attempt, and head SHA")
+	errChangedRunHead    = errors.New("workflow run head SHA changed")
+	errChangedRunAttempt = errors.New("workflow run is no longer the observed failed attempt")
+)
+
 // GitHub provides workflow-run reads and writes used by recovery.
 type GitHub interface {
 	Get(context.Context, string, any) error
@@ -53,7 +59,7 @@ func (r *Rerunner) RerunWorkflow(ctx context.Context, input RerunInput) (RerunRe
 
 func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (RerunResult, error) {
 	if r.github == nil || input.Repository == "" || input.RunID <= 0 || input.RunAttempt <= 0 || input.HeadSHA == "" {
-		return RerunResult{}, errors.New("rerun requires GitHub, repository, run, attempt, and head SHA")
+		return RerunResult{}, errInvalidRerunInput
 	}
 
 	var current struct {
@@ -71,7 +77,7 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 	}
 
 	if current.HeadSHA != input.HeadSHA {
-		return RerunResult{}, errors.New("workflow run head SHA changed")
+		return RerunResult{}, errChangedRunHead
 	}
 
 	result := RerunResult{
@@ -90,7 +96,7 @@ func (r *Rerunner) rerun(ctx context.Context, input RerunInput, override bool) (
 		((override || input.AllowTimeout) && current.Conclusion == "cancelled") ||
 		(input.AllowTimeout && current.Conclusion == "timed_out")
 	if current.Attempt != input.RunAttempt || current.Status != "completed" || !validConclusion {
-		return RerunResult{}, fmt.Errorf("workflow run is no longer the observed failed attempt: attempt=%d status=%s conclusion=%s", current.Attempt, current.Status, current.Conclusion)
+		return RerunResult{}, fmt.Errorf("%w: attempt=%d status=%s conclusion=%s", errChangedRunAttempt, current.Attempt, current.Status, current.Conclusion)
 	}
 
 	action := "rerun-failed-jobs"

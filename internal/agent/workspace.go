@@ -13,6 +13,15 @@ import (
 	"unicode"
 )
 
+var (
+	errInvalidRepository           = errors.New("agent repository must be a GitHub owner/name identifier")
+	errCheckoutOriginMismatch      = errors.New("agent checkout origin does not match the requested repository")
+	errInvalidGitDirectory         = errors.New("agent checkout requires a real Git metadata directory")
+	errUnsupportedGitConfiguration = errors.New("agent checkout contains unsupported Git configuration")
+	errActiveGitHook               = errors.New("agent checkout contains active Git hook")
+	errUnsupportedGitMetadata      = errors.New("agent checkout contains unsupported Git metadata")
+)
+
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$`)
 
 // RepositoryURL returns the canonical public GitHub clone URL for an owner/name
@@ -20,7 +29,7 @@ var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9
 func RepositoryURL(repository string) (string, error) {
 	_, name, _ := strings.Cut(repository, "/")
 	if !repositoryPattern.MatchString(repository) || name == "." || name == ".." {
-		return "", errors.New("agent repository must be a GitHub owner/name identifier")
+		return "", errInvalidRepository
 	}
 
 	return "https://github.com/" + repository + ".git", nil
@@ -44,7 +53,7 @@ func ValidateRepository(ctx context.Context, workspace, repository string) error
 
 	value, err := command.Output()
 	if err != nil || string(value) != expected+"\n" {
-		return errors.New("agent checkout origin does not match the requested repository")
+		return errCheckoutOriginMismatch
 	}
 
 	return nil
@@ -58,7 +67,7 @@ func ValidateWorkspace(ctx context.Context, workspace string) error {
 
 	info, err := os.Lstat(metadata)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("agent checkout requires a real Git metadata directory")
+		return errInvalidGitDirectory
 	}
 
 	root, err := os.OpenRoot(metadata)
@@ -92,7 +101,7 @@ func ValidateWorkspace(ctx context.Context, workspace string) error {
 
 		key, value, _ := strings.Cut(entry, "\n")
 		if seen[key] || !safeGitSetting(key, value) {
-			return fmt.Errorf("agent checkout contains unsupported Git configuration %q", key)
+			return fmt.Errorf("%w %q", errUnsupportedGitConfiguration, key)
 		}
 
 		seen[key] = true
@@ -106,14 +115,14 @@ func ValidateWorkspace(ctx context.Context, workspace string) error {
 
 	for _, entry := range entries {
 		if !strings.HasSuffix(entry.Name(), ".sample") {
-			return fmt.Errorf("agent checkout contains active Git hook %q", entry.Name())
+			return fmt.Errorf("%w %q", errActiveGitHook, entry.Name())
 		}
 	}
 
 	for _, name := range []string{"commondir", "objects/info/alternates", "objects/info/http-alternates", "info/grafts"} {
 		_, lstatErr := root.Lstat(name)
 		if !errors.Is(lstatErr, os.ErrNotExist) {
-			return fmt.Errorf("agent checkout contains unsupported Git metadata %q", name)
+			return fmt.Errorf("%w %q", errUnsupportedGitMetadata, name)
 		}
 	}
 

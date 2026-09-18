@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -12,6 +13,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
+
+var errMissingRerunCoordinates = errors.New("cannot recover rerun coordinates")
 
 type findingInput struct {
 	ExecutionID       string          `json:"execution_id,omitempty"`
@@ -96,7 +99,7 @@ func hydrateRunCoordinates(input findingInput, observation map[string]any) (find
 		}
 	}
 
-	return findingInput{}, fmt.Errorf("recover rerun coordinates for %s from observation %s", input.Finding.ID, input.ObservationRef)
+	return findingInput{}, fmt.Errorf("%w: %s from observation %s", errMissingRerunCoordinates, input.Finding.ID, input.ObservationRef)
 }
 
 type findingDetails struct {

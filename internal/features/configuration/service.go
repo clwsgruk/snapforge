@@ -13,6 +13,15 @@ import (
 	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
+var (
+	errRecoveryRequired          = errors.New("configuration recovery requires operator reconciliation")
+	errImmutableSetting          = errors.New("setting cannot be changed from the dashboard")
+	errWriteConfirmationRequired = errors.New("enabling write actions requires explicit confirmation")
+	errInvalidBooleanSetting     = errors.New("setting must be enabled or disabled")
+	errInvalidIntegerSetting     = errors.New("setting must be a positive whole number")
+	errEmptySetting              = errors.New("setting must not be empty")
+)
+
 // Store persists revisioned configuration overrides.
 type Store interface {
 	ConfigurationOverrides(context.Context) (int64, map[string]json.RawMessage, error)
@@ -114,7 +123,7 @@ func (s *Service) Update(ctx context.Context, update Update) (Snapshot, error) {
 	defer s.mu.Unlock()
 
 	if s.recoveryError != "" {
-		return Snapshot{}, fmt.Errorf("configuration recovery requires operator reconciliation: %s", s.recoveryError)
+		return Snapshot{}, fmt.Errorf("%w: %s", errRecoveryRequired, s.recoveryError)
 	}
 
 	if update.Revision != s.revision {
@@ -127,7 +136,7 @@ func (s *Service) Update(ctx context.Context, update Update) (Snapshot, error) {
 	for key, raw := range update.Changes {
 		definition := describe(key)
 		if _, exists := s.baseline[key]; !exists || !definition.editable {
-			return Snapshot{}, fmt.Errorf("%s cannot be changed from the dashboard", key)
+			return Snapshot{}, fmt.Errorf("%w: %s", errImmutableSetting, key)
 		}
 
 		if string(raw) == "null" {
@@ -158,7 +167,7 @@ func (s *Service) Update(ctx context.Context, update Update) (Snapshot, error) {
 
 	newWrites, _ := newEffective["write-actions"].(bool)
 	if !oldWrites && newWrites && !update.ConfirmWriteActions {
-		return Snapshot{}, errors.New("enabling write actions requires explicit confirmation")
+		return Snapshot{}, errWriteConfirmationRequired
 	}
 
 	newRevision, err := s.store.UpdateConfigurationOverrides(ctx, s.revision, changes)
@@ -287,21 +296,21 @@ func validateValue(key, valueType string, raw json.RawMessage) error {
 
 		unmarshalErr := json.Unmarshal(raw, &value)
 		if unmarshalErr != nil {
-			return fmt.Errorf("%s must be enabled or disabled", key)
+			return fmt.Errorf("%w: %s", errInvalidBooleanSetting, key)
 		}
 	case "integer", "duration":
 		var value int64
 
 		unmarshalErr2 := json.Unmarshal(raw, &value)
 		if unmarshalErr2 != nil || value <= 0 {
-			return fmt.Errorf("%s must be a positive whole number", key)
+			return fmt.Errorf("%w: %s", errInvalidIntegerSetting, key)
 		}
 	default:
 		var value string
 
 		unmarshalErr3 := json.Unmarshal(raw, &value)
 		if unmarshalErr3 != nil || strings.TrimSpace(value) == "" {
-			return fmt.Errorf("%s must not be empty", key)
+			return fmt.Errorf("%w: %s", errEmptySetting, key)
 		}
 
 		if parts := profileSetting.FindStringSubmatch(key); parts != nil {

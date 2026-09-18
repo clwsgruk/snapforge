@@ -14,6 +14,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/agent"
 )
 
+var (
+	errMissingSocket  = errors.New("runner socket is required")
+	errRunnerResponse = errors.New("maintenance runner request failed")
+)
+
 // Client calls a dedicated runner over a local Unix socket.
 type Client struct {
 	http    *http.Client
@@ -29,7 +34,7 @@ func (c *Client) WithRuntimeOptions(provider func(string) (agent.RuntimeOptions,
 // New returns a runner client that has no TCP transport.
 func New(socket string) (*Client, error) {
 	if socket == "" {
-		return nil, errors.New("runner socket is required")
+		return nil, errMissingSocket
 	}
 
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -109,7 +114,7 @@ func (c *Client) post(ctx context.Context, path string, input, output any) error
 
 		_ = json.NewDecoder(response.Body).Decode(&failure) // A generic status error remains useful if decoding fails.
 
-		return fmt.Errorf("maintenance runner returned %s: %s", response.Status, failure.Error)
+		return fmt.Errorf("%w: %s: %s", errRunnerResponse, response.Status, failure.Error)
 	}
 
 	return json.NewDecoder(response.Body).Decode(output)
