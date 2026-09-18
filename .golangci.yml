@@ -1,0 +1,47 @@
+version: "2"
+
+linters:
+  # Preserve the existing default checks alongside every supported autofix linter.
+  default: standard
+  # Matches autoFix=true, deprecated=false in golangci-lint 2.13.2:
+  # mise exec -- golangci-lint help linters --json
+  # https://golangci-lint.run/docs/linters/
+  enable:
+    - canonicalheader
+    - copyloopvar
+    - dupword
+    - err113
+    - errorlint
+    - exptostd
+    - fatcontext
+    - ginkgolinter
+    - gocritic
+    - godot
+    - goheader
+    - govet
+    - iface
+    - importas
+    - intrange
+    - mirror
+    - misspell
+    - modernize
+    - nakedret
+    - nlreturn
+    - noinlineerr
+    - nolintlint
+    - perfsprint
+    - protogetter
+    - revive
+    - sloglint
+    - staticcheck
+    - tagalign
+    - testifylint
+    - usestdlibvars
+    - usetesting
+    - whitespace
+    - wsl_v5
+
+issues:
+  # Show the full cleanup backlog instead of capping repeated diagnostics.
+  max-issues-per-linter: 0
+  max-same-issues: 0

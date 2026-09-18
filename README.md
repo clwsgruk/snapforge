@@ -25,6 +25,14 @@ Stack: Go, Cobra/Viper, DBOS/SQLite and React/TypeScript with Pragma, Vite+ and 
 The binary embeds `internal/httpserver/dist/`, built by `mise run generate` and
 never committed. See [architecture](docs/architecture.md) for source ownership.
 
+Go linting uses [`.golangci.yml`](.golangci.yml), which enables all non-deprecated
+autofix linters in the pinned golangci-lint release alongside its standard checks.
+`mise run check:go` reports findings without changing source. To apply available
+fixes, run `mise exec -- golangci-lint run --fix ./...`, then `mise run format:go`
+and review the diff. Autofix support does not mean every finding can be fixed
+automatically. The initial configuration exposes the existing cleanup backlog;
+Go lint checks will fail until those findings are resolved.
+
 Additional checks:
 
 ```bash
