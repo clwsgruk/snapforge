@@ -2,7 +2,6 @@ package maintenance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -12,6 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/execution"
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
@@ -186,17 +186,14 @@ func (s *Service) collectHistoryWindow(ctx context.Context, repository string, s
 func (s *Service) classifyHistoricalAttempt(ctx context.Context, run map[string]any) error {
 	details, collectionErr := s.collector.CollectAttemptEvidence(ctx, run, s.currentConfig().Collection)
 
-	raw, err := json.Marshal(details["job_evidence"])
+	acquired, err := snapshot.DecodeJobEvidence(details["job_evidence"])
 	if err != nil {
-		return err
+		// Historical acquisition previously returned the underlying JSON error.
+		// The decoder guarantees one operation wrapper; keep that boundary intact.
+		return errors.Unwrap(err)
 	}
 
-	var jobs []triage.JobEvidence
-
-	unmarshalErr := json.Unmarshal(raw, &jobs)
-	if unmarshalErr != nil {
-		return unmarshalErr
-	}
+	jobs := triageJobEvidence(acquired)
 
 	complete, _ := details["evidence_complete"].(bool)
 	input := triage.Input{Finding: harness.Finding{Repository: text(run["repo"])}, BaseSHA: text(run["head_sha"]), WorkflowPath: text(run["path"])}

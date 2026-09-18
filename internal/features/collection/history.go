@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errIncompleteHistoricalEvidence = errors.New("historical evidence incomplete")
@@ -27,10 +29,14 @@ func (s *Service) CollectAttemptEvidence(ctx context.Context, run map[string]any
 		messages = append(messages, "attempt job enumeration is incomplete")
 	}
 
-	for _, value := range details["job_evidence"].([]any) {
-		job := value.(map[string]any)
-		if !truth(job["complete"]) {
-			messages = append(messages, fmt.Sprintf("job %s evidence is incomplete", text(job["id"])))
+	jobs, decodeErr := snapshot.DecodeJobEvidence(details["job_evidence"])
+	if decodeErr != nil {
+		return details, decodeErr
+	}
+
+	for _, job := range jobs {
+		if !job.Complete {
+			messages = append(messages, fmt.Sprintf("job %s evidence is incomplete", job.ID))
 		}
 	}
 

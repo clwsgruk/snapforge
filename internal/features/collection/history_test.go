@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type historicalGateway struct {
@@ -63,12 +65,16 @@ func TestCollectAttemptEvidenceCompleteness(t *testing.T) {
 				t.Errorf("historical identity = %v", details)
 			}
 
-			jobs := details["job_evidence"].([]any)
+			jobs, ok := details["job_evidence"].([]snapshot.JobEvidence)
+			if !ok {
+				t.Fatalf("job evidence has type %T, want []snapshot.JobEvidence", details["job_evidence"])
+			}
+
 			if len(jobs) != test.wantJobs {
 				t.Fatalf("returned job count = %d, want %d", len(jobs), test.wantJobs)
 			}
 
-			if len(jobs) > 0 && jobs[0].(map[string]any)["complete"] != (test.wantErr == nil) {
+			if len(jobs) > 0 && jobs[0].Complete != (test.wantErr == nil) {
 				t.Errorf("job completeness = %v", jobs[0])
 			}
 		})

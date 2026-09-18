@@ -3,14 +3,13 @@ package collection
 import (
 	"sort"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // lineSource records original positions before excerpt selection. Segment changes
 // are computed from the full log, so omitted boundaries cannot join operations.
-type lineSource struct {
-	Line    int `json:"line"`
-	Segment int `json:"segment"`
-}
+type lineSource = snapshot.LogLineSource
 
 type logExcerpt struct {
 	Lines              []string
