@@ -120,6 +120,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			}
 
 			metrics := telemetry.New()
+			telemetry.NewObservationCollector(metrics, observationMetricsSource{store: store})
 
 			github, err := github.New(metrics)
 			if err != nil {
