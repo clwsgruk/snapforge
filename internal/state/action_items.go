@@ -249,7 +249,11 @@ func (s *Store) DecideActionItem(ctx context.Context, decision harness.Decision)
 	}
 
 	changed, err := result.RowsAffected()
-	if err != nil || changed != 1 {
+	if err != nil {
+		return harness.ActionItem{}, fmt.Errorf("count action decision update: %w", err)
+	}
+
+	if changed != 1 {
 		return harness.ActionItem{}, errStaleActionItem
 	}
 
