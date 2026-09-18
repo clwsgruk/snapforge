@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 )
@@ -19,8 +20,12 @@ type failedJobGateway struct {
 
 func (g *failedJobGateway) Get(_ context.Context, path string, target any) error {
 	g.paths = append(g.paths, path)
-	if strings.Contains(path, "/annotations?") {
+	if path == "repos/snapcrafters/audacity/check-runs/101288812850/annotations?per_page=10" || path == "repos/snapcrafters/audacity/check-runs/101288812850/annotations?per_page=20" {
 		return json.Unmarshal([]byte(`[]`), target)
+	}
+
+	if path != "repos/snapcrafters/audacity/actions/runs/33958786670/attempts/2/jobs?per_page=100" {
+		return fmt.Errorf("%w: unexpected endpoint %s", io.ErrUnexpectedEOF, path)
 	}
 
 	return json.Unmarshal([]byte(`{"jobs":[
@@ -32,8 +37,8 @@ func (g *failedJobGateway) Get(_ context.Context, path string, target any) error
 
 func (g *failedJobGateway) JobLog(_ context.Context, repository, id string) (string, error) {
 	g.logs = append(g.logs, repository+":"+id)
-	if id != "101288812850" {
-		return "Error: Instance is not running\nCommand errors (if any): b''\n97% built", nil
+	if repository != "snapcrafters/audacity" || id != "101288812850" {
+		return "", fmt.Errorf("%w: unexpected job log %s:%s", io.ErrUnexpectedEOF, repository, id)
 	}
 
 	if g.logError != nil {
@@ -56,7 +61,12 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 		t.Fatalf("paths=%v, want observed attempt and failed job annotations", gateway.paths)
 	}
 
-	evidence := fmt.Sprint(detail["failed_log_excerpt"])
+	excerpt, ok := detail["failed_log_excerpt"].([]string)
+	if !ok {
+		t.Fatalf("failed log excerpt has type %T, want []string", detail["failed_log_excerpt"])
+	}
+
+	evidence := strings.Join(excerpt, "\n")
 	if !strings.Contains(evidence, "snapcraft internal error: ServerError()") || strings.Contains(evidence, "97%") || !strings.Contains(evidence, "job 101288812850: Release (arm64)") {
 		t.Fatalf("excerpt=%s, want attributed failure without successful-job noise", evidence)
 	}
@@ -65,8 +75,18 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 		t.Fatalf("failed jobs=%v", jobs)
 	}
 
-	if logs := detail["failed_job_logs"].([]any); len(logs) != 1 || !strings.Contains(fmt.Sprint(logs[0]), "/job/101288812850") {
-		t.Fatalf("job logs=%v, want job source URL", logs)
+	logs := detail["failed_job_logs"].([]any)
+	if len(logs) != 1 {
+		t.Fatalf("job log count = %d, want 1", len(logs))
+	}
+
+	log := logs[0].(map[string]any)
+	if log["job_id"] != "101288812850" {
+		t.Errorf("job log ID = %v, want failed job", log["job_id"])
+	}
+
+	if log["url"] != "https://github.com/snapcrafters/audacity/actions/runs/33958786670/job/101288812850" {
+		t.Errorf("job log URL = %v", log["url"])
 	}
 }
 
