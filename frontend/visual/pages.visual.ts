@@ -2,6 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { dashboard } from "./dashboard-fixture";
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-09-18T09:12:00Z"));
+});
+
+// The shell scrolls content internally; capture the settled viewport.
+const captureViewport = async (page: Page, path: string): Promise<void> => {
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path, fullPage: false, animations: "disabled" });
+};
+
 const browserErrors = new WeakMap<Page, string[]>();
 
 test.beforeEach(({ page }) => {
@@ -297,7 +307,7 @@ const captureAuditDesktop = async (page: Page): Promise<void> => {
   await page.getByRole("row", { name: "Open run for Pushed branch" }).click();
   await expect(page.getByRole("dialog", { name: "remediation" })).toBeVisible();
   await page.getByRole("button", { name: "Close execution details" }).click();
-  await page.screenshot({ path: "test-results/audit-log-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/audit-log-desktop.png");
 };
 
 const captureAuditMobile = async (page: Page): Promise<void> => {
@@ -309,7 +319,7 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
 
   expect(columns.split(" ")).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.screenshot({ path: "test-results/audit-log-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/audit-log-mobile.png");
   expect(
     await page.locator(".audit-table-shell").evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
@@ -319,7 +329,7 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
   await expect(page.getByRole("button", { name: "Save changes" })).toBeInViewport();
   await expect(page.getByRole("textbox", { name: "Notification User override" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.screenshot({ path: "test-results/configuration-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/configuration-mobile.png");
 };
 
 const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
@@ -330,7 +340,7 @@ const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
   await expect(runControl).toHaveCSS("flex-direction", "column");
   await expect(runControl.getByRole("button", { name: "Run now" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.screenshot({ path: "test-results/workflows-index-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-index-mobile.png");
 };
 
 const captureConfigurationDesktop = async (page: Page): Promise<void> => {
@@ -346,16 +356,16 @@ const captureConfigurationDesktop = async (page: Page): Promise<void> => {
   expect(statusBar).not.toBeNull();
   expect(Math.abs(saveBar!.y + saveBar!.height - statusBar!.y)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(1000);
-  await page.screenshot({ path: "test-results/configuration-edit-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/configuration-edit-desktop.png");
   await page.goto("/configuration/agent");
   await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
-  await page.screenshot({ path: "test-results/configuration-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/configuration-desktop.png");
   await page.getByRole("button", { name: "Edit Agent Profile 1 Model", exact: true }).click();
   await page.getByRole("textbox", { name: "Agent Profile 1 Model override" }).fill("new-model");
   await page.getByRole("button", { name: "Edit Agent Profile 1 CPUs", exact: true }).click();
   await page.getByRole("textbox", { name: "Agent Profile 1 CPUs override" }).fill("0.5");
   await expect(page.getByText("2 unsaved changes")).toBeVisible();
-  await page.screenshot({ path: "test-results/configuration-agent-edit-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/configuration-agent-edit-desktop.png");
   await expectNavigationToggleCentered(page);
   await page.getByRole("button", { name: "Collapse navigation" }).click();
   await expectNavigationToggleCentered(page);
@@ -424,13 +434,13 @@ const captureApprovalReview = async (page: Page): Promise<void> => {
   );
   await expect(approvalCard.getByRole("link", { name: "View failed GitHub run" })).toBeVisible();
   await expect(approvalCard).not.toContainText("artifact://");
-  await page.screenshot({ path: "test-results/dashboard-approval-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-approval-desktop.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(approvalCard.getByRole("link", { name: "Compare changes with upstream" })).toBeVisible();
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
   await approvalCard.locator(".approval-evidence").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "test-results/dashboard-approval-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-approval-mobile.png");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   await approvalCard.getByRole("link", { name: "Review patch and logs" }).click();
@@ -641,7 +651,7 @@ test("capture key pages for design review", async ({ page }) => {
   await actionToggle.click();
   await expect(actionToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("button", { name: "Start remediation" })).toBeVisible();
-  await page.screenshot({ path: "test-results/dashboard-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-desktop.png");
 
   const failedWorkflows = page.getByRole("region", { name: "Failed GitHub workflows" });
 
@@ -678,7 +688,7 @@ test("capture key pages for design review", async ({ page }) => {
   await scheduledRun.locator(".parent-run-row").click();
   await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toBeVisible();
   await verifyRunKeyboardNavigation(page);
-  await page.screenshot({ path: "test-results/workflows-history-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-history-desktop.png");
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("link", { name: "Open DBOS Console" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
@@ -739,7 +749,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("height", "1000px");
   await expect(page.locator(".parent-run-table tbody td").nth(1)).toHaveCSS("display", "table-cell");
   await expect(page.locator(".parent-run-table tbody td").nth(1)).toHaveCSS("border-bottom-style", "solid");
-  await page.screenshot({ path: "test-results/workflows-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-desktop.png");
   await page.getByRole("link", { name: "Expand run" }).click();
   await expect(page).toHaveURL(/\/workflows\/runs\/remediate%3Afinding-discord%3A1\?view=in-flight$/);
   await expect(page.getByRole("heading", { name: "Snapforge run", level: 1 })).toBeVisible();
@@ -755,7 +765,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(wrapLines).toHaveAttribute("aria-pressed", "true");
   await wrapLines.click();
   await expect(wrapLines).toHaveAttribute("aria-pressed", "false");
-  await page.screenshot({ path: "test-results/workflows-expanded-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-expanded-desktop.png");
   await page.getByRole("link", { name: "Collapse to fly-out" }).click();
   await expect(page.getByRole("dialog", { name: "remediation" })).toBeVisible();
   await expect(page.locator(".diff-line--addition")).toBeVisible();
@@ -792,7 +802,7 @@ test("capture key pages for design review", async ({ page }) => {
   const consolidatedReport = page.locator(".execution-report");
 
   await expect(consolidatedReport.getByText("Consolidated JSON report", { exact: true })).toBeVisible();
-  await page.screenshot({ path: "test-results/workflows-repository-outcome-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-repository-outcome-desktop.png");
   await technicalExecution.getByText("Technical execution", { exact: true }).click();
   await expect(repositoryDetail.locator(".detail-metadata dd").first()).toHaveCSS("font-size", "14px");
   await expect(delegatedStep).toContainText("Completed");
@@ -870,7 +880,7 @@ test("capture key pages for design review", async ({ page }) => {
   }
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(864);
-  await page.screenshot({ path: "test-results/dashboard-tablet-collapsed.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-tablet-collapsed.png");
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto("/");
 
@@ -899,27 +909,27 @@ test("capture key pages for design review", async ({ page }) => {
   }
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
-  await page.screenshot({ path: "test-results/dashboard-compact.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-compact.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Needs your decision" })).toBeVisible();
   await page.locator(".action-card__header").first().click();
   await expect(page.getByRole("button", { name: "Start remediation" })).toBeVisible();
-  await page.screenshot({ path: "test-results/dashboard-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-mobile.png");
   await expectMobileWorkflowSeparators(page);
-  await page.screenshot({ path: "test-results/dashboard-mobile-tables.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-mobile-tables.png");
   await captureWorkflowsIndexMobile(page);
   await expect(page.locator(".parent-run-table tbody").first()).toHaveCSS("display", "block");
   await page.locator(".parent-run-table tbody").nth(1).locator(".parent-run-row").click();
   await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toHaveCSS("width", "390px");
-  await page.screenshot({ path: "test-results/workflows-history-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-history-mobile.png");
   await captureAuditMobile(page);
   await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
   await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("width", "390px");
-  await page.screenshot({ path: "test-results/workflows-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-mobile.png");
   await page.getByRole("link", { name: "Expand run" }).click();
   await expect(page.getByRole("region", { name: "remediation" })).toHaveCSS("position", "static");
-  await page.screenshot({ path: "test-results/workflows-expanded-mobile.png", fullPage: true });
+  await captureViewport(page, "test-results/workflows-expanded-mobile.png");
 });
 
 test("capture a quiet dashboard without pending decisions", async ({ page }) => {
@@ -945,5 +955,5 @@ test("capture a quiet dashboard without pending decisions", async ({ page }) => 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(page.getByText("No decisions pending.")).toBeVisible();
-  await page.screenshot({ path: "test-results/dashboard-quiet-desktop.png", fullPage: true });
+  await captureViewport(page, "test-results/dashboard-quiet-desktop.png");
 });

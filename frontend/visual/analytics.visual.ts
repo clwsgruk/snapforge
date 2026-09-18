@@ -3,6 +3,10 @@ import { expect, test } from "@playwright/test";
 import { analyticsDetail, analyticsOverview, analyticsPage } from "./analytics-fixture";
 import { dashboard } from "./dashboard-fixture";
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-09-18T09:12:00Z"));
+});
+
 for (const width of [1440, 864, 768, 390]) {
   test(`classifier analytics and evidence at ${width}px`, async ({ page }) => {
     const errors: string[] = [];
@@ -31,9 +35,17 @@ for (const width of [1440, 864, 768, 390]) {
     await page.getByRole("button", { name: "Transient failures", exact: true }).click();
     await expect(page).toHaveURL(/disposition=transient/);
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: `test-results/analytics-overview-${width}.png`, fullPage: true });
+    await page.screenshot({
+      path: `test-results/analytics-overview-${width}.png`,
+      fullPage: false,
+      animations: "disabled",
+    });
     await page.getByRole("heading", { name: "Matching failures", exact: true }).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `test-results/analytics-failures-${width}.png`, fullPage: true });
+    await page.screenshot({
+      path: `test-results/analytics-failures-${width}.png`,
+      fullPage: false,
+      animations: "disabled",
+    });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
     const trigger = page.locator(".analytics-table").getByRole("button", { name: "external-transport" });
@@ -65,7 +77,11 @@ for (const width of [1440, 864, 768, 390]) {
       });
 
     expect(evidenceWidth).toBeGreaterThan(100);
-    await page.screenshot({ path: `test-results/analytics-evidence-${width}.png`, fullPage: true });
+    await page.screenshot({
+      path: `test-results/analytics-evidence-${width}.png`,
+      fullPage: false,
+      animations: "disabled",
+    });
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
     await expect(trigger).toBeFocused();

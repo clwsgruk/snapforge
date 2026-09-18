@@ -2,6 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { dashboard } from "./dashboard-fixture";
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-09-18T09:12:00Z"));
+});
+
 const emptyPage = { runs: [], page: 1, page_size: 10, has_previous: false, has_next: false };
 
 const tabs = [

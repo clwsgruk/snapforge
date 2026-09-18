@@ -4,6 +4,10 @@ import type { Execution, ExecutionArtifact, RemediationAttempt } from "@monitor/
 
 import { dashboard } from "./dashboard-fixture";
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-09-18T09:12:00Z"));
+});
+
 const execution: Execution = {
   id: "remediate:example",
   kind: "remediation",
@@ -123,14 +127,22 @@ for (const width of [1440, 864, 768, 390]) {
     await expect(page.getByRole("heading", { name: "Final result" })).toBeVisible();
     await expect(page.getByLabel("Patch preview")).toContainText("3-patch");
     expect(artifactRequests.every((path) => path.includes("3-patch"))).toBe(true);
-    await page.screenshot({ path: `test-results/remediation-final-${width}.png`, fullPage: true });
+    await page.screenshot({
+      path: `test-results/remediation-final-${width}.png`,
+      fullPage: false,
+      animations: "disabled",
+    });
     await page.getByText("Earlier attempts · 2").click();
     await page.locator(".attempt-history-item summary").first().click();
     await expect(page.getByText("Earlier attempt · Superseded")).toBeVisible();
     await page.getByRole("link", { name: "Expand run", exact: true }).click();
     await page.getByRole("tab", { name: "Validation", exact: true }).click();
     await expect(page.getByRole("tabpanel")).toContainText("All workflow checks passed.");
-    await page.screenshot({ path: `test-results/remediation-workspace-${width}.png`, fullPage: true });
+    await page.screenshot({
+      path: `test-results/remediation-workspace-${width}.png`,
+      fullPage: false,
+      animations: "disabled",
+    });
     await page.getByRole("button", { name: "Attempt 1 Validation failed" }).click();
     await expect(page.getByRole("tabpanel")).toContainText("Unsupported paths filter");
     await expect(page.getByRole("tabpanel")).not.toContainText("3-validation-log");
@@ -142,7 +154,11 @@ for (const width of [1440, 864, 768, 390]) {
       await expect(page.getByRole("heading", { name: "Latest result", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Final result", exact: true })).toHaveCount(0);
       await page.getByRole("tab", { name: "Validation", exact: true }).click();
-      await page.screenshot({ path: `test-results/remediation-${state}-${width}.png`, fullPage: true });
+      await page.screenshot({
+        path: `test-results/remediation-${state}-${width}.png`,
+        fullPage: false,
+        animations: "disabled",
+      });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
 
