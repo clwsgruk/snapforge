@@ -1,6 +1,7 @@
 package collection
 
 import (
+	"bytes"
 	"encoding/json"
 
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -145,7 +146,12 @@ func convertJSON(source, target any) error {
 		return err
 	}
 
-	return json.Unmarshal(data, target)
+	// Marshal has already validated the complete input. Preserve exact numeric
+	// tokens when projecting typed inventory values back into dynamic fields.
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+
+	return decoder.Decode(target)
 }
 
 func mapsToAny(items []map[string]any) []any {
