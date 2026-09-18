@@ -8,7 +8,10 @@ forks, staging and PRs without bypassing action-specific guards. Unclear authori
 means writes stay disabled.
 
 Remediation rechecks write policy at agent invocation, staging and approved PR
-submission, including after queue/approval waits. Already-admitted operations may finish.
+submission, including after queue/approval waits. Comments and reruns also renew
+write admission at the start of each durable mutation-step attempt, including
+retries. An admitted attempt may finish if policy closes during its reads or
+mutation. Completed journaled step results replay without new mutations.
 
 Agent containers and validation execution have no GitHub credentials. The private
 `clwsgruk/workspace` repository owns live credentials, deployment and operator policy.

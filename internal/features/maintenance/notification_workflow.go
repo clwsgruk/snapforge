@@ -68,6 +68,10 @@ func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, er
 	}
 
 	written, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
+		if !s.currentConfig().WritesEnabled {
+			return false, nil
+		}
+
 		dedupe := "github-fyi:" + input.Finding.ID
 
 		prior, err := s.store.HasPriorSuccess(stepContext, dedupe)
