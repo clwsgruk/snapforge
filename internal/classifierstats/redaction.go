@@ -1,16 +1,20 @@
 package classifierstats
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/url"
 	"regexp"
 	"strings"
 )
 
 var (
-	credential  = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*(?:bearer\s+|basic\s+)?|(?:token|password|secret|api[_-]?key|access[_-]?key)\s*[:=]\s*)[^\s,;"']+`)
-	address     = regexp.MustCompile(`https?://[^\s<>"']+`)
-	githubToken = regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,})\b`)
+	errTrailingJSON = errors.New("redaction input must contain a single JSON value")
+	credential      = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*(?:bearer\s+|basic\s+)?|(?:token|password|secret|api[_-]?key|access[_-]?key)\s*[:=]\s*)[^\s,;"']+`)
+	address         = regexp.MustCompile(`https?://[^\s<>"']+`)
+	githubToken     = regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,})\b`)
 )
 
 // Redact removes common credentials while retaining diagnostic hosts and paths.
@@ -35,8 +39,10 @@ func Redact(value string) string {
 	return githubToken.ReplaceAllString(credential.ReplaceAllString(value, "${1}[redacted]"), "[redacted]")
 }
 
-// RedactJSON applies display redaction to string values without changing keys,
-// evidence indexes, or the shape of a historical decision.
+// RedactJSON redacts string values while preserving keys and numeric values.
+// Authorization fields, regardless of value type, are replaced with "[redacted]".
+// The returned flag reports string redaction or authorization replacement, including
+// authorization values already marked as redacted; formatting alone does not set it.
 func RedactJSON(raw json.RawMessage) (json.RawMessage, bool, error) {
 	if len(raw) == 0 {
 		return json.RawMessage(`null`), false, nil
@@ -44,9 +50,20 @@ func RedactJSON(raw json.RawMessage) (json.RawMessage, bool, error) {
 
 	var value any
 
-	unmarshalErr := json.Unmarshal(raw, &value)
-	if unmarshalErr != nil {
-		return nil, false, unmarshalErr
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+
+	if err := decoder.Decode(&value); err != nil {
+		return nil, false, err
+	}
+
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		if err != nil {
+			return nil, false, err
+		}
+
+		return nil, false, errTrailingJSON
 	}
 
 	changed := false
