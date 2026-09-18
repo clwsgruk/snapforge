@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,7 +34,9 @@ func testCheckout(t *testing.T) (string, string) {
 	return workspace, strings.TrimSpace(string(sha))
 }
 
-func TestPodmanProtectsHostBoundaries(t *testing.T) {
+func installFakePodman(t *testing.T) {
+	t.Helper()
+
 	if os.Geteuid() == 0 {
 		t.Skip("Podman production preflight intentionally rejects root")
 	}
@@ -52,11 +55,28 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("DOCKER_HOST", "")
+}
 
-	for _, mode := range []string{"no-change", "patch", "fsmonitor", "head", "index", "result-symlink", "output-symlinks", "interrupted"} {
-		t.Run(mode, func(t *testing.T) {
-			workspace, sha := testCheckout(t)
-			output := t.TempDir()
+func TestPodmanProtectsHostBoundaries(t *testing.T) {
+	installFakePodman(t)
+
+	for _, test := range []struct {
+		name         string
+		wantErr      error
+		wantPatch    bool
+		wantAnyError bool
+	}{
+		{name: "no-change"},
+		{name: "patch", wantPatch: true},
+		{name: "fsmonitor", wantErr: errUnsupportedGitConfiguration},
+		{name: "head", wantErr: errChangedGitMetadata},
+		{name: "index", wantErr: errChangedGitMetadata},
+		{name: "result-symlink", wantAnyError: true},
+		{name: "output-symlinks", wantPatch: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			input := boundaryRunInput(t)
+			output := input.OutputDirectory
 			marker := filepath.Join(t.TempDir(), "host-file")
 
 			writeFileErr2 := os.WriteFile(marker, []byte("host data"), 0o600)
@@ -64,18 +84,17 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 				t.Fatalf("seed outside host file: %v", writeFileErr2)
 			}
 
-			t.Setenv("SNAPFORGE_TEST_MODE", mode)
+			t.Setenv("SNAPFORGE_TEST_MODE", test.name)
 			t.Setenv("SNAPFORGE_TEST_MARKER", marker)
 
-			input := RunInput{
-				Profile: Profile{Name: "fixture", Image: "fixture@sha256:test", Command: []string{"fixture"}, Capabilities: []Purpose{Remediate}, Network: "fixture", CPUs: "1", Memory: "1g", PIDs: 32, Timeout: time.Minute},
-				Task:    Task{ExecutionID: "fixture", Purpose: Remediate, Repository: "example/project", BaseSHA: sha}, Workspace: workspace, OutputDirectory: output,
-			}
 			result, err := (Podman{}).Run(t.Context(), input)
 
-			wantError := mode == "fsmonitor" || mode == "head" || mode == "index" || mode == "result-symlink" || mode == "interrupted"
-			if (err != nil) != wantError {
-				t.Fatalf("Run() error=%v; wantError=%t", err, wantError)
+			if test.wantAnyError && err == nil {
+				t.Fatal("Run() accepted unsafe provider result symlink")
+			}
+
+			if !test.wantAnyError && !errors.Is(err, test.wantErr) {
+				t.Fatalf("Run() error = %v, want %v", err, test.wantErr)
 			}
 
 			contents, readErr := os.ReadFile(marker)
@@ -83,26 +102,12 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 				t.Fatalf("outside host file changed: %q, error %v", contents, readErr)
 			}
 
-			if wantError {
-				if mode == "interrupted" {
-					t.Setenv("SNAPFORGE_TEST_MODE", "no-change")
-
-					_, runErr := (Podman{}).Run(t.Context(), input)
-					if runErr != nil {
-						t.Fatalf("retry after interrupted output failed: %v", runErr)
-					}
-
-					attempts, err := os.ReadDir(output)
-					if err != nil || len(attempts) != 2 {
-						t.Fatalf("retry outputs=%v; error=%v; want two preserved attempt directories", attempts, err)
-					}
-				}
-
+			if test.wantErr != nil || test.wantAnyError {
 				return
 			}
 
-			if mode == "no-change" && result.PatchPath != "" {
-				t.Fatalf("no-change result retained provider patch path: %q", result.PatchPath)
+			if !test.wantPatch && result.PatchPath != "" {
+				t.Errorf("no-change patch path = %q, want empty", result.PatchPath)
 			}
 
 			trustedOutput := filepath.Dir(result.LogPath)
@@ -131,7 +136,7 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 				t.Fatalf("trusted attempt directory=%q; expected a private child of %q", trustedOutput, output)
 			}
 
-			if mode != "no-change" && result.PatchPath != filepath.Join(trustedOutput, "change.patch") {
+			if test.wantPatch && result.PatchPath != filepath.Join(trustedOutput, "change.patch") {
 				t.Fatalf("canonical patch path=%q", result.PatchPath)
 			}
 
@@ -144,20 +149,108 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 				t.Fatalf("trusted log=%q, error=%v", log, readErr)
 			}
 
-			if mode == "no-change" {
-				// A previous attempt may have left complete or partial host outputs.
-				// A repeat must use a fresh private directory, never truncate them.
-				retried, retryErr := (Podman{}).Run(t.Context(), input)
-				if retryErr != nil || retried.LogPath == result.LogPath {
-					t.Fatalf("retry did not allocate fresh trusted output: result=%+v; error=%v", retried, retryErr)
+			if test.wantPatch {
+				clean, _ := testCheckout(t)
+
+				patchOutput, patchErr := workspaceGitCommand(t.Context(), clean, "apply", result.PatchPath).CombinedOutput()
+				if patchErr != nil {
+					t.Fatalf("apply canonical patch: %v: %s", patchErr, patchOutput)
 				}
 
-				previous, previousErr := os.ReadFile(result.LogPath)
-				if previousErr != nil || string(previous) != string(log) {
-					t.Fatalf("retry changed previous attempt output: %q; error=%v", previous, previousErr)
+				data, readErr := os.ReadFile(filepath.Join(clean, "new-file"))
+				if readErr != nil {
+					t.Fatalf("read patched file: %v", readErr)
+				}
+
+				if string(data) != "new content\n" {
+					t.Errorf("patched file = %q, want new content newline", data)
 				}
 			}
 		})
+	}
+}
+
+func TestPodmanRetryPreservesSuccessfulOutput(t *testing.T) {
+	installFakePodman(t)
+	input := boundaryRunInput(t)
+	t.Setenv("SNAPFORGE_TEST_MODE", "no-change")
+
+	first, err := (Podman{}).Run(t.Context(), input)
+	if err != nil {
+		t.Fatalf("first attempt: %v", err)
+	}
+
+	second, err := (Podman{}).Run(t.Context(), input)
+	if err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+
+	if second.LogPath == first.LogPath {
+		t.Error("retry reused previous log path")
+	}
+
+	previous, err := os.ReadFile(first.LogPath)
+	if err != nil {
+		t.Fatalf("read previous attempt: %v", err)
+	}
+
+	if string(previous) != "trusted captured output\n" {
+		t.Errorf("previous output = %q", previous)
+	}
+}
+
+func TestPodmanRetryPreservesInterruptedOutput(t *testing.T) {
+	installFakePodman(t)
+	input := boundaryRunInput(t)
+	t.Setenv("SNAPFORGE_TEST_MODE", "interrupted")
+
+	_, err := (Podman{}).Run(t.Context(), input)
+	if err == nil {
+		t.Fatal("interrupted attempt succeeded")
+	}
+
+	t.Setenv("SNAPFORGE_TEST_MODE", "no-change")
+
+	_, err = (Podman{}).Run(t.Context(), input)
+	if err != nil {
+		t.Fatalf("retry after interrupted output: %v", err)
+	}
+
+	attempts, err := os.ReadDir(input.OutputDirectory)
+	if err != nil {
+		t.Fatalf("read attempts: %v", err)
+	}
+
+	if len(attempts) != 2 {
+		t.Fatalf("attempt count = %d, want 2", len(attempts))
+	}
+
+	foundInterrupted := false
+
+	for _, attempt := range attempts {
+		data, readErr := os.ReadFile(filepath.Join(input.OutputDirectory, attempt.Name(), "execution.log"))
+		if readErr != nil {
+			t.Fatalf("read attempt log: %v", readErr)
+		}
+
+		if string(data) == "interrupted attempt output\n" {
+			foundInterrupted = true
+		}
+	}
+
+	if !foundInterrupted {
+		t.Error("retry lost interrupted attempt output")
+	}
+}
+
+func boundaryRunInput(t *testing.T) RunInput {
+	t.Helper()
+	workspace, sha := testCheckout(t)
+
+	return RunInput{
+		Profile:   Profile{Name: "fixture", Image: "fixture@sha256:test", Command: []string{"fixture"}, Capabilities: []Purpose{Remediate}, Network: "fixture", CPUs: "1", Memory: "1g", PIDs: 32, Timeout: time.Minute},
+		Task:      Task{ExecutionID: "fixture", Purpose: Remediate, Repository: "example/project", BaseSHA: sha},
+		Workspace: workspace, OutputDirectory: t.TempDir(),
 	}
 }
 
