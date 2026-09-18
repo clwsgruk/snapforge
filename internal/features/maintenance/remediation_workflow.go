@@ -12,7 +12,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/features/validation"
 	"github.com/clwsgruk/snapforge/internal/harness"
-	"github.com/clwsgruk/snapforge/internal/state"
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
 
@@ -220,29 +219,13 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			continue
 		}
 
-		stage, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (remediation.StageResult, error) {
-			if !s.currentConfig().WritesEnabled {
-				return remediation.StageResult{}, errWritesDisabled
-			}
-
-			result, err := s.stageValidatedPatch(stepContext, remediation.StageInput{
-				Repository: input.Finding.Repository,
-				FindingID:  input.Finding.ID + fmt.Sprintf("-%d", attempt), Summary: remediationCommitMessage(input, agentResult), BaseSHA: base.SHA,
-				Commits: agentResult.Commits,
-			}, patch)
-			if err != nil {
-				return remediation.StageResult{}, err
-			}
-
-			_, err = s.store.AppendActionEvent(stepContext, state.ActionEvent{
-				EventKey: "pushed-branch:" + parentExecutionID + fmt.Sprintf(":%d", attempt), Action: "pushed-branch",
-				ActorType: state.ActionActorSnapforge, ActorIdentity: "Snapforge", ExecutionID: parentExecutionID,
-				Repository: input.Finding.Repository, Branch: result.Branch, CommitSHA: result.CommitSHA,
-				ExternalURL: "https://github.com/" + result.Repository + "/commit/" + result.CommitSHA, ExternalLabel: "View commit",
-			})
-
-			return result, err
-		}, dbos.WithStepName(fmt.Sprintf("stage-remediation-%d", attempt)), dbos.WithStepMaxRetries(2))
+		stage, err := s.stageRemediationAttempt(ctx, remediation.StageInput{
+			Repository: input.Finding.Repository,
+			FindingID:  input.Finding.ID + fmt.Sprintf("-%d", attempt),
+			Summary:    remediationCommitMessage(input, agentResult),
+			BaseSHA:    base.SHA,
+			Commits:    agentResult.Commits,
+		}, patch, parentExecutionID, attempt)
 		if err != nil {
 			return remediationResult{}, err
 		}
@@ -289,43 +272,7 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			return remediationResult{ProposalID: proposal.ID, Outcome: "rejected"}, s.expireProposalArtifacts(ctx, input.Classification.ID, "expire-rejected-artifacts")
 		}
 
-		proposal.Status, proposal.UpdatedAt = harness.ProposalApproved, time.Now().UTC()
-
-		saveProposalErr3 := s.saveProposal(ctx, proposal, "record-remediation-approval")
-		if saveProposalErr3 != nil {
-			return remediationResult{}, saveProposalErr3
-		}
-
-		url, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
-			if !s.currentConfig().WritesEnabled {
-				return "", errWritesDisabled
-			}
-
-			url, err := s.stager.Submit(stepContext, remediation.SubmitInput{
-				Repository:        proposal.Repository,
-				StagingRepository: proposal.StagingRepository, Branch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA, BaseSHA: proposal.BaseSHA,
-				Title: remediationCommitMessage(input, agentResult), Body: proposalBody(input, proposal, agentResult.Summary, s.currentConfig().NotificationUser),
-			})
-			if err != nil {
-				return "", err
-			}
-
-			_, err = s.store.AppendActionEvent(stepContext, state.ActionEvent{
-				EventKey: "opened-pull-request:" + proposal.ID, Action: "opened-pull-request",
-				ActorType: state.ActionActorSnapforge, ActorIdentity: "Snapforge", ExecutionID: parentExecutionID,
-				Repository: proposal.Repository, Branch: proposal.StagingBranch, CommitSHA: proposal.StagingCommitSHA,
-				ExternalURL: url, ExternalLabel: "View pull request",
-			})
-
-			return url, err
-		}, dbos.WithStepName("submit-approved-pull-request"), dbos.WithStepMaxRetries(2))
-		if err != nil {
-			return remediationResult{}, err
-		}
-
-		proposal.Status, proposal.PullRequestURL, proposal.UpdatedAt = harness.ProposalSubmitted, url, time.Now().UTC()
-
-		return remediationResult{ProposalID: proposal.ID, PullRequestURL: url, Outcome: "pull-request-submitted"}, s.saveProposal(ctx, proposal, "record-submitted-pull-request")
+		return s.submitApprovedProposal(ctx, input, proposal, agentResult, parentExecutionID)
 	}
 
 	return remediationResult{Outcome: "revision-limit-reached"}, nil
