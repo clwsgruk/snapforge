@@ -12,13 +12,27 @@ import (
 
 const classifierJoin = ` FROM classifier_matches m JOIN classifier_evaluations e ON e.id=m.evaluation_id JOIN failure_attempts a ON a.id=e.attempt_id `
 
+func normalizeClassifierQuery(q classifierstats.Query) (classifierstats.Query, error) {
+	from, err := classifierstats.NormalizeTimestamp(q.From)
+	if err != nil {
+		return q, fmt.Errorf("normalize classifier query From: %w", err)
+	}
+
+	to, err := classifierstats.NormalizeTimestamp(q.To)
+	if err != nil {
+		return q, fmt.Errorf("normalize classifier query To: %w", err)
+	}
+
+	q.From, q.To = from, to
+
+	return q, nil
+}
+
+// classifierWhere receives bounds normalized by the public query boundary.
 func classifierWhere(q classifierstats.Query) (string, []any) {
 	terms := []string{"e.canonical=1", "e.status='ok'", "e.excluded_reason=''", "e.sequence<=?", "a.failed_at>=?", "a.failed_at<?"}
-	// Feature validation guarantees valid dates; normalize again for direct store consumers.
-	from, _ := classifierstats.NormalizeTimestamp(q.From)
-	to, _ := classifierstats.NormalizeTimestamp(q.To)
 
-	args := []any{q.AsOf, from, to}
+	args := []any{q.AsOf, q.From, q.To}
 	if q.Origin == "" {
 		terms = append(terms, "e.origin IN ('live','backfill')")
 	} else if q.Origin != "all" {
@@ -57,8 +71,14 @@ func (s *Store) ClassifierWatermark(ctx context.Context) (int64, error) {
 }
 
 // ClassifierPage uses an indexed ID cursor; repeated evidence lines never produce
-// duplicate rows because a match is unique within an evaluation.
+// duplicate rows because a match is unique within an evaluation. Invalid time
+// bounds return a contextual parse error before querying persisted state.
 func (s *Store) ClassifierPage(ctx context.Context, q classifierstats.Query) (classifierstats.Page, error) {
+	q, err := normalizeClassifierQuery(q)
+	if err != nil {
+		return classifierstats.Page{}, err
+	}
+
 	result := classifierstats.Page{Items: []classifierstats.Row{}, AsOf: q.AsOf}
 
 	where, args := classifierWhere(q)
@@ -105,10 +125,15 @@ func (s *Store) ClassifierPage(ctx context.Context, q classifierstats.Query) (cl
 // ClassifierOverview aggregates in SQLite rather than loading the history into
 // memory. Facets omit only their own filter and share all other constraints.
 func (s *Store) ClassifierOverview(ctx context.Context, q classifierstats.Query) (classifierstats.Overview, error) {
+	q, err := normalizeClassifierQuery(q)
+	if err != nil {
+		return classifierstats.Overview{}, err
+	}
+
 	result := classifierstats.Overview{AsOf: q.AsOf, Days: []classifierstats.Group{}, Classifiers: []classifierstats.Group{}, Policies: []classifierstats.Group{}}
 	where, args := classifierWhere(q)
 
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT a.id), COUNT(DISTINCT a.repository),
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT a.id), COUNT(DISTINCT a.repository),
 		COUNT(DISTINCT CASE WHEN e.complete=0 THEN a.id END)`+classifierJoin+where, args...).Scan(
 		&result.Matches, &result.Jobs, &result.Repositories, &result.Incomplete,
 	)
