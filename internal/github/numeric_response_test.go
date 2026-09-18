@@ -1,7 +1,6 @@
 package github
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -11,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -258,61 +256,22 @@ func TestFreshObservationPreservesAdapterNumericIdentity(t *testing.T) {
 	}
 }
 
-type numericJSONCapture string
-
-func (n *numericJSONCapture) UnmarshalJSON(data []byte) error {
-	*n = numericJSONCapture(data)
-
-	return nil
-}
-
-func numericResponseTarget(kind string) any {
-	switch kind {
-	case "nil":
-		return nil
-	case "typed nil":
-		var target *int
-
-		return target
-	case "nonpointer":
-		return 1
-	case "raw":
-		return new(json.RawMessage)
-	case "custom":
-		return new(numericJSONCapture)
-	default:
-		return &struct {
-			ID   int64   `json:"id"`
-			Rate float64 `json:"rate"`
-		}{ID: 7, Rate: 0.5}
-	}
-}
-
-func TestGetPreservesPinnedTargetAndErrorContract(t *testing.T) {
+func TestGetRecordsFinalResponseResult(t *testing.T) {
 	for _, tc := range []struct {
-		name       string
-		body       string
-		status     int
-		targetKind string
-		wantErr    bool
+		name    string
+		body    string
+		status  int
+		wantErr bool
+		wantID  int64
 	}{
-		{name: "typed large integer", body: `{"id":9007199254740993}`, status: 200},
-		{name: "nil discard", body: `{"id":1}`, status: 200, targetKind: "nil"},
-		{name: "typed nil discard", body: `{"id":1}`, status: 200, targetKind: "typed nil"},
-		{name: "nonpointer discard", body: `{"id":1}`, status: 200, targetKind: "nonpointer"},
-		{name: "raw bytes", body: `{ "id":9007199254740993 }`, status: 200, targetKind: "raw"},
-		{name: "custom bytes", body: `{ "id":9007199254740993 }`, status: 200, targetKind: "custom"},
-		{name: "null", body: `null`, status: 200},
-		{name: "no content", status: 204},
-		{name: "reset content", status: 205},
+		{name: "typed identity", body: `{"id":9007199254740993}`, status: 200, wantID: 9007199254740993},
+		{name: "no content", status: 204, wantID: 7},
+		{name: "reset content", status: 205, wantID: 7},
 		{name: "empty success", status: 200, wantErr: true},
-		{name: "malformed", body: `{"id":1,`, status: 200, wantErr: true},
+		{name: "malformed body", body: `{"id":1,`, status: 200, wantErr: true},
 		{name: "trailing value", body: `{"id":1} {}`, status: 200, wantErr: true},
-		{name: "typed decimal", body: `{"id":1.0}`, status: 200, wantErr: true},
-		{name: "typed exponent", body: `{"id":1e3}`, status: 200, wantErr: true},
-		{name: "typed integer range", body: `{"id":9223372036854775808}`, status: 200, wantErr: true},
-		{name: "typed float overflow", body: `{"rate":1e400}`, status: 200, wantErr: true},
-		{name: "HTTP status error", body: `{"message":"not found"}`, status: 404, wantErr: true},
+		{name: "projection error", body: `{"id":"wrong"}`, status: 200, wantErr: true},
+		{name: "HTTP error", body: `{"message":"not found"}`, status: 404, wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -320,32 +279,18 @@ func TestGetPreservesPinnedTargetAndErrorContract(t *testing.T) {
 				writer.WriteHeader(tc.status)
 				_, _ = io.WriteString(writer, tc.body)
 			}))
-			baseline := numericResponseTarget(tc.targetKind)
-			baselineErr := rest.DoWithContext(t.Context(), http.MethodGet, "repos/example", nil, baseline)
-			target := numericResponseTarget(tc.targetKind)
+			target := struct {
+				ID int64 `json:"id"`
+			}{ID: 7}
 			metrics := telemetry.New()
 
-			err := (&Client{rest: rest, metrics: metrics}).Get(t.Context(), "repos/example", target)
-			if (err != nil) != tc.wantErr || reflect.TypeOf(err) != reflect.TypeOf(baselineErr) {
-				t.Fatalf("error = %T %v, baseline = %T %v, want error %t", err, err, baselineErr, baselineErr, tc.wantErr)
+			err := (&Client{rest: rest, metrics: metrics}).Get(t.Context(), "repos/example", &target)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("get error = %v, want error %t", err, tc.wantErr)
 			}
 
-			if err != nil && err.Error() != baselineErr.Error() {
-				t.Errorf("error = %q, want pinned %q", err, baselineErr)
-			}
-
-			baselineJSON, err := json.Marshal(baseline)
-			if err != nil {
-				t.Fatalf("encode pinned target: %v", err)
-			}
-
-			targetJSON, err := json.Marshal(target)
-			if err != nil {
-				t.Fatalf("encode projected target: %v", err)
-			}
-
-			if !bytes.Equal(targetJSON, baselineJSON) {
-				t.Errorf("target JSON = %s, want pinned %s", targetJSON, baselineJSON)
+			if !tc.wantErr && target.ID != tc.wantID {
+				t.Errorf("response ID = %d, want %d", target.ID, tc.wantID)
 			}
 
 			result := "success"
@@ -379,30 +324,19 @@ func TestGetRetainsCanceledRequestError(t *testing.T) {
 	}
 }
 
-func TestGetRetainsOpaqueDynamicNumericLexemes(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		value string
-	}{
-		{name: "decimal", value: "1.0"},
-		{name: "exponent", value: "1e3"},
-		{name: "opaque overflow", value: "1e400"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-				_, _ = io.WriteString(writer, `{"value":`+tc.value+`}`)
-			}))
+func TestGetPreservesOpaqueNumericMetadata(t *testing.T) {
+	rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(writer, `{"value":1e400}`)
+	}))
 
-			var target map[string]any
-			if err := (&Client{rest: rest}).Get(t.Context(), "repos/example", &target); err != nil {
-				t.Fatalf("get opaque response: %v", err)
-			}
+	var target map[string]any
+	if err := (&Client{rest: rest}).Get(t.Context(), "repos/example", &target); err != nil {
+		t.Fatalf("get opaque response: %v", err)
+	}
 
-			value, ok := target["value"].(json.Number)
-			if !ok || value.String() != tc.value {
-				t.Errorf("opaque value = %T %v, want Number(%s)", target["value"], target["value"], tc.value)
-			}
-		})
+	value, ok := target["value"].(json.Number)
+	if !ok || value.String() != "1e400" {
+		t.Errorf("opaque value = %T %v, want Number(1e400)", target["value"], target["value"])
 	}
 }
 

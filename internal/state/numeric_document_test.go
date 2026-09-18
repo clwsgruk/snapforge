@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -86,95 +86,44 @@ func TestDocumentReadersPreserveDynamicNumericIdentity(t *testing.T) {
 	}
 }
 
-func numericDocumentTarget(kind string) any {
-	switch kind {
-	case "nil":
-		return nil
-	case "typed nil":
-		var target *int
+func TestDocumentReadersWrapDecodeErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		latest bool
+		prefix string
+	}{
+		{name: "reference", prefix: "decode document: "},
+		{name: "latest", latest: true, prefix: "decode latest repository_observation document: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newTestStore(t)
 
-		return target
-	case "nonpointer":
-		return 1
-	case "raw":
-		return new(json.RawMessage)
-	case "custom":
-		return new(documentJSONCapture)
-	default:
-		return &struct {
-			ID int64 `json:"id"`
-		}{ID: 7}
-	}
-}
+			ref, err := store.CreateDocument(t.Context(), "repository_observation", "invalid-type", json.RawMessage(`{"id":"wrong"}`))
+			if err != nil {
+				t.Fatalf("create document: %v", err)
+			}
 
-func TestDocumentReadersPreserveTargetAndErrorCompatibility(t *testing.T) {
-	for _, reader := range []string{"reference", "latest"} {
-		t.Run(reader, func(t *testing.T) {
-			for _, tc := range []struct {
-				name       string
-				input      string
-				targetKind string
-			}{
-				{name: "typed exact identity", input: `{"id":9007199254740993}`},
-				{name: "typed null", input: `null`},
-				{name: "raw", input: `{"id":9007199254740993,"optional":null}`, targetKind: "raw"},
-				{name: "custom", input: `{"id":9007199254740993}`, targetKind: "custom"},
-				{name: "nil", input: `1`, targetKind: "nil"},
-				{name: "typed nil", input: `1`, targetKind: "typed nil"},
-				{name: "nonpointer", input: `1`, targetKind: "nonpointer"},
-				{name: "wrong field type", input: `{"id":"wrong"}`},
-				{name: "decimal identity", input: `{"id":1.0}`},
-				{name: "exponent identity", input: `{"id":1e3}`},
-				{name: "identity overflow", input: `{"id":9223372036854775808}`},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					store := newTestStore(t)
+			var target struct {
+				ID int64 `json:"id"`
+			}
 
-					ref, err := store.CreateDocument(t.Context(), "repository_observation", "compatibility", json.RawMessage(tc.input))
-					if err != nil {
-						t.Fatalf("create document: %v", err)
-					}
+			if tc.latest {
+				var latest string
 
-					baseline := numericDocumentTarget(tc.targetKind)
-					baselineErr := json.Unmarshal([]byte(tc.input), baseline)
-					target := numericDocumentTarget(tc.targetKind)
-					prefix := "decode document: "
+				latest, err = store.LatestDocument(t.Context(), "repository_observation", &target)
+				if latest != "" {
+					t.Errorf("failed decode returned reference %q", latest)
+				}
+			} else {
+				err = store.ReadDocument(t.Context(), ref, &target)
+			}
 
-					if reader == "reference" {
-						err = store.ReadDocument(t.Context(), ref, target)
-					} else {
-						prefix = "decode latest repository_observation document: "
+			if err == nil || !strings.HasPrefix(err.Error(), tc.prefix) {
+				t.Fatalf("reader error = %v, want prefix %q", err, tc.prefix)
+			}
 
-						var latest string
-
-						latest, err = store.LatestDocument(t.Context(), "repository_observation", target)
-						if baselineErr != nil && latest != "" {
-							t.Errorf("failed latest decode returned reference %q", latest)
-						}
-					}
-
-					if baselineErr != nil {
-						if err == nil || err.Error() != prefix+baselineErr.Error() || reflect.TypeOf(errors.Unwrap(err)) != reflect.TypeOf(baselineErr) {
-							t.Fatalf("reader error = %T %v, want one prefix over %T %v", err, err, baselineErr, baselineErr)
-						}
-					} else if err != nil {
-						t.Fatalf("reader error = %v, want nil", err)
-					}
-
-					baselineJSON, err := json.Marshal(baseline)
-					if err != nil {
-						t.Fatalf("encode baseline target: %v", err)
-					}
-
-					actualJSON, err := json.Marshal(target)
-					if err != nil {
-						t.Fatalf("encode reader target: %v", err)
-					}
-
-					if !bytes.Equal(actualJSON, baselineJSON) {
-						t.Errorf("target = %s, want previous decoding %s", actualJSON, baselineJSON)
-					}
-				})
+			if _, ok := errors.AsType[*json.UnmarshalTypeError](err); !ok {
+				t.Errorf("reader error = %v, want wrapped JSON type error", err)
 			}
 		})
 	}

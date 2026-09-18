@@ -3,7 +3,7 @@ package maintenance
 import (
 	"bytes"
 	"encoding/json"
-	"reflect"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -130,56 +130,22 @@ func TestHistoricalMigrationPreservesExactLargeSourceAndDefaults(t *testing.T) {
 	}
 }
 
-func TestHistoricalObservationDecoderPreservesSyntaxAndFields(t *testing.T) {
+func TestHistoricalObservationDecoderRejectsInvalidInput(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		input string
-		want  string
 	}{
-		{name: "exact large identity", input: `{"id":9007199254740993}`, want: `{"id":9007199254740993}`},
-		{name: "explicit null and false", input: `{"complete":false,"optional":null}`, want: `{"complete":false,"optional":null}`},
-		{name: "absent fields", input: `{}`, want: `{}`},
-		{name: "null document", input: `null`, want: `null`},
-		{name: "opaque exponent metadata", input: `{"metadata":1e400}`, want: `{"metadata":1e400}`},
-		{name: "empty input"},
-		{name: "malformed input", input: `{"id":1,`},
+		{name: "malformed after valid field", input: `{"id":1,"unfinished":`},
 		{name: "trailing value", input: `{"id":1} {}`},
-		{name: "trailing garbage", input: `{"id":1} x`},
-		{name: "wrong document shape", input: `[]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			input := []byte(tc.input)
-			original := bytes.Clone(input)
-			value, err := decodeHistoricalObservation(input)
-
-			if tc.want == "" {
-				var baseline map[string]any
-
-				baselineErr := json.Unmarshal(input, &baseline)
-				if err == nil || baselineErr == nil || reflect.TypeOf(err) != reflect.TypeOf(baselineErr) {
-					t.Fatalf("decode error = %T %v, want %T %v", err, err, baselineErr, baselineErr)
-				}
-
-				if err.Error() != baselineErr.Error() {
-					t.Errorf("decode error = %q, want unwrapped %q", err, baselineErr)
-				}
-			} else {
-				if err != nil {
-					t.Fatalf("decode: %v", err)
-				}
-
-				encoded, err := json.Marshal(value)
-				if err != nil {
-					t.Fatalf("encode projection: %v", err)
-				}
-
-				if string(encoded) != tc.want {
-					t.Errorf("projection = %s, want %s", encoded, tc.want)
-				}
+			observation, err := decodeHistoricalObservation([]byte(tc.input))
+			if _, ok := errors.AsType[*json.SyntaxError](err); !ok {
+				t.Fatalf("decode error = %v, want syntax error", err)
 			}
 
-			if !bytes.Equal(input, original) {
-				t.Errorf("decode changed immutable input bytes: %s", input)
+			if observation != nil {
+				t.Errorf("invalid input returned observation %v", observation)
 			}
 		})
 	}

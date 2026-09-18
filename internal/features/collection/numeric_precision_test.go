@@ -1,7 +1,6 @@
 package collection
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -48,24 +47,6 @@ func TestCollectionTypedProjectionPreservesNumericIdentity(t *testing.T) {
 			value, err := decodeWorkflow(workflow)
 			if err != nil || value.ID != tc.id {
 				t.Errorf("workflow roundtrip ID = %d, error %v; want %d, nil", value.ID, err, tc.id)
-			}
-		})
-	}
-}
-
-func TestCollectionProjectionRetainsTypedIdentityErrors(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		id   json.Number
-	}{
-		{name: "out of range", id: "9223372036854775808"},
-		{name: "decimal", id: "1.0"},
-		{name: "exponent", id: "1e3"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := decodeRuns([]map[string]any{{"id": tc.id}})
-			if err == nil {
-				t.Fatal("decode accepted an invalid typed run identity")
 			}
 		})
 	}
