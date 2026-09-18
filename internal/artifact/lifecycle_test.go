@@ -12,7 +12,7 @@ import (
 )
 
 type pausedCollectionMetadata struct {
-	memoryMetadata
+	singleOwnerMetadata
 	selected chan struct{}
 	resume   chan struct{}
 	once     sync.Once
@@ -26,13 +26,16 @@ type pausedArtifactReader struct {
 }
 
 func (r *pausedArtifactReader) Read(buffer []byte) (int, error) {
-	r.once.Do(func() { close(r.started); <-r.resume })
+	r.once.Do(func() {
+		close(r.started)
+		<-r.resume
+	})
 
 	return r.reader.Read(buffer)
 }
 
 func TestSlowArtifactCopyDoesNotBlockExistingViews(t *testing.T) {
-	store, err := New(t.TempDir(), &memoryMetadata{}, 1024)
+	store, err := New(t.TempDir(), &singleOwnerMetadata{}, 1024)
 	if err != nil {
 		t.Fatalf("create artifact store: %v", err)
 	}
@@ -47,22 +50,28 @@ func TestSlowArtifactCopyDoesNotBlockExistingViews(t *testing.T) {
 	reader := &pausedArtifactReader{reader: bytes.NewReader([]byte("new")), started: make(chan struct{}), resume: make(chan struct{})}
 	finished := make(chan error, 1)
 
-	go func() { _, err := store.Put(t.Context(), input, reader, 100); finished <- err }()
+	ctx := t.Context()
+	done := make(chan struct{})
+	release := sync.OnceFunc(func() { close(reader.resume) })
 
-	<-reader.started
+	t.Cleanup(func() {
+		release()
+		waitForArtifactPhase(t, "publication worker exit", done)
+	})
 
-	defer func() {
-		select {
-		case <-reader.resume:
-		default:
-			close(reader.resume)
-		}
+	go func() {
+		defer close(done)
+
+		_, err := store.Put(ctx, input, reader, 100)
+		finished <- err
 	}()
 
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	waitForArtifactPhase(t, "stream copy started", reader.started)
+
+	viewCtx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 
-	file, _, err := store.Open(ctx, record.Reference)
+	file, _, err := store.Open(viewCtx, record.Reference)
 	if err != nil {
 		t.Fatalf("pending temporary copy blocked artifact view: %v", err)
 	}
@@ -72,7 +81,8 @@ func TestSlowArtifactCopyDoesNotBlockExistingViews(t *testing.T) {
 		t.Fatalf("close existing artifact: %v", closeErr)
 	}
 
-	close(reader.resume)
+	release()
+	waitForArtifactPhase(t, "publication completed", done)
 
 	operationErr := <-finished
 	if operationErr != nil {
@@ -81,8 +91,11 @@ func TestSlowArtifactCopyDoesNotBlockExistingViews(t *testing.T) {
 }
 
 func (m *pausedCollectionMetadata) ExpiredArtifacts(ctx context.Context, before time.Time, limit int) ([]Record, error) {
-	records, err := m.memoryMetadata.ExpiredArtifacts(ctx, before, limit)
-	m.once.Do(func() { close(m.selected); <-m.resume })
+	records, err := m.singleOwnerMetadata.ExpiredArtifacts(ctx, before, limit)
+	m.once.Do(func() {
+		close(m.selected)
+		<-m.resume
+	})
 
 	return records, err
 }
@@ -110,17 +123,24 @@ func TestCollectionAndSameRootPublicationAreSerialized(t *testing.T) {
 
 	collected := make(chan error, 1)
 
-	go func() { _, err := collector.Collect(t.Context()); collected <- err }()
+	workerCtx := t.Context()
+	done := make(chan struct{})
+	release := sync.OnceFunc(func() { close(metadata.resume) })
 
-	<-metadata.selected
+	t.Cleanup(func() {
+		release()
+		waitForArtifactPhase(t, "collection worker exit", done)
+	})
 
-	defer func() {
-		select {
-		case <-metadata.resume:
-		default:
-			close(metadata.resume)
-		}
+	go func() {
+		defer close(done)
+
+		_, err := collector.Collect(workerCtx)
+		collected <- err
 	}()
+
+	waitForArtifactPhase(t, "collection candidates selected", metadata.selected)
+
 	// GC has selected its old unpinned record. A second instance must not publish
 	// a pin now and allow that new record to be deleted using the stale selection.
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
@@ -128,9 +148,9 @@ func TestCollectionAndSameRootPublicationAreSerialized(t *testing.T) {
 
 	input.ExecutionID, input.Pinned, input.ExpiresAt = "new", true, time.Time{}
 
-	_, putErr2 := publisher.Put(ctx, input, bytes.NewBufferString("same"), 100)
-	if !errors.Is(putErr2, context.DeadlineExceeded) {
-		t.Fatalf("publication during selected GC error=%v, want lifecycle lock timeout", putErr2)
+	_, publicationErr := publisher.Put(ctx, input, bytes.NewBufferString("same"), 100)
+	if !errors.Is(publicationErr, context.DeadlineExceeded) {
+		t.Fatalf("publication during selected GC error=%v, want lifecycle lock timeout", publicationErr)
 	}
 
 	ctx, cancelRetention := context.WithTimeout(t.Context(), 50*time.Millisecond)
@@ -141,7 +161,8 @@ func TestCollectionAndSameRootPublicationAreSerialized(t *testing.T) {
 		t.Fatalf("retention during selected GC error=%v, want lifecycle lock timeout", retainExecutionErr)
 	}
 
-	close(metadata.resume)
+	release()
+	waitForArtifactPhase(t, "collection completed", done)
 
 	operationErr := <-collected
 	if operationErr != nil {
@@ -175,7 +196,7 @@ func TestCollectionAndSameRootPublicationAreSerialized(t *testing.T) {
 
 func TestLifecycleLockCoordinatesProcesses(t *testing.T) {
 	if root := os.Getenv("SNAPFORGE_ARTIFACT_LOCK_TEST_ROOT"); root != "" {
-		store, err := New(root, &memoryMetadata{}, 1024)
+		store, err := New(root, &singleOwnerMetadata{}, 1024)
 		if err != nil {
 			t.Fatalf("open subprocess store: %v", err)
 		}
@@ -185,9 +206,9 @@ func TestLifecycleLockCoordinatesProcesses(t *testing.T) {
 
 		lock, err := store.lockLifecycle(ctx)
 		if lock != nil {
-			closeCloseErr := lock.Close()
-			if closeCloseErr != nil {
-				t.Errorf("close unexpected lock: %v", closeCloseErr)
+			closeErr := lock.Close()
+			if closeErr != nil {
+				t.Errorf("close unexpected lock: %v", closeErr)
 			}
 		}
 
@@ -200,7 +221,7 @@ func TestLifecycleLockCoordinatesProcesses(t *testing.T) {
 
 	root := t.TempDir()
 
-	store, err := New(root, &memoryMetadata{}, 1024)
+	store, err := New(root, &singleOwnerMetadata{}, 1024)
 	if err != nil {
 		t.Fatalf("create parent store: %v", err)
 	}
@@ -211,18 +232,31 @@ func TestLifecycleLockCoordinatesProcesses(t *testing.T) {
 	}
 
 	defer func() {
-		closeErr2 := lock.Close()
-		if closeErr2 != nil {
-			t.Errorf("release parent lock: %v", closeErr2)
+		closeErr := lock.Close()
+		if closeErr != nil {
+			t.Errorf("release parent lock: %v", closeErr)
 		}
 	}()
 
-	command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestLifecycleLockCoordinatesProcesses$")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLifecycleLockCoordinatesProcesses$")
 
 	command.Env = append(os.Environ(), "SNAPFORGE_ARTIFACT_LOCK_TEST_ROOT="+root)
 
-	combinedOutputOutput, combinedOutputErr := command.CombinedOutput()
-	if combinedOutputErr != nil {
-		t.Fatalf("subprocess lifecycle check: %v: %s", combinedOutputErr, combinedOutputOutput)
+	output, commandErr := command.CombinedOutput()
+	if commandErr != nil {
+		t.Fatalf("subprocess lifecycle check: %v: %s", commandErr, output)
+	}
+}
+
+func waitForArtifactPhase(t *testing.T, phase string, done <-chan struct{}) {
+	t.Helper()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for %s", phase)
 	}
 }
