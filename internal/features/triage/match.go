@@ -10,6 +10,8 @@ import (
 // A zero Match is an abstention. The service adds the registered rule's identity
 // and evidence references; it also records agent diagnoses in this audit shape.
 type Match struct {
+	// Role explains this diagnosis in the job resolver; it never grants authority.
+	Role               string `json:",omitempty"`
 	ClassifierID       string
 	Family             string
 	Matched            bool

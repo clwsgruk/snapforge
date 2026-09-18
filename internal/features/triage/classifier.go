@@ -106,7 +106,15 @@ func (s *Service) classifyAgent(ctx context.Context, input Input, matches []Matc
 		signal.Constraints = []RecoveryPolicy{RecoveryOrdinary}
 	}
 
+	role := "weak"
+	if signal.Authoritative {
+		role = "representative"
+	}
+	if signal.ReviewRequired {
+		role = "review-only"
+	}
 	matches = append(matches, Match{
+		Role:         role,
 		ClassifierID: signal.ClassifierID,
 		Family:       signal.Family,
 		Matched:      true,
