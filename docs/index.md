@@ -6,7 +6,6 @@ Start with the [README](../README.md) for setup and commands.
 | --- | --- |
 | [DBOS pipeline](dbos-pipeline.md) | Workflow diagrams, queues, identity and persistence |
 | [Classifiers](classifiers.md) | Exact patterns, determinism, review rules and evidence limits |
-| [Classifier analytics plan](classifier-analytics-plan.md) | Proposed match history, counting semantics, evidence drill-down and UI mockup |
 | [Remediators](remediators.md) | Repair lifecycle, recovery operations and validators |
 | [Safety model](safety-model.md) | Write gates, authorization and approval bindings |
 | [Action history](action-history.md) | Audit events, retention and filtering |
