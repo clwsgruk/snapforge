@@ -12,7 +12,16 @@ import (
 	"github.com/clwsgruk/snapforge/internal/state"
 )
 
-func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
+type remediationFixture struct {
+	handler *Handler
+	owner   execution.Detail
+	store   *artifact.Store
+	patch   artifact.Record
+}
+
+func newRemediationFixture(t *testing.T) remediationFixture {
+	t.Helper()
+
 	metadata, err := state.New(t.TempDir())
 	if err != nil {
 		t.Fatalf("create metadata store: %v", err)
@@ -67,6 +76,24 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	control := &fakeControl{details: map[string]execution.Detail{owner.ID: owner}}
 	h := &Handler{executions: control, artifacts: store}
 
+	return remediationFixture{handler: h, owner: owner, store: store, patch: patch}
+}
+
+func encodeRemediationFixture(t *testing.T, value any) json.RawMessage {
+	t.Helper()
+
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("encode fixture: %v", err)
+	}
+
+	return data
+}
+
+func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
+	fixture := newRemediationFixture(t)
+	h, owner := fixture.handler, fixture.owner
+
 	runs := h.remediationRuns(t.Context(), owner)
 	if len(runs) != 1 || len(runs[0].Attempts) != 2 {
 		t.Fatalf("runs = %+v", runs)
@@ -75,6 +102,10 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	first, last := runs[0].Attempts[0], runs[0].Attempts[1]
 	if first.Number != 1 || last.Number != 2 || first.Status != "failed" || last.Status != "passed" {
 		t.Fatalf("attempt ordering/status: %+v", runs[0].Attempts)
+	}
+
+	if len(first.Artifacts) < 2 || len(last.Artifacts) < 2 {
+		t.Fatalf("artifact counts = %d/%d, want at least patch and agent log per attempt", len(first.Artifacts), len(last.Artifacts))
 	}
 
 	if first.Artifacts[0].Digest != last.Artifacts[0].Digest {
@@ -89,9 +120,15 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 		t.Fatalf("command log association = %+v", last.Validation)
 	}
 
-	if strings.Contains(string(encode(runs)), artifactReferencePrefix) {
+	if strings.Contains(string(encodeRemediationFixture(t, runs)), artifactReferencePrefix) {
 		t.Fatal("response leaked internal artifact references")
 	}
+}
+
+func TestRemediationActiveAttemptHasNoArtifacts(t *testing.T) {
+	fixture := newRemediationFixture(t)
+	h, owner := fixture.handler, fixture.owner
+	control := h.executions.(*fakeControl)
 
 	// A newer agent can be active before it has any artifacts. Its runtime
 	// retry count is unrelated to its remediation attempt number.
@@ -100,10 +137,19 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	owner.Steps = append(owner.Steps, execution.StepProjection{ID: 5, ChildExecutionID: child.ID})
 	control.details[owner.ID] = owner
 
-	runs = h.remediationRuns(t.Context(), child)
+	runs := h.remediationRuns(t.Context(), child)
+	if len(runs) != 1 {
+		t.Fatalf("run count = %d, want 1", len(runs))
+	}
+
 	if len(runs[0].Attempts) != 3 || runs[0].Attempts[2].Number != 3 || runs[0].Attempts[2].Status != "agent-running" || len(runs[0].Attempts[2].Artifacts) != 0 {
 		t.Fatalf("active attempt = %+v", runs)
 	}
+}
+
+func TestRemediationSharedManifestPreservesReferenceMembership(t *testing.T) {
+	fixture := newRemediationFixture(t)
+	h, owner := fixture.handler, fixture.owner
 
 	// Content-addressed metadata retains the first repository that wrote a
 	// blob. The persisted reference, not that metadata, establishes membership.
@@ -113,13 +159,35 @@ func TestRemediationAttemptsPreserveProvenanceAndValidation(t *testing.T) {
 	if got := h.remediationAttempts(t.Context(), other); len(got) != 2 || got[1].Status != "passed" {
 		t.Fatalf("shared validation manifest = %+v", got)
 	}
+}
+
+func TestRemediationMalformedManifestCannotEstablishSuccess(t *testing.T) {
+	fixture := newRemediationFixture(t)
+	h, owner := fixture.handler, fixture.owner
+
+	malformed, err := fixture.store.Put(t.Context(), artifact.Record{ExecutionID: "classification", Repository: "snapcrafters/example", Kind: "validation"}, strings.NewReader("not json"), 1<<20)
+	if err != nil {
+		t.Fatalf("persist malformed manifest: %v", err)
+	}
 
 	// A successful orchestration does not establish validation success when
 	// its persisted validation manifest is absent or malformed.
-	owner.Steps = []execution.StepProjection{{Name: "persist-agent-artifacts-1", Output: encode(map[string]artifact.Record{"Patch": patch})}, {Name: "persist-validation-1", Output: encode(put("validation", "not json"))}}
-	if got := h.remediationAttempts(t.Context(), owner)[0].Status; got != "unknown" {
-		t.Fatalf("missing evidence status = %q", got)
+	owner.Steps = []execution.StepProjection{{Name: "persist-agent-artifacts-1", Output: encodeRemediationFixture(t, map[string]artifact.Record{"Patch": fixture.patch})}, {Name: "persist-validation-1", Output: encodeRemediationFixture(t, malformed)}}
+
+	attempts := h.remediationAttempts(t.Context(), owner)
+	if len(attempts) != 1 {
+		t.Fatalf("attempt count = %d, want 1", len(attempts))
 	}
+
+	if attempts[0].Status != "unknown" {
+		t.Errorf("missing evidence status = %q, want unknown", attempts[0].Status)
+	}
+}
+
+func TestRemediationRollupRequiresMatchingExecutionTree(t *testing.T) {
+	fixture := newRemediationFixture(t)
+	h, owner := fixture.handler, fixture.owner
+	control := h.executions.(*fakeControl)
 
 	// Root roll-ups must reject a reused child from another execution tree.
 	control.details[owner.ID] = owner

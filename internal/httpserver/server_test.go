@@ -29,13 +29,14 @@ type repository struct {
 }
 
 type fakeControl struct {
-	discoveries int
-	scans       int
-	reruns      int
-	detail      execution.Detail
-	details     map[string]execution.Detail
-	page        execution.Page
-	queries     []execution.PageQuery
+	discoveries   int
+	scans         int
+	cancellations int
+	reruns        int
+	detail        execution.Detail
+	details       map[string]execution.Detail
+	page          execution.Page
+	queries       []execution.PageQuery
 }
 
 func (c *fakeControl) ExecutionPage(query execution.PageQuery) (execution.Page, error) {
@@ -55,7 +56,13 @@ func (c *fakeControl) Scan(_, _ string) (string, error) {
 
 	return "scan-1", nil
 }
-func (*fakeControl) Cancel(string, string) error { return nil }
+
+func (c *fakeControl) Cancel(string, string) error {
+	c.cancellations++
+
+	return nil
+}
+
 func (c *fakeControl) ManualRerun(string, string, string) (string, error) {
 	c.reruns++
 
@@ -104,10 +111,29 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 	api := httptest.NewRecorder()
 	handler.ServeHTTP(api, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/dashboard", nil))
 
-	if api.Code != stdhttp.StatusOK || !strings.Contains(api.Body.String(), `"repository_count":1`) ||
-		!strings.Contains(api.Body.String(), `"application_version":"development"`) ||
-		!strings.Contains(api.Body.String(), `"last_finished":"2026-09-02T00:01:00Z"`) {
+	if api.Code != stdhttp.StatusOK {
 		t.Fatalf("status=%d body=%s", api.Code, api.Body.String())
+	}
+
+	var body struct {
+		dashboard.View
+		ApplicationVersion string                  `json:"application_version"`
+		Monitor            execution.RuntimeStatus `json:"monitor"`
+	}
+	if err := json.Unmarshal(api.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode dashboard: %v", err)
+	}
+
+	if body.Summary.RepositoryCount != 1 {
+		t.Errorf("repository count = %d, want 1", body.Summary.RepositoryCount)
+	}
+
+	if body.ApplicationVersion != "development" {
+		t.Errorf("application version = %q, want development", body.ApplicationVersion)
+	}
+
+	if body.Monitor.LastFinished != "2026-09-02T00:01:00Z" {
+		t.Errorf("last finished = %q", body.Monitor.LastFinished)
 	}
 
 	page := httptest.NewRecorder()
@@ -291,9 +317,19 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	startResponse := httptest.NewRecorder()
 	handler.ServeHTTP(startResponse, startRequest)
 
-	if startResponse.Code != stdhttp.StatusAccepted || control.discoveries != 1 ||
-		!strings.Contains(startResponse.Body.String(), "discovery-1") {
+	if startResponse.Code != stdhttp.StatusAccepted || control.discoveries != 1 {
 		t.Fatalf("start run status=%d discoveries=%d body=%s", startResponse.Code, control.discoveries, startResponse.Body.String())
+	}
+
+	var started struct {
+		ExecutionID string `json:"execution_id"`
+	}
+	if err := json.Unmarshal(startResponse.Body.Bytes(), &started); err != nil {
+		t.Fatalf("decode discovery: %v", err)
+	}
+
+	if started.ExecutionID != "discovery-1" {
+		t.Errorf("discovery ID = %q, want discovery-1", started.ExecutionID)
 	}
 
 	request = httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/repositories/snapcrafters/example/scans", nil)
@@ -310,6 +346,17 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 		t.Fatalf("approved identity status=%d scans=%d body=%s", accepted.Code, control.scans, accepted.Body.String())
 	}
 
+	var scanned struct {
+		ExecutionID string `json:"execution_id"`
+	}
+	if err := json.Unmarshal(accepted.Body.Bytes(), &scanned); err != nil {
+		t.Fatalf("decode scan: %v", err)
+	}
+
+	if scanned.ExecutionID != "scan-1" {
+		t.Errorf("scan ID = %q, want scan-1", scanned.ExecutionID)
+	}
+
 	runRequest := httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/executions/rerun-1/rerun", nil)
 	runRequest.RemoteAddr = "127.0.0.1:1234"
 	runRequest.Header.Set("Origin", "https://monitor.example")
@@ -320,7 +367,18 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	runResponse := httptest.NewRecorder()
 	handler.ServeHTTP(runResponse, runRequest)
 
-	if runResponse.Code != stdhttp.StatusAccepted || control.reruns != 1 || !strings.Contains(runResponse.Body.String(), "rerun-override-1") {
+	if runResponse.Code != stdhttp.StatusAccepted || control.reruns != 1 {
 		t.Fatalf("rerun status=%d reruns=%d body=%s", runResponse.Code, control.reruns, runResponse.Body.String())
+	}
+
+	var rerun struct {
+		ExecutionID string `json:"execution_id"`
+	}
+	if err := json.Unmarshal(runResponse.Body.Bytes(), &rerun); err != nil {
+		t.Fatalf("decode rerun: %v", err)
+	}
+
+	if rerun.ExecutionID != "rerun-override-1" {
+		t.Errorf("rerun ID = %q, want rerun-override-1", rerun.ExecutionID)
 	}
 }
