@@ -36,10 +36,7 @@ func TestServiceRegistersDBOSOnApplicationDatabase(t *testing.T) {
 		}
 	})
 
-	engine, err := execution.New(t.Context(), execution.Config{DatabasePath: filepath.Join(root, "monitor.db"), ApplicationVersion: "test"})
-	if err != nil {
-		t.Fatalf("execution.New() failed: %v", err)
-	}
+	engine := newTestEngine(t, execution.Config{DatabasePath: filepath.Join(root, "monitor.db"), ApplicationVersion: "test"})
 
 	service, err := New(Config{
 		Collection: collection.Options{}, Schedule: "0 0 * * * *", NotificationUser: "jnsgruk",

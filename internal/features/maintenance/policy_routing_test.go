@@ -218,13 +218,10 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				}
 			})
 
-			engine, err := execution.New(t.Context(), execution.Config{
+			engine := newTestEngine(t, execution.Config{
 				DatabasePath:       filepath.Join(root, "monitor.db"),
 				ApplicationVersion: "policy-test",
 			})
-			if err != nil {
-				t.Fatalf("create policy engine: %v", err)
-			}
 
 			artifacts, err := artifact.New(filepath.Join(root, "artifacts"), store, 1<<20)
 			if err != nil {
@@ -275,13 +272,6 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 			if launchErr != nil {
 				t.Fatalf("launch policy engine: %v", launchErr)
 			}
-
-			t.Cleanup(func() {
-				shutdownErr := engine.Shutdown(time.Second)
-				if shutdownErr != nil {
-					t.Errorf("shutdown policy engine: %v", shutdownErr)
-				}
-			})
 
 			job := replayJob{
 				ID:                     "2",
@@ -355,7 +345,7 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				}
 			}
 
-			result, err := handle.GetResult()
+			result, err := handle.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 			if err != nil {
 				t.Fatalf("complete finding workflow: %v", err)
 			}
@@ -398,7 +388,7 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 					t.Fatalf("retrieve admitted remediation: %v", err)
 				}
 
-				getResultResult, getResultErr := repair.GetResult()
+				getResultResult, getResultErr := repair.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 				if getResultErr != nil || getResultResult.Outcome != "no-change-required" {
 					t.Fatalf("repair=%+v err=%v", getResultResult, getResultErr)
 				}
@@ -409,7 +399,7 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				t.Fatalf("repeat completed finding: %v", repeatErr)
 			}
 
-			getResultRepeatedResult, getResultRepeatErr := repeated.GetResult()
+			getResultRepeatedResult, getResultRepeatErr := repeated.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 			if getResultRepeatErr != nil || getResultRepeatedResult.Outcome != result.Outcome {
 				t.Fatalf("repeated result=%+v err=%v", getResultRepeatedResult, getResultRepeatErr)
 			}

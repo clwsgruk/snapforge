@@ -89,12 +89,9 @@ func newAdmissionService(t *testing.T, kind, disableAt string) (*Service, *admis
 
 	logger := slog.New(slog.DiscardHandler)
 
-	engine, err := execution.New(t.Context(), execution.Config{
+	engine := newTestEngine(t, execution.Config{
 		DatabasePath: store.Path(), ApplicationVersion: "mutation-admission-test", Logger: logger,
 	})
-	if err != nil {
-		t.Fatalf("create engine: %v", err)
-	}
 
 	gateway := &admissionGateway{kind: kind, disableAt: disableAt}
 
@@ -110,12 +107,6 @@ func newAdmissionService(t *testing.T, kind, disableAt string) (*Service, *admis
 	if err := engine.Launch(); err != nil {
 		t.Fatalf("launch engine: %v", err)
 	}
-
-	t.Cleanup(func() {
-		if err := engine.Shutdown(time.Second); err != nil {
-			t.Errorf("shutdown engine: %v", err)
-		}
-	})
 
 	return service, gateway, store
 }
@@ -182,14 +173,14 @@ func TestMutationAttemptsRenewWriteAdmission(t *testing.T) {
 					t.Fatalf("run notification: %v", err)
 				}
 
-				mutated, workflowErr = handle.GetResult()
+				mutated, workflowErr = handle.GetResult(dbos.WithHandleTimeout(time.Minute))
 			} else {
 				handle, err := dbos.RunWorkflow(service.engine.Context(), service.rerunWorkflow, input, dbos.WithWorkflowID("admission"))
 				if err != nil {
 					t.Fatalf("run rerun: %v", err)
 				}
 
-				result, err := handle.GetResult()
+				result, err := handle.GetResult(dbos.WithHandleTimeout(time.Minute))
 				mutated, workflowErr = result.Requested, err
 			}
 
@@ -260,7 +251,7 @@ func TestMutationJournalReplayDoesNotRepeatWrites(t *testing.T) {
 					t.Fatalf("run notification: %v", err)
 				}
 
-				written, err := handle.GetResult()
+				written, err := handle.GetResult(dbos.WithHandleTimeout(time.Minute))
 				if err != nil || !written {
 					t.Fatalf("notification written = %v, error = %v", written, err)
 				}
@@ -272,7 +263,7 @@ func TestMutationJournalReplayDoesNotRepeatWrites(t *testing.T) {
 					t.Fatalf("fork notification after mutation: %v", err)
 				}
 
-				replayed, err := fork.GetResult()
+				replayed, err := fork.GetResult(dbos.WithHandleTimeout(time.Minute))
 				if err != nil || !replayed {
 					t.Fatalf("replayed written = %v, error = %v", replayed, err)
 				}
@@ -282,7 +273,7 @@ func TestMutationJournalReplayDoesNotRepeatWrites(t *testing.T) {
 					t.Fatalf("run rerun: %v", err)
 				}
 
-				original, err := handle.GetResult()
+				original, err := handle.GetResult(dbos.WithHandleTimeout(time.Minute))
 				if err != nil || !original.Requested {
 					t.Fatalf("rerun = %+v, error = %v", original, err)
 				}
@@ -294,7 +285,7 @@ func TestMutationJournalReplayDoesNotRepeatWrites(t *testing.T) {
 					t.Fatalf("fork rerun after mutation: %v", err)
 				}
 
-				replayed, err := fork.GetResult()
+				replayed, err := fork.GetResult(dbos.WithHandleTimeout(time.Minute))
 				if err != nil || replayed != original {
 					t.Fatalf("replayed result = %+v, error = %v, want %+v", replayed, err, original)
 				}

@@ -30,10 +30,7 @@ func TestActionSourceRemainsOnOriginalAttemptAfterFindingAdvances(t *testing.T) 
 		}
 	})
 
-	engine, err := execution.New(t.Context(), execution.Config{DatabasePath: filepath.Join(t.TempDir(), "workflows.db"), ApplicationVersion: "test"})
-	if err != nil {
-		t.Fatalf("create engine: %v", err)
-	}
+	engine := newTestEngine(t, execution.Config{DatabasePath: filepath.Join(t.TempDir(), "workflows.db"), ApplicationVersion: "test"})
 
 	dbos.RegisterWorkflow(engine.Context(), sourceRemediationWorkflow)
 	dbos.RegisterWorkflow(engine.Context(), sourceFindingWorkflow)
@@ -42,13 +39,6 @@ func TestActionSourceRemainsOnOriginalAttemptAfterFindingAdvances(t *testing.T) 
 	if launchErr != nil {
 		t.Fatalf("launch engine: %v", launchErr)
 	}
-
-	t.Cleanup(func() {
-		shutdownErr := engine.Shutdown(5 * time.Second)
-		if shutdownErr != nil {
-			t.Errorf("shutdown engine: %v", shutdownErr)
-		}
-	})
 
 	observation := map[string]any{"failed_runs": []any{map[string]any{
 		"id": int64(33958786670), "run_attempt": 2, "head_sha": "original-sha", "name": "Release", "workflow_kind": "release",
@@ -60,7 +50,12 @@ func TestActionSourceRemainsOnOriginalAttemptAfterFindingAdvances(t *testing.T) 
 		t.Fatalf("record original observation: %v", err)
 	}
 
-	input := extractFindings("snapcrafters/audacity", reference, observation)[0]
+	findings := extractFindings("snapcrafters/audacity", reference, observation)
+	if len(findings) != 1 {
+		t.Fatalf("fixture finding count = %d, want 1", len(findings))
+	}
+
+	input := findings[0]
 	// Existing workflows recorded a generic URL; their immutable observation still
 	// contains the exact attempt and must be usable without rewriting any state.
 	input.Finding.SourceURL = "https://github.com/snapcrafters/audacity/actions/runs/33958786670"
@@ -70,7 +65,7 @@ func TestActionSourceRemainsOnOriginalAttemptAfterFindingAdvances(t *testing.T) 
 		t.Fatalf("record remediation: %v", err)
 	}
 
-	_, getResultErr := remediation.GetResult()
+	_, getResultErr := remediation.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 	if getResultErr != nil {
 		t.Fatalf("complete fixture remediation: %v", getResultErr)
 	}
@@ -80,7 +75,7 @@ func TestActionSourceRemainsOnOriginalAttemptAfterFindingAdvances(t *testing.T) 
 		t.Fatalf("record finding workflow: %v", err)
 	}
 
-	_, getResultErr2 := finding.GetResult()
+	_, getResultErr2 := finding.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 	if getResultErr2 != nil {
 		t.Fatalf("complete fixture finding: %v", getResultErr2)
 	}
@@ -118,7 +113,7 @@ func TestActionSourceRemainsOnOriginalAttemptAfterFindingAdvances(t *testing.T) 
 		t.Fatalf("record missing evidence fixture: %v", err)
 	}
 
-	_, getResultErr3 := missing.GetResult()
+	_, getResultErr3 := missing.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 	if getResultErr3 != nil {
 		t.Fatalf("complete missing evidence fixture: %v", getResultErr3)
 	}

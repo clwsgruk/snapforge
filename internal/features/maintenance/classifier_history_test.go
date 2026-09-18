@@ -129,7 +129,15 @@ func TestHistoryGapDoesNotAdvanceWatermarkAndCanRecover(t *testing.T) {
 	}
 
 	coverage, err := store.ClassifierCoverage(t.Context())
-	if err != nil || coverage[0].Status != "partial" || coverage[0].Through != "" {
+	if err != nil {
+		t.Fatalf("read gap coverage: %v", err)
+	}
+
+	if len(coverage) != 1 {
+		t.Fatalf("gap coverage count = %d, want 1", len(coverage))
+	}
+
+	if coverage[0].Status != "partial" || coverage[0].Through != "" {
 		t.Fatalf("gap advanced the history watermark: %+v, %v", coverage, err)
 	}
 

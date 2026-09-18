@@ -77,10 +77,7 @@ func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
 				}
 			})
 
-			engine, err := execution.New(ctx, execution.Config{DatabasePath: filepath.Join(root, "monitor.db"), ApplicationVersion: "test"})
-			if err != nil {
-				t.Fatalf("create engine: %v", err)
-			}
+			engine := newTestEngine(t, execution.Config{DatabasePath: filepath.Join(root, "monitor.db"), ApplicationVersion: "test"})
 
 			gateway, classifier := &transientGateway{}, &unexpectedClassifier{}
 
@@ -96,13 +93,6 @@ func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
 				t.Fatalf("launch engine: %v", launchErr)
 			}
 
-			t.Cleanup(func() {
-				shutdownErr := engine.Shutdown(time.Second)
-				if shutdownErr != nil {
-					t.Errorf("shutdown engine: %v", shutdownErr)
-				}
-			})
-
 			observation := map[string]any{"failed_runs": []any{map[string]any{
 				"id": int64(33958786670), "run_attempt": 2, "head_sha": "original", "workflow_kind": "release", "name": "Release",
 				"details": map[string]any{"evidence_complete": true, "job_evidence": []any{map[string]any{
@@ -116,7 +106,12 @@ func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
 				t.Fatalf("store observation: %v", err)
 			}
 
-			input := extractFindings("snapcrafters/audacity", reference, observation)[0]
+			findings := extractFindings("snapcrafters/audacity", reference, observation)
+			if len(findings) != 1 {
+				t.Fatalf("fixture finding count = %d, want 1", len(findings))
+			}
+
+			input := findings[0]
 
 			upsertFindingErr := store.UpsertFinding(ctx, input.Finding)
 			if upsertFindingErr != nil {
@@ -154,7 +149,7 @@ func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
 				}
 			}
 
-			result, err := handle.GetResult()
+			result, err := handle.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 			if err != nil || result.Disposition != "transient" || result.Outcome != "rerun-requested" || gateway.posts.Load() != 1 || classifier.calls.Load() != 0 {
 				t.Fatalf("result=%+v, error=%v, posts=%d, agent calls=%d", result, err, gateway.posts.Load(), classifier.calls.Load())
 			}
@@ -186,6 +181,9 @@ func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
 
 func waitForTransientReview(ctx context.Context, t *testing.T, store *state.Store) harness.ActionItem {
 	t.Helper()
+
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
