@@ -6,6 +6,10 @@ instructions are inherited from `internal/features/AGENTS.md` and
 at [docs/index.md](docs/index.md); keep durable explanation there instead of
 expanding agent instructions with background material.
 
+Keep task reports, implementation plans, and proposal mockups outside the repository.
+Do not commit them unless explicitly requested; committed documentation should
+describe the product, its architecture, or operational procedures.
+
 ## Boundaries
 
 - The release is a Go binary with the production React bundle embedded from
