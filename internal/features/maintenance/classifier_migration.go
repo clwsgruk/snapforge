@@ -1,6 +1,7 @@
 package maintenance
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -133,11 +134,9 @@ func (s *Service) bindHistoricalAssessment(ctx context.Context, a *classificatio
 			continue
 		}
 
-		var observation map[string]any
-
-		unmarshalErr := json.Unmarshal(candidate.Payload, &observation)
-		if unmarshalErr != nil {
-			return false, unmarshalErr
+		observation, decodeErr := decodeHistoricalObservation(candidate.Payload)
+		if decodeErr != nil {
+			return false, decodeErr
 		}
 
 		var selected map[string]any
@@ -175,4 +174,23 @@ func (s *Service) bindHistoricalAssessment(ctx context.Context, a *classificatio
 	}
 
 	return false, nil
+}
+
+// decodeHistoricalObservation retains exact coordinates without changing the
+// immutable source or the migration boundary's unwrapped JSON error contract.
+func decodeHistoricalObservation(payload []byte) (map[string]any, error) {
+	var validated json.RawMessage
+	if err := json.Unmarshal(payload, &validated); err != nil {
+		return nil, err
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.UseNumber()
+
+	var observation map[string]any
+	if err := decoder.Decode(&observation); err != nil {
+		return nil, err
+	}
+
+	return observation, nil
 }
