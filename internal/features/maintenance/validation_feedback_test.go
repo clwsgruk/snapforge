@@ -87,8 +87,37 @@ func (v *feedbackValidator) Validate(_ context.Context, input validation.Input) 
 }
 
 func TestRemediationValidationFeedback(t *testing.T) {
-	for _, name := range []string{"recovers", "exhausted", "worker-error"} {
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		recover     bool
+		workerError bool
+		decision    harness.ActionState
+		wantCalls   int
+		wantStages  int32
+		wantOutcome string
+		wantErr     error
+	}{
+		{
+			name:        "recovers",
+			recover:     true,
+			decision:    harness.ActionRejected,
+			wantCalls:   2,
+			wantStages:  1,
+			wantOutcome: "rejected",
+		},
+		{
+			name:        "exhausted",
+			wantCalls:   3,
+			wantOutcome: "validation-failed",
+		},
+		{
+			name:        "worker-error",
+			workerError: true,
+			wantCalls:   1,
+			wantErr:     errWorkerPermissionDenied,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 
 			store, err := state.New(root)
@@ -111,7 +140,7 @@ func TestRemediationValidationFeedback(t *testing.T) {
 			}
 
 			repair := &feedbackRemediator{root: root}
-			validator := &feedbackValidator{recover: name == "recovers", workerError: name == "worker-error"}
+			validator := &feedbackValidator{recover: tc.recover, workerError: tc.workerError}
 
 			validators, err := validation.New(validator)
 			if err != nil {
@@ -144,12 +173,12 @@ func TestRemediationValidationFeedback(t *testing.T) {
 				t.Fatalf("start feedback remediation: %v", err)
 			}
 
-			if name == "recovers" {
+			if tc.decision != "" {
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 				defer cancel()
 
 				item := waitForTransientReview(ctx, t, store)
-				decision := harness.Decision{ActionID: item.ID, State: harness.ActionRejected, Nonce: item.Nonce, BindingHash: item.BindingHash, Actor: "operator"}
+				decision := harness.Decision{ActionID: item.ID, State: tc.decision, Nonce: item.Nonce, BindingHash: item.BindingHash, Actor: "operator"}
 
 				_, decideActionItemErr := store.DecideActionItem(ctx, decision)
 				if decideActionItemErr != nil {
@@ -168,21 +197,32 @@ func TestRemediationValidationFeedback(t *testing.T) {
 			inputs := append([]remediation.Input(nil), repair.inputs...)
 			repair.mu.Unlock()
 
-			wantCalls, wantStages, wantOutcome := 3, int32(0), "validation-failed"
-			if name == "recovers" {
-				wantCalls, wantStages, wantOutcome = 2, 1, "rejected"
+			if len(inputs) != tc.wantCalls {
+				t.Fatalf("repair calls = %d, want %d", len(inputs), tc.wantCalls)
 			}
 
-			if name == "worker-error" {
-				if err == nil || !strings.Contains(err.Error(), "worker permission denied") || len(inputs) != 1 || stager.stages.Load() != 0 {
-					t.Fatalf("result=%+v err=%v inputs=%d stages=%d", result, err, len(inputs), stager.stages.Load())
+			if stager.stages.Load() != tc.wantStages {
+				t.Errorf("staging calls = %d, want %d", stager.stages.Load(), tc.wantStages)
+			}
+
+			if stager.submissions.Load() != 0 {
+				t.Errorf("submission calls = %d, want 0", stager.submissions.Load())
+			}
+
+			if tc.wantErr != nil {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr.Error()) {
+					t.Errorf("worker error = %v, want %v", err, tc.wantErr)
 				}
 
 				return
 			}
 
-			if err != nil || result.Outcome != wantOutcome || len(inputs) != wantCalls || stager.stages.Load() != wantStages || stager.submissions.Load() != 0 {
-				t.Fatalf("result=%+v err=%v inputs=%d stages=%d", result, err, len(inputs), stager.stages.Load())
+			if err != nil {
+				t.Fatalf("remediation: %v", err)
+			}
+
+			if result.Outcome != tc.wantOutcome {
+				t.Errorf("outcome = %q, want %q", result.Outcome, tc.wantOutcome)
 			}
 
 			for _, input := range inputs[1:] {
@@ -201,7 +241,7 @@ func TestRemediationValidationFeedback(t *testing.T) {
 			found := false
 
 			for _, step := range details.Steps {
-				if step.Name == fmt.Sprintf("persist-validation-%d", wantCalls) {
+				if step.Name == fmt.Sprintf("persist-validation-%d", tc.wantCalls) {
 					found = true
 				}
 			}
