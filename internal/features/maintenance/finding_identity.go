@@ -20,10 +20,8 @@ func findingExecutionID(input findingInput, writes bool, revision string) string
 }
 
 func classificationRecord(input findingInput, signal triage.Signal) harness.Classification {
-	hash := sha256.Sum256([]byte(input.Finding.ID + "\x00" + input.ObservationRef + "\x00" + triage.PolicyRevision + "\x00" + signal.ClassifierID))
-
 	return harness.Classification{
-		ID:            "classification-" + hex.EncodeToString(hash[:16]),
+		ID:            classificationID(input.Finding.ID, input.ObservationRef, triage.PolicyRevision, signal.ClassifierID),
 		FindingID:     input.Finding.ID,
 		Repository:    input.Finding.Repository,
 		ClassifierID:  signal.ClassifierID,
@@ -34,4 +32,11 @@ func classificationRecord(input findingInput, signal triage.Signal) harness.Clas
 		Authoritative: signal.Authoritative,
 		CreatedAt:     time.Now().UTC(),
 	}
+}
+
+// classificationID preserves immutable identities across live and historical policies.
+func classificationID(findingID, observationRef, policyRevision, classifierID string) string {
+	hash := sha256.Sum256([]byte(findingID + "\x00" + observationRef + "\x00" + policyRevision + "\x00" + classifierID))
+
+	return "classification-" + hex.EncodeToString(hash[:16])
 }

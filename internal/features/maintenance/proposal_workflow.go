@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -41,8 +40,6 @@ func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseS
 			StagingBranch: stage.Branch, StagingCommitSHA: stage.CommitSHA, Status: harness.ProposalAwaitingApproval,
 			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 		}
-		bindingBytes, _ := json.Marshal([]string{proposal.BaseSHA, proposal.PatchHash, proposal.ValidationHash, proposal.StagingCommitSHA}) // A string slice has no unsupported JSON values.
-		binding := sha256.Sum256(bindingBytes)
 		nonce := make([]byte, 24)
 
 		_, readErr := rand.Read(nonce)
@@ -54,7 +51,7 @@ func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseS
 			ID: "approve:" + proposal.ID, Kind: "remediation-approval", Repository: proposal.Repository,
 			FindingID: proposal.FindingID, ExecutionID: workflowID, ProposalID: proposal.ID, Title: "Approve pull request: " + input.Finding.Summary,
 			Summary: fmt.Sprintf("%s Validation passed; staged commit %s. Agent log: %s", summary, stage.CommitSHA, log.Reference),
-			State:   harness.ActionPending, BindingHash: hex.EncodeToString(binding[:]), Nonce: hex.EncodeToString(nonce),
+			State:   harness.ActionPending, BindingHash: proposal.ApprovalBindingHash(), Nonce: hex.EncodeToString(nonce),
 			CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour),
 		}
 

@@ -3,8 +3,6 @@ package maintenance
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -122,8 +120,7 @@ func (s *Service) bindHistoricalAssessment(ctx context.Context, a *classificatio
 		bound := false
 
 		for _, policy := range policies {
-			sum := sha256.Sum256([]byte(a.Classification.FindingID + "\x00" + candidate.Reference + "\x00" + policy + "\x00" + a.Classification.ClassifierID))
-			if a.Classification.ID == "classification-"+hex.EncodeToString(sum[:16]) {
+			if a.Classification.ID == classificationID(a.Classification.FindingID, candidate.Reference, policy, a.Classification.ClassifierID) {
 				bound = true
 
 				break

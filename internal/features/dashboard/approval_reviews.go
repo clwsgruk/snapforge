@@ -2,10 +2,7 @@ package dashboard
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -82,10 +79,7 @@ func proposalReview(action harness.ActionItem, proposal harness.Proposal) (Appro
 		return ApprovalReview{}, false
 	}
 
-	bindingBytes, _ := json.Marshal([]string{proposal.BaseSHA, proposal.PatchHash, proposal.ValidationHash, proposal.StagingCommitSHA}) // A string slice always encodes.
-
-	binding := sha256.Sum256(bindingBytes)
-	if action.BindingHash != hex.EncodeToString(binding[:]) {
+	if action.BindingHash != proposal.ApprovalBindingHash() {
 		return ApprovalReview{}, false
 	}
 
