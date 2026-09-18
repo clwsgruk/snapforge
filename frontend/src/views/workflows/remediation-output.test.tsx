@@ -52,6 +52,7 @@ test("opens only the final patch and keeps historical output lazy", async () => 
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input) => new Response(`+${typeof input === "string" ? input : ""}`));
+
   render(<RemediationOutput run={run} expanded={false} actions={[]} />);
   expect(screen.getByRole("heading", { name: "Final result" })).toBeVisible();
   expect(screen.getByText("Repair summary 3")).toBeVisible();
@@ -83,12 +84,15 @@ test("switches all artifact context together and returns to the latest attempt",
 
 test("follows a newly started attempt instead of promoting an older validated patch", () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("patch"));
+
   const { rerender } = render(<RemediationOutput run={run} expanded actions={[]} />);
+
   const updated: RemediationRun = {
     ...run,
     execution: { ...run.execution, status: "running", outcome: undefined },
     attempts: [...run.attempts, { number: 4, status: "agent-running", artifacts: [], validation: [] }],
   };
+
   rerender(<RemediationOutput run={updated} expanded actions={[]} />);
   expect(screen.getByText("4 of 4")).toBeVisible();
   expect(screen.getByText("No retained patch for this attempt.")).toBeVisible();
@@ -97,15 +101,19 @@ test("follows a newly started attempt instead of promoting an older validated pa
 
 test("does not equate a completed workflow with successful validation", () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("patch"));
+
   const failed: RemediationRun = {
     ...run,
     execution: { ...run.execution, outcome: "validation-failed" },
     attempts: run.attempts.slice(0, 2),
   };
+
   render(<RemediationOutput run={failed} expanded={false} actions={[]} />);
   expect(screen.getByText(/No validated patch/)).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Final result" })).not.toBeInTheDocument();
+
   const patchTab = screen.getByRole("tab", { name: "Patch" });
+
   fireEvent.keyDown(patchTab, { key: "ArrowRight" });
   expect(screen.getByRole("tab", { name: "Validation" })).toHaveFocus();
   expect(screen.getByRole("tabpanel")).toHaveTextContent("Build result 2");

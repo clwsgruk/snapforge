@@ -52,63 +52,96 @@ type ExecutionDetailViewProps = {
 
 const criticality = (status: Execution["status"]): "success" | "error" | "warning" | "information" => {
   if (status === "failed") return "error";
+
   if (status === "succeeded") return "success";
+
   if (status === "retrying") return "warning";
+
   return "information";
 };
+
 const executionCriticality = (execution: Execution): "success" | "error" | "warning" | "information" =>
   ["validation-failed", "revision-limit-reached"].includes(execution.outcome ?? "")
     ? "error"
     : executionStatusCriticality(execution);
+
 const executionStatusCriticality = (execution: Execution): "success" | "error" | "warning" | "information" =>
   execution.kind === "github-fyi" && execution.outcome === "disabled" ? "information" : criticality(execution.status);
+
 const isInFlight = (status: Execution["status"]): boolean => ["queued", "running", "retrying"].includes(status);
+
 const fileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
+
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 };
+
 const stepOutputURL = (executionID: string, stepID: number): string =>
   `/api/v1/executions/${encodeURIComponent(executionID)}/steps/${stepID}/output`;
+
 const executionStepState = (stepError: string | undefined, completedAt: string | undefined): string => {
   if (stepError) return "failed";
+
   if (completedAt) return "complete";
+
   return "active";
 };
+
 const executionStatusState = (status: Execution["status"]): string => {
   if (status === "failed" || status === "cancelled") return "failed";
+
   if (status === "succeeded") return "complete";
+
   return "active";
 };
+
 const humanizeValue = (value: string): string => {
   const words = value.replaceAll(/[._-]+/g, " ");
+
   return words.length === 0 ? value : words[0].toUpperCase() + words.slice(1);
 };
+
 const childStepTiming = (execution: Execution): string => {
   if (execution.status === "succeeded") return `Completed ${relativeTime(execution.updated_at)}`;
+
   if (execution.status === "failed") return `Failed ${relativeTime(execution.updated_at)}`;
+
   if (execution.status === "cancelled") return `Cancelled ${relativeTime(execution.updated_at)}`;
+
   if (execution.status === "retrying") return `Retrying · updated ${relativeTime(execution.updated_at)}`;
+
   if (execution.status === "queued") return "Queued";
+
   return `In progress · updated ${relativeTime(execution.updated_at)}`;
 };
+
 const executionStepTiming = (step: ExecutionStep, child: Execution | undefined): string => {
   if (child) return childStepTiming(child);
+
   if (step.completed_at) return `Completed ${relativeTime(step.completed_at)}`;
+
   return "In progress";
 };
+
 const executionNavigationTitle = (execution: Execution | undefined): string => {
   if (!execution) return "parent run";
+
   if (execution.kind === "repository-scan") return repositoryName(execution.repository) || "repository scan";
+
   return describeExecution(execution.kind).title.replace(/^Run /, "").toLowerCase();
 };
+
 const groupArtifactsByRepository = (artifacts: ExecutionArtifact[]): Array<[string, ExecutionArtifact[]]> =>
   Object.entries(
     artifacts.reduce<Record<string, ExecutionArtifact[]>>((groups, artifact) => {
       const repository = artifact.repository ?? "Other output";
+
       return { ...groups, [repository]: [...(groups[repository] ?? []), artifact] };
     }, {}),
   );
+
 export const ExecutionDetailView = ({
   actions,
   busy,
@@ -127,8 +160,10 @@ export const ExecutionDetailView = ({
   findings,
 }: ExecutionDetailViewProps): React.JSX.Element => {
   const heading = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     const opener = document.activeElement;
+
     return (): void => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
@@ -138,12 +173,15 @@ export const ExecutionDetailView = ({
       heading.current?.focus({ preventScroll: true });
     }
   }, [expanded, selectedID]);
+
   const repositoryScanSteps = detail?.steps.filter((step) => step.name === "maintenance.repository-scan") ?? [];
   const firstRepositoryScanID = repositoryScanSteps[0]?.id;
   const navigationParentID = detail?.id === selectedID ? (detail.parent_id ?? returnID) : returnID;
+
   const navigationParent = navigationParentID
     ? executions.find((execution) => execution.id === navigationParentID)
     : undefined;
+
   const childExecutions =
     detail?.id === selectedID
       ? executions
@@ -154,21 +192,28 @@ export const ExecutionDetailView = ({
           )
           .reduce<Execution[]>((ordered, execution) => {
             const index = ordered.findIndex((candidate) => candidate.created_at > execution.created_at);
+
             if (index < 0) return [...ordered, execution];
+
             return [...ordered.slice(0, index), execution, ...ordered.slice(index)];
           }, [])
       : [];
+
   const remediations = detail?.id === selectedID ? (detail.remediations ?? []) : [];
+
   const groupedArtifacts = new Set(
     remediations.flatMap((run) =>
       run.attempts.flatMap((attempt) => attempt.artifacts.map((artifact) => `${run.execution.id}:${artifact.id}`)),
     ),
   );
+
   const groupedIDs = new Set(
     remediations.flatMap((run) => run.attempts.flatMap((attempt) => attempt.artifacts.map((artifact) => artifact.id))),
   );
+
   const directArtifacts =
     detail?.id === selectedID ? (detail.artifacts ?? []).filter((artifact) => !groupedIDs.has(artifact.id)) : [];
+
   const relatedArtifactGroups =
     detail?.id === selectedID
       ? groupArtifactsByRepository(
@@ -177,15 +222,19 @@ export const ExecutionDetailView = ({
           ),
         )
       : [];
+
   const expandHref = returnID
     ? withReturnContext(executionHref(selectedID, true), returnID)
     : executionHref(selectedID, true);
+
   const collapseHref = returnID
     ? withReturnContext(executionHref(selectedID, false), returnID)
     : executionHref(selectedID, false);
+
   const needsDecision = actions.some((action) => action.state === "pending" && action.execution_id === detail?.id);
   const reportDescendants = detail?.kind === "repository-scan" ? descendantExecutions(detail.id, executions) : [];
   const reportFindingIDs = new Set(reportDescendants.flatMap((execution) => execution.finding_id ?? []));
+
   const repositoryReport =
     detail?.kind === "repository-scan"
       ? {
@@ -201,6 +250,7 @@ export const ExecutionDetailView = ({
           ),
         }
       : null;
+
   return (
     <div className={`workflow-detail-layer${expanded ? " workflow-detail-layer--expanded" : ""}`}>
       <section
@@ -304,6 +354,7 @@ export const ExecutionDetailView = ({
                     const artifactExecution = executions.find((execution) =>
                       artifacts.some((artifact) => artifact.execution_id === execution.id),
                     );
+
                     return (
                       <div className="run-artifact-group" key={repository}>
                         <strong>{repositoryName(repository)}</strong>
@@ -410,8 +461,10 @@ export const ExecutionDetailView = ({
                   <ol className="step-list">
                     {detail.steps.map((step) => {
                       if (step.name.startsWith("DBOS.")) return null;
+
                       if (step.name === "maintenance.repository-scan" && step.child_execution_id) {
                         if (step.id !== firstRepositoryScanID) return null;
+
                         return (
                           <RepositoryScanGroup
                             executions={executions}
@@ -423,18 +476,24 @@ export const ExecutionDetailView = ({
                           />
                         );
                       }
+
                       const presentation = describeStep(step.name);
+
                       const childExecution = step.child_execution_id
                         ? executions.find((execution) => execution.id === step.child_execution_id)
                         : undefined;
+
                       const stepState = childExecution
                         ? executionStatusState(childExecution.status)
                         : executionStepState(step.error, step.completed_at);
+
                       const compactSetup =
                         detail.kind === "maintenance.scheduled-discovery" &&
                         (step.name === "collect-expired-artifacts" || step.name === "discover-tokenator-repositories");
+
                       const timing = executionStepTiming(step, childExecution);
                       const showResult = step.output !== undefined && step.name !== "discover-tokenator-repositories";
+
                       return (
                         <li
                           className={`step-list__${stepState}${compactSetup ? " step-list__compact-setup" : ""}`}

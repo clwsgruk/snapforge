@@ -31,28 +31,38 @@ export const useExecutionController = ({
   const [busyIDs, setBusyIDs] = useState(new Set<string>());
   const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
   const activeSelection = useRef(selectedID);
+
   useEffect(() => {
     activeSelection.current = selectedID;
+
     return (): void => {
       activeSelection.current = null;
     };
   }, [selectedID]);
+
   const mutate = async (kind: "cancel" | "rerun"): Promise<void> => {
     const id = selectedID;
+
     if (!id || !resource.data || pending.current.has(id)) return;
+
     if (!csrfToken) {
       setActionError({ id, message: "Dashboard controls are unavailable because no request token was issued." });
+
       return;
     }
+
     pending.current.add(id);
     setBusyIDs(new Set(pending.current));
     setActionError(null);
+
     try {
       const nextID =
         kind === "cancel" ? await cancelExecution(id, csrfToken) : await rerunGitHubWorkflow(id, csrfToken);
+
       resource.refresh();
       refreshHistory();
       onChanged();
+
       if (nextID && activeSelection.current === id) selectExecution(nextID);
     } catch (cause) {
       setActionError({
@@ -64,8 +74,11 @@ export const useExecutionController = ({
       setBusyIDs(new Set(pending.current));
     }
   };
+
   let error = selectedID && resource.error ? { id: selectedID, message: resource.error } : null;
+
   if (actionError?.id === selectedID) error = actionError;
+
   return {
     detail: resource.data,
     error,

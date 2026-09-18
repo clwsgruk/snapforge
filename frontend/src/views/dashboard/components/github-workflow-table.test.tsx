@@ -22,6 +22,7 @@ const fixture: Dashboard = {
   monitor: { running: false },
   summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
 };
+
 const url = "https://github.com/snapcrafters/example/actions/runs/1/attempts/1";
 
 afterEach(cleanup);

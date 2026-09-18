@@ -15,18 +15,23 @@ const pageTitle = (pathname: string): { title: string; summary: string } => {
   if (pathname.startsWith("/audit-log/runs/")) {
     return { title: "Snapforge run", summary: "Inspect the run associated with a completed action" };
   }
+
   if (pathname.startsWith("/audit-log")) {
     return { title: "Audit log", summary: "Review completed external actions and operator decisions" };
   }
+
   if (pathname.startsWith("/workflows/runs/")) {
     return { title: "Snapforge run", summary: "Inspect execution output, durable steps and related runs" };
   }
+
   if (pathname.startsWith("/workflows")) {
     return { title: "Snapforge runs", summary: "Inspect, diagnose and control durable maintenance executions" };
   }
+
   if (pathname.startsWith("/configuration")) {
     return { title: "Configuration", summary: "Effective settings for the harness and its integrations" };
   }
+
   return { title: "Dashboard", summary: "Decisions and repository problems that need attention" };
 };
 
@@ -38,6 +43,7 @@ const MonitorApp = (): React.JSX.Element => {
   const title = pageTitle(location.pathname);
 
   let page: React.JSX.Element;
+
   if (location.pathname.startsWith("/audit-log")) {
     page = <AuditLogPage dashboard={dashboard} onChanged={state.refresh} />;
   } else if (location.pathname.startsWith("/workflows")) {

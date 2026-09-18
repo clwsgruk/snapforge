@@ -26,12 +26,15 @@ const actionLabels: Record<string, string> = {
 
 const positivePage = (value: string | null): number => {
   const parsed = Number(value);
+
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 };
 
 const expandedExecutionID = (pathname: string): string | null => {
   const prefix = "/audit-log/runs/";
+
   if (!pathname.startsWith(prefix)) return null;
+
   try {
     return decodeURIComponent(pathname.slice(prefix.length).split("/")[0] ?? "") || null;
   } catch {
@@ -49,11 +52,16 @@ const filtersFrom = (params: URLSearchParams): ActionEventFilters => ({
 
 const auditURL = (filters: ActionEventFilters, page: number, executionID?: string, expanded = false): string => {
   const query = new URLSearchParams();
+
   for (const [name, value] of Object.entries(filters)) if (value) query.set(name, value);
+
   if (page > 1) query.set("page", String(page));
+
   if (executionID && !expanded) query.set("execution", executionID);
+
   const pathname = expanded && executionID ? `/audit-log/runs/${encodeURIComponent(executionID)}` : "/audit-log";
   const suffix = query.toString();
+
   return suffix ? `${pathname}?${suffix}` : pathname;
 };
 
@@ -79,6 +87,7 @@ const AuditLogPage = ({
   const returnID = params.get("return");
   const requestKey = `${JSON.stringify(filters)}:${page}`;
   const readHistory = useCallback((signal: AbortSignal) => getActionEvents(filters, page, signal), [filters, page]);
+
   const {
     data: pageData,
     error: loadError,
@@ -87,18 +96,23 @@ const AuditLogPage = ({
 
   useEffect(() => {
     if (!selectedID || expanded) return (): void => {};
+
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key === "Escape") navigate(auditURL(filters, page));
     };
+
     window.addEventListener("keydown", closeOnEscape);
+
     return (): void => window.removeEventListener("keydown", closeOnEscape);
   }, [expanded, filters, page, selectedID]);
 
   const closeDetail = useCallback((): void => navigate(auditURL(filters, page)), [filters, page]);
   const selectExecution = (id: string): void => navigate(auditURL(filters, page, id));
   const executionHref = (id: string, asExpanded: boolean): string => auditURL(filters, page, id, asExpanded);
+
   const setFilter = (name: keyof ActionEventFilters, value: string): void =>
     navigate(auditURL({ ...filters, [name]: value }, 1));
+
   const {
     detail: selectedDetail,
     error: detailError,

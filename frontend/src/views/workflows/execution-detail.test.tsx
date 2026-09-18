@@ -6,6 +6,7 @@ import { ExecutionDetailView } from "@monitor/views/workflows/execution-detail";
 
 const DetailJourney = (): React.JSX.Element => {
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <button onClick={() => setOpen(true)}>Inspect run</button>
@@ -30,11 +31,14 @@ const DetailJourney = (): React.JSX.Element => {
     </>
   );
 };
+
 afterEach(cleanup);
 
 test("focuses the non-modal fly-out and restores its opener on close", () => {
   render(<DetailJourney />);
+
   const opener = screen.getByRole("button", { name: "Inspect run" });
+
   opener.focus();
   fireEvent.click(opener);
   expect(screen.getByRole("heading", { name: "Execution details" })).toHaveFocus();

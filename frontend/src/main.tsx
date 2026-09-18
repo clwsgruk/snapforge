@@ -7,6 +7,7 @@ import "@canonical/styles";
 import "@monitor/styles.css";
 
 const root = document.getElementById("root");
+
 if (!root) throw new Error("Application root is missing");
 
 createRoot(root).render(

@@ -28,6 +28,7 @@ test("links a staged patch to its pending dashboard approval", () => {
     nonce: "nonce",
     created_at: "2026-09-04T11:00:00Z",
   };
+
   render(
     <ArtifactReadiness
       actions={[approval]}

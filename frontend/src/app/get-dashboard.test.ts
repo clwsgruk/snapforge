@@ -40,6 +40,7 @@ test("accepts the current dashboard response fields", async () => {
 
 test("rejects removed legacy action and classification fields", async () => {
   const { action_items: _actionItems, classification_history: _history, ...withoutCurrentFields } = response;
+
   vi.stubGlobal(
     "fetch",
     vi

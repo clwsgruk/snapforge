@@ -39,11 +39,25 @@ export default defineConfig({
   },
   lint: {
     plugins: ["oxc", "typescript", "import", "unicorn", "react", "vitest"],
+    jsPlugins: ["@stylistic/eslint-plugin"],
     categories: {
       correctness: "error",
       suspicious: "error",
     },
     rules: {
+      "@stylistic/padding-line-between-statements": [
+        "error",
+        { blankLine: "always", prev: "*", next: ["const", "let", "var"] },
+        { blankLine: "always", prev: ["const", "let", "var"], next: "*" },
+        {
+          blankLine: "any",
+          prev: ["singleline-const", "singleline-let", "singleline-var"],
+          next: ["singleline-const", "singleline-let", "singleline-var"],
+        },
+        { blankLine: "always", prev: "*", next: ["return", "throw"] },
+        { blankLine: "always", prev: "*", next: ["block-like", "if"] },
+        { blankLine: "always", prev: ["block-like", "if"], next: "*" },
+      ],
       "import/no-cycle": "error",
       "import/extensions": ["error", { js: "never" }],
       "max-lines": ["error", { max: 1000, skipComments: true, skipBlankLines: true }],

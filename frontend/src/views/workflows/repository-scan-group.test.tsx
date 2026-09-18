@@ -23,6 +23,7 @@ afterEach(cleanup);
 
 test("summarizes a completed classification by its durable outcome", () => {
   const scan = execution({ id: "scan:example", kind: "repository-scan" });
+
   const finding = execution({
     id: "finding:example",
     kind: "finding",
@@ -30,6 +31,7 @@ test("summarizes a completed classification by its durable outcome", () => {
     outcome: "remediation-disabled",
     disposition: "non-transient",
   });
+
   render(
     <RepositoryScanGroup
       executions={[scan, finding]}
@@ -42,6 +44,7 @@ test("summarizes a completed classification by its durable outcome", () => {
 
   const scans = screen.getByText("Repository scans", { exact: true });
   const followUp = screen.getByText("Follow-up activity", { exact: true });
+
   expect(scans.compareDocumentPosition(followUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByText("Routine scans", { exact: true })).not.toBeInTheDocument();
   expect(screen.getByText("1 completed", { exact: true })).toBeInTheDocument();
@@ -56,18 +59,21 @@ test("summarizes a completed classification by its durable outcome", () => {
 
 test("collapses a notification wrapper around the meaningful FYI check", () => {
   const scan = execution({ id: "scan:example", kind: "repository-scan" });
+
   const finding = execution({
     id: "finding:example",
     kind: "finding",
     parent_id: scan.id,
     outcome: "notification-checked",
   });
+
   const notification = execution({
     id: "notify:example",
     kind: "github-fyi",
     parent_id: finding.id,
     outcome: "disabled",
   });
+
   render(
     <RepositoryScanGroup
       executions={[scan, finding, notification]}

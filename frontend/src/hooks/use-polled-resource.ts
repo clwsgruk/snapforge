@@ -16,13 +16,17 @@ export const usePolledResource = <T>(
 
   useEffect(() => {
     const requestKey = request.key;
+
     if (requestKey === null) return (): void => {};
+
     const controller = new AbortController();
     let active = true;
     let timer: number | undefined;
+
     const load = async (): Promise<void> => {
       try {
         const data = await read(controller.signal);
+
         if (active) setState({ key: requestKey, data, error: null });
       } catch (cause) {
         if (active) {
@@ -36,10 +40,13 @@ export const usePolledResource = <T>(
         if (active) timer = window.setTimeout(() => void load(), 60_000);
       }
     };
+
     void load();
+
     return (): void => {
       active = false;
       controller.abort();
+
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [fallback, read, request]);

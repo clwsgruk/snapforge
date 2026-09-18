@@ -7,6 +7,7 @@ afterEach(cleanup);
 
 test("syntax highlights structured JSON without changing its content", () => {
   const { container } = render(<JSONResult value={{ branch: "main", attempts: 2, valid: true, reason: null }} />);
+
   expect(container.querySelectorAll(".json-line")).toHaveLength(6);
   expect(container.querySelectorAll(".json-token--key")).toHaveLength(4);
   expect(container.querySelector(".json-token--string")).toHaveTextContent('"main"');

@@ -7,12 +7,15 @@ export const deferred = <T>(): {
   let resolve: (value: T) => void = () => {
     throw new Error("Promise resolver not initialized");
   };
+
   let reject: (reason: unknown) => void = () => {
     throw new Error("Promise rejecter not initialized");
   };
+
   const promise = new Promise<T>((accept, fail) => {
     resolve = accept;
     reject = fail;
   });
+
   return { promise, resolve, reject };
 };

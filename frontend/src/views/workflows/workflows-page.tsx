@@ -11,7 +11,9 @@ import { LatestRunSummary, RunHistory } from "@monitor/views/workflows/run-histo
 import { useExecutionController } from "@monitor/views/workflows/use-execution-controller";
 
 type View = "in-flight" | "failed" | "completed" | "cancelled" | "all";
+
 const views: View[] = ["all", "in-flight", "failed", "completed", "cancelled"];
+
 const emptyMessages: Record<View, string> = {
   all: "No runs yet.",
   "in-flight": "No runs in progress.",
@@ -19,38 +21,55 @@ const emptyMessages: Record<View, string> = {
   completed: "No completed runs yet.",
   cancelled: "No cancelled runs.",
 };
+
 const isView = (value: string | null): value is View => value !== null && views.some((view) => view === value);
+
 const positivePage = (value: string | null): number => {
   const parsed = Number(value);
+
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 };
+
 const expandedExecutionID = (pathname: string): string | null => {
   const prefix = "/workflows/runs/";
+
   if (!pathname.startsWith(prefix)) return null;
+
   const encoded = pathname.slice(prefix.length).split("/")[0];
+
   if (!encoded) return null;
+
   try {
     return decodeURIComponent(encoded);
   } catch {
     return null;
   }
 };
+
 const historyURL = (view: View, page: number, executionID?: string): string => {
   const params = new URLSearchParams({ view });
+
   if (page > 1) params.set("page", String(page));
+
   if (executionID) params.set("execution", executionID);
+
   return `/workflows?${params}`;
 };
+
 const executionContext = (data: ExecutionPage | null, dashboard: Dashboard | null): Execution[] => {
   const candidates = [
     ...(data?.latest?.executions ?? []),
     ...(data?.runs.flatMap((run) => run.executions) ?? []),
     ...(dashboard?.executions ?? []),
   ];
+
   const seen = new Set<string>();
+
   return candidates.filter((item) => {
     if (seen.has(item.id)) return false;
+
     seen.add(item.id);
+
     return true;
   });
 };
@@ -75,16 +94,19 @@ const WorkflowsPage = ({
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const readHistory = useCallback((signal: AbortSignal) => getExecutionPage(view, page, signal), [page, view]);
+
   const {
     data: history,
     error: historyError,
     loading: historyLoading,
     refresh: refreshHistory,
   } = usePolledResource(historyKey, readHistory, "Execution history could not be loaded.");
+
   const executions = useMemo(() => executionContext(history, dashboard), [dashboard, history]);
 
   const closeDetail = useCallback((): void => navigate(historyURL(view, page)), [page, view]);
   const selectExecution = useCallback((id: string): void => navigate(historyURL(view, page, id)), [page, view]);
+
   const {
     detail,
     error: detailError,
@@ -98,10 +120,13 @@ const WorkflowsPage = ({
     refreshHistory,
     selectExecution,
   });
+
   const executionHref = useCallback(
     (id: string, asExpanded: boolean): string => {
       const query = new URLSearchParams({ view });
+
       if (page > 1) query.set("page", String(page));
+
       return asExpanded ? `/workflows/runs/${encodeURIComponent(id)}?${query}` : historyURL(view, page, id);
     },
     [page, view],
@@ -109,19 +134,25 @@ const WorkflowsPage = ({
 
   useEffect(() => {
     if (!selectedID || expanded) return (): void => {};
+
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key === "Escape") closeDetail();
     };
+
     window.addEventListener("keydown", closeOnEscape);
+
     return (): void => window.removeEventListener("keydown", closeOnEscape);
   }, [closeDetail, expanded, selectedID]);
 
   const startRun = async (): Promise<void> => {
     if (!dashboard?.csrf_token) return;
+
     setStarting(true);
     setStartError(null);
+
     try {
       const executionID = await startDiscoveryRun(dashboard.csrf_token);
+
       refreshHistory();
       onChanged();
       navigate(historyURL("all", 1, executionID));
@@ -141,7 +172,9 @@ const WorkflowsPage = ({
       url: historyURL(item, 1),
     })),
   };
+
   let historyContent: React.JSX.Element | null = null;
+
   if (historyLoading) {
     historyContent = (
       <div className="loading-state" role="status">
@@ -177,6 +210,7 @@ const WorkflowsPage = ({
       </>
     );
   }
+
   return (
     <section
       className={`workflows-page${expanded ? " workflows-page--expanded" : ""}`}

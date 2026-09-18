@@ -12,6 +12,7 @@ const emptyPage = {
   has_previous: false,
   has_next: false,
 };
+
 const dashboard: Dashboard = {
   schema_version: 3,
   application_version: "1234567890abcdef",
@@ -47,11 +48,13 @@ afterEach(() => {
 
 test("defaults the run history to all statuses", async () => {
   window.history.replaceState(null, "", "/workflows");
+
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockResolvedValue(
       new Response(JSON.stringify(emptyPage), { status: 200, headers: { "Content-Type": "application/json" } }),
     );
+
   vi.stubGlobal("fetch", fetchMock);
 
   render(<WorkflowsPage dashboard={null} onChanged={() => {}} />);
@@ -67,14 +70,18 @@ test("defaults the run history to all statuses", async () => {
 
 test("starts a discovery run and opens its details", async () => {
   window.history.replaceState(null, "", "/workflows");
+
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     let url: string;
+
     if (typeof input === "string") url = input;
     else if (input instanceof URL) url = input.toString();
     else url = input.url;
+
     if (url === "/api/v1/runs") {
       return new Response(JSON.stringify({ execution_id: "discovery:manual-1" }), { status: 202 });
     }
+
     if (url === "/api/v1/executions/discovery%3Amanual-1") {
       return new Response(
         JSON.stringify({
@@ -91,9 +98,12 @@ test("starts a discovery run and opens its details", async () => {
         { status: 200 },
       );
     }
+
     return new Response(JSON.stringify(emptyPage), { status: 200 });
   });
+
   vi.stubGlobal("fetch", fetchMock);
+
   const onChanged = vi.fn<() => void>();
 
   render(<WorkflowsPage dashboard={dashboard} onChanged={onChanged} />);
@@ -128,6 +138,7 @@ test.each([
 
 test("does not describe loading or failed history as empty", async () => {
   const response = deferred<Response>();
+
   vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(response.promise));
   render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
   expect(screen.getByRole("status")).toHaveTextContent("Loading durable parent runs");

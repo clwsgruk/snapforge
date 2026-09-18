@@ -13,10 +13,12 @@ const detail = {
   workflow_name: "maintenance.repository-scan",
   steps: [{ id: 1, name: "collect-repository" }],
 };
+
 afterEach(() => vi.unstubAllGlobals());
 
 test("accepts typed execution steps including arbitrary JSON output", async () => {
   const expected = { ...detail, steps: [{ ...detail.steps[0], output: { nested: [null, true, 1] } }] };
+
   vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(expected))));
   await expect(getExecution("run")).resolves.toEqual(expected);
 });

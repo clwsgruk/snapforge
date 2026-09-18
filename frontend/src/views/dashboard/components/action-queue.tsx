@@ -24,13 +24,17 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
 
   const decide = async (item: ActionItem, decision: DecisionInput): Promise<void> => {
     if (pending.current.has(item.id)) return;
+
     if (!dashboard.csrf_token) {
       setError("Dashboard controls are unavailable because no request token was issued.");
+
       return;
     }
+
     pending.current.add(item.id);
     setBusy(new Set(pending.current));
     setError(null);
+
     try {
       await decideAction(item, dashboard.csrf_token, decision);
       onChanged();
@@ -64,10 +68,14 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
           const review = dashboard.approval_reviews?.[item.id];
           const sourceURL = dashboard.action_source_urls?.[item.id];
           let actionLabel = "PR approval";
+
           if (classification) actionLabel = "Triage";
+
           if (blocked) actionLabel = "Blocked";
+
           const isExpanded = expanded === item.id;
           const detailsID = `action-details-${encodeURIComponent(item.id)}`;
+
           return (
             <article className="action-card" id={`action-${encodeURIComponent(item.id)}`} key={item.id}>
               <button

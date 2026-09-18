@@ -7,6 +7,7 @@ import { ActionQueue } from "@monitor/views/dashboard/components/action-queue";
 
 const base = "a".repeat(40);
 const head = "b".repeat(40);
+
 const fixture: Dashboard = {
   schema_version: 3,
   application_version: "test",
@@ -65,11 +66,14 @@ afterEach(() => {
 test("keeps each action pending independently and prevents duplicate decisions", async () => {
   const first = deferred<Response>();
   const second = deferred<Response>();
+
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
     .mockReturnValueOnce(first.promise)
     .mockReturnValueOnce(second.promise);
+
   const actions = fixture.action_items ?? [];
+
   render(
     <ActionQueue
       dashboard={{
@@ -99,6 +103,7 @@ test("keeps each action pending independently and prevents duplicate decisions",
 test("shows exact review links without opaque artifact URLs, even outside the finding list", async () => {
   const onChanged = vi.fn<() => void>();
   const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 202 }));
+
   render(<ActionQueue dashboard={fixture} onChanged={onChanged} />);
   fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
   expect(screen.getByText("Fix the timeout.")).toBeInTheDocument();

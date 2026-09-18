@@ -89,6 +89,7 @@ test("shows the latest durable classification as the failure reason", () => {
       },
     ],
   };
+
   render(<DashboardPage dashboard={withReason} onChanged={() => {}} />);
   expect(screen.getByRole("columnheader", { name: "Why it failed" })).toBeInTheDocument();
   expect(
@@ -118,6 +119,7 @@ test("shows running GitHub workflows separately from Snapforge runs", () => {
       },
     ],
   };
+
   render(<DashboardPage dashboard={withRunningWorkflow} onChanged={() => {}} />);
   expect(screen.queryByText("Active Snapforge runs")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "GitHub workflows currently running" })).toBeInTheDocument();
@@ -162,6 +164,7 @@ test("presents testing issues and pull requests as GitHub work tables without wo
       },
     ],
   };
+
   render(<DashboardPage dashboard={withGitHubWork} onChanged={() => {}} />);
   expect(screen.getByRole("table", { name: "Open testing issues" })).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Open pull requests" })).toBeInTheDocument();
@@ -197,12 +200,17 @@ test("starts remediation with optional human guidance", async () => {
       },
     ],
   };
+
   const changed = vi.fn<() => void>();
+
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response(JSON.stringify({ status: "accepted" }), { status: 202 }));
+
   render(<DashboardPage dashboard={withAction} onChanged={changed} />);
+
   const actionToggle = screen.getByRole("button", { name: /Build failed/ });
+
   expect(actionToggle).toHaveAttribute("aria-expanded", "false");
   expect(screen.queryByLabelText(/Guidance for the remediation agent/)).not.toBeInTheDocument();
   fireEvent.click(actionToggle);
@@ -243,8 +251,11 @@ test("explains dismissal and the single rerun", () => {
       },
     ],
   };
+
   render(<DashboardPage dashboard={withAction} onChanged={() => {}} />);
+
   const actionToggle = screen.getByRole("button", { name: /Build failed/ });
+
   expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
   fireEvent.click(actionToggle);
   expect(screen.getByRole("button", { name: "Rerun failed jobs once" })).toBeInTheDocument();
@@ -272,10 +283,13 @@ test("offers acknowledgement without remediation for an externally blocked failu
       },
     ],
   };
+
   const changed = vi.fn<() => void>();
+
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response(JSON.stringify({ status: "accepted" }), { status: 202 }));
+
   render(<DashboardPage dashboard={withAction} onChanged={changed} />);
   expect(screen.getByText("Blocked")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Start remediation" })).not.toBeInTheDocument();

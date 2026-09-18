@@ -16,12 +16,15 @@ const detail: ExecutionDetail = {
   workflow_name: "maintenance.finding",
   steps: [],
 };
+
 const response = (value: unknown): Response => new Response(JSON.stringify(value));
+
 const controls = (): { onChanged: () => void; refreshHistory: () => void; selectExecution: (id: string) => void } => ({
   onChanged: vi.fn<() => void>(),
   refreshHistory: vi.fn<() => void>(),
   selectExecution: vi.fn<(id: string) => void>(),
 });
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -30,14 +33,18 @@ afterEach(() => {
 
 test("polls a selected run from queued through completion", async () => {
   vi.useFakeTimers();
+
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(response(detail))
     .mockResolvedValueOnce(response({ ...detail, status: "running" }))
     .mockResolvedValueOnce(response({ ...detail, status: "succeeded", steps: [{ id: 1, name: "done" }] }));
+
   vi.stubGlobal("fetch", fetchMock);
+
   const callbacks = controls();
   const { result } = renderHook(() => useExecutionController({ selectedID: "one", csrfToken: "csrf", ...callbacks }));
+
   await act(async () => {});
   expect(result.current.detail?.status).toBe("queued");
   await act(() => vi.advanceTimersByTimeAsync(60_000));
@@ -49,16 +56,22 @@ test("polls a selected run from queued through completion", async () => {
 
 test("cancellation refreshes the selected detail and history, preventing duplicate controls", async () => {
   const cancelled = deferred<Response>();
+
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(response({ ...detail, status: "running" }))
     .mockReturnValueOnce(cancelled.promise)
     .mockResolvedValueOnce(response({ ...detail, status: "cancelled" }));
+
   vi.stubGlobal("fetch", fetchMock);
+
   const callbacks = controls();
   const { result } = renderHook(() => useExecutionController({ selectedID: "one", csrfToken: "csrf", ...callbacks }));
+
   await act(async () => {});
+
   let pending: Promise<void> | undefined;
+
   act(() => {
     pending = result.current.cancel();
   });
@@ -77,6 +90,7 @@ test("cancellation refreshes the selected detail and history, preventing duplica
 
 test("changing selection ignores late execution details", async () => {
   const first = deferred<Response>();
+
   vi.stubGlobal(
     "fetch",
     vi
@@ -84,13 +98,16 @@ test("changing selection ignores late execution details", async () => {
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(response({ ...detail, id: "two", status: "failed" })),
   );
+
   const callbacks = controls();
+
   const { result, rerender } = renderHook(
     ({ selectedID }) => useExecutionController({ selectedID, csrfToken: "csrf", ...callbacks }),
     {
       initialProps: { selectedID: "one" },
     },
   );
+
   await act(async () => rerender({ selectedID: "two" }));
   expect(result.current.detail?.id).toBe("two");
   await act(async () => first.resolve(response(detail)));
@@ -99,6 +116,7 @@ test("changing selection ignores late execution details", async () => {
 
 test("a completed rerun request does not navigate away from a newer selection", async () => {
   const rerun = deferred<Response>();
+
   vi.stubGlobal(
     "fetch",
     vi
@@ -107,15 +125,20 @@ test("a completed rerun request does not navigate away from a newer selection", 
       .mockReturnValueOnce(rerun.promise)
       .mockResolvedValue(response({ ...detail, id: "two" })),
   );
+
   const callbacks = controls();
+
   const { result, rerender } = renderHook(
     ({ selectedID }) => useExecutionController({ selectedID, csrfToken: "csrf", ...callbacks }),
     {
       initialProps: { selectedID: "one" },
     },
   );
+
   await act(async () => {});
+
   let pending: Promise<void> | undefined;
+
   act(() => {
     pending = result.current.rerun();
   });

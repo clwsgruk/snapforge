@@ -29,7 +29,9 @@ type ScanPipeline = {
 
 const statusState = (status: Execution["status"]): string => {
   if (status === "failed" || status === "cancelled") return "failed";
+
   if (status === "succeeded") return "complete";
+
   return "active";
 };
 
@@ -38,20 +40,27 @@ const executionState = (execution: Execution): string =>
 
 const fallbackRepository = (executionID: string): string => {
   const withoutPrefix = executionID.replace(/^repository-scan:/, "");
+
   return withoutPrefix.replace(/:\d{8}T\d{6}Z$/, "").replace(/^snapcrafters-/, "");
 };
 
 const fallbackStepStatus = (step: ExecutionStep): Execution["status"] => {
   if (step.error) return "failed";
+
   if (step.completed_at) return "succeeded";
+
   return "unknown";
 };
 
 const executionLabel = (execution: Execution): string => {
   if (execution.kind === "finding") return "Finding handling";
+
   if (execution.kind === "remediation") return "Remediation";
+
   if (execution.kind === "automatic-rerun") return "Rerun";
+
   if (execution.kind === "github-fyi") return "FYI check";
+
   return describeExecution(execution.kind).title;
 };
 
@@ -61,23 +70,30 @@ const executionTime = (execution: Execution): string =>
 const chronological = (executions: Execution[]): Execution[] =>
   executions.reduce<Execution[]>((ordered, execution) => {
     const index = ordered.findIndex((candidate) => executionTime(candidate) > executionTime(execution));
+
     if (index < 0) return [...ordered, execution];
+
     return [...ordered.slice(0, index), execution, ...ordered.slice(index)];
   }, []);
 
 const buildExecutionTree = (rootID: string, executions: Execution[]): ExecutionNode[] => {
   const children = new Map<string, Execution[]>();
+
   for (const execution of executions) {
     if (!execution.parent_id) continue;
+
     children.set(execution.parent_id, [...(children.get(execution.parent_id) ?? []), execution]);
   }
+
   const visit = (parentID: string, visited: Set<string>): ExecutionNode[] =>
     chronological(children.get(parentID) ?? [])
       .filter((execution) => !visited.has(execution.id))
       .map((execution) => {
         visited.add(execution.id);
+
         return { execution, children: visit(execution.id, visited) };
       });
+
   return visit(rootID, new Set([rootID]));
 };
 
@@ -87,9 +103,11 @@ const flattenTree = (nodes: ExecutionNode[]): Execution[] =>
 const presentableTree = (nodes: ExecutionNode[]): ExecutionNode[] =>
   nodes.flatMap((node) => {
     const children = presentableTree(node.children);
+
     if (node.execution.kind === "finding" && node.execution.outcome === "notification-checked" && children.length > 0) {
       return children;
     }
+
     return [{ ...node, children }];
   });
 
@@ -97,8 +115,11 @@ const sentenceCase = (value: string): string => (value ? value[0].toUpperCase() 
 
 const executionSummary = (execution: Execution): string => {
   const outcome = executionOutcomeText(execution);
+
   if (execution.kind === "github-fyi") return `FYI ${outcome}`;
+
   if (execution.outcome) return sentenceCase(outcome);
+
   return `${executionLabel(execution)} ${outcome}`;
 };
 
@@ -107,12 +128,16 @@ const executionReason = (execution: Execution): string =>
 
 const summaryExecution = (scan: Execution, descendants: Execution[]): Execution => {
   const remediations = descendants.filter((execution) => execution.kind === "remediation");
+
   const remediation =
     remediations.find((execution) => statusState(execution.status) === "failed") ??
     remediations.find((execution) => statusState(execution.status) === "active") ??
     remediations.at(-1);
+
   if (remediation) return remediation;
+
   const activeOrFailed = descendants.find((execution) => statusState(execution.status) !== "complete");
+
   return activeOrFailed ?? descendants.at(-1) ?? scan;
 };
 
@@ -152,6 +177,7 @@ const FollowUpRow = ({
   const downstream = presentableTree(tree);
   const name = repositoryName(scan.repository);
   const label = executionSummary(summary);
+
   return (
     <li className="repository-scan-row">
       <span
@@ -196,6 +222,7 @@ const ScanRow = ({
   scan: Execution;
 }): React.JSX.Element => {
   const outcome = executionOutcomeText(scan);
+
   return (
     <li className="repository-scan-row repository-scan-row--scan">
       <span
@@ -219,6 +246,7 @@ const scanSummary = (scans: ScanPipeline[]): string => {
   const completed = scans.filter(({ scan }) => scan.status === "succeeded").length;
   const failed = scans.filter(({ scan }) => scan.status === "failed" || scan.status === "cancelled").length;
   const active = scans.length - completed - failed;
+
   return [
     completed > 0 ? `${completed} completed` : "",
     failed > 0 ? `${failed} failed` : "",
@@ -236,9 +264,11 @@ export const RepositoryScanGroup = ({
   steps,
 }: RepositoryScanGroupProps): React.JSX.Element => {
   const [openScans, setOpenScans] = useState<Set<string>>(() => new Set());
+
   const scans: ScanPipeline[] = steps.map((step) => {
     const childID = step.child_execution_id ?? "";
     const child = executions.find((execution) => execution.id === childID);
+
     const scan: Execution =
       child ??
       ({
@@ -250,24 +280,33 @@ export const RepositoryScanGroup = ({
         created_at: step.started_at ?? "",
         updated_at: step.completed_at ?? step.started_at ?? "",
       } satisfies Execution);
+
     const tree = buildExecutionTree(childID, executions);
     const descendants = flattenTree(tree);
+
     return { scan, tree, summary: summaryExecution(scan, descendants) };
   });
+
   const followUps = scans.filter(({ tree }) => tree.length > 0);
   let scanGroupState = "active";
+
   if (scans.some(({ scan }) => statusState(scan.status) === "failed")) scanGroupState = "failed";
   else if (scans.every(({ scan }) => statusState(scan.status) === "complete")) scanGroupState = "complete";
+
   let followUpState = "active";
+
   if (followUps.some(({ summary }) => statusState(summary.status) === "failed")) followUpState = "failed";
   else if (followUps.every(({ summary }) => statusState(summary.status) === "complete")) followUpState = "complete";
+
   const followUpCount = followUps.reduce((count, { tree }) => count + tree.length, 0);
 
   const toggleScan = (scanID: string): void => {
     setOpenScans((current) => {
       const next = new Set(current);
+
       if (next.has(scanID)) next.delete(scanID);
       else next.add(scanID);
+
       return next;
     });
   };

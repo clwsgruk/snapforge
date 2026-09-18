@@ -9,27 +9,35 @@ const rerunLabel = (count: number): string => `${count} ${count === 1 ? "rerun" 
 
 const actionLabel = (run: GitHubRun): string => {
   if (run.requested && run.requested_attempt) return `Requested attempt ${run.requested_attempt}`;
+
   if (run.requested === false && run.current_attempt > run.triggering_attempt) {
     return `No request needed; already at attempt ${run.current_attempt}`;
   }
+
   if (run.requested === false) return "No rerun requested";
+
   return "Request outcome pending";
 };
 
 const statusLabel = (run: GitHubRun): string => {
   if (run.conclusion) return run.conclusion.replaceAll("_", " ");
+
   if (run.status) return run.status.replaceAll("_", " ");
+
   return "Not available";
 };
 
 const attemptURL = (run: GitHubRun): string | undefined => {
   if (!run.url) return undefined;
+
   if (run.current_attempt <= 0) return run.url;
+
   return `${run.url.replace(/\/$/, "")}/attempts/${run.current_attempt}`;
 };
 
 export const GitHubRerunSummary = ({ run }: GitHubRerunSummaryProps): React.JSX.Element => {
   const currentURL = attemptURL(run);
+
   return (
     <section className="github-rerun" aria-labelledby="github-rerun-heading">
       <div className="github-rerun__heading">

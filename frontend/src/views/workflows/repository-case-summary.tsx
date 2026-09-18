@@ -28,11 +28,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const publishedFindings = (detail: ExecutionDetail): CaseFinding[] => {
   const output = detail.steps.find((step) => step.name === "publish-repository-findings")?.output;
+
   if (!Array.isArray(output)) return [];
+
   return output.flatMap((item) => {
     if (!isRecord(item) || !isRecord(item.finding)) return [];
+
     const finding = item.finding;
+
     if (typeof finding.id !== "string" || typeof finding.summary !== "string") return [];
+
     return [
       {
         id: finding.id,
@@ -49,6 +54,7 @@ const publishedFindings = (detail: ExecutionDetail): CaseFinding[] => {
 
 const humanize = (value: string): string => {
   const words = value.replaceAll(/[._-]+/g, " ");
+
   return words ? words[0].toUpperCase() + words.slice(1) : value;
 };
 
@@ -73,20 +79,30 @@ const outcomePresentation = (
   action: ActionItem | undefined,
 ): { criticality: "error" | "information" | "success" | "warning"; label: string } => {
   if (action?.state === "pending") return { criticality: "warning", label: "Needs decision" };
+
   if (!execution) return { criticality: "information", label: "Finding recorded" };
+
   if (execution.status === "failed") {
     if (execution.kind === "remediation") return { criticality: "error", label: "Remediation failed" };
+
     if (execution.kind === "automatic-rerun") return { criticality: "error", label: "Rerun failed" };
+
     return { criticality: "error", label: "Follow-up failed" };
   }
+
   if (execution.status === "cancelled") return { criticality: "warning", label: "Follow-up cancelled" };
+
   if (active(execution.status)) {
     if (execution.kind === "remediation") return { criticality: "information", label: "Remediation in progress" };
+
     return { criticality: "information", label: "Follow-up in progress" };
   }
+
   if (execution.kind === "github-fyi")
     return { criticality: "information", label: `FYI ${executionOutcomeText(execution)}` };
+
   if (execution.outcome) return { criticality: "success", label: humanize(execution.outcome) };
+
   return { criticality: "success", label: "Follow-up complete" };
 };
 
@@ -111,10 +127,14 @@ const latestAction = (findingID: string, actions: ActionItem[]): ActionItem | un
 
 const classificationLabel = (classification: ClassificationRevision): string => {
   let authority = "awaiting review";
+
   if (classification.authoritative) authority = "authoritative";
+
   if (classification.classifier_id.startsWith("human:")) authority = "operator confirmed";
+
   const disposition =
     classification.disposition === "non-transient" ? "Non-transient" : humanize(classification.disposition);
+
   return `${disposition} · ${authority}`;
 };
 
@@ -126,16 +146,20 @@ export const RepositoryCaseSummary = ({
   findings,
 }: RepositoryCaseSummaryProps): React.JSX.Element => {
   const descendants = descendantExecutions(detail.id, executions);
+
   const findingExecutions = descendants.filter(
     (execution) => execution.parent_id === detail.id && execution.finding_id,
   );
+
   const published = publishedFindings(detail);
+
   const findingIDs = [
     ...new Set([
       ...published.map((finding) => finding.id),
       ...findingExecutions.flatMap((item) => item.finding_id ?? []),
     ]),
   ];
+
   const cases = findingIDs.map((findingID) => {
     const stored = findings.find((finding) => finding.id === findingID);
     const observed = published.find((finding) => finding.id === findingID);
@@ -145,6 +169,7 @@ export const RepositoryCaseSummary = ({
     const representative = representativeExecution(execution, related);
     const classification = latestClassification(findingID, classifications);
     const action = latestAction(findingID, actions);
+
     return { action, classification, finding, representative };
   });
 
@@ -154,6 +179,7 @@ export const RepositoryCaseSummary = ({
     let title = "Repository inspection in progress";
     let label = "In progress";
     let summary = "Findings are not available until the repository inspection completes.";
+
     if (failed) {
       title = "Repository inspection failed";
       label = detail.status === "cancelled" ? "Cancelled" : "Failed";
@@ -170,7 +196,9 @@ export const RepositoryCaseSummary = ({
       label = "Unknown";
       summary = "No completed inspection result is available.";
     }
+
     const criticality = failed ? "error" : "information";
+
     return (
       <section className={`repository-case repository-case--${complete ? "quiet" : criticality}`}>
         <div className="repository-case__heading">
@@ -190,9 +218,11 @@ export const RepositoryCaseSummary = ({
       <h4 id="repository-outcome-heading">Repository outcome</h4>
       {cases.map(({ action, classification, finding, representative }) => {
         const outcome = outcomePresentation(representative, action);
+
         const reason = representative?.error
           ? conciseExecutionError(representative.error)
           : (classification?.summary ?? action?.summary ?? "Snapforge recorded this finding for follow-up.");
+
         return (
           <article className={`repository-case repository-case--${outcome.criticality}`} key={finding.id}>
             <div className="repository-case__heading">

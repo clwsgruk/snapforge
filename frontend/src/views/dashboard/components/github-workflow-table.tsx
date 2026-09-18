@@ -25,8 +25,11 @@ const firstSentence = (text: string): string => {
       .trim()
       .match(/^.*?[.!?](?:\s|$)/)?.[0]
       ?.trim() ?? text.trim();
+
   if (sentence.length <= 110) return sentence;
+
   const shortened = sentence.slice(0, 107).replace(/\s+\S*$/, "");
+
   return `${shortened}…`;
 };
 
@@ -38,17 +41,22 @@ const failureReason = (dashboard: Dashboard, run: WorkflowRun): string => {
   const finding = dashboard.findings?.find(
     (item) => item.kind === "failed-run" && item.status === "open" && item.source_url === run.html_url,
   );
+
   if (finding) {
     let classification: ClassificationRevision | undefined;
+
     for (const item of dashboard.classification_history ?? []) {
       if (item.finding_id === finding.id && (!classification || item.revision > classification.revision)) {
         classification = item;
       }
     }
+
     if (classification) return classifiedReason(classification);
   }
+
   if (run.conclusion === "cancelled")
     return "The workflow was cancelled before completing; no cause has been recorded yet.";
+
   return "A failure explanation has not been recorded yet.";
 };
 
@@ -57,6 +65,7 @@ const activity = (run: WorkflowRun): string =>
 
 export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflowTableProps): React.JSX.Element => {
   const failed = variant === "failed";
+
   return (
     <div className="github-workflow-table-shell">
       <table className={`monitor-table github-workflow-table github-workflow-table--${variant}`}>
@@ -84,6 +93,7 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
           )}
           {runs.map((run) => {
             const repository = repositoryName(run.repo);
+
             return (
               <tr key={`${run.repo}:${run.id}`}>
                 <td data-heading="Workflow">

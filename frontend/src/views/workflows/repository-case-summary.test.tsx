@@ -92,6 +92,7 @@ test("puts the finding, classification, and final failure reason in one summary"
     error:
       "DBOS Error MaxStepRetriesExceeded: Step rerun-failed-jobs has exceeded its maximum of 2 retries: workflow run is no longer the observed failed attempt: attempt=1 status=completed conclusion=cancelled",
   });
+
   render(
     <RepositoryCaseSummary
       actions={[]}
@@ -117,6 +118,7 @@ test("surfaces remediation state from descendants", () => {
     parent_id: "scan:example",
     finding_id: finding.id,
   });
+
   const remediation = execution({
     id: "remediation-run",
     kind: "remediation",
@@ -124,6 +126,7 @@ test("surfaces remediation state from descendants", () => {
     finding_id: finding.id,
     status: "running",
   });
+
   render(
     <RepositoryCaseSummary
       actions={[]}
@@ -146,6 +149,7 @@ test("uses the last meaningful outcome instead of a generic leaf completion", ()
     finding_id: finding.id,
     outcome: "remediation-started",
   });
+
   const remediation = execution({
     id: "remediation-run",
     kind: "remediation",
@@ -153,12 +157,14 @@ test("uses the last meaningful outcome instead of a generic leaf completion", ()
     finding_id: finding.id,
     outcome: "no-change-required",
   });
+
   const agent = execution({
     id: "agent-run",
     kind: "agent-remediation",
     parent_id: remediation.id,
     finding_id: finding.id,
   });
+
   render(
     <RepositoryCaseSummary
       actions={[]}

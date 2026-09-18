@@ -16,9 +16,13 @@ type Preview = { text: string; truncated: boolean; url: string };
 
 const diffLineKind = (line: string): string => {
   if (/^(diff --git|index |--- |\+\+\+ )/.test(line)) return "meta";
+
   if (line.startsWith("@@")) return "hunk";
+
   if (line.startsWith("+")) return "addition";
+
   if (line.startsWith("-")) return "deletion";
+
   return "context";
 };
 
@@ -39,7 +43,9 @@ const PatchPreview = ({ text, wrapped }: { text: string; wrapped: boolean }): Re
 
 const artifactFilename = (artifact: ExecutionArtifact): string => {
   if (artifact.kind === "patch") return "proposed-change.diff";
+
   if (artifact.kind === "agent-log") return "agent.log";
+
   return "validation.log";
 };
 
@@ -60,16 +66,21 @@ export const ArtifactResult = ({
 
   useEffect(() => {
     if (!open) return undefined;
+
     const controller = new AbortController();
+
     const load = async (): Promise<void> => {
       try {
         const response = await fetch(artifact.url, {
           headers: { Accept: "text/plain", Range: `bytes=0-${previewLimit - 1}` },
           signal: controller.signal,
         });
+
         if (!response.ok) throw new Error(`Preview request failed (${response.status})`);
+
         const text = await response.text();
         const range = response.headers.get("Content-Range")?.match(/^bytes \d+-(\d+)\/(\d+)$/);
+
         if (!controller.signal.aborted)
           setPreview({ url: artifact.url, text, truncated: range ? Number(range[1]) + 1 < Number(range[2]) : false });
       } catch (cause) {
@@ -80,12 +91,15 @@ export const ArtifactResult = ({
           });
       }
     };
+
     void load();
+
     return (): void => controller.abort();
   }, [artifact.url, open]);
 
   const copy = async (): Promise<void> => {
     if (!preview) return;
+
     try {
       await navigator.clipboard.writeText(preview.text);
       setCopyLabel("Copied");
@@ -103,6 +117,7 @@ export const ArtifactResult = ({
           setPreview(null);
           setError(null);
         }
+
         setOpen(event.currentTarget.open);
       }}
     >

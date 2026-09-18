@@ -14,7 +14,9 @@ export const ArtifactReadiness = ({
   execution,
 }: ArtifactReadinessProps): React.JSX.Element | null => {
   if (!artifacts.some((artifact) => artifact.kind === "patch") || !execution) return null;
+
   const approval = actions.find((item) => item.kind === "remediation-approval" && item.execution_id === execution.id);
+
   if (approval?.state === "pending") {
     return (
       <div className="artifact-readiness artifact-readiness--ready">
@@ -24,8 +26,10 @@ export const ArtifactReadiness = ({
       </div>
     );
   }
+
   if (execution.status === "failed") {
     const validationFailed = execution.error?.includes("snap build") || execution.error?.includes("validation");
+
     return (
       <div className="artifact-readiness artifact-readiness--failed">
         <strong>Patch is not ready for approval</strong>
@@ -37,6 +41,7 @@ export const ArtifactReadiness = ({
       </div>
     );
   }
+
   if (["queued", "running", "retrying"].includes(execution.status)) {
     return (
       <div className="artifact-readiness">
@@ -45,5 +50,6 @@ export const ArtifactReadiness = ({
       </div>
     );
   }
+
   return null;
 };

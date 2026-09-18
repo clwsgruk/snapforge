@@ -4,6 +4,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const isDashboard = (value: unknown): value is Dashboard => {
   if (!isRecord(value) || !isRecord(value.summary) || !isRecord(value.monitor)) return false;
+
   return (
     typeof value.schema_version === "number" &&
     typeof value.application_version === "string" &&
@@ -36,12 +37,17 @@ export const getDashboard = async (signal?: AbortSignal): Promise<Dashboard> => 
     headers: { Accept: "application/json" },
     signal,
   });
+
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const message = isRecord(body) && typeof body.error === "string" ? body.error : undefined;
+
     throw new Error(message ?? `Dashboard request failed (${response.status})`);
   }
+
   const body: unknown = await response.json();
+
   if (!isDashboard(body)) throw new Error("Dashboard response was invalid.");
+
   return body;
 };

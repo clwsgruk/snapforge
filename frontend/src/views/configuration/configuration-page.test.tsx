@@ -67,7 +67,9 @@ test("shows defaults and locked values, edits on demand and cancels locally", as
   expect(screen.getByText("owner")).toBeVisible();
   expect(screen.getByText("Locked · /runner")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Edit Runner root" })).not.toBeInTheDocument();
+
   const input = screen.getByRole("textbox", { name: "Notification user override" });
+
   expect(input).toHaveValue("bot");
   fireEvent.change(input, { target: { value: "new-bot" } });
   expect(screen.getByText("1 unsaved change")).toBeVisible();
@@ -80,7 +82,9 @@ test("shows defaults and locked values, edits on demand and cancels locally", as
 test("does not mark a restored original value dirty", async () => {
   render(<ConfigurationPage dashboard={null} pathname="/configuration/harness" onChanged={() => {}} />);
   await openEditor();
+
   const input = screen.getByRole("textbox", { name: "Notification user override" });
+
   fireEvent.change(input, { target: { value: "new-bot" } });
   fireEvent.change(input, { target: { value: "bot" } });
   expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
@@ -88,6 +92,7 @@ test("does not mark a restored original value dirty", async () => {
 
 test("resets an override to its deployment default with a revisioned save", async () => {
   const onChanged = vi.fn<() => void>();
+
   render(<ConfigurationPage dashboard={null} pathname="/configuration/harness" onChanged={onChanged} />);
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: "Use default for Notification user" }));
@@ -138,7 +143,9 @@ test("requires explicit confirmation before enabling external writes", async () 
   render(<ConfigurationPage dashboard={null} pathname="/configuration/harness" onChanged={() => {}} />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit Write actions" }));
   fireEvent.change(screen.getByRole("combobox", { name: "Write actions override" }), { target: { value: "true" } });
+
   const save = screen.getByRole("button", { name: "Save changes" });
+
   expect(save).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox", { name: "I understand this enables external GitHub changes" }));
   fireEvent.click(save);
@@ -195,6 +202,7 @@ test("edits agent resource strings and converts timeout seconds to nanoseconds",
     ],
   });
   render(<ConfigurationPage dashboard={null} pathname="/configuration/agent" onChanged={() => {}} />);
+
   for (const [label, value] of [
     ["Model", "new-model"],
     ["CPUs", "0.5"],
@@ -204,6 +212,7 @@ test("edits agent resource strings and converts timeout seconds to nanoseconds",
     fireEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
     fireEvent.change(screen.getByLabelText(`${label} override`), { target: { value } });
   }
+
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(updateConfiguration).toHaveBeenCalledWith(

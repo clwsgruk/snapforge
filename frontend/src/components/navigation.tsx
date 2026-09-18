@@ -12,10 +12,14 @@ type NavigationProps = {
 
 const countBadge = (value: number, criticality?: "error" | "warning"): React.ReactNode =>
   value > 0 ? <Badge criticality={criticality} value={value} /> : undefined;
+
 const activeNavigationURL = (currentUrl: string): string => {
   if (currentUrl.startsWith("/configuration")) return "/configuration/harness";
+
   if (currentUrl.startsWith("/workflows")) return "/workflows";
+
   if (currentUrl.startsWith("/audit-log")) return "/audit-log";
+
   return currentUrl;
 };
 
@@ -26,6 +30,7 @@ export const Navigation = ({
   currentUrl,
 }: NavigationProps): React.JSX.Element => {
   const activeUrl = activeNavigationURL(currentUrl);
+
   const root: NavItem = {
     key: "monitor-navigation",
     label: "Monitor sections",
@@ -46,6 +51,7 @@ export const Navigation = ({
       },
     ],
   };
+
   const footerRoot: NavItem = {
     key: "monitor-navigation-footer",
     label: "Application settings",

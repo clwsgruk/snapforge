@@ -3,14 +3,17 @@ import { Chip } from "@canonical/react-ds-global";
 import type { Execution, ExecutionArtifact } from "@monitor/lib/dashboard-types";
 
 type AgentDisposition = { criticality: "success" | "warning" | "error" | "information"; label: string };
+
 const agentDisposition = (
   artifact: ExecutionArtifact,
   hasPatch: boolean,
   status: Execution["status"] | undefined,
 ): AgentDisposition => {
   if (hasPatch && status === "failed") return { criticality: "error", label: "Not ready" };
+
   if (hasPatch && status && ["queued", "running", "retrying"].includes(status))
     return { criticality: "information", label: "In progress" };
+
   switch (artifact.disposition) {
     case "change-proposed":
       return { criticality: "warning", label: "Review change" };
@@ -35,12 +38,14 @@ export const AgentSummaries = ({
   status?: Execution["status"];
 }): React.JSX.Element => {
   const hasPatch = artifacts.some((artifact) => artifact.kind === "patch");
+
   return (
     <>
       {artifacts
         .filter((artifact) => artifact.kind === "agent-log" && artifact.summary)
         .map((artifact) => {
           const disposition = agentDisposition(artifact, hasPatch, status);
+
           return (
             <div className="agent-summary" key={`${artifact.id}-summary`}>
               <div className="agent-summary__heading">

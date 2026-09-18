@@ -9,8 +9,10 @@ type DashboardPageProps = { dashboard: Dashboard | null; onChanged: () => void }
 
 const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.Element => {
   if (!dashboard) return <></>;
+
   const failed = dashboard.failed_runs.slice(0, 8);
   const running = dashboard.in_progress_runs.slice(0, 8);
+
   return (
     <>
       <ActionQueue dashboard={dashboard} onChanged={onChanged} />

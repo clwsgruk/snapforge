@@ -125,6 +125,7 @@ const stepDescriptions: Record<string, ExecutionPresentation> = {
 
 const humanize = (value: string): string => {
   const words = value.replace(/^maintenance[.-]/, "").replaceAll(/[._-]+/g, " ");
+
   return words.length === 0 ? "Run maintenance work" : words[0].toUpperCase() + words.slice(1);
 };
 
@@ -137,43 +138,57 @@ export const describeExecution = (kind: string): ExecutionPresentation =>
 export const executionOutcomeText = (execution: { kind: string; outcome?: string; status: string }): string => {
   if (execution.kind === "github-fyi") {
     if (execution.outcome === "disabled") return "skipped — GitHub writes were disabled";
+
     if (execution.outcome === "not-needed") return "not needed";
+
     if (execution.outcome === "comment-sent") return "comment sent";
+
     if (execution.status === "succeeded") return "check complete";
   }
+
   if (execution.outcome) return humanize(execution.outcome).toLowerCase();
+
   return execution.status === "running" ? "in progress" : execution.status;
 };
 
 export const describeExecutionScope = (kind: string, repository: string): string => {
   if (repository) return repositoryName(repository);
+
   if (kind === "maintenance.scheduled-discovery") return "Scheduled discovery";
+
   return "Harness";
 };
 
 export const describeStep = (name: string): ExecutionPresentation => {
   const known = stepDescriptions[name];
+
   if (known) return known;
+
   if (/^stage-remediation-\d+$/.test(name)) {
     return { title: "Stage proposed fix", description: "Commits the patch to a branch in the operator-owned fork." };
   }
+
   if (/^persist-agent-artifacts-\d+$/.test(name)) {
     return { title: "Store agent artifacts", description: "Stores the patch and agent log outside the DBOS journal." };
   }
+
   if (/^persist-validation-\d+$/.test(name)) {
     return {
       title: "Store validation evidence",
       description: "Stores validation results and command logs for review.",
     };
   }
+
   if (/^queue-remediation-approval-\d+$/.test(name)) {
     return {
       title: "Request pull request approval",
       description: "Queues the validated proposal for operator approval.",
     };
   }
+
   if (/^persist-no-change-remediation-\d+$/.test(name)) {
     return { title: "Record no-change result", description: "Preserves the agent result when no patch was produced." };
   }
+
   return { title: humanize(name), description: `Executes the durable ${name} step.` };
 };

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { dashboard } from "./dashboard-fixture";
 
 const emptyPage = { runs: [], page: 1, page_size: 10, has_previous: false, has_next: false };
+
 const tabs = [
   ["all", "All", "No runs yet."],
   ["in-flight", "In flight", "No runs in progress."],
@@ -13,9 +14,12 @@ const tabs = [
 
 const capture = async (page: Page, name: string): Promise<void> => {
   await page.evaluate(() => document.fonts.ready);
+
   const extra = await page.locator(".app-content").evaluate((element) => element.scrollHeight - element.clientHeight);
   const viewport = page.viewportSize()!;
+
   if (extra > 0) await page.setViewportSize({ ...viewport, height: viewport.height + extra + 2 });
+
   await page.locator(".app-content").evaluate((element) => {
     element.scrollTop = 0;
   });
@@ -34,12 +38,14 @@ const expectQuietRows = async (page: Page): Promise<void> => {
     await expect(message).toHaveCSS("border-bottom-width", "1px");
     expect((await message.boundingBox())!.height).toBeLessThan(85);
   }
+
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
 };
 
 for (const width of [1440, 864, 768, 390]) {
   test(`consistent empty sections and run tabs at ${width}px`, async ({ page }) => {
     const errors: string[] = [];
+
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
@@ -83,10 +89,13 @@ for (const width of [1440, 864, 768, 390]) {
     await capture(page, "dashboard");
 
     await page.goto("/workflows");
+
     for (const [view, label, message] of tabs) {
       await page.setViewportSize({ width, height: 1000 });
       await page.locator(".workflow-tabs").getByRole("link", { name: label, exact: true }).click();
+
       const cell = page.getByRole("cell", { name: message, exact: true });
+
       await expect(cell).toHaveAttribute("colspan", "4");
       await expect(page.getByText("Page 1", { exact: true })).toHaveCount(0);
       await cell.hover();
@@ -94,6 +103,7 @@ for (const width of [1440, 864, 768, 390]) {
       await expectQuietRows(page);
       await capture(page, `runs-${view}`);
     }
+
     await page.goto("/audit-log");
     await expect(page.getByRole("cell", { name: "No actions found." })).toHaveAttribute("colspan", "4");
     expect(

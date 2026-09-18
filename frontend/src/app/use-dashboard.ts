@@ -24,16 +24,22 @@ export const useDashboard = (): DashboardState => {
 
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
     const request = ++generation.current;
+
     setRefreshing(true);
+
     try {
       const next = await getDashboard(signal);
+
       if (request !== generation.current) return;
+
       setDashboard(next);
       setError(null);
       setLastRefreshedAt(Date.now());
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === "AbortError") return;
+
       if (request !== generation.current) return;
+
       setError(caught instanceof Error ? caught.message : "Dashboard data could not be loaded.");
       setLastRefreshedAt(Date.now());
     } finally {
@@ -48,16 +54,21 @@ export const useDashboard = (): DashboardState => {
     const controller = new AbortController();
     let timer: number | undefined;
     let active = true;
+
     const poll = (): void => {
       void load(controller.signal).finally(() => {
         if (!active) return;
+
         timer = window.setTimeout(poll, POLL_INTERVAL);
       });
     };
+
     timer = window.setTimeout(poll, 0);
+
     return (): void => {
       active = false;
       controller.abort();
+
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [load]);

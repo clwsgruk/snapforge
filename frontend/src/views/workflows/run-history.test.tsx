@@ -51,6 +51,7 @@ test("counts the current change separately from historical agent attempts", () =
     created_at: run.root.created_at,
     url: "/patch",
   };
+
   const item: ExecutionRun = {
     ...run,
     executions: [],
@@ -66,15 +67,18 @@ test("counts the current change separately from historical agent attempts", () =
       },
     ],
   };
+
   render(<RunHistory actions={[]} data={{ ...data, runs: [item] }} selectedID={null} onSelect={() => {}} />);
   expect(screen.getByText("1 change proposed · 3 agent attempts")).toBeVisible();
 });
 
 test("uses the sidebar as the only run detail surface", () => {
   const onSelect = vi.fn<(id: string) => void>();
+
   render(<RunHistory actions={[]} data={data} selectedID={null} onSelect={onSelect} />);
 
   const row = screen.getByRole("button", { name: "Open details for Run scheduled discovery" });
+
   fireEvent.click(row);
   expect(onSelect).toHaveBeenCalledExactlyOnceWith("scheduled:one");
   expect(screen.queryByRole("heading", { name: "Failed work" })).not.toBeInTheDocument();
@@ -84,10 +88,12 @@ test("uses the sidebar as the only run detail surface", () => {
 
 test("shows when the parent started instead of newer descendant activity", () => {
   const descendantUpdatedAt = "2026-09-04T13:55:00Z";
+
   const reusedDescendant: ExecutionRun = {
     ...run,
     executions: run.executions.map((execution) => ({ ...execution, updated_at: descendantUpdatedAt })),
   };
+
   const { container } = render(
     <RunHistory actions={[]} data={{ ...data, runs: [reusedDescendant] }} selectedID={null} onSelect={() => {}} />,
   );

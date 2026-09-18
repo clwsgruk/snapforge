@@ -19,29 +19,44 @@ const sections: Record<Section, { title: string; description: string }> = {
   },
   tokenator: { title: "Tokenator inventory", description: "The source used to discover the Snapcrafters estate." },
 };
+
 const isSection = (value: string | undefined): value is Section =>
   value === "harness" || value === "agent" || value === "tokenator";
 
 const duration = (nanoseconds: number): string => {
   const seconds = nanoseconds / 1_000_000_000;
+
   if (seconds % 3600 === 0) return `${seconds / 3600}h`;
+
   if (seconds % 60 === 0) return `${seconds / 60}m`;
+
   return `${seconds}s`;
 };
+
 const displayValue = (setting: ConfigurationSetting, value: unknown): string => {
   if (value === undefined || value === null || value === "") return "Not set";
+
   if (typeof value === "boolean") return value ? "Enabled" : "Disabled";
+
   if (setting.type === "duration" && typeof value === "number") return duration(value);
+
   if (Array.isArray(value)) return value.join(", ");
+
   if (typeof value === "object") return JSON.stringify(value);
+
   if (typeof value === "string" || typeof value === "number") return String(value);
+
   return typeof value === "bigint" ? value.toString() : "Unsupported value";
 };
+
 const inputValue = (setting: ConfigurationSetting, value: unknown): string | number => {
   if (value === undefined || value === null) return "";
+
   if (setting.type === "duration" && typeof value === "number") return value / 1_000_000_000;
+
   return typeof value === "string" || typeof value === "number" ? value : "";
 };
+
 const isDraft = (value: unknown): value is Draft | undefined =>
   value === undefined ||
   value === null ||
@@ -74,6 +89,7 @@ const SettingControl = ({
       </select>
     );
   }
+
   return (
     <div className="configuration-control">
       <input
@@ -86,10 +102,13 @@ const SettingControl = ({
         onChange={(event) => {
           if (event.target.value === "") {
             onChange(null);
+
             return;
           }
+
           const raw =
             setting.type === "integer" || setting.type === "duration" ? Number(event.target.value) : event.target.value;
+
           onChange(setting.type === "duration" && typeof raw === "number" ? raw * 1_000_000_000 : raw);
         }}
       />
@@ -122,6 +141,7 @@ const ConfigurationPage = ({
 
   useEffect(() => {
     const controller = new AbortController();
+
     getConfiguration(controller.signal)
       .then(setSnapshot)
       .catch((reason: unknown) => {
@@ -129,6 +149,7 @@ const ConfigurationPage = ({
           setError(reason instanceof Error ? reason.message : "Configuration could not be loaded.");
         }
       });
+
     return (): void => controller.abort();
   }, []);
 
@@ -136,38 +157,54 @@ const ConfigurationPage = ({
     () => snapshot?.settings.filter((item) => item.section === section) ?? [],
     [section, snapshot],
   );
+
   const dirtyCount = Object.keys(drafts).length;
+
   useLayoutEffect(() => {
     if (dirtyCount === 0) return;
+
     const active = document.activeElement;
+
     if (active instanceof HTMLElement && active.matches(".configuration-row input, .configuration-row select")) {
       active.scrollIntoView?.({ block: "nearest" });
     }
   }, [dirtyCount]);
+
   const writeSetting = snapshot?.settings.find((item) => item.key === "write-actions");
   const writesDrafted = Object.hasOwn(drafts, "write-actions");
   const desiredWrites = drafts["write-actions"] === null ? writeSetting?.baseline : drafts["write-actions"];
   const enablesWrites = writesDrafted && writeSetting?.effective === false && desiredWrites === true;
+
   const change = (key: string, value: Draft): void => {
     setDrafts((current) => {
       const next = { ...current, [key]: value };
       const original = snapshot?.settings.find((item) => item.key === key)?.override ?? null;
+
       if (value === original) delete next[key];
+
       return next;
     });
+
     if (key === "write-actions") setWritesConfirmed(false);
   };
+
   const save = async (): Promise<void> => {
     if (controlsDisabled) return;
+
     const csrfToken = snapshot?.csrf_token ?? dashboard?.csrf_token;
+
     if (!snapshot || !csrfToken) {
       setError("Dashboard controls are unavailable because no request token was issued.");
+
       return;
     }
+
     setBusy(true);
     setError(null);
+
     try {
       const next = await updateConfiguration(snapshot.revision, drafts, csrfToken, writesConfirmed);
+
       setSnapshot(next);
       setDrafts({});
       setEditing({});
@@ -175,6 +212,7 @@ const ConfigurationPage = ({
       onChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Configuration could not be saved.");
+
       // A failed apply may leave the server in a fail-closed recovery state.
       // Refresh that state without discarding the operator's unsaved changes.
       try {
@@ -186,6 +224,7 @@ const ConfigurationPage = ({
       setBusy(false);
     }
   };
+
   const tabs = {
     key: "configuration",
     label: "Configuration areas",
@@ -195,6 +234,7 @@ const ConfigurationPage = ({
       url: `/configuration/${item}`,
     })),
   };
+
   const renderActions = (element: React.JSX.Element): React.ReactNode =>
     actionsContainer ? createPortal(element, actionsContainer) : element;
 
@@ -235,10 +275,13 @@ const ConfigurationPage = ({
           {settings.map((setting) => {
             const hasDraft = Object.hasOwn(drafts, setting.key);
             let value: Draft | undefined = drafts[setting.key];
+
             if (!hasDraft) {
               value = undefined;
+
               if (isDraft(setting.override)) value = setting.override;
             }
+
             return (
               <div className="configuration-row" role="row" key={setting.key}>
                 <div role="cell">
@@ -268,6 +311,7 @@ const ConfigurationPage = ({
                         disabled={controlsDisabled}
                         onClick={() => {
                           if (editing[setting.key]) change(setting.key, null);
+
                           setEditing((current) => ({ ...current, [setting.key]: !current[setting.key] }));
                         }}
                       />

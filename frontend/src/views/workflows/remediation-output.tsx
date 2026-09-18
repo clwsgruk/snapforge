@@ -9,7 +9,9 @@ import "@monitor/views/workflows/remediation-output.css";
 
 const artifactSize = (size: number): string => {
   if (size < 1024) return `${size} B`;
+
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
+
   return `${(size / (1024 * 1024)).toFixed(1)} MiB`;
 };
 
@@ -42,14 +44,22 @@ const presentation = (
 
 const attemptReason = (attempt: RemediationAttempt): string => {
   const failed = attempt.validation.find((check) => check.status !== "passed");
+
   if (failed) return failed.diagnostic || `${failed.name}: ${failed.status}`;
+
   if (attempt.status === "passed") return "Recorded validation checks passed.";
+
   if (attempt.status === "validating") return "Validation is in progress; this patch is not yet validated.";
+
   if (attempt.status === "agent-running") return "The agent is preparing its result.";
+
   if (attempt.status === "no-change") return "This attempt did not produce a patch.";
+
   if (attempt.status === "cancelled") return "This attempt was cancelled.";
+
   if (attempt.status === "failed")
     return "This attempt stopped before complete validation evidence was recorded. Review the technical execution below.";
+
   return "Validation evidence is not available for this attempt.";
 };
 
@@ -84,16 +94,20 @@ const AttemptArtifacts = ({
 }): React.JSX.Element => {
   const [tab, setTab] = useState("patch");
   const id = useId();
+
   const tabs = [
     { key: "patch", label: "Patch" },
     { key: "validation", label: "Validation" },
     { key: "agent-log", label: "Agent log" },
   ];
+
   const artifacts = attempt.artifacts.filter((artifact) => artifact.kind === tab);
   const linkedLogs = new Set(attempt.validation.flatMap((check) => check.logs.map((log) => log.id)));
+
   const otherLogs = attempt.artifacts.filter(
     (artifact) => artifact.kind === "validation-log" && !linkedLogs.has(artifact.id),
   );
+
   return (
     <div className="attempt-artifacts">
       <div className="attempt-tabs" role="tablist" aria-label={`Attempt ${attempt.number} artifacts`}>
@@ -109,10 +123,15 @@ const AttemptArtifacts = ({
             onClick={() => setTab(item.key)}
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+
               event.preventDefault();
+
               let next = (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+
               if (event.key === "Home") next = 0;
+
               if (event.key === "End") next = tabs.length - 1;
+
               setTab(tabs[next].key);
               document.getElementById(`${id}-${tabs[next].key}`)?.focus();
             }}
@@ -180,11 +199,14 @@ const AttemptPanel = ({
   const submitted = latest && attempt.status === "passed" && run.execution.outcome === "pull-request-submitted";
   let heading = submitted ? "Final result" : "Latest result";
   let eyebrow = submitted ? "Output used for the pull request" : "Current output";
+
   if (!latest) {
     heading = `Attempt ${attempt.number}`;
     eyebrow = "Earlier attempt · Superseded";
   }
+
   const summary = attempt.artifacts.find((artifact) => artifact.kind === "agent-log" && artifact.summary)?.summary;
+
   return (
     <div className="attempt-panel">
       <section className={`attempt-result attempt-result--${status.criticality}`}>
@@ -233,6 +255,7 @@ const HistoricalAttempt = ({
   run: RemediationRun;
 }): React.JSX.Element => {
   const [open, setOpen] = useState(false);
+
   return (
     <details className="attempt-history-item" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
@@ -255,11 +278,15 @@ export const RemediationOutput = ({
 }): React.JSX.Element | null => {
   const [selected, setSelected] = useState<number | null>(null);
   const latest = run.attempts.at(-1);
+
   if (!latest) return null;
+
   const attempt = (expanded && run.attempts.find((item) => item.number === selected)) || latest;
   const earlier = run.attempts.slice(0, -1);
+
   const latestLabel =
     latest.status === "passed" && run.execution.outcome === "pull-request-submitted" ? "Final" : "Latest";
+
   return (
     <div className="remediation-output">
       {attempt.number === latest.number && (

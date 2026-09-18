@@ -2,11 +2,13 @@ import type { ExecutionArtifact, ExecutionDetail, ExecutionStep, GitHubRun } fro
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const optionalString = (value: unknown): boolean => value === undefined || typeof value === "string";
+
 const isStep = (value: unknown): value is ExecutionStep =>
   isRecord(value) &&
   Number.isSafeInteger(value.id) &&
   typeof value.name === "string" &&
   [value.child_execution_id, value.started_at, value.completed_at, value.error].every(optionalString);
+
 const isArtifact = (value: unknown): value is ExecutionArtifact =>
   isRecord(value) &&
   typeof value.id === "string" &&
@@ -18,8 +20,10 @@ const isArtifact = (value: unknown): value is ExecutionArtifact =>
   typeof value.created_at === "string" &&
   typeof value.url === "string" &&
   [value.repository, value.execution_id, value.summary, value.disposition].every(optionalString);
+
 const optionalArtifacts = (value: unknown): boolean =>
   value === undefined || (Array.isArray(value) && value.every(isArtifact));
+
 const optionalRemediations = (value: unknown): boolean =>
   value === undefined ||
   (Array.isArray(value) &&
@@ -56,12 +60,14 @@ const optionalRemediations = (value: unknown): boolean =>
             ),
         ),
     ));
+
 const isGitHubRun = (value: unknown): value is GitHubRun =>
   isRecord(value) &&
   [value.id, value.triggering_attempt, value.current_attempt, value.rerun_count].every(Number.isSafeInteger) &&
   [value.name, value.url, value.status, value.conclusion, value.updated_at, value.refreshed_at].every(optionalString) &&
   (value.requested === undefined || typeof value.requested === "boolean") &&
   (value.requested_attempt === undefined || Number.isSafeInteger(value.requested_attempt));
+
 const isExecutionDetail = (value: unknown): value is ExecutionDetail =>
   isRecord(value) &&
   typeof value.id === "string" &&
@@ -98,15 +104,21 @@ export const getExecution = async (id: string, signal?: AbortSignal): Promise<Ex
     headers: { Accept: "application/json" },
     signal,
   });
+
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
+
     const message =
       typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
         ? body.error
         : `Execution request failed (${response.status})`;
+
     throw new Error(message);
   }
+
   const body: unknown = await response.json();
+
   if (!isExecutionDetail(body)) throw new Error("Execution response was invalid.");
+
   return body;
 };

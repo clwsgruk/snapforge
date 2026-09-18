@@ -13,12 +13,15 @@ export const decideAction = async (item: ActionItem, csrfToken: string, decision
     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
     body: JSON.stringify({ nonce: item.nonce, binding_hash: item.binding_hash, ...decision }),
   });
+
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
+
     const message =
       typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
         ? body.error
         : `Decision failed with HTTP ${response.status}.`;
+
     throw new Error(message);
   }
 };

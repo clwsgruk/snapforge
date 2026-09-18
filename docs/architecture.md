@@ -68,6 +68,12 @@ adapting observations into triage inputs. Subpackages require a separately impor
 - Use Pragma components/tokens directly, without a local compatibility layer.
 - Target roughly 500 lines per file. Oxlint enforces 1,000 per file and 400 per
   function; formatting and lint rules come from the repository's Prism configuration.
+- Separate declaration groups, control-flow blocks, and returns with blank lines.
+  Consecutive single-line variable declarations can stay together; multiline
+  declarations get breathing room. `frontend/vite.config.ts` enforces this with
+  ESLint Stylistic's `padding-line-between-statements` rule loaded through Oxlint.
+  From `frontend/`, run `bunx vp lint --fix` and `bunx vp fmt` to apply the policy;
+  `bun run check` verifies it.
 
 ## Tests and generated assets
 

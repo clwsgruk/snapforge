@@ -25,7 +25,9 @@ test("loads and highlights a patch only when its disclosure opens", async () => 
       headers: { "Content-Range": "bytes 0-24/80" },
     }),
   );
+
   const { container } = render(<ArtifactResult artifact={artifact} size="80 B" />);
+
   expect(fetchMock).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Patch"));
   await waitFor(() => expect(container.querySelector(".diff-line--addition")).toHaveTextContent("+new"));
@@ -39,12 +41,16 @@ test("loads and highlights a patch only when its disclosure opens", async () => 
 
 test("offers ergonomic artifact controls in the expanded workspace", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("-old\n+new\n", { status: 200 }));
+
   const { container } = render(<ArtifactResult artifact={artifact} size="80 B" workspace />);
+
   expect(screen.getByRole("button", { name: "Copy" })).toBeDisabled();
   fireEvent.click(screen.getByText("Patch"));
   await waitFor(() => expect(screen.getByRole("button", { name: "Copy" })).toBeEnabled());
   expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("download", "proposed-change.diff");
+
   const wrap = screen.getByRole("button", { name: "Wrap lines" });
+
   expect(wrap).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(wrap);
   expect(wrap).toHaveAttribute("aria-pressed", "false");

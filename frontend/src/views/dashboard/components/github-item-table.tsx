@@ -21,6 +21,7 @@ type TableItem = {
 
 export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element => {
   const issues = props.variant === "testing-issue";
+
   const items: TableItem[] = issues
     ? props.items.map((item) => ({
         ...item,
@@ -32,6 +33,7 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
         context: `${item.headRefName ?? "proposed changes"} → ${item.baseRefName ?? "target branch"}`,
         status: item.isDraft ? "draft" : "open",
       }));
+
   return (
     <div className="github-workflow-table-shell">
       <table
@@ -58,6 +60,7 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
           )}
           {items.map((item) => {
             const repository = repositoryName(item.repo);
+
             return (
               <tr key={`${item.repo}:${item.number}`}>
                 <td data-heading={issues ? "Testing issue" : "Pull request"}>

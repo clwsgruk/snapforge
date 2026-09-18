@@ -32,7 +32,9 @@ const actionPage = {
 
 const requestURL = (input: RequestInfo | URL): string => {
   if (input instanceof Request) return input.url;
+
   if (input instanceof URL) return input.href;
+
   return input;
 };
 
@@ -43,7 +45,9 @@ describe("AuditLogPage", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = requestURL(input);
+
         if (url.startsWith("/api/v1/action-events")) return new Response(JSON.stringify(actionPage), { status: 200 });
+
         return new Response(
           JSON.stringify({
             id: "remediate:finding-1",
@@ -82,7 +86,9 @@ describe("AuditLogPage", () => {
 
   it("stores filters in the URL and requests a filtered first page", async () => {
     render(<AuditLogPage dashboard={null} onChanged={vi.fn<() => void>()} />);
+
     const repository = await screen.findByLabelText("Repository");
+
     fireEvent.change(repository, { target: { value: "snapcrafters/example" } });
     await waitFor(() => expect(window.location.search).toContain("repository=snapcrafters%2Fexample"));
     await waitFor(() =>

@@ -15,6 +15,7 @@ const execution: Execution = {
   started_at: "2026-09-17T10:00:00Z",
   updated_at: "2026-09-17T10:23:00Z",
 };
+
 const artifact = (number: number, kind: ExecutionArtifact["kind"]): ExecutionArtifact => ({
   id: `${number}-${kind}`,
   kind,
@@ -29,6 +30,7 @@ const artifact = (number: number, kind: ExecutionArtifact["kind"]): ExecutionArt
       ? `Attempt ${number}: guard WebDriverClassic logging references and correct the workflow filter.`
       : undefined,
 });
+
 const attempts: RemediationAttempt[] = [1, 2, 3].map((number) => ({
   number,
   status: number === 3 ? "passed" : "failed",
@@ -49,22 +51,29 @@ for (const width of [1440, 864, 768, 390]) {
   test(`review remediation attempts at ${width}px`, async ({ page }) => {
     const errors: string[] = [];
     const artifactRequests: string[] = [];
+
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
+
     let scenario = "success";
+
     await page.route("**/api/v1/**", (route) => {
       const path = new URL(route.request().url()).pathname;
+
       if (path.includes("/artifacts/")) {
         artifactRequests.push(path);
+
         return route.fulfill({
           contentType: "text/plain",
           body: `@@ -1 +1 @@\n-old logging reference\n+guarded logging reference\n${path}\n`,
         });
       }
+
       const latest: RemediationAttempt = { ...attempts[2] };
       const current = { ...execution };
+
       if (scenario === "running") {
         latest.status = "validating";
         latest.validation = [];
@@ -72,15 +81,19 @@ for (const width of [1440, 864, 768, 390]) {
         current.status = "running";
         current.outcome = undefined;
       }
+
       if (scenario === "failed") {
         latest.status = "failed";
         latest.validation = [{ ...attempts[0].validation[0], logs: [artifact(3, "validation-log")] }];
         current.outcome = "validation-failed";
       }
+
       const remediations = [{ execution: current, attempts: [...attempts.slice(0, 2), latest] }];
       const allArtifacts = attempts.flatMap((attempt) => attempt.artifacts);
+
       if (path === "/api/v1/dashboard")
         return route.fulfill({ json: { ...dashboard, executions: [current], action_items: [] } });
+
       if (path === "/api/v1/executions")
         return route.fulfill({
           json: {
@@ -93,6 +106,7 @@ for (const width of [1440, 864, 768, 390]) {
             has_next: false,
           },
         });
+
       return route.fulfill({
         json: {
           ...current,
@@ -121,6 +135,7 @@ for (const width of [1440, 864, 768, 390]) {
     await expect(page.getByRole("tabpanel")).toContainText("Unsupported paths filter");
     await expect(page.getByRole("tabpanel")).not.toContainText("3-validation-log");
     await page.getByRole("button", { name: "Back to latest result" }).click();
+
     for (const state of ["running", "failed"]) {
       scenario = state;
       await page.reload();
@@ -130,6 +145,7 @@ for (const width of [1440, 864, 768, 390]) {
       await page.screenshot({ path: `test-results/remediation-${state}-${width}.png`, fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
+
     expect(errors).toEqual([]);
   });
 }
