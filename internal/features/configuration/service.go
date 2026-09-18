@@ -78,7 +78,12 @@ func New(ctx context.Context, store Store, baseline map[string]any) (*Service, e
 		return nil, err
 	}
 
-	s := &Service{store: store, baseline: cloneValues(baseline), overrides: cloneRaw(overrides), revision: revision}
+	s := &Service{
+		store:     store,
+		baseline:  cloneValues(baseline),
+		overrides: cloneRaw(overrides),
+		revision:  revision,
+	}
 
 	s.resolved, err = effective(s.baseline, s.overrides)
 	if err != nil {
@@ -89,7 +94,12 @@ func New(ctx context.Context, store Store, baseline map[string]any) (*Service, e
 }
 
 // SetApplier installs the runtime policy callback after dependent services exist.
-func (s *Service) SetApplier(apply Applier) { s.mu.Lock(); defer s.mu.Unlock(); s.apply = apply }
+func (s *Service) SetApplier(apply Applier) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.apply = apply
+}
 
 // SetRecoveryFailureHandler installs the process fail-closed action used if
 // persistent and runtime configuration cannot both be restored after a failure.
@@ -146,9 +156,9 @@ func (s *Service) Update(ctx context.Context, update Update) (Snapshot, error) {
 			continue
 		}
 
-		validateValueErr := validateValue(key, definition.valueType, raw)
-		if validateValueErr != nil {
-			return Snapshot{}, validateValueErr
+		validationErr := validateValue(key, definition.valueType, raw)
+		if validationErr != nil {
+			return Snapshot{}, validationErr
 		}
 
 		candidate[key] = append(json.RawMessage(nil), raw...)
@@ -204,7 +214,16 @@ func (s *Service) snapshotLocked(effectiveValues map[string]any) Snapshot {
 	for _, key := range keys {
 		definition := describe(key)
 
-		item := Setting{Key: key, Section: definition.section, Label: label(key), Description: definition.description, Type: definition.valueType, Baseline: cloneValue(s.baseline[key]), Effective: cloneValue(effectiveValues[key]), Editable: definition.editable}
+		item := Setting{
+			Key:         key,
+			Section:     definition.section,
+			Label:       label(key),
+			Description: definition.description,
+			Type:        definition.valueType,
+			Baseline:    cloneValue(s.baseline[key]),
+			Effective:   cloneValue(effectiveValues[key]),
+			Editable:    definition.editable,
+		}
 		if _, ok := s.overrides[key]; ok {
 			item.Override = cloneValue(effectiveValues[key])
 		}
@@ -212,7 +231,11 @@ func (s *Service) snapshotLocked(effectiveValues map[string]any) Snapshot {
 		settings = append(settings, item)
 	}
 
-	return Snapshot{Revision: s.revision, Settings: settings, RecoveryError: s.recoveryError}
+	return Snapshot{
+		Revision:      s.revision,
+		Settings:      settings,
+		RecoveryError: s.recoveryError,
+	}
 }
 
 func effective(baseline map[string]any, overrides map[string]json.RawMessage) (map[string]any, error) {
@@ -224,9 +247,9 @@ func effective(baseline map[string]any, overrides map[string]json.RawMessage) (m
 
 		var value any
 
-		unmarshalErr := json.Unmarshal(raw, &value)
-		if unmarshalErr != nil {
-			return nil, fmt.Errorf("decode %s override: %w", key, unmarshalErr)
+		decodeErr := json.Unmarshal(raw, &value)
+		if decodeErr != nil {
+			return nil, fmt.Errorf("decode %s override: %w", key, decodeErr)
 		}
 
 		result[key] = cloneValue(value)
@@ -294,22 +317,22 @@ func validateValue(key, valueType string, raw json.RawMessage) error {
 	case "boolean":
 		var value bool
 
-		unmarshalErr := json.Unmarshal(raw, &value)
-		if unmarshalErr != nil {
+		decodeErr := json.Unmarshal(raw, &value)
+		if decodeErr != nil {
 			return fmt.Errorf("%w: %s", errInvalidBooleanSetting, key)
 		}
 	case "integer", "duration":
 		var value int64
 
-		unmarshalErr2 := json.Unmarshal(raw, &value)
-		if unmarshalErr2 != nil || value <= 0 {
+		integerErr := json.Unmarshal(raw, &value)
+		if integerErr != nil || value <= 0 {
 			return fmt.Errorf("%w: %s", errInvalidIntegerSetting, key)
 		}
 	default:
 		var value string
 
-		unmarshalErr3 := json.Unmarshal(raw, &value)
-		if unmarshalErr3 != nil || strings.TrimSpace(value) == "" {
+		stringErr := json.Unmarshal(raw, &value)
+		if stringErr != nil || strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%w: %s", errEmptySetting, key)
 		}
 
