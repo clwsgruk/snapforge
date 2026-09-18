@@ -8,6 +8,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errLogsExpired = errors.New("logs expired")
@@ -107,7 +109,12 @@ func TestMissingFailedJobLogDoesNotFallBackToSuccessfulJobs(t *testing.T) {
 		t.Fatalf("detail=%v, errors=%v, requests=%v", detail, errorsFound, gateway.logs)
 	}
 
-	if job := detail["job_evidence"].([]any)[0].(map[string]any); job["complete"] != false {
+	jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
+	if !ok || len(jobs) != 1 {
+		t.Fatalf("job evidence has type %T and count %d, want one typed job", detail["job_evidence"], len(jobs))
+	}
+
+	if job := jobs[0]; job.Complete {
 		t.Fatalf("missing log marked complete: %v", job)
 	}
 }

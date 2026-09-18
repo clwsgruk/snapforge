@@ -2,12 +2,11 @@ package maintenance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/state"
 )
 
@@ -66,15 +65,12 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 		complete, _ = details["evidence_complete"].(bool)
 		source.Complete = complete
 
-		payload, err := json.Marshal(details["job_evidence"])
+		acquired, err := snapshot.DecodeJobEvidence(details["job_evidence"])
 		if err != nil {
-			return classificationAssessment{}, fmt.Errorf("encode job evidence: %w", err)
+			return classificationAssessment{}, err
 		}
 
-		unmarshalErr := json.Unmarshal(payload, &jobs)
-		if unmarshalErr != nil {
-			return classificationAssessment{}, fmt.Errorf("decode job evidence: %w", unmarshalErr)
-		}
+		jobs = triageJobEvidence(acquired)
 
 		break
 	}

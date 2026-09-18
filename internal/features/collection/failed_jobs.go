@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (s *Service) failedDetail(ctx context.Context, run map[string]any, options Options, now string, errorsFound *[]any) map[string]any {
@@ -13,7 +15,8 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 	}
 
 	allJobs, complete := s.attemptJobs(ctx, repo, runID, attempt, now, errorsFound)
-	jobs, annotations, jobLogs, evidence := []map[string]any{}, []any{}, []any{}, []any{}
+	jobs, annotations, jobLogs := []map[string]any{}, []any{}, []any{}
+	evidence := []snapshot.JobEvidence{}
 	logLines := []string{}
 
 	for _, job := range allJobs {
@@ -72,18 +75,18 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		}
 
 		annotations = append(annotations, mapsToAny(items)...)
-		evidence = append(evidence, map[string]any{
-			"id":                  jobID,
-			"completed_at":        text(job["completed_at"]),
-			"name":                text(job["name"]),
-			"url":                 text(job["html_url"]),
-			"conclusion":          conclusion,
-			"lines":               lines,
-			"annotations":         messages,
-			"complete":            jobComplete,
-			"evidence_version":    1,
-			"line_sources":        excerpt.Sources,
-			"omitted_diagnostics": excerpt.OmittedDiagnostics,
+		evidence = append(evidence, snapshot.JobEvidence{
+			ID:                 jobID,
+			CompletedAt:        text(job["completed_at"]),
+			Name:               text(job["name"]),
+			URL:                text(job["html_url"]),
+			Conclusion:         conclusion,
+			Lines:              lines,
+			Annotations:        messages,
+			Complete:           jobComplete,
+			EvidenceVersion:    1,
+			LineSources:        excerpt.Sources,
+			OmittedDiagnostics: excerpt.OmittedDiagnostics,
 		})
 	}
 
