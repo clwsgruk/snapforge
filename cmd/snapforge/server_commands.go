@@ -131,7 +131,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 				return err
 			}
 
-			engine, maintenanceService, err := t.maintenanceService(ctx, store, github, artifactStore, configurationService)
+			engine, maintenanceService, err := t.maintenanceServiceWithActivity(ctx, store, github, artifactStore, configurationService, t.settings.WriteActions, telemetry.NewMaintenanceActivity(metrics))
 			if err != nil {
 				return err
 			}
@@ -278,11 +278,7 @@ func (t *commandTree) retryExecutionCommand() *cobra.Command {
 	}
 }
 
-func (t *commandTree) maintenanceService(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store, configuration *appconfiguration.Service) (*execution.Engine, *maintenance.Service, error) {
-	return t.maintenanceServiceWithWrites(ctx, store, gateway, artifacts, t.settings.WriteActions, configuration)
-}
-
-func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store, writes bool, configuration *appconfiguration.Service) (*execution.Engine, *maintenance.Service, error) {
+func (t *commandTree) maintenanceServiceWithActivity(ctx context.Context, store *state.Store, gateway *github.Client, artifacts *artifact.Store, configuration *appconfiguration.Service, writes bool, activity maintenance.ActivityRecorder) (*execution.Engine, *maintenance.Service, error) {
 	executorID, err := os.Hostname()
 	if err != nil {
 		return nil, nil, fmt.Errorf("resolve executor identity: %w", err)
@@ -342,7 +338,7 @@ func (t *commandTree) maintenanceServiceWithWrites(ctx context.Context, store *s
 	}
 
 	service, err := maintenance.New(config, maintenance.Dependencies{
-		Engine: engine, Store: store, Gateway: gateway, Logger: slog.Default(),
+		Engine: engine, Store: store, Gateway: gateway, Logger: slog.Default(), Activity: activity,
 	})
 	if err != nil {
 		return nil, nil, err
