@@ -28,7 +28,16 @@ type Store interface {
 	UpdateConfigurationOverrides(context.Context, int64, map[string]json.RawMessage) (int64, error)
 }
 
-// Applier updates runtime policy after an override is persisted.
+// Applier updates runtime policy after an override is persisted. Service invokes
+// it synchronously while serializing updates, reads and callback replacement.
+// It must not call methods on the same Service, or wait for a goroutine that does.
+// Values are detached copies; use them instead of reading Service.
+//
+// An application error triggers another call with the previous effective values
+// during compensation, so implementations must tolerate repeated application.
+// Blocking operations should honor the supplied context and return promptly;
+// cancellation cannot interrupt mutex acquisition or forcibly stop a callback.
+// Persistence and external runtime effects are not published atomically together.
 type Applier func(context.Context, map[string]any) error
 
 // Setting is one configuration value rendered by the dashboard.
@@ -94,6 +103,8 @@ func New(ctx context.Context, store Store, baseline map[string]any) (*Service, e
 }
 
 // SetApplier installs the runtime policy callback after dependent services exist.
+// Replacement waits for any update to finish. The callback must obey Applier's
+// nonreentry and cooperative cancellation contract.
 func (s *Service) SetApplier(apply Applier) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -103,7 +114,9 @@ func (s *Service) SetApplier(apply Applier) {
 
 // SetRecoveryFailureHandler installs the process fail-closed action used if
 // persistent and runtime configuration cannot both be restored after a failure.
-// The callback must not call back into Service or block on network operations.
+// The callback runs synchronously under the service's writer lock, before
+// best-effort safety persistence. It must promptly close the runtime write gate,
+// must not call or wait on Service, and must not block on network operations.
 func (s *Service) SetRecoveryFailureHandler(handler func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -140,63 +153,31 @@ func (s *Service) Update(ctx context.Context, update Update) (Snapshot, error) {
 		return Snapshot{}, ErrConflict
 	}
 
-	changes := make(map[string]json.RawMessage, len(update.Changes))
-	candidate := cloneRaw(s.overrides)
-
-	for key, raw := range update.Changes {
-		definition := describe(key)
-		if _, exists := s.baseline[key]; !exists || !definition.editable {
-			return Snapshot{}, fmt.Errorf("%w: %s", errImmutableSetting, key)
-		}
-
-		if string(raw) == "null" {
-			delete(candidate, key)
-			changes[key] = json.RawMessage("null")
-
-			continue
-		}
-
-		validationErr := validateValue(key, definition.valueType, raw)
-		if validationErr != nil {
-			return Snapshot{}, validationErr
-		}
-
-		candidate[key] = append(json.RawMessage(nil), raw...)
-		changes[key] = append(json.RawMessage(nil), raw...)
-	}
-
 	oldOverrides := s.overrides
 	oldEffective := s.resolved
 
-	newEffective, err := effective(s.baseline, candidate)
+	candidate, err := s.prepareUpdate(update)
 	if err != nil {
 		return Snapshot{}, err
 	}
 
-	oldWrites, _ := oldEffective["write-actions"].(bool)
-
-	newWrites, _ := newEffective["write-actions"].(bool)
-	if !oldWrites && newWrites && !update.ConfirmWriteActions {
-		return Snapshot{}, errWriteConfirmationRequired
-	}
-
-	newRevision, err := s.store.UpdateConfigurationOverrides(ctx, s.revision, changes)
+	newRevision, err := s.store.UpdateConfigurationOverrides(ctx, s.revision, candidate.changes)
 	if err != nil {
 		return Snapshot{}, err
 	}
 
 	if s.apply != nil {
-		applyErr := s.apply(ctx, cloneValues(newEffective))
+		applyErr := s.apply(ctx, cloneValues(candidate.effective))
 		if applyErr != nil {
-			return Snapshot{}, s.restore(ctx, oldOverrides, candidate, oldEffective, newRevision, applyErr)
+			return Snapshot{}, s.restore(ctx, oldOverrides, candidate.overrides, oldEffective, newRevision, applyErr)
 		}
 	}
 
 	s.revision = newRevision
-	s.overrides = candidate
-	s.resolved = newEffective
+	s.overrides = candidate.overrides
+	s.resolved = candidate.effective
 
-	return s.snapshotLocked(newEffective), nil
+	return s.snapshotLocked(candidate.effective), nil
 }
 
 // ErrConflict reports an update based on a stale settings page.
