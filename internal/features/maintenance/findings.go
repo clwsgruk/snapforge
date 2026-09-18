@@ -182,16 +182,26 @@ func integer64(value any) int64 {
 			return int64(number)
 		}
 	case float64:
+		// Beyond this range a neighboring integer may round to the same float,
+		// so its original identity cannot be recovered safely.
+		const maxExactFloatInteger = 1<<53 - 1
+
 		if !math.IsNaN(number) && !math.IsInf(number, 0) && math.Trunc(number) == number &&
-			number > math.MinInt64 && number < math.MaxInt64 {
+			number >= -maxExactFloatInteger && number <= maxExactFloatInteger {
 			return int64(number)
 		}
 	case json.Number:
-		result, _ := number.Int64() // Invalid observation values are treated as missing coordinates.
+		result, err := number.Int64()
+		if err != nil {
+			return 0 // Invalid observation values are treated as missing coordinates.
+		}
 
 		return result
 	case string:
-		result, _ := strconv.ParseInt(strings.TrimSpace(number), 10, 64) // Invalid observation values are treated as missing coordinates.
+		result, err := strconv.ParseInt(strings.TrimSpace(number), 10, 64)
+		if err != nil {
+			return 0 // Invalid observation values are treated as missing coordinates.
+		}
 
 		return result
 	}
