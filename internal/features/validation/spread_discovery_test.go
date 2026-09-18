@@ -13,15 +13,25 @@ import (
 
 type spreadDiscoveryRunner struct {
 	commands []Command
+	testExit int
+	testErr  error
 }
 
 func (r *spreadDiscoveryRunner) Run(_ context.Context, command Command) (int, time.Duration, error) {
 	r.commands = append(r.commands, command)
+	if command.Name != "snapcraft" || len(command.Arguments) == 0 {
+		return 0, 0, errUnexpectedValidationCommand
+	}
+
 	if len(command.Arguments) > 0 && command.Arguments[0] == "pack" {
 		err := os.WriteFile(filepath.Join(command.Directory, command.Arguments[len(command.Arguments)-1]), []byte("snap"), 0o640)
 		if err != nil {
 			return 0, 0, err
 		}
+	}
+
+	if command.Arguments[0] == "test" {
+		return r.testExit, time.Second, r.testErr
 	}
 
 	return 0, time.Second, nil
@@ -35,6 +45,9 @@ func TestSnapBuildSpreadDiscovery(t *testing.T) {
 		wantStatus    string
 		wantArguments [][]string
 		wantError     error
+		testExit      int
+		testError     error
+		wantFailure   string
 	}{
 		{
 			name:          "absent Spread builds only",
@@ -54,6 +67,8 @@ func TestSnapBuildSpreadDiscovery(t *testing.T) {
 			wantArguments: [][]string{{"pack", "--use-lxd"}},
 			wantError:     syscall.ELOOP,
 		},
+		{name: "Spread test rejection", spreadFile: true, testExit: 2, wantStatus: "failed", wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}}, wantFailure: "snap tests exited with status 2"},
+		{name: "Spread worker error", spreadFile: true, testError: errWorkerUnavailable, wantStatus: "failed", wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}}, wantError: errWorkerUnavailable},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,15 +87,17 @@ func TestSnapBuildSpreadDiscovery(t *testing.T) {
 				}
 			}
 
-			runner := &spreadDiscoveryRunner{}
+			runner := &spreadDiscoveryRunner{testExit: tc.testExit, testErr: tc.testError}
 
 			result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64"})
-			if !errors.Is(err, tc.wantError) {
+			if tc.wantFailure == "" && !errors.Is(err, tc.wantError) {
 				t.Errorf("error = %v, want %v", err, tc.wantError)
 			}
 
-			if _, failure := errors.AsType[*Failure](err); failure {
-				t.Errorf("filesystem error classified as proposed-change Failure: %v", err)
+			if failure, isFailure := errors.AsType[*Failure](err); isFailure != (tc.wantFailure != "") {
+				t.Errorf("error category = %v, want Failure reason %q", err, tc.wantFailure)
+			} else if isFailure && failure.Reason != tc.wantFailure {
+				t.Errorf("Failure reason = %q, want %q", failure.Reason, tc.wantFailure)
 			}
 
 			if result.Status != tc.wantStatus {

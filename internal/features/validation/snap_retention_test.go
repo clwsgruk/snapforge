@@ -47,7 +47,7 @@ func TestRegistryDiscardsSnapAfterDependentValidation(t *testing.T) {
 				t.Fatalf("write build log: %v", writeFileErr)
 			}
 
-			registry, err := New(SnapBuildValidator{Runner: &fakeRunner{produceSnap: true}}, snapConsumer{err: test.err})
+			registry, err := New(SnapBuildValidator{Runner: &packArtifactRunner{produceSnap: true}}, snapConsumer{err: test.err})
 			if err != nil {
 				t.Fatalf("create registry: %v", err)
 			}

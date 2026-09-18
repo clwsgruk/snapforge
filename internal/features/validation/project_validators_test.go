@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,13 +22,21 @@ type projectRunner struct {
 	exit        int
 	failCommand string
 	desktop     string
+	tools       [][]string
 }
 
-func (r *projectRunner) CheckTools(context.Context, []string) error { return r.toolError }
+func (r *projectRunner) CheckTools(_ context.Context, names []string) error {
+	r.tools = append(r.tools, slices.Clone(names))
+
+	return r.toolError
+}
 
 func (r *projectRunner) Run(_ context.Context, command Command) (int, time.Duration, error) {
 	r.commands = append(r.commands, command)
 	if command.Name == "unsquashfs" {
+		if len(command.Arguments) < 3 {
+			return 1, 0, errUnexpectedValidationCommand
+		}
 		// A host worker cannot restore snap permissions on an API-owned root.
 		_, lstatErr := os.Lstat(command.Arguments[2])
 		if !errors.Is(lstatErr, os.ErrNotExist) {
@@ -114,11 +123,11 @@ func TestArchitectureValidationChecksActualConflict(t *testing.T) {
 		name, project, step string
 		passed              bool
 	}{
-		{"conflicting-argument", "architectures: [amd64]\n", "run: snapcraft pack --build-on amd64", false},
-		{"conflicting-input", "architectures: [amd64]\n", "uses: snapcrafters/ci/release@main\n        with:\n          build-on: amd64", false},
-		{"opaque-external-command", "architectures: [amd64]\n", "uses: snapcrafters/ci/release@main", false},
-		{"removed-project-list", "name: example\n", "run: snapcraft pack --build-on amd64", true},
-		{"removed-command-flag", "architectures: [amd64]\n", "run: snapcraft pack", true},
+		{name: "conflicting-argument", project: "architectures: [amd64]\n", step: "run: snapcraft pack --build-on amd64"},
+		{name: "conflicting-input", project: "architectures: [amd64]\n", step: "uses: snapcrafters/ci/release@main\n        with:\n          build-on: amd64"},
+		{name: "opaque-external-command", project: "architectures: [amd64]\n", step: "uses: snapcrafters/ci/release@main"},
+		{name: "removed-project-list", project: "name: example\n", step: "run: snapcraft pack --build-on amd64", passed: true},
+		{name: "removed-command-flag", project: "architectures: [amd64]\n", step: "run: snapcraft pack", passed: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -140,7 +149,10 @@ func TestDesktopValidationChecksBuiltFilesAndRejectsMissingEvidence(t *testing.T
 		exit          int
 		passed        bool
 	}{
-		{"valid", valid, 0, true}, {"duplicate", valid + "MimeType=text/plain;\n", 0, false}, {"no-file", "", 0, false}, {"validator-failure", valid, 1, false},
+		{name: "valid", desktop: valid, passed: true},
+		{name: "duplicate", desktop: valid + "MimeType=text/plain;\n"},
+		{name: "no-file"},
+		{name: "validator-failure", desktop: valid, exit: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			runner := &projectRunner{desktop: test.desktop, exit: test.exit, failCommand: "desktop-file-validate"}
@@ -197,7 +209,7 @@ func TestPreflightRequiresSpecificValidationAndHostTools(t *testing.T) {
 	}
 
 	preflightErr := registry.Preflight(t.Context(), []string{"github-workflow"})
-	if preflightErr == nil || !strings.Contains(preflightErr.Error(), "actionlint") {
+	if !errors.Is(preflightErr, errMissingActionlint) || !strings.Contains(preflightErr.Error(), "actionlint") {
 		t.Fatalf("preflight=%v", preflightErr)
 	}
 
@@ -210,5 +222,15 @@ func TestPreflightRequiresSpecificValidationAndHostTools(t *testing.T) {
 
 	if len(runner.commands) != 0 {
 		t.Fatal("preflight executed repository commands")
+	}
+
+	if len(runner.tools) != 2 {
+		t.Fatalf("tool checks = %v, want two actionlint checks", runner.tools)
+	}
+
+	for i, names := range runner.tools {
+		if !slices.Equal(names, []string{"actionlint"}) {
+			t.Errorf("tool check[%d] = %v, want actionlint", i, names)
+		}
 	}
 }
