@@ -57,6 +57,10 @@ func TestClassifierRecordingPreservesEvidenceAndIdentity(t *testing.T) {
 		t.Fatalf("input was not redacted: %s", first.Input)
 	}
 
+	if len(first.Matches) != 1 {
+		t.Fatalf("match count = %d, want 1", len(first.Matches))
+	}
+
 	if first.Matches[0].Role != "unavailable" || !strings.Contains(string(first.Matches[0].References), `"Line":9`) {
 		t.Fatalf("invented old role or lost evidence position: %+v", first.Matches)
 	}
@@ -64,7 +68,15 @@ func TestClassifierRecordingPreservesEvidenceAndIdentity(t *testing.T) {
 	assessment.Source.Complete = false
 
 	changed, err := assessmentEvaluations(assessment, "db://documents/2", "live")
-	if err != nil || changed[0].ID == first.ID || changed[0].Complete {
+	if err != nil {
+		t.Fatalf("adapt changed assessment: %v", err)
+	}
+
+	if len(changed) != 1 {
+		t.Fatalf("changed evaluation count = %d, want 1", len(changed))
+	}
+
+	if changed[0].ID == first.ID || changed[0].Complete {
 		t.Fatalf("run completeness was omitted from evaluation identity: %+v, %v", changed, err)
 	}
 }
@@ -167,7 +179,15 @@ func TestMigrationPreservesOriginalObservationAndRetiredID(t *testing.T) {
 	var inputEvidence triage.JobEvidence
 
 	unmarshalErr := json.Unmarshal(detail.Evaluation.Input, &inputEvidence)
-	if unmarshalErr != nil || inputEvidence.Lines[0] != "legacy evidence" {
+	if unmarshalErr != nil {
+		t.Fatalf("decode migrated evidence: %v", unmarshalErr)
+	}
+
+	if len(inputEvidence.Lines) != 1 {
+		t.Fatalf("migrated line count = %d, want 1", len(inputEvidence.Lines))
+	}
+
+	if inputEvidence.Lines[0] != "legacy evidence" {
 		t.Fatalf("migration replaced saved input: %+v, %v", inputEvidence, unmarshalErr)
 	}
 }

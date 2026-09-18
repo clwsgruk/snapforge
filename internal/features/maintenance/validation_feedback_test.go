@@ -103,10 +103,7 @@ func TestRemediationValidationFeedback(t *testing.T) {
 				}
 			})
 
-			engine, err := execution.New(t.Context(), execution.Config{DatabasePath: store.Path(), ApplicationVersion: "feedback-test"})
-			if err != nil {
-				t.Fatalf("create feedback execution engine: %v", err)
-			}
+			engine := newTestEngine(t, execution.Config{DatabasePath: store.Path(), ApplicationVersion: "feedback-test"})
 
 			blobs, err := artifact.New(filepath.Join(root, "artifacts"), store, 1<<20)
 			if err != nil {
@@ -132,13 +129,6 @@ func TestRemediationValidationFeedback(t *testing.T) {
 			if launchErr != nil {
 				t.Fatalf("launch feedback execution engine: %v", launchErr)
 			}
-
-			t.Cleanup(func() {
-				shutdownErr := engine.Shutdown(5 * time.Second)
-				if shutdownErr != nil {
-					t.Errorf("close feedback test resource: %v", shutdownErr)
-				}
-			})
 
 			finding := harness.Finding{ID: "finding", Repository: "snapcrafters/example", Kind: "failed-run", Fingerprint: "test", Status: "open", Summary: "Build failed", ObservationRef: "db://documents/1"}
 
@@ -172,7 +162,7 @@ func TestRemediationValidationFeedback(t *testing.T) {
 				}
 			}
 
-			result, err := handle.GetResult()
+			result, err := handle.GetResult(dbos.WithHandleTimeout(time.Minute))
 
 			repair.mu.Lock()
 			inputs := append([]remediation.Input(nil), repair.inputs...)

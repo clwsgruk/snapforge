@@ -95,10 +95,7 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 				}
 			})
 
-			engine, err := execution.New(t.Context(), execution.Config{DatabasePath: store.Path(), ApplicationVersion: "write-policy-test"})
-			if err != nil {
-				t.Fatalf("create policy test engine: %v", err)
-			}
+			engine := newTestEngine(t, execution.Config{DatabasePath: store.Path(), ApplicationVersion: "write-policy-test"})
 
 			blobs, err := artifact.New(filepath.Join(root, "artifacts"), store, 1<<20)
 			if err != nil {
@@ -147,13 +144,6 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 				t.Fatalf("launch policy test engine: %v", launchErr)
 			}
 
-			t.Cleanup(func() {
-				shutdownErr := engine.Shutdown(5 * time.Second)
-				if shutdownErr != nil {
-					t.Errorf("shutdown policy test engine: %v", shutdownErr)
-				}
-			})
-
 			finding := harness.Finding{ID: "finding", Repository: "snapcrafters/example", Kind: "failed-run", Fingerprint: "test", Status: "open", Summary: "Test failure", ObservationRef: "db://documents/1"}
 
 			upsertFindingErr := store.UpsertFinding(t.Context(), finding)
@@ -194,7 +184,7 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 				}
 			}
 
-			result, err := handle.GetResult()
+			result, err := handle.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 			if disableAt == "never" {
 				if err != nil || result.Outcome != "pull-request-submitted" || stager.submissions.Load() != 1 {
 					t.Fatalf("enabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
