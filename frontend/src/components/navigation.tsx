@@ -47,6 +47,7 @@ export const Navigation = ({
           },
           { url: "/workflows", label: "Snapforge runs", icon: "status", slot: countBadge(failedCount, "error") },
           { url: "/audit-log", label: "Audit log", icon: "clipboard-list" },
+          { url: "/analytics", label: "Analytics", icon: "statistics" },
         ],
       },
     ],

@@ -18,6 +18,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/artifact"
 	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/analytics"
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	appconfiguration "github.com/clwsgruk/snapforge/internal/features/configuration"
 	"github.com/clwsgruk/snapforge/internal/features/dashboard"
@@ -64,11 +65,15 @@ func (t *commandTree) healthcheckCommand() *cobra.Command {
 func (t *commandTree) serveCommand() *cobra.Command {
 	var listen string
 	var scheduler bool
+	var historyDays, retentionDays int
 	command := &cobra.Command{
 		Use:   "serve",
 		Short: "Run the dashboard and durable maintenance harness",
 		Args:  noArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			if historyDays < 0 || historyDays > 30 || retentionDays < 1 {
+				return usageError("analytics history days must be 0–30 and retention days positive")
+			}
 			store, err := state.New(t.stateDir())
 			if err != nil {
 				return fmt.Errorf("initialise state store: %w", err)
@@ -105,6 +110,17 @@ func (t *commandTree) serveCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			maintenanceService.ConfigureAnalytics(historyDays, retentionDays)
+			housekeepingContext, stopHousekeeping := context.WithCancel(ctx)
+			housekeepingDone := make(chan struct{})
+			go func() {
+				defer close(housekeepingDone)
+				maintenanceService.MaintainClassifierHistory(housekeepingContext)
+			}()
+			defer func() {
+				stopHousekeeping()
+				<-housekeepingDone
+			}()
 			if err := engine.Launch(); err != nil {
 				return err
 			}
@@ -147,7 +163,7 @@ func (t *commandTree) serveCommand() *cobra.Command {
 				Addr: listenAddress,
 				Handler: web.MustNewControlHandler(web.ControlHandlerOptions{
 					Dashboard: dashboard.New(store, maintenanceService), Monitor: maintenanceService,
-					Control: maintenanceService, Decisions: store, ActionEvents: store, Artifacts: artifactStore, Approval: approval, Logger: slog.Default(),
+					Analytics: analytics.New(store), Control: maintenanceService, Decisions: store, ActionEvents: store, Artifacts: artifactStore, Approval: approval, Logger: slog.Default(),
 					Configuration: configurationService,
 				}, metrics),
 				ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
@@ -166,6 +182,8 @@ func (t *commandTree) serveCommand() *cobra.Command {
 	}
 	command.Flags().StringVar(&listen, "listen", "", "HTTP listen address")
 	command.Flags().BoolVar(&scheduler, "scheduler", false, "run the monitor scheduler")
+	command.Flags().IntVar(&historyDays, "analytics-history-days", 7, "completed run creation window to inspect (0 disables, maximum 30 days)")
+	command.Flags().IntVar(&retentionDays, "analytics-retention-days", 180, "days to retain expanded classifier input")
 	return command
 }
 

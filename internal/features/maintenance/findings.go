@@ -14,6 +14,7 @@ import (
 )
 
 type findingInput struct {
+	ExecutionID       string          `json:"execution_id,omitempty"`
 	Finding           harness.Finding `json:"finding"`
 	ObservationRef    string          `json:"observation_ref"`
 	RunID             int64           `json:"run_id,omitempty"`

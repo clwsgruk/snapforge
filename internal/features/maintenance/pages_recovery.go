@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/recovery"
+	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 )
@@ -17,7 +18,7 @@ func (s *Service) recoverPages(ctx dbos.Context, input findingInput, assessment 
 	check := recovery.PagesInput{Run: recovery.RerunInput{Repository: input.Finding.Repository, RunID: input.RunID, RunAttempt: input.RunAttempt, HeadSHA: input.HeadSHA}, DeploymentID: input.HeadSHA}
 	conflictingIDs := false
 	for _, job := range assessment.Jobs {
-		for _, line := range job.Job.Lines {
+		for _, line := range pagesRecoveryEvidence(job) {
 			if match := blockingDeployment.FindStringSubmatch(line); len(match) == 2 {
 				conflictingIDs = conflictingIDs || (check.Conflict && check.DeploymentID != match[1])
 				check.DeploymentID, check.Conflict = match[1], true
@@ -83,4 +84,14 @@ func (s *Service) pagesReview(ctx dbos.Context, input findingInput, classificati
 		return s.createBlockedNotification(stepContext, workflowID, input, classification)
 	}, dbos.WithStepName("queue-pages-review"))
 	return findingResult{FindingID: input.Finding.ID, Disposition: "blocked", Outcome: "pages-review-required"}, err
+}
+
+// pagesRecoveryEvidence also accepts old journals that retained the expanded log.
+// New journals carry only matched evidence, including the Pages deployment ID.
+func pagesRecoveryEvidence(job triage.JobResult) []string {
+	lines := append([]string(nil), job.Job.Lines...)
+	for _, match := range job.Matches {
+		lines = append(lines, match.Evidence...)
+	}
+	return lines
 }

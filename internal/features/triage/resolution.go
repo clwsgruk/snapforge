@@ -42,6 +42,26 @@ func (s *Service) classifyRules(ctx context.Context, input Input) (Signal, []Mat
 }
 
 func resolveMatches(matches []Match) Signal {
+	decision := resolveDecision(matches)
+	for i := range matches {
+		m := &matches[i]
+		switch {
+		case m.HumanReview:
+			m.Role = "review-only"
+		case decision.ReviewRequired && (m.ConflictsWithAutomatic || (m.Disposition != harness.Unknown && m.Confidence >= StrongConfidence)):
+			m.Role = "conflict"
+		case m.Disposition == harness.Unknown || m.Confidence < StrongConfidence:
+			m.Role = "weak"
+		case m.ClassifierID == decision.ClassifierID:
+			m.Role = "representative"
+		default:
+			m.Role = "supporting"
+		}
+	}
+	return decision
+}
+
+func resolveDecision(matches []Match) Signal {
 	var decision Signal
 	requiresReview := false
 	conflictsWithAutomatic := false

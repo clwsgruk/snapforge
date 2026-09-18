@@ -20,6 +20,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/artifact"
 	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/analytics"
 	"github.com/clwsgruk/snapforge/internal/features/dashboard"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/state"
@@ -74,6 +75,7 @@ type actorContextKey struct{}
 
 // Handler owns the dashboard HTTP endpoints and embedded frontend assets.
 type Handler struct {
+	analytics      *analytics.Service
 	dashboard      *dashboard.Service
 	monitor        StatusProvider
 	logger         *slog.Logger
@@ -101,6 +103,7 @@ func MustNewHandler(service *dashboard.Service, monitor StatusProvider, logger *
 
 // ControlHandlerOptions configures the dashboard and authenticated maintenance endpoints.
 type ControlHandlerOptions struct {
+	Analytics     *analytics.Service
 	Dashboard     *dashboard.Service
 	Monitor       StatusProvider
 	Control       Control
@@ -134,6 +137,7 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 	executionPages, _ := options.Control.(ExecutionPageReader)
 	h := &Handler{
 		dashboard: options.Dashboard,
+		analytics: options.Analytics,
 		monitor:   options.Monitor,
 		logger:    options.Logger,
 		assetFS:   assets,
@@ -142,6 +146,9 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 		decisions: options.Decisions, actionEvents: options.ActionEvents, configuration: options.Configuration, approval: options.Approval,
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/analytics/classifiers", h.classifierAnalytics)
+	mux.HandleFunc("GET /api/v1/analytics/matches", h.classifierAnalytics)
+	mux.HandleFunc("GET /api/v1/analytics/matches/{id}", h.classifierMatch)
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
 	mux.HandleFunc("GET /api/v1/configuration", h.configurationSnapshot)

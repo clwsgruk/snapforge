@@ -6,12 +6,17 @@ import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader } from "@monitor/components/page-header";
 import { StatusBar } from "@monitor/components/status-bar";
+import AnalyticsPage from "@monitor/views/analytics/analytics-page";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 import ConfigurationPage from "@monitor/views/configuration/configuration-page";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const pageTitle = (pathname: string): { title: string; summary: string } => {
+  if (pathname.startsWith("/analytics")) {
+    return { title: "Analytics", summary: "Track classifier matches and recurring failures over time" };
+  }
+
   if (pathname.startsWith("/audit-log/runs/")) {
     return { title: "Snapforge run", summary: "Inspect the run associated with a completed action" };
   }
@@ -44,7 +49,9 @@ const MonitorApp = (): React.JSX.Element => {
 
   let page: React.JSX.Element;
 
-  if (location.pathname.startsWith("/audit-log")) {
+  if (location.pathname.startsWith("/analytics")) {
+    page = <AnalyticsPage />;
+  } else if (location.pathname.startsWith("/audit-log")) {
     page = <AuditLogPage dashboard={dashboard} onChanged={state.refresh} />;
   } else if (location.pathname.startsWith("/workflows")) {
     page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;

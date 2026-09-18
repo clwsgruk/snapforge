@@ -1,0 +1,200 @@
+package maintenance
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/classifierstats"
+	"github.com/clwsgruk/snapforge/internal/execution"
+	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/dbos-inc/dbos-transact-golang/dbos"
+)
+
+type historyInput struct {
+	Repository string
+	Until      time.Time
+}
+
+func (s *Service) enqueueClassifierHistory(ctx dbos.Context, repository, stamp string, until time.Time) error {
+	if s.currentConfig().AnalyticsHistoryDays <= 0 {
+		return nil
+	}
+	attributes, err := execution.Attributes(repository, "classifier-history", "")
+	if err != nil {
+		return err
+	}
+	_, err = dbos.RunWorkflow(ctx, s.classifierHistoryWorkflow,
+		historyInput{Repository: repository, Until: until},
+		dbos.WithWorkflowID("classifier-history:"+safe(repository)+":"+stamp),
+		dbos.WithWorkflowAttributes(attributes),
+		dbos.WithQueue(s.historyQ),
+		dbos.WithQueuePartitionKey(repository),
+	)
+	return err
+}
+
+func (s *Service) classifierHistoryWorkflow(ctx dbos.Context, input historyInput) (bool, error) {
+	return dbos.RunAsStep(ctx, func(stepContext context.Context) (bool, error) {
+		return true, s.collectClassifierHistory(stepContext, input)
+	}, dbos.WithStepName("collect-classifier-history"), dbos.WithStepMaxRetries(2), dbos.WithStepBaseInterval(time.Minute))
+}
+
+// collectClassifierHistory walks a bounded creation window, including earlier
+// failed attempts of currently successful runs. The independent queue and a
+// deterministic-only triage service cannot enqueue recovery or invoke agents.
+func (s *Service) collectClassifierHistory(ctx context.Context, input historyInput) error {
+	if normalizeRepository(input.Repository) != input.Repository {
+		return errors.New("invalid history repository")
+	}
+	days := s.currentConfig().AnalyticsHistoryDays
+	if days <= 0 {
+		return nil
+	}
+	until := input.Until.UTC()
+	if until.IsZero() {
+		until = time.Now().UTC()
+	}
+	since := until.AddDate(0, 0, -days)
+	coverage := classifierstats.Coverage{Key: "history:" + input.Repository, Repository: input.Repository, Since: since.Format(time.RFC3339), Status: "catching-up"}
+	checkpoints, err := s.store.ClassifierCoverage(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range checkpoints {
+		if c.Key == coverage.Key {
+			coverage = c
+		}
+	}
+	// Revisit the entire bounded window: a run created before a prior watermark
+	// can finish later or acquire a new attempt. Deduplication makes this safe.
+	coverage.Status = "catching-up"
+	coverage.Error = ""
+	if err := s.store.SaveClassifierCoverage(ctx, coverage); err != nil {
+		return err
+	}
+	err = s.collectHistoryWindow(ctx, input.Repository, since, until)
+	if err != nil {
+		coverage.Status = "partial"
+		coverage.Error = classifierstats.Redact(err.Error())
+	} else {
+		coverage.Status = "current"
+		coverage.Through = until.Format(time.RFC3339)
+	}
+	return errors.Join(err, s.store.SaveClassifierCoverage(ctx, coverage))
+}
+
+func (s *Service) collectHistoryWindow(ctx context.Context, repository string, since, until time.Time) error {
+	for page := 1; page <= 10; page++ {
+		response := struct {
+			Runs []map[string]any `json:"workflow_runs"`
+		}{}
+		createdRange := since.Format(time.RFC3339) + ".." + until.Format(time.RFC3339)
+		path := fmt.Sprintf("repos/%s/actions/runs?status=completed&per_page=100&page=%d&created=%s",
+			repository, page, url.QueryEscape(createdRange))
+		if err := s.gateway.Get(ctx, path, &response); err != nil {
+			return fmt.Errorf("enumerate historical runs: %w", err)
+		}
+		for _, run := range response.Runs {
+			runID := integer64(run["id"])
+			attempts := integer(run["run_attempt"])
+			if runID <= 0 || attempts < 1 || attempts > 100 {
+				return errors.New("historical run has invalid coordinates or exceeds 100 attempts")
+			}
+			for attempt := 1; attempt <= attempts; attempt++ {
+				prior, err := s.store.HasClassifierAttempt(ctx, repository, runID, attempt, triage.PolicyRevision)
+				if err != nil {
+					return err
+				}
+				if prior {
+					continue
+				}
+				exact := run
+				if attempt != attempts {
+					exact = map[string]any{}
+					if err := s.gateway.Get(ctx, fmt.Sprintf("repos/%s/actions/runs/%d/attempts/%d", repository, runID, attempt), &exact); err != nil {
+						return err
+					}
+				}
+				if integer64(exact["id"]) != runID || integer(exact["run_attempt"]) != attempt {
+					return errors.New("historical attempt response does not match the requested coordinates")
+				}
+				if text(exact["status"]) != "completed" {
+					return errors.New("historical attempt is not completed")
+				}
+				if text(exact["conclusion"]) == "success" || text(exact["conclusion"]) == "skipped" {
+					continue
+				}
+				exact["repo"] = repository
+				exact["id"] = runID
+				exact["run_attempt"] = attempt
+				if err := s.classifyHistoricalAttempt(ctx, exact); err != nil {
+					return err
+				}
+			}
+		}
+		if len(response.Runs) < 100 {
+			return nil
+		}
+	}
+	return errors.New("historical enumeration reached GitHub’s 1,000-result search limit; narrow the configured history window")
+}
+
+func (s *Service) classifyHistoricalAttempt(ctx context.Context, run map[string]any) error {
+	details, collectionErr := s.collector.CollectAttemptEvidence(ctx, run, s.currentConfig().Collection)
+	raw, err := json.Marshal(details["job_evidence"])
+	if err != nil {
+		return err
+	}
+	var jobs []triage.JobEvidence
+	if err := json.Unmarshal(raw, &jobs); err != nil {
+		return err
+	}
+	complete, _ := details["evidence_complete"].(bool)
+	input := triage.Input{Finding: harness.Finding{Repository: text(run["repo"])}, BaseSHA: text(run["head_sha"]), WorkflowPath: text(run["path"])}
+	signal, results, err := triage.New(triage.Registry(), nil).ClassifyJobs(ctx, input, jobs, complete)
+	if len(results) == 0 {
+		results = []triage.JobResult{{Job: triage.JobEvidence{}}}
+	}
+	a := classificationAssessment{
+		ApplicationRevision: applicationRevision(),
+		PolicyRevision:      triage.PolicyRevision,
+		Classification:      harness.Classification{CreatedAt: time.Now().UTC()},
+		Signal:              signal,
+		Jobs:                results,
+		WorkflowPath:        input.WorkflowPath,
+		Source: assessmentSource{
+			Repository:  input.Finding.Repository,
+			RunID:       integer64(run["id"]),
+			RunAttempt:  integer(run["run_attempt"]),
+			HeadSHA:     input.BaseSHA,
+			CompletedAt: text(run["updated_at"]),
+			Complete:    complete,
+		},
+	}
+	if !complete && collectionErr == nil {
+		collectionErr = errors.New("historical job enumeration is incomplete")
+	}
+	for _, job := range jobs {
+		if !job.Complete && collectionErr == nil {
+			collectionErr = errors.New("historical job input is incomplete")
+		}
+	}
+	if failure := errors.Join(collectionErr, err); failure != nil {
+		a.Error = failure.Error()
+	}
+	// Partial acquisition is retryable and must not permanently claim a complete
+	// historical census. Keep the partial evaluation but do not advance coverage.
+	if err := s.recordAssessment(ctx, a, "", "historical-replay"); err != nil {
+		return err
+	}
+	if err := errors.Join(collectionErr, err); err != nil {
+		return err
+	}
+	return s.store.CompleteClassifierAttempt(ctx, input.Finding.Repository,
+		integer64(run["id"]), integer(run["run_attempt"]), triage.PolicyRevision)
+}

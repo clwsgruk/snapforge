@@ -27,7 +27,7 @@ import (
 const (
 	// RuntimeVersion isolates incompatible durable step results and workflow layouts.
 	// Bump it when an existing DBOS journal cannot safely replay the new code.
-	RuntimeVersion = "maintenance-v2"
+	RuntimeVersion = "maintenance-v3"
 
 	discoveryQueueName  = "repository-discovery"
 	discoveryWorkflow   = "maintenance.discovery"
@@ -38,17 +38,21 @@ const (
 
 // Config configures durable maintenance policy.
 type Config struct {
-	Collection        collection.Options
-	Schedule          string
-	WritesEnabled     bool
-	NotificationUser  string
-	Remediators       []remediation.Remediator
-	Validators        *validation.Registry
-	Artifacts         *artifact.Store
-	Stager            remediation.Stager
-	ValidationArch    string
-	ValidationTimeout time.Duration
-	AgentClassifier   triage.Classifier
+	// AnalyticsHistoryDays bounds read-only history collection; zero disables it.
+	AnalyticsHistoryDays int
+	// AnalyticsRetentionDays limits expanded analytics inputs; zero uses 180 days.
+	AnalyticsRetentionDays int
+	Collection             collection.Options
+	Schedule               string
+	WritesEnabled          bool
+	NotificationUser       string
+	Remediators            []remediation.Remediator
+	Validators             *validation.Registry
+	Artifacts              *artifact.Store
+	Stager                 remediation.Stager
+	ValidationArch         string
+	ValidationTimeout      time.Duration
+	AgentClassifier        triage.Classifier
 	// PagesPollInterval defaults to one minute between at most five durable checks.
 	PagesPollInterval time.Duration
 }
@@ -77,6 +81,7 @@ type Service struct {
 	collector   *collection.Service
 	triage      *triage.Service
 	rerunner    *recovery.Rerunner
+	historyQ    dbos.Queue
 	discoveryQ  dbos.Queue
 	repositoryQ dbos.Queue
 	mutationQ   dbos.Queue
@@ -140,6 +145,11 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("register mutation queue: %w", err)
 	}
+	s.historyQ, err = dbos.RegisterQueue(ctx, "classifier-history", dbos.WithPartitionQueue(), dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictUpdateIfLatestVersion))
+	if err != nil {
+		return nil, fmt.Errorf("register classifier history queue: %w", err)
+	}
+	dbos.RegisterWorkflow(ctx, s.classifierHistoryWorkflow, dbos.WithWorkflowName("maintenance.classifier-history"))
 	dbos.RegisterWorkflow(ctx, s.scheduledDiscovery, dbos.WithWorkflowName("maintenance.scheduled-discovery"))
 	dbos.RegisterWorkflow(ctx, s.discoveryWorkflow, dbos.WithWorkflowName(discoveryWorkflow))
 	dbos.RegisterWorkflow(ctx, s.repositoryWorkflow, dbos.WithWorkflowName("maintenance.repository-scan"))
@@ -172,6 +182,8 @@ func (s *Service) UpdatePolicy(config Config) error {
 	config.Stager = current.Stager
 	config.ValidationArch = current.ValidationArch
 	config.AgentClassifier = current.AgentClassifier
+	config.AnalyticsHistoryDays = current.AnalyticsHistoryDays
+	config.AnalyticsRetentionDays = current.AnalyticsRetentionDays
 	if _, err := notification.New(s.gateway, config.NotificationUser); err != nil {
 		return err
 	}

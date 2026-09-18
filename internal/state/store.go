@@ -268,7 +268,7 @@ func (s *Store) initialize(ctx context.Context) error {
 		return fmt.Errorf("begin database initialization: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
-	for _, statement := range statements {
+	for _, statement := range append(statements, classifierSchema...) {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("initialize database: %w", err)
 		}

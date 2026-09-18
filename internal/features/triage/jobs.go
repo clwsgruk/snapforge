@@ -11,6 +11,7 @@ import (
 
 // JobEvidence binds diagnostics to one immutable job, never a successful sibling.
 type JobEvidence struct {
+	CompletedAt        string       `json:"completed_at,omitempty"`
 	ID                 string       `json:"id"`
 	Name               string       `json:"name"`
 	URL                string       `json:"url"`

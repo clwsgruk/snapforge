@@ -72,6 +72,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		annotations = append(annotations, mapsToAny(items)...)
 		evidence = append(evidence, map[string]any{
 			"id":                  jobID,
+			"completed_at":        text(job["completed_at"]),
 			"name":                text(job["name"]),
 			"url":                 text(job["html_url"]),
 			"conclusion":          conclusion,

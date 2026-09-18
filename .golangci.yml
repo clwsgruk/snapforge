@@ -1,0 +1,7 @@
+version: "2"
+
+linters:
+  exclusions:
+    # Frontend packages can contain Go examples that are not application source.
+    paths:
+      - ^frontend/node_modules/
