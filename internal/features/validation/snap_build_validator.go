@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 var errMissingSnapcraftRunner = errors.New("snapcraft validation worker is unavailable")
@@ -27,7 +25,13 @@ func (v SnapBuildValidator) Preflight(ctx context.Context) error {
 
 // Validate builds the snap and runs Snapcraft tests when the repository declares Spread configuration.
 func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, error) {
-	result := Result{ValidatorID: v.ID(), Status: "unavailable", Architecture: input.Architecture, Commands: []CommandResult{}, UnvalidatedArchitectures: []string{}}
+	result := Result{
+		ValidatorID:              v.ID(),
+		Status:                   "unavailable",
+		Architecture:             input.Architecture,
+		Commands:                 []CommandResult{},
+		UnvalidatedArchitectures: []string{},
+	}
 	if v.Runner == nil {
 		return result, errMissingSnapcraftRunner
 	}
@@ -47,8 +51,6 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		return result, fmt.Errorf("resolve workflow Snapcraft project: %w", err)
 	}
 
-	buildLog := filepath.Join(input.OutputDir, "snapcraft-build.log")
-
 	projectSnap, err := os.CreateTemp(projectDirectory, ".snapforge-validation-*.snap")
 	if err != nil {
 		return result, fmt.Errorf("reserve project-local snap path: %w", err)
@@ -67,54 +69,9 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		_ = os.Remove(projectSnapPath)
 	}()
 
-	build, err := runCommand(ctx, v.Runner, "snapcraft pack --use-lxd", Command{
-		Name:      "snapcraft",
-		Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)},
-		Directory: projectDirectory,
-		LogPath:   buildLog,
-	})
-	result.Commands = append(result.Commands, build)
-
-	if err != nil || build.ExitCode != 0 {
-		if err != nil {
-			return result, commandFailure("snap build", build.ExitCode, err)
-		}
-
-		if !logContains(buildLog, "The device already exists") {
-			result.Status = "failed"
-
-			return result, commandFailure("snap build", build.ExitCode, err)
-		}
-
-		cleanLog := filepath.Join(input.OutputDir, "snapcraft-clean.log")
-		clean, cleanErr := runCommand(ctx, v.Runner, "snapcraft clean --use-lxd", Command{
-			Name:      "snapcraft",
-			Arguments: []string{"clean", "--use-lxd"},
-			Directory: projectDirectory,
-			LogPath:   cleanLog,
-		})
-		result.Commands = append(result.Commands, clean)
-
-		if cleanErr != nil || clean.ExitCode != 0 {
-			result.Status = "failed"
-
-			return result, commandFailure("snapcraft LXD recovery", clean.ExitCode, cleanErr)
-		}
-
-		retryLog := filepath.Join(input.OutputDir, "snapcraft-build-retry.log")
-		retry, retryErr := runCommand(ctx, v.Runner, "snapcraft pack --use-lxd (retry)", Command{
-			Name:      "snapcraft",
-			Arguments: []string{"pack", "--use-lxd", "--output", filepath.Base(projectSnapPath)},
-			Directory: projectDirectory,
-			LogPath:   retryLog,
-		})
-		result.Commands = append(result.Commands, retry)
-
-		if retryErr != nil || retry.ExitCode != 0 {
-			result.Status = "failed"
-
-			return result, commandFailure("snap build retry", retry.ExitCode, retryErr)
-		}
+	result, err = v.buildSnap(ctx, input, projectDirectory, projectSnapPath, result)
+	if err != nil {
+		return result, err
 	}
 
 	snapOutput := filepath.Join(input.OutputDir, "validation.snap")
@@ -151,16 +108,4 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 	result.Status = "passed"
 
 	return result, nil
-}
-
-func logContains(path, text string) bool {
-	file, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = file.Close() }() // A failed close cannot affect a read-only diagnostic.
-
-	contents, err := io.ReadAll(io.LimitReader(file, 1<<20))
-
-	return err == nil && strings.Contains(string(contents), text)
 }
