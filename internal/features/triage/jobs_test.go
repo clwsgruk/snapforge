@@ -16,97 +16,120 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 	dependent := `The strategy configuration was canceled because "release.armhf" failed`
 
 	for _, tc := range []struct {
-		name        string
-		annotations []string
-		complete    bool
-		id          string
-		excluded    bool
+		name               string
+		annotations        []string
+		complete           bool
+		id                 string
+		wantExcludedReason string
+		wantAuthoritative  bool
+		wantReview         bool
+		wantConstraints    []RecoveryPolicy
 	}{
 		{
-			name:        "dependent",
-			annotations: []string{dependent, "The operation was canceled."},
-			complete:    true,
-			id:          "2",
-			excluded:    true,
+			name:               "dependent",
+			annotations:        []string{dependent, "The operation was canceled."},
+			complete:           true,
+			id:                 "2",
+			wantExcludedReason: "dependent-matrix-cancellation",
+			wantAuthoritative:  true,
+			wantConstraints:    []RecoveryPolicy{RecoveryOrdinary},
 		},
 		{
-			name:        "timeout",
-			annotations: []string{dependent, "The job has exceeded the maximum execution time of 6h0m0s"},
-			complete:    true,
-			id:          "2",
+			name:            "timeout",
+			wantReview:      true,
+			wantConstraints: []RecoveryPolicy{RecoveryOrdinary, RecoveryGitHubTimeout},
+			annotations:     []string{dependent, "The job has exceeded the maximum execution time of 6h0m0s"},
+			complete:        true,
+			id:              "2",
 		},
 		{
-			name:        "platform",
-			annotations: []string{dependent, "GitHub Actions has encountered an internal error when running your job."},
-			complete:    true,
-			id:          "2",
+			name:              "platform",
+			wantAuthoritative: true,
+			wantConstraints:   []RecoveryPolicy{RecoveryOrdinary},
+			annotations:       []string{dependent, "GitHub Actions has encountered an internal error when running your job."},
+			complete:          true,
+			id:                "2",
 		},
 		{
-			name:        "unknown",
-			annotations: []string{dependent, "An independent failure occurred"},
-			complete:    true,
-			id:          "2",
+			name:            "unknown",
+			wantReview:      true,
+			wantConstraints: []RecoveryPolicy{RecoveryOrdinary},
+			annotations:     []string{dependent, "An independent failure occurred"},
+			complete:        true,
+			id:              "2",
 		},
 		{
-			name:        "truncated",
-			annotations: []string{dependent},
-			id:          "2",
+			name:            "truncated",
+			wantReview:      true,
+			wantConstraints: []RecoveryPolicy{RecoveryOrdinary},
+			annotations:     []string{dependent},
+			id:              "2",
 		},
 		{
-			name:        "missing-id",
-			annotations: []string{dependent},
-			complete:    true,
+			name:            "missing-id",
+			wantReview:      true,
+			wantConstraints: []RecoveryPolicy{RecoveryOrdinary},
+			annotations:     []string{dependent},
+			complete:        true,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, reverse := range []bool{false, true} {
-				annotations := slices.Clone(tc.annotations)
-				if reverse {
-					slices.Reverse(annotations)
-				}
+			for _, order := range []struct {
+				name    string
+				reverse bool
+			}{{name: "forward"}, {name: "reversed", reverse: true}} {
+				t.Run(order.name, func(t *testing.T) {
+					annotations := slices.Clone(tc.annotations)
+					if order.reverse {
+						slices.Reverse(annotations)
+					}
 
-				jobs := []JobEvidence{
-					{
-						ID:         "1",
-						Conclusion: "failure",
-						Complete:   true,
-						Lines:      []string{"snapcraft internal error: ServerError()"},
-					},
-					{
-						ID:          tc.id,
-						Conclusion:  "cancelled",
-						Complete:    tc.complete,
-						Annotations: annotations,
-					},
-				}
-				agent := classifierFunc(func(context.Context, Input) (Signal, error) {
-					t.Fatal("cancellation invoked agent")
+					jobs := []JobEvidence{
+						{
+							ID:         "1",
+							Conclusion: "failure",
+							Complete:   true,
+							Lines:      []string{"snapcraft internal error: ServerError()"},
+						},
+						{
+							ID:          tc.id,
+							Conclusion:  "cancelled",
+							Complete:    tc.complete,
+							Annotations: annotations,
+						},
+					}
+					agent := classifierFunc(func(context.Context, Input) (Signal, error) {
+						t.Fatal("cancellation invoked agent")
 
-					return Signal{}, nil
+						return Signal{}, nil
+					})
+					input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+
+					result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
+					if err != nil {
+						t.Fatalf("classify cancelled job: %v", err)
+					}
+
+					if len(results) != 2 {
+						t.Fatalf("audit job count = %d, want 2", len(results))
+					}
+
+					if results[1].ExcludedReason != tc.wantExcludedReason {
+						t.Errorf("excluded reason = %q, want %q", results[1].ExcludedReason, tc.wantExcludedReason)
+					}
+
+					if result.Authoritative != tc.wantAuthoritative {
+						t.Errorf("authoritative = %v, want %v", result.Authoritative, tc.wantAuthoritative)
+					}
+
+					if result.ReviewRequired != tc.wantReview {
+						t.Errorf("review required = %v, want %v", result.ReviewRequired, tc.wantReview)
+					}
+
+					if !slices.Equal(result.Constraints, tc.wantConstraints) {
+						t.Errorf("constraints = %v, want %v", result.Constraints, tc.wantConstraints)
+					}
 				})
-				input := Input{Finding: harness.Finding{Repository: "example/repo"}}
-
-				result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
-				if err != nil {
-					t.Fatalf("classify cancelled job: %v", err)
-				}
-
-				if len(results) != 2 {
-					t.Fatalf("audit job count = %d, want 2", len(results))
-				}
-
-				excluded := results[1].ExcludedReason != ""
-				if excluded != tc.excluded {
-					t.Errorf("cancelled job excluded = %v, want %v", excluded, tc.excluded)
-				}
-
-				if !tc.excluded && tc.name != "platform" && result.Authoritative {
-					t.Fatalf("lost independent evidence: %+v", result)
-				}
-
-				if tc.name == "timeout" && !result.Requires(RecoveryGitHubTimeout) {
-					t.Fatalf("lost timeout constraint: %+v", result)
-				}
 			}
 		})
 	}
@@ -118,7 +141,7 @@ func TestJobAgentConsensus(t *testing.T) {
 		dispositions  []harness.Disposition
 		confidences   []float64
 		authoritative bool
-		wantError     bool
+		wantErr       error
 	}{
 		{
 			name:          "agree",
@@ -148,8 +171,8 @@ func TestJobAgentConsensus(t *testing.T) {
 			confidences:  []float64{1, 1},
 		},
 		{
-			name:      "error",
-			wantError: true,
+			name:    "error",
+			wantErr: errProviderUnavailable,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,11 +180,15 @@ func TestJobAgentConsensus(t *testing.T) {
 			agent := classifierFunc(func(_ context.Context, input Input) (Signal, error) {
 				calls++
 
-				if tc.wantError {
-					return Signal{}, errProviderUnavailable
+				if tc.wantErr != nil {
+					return Signal{}, tc.wantErr
 				}
 
 				index := calls - 1
+				if index >= len(tc.dispositions) || index >= len(tc.confidences) || index >= 2 {
+					t.Fatalf("unexpected agent call %d", calls)
+				}
+
 				if input.JobID != []string{"1", "2"}[index] {
 					t.Fatalf("agent job=%s", input.JobID)
 				}
@@ -190,15 +217,15 @@ func TestJobAgentConsensus(t *testing.T) {
 			input := Input{Finding: harness.Finding{Repository: "example/repo"}}
 
 			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
-			if (err != nil) != tc.wantError {
-				t.Fatalf("classification error = %v, want error = %v", err, tc.wantError)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("classification error = %v, want %v", err, tc.wantErr)
 			}
 
 			if result.Authoritative != tc.authoritative {
 				t.Errorf("authoritative = %v, want %v", result.Authoritative, tc.authoritative)
 			}
 
-			if tc.wantError {
+			if tc.wantErr != nil {
 				if calls != 1 {
 					t.Fatalf("calls=%d", calls)
 				}
@@ -258,38 +285,49 @@ func TestIncompleteEvidenceNeverInvokesAgent(t *testing.T) {
 }
 
 func TestHistoricalSignalRecoveryDecoding(t *testing.T) {
-	for _, policy := range []string{"", RecoveryPagesState, RecoveryGitHubTimeout, RecoverySnapcraftBadRequest, "future"} {
-		payload, err := json.Marshal(map[string]any{
-			"ClassifierID":  "historical",
-			"Matched":       true,
-			"Disposition":   "transient",
-			"Confidence":    1,
-			"Authoritative": true,
-			"Recovery":      policy,
-			"Validation":    []string{"desktop-entry"},
+	for _, tc := range []struct {
+		name      string
+		policy    RecoveryPolicy
+		wantKnown bool
+	}{
+		{name: "ordinary", policy: RecoveryOrdinary, wantKnown: true},
+		{name: "pages state", policy: RecoveryPagesState, wantKnown: true},
+		{name: "GitHub timeout", policy: RecoveryGitHubTimeout, wantKnown: true},
+		{name: "bad request", policy: RecoverySnapcraftBadRequest, wantKnown: true},
+		{name: "future policy", policy: "future", wantKnown: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			payload, err := json.Marshal(map[string]any{
+				"ClassifierID":  "historical",
+				"Matched":       true,
+				"Disposition":   "transient",
+				"Confidence":    1,
+				"Authoritative": true,
+				"Recovery":      tc.policy,
+				"Validation":    []string{"desktop-entry"},
+			})
+			if err != nil {
+				t.Fatalf("encode historical decision: %v", err)
+			}
+
+			var result Signal
+
+			unmarshalErr := json.Unmarshal(payload, &result)
+			if unmarshalErr != nil {
+				t.Fatalf("decode historical decision: %v", unmarshalErr)
+			}
+
+			if result.KnownRecovery() != tc.wantKnown {
+				t.Errorf("policy %q recognized = %v, want %v", tc.policy, result.KnownRecovery(), tc.wantKnown)
+			}
+
+			if !result.Requires(tc.policy) {
+				t.Errorf("legacy decision lost recovery requirement %q", tc.policy)
+			}
+
+			if !slices.Equal(result.Validation, []string{"desktop-entry"}) {
+				t.Errorf("legacy validators = %v, want [desktop-entry]", result.Validation)
+			}
 		})
-		if err != nil {
-			t.Fatalf("encode historical decision: %v", err)
-		}
-
-		var result Signal
-
-		unmarshalErr := json.Unmarshal(payload, &result)
-		if unmarshalErr != nil {
-			t.Fatalf("decode historical decision: %v", unmarshalErr)
-		}
-
-		wantKnown := policy != "future"
-		if result.KnownRecovery() != wantKnown {
-			t.Errorf("policy %q recognized = %v, want %v", policy, result.KnownRecovery(), wantKnown)
-		}
-
-		if !result.Requires(RecoveryPolicy(policy)) {
-			t.Errorf("legacy decision lost recovery requirement %q", policy)
-		}
-
-		if !slices.Equal(result.Validation, []string{"desktop-entry"}) {
-			t.Errorf("legacy validators = %v, want [desktop-entry]", result.Validation)
-		}
 	}
 }

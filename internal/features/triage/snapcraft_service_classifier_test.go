@@ -2,47 +2,63 @@ package triage
 
 import (
 	"context"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
-	for _, diagnostic := range []string{
-		"2026-09-05T10:42:58.4948885Z snapcraft internal error: ServerError()",
-		"2026-09-09T15:55:06.4087954Z snapcraft internal error: BadRequest()",
-		"2026-09-11T17:52:15Z snapcraft internal error: SSLEOFError(8, 'EOF occurred in violation of protocol (_ssl.c:2406)')",
+	for _, tc := range []struct {
+		name         string
+		diagnostic   string
+		wantID       string
+		wantRecovery RecoveryPolicy
+	}{
+		{name: "server error", diagnostic: "2026-09-05T10:42:58.4948885Z snapcraft internal error: ServerError()", wantID: "snapcraft-service", wantRecovery: RecoveryOrdinary},
+		{name: "bad request", diagnostic: "2026-09-09T15:55:06.4087954Z snapcraft internal error: BadRequest()", wantID: "snapcraft-bad-request", wantRecovery: RecoverySnapcraftBadRequest},
+		{name: "SSL EOF", diagnostic: "2026-09-11T17:52:15Z snapcraft internal error: SSLEOFError(8, 'EOF occurred in violation of protocol (_ssl.c:2406)')", wantID: "snapcraft-service", wantRecovery: RecoveryOrdinary},
 	} {
-		t.Run(diagnostic, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 				t.Error("agent invoked for deterministic Snapcraft service failure")
 
 				return Signal{}, nil
 			})
+
 			result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
 				Finding: harness.Finding{
 					Repository: "snapcrafters/audacity",
 					Kind:       "failed-run",
 				},
-				Lines: []string{"Building: arm64", diagnostic, "Could not find build log", "Could not find snap artefact 'audacity_3.7.9_arm64.snap'", "Process completed with exit code 1."},
+				Lines: []string{"Building: arm64", tc.diagnostic, "Could not find build log", "Could not find snap artefact 'audacity_3.7.9_arm64.snap'", "Process completed with exit code 1."},
 			})
-
-			wantID := "snapcraft-service"
-			if strings.Contains(diagnostic, "BadRequest") {
-				wantID = "snapcraft-bad-request"
+			if err != nil {
+				t.Fatalf("classify service error: %v", err)
 			}
 
-			if err != nil || result.ClassifierID != wantID || result.Disposition != harness.Transient || !result.Authoritative || len(signals) != 1 {
-				t.Fatalf("classification=%+v, signals=%v, error=%v", result, signals, err)
+			if len(signals) != 1 {
+				t.Fatalf("signal count = %d, want 1", len(signals))
 			}
 
-			if len(result.Evidence) != 1 || result.Evidence[0] != diagnostic {
-				t.Fatalf("evidence=%v, want exact service diagnostic", result.Evidence)
+			if result.ClassifierID != tc.wantID {
+				t.Errorf("classifier = %q, want %q", result.ClassifierID, tc.wantID)
 			}
 
-			if strings.Contains(strings.ToLower(diagnostic), "badrequest") && result.Recovery != RecoverySnapcraftBadRequest {
-				t.Fatalf("recovery=%q, want %q", result.Recovery, RecoverySnapcraftBadRequest)
+			if result.Disposition != harness.Transient {
+				t.Errorf("disposition = %q, want transient", result.Disposition)
+			}
+
+			if !result.Authoritative {
+				t.Error("service failure must be authoritative")
+			}
+
+			if !slices.Equal(result.Evidence, []string{tc.diagnostic}) {
+				t.Errorf("evidence = %v, want [%s]", result.Evidence, tc.diagnostic)
+			}
+
+			if result.Recovery != tc.wantRecovery {
+				t.Errorf("recovery = %q, want %q", result.Recovery, tc.wantRecovery)
 			}
 		})
 	}

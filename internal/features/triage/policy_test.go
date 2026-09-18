@@ -2,6 +2,7 @@ package triage
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,8 +11,15 @@ import (
 
 func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 	for _, test := range []struct {
-		name, path, job, diagnostic, annotation, classifier, recovery string
-		disposition                                                   harness.Disposition
+		name           string
+		path           string
+		job            string
+		diagnostic     string
+		annotation     string
+		classifier     string
+		recovery       RecoveryPolicy
+		disposition    harness.Disposition
+		wantValidation []string
 	}{
 		{
 			name:        "git500",
@@ -100,22 +108,25 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 			disposition: harness.Blocked,
 		},
 		{
-			name:        "deprecated-action",
-			diagnostic:  "This request has been automatically failed because it uses a deprecated version of `actions/upload-artifact: v3`.",
-			classifier:  "retired-upload-artifact",
-			disposition: harness.NonTransient,
+			name:           "deprecated-action",
+			wantValidation: []string{"github-workflow"},
+			diagnostic:     "This request has been automatically failed because it uses a deprecated version of `actions/upload-artifact: v3`.",
+			classifier:     "retired-upload-artifact",
+			disposition:    harness.NonTransient,
 		},
 		{
-			name:        "architecture",
-			diagnostic:  "Cannot use --build-on, architecture list is already set in snapcraft.yaml.",
-			classifier:  "snapcraft-architecture-conflict",
-			disposition: harness.NonTransient,
+			name:           "architecture",
+			wantValidation: []string{"snapcraft-architecture"},
+			diagnostic:     "Cannot use --build-on, architecture list is already set in snapcraft.yaml.",
+			classifier:     "snapcraft-architecture-conflict",
+			disposition:    harness.NonTransient,
 		},
 		{
-			name:        "desktop",
-			diagnostic:  "While reading discord.desktop: option 'MimeType' in section 'Desktop Entry' already exists",
-			classifier:  "desktop-duplicate-mimetype",
-			disposition: harness.NonTransient,
+			name:           "desktop",
+			wantValidation: []string{"desktop-entry"},
+			diagnostic:     "While reading discord.desktop: option 'MimeType' in section 'Desktop Entry' already exists",
+			classifier:     "desktop-duplicate-mimetype",
+			disposition:    harness.NonTransient,
 		},
 		{
 			name:        "pages-outage",
@@ -194,12 +205,12 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 				t.Errorf("disposition = %q, want %q", result.Disposition, test.disposition)
 			}
 
-			if result.Recovery != RecoveryPolicy(test.recovery) {
+			if result.Recovery != test.recovery {
 				t.Errorf("recovery = %q, want %q", result.Recovery, test.recovery)
 			}
 
-			if test.disposition == harness.NonTransient && len(result.Validation) == 0 {
-				t.Fatal("repository defect omitted failure-specific validation requirement")
+			if !slices.Equal(result.Validation, test.wantValidation) {
+				t.Errorf("validators = %v, want %v", result.Validation, test.wantValidation)
 			}
 		})
 	}

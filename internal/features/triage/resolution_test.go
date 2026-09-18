@@ -161,71 +161,113 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 }
 
 func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
-	sentinel := errEvaluationFailed
 	input := Input{Finding: harness.Finding{Repository: "example/repo"}}
 
-	for _, service := range []*Service{
-		New([]Rule{fixedRule{
-			id:  "failure",
-			err: sentinel,
-		}}, nil),
-		New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return Signal{}, sentinel })),
+	for _, tc := range []struct {
+		name    string
+		service *Service
+	}{
+		{name: "rule", service: New([]Rule{fixedRule{id: "failure", err: errEvaluationFailed}}, nil)},
+		{name: "agent", service: New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return Signal{}, errEvaluationFailed }))},
 	} {
-		_, _, classifyErr := service.Classify(t.Context(), input)
-		if !errors.Is(classifyErr, sentinel) {
-			t.Fatalf("error=%v", classifyErr)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := tc.service.Classify(t.Context(), input)
+			if !errors.Is(err, errEvaluationFailed) {
+				t.Errorf("error = %v, want %v", err, errEvaluationFailed)
+			}
+		})
 	}
+}
 
-	for _, confidence := range []float64{-1, 1.01, math.NaN(), math.Inf(1)} {
-		service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) {
-			return Signal{
-				Matched:     true,
-				Disposition: harness.Transient,
-				Confidence:  confidence,
-				Evidence:    []string{"diagnostic"},
-			}, nil
-		}))
-
-		_, _, classifyErr2 := service.Classify(t.Context(), input)
-		if classifyErr2 == nil {
-			t.Fatalf("accepted confidence %v", confidence)
-		}
-	}
-
-	for _, signal := range []Signal{
+func TestAgentDiagnosisValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		signal  Signal
+		wantErr error
+	}{
 		{
-			Matched:     true,
-			Disposition: harness.Disposition("invalid"),
+			name:    "negative confidence",
+			signal:  Signal{Disposition: harness.Transient, Confidence: -1},
+			wantErr: errInvalidConfidence,
 		},
 		{
-			Matched:     true,
-			Disposition: harness.Transient,
-			Confidence:  1,
+			name:    "confidence above one",
+			signal:  Signal{Disposition: harness.Transient, Confidence: 1.01},
+			wantErr: errInvalidConfidence,
 		},
 		{
-			Matched:     true,
-			Disposition: harness.Transient,
-			Confidence:  1,
-			Evidence:    []string{" "},
+			name:    "NaN confidence",
+			signal:  Signal{Disposition: harness.Transient, Confidence: math.NaN()},
+			wantErr: errInvalidConfidence,
 		},
 		{
-			Matched:     true,
-			Disposition: harness.Transient,
-			Recovery:    RecoveryGitHubTimeout,
+			name:    "infinite confidence",
+			signal:  Signal{Disposition: harness.Transient, Confidence: math.Inf(1)},
+			wantErr: errInvalidConfidence,
 		},
 		{
-			Matched:     true,
-			Disposition: harness.Transient,
-			Recovery:    "future-policy",
+			name:    "invalid disposition",
+			signal:  Signal{Disposition: "invalid"},
+			wantErr: errInvalidDisposition,
+		},
+		{
+			name:    "missing evidence",
+			signal:  Signal{Disposition: harness.Transient, Confidence: 1},
+			wantErr: errMissingEvidence,
+		},
+		{
+			name:    "whitespace evidence",
+			signal:  Signal{Disposition: harness.Transient, Confidence: 1, Evidence: []string{" "}},
+			wantErr: errMissingEvidence,
+		},
+		{
+			name:    "special recovery",
+			signal:  Signal{Disposition: harness.Transient, Recovery: RecoveryGitHubTimeout},
+			wantErr: errInvalidAgentPolicy,
+		},
+		{
+			name:    "unknown recovery",
+			signal:  Signal{Disposition: harness.Transient, Recovery: "future-policy"},
+			wantErr: errUnknownRecoveryPolicy,
+		},
+		{
+			name:    "constraints",
+			signal:  Signal{Disposition: harness.Transient, Constraints: []RecoveryPolicy{RecoveryOrdinary}},
+			wantErr: errInvalidAgentPolicy,
+		},
+		{
+			name:    "validators",
+			signal:  Signal{Disposition: harness.Transient, Validation: []string{"desktop-entry"}},
+			wantErr: errInvalidAgentPolicy,
+		},
+		{
+			name:   "ordinary policy",
+			signal: Signal{Disposition: harness.Transient, Confidence: 1, Evidence: []string{"diagnostic"}},
+		},
+		{
+			name:   "below actionable threshold",
+			signal: Signal{Disposition: harness.Transient, Confidence: StrongConfidence - .01},
+		},
+		{
+			name:    "threshold requires evidence",
+			signal:  Signal{Disposition: harness.Transient, Confidence: StrongConfidence},
+			wantErr: errMissingEvidence,
+		},
+		{
+			name:   "threshold with evidence",
+			signal: Signal{Disposition: harness.Transient, Confidence: StrongConfidence, Evidence: []string{"diagnostic"}},
 		},
 	} {
-		service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return signal, nil }))
+		t.Run(tc.name, func(t *testing.T) {
+			signal := tc.signal
+			signal.Matched = true
+			service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return signal, nil }))
 
-		_, _, classifyErr3 := service.Classify(t.Context(), input)
-		if classifyErr3 == nil {
-			t.Fatalf("accepted signal %+v", signal)
-		}
+			_, _, err := service.Classify(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}})
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("error = %v, want %v", err, tc.wantErr)
+			}
+		})
 	}
 }
 
