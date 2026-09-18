@@ -75,9 +75,9 @@ func (s *Store) RedactClassificationDocuments(ctx context.Context, before time.T
 
 		var value map[string]any
 
-		unmarshalErr := json.Unmarshal(clean, &value)
-		if unmarshalErr != nil {
-			return 0, unmarshalErr
+		decodeErr := decodeDocumentJSON(clean, &value)
+		if decodeErr != nil {
+			return 0, decodeErr
 		}
 
 		expireExpandedInput(value)
