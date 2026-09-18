@@ -25,7 +25,7 @@
 </aside>
 <div class="workspace">
  <header class="topbar"><div><h1 id="page-title">Analytics</h1><p id="page-subtitle">Classifier matches across observed failures</p></div><div class="topbar-actions"><button class="plain" id="view-plan">Implementation plan</button><button class="plain hidden" id="view-mockup">Back to mockup</button></div></header>
- <div class="preview"><span><strong>Design preview · v1</strong> &nbsp; Synthetic data, 18 Sep 2026</span><div class="presets" aria-label="Mockup scenarios"><button class="link" data-preset="overview">Overview</button><button class="link" data-preset="transient">Transient only</button><button class="link" data-preset="evidence">Evidence detail</button><button class="link" data-preset="empty">Empty results</button></div></div>
+ <div class="preview"><span><strong>Design preview · v2</strong> &nbsp; Synthetic data, 18 Sep 2026</span><div class="presets" aria-label="Mockup scenarios"><button class="link" data-preset="overview">Overview</button><button class="link" data-preset="transient">Transient only</button><button class="link" data-preset="evidence">Evidence detail</button><button class="link" data-preset="empty">Empty results</button></div></div>
  <main class="content" id="main">
  <section id="analytics-view" aria-label="Classifier analytics">
   <div class="intro"><div><div class="eyebrow">Failure patterns</div><h2>What keeps failing?</h2><p>Track recurring diagnostics, see which rules matched, and inspect the evidence behind each failure.</p></div><div class="coverage"><span class="dot"></span><span>Observed history since 20 Aug<br><span class="small">Last collected 18 Sep, 14:30 UTC</span></span></div></div>
@@ -49,8 +49,8 @@
    <section class="trend"><div class="section-head"><h3>Matching failed jobs over time</h3><small>Daily · UTC</small></div><div id="trend-chart"></div><div class="chart-note">Unique job attempts by failure date. Today is partial.</div><details class="small" style="margin-top:8px"><summary class="link">View daily counts</summary><div id="daily-counts" style="max-height:140px;overflow:auto;margin-top:8px"></div></details></section>
    <section><div class="section-head"><h3>Matches by classifier</h3><small>Select to filter</small></div><div id="breakdown" class="breakdown"></div><p class="chart-note">All matched rules, including those not selected for the decision.</p></section>
   </div>
-  <div class="table-heading"><div class="section-head"><h3>Matching failures</h3><span id="result-count" class="small muted"></span></div><p>Inspect a match to see its triggering evidence, retained input and final decision.</p></div>
-  <table class="match-table"><thead><tr><th>Failure time · UTC</th><th>Repository / job</th><th>Classifier / role</th><th>Triggering evidence</th><th>Source</th></tr></thead><tbody id="matches"></tbody></table>
+  <div class="table-heading"><div class="section-head"><h3>Matching failures</h3><span id="result-count" class="small muted"></span></div><p>Inspect a match to see its matching evidence, retained input and final decision.</p></div>
+  <table class="match-table"><thead><tr><th>Failure time · UTC</th><th>Repository / job</th><th>Classifier / role</th><th>Matching evidence</th><th>Source</th></tr></thead><tbody id="matches"></tbody></table>
   <div class="pager"><span id="page-label"></span><div class="pager-controls"><button class="link" id="previous">← Previous</button><button class="link" id="next">Next →</button></div></div>
   <p class="footnote">These are observed classifier matches, not distinct infrastructure outages. Coverage follows collection; failures that completed between scans may be missing. Historical replay will be shown separately.</p>
  </section>
@@ -63,7 +63,8 @@
 <dialog id="link-info" aria-labelledby="link-title"><h2 id="link-title">Illustrative failure link</h2><p>This is synthetic data. In Snapforge, this link opens the exact GitHub job or run attempt that produced the evidence.</p><code id="link-value"></code><p class="muted small">No request has been made to a real workflow. The production page will also link to the recorded Snapforge assessment.</p><button class="plain" id="close-link">Close</button></dialog>
 <script id="implementation-plan" type="text/plain"># Classifier analytics: implementation and interaction plan
 
-Status: proposed; 18 September 2026. This document plans the feature. The accompanying
+Status: proposed, revision 2; reviewed against `4470b34` on 18 September 2026.
+This document plans the feature. The accompanying
 [interactive mockup](mockups/classifier-analytics.html) uses synthetic data and does
 not connect to GitHub or change the live application.
 
@@ -87,9 +88,27 @@ currently available as a complete denominator.
 
 ## Current foundation and gaps
 
+The evidence/policy refactor in `4783074`, followed by readability changes through
+`4470b34`, completes most of the original prerequisite phase. Reuse it rather than
+introducing a second evidence model or repeating the classifier split:
+
+- The registry contains 20 deterministic `Rule` implementations with stable IDs and
+  families. `Match` is a diagnosis; `Signal` is a resolved decision or agent result.
+- `triage.PolicyRevision` is `triage-v14`; `EvidenceVersion` is independently `1`.
+  Assessments persist `policy_revision`, and classification IDs now include policy.
+- Job evidence carries original `LineSources`, segments, an evidence version and
+  `OmittedDiagnostics`. Matches retain `EvidenceReferences` for logs or annotations.
+- Pages, Snapcraft service/BadRequest, Launchpad and configuration diagnoses are
+  split; the resolver preserves agreeing matches and all recovery constraints.
+- Excluded dependent matrix jobs remain in audit results with `ExcludedReason`.
+- `fixtures/triage/` is an active collection-to-persistence replay corpus with a
+  registry coverage check. Old unconsumed fixtures have been retired.
+
 `internal/features/maintenance/classification.go` already persists a
-`classification-evidence` document containing the run decision, workflow path,
-job identities/URLs, retained job lines/annotations, and every returned `Signal`.
+`classification-evidence` document containing policy revision, the run decision,
+workflow path and `JobResult` records. Each job has its retained input, selected
+decision, `Matches` and optional exclusion reason. `Matches` deliberately serializes
+under the historical JSON key `signals`; it is not a list of selected decisions.
 The separate `classifications` table stores the aggregate decision only. Counting
 that table would count synthetic identities such as `job-consensus` and omit
 corroborating classifiers. Finding identity also groups by workflow kind and SHA;
@@ -99,6 +118,11 @@ Existing documents are immutable but `CreateDocument` appends a random suffix.
 Retries can create multiple evidence documents, and the returned reference is
 currently discarded by `classifyFinding`. A SQL index with explicit immutable
 coordinates and idempotent writes is needed; application logs alone are unsuitable.
+The policy-aware classification ID still does not replace an analytics attempt key:
+it includes finding, observation, policy and selected identity, not the complete job
+coordinates. Job evidence also does not yet carry failure completion timestamps.
+Recording an evaluation error remains new work: `classifyFinding` currently returns
+before persisting an assessment when triage fails.
 
 `collection.latestFailingRunsByKind` selects current failures for maintenance.
 It is deliberately not a historical census. An hourly scan can miss a failure
@@ -115,7 +139,8 @@ reliable longitudinal reporting additionally needs attempt-history ingestion.
 | Classifier match | One `(canonical evaluation, rule ID)` with `Matched=true`, regardless of whether it won. Repeated matching lines count once. |
 | Unique failed jobs | Distinct job attempts represented by the filtered matches. These are not necessarily distinct runs or incidents. |
 | Affected runs | Distinct repository/run IDs, with attempts counted separately only in the attempt metric. |
-| Selected | The classifier supplying the per-job selected identity, not merely any authoritative agreeing signal. |
+| Selected | The match whose ID supplies the resolved per-job decision's representative identity. Agreement can include several strong diagnoses; only the resolved `Signal` has authority. |
+| Excluded job | An audit entry with `ExcludedReason`; retained for inspection but excluded from match, failed-job and incomplete-assessment metrics. |
 | Decision | Persisted job and run results, separately from each rule's disposition. Human decisions are revisions, not classifier matches. |
 | Failure time | GitHub job completion time, or run-attempt completion time if job time is absent. Store a time-source field. |
 | Recorded time | When Snapforge persisted the assessment. If failure time is unavailable, expose recorded time as an explicit fallback. |
@@ -132,10 +157,27 @@ partial. Date parameters are normalized to inclusive `from` / exclusive `to` UTC
 instants. Charts group by failure time, not collection, evaluation or rerun time.
 Each response shares one `as_of` snapshot so charts, totals and rows reconcile.
 
-Preserve stable rule IDs, add a rule revision and optional family ID, and persist
-the policy revision. A rename has an explicit alias mapping; a semantic split gets
-new IDs with lineage. Family rollups use distinct job-attempt counts, not summed
-rule counts. Show policy-change markers because changed detection can change trends.
+Persist the existing rule ID, family, policy revision and evidence version. There
+is no independent per-rule revision today; use policy revision as the semantics
+version and do not invent a revision of `1`. Per-rule versioning can be added later.
+Family rollups use distinct job-attempt counts, not summed rule counts. Show policy
+changes because changed detection can change trends.
+
+The v14 splits need explicit lineage, not one-to-one aliases that rewrite history:
+
+| Historical ID | Current rule identities |
+| --- | --- |
+| `configuration-blocked` | `runner-lxd-access`, `copilot-model-configuration` |
+| `repository-configuration` | `retired-upload-artifact`, `snapcraft-architecture-conflict`, `desktop-duplicate-mimetype` |
+| `github-pages` | `github-pages-unavailable`, `github-pages-state` |
+| `launchpad-unavailable` | `launchpad-git-unavailable`, `launchpad-archive-unavailable` |
+| `snapcraft-service` | Retained for ordinary service errors; BadRequest and unknown exceptions now have `snapcraft-bad-request` and `snapcraft-internal-unknown` |
+
+Keep legacy IDs in historical filters. The retained `snapcraft-service` ID changed
+scope, so even unchanged names require their recorded policy revision. A broad old
+match cannot be assigned to a new specific rule without a separate, labelled replay.
+Historical families must come from a versioned mapping or remain unknown; some old
+rules span multiple current families.
 
 ## Screen and interaction design
 
@@ -173,12 +215,14 @@ A keyboard-accessible right drawer keeps the filtered table visible at desktop;
 mobile uses a full-width dialog. Focus enters on open, Escape closes, and focus
 returns to the originating row. A selected-match URL restores the detail on reload.
 
-- Classifier name and stable ID; rule revision and policy revision in metadata.
+- Classifier name and stable ID; recorded family, policy revision and evidence
+  version in metadata. No fictional per-rule revision.
 - Repository, workflow, job, attempt, failure time and evidence completeness.
 - The rule's disposition and whether it was selected, corroborating, weak or
   conflicting; the final job/run decision shown independently.
-- **Triggering evidence** first: exact matched lines or annotations, with origin and
-  original line positions when available. Distinguish the matched span from context.
+- **Matching evidence** first: supporting lines/annotations and their original
+  positions, explicitly separating a trigger from context only when the recorded
+  evidence supports that distinction. Current references do not encode spans or roles.
 - **Retained input** second: bounded input supplied to the classifier, including
   workflow/job context and annotations; gaps explicitly marked. Never call this the
   full GitHub log. Older evidence without positions is labelled accordingly.
@@ -200,23 +244,34 @@ notice. Expired/missing evidence retains the match row and source link. Long IDs
 diagnostics wrap; mobile rows stack without horizontal page overflow. Loading,
 empty, stale, missing-evidence and overlapping-match states belong in visual fixtures.
 
-## Evidence fidelity prerequisite
+## Evidence integration: delivered foundation and remaining detail
 
-The preceding classifier review found that noncontiguous trimmed log lines can
-acquire false context, and that combined Pages/Snapcraft rules can suppress recovery
-constraints. Address these alongside instrumentation, before treating new analytics
-as a reliable account of rule behavior.
+The false-context, combined-recovery and independent-cancellation regressions from
+the review are now addressed and covered by tests. Keep their existing contracts.
+Use `EvidenceReference.Kind` values `log` and `annotation`; line/segment positions
+refer to the original log, and annotation indices are one-based within the retained
+annotation input. `LineSources` describes retained input continuity. Do not rename
+these persisted fields or introduce parallel source-kind enums in triage.
 
-Introduce structured evidence references: source kind (`job-log` or
-`check-annotation`), source identity, original line number/index, segment identity,
-matched spans and retained context. Preserve gap/step boundaries through extraction.
-Rules should return the actual matched references, not reselect loosely related
-lines via an OR search. Multiple signatures within one rule retain all evidence.
-Split rules with distinct recovery semantics so every diagnosis is observable.
+The remaining analytics detail is precision, not basic provenance. The resolver
+currently maps supporting text back to all equal input lines. Transport evidence
+also includes operation context. Consequently references are not necessarily a
+one-to-one trigger list and there are no exact matched spans or trigger/context
+tags. Initially label them **Matching evidence**, render all referenced locations,
+and do not highlight an inferred substring as proven. Add explicit occurrence/role
+references in rules only if precise trigger highlighting is required. The prototype
+uses a single-line synthetic example whose supporting occurrence is unambiguous.
 
-Legacy `Signal.Evidence` remains readable during migration, with provenance marked
-“legacy excerpt; exact trigger positions unavailable”. Do not fabricate line numbers
-or retrospectively call all legacy context lines exact matches.
+Retain `Job.Complete`, `OmittedDiagnostics`, evidence version and provenance validity
+separately. The effective completeness used by triage also checks job identity and
+source validity; `Complete=true` alone does not prove usable evidence. Capture that
+assessment and its reasons at classification time rather than deriving it later
+with a newer policy. Preserve run-level acquisition completeness as well.
+
+Legacy unversioned excerpts remain readable with unknown positions. Unknown future
+versions or malformed source arrays are unsupported/incomplete, not ordinary legacy
+input. Agent evidence has no deterministic source-reference guarantee. Preserve it
+as model-supplied explanation and keep it out of default deterministic counts.
 
 ## Persistence and recording
 
@@ -226,13 +281,15 @@ read model; no separate log backend or metrics service is required for this scop
 | Proposed record | Important fields and constraints |
 | --- | --- |
 | `failure_attempts` | Stable job-attempt key; immutable repository/run/attempt/job/SHA/workflow/job URL/run-attempt URL; failure time and source; first/last observed; canonical evaluation ID. |
-| `classifier_evaluations` | ID, attempt key, evidence document reference/digest, policy revision, application revision, producer/profile, origin, recorded time, completeness, job decision, run decision, execution ID, status. |
-| `classifier_matches` | Evaluation ID + rule ID unique; rule revision/family, disposition/confidence, authoritative flag, match role, recovery and validator requirements, structured evidence references and bounded display excerpt. |
+| `classifier_evaluations` | ID, attempt key, evidence document reference/digest, policy/application revision, evidence version, producer/profile, origin, recorded time, effective completeness/reasons, exclusion reason, job/run decisions including authority and all `Constraints`, execution ID, status. |
+| `classifier_matches` | Evaluation ID + rule ID unique; recorded family, disposition/confidence, `HumanReview`, `ConflictsWithAutomatic`, match role/role provenance, typed recovery policy, validators, supporting `EvidenceReferences` and bounded display text. No match-level permission/authority flag. |
 | `analytics_ingestion` | Per-repository history cursor/watermark, coverage interval, last success, gaps/errors and schema/backfill progress. |
 
 Record evaluations even when no rule matches so unknowns, errors and classifier
 coverage remain inspectable. Errors are evaluation outcomes, not fictional classifier
 matches. Agent profile/version is recorded separately from deterministic rule identity.
+`Family="agent"` matches share the audit shape today; separate them during ingestion.
+Store excluded audit entries without creating match facts or inflating job counts.
 
 The ingestion operation atomically writes the immutable assessment document, evaluation,
 job/match rows and canonical references in one transaction. Integrate classification
@@ -241,9 +298,13 @@ reference. An idempotency key binds immutable run coordinates, policy, evidence 
 and producer; retries return the existing evaluation. Store all jobs even when the run
 needs review. Do not add GitHub writes, network effects or analytics SQL inside rules.
 
-Within a job, annotate all agreeing authoritative matches as contributors; only the
-winner is selected. Weak signals remain weak. Record explicit conflict participants
-from the resolver, rather than reconstructing them from text in the UI.
+The current resolver has no persisted per-match role. Selected identity can be read
+from `JobResult.Selected`, but recovery constraints and a review decision do not by
+themselves identify every conflict participant. Add a small additive resolution
+explanation for new records: representative/supporting/weak/conflict/review-only and
+reason, versioned with policy. Preserve `HumanReview` versus the conditional
+`ConflictsWithAutomatic` distinction. Older records can say “matched; role unavailable”
+rather than being reinterpreted from summary text. Authority remains on decisions.
 
 Indexes: attempt uniqueness; failure-time/ID ordering; repository/time; rule/evaluation;
 evaluation/attempt; and canonical-evaluation lookup. Validate representative queries
@@ -269,6 +330,16 @@ prefer the earliest successfully committed assessment. Keep ambiguous documents 
 of canonical counts and report how many could not be linked. Preserve original policy
 when available; otherwise record `legacy/unknown`, not today's revision. Missing
 timestamps and evidence carry explicit quality flags.
+
+The importer must accept pre-v14 `signals` entries shaped like `Signal` and v14
+`signals` entries shaped like `Match`, preserving their different semantics and any
+legacy authority field as historical metadata only. Read `policy_revision` directly
+when available; an absent field is not proof of a particular historical policy.
+Preserve `Signal.Constraints` alongside the historical `Recovery` field, validate
+unsupported values without silently treating them as ordinary retries, and retain
+`excluded_reason`. Do not count excluded matrix audit records as failed jobs. Extend
+`classification_compatibility_test.go` and the existing persisted-assessment fixtures
+instead of creating an incompatible analytics-only interpretation of these documents.
 
 **Second delivery:** add an analytics-only history collection workflow with a cursor
 per repository. Enumerate completed runs and all relevant attempts, including earlier
@@ -327,10 +398,14 @@ not enforce retention. Measure SQLite/backup growth before finalizing defaults.
 
 ## Delivery sequence and acceptance gates
 
-1. **Evidence and identity contracts.** Add structured references, rule revisions,
-   exact matching evidence and the interaction regressions from the review. Specify
-   canonical counting with examples before changing storage. Keep semantic fixes
-   separate from mechanical classifier reorganization.
+0. **Delivered prerequisite — reuse and verify.** The v14 rule split, `Match`/decision
+   separation, family catalog, evidence provenance, recovery constraints and replay
+   corpus are in `4470b34`. They are dependencies of this plan, not new implementation
+   work. No further general classifier restructure is required for analytics.
+1. **Analytics contract adapter.** Finalize canonical counting, excluded/agent record
+   handling, failure timestamps and effective completeness. Add a narrow resolution
+   explanation for roles; use policy revision rather than inventing rule revisions.
+   Label existing supporting references honestly; exact trigger spans are optional.
 2. **Durable recording and migration.** Add schema/indexes, atomic idempotent writes,
    all-match capture and resumable legacy import. Start recording without UI or
    write permissions. A retried assessment produces exactly one canonical fact.
@@ -351,14 +426,20 @@ before the historical collector without pretending to provide complete outage ra
 
 ## Testing strategy
 
-- Rule and resolver tests: exact trigger references, all overlapping matches, Pages
-  outage/collision permutations, Snapcraft multi-signature recovery, independent
-  cancellation annotations, and gaps that prevent false transport context.
+- Existing coverage to retain: `fixtures/triage/`, `TestCollectedClassificationReplay`,
+  `TestClassificationReplaysCoverRegistry`, the collection-backed DBOS routing matrix,
+  and triage/collection unit and fuzz tests already cover the diagnosed policy and
+  continuity regressions. Extend these rather than rebuilding the old fixture plan.
+- New contract tests: supporting evidence versus exact triggers, repeated identical
+  lines, role explanations, agent isolation, excluded jobs and effective completeness
+  when `Complete=true` but diagnostics were omitted or provenance is invalid.
 - State tests: repeated scans, retries, observe/write mode, policy revisions and two
   classifiers on one job; ensure each classifier counts once and the job total once.
   Test transaction rollback, concurrent insert, canonical selection and immutable links.
 - Migration tests: duplicate immutable documents, missing observation, ambiguous
-  coordinates, malformed payload, legacy policy/time, and checkpoint restart.
+  coordinates, malformed payload, legacy policy/time, and checkpoint restart. Include
+  v13/v14 wire compatibility, rule splits, the narrowed `snapcraft-service` identity,
+  empty/unknown recovery contracts and legacy versus unsupported evidence versions.
 - Collector tests: pagination, failure then success between polls, all run attempts,
   overlapping windows, interrupted enumeration, expired logs and rate-limit recovery.
   Assert historical replay invokes no agent and no GitHub mutation.
@@ -394,15 +475,16 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const rules=[
  {id:'external-transport',disposition:'transient',summary:'A Git fetch ended with premature TLS termination.',line:"fatal: unable to access 'https://git.launchpad.net/~example/project/': GnuTLS recv error (-110): The TLS connection was non-properly terminated.",context:"git fetch --depth=1 origin main",source:'Job log',recovery:'Guarded failed-job rerun'},
  {id:'snapcraft-service',disposition:'transient',summary:'Snapcraft encountered a remote service error.',line:'snapcraft internal error: SSLEOFError(8, EOF occurred in violation of protocol)',context:'snapcraft remote-build --launchpad-accept-public-upload',source:'Job log',recovery:'Guarded failed-job rerun'},
- {id:'launchpad-unavailable',disposition:'transient',summary:'The Launchpad build archive was unreachable.',line:'E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Could not connect to ftpmaster.internal:80',context:'apt-get install libc6-dev',source:'Job log',recovery:'Guarded failed-job rerun'},
+ {id:'launchpad-archive-unavailable',disposition:'transient',summary:'The Launchpad build archive was unreachable.',line:'E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Could not connect to ftpmaster.internal:80',context:'apt-get install libc6-dev',source:'Job log',recovery:'Guarded failed-job rerun'},
  {id:'remote-build-request',disposition:'transient',summary:'Snapcraft could not submit its remote build request.',line:'Could not find repository at path ~example/example-craft-remote-build/+git/snapcraft-project-4f901d',context:'Starting new build. It may take a while to upload large projects.',source:'Job log',recovery:'Guarded failed-job rerun'},
  {id:'github-job-timeout',disposition:'transient',summary:'GitHub stopped this job at its execution limit.',line:'The job has exceeded the maximum execution time of 6h0m0s',context:'Trusted GitHub check-run annotation',source:'Check annotation',recovery:'Timeout recovery'},
- {id:'github-pages',disposition:'transient',summary:'A Pages deployment was already in progress.',line:'Deployment request failed due to in progress deployment. Please wait for it to complete.',context:'Run actions/deploy-pages@v4',source:'Job log',recovery:'Check Pages deployment state'},
- {id:'repository-configuration',disposition:'non-transient',summary:'A workflow references a retired action version.',line:'This request has been automatically failed because it uses a deprecated version of actions/upload-artifact: v3.',context:'Prepare workflow actions',source:'Job log',recovery:'Review repair with workflow validation'},
- {id:'configuration-blocked',disposition:'blocked',summary:'The build runner cannot access LXD.',line:'LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied',context:'snapcraft pack --use-lxd',source:'Job log',recovery:'Operator configuration required'},
+ {id:'github-pages-state',disposition:'transient',summary:'A Pages deployment was already in progress.',line:'Deployment request failed due to in progress deployment. Please wait for it to complete.',context:'Run actions/deploy-pages@v4',source:'Job log',recovery:'Check Pages deployment state'},
+ {id:'retired-upload-artifact',disposition:'non-transient',summary:'A workflow references a retired action version.',line:'This request has been automatically failed because it uses a deprecated version of actions/upload-artifact: v3.',context:'Prepare workflow actions',source:'Job log',recovery:'Review repair with workflow validation'},
+ {id:'runner-lxd-access',disposition:'blocked',summary:'The build runner cannot access LXD.',line:'LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied',context:'snapcraft pack --use-lxd',source:'Job log',recovery:'Operator configuration required'},
  {id:'remote-build-artifact',disposition:'unknown',summary:'Missing output does not establish a root cause.',line:'project_1.2.0_arm64.snap does not exist',context:'Collect remote build artifacts',source:'Job log',recovery:'Review required'},
  {id:'build-diagnostic',disposition:'unknown',summary:'A compiler diagnostic requires investigation of the failing phase.',line:'main.cpp:12:3: error: unknown type name',context:'Compile project sources',source:'Job log',recovery:'Review required'}
 ];
+const catalog=[{"id":"unsupported-snapcraft-base","family":"snapcraft-remote-build"},{"id":"runner-lxd-access","family":"runner-configuration"},{"id":"copilot-model-configuration","family":"integration-configuration"},{"id":"retired-upload-artifact","family":"repository-configuration"},{"id":"snapcraft-architecture-conflict","family":"repository-configuration"},{"id":"desktop-duplicate-mimetype","family":"repository-configuration"},{"id":"github-job-timeout","family":"github-execution"},{"id":"github-platform","family":"github-execution"},{"id":"github-pages-unavailable","family":"github-pages"},{"id":"github-pages-state","family":"github-pages"},{"id":"codeload-download","family":"external-service"},{"id":"snapcraft-service","family":"snapcraft-remote-build"},{"id":"snapcraft-bad-request","family":"snapcraft-remote-build"},{"id":"snapcraft-internal-unknown","family":"snapcraft-remote-build"},{"id":"launchpad-git-unavailable","family":"external-service"},{"id":"launchpad-archive-unavailable","family":"external-service"},{"id":"external-transport","family":"external-service"},{"id":"build-diagnostic","family":"diagnostic-symptom"},{"id":"remote-build-request","family":"snapcraft-remote-build"},{"id":"remote-build-artifact","family":"diagnostic-symptom"}];
 const repositories=['audacity','discord','helm','opentyrian','terraform','terragrunt','vlc'];
 const weights=[0,0,0,1,1,2,2,3,4,5,6,7,8];
 const rows=[];
@@ -410,18 +492,18 @@ for(let i=0;i<86;i++){
  const r=rules[weights[i%weights.length]], repo=repositories[(i*3)%repositories.length];
  const day=i<30?Math.floor(i/2):i<65?24+Math.floor((i-30)/10):28+Math.floor((i-65)/11);
  const time=new Date(Date.UTC(2026,7,20+Math.min(day,29),7+(i%8),(i*13)%60));
- const item={...r,classifier:r.id,id:'match-'+i,jobKey:'job-'+i,repo:'snapcrafters/'+repo,job:r.id==='github-pages'?'deploy-pages':r.id==='repository-configuration'?'publish-artifacts':'release ('+(i%3===0?'armhf':i%3===1?'arm64':'amd64')+')',attempt:1+i%3,run:18000000000+i,jobId:51000000000+i,time:time.toISOString(),role:r.disposition==='unknown'?'Weak':'Selected',complete:i%19!==0,policy:i<30?'triage-v12':'triage-v13',lineNo:142+i,decision:i%19===0?'unknown':r.disposition,recovery:r.recovery};
+ const item={...r,classifier:r.id,id:'match-'+i,jobKey:'job-'+i,repo:'snapcrafters/'+repo,job:r.id==='github-pages-state'?'deploy-pages':r.id==='retired-upload-artifact'?'publish-artifacts':'release ('+(i%3===0?'armhf':i%3===1?'arm64':'amd64')+')',attempt:1+i%3,run:18000000000+i,jobId:51000000000+i,time:time.toISOString(),role:r.disposition==='unknown'?'Weak':'Selected',complete:i%19!==0,policy:'triage-v14',lineNo:142+i,decision:i%19===0?'unknown':r.disposition,recovery:r.recovery};
  if(i%17===0&&r.disposition==='transient'){item.role='Conflicting';item.decision='unknown';item.recovery='Review required: independent build diagnostic';item.peer='build-diagnostic';rows.push({...item,...rules[9],id:item.id+'-build',classifier:'build-diagnostic',role:'Conflicting',decision:'unknown',peer:r.id});}
  rows.push(item);
- if(r.id==='launchpad-unavailable'&&i%2===0){rows.push({...item,...rules[0],id:item.id+'-overlap',classifier:'external-transport',summary:'A Git fetch received an HTTP 503 response from Launchpad.',line:"fatal: unable to access 'https://git.launchpad.net/~example/project/': The requested URL returned error: 503",role:'Corroborating',peer:'launchpad-unavailable'});item.peer='external-transport';item.line="fatal: unable to access 'https://git.launchpad.net/~example/project/': The requested URL returned error: 503";item.summary='Launchpad returned an HTTP 503 response during a Git fetch.';}
+ if(r.id==='launchpad-archive-unavailable'&&i%2===0){rows.push({...item,...rules[0],id:item.id+'-overlap',classifier:'external-transport',summary:'A Git fetch received an HTTP 503 response from Launchpad.',line:"fatal: unable to access 'https://git.launchpad.net/~example/project/': The requested URL returned error: 503",role:'Corroborating',peer:'launchpad-git-unavailable'});item.peer='external-transport';item.classifier='launchpad-git-unavailable';item.line="fatal: unable to access 'https://git.launchpad.net/~example/project/': The requested URL returned error: 503";item.summary='Launchpad returned an HTTP 503 response during a Git fetch.';}
 }
 // A pinned example makes the evidence preset reproducible across filters and dates.
-rows.unshift({...rules[0],classifier:'external-transport',id:'match-example',repo:'snapcrafters/terragrunt',job:'release (arm64)',jobKey:'job-example',attempt:2,run:18000001000,jobId:51000001000,time:'2026-09-18T13:42:00Z',role:'Selected',complete:true,policy:'triage-v13',lineNo:142,decision:'transient',recovery:'Guarded failed-job rerun'});
+rows.unshift({...rules[0],classifier:'external-transport',id:'match-example',repo:'snapcrafters/terragrunt',job:'release (arm64)',jobKey:'job-example',attempt:2,run:18000001000,jobId:51000001000,time:'2026-09-18T13:42:00Z',role:'Selected',complete:true,policy:'triage-v14',lineNo:142,decision:'transient',recovery:'Guarded failed-job rerun'});
 rows.sort((a,b)=>b.time.localeCompare(a.time)||a.id.localeCompare(b.id));
 let page=0,filtered=[],view='analytics',opener=null;const pageSize=8;
 const controls=['repository','classifier','disposition','from','to'];
 for(const repo of repositories)$('repository').add(new Option('snapcrafters/'+repo,'snapcrafters/'+repo));
-for(const rule of rules)$('classifier').add(new Option(rule.id,rule.id));
+for(const rule of catalog)$('classifier').add(new Option(rule.id,rule.id));
 const snapshot={repository:'',classifier:'',disposition:'',from:'2026-08-20',to:'2026-09-18'};
 function urlState(){const q=new URLSearchParams;for(const k of controls)if($(k).value!==snapshot[k])q.set(k,$(k).value);if(page)q.set('page',page+1);if(view==='plan')q.set('view','plan');if($('detail').open)q.set('match',$('detail').dataset.id);return q;}
 function persist(replace=false){const q=urlState().toString();try{history[replace?'replaceState':'pushState']({},'',location.pathname+(q?'?'+q:'')+location.hash);}catch{}}
@@ -432,7 +514,7 @@ function render(){
  filtered=invalid?[]:rows.filter(r=>(!values.repository||r.repo===values.repository)&&(!values.classifier||r.classifier===values.classifier)&&(!values.disposition||r.disposition===values.disposition)&&(!values.from||r.time.slice(0,10)>=values.from)&&(!values.to||r.time.slice(0,10)<=values.to));
  $('metric-matches').textContent=filtered.length;$('metric-jobs').textContent=new Set(filtered.map(r=>r.jobKey)).size;$('metric-repos').textContent=new Set(filtered.map(r=>r.repo)).size;$('metric-incomplete').textContent=new Set(filtered.filter(r=>!r.complete).map(r=>r.jobKey)).size;
  $('filter-summary').textContent=[values.repository,values.classifier,values.disposition].filter(Boolean).join(' · ')||'All observed deterministic matches';
- const counts=rules.map(r=>({id:r.id,count:filtered.filter(x=>x.classifier===r.id).length})).filter(r=>r.count).sort((a,b)=>b.count-a.count);
+ const counts=catalog.map(r=>({id:r.id,count:filtered.filter(x=>x.classifier===r.id).length})).filter(r=>r.count).sort((a,b)=>b.count-a.count);
  const max=Math.max(1,...counts.map(x=>x.count));$('breakdown').innerHTML=counts.length?counts.slice(0,6).map(r=>`<button data-rule="${r.id}" aria-label="Filter by ${r.id}: ${r.count} matches"><span class="rule-name">${r.id}</span><span class="bar-track"><span style="width:${r.count/max*100}%"></span></span><span class="bar-count">${r.count}</span></button>`).join(''):'<p class="muted small">No matching classifiers in this range.</p>';
  renderTrend(values.from,values.to);page=Math.min(page,Math.max(0,Math.ceil(filtered.length/pageSize)-1));const slice=filtered.slice(page*pageSize,(page+1)*pageSize);
  $('matches').innerHTML=slice.length?slice.map(r=>`<tr><td>${new Date(r.time).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})}<span class="cell-sub">${r.time.slice(11,16)}</span></td><td>${esc(r.repo.split('/')[1])}<span class="cell-sub">${esc(r.job)} · Attempt ${r.attempt}</span></td><td><button class="link classifier-button" data-match="${r.id}">${esc(r.classifier)}</button><br><span class="status ${r.disposition}"><span class="dot"></span>${r.disposition}</span><span class="role ${r.role.toLowerCase()}">${r.role}</span></td><td><code class="evidence-preview">${esc(r.line)}</code></td><td><button class="link" data-source="${r.id}">View failure ↗</button><button class="link cell-sub" data-match="${r.id}">Inspect evidence</button></td></tr>`).join(''):'<tr><td colspan="5"><div class="empty"><strong>No matching failures</strong>Try another classifier, repository or date range.<br><button class="link" data-reset="true">Clear filters</button></div></td></tr>';
@@ -451,7 +533,7 @@ function openDetail(id,save=true){const r=rows.find(x=>x.id===id);if(!r)return;o
  const conflict=r.role==='Conflicting',siblings=rows.filter(x=>x.jobKey===r.jobKey&&x.id!==r.id);
  const roleText=conflict?'This rule matched, but an independent build diagnostic prevents an automatic run-level decision.':r.role==='Corroborating'?'This rule agrees with the selected diagnosis. It is counted as a match even though another rule supplied the selected identity.':r.role==='Weak'?'This is a symptom match. It does not establish a root cause or authorize a rerun.':'This rule supplied the selected job diagnosis. The match count does not imply that a rerun was requested.';
  const sourceURL=`https://github.com/${r.repo}/actions/runs/${r.run}/job/${r.jobId}`;
- $('detail-body').innerHTML=`<div class="decision-note ${conflict?'conflict':''}"><strong>${esc(r.role)} match · ${esc(r.disposition)}</strong><br>${roleText}</div><dl class="metadata"><div><dt>Repository</dt><dd>${esc(r.repo)}</dd></div><div><dt>Job / attempt</dt><dd>${esc(r.job)} · ${r.attempt}</dd></div><div><dt>Failure time</dt><dd>${r.time.slice(0,10)} ${r.time.slice(11,16)} UTC</dd></div><div><dt>Evidence</dt><dd>${r.complete?'Complete bounded input':'Incomplete · annotation page truncated'}</dd></div><div><dt>Policy / rule revision</dt><dd>${r.policy} / 1</dd></div><div><dt>Final run decision</dt><dd>${esc(r.decision)}${!r.complete?' · review required':''}</dd></div></dl><div class="drawer-section"><h3>Triggering evidence</h3><p>${esc(r.summary)} This is the line that matched the rule.</p><div class="log"><div class="log-label"><span>${esc(r.source)}</span><span>${r.source==='Job log'?'Original line '+r.lineNo:'Annotation 1'}</span></div><pre><span class="trigger">${esc(r.line)}</span></pre></div></div><div class="drawer-links"><button class="link" data-url="${sourceURL}">View GitHub job ↗</button><button class="link" data-url="https://github.com/${r.repo}/actions/runs/${r.run}/attempts/${r.attempt}">View run attempt ↗</button></div><div class="drawer-section"><h3>Retained input</h3><p>Bounded input supplied to the classifier. Highlighted lines triggered this match; surrounding lines provide context. Omitted ranges cannot supply operation context.</p><div class="log"><div class="log-label"><span>${esc(r.job)} · Input excerpt</span><span>Synthetic sample</span></div><pre>${r.source==='Job log'?`<span class="line-number">${r.lineNo-1}</span>${esc(r.context)}<span class="trigger"><span class="line-number">${r.lineNo}</span>${esc(r.line)}</span><span class="line-number">${r.lineNo+1}</span>Process completed with exit code 1.<span class="gap">··· Lines ${r.lineNo+2}–${r.lineNo+34} omitted ···</span><span class="line-number">${r.lineNo+35}</span>Post job cleanup`:`Log input: not collected for this cancelled job.\n\nAnnotation 1:\n${esc(r.line)}`}</pre></div></div><div class="drawer-section"><h3>Decision and other matches</h3><p>${esc(r.complete?r.recovery:'Incomplete evidence requires operator review before recovery.')}</p>${siblings.length?siblings.map(s=>`<div class="other-match"><button class="link" data-match="${s.id}">${esc(s.classifier)}</button><br>${s.role} · ${s.disposition}</div>`).join(''):r.peer==='build-diagnostic'?'<div class="other-match"><strong>build-diagnostic</strong><br>Compiler diagnostic conflicts with automatic recovery.</div>':'<p>No other classifier matched this job in this assessment.</p>'}</div><div class="drawer-section"><details><summary>Assessment history and provenance</summary><div class="history">Original deterministic assessment · ${r.policy}<br>Recorded ${r.time.slice(0,10)} 14:30 UTC<br>Failure timestamp from GitHub job completion<br>Input digest: sha256:6d8c…92b1 (illustrative)<br>No later evaluations. Repeated scans do not add matches.</div></details></div>`;
+ $('detail-body').innerHTML=`<div class="decision-note ${conflict?'conflict':''}"><strong>${esc(r.role)} match · ${esc(r.disposition)}</strong><br>${roleText}</div><dl class="metadata"><div><dt>Repository</dt><dd>${esc(r.repo)}</dd></div><div><dt>Job / attempt</dt><dd>${esc(r.job)} · ${r.attempt}</dd></div><div><dt>Failure time</dt><dd>${r.time.slice(0,10)} ${r.time.slice(11,16)} UTC</dd></div><div><dt>Evidence</dt><dd>${r.complete?'Complete bounded input':'Incomplete · annotation page truncated'}</dd></div><div><dt>Family</dt><dd>${esc(catalog.find(c=>c.id===r.classifier)?.family||"unknown")}</dd></div><div><dt>Policy / evidence version</dt><dd>${r.policy} / v1</dd></div><div><dt>Final run decision</dt><dd>${esc(r.decision)}${!r.complete?' · review required':''}</dd></div></dl><div class="drawer-section"><h3>Matching evidence</h3><p>${esc(r.summary)} Recorded supporting evidence; references identify source lines, not exact matched spans.</p><div class="log"><div class="log-label"><span>${esc(r.source)}</span><span>${r.source==='Job log'?'Original line '+r.lineNo:'Annotation 1'}</span></div><pre><span class="trigger">${esc(r.line)}</span></pre></div></div><div class="drawer-links"><button class="link" data-url="${sourceURL}">View GitHub job ↗</button><button class="link" data-url="https://github.com/${r.repo}/actions/runs/${r.run}/attempts/${r.attempt}">View run attempt ↗</button></div><div class="drawer-section"><h3>Retained input</h3><p>Bounded input supplied to the classifier. Highlighted lines are recorded supporting evidence. Some rules also include operation context in their evidence. Omitted ranges cannot supply operation context.</p><div class="log"><div class="log-label"><span>${esc(r.job)} · Input excerpt</span><span>Synthetic sample</span></div><pre>${r.source==='Job log'?`<span class="line-number">${r.lineNo-1}</span>${esc(r.context)}<span class="trigger"><span class="line-number">${r.lineNo}</span>${esc(r.line)}</span><span class="line-number">${r.lineNo+1}</span>Process completed with exit code 1.<span class="gap">··· Lines ${r.lineNo+2}–${r.lineNo+34} omitted ···</span><span class="line-number">${r.lineNo+35}</span>Post job cleanup`:`Log input: not collected for this cancelled job.\n\nAnnotation 1:\n${esc(r.line)}`}</pre></div></div><div class="drawer-section"><h3>Decision and other matches</h3><p>${esc(r.complete?r.recovery:'Incomplete evidence requires operator review before recovery.')}</p>${siblings.length?siblings.map(s=>`<div class="other-match"><button class="link" data-match="${s.id}">${esc(s.classifier)}</button><br>${s.role} · ${s.disposition}</div>`).join(''):r.peer==='build-diagnostic'?'<div class="other-match"><strong>build-diagnostic</strong><br>Compiler diagnostic conflicts with automatic recovery.</div>':'<p>No other classifier matched this job in this assessment.</p>'}</div><div class="drawer-section"><details><summary>Assessment history and provenance</summary><div class="history">Original deterministic assessment · ${r.policy}<br>Recorded ${r.time.slice(0,10)} 14:30 UTC<br>Failure timestamp from GitHub job completion<br>Input digest: sha256:6d8c…92b1 (illustrative)<br>No later evaluations. Repeated scans do not add matches.</div></details></div>`;
  if(!$('detail').open)$('detail').showModal();$('close-detail').focus();if(save)persist();}
 function closeDetail(){if($('detail').open)$('detail').close();persist();if(opener&&opener.isConnected)opener.focus();}
 function linkInfo(url){$('link-value').textContent=url;$('link-info').showModal();$('close-link').focus();}

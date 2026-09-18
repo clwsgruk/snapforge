@@ -1,6 +1,7 @@
 # Classifier analytics: implementation and interaction plan
 
-Status: proposed; 18 September 2026. This document plans the feature. The accompanying
+Status: proposed, revision 2; reviewed against `4470b34` on 18 September 2026.
+This document plans the feature. The accompanying
 [interactive mockup](mockups/classifier-analytics.html) uses synthetic data and does
 not connect to GitHub or change the live application.
 
@@ -24,9 +25,27 @@ currently available as a complete denominator.
 
 ## Current foundation and gaps
 
+The evidence/policy refactor in `4783074`, followed by readability changes through
+`4470b34`, completes most of the original prerequisite phase. Reuse it rather than
+introducing a second evidence model or repeating the classifier split:
+
+- The registry contains 20 deterministic `Rule` implementations with stable IDs and
+  families. `Match` is a diagnosis; `Signal` is a resolved decision or agent result.
+- `triage.PolicyRevision` is `triage-v14`; `EvidenceVersion` is independently `1`.
+  Assessments persist `policy_revision`, and classification IDs now include policy.
+- Job evidence carries original `LineSources`, segments, an evidence version and
+  `OmittedDiagnostics`. Matches retain `EvidenceReferences` for logs or annotations.
+- Pages, Snapcraft service/BadRequest, Launchpad and configuration diagnoses are
+  split; the resolver preserves agreeing matches and all recovery constraints.
+- Excluded dependent matrix jobs remain in audit results with `ExcludedReason`.
+- `fixtures/triage/` is an active collection-to-persistence replay corpus with a
+  registry coverage check. Old unconsumed fixtures have been retired.
+
 `internal/features/maintenance/classification.go` already persists a
-`classification-evidence` document containing the run decision, workflow path,
-job identities/URLs, retained job lines/annotations, and every returned `Signal`.
+`classification-evidence` document containing policy revision, the run decision,
+workflow path and `JobResult` records. Each job has its retained input, selected
+decision, `Matches` and optional exclusion reason. `Matches` deliberately serializes
+under the historical JSON key `signals`; it is not a list of selected decisions.
 The separate `classifications` table stores the aggregate decision only. Counting
 that table would count synthetic identities such as `job-consensus` and omit
 corroborating classifiers. Finding identity also groups by workflow kind and SHA;
@@ -36,6 +55,11 @@ Existing documents are immutable but `CreateDocument` appends a random suffix.
 Retries can create multiple evidence documents, and the returned reference is
 currently discarded by `classifyFinding`. A SQL index with explicit immutable
 coordinates and idempotent writes is needed; application logs alone are unsuitable.
+The policy-aware classification ID still does not replace an analytics attempt key:
+it includes finding, observation, policy and selected identity, not the complete job
+coordinates. Job evidence also does not yet carry failure completion timestamps.
+Recording an evaluation error remains new work: `classifyFinding` currently returns
+before persisting an assessment when triage fails.
 
 `collection.latestFailingRunsByKind` selects current failures for maintenance.
 It is deliberately not a historical census. An hourly scan can miss a failure
@@ -52,7 +76,8 @@ reliable longitudinal reporting additionally needs attempt-history ingestion.
 | Classifier match | One `(canonical evaluation, rule ID)` with `Matched=true`, regardless of whether it won. Repeated matching lines count once. |
 | Unique failed jobs | Distinct job attempts represented by the filtered matches. These are not necessarily distinct runs or incidents. |
 | Affected runs | Distinct repository/run IDs, with attempts counted separately only in the attempt metric. |
-| Selected | The classifier supplying the per-job selected identity, not merely any authoritative agreeing signal. |
+| Selected | The match whose ID supplies the resolved per-job decision's representative identity. Agreement can include several strong diagnoses; only the resolved `Signal` has authority. |
+| Excluded job | An audit entry with `ExcludedReason`; retained for inspection but excluded from match, failed-job and incomplete-assessment metrics. |
 | Decision | Persisted job and run results, separately from each rule's disposition. Human decisions are revisions, not classifier matches. |
 | Failure time | GitHub job completion time, or run-attempt completion time if job time is absent. Store a time-source field. |
 | Recorded time | When Snapforge persisted the assessment. If failure time is unavailable, expose recorded time as an explicit fallback. |
@@ -69,10 +94,27 @@ partial. Date parameters are normalized to inclusive `from` / exclusive `to` UTC
 instants. Charts group by failure time, not collection, evaluation or rerun time.
 Each response shares one `as_of` snapshot so charts, totals and rows reconcile.
 
-Preserve stable rule IDs, add a rule revision and optional family ID, and persist
-the policy revision. A rename has an explicit alias mapping; a semantic split gets
-new IDs with lineage. Family rollups use distinct job-attempt counts, not summed
-rule counts. Show policy-change markers because changed detection can change trends.
+Persist the existing rule ID, family, policy revision and evidence version. There
+is no independent per-rule revision today; use policy revision as the semantics
+version and do not invent a revision of `1`. Per-rule versioning can be added later.
+Family rollups use distinct job-attempt counts, not summed rule counts. Show policy
+changes because changed detection can change trends.
+
+The v14 splits need explicit lineage, not one-to-one aliases that rewrite history:
+
+| Historical ID | Current rule identities |
+| --- | --- |
+| `configuration-blocked` | `runner-lxd-access`, `copilot-model-configuration` |
+| `repository-configuration` | `retired-upload-artifact`, `snapcraft-architecture-conflict`, `desktop-duplicate-mimetype` |
+| `github-pages` | `github-pages-unavailable`, `github-pages-state` |
+| `launchpad-unavailable` | `launchpad-git-unavailable`, `launchpad-archive-unavailable` |
+| `snapcraft-service` | Retained for ordinary service errors; BadRequest and unknown exceptions now have `snapcraft-bad-request` and `snapcraft-internal-unknown` |
+
+Keep legacy IDs in historical filters. The retained `snapcraft-service` ID changed
+scope, so even unchanged names require their recorded policy revision. A broad old
+match cannot be assigned to a new specific rule without a separate, labelled replay.
+Historical families must come from a versioned mapping or remain unknown; some old
+rules span multiple current families.
 
 ## Screen and interaction design
 
@@ -110,12 +152,14 @@ A keyboard-accessible right drawer keeps the filtered table visible at desktop;
 mobile uses a full-width dialog. Focus enters on open, Escape closes, and focus
 returns to the originating row. A selected-match URL restores the detail on reload.
 
-- Classifier name and stable ID; rule revision and policy revision in metadata.
+- Classifier name and stable ID; recorded family, policy revision and evidence
+  version in metadata. No fictional per-rule revision.
 - Repository, workflow, job, attempt, failure time and evidence completeness.
 - The rule's disposition and whether it was selected, corroborating, weak or
   conflicting; the final job/run decision shown independently.
-- **Triggering evidence** first: exact matched lines or annotations, with origin and
-  original line positions when available. Distinguish the matched span from context.
+- **Matching evidence** first: supporting lines/annotations and their original
+  positions, explicitly separating a trigger from context only when the recorded
+  evidence supports that distinction. Current references do not encode spans or roles.
 - **Retained input** second: bounded input supplied to the classifier, including
   workflow/job context and annotations; gaps explicitly marked. Never call this the
   full GitHub log. Older evidence without positions is labelled accordingly.
@@ -137,23 +181,34 @@ notice. Expired/missing evidence retains the match row and source link. Long IDs
 diagnostics wrap; mobile rows stack without horizontal page overflow. Loading,
 empty, stale, missing-evidence and overlapping-match states belong in visual fixtures.
 
-## Evidence fidelity prerequisite
+## Evidence integration: delivered foundation and remaining detail
 
-The preceding classifier review found that noncontiguous trimmed log lines can
-acquire false context, and that combined Pages/Snapcraft rules can suppress recovery
-constraints. Address these alongside instrumentation, before treating new analytics
-as a reliable account of rule behavior.
+The false-context, combined-recovery and independent-cancellation regressions from
+the review are now addressed and covered by tests. Keep their existing contracts.
+Use `EvidenceReference.Kind` values `log` and `annotation`; line/segment positions
+refer to the original log, and annotation indices are one-based within the retained
+annotation input. `LineSources` describes retained input continuity. Do not rename
+these persisted fields or introduce parallel source-kind enums in triage.
 
-Introduce structured evidence references: source kind (`job-log` or
-`check-annotation`), source identity, original line number/index, segment identity,
-matched spans and retained context. Preserve gap/step boundaries through extraction.
-Rules should return the actual matched references, not reselect loosely related
-lines via an OR search. Multiple signatures within one rule retain all evidence.
-Split rules with distinct recovery semantics so every diagnosis is observable.
+The remaining analytics detail is precision, not basic provenance. The resolver
+currently maps supporting text back to all equal input lines. Transport evidence
+also includes operation context. Consequently references are not necessarily a
+one-to-one trigger list and there are no exact matched spans or trigger/context
+tags. Initially label them **Matching evidence**, render all referenced locations,
+and do not highlight an inferred substring as proven. Add explicit occurrence/role
+references in rules only if precise trigger highlighting is required. The prototype
+uses a single-line synthetic example whose supporting occurrence is unambiguous.
 
-Legacy `Signal.Evidence` remains readable during migration, with provenance marked
-“legacy excerpt; exact trigger positions unavailable”. Do not fabricate line numbers
-or retrospectively call all legacy context lines exact matches.
+Retain `Job.Complete`, `OmittedDiagnostics`, evidence version and provenance validity
+separately. The effective completeness used by triage also checks job identity and
+source validity; `Complete=true` alone does not prove usable evidence. Capture that
+assessment and its reasons at classification time rather than deriving it later
+with a newer policy. Preserve run-level acquisition completeness as well.
+
+Legacy unversioned excerpts remain readable with unknown positions. Unknown future
+versions or malformed source arrays are unsupported/incomplete, not ordinary legacy
+input. Agent evidence has no deterministic source-reference guarantee. Preserve it
+as model-supplied explanation and keep it out of default deterministic counts.
 
 ## Persistence and recording
 
@@ -163,13 +218,15 @@ read model; no separate log backend or metrics service is required for this scop
 | Proposed record | Important fields and constraints |
 | --- | --- |
 | `failure_attempts` | Stable job-attempt key; immutable repository/run/attempt/job/SHA/workflow/job URL/run-attempt URL; failure time and source; first/last observed; canonical evaluation ID. |
-| `classifier_evaluations` | ID, attempt key, evidence document reference/digest, policy revision, application revision, producer/profile, origin, recorded time, completeness, job decision, run decision, execution ID, status. |
-| `classifier_matches` | Evaluation ID + rule ID unique; rule revision/family, disposition/confidence, authoritative flag, match role, recovery and validator requirements, structured evidence references and bounded display excerpt. |
+| `classifier_evaluations` | ID, attempt key, evidence document reference/digest, policy/application revision, evidence version, producer/profile, origin, recorded time, effective completeness/reasons, exclusion reason, job/run decisions including authority and all `Constraints`, execution ID, status. |
+| `classifier_matches` | Evaluation ID + rule ID unique; recorded family, disposition/confidence, `HumanReview`, `ConflictsWithAutomatic`, match role/role provenance, typed recovery policy, validators, supporting `EvidenceReferences` and bounded display text. No match-level permission/authority flag. |
 | `analytics_ingestion` | Per-repository history cursor/watermark, coverage interval, last success, gaps/errors and schema/backfill progress. |
 
 Record evaluations even when no rule matches so unknowns, errors and classifier
 coverage remain inspectable. Errors are evaluation outcomes, not fictional classifier
 matches. Agent profile/version is recorded separately from deterministic rule identity.
+`Family="agent"` matches share the audit shape today; separate them during ingestion.
+Store excluded audit entries without creating match facts or inflating job counts.
 
 The ingestion operation atomically writes the immutable assessment document, evaluation,
 job/match rows and canonical references in one transaction. Integrate classification
@@ -178,9 +235,13 @@ reference. An idempotency key binds immutable run coordinates, policy, evidence 
 and producer; retries return the existing evaluation. Store all jobs even when the run
 needs review. Do not add GitHub writes, network effects or analytics SQL inside rules.
 
-Within a job, annotate all agreeing authoritative matches as contributors; only the
-winner is selected. Weak signals remain weak. Record explicit conflict participants
-from the resolver, rather than reconstructing them from text in the UI.
+The current resolver has no persisted per-match role. Selected identity can be read
+from `JobResult.Selected`, but recovery constraints and a review decision do not by
+themselves identify every conflict participant. Add a small additive resolution
+explanation for new records: representative/supporting/weak/conflict/review-only and
+reason, versioned with policy. Preserve `HumanReview` versus the conditional
+`ConflictsWithAutomatic` distinction. Older records can say “matched; role unavailable”
+rather than being reinterpreted from summary text. Authority remains on decisions.
 
 Indexes: attempt uniqueness; failure-time/ID ordering; repository/time; rule/evaluation;
 evaluation/attempt; and canonical-evaluation lookup. Validate representative queries
@@ -206,6 +267,16 @@ prefer the earliest successfully committed assessment. Keep ambiguous documents 
 of canonical counts and report how many could not be linked. Preserve original policy
 when available; otherwise record `legacy/unknown`, not today's revision. Missing
 timestamps and evidence carry explicit quality flags.
+
+The importer must accept pre-v14 `signals` entries shaped like `Signal` and v14
+`signals` entries shaped like `Match`, preserving their different semantics and any
+legacy authority field as historical metadata only. Read `policy_revision` directly
+when available; an absent field is not proof of a particular historical policy.
+Preserve `Signal.Constraints` alongside the historical `Recovery` field, validate
+unsupported values without silently treating them as ordinary retries, and retain
+`excluded_reason`. Do not count excluded matrix audit records as failed jobs. Extend
+`classification_compatibility_test.go` and the existing persisted-assessment fixtures
+instead of creating an incompatible analytics-only interpretation of these documents.
 
 **Second delivery:** add an analytics-only history collection workflow with a cursor
 per repository. Enumerate completed runs and all relevant attempts, including earlier
@@ -264,10 +335,14 @@ not enforce retention. Measure SQLite/backup growth before finalizing defaults.
 
 ## Delivery sequence and acceptance gates
 
-1. **Evidence and identity contracts.** Add structured references, rule revisions,
-   exact matching evidence and the interaction regressions from the review. Specify
-   canonical counting with examples before changing storage. Keep semantic fixes
-   separate from mechanical classifier reorganization.
+0. **Delivered prerequisite — reuse and verify.** The v14 rule split, `Match`/decision
+   separation, family catalog, evidence provenance, recovery constraints and replay
+   corpus are in `4470b34`. They are dependencies of this plan, not new implementation
+   work. No further general classifier restructure is required for analytics.
+1. **Analytics contract adapter.** Finalize canonical counting, excluded/agent record
+   handling, failure timestamps and effective completeness. Add a narrow resolution
+   explanation for roles; use policy revision rather than inventing rule revisions.
+   Label existing supporting references honestly; exact trigger spans are optional.
 2. **Durable recording and migration.** Add schema/indexes, atomic idempotent writes,
    all-match capture and resumable legacy import. Start recording without UI or
    write permissions. A retried assessment produces exactly one canonical fact.
@@ -288,14 +363,20 @@ before the historical collector without pretending to provide complete outage ra
 
 ## Testing strategy
 
-- Rule and resolver tests: exact trigger references, all overlapping matches, Pages
-  outage/collision permutations, Snapcraft multi-signature recovery, independent
-  cancellation annotations, and gaps that prevent false transport context.
+- Existing coverage to retain: `fixtures/triage/`, `TestCollectedClassificationReplay`,
+  `TestClassificationReplaysCoverRegistry`, the collection-backed DBOS routing matrix,
+  and triage/collection unit and fuzz tests already cover the diagnosed policy and
+  continuity regressions. Extend these rather than rebuilding the old fixture plan.
+- New contract tests: supporting evidence versus exact triggers, repeated identical
+  lines, role explanations, agent isolation, excluded jobs and effective completeness
+  when `Complete=true` but diagnostics were omitted or provenance is invalid.
 - State tests: repeated scans, retries, observe/write mode, policy revisions and two
   classifiers on one job; ensure each classifier counts once and the job total once.
   Test transaction rollback, concurrent insert, canonical selection and immutable links.
 - Migration tests: duplicate immutable documents, missing observation, ambiguous
-  coordinates, malformed payload, legacy policy/time, and checkpoint restart.
+  coordinates, malformed payload, legacy policy/time, and checkpoint restart. Include
+  v13/v14 wire compatibility, rule splits, the narrowed `snapcraft-service` identity,
+  empty/unknown recovery contracts and legacy versus unsupported evidence versions.
 - Collector tests: pagination, failure then success between polls, all run attempts,
   overlapping windows, interrupted enumeration, expired logs and rate-limit recovery.
   Assert historical replay invokes no agent and no GitHub mutation.
