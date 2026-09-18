@@ -75,16 +75,27 @@ type Gateway interface {
 	notification.GitHub
 }
 
+// ActivityRecorder observes actual local attempts inside durable step closures.
+// Calls may overlap and repeat on retries. Journal replay makes no calls.
+// Implementations must be safe for concurrent use and return promptly.
+type ActivityRecorder interface {
+	MaintenanceStarted(phase string)
+	MaintenanceFinished(phase string, started time.Time, err error)
+}
+
 // Dependencies supplies process-owned services to the maintenance feature.
 type Dependencies struct {
-	Engine  *execution.Engine
-	Store   *state.Store
-	Gateway Gateway
-	Logger  *slog.Logger
+	// Activity is optional process-local instrumentation, independent of workflow state.
+	Activity ActivityRecorder
+	Engine   *execution.Engine
+	Store    *state.Store
+	Gateway  Gateway
+	Logger   *slog.Logger
 }
 
 // Service registers and starts the maintenance workflow harness.
 type Service struct {
+	activity    ActivityRecorder
 	config      atomic.Pointer[Config]
 	engine      *execution.Engine
 	store       *state.Store
@@ -133,7 +144,8 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 	}
 
 	s := &Service{
-		engine: dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway, dependencies.Store),
+		activity: dependencies.Activity,
+		engine:   dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway, dependencies.Store),
 		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), logger: dependencies.Logger,
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
 	}

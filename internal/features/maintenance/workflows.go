@@ -52,77 +52,33 @@ type findingResult struct {
 	Outcome     string `json:"outcome"`
 }
 
-func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
-	if s.artifacts != nil {
-		_, runAsStepErr := dbos.RunAsStep(ctx, func(stepContext context.Context) (int, error) {
-			return s.artifacts.Collect(stepContext)
-		}, dbos.WithStepName("collect-expired-artifacts"))
-		if runAsStepErr != nil {
-			return discoveryResult{}, runAsStepErr
-		}
-	}
-
-	return s.discoverAndEnqueue(ctx, input.ScheduledTime)
-}
-
-func (s *Service) discoveryWorkflow(ctx dbos.Context, scheduledAt time.Time) (discoveryResult, error) {
-	return s.discoverAndEnqueue(ctx, scheduledAt)
-}
-
-func (s *Service) discoverAndEnqueue(ctx dbos.Context, scheduledAt time.Time) (discoveryResult, error) {
-	repositories, err := dbos.RunAsStep(ctx, func(stepContext context.Context) ([]string, error) {
-		return s.collector.DiscoverRepositories(stepContext, s.currentConfig().Collection)
-	}, dbos.WithStepName("discover-tokenator-repositories"), dbos.WithStepMaxRetries(3), dbos.WithStepBaseInterval(time.Second))
-	if err != nil {
-		return discoveryResult{}, err
-	}
-
-	result := discoveryResult{Repositories: len(repositories)}
-
-	stamp := scheduledAt.UTC().Format("20060102T150405Z")
-	if scheduledAt.IsZero() {
-		stamp = time.Now().UTC().Format("20060102T150405Z")
-	}
-
-	for _, name := range repositories {
-		repository := normalizeRepository(name)
-
-		attributes, err := execution.Attributes(repository, "repository-scan", "")
-		if err != nil {
-			return result, err
-		}
-
-		_, err = dbos.RunWorkflow(ctx, s.repositoryWorkflow, RepositoryInput{Repository: repository},
-			dbos.WithWorkflowID("repository-scan:"+safe(repository)+":"+stamp), dbos.WithWorkflowAttributes(attributes),
-			dbos.WithQueue(s.repositoryQ), dbos.WithQueuePartitionKey(repository))
-		if err != nil {
-			return result, err
-		}
-
-		enqueueClassifierHistoryErr := s.enqueueClassifierHistory(ctx, repository, stamp, scheduledAt)
-		if enqueueClassifierHistoryErr != nil {
-			return result, enqueueClassifierHistoryErr
-		}
-
-		result.Enqueued++
-	}
-
-	return result, nil
-}
-
 func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (repositoryResult, error) {
 	if normalizeRepository(input.Repository) != input.Repository {
 		return repositoryResult{}, errInvalidRepositoryInput
 	}
 
-	reference, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (string, error) {
+	reference, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (reference string, err error) {
+		started := time.Now()
+
+		if s.activity != nil {
+			s.activity.MaintenanceStarted("collection")
+			defer func() { s.activity.MaintenanceFinished("collection", started, err) }()
+		}
+
 		return s.collector.CollectRepository(stepContext, s.currentConfig().Collection, input.Repository)
 	}, dbos.WithStepName("collect-repository"), dbos.WithStepMaxRetries(3), dbos.WithStepBaseInterval(5*time.Second))
 	if err != nil {
 		return repositoryResult{}, err
 	}
 
-	publication, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (publicationResult, error) {
+	publication, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (result publicationResult, err error) {
+		started := time.Now()
+
+		if s.activity != nil {
+			s.activity.MaintenanceStarted("publication")
+			defer func() { s.activity.MaintenanceFinished("publication", started, err) }()
+		}
+
 		observation := map[string]any{}
 
 		readDocumentErr := s.store.ReadDocument(stepContext, reference, &observation)
