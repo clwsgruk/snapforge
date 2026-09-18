@@ -101,7 +101,10 @@ func New(root string, metadata Metadata, capacity int64) (*Store, error) {
 	return &Store{root: root, metadata: metadata, capacity: capacity}, nil
 }
 
-// Put stores a bounded stream and records its retention metadata.
+// Put stores a bounded stream and records its retention metadata. If recording
+// fails after publication, the blob remains: it may already serve another owner.
+// Retrying the same content can record it; unrecorded blobs are not GC candidates
+// and are not included in metadata usage.
 func (s *Store) Put(ctx context.Context, record Record, reader io.Reader, maxBytes int64) (Record, error) {
 	if record.ExecutionID == "" || record.Repository == "" || record.Kind == "" {
 		return Record{}, errIncompleteArtifact
@@ -120,6 +123,7 @@ func (s *Store) Put(ctx context.Context, record Record, reader io.Reader, maxByt
 	defer func() { _ = os.Remove(temporaryPath) }() // The final rename removes the temporary path on success.
 
 	hash := sha256.New()
+
 	readLimit := maxBytes
 	if readLimit < math.MaxInt64 {
 		readLimit++ // Read one extra byte to detect streams exceeding the limit.
@@ -204,7 +208,13 @@ func (s *Store) Open(ctx context.Context, reference string) (*os.File, Record, e
 	return file, record, nil
 }
 
-// Collect removes expired artifacts and then enforces the configured capacity.
+// Collect processes at most 1000 expired and 1000 oldest unpinned candidates per
+// call. It may succeed above the capacity cleanup threshold when its batch is
+// exhausted or remaining artifacts are pinned. Repeated calls process remaining
+// eligible candidates; pinned artifacts cannot be reclaimed by collection.
+// Files are removed before metadata. A metadata deletion failure leaves a
+// missing-file row that a later collection can delete, and is not counted in the
+// returned number of completed deletions.
 func (s *Store) Collect(ctx context.Context) (int, error) {
 	lock, err := s.lockLifecycle(ctx)
 	if err != nil {
