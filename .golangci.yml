@@ -5,9 +5,10 @@ linters:
     # Frontend packages can contain Go examples that are not application source.
     paths:
       - ^frontend/node_modules/
-  # Preserve the existing default checks alongside every supported autofix linter.
+  # Preserve standard checks and selected additional readability/safety checks.
   default: standard
-  # Matches autoFix=true, deprecated=false in golangci-lint 2.13.2:
+  # Started from autofix-capable, nondeprecated linters in golangci-lint 2.13.2.
+  # noinlineerr is deliberately omitted: scoped error checks are idiomatic Go.
   # mise exec -- golangci-lint help linters --json
   # https://golangci-lint.run/docs/linters/
   enable:
@@ -31,7 +32,6 @@ linters:
     - modernize
     - nakedret
     - nlreturn
-    - noinlineerr
     - nolintlint
     - perfsprint
     - protogetter

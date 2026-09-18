@@ -3,6 +3,7 @@ package architecture_test
 
 import (
 	"bufio"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -26,7 +27,7 @@ func TestFeatureFirstStructure(t *testing.T) {
 	t.Parallel()
 	root := internalRoot(t)
 
-	for _, name := range []string{"application", "domain", "infrastructure", "platform", "presentation", "utils", "helpers"} {
+	for _, name := range []string{"application", "domain", "infrastructure", "platform", "presentation", "api", "types", "common", "util", "utils", "helpers"} {
 		_, statErr := os.Stat(filepath.Join(root, name))
 		if !os.IsNotExist(statErr) {
 			t.Errorf("internal/%s must not exist; use feature packages or a named shared capability", name)
@@ -54,7 +55,9 @@ func TestPackageDependenciesRespectFeatureBoundaries(t *testing.T) {
 		}
 
 		for _, spec := range parsed.Imports {
-			assertAllowedDependency(t, relative, importPath(spec))
+			if diagnostic := dependencyDiagnostic(relative, importPath(spec)); diagnostic != "" {
+				t.Errorf("%s: %s", relative, diagnostic)
+			}
 		}
 	})
 }
@@ -114,7 +117,8 @@ func TestSharedPackagesHaveMultipleConsumers(t *testing.T) {
 	}
 }
 
-func TestGoogleGoStyleConventions(t *testing.T) {
+// TestRepositoryGoConventions checks lexical guardrails, not full style conformance.
+func TestRepositoryGoConventions(t *testing.T) {
 	t.Parallel()
 
 	internal := internalRoot(t)
@@ -127,42 +131,9 @@ func TestGoogleGoStyleConventions(t *testing.T) {
 				return
 			}
 
-			ast.Inspect(parsed, func(node ast.Node) bool {
-				switch value := node.(type) {
-				case *ast.FuncDecl:
-					if value.Recv != nil {
-						for _, field := range value.Recv.List {
-							for _, name := range field.Names {
-								if len(name.Name) > 2 {
-									t.Errorf("%s: receiver %q must be a one- or two-letter type abbreviation", relative, name.Name)
-								}
-							}
-						}
-					}
-				case *ast.CallExpr:
-					selector, ok := value.Fun.(*ast.SelectorExpr)
-					if !ok {
-						return true
-					}
-
-					qualifier, _ := selector.X.(*ast.Ident)
-					if strings.HasSuffix(relative, "_test.go") && qualifier != nil && qualifier.Name == "context" && selector.Sel.Name == "Background" {
-						t.Errorf("%s: tests must derive base contexts from t.Context()", relative)
-					}
-
-					if qualifier != nil && qualifier.Name == "reflect" && selector.Sel.Name == "DeepEqual" {
-						t.Errorf("%s: use a type-appropriate comparison instead of reflect.DeepEqual", relative)
-					}
-
-					if qualifier != nil && qualifier.Name == "t" && selector.Sel.Name == "Fatal" && len(value.Args) == 1 {
-						if _, bare := value.Args[0].(*ast.Ident); bare {
-							t.Errorf("%s: t.Fatal with a bare value must identify the failed operation", relative)
-						}
-					}
-				}
-
-				return true
-			})
+			for _, diagnostic := range repositoryGoDiagnostics(parsed, relative) {
+				t.Errorf("%s: %s", relative, diagnostic)
+			}
 		})
 	}
 }
@@ -207,7 +178,7 @@ func walkGoFiles(t *testing.T, root string, visit func(path, relative string)) {
 func assertFileSizes(t *testing.T, root, prefix string) {
 	t.Helper()
 	walkGoFiles(t, root, func(path, relative string) {
-		if countLines(t, path) > 500 {
+		if !strings.HasSuffix(relative, "_test.go") && countLines(t, path) > 500 {
 			t.Errorf("%s/%s exceeds 500 lines; split it by cohesive responsibility", prefix, relative)
 		}
 	})
@@ -273,34 +244,74 @@ func importPath(spec *ast.ImportSpec) string {
 	return value
 }
 
-func assertAllowedDependency(t *testing.T, source, imported string) {
-	t.Helper()
-
+func dependencyDiagnostic(source, imported string) string {
 	if !strings.HasPrefix(imported, internalImport) {
-		return
+		return ""
 	}
 
 	sourceParts := strings.Split(source, "/")
 	targetParts := strings.Split(strings.TrimPrefix(imported, internalImport), "/")
 
 	if sourceParts[0] != "features" && sourceParts[0] != "httpserver" && targetParts[0] == "features" {
-		t.Errorf("%s: shared packages must not import feature package %s", source, imported)
-
-		return
+		return "shared packages must not import feature packages"
 	}
 
 	if sourceParts[0] == "features" && targetParts[0] == "httpserver" {
-		t.Errorf("%s: feature packages must not import the HTTP adapter", source)
-
-		return
+		return "feature packages must not import the HTTP adapter"
 	}
 
 	if len(sourceParts) < 2 || sourceParts[0] != "features" || len(targetParts) < 2 || targetParts[0] != "features" {
-		return
+		return ""
 	}
 
 	sourceFeature, targetFeature := sourceParts[1], targetParts[1]
 	if sourceFeature != targetFeature && !allowedFeatureDependencies[sourceFeature][targetFeature] {
-		t.Errorf("%s: undeclared cross-feature dependency on %s", source, imported)
+		return "undeclared cross-feature dependency"
 	}
+
+	return ""
+}
+
+// repositoryGoDiagnostics deliberately checks spelling, not type identity.
+func repositoryGoDiagnostics(parsed *ast.File, relative string) []string {
+	var diagnostics []string
+
+	ast.Inspect(parsed, func(node ast.Node) bool {
+		switch value := node.(type) {
+		case *ast.FuncDecl:
+			if value.Recv != nil {
+				for _, field := range value.Recv.List {
+					for _, name := range field.Names {
+						if len(name.Name) > 2 {
+							diagnostics = append(diagnostics, fmt.Sprintf("receiver %q must be a one- or two-letter type abbreviation", name.Name))
+						}
+					}
+				}
+			}
+		case *ast.CallExpr:
+			selector, ok := value.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+
+			qualifier, _ := selector.X.(*ast.Ident)
+			if strings.HasSuffix(relative, "_test.go") && qualifier != nil && qualifier.Name == "context" && selector.Sel.Name == "Background" {
+				diagnostics = append(diagnostics, "tests must derive base contexts from t.Context()")
+			}
+
+			if qualifier != nil && qualifier.Name == "reflect" && selector.Sel.Name == "DeepEqual" {
+				diagnostics = append(diagnostics, "use a type-appropriate comparison instead of reflect.DeepEqual")
+			}
+
+			if qualifier != nil && qualifier.Name == "t" && selector.Sel.Name == "Fatal" && len(value.Args) == 1 {
+				if _, bare := value.Args[0].(*ast.Ident); bare {
+					diagnostics = append(diagnostics, "t.Fatal with a bare value must identify the failed operation")
+				}
+			}
+		}
+
+		return true
+	})
+
+	return diagnostics
 }

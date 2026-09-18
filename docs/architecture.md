@@ -44,11 +44,13 @@ adapting observations into triage inputs. Subpackages require a separately impor
 - Interfaces belong to the consumer and describe only the behaviour it needs.
 - `maintenance` orchestrates collection, triage, recovery, notification, remediation
   and validation. `httpserver` adapts dashboard reads and maintenance controls.
-- Shared capabilities do not import features, except explicit process adapters.
+- Shared capabilities do not import features; the HTTP adapter is the explicit
+  exception. GitHub, HTTP and runner adapters are exempt from consumer counts.
   Cross-feature edges are acyclic and declared in
   [architecture tests](../internal/architecture/dependencies_test.go).
 - No horizontal `domain`, `application`, `infrastructure`, `api`, `types`, `common`,
-  `util` or `helpers` packages, forwarding files or re-export aliases.
+  `util`, `utils`, `platform`, `presentation` or `helpers` packages, forwarding files
+  or re-export aliases.
 
 ## Go conventions
 
@@ -58,6 +60,8 @@ adapting observations into triage inputs. Subpackages require a separately impor
 - Keep `main.go` to process entry; command families are sibling files.
 - Use keyed non-trivial struct literals and named inputs for long parameter lists.
 - Production files are at most 500 lines; split by responsibility within the package.
+  Tests have no enforced line limit; organize them around readable cases and
+  lifecycle stories.
 
 ## Frontend conventions
 
@@ -79,7 +83,13 @@ adapting observations into triage inputs. Subpackages require a separately impor
 ## Tests and generated assets
 
 Colocate `*_test.go`, normally in the same package. Use `t.Context()`, descriptive
-failures and typed equality, not `reflect.DeepEqual`. Shared fixtures belong in
+failures and typed equality, not `reflect.DeepEqual`. Prefer named table cases for
+similar inputs and explicit expected results. Keep ordered lifecycle tests as stories.
+Use scoped error checks when the error is needed only within that check.
+
+Architecture style checks are lexical guardrails: selector spelling is checked
+without resolving import aliases or local shadowing. They do not prove full
+Google Go style conformance. Shared fixtures belong in
 `fixtures/`; cross-package checks in `internal/architecture/`.
 
 The binary embeds untracked build output from `internal/httpserver/dist/`, not
