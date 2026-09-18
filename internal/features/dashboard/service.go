@@ -129,11 +129,12 @@ func (s *Service) Current(ctx context.Context) (View, error) {
 	}
 
 	health := "healthy"
-	if !hasSnapshot {
+	switch {
+	case !hasSnapshot:
 		health = "starting"
-	} else if len(current.ConfigErrors) > 0 {
+	case len(current.ConfigErrors) > 0:
 		health = "degraded"
-	} else if len(current.FailedRuns) > 0 || openFailureCount(findings) > 0 {
+	case len(current.FailedRuns) > 0 || openFailureCount(findings) > 0:
 		health = "attention"
 	}
 

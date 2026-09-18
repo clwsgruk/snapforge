@@ -50,7 +50,7 @@ func usageError(message string) error {
 
 func noArgs(command *cobra.Command, args []string) error {
 	if len(args) != 0 {
-		return usageError(fmt.Sprintf("%s: accepts no arguments", command.Name()))
+		return usageError(command.Name() + ": accepts no arguments")
 	}
 
 	return nil

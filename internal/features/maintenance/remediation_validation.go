@@ -33,8 +33,7 @@ func (s *Service) validationWorkflow(ctx dbos.Context, input validationInput) ([
 			Repository:         input.Repository, Workspace: input.Workspace, BaseSHA: input.BaseSHA, OutputDir: output, Architecture: config.ValidationArch,
 		})
 
-		var failure *validation.Failure
-		if errors.As(err, &failure) {
+		if _, ok := errors.AsType[*validation.Failure](err); ok {
 			// A completed check's rejection is evidence for the next repair,
 			// rather than an orchestration error that loses the validation logs.
 			return results, nil

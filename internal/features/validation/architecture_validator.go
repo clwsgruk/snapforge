@@ -74,7 +74,7 @@ func (v ArchitectureValidator) Validate(_ context.Context, input Input) (Result,
 
 		err = inspectYAML(document, func(key, value string) error {
 			if key == "build-on" || (key == "run" && strings.Contains(value, "--build-on")) {
-				return &Failure{Reason: fmt.Sprintf("%s supplies build-on while snapcraft.yaml declares architectures", name)}
+				return &Failure{Reason: name + " supplies build-on while snapcraft.yaml declares architectures"}
 			}
 
 			if key == "uses" && strings.Contains(strings.ToLower(value), "snapcrafters/ci") {

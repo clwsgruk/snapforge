@@ -124,7 +124,7 @@ func uniqueDesktopKeys(contents string) error {
 	section := ""
 	seen := map[string]bool{}
 
-	for _, line := range strings.Split(contents, "\n") {
+	for line := range strings.SplitSeq(contents, "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
 			section = line

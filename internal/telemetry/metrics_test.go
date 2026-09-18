@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func TestMetricsExposeBoundedServiceSignals(t *testing.T) {
 	})
 
 	response := httptest.NewRecorder()
-	metrics.Handler().ServeHTTP(response, httptest.NewRequest("GET", "/metrics", nil))
+	metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 
 	body := response.Body.String()
 	for _, wanted := range []string{

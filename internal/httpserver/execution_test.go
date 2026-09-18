@@ -3,7 +3,6 @@ package httpserver
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"log/slog"
 	"net/http/httptest"
 	"path/filepath"
@@ -33,7 +32,7 @@ func TestExecutionPageAPIUsesRepositoryPagination(t *testing.T) {
 	}}
 	handler := newControlHandler(ControlHandlerOptions{
 		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: control,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet,
@@ -67,7 +66,7 @@ func TestExecutionDetailAPI(t *testing.T) {
 	}
 	handler := newControlHandler(ControlHandlerOptions{
 		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: &fakeControl{detail: detail},
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/executions/workflow-1", nil))
@@ -188,7 +187,7 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	snapshot.CollectedAt = "2026-09-04T12:00:00Z"
 	handler := newControlHandler(ControlHandlerOptions{
 		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: control, Artifacts: artifacts,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 
 	detailResponse := httptest.NewRecorder()

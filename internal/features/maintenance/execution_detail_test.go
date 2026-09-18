@@ -3,7 +3,6 @@ package maintenance
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -76,7 +75,7 @@ func TestGitHubRunDetailCombinesTriggerWithCurrentRunState(t *testing.T) {
 			"id": 42, "name": "Publish", "html_url": finding.SourceURL, "run_attempt": 4,
 			"status": "completed", "conclusion": "success", "updated_at": "2026-09-04T13:05:00Z",
 		}},
-		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		logger: slog.New(slog.DiscardHandler),
 	}
 	detail := execution.Detail{
 		Projection: execution.Projection{FindingID: finding.ID},

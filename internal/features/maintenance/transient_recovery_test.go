@@ -3,8 +3,8 @@ package maintenance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -48,7 +48,7 @@ func (*unexpectedClassifier) ID() string { return "unexpected-agent" }
 func (c *unexpectedClassifier) Classify(context.Context, triage.Input) (triage.Signal, error) {
 	c.calls.Add(1)
 
-	return triage.Signal{}, fmt.Errorf("classification agent must not run for ServerError")
+	return triage.Signal{}, errors.New("classification agent must not run for ServerError")
 }
 
 func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
@@ -79,7 +79,7 @@ func TestServerErrorRecoveryNeverEntersAgentRemediation(t *testing.T) {
 			gateway, classifier := &transientGateway{}, &unexpectedClassifier{}
 
 			s, err := New(Config{WritesEnabled: true, NotificationUser: "operator", AgentClassifier: classifier}, Dependencies{
-				Engine: engine, Store: store, Gateway: gateway, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+				Engine: engine, Store: store, Gateway: gateway, Logger: slog.New(slog.DiscardHandler),
 			})
 			if err != nil {
 				t.Fatalf("create service: %v", err)

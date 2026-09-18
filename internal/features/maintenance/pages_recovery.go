@@ -38,7 +38,7 @@ func (s *Service) recoverPages(ctx dbos.Context, input findingInput, assessment 
 
 	result := recovery.PagesResult{Action: "review", Summary: "Pages remained busy after five status checks. Inspect the deployment before another rerun; no deployment was cancelled."}
 
-	for index := 0; index < 5; index++ {
+	for index := range 5 {
 		if !s.currentConfig().WritesEnabled {
 			return findingResult{FindingID: input.Finding.ID, Outcome: "recovery-disabled"}, nil
 		}

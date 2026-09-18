@@ -3,7 +3,6 @@ package maintenance
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"path/filepath"
 	"testing"
@@ -264,7 +263,7 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				Engine:  engine,
 				Store:   store,
 				Gateway: gateway,
-				Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+				Logger:  slog.New(slog.DiscardHandler),
 			})
 			if err != nil {
 				t.Fatalf("create policy service: %v", err)

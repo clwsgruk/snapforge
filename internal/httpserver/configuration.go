@@ -67,7 +67,7 @@ func (h *Handler) updateConfiguration(writer http.ResponseWriter, request *http.
 		return
 	}
 
-	writeJSON(writer, http.StatusOK, configurationResponse{Snapshot: snapshot, CSRFToken: request.Header.Get("X-CSRF-Token")})
+	writeJSON(writer, http.StatusOK, configurationResponse{Snapshot: snapshot, CSRFToken: request.Header.Get("X-Csrf-Token")})
 }
 
 type configurationResponse struct {

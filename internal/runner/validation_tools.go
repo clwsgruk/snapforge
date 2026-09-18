@@ -2,7 +2,7 @@ package runner
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 	"os"
 	"os/exec"
@@ -26,7 +26,7 @@ func (c *Client) CheckTools(ctx context.Context, names []string) error {
 	}
 
 	if !response.Ready {
-		return fmt.Errorf("runner validation tools are unavailable")
+		return errors.New("runner validation tools are unavailable")
 	}
 
 	return nil

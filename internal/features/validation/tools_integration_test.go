@@ -22,8 +22,7 @@ func (executableRunner) Run(ctx context.Context, input Command) (int, time.Durat
 		return 1, 0, writeFileWriteErr
 	}
 
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return exit.ExitCode(), 0, nil
 	}
 

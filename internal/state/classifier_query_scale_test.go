@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +50,8 @@ func TestClassifierQueryAtOneHundredThousandJobs(t *testing.T) {
 
 	plan := ""
 
+	var planSb52 strings.Builder
+
 	for rows.Next() {
 		var (
 			id, parent, unused int
@@ -60,8 +63,10 @@ func TestClassifierQueryAtOneHundredThousandJobs(t *testing.T) {
 			t.Fatalf("read classifier query plan: %v", scanErr)
 		}
 
-		plan += detail + "\n"
+		planSb52.WriteString(detail + "\n")
 	}
+
+	plan += planSb52.String()
 
 	errErr := rows.Err()
 	if errErr != nil {
@@ -79,7 +84,7 @@ func TestClassifierTimeBoundariesAndFacets(t *testing.T) {
 	for index, timestamp := range []string{
 		"2026-09-01T12:00:00Z", "2026-09-01T12:00:00.5Z", "2026-09-01T12:00:01Z",
 	} {
-		evaluation := testEvaluation(fmt.Sprint(index), fmt.Sprint(index))
+		evaluation := testEvaluation(strconv.Itoa(index), strconv.Itoa(index))
 		evaluation.Attempt.FailedAt = timestamp
 		evaluation.Attempt.Repository = fmt.Sprintf("snapcrafters/repo-%d", index)
 		evaluation.Matches[0].Classifier = fmt.Sprintf("rule-%d", index)

@@ -110,7 +110,8 @@ func (h *Handler) executionRun(ctx context.Context, run execution.Run) execution
 
 	response.Remediations = h.remediationRuns(ctx, detail)
 	direct := h.executionArtifacts(ctx, detail)
-	response.Artifacts = append(direct, h.relatedExecutionArtifacts(ctx, detail, direct)...)
+	direct = append(direct, h.relatedExecutionArtifacts(ctx, detail, direct)...)
+	response.Artifacts = direct
 
 	return response
 }

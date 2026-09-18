@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -122,7 +121,7 @@ func TestRemediationValidationFeedback(t *testing.T) {
 
 			stager := &writePolicyStager{}
 
-			service, err := New(Config{WritesEnabled: true, NotificationUser: "operator", Artifacts: blobs, Remediators: []remediation.Remediator{repair}, Validators: validators, Stager: stager}, Dependencies{Engine: engine, Store: store, Gateway: fakeGateway{}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+			service, err := New(Config{WritesEnabled: true, NotificationUser: "operator", Artifacts: blobs, Remediators: []remediation.Remediator{repair}, Validators: validators, Stager: stager}, Dependencies{Engine: engine, Store: store, Gateway: fakeGateway{}, Logger: slog.New(slog.DiscardHandler)})
 			if err != nil {
 				t.Fatalf("create feedback maintenance service: %v", err)
 			}

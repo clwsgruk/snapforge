@@ -36,16 +36,17 @@ func wrapCommitBody(body string) (string, error) {
 		indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
 
 		current := indent
-		for _, word := range strings.Fields(line) {
+		for word := range strings.FieldsSeq(line) {
 			if utf8.RuneCountInString(indent+word) > commitMessageWidth {
 				return "", errors.New("commit body contains a token that cannot fit within 99 columns")
 			}
 
-			if current == indent {
+			switch {
+			case current == indent:
 				current += word
-			} else if utf8.RuneCountInString(current+" "+word) <= commitMessageWidth {
+			case utf8.RuneCountInString(current+" "+word) <= commitMessageWidth:
 				current += " " + word
-			} else {
+			default:
 				wrapped = append(wrapped, current)
 				current = indent + word
 			}
@@ -83,7 +84,7 @@ func (s GitHubStager) commitChanges(ctx context.Context, workspace string, input
 	}
 
 	unassigned := make(map[string]bool)
-	for _, filename := range strings.Split(strings.TrimSuffix(changed, "\x00"), "\x00") {
+	for filename := range strings.SplitSeq(strings.TrimSuffix(changed, "\x00"), "\x00") {
 		unassigned[filename] = true
 	}
 

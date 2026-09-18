@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/artifact"
@@ -32,7 +33,7 @@ func (s *Service) createProposal(ctx dbos.Context, input remediationInput, baseS
 	}
 
 	bundle, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (proposalBundle, error) {
-		identity := sha256.Sum256([]byte(input.Finding.ID + fmt.Sprint(input.Attempt) + patch.SHA256 + validationRecord.SHA256 + stage.CommitSHA))
+		identity := sha256.Sum256([]byte(input.Finding.ID + strconv.Itoa(input.Attempt) + patch.SHA256 + validationRecord.SHA256 + stage.CommitSHA))
 		proposal := harness.Proposal{
 			ID: "proposal-" + hex.EncodeToString(identity[:12]), FindingID: input.Finding.ID, ExecutionID: workflowID,
 			Repository: input.Finding.Repository, BaseSHA: baseSHA, PatchRef: patch.Reference, PatchHash: patch.SHA256,

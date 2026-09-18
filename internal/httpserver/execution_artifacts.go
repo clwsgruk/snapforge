@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -164,7 +165,7 @@ func (h *Handler) executionArtifacts(ctx context.Context, detail execution.Detai
 	references := make([]string, 0)
 
 	current := detail
-	for depth := 0; depth < 10; depth++ {
+	for range 10 {
 		for _, step := range current.Steps {
 			collectArtifactReferences(step.Output, &references)
 		}
@@ -261,10 +262,7 @@ type agentLogResult struct {
 }
 
 func extractAgentResult(reader io.ReadSeeker, size int64) agentLogResult {
-	start := size - maximumAgentSummaryScan
-	if start < 0 {
-		start = 0
-	}
+	start := max(size-maximumAgentSummaryScan, 0)
 
 	_, seekErr := reader.Seek(start, io.SeekStart)
 	if seekErr != nil {
@@ -277,9 +275,9 @@ func extractAgentResult(reader io.ReadSeeker, size int64) agentLogResult {
 	}
 
 	lines := bytes.Split(payload, []byte("\n"))
-	for index := len(lines) - 1; index >= 0; index-- {
+	for _, line := range slices.Backward(lines) {
 		var result agentLogResult
-		if json.Unmarshal(bytes.TrimSpace(lines[index]), &result) != nil {
+		if json.Unmarshal(bytes.TrimSpace(line), &result) != nil {
 			continue
 		}
 

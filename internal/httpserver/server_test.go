@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	stdhttp "net/http"
 	"net/http/httptest"
@@ -99,7 +98,7 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 		"assets/app.js":   {Data: []byte(`console.log("test")`)},
 		"icons/error.svg": {Data: []byte(`<svg id="error"></svg>`)},
 	}
-	handler := newHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), assets)
+	handler := newHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: execution.RuntimeStatus{LastFinished: "2026-09-02T00:01:00Z"}}, slog.New(slog.DiscardHandler), assets)
 	api := httptest.NewRecorder()
 	handler.ServeHTTP(api, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/dashboard", nil))
 
@@ -137,7 +136,7 @@ func TestDashboardAPIAndEmbeddedFrontend(t *testing.T) {
 }
 
 func TestStartingHealth(t *testing.T) {
-	handler := MustNewHandler(dashboard.New(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.New(repository{err: dashboard.ErrNoSnapshot}), nil, slog.New(slog.DiscardHandler))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 
@@ -150,7 +149,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	status := execution.RuntimeStatus{LastFinished: "2026-09-02T01:00:00Z", LastError: "collect: authentication failed"}
-	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), statusProvider{status: status}, slog.New(slog.DiscardHandler))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/health", nil))
 
@@ -162,7 +161,7 @@ func TestFailedCycleMakesHealthUnhealthy(t *testing.T) {
 func TestUnknownAPIRouteReturnsJSONNotFrontend(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
-	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.DiscardHandler))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/api/v1/missing", nil))
 
@@ -190,7 +189,7 @@ func TestActionEventPageParsesFiltersAndReturnsNewStream(t *testing.T) {
 
 	handler := newControlHandler(ControlHandlerOptions{
 		Dashboard: dashboard.New(repository{snapshot: snapshot.EmptySnapshot()}), ActionEvents: store,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet,
@@ -213,7 +212,7 @@ func TestMetricsEndpointIncludesApplicationMetrics(t *testing.T) {
 	snapshot := snapshot.EmptySnapshot()
 	snapshot.CollectedAt = "2026-09-02T00:00:00Z"
 	metrics := telemetry.New()
-	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), metrics)
+	handler := MustNewHandler(dashboard.New(repository{snapshot: snapshot}), nil, slog.New(slog.DiscardHandler), metrics)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(stdhttp.MethodGet, "/metrics", nil))
 
@@ -246,7 +245,7 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	handler := newControlHandler(ControlHandlerOptions{
 		Dashboard: dashboard.New(repository{snapshot: snapshot}), Control: control, Decisions: decisions,
 		Approval: ApprovalConfig{Approver: "jon@example.com", IdentityHeader: "Tailscale-User-Login", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}},
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger:   slog.New(slog.DiscardHandler),
 	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 
 	dashboardResponse := httptest.NewRecorder()
@@ -270,7 +269,7 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	request.RemoteAddr = "127.0.0.1:1234"
 	request.Header.Set("Origin", "https://monitor.example")
 	request.Header.Set("Tailscale-User-Login", "intruder@example.com")
-	request.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	request.Header.Set("X-Csrf-Token", dashboardBody.CSRFToken)
 	request.AddCookie(cookies[0])
 
 	forbidden := httptest.NewRecorder()
@@ -284,7 +283,7 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	startRequest.RemoteAddr = "127.0.0.1:1234"
 	startRequest.Header.Set("Origin", "https://monitor.example")
 	startRequest.Header.Set("Tailscale-User-Login", "jon@example.com")
-	startRequest.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	startRequest.Header.Set("X-Csrf-Token", dashboardBody.CSRFToken)
 	startRequest.AddCookie(cookies[0])
 
 	startResponse := httptest.NewRecorder()
@@ -299,7 +298,7 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	request.RemoteAddr = "127.0.0.1:1234"
 	request.Header.Set("Origin", "https://monitor.example")
 	request.Header.Set("Tailscale-User-Login", "jon@example.com")
-	request.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	request.Header.Set("X-Csrf-Token", dashboardBody.CSRFToken)
 	request.AddCookie(cookies[0])
 
 	accepted := httptest.NewRecorder()
@@ -313,7 +312,7 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 	runRequest.RemoteAddr = "127.0.0.1:1234"
 	runRequest.Header.Set("Origin", "https://monitor.example")
 	runRequest.Header.Set("Tailscale-User-Login", "jon@example.com")
-	runRequest.Header.Set("X-CSRF-Token", dashboardBody.CSRFToken)
+	runRequest.Header.Set("X-Csrf-Token", dashboardBody.CSRFToken)
 	runRequest.AddCookie(cookies[0])
 
 	runResponse := httptest.NewRecorder()

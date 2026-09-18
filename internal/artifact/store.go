@@ -33,7 +33,7 @@ type Record struct {
 	Size        int64     `json:"size"`
 	Path        string    `json:"-"`
 	CreatedAt   time.Time `json:"created_at"`
-	ExpiresAt   time.Time `json:"expires_at,omitempty"`
+	ExpiresAt   time.Time `json:"expires_at"`
 	Pinned      bool      `json:"pinned"`
 }
 

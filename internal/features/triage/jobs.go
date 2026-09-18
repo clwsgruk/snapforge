@@ -2,6 +2,7 @@ package triage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -38,7 +39,7 @@ type JobResult struct {
 // review. Excluded matrix cancellations remain in the returned audit results.
 func (s *Service) ClassifyJobs(ctx context.Context, input Input, jobs []JobEvidence, complete bool) (Signal, []JobResult, error) {
 	if input.Finding.Repository == "" {
-		return Signal{}, nil, fmt.Errorf("triage requires one repository")
+		return Signal{}, nil, errors.New("triage requires one repository")
 	}
 
 	evaluation, err := s.evaluateJobs(ctx, input, jobs, complete)

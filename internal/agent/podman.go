@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -125,7 +126,7 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 
 	arguments := []string{
 		"run", "--rm", "--name", name, "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
-		"--network", input.Profile.Network, "--pids-limit", fmt.Sprint(input.Profile.PIDs), "--cpus", input.Profile.CPUs, "--memory", input.Profile.Memory,
+		"--network", input.Profile.Network, "--pids-limit", strconv.Itoa(input.Profile.PIDs), "--cpus", input.Profile.CPUs, "--memory", input.Profile.Memory,
 		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g", "--volume", workspace + ":/workspace:" + workspaceMode + ",Z",
 		"--volume", filepath.Join(workspace, ".git") + ":/workspace/.git:ro,Z",
 		"--volume", providerDirectory + ":/output:rw,Z", "--workdir", "/workspace",

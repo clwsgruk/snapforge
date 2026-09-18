@@ -463,8 +463,7 @@ func (localCommands) Run(ctx context.Context, input Command) (int, time.Duration
 	closeErr := log.Close()
 	exitCode := 0
 
-	var exitError *exec.ExitError
-	if errors.As(runErr, &exitError) {
+	if exitError, ok := errors.AsType[*exec.ExitError](runErr); ok {
 		exitCode, runErr = exitError.ExitCode(), nil
 	} else if runErr != nil {
 		exitCode = 1

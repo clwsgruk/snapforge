@@ -3,7 +3,7 @@ package collection
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -22,7 +22,7 @@ func (g *jobEvidenceGateway) Get(_ context.Context, path string, target any) err
 	var value any = map[string]any{"jobs": g.jobs}
 	if strings.Contains(path, "&page=2") {
 		if g.secondPageError {
-			return fmt.Errorf("job page unavailable")
+			return errors.New("job page unavailable")
 		}
 
 		value = map[string]any{"jobs": []map[string]any{{"id": 101, "conclusion": "failure", "check_run_url": "https://api.github.com/check-runs/101"}}}
@@ -68,7 +68,7 @@ func TestCancelledPlatformAnnotationIsCollectedWithoutJobLog(t *testing.T) {
 func TestAttemptJobPaginationCompleteness(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		gateway := &jobEvidenceGateway{secondPageError: fail}
-		for i := 0; i < 100; i++ {
+		for i := range 100 {
 			gateway.jobs = append(gateway.jobs, map[string]any{"id": i + 1, "conclusion": "success"})
 		}
 

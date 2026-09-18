@@ -30,7 +30,7 @@ type Finding struct {
 	ObservationRef string        `json:"observation_ref"`
 	FirstSeenAt    time.Time     `json:"first_seen_at"`
 	LastSeenAt     time.Time     `json:"last_seen_at"`
-	ResolvedAt     time.Time     `json:"resolved_at,omitempty"`
+	ResolvedAt     time.Time     `json:"resolved_at"`
 }
 
 // Disposition is the authoritative triage outcome for a finding revision.
@@ -94,8 +94,8 @@ type ActionItem struct {
 	BindingHash string      `json:"binding_hash"`
 	Nonce       string      `json:"nonce"`
 	CreatedAt   time.Time   `json:"created_at"`
-	ExpiresAt   time.Time   `json:"expires_at,omitempty"`
-	DecidedAt   time.Time   `json:"decided_at,omitempty"`
+	ExpiresAt   time.Time   `json:"expires_at"`
+	DecidedAt   time.Time   `json:"decided_at"`
 	DecidedBy   string      `json:"decided_by,omitempty"`
 	Guidance    string      `json:"guidance,omitempty"`
 }

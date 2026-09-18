@@ -26,7 +26,7 @@ func TestWrapCommitBody(t *testing.T) {
 				t.Fatalf("wrap body=%q want=%q error=%v", got, tc.want, err)
 			}
 
-			for _, line := range strings.Split(got, "\n") {
+			for line := range strings.SplitSeq(got, "\n") {
 				if utf8.RuneCountInString(line) > 99 {
 					t.Fatalf("wrapped line exceeds 99 columns: %q", line)
 				}

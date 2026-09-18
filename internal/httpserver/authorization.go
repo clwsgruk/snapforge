@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"fmt"
+	"encoding/hex"
 	"net"
 	"net/http"
 	"net/netip"
@@ -35,7 +35,7 @@ func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
 
 		cookie, err := request.Cookie("monitor_csrf")
 
-		token := request.Header.Get("X-CSRF-Token")
+		token := request.Header.Get("X-Csrf-Token")
 		if err != nil || token == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) != 1 || !sameOrigin(request) {
 			writeJSON(writer, http.StatusForbidden, map[string]string{"error": "Dashboard request verification failed."})
 
@@ -74,7 +74,7 @@ func randomToken(bytes int) (string, error) {
 		return "", readErr
 	}
 
-	return fmt.Sprintf("%x", value), nil
+	return hex.EncodeToString(value), nil
 }
 
 func sameOrigin(request *http.Request) bool {

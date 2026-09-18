@@ -1,7 +1,6 @@
 package httpserver
 
 import (
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -22,7 +21,7 @@ func TestClassifierAnalyticsRoutes(t *testing.T) {
 
 	handler := newControlHandler(ControlHandlerOptions{
 		Analytics: analytics.New(store),
-		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger:    slog.New(slog.DiscardHandler),
 	}, fstest.MapFS{"index.html": {Data: []byte("analytics shell")}})
 
 	for _, test := range []struct {

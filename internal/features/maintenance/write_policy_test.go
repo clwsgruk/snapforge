@@ -2,7 +2,6 @@ package maintenance
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -138,7 +137,7 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 			service, err = New(Config{
 				WritesEnabled: disableAt != "before-agent", NotificationUser: "operator", Artifacts: blobs,
 				Remediators: []remediation.Remediator{repair}, Validators: validators, Stager: stager,
-			}, Dependencies{Engine: engine, Store: store, Gateway: fakeGateway{}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+			}, Dependencies{Engine: engine, Store: store, Gateway: fakeGateway{}, Logger: slog.New(slog.DiscardHandler)})
 			if err != nil {
 				t.Fatalf("create policy test service: %v", err)
 			}

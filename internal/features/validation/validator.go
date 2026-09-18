@@ -83,8 +83,7 @@ func (r *Registry) Validate(ctx context.Context, input Input) (results []Result,
 	for _, validator := range r.validators {
 		result, err := validator.Validate(ctx, input)
 
-		var failure *Failure
-		if errors.As(err, &failure) {
+		if failure, ok := errors.AsType[*Failure](err); ok {
 			result.Diagnostic = failure.Error()
 		}
 

@@ -21,7 +21,7 @@ func TestClassificationAgentEvidenceIsIsolatedPerObservationAndJob(t *testing.T)
 	classifier := AgentClassifier{Runner: runner, WorkspaceRoot: t.TempDir(), OutputRoot: t.TempDir()}
 
 	input := Input{Finding: harness.Finding{ID: "finding", Repository: "snapcrafters/example", ObservationRef: "observation-1"}, JobID: "1", BaseSHA: "sha"}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		_, classifyErr := classifier.Classify(t.Context(), input)
 		if classifyErr != nil {
 			t.Fatalf("classify job %s: %v", input.JobID, classifyErr)

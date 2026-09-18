@@ -11,7 +11,7 @@ import (
 
 func TestTrimLinesKeepsLateFailures(t *testing.T) {
 	lines := []string{}
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		lines = append(lines, fmt.Sprintf("setup %d", i))
 	}
 
@@ -26,7 +26,7 @@ func TestTrimLinesKeepsLateFailures(t *testing.T) {
 
 func TestTrimLinesReservesTerminalFailureDespiteEarlierErrorNoise(t *testing.T) {
 	lines := []string{"setup"}
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		lines = append(lines, fmt.Sprintf("%d Command errors (if any): b''", i))
 	}
 
@@ -47,7 +47,7 @@ func TestTrimLinesReservesTerminalFailureDespiteEarlierErrorNoise(t *testing.T) 
 
 func TestTrimLinesKeepsUnsupportedDiagnostics(t *testing.T) {
 	lines := []string{}
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		lines = append(lines, fmt.Sprintf("build output %d", i))
 	}
 
@@ -62,7 +62,7 @@ func TestTrimLinesKeepsUnsupportedDiagnostics(t *testing.T) {
 
 func TestTrimLinesKeepsMissingInstallSourceAheadOfWrapperNoise(t *testing.T) {
 	lines := []string{"runner setup"}
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		lines = append(lines, fmt.Sprintf("build output %d", i))
 	}
 
@@ -71,7 +71,7 @@ func TestTrimLinesKeepsMissingInstallSourceAheadOfWrapperNoise(t *testing.T) {
 		"install: cannot stat 'README': No such file or directory",
 		"make: *** [Makefile:148: install] Error 1",
 	)
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		lines = append(lines, "Error: Instance is not running")
 	}
 

@@ -298,7 +298,7 @@ func (GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, erro
 		return "", errors.New("staging branch changed after remediation approval was prepared")
 	}
 
-	owner := strings.Split(input.StagingRepository, "/")[0]
+	owner, _, _ := strings.Cut(input.StagingRepository, "/")
 
 	existing, err := output(ctx, "gh", "pr", "list", "--repo", input.Repository, "--state", "open", "--head", owner+":"+input.Branch,
 		"--json", "url", "--jq", ".[0].url")

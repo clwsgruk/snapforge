@@ -195,13 +195,10 @@ func TestConcurrentAuditWrites(t *testing.T) {
 	errorsFound := make(chan error, 20)
 
 	for range 20 {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-
+		group.Go(func() {
 			_, err := store.AppendAudit(t.Context(), map[string]any{"repo": "snapcrafters/example", "action": "rerun", "mode": "dry-run", "status": "planned"})
 			errorsFound <- err
-		}()
+		})
 	}
 
 	group.Wait()

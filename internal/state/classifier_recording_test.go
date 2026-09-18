@@ -2,7 +2,7 @@ package state
 
 import (
 	"encoding/json"
-	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -138,7 +138,7 @@ func TestClassifierPagesRemainPinnedAcrossInserts(t *testing.T) {
 	store := analyticsTestStore(t)
 
 	for index := 1; index <= 3; index++ {
-		id := fmt.Sprint(index)
+		id := strconv.Itoa(index)
 		recordEvaluations(t, store, testEvaluation(id, id))
 	}
 

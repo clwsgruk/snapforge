@@ -3,7 +3,6 @@ package httpserver
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -31,7 +30,7 @@ func TestCSRFTokenSurvivesDashboardAndConfigurationReads(t *testing.T) {
 	handler := newControlHandler(ControlHandlerOptions{
 		Dashboard: dashboard.New(repository{snapshot: snapshot.EmptySnapshot()}), Control: &fakeControl{}, Configuration: config,
 		Approval: ApprovalConfig{Approver: "jon@example.com", IdentityHeader: "Tailscale-User-Login", TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}},
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger:   slog.New(slog.DiscardHandler),
 	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 
 	var (
@@ -73,7 +72,7 @@ func TestCSRFTokenSurvivesDashboardAndConfigurationReads(t *testing.T) {
 	request.RemoteAddr = "127.0.0.1:1234"
 	request.Header.Set("Origin", "https://monitor.example")
 	request.Header.Set("Tailscale-User-Login", "jon@example.com")
-	request.Header.Set("X-CSRF-Token", firstToken)
+	request.Header.Set("X-Csrf-Token", firstToken)
 	request.AddCookie(cookie)
 
 	response := httptest.NewRecorder()

@@ -3,7 +3,6 @@ package validation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -53,7 +52,7 @@ func (v WorkflowValidator) Validate(ctx context.Context, input Input) (Result, e
 
 		inspectYAMLErr := inspectYAML(document, func(key, value string) error {
 			if key == "uses" && strings.ToLower(value) == "actions/upload-artifact@v3" {
-				return &Failure{Reason: fmt.Sprintf("%s still uses retired actions/upload-artifact@v3", name)}
+				return &Failure{Reason: name + " still uses retired actions/upload-artifact@v3"}
 			}
 
 			return nil

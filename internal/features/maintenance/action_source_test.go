@@ -2,7 +2,6 @@ package maintenance
 
 import (
 	"encoding/json"
-	"io"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -95,7 +94,7 @@ func TestActionSourceRemainsOnOriginalAttemptAfterFindingAdvances(t *testing.T) 
 		t.Fatalf("advance finding: %v", upsertFindingErr)
 	}
 
-	s := &Service{engine: engine, store: store, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	s := &Service{engine: engine, store: store, logger: slog.New(slog.DiscardHandler)}
 
 	want := input.Finding.SourceURL + "/attempts/2"
 	for _, id := range []string{"approval-execution", "triage-execution"} {
