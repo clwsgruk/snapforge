@@ -10,11 +10,15 @@ import (
 func TestRemoteBuildRequestFailureNeverInvokesAgent(t *testing.T) {
 	agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 		t.Error("agent invoked for deterministic remote-build request failure")
+
 		return Signal{}, nil
 	})
 	diagnostic := "Build request failed"
 	result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
-		Finding:         harness.Finding{Repository: "snapcrafters/terraform", Kind: "failed-run"},
+		Finding: harness.Finding{
+			Repository: "snapcrafters/terraform",
+			Kind:       "failed-run",
+		},
 		EvidenceVersion: EvidenceVersion,
 		LineSources:     contiguousSources(make([]string, 6)),
 		Lines: []string{
@@ -29,6 +33,7 @@ func TestRemoteBuildRequestFailureNeverInvokesAgent(t *testing.T) {
 	if err != nil || result.ClassifierID != "remote-build-request" || result.Disposition != harness.Transient || !result.Authoritative || len(signals) != 1 {
 		t.Fatalf("classification=%+v, signals=%v, error=%v", result, signals, err)
 	}
+
 	if len(result.Evidence) != 1 || result.Evidence[0] != diagnostic {
 		t.Fatalf("evidence=%v, want exact request diagnostic", result.Evidence)
 	}

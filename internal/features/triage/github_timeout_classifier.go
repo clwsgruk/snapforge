@@ -23,6 +23,7 @@ func (githubTimeoutClassifier) Classify(_ context.Context, input Input) (Match, 
 		if !githubTimeoutAnnotation.MatchString(strings.TrimSpace(line)) {
 			continue
 		}
+
 		return Match{
 			ClassifierID: "github-job-timeout",
 			Matched:      true,
@@ -33,5 +34,6 @@ func (githubTimeoutClassifier) Classify(_ context.Context, input Input) (Match, 
 			Recovery:     RecoveryGitHubTimeout,
 		}, nil
 	}
+
 	return Match{}, nil
 }

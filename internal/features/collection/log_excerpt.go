@@ -23,32 +23,45 @@ func trimLines(value string, limit int) []string { return extractLog(value, limi
 func extractLog(value string, limit int) logExcerpt {
 	lines, sources := []string{}, []lineSource{}
 	segment := 1
+
 	for index, line := range strings.Split(value, "\n") {
 		lower := strings.ToLower(line)
 		if strings.Contains(lower, "##[group]") {
 			segment++
 		}
+
 		if strings.TrimSpace(line) != "" {
 			lines = append(lines, line)
-			sources = append(sources, lineSource{Line: index + 1, Segment: segment})
+			sources = append(sources, lineSource{
+				Line:    index + 1,
+				Segment: segment,
+			})
 		}
+
 		if strings.Contains(lower, "conclusion=success") {
 			segment++
 		}
 	}
-	result := logExcerpt{Lines: []string{}, Sources: []lineSource{}}
+
+	result := logExcerpt{
+		Lines:   []string{},
+		Sources: []lineSource{},
+	}
 	selected := selectLines(lines, limit)
 	included := make(map[int]bool, len(selected))
+
 	for _, index := range selected {
 		included[index] = true
 		result.Lines = append(result.Lines, lines[index])
 		result.Sources = append(result.Sources, sources[index])
 	}
+
 	for index, line := range lines {
 		if !included[index] && diagnosticPriority(line) > 0 {
 			result.OmittedDiagnostics = true
 		}
 	}
+
 	return result
 }
 
@@ -56,27 +69,35 @@ func selectLines(lines []string, limit int) []int {
 	if limit <= 0 {
 		return nil
 	}
+
 	if len(lines) <= limit {
 		indices := make([]int, len(lines))
+
 		for index := range lines {
 			indices[index] = index
 		}
+
 		return indices
 	}
+
 	head := limit / 4
 	if head < 1 {
 		head = 1
 	}
+
 	tail := limit / 2
 	if tail < 1 {
 		tail = 1
 	}
+
 	// Reserve terminal context before selecting diagnostics. Earlier benign
 	// "Command errors (if any): b''" lines must not consume the entire budget.
 	selected := map[int]bool{}
+
 	for index := len(lines) - tail; index < len(lines); index++ {
 		selected[index] = true
 	}
+
 	// Prefer actionable diagnostics over generic wrapper failures. Include one
 	// adjacent line on either side so an agent can distinguish a root cause from
 	// the command which merely propagated it.
@@ -85,23 +106,30 @@ func selectLines(lines []string, limit int) []int {
 			if diagnosticPriority(lines[index]) != priority {
 				continue
 			}
+
 			start, end := index, index
 			if priority == 2 {
 				start, end = max(0, index-1), min(len(lines)-1, index+1)
 			}
+
 			for contextIndex := start; contextIndex <= end && len(selected) < limit-head; contextIndex++ {
 				selected[contextIndex] = true
 			}
 		}
 	}
+
 	for index := 0; index < head && len(selected) < limit; index++ {
 		selected[index] = true
 	}
+
 	indices := make([]int, 0, len(selected))
+
 	for index := range selected {
 		indices = append(indices, index)
 	}
+
 	sort.Ints(indices)
+
 	return indices
 }
 
@@ -111,6 +139,7 @@ func diagnosticPriority(line string) int {
 	if strings.Contains(lower, "command errors (if any): b''") {
 		return 0
 	}
+
 	for _, marker := range []string{
 		"cannot ", "can't ", "no such file or directory", "does not exist", "not found",
 		"permission denied", "undefined reference", "command not found", "module not found",
@@ -123,10 +152,12 @@ func diagnosticPriority(line string) int {
 			return 2
 		}
 	}
+
 	for _, marker := range []string{"error", "failed", "failure", "timed out", "timeout", "not supported"} {
 		if strings.Contains(lower, marker) {
 			return 1
 		}
 	}
+
 	return 0
 }

@@ -17,7 +17,10 @@ func (f classifierFunc) Classify(ctx context.Context, input Input) (Signal, erro
 
 func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
 	t.Parallel()
-	finding := harness.Finding{ID: "finding-1", Repository: "snapcrafters/example"}
+	finding := harness.Finding{
+		ID:         "finding-1",
+		Repository: "snapcrafters/example",
+	}
 	result, signals, err := New(Registry(), nil).Classify(t.Context(), Input{
 		Finding: finding,
 		Lines:   []string{"failed to download archive https://codeload.github.com/example"},
@@ -25,6 +28,7 @@ func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Classify() failed: %v", err)
 	}
+
 	if result.Disposition != harness.Transient || !result.Authoritative || len(signals) != 1 {
 		t.Fatalf("Classify() = %#v, signals %#v, want authoritative transient", result, signals)
 	}
@@ -33,14 +37,22 @@ func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
 func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 	t.Parallel()
 	agent := classifierFunc(func(context.Context, Input) (Signal, error) {
-		return Signal{Matched: true, Disposition: harness.Unknown, Confidence: 0.99}, nil
+		return Signal{
+			Matched:     true,
+			Disposition: harness.Unknown,
+			Confidence:  0.99,
+		}, nil
 	})
 	result, _, err := New(nil, agent).Classify(t.Context(), Input{
-		Finding: harness.Finding{ID: "finding-1", Repository: "snapcrafters/example"},
+		Finding: harness.Finding{
+			ID:         "finding-1",
+			Repository: "snapcrafters/example",
+		},
 	})
 	if err != nil {
 		t.Fatalf("Classify() failed: %v", err)
 	}
+
 	if result.Authoritative {
 		t.Fatalf("Classify() = %#v, want unknown result to require review", result)
 	}
@@ -50,8 +62,13 @@ func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 // Collection replay tests exercise real extraction and operation segmentation.
 func contiguousSources(lines []string) []LineSource {
 	sources := make([]LineSource, len(lines))
+
 	for i := range lines {
-		sources[i] = LineSource{Line: i + 1, Segment: 1}
+		sources[i] = LineSource{
+			Line:    i + 1,
+			Segment: 1,
+		}
 	}
+
 	return sources
 }

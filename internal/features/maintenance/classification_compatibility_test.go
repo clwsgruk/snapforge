@@ -67,57 +67,106 @@ func TestHistoricalClassificationAssessment(t *testing.T) {
   ],
   "workflow_path": "dynamic/pages/pages-build-deployment"
 }`
+
 	var assessment classificationAssessment
 	if err := json.Unmarshal([]byte(payload), &assessment); err != nil {
 		t.Fatalf("decode historical classification step: %v", err)
 	}
+
 	if assessment.PolicyRevision != "" {
 		t.Errorf("legacy assessment acquired policy revision %q", assessment.PolicyRevision)
 	}
+
 	if assessment.Classification.ID != "old-id" {
 		t.Errorf("classification ID = %q, want old-id", assessment.Classification.ID)
 	}
+
 	if !assessment.Signal.Authoritative {
 		t.Error("legacy decision lost its authority")
 	}
-	if !assessment.Signal.Requires(triage.RecoveryPagesState) || !assessment.Signal.KnownRecovery() {
-		t.Errorf("legacy Pages recovery was not preserved: %+v", assessment.Signal)
+
+	if !assessment.Signal.Requires(triage.RecoveryPagesState) {
+		t.Error("legacy decision lost its Pages recovery requirement")
 	}
+
+	if !assessment.Signal.KnownRecovery() {
+		t.Errorf("legacy recovery policy is no longer recognized: %+v", assessment.Signal)
+	}
+
 	if !slices.Equal(assessment.Signal.Validation, []string{"desktop-entry"}) {
 		t.Errorf("legacy validators = %v, want [desktop-entry]", assessment.Signal.Validation)
 	}
+
 	if len(assessment.Jobs) != 1 {
 		t.Fatalf("legacy job count = %d, want 1", len(assessment.Jobs))
 	}
+
 	if len(assessment.Jobs[0].Signals) != 1 {
 		t.Fatalf("legacy match count = %d, want 1", len(assessment.Jobs[0].Signals))
 	}
+
 	encoded, err := json.Marshal(assessment)
 	if err != nil {
 		t.Fatalf("encode compatible assessment: %v", err)
 	}
+
 	if !strings.Contains(string(encoded), `"Recovery":"pages-state"`) {
 		t.Fatalf("changed recovery wire shape: %s", encoded)
 	}
 }
 
 func TestFindingIdentityBindsPolicyWithoutChangingAttempt(t *testing.T) {
-	input := findingInput{Finding: harness.Finding{ID: "example", Repository: "snapcrafters/example"}, ObservationRef: "observation", RunAttempt: 2}
-	current := findingExecutionID(input, true, triage.PolicyRevision)
-	if current == findingExecutionID(input, true, "triage-v13") || current == findingExecutionID(input, false, triage.PolicyRevision) {
-		t.Fatalf("policy or mode omitted from identity: %s", current)
+	input := findingInput{
+		Finding: harness.Finding{
+			ID:         "example",
+			Repository: "snapcrafters/example",
+		},
+		ObservationRef: "observation",
+		RunAttempt:     2,
 	}
-	if current != findingExecutionID(input, true, triage.PolicyRevision) {
+
+	current := findingExecutionID(input, true, triage.PolicyRevision)
+	previousPolicy := findingExecutionID(input, true, "triage-v13")
+	if current == previousPolicy {
+		t.Errorf("policy revision omitted from workflow identity: %s", current)
+	}
+
+	observeMode := findingExecutionID(input, false, triage.PolicyRevision)
+	if current == observeMode {
+		t.Errorf("write/observe mode omitted from workflow identity: %s", current)
+	}
+
+	repeated := findingExecutionID(input, true, triage.PolicyRevision)
+	if current != repeated {
 		t.Fatal("same revision changed workflow identity")
 	}
-	decision := triage.Signal{ClassifierID: "snapcraft-service", Disposition: harness.Transient, Authoritative: true}
-	first, second := classificationRecord(input, decision), classificationRecord(input, decision)
+
+	input.RunAttempt++
+	nextAttempt := findingExecutionID(input, true, triage.PolicyRevision)
+	if current == nextAttempt {
+		t.Fatal("new attempt reused workflow identity")
+	}
+}
+
+func TestClassificationIdentityIsStable(t *testing.T) {
+	input := findingInput{
+		Finding: harness.Finding{
+			ID:         "example",
+			Repository: "snapcrafters/example",
+		},
+		ObservationRef: "observation",
+		RunAttempt:     2,
+	}
+	decision := triage.Signal{
+		ClassifierID:  "snapcraft-service",
+		Disposition:   harness.Transient,
+		Authoritative: true,
+	}
+
+	first := classificationRecord(input, decision)
+	second := classificationRecord(input, decision)
 	if first.ID != second.ID {
 		t.Fatalf("same policy classification changed identity: %q %q", first.ID, second.ID)
-	}
-	input.RunAttempt++
-	if current == findingExecutionID(input, true, triage.PolicyRevision) {
-		t.Fatal("new attempt reused workflow identity")
 	}
 }
 
@@ -125,26 +174,32 @@ func TestFindingIdentityBindsPolicyWithoutChangingAttempt(t *testing.T) {
 // The original collected document remains immutable.
 func storeLegacyObservation(t *testing.T, store *state.Store, input findingInput) findingInput {
 	t.Helper()
+
 	observation := map[string]any{}
 	if err := store.ReadDocument(t.Context(), input.ObservationRef, &observation); err != nil {
 		t.Fatalf("read observation for legacy replay: %v", err)
 	}
+
 	for _, run := range objectList(observation["failed_runs"]) {
 		details, ok := run["details"].(map[string]any)
 		if !ok {
 			t.Fatal("collected run has no evidence details")
 		}
+
 		for _, job := range objectList(details["job_evidence"]) {
 			delete(job, "line_sources")
 			delete(job, "evidence_version")
 			delete(job, "omitted_diagnostics")
 		}
 	}
+
 	reference, err := store.CreateDocument(t.Context(), "observation", "legacy", observation)
 	if err != nil {
 		t.Fatalf("store legacy observation: %v", err)
 	}
+
 	input.ObservationRef = reference
 	input.Finding.ObservationRef = reference
+
 	return input
 }

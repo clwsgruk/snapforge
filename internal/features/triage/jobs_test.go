@@ -12,6 +12,7 @@ import (
 
 func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 	dependent := `The strategy configuration was canceled because "release.armhf" failed`
+
 	for _, tc := range []struct {
 		name        string
 		annotations []string
@@ -19,12 +20,41 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 		id          string
 		excluded    bool
 	}{
-		{name: "dependent", annotations: []string{dependent, "The operation was canceled."}, complete: true, id: "2", excluded: true},
-		{name: "timeout", annotations: []string{dependent, "The job has exceeded the maximum execution time of 6h0m0s"}, complete: true, id: "2"},
-		{name: "platform", annotations: []string{dependent, "GitHub Actions has encountered an internal error when running your job."}, complete: true, id: "2"},
-		{name: "unknown", annotations: []string{dependent, "An independent failure occurred"}, complete: true, id: "2"},
-		{name: "truncated", annotations: []string{dependent}, id: "2"},
-		{name: "missing-id", annotations: []string{dependent}, complete: true},
+		{
+			name:        "dependent",
+			annotations: []string{dependent, "The operation was canceled."},
+			complete:    true,
+			id:          "2",
+			excluded:    true,
+		},
+		{
+			name:        "timeout",
+			annotations: []string{dependent, "The job has exceeded the maximum execution time of 6h0m0s"},
+			complete:    true,
+			id:          "2",
+		},
+		{
+			name:        "platform",
+			annotations: []string{dependent, "GitHub Actions has encountered an internal error when running your job."},
+			complete:    true,
+			id:          "2",
+		},
+		{
+			name:        "unknown",
+			annotations: []string{dependent, "An independent failure occurred"},
+			complete:    true,
+			id:          "2",
+		},
+		{
+			name:        "truncated",
+			annotations: []string{dependent},
+			id:          "2",
+		},
+		{
+			name:        "missing-id",
+			annotations: []string{dependent},
+			complete:    true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, reverse := range []bool{false, true} {
@@ -32,6 +62,7 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 				if reverse {
 					slices.Reverse(annotations)
 				}
+
 				jobs := []JobEvidence{
 					{
 						ID:         "1",
@@ -48,6 +79,7 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 				}
 				agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 					t.Fatal("cancellation invoked agent")
+
 					return Signal{}, nil
 				})
 				input := Input{Finding: harness.Finding{Repository: "example/repo"}}
@@ -55,16 +87,20 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 				if err != nil {
 					t.Fatalf("classify cancelled job: %v", err)
 				}
+
 				if len(results) != 2 {
 					t.Fatalf("audit job count = %d, want 2", len(results))
 				}
+
 				excluded := results[1].ExcludedReason != ""
 				if excluded != tc.excluded {
 					t.Errorf("cancelled job excluded = %v, want %v", excluded, tc.excluded)
 				}
+
 				if !tc.excluded && tc.name != "platform" && result.Authoritative {
 					t.Fatalf("lost independent evidence: %+v", result)
 				}
+
 				if tc.name == "timeout" && !result.Requires(RecoveryGitHubTimeout) {
 					t.Fatalf("lost timeout constraint: %+v", result)
 				}
@@ -81,12 +117,37 @@ func TestJobAgentConsensus(t *testing.T) {
 		authoritative bool
 		wantError     bool
 	}{
-		{name: "agree", dispositions: []harness.Disposition{harness.Transient, harness.Transient}, confidences: []float64{.95, .8}, authoritative: true},
-		{name: "blocked", dispositions: []harness.Disposition{harness.Blocked, harness.Blocked}, confidences: []float64{1, .9}, authoritative: true},
-		{name: "disagree", dispositions: []harness.Disposition{harness.Transient, harness.NonTransient}, confidences: []float64{1, 1}},
-		{name: "weak", dispositions: []harness.Disposition{harness.Transient, harness.Transient}, confidences: []float64{1, .79}},
-		{name: "unknown", dispositions: []harness.Disposition{harness.Unknown, harness.Transient}, confidences: []float64{1, 1}},
-		{name: "error", wantError: true},
+		{
+			name:          "agree",
+			dispositions:  []harness.Disposition{harness.Transient, harness.Transient},
+			confidences:   []float64{.95, .8},
+			authoritative: true,
+		},
+		{
+			name:          "blocked",
+			dispositions:  []harness.Disposition{harness.Blocked, harness.Blocked},
+			confidences:   []float64{1, .9},
+			authoritative: true,
+		},
+		{
+			name:         "disagree",
+			dispositions: []harness.Disposition{harness.Transient, harness.NonTransient},
+			confidences:  []float64{1, 1},
+		},
+		{
+			name:         "weak",
+			dispositions: []harness.Disposition{harness.Transient, harness.Transient},
+			confidences:  []float64{1, .79},
+		},
+		{
+			name:         "unknown",
+			dispositions: []harness.Disposition{harness.Unknown, harness.Transient},
+			confidences:  []float64{1, 1},
+		},
+		{
+			name:      "error",
+			wantError: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -95,10 +156,12 @@ func TestJobAgentConsensus(t *testing.T) {
 				if tc.wantError {
 					return Signal{}, errors.New("provider unavailable")
 				}
+
 				index := calls - 1
 				if input.JobID != []string{"1", "2"}[index] {
 					t.Fatalf("agent job=%s", input.JobID)
 				}
+
 				return Signal{
 					Matched:     true,
 					Disposition: tc.dispositions[index],
@@ -107,26 +170,41 @@ func TestJobAgentConsensus(t *testing.T) {
 				}, nil
 			})
 			jobs := []JobEvidence{
-				{ID: "1", Conclusion: "failure", Complete: true, Lines: []string{"ambiguous"}},
-				{ID: "2", Conclusion: "failure", Complete: true, Lines: []string{"ambiguous"}},
+				{
+					ID:         "1",
+					Conclusion: "failure",
+					Complete:   true,
+					Lines:      []string{"ambiguous"},
+				},
+				{
+					ID:         "2",
+					Conclusion: "failure",
+					Complete:   true,
+					Lines:      []string{"ambiguous"},
+				},
 			}
 			input := Input{Finding: harness.Finding{Repository: "example/repo"}}
 			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
 			if (err != nil) != tc.wantError {
 				t.Fatalf("classification error = %v, want error = %v", err, tc.wantError)
 			}
+
 			if result.Authoritative != tc.authoritative {
 				t.Errorf("authoritative = %v, want %v", result.Authoritative, tc.authoritative)
 			}
+
 			if tc.wantError {
 				if calls != 1 {
 					t.Fatalf("calls=%d", calls)
 				}
+
 				return
 			}
+
 			if calls != 2 {
 				t.Fatalf("calls=%d", calls)
 			}
+
 			if tc.authoritative && result.Confidence != min(tc.confidences[0], tc.confidences[1]) {
 				t.Fatalf("confidence=%f", result.Confidence)
 			}
@@ -136,13 +214,36 @@ func TestJobAgentConsensus(t *testing.T) {
 
 func TestIncompleteEvidenceNeverInvokesAgent(t *testing.T) {
 	for _, job := range []JobEvidence{
-		{ID: "1", Conclusion: "failure", Complete: true, OmittedDiagnostics: true, Lines: []string{"snapcraft internal error: ServerError()"}},
-		{ID: "1", Conclusion: "failure", Complete: true, EvidenceVersion: 99},
-		{ID: "1", Conclusion: "failure", Complete: true, EvidenceVersion: EvidenceVersion, Lines: []string{"failure"}},
-		{ID: "1", Conclusion: "cancelled", Complete: true, Annotations: []string{"The operation was canceled."}},
+		{
+			ID:                 "1",
+			Conclusion:         "failure",
+			Complete:           true,
+			OmittedDiagnostics: true,
+			Lines:              []string{"snapcraft internal error: ServerError()"},
+		},
+		{
+			ID:              "1",
+			Conclusion:      "failure",
+			Complete:        true,
+			EvidenceVersion: 99,
+		},
+		{
+			ID:              "1",
+			Conclusion:      "failure",
+			Complete:        true,
+			EvidenceVersion: EvidenceVersion,
+			Lines:           []string{"failure"},
+		},
+		{
+			ID:          "1",
+			Conclusion:  "cancelled",
+			Complete:    true,
+			Annotations: []string{"The operation was canceled."},
+		},
 	} {
 		result, _, err := New(Registry(), classifierFunc(func(context.Context, Input) (Signal, error) {
 			t.Fatal("ineligible job invoked agent")
+
 			return Signal{}, nil
 		})).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}}, []JobEvidence{job}, true)
 		if err != nil || result.Authoritative || !result.ReviewRequired {
@@ -165,12 +266,23 @@ func TestHistoricalSignalRecoveryDecoding(t *testing.T) {
 		if err != nil {
 			t.Fatalf("encode historical decision: %v", err)
 		}
+
 		var result Signal
 		if err := json.Unmarshal(payload, &result); err != nil {
 			t.Fatalf("decode historical decision: %v", err)
 		}
-		if result.KnownRecovery() != (policy != "future") || !result.Requires(RecoveryPolicy(policy)) || !slices.Equal(result.Validation, []string{"desktop-entry"}) {
-			t.Fatalf("legacy result=%+v", result)
+
+		wantKnown := policy != "future"
+		if result.KnownRecovery() != wantKnown {
+			t.Errorf("policy %q recognized = %v, want %v", policy, result.KnownRecovery(), wantKnown)
+		}
+
+		if !result.Requires(RecoveryPolicy(policy)) {
+			t.Errorf("legacy decision lost recovery requirement %q", policy)
+		}
+
+		if !slices.Equal(result.Validation, []string{"desktop-entry"}) {
+			t.Errorf("legacy validators = %v, want [desktop-entry]", result.Validation)
 		}
 	}
 }

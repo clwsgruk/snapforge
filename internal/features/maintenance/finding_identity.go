@@ -15,11 +15,13 @@ func findingExecutionID(input findingInput, writes bool, revision string) string
 	if writes {
 		mode = "writes"
 	}
+
 	return fmt.Sprintf("finding:%s:%d:%s:%s", safe(input.Finding.ID), input.RunAttempt, mode, revision)
 }
 
 func classificationRecord(input findingInput, signal triage.Signal) harness.Classification {
 	hash := sha256.Sum256([]byte(input.Finding.ID + "\x00" + input.ObservationRef + "\x00" + triage.PolicyRevision + "\x00" + signal.ClassifierID))
+
 	return harness.Classification{
 		ID:            "classification-" + hex.EncodeToString(hash[:16]),
 		FindingID:     input.Finding.ID,

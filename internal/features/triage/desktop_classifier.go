@@ -9,19 +9,24 @@ import (
 
 type desktopClassifier struct{}
 
-func (desktopClassifier) ID() string     { return "desktop-duplicate-mimetype" }
+func (desktopClassifier) ID() string { return "desktop-duplicate-mimetype" }
+
 func (desktopClassifier) Family() string { return "repository-configuration" }
+
 func (r desktopClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
+
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
 		if strings.Contains(lower, "option 'mimetype'") && strings.Contains(lower, "already exists") {
 			evidence = appendUnique(evidence, line)
 		}
 	}
+
 	if len(evidence) == 0 {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: r.ID(),
 		Matched:      true,

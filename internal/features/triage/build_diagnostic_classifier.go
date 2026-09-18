@@ -21,6 +21,7 @@ func (buildDiagnosticClassifier) Classify(_ context.Context, input Input) (Match
 		if !compilerDiagnostic.MatchString(line) && !strings.Contains(strings.ToLower(line), "rustup could not choose a version of rustc") {
 			continue
 		}
+
 		return Match{
 			ClassifierID:           "build-diagnostic",
 			Matched:                true,
@@ -31,5 +32,6 @@ func (buildDiagnosticClassifier) Classify(_ context.Context, input Input) (Match
 			ConflictsWithAutomatic: true,
 		}, nil
 	}
+
 	return Match{}, nil
 }

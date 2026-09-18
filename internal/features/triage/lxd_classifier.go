@@ -9,10 +9,13 @@ import (
 
 type lxdClassifier struct{}
 
-func (lxdClassifier) ID() string     { return "runner-lxd-access" }
+func (lxdClassifier) ID() string { return "runner-lxd-access" }
+
 func (lxdClassifier) Family() string { return "runner-configuration" }
+
 func (r lxdClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
+
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
 		additionalPermissions := strings.Contains(lower, "lxd requires additional permissions")
@@ -22,9 +25,11 @@ func (r lxdClassifier) Classify(_ context.Context, input Input) (Match, error) {
 			evidence = appendUnique(evidence, line)
 		}
 	}
+
 	if len(evidence) == 0 {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: r.ID(),
 		Matched:      true,

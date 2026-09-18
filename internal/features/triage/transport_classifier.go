@@ -18,6 +18,7 @@ func (transportClassifier) Family() string { return "external-service" }
 
 func (transportClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
+
 	for index, line := range input.Lines {
 		lower := strings.ToLower(line)
 		start := operationStart(input, index)
@@ -32,11 +33,14 @@ func (transportClassifier) Classify(_ context.Context, input Input) (Match, erro
 		if !httpFailure && !tlsTermination && !proxyFailure && !snapEOF && !proxyRead {
 			continue
 		}
+
 		evidence = appendUnique(evidence, input.Lines[start:index+1]...)
 	}
+
 	if len(evidence) == 0 {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: "external-transport",
 		Matched:      true,

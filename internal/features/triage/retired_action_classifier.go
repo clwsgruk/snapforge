@@ -9,19 +9,26 @@ import (
 
 type retiredActionClassifier struct{}
 
-func (retiredActionClassifier) ID() string     { return "retired-upload-artifact" }
+func (retiredActionClassifier) ID() string { return "retired-upload-artifact" }
+
 func (retiredActionClassifier) Family() string { return "repository-configuration" }
+
 func (r retiredActionClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
+
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
-		if strings.Contains(lower, "deprecated version of `actions/upload-artifact: v3`") || strings.Contains(lower, "deprecated version of actions/upload-artifact: v3") {
+		quoted := strings.Contains(lower, "deprecated version of `actions/upload-artifact: v3`")
+		unquoted := strings.Contains(lower, "deprecated version of actions/upload-artifact: v3")
+		if quoted || unquoted {
 			evidence = appendUnique(evidence, line)
 		}
 	}
+
 	if len(evidence) == 0 {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: r.ID(),
 		Matched:      true,

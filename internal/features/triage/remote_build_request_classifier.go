@@ -22,6 +22,7 @@ func (remoteBuildRequestClassifier) Classify(_ context.Context, input Input) (Ma
 		if !submissionFailed && !generatedRepositoryMissing {
 			continue
 		}
+
 		return Match{
 			ClassifierID: "remote-build-request",
 			Matched:      true,
@@ -31,6 +32,7 @@ func (remoteBuildRequestClassifier) Classify(_ context.Context, input Input) (Ma
 			Evidence:     []string{line},
 		}, nil
 	}
+
 	return Match{}, nil
 }
 
@@ -44,5 +46,6 @@ func remoteBuildOperation(input Input, index int) bool {
 			return true
 		}
 	}
+
 	return false
 }

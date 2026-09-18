@@ -9,11 +9,14 @@ import (
 
 type copilotClassifier struct{}
 
-func (copilotClassifier) ID() string     { return "copilot-model-configuration" }
+func (copilotClassifier) ID() string { return "copilot-model-configuration" }
+
 func (copilotClassifier) Family() string { return "integration-configuration" }
+
 func (r copilotClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 	copilotJob := strings.Contains(strings.ToLower(input.JobName+" "+input.WorkflowPath), "copilot")
+
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
 		if strings.Contains(lower, "the requested model is not supported") &&
@@ -21,9 +24,11 @@ func (r copilotClassifier) Classify(_ context.Context, input Input) (Match, erro
 			evidence = appendUnique(evidence, line)
 		}
 	}
+
 	if len(evidence) == 0 {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: r.ID(),
 		Matched:      true,

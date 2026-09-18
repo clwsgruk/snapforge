@@ -18,6 +18,7 @@ func (unsupportedSnapcraftBaseClassifier) Classify(_ context.Context, input Inpu
 	if !strings.Contains(strings.ToLower(strings.Join(diagnosticLines(input), "\n")), signature) {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: "unsupported-snapcraft-base",
 		Matched:      true,

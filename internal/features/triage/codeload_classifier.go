@@ -15,15 +15,18 @@ func (codeloadClassifier) Family() string { return "external-service" }
 
 func (codeloadClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
+
 	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
 		if strings.Contains(lower, "codeload.github.com") && strings.Contains(lower, "failed to download archive") {
 			evidence = appendUnique(evidence, line)
 		}
 	}
+
 	if len(evidence) == 0 {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: "codeload-download",
 		Matched:      true,

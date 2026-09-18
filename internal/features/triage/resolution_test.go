@@ -16,8 +16,10 @@ type fixedRule struct {
 	err   error
 }
 
-func (r fixedRule) ID() string                                     { return r.id }
-func (fixedRule) Family() string                                   { return "test" }
+func (r fixedRule) ID() string { return r.id }
+
+func (fixedRule) Family() string { return "test" }
+
 func (r fixedRule) Classify(context.Context, Input) (Match, error) { return r.match, r.err }
 
 func TestResolverCombinesConstraintsIndependentlyOfRuleOrder(t *testing.T) {
@@ -35,27 +37,40 @@ func TestResolverCombinesConstraintsIndependentlyOfRuleOrder(t *testing.T) {
 		Evidence:    []string{"second"},
 		Validation:  []string{"desktop-entry", "github-workflow"},
 	}
+
 	for _, reverse := range []bool{false, true} {
-		rules := []Rule{fixedRule{id: "first", match: first}, fixedRule{id: "second", match: second}}
+		rules := []Rule{fixedRule{
+			id:    "first",
+			match: first,
+		}, fixedRule{
+			id:    "second",
+			match: second,
+		}}
 		if reverse {
 			slices.Reverse(rules)
 		}
+
 		result, matches, err := New(rules, nil).Classify(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}})
 		if err != nil {
 			t.Fatalf("resolve agreeing rules (reverse=%v): %v", reverse, err)
 		}
+
 		if !result.Authoritative {
 			t.Errorf("agreeing diagnoses require an authoritative decision: %+v", result)
 		}
+
 		if result.Confidence != .85 {
 			t.Errorf("consensus confidence = %v, want .85", result.Confidence)
 		}
+
 		if len(matches) != 2 || len(result.Evidence) != 2 {
 			t.Errorf("both matches and their evidence must survive: matches=%+v evidence=%v", matches, result.Evidence)
 		}
+
 		if !slices.Equal(result.Validation, []string{"desktop-entry", "github-workflow"}) {
 			t.Errorf("validators = %v, want [desktop-entry github-workflow]", result.Validation)
 		}
+
 		if result.ClassifierID != rules[0].ID() {
 			t.Fatalf("representative=%q", result.ClassifierID)
 		}
@@ -76,28 +91,65 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 		Evidence:               []string{"compiler"},
 		ConflictsWithAutomatic: true,
 	}
+
 	for _, tc := range []struct {
 		name    string
 		matches []Match
 		calls   int
 		review  bool
 	}{
-		{name: "compiler-alone", matches: []Match{compiler}, calls: 1},
-		{name: "compiler-conflict", matches: []Match{compiler, strong}, review: true},
-		{name: "unconditional-review", matches: []Match{{Matched: true, Disposition: harness.Unknown, HumanReview: true}}, review: true},
-		{name: "strong", matches: []Match{strong}},
-		{name: "weak", matches: []Match{{Matched: true, Disposition: harness.Transient, Confidence: .79}}, calls: 1},
+		{
+			name:    "compiler-alone",
+			matches: []Match{compiler},
+			calls:   1,
+		},
+		{
+			name:    "compiler-conflict",
+			matches: []Match{compiler, strong},
+			review:  true,
+		},
+		{
+			name: "unconditional-review",
+			matches: []Match{{
+				Matched:     true,
+				Disposition: harness.Unknown,
+				HumanReview: true,
+			}},
+			review: true,
+		},
+		{
+			name:    "strong",
+			matches: []Match{strong},
+		},
+		{
+			name: "weak",
+			matches: []Match{{
+				Matched:     true,
+				Disposition: harness.Transient,
+				Confidence:  .79,
+			}},
+			calls: 1,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 				calls++
-				return Signal{Matched: true, Disposition: harness.Unknown}, nil
+
+				return Signal{
+					Matched:     true,
+					Disposition: harness.Unknown,
+				}, nil
 			})
 			rules := []Rule{}
+
 			for i, m := range tc.matches {
-				rules = append(rules, fixedRule{id: string(rune('a' + i)), match: m})
+				rules = append(rules, fixedRule{
+					id:    string(rune('a' + i)),
+					match: m,
+				})
 			}
+
 			result, _, err := New(rules, agent).Classify(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}})
 			if err != nil || calls != tc.calls || result.ReviewRequired != tc.review {
 				t.Fatalf("result=%+v calls=%d err=%v", result, calls, err)
@@ -109,14 +161,19 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
 	sentinel := errors.New("evaluation failed")
 	input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+
 	for _, service := range []*Service{
-		New([]Rule{fixedRule{id: "failure", err: sentinel}}, nil),
+		New([]Rule{fixedRule{
+			id:  "failure",
+			err: sentinel,
+		}}, nil),
 		New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return Signal{}, sentinel })),
 	} {
 		if _, _, err := service.Classify(t.Context(), input); !errors.Is(err, sentinel) {
 			t.Fatalf("error=%v", err)
 		}
 	}
+
 	for _, confidence := range []float64{-1, 1.01, math.NaN(), math.Inf(1)} {
 		service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) {
 			return Signal{
@@ -130,12 +187,33 @@ func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
 			t.Fatalf("accepted confidence %v", confidence)
 		}
 	}
+
 	for _, signal := range []Signal{
-		{Matched: true, Disposition: harness.Disposition("invalid")},
-		{Matched: true, Disposition: harness.Transient, Confidence: 1},
-		{Matched: true, Disposition: harness.Transient, Confidence: 1, Evidence: []string{" "}},
-		{Matched: true, Disposition: harness.Transient, Recovery: RecoveryGitHubTimeout},
-		{Matched: true, Disposition: harness.Transient, Recovery: "future-policy"},
+		{
+			Matched:     true,
+			Disposition: harness.Disposition("invalid"),
+		},
+		{
+			Matched:     true,
+			Disposition: harness.Transient,
+			Confidence:  1,
+		},
+		{
+			Matched:     true,
+			Disposition: harness.Transient,
+			Confidence:  1,
+			Evidence:    []string{" "},
+		},
+		{
+			Matched:     true,
+			Disposition: harness.Transient,
+			Recovery:    RecoveryGitHubTimeout,
+		},
+		{
+			Matched:     true,
+			Disposition: harness.Transient,
+			Recovery:    "future-policy",
+		},
 	} {
 		service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return signal, nil }))
 		if _, _, err := service.Classify(t.Context(), input); err == nil {
@@ -174,6 +252,7 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 				if reverse {
 					slices.Reverse(lines)
 				}
+
 				input := Input{
 					Finding:      harness.Finding{Repository: "example/repo"},
 					WorkflowPath: tc.path,
@@ -181,18 +260,22 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 				}
 				agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 					t.Fatal("conflict invoked agent")
+
 					return Signal{}, nil
 				})
 				result, matches, err := New(Registry(), agent).Classify(t.Context(), input)
 				if err != nil {
 					t.Fatalf("classify conflicting evidence: %v", err)
 				}
+
 				if result.Authoritative || !result.ReviewRequired {
 					t.Errorf("conflict must require review: %+v", result)
 				}
+
 				if len(matches) != 2 || len(result.Evidence) != 2 {
 					t.Errorf("conflict lost supporting matches: matches=%+v evidence=%v", matches, result.Evidence)
 				}
+
 				if !slices.Equal(result.Constraints, tc.policies) {
 					t.Errorf("constraints = %v, want %v", result.Constraints, tc.policies)
 				}
@@ -206,15 +289,29 @@ func FuzzRecoveryConflictOrder(f *testing.F) {
 	f.Add(false, uint8(5))
 	f.Fuzz(func(t *testing.T, reverse bool, repeats uint8) {
 		matches := []Match{
-			{Matched: true, Disposition: harness.Transient, Confidence: 1, Recovery: RecoveryPagesState, Evidence: []string{"state"}},
-			{Matched: true, Disposition: harness.Transient, Confidence: 1, Evidence: []string{"outage"}},
+			{
+				Matched:     true,
+				Disposition: harness.Transient,
+				Confidence:  1,
+				Recovery:    RecoveryPagesState,
+				Evidence:    []string{"state"},
+			},
+			{
+				Matched:     true,
+				Disposition: harness.Transient,
+				Confidence:  1,
+				Evidence:    []string{"outage"},
+			},
 		}
+
 		for range int(repeats % 20) {
 			matches = append(matches, matches[0])
 		}
+
 		if reverse {
 			slices.Reverse(matches)
 		}
+
 		result := resolveMatches(matches)
 		if result.Authoritative || !result.ReviewRequired || !result.Requires(RecoveryPagesState) || len(result.Evidence) != 2 {
 			t.Fatalf("lost conflict: %+v", result)

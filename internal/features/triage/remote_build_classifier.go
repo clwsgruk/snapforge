@@ -20,6 +20,7 @@ func (remoteBuildClassifier) Classify(_ context.Context, input Input) (Match, er
 	if !timedOut && !missing {
 		return Match{}, nil
 	}
+
 	return Match{
 		ClassifierID: "remote-build-artifact",
 		Matched:      true,

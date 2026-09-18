@@ -17,22 +17,29 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 		t.Run(diagnostic, func(t *testing.T) {
 			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 				t.Error("agent invoked for deterministic Snapcraft service failure")
+
 				return Signal{}, nil
 			})
 			result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
-				Finding: harness.Finding{Repository: "snapcrafters/audacity", Kind: "failed-run"},
-				Lines:   []string{"Building: arm64", diagnostic, "Could not find build log", "Could not find snap artefact 'audacity_3.7.9_arm64.snap'", "Process completed with exit code 1."},
+				Finding: harness.Finding{
+					Repository: "snapcrafters/audacity",
+					Kind:       "failed-run",
+				},
+				Lines: []string{"Building: arm64", diagnostic, "Could not find build log", "Could not find snap artefact 'audacity_3.7.9_arm64.snap'", "Process completed with exit code 1."},
 			})
 			wantID := "snapcraft-service"
 			if strings.Contains(diagnostic, "BadRequest") {
 				wantID = "snapcraft-bad-request"
 			}
+
 			if err != nil || result.ClassifierID != wantID || result.Disposition != harness.Transient || !result.Authoritative || len(signals) != 1 {
 				t.Fatalf("classification=%+v, signals=%v, error=%v", result, signals, err)
 			}
+
 			if len(result.Evidence) != 1 || result.Evidence[0] != diagnostic {
 				t.Fatalf("evidence=%v, want exact service diagnostic", result.Evidence)
 			}
+
 			if strings.Contains(strings.ToLower(diagnostic), "badrequest") && result.Recovery != RecoverySnapcraftBadRequest {
 				t.Fatalf("recovery=%q, want %q", result.Recovery, RecoverySnapcraftBadRequest)
 			}

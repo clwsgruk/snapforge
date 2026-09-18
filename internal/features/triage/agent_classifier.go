@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/harness"
@@ -28,26 +29,49 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 	if a.Runner == nil {
 		return Signal{}, errors.New("agent classifier runner is required")
 	}
-	identity := sha256.Sum256([]byte(PolicyRevision + "\x00" + input.Finding.ID + "\x00" + input.Finding.ObservationRef + "\x00" + input.JobID + "\x00" + input.BaseSHA))
+
+	identityParts := []string{
+		PolicyRevision,
+		input.Finding.ID,
+		input.Finding.ObservationRef,
+		input.JobID,
+		input.BaseSHA,
+	}
+	identity := sha256.Sum256([]byte(strings.Join(identityParts, "\x00")))
 	executionID := input.Finding.ID + "-classification-" + hex.EncodeToString(identity[:12])
 	workspace := filepath.Join(a.WorkspaceRoot, executionID)
 	output := filepath.Join(a.OutputRoot, executionID)
+
+	evidence := []string{
+		input.Finding.Summary,
+		fmt.Sprintf("Failed job %s: %s", input.JobID, input.JobName),
+	}
+	evidence = append(evidence, agentEvidence(input)...)
+
 	result, err := a.Runner.Run(ctx, agent.RunInput{
 		Profile: a.Profile,
 		Task: agent.Task{
-			ExecutionID: executionID, Purpose: agent.Classify, Repository: input.Finding.Repository,
-			RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef,
-			Context: append([]string{input.Finding.Summary, fmt.Sprintf("Failed job %s: %s", input.JobID, input.JobName)}, agentEvidence(input)...), OutputContract: "maintenance-classification-v1",
+			ExecutionID:    executionID,
+			Purpose:        agent.Classify,
+			Repository:     input.Finding.Repository,
+			RepositoryRef:  workspace,
+			BaseSHA:        input.BaseSHA,
+			ContextRef:     input.Finding.ObservationRef,
+			Context:        evidence,
+			OutputContract: "maintenance-classification-v1",
 		},
-		Workspace: workspace, OutputDirectory: output,
+		Workspace:       workspace,
+		OutputDirectory: output,
 	})
 	if err != nil {
 		return Signal{}, err
 	}
+
 	disposition := harness.Disposition(result.Disposition)
 	if disposition != harness.Transient && disposition != harness.NonTransient && disposition != harness.Blocked && disposition != harness.Unknown {
 		return Signal{}, errors.New("agent returned an invalid classification disposition")
 	}
+
 	return Signal{
 		ClassifierID: a.ID(),
 		Matched:      true,

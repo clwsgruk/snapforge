@@ -22,6 +22,7 @@ func (platformClassifier) Classify(_ context.Context, input Input) (Match, error
 			lower != "github actions has encountered an internal error when running your job." {
 			continue
 		}
+
 		return Match{
 			ClassifierID: "github-platform",
 			Matched:      true,
@@ -31,5 +32,6 @@ func (platformClassifier) Classify(_ context.Context, input Input) (Match, error
 			Evidence:     []string{line},
 		}, nil
 	}
+
 	return Match{}, nil
 }
