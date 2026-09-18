@@ -339,7 +339,11 @@ func scanActionItem(row rowScanner) (harness.ActionItem, error) {
 
 	item.State = harness.ActionState(state)
 	if err == nil {
-		err = parseTimestamps(map[string]*time.Time{created: &item.CreatedAt, expires: &item.ExpiresAt, decided: &item.DecidedAt})
+		err = parseTimestamps(
+			timestampField{name: "created_at", source: created, target: &item.CreatedAt},
+			timestampField{name: "expires_at", source: expires, target: &item.ExpiresAt},
+			timestampField{name: "decided_at", source: decided, target: &item.DecidedAt},
+		)
 	}
 
 	return item, err
