@@ -38,26 +38,64 @@ func TestValidationCommandAllowlistRejectsArbitraryFlagsAndPaths(t *testing.T) {
 
 	for _, test := range []struct {
 		name      string
+		command   string
 		arguments []string
 		allowed   bool
 	}{
-		{"actionlint", []string{"-shellcheck=", "-pyflakes=", "-oneline", workflow}, true},
-		{"actionlint", []string{"-shellcheck=/bin/sh", "-pyflakes=", "-oneline", workflow}, false},
-		{"actionlint", []string{"-shellcheck=", "-pyflakes=", "-oneline", "/etc/passwd"}, false},
-		{"unsquashfs", []string{"-no-progress", "-d", output, snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, true},
-		{"unsquashfs", []string{"-no-progress", "-d", filepath.Join(extraction, "rootfs"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, true},
-		{"unsquashfs", []string{"-no-progress", "-d", filepath.Join(extraction, "arbitrary"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, false},
-		{"unsquashfs", []string{"-no-progress", "-d", filepath.Join(output, "missing", "rootfs"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, false},
-		{"unsquashfs", []string{"-no-progress", "-d", "/etc", snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"}, false},
-		{"unsquashfs", []string{"-no-progress", "-d", output, snap, "*", "*"}, false},
-		{"desktop-file-validate", []string{desktop}, true},
-		{"desktop-file-validate", []string{"--help"}, false},
-		{"bash", []string{"-c", "true"}, false},
+		{name: "safe actionlint flags", command: "actionlint", arguments: []string{"-shellcheck=", "-pyflakes=", "-oneline", workflow}, allowed: true},
+		{
+			name:      "shellcheck executable override",
+			command:   "actionlint",
+			arguments: []string{"-shellcheck=/bin/sh", "-pyflakes=", "-oneline", workflow},
+			allowed:   false,
+		},
+		{
+			name:      "workflow outside root",
+			command:   "actionlint",
+			arguments: []string{"-shellcheck=", "-pyflakes=", "-oneline", "/etc/passwd"},
+			allowed:   false,
+		},
+		{
+			name:      "extract directly into output",
+			command:   "unsquashfs",
+			arguments: []string{"-no-progress", "-d", output, snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"},
+			allowed:   true,
+		},
+		{
+			name:      "reserved rootfs extraction",
+			command:   "unsquashfs",
+			arguments: []string{"-no-progress", "-d", filepath.Join(extraction, "rootfs"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"},
+			allowed:   true,
+		},
+		{
+			name:      "arbitrary extraction child",
+			command:   "unsquashfs",
+			arguments: []string{"-no-progress", "-d", filepath.Join(extraction, "arbitrary"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"},
+			allowed:   false,
+		},
+		{
+			name:      "missing extraction reservation",
+			command:   "unsquashfs",
+			arguments: []string{"-no-progress", "-d", filepath.Join(output, "missing", "rootfs"), snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"},
+			allowed:   false,
+		},
+		{
+			name:      "extraction outside root",
+			command:   "unsquashfs",
+			arguments: []string{"-no-progress", "-d", "/etc", snap, "meta/gui/*.desktop", "usr/share/applications/*.desktop"},
+			allowed:   false,
+		},
+		{name: "wildcard extraction expansion", command: "unsquashfs", arguments: []string{"-no-progress", "-d", output, snap, "*", "*"}, allowed: false},
+		{name: "desktop file inside output", command: "desktop-file-validate", arguments: []string{desktop}, allowed: true},
+		{name: "desktop validator arbitrary flag", command: "desktop-file-validate", arguments: []string{"--help"}, allowed: false},
+		{name: "arbitrary shell command", command: "bash", arguments: []string{"-c", "true"}, allowed: false},
 	} {
-		command := Command{Name: test.name, Arguments: test.arguments, Directory: workspace, LogPath: filepath.Join(output, "check.log")}
-		if actual := handler.validationCommandAllowed(command); actual != test.allowed {
-			t.Fatalf("command=%+v allowed=%t want=%t", command, actual, test.allowed)
-		}
+		t.Run(test.name, func(t *testing.T) {
+			command := Command{Name: test.command, Arguments: test.arguments, Directory: workspace, LogPath: filepath.Join(output, "check.log")}
+			if actual := handler.validationCommandAllowed(command); actual != test.allowed {
+				t.Errorf("validationCommandAllowed(%+v) = %v, want %v", command, actual, test.allowed)
+			}
+		})
 	}
 
 	escape := filepath.Join(output, "escape.desktop")
@@ -88,6 +126,10 @@ func TestToolPreflightRejectsUnknownToolWithoutExecutingIt(t *testing.T) {
 	handler.checkTools(response, request)
 
 	if response.Code != http.StatusBadRequest {
-		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+		t.Errorf("status = %d, want %d; body=%s", response.Code, http.StatusBadRequest, response.Body.String())
+	}
+
+	if response.Body.String() != "{\"error\":\"unknown validation tool\"}\n" {
+		t.Errorf("response = %q, want unknown validation tool error", response.Body.String())
 	}
 }

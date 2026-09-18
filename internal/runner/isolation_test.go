@@ -1,9 +1,11 @@
 package runner
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -11,8 +13,16 @@ import (
 )
 
 func TestCommandLogRejectsSymlinksAndFIFOsWithoutChangingTargets(t *testing.T) {
-	for _, kind := range []string{"symlink", "fifo", "directory-symlink"} {
-		t.Run(kind, func(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		wantError       error
+		wantErrorSuffix string
+	}{
+		{name: "symlink", wantErrorSuffix: ": path escapes from parent"},
+		{name: "fifo", wantError: syscall.ENXIO},
+		{name: "directory-symlink", wantError: errSymlinkLogDirectory},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			outside := t.TempDir()
 			target := filepath.Join(outside, "validation.log")
@@ -26,7 +36,7 @@ func TestCommandLogRejectsSymlinksAndFIFOsWithoutChangingTargets(t *testing.T) {
 
 			var err error
 
-			switch kind {
+			switch tc.name {
 			case "symlink":
 				err = os.Symlink(target, log)
 			case "fifo":
@@ -46,46 +56,60 @@ func TestCommandLogRejectsSymlinksAndFIFOsWithoutChangingTargets(t *testing.T) {
 			}
 
 			_, _, runErr := (localCommands{}).Run(t.Context(), command)
-			if runErr == nil {
-				t.Fatal("local command accepted unsafe log path")
+			if tc.wantErrorSuffix != "" {
+				if _, ok := errors.AsType[*os.PathError](runErr); !ok {
+					t.Errorf("local command error = %v, want confined path error", runErr)
+				}
+
+				if runErr == nil || !strings.HasSuffix(runErr.Error(), tc.wantErrorSuffix) {
+					t.Errorf("local command error = %v, want suffix %q", runErr, tc.wantErrorSuffix)
+				}
+			} else if !errors.Is(runErr, tc.wantError) {
+				t.Errorf("local command error = %v, want %v", runErr, tc.wantError)
 			}
 
 			data, err := os.ReadFile(target)
-			if err != nil || string(data) != "preserve" {
-				t.Fatalf("outside target changed: %q; error=%v", data, err)
+			if err != nil {
+				t.Fatalf("read outside target: %v", err)
+			}
+
+			if string(data) != "preserve" {
+				t.Errorf("outside target = %q, want preserve", data)
 			}
 		})
 	}
 }
 
 func TestPrepareWorkspaceRejectsInjectedGitBeforeFetch(t *testing.T) {
-	workspace := t.TempDir()
+	workspace := newRunnerCheckout(t)
 
-	runGitInErr := runGitIn(t.Context(), workspace, "init", "--quiet")
-	if runGitInErr != nil {
-		t.Fatalf("initialize fixture Git repository: %v", runGitInErr)
+	marker := filepath.Join(t.TempDir(), "fsmonitor-executed")
+	t.Setenv("SNAPFORGE_TEST_FSMONITOR_MARKER", marker)
+
+	probe := filepath.Join(t.TempDir(), "fsmonitor-probe")
+	if err := os.WriteFile(probe, []byte("#!/bin/sh\nprintf executed > \"$SNAPFORGE_TEST_FSMONITOR_MARKER\"\nexit 99\n"), 0o755); err != nil {
+		t.Fatalf("install filesystem monitor probe: %v", err)
 	}
 
-	command := exec.CommandContext(t.Context(), "git", "-C", workspace, "config", "core.fsmonitor", "exit 99")
+	command := exec.CommandContext(t.Context(), "git", "-C", workspace, "config", "core.fsmonitor", probe)
 
 	combinedOutputOutput, combinedOutputErr := command.CombinedOutput()
 	if combinedOutputErr != nil {
 		t.Fatalf("inject unsafe Git configuration: %v: %s", combinedOutputErr, combinedOutputOutput)
 	}
 
-	prepareWorkspaceErr := prepareWorkspace(t.Context(), agent.Task{Repository: "example/project", BaseSHA: "fixture"}, workspace)
-	if prepareWorkspaceErr == nil {
-		t.Fatal("prepareWorkspace accepted unsafe metadata before host fetch")
+	prepareWorkspaceErr := prepareWorkspace(t.Context(), agent.Task{Repository: "example/project", BaseSHA: "0123456789012345678901234567890123456789"}, workspace)
+	if prepareWorkspaceErr == nil || prepareWorkspaceErr.Error() != `agent checkout contains unsupported Git configuration "core.fsmonitor"` {
+		t.Errorf("prepareWorkspace() error = %v, want unsupported core.fsmonitor configuration", prepareWorkspaceErr)
+	}
+
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("prepareWorkspace executed filesystem monitor probe: %v", err)
 	}
 }
 
 func TestPrepareWorkspaceRejectsInjectedRemoteHelper(t *testing.T) {
-	workspace := t.TempDir()
-
-	runGitInErr := runGitIn(t.Context(), workspace, "init", "--quiet")
-	if runGitInErr != nil {
-		t.Fatalf("initialize fixture Git repository: %v", runGitInErr)
-	}
+	workspace := newRunnerCheckout(t)
 
 	command := exec.CommandContext(t.Context(), "git", "-C", workspace, "config", "remote.origin.url", "safetyprobe::unused")
 
@@ -105,8 +129,8 @@ func TestPrepareWorkspaceRejectsInjectedRemoteHelper(t *testing.T) {
 	}
 
 	prepareWorkspaceErr := prepareWorkspace(t.Context(), agent.Task{Repository: "example/project", BaseSHA: "0123456789012345678901234567890123456789"}, workspace)
-	if prepareWorkspaceErr == nil {
-		t.Fatal("prepareWorkspace accepted an injected remote helper")
+	if prepareWorkspaceErr == nil || prepareWorkspaceErr.Error() != `agent checkout contains unsupported Git configuration "remote.origin.url"` {
+		t.Errorf("prepareWorkspace() error = %v, want unsupported remote.origin.url configuration", prepareWorkspaceErr)
 	}
 
 	_, statErr := os.Stat(marker)
@@ -153,13 +177,17 @@ func TestNormalizeGitModesRejectsTrackedSymlinkReplacement(t *testing.T) {
 	}
 
 	normalizeGitWorktreeModesErr := normalizeGitWorktreeModes(t.Context(), workspace)
-	if normalizeGitWorktreeModesErr == nil {
-		t.Fatal("normalizeGitWorktreeModes followed an agent symlink")
+	if !errors.Is(normalizeGitWorktreeModesErr, errNonRegularValidationFile) {
+		t.Errorf("normalizeGitWorktreeModes() error = %v, want non-regular file", normalizeGitWorktreeModesErr)
 	}
 
 	info, err := os.Stat(outside)
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("outside file permissions changed; info=%v, error=%v", info, err)
+	if err != nil {
+		t.Fatalf("stat outside file: %v", err)
+	}
+
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("outside file mode = %v, want 0600", info.Mode().Perm())
 	}
 }
 
@@ -167,21 +195,44 @@ func TestSnapcraftAllowsOnlyHarnessValidationArguments(t *testing.T) {
 	root := t.TempDir()
 
 	handler := &server{root: root}
+
 	for _, test := range []struct {
+		name      string
 		arguments []string
 		allowed   bool
 	}{
-		{arguments: []string{"pack", "--use-lxd", "--output", ".snapforge-validation-123.snap"}, allowed: true},
-		{arguments: []string{"clean", "--use-lxd"}, allowed: true},
-		{arguments: []string{"test"}, allowed: true},
-		{arguments: []string{"pack", "--destructive-mode"}},
-		{arguments: []string{"pack", "--use-lxd", "--output", "/tmp/outside.snap"}},
-		{arguments: []string{"pack", "--use-lxd", "--output", "../.snapforge-validation-123.snap"}},
-		{arguments: []string{"login"}},
+		{name: "native pack", arguments: []string{"pack", "--use-lxd", "--output", ".snapforge-validation-123.snap"}, allowed: true},
+		{name: "managed clean", arguments: []string{"clean", "--use-lxd"}, allowed: true},
+		{name: "declared tests", arguments: []string{"test"}, allowed: true},
+		{name: "destructive mode", arguments: []string{"pack", "--destructive-mode"}},
+		{name: "absolute output", arguments: []string{"pack", "--use-lxd", "--output", "/tmp/outside.snap"}},
+		{name: "traversing output", arguments: []string{"pack", "--use-lxd", "--output", "../.snapforge-validation-123.snap"}},
+		{name: "login command", arguments: []string{"login"}},
 	} {
-		command := Command{Name: "snapcraft", Arguments: test.arguments, Directory: root, LogPath: filepath.Join(root, "log")}
-		if actual := handler.validationCommandAllowed(command); actual != test.allowed {
-			t.Fatalf("command %v allowed=%t; want=%t", test.arguments, actual, test.allowed)
-		}
+		t.Run(test.name, func(t *testing.T) {
+			command := Command{Name: "snapcraft", Arguments: test.arguments, Directory: root, LogPath: filepath.Join(root, "log")}
+			if actual := handler.validationCommandAllowed(command); actual != test.allowed {
+				t.Errorf("validationCommandAllowed(%q) = %v, want %v", test.arguments, actual, test.allowed)
+			}
+		})
 	}
+}
+
+func newRunnerCheckout(t *testing.T) string {
+	t.Helper()
+
+	workspace := t.TempDir()
+	if err := runGitIn(t.Context(), workspace, "init", "--quiet"); err != nil {
+		t.Fatalf("initialize fixture Git repository: %v", err)
+	}
+
+	if err := runGitIn(t.Context(), workspace, "config", "remote.origin.url", "https://github.com/example/project.git"); err != nil {
+		t.Fatalf("configure safe fixture origin: %v", err)
+	}
+
+	if err := agent.ValidateRepository(t.Context(), workspace, "example/project"); err != nil {
+		t.Fatalf("validate clean fixture before injection: %v", err)
+	}
+
+	return workspace
 }

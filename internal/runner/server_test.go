@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -68,8 +69,8 @@ func TestPrepareSharedDirectoryRejectsExistingPrivateDirectory(t *testing.T) {
 	}
 
 	prepareSharedDirectoryErr := prepareSharedDirectory(path)
-	if prepareSharedDirectoryErr == nil {
-		t.Fatalf("prepareSharedDirectory(%q) succeeded, want group access error", path)
+	if !errors.Is(prepareSharedDirectoryErr, errInvalidSharedPermissions) {
+		t.Errorf("prepareSharedDirectory(%q) error = %v, want group access error", path, prepareSharedDirectoryErr)
 	}
 }
 
@@ -165,15 +166,24 @@ func TestPrepareSnapcraftDirectoryRestoresTrackedFileModes(t *testing.T) {
 		t.Fatalf("prepareSnapcraftDirectory(%q) failed: %v", path, prepareSnapcraftDirectoryErr)
 	}
 
-	for file, want := range map[string]fs.FileMode{regular: 0o644, executable: 0o755} {
-		info, err := os.Stat(file)
-		if err != nil {
-			t.Fatalf("stat %q: %v", file, err)
-		}
+	for _, tc := range []struct {
+		name string
+		path string
+		want fs.FileMode
+	}{
+		{name: "regular tracked file", path: regular, want: 0o644},
+		{name: "executable tracked file", path: executable, want: 0o755},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info, err := os.Stat(tc.path)
+			if err != nil {
+				t.Fatalf("stat %q: %v", tc.path, err)
+			}
 
-		if info.Mode().Perm() != want {
-			t.Fatalf("mode for %q = %v, want %v", file, info.Mode().Perm(), want)
-		}
+			if info.Mode().Perm() != tc.want {
+				t.Errorf("mode for %q = %v, want %v", tc.path, info.Mode().Perm(), tc.want)
+			}
+		})
 	}
 }
 
@@ -241,7 +251,11 @@ func TestPrepareNestedSnapcraftProjectRestoresOwningWorktreeModes(t *testing.T) 
 	}
 
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o644 {
-		t.Fatalf("nested project file mode=%v error=%v, want 0644", info, err)
+	if err != nil {
+		t.Fatalf("stat nested project file: %v", err)
+	}
+
+	if info.Mode().Perm() != 0o644 {
+		t.Errorf("nested project permissions = %v, want 0644", info.Mode().Perm())
 	}
 }
