@@ -1,5 +1,4 @@
-import { Chip } from "@canonical/react-ds-global";
-
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Execution, ExecutionArtifact } from "@monitor/lib/dashboard-types";
 
 type AgentDisposition = { criticality: "success" | "warning" | "error" | "information"; label: string };
@@ -50,7 +49,7 @@ export const AgentSummaries = ({
             <div className="agent-summary" key={`${artifact.id}-summary`}>
               <div className="agent-summary__heading">
                 <strong>Agent result</strong>
-                <Chip criticality={disposition.criticality} value={disposition.label} />
+                <StatusIndicator tone={disposition.criticality} label={disposition.label} />
               </div>
               <p>{artifact.summary}</p>
             </div>

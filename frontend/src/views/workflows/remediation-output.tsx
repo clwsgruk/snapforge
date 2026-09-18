@@ -1,6 +1,6 @@
-import { Chip } from "@canonical/react-ds-global";
 import { useId, useState } from "react";
 
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { ActionItem, ExecutionArtifact, RemediationAttempt, RemediationRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { ArtifactReadiness } from "@monitor/views/workflows/artifact-readiness";
@@ -159,7 +159,7 @@ const AttemptArtifacts = ({
               <section className="attempt-check" key={`${check.name}-${index}`}>
                 <div className="attempt-check-heading">
                   <strong>{check.name}</strong>
-                  <Chip criticality={check.status === "passed" ? "success" : "error"} value={check.status} />
+                  <StatusIndicator tone={check.status === "passed" ? "success" : "error"} label={check.status} />
                 </div>
                 {check.diagnostic && <p>{check.diagnostic}</p>}
                 {check.logs.length > 0 ? (
@@ -213,7 +213,7 @@ const AttemptPanel = ({
         <span className="eyebrow">{eyebrow}</span>
         <div className="attempt-result-heading">
           <h5>{heading}</h5>
-          <Chip criticality={status.criticality} value={status.label} />
+          <StatusIndicator tone={status.criticality} label={status.label} />
         </div>
         {summary && <p>{summary}</p>}
         <p className="attempt-reason">{attemptReason(attempt)}</p>

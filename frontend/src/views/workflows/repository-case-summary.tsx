@@ -1,6 +1,5 @@
-import { Chip } from "@canonical/react-ds-global";
-
 import { AppLink } from "@monitor/app/router";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type {
   ActionItem,
   ClassificationRevision,
@@ -206,7 +205,7 @@ export const RepositoryCaseSummary = ({
             <span className="eyebrow">Repository outcome</span>
             <h4>{title}</h4>
           </div>
-          <Chip criticality={complete ? "success" : criticality} value={label} />
+          <StatusIndicator tone={complete ? "success" : criticality} label={label} />
         </div>
         <p>{detail.error ? conciseExecutionError(detail.error) : summary}</p>
       </section>
@@ -227,7 +226,7 @@ export const RepositoryCaseSummary = ({
           <article className={`repository-case repository-case--${outcome.criticality}`} key={finding.id}>
             <div className="repository-case__heading">
               <h5>{finding.summary}</h5>
-              <Chip criticality={outcome.criticality} value={outcome.label} />
+              <StatusIndicator tone={outcome.criticality} label={outcome.label} />
             </div>
             <p>{reason}</p>
             <dl className="repository-case__facts">

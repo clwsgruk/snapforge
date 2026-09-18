@@ -1,6 +1,5 @@
-import { Chip } from "@canonical/react-ds-global";
-
 import { EmptyTableRow } from "@monitor/components/empty-state";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { ClassificationRevision, Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -128,9 +127,9 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
                   </div>
                 </td>
                 <td className={failed ? "github-workflow-table__status-cell" : undefined} data-heading="Status">
-                  <Chip
-                    criticality={failed ? "error" : "information"}
-                    value={failed ? (run.conclusion ?? "failed") : (run.status?.replaceAll("_", " ") ?? "in progress")}
+                  <StatusIndicator
+                    tone={failed ? "error" : "information"}
+                    label={failed ? (run.conclusion ?? "failed") : (run.status?.replaceAll("_", " ") ?? "in progress")}
                   />
                 </td>
               </tr>

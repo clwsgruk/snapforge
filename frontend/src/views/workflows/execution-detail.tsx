@@ -1,7 +1,8 @@
-import { Button, Chip } from "@canonical/react-ds-global";
+import { Button } from "@canonical/react-ds-global";
 import { useEffect, useRef } from "react";
 
 import { AppLink } from "@monitor/app/router";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type {
   ActionItem,
   ClassificationRevision,
@@ -308,9 +309,9 @@ export const ExecutionDetailView = ({
           {detail?.id === selectedID && (
             <>
               {detail.kind !== "repository-scan" && (
-                <Chip
-                  criticality={needsDecision ? "warning" : executionCriticality(detail)}
-                  value={needsDecision ? "Needs decision" : executionOutcomeText(detail)}
+                <StatusIndicator
+                  tone={needsDecision ? "warning" : executionCriticality(detail)}
+                  label={needsDecision ? "Needs decision" : executionOutcomeText(detail)}
                 />
               )}
               {detail.kind === "repository-scan" && (

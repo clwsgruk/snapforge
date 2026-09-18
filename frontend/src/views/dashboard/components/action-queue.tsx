@@ -1,8 +1,9 @@
-import { Button, Chip } from "@canonical/react-ds-global";
+import { Button } from "@canonical/react-ds-global";
 import { useRef, useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
 import { EmptyState } from "@monitor/components/empty-state";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -53,7 +54,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
           <span className="eyebrow">Operator queue</span>
           <h2 id="action-queue-heading">Needs your decision</h2>
         </div>
-        <Chip criticality={actions.length > 0 ? "warning" : "success"} value={`${actions.length} pending`} />
+        <StatusIndicator tone={actions.length > 0 ? "warning" : "success"} label={`${actions.length} pending`} />
       </div>
       {error && (
         <div className="notification negative" role="alert">
@@ -90,7 +91,7 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
                   <h3>{item.title.replace(/^Classify\s+/, "")}</h3>
                 </div>
                 <span className="action-card__header-end">
-                  <Chip criticality={classification || blocked ? "warning" : "information"} value={actionLabel} />
+                  <StatusIndicator tone={classification || blocked ? "warning" : "information"} label={actionLabel} />
                   <span aria-hidden="true" className="action-card__indicator">
                     {isExpanded ? "Hide" : "Show"}
                   </span>

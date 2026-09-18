@@ -1,6 +1,5 @@
-import { Chip } from "@canonical/react-ds-global";
-
 import { EmptyTableRow } from "@monitor/components/empty-state";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Issue, PullRequest } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -89,7 +88,7 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
                   </div>
                 </td>
                 <td className="github-workflow-table__status-cell" data-heading="Status">
-                  <Chip criticality={item.status === "draft" ? "warning" : "information"} value={item.status} />
+                  <StatusIndicator tone={item.status === "draft" ? "warning" : "information"} label={item.status} />
                 </td>
               </tr>
             );

@@ -1,6 +1,5 @@
-import { Chip } from "@canonical/react-ds-global";
-
 import { EmptyTableRow } from "@monitor/components/empty-state";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type {
   ActionItem,
   Execution,
@@ -119,7 +118,7 @@ export const LatestRunSummary = ({
           <span className="eyebrow">Latest parent run</span>
           <h2 id="latest-run-heading">{describeExecution(run.root.kind).title}</h2>
         </div>
-        <Chip criticality={status.criticality} value={status.label} />
+        <StatusIndicator tone={status.criticality} label={status.label} />
       </div>
       <dl className="latest-run__metrics">
         <div>
@@ -224,7 +223,7 @@ export const RunHistory = ({
                   </td>
                   <td className="parent-run-table__outcome">{runOutcomeText(run, actions)}</td>
                   <td>
-                    <Chip criticality={status.criticality} value={status.label} />
+                    <StatusIndicator tone={status.criticality} label={status.label} />
                   </td>
                   <td>
                     <time dateTime={startedAt} title={startedAt}>

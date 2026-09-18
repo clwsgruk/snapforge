@@ -663,7 +663,7 @@ test("capture key pages for design review", async ({ page }) => {
   );
   await expect(failedWorkflows.locator("tbody tr").first().locator("td").last()).toHaveCSS("text-align", "center");
 
-  const failedStatus = failedWorkflows.locator(".ds.chip").first();
+  const failedStatus = failedWorkflows.locator(".status-indicator").first();
 
   await expect(failedStatus).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(failedStatus).toHaveCSS("font-variant-caps", "normal");
@@ -716,7 +716,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(scanList.getByRole("link", { name: "code" })).toBeVisible();
   await expect(scanList.getByRole("img", { name: "Remediation failed" })).toBeVisible();
   await expect(scanList.getByText("Remediation failed", { exact: false })).toBeVisible();
-  await expect(scanList.locator(".ds.chip")).toHaveCount(0);
+  await expect(scanList.locator(".status-indicator")).toHaveCount(0);
   await expect(scanList).not.toContainText("Executes the durable");
   await scanList.getByRole("button", { name: "Show finding flow for code" }).click();
 
