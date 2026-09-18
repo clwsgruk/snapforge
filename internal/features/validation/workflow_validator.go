@@ -79,11 +79,16 @@ func (v WorkflowValidator) Validate(ctx context.Context, input Input) (Result, e
 	}
 
 	log := filepath.Join(input.OutputDir, "actionlint.log")
-	exit, duration, err := v.Runner.Run(ctx, Command{Name: "actionlint", Arguments: arguments, Directory: input.Workspace, LogPath: log})
+	evidence, err := runCommand(ctx, v.Runner, "actionlint (workflow syntax and expressions)", Command{
+		Name:      "actionlint",
+		Arguments: arguments,
+		Directory: input.Workspace,
+		LogPath:   log,
+	})
+	result.Commands = []CommandResult{evidence}
 
-	result.Commands = []CommandResult{{Name: "actionlint (workflow syntax and expressions)", ExitCode: exit, DurationMS: duration.Milliseconds(), LogPath: log}}
-	if err != nil || exit != 0 {
-		return result, commandFailure("actionlint", exit, err)
+	if err != nil || evidence.ExitCode != 0 {
+		return result, commandFailure("actionlint", evidence.ExitCode, err)
 	}
 
 	result.Status = "passed"
