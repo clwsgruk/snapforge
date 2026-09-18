@@ -42,6 +42,31 @@ depends = ["test:go", "test:web"]
 [tasks."test:go"]
 run = "go test ./..."
 
+[tasks."test:race"]
+description = "Run uncached concurrency tests with the Go race detector (requires a C compiler)"
+run = '''
+set -eu
+go version
+go env GOOS GOARCH CGO_ENABLED CC
+platform="$(go env GOOS)/$(go env GOARCH)"
+case "$platform" in
+  linux/amd64|linux/arm64) ;;
+  *) echo "Race harness supports Linux amd64/arm64; found $platform" >&2; exit 1 ;;
+esac
+compiler="$(go env CC)"
+if ! command -v "$compiler" >/dev/null 2>&1; then
+  echo "Race tests require the configured C compiler '$compiler'; install it in a compiler-equipped environment" >&2
+  exit 1
+fi
+"$compiler" --version
+CGO_ENABLED=1 go test -race -count=1 -timeout=15m \
+  ./internal/artifact ./internal/runner ./internal/agent \
+  ./internal/execution ./internal/github ./internal/httpserver \
+  ./internal/telemetry ./internal/features/configuration \
+  ./internal/features/remediation ./internal/features/validation \
+  ./internal/features/maintenance ./internal/state
+'''
+
 [tasks."test:web"]
 dir = "frontend"
 run = "vp exec vitest run"

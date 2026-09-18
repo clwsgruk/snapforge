@@ -4,7 +4,10 @@ on:
   push:
     branches:
       - main
+      - codex/fu-05-race-toolchain-and-ci-harness
+      - codex/go-quality-follow-up
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,3 +39,31 @@ jobs:
 
       - name: Run tests
         run: mise run test
+
+  race:
+    name: Go race tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Record checked revision
+        run: git rev-parse HEAD
+
+      - name: Verify runner C compiler
+        run: gcc --version
+
+      - name: Install pinned toolchain
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+
+      - name: Install frontend dependencies
+        run: mise run install
+
+      - name: Build embedded frontend
+        run: mise run generate
+
+      - name: Run uncached Go race tests
+        run: mise run test:race
