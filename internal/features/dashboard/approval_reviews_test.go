@@ -7,11 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
-	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 var errStorageUnavailable = errors.New("storage unavailable")
@@ -19,15 +19,12 @@ var errStorageUnavailable = errors.New("storage unavailable")
 type reviewStore struct {
 	repository
 	proposal harness.Proposal
-	finding  harness.Finding
 	err      error
 }
 
 func (r reviewStore) Proposal(context.Context, string) (harness.Proposal, error) {
 	return r.proposal, r.err
 }
-
-func (r reviewStore) Finding(context.Context, string) (harness.Finding, error) { return r.finding, nil }
 
 func reviewFixture(t *testing.T) (harness.ActionItem, harness.Proposal) {
 	t.Helper()
@@ -56,7 +53,8 @@ func reviewFixture(t *testing.T) (harness.ActionItem, harness.Proposal) {
 
 func TestApprovalReviewUsesBoundCommitsAndExecutionSource(t *testing.T) {
 	a, p := reviewFixture(t)
-	r := reviewStore{proposal: p, finding: harness.Finding{Repository: p.Repository, SourceURL: "https://github.com/snapcrafters/example/actions/runs/42"}}
+	beforeAction := a
+	r := reviewStore{proposal: p}
 	source := "https://github.com/snapcrafters/example/actions/runs/42/attempts/2"
 
 	reviews, err := New(r).approvalReviews(t.Context(), []harness.ActionItem{a}, map[string]string{a.ID: source})
@@ -65,12 +63,28 @@ func TestApprovalReviewUsesBoundCommitsAndExecutionSource(t *testing.T) {
 	}
 
 	review, ok := reviews[a.ID]
-	if !ok || review.Summary != "Fix the release timeout." || review.FailureURL != source {
-		t.Fatalf("review = %+v, present=%v", review, ok)
+	if !ok {
+		t.Fatal("bound approval review absent")
 	}
 
-	if review.CompareURL != "https://github.com/snapcrafters/example/compare/"+p.BaseSHA+"..."+p.StagingCommitSHA || review.BranchURL != "https://github.com/operator/renamed-fork/tree/maintenance%2Ffinding-1" {
-		t.Fatalf("incorrect comparison or branch: %+v", review)
+	want := ApprovalReview{
+		Summary:           "Fix the release timeout.",
+		FailureURL:        source,
+		CompareURL:        "https://github.com/snapcrafters/example/compare/" + p.BaseSHA + "..." + p.StagingCommitSHA,
+		BranchURL:         "https://github.com/operator/renamed-fork/tree/maintenance%2Ffinding-1",
+		BaseCommitURL:     "https://github.com/snapcrafters/example/commit/" + p.BaseSHA,
+		StagedCommitURL:   "https://github.com/operator/renamed-fork/commit/" + p.StagingCommitSHA,
+		BaseSHA:           p.BaseSHA,
+		StagingCommitSHA:  p.StagingCommitSHA,
+		StagingRepository: p.StagingRepository,
+		StagingBranch:     p.StagingBranch,
+	}
+	if review != want {
+		t.Errorf("review = %+v, want %+v", review, want)
+	}
+
+	if a != beforeAction {
+		t.Errorf("durable action changed: got %+v, want %+v", a, beforeAction)
 	}
 
 	encoded, err := json.Marshal(review)
@@ -84,35 +98,102 @@ func TestApprovalReviewUsesBoundCommitsAndExecutionSource(t *testing.T) {
 }
 
 func TestApprovalReviewRejectsMissingMismatchedOrUnsafeEvidence(t *testing.T) {
-	for _, name := range []string{"missing", "wrong repository", "wrong execution", "changed commit", "invalid repository", "invalid commit", "invalidated", "decided"} {
-		t.Run(name, func(t *testing.T) {
-			a, p := reviewFixture(t)
-			r := reviewStore{proposal: p}
+	a, p := reviewFixture(t)
 
-			switch name {
-			case "missing":
-				r.err = sql.ErrNoRows
-			case "wrong repository":
-				r.proposal.Repository = "other/example"
-			case "wrong execution":
-				r.proposal.ExecutionID = "another-attempt"
-			case "changed commit":
-				r.proposal.StagingCommitSHA = strings.Repeat("d", 40)
-			case "invalid repository":
-				r.proposal.StagingRepository = "operator/fork?query"
-			case "invalid commit":
-				r.proposal.BaseSHA = "main"
-			case "invalidated":
-				r.proposal.Status = harness.ProposalInvalidated
-			case "decided":
-				a.State = harness.ActionApproved
+	proposalWrongRepository := p
+	proposalWrongRepository.Repository = "other/example"
+
+	proposalWrongExecution := p
+	proposalWrongExecution.ExecutionID = "another-attempt"
+
+	proposalChangedCommit := p
+	proposalChangedCommit.StagingCommitSHA = strings.Repeat("d", 40)
+
+	proposalInvalidRepository := p
+	proposalInvalidRepository.StagingRepository = "operator/fork?query"
+
+	proposalInvalidCommit := p
+	proposalInvalidCommit.BaseSHA = "main"
+
+	proposalInvalidated := p
+	proposalInvalidated.Status = harness.ProposalInvalidated
+
+	proposalWrongProposalID := p
+	proposalWrongProposalID.ID = "other-proposal"
+
+	proposalWrongFindingID := p
+	proposalWrongFindingID.FindingID = "other-finding"
+
+	proposalChangedPatchHash := p
+	proposalChangedPatchHash.PatchHash = "other-patch"
+
+	proposalChangedValidationHash := p
+	proposalChangedValidationHash.ValidationHash = "other-validation"
+
+	proposalEmptyStagingBranch := p
+	proposalEmptyStagingBranch.StagingBranch = ""
+
+	proposalInvalidStagedSHA := p
+	proposalInvalidStagedSHA.StagingCommitSHA = "branch-name"
+
+	decided := a
+	decided.State = harness.ActionApproved
+	wrongKind := a
+	wrongKind.Kind = "classification-review"
+	noProposal := a
+	noProposal.ProposalID = ""
+
+	for _, tc := range []struct {
+		name        string
+		action      harness.ActionItem
+		proposal    harness.Proposal
+		proposalErr error
+	}{
+		{name: "missing", action: a, proposal: p, proposalErr: sql.ErrNoRows},
+		{name: "wrong repository", action: a, proposal: proposalWrongRepository},
+		{name: "wrong execution", action: a, proposal: proposalWrongExecution},
+		{name: "changed commit", action: a, proposal: proposalChangedCommit},
+		{name: "invalid repository", action: a, proposal: proposalInvalidRepository},
+		{name: "invalid commit", action: a, proposal: proposalInvalidCommit},
+		{name: "invalidated", action: a, proposal: proposalInvalidated},
+		{name: "wrong proposal ID", action: a, proposal: proposalWrongProposalID},
+		{name: "wrong finding ID", action: a, proposal: proposalWrongFindingID},
+		{name: "changed patch hash", action: a, proposal: proposalChangedPatchHash},
+		{name: "changed validation hash", action: a, proposal: proposalChangedValidationHash},
+		{name: "empty staging branch", action: a, proposal: proposalEmptyStagingBranch},
+		{name: "invalid staged SHA", action: a, proposal: proposalInvalidStagedSHA},
+		{name: "decided", action: decided, proposal: p},
+		{name: "wrong action kind", action: wrongKind, proposal: p},
+		{name: "empty proposal ID", action: noProposal, proposal: p},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reviews, err := New(reviewStore{proposal: tc.proposal, err: tc.proposalErr}).approvalReviews(t.Context(), []harness.ActionItem{tc.action}, nil)
+			if err != nil {
+				t.Fatalf("load review: %v", err)
 			}
 
-			reviews, err := New(r).approvalReviews(t.Context(), []harness.ActionItem{a}, nil)
-			if err != nil || len(reviews) != 0 {
-				t.Fatalf("reviews=%+v, error=%v", reviews, err)
+			if len(reviews) != 0 {
+				t.Errorf("reviews = %+v, want no unsafe review", reviews)
 			}
 		})
+	}
+}
+
+func TestApprovalReviewPreservesAbsentFailureSource(t *testing.T) {
+	a, p := reviewFixture(t)
+
+	reviews, err := New(reviewStore{proposal: p}).approvalReviews(t.Context(), []harness.ActionItem{a}, nil)
+	if err != nil {
+		t.Fatalf("load review: %v", err)
+	}
+
+	review, ok := reviews[a.ID]
+	if !ok {
+		t.Fatal("valid bound proposal was omitted")
+	}
+
+	if review.FailureURL != "" {
+		t.Errorf("failure URL = %q, want unavailable source", review.FailureURL)
 	}
 }
 
@@ -127,17 +208,8 @@ func TestApprovalReviewPropagatesStorageFailure(t *testing.T) {
 }
 
 func TestCurrentIncludesPersistedApprovalReview(t *testing.T) {
-	store, err := state.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("open review store: %v", err)
-	}
+	store := newTestStore(t)
 
-	t.Cleanup(func() {
-		closeErr := store.Close()
-		if closeErr != nil {
-			t.Errorf("close review store: %v", closeErr)
-		}
-	})
 	a, p := reviewFixture(t)
 	a.Nonce = "nonce"
 
@@ -159,7 +231,8 @@ func TestCurrentIncludesPersistedApprovalReview(t *testing.T) {
 		t.Fatalf("persist action: %v", createActionItemErr)
 	}
 
-	provider := actionSourceFixture{source: "https://github.com/snapcrafters/example/actions/runs/42/attempts/2"}
+	call := sourceCall{executionID: a.ExecutionID, repository: a.Repository, findingID: a.FindingID}
+	provider := &actionSourceFixture{sources: map[sourceCall]string{call: "https://github.com/snapcrafters/example/actions/runs/42/attempts/2"}}
 
 	view, err := New(store, provider).Current(t.Context())
 	if err != nil {
@@ -167,7 +240,19 @@ func TestCurrentIncludesPersistedApprovalReview(t *testing.T) {
 	}
 
 	review, ok := view.ApprovalReviews[a.ID]
-	if !ok || review.StagingCommitSHA != p.StagingCommitSHA || review.FailureURL == "" {
-		t.Fatalf("current review=%+v, present=%v", review, ok)
+	if !ok {
+		t.Fatal("persisted approval review absent")
+	}
+
+	if review.StagingCommitSHA != p.StagingCommitSHA {
+		t.Errorf("staged SHA = %q, want %q", review.StagingCommitSHA, p.StagingCommitSHA)
+	}
+
+	if review.FailureURL != provider.sources[call] {
+		t.Errorf("failure URL = %q, want immutable execution source %q", review.FailureURL, provider.sources[call])
+	}
+
+	if !slices.Equal(provider.calls, []sourceCall{call}) {
+		t.Errorf("source calls = %+v, want [%+v]", provider.calls, call)
 	}
 }
