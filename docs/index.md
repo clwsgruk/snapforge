@@ -12,6 +12,7 @@ Start with the [README](../README.md) for setup and commands.
 | [Action history](action-history.md) | Audit events, retention and filtering |
 | [Dashboard design](dashboard-design.md) | Shell, settings, approval review and visual checks |
 | [Architecture](architecture.md) | Package ownership, dependencies and code conventions |
+| [Go lint report](go-lint-report-2026-09-18.md) | Read-only baseline, issue counts, affected areas and representative findings |
 | [Hermes runner](hermes-runner.md) | Isolation, host requirements and operational verification |
 
 Live deployment configuration and credentials belong to the private
