@@ -104,7 +104,7 @@ sequenceDiagram
 Application tables and DBOS share `monitor.db`; artifacts live outside the journal.
 DBOS recovers interrupted workflows at launch. Shutdown does not cancel work.
 
-Runtime version: `maintenance-v2`. Execution, recovery and retry/fork are
+Runtime version: `maintenance-v3`. Execution, recovery and retry/fork are
 version-pinned. Incompatible executions remain visible but cannot resume, including
 through approval; they require draining or explicit cancellation. No automatic
 migration, cancellation or wipe occurs. Client-only discovery uses the latest runtime.

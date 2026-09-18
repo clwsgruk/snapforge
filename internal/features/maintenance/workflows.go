@@ -85,6 +85,9 @@ func (s *Service) discoverAndEnqueue(ctx dbos.Context, scheduledAt time.Time) (d
 		if err != nil {
 			return result, err
 		}
+		if err := s.enqueueClassifierHistory(ctx, repository, stamp, scheduledAt); err != nil {
+			return result, err
+		}
 		result.Enqueued++
 	}
 	return result, nil
@@ -164,8 +167,14 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 	if input.NotificationKind != "" {
 		return s.delegateNotification(ctx, input)
 	}
+	workflowID, err := dbos.GetWorkflowID(ctx)
+	if err != nil {
+		return findingResult{}, err
+	}
+	input.ExecutionID = workflowID
 	assessment, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (classificationAssessment, error) {
-		return s.classifyFinding(stepContext, input)
+		assessment, err := s.classifyFinding(stepContext, input)
+		return journalAssessment(assessment), err
 	}, dbos.WithStepName("classify-finding"), dbos.WithStepMaxRetries(2))
 	if err != nil {
 		return findingResult{}, err

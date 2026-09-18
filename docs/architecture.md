@@ -9,6 +9,7 @@ Go capabilities live under `internal/features/`; React/TypeScript pages under
 cmd/snapforge/   process wiring and Cobra commands
 internal/
   features/
+    analytics/             classifier history and coverage reads
     collection/            inventory and GitHub observations
     configuration/         settings baseline, overrides and policy
     dashboard/             dashboard read model

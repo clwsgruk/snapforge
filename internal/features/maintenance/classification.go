@@ -3,21 +3,35 @@ package maintenance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 type classificationAssessment struct {
-	PolicyRevision string                 `json:"policy_revision,omitempty"`
-	Classification harness.Classification `json:"classification"`
-	Signal         triage.Signal          `json:"signal"`
-	Jobs           []triage.JobResult     `json:"jobs"`
-	WorkflowPath   string                 `json:"workflow_path"`
+	ApplicationRevision string                 `json:"application_revision,omitempty"`
+	InputExpired        bool                   `json:"analytics_input_expired,omitempty"`
+	Source              assessmentSource       `json:"source"`
+	Error               string                 `json:"error,omitempty"`
+	PolicyRevision      string                 `json:"policy_revision,omitempty"`
+	Classification      harness.Classification `json:"classification"`
+	Signal              triage.Signal          `json:"signal"`
+	Jobs                []triage.JobResult     `json:"jobs"`
+	WorkflowPath        string                 `json:"workflow_path"`
 }
 
 func (s *Service) classifyFinding(ctx context.Context, input findingInput) (classificationAssessment, error) {
+	var cached classificationAssessment
+	reference, checkpointErr := s.store.ClassificationCheckpoint(ctx, assessmentKey(input), &cached)
+	if checkpointErr == nil {
+		return cached, s.finishAssessment(ctx, cached, reference)
+	}
+	if !errors.Is(checkpointErr, state.ErrNoDocument) {
+		return cached, checkpointErr
+	}
 	observation := map[string]any{}
 	if err := s.store.ReadDocument(ctx, input.ObservationRef, &observation); err != nil {
 		return classificationAssessment{}, err
@@ -26,6 +40,14 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 	var jobs []triage.JobEvidence
 	complete := false
 	workflowPath := ""
+	source := assessmentSource{
+		Repository:     input.Finding.Repository,
+		RunID:          input.RunID,
+		RunAttempt:     input.RunAttempt,
+		HeadSHA:        input.HeadSHA,
+		ObservationRef: input.ObservationRef,
+		ExecutionID:    input.ExecutionID,
+	}
 
 	for _, run := range objectList(observation["failed_runs"]) {
 		if integer64(run["id"]) != input.RunID || integer(run["run_attempt"]) != input.RunAttempt || text(run["head_sha"]) != input.HeadSHA {
@@ -33,8 +55,10 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 		}
 
 		workflowPath = text(run["path"])
+		source.CompletedAt = text(run["updated_at"])
 		details, _ := run["details"].(map[string]any)
 		complete, _ = details["evidence_complete"].(bool)
+		source.Complete = complete
 		payload, err := json.Marshal(details["job_evidence"])
 		if err != nil {
 			return classificationAssessment{}, fmt.Errorf("encode job evidence: %w", err)
@@ -53,20 +77,42 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 		WorkflowPath: workflowPath,
 	}, jobs, complete)
 	if err != nil {
-		return classificationAssessment{}, err
+		failed := classificationAssessment{
+			Source:              source,
+			ApplicationRevision: applicationRevision(),
+			PolicyRevision:      triage.PolicyRevision,
+			Classification:      classificationRecord(input, triage.Signal{}),
+			Jobs:                results,
+			WorkflowPath:        workflowPath,
+			Error:               err.Error(),
+		}
+		if len(results) == 0 {
+			for _, job := range jobs {
+				failed.Jobs = append(failed.Jobs, triage.JobResult{Job: job})
+			}
+		}
+		return classificationAssessment{}, errors.Join(err, s.recordAssessment(ctx, failed, "", "live"))
 	}
 
 	assessment := classificationAssessment{
-		PolicyRevision: triage.PolicyRevision,
-		Classification: classificationRecord(input, signal),
-		Signal:         signal,
-		Jobs:           results,
-		WorkflowPath:   workflowPath,
+		Source:              source,
+		ApplicationRevision: applicationRevision(),
+		PolicyRevision:      triage.PolicyRevision,
+		Classification:      classificationRecord(input, signal),
+		Signal:              signal,
+		Jobs:                results,
+		WorkflowPath:        workflowPath,
 	}
-	// Keep per-job selections and every matched rule, not just the run-level winner.
-	if _, err := s.store.CreateDocument(ctx, "classification-evidence", assessment.Classification.ID, assessment); err != nil {
+	reference, err = s.store.SaveClassificationCheckpoint(ctx, assessmentKey(input), assessment, &assessment)
+	if err != nil {
 		return classificationAssessment{}, err
 	}
+	return assessment, s.finishAssessment(ctx, assessment, reference)
+}
 
-	return assessment, s.store.AddClassification(ctx, assessment.Classification)
+func (s *Service) finishAssessment(ctx context.Context, a classificationAssessment, reference string) error {
+	if err := s.store.AddClassification(ctx, a.Classification); err != nil {
+		return err
+	}
+	return s.recordAssessment(ctx, a, reference, "live")
 }
