@@ -110,7 +110,10 @@ func (m *Metrics) HTTPFinished(route, method string, code int, duration time.Dur
 	m.httpDuration.WithLabelValues(route, method).Observe(duration.Seconds())
 }
 
-// CycleStarted records the start of a monitor cycle.
+// CycleStarted records the start of a caller-owned, nonoverlapping monitor cycle.
+// Pair each call with CycleFinished. The running gauge is a boolean, not an
+// active-workflow count. Durable maintenance currently schedules independent
+// repository scans and does not use this cycle recorder.
 func (m *Metrics) CycleStarted() {
 	if m != nil {
 		m.cycleRunning.Set(1)
@@ -118,6 +121,9 @@ func (m *Metrics) CycleStarted() {
 }
 
 // CycleFinished records completion and snapshot statistics for a monitor cycle.
+// Result must be "success", "error", or "canceled" to keep labels bounded.
+// Errors and cancellations retain the prior successful snapshot and timestamp.
+// A success with zero CollectedAt updates counts while retaining observation time.
 func (m *Metrics) CycleFinished(started time.Time, result string, stats SnapshotStats) {
 	if m == nil {
 		return
