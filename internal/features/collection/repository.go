@@ -31,7 +31,7 @@ func (s *Service) loadTokenator(ctx context.Context, options Options, now string
 
 type repositoryFacts struct {
 	workflows, drifts, issues, pullRequests, failedRuns, inProgressRuns []any
-	issuesScanned, pullRequestsScanned, runsScanned                     bool
+	workflowsScanned, issuesScanned, pullRequestsScanned, runsScanned   bool
 }
 
 func (s *Service) collectRepository(ctx context.Context, name string, options Options, now string, errorsFound *[]any) (*repositoryFacts, error) {
@@ -43,11 +43,7 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 		return nil, nil
 	}
 
-	workflowResponse := struct {
-		Workflows []map[string]any `json:"workflows"`
-	}{}
-	s.get(ctx, "repos/"+repo+"/actions/workflows?per_page=100", &workflowResponse, repo+" workflows", now, errorsFound)
-	workflows := workflowResponse.Workflows
+	workflows, workflowsComplete := s.listWorkflows(ctx, repo, now, errorsFound)
 
 	workflowValues := make([]snapshot.Workflow, 0, len(workflows))
 	for _, workflow := range workflows {
@@ -73,9 +69,7 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 		item["updatedAt"] = item["updated_at"]
 	}
 
-	pullRequests := []map[string]any{}
-
-	pullRequestsOK := s.get(ctx, "repos/"+repo+"/pulls?state=open&per_page=100", &pullRequests, repo+" prs", now, errorsFound)
+	pullRequests, pullRequestsComplete := s.listOpenPullRequests(ctx, repo, now, errorsFound)
 	for _, item := range pullRequests {
 		item["repo"] = repo
 		normalizePullRequest(item)
@@ -127,8 +121,11 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 		return nil, fmt.Errorf("decode pull requests for %s: %w", repo, err)
 	}
 
-	typedRuns = runsForExistingWorkflows(typedRuns, workflowValues)
-	typedRuns = runsForOpenPullRequests(typedRuns, typedPRs, pullRequestsOK)
+	if workflowsComplete {
+		typedRuns = runsForExistingWorkflows(typedRuns, workflowValues)
+	}
+
+	typedRuns = runsForOpenPullRequests(typedRuns, typedPRs, pullRequestsComplete)
 
 	failed, err := encodeRuns(latestFailingRunsByKind(typedRuns))
 	if err != nil {
@@ -147,13 +144,14 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 
 	return &repositoryFacts{
 		workflows:           mapsToAny(workflows),
+		workflowsScanned:    workflowsComplete,
 		drifts:              drifts,
 		issues:              mapsToAny(issues),
 		pullRequests:        mapsToAny(pullRequests),
 		failedRuns:          failed,
 		inProgressRuns:      inProgress,
 		issuesScanned:       issuesOK,
-		pullRequestsScanned: pullRequestsOK,
+		pullRequestsScanned: pullRequestsComplete,
 		runsScanned:         runsOK,
 	}, nil
 }
