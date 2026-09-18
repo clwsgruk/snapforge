@@ -40,9 +40,21 @@ func (v ArchitectureValidator) Validate(_ context.Context, input Input) (Result,
 
 	defer func() { _ = root.Close() }() // Reads complete before return.
 
-	data, err := projectFile(root, "snapcraft.yaml")
+	projectDirectory, err := snapProjectDirectory(input)
+	if err != nil {
+		return result, fmt.Errorf("resolve workflow Snapcraft project: %w", err)
+	}
+
+	projectRoot, err := os.OpenRoot(projectDirectory)
+	if err != nil {
+		return result, fmt.Errorf("open Snapcraft project: %w", err)
+	}
+
+	defer func() { _ = projectRoot.Close() }() // Configuration reads complete before return.
+
+	data, err := projectFile(projectRoot, "snapcraft.yaml")
 	if errors.Is(err, fs.ErrNotExist) {
-		data, err = projectFile(root, "snap/snapcraft.yaml")
+		data, err = projectFile(projectRoot, "snap/snapcraft.yaml")
 	}
 
 	if err != nil {
