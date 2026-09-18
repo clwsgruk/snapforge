@@ -2,6 +2,7 @@ import { Button } from "@canonical/react-ds-global";
 import { useCallback } from "react";
 
 import { navigate, useLocation } from "@monitor/app/router";
+import { TableSurface } from "@monitor/components/table-surface";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 
 import { githubLink, readAnalytics, utcDate } from "./analytics-api";
@@ -91,8 +92,8 @@ const AnalyticsPage = (): React.JSX.Element => {
       {overview && <AnalyticsSummary overview={overview} onClassifier={(value) => update("classifier", value)} />}
       <section aria-labelledby="matching-failures-title">
         <h2 id="matching-failures-title">Matching failures</h2>
-        <div className="analytics-table-shell">
-          <table className="monitor-table analytics-table">
+        <TableSurface className="analytics-table-shell">
+          <table className="monitor-table monitor-table--stacked analytics-table">
             <thead>
               <tr>
                 <th>Failure (UTC)</th>
@@ -156,7 +157,7 @@ const AnalyticsPage = (): React.JSX.Element => {
               )}
             </tbody>
           </table>
-        </div>
+        </TableSurface>
         <div className="analytics-actions analytics-pagination">
           {params.has("cursor") && (
             <Button type="button" onClick={() => update("cursor", "")}>

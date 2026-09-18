@@ -132,9 +132,6 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.analytics-table-shell {
-  overflow-x: auto;
-}
 .analytics-table {
   inline-size: 100%;
   table-layout: fixed;
@@ -156,9 +153,6 @@
   display: block;
   color: var(--color-text-muted);
   margin-block-start: var(--dimension-050);
-}
-.analytics-table .is-selected {
-  background: var(--color-background-hover);
 }
 .analytics-excerpt {
   display: -webkit-box;
@@ -268,6 +262,13 @@
   }
 }
 @media (max-width: 36rem) {
+  /* Analytics retains separated evidence cells; audit rows use the denser
+   * unbordered stacked presentation. */
+  .analytics-table {
+    --table-stacked-cell-border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+    --table-stacked-cell-padding: var(--dimension-100);
+  }
+
   .analytics-filters {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -279,27 +280,6 @@
   }
   .analytics-metrics > div:nth-child(odd) {
     padding-inline-start: 0;
-  }
-  .analytics-table {
-    min-inline-size: 0;
-    table-layout: auto;
-  }
-  .analytics-table thead {
-    position: absolute;
-    clip-path: inset(50%);
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-  }
-  .analytics-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: var(--dimension-100);
-    border-block-end: 1px solid var(--color-border-muted);
-  }
-  .analytics-table td {
-    border: 0;
-    padding-block: var(--dimension-050);
   }
   .analytics-detail-facts {
     grid-template-columns: minmax(0, 1fr);

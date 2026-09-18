@@ -1,4 +1,7 @@
 @import "@canonical/styles/fonts";
+/* The shared native table defaults follow feature styles, preserving the
+ * established cascade. Responsive composition belongs to TableSurface. */
+@import "./components/table-base.css";
 
 :root {
   --monitor-navigation-background: color-mix(
@@ -145,26 +148,6 @@ body {
   text-underline-offset: var(--dimension-050);
 }
 
-.monitor-table {
-  border-collapse: collapse;
-  inline-size: 100%;
-}
-.monitor-table th,
-.monitor-table td {
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  padding: var(--dimension-100) var(--dimension-150);
-  text-align: start;
-  vertical-align: middle;
-}
-.monitor-table th {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-  font-weight: var(--typography-weight-medium);
-  text-transform: uppercase;
-}
-.monitor-table td strong {
-  font-weight: var(--typography-weight-regular);
-}
 .empty-state,
 .loading-state {
   align-items: center;
@@ -233,14 +216,4 @@ body {
   .loading-indicator {
     animation: none;
   }
-}
-.run-row-open {
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  font-weight: var(--typography-weight-medium);
-  padding: 0;
-  text-align: start;
 }

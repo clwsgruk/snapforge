@@ -87,10 +87,6 @@
   line-height: 1.2;
   margin: var(--dimension-025) 0 0;
 }
-.workflow-table-shell {
-  min-inline-size: 0;
-  overflow-x: auto;
-}
 .parent-run-table {
   margin-block-start: var(--dimension-150);
   table-layout: fixed;
@@ -106,17 +102,6 @@
 }
 .parent-run-table th:nth-child(4) {
   inline-size: 14%;
-}
-.parent-run-table tbody.is-selected > tr:first-child,
-.parent-run-table .parent-run-row:hover {
-  background: var(--color-background-hover);
-}
-.parent-run-row {
-  cursor: pointer;
-}
-.parent-run-row:focus-visible {
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
-  outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
 }
 @media (max-width: 40rem) {
   .workflow-run-control {

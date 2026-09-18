@@ -1,5 +1,7 @@
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { StatusIndicator } from "@monitor/components/status-indicator";
+import { TableDetailButton } from "@monitor/components/table-detail-button";
+import { TableSurface } from "@monitor/components/table-surface";
 import type {
   ActionItem,
   Execution,
@@ -170,7 +172,7 @@ export const RunHistory = ({
         </div>
         {data.runs.length > 0 && <span className="muted">Page {data.page}</span>}
       </div>
-      <div className="workflow-table-shell">
+      <TableSurface className="workflow-table-shell">
         <table className="monitor-table parent-run-table">
           <thead>
             <tr>
@@ -192,10 +194,10 @@ export const RunHistory = ({
             const startedAt = runStartedAt(run);
 
             return (
-              <tbody className={run.root.id === selectedID ? "is-selected" : undefined} key={run.root.id}>
+              <tbody key={run.root.id}>
                 <tr
                   aria-label={`Open details for ${title}`}
-                  className="parent-run-row"
+                  className={`parent-run-row detail-row${run.root.id === selectedID ? " is-selected" : ""}`}
                   onClick={(event) => {
                     event.currentTarget.querySelector("button")?.focus();
                     onSelect(run.root.id);
@@ -203,9 +205,7 @@ export const RunHistory = ({
                 >
                   <td>
                     <span className="parent-run-identity">
-                      <button
-                        className="run-row-open"
-                        type="button"
+                      <TableDetailButton
                         aria-label={`Open details for ${title}`}
                         onClick={(event) => {
                           event.stopPropagation();
@@ -214,7 +214,7 @@ export const RunHistory = ({
                         }}
                       >
                         {title}
-                      </button>
+                      </TableDetailButton>
                       <small>
                         {repositoryCount} {repositoryCount === 1 ? "repository" : "repositories"} ·{" "}
                         {run.executions.length} {run.executions.length === 1 ? "work item" : "work items"}
@@ -235,7 +235,7 @@ export const RunHistory = ({
             );
           })}
         </table>
-      </div>
+      </TableSurface>
     </>
   );
 };

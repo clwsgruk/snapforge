@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo } from "react";
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { FilterField } from "@monitor/components/filter-field";
+import { TableDetailButton } from "@monitor/components/table-detail-button";
+import { TableSurface } from "@monitor/components/table-surface";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { ActionEvent, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
@@ -238,8 +240,8 @@ const ActionEventTable = ({
   onSelect: (id: string) => void;
 }): React.JSX.Element => {
   return (
-    <div className="audit-table-shell">
-      <table className="monitor-table audit-table">
+    <TableSurface className="audit-table-shell">
+      <table className="monitor-table monitor-table--stacked audit-table">
         <thead>
           <tr>
             <th>Action</th>
@@ -253,7 +255,7 @@ const ActionEventTable = ({
           {events.map((event) => (
             <tr
               aria-label={`Open run for ${actionLabel(event.action)}`}
-              className={event.execution_id === selectedID ? "is-selected" : undefined}
+              className={`detail-row${event.execution_id === selectedID ? " is-selected" : ""}`}
               key={event.id}
               onClick={(clickEvent) => {
                 clickEvent.currentTarget.querySelector("button")?.focus();
@@ -261,9 +263,7 @@ const ActionEventTable = ({
               }}
             >
               <td>
-                <button
-                  className="run-row-open"
-                  type="button"
+                <TableDetailButton
                   aria-label={`Open run for ${actionLabel(event.action)}`}
                   onClick={(clickEvent) => {
                     clickEvent.stopPropagation();
@@ -272,7 +272,7 @@ const ActionEventTable = ({
                   }}
                 >
                   {actionLabel(event.action)}
-                </button>
+                </TableDetailButton>
                 {event.external_url && (
                   <a
                     className="app-link audit-external-link"
@@ -308,7 +308,7 @@ const ActionEventTable = ({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableSurface>
   );
 };
 

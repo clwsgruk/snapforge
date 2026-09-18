@@ -1,5 +1,6 @@
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { StatusIndicator } from "@monitor/components/status-indicator";
+import { TableSurface } from "@monitor/components/table-surface";
 import type { ClassificationRevision, Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -66,7 +67,7 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
   const failed = variant === "failed";
 
   return (
-    <div className="github-workflow-table-shell">
+    <TableSurface className="github-workflow-table-shell">
       <table className={`monitor-table github-workflow-table github-workflow-table--${variant}`}>
         <colgroup>
           <col className="github-workflow-table__work" />
@@ -137,6 +138,6 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
           })}
         </tbody>
       </table>
-    </div>
+    </TableSurface>
   );
 };

@@ -1,5 +1,6 @@
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { StatusIndicator } from "@monitor/components/status-indicator";
+import { TableSurface } from "@monitor/components/table-surface";
 import type { Issue, PullRequest } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -34,7 +35,7 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
       }));
 
   return (
-    <div className="github-workflow-table-shell">
+    <TableSurface className="github-workflow-table-shell">
       <table
         aria-label={issues ? "Open testing issues" : "Open pull requests"}
         className="monitor-table github-workflow-table github-item-table"
@@ -95,6 +96,6 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
           })}
         </tbody>
       </table>
-    </div>
+    </TableSurface>
   );
 };

@@ -1,0 +1,20 @@
+.monitor-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+}
+.monitor-table th,
+.monitor-table td {
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding: var(--dimension-100) var(--dimension-150);
+  text-align: start;
+  vertical-align: middle;
+}
+.monitor-table th {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  font-weight: var(--typography-weight-medium);
+  text-transform: uppercase;
+}
+.monitor-table td strong {
+  font-weight: var(--typography-weight-regular);
+}

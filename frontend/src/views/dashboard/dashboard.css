@@ -140,7 +140,6 @@
 
 .github-workflow-table-shell {
   margin-block-start: var(--dimension-150);
-  overflow-x: auto;
 }
 .github-workflow-table {
   min-inline-size: 0;
