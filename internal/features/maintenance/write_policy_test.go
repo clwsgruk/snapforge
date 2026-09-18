@@ -78,9 +78,62 @@ func (s *writePolicyStager) Submit(_ context.Context, input remediation.SubmitIn
 	return "https://github.com/snapcrafters/example/pull/1", nil
 }
 
+type writePolicyPhase int
+
+const (
+	writePolicyNever writePolicyPhase = iota
+	writePolicyAtEntry
+	writePolicyAfterPreflight
+	writePolicyAfterValidation
+	writePolicyAwaitingApproval
+)
+
 func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
-	for _, disableAt := range []string{"before-agent", "after-preflight", "after-validation", "awaiting-approval", "never"} {
-		t.Run(disableAt, func(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		disableAt       writePolicyPhase
+		approval        harness.ActionState
+		wantError       bool
+		wantOutcome     string
+		wantRepairs     int32
+		wantStages      int32
+		wantSubmissions int32
+	}{
+		{
+			name:      "before-agent",
+			disableAt: writePolicyAtEntry,
+			wantError: true,
+		},
+		{
+			name:      "after-preflight",
+			disableAt: writePolicyAfterPreflight,
+			wantError: true,
+		},
+		{
+			name:        "after-validation",
+			disableAt:   writePolicyAfterValidation,
+			wantError:   true,
+			wantRepairs: 1,
+		},
+		{
+			name:        "awaiting-approval",
+			disableAt:   writePolicyAwaitingApproval,
+			approval:    harness.ActionApproved,
+			wantError:   true,
+			wantRepairs: 1,
+			wantStages:  1,
+		},
+		{
+			name:            "never",
+			disableAt:       writePolicyNever,
+			approval:        harness.ActionApproved,
+			wantOutcome:     "pull-request-submitted",
+			wantRepairs:     1,
+			wantStages:      1,
+			wantSubmissions: 1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 
 			store, err := state.New(root)
@@ -113,12 +166,12 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 
 			validator := writePolicyValidator{
 				afterPreflight: func() {
-					if disableAt == "after-preflight" {
+					if tc.disableAt == writePolicyAfterPreflight {
 						service.DisableWrites()
 					}
 				},
 				afterValidation: func() {
-					if disableAt == "after-validation" {
+					if tc.disableAt == writePolicyAfterValidation {
 						service.DisableWrites()
 					}
 				},
@@ -132,7 +185,7 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 			repair, stager := &writePolicyRemediator{directory: root}, &writePolicyStager{}
 
 			service, err = New(Config{
-				WritesEnabled: disableAt != "before-agent", NotificationUser: "operator", Artifacts: blobs,
+				WritesEnabled: tc.disableAt != writePolicyAtEntry, NotificationUser: "operator", Artifacts: blobs,
 				Remediators: []remediation.Remediator{repair}, Validators: validators, Stager: stager,
 			}, Dependencies{Engine: engine, Store: store, Gateway: fakeGateway{}, Logger: slog.New(slog.DiscardHandler)})
 			if err != nil {
@@ -161,17 +214,17 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 				t.Fatalf("start policy test remediation: %v", err)
 			}
 
-			if disableAt == "awaiting-approval" || disableAt == "never" {
+			if tc.approval != "" {
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 				defer cancel()
 
 				item := waitForTransientReview(ctx, t, store)
 
-				if disableAt == "awaiting-approval" {
+				if tc.disableAt == writePolicyAwaitingApproval {
 					service.DisableWrites()
 				}
 
-				decision := harness.Decision{ActionID: item.ID, State: harness.ActionApproved, Nonce: item.Nonce, BindingHash: item.BindingHash, Actor: "operator"}
+				decision := harness.Decision{ActionID: item.ID, State: tc.approval, Nonce: item.Nonce, BindingHash: item.BindingHash, Actor: "operator"}
 
 				_, decideActionItemErr := store.DecideActionItem(ctx, decision)
 				if decideActionItemErr != nil {
@@ -185,12 +238,16 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 			}
 
 			result, err := handle.GetResult(dbos.WithHandleTimeout(10 * time.Second))
-			if disableAt == "never" {
-				if err != nil || result.Outcome != "pull-request-submitted" || stager.submissions.Load() != 1 {
+			if !tc.wantError {
+				if err != nil || result.Outcome != tc.wantOutcome || stager.submissions.Load() != tc.wantSubmissions {
 					t.Fatalf("enabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
 				}
 
 				stage, submitted := stager.stageInput.Load(), stager.submitInput.Load()
+				if stage == nil || submitted == nil {
+					t.Fatal("successful publication omitted staging/submission input")
+				}
+
 				if stage.Summary != "fix(example): repair snap build" || submitted.Title != stage.Summary {
 					t.Fatalf("published repair lacks consistent Conventional Commit subjects: stage=%+v submit=%+v", stage, submitted)
 				}
@@ -209,10 +266,16 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 				t.Fatalf("disabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
 			}
 
-			beforeAgent := disableAt == "before-agent" || disableAt == "after-preflight"
-			if (beforeAgent && repair.calls.Load() != 0) ||
-				((beforeAgent || disableAt == "after-validation") && stager.stages.Load() != 0) {
-				t.Fatalf("disabled operations ran: agents=%d stages=%d", repair.calls.Load(), stager.stages.Load())
+			if repair.calls.Load() != tc.wantRepairs {
+				t.Errorf("repair calls = %d, want %d", repair.calls.Load(), tc.wantRepairs)
+			}
+
+			if stager.stages.Load() != tc.wantStages {
+				t.Errorf("stage calls = %d, want %d", stager.stages.Load(), tc.wantStages)
+			}
+
+			if stager.submissions.Load() != tc.wantSubmissions {
+				t.Errorf("submission calls = %d, want %d", stager.submissions.Load(), tc.wantSubmissions)
 			}
 		})
 	}
