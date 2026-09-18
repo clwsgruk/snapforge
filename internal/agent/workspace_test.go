@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -102,16 +103,33 @@ func TestValidateRepositoryAcceptsBoundPartialClone(t *testing.T) {
 	}
 }
 
-func TestRepositoryURLRejectsPathAndTransportInjection(t *testing.T) {
-	for _, repository := range []string{"", "../project", "example/..", "example/.", "example/project/extra", "example/project?query", "example/project#fragment", "example/project\n", "ext::sh -c true", "https://github.com/example/project"} {
-		_, repositoryURLErr := RepositoryURL(repository)
-		if repositoryURLErr == nil {
-			t.Fatalf("RepositoryURL accepted unsafe repository %q", repository)
-		}
+func TestRepositoryURL(t *testing.T) {
+	tests := []struct {
+		name, repository, wantURL string
+		wantErr                   error
+	}{
+		{name: "empty", repository: "", wantErr: errInvalidRepository},
+		{name: "parent owner", repository: "../project", wantErr: errInvalidRepository},
+		{name: "parent project", repository: "example/..", wantErr: errInvalidRepository},
+		{name: "dot project", repository: "example/.", wantErr: errInvalidRepository},
+		{name: "extra component", repository: "example/project/extra", wantErr: errInvalidRepository},
+		{name: "query", repository: "example/project?query", wantErr: errInvalidRepository},
+		{name: "fragment", repository: "example/project#fragment", wantErr: errInvalidRepository},
+		{name: "newline", repository: "example/project\n", wantErr: errInvalidRepository},
+		{name: "external transport", repository: "ext::sh -c true", wantErr: errInvalidRepository},
+		{name: "URL instead of identifier", repository: "https://github.com/example/project", wantErr: errInvalidRepository},
+		{name: "dot github project", repository: "example/.github", wantURL: "https://github.com/example/.github.git"},
 	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			actual, err := RepositoryURL(test.repository)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("RepositoryURL(%q) error = %v, want %v", test.repository, err, test.wantErr)
+			}
 
-	repositoryURLActual, repositoryURLErr2 := RepositoryURL("example/.github")
-	if repositoryURLErr2 != nil || repositoryURLActual != "https://github.com/example/.github.git" {
-		t.Fatalf("RepositoryURL(.github)=%q; error=%v", repositoryURLActual, repositoryURLErr2)
+			if actual != test.wantURL {
+				t.Errorf("RepositoryURL(%q) = %q, want %q", test.repository, actual, test.wantURL)
+			}
+		})
 	}
 }
