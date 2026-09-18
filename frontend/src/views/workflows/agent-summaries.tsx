@@ -1,5 +1,7 @@
 import { StatusIndicator } from "@monitor/components/status-indicator";
+import "@monitor/views/workflows/agent-summaries.css";
 import type { Execution, ExecutionArtifact } from "@monitor/lib/dashboard-types";
+import { WorkflowNotice } from "@monitor/views/workflows/workflow-notice";
 
 type AgentDisposition = { criticality: "success" | "warning" | "error" | "information"; label: string };
 
@@ -46,13 +48,13 @@ export const AgentSummaries = ({
           const disposition = agentDisposition(artifact, hasPatch, status);
 
           return (
-            <div className="agent-summary" key={`${artifact.id}-summary`}>
+            <WorkflowNotice className="agent-summary" tone="information" key={`${artifact.id}-summary`}>
               <div className="agent-summary__heading">
                 <strong>Agent result</strong>
                 <StatusIndicator tone={disposition.criticality} label={disposition.label} />
               </div>
               <p>{artifact.summary}</p>
-            </div>
+            </WorkflowNotice>
           );
         })}
     </>

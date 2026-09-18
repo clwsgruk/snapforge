@@ -45,18 +45,7 @@
   margin: var(--dimension-100) 0;
 }
 .repository-case__facts {
-  display: grid;
-  gap: var(--dimension-100);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: var(--dimension-150) 0;
-}
-.repository-case__facts dt {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-}
-.repository-case__facts dd {
-  font-size: var(--dimension-size-fontSize-300);
-  margin: var(--dimension-025) 0 0;
+  --workflow-facts-margin: var(--dimension-150);
 }
 .repository-case__links {
   display: flex;
@@ -91,6 +80,6 @@
     flex-direction: column;
   }
   .repository-case__facts {
-    grid-template-columns: minmax(0, 1fr);
+    --workflow-facts-columns: 1;
   }
 }

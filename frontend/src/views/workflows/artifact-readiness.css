@@ -1,16 +1,11 @@
 .artifact-readiness {
-  background: var(--color-background-information-default);
-  border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-information);
-  margin-block: var(--dimension-050) var(--dimension-100);
-  padding: var(--dimension-100) var(--dimension-150);
+  --workflow-notice-background: var(--color-background-information-default);
 }
 .artifact-readiness--ready {
-  background: var(--color-background-warning-default);
-  border-inline-start-color: var(--color-foreground-primary-warning);
+  --workflow-notice-background: var(--color-background-warning-default);
 }
 .artifact-readiness--failed {
-  background: var(--color-background-negative-default);
-  border-inline-start-color: var(--color-foreground-primary-error);
+  --workflow-notice-background: var(--color-background-negative-default);
 }
 .artifact-readiness > strong {
   font-size: var(--dimension-size-fontSize-300);

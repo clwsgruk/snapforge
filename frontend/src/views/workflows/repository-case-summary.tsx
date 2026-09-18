@@ -11,6 +11,7 @@ import { relativeTime } from "@monitor/lib/format";
 import { executionOutcomeText } from "@monitor/views/workflows/execution-descriptions";
 import { conciseExecutionError } from "@monitor/views/workflows/execution-error";
 import { descendantExecutions } from "@monitor/views/workflows/lib/execution-tree";
+import { WorkflowFacts } from "@monitor/views/workflows/workflow-facts";
 import "@monitor/views/workflows/repository-case-summary.css";
 
 type CaseFinding = Pick<Finding, "id" | "status" | "summary" | "source_url">;
@@ -229,7 +230,7 @@ export const RepositoryCaseSummary = ({
               <StatusIndicator tone={outcome.criticality} label={outcome.label} />
             </div>
             <p>{reason}</p>
-            <dl className="repository-case__facts">
+            <WorkflowFacts className="repository-case__facts">
               {classification && (
                 <div>
                   <dt>Classification</dt>
@@ -252,7 +253,7 @@ export const RepositoryCaseSummary = ({
                   <dd>{relativeTime(representative.updated_at)}</dd>
                 </div>
               )}
-            </dl>
+            </WorkflowFacts>
             <div className="repository-case__links">
               {finding.source_url && (
                 <a className="app-link" href={finding.source_url} rel="noreferrer" target="_blank">

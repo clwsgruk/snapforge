@@ -1,5 +1,6 @@
 import type { GitHubRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { WorkflowFacts } from "@monitor/views/workflows/workflow-facts";
 
 type GitHubRerunSummaryProps = {
   run: GitHubRun;
@@ -53,7 +54,7 @@ export const GitHubRerunSummary = ({ run }: GitHubRerunSummaryProps): React.JSX.
           {run.name || `Run ${run.id}`}
         </a>
       )}
-      <dl className="detail-metadata github-rerun__metadata">
+      <WorkflowFacts className="detail-metadata github-rerun__metadata">
         <div>
           <dt>Snapforge action</dt>
           <dd>{actionLabel(run)}</dd>
@@ -88,7 +89,7 @@ export const GitHubRerunSummary = ({ run }: GitHubRerunSummaryProps): React.JSX.
             <dd>{relativeTime(run.updated_at)}</dd>
           </div>
         )}
-      </dl>
+      </WorkflowFacts>
     </section>
   );
 };

@@ -1,0 +1,16 @@
+.workflow-facts {
+  display: grid;
+  gap: var(--dimension-100);
+  grid-template-columns: repeat(var(--workflow-facts-columns, 2), minmax(0, 1fr));
+  margin: var(--workflow-facts-margin, var(--dimension-200)) 0;
+}
+.workflow-facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+}
+.workflow-facts dd {
+  font-size: var(--dimension-size-fontSize-300);
+  line-height: var(--workflow-facts-line-height, inherit);
+  margin: var(--dimension-025) 0 0;
+  overflow-wrap: var(--workflow-facts-wrapping, normal);
+}

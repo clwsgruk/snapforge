@@ -31,6 +31,8 @@ import { descendantExecutions } from "@monitor/views/workflows/lib/execution-tre
 import { RemediationOutput } from "@monitor/views/workflows/remediation-output";
 import { RepositoryCaseSummary } from "@monitor/views/workflows/repository-case-summary";
 import { RepositoryScanGroup } from "@monitor/views/workflows/repository-scan-group";
+import { WorkflowFacts } from "@monitor/views/workflows/workflow-facts";
+import { WorkflowNotice } from "@monitor/views/workflows/workflow-notice";
 import "@monitor/views/workflows/execution-detail.css";
 
 type ExecutionDetailViewProps = {
@@ -379,7 +381,7 @@ export const ExecutionDetailView = ({
               >
                 <summary>Technical execution</summary>
                 <div className="technical-execution__content">
-                  <dl className="detail-metadata">
+                  <WorkflowFacts className="detail-metadata">
                     <div>
                       <dt>Workflow</dt>
                       <dd title={detail.workflow_name}>{describeExecution(detail.kind).title}</dd>
@@ -412,7 +414,7 @@ export const ExecutionDetailView = ({
                         </dd>
                       </div>
                     )}
-                  </dl>
+                  </WorkflowFacts>
                   {childExecutions.length > 0 && (
                     <section className="child-runs" aria-labelledby="child-runs-heading">
                       <h4 id="child-runs-heading">Child runs</h4>
@@ -439,14 +441,14 @@ export const ExecutionDetailView = ({
                     </section>
                   )}
                   {detail.error && (
-                    <div className="execution-error">
+                    <WorkflowNotice className="execution-error" tone="error">
                       <strong>What happened</strong>
                       <p>{conciseExecutionError(detail.error)}</p>
                       <details>
                         <summary>Technical details</summary>
                         <pre>{detail.error}</pre>
                       </details>
-                    </div>
+                    </WorkflowNotice>
                   )}
                   {isInFlight(detail.status) && (
                     <Button importance="secondary" anticipation="caution" loading={busy} onClick={onCancel}>

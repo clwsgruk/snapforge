@@ -159,6 +159,3 @@
 .scan-status-dot--neutral {
   background: var(--color-border-muted);
 }
-.step-list small {
-  color: var(--color-text-muted);
-}
