@@ -153,8 +153,12 @@ func (s *Store) ActionEvents(ctx context.Context, query ActionEventQuery) (Actio
 	}
 
 	return ActionEventPage{
-		Events: events, Page: query.Page, PageSize: query.PageSize,
-		HasPrevious: query.Page > 1, HasNext: hasNext, Facets: facets,
+		Events:      events,
+		Page:        query.Page,
+		PageSize:    query.PageSize,
+		HasPrevious: query.Page > 1,
+		HasNext:     hasNext,
+		Facets:      facets,
 	}, nil
 }
 
@@ -168,7 +172,11 @@ func actionEventWhere(query ActionEventQuery) (string, []any) {
 	filters := []struct {
 		column string
 		value  string
-	}{{"repository", query.Repository}, {"action", query.Action}, {"actor_identity", query.Actor}}
+	}{
+		{column: "repository", value: query.Repository},
+		{column: "action", value: query.Action},
+		{column: "actor_identity", value: query.Actor},
+	}
 	for _, filter := range filters {
 		if strings.TrimSpace(filter.value) != "" {
 			clauses = append(clauses, filter.column+"=?")
@@ -194,7 +202,7 @@ func actionEventWhere(query ActionEventQuery) (string, []any) {
 }
 
 func scanActionEvents(rows *sql.Rows) ([]ActionEvent, error) {
-	defer func() { _ = rows.Close() }()
+	defer func() { _ = rows.Close() }() // Scan and iteration errors remain the actionable failures.
 
 	events := []ActionEvent{}
 
@@ -220,7 +228,11 @@ func (s *Store) actionEventFacets(ctx context.Context) (ActionEventFacets, error
 	values := []struct {
 		column string
 		target *[]string
-	}{{"repository", &facets.Repositories}, {"action", &facets.Actions}, {"actor_identity", &facets.Actors}}
+	}{
+		{column: "repository", target: &facets.Repositories},
+		{column: "action", target: &facets.Actions},
+		{column: "actor_identity", target: &facets.Actors},
+	}
 	for _, value := range values {
 		rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT `+value.column+` FROM action_events WHERE `+value.column+`<>''`)
 		if err != nil {
@@ -232,7 +244,7 @@ func (s *Store) actionEventFacets(ctx context.Context) (ActionEventFacets, error
 
 			scanErr := rows.Scan(&item)
 			if scanErr != nil {
-				_ = rows.Close()
+				_ = rows.Close() // Preserve the primary scan error.
 
 				return ActionEventFacets{}, fmt.Errorf("scan action event %s facet: %w", value.column, scanErr)
 			}

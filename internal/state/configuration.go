@@ -71,7 +71,7 @@ func (s *Store) ConfigurationOverrides(ctx context.Context) (int64, map[string]j
 		return 0, nil, fmt.Errorf("read configuration overrides: %w", err)
 	}
 
-	defer func() { _ = rows.Close() }()
+	defer func() { _ = rows.Close() }() // Values are copied; scan and iteration errors are returned separately.
 
 	values := map[string]json.RawMessage{}
 
@@ -81,9 +81,8 @@ func (s *Store) ConfigurationOverrides(ctx context.Context) (int64, map[string]j
 			value []byte
 		)
 
-		scanErr2 := rows.Scan(&key, &value)
-		if scanErr2 != nil {
-			return 0, nil, fmt.Errorf("scan configuration override: %w", scanErr2)
+		if err := rows.Scan(&key, &value); err != nil {
+			return 0, nil, fmt.Errorf("scan configuration override: %w", err)
 		}
 
 		values[key] = append(json.RawMessage(nil), value...)
@@ -99,7 +98,7 @@ func (s *Store) UpdateConfigurationOverrides(ctx context.Context, expected int64
 	if err != nil {
 		return 0, fmt.Errorf("begin configuration override update: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() { _ = tx.Rollback() }() // Rollback is harmless after a successful commit.
 
 	result, err := tx.ExecContext(ctx, `UPDATE configuration_override_revision SET revision=revision+1 WHERE id=1 AND revision=?`, expected)
 	if err != nil {
@@ -125,10 +124,10 @@ func (s *Store) UpdateConfigurationOverrides(ctx context.Context, expected int64
 			continue
 		}
 
-		_, execContextErr2 := tx.ExecContext(ctx, `INSERT INTO configuration_overrides(key, value, updated_at) VALUES(?, ?, ?)
+		_, saveErr := tx.ExecContext(ctx, `INSERT INTO configuration_overrides(key, value, updated_at) VALUES(?, ?, ?)
 			ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`, key, string(value), now())
-		if execContextErr2 != nil {
-			return 0, fmt.Errorf("save configuration override %s: %w", key, execContextErr2)
+		if saveErr != nil {
+			return 0, fmt.Errorf("save configuration override %s: %w", key, saveErr)
 		}
 	}
 

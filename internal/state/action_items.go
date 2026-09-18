@@ -47,13 +47,13 @@ func (s *Store) CreateActionItem(ctx context.Context, item harness.ActionItem) e
 		}
 	}
 
-	_, execContextErr2 := tx.ExecContext(ctx, `INSERT OR IGNORE INTO action_items(id, kind, repository, finding_id, execution_id, proposal_id, title, summary,
+	_, insertErr := tx.ExecContext(ctx, `INSERT OR IGNORE INTO action_items(id, kind, repository, finding_id, execution_id, proposal_id, title, summary,
 		state, binding_hash, nonce, created_at, expires_at, decided_at, decided_by, guidance)
 		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, item.ID, item.Kind, item.Repository, item.FindingID,
 		item.ExecutionID, item.ProposalID, item.Title, item.Summary, item.State, item.BindingHash, item.Nonce,
 		formatTimestamp(item.CreatedAt), formatTimestamp(item.ExpiresAt), formatTimestamp(item.DecidedAt), item.DecidedBy, item.Guidance)
-	if execContextErr2 != nil {
-		return fmt.Errorf("create action item: %w", execContextErr2)
+	if insertErr != nil {
+		return fmt.Errorf("create action item: %w", insertErr)
 	}
 
 	_, queueInvalidatedDecisionsErr := queueInvalidatedDecisions(ctx, tx)
@@ -131,7 +131,12 @@ func queueInvalidatedDecisions(ctx context.Context, tx *sql.Tx) (int, error) {
 		return 0, fmt.Errorf("list invalidated classification reviews: %w", err)
 	}
 
-	type invalidatedAction struct{ id, executionID, nonce, bindingHash string }
+	type invalidatedAction struct {
+		id          string
+		executionID string
+		nonce       string
+		bindingHash string
+	}
 
 	actions := []invalidatedAction{}
 
@@ -153,17 +158,20 @@ func queueInvalidatedDecisions(ctx context.Context, tx *sql.Tx) (int, error) {
 		return 0, fmt.Errorf("close invalidated classification reviews: %w", closeErr)
 	}
 
-	errErr := rows.Err()
-	if errErr != nil {
-		return 0, fmt.Errorf("iterate invalidated classification reviews: %w", errErr)
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("iterate invalidated classification reviews: %w", err)
 	}
 
 	timestamp := now()
 
 	for _, action := range actions {
 		payload, err := json.Marshal(harness.Decision{
-			ActionID: action.id, Nonce: action.nonce, BindingHash: action.bindingHash,
-			State: harness.ActionRejected, Actor: "snapforge", Guidance: "Superseded by a newer classification.",
+			ActionID:    action.id,
+			Nonce:       action.nonce,
+			BindingHash: action.bindingHash,
+			State:       harness.ActionRejected,
+			Actor:       "snapforge",
+			Guidance:    "Superseded by a newer classification.",
 		})
 		if err != nil {
 			return 0, fmt.Errorf("encode invalidated decision %s: %w", action.id, err)
@@ -272,12 +280,12 @@ func (s *Store) DecideActionItem(ctx context.Context, decision harness.Decision)
 
 	action := actionForDecision(item, decision)
 	if action != "" && item.ExecutionID != "" {
-		_, execContextErr2 := tx.ExecContext(ctx, `INSERT INTO action_events(
+		_, eventErr := tx.ExecContext(ctx, `INSERT INTO action_events(
 			event_key, occurred_at, action, actor_type, actor_identity, execution_id, repository
 		) VALUES(?, ?, ?, ?, ?, ?, ?)`, "decision:"+item.ID, formatTimestamp(timestamp), action,
 			ActionActorOperator, decision.Actor, item.ExecutionID, item.Repository)
-		if execContextErr2 != nil {
-			return harness.ActionItem{}, fmt.Errorf("record action decision event: %w", execContextErr2)
+		if eventErr != nil {
+			return harness.ActionItem{}, fmt.Errorf("record action decision event: %w", eventErr)
 		}
 	}
 
