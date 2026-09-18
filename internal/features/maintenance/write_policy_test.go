@@ -238,6 +238,19 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 			}
 
 			result, err := handle.GetResult(dbos.WithHandleTimeout(10 * time.Second))
+
+			if repair.calls.Load() != tc.wantRepairs {
+				t.Errorf("repair calls = %d, want %d", repair.calls.Load(), tc.wantRepairs)
+			}
+
+			if stager.stages.Load() != tc.wantStages {
+				t.Errorf("stage calls = %d, want %d", stager.stages.Load(), tc.wantStages)
+			}
+
+			if stager.submissions.Load() != tc.wantSubmissions {
+				t.Errorf("submission calls = %d, want %d", stager.submissions.Load(), tc.wantSubmissions)
+			}
+
 			if !tc.wantError {
 				if err != nil || result.Outcome != tc.wantOutcome || stager.submissions.Load() != tc.wantSubmissions {
 					t.Fatalf("enabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
@@ -264,18 +277,6 @@ func TestRemediationRechecksWritePolicyAfterWaiting(t *testing.T) {
 				}
 			} else if err == nil || !strings.Contains(err.Error(), "GitHub writes are disabled") || stager.submissions.Load() != 0 {
 				t.Fatalf("disabled repair=%+v err=%v submissions=%d", result, err, stager.submissions.Load())
-			}
-
-			if repair.calls.Load() != tc.wantRepairs {
-				t.Errorf("repair calls = %d, want %d", repair.calls.Load(), tc.wantRepairs)
-			}
-
-			if stager.stages.Load() != tc.wantStages {
-				t.Errorf("stage calls = %d, want %d", stager.stages.Load(), tc.wantStages)
-			}
-
-			if stager.submissions.Load() != tc.wantSubmissions {
-				t.Errorf("submission calls = %d, want %d", stager.submissions.Load(), tc.wantSubmissions)
 			}
 		})
 	}
