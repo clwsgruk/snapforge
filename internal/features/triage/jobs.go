@@ -23,11 +23,12 @@ type JobEvidence struct {
 	OmittedDiagnostics bool         `json:"omitted_diagnostics,omitempty"`
 }
 
-// JobResult retains all matching rule signals and the selected per-job decision.
+// JobResult retains every diagnosis and the selected per-job decision. Matches
+// keeps the historical "signals" JSON key for persisted assessments.
 type JobResult struct {
 	Job            JobEvidence `json:"job"`
 	Selected       Signal      `json:"selected"`
-	Signals        []Match     `json:"signals"`
+	Matches        []Match     `json:"signals"`
 	ExcludedReason string      `json:"excluded_reason,omitempty"`
 }
 
@@ -44,7 +45,7 @@ func (s *Service) ClassifyJobs(ctx context.Context, input Input, jobs []JobEvide
 		return Signal{}, evaluation.auditResults(), err
 	}
 
-	decision, err := s.resolveJobs(ctx, input, evaluation.participating, evaluation.complete)
+	decision, err := s.classifyParticipatingJobs(ctx, input, evaluation.participating, evaluation.complete)
 
 	return decision, evaluation.auditResults(), err
 }
@@ -92,7 +93,7 @@ func (s *Service) evaluateJobs(ctx context.Context, input Input, jobs []JobEvide
 		evaluation.participating = append(evaluation.participating, JobResult{
 			Job:      job,
 			Selected: selected,
-			Signals:  matches,
+			Matches:  matches,
 		})
 	}
 
@@ -107,7 +108,9 @@ func completeJobEvidence(job JobEvidence) bool {
 	return job.EvidenceVersion == 0 || validSources(job.Lines, job.LineSources, job.EvidenceVersion)
 }
 
-func (s *Service) resolveJobs(ctx context.Context, input Input, results []JobResult, complete bool) (Signal, error) {
+// classifyParticipatingJobs checks run-level eligibility before asking agents.
+// Agent decisions update results in place so the returned audit includes them.
+func (s *Service) classifyParticipatingJobs(ctx context.Context, input Input, results []JobResult, complete bool) (Signal, error) {
 	if len(results) == 0 || !complete {
 		return aggregateReview(
 			"incomplete-evidence",
@@ -116,17 +119,19 @@ func (s *Service) resolveJobs(ctx context.Context, input Input, results []JobRes
 		), nil
 	}
 
-	known, unknown := false, false
+	knownJobs := 0
 
 	for _, result := range results {
-		known = known || result.Selected.Authoritative
-		unknown = unknown || !result.Selected.Authoritative
+		if result.Selected.Authoritative {
+			knownJobs++
+		}
+
 		if result.Selected.ReviewRequired {
 			return aggregateReview("mixed-job-evidence", "Conflicting diagnostics require job-level review.", results), nil
 		}
 	}
 
-	if known && unknown {
+	if knownJobs > 0 && knownJobs < len(results) {
 		return aggregateReview(
 			"mixed-job-evidence",
 			"Some failed jobs have a known cause and others do not; review each job before choosing a run-level action.",
@@ -134,22 +139,25 @@ func (s *Service) resolveJobs(ctx context.Context, input Input, results []JobRes
 		), nil
 	}
 
-	if !known {
-		for index := range results {
-			job := &results[index]
-			// Cancellation never asks an agent to invent a repair.
-			if job.Job.Conclusion == "cancelled" {
-				continue
-			}
+	if knownJobs == len(results) {
+		return jobConsensus(results), nil
+	}
 
-			selected, matches, err := s.classifyAgent(ctx, jobInput(input, job.Job), job.Signals)
-			if err != nil {
-				return Signal{}, err
-			}
-
-			job.Selected = selected
-			job.Signals = matches
+	// Every participating job is inconclusive. Only now may an agent contribute;
+	// cancellation still never asks an agent to invent a repair.
+	for index := range results {
+		job := &results[index]
+		if job.Job.Conclusion == "cancelled" {
+			continue
 		}
+
+		selected, matches, err := s.classifyAgent(ctx, jobInput(input, job.Job), job.Matches)
+		if err != nil {
+			return Signal{}, err
+		}
+
+		job.Selected = selected
+		job.Matches = matches
 	}
 
 	return jobConsensus(results), nil
@@ -158,28 +166,28 @@ func (s *Service) resolveJobs(ctx context.Context, input Input, results []JobRes
 func jobConsensus(results []JobResult) Signal {
 	first := results[0].Selected
 
+	if len(results) == 1 {
+		if first.Authoritative {
+			return first
+		}
+
+		return aggregateReview(
+			"unclassified-job",
+			"The failed job does not have an authoritative recovery or repair decision; review this job.",
+			results,
+		)
+	}
+
 	for _, result := range results {
 		selected := result.Selected
 		agrees := selected.Disposition == first.Disposition && selected.Recovery == first.Recovery
 		if !selected.Authoritative || !agrees {
-			if len(results) == 1 {
-				return aggregateReview(
-					"unclassified-job",
-					"The failed job does not have an authoritative recovery or repair decision; review this job.",
-					results,
-				)
-			}
-
 			return aggregateReview(
 				"mixed-job-evidence",
 				"Failed jobs do not share an authoritative recovery or repair decision; review each job.",
 				results,
 			)
 		}
-	}
-
-	if len(results) == 1 {
-		return first
 	}
 
 	aggregate := first
@@ -253,21 +261,7 @@ func aggregateReview(id, summary string, results []JobResult) Signal {
 
 	for _, result := range results {
 		signal.Evidence = append(signal.Evidence, jobSummary(result))
-		if len(result.Selected.Evidence) > 0 {
-			signal.Evidence = append(signal.Evidence, result.Selected.Evidence...)
-		} else {
-			// Retain the actual unknown job's diagnostics for operator review,
-			// especially compiler errors that contradict a sibling's outage.
-			for _, matched := range result.Signals {
-				signal.Evidence = append(signal.Evidence, matched.Evidence...)
-			}
-
-			if len(result.Signals) == 0 {
-				signal.Evidence = append(signal.Evidence, result.Job.Lines...)
-				signal.Evidence = append(signal.Evidence, result.Job.Annotations...)
-			}
-		}
-
+		signal.Evidence = append(signal.Evidence, result.reviewEvidence()...)
 		signal.Validation = appendUnique(signal.Validation, result.Selected.Validation...)
 		signal.Constraints = appendPolicies(signal.Constraints, result.Selected.Constraints...)
 		signal.Constraints = appendPolicies(signal.Constraints, result.Selected.Recovery)
@@ -279,4 +273,26 @@ func aggregateReview(id, summary string, results []JobResult) Signal {
 	slices.Sort(signal.Validation)
 
 	return signal
+}
+
+// reviewEvidence prefers the selected explanation, then all rule diagnostics,
+// then raw evidence. Unknown jobs must still explain why the run needs review.
+func (r JobResult) reviewEvidence() []string {
+	if len(r.Selected.Evidence) > 0 {
+		return r.Selected.Evidence
+	}
+
+	if len(r.Matches) == 0 {
+		evidence := slices.Clone(r.Job.Lines)
+
+		return append(evidence, r.Job.Annotations...)
+	}
+
+	var evidence []string
+
+	for _, match := range r.Matches {
+		evidence = append(evidence, match.Evidence...)
+	}
+
+	return evidence
 }

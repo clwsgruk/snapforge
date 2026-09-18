@@ -42,11 +42,10 @@ func (transportClassifier) Classify(_ context.Context, input Input) (Match, erro
 	}
 
 	return Match{
-		ClassifierID: "external-transport",
-		Matched:      true,
-		Disposition:  harness.Transient,
-		Confidence:   .95,
-		Summary:      "The failing external fetch reported a server/transport failure; retry without changing repository source.",
-		Evidence:     evidence,
+		Matched:     true,
+		Disposition: harness.Transient,
+		Confidence:  .95,
+		Summary:     "The failing external fetch reported a server/transport failure; retry without changing repository source.",
+		Evidence:    evidence,
 	}, nil
 }

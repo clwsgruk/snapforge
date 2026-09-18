@@ -13,7 +13,7 @@ func (desktopClassifier) ID() string { return "desktop-duplicate-mimetype" }
 
 func (desktopClassifier) Family() string { return "repository-configuration" }
 
-func (r desktopClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (desktopClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for _, line := range diagnosticLines(input) {
@@ -28,12 +28,11 @@ func (r desktopClassifier) Classify(_ context.Context, input Input) (Match, erro
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.NonTransient,
-		Confidence:   1,
-		Summary:      "A desktop entry contains a duplicate MimeType key; validate desktop entries and build the snap.",
-		Evidence:     evidence,
-		Validation:   []string{"desktop-entry"},
+		Matched:     true,
+		Disposition: harness.NonTransient,
+		Confidence:  1,
+		Summary:     "A desktop entry contains a duplicate MimeType key; validate desktop entries and build the snap.",
+		Evidence:    evidence,
+		Validation:  []string{"desktop-entry"},
 	}, nil
 }

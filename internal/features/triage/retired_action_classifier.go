@@ -13,7 +13,7 @@ func (retiredActionClassifier) ID() string { return "retired-upload-artifact" }
 
 func (retiredActionClassifier) Family() string { return "repository-configuration" }
 
-func (r retiredActionClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (retiredActionClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for _, line := range diagnosticLines(input) {
@@ -30,12 +30,11 @@ func (r retiredActionClassifier) Classify(_ context.Context, input Input) (Match
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.NonTransient,
-		Confidence:   1,
-		Summary:      "The workflow references retired upload-artifact v3; update it with workflow validation.",
-		Evidence:     evidence,
-		Validation:   []string{"github-workflow"},
+		Matched:     true,
+		Disposition: harness.NonTransient,
+		Confidence:  1,
+		Summary:     "The workflow references retired upload-artifact v3; update it with workflow validation.",
+		Evidence:    evidence,
+		Validation:  []string{"github-workflow"},
 	}, nil
 }

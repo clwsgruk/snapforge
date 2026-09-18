@@ -25,13 +25,12 @@ func (githubTimeoutClassifier) Classify(_ context.Context, input Input) (Match, 
 		}
 
 		return Match{
-			ClassifierID: "github-job-timeout",
-			Matched:      true,
-			Disposition:  harness.Transient,
-			Confidence:   1,
-			Summary:      "GitHub stopped the job at its maximum execution time; retry the timed-out job without a source patch.",
-			Evidence:     []string{line},
-			Recovery:     RecoveryGitHubTimeout,
+			Matched:     true,
+			Disposition: harness.Transient,
+			Confidence:  1,
+			Summary:     "GitHub stopped the job at its maximum execution time; retry the timed-out job without a source patch.",
+			Evidence:    []string{line},
+			Recovery:    RecoveryGitHubTimeout,
 		}, nil
 	}
 

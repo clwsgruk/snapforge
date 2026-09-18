@@ -28,11 +28,10 @@ func (codeloadClassifier) Classify(_ context.Context, input Input) (Match, error
 	}
 
 	return Match{
-		ClassifierID: "codeload-download",
-		Matched:      true,
-		Disposition:  harness.Transient,
-		Confidence:   1,
-		Summary:      "GitHub failed while downloading a workflow action archive before repository logic ran.",
-		Evidence:     evidence,
+		Matched:     true,
+		Disposition: harness.Transient,
+		Confidence:  1,
+		Summary:     "GitHub failed while downloading a workflow action archive before repository logic ran.",
+		Evidence:    evidence,
 	}, nil
 }

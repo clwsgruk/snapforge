@@ -24,12 +24,11 @@ func (platformClassifier) Classify(_ context.Context, input Input) (Match, error
 		}
 
 		return Match{
-			ClassifierID: "github-platform",
-			Matched:      true,
-			Disposition:  harness.Transient,
-			Confidence:   1,
-			Summary:      "GitHub reported a hosted-runner allocation or internal Actions failure; retry the failed workflow without a source patch.",
-			Evidence:     []string{line},
+			Matched:     true,
+			Disposition: harness.Transient,
+			Confidence:  1,
+			Summary:     "GitHub reported a hosted-runner allocation or internal Actions failure; retry the failed workflow without a source patch.",
+			Evidence:    []string{line},
 		}, nil
 	}
 

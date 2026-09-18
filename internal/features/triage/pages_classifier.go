@@ -13,7 +13,7 @@ func (pagesClassifier) ID() string { return "github-pages-unavailable" }
 
 func (pagesClassifier) Family() string { return "github-pages" }
 
-func (r pagesClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (pagesClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for index, line := range input.Lines {
@@ -34,13 +34,12 @@ func (r pagesClassifier) Classify(_ context.Context, input Input) (Match, error)
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.Transient,
-		Confidence:   0.95,
-		Summary:      "GitHub Pages reported service unavailability.",
-		Evidence:     evidence,
-		Recovery:     RecoveryOrdinary,
+		Matched:     true,
+		Disposition: harness.Transient,
+		Confidence:  0.95,
+		Summary:     "GitHub Pages reported service unavailability.",
+		Evidence:    evidence,
+		Recovery:    RecoveryOrdinary,
 	}, nil
 }
 

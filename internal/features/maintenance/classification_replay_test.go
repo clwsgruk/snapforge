@@ -97,7 +97,7 @@ func replayJobIdentities(jobs []triage.JobResult) (matches, excluded []string) {
 			excluded = append(excluded, job.Job.ID)
 		}
 
-		for _, match := range job.Signals {
+		for _, match := range job.Matches {
 			matches = append(matches, match.ClassifierID)
 		}
 	}

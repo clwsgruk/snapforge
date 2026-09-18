@@ -13,7 +13,7 @@ func (pagesStateClassifier) ID() string { return "github-pages-state" }
 
 func (pagesStateClassifier) Family() string { return "github-pages" }
 
-func (r pagesStateClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (pagesStateClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for index, line := range input.Lines {
@@ -32,12 +32,11 @@ func (r pagesStateClassifier) Classify(_ context.Context, input Input) (Match, e
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.Transient,
-		Confidence:   0.95,
-		Summary:      "Recheck GitHub Pages deployment state before recovery.",
-		Evidence:     evidence,
-		Recovery:     RecoveryPagesState,
+		Matched:     true,
+		Disposition: harness.Transient,
+		Confidence:  0.95,
+		Summary:     "Recheck GitHub Pages deployment state before recovery.",
+		Evidence:    evidence,
+		Recovery:    RecoveryPagesState,
 	}, nil
 }

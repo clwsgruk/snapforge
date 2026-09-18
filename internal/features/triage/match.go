@@ -6,8 +6,9 @@ import (
 	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
-// Match reports a deterministic diagnosis and its constraints, never permission
-// to act. A zero Match is an abstention. Rule identity and family come from the registry.
+// Match records one diagnosis and its constraints, never permission to act.
+// A zero Match is an abstention. The service adds the registered rule's identity
+// and evidence references; it also records agent diagnoses in this audit shape.
 type Match struct {
 	ClassifierID       string
 	Family             string

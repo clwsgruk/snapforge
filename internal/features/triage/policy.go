@@ -1,5 +1,7 @@
 package triage
 
+import "slices"
+
 // PolicyRevision changes whenever classification semantics change. Maintenance
 // includes it in durable finding workflow identity, independently of evidence format.
 const PolicyRevision = "triage-v14"
@@ -31,4 +33,37 @@ func (p RecoveryPolicy) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// Requires includes historical decisions that predate the Constraints field.
+func (s Signal) Requires(policy RecoveryPolicy) bool {
+	return s.Recovery == policy || slices.Contains(s.Constraints, policy)
+}
+
+// KnownRecovery rejects unknown stored recovery contracts without interpreting
+// them as the ordinary default. Historical empty recovery remains supported.
+func (s Signal) KnownRecovery() bool {
+	if !s.Recovery.Valid() {
+		return false
+	}
+
+	for _, policy := range s.Constraints {
+		if !policy.Valid() {
+			return false
+		}
+	}
+
+	return true
+}
+
+func appendPolicies(values []RecoveryPolicy, additions ...RecoveryPolicy) []RecoveryPolicy {
+	for _, addition := range additions {
+		if !slices.Contains(values, addition) {
+			values = append(values, addition)
+		}
+	}
+
+	slices.Sort(values)
+
+	return values
 }

@@ -18,6 +18,21 @@ Maintenance coordinates review and recovery. Recovery executes guarded actions.
 input without run completeness checks and is used for isolated rule evaluation.
 Families organize diagnoses; they do not grant recovery permissions.
 
+To follow a decision through the code, start with
+[`ClassifyJobs`](../internal/features/triage/jobs.go). It evaluates deterministic
+rules for each job, checks whether the participating jobs permit agent fallback,
+and finally requires consensus. Each job keeps its selected `Signal` and all
+`Matches` (stored under the historical JSON key `signals`).
+
+[`resolution.go`](../internal/features/triage/resolution.go) resolves rule matches;
+[`classifier.go`](../internal/features/triage/classifier.go) validates agent output.
+[`evidence.go`](../internal/features/triage/evidence.go) owns log continuity and
+evidence references, while [`policy.go`](../internal/features/triage/policy.go)
+defines recovery contracts. Individual rules report diagnoses; the service supplies
+their registered identity and audit metadata. Related Snapcraft rules share only
+their exception parsing and evidence collection in
+[`snapcraft_errors.go`](../internal/features/triage/snapcraft_errors.go).
+
 ## Decision contract
 
 1. Evaluate every rule for each participating job, retaining all matches. The first

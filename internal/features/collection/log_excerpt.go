@@ -80,15 +80,8 @@ func selectLines(lines []string, limit int) []int {
 		return indices
 	}
 
-	head := limit / 4
-	if head < 1 {
-		head = 1
-	}
-
-	tail := limit / 2
-	if tail < 1 {
-		tail = 1
-	}
+	head := max(1, limit/4)
+	tail := max(1, limit/2)
 
 	// Reserve terminal context before selecting diagnostics. Earlier benign
 	// "Command errors (if any): b''" lines must not consume the entire budget.

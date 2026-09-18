@@ -101,8 +101,8 @@ func TestHistoricalClassificationAssessment(t *testing.T) {
 		t.Fatalf("legacy job count = %d, want 1", len(assessment.Jobs))
 	}
 
-	if len(assessment.Jobs[0].Signals) != 1 {
-		t.Fatalf("legacy match count = %d, want 1", len(assessment.Jobs[0].Signals))
+	if len(assessment.Jobs[0].Matches) != 1 {
+		t.Fatalf("legacy match count = %d, want 1", len(assessment.Jobs[0].Matches))
 	}
 
 	encoded, err := json.Marshal(assessment)

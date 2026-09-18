@@ -13,7 +13,7 @@ func (lxdClassifier) ID() string { return "runner-lxd-access" }
 
 func (lxdClassifier) Family() string { return "runner-configuration" }
 
-func (r lxdClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (lxdClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for _, line := range diagnosticLines(input) {
@@ -31,11 +31,10 @@ func (r lxdClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.Blocked,
-		Confidence:   1,
-		Summary:      "The runner cannot access LXD; check its socket permissions and initialization.",
-		Evidence:     evidence,
+		Matched:     true,
+		Disposition: harness.Blocked,
+		Confidence:  1,
+		Summary:     "The runner cannot access LXD; check its socket permissions and initialization.",
+		Evidence:    evidence,
 	}, nil
 }

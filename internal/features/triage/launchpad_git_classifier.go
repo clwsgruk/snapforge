@@ -13,7 +13,7 @@ func (launchpadGitClassifier) ID() string { return "launchpad-git-unavailable" }
 
 func (launchpadGitClassifier) Family() string { return "external-service" }
 
-func (r launchpadGitClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (launchpadGitClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for _, line := range diagnosticLines(input) {
@@ -32,11 +32,10 @@ func (r launchpadGitClassifier) Classify(_ context.Context, input Input) (Match,
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.Transient,
-		Confidence:   1,
-		Summary:      "Launchpad Git returned HTTP 503 during an external fetch.",
-		Evidence:     evidence,
+		Matched:     true,
+		Disposition: harness.Transient,
+		Confidence:  1,
+		Summary:     "Launchpad Git returned HTTP 503 during an external fetch.",
+		Evidence:    evidence,
 	}, nil
 }

@@ -153,3 +153,24 @@ func diagnosticLines(input Input) []string {
 
 	return append(lines, input.Annotations...)
 }
+
+func matchingLines(lines []string, fragments ...string) []string {
+	result := []string{}
+
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+
+		lower := strings.ToLower(line)
+
+		for _, fragment := range fragments {
+			if strings.Contains(lower, fragment) {
+				result = appendUnique(result, line)
+				break
+			}
+		}
+	}
+
+	return result
+}

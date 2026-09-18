@@ -13,7 +13,7 @@ func (launchpadArchiveClassifier) ID() string { return "launchpad-archive-unavai
 
 func (launchpadArchiveClassifier) Family() string { return "external-service" }
 
-func (r launchpadArchiveClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (launchpadArchiveClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for _, line := range diagnosticLines(input) {
@@ -31,11 +31,10 @@ func (r launchpadArchiveClassifier) Classify(_ context.Context, input Input) (Ma
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.Transient,
-		Confidence:   1,
-		Summary:      "The Launchpad Ubuntu archive was unreachable during the remote build.",
-		Evidence:     evidence,
+		Matched:     true,
+		Disposition: harness.Transient,
+		Confidence:  1,
+		Summary:     "The Launchpad Ubuntu archive was unreachable during the remote build.",
+		Evidence:    evidence,
 	}, nil
 }

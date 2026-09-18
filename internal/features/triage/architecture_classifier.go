@@ -13,7 +13,7 @@ func (architectureClassifier) ID() string { return "snapcraft-architecture-confl
 
 func (architectureClassifier) Family() string { return "repository-configuration" }
 
-func (r architectureClassifier) Classify(_ context.Context, input Input) (Match, error) {
+func (architectureClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	evidence := []string{}
 
 	for _, line := range diagnosticLines(input) {
@@ -28,12 +28,11 @@ func (r architectureClassifier) Classify(_ context.Context, input Input) (Match,
 	}
 
 	return Match{
-		ClassifierID: r.ID(),
-		Matched:      true,
-		Disposition:  harness.NonTransient,
-		Confidence:   1,
-		Summary:      "The build-on argument conflicts with the Snapcraft architecture configuration.",
-		Evidence:     evidence,
-		Validation:   []string{"snapcraft-architecture"},
+		Matched:     true,
+		Disposition: harness.NonTransient,
+		Confidence:  1,
+		Summary:     "The build-on argument conflicts with the Snapcraft architecture configuration.",
+		Evidence:    evidence,
+		Validation:  []string{"snapcraft-architecture"},
 	}, nil
 }

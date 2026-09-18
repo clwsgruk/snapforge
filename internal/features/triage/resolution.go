@@ -42,22 +42,23 @@ func (s *Service) classifyRules(ctx context.Context, input Input) (Signal, []Mat
 }
 
 func resolveMatches(matches []Match) Signal {
-	var winner Signal
-	conflicting, conditional, human := false, false, false
+	var decision Signal
+	requiresReview := false
+	conflictsWithAutomatic := false
 
 	for _, match := range matches {
-		conditional = conditional || match.ConflictsWithAutomatic
-		human = human || match.HumanReview
+		conflictsWithAutomatic = conflictsWithAutomatic || match.ConflictsWithAutomatic
+		requiresReview = requiresReview || match.HumanReview
 		if match.Disposition == harness.Unknown || match.Confidence < StrongConfidence {
 			continue
 		}
 
-		if winner.Matched && (winner.Disposition != match.Disposition || winner.Recovery != match.Recovery) {
-			conflicting = true
+		if decision.Matched && (decision.Disposition != match.Disposition || decision.Recovery != match.Recovery) {
+			requiresReview = true
 		}
 
-		if !winner.Matched {
-			winner = Signal{
+		if !decision.Matched {
+			decision = Signal{
 				ClassifierID:  match.ClassifierID,
 				Family:        match.Family,
 				Matched:       true,
@@ -69,13 +70,13 @@ func resolveMatches(matches []Match) Signal {
 			}
 		}
 
-		winner.Confidence = min(winner.Confidence, match.Confidence)
-		winner.Evidence = appendUnique(winner.Evidence, match.Evidence...)
-		winner.Validation = appendUnique(winner.Validation, match.Validation...)
-		winner.Constraints = appendPolicies(winner.Constraints, match.Recovery)
+		decision.Confidence = min(decision.Confidence, match.Confidence)
+		decision.Evidence = appendUnique(decision.Evidence, match.Evidence...)
+		decision.Validation = appendUnique(decision.Validation, match.Validation...)
+		decision.Constraints = appendPolicies(decision.Constraints, match.Recovery)
 	}
 
-	if human || conflicting || (winner.Matched && conditional) {
+	if requiresReview || (decision.Matched && conflictsWithAutomatic) {
 		return reviewSignal(
 			"conflicting-evidence",
 			"Conflicting or review-only diagnostics require human review; automatic recovery and agent fallback are disabled.",
@@ -83,9 +84,9 @@ func resolveMatches(matches []Match) Signal {
 		)
 	}
 
-	slices.Sort(winner.Validation)
+	slices.Sort(decision.Validation)
 
-	return winner
+	return decision
 }
 
 func validateDiagnosis(disposition harness.Disposition, confidence float64, evidence []string, recovery RecoveryPolicy) error {
@@ -114,38 +115,12 @@ func validateDiagnosis(disposition harness.Disposition, confidence float64, evid
 	return nil
 }
 
-func validateAgent(signal Signal) error {
-	if err := validateDiagnosis(signal.Disposition, signal.Confidence, signal.Evidence, signal.Recovery); err != nil {
-		return err
-	}
-
-	// Agents diagnose ambiguity; they cannot manufacture platform-specific recovery
-	// exceptions, validators, or an independent recovery contract.
-	if signal.Recovery != RecoveryOrdinary || len(signal.Constraints) != 0 || len(signal.Validation) != 0 {
-		return errors.New("agent cannot supply recovery exceptions or validator requirements")
-	}
-
-	return nil
-}
-
 func appendUnique(values []string, additions ...string) []string {
 	for _, addition := range additions {
 		if !slices.Contains(values, addition) {
 			values = append(values, addition)
 		}
 	}
-
-	return values
-}
-
-func appendPolicies(values []RecoveryPolicy, additions ...RecoveryPolicy) []RecoveryPolicy {
-	for _, addition := range additions {
-		if !slices.Contains(values, addition) {
-			values = append(values, addition)
-		}
-	}
-
-	slices.Sort(values)
 
 	return values
 }
@@ -171,48 +146,6 @@ func reviewSignal(id, summary string, matches []Match) Signal {
 	}
 
 	slices.Sort(result.Validation)
-
-	return result
-}
-
-// Requires includes historical decisions that predate the Constraints field.
-func (s Signal) Requires(policy RecoveryPolicy) bool {
-	return s.Recovery == policy || slices.Contains(s.Constraints, policy)
-}
-
-// KnownRecovery rejects unknown stored recovery contracts without interpreting
-// them as the ordinary default. Historical empty recovery remains supported.
-func (s Signal) KnownRecovery() bool {
-	if !s.Recovery.Valid() {
-		return false
-	}
-
-	for _, policy := range s.Constraints {
-		if !policy.Valid() {
-			return false
-		}
-	}
-
-	return true
-}
-
-func matchingLines(lines []string, fragments ...string) []string {
-	result := []string{}
-
-	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-
-		lower := strings.ToLower(line)
-
-		for _, fragment := range fragments {
-			if strings.Contains(lower, fragment) {
-				result = appendUnique(result, line)
-				break
-			}
-		}
-	}
 
 	return result
 }

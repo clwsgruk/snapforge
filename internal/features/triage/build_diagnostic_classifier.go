@@ -23,7 +23,6 @@ func (buildDiagnosticClassifier) Classify(_ context.Context, input Input) (Match
 		}
 
 		return Match{
-			ClassifierID:           "build-diagnostic",
 			Matched:                true,
 			Disposition:            harness.Unknown,
 			Confidence:             0.6,

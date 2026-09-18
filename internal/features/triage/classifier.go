@@ -70,51 +70,73 @@ func (s *Service) Classify(ctx context.Context, input Input) (Signal, []Match, e
 		return Signal{}, nil, errors.New("triage requires one repository-scoped finding")
 	}
 
-	signal, signals, err := s.classifyRules(ctx, input)
+	signal, matches, err := s.classifyRules(ctx, input)
 	if err != nil || signal.Authoritative || signal.ReviewRequired {
-		return signal, signals, err
+		return signal, matches, err
 	}
 
-	return s.classifyAgent(ctx, input, signals)
+	return s.classifyAgent(ctx, input, matches)
 }
 
-func (s *Service) classifyAgent(ctx context.Context, input Input, signals []Match) (Signal, []Match, error) {
-	if s.agent != nil {
-		signal, err := s.agent.Classify(ctx, input)
-		if err != nil {
-			return Signal{}, signals, fmt.Errorf("classifier %s: %w", s.agent.ID(), err)
-		}
-
-		if signal.Matched {
-			if err := validateAgent(signal); err != nil {
-				return Signal{}, signals, fmt.Errorf("classifier %s: %w", s.agent.ID(), err)
-			}
-
-			signal.ClassifierID = s.agent.ID()
-			signal.Family = "agent"
-			signal.Authoritative = !signal.ReviewRequired && signal.Confidence >= StrongConfidence &&
-				(signal.Disposition == harness.Transient || signal.Disposition == harness.NonTransient || signal.Disposition == harness.Blocked)
-			if signal.Authoritative {
-				signal.Constraints = []RecoveryPolicy{RecoveryOrdinary}
-			}
-
-			signals = append(signals, Match{
-				ClassifierID: signal.ClassifierID,
-				Family:       "agent",
-				Matched:      true,
-				Disposition:  signal.Disposition,
-				Confidence:   signal.Confidence,
-				Summary:      signal.Summary,
-				Evidence:     signal.Evidence,
-				Recovery:     signal.Recovery,
-				Validation:   signal.Validation,
-				HumanReview:  signal.ReviewRequired,
-			})
-
-			return signal, signals, nil
-		}
+func (s *Service) classifyAgent(ctx context.Context, input Input, matches []Match) (Signal, []Match, error) {
+	if s.agent == nil {
+		return unclassifiedSignal(input), matches, nil
 	}
 
+	signal, err := s.agent.Classify(ctx, input)
+	if err != nil {
+		return Signal{}, matches, fmt.Errorf("classifier %s: %w", s.agent.ID(), err)
+	}
+
+	if !signal.Matched {
+		return unclassifiedSignal(input), matches, nil
+	}
+
+	if err := validateAgent(signal); err != nil {
+		return Signal{}, matches, fmt.Errorf("classifier %s: %w", s.agent.ID(), err)
+	}
+
+	// Validation has established a known disposition. Only a strong, non-unknown
+	// diagnosis can authorize action, and an explicit review request still wins.
+	signal.ClassifierID = s.agent.ID()
+	signal.Family = "agent"
+	signal.Authoritative = !signal.ReviewRequired &&
+		signal.Disposition != harness.Unknown && signal.Confidence >= StrongConfidence
+	if signal.Authoritative {
+		signal.Constraints = []RecoveryPolicy{RecoveryOrdinary}
+	}
+
+	matches = append(matches, Match{
+		ClassifierID: signal.ClassifierID,
+		Family:       signal.Family,
+		Matched:      true,
+		Disposition:  signal.Disposition,
+		Confidence:   signal.Confidence,
+		Summary:      signal.Summary,
+		Evidence:     signal.Evidence,
+		Recovery:     signal.Recovery,
+		Validation:   signal.Validation,
+		HumanReview:  signal.ReviewRequired,
+	})
+
+	return signal, matches, nil
+}
+
+func validateAgent(signal Signal) error {
+	if err := validateDiagnosis(signal.Disposition, signal.Confidence, signal.Evidence, signal.Recovery); err != nil {
+		return err
+	}
+
+	// Agents diagnose ambiguity; they cannot manufacture platform-specific recovery
+	// exceptions, validators, or an independent recovery contract.
+	if signal.Recovery != RecoveryOrdinary || len(signal.Constraints) != 0 || len(signal.Validation) != 0 {
+		return errors.New("agent cannot supply recovery exceptions or validator requirements")
+	}
+
+	return nil
+}
+
+func unclassifiedSignal(input Input) Signal {
 	return Signal{
 		ClassifierID:  "unclassified",
 		Matched:       true,
@@ -122,5 +144,5 @@ func (s *Service) classifyAgent(ctx context.Context, input Input, signals []Matc
 		Summary:       "Available evidence did not support a safe automatic classification.",
 		Evidence:      agentEvidence(input),
 		Authoritative: false,
-	}, signals, nil
+	}
 }
