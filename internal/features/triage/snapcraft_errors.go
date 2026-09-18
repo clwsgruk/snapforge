@@ -2,6 +2,19 @@ package triage
 
 import "strings"
 
+// snapcraftErrorMatch applies a diagnosis only to matching Snapcraft exceptions.
+func snapcraftErrorMatch(input Input, kind string, diagnosis Match) Match {
+	evidence := snapcraftErrorEvidence(input, kind)
+	if len(evidence) == 0 {
+		return Match{}
+	}
+
+	diagnosis.Matched = true
+	diagnosis.Evidence = evidence
+
+	return diagnosis
+}
+
 // snapcraftErrorEvidence keeps normalization, exception scope and evidence
 // collection identical for the three independent Snapcraft diagnoses.
 func snapcraftErrorEvidence(input Input, kind string) []string {

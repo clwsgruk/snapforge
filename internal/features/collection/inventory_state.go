@@ -61,38 +61,26 @@ func normalizePullRequest(item map[string]any) {
 	}
 }
 
-func decodeRuns(items []map[string]any) ([]snapshot.WorkflowRun, error) {
-	result := []snapshot.WorkflowRun{}
-
-	for _, item := range items {
-		var value snapshot.WorkflowRun
-
-		convertJSONErr := convertJSON(item, &value)
-		if convertJSONErr != nil {
-			return nil, convertJSONErr
+// convertJSONItems projects inventory entries individually, retaining the same
+// numeric decoding as convertJSON and a nonnil slice for an empty inventory.
+func convertJSONItems[Target, Source any](items []Source) ([]Target, error) {
+	result := make([]Target, len(items))
+	for i, item := range items {
+		if err := convertJSON(item, &result[i]); err != nil {
+			return nil, err
 		}
-
-		result = append(result, value)
 	}
 
 	return result, nil
 }
 
-func encodeRuns(items []snapshot.WorkflowRun) ([]any, error) {
-	result := []any{}
-
-	for _, item := range items {
-		var value map[string]any
-
-		convertJSONErr := convertJSON(item, &value)
-		if convertJSONErr != nil {
-			return nil, convertJSONErr
-		}
-
-		result = append(result, value)
+func encodeInventory[Source any](items []Source) ([]any, error) {
+	result, err := convertJSONItems[map[string]any](items)
+	if err != nil {
+		return nil, err
 	}
 
-	return result, nil
+	return mapsToAny(result), nil
 }
 
 func decodeWorkflow(item map[string]any) (snapshot.Workflow, error) {
@@ -104,40 +92,6 @@ func decodeWorkflow(item map[string]any) (snapshot.Workflow, error) {
 	}
 
 	return value, nil
-}
-
-func decodePullRequests(items []map[string]any) ([]snapshot.PullRequest, error) {
-	result := []snapshot.PullRequest{}
-
-	for _, item := range items {
-		var value snapshot.PullRequest
-
-		convertJSONErr := convertJSON(item, &value)
-		if convertJSONErr != nil {
-			return nil, convertJSONErr
-		}
-
-		result = append(result, value)
-	}
-
-	return result, nil
-}
-
-func workflowsToAny(items []snapshot.Workflow) ([]any, error) {
-	result := []any{}
-
-	for _, item := range items {
-		var value map[string]any
-
-		convertJSONErr := convertJSON(item, &value)
-		if convertJSONErr != nil {
-			return nil, convertJSONErr
-		}
-
-		result = append(result, value)
-	}
-
-	return result, nil
 }
 
 func convertJSON(source, target any) error {

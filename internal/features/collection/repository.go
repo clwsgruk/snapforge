@@ -111,12 +111,12 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 		runs = mergeRuns(runs, scoped)
 	}
 
-	typedRuns, err := decodeRuns(runs)
+	typedRuns, err := convertJSONItems[snapshot.WorkflowRun](runs)
 	if err != nil {
 		return nil, fmt.Errorf("decode runs for %s: %w", repo, err)
 	}
 
-	typedPRs, err := decodePullRequests(pullRequests)
+	typedPRs, err := convertJSONItems[snapshot.PullRequest](pullRequests)
 	if err != nil {
 		return nil, fmt.Errorf("decode pull requests for %s: %w", repo, err)
 	}
@@ -127,17 +127,17 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 
 	typedRuns = runsForOpenPullRequests(typedRuns, typedPRs, pullRequestsComplete)
 
-	failed, err := encodeRuns(latestFailingRunsByKind(typedRuns))
+	failed, err := encodeInventory(latestFailingRunsByKind(typedRuns))
 	if err != nil {
 		return nil, fmt.Errorf("encode failed runs for %s: %w", repo, err)
 	}
 
-	inProgress, err := encodeRuns(latestInProgressRunsByKind(typedRuns))
+	inProgress, err := encodeInventory(latestInProgressRunsByKind(typedRuns))
 	if err != nil {
 		return nil, fmt.Errorf("encode active runs for %s: %w", repo, err)
 	}
 
-	drifts, err := workflowsToAny(workflowFilenameDrift(workflowValues))
+	drifts, err := encodeInventory(workflowFilenameDrift(workflowValues))
 	if err != nil {
 		return nil, fmt.Errorf("encode workflow drift for %s: %w", repo, err)
 	}

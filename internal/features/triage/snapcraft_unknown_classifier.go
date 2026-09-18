@@ -13,18 +13,10 @@ func (snapcraftUnknownClassifier) ID() string { return "snapcraft-internal-unkno
 func (snapcraftUnknownClassifier) Family() string { return "snapcraft-remote-build" }
 
 func (snapcraftUnknownClassifier) Classify(_ context.Context, input Input) (Match, error) {
-	evidence := snapcraftErrorEvidence(input, "unknown")
-
-	if len(evidence) == 0 {
-		return Match{}, nil
-	}
-
-	return Match{
-		Matched:     true,
+	return snapcraftErrorMatch(input, "unknown", Match{
 		Disposition: harness.Unknown,
 		Confidence:  0.55,
 		Summary:     "Unrecognized Snapcraft internal error requires root-cause analysis.",
-		Evidence:    evidence,
 		Recovery:    RecoveryOrdinary,
-	}, nil
+	}), nil
 }
