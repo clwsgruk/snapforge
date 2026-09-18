@@ -44,7 +44,12 @@ export const AnalyticsSummary = ({
           <ul className="analytics-breakdown">
             {overview.classifiers.map((group) => (
               <li key={group.key}>
-                <Button variant="link" type="button" onClick={() => onClassifier(group.key)}>
+                <Button
+                  className="analytics-inline-action"
+                  variant="link"
+                  type="button"
+                  onClick={() => onClassifier(group.key)}
+                >
                   {group.key}
                 </Button>
                 <span>

@@ -152,6 +152,7 @@ export const MatchDetail = ({
                   <Button
                     type="button"
                     variant="link"
+                    className="analytics-inline-action"
                     aria-current={item.id === match.id ? "true" : undefined}
                     onClick={() => onSelect(item.id)}
                   >

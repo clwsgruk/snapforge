@@ -89,12 +89,11 @@
   overflow: auto;
 }
 .step-result__actions {
-  display: flex !important;
+  display: flex;
   flex-wrap: wrap;
   font-size: var(--dimension-size-fontSize-250);
-  gap: var(--dimension-100) !important;
+  gap: var(--dimension-100);
   margin-block-start: var(--dimension-050);
-  padding-block-end: 0 !important;
 }
 .json-result {
   background: var(--color-background-alt);
@@ -379,7 +378,7 @@
   line-height: 1.4;
   margin: 0;
 }
-pre {
+.workflow-detail pre {
   font-family: inherit;
   font-size: var(--dimension-size-fontSize-250);
   overflow-x: auto;

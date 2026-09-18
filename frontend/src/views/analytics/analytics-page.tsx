@@ -120,7 +120,7 @@ const AnalyticsPage = (): React.JSX.Element => {
                       <Button
                         type="button"
                         variant="link"
-                        className="analytics-open-match"
+                        className="analytics-inline-action"
                         onClick={() => selectMatch(row.id)}
                       >
                         {row.classifier}

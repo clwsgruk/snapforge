@@ -135,13 +135,11 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-250);
 }
-.analytics-breakdown button,
-.analytics-open-match {
-  border: 0 !important;
-  padding: 0 !important;
-  background: transparent !important;
-  text-decoration: underline;
-  text-align: start;
+/* Pragma 0.37 link buttons retain control-seat block padding. Inline table
+ * and list actions need centered text without that seat; remove this override
+ * when the link variant supports inline alignment directly. */
+.ds.button.analytics-inline-action {
+  padding-block: 0;
   overflow-wrap: anywhere;
 }
 .analytics-coverage {
