@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "trimmed-success-boundary",
+  "purpose": "Trimming cannot manufacture command context across an omitted success boundary.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "curl -fsSL https://example.org/earlier-success\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\n##[end-action outcome=success;conclusion=success]\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\nneutral output\ncurl: (22) The requested URL returned error: 504\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\n"
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 1
+  },
+  "line_limit": 80,
+  "intentional_change": "F1: full and trimmed evidence both remain non-authoritative."
+}

@@ -14,20 +14,13 @@ type transportClassifier struct{}
 
 func (transportClassifier) ID() string { return "external-transport" }
 
-func (transportClassifier) Classify(_ context.Context, input Input) (Signal, error) {
+func (transportClassifier) Family() string { return "external-service" }
+
+func (transportClassifier) Classify(_ context.Context, input Input) (Match, error) {
+	evidence := []string{}
 	for index, line := range input.Lines {
 		lower := strings.ToLower(line)
-		start := index
-		for start > max(0, index-50) {
-			previous := strings.ToLower(input.Lines[start-1])
-			if strings.Contains(previous, "conclusion=success") {
-				break
-			}
-			start--
-			if strings.Contains(previous, "##[group]") {
-				break
-			}
-		}
+		start := operationStart(input, index)
 		context := strings.ToLower(strings.Join(input.Lines[start:index+1], "\n"))
 		gitFailure := strings.Contains(lower, "fatal: unable to access 'http")
 		curlFailure := strings.Contains(lower, "curl: (22)") && strings.Contains(context, "https://") && strings.Contains(context, "curl ")
@@ -39,11 +32,17 @@ func (transportClassifier) Classify(_ context.Context, input Input) (Signal, err
 		if !httpFailure && !tlsTermination && !proxyFailure && !snapEOF && !proxyRead {
 			continue
 		}
-		return Signal{
-			ClassifierID: "external-transport", Matched: true, Disposition: harness.Transient, Confidence: 0.95,
-			Summary:  "The failing external fetch reported a server/transport failure; retry without changing repository source.",
-			Evidence: append([]string(nil), input.Lines[start:index+1]...), Authoritative: true,
-		}, nil
+		evidence = appendUnique(evidence, input.Lines[start:index+1]...)
 	}
-	return Signal{}, nil
+	if len(evidence) == 0 {
+		return Match{}, nil
+	}
+	return Match{
+		ClassifierID: "external-transport",
+		Matched:      true,
+		Disposition:  harness.Transient,
+		Confidence:   .95,
+		Summary:      "The failing external fetch reported a server/transport failure; retry without changing repository source.",
+		Evidence:     evidence,
+	}, nil
 }

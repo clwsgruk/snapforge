@@ -16,7 +16,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		{name: "git500", diagnostic: "fatal: unable to access 'https://git.videolan.org/git/ffmpeg/nv-codec-headers.git/': The requested URL returned error: 500", classifier: "external-transport", disposition: harness.Transient},
 		{name: "curl504", diagnostic: "##[group]Run update\ncurl -fsSL https://api.github.com/repos/helm/helm/releases\n##[endgroup]\ncurl: (22) The requested URL returned error: 504", classifier: "external-transport", disposition: harness.Transient},
 		{name: "launchpad504", diagnostic: "fatal: unable to access 'https://git.launchpad.net/example/': The requested URL returned error: 504", classifier: "external-transport", disposition: harness.Transient},
-		{name: "launchpad-archive-timeout", diagnostic: "E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Could not connect to ftpmaster.internal:80 (10.0.0.1), connection timed out", classifier: "launchpad-unavailable", disposition: harness.Transient},
+		{name: "launchpad-archive-timeout", diagnostic: "E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Could not connect to ftpmaster.internal:80 (10.0.0.1), connection timed out", classifier: "launchpad-archive-unavailable", disposition: harness.Transient},
 		{name: "git-tls-termination", diagnostic: "fatal: unable to access 'https://git.launchpad.net/~snapcrafters-bot/example/': GnuTLS recv error (-110): The TLS connection was non-properly terminated.\nCould not find snap artefact 'terragrunt_1.1.5_arm64.snap'", classifier: "external-transport", disposition: harness.Transient},
 		{name: "proxy", diagnostic: "fatal: unable to access 'https://git.launchpad.net/example/': Proxy CONNECT aborted", classifier: "external-transport", disposition: harness.Transient},
 		{name: "snap-eof", diagnostic: "Download snap \"snapd\" (unexpected EOF)", classifier: "external-transport", disposition: harness.Transient},
@@ -24,16 +24,16 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		{name: "runner-allocation", annotation: "The job was not acquired by Runner of type hosted even after multiple attempts", classifier: "github-platform", disposition: harness.Transient},
 		{name: "actions-internal", annotation: "GitHub Actions has encountered an internal error when running your job.", classifier: "github-platform", disposition: harness.Transient},
 		{name: "job-timeout", annotation: "The job has exceeded the maximum execution time of 6h0m0s", classifier: "github-job-timeout", recovery: RecoveryGitHubTimeout, disposition: harness.Transient},
-		{name: "lxd-permissions", diagnostic: "LXD requires additional permissions", classifier: "configuration-blocked", disposition: harness.Blocked},
-		{name: "lxd-socket", diagnostic: "LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied", classifier: "configuration-blocked", disposition: harness.Blocked},
-		{name: "copilot-model", job: "copilot-pull-request-reviewer", diagnostic: "CAPIError: 400 The requested model is not supported.", classifier: "configuration-blocked", disposition: harness.Blocked},
-		{name: "deprecated-action", diagnostic: "This request has been automatically failed because it uses a deprecated version of `actions/upload-artifact: v3`.", classifier: "repository-configuration", disposition: harness.NonTransient},
-		{name: "architecture", diagnostic: "Cannot use --build-on, architecture list is already set in snapcraft.yaml.", classifier: "repository-configuration", disposition: harness.NonTransient},
-		{name: "desktop", diagnostic: "While reading discord.desktop: option 'MimeType' in section 'Desktop Entry' already exists", classifier: "repository-configuration", disposition: harness.NonTransient},
-		{name: "pages-outage", path: "dynamic/pages/pages-build-deployment", diagnostic: "No server is currently available to service your request", classifier: "github-pages", disposition: harness.Transient},
-		{name: "pages-retry", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment failed, try again later.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
-		{name: "pages-conflict", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment request failed due to in progress deployment. Please cancel abc first or wait for it to complete.", classifier: "github-pages", recovery: "pages-state", disposition: harness.Transient},
-		{name: "remote-build-request", diagnostic: "Build request failed", classifier: "remote-build-request", disposition: harness.Transient},
+		{name: "lxd-permissions", diagnostic: "LXD requires additional permissions", classifier: "runner-lxd-access", disposition: harness.Blocked},
+		{name: "lxd-socket", diagnostic: "LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied", classifier: "runner-lxd-access", disposition: harness.Blocked},
+		{name: "copilot-model", job: "copilot-pull-request-reviewer", diagnostic: "CAPIError: 400 The requested model is not supported.", classifier: "copilot-model-configuration", disposition: harness.Blocked},
+		{name: "deprecated-action", diagnostic: "This request has been automatically failed because it uses a deprecated version of `actions/upload-artifact: v3`.", classifier: "retired-upload-artifact", disposition: harness.NonTransient},
+		{name: "architecture", diagnostic: "Cannot use --build-on, architecture list is already set in snapcraft.yaml.", classifier: "snapcraft-architecture-conflict", disposition: harness.NonTransient},
+		{name: "desktop", diagnostic: "While reading discord.desktop: option 'MimeType' in section 'Desktop Entry' already exists", classifier: "desktop-duplicate-mimetype", disposition: harness.NonTransient},
+		{name: "pages-outage", path: "dynamic/pages/pages-build-deployment", diagnostic: "No server is currently available to service your request", classifier: "github-pages-unavailable", disposition: harness.Transient},
+		{name: "pages-retry", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment failed, try again later.", classifier: "github-pages-state", recovery: "pages-state", disposition: harness.Transient},
+		{name: "pages-conflict", path: "dynamic/pages/pages-build-deployment", diagnostic: "Deployment request failed due to in progress deployment. Please cancel abc first or wait for it to complete.", classifier: "github-pages-state", recovery: "pages-state", disposition: harness.Transient},
+		{name: "remote-build-request", diagnostic: "snapcraft remote-build\nBuild request failed", classifier: "remote-build-request", disposition: harness.Transient},
 		{name: "remote-source-upload", diagnostic: "Could not find repository at path ~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-terraform-ee4c2fcabb3ea945b93173a962b70673\nCould not find build log\nCould not find snap artefact 'terraform_1.16.3_arm64.snap'", classifier: "remote-build-request", disposition: harness.Transient},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -42,13 +42,20 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 				return Signal{}, nil
 			})
 			input := Input{Finding: harness.Finding{Repository: "snapcrafters/example"}, WorkflowPath: test.path}
-			job := JobEvidence{ID: "123", Name: test.job, Conclusion: "failure", Complete: true, Lines: strings.Split(test.diagnostic, "\n")}
+			job := JobEvidence{
+				ID:         "123",
+				Name:       test.job,
+				Conclusion: "failure",
+				Complete:   true,
+				Lines:      strings.Split(test.diagnostic, "\n"),
+			}
+			job.EvidenceVersion, job.LineSources = EvidenceVersion, contiguousSources(job.Lines)
 			if test.annotation != "" {
 				job.Annotations = []string{test.annotation}
 				job.Conclusion = "cancelled"
 			}
 			result, jobs, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, []JobEvidence{job}, true)
-			if err != nil || !result.Authoritative || result.ClassifierID != test.classifier || result.Disposition != test.disposition || result.Recovery != test.recovery {
+			if err != nil || !result.Authoritative || result.ClassifierID != test.classifier || result.Disposition != test.disposition || result.Recovery != RecoveryPolicy(test.recovery) {
 				t.Fatalf("result=%+v jobs=%+v err=%v", result, jobs, err)
 			}
 			if test.disposition == harness.NonTransient && len(result.Validation) == 0 {
@@ -59,7 +66,13 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 }
 
 func TestSingleUnclassifiedJobUsesSingularReviewMessage(t *testing.T) {
-	job := JobEvidence{ID: "123", Name: "release", Conclusion: "cancelled", Complete: true, Annotations: []string{"The operation was canceled."}}
+	job := JobEvidence{
+		ID:          "123",
+		Name:        "release",
+		Conclusion:  "cancelled",
+		Complete:    true,
+		Annotations: []string{"The operation was canceled."},
+	}
 	result, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, []JobEvidence{job}, true)
 	if err != nil || result.ClassifierID != "unclassified-job" || result.Summary != "The failed job does not have an authoritative recovery or repair decision; review this job." {
 		t.Fatalf("result=%+v err=%v", result, err)
@@ -76,10 +89,10 @@ func TestDependentMatrixCancellationsDoNotBlockFailedJobDecision(t *testing.T) {
 		return Signal{}, nil
 	})
 	result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, jobs, true)
-	if err != nil || !result.Authoritative || result.ClassifierID != "launchpad-unavailable" || result.Disposition != harness.Transient {
+	if err != nil || !result.Authoritative || result.ClassifierID != "launchpad-archive-unavailable" || result.Disposition != harness.Transient {
 		t.Fatalf("result=%+v jobs=%+v err=%v", result, results, err)
 	}
-	if len(results) != 1 || results[0].Job.ID != "1" {
+	if len(results) != 2 || results[0].Job.ID != "1" || results[1].ExcludedReason != "dependent-matrix-cancellation" {
 		t.Fatalf("results=%+v, want only causal failed job", results)
 	}
 }
@@ -116,9 +129,24 @@ func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 }
 
 func TestJobConsensusRejectsMixedIncompleteAndSuccessfulNoise(t *testing.T) {
-	service := JobEvidence{ID: "1", Conclusion: "failure", Complete: true, Lines: []string{"snapcraft internal error: ServerError()"}}
-	source := JobEvidence{ID: "2", Conclusion: "failure", Complete: true, Lines: []string{"main.cpp:12:3: error: unknown type", "foo.snap does not exist"}}
-	blocked := JobEvidence{ID: "3", Conclusion: "failure", Complete: true, Lines: []string{"LXD requires additional permissions"}}
+	service := JobEvidence{
+		ID:         "1",
+		Conclusion: "failure",
+		Complete:   true,
+		Lines:      []string{"snapcraft internal error: ServerError()"},
+	}
+	source := JobEvidence{
+		ID:         "2",
+		Conclusion: "failure",
+		Complete:   true,
+		Lines:      []string{"main.cpp:12:3: error: unknown type", "foo.snap does not exist"},
+	}
+	blocked := JobEvidence{
+		ID:         "3",
+		Conclusion: "failure",
+		Complete:   true,
+		Lines:      []string{"LXD requires additional permissions"},
+	}
 	for _, test := range []struct {
 		name                    string
 		jobs                    []JobEvidence

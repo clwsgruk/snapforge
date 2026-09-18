@@ -11,18 +11,25 @@ type codeloadClassifier struct{}
 
 func (codeloadClassifier) ID() string { return "codeload-download" }
 
-func (codeloadClassifier) Classify(_ context.Context, input Input) (Signal, error) {
-	matched := false
-	for _, line := range input.Lines {
+func (codeloadClassifier) Family() string { return "external-service" }
+
+func (codeloadClassifier) Classify(_ context.Context, input Input) (Match, error) {
+	evidence := []string{}
+	for _, line := range diagnosticLines(input) {
 		lower := strings.ToLower(line)
-		matched = matched || (strings.Contains(lower, "codeload.github.com") && strings.Contains(lower, "failed to download archive"))
+		if strings.Contains(lower, "codeload.github.com") && strings.Contains(lower, "failed to download archive") {
+			evidence = appendUnique(evidence, line)
+		}
 	}
-	if !matched {
-		return Signal{}, nil
+	if len(evidence) == 0 {
+		return Match{}, nil
 	}
-	return Signal{
-		ClassifierID: "codeload-download", Matched: true, Disposition: harness.Transient, Confidence: 1,
-		Summary:  "GitHub failed while downloading a workflow action archive before repository logic ran.",
-		Evidence: matchingLines(input.Lines, "codeload.github.com", "failed to download archive"), Authoritative: true,
+	return Match{
+		ClassifierID: "codeload-download",
+		Matched:      true,
+		Disposition:  harness.Transient,
+		Confidence:   1,
+		Summary:      "GitHub failed while downloading a workflow action archive before repository logic ran.",
+		Evidence:     evidence,
 	}, nil
 }

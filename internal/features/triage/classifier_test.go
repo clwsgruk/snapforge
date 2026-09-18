@@ -45,3 +45,13 @@ func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 		t.Fatalf("Classify() = %#v, want unknown result to require review", result)
 	}
 }
+
+// contiguousSources supplies an explicitly untrimmed, single-operation unit input.
+// Collection replay tests exercise real extraction and operation segmentation.
+func contiguousSources(lines []string) []LineSource {
+	sources := make([]LineSource, len(lines))
+	for i := range lines {
+		sources[i] = LineSource{Line: i + 1, Segment: 1}
+	}
+	return sources
+}

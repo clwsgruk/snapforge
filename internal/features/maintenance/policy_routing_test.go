@@ -17,7 +17,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/artifact"
 	"github.com/clwsgruk/snapforge/internal/execution"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
-	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/features/validation"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/state"
@@ -105,15 +104,22 @@ func (v policyValidator) Validate(context.Context, validation.Input) (validation
 }
 
 func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
-	serviceJob := triage.JobEvidence{ID: "1", Complete: true, Conclusion: "failure", Lines: []string{"snapcraft internal error: ServerError()"}}
+	serviceJob := replayJob{
+		ID:         "1",
+		Conclusion: "failure",
+		Log:        "snapcraft internal error: ServerError()",
+	}
 	for _, test := range []struct {
 		name, diagnostic, annotation, path, jobName, outcome, validator, conclusion string
 		statuses                                                                    []string
 		review, confirm, mixed, incomplete, observe, missingTool, priorRerun        bool
 		posts, checks, repairs                                                      int32
 	}{
+		{name: "pages-same-job-conflict", path: "dynamic/pages/pages-build-deployment", diagnostic: "No server is currently available to service your request\nDeployment failed, try again later.", review: true, confirm: true, outcome: "pages-review-required"},
+		{name: "snapcraft-same-job-conflict", diagnostic: "snapcraft internal error: ServerError()\nsnapcraft internal error: BadRequest()", review: true, outcome: "dismissed"},
+		{name: "badrequest-bypasses-budget", diagnostic: "snapcraft internal error: BadRequest()", priorRerun: true, outcome: "rerun-requested", posts: 1},
 		{name: "transport", diagnostic: "Download snap \"go\" (unexpected EOF)", outcome: "rerun-requested", posts: 1},
-		{name: "remote-build-request", diagnostic: "Build request failed", outcome: "rerun-requested", posts: 1},
+		{name: "remote-build-request", diagnostic: "Could not find repository at path ~bot/bot-craft-remote-build/+git/snapcraft-example", outcome: "rerun-requested", posts: 1},
 		{name: "platform", annotation: "The job was not acquired by Runner of type hosted even after multiple attempts", outcome: "rerun-requested", posts: 1},
 		{name: "timeout-bypasses-rerun-budget", annotation: "The job has exceeded the maximum execution time of 6h0m0s", conclusion: "cancelled", priorRerun: true, outcome: "rerun-requested", posts: 1},
 		{name: "lxd", diagnostic: "LXD requires additional permissions", outcome: "blocked-notification-queued"},
@@ -178,24 +184,22 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 					t.Errorf("shutdown policy engine: %v", err)
 				}
 			})
-			job := triage.JobEvidence{ID: "2", Name: test.jobName, Conclusion: "failure", Complete: !test.incomplete, Lines: strings.Split(test.diagnostic, "\n")}
+			job := replayJob{
+				ID:                     "2",
+				Name:                   test.jobName,
+				Conclusion:             "failure",
+				AnnotationsUnavailable: test.incomplete,
+				Log:                    test.diagnostic,
+			}
 			if test.annotation != "" {
 				job.Annotations = []string{test.annotation}
 				job.Conclusion = "cancelled"
 			}
-			jobs := []triage.JobEvidence{job}
+			jobs := []replayJob{job}
 			if test.mixed {
 				jobs = append(jobs, serviceJob)
 			}
-			observation := map[string]any{"failed_runs": []any{map[string]any{
-				"id": 1, "run_attempt": 1, "head_sha": "original", "path": test.path, "workflow_kind": "test", "name": "Build",
-				"details": map[string]any{"evidence_complete": true, "job_evidence": jobs},
-			}}}
-			reference, err := store.CreateDocument(t.Context(), "observation", "test", observation)
-			if err != nil {
-				t.Fatalf("store policy observation: %v", err)
-			}
-			input := extractFindings("snapcrafters/example", reference, observation)[0]
+			input := collectReplayObservation(t, store, replayCollection{Jobs: jobs, WorkflowPath: test.path})
 			if err := store.UpsertFinding(t.Context(), input.Finding); err != nil {
 				t.Fatalf("store policy finding: %v", err)
 			}
@@ -260,6 +264,13 @@ func TestFindingPolicyRoutesWithoutUnnecessaryAgents(t *testing.T) {
 				if result, err := repair.GetResult(); err != nil || result.Outcome != "no-change-required" {
 					t.Fatalf("repair=%+v err=%v", result, err)
 				}
+			}
+			repeated, repeatErr := dbos.RunWorkflow(engine.Context(), s.findingWorkflow, input, dbos.WithWorkflowID("policy-finding"))
+			if repeatErr != nil {
+				t.Fatalf("repeat completed finding: %v", repeatErr)
+			}
+			if repeatedResult, repeatErr := repeated.GetResult(); repeatErr != nil || repeatedResult.Outcome != result.Outcome {
+				t.Fatalf("repeated result=%+v err=%v", repeatedResult, repeatErr)
 			}
 			if gateway.posts.Load() != test.posts || gateway.checks.Load() != test.checks || classifier.calls.Load() != 0 || remediator.calls.Load() != test.repairs {
 				t.Fatalf("posts=%d checks=%d classification-agent=%d remediation-agent=%d", gateway.posts.Load(), gateway.checks.Load(), classifier.calls.Load(), remediator.calls.Load())

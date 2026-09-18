@@ -46,8 +46,6 @@ type findingResult struct {
 	Outcome     string `json:"outcome"`
 }
 
-const triagePolicyRevision = "triage-v13"
-
 func (s *Service) scheduledDiscovery(ctx dbos.Context, input dbos.ScheduledWorkflowInput) (discoveryResult, error) {
 	if s.artifacts != nil {
 		if _, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (int, error) {
@@ -144,14 +142,7 @@ func (s *Service) repositoryWorkflow(ctx dbos.Context, input RepositoryInput) (r
 				finding.Finding.ID, s.currentConfig().WritesEnabled, finding.Finding.LastSeenAt,
 			)
 		} else {
-			suffix := fmt.Sprint(finding.RunAttempt)
-			if s.currentConfig().WritesEnabled {
-				suffix += ":writes"
-			} else {
-				suffix += ":observe"
-			}
-			suffix += ":" + triagePolicyRevision
-			workflowID = "finding:" + safe(finding.Finding.ID) + ":" + suffix
+			workflowID = findingExecutionID(finding, s.currentConfig().WritesEnabled, triage.PolicyRevision)
 		}
 		attributes, err := execution.Attributes(input.Repository, "finding", finding.Finding.ID)
 		if err != nil {
@@ -180,15 +171,22 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 		return findingResult{}, err
 	}
 	classification := assessment.Classification
+	if !assessment.Signal.KnownRecovery() {
+		classification.Authoritative = false
+		classification.Summary = "Unknown stored recovery policy requires operator investigation. " + classification.Summary
+	}
 	classification, guidance, outcome, err := s.awaitClassificationReview(ctx, input, classification, assessment.Signal.Recovery)
 	if err != nil || outcome != "" {
 		return findingResult{FindingID: input.Finding.ID, Outcome: outcome}, err
+	}
+	if !assessment.Signal.KnownRecovery() {
+		return findingResult{FindingID: input.Finding.ID, Outcome: "recovery-review-required"}, nil
 	}
 	if classification.Disposition == harness.Transient {
 		if !s.currentConfig().WritesEnabled {
 			return findingResult{FindingID: input.Finding.ID, Disposition: "transient", Outcome: "recovery-disabled"}, nil
 		}
-		if assessment.Signal.Recovery == "pages-state" {
+		if assessment.Signal.Requires(triage.RecoveryPagesState) {
 			return s.recoverPages(ctx, input, assessment, classification)
 		}
 		return s.delegateRerun(ctx, input, classification, assessment.Signal.Recovery == triage.RecoveryGitHubTimeout)
@@ -206,7 +204,7 @@ func (s *Service) findingWorkflow(ctx dbos.Context, input findingInput) (finding
 			Outcome: "blocked-notification-queued",
 		}, err
 	}
-	if assessment.Signal.Recovery == "pages-state" {
+	if assessment.Signal.Requires(triage.RecoveryPagesState) {
 		return s.pagesReview(ctx, input, classification, "Pages deployment state requires operator investigation and Pages-specific verification. A native snap build cannot justify a repair for this failure.")
 	}
 	return s.delegateRemediation(ctx, input, classification, guidance, assessment.Signal.Validation)
@@ -272,7 +270,7 @@ func rerunExecutionID(findingID, classificationID string) string {
 	return "rerun:" + safe(findingID) + ":" + safe(classificationID)
 }
 
-func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification, recovery string) (harness.Classification, string, string, error) {
+func (s *Service) awaitClassificationReview(ctx dbos.Context, input findingInput, classification harness.Classification, recovery triage.RecoveryPolicy) (harness.Classification, string, string, error) {
 	if classification.Authoritative {
 		if classification.Disposition != harness.Transient {
 			return classification, "", "", nil
@@ -434,16 +432,6 @@ func (s *Service) notifyWorkflow(ctx dbos.Context, input findingInput) (bool, er
 		})
 	}, dbos.WithStepName("record-commented-event"))
 	return written, err
-}
-
-func classificationRecord(input findingInput, signal triage.Signal) harness.Classification {
-	hash := sha256.Sum256([]byte(input.Finding.ID + "\x00" + input.ObservationRef + "\x00" + signal.ClassifierID))
-	return harness.Classification{
-		ID: "classification-" + hex.EncodeToString(hash[:16]), FindingID: input.Finding.ID,
-		Repository: input.Finding.Repository, ClassifierID: signal.ClassifierID, Disposition: signal.Disposition,
-		Confidence: signal.Confidence, Summary: signal.Summary, Evidence: signal.Evidence, Authoritative: signal.Authoritative,
-		CreatedAt: time.Now().UTC(),
-	}
 }
 
 func (s *Service) createClassificationReview(ctx context.Context, workflowID string, input findingInput, classification harness.Classification) (harness.ActionItem, error) {

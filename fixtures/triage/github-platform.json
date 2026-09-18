@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "github-platform",
+  "purpose": "Cancelled hosted-runner failures need no job log.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "cancelled",
+      "log": "",
+      "annotations": [
+        "GitHub Actions has encountered an internal error when running your job."
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "github-platform",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "github-platform"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

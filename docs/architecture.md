@@ -32,7 +32,9 @@ frontend/src/
 
 Packages encapsulate capabilities; files divide responsibilities. Classifiers,
 remediators and validators use narrow interfaces, explicit registries and one
-implementation per file. Subpackages require a separately imported domain boundary.
+implementation per file. Triage rules report matches; its resolver owns authority,
+review and recovery agreement. Collection preserves evidence provenance, with maintenance
+adapting observations into triage inputs. Subpackages require a separately imported domain boundary.
 
 ## Ownership and dependencies
 

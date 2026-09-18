@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "auth-history-not-proof",
+  "purpose": "Old auth-later-success expectations cannot authorize retry of this observed failed attempt.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "Requires authentication"
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 1
+  },
+  "intentional_change": "The legacy fixture treated a later success as proof for an automatic rerun. Current-attempt evidence does not support that inference; newer completed success is separately handled by collection."
+}

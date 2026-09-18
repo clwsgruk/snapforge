@@ -1,0 +1,119 @@
+package triage
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// EvidenceVersion identifies excerpts with original line and operation provenance.
+const EvidenceVersion = 1
+
+// LineSource identifies a retained log line in the original job log. Missing
+// positions and segment changes break contextual matching; annotations are separate.
+type LineSource struct {
+	Line    int `json:"line"`
+	Segment int `json:"segment"`
+}
+
+// EvidenceReference links a match to its original log position or one-based
+// annotation index. Legacy excerpts use Kind="log" with an unknown position.
+type EvidenceReference struct {
+	Kind       string
+	Line       int
+	Segment    int
+	Annotation int
+}
+
+func evidenceReferences(input Input, evidence []string) []EvidenceReference {
+	result := []EvidenceReference{}
+	valid := validSources(input.Lines, input.LineSources, input.EvidenceVersion)
+	for _, line := range evidence {
+		for index, candidate := range input.Lines {
+			if candidate != line {
+				continue
+			}
+			reference := EvidenceReference{Kind: "log"}
+			if valid {
+				reference.Line, reference.Segment = input.LineSources[index].Line, input.LineSources[index].Segment
+			}
+			result = append(result, reference)
+		}
+		for index, candidate := range input.Annotations {
+			if candidate == line {
+				result = append(result, EvidenceReference{Kind: "annotation", Annotation: index + 1})
+			}
+		}
+	}
+	return result
+}
+
+func validSources(lines []string, sources []LineSource, version int) bool {
+	if version != EvidenceVersion || len(lines) != len(sources) {
+		return false
+	}
+	previous := LineSource{}
+	for _, source := range sources {
+		if source.Line <= previous.Line || source.Segment < previous.Segment || source.Segment < 1 {
+			return false
+		}
+		previous = source
+	}
+	return true
+}
+
+// operationStart never borrows context from an unproven legacy excerpt, an
+// omitted interval, or a different operation. The bound counts original lines.
+func operationStart(input Input, index int) int {
+	if !validSources(input.Lines, input.LineSources, input.EvidenceVersion) {
+		return index
+	}
+	start := index
+	for start > 0 {
+		current, previous := input.LineSources[start], input.LineSources[start-1]
+		if current.Segment != previous.Segment || current.Line != previous.Line+1 || input.LineSources[index].Line-previous.Line > 50 {
+			break
+		}
+		if strings.Contains(strings.ToLower(input.Lines[start-1]), "conclusion=success") {
+			break
+		}
+		start--
+		if strings.Contains(strings.ToLower(input.Lines[start]), "##[group]") {
+			break
+		}
+	}
+	return start
+}
+
+var diagnosticTimestamp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\S+\s+`)
+
+func diagnosticText(line string) string {
+	line = diagnosticTimestamp.ReplaceAllString(strings.TrimSpace(line), "")
+	return strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "##[error]")))
+}
+
+func agentEvidence(input Input) []string {
+	result := []string{}
+	valid := validSources(input.Lines, input.LineSources, input.EvidenceVersion)
+	if !valid && len(input.Lines) > 0 {
+		result = append(result, "Log excerpt has unknown continuity; adjacent text may come from unrelated operations.")
+	}
+	for index, line := range input.Lines {
+		if valid {
+			if index > 0 && (input.LineSources[index].Line != input.LineSources[index-1].Line+1 || input.LineSources[index].Segment != input.LineSources[index-1].Segment) {
+				result = append(result, "[Omitted log range or operation boundary]")
+			}
+			result = append(result, fmt.Sprintf("[log line %d, operation %d] %s", input.LineSources[index].Line, input.LineSources[index].Segment, line))
+		} else {
+			result = append(result, "[log] "+line)
+		}
+	}
+	for _, annotation := range input.Annotations {
+		result = append(result, "[GitHub annotation] "+annotation)
+	}
+	return result
+}
+
+func diagnosticLines(input Input) []string {
+	return append(append([]string(nil), input.Lines...), input.Annotations...)
+}

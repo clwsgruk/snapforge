@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "retired-action",
+  "purpose": "Workflow defect retains its specific validator.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "uses a deprecated version of `actions/upload-artifact: v3`"
+    }
+  ],
+  "expected": {
+    "classifier": "retired-upload-artifact",
+    "disposition": "non-transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [
+      "github-workflow"
+    ],
+    "matches": [
+      "retired-upload-artifact"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

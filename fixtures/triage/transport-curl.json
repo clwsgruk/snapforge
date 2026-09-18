@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "transport-curl",
+  "purpose": "Continuous command context admits a curl HTTP failure.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "##[group]Run curl -fsSL https://example.org\n##[endgroup]\ncurl: (22) The requested URL returned error: 504"
+    }
+  ],
+  "expected": {
+    "classifier": "external-transport",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "external-transport"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

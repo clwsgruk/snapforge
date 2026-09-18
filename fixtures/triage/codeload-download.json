@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "codeload-download",
+  "purpose": "Action download failure is distinct from repository logic.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "Failed to download archive https://codeload.github.com/example"
+    }
+  ],
+  "expected": {
+    "classifier": "codeload-download",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "codeload-download"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

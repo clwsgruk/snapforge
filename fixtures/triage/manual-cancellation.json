@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "manual-cancellation",
+  "purpose": "Manual cancellations do not invoke an agent.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "cancelled",
+      "log": "",
+      "annotations": [
+        "The operation was canceled."
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

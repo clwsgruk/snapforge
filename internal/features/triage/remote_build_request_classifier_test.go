@@ -14,8 +14,11 @@ func TestRemoteBuildRequestFailureNeverInvokesAgent(t *testing.T) {
 	})
 	diagnostic := "Build request failed"
 	result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
-		Finding: harness.Finding{Repository: "snapcrafters/terraform", Kind: "failed-run"},
+		Finding:         harness.Finding{Repository: "snapcrafters/terraform", Kind: "failed-run"},
+		EvidenceVersion: EvidenceVersion,
+		LineSources:     contiguousSources(make([]string, 6)),
 		Lines: []string{
+			"snapcraft remote-build",
 			diagnostic,
 			"For more information, check out: https://documentation.ubuntu.com/snapcraft/9.0.1/explanation/remote-build",
 			"Could not find build log",

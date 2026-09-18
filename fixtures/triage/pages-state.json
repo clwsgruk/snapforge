@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pages-state",
+  "purpose": "Custom Pages operations require continuous deploy-pages context.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "##[group]Run actions/deploy-pages@v4\nDeployment failed, try again later."
+    }
+  ],
+  "expected": {
+    "classifier": "github-pages-state",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "pages-state",
+    "constraints": [
+      "pages-state"
+    ],
+    "validators": [],
+    "matches": [
+      "github-pages-state"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "missing-log",
+  "purpose": "Missing failed-job logs prevent automatic decisions.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "",
+      "log_unavailable": true
+    }
+  ],
+  "expected": {
+    "classifier": "incomplete-evidence",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

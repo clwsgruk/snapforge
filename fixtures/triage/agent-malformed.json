@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "agent-malformed",
+  "purpose": "Malformed agent confidence fails the classification step.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "ambiguous"
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 1,
+    "error": "confidence"
+  },
+  "agent": [
+    {
+      "Matched": true,
+      "Disposition": "transient",
+      "Confidence": 2,
+      "Evidence": [
+        "claimed evidence"
+      ]
+    }
+  ]
+}

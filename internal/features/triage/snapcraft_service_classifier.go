@@ -9,34 +9,42 @@ import (
 
 type snapcraftServiceClassifier struct{}
 
-// RecoverySnapcraftBadRequest permits repeated retries for Snapcraft's opaque
-// service-side BadRequest response without spending the ordinary rerun budget.
-const RecoverySnapcraftBadRequest = "snapcraft-bad-request"
-
-func (snapcraftServiceClassifier) ID() string { return "snapcraft-service" }
-
-func (snapcraftServiceClassifier) Classify(_ context.Context, input Input) (Signal, error) {
-	internalLines := matchingLines(input.Lines, "snapcraft internal error")
-	joined := strings.ToLower(strings.Join(internalLines, "\n"))
-	if !strings.Contains(joined, "snapcraft internal error") {
-		return Signal{}, nil
+func (snapcraftServiceClassifier) ID() string     { return "snapcraft-service" }
+func (snapcraftServiceClassifier) Family() string { return "snapcraft-remote-build" }
+func (r snapcraftServiceClassifier) Classify(_ context.Context, input Input) (Match, error) {
+	evidence := []string{}
+	for _, line := range diagnosticLines(input) {
+		lower := diagnosticText(line)
+		if !strings.HasPrefix(lower, "snapcraft internal error:") || snapcraftErrorKind(lower) != "ordinary" {
+			continue
+		}
+		evidence = appendUnique(evidence, line)
 	}
-	for _, signature := range []string{"snapcraft internal error: servererror()", "snapcraft internal error: badrequest()", "ssleoferror", "contentdecodingerror", "chunkedencodingerror", "incompleteread", "connectionreseterror", "remotedisconnected"} {
-		if strings.Contains(joined, signature) {
-			recovery := ""
-			if signature == "snapcraft internal error: badrequest()" {
-				recovery = RecoverySnapcraftBadRequest
-			}
-			return Signal{
-				ClassifierID: "snapcraft-service", Matched: true, Disposition: harness.Transient, Confidence: 0.95,
-				Summary:  "Snapcraft failed while communicating with a remote service before producing trustworthy repository evidence.",
-				Evidence: matchingLines(input.Lines, "snapcraft internal error", signature), Authoritative: true, Recovery: recovery,
-			}, nil
+	if len(evidence) == 0 {
+		return Match{}, nil
+	}
+	return Match{
+		ClassifierID: r.ID(),
+		Matched:      true,
+		Disposition:  harness.Transient,
+		Confidence:   0.95,
+		Summary:      "Snapcraft reported a remote service failure.",
+		Evidence:     evidence,
+		Recovery:     RecoveryOrdinary,
+	}, nil
+}
+
+func snapcraftErrorKind(line string) string {
+	if line == "snapcraft internal error: badrequest()" {
+		return "badrequest"
+	}
+	if line == "snapcraft internal error: servererror()" {
+		return "ordinary"
+	}
+	for _, signature := range []string{"ssleoferror(", "contentdecodingerror(", "chunkedencodingerror(", "incompleteread(", "connectionreseterror(", "remotedisconnected("} {
+		if strings.HasPrefix(line, "snapcraft internal error: "+signature) {
+			return "ordinary"
 		}
 	}
-	return Signal{
-		ClassifierID: "snapcraft-service", Matched: true, Disposition: harness.Unknown, Confidence: 0.55,
-		Summary:  "Snapcraft reported an internal error that is not a recognized service-side transient.",
-		Evidence: matchingLines(input.Lines, "snapcraft internal error"),
-	}, nil
+	return "unknown"
 }

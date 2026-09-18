@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "platform-log-decoy",
+  "purpose": "Repository output cannot impersonate a trusted platform annotation.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "GitHub Actions has encountered an internal error when running your job."
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 1
+  }
+}

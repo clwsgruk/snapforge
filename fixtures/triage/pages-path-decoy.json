@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pages-path-decoy",
+  "purpose": "A path substring does not prove a Pages deployment.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "Deployment failed, try again later."
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 1
+  },
+  "workflow_path": ".github/workflows/test-pages.yml",
+  "intentional_change": "Pages context requires exact generated identity or a continuous deployment operation."
+}

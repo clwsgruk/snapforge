@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "matrix-independent-timeout",
+  "purpose": "Independent timeout evidence participates despite a dependent annotation.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "snapcraft internal error: ServerError()"
+    },
+    {
+      "id": "2",
+      "conclusion": "cancelled",
+      "log": "",
+      "annotations": [
+        "The strategy configuration was canceled because \"release.armhf\" failed",
+        "The job has exceeded the maximum execution time of 6h0m0s"
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "mixed-job-evidence",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      "",
+      "github-timeout"
+    ],
+    "validators": [],
+    "matches": [
+      "github-job-timeout",
+      "snapcraft-service"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  },
+  "intentional_change": "F4: timeout evidence was previously discarded."
+}

@@ -1,17 +1,25 @@
 package triage
 
-// Registry returns deterministic classifiers in explicit precedence order.
-func Registry() []Classifier {
-	return []Classifier{
+// Registry returns every deterministic rule in a stable display order. Resolution
+// evaluates all rules; this order cannot suppress a conflicting diagnosis.
+func Registry() []Rule {
+	return []Rule{
 		unsupportedSnapcraftBaseClassifier{},
-		configurationClassifier{},
-		repositoryClassifier{},
+		lxdClassifier{},
+		copilotClassifier{},
+		retiredActionClassifier{},
+		architectureClassifier{},
+		desktopClassifier{},
 		githubTimeoutClassifier{},
 		platformClassifier{},
 		pagesClassifier{},
+		pagesStateClassifier{},
 		codeloadClassifier{},
 		snapcraftServiceClassifier{},
-		launchpadClassifier{},
+		snapcraftBadRequestClassifier{},
+		snapcraftUnknownClassifier{},
+		launchpadGitClassifier{},
+		launchpadArchiveClassifier{},
 		transportClassifier{},
 		buildDiagnosticClassifier{},
 		remoteBuildRequestClassifier{},

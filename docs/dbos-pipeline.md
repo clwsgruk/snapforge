@@ -73,10 +73,10 @@ Collection observes live state, not a historical archive.
 | --- | --- |
 | Observation | Immutable document per collection: `db://documents/...` |
 | Failed finding | Hash of repository, workflow kind and head SHA |
-| Failure workflow | Finding + attempt + write/observe mode + `triage-v13` |
-| Classification | Hash of finding, observation reference and classifier ID |
-| Classification evidence | Job results and matched signals, stored as a document and step result |
-| Classification-agent output | Finding + observation + job ID + base SHA |
+| Failure workflow | Finding + attempt + write/observe mode + `triage-v14` |
+| Classification | Hash of finding, observation reference, policy revision and classifier ID |
+| Classification evidence | Policy revision, job provenance, matches and exclusions, stored as a document and step result |
+| Classification-agent output | Policy revision + finding + observation + job ID + base SHA |
 | Rerun / remediation child | Finding + classification ID |
 | Agent / validation child | Remediation execution + iteration |
 | Proposal | Finding, iteration, patch/validation/staged-commit hashes; approval also binds base SHA |

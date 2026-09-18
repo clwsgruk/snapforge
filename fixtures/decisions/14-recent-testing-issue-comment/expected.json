@@ -1,9 +1,0 @@
-{
-  "action": "comment-testing-issue",
-  "api_endpoint": "/repos/snapcrafters/testing-recent/issues/14/comments",
-  "comment_body": "FYI @jnsgruk",
-  "dedupe_key": "testing-issue-comment:snapcrafters/testing-recent:14",
-  "issue_number": "14",
-  "issue_url": "https://github.com/snapcrafters/testing-recent/issues/14",
-  "repo": "snapcrafters/testing-recent"
-}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "remote-wait-timeout",
+  "purpose": "A generic remote wait timeout cannot authorize rerun.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "timed out waiting for build"
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "remote-build-artifact"
+    ],
+    "excluded": [],
+    "agent_calls": 1
+  }
+}

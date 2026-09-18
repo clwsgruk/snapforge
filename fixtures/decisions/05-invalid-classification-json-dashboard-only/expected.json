@@ -1,6 +1,0 @@
-{
-  "action": "dashboard-only",
-  "dashboard_state": "invalid-classification-json",
-  "dedupe_key": "classification-invalid:malformed-json",
-  "repo": "unknown"
-}

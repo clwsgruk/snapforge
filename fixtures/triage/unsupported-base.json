@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "unsupported-base",
+  "purpose": "An unsupported Snapcraft base remains blocked.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "Base 'core20' is not supported by this version of Snapcraft."
+    }
+  ],
+  "expected": {
+    "classifier": "unsupported-snapcraft-base",
+    "disposition": "blocked",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "unsupported-snapcraft-base"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

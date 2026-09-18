@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "runner-lxd",
+  "purpose": "LXD access is a runner configuration diagnosis.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "LXD requires additional permissions"
+    }
+  ],
+  "expected": {
+    "classifier": "runner-lxd-access",
+    "disposition": "blocked",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "runner-lxd-access"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

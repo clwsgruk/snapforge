@@ -10,6 +10,7 @@ import (
 )
 
 type classificationAssessment struct {
+	PolicyRevision string                 `json:"policy_revision,omitempty"`
 	Classification harness.Classification `json:"classification"`
 	Signal         triage.Signal          `json:"signal"`
 	Jobs           []triage.JobResult     `json:"jobs"`
@@ -44,7 +45,13 @@ func (s *Service) classifyFinding(ctx context.Context, input findingInput) (clas
 	if err != nil {
 		return classificationAssessment{}, err
 	}
-	assessment := classificationAssessment{Classification: classificationRecord(input, signal), Signal: signal, Jobs: results, WorkflowPath: workflowPath}
+	assessment := classificationAssessment{
+		PolicyRevision: triage.PolicyRevision,
+		Classification: classificationRecord(input, signal),
+		Signal:         signal,
+		Jobs:           results,
+		WorkflowPath:   workflowPath,
+	}
 	// Keep per-job selections and every matched rule, not just the run-level winner.
 	if _, err := s.store.CreateDocument(ctx, "classification-evidence", assessment.Classification.ID, assessment); err != nil {
 		return classificationAssessment{}, err

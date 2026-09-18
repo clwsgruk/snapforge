@@ -28,6 +28,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		}
 		jobs = append(jobs, job)
 		lines := []string{}
+		excerpt := logExcerpt{}
 		jobComplete := annotationsOK
 		if conclusion != "cancelled" {
 			log, err := s.github.JobLog(ctx, repo, jobID)
@@ -35,7 +36,8 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 				jobComplete = false
 				*errorsFound = append(*errorsFound, collectorError(now, repo+" job "+jobID, "failed to read job log for attempt "+attempt, err.Error()))
 			} else {
-				lines = trimLines(log, options.FailedLogLines)
+				excerpt = extractLog(log, options.FailedLogLines)
+				lines = excerpt.Lines
 				jobComplete = jobComplete && len(lines) > 0
 				jobLogs = append(jobLogs, map[string]any{"job_id": jobID, "name": job["name"], "url": job["html_url"], "lines": lines})
 				for _, line := range lines {
@@ -54,7 +56,18 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 			}
 		}
 		annotations = append(annotations, mapsToAny(items)...)
-		evidence = append(evidence, map[string]any{"id": jobID, "name": text(job["name"]), "url": text(job["html_url"]), "conclusion": conclusion, "lines": lines, "annotations": messages, "complete": jobComplete})
+		evidence = append(evidence, map[string]any{
+			"id":                  jobID,
+			"name":                text(job["name"]),
+			"url":                 text(job["html_url"]),
+			"conclusion":          conclusion,
+			"lines":               lines,
+			"annotations":         messages,
+			"complete":            jobComplete,
+			"evidence_version":    1,
+			"line_sources":        excerpt.Sources,
+			"omitted_diagnostics": excerpt.OmittedDiagnostics,
+		})
 	}
 	return map[string]any{
 		"collected_at": now, "repo": repo, "run_id": run["id"], "run_url": run["html_url"], "attempt": attempt,

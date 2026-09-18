@@ -173,7 +173,7 @@ func TestAutomaticRerunBudgetExceptions(t *testing.T) {
 		{recovery: triage.RecoveryGitHubTimeout, want: true},
 		{recovery: triage.RecoverySnapcraftBadRequest, want: true},
 	} {
-		if got := bypassesAutomaticRerunBudget(test.recovery); got != test.want {
+		if got := bypassesAutomaticRerunBudget(triage.RecoveryPolicy(test.recovery)); got != test.want {
 			t.Errorf("bypassesAutomaticRerunBudget(%q)=%t, want %t", test.recovery, got, test.want)
 		}
 	}

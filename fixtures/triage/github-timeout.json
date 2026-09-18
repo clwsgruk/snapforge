@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "github-timeout",
+  "purpose": "Only trusted annotations admit cancelled timeouts.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "cancelled",
+      "log": "",
+      "annotations": [
+        "The job has exceeded the maximum execution time of 6h0m0s"
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "github-job-timeout",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "github-timeout",
+    "constraints": [
+      "github-timeout"
+    ],
+    "validators": [],
+    "matches": [
+      "github-job-timeout"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

@@ -1,6 +1,0 @@
-{
-  "action": "dashboard-only",
-  "dashboard_state": "unresolved-ci",
-  "dedupe_key": "ci-attention:snapcrafters/unresolved-ci:1111000000:unresolved-ci",
-  "repo": "snapcrafters/unresolved-ci"
-}

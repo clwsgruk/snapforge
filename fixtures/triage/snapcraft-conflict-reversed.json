@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "snapcraft-conflict-reversed",
+  "purpose": "Independent recovery contracts conflict regardless of line order.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "snapcraft internal error: BadRequest()\nsnapcraft internal error: ServerError()"
+    }
+  ],
+  "expected": {
+    "classifier": "mixed-job-evidence",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      "",
+      "snapcraft-bad-request"
+    ],
+    "validators": [],
+    "matches": [
+      "snapcraft-bad-request",
+      "snapcraft-service"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  },
+  "workflow_path": "",
+  "intentional_change": "F2/F3: all matches reach resolution; no signature-order winner."
+}

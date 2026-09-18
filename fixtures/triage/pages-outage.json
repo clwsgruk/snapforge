@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pages-outage",
+  "purpose": "Known generated Pages workflow can recover availability failure.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "No server is currently available to service your request"
+    }
+  ],
+  "expected": {
+    "classifier": "github-pages-unavailable",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "github-pages-unavailable"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  },
+  "workflow_path": "dynamic/pages/pages-build-deployment"
+}

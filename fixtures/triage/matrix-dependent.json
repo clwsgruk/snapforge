@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "matrix-dependent",
+  "purpose": "A proven dependent cancellation is excluded and recorded.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "snapcraft internal error: ServerError()"
+    },
+    {
+      "id": "2",
+      "conclusion": "cancelled",
+      "log": "",
+      "annotations": [
+        "The strategy configuration was canceled because \"release.armhf\" failed",
+        "The operation was canceled."
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "snapcraft-service",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "snapcraft-service"
+    ],
+    "excluded": [
+      "2"
+    ],
+    "agent_calls": 0
+  }
+}

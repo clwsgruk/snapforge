@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "generic-exit",
+  "purpose": "A wrapper exit code is inconclusive.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "Process completed with exit code 1."
+    }
+  ],
+  "expected": {
+    "classifier": "unclassified-job",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [],
+    "excluded": [],
+    "agent_calls": 1
+  }
+}

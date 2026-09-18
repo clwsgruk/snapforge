@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "known-plus-unknown",
+  "purpose": "Mixed known and unknown jobs never invoke the agent.",
+  "jobs": [
+    {
+      "id": "1",
+      "conclusion": "failure",
+      "log": "snapcraft internal error: ServerError()"
+    },
+    {
+      "id": "2",
+      "conclusion": "failure",
+      "log": "ambiguous failure"
+    }
+  ],
+  "expected": {
+    "classifier": "mixed-job-evidence",
+    "disposition": "unknown",
+    "authoritative": false,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "snapcraft-service"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

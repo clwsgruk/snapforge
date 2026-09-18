@@ -1,7 +1,0 @@
-{
-  "action": "rerun",
-  "dedupe_key": "workflow-rerun:snapcrafters/probable:4444444444",
-  "repo": "snapcrafters/probable",
-  "rerun_kind": "initial-failure",
-  "run_id": "4444444444"
-}

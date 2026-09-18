@@ -1,99 +1,148 @@
 # Failure classifiers
 
-Policy `triage-v13` assigns `transient`, `non-transient`, `blocked` or `unknown` to
+Policy `triage-v14` assigns `transient`, `non-transient`, `blocked` or `unknown` to
 attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
-thirteen deterministic rules and an optional agent fallback.
+20 deterministic rules and a separately configured optional classification agent.
+The policy revision is owned by [triage](../internal/features/triage/policy.go).
+
+## Ownership and contracts
+
+Collection acquires bounded evidence with provenance. Triage rules report `Match`
+values: a diagnosis, stable rule ID, family, evidence references, policy weight,
+recovery contract and required validators. Rules never authorize actions themselves.
+The resolver produces a `Signal` decision; this historical name and its JSON fields
+remain compatible with persisted assessments and durable workflow step results.
+Maintenance coordinates review and recovery. Recovery executes guarded actions.
+
+`ClassifyJobs` is the production entry point. `Classify` evaluates one job-local
+input without run completeness checks and is used for isolated rule evaluation.
+Families organize diagnoses; they do not grant recovery permissions.
 
 ## Decision contract
 
-1. Run every deterministic rule per failed job. The first strong match supplies
-   identity; conflicting dispositions or recovery paths require review.
-2. Require complete, agreeing job evidence for run-level action. Mixed known/unknown
-   jobs, conflicting build diagnostics or incomplete evidence require review, without agents.
-3. Only a complete, wholly inconclusive job set permits classification-agent fallback,
-   per non-cancelled job. Agent results must also agree.
-
-```mermaid
-flowchart LR
-    Evidence["Job evidence"] --> Rules["Deterministic rules per job"]
-    Rules --> Gate{"Complete and consistent?"}
-    Gate -->|No| Review["Human review; no agents"]
-    Gate -->|Yes| Known{"Strong results?"}
-    Known -->|"All jobs"| Result["Run-level decision"]
-    Known -->|"Some jobs"| Review
-    Known -->|None| Agent["Optional classification agent"]
-    Agent --> Agree{"Authoritative and agreeing?"}
-    Agree -->|Yes| Result
-    Agree -->|No| Review
-```
+1. Evaluate every rule for each participating job, retaining all matches. The first
+   strong match supplies representative identity, not exclusive precedence.
+2. Strong matches must agree on disposition and recovery policy. Agreement unions
+   evidence and validators and takes minimum confidence. Disagreement requires
+   human review, retaining every recovery constraint and required validator.
+3. Compiler/toolchain diagnostics alone permit agent analysis. Alongside a strong
+   diagnosis they require review. This conditional veto is distinct from a rule's
+   unconditional `HumanReview` requirement.
+4. Require complete, agreeing job evidence for a run-level decision. Known plus
+   unknown jobs, conflicting diagnoses, missing identity, uncertain acquisition,
+   unsupported evidence versions or omitted diagnostics require review without agents.
+5. Only a complete, wholly inconclusive job set permits per-job agent fallback.
+   Cancelled jobs never invoke the agent. Agent decisions must agree across jobs.
+6. An agent must return a valid disposition, finite confidence in [0,1], and supporting
+   evidence for an actionable result. It cannot introduce recovery exceptions or
+   validators. Invalid output and evaluation errors fail the classification step.
 
 Strong confidence is `>= 0.80`, a policy weight rather than measured probability.
-`job-consensus` takes minimum confidence and unions required validators. Evidence
-retains job identities, results and every matched signal. Classifier errors fail
-the step; they are not diagnoses.
+Unknown is never authoritative. Both rule agreement and `job-consensus` use minimum
+confidence. Agent calls remain eligible in observe mode when evidence permits them.
 
-## Deterministic rules
+Recovery policies are named contracts: ordinary retry (the historical empty string),
+`github-timeout`, `snapcraft-bad-request`, and `pages-state`. Different contracts require
+review; this policy does not automatically combine exceptions. Review decisions retain
+all encountered contracts. Pages restrictions and required validators survive human
+reclassification. Unknown stored policies require investigation and cannot become an
+ordinary rerun through an operator's disposition override.
 
-Matching is case-insensitive. Conditions joined by “and” apply to the same line
-unless stated otherwise. All transient, blocked and non-transient results below
-are authoritative; unknown results are not.
+## Rule catalog
 
-| Order / ID | Pattern | Result / confidence |
+Matching is case-insensitive. Except where operation context is specified, all
+conjoined fragments must occur on the same diagnostic line. Standalone diagnostics
+may originate in logs or annotations; trusted platform rules inspect annotations only.
+
+| Rule ID | Family / evidence contract | Result / confidence |
 | --- | --- | --- |
-| 1. `unsupported-snapcraft-base` | `is not supported by this version of snapcraft` | Blocked / 1.0 |
-| 2. `configuration-blocked` | `lxd requires additional permissions`; or `lxd unix socket` and `not accessible: permission denied` | Blocked / 1.0 |
-| 2. `configuration-blocked` | `the requested model is not supported`, with Copilot in the diagnostic, job name or workflow path | Blocked / 1.0 |
-| 3. `repository-configuration` | Deprecated-version diagnostic naming `actions/upload-artifact: v3`, with or without backticks | Non-transient / 1.0; requires `github-workflow` validation |
-| 3. `repository-configuration` | `cannot use --build-on, architecture list is already set in snapcraft.yaml` | Non-transient / 1.0; requires `snapcraft-architecture` validation |
-| 3. `repository-configuration` | `option 'mimetype'` and `already exists` | Non-transient / 1.0; requires `desktop-entry` validation |
-| 4. `github-job-timeout` | Check-run annotation equals GitHub's `the job has exceeded the maximum execution time of <duration>` message | Transient / 1.0; retry even when GitHub concludes the run was cancelled; timeout retries do not exhaust |
-| 5. `github-platform` | Annotation equals `the job was not acquired by runner of type hosted even after multiple attempts` or `github actions has encountered an internal error when running your job.`, after trimming | Transient / 1.0; repository log text alone is insufficient |
-| 6. `github-pages` | Pages context plus `no server is currently available to service your request` or `action failed with error unexpected http response: 503` | Transient / 0.95 |
-| 6. `github-pages` | Pages context plus `due to in progress deployment` or `deployment failed, try again later` | Transient / 0.95; state check, not immediate rerun |
-| 7. `codeload-download` | `codeload.github.com` and `failed to download archive` | Transient / 1.0 |
-| 8. `snapcraft-service` | `snapcraft internal error: servererror()` or `snapcraft internal error: badrequest()`; or a line containing `snapcraft internal error` and `ssleoferror`, `contentdecodingerror`, `chunkedencodingerror`, `incompleteread`, `connectionreseterror` or `remotedisconnected` | Transient / 0.95; exact `badrequest()` retries do not exhaust |
-| 8. `snapcraft-service` | Other `snapcraft internal error` | Unknown / 0.55 |
-| 9. `launchpad-unavailable` | `git.launchpad.net` and `requested url returned error: 503`; or an apt `Failed to fetch` from `ftpmaster.internal/ubuntu` with `Could not connect` / `Unable to connect` to that host | Transient / 1.0 |
-| 10. `external-transport` | Scoped HTTP 500/502/503/504, Git `proxy connect aborted` or exact GnuTLS premature TLS termination, snap download `(unexpected eof)`, or proxy upstream-read failure; constraints below | Transient / 0.95 |
-| 11. `build-diagnostic` | Regex `\S+\.(c\|cpp\|h\|hpp):[0-9]+:[0-9]+: (fatal )?error:`, or `rustup could not choose a version of rustc` | Unknown / 0.60; conflicts with an otherwise strong diagnosis |
-| 12. `remote-build-request` | `build request failed`, or `could not find repository at path ~` naming the generated `-craft-remote-build/+git/snapcraft-` repository | Transient / 0.95; retry source submission failures without a source patch |
-| 13. `remote-build-artifact` | `timed out waiting for build`; or `.snap` and `does not exist` / `no snap artifact` anywhere in the job | Unknown / 0.40; missing output alone cannot justify a rerun |
+| `unsupported-snapcraft-base` | Snapcraft remote build: `is not supported by this version of snapcraft` | Blocked / 1.0 |
+| `runner-lxd-access` | Runner configuration: `lxd requires additional permissions`, or `lxd unix socket` plus `not accessible: permission denied` | Blocked / 1.0 |
+| `copilot-model-configuration` | Integration configuration: unsupported model diagnostic, with Copilot in the line, job name or workflow path | Blocked / 1.0 |
+| `retired-upload-artifact` | Repository configuration: deprecated `actions/upload-artifact: v3` diagnostic, with optional backticks | Non-transient / 1.0; `github-workflow` validator |
+| `snapcraft-architecture-conflict` | Repository configuration: `cannot use --build-on, architecture list is already set in snapcraft.yaml` | Non-transient / 1.0; `snapcraft-architecture` validator |
+| `desktop-duplicate-mimetype` | Repository configuration: `option 'mimetype'` plus `already exists` | Non-transient / 1.0; `desktop-entry` validator |
+| `github-job-timeout` | GitHub execution: trusted annotation exactly matching GitHub's maximum execution time message with an hours/minutes/seconds duration | Transient / 1.0; timeout recovery |
+| `github-platform` | GitHub execution: trusted runner allocation or internal Actions error annotation, exactly matched after trimming | Transient / 1.0 |
+| `github-pages-unavailable` | Pages operation: service-unavailable or unexpected HTTP 503 diagnostic | Transient / 0.95; ordinary recovery |
+| `github-pages-state` | Pages operation: in-progress deployment collision or `deployment failed, try again later` | Transient / 0.95; Pages state verification |
+| `codeload-download` | External service: `codeload.github.com` plus `failed to download archive` | Transient / 1.0 |
+| `snapcraft-service` | Snapcraft remote build: normalized diagnostic starts with `snapcraft internal error:` and recognized ServerError/transport exception | Transient / 0.95; ordinary recovery |
+| `snapcraft-bad-request` | Snapcraft remote build: exact normalized `snapcraft internal error: badrequest()` | Transient / 0.95; BadRequest recovery |
+| `snapcraft-internal-unknown` | Snapcraft remote build: diagnostic-shaped unrecognized internal exception | Unknown / 0.55 |
+| `launchpad-git-unavailable` | External service: failing Git HTTP URL naming `git.launchpad.net`, plus HTTP 503 | Transient / 1.0 |
+| `launchpad-archive-unavailable` | External service: apt `E: Failed to fetch http://ftpmaster.internal/ubuntu/` plus connection failure to that host | Transient / 1.0 |
+| `external-transport` | External service: scoped HTTP 500/502/503/504, Git proxy/TLS termination, snap EOF, proxy upstream-read failure | Transient / 0.95 |
+| `build-diagnostic` | Diagnostic symptom: C/C++ error with file/line/column, or rustup unable to choose rustc | Unknown / 0.60; conditional automatic-diagnosis veto |
+| `remote-build-request` | Snapcraft remote build: exact normalized `build request failed` in proven remote-build context, or diagnostic beginning with a missing generated Launchpad repository path | Transient / 0.95 |
+| `remote-build-artifact` | Diagnostic symptom: remote wait timeout, or missing `.snap` output in the job | Unknown / 0.40; cannot justify rerun alone |
 
-Repeated IDs are branches of one rule. Defect matches retain all required validators;
-a build diagnostic alone cannot authorize repair.
+A job containing both Pages rules or both ordinary Snapcraft service failure and
+BadRequest requires review in either diagnostic order. A Launchpad Git outage may
+also match general transport; compatible matches are retained together.
 
-### Transport scope
+Recognized ordinary Snapcraft exceptions are exact `ServerError()` or an exception
+beginning `SSLEOFError(`, `ContentDecodingError(`, `ChunkedEncodingError(`,
+`IncompleteRead(`, `ConnectionResetError(` or `RemoteDisconnected(`. Timestamp and
+GitHub error-marker prefixes are normalized. Quoted application exceptions abstain.
 
-- HTTP regex: `(?i)(requested url returned error:|http error)\s*(500|502|503|504)\b`.
-  The line must also contain `fatal: unable to access 'http`, or `curl: (22)` with
-  `curl ` and `https://` in the operation context.
-- Git TLS termination requires `fatal: unable to access 'http` and
-  `GnuTLS recv error (-110): The TLS connection was non-properly terminated.`
-  on the same line. Other TLS errors, including certificate failures, abstain.
-- Proxy CONNECT requires the failing Git-URL line. Snap EOF requires `download snap `
-  and `(unexpected eof)` on one line.
-- Proxy upstream-read failures require `error reading from remote server` with
-  `502 proxy error` in the operation context.
-- Context includes at most 50 preceding retained lines, stopping at a GitHub group
-  boundary or `conclusion=success`. Missing context means abstention.
+### Context and provenance
 
-### Fallback and review
+New job evidence has `evidence_version: 1` and a parallel `line_sources` array of
+original one-based log positions and operation segment IDs. Collection identifies
+new GitHub groups and successful-operation boundaries before excerpt selection.
+Missing original lines (including omitted blank lines) break contextual inference.
+Annotations remain separate and cannot supply neighboring log command context.
 
-| ID | Determinism | Decision |
-| --- | --- | --- |
-| `agent:<profile>` | Non-deterministic | Model-supplied disposition, confidence and evidence; authoritative only at `>= 0.80` for transient, non-transient or blocked |
-| `unclassified`, `unclassified-job` | Deterministic defaults | Unknown when no usable result exists; the job form produces a singular review message |
-| `incomplete-evidence`, `mixed-job-evidence`, `conflicting-evidence` | Deterministic guards | Human review; no agent fallback |
-| `human:<actor>` | Human judgment | Transient or non-transient, authoritative at 1.0; preserves the original record and required validators |
+Contextual rules inspect at most 50 preceding original lines in one continuous
+segment. They cannot cross omitted ranges, group changes or `conclusion=success`.
+Agents receive labeled log positions, gap/operation markers, and separate annotations.
+Persisted matches retain supporting log/annotation references as well as display text.
 
-Transient → [recovery](remediators.md#recovery-and-support-operations); blocked →
-acknowledgement; non-transient → validation preflight and repair. Disabling GitHub
-writes does not disable eligible classification-agent use.
+- Curl HTTP errors need a failing `curl: (22)` line and curl/HTTPS command context.
+  Git HTTP errors need `fatal: unable to access 'http` on the diagnostic line.
+- Git TLS termination requires the exact GnuTLS -110 premature-termination message
+  on the failing URL line. Certificate errors and other TLS variants abstain.
+- Snap EOF requires `download snap ` and `(unexpected eof)` on the same line.
+  Proxy upstream-read failure requires `502 proxy error` in continuous context.
+- Custom Pages workflows require a `Run actions/deploy-pages@...` operation.
+  The exact generated path `dynamic/pages/pages-build-deployment` is also recognized.
+  An arbitrary path containing `pages` is insufficient.
+- Generic remote submission failure requires a `snapcraft remote-build` command
+  (optional Run/group/sudo prefix) in continuous context. A documentation URL alone
+  is insufficient. The specific missing-repository diagnostic must start with
+  `could not find repository at path ~` and name `-craft-remote-build/+git/snapcraft-`.
+
+Historical unversioned flat excerpts remain readable but cannot establish multi-line
+context. Same-line signatures and trusted annotations remain usable. Future evidence
+versions and malformed provenance require review rather than permissive defaults.
+
+### Job participation and limits
+
+Collection uses the observed attempt. Successful/skipped jobs do not participate.
+Cancelled jobs supply annotations only; ordinary unannotated cancellations are omitted
+by collection. A matrix cancellation is excluded only when its identity and evidence
+are complete and every annotation establishes dependency or recognized cancellation
+boilerplate. Independent timeout/platform annotations keep the job in consensus.
+Excluded jobs remain in the assessment with an explicit reason.
+
+Defaults are 80 retained log lines and 20 annotations per failed/cancelled job.
+Startup/terminal context and actionable diagnostics are prioritized. `omitted_diagnostics`
+records diagnostic overflow; triage treats it as insufficient evidence. The known empty
+`Command errors (if any): b''` wrapper is not diagnostic overflow. A bounded excerpt
+alone is not incomplete: missing reads, identities, full annotation pages, or lost
+potential diagnostic evidence are the relevant preconditions.
+
+Acquisition completeness is distinct from bounded extraction and continuity. A missing
+log cannot be replaced with successful-sibling output. Unknown/no-result, incomplete,
+conflicting and mixed-job decisions remain reviewable with the underlying evidence.
+No dedicated auth/quota, disk-full or OOM classifiers or production accuracy metric
+are introduced by this policy.
 
 ## Pages state-aware recovery
 
-Pages context: `actions/deploy-pages@` or `github-pages` in job evidence, or `pages`
-in the workflow path. Recovery revalidates the run and checks a collision's blocking
+After triage establishes the Pages context described above, recovery revalidates
+the run and checks a collision's blocking
 deployment ID, otherwise the original head SHA. Conflicting IDs require review.
 Checks are durable: maximum five, one minute apart, without holding a mutation slot.
 
@@ -109,26 +158,37 @@ failures never trigger deployment cancellation or agent repair. See the
 [status API](https://docs.github.com/en/rest/pages/pages#get-the-status-of-a-github-pages-deployment)
 and [recovery implementation](../internal/features/recovery/pages.go).
 
-## Evidence and limits
+## Compatibility and tests
 
-Evidence uses the observed attempt: successful/skipped jobs and unannotated
-cancellations are excluded. Cancelled jobs supply annotations only. Defaults:
-80 retained log lines per failed job; 20 annotations per failed/cancelled job.
-Log excerpts reserve startup and terminal context, prioritize actionable diagnostics
-such as missing files, permission failures, compiler errors and fatal process errors,
-and retain adjacent command context before filling the remaining budget with generic
-failure lines.
+Evidence format version and policy revision are independent. Maintenance includes
+`triage.PolicyRevision` in finding execution and new classification identities; existing
+retry history, exact attempt/head guards and mutation dedupe remain in force. Historical
+assessments and recovery strings decode without rewriting their documents. New family,
+constraint, provenance and exclusion metadata is additive.
 
-Missing identity/logs, failed reads or full annotation pages require review.
-Known platform annotations on cancelled jobs need no log. Job-scoped evidence is
-required for automatic action; pagination does not remove excerpt/annotation bounds.
-Matrix jobs explicitly annotated by GitHub as cancelled because another matrix job
-failed are dependent symptoms and do not participate in failed-job consensus. Manual
-cancellations and cancellations with independent platform diagnostics retain their
-existing classification requirements.
+Historical rule IDs remain in stored records. Newly classified evidence uses these
+more specific identities; other rule IDs are unchanged:
 
-`ServerError()` alone, `NotFound()`, `MissingSchema()`, HTTP 403,
-generic log timeouts, remote ref-lock conflicts and `Instance is not running` do not
-establish a transient cause. GitHub's bounded job-timeout annotation is the explicit
-exception. No dedicated authentication/quota, disk-full or OOM
-rules or aggregate accuracy metrics exist. See also [validation limits](remediators.md#limits).
+| Previous ID | Current diagnosis IDs |
+| --- | --- |
+| `configuration-blocked` | `runner-lxd-access`, `copilot-model-configuration` |
+| `repository-configuration` | `retired-upload-artifact`, `snapcraft-architecture-conflict`, `desktop-duplicate-mimetype` |
+| `github-pages` | `github-pages-unavailable`, `github-pages-state` |
+| `snapcraft-service` | `snapcraft-service`, `snapcraft-bad-request`, `snapcraft-internal-unknown` |
+| `launchpad-unavailable` | `launchpad-git-unavailable`, `launchpad-archive-unavailable` |
+
+[Executable replay cases](../fixtures/triage/README.md) pass raw evidence through collection,
+persistence and maintenance classification. The maintenance routing matrix also uses
+real collection before exercising DBOS and fake recovery/repair gateways. Rule/resolver
+unit tests cover negative scope, confidence and conflicts; job tests cover agent agreement,
+cancellation and completeness. Bounded fuzz targets cover gaps, excerpt positions and
+repeated/conflicting diagnoses. Fixture coverage is not measured production accuracy.
+
+When adding or changing a rule:
+
+1. Choose a cohesive diagnosis ID and family; split distinct recovery contracts.
+2. Document source trust, exact scope, operation context and abstention cases.
+3. Add positive and near-miss tests, overlap/conflict cases and a raw-log replay.
+4. Assert evidence, recovery constraints and exact required validators.
+5. Check extraction retention, historical decoding and policy revision impact.
+6. Run the focused package tests and repository validation gates.
