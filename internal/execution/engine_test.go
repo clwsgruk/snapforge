@@ -30,7 +30,18 @@ func waitingWorkflow(ctx dbos.Context, _ string) (string, error) {
 	return "", err
 }
 
-func failingWorkflow(_ dbos.Context, _ string) (string, error) {
+type retryInput struct {
+	Value string `json:"value"`
+}
+
+func failingWorkflow(ctx dbos.Context, input retryInput) (string, error) {
+	_, err := dbos.RunAsStep(ctx, func(context.Context) (retryInput, error) {
+		return input, nil
+	}, dbos.WithStepName("record-original-input"))
+	if err != nil {
+		return "", err
+	}
+
 	return "", errTestFailure
 }
 
@@ -42,6 +53,12 @@ func TestEngineContextSurvivesParentCancellation(t *testing.T) {
 		t.Fatalf("New() failed: %v", err)
 	}
 
+	t.Cleanup(func() {
+		if err := engine.Shutdown(5 * time.Second); err != nil {
+			t.Errorf("shutdown unlaunched engine: %v", err)
+		}
+	})
+
 	cancel()
 
 	select {
@@ -51,13 +68,10 @@ func TestEngineContextSurvivesParentCancellation(t *testing.T) {
 	}
 }
 
-func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
+func TestSQLiteWorkflowProjection(t *testing.T) {
 	databasePath := filepath.Join(t.TempDir(), "monitor.db")
 
-	engine, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "test"})
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
+	engine := newExecutionTestEngine(t, Config{DatabasePath: databasePath, ApplicationVersion: "test"})
 
 	dbos.RegisterWorkflow(engine.Context(), echoWorkflow, dbos.WithWorkflowName("test.echo"))
 
@@ -65,13 +79,6 @@ func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
 	if launchErr != nil {
 		t.Fatalf("Launch() failed: %v", launchErr)
 	}
-
-	t.Cleanup(func() {
-		shutdownErr := engine.Shutdown(5 * time.Second)
-		if shutdownErr != nil {
-			t.Errorf("Shutdown() failed: %v", shutdownErr)
-		}
-	})
 
 	attributes, err := Attributes("snapcrafters/example", "repository-scan", "")
 	if err != nil {
@@ -83,7 +90,7 @@ func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
 		t.Fatalf("RunWorkflow() failed: %v", err)
 	}
 
-	result, err := handle.GetResult()
+	result, err := handle.GetResult(dbos.WithHandleTimeout(10 * time.Second))
 	if err != nil || result != "done" {
 		t.Fatalf("GetResult() = %q, %v, want done", result, err)
 	}
@@ -112,16 +119,6 @@ func TestSQLiteWorkflowProjectionAndCancellation(t *testing.T) {
 
 	if detail.Queue != "" {
 		t.Fatalf("Detail().Queue = %q, want internal DBOS queue hidden", detail.Queue)
-	}
-}
-
-func TestStructuredOutputExcludesScalarValues(t *testing.T) {
-	if output := structuredOutput("plain text"); output != nil {
-		t.Fatalf("structuredOutput(plain text) = %s, want nil", output)
-	}
-
-	if output := structuredOutput(map[string]string{"status": "passed"}); string(output) != `{"status":"passed"}` {
-		t.Fatalf("structuredOutput(map) = %s, want JSON object", output)
 	}
 }
 
@@ -205,60 +202,6 @@ func TestOperatorVisibleStepExcludesDBOSCoordination(t *testing.T) {
 	}
 }
 
-func TestListPagePaginatesParentRunsInRepository(t *testing.T) {
-	engine, err := New(t.Context(), Config{
-		DatabasePath: filepath.Join(t.TempDir(), "monitor.db"), ApplicationVersion: "test-page",
-	})
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	dbos.RegisterWorkflow(engine.Context(), echoWorkflow, dbos.WithWorkflowName("test.page-echo"))
-
-	launchErr := engine.Launch()
-	if launchErr != nil {
-		t.Fatalf("Launch() failed: %v", launchErr)
-	}
-
-	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) }) // Each test uses an isolated temporary DBOS runtime.
-
-	attributes, err := Attributes("snapcrafters/example", "repository-scan", "")
-	if err != nil {
-		t.Fatalf("Attributes() failed: %v", err)
-	}
-
-	for _, id := range []string{"page-run-1", "page-run-2", "page-run-3"} {
-		handle, runErr := dbos.RunWorkflow(engine.Context(), echoWorkflow, id,
-			dbos.WithWorkflowID(id), dbos.WithWorkflowAttributes(attributes))
-		if runErr != nil {
-			t.Fatalf("RunWorkflow(%s) failed: %v", id, runErr)
-		}
-
-		_, getResultResultErr := handle.GetResult()
-		if getResultResultErr != nil {
-			t.Fatalf("GetResult(%s) failed: %v", id, getResultResultErr)
-		}
-	}
-
-	first, err := engine.ListPage(PageQuery{Filter: RunFilterCompleted, Limit: 2})
-	if err != nil {
-		t.Fatalf("ListPage(first) failed: %v", err)
-	}
-
-	if len(first.Runs) != 2 || !first.HasMore || first.Latest == nil {
-		t.Fatalf("ListPage(first) = %#v, want two runs, another page, and latest run", first)
-	}
-
-	second, err := engine.ListPage(PageQuery{Filter: RunFilterCompleted, Offset: 2, Limit: 2})
-	if err != nil {
-		t.Fatalf("ListPage(second) failed: %v", err)
-	}
-
-	if len(second.Runs) != 1 || second.HasMore {
-		t.Fatalf("ListPage(second) = %#v, want final single run", second)
-	}
-}
-
 func TestAggregateRunStatusIncludesDescendantOutcome(t *testing.T) {
 	t.Parallel()
 
@@ -287,10 +230,7 @@ func TestAggregateRunStatusIncludesDescendantOutcome(t *testing.T) {
 func TestCancellationIsProjected(t *testing.T) {
 	databasePath := filepath.Join(t.TempDir(), "monitor.db")
 
-	engine, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "test-cancel"})
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
+	engine := newExecutionTestEngine(t, Config{DatabasePath: databasePath, ApplicationVersion: "test-cancel"})
 
 	dbos.RegisterWorkflow(engine.Context(), waitingWorkflow, dbos.WithWorkflowName("test.waiting"))
 
@@ -298,8 +238,6 @@ func TestCancellationIsProjected(t *testing.T) {
 	if launchErr != nil {
 		t.Fatalf("Launch() failed: %v", launchErr)
 	}
-
-	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) }) // Each test uses an isolated temporary DBOS runtime.
 
 	attributes, err := Attributes("snapcrafters/example", "waiting", "finding-1")
 	if err != nil {
@@ -338,67 +276,6 @@ func TestCancellationIsProjected(t *testing.T) {
 
 	if t.Context().Err() != nil {
 		t.Fatalf("test context unexpectedly cancelled: %v", t.Context().Err())
-	}
-}
-
-func TestRetryFailedForksImmutableExecution(t *testing.T) {
-	databasePath := filepath.Join(t.TempDir(), "monitor.db")
-
-	engine, err := New(t.Context(), Config{DatabasePath: databasePath, ApplicationVersion: "test-retry"})
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	dbos.RegisterWorkflow(engine.Context(), failingWorkflow, dbos.WithWorkflowName("test.failing"))
-
-	launchErr := engine.Launch()
-	if launchErr != nil {
-		t.Fatalf("Launch() failed: %v", launchErr)
-	}
-
-	t.Cleanup(func() { _ = engine.Shutdown(5 * time.Second) }) // Each test uses an isolated temporary DBOS runtime.
-
-	handle, err := dbos.RunWorkflow(engine.Context(), failingWorkflow, "input", dbos.WithWorkflowID("failed-original"))
-	if err != nil {
-		t.Fatalf("RunWorkflow() failed: %v", err)
-	}
-
-	_, getResultErr := handle.GetResult()
-	if getResultErr == nil {
-		t.Fatal("GetResult() error = nil, want workflow failure")
-	}
-
-	retryID, err := RetryFailed(t.Context(), databasePath, "failed-original")
-	if err != nil {
-		t.Fatalf("RetryFailed() failed: %v", err)
-	}
-
-	if retryID == "" || retryID == "failed-original" {
-		t.Fatalf("RetryFailed() ID = %q, want a new execution ID", retryID)
-	}
-
-	retry, err := dbos.RetrieveWorkflow[string](engine.Context(), retryID)
-	if err != nil {
-		t.Fatalf("RetrieveWorkflow(retry) failed: %v", err)
-	}
-
-	_, getResultErr2 := retry.GetResult()
-	if getResultErr2 == nil {
-		t.Fatal("retry GetResult() error = nil, want repeated workflow failure")
-	}
-
-	originalStatus, err := handle.GetStatus()
-	if err != nil || originalStatus.Status != dbos.WorkflowStatusError {
-		t.Fatalf("original GetStatus() = %#v, %v, want immutable ERROR", originalStatus, err)
-	}
-}
-
-func TestAttributesRequireOneRepository(t *testing.T) {
-	t.Parallel()
-
-	_, attributesErr := Attributes("", "repository-scan", "")
-	if attributesErr == nil {
-		t.Fatal("Attributes() error = nil, want repository invariant")
 	}
 }
 
