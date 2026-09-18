@@ -92,20 +92,41 @@ func TestServiceAppliesAndClearsOverride(t *testing.T) {
 }
 
 func TestServiceGuardsWritesAndRevision(t *testing.T) {
-	service, err := New(t.Context(), &memoryStore{overrides: map[string]json.RawMessage{}}, map[string]any{"write-actions": false})
-	if err != nil {
-		t.Fatalf("create configuration service: %v", err)
-	}
+	for _, tc := range []struct {
+		name     string
+		raw      string
+		revision int64
+		confirm  bool
+		wantErr  error
+	}{
+		{name: "write confirmation", raw: "true", wantErr: errWriteConfirmationRequired},
+		{name: "stale revision", raw: "true", revision: 1, confirm: true, wantErr: ErrConflict},
+		{name: "boolean type", raw: `"true"`, confirm: true, wantErr: errInvalidBooleanSetting},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &memoryStore{overrides: map[string]json.RawMessage{}}
 
-	change := map[string]json.RawMessage{"write-actions": json.RawMessage("true")}
+			service, err := New(t.Context(), store, map[string]any{"write-actions": false})
+			if err != nil {
+				t.Fatalf("create configuration service: %v", err)
+			}
 
-	_, updateErr := service.Update(t.Context(), Update{Revision: 0, Changes: change})
-	if updateErr == nil {
-		t.Fatal("write actions should require confirmation")
-	}
+			_, err = service.Update(t.Context(), Update{Revision: tc.revision, Changes: map[string]json.RawMessage{"write-actions": json.RawMessage(tc.raw)}, ConfirmWriteActions: tc.confirm})
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("update error = %v, want %v", err, tc.wantErr)
+			}
 
-	_, updateErr2 := service.Update(t.Context(), Update{Revision: 1, Changes: change, ConfirmWriteActions: true})
-	if !errors.Is(updateErr2, ErrConflict) {
-		t.Fatalf("stale update error = %v, want conflict", updateErr2)
+			if store.revision != 0 {
+				t.Errorf("store revision = %d, want zero", store.revision)
+			}
+
+			if len(store.overrides) != 0 {
+				t.Errorf("store overrides = %v, want empty", store.overrides)
+			}
+
+			if got := service.Effective()["write-actions"]; got != false {
+				t.Errorf("write-actions = %v, want false", got)
+			}
+		})
 	}
 }

@@ -69,19 +69,40 @@ func TestCancelledUpdateStillRestoresRuntimeAndPersistence(t *testing.T) {
 	})
 
 	_, err = s.Update(ctx, Update{Changes: map[string]json.RawMessage{"write-actions": json.RawMessage("true")}, ConfirmWriteActions: true})
-	if err == nil || !strings.Contains(err.Error(), "apply interrupted") {
+	if !errors.Is(err, errApplyInterrupted) {
 		t.Fatalf("update error = %v, want application failure", err)
 	}
 
-	if calls != 2 || runtimeWrites || len(store.overrides) != 0 || s.Snapshot().RecoveryError != "" {
-		t.Fatalf("compensation calls=%d writes=%t overrides=%v snapshot=%+v", calls, runtimeWrites, store.overrides, s.Snapshot())
+	if calls != 2 {
+		t.Errorf("compensation calls = %d, want 2", calls)
+	}
+
+	if runtimeWrites {
+		t.Error("runtime writes enabled after compensation")
+	}
+
+	if len(store.overrides) != 0 {
+		t.Errorf("compensated overrides = %v, want empty", store.overrides)
+	}
+
+	if got := s.Snapshot().RecoveryError; got != "" {
+		t.Errorf("recovery error = %q, want empty", got)
 	}
 }
 
 func TestFailedCompensationDisablesWritesAndFaultsSettings(t *testing.T) {
-	for _, storageFailure := range []bool{false, true} {
-		t.Run(map[bool]string{false: "runtime rollback", true: "storage rollback"}[storageFailure], func(t *testing.T) {
-			store := &recoveringStore{memoryStore: memoryStore{overrides: map[string]json.RawMessage{}}, failRollback: storageFailure}
+	for _, tc := range []struct {
+		name         string
+		failStorage  bool
+		failRuntime  bool
+		wantRevision int64
+	}{
+		{name: "runtime rollback", failRuntime: true, wantRevision: 3},
+		{name: "storage rollback", failStorage: true, wantRevision: 2},
+		{name: "both rollbacks", failStorage: true, failRuntime: true, wantRevision: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &recoveringStore{memoryStore: memoryStore{overrides: map[string]json.RawMessage{}}, failRollback: tc.failStorage}
 
 			s, err := New(t.Context(), store, map[string]any{"write-actions": false})
 			if err != nil {
@@ -96,7 +117,7 @@ func TestFailedCompensationDisablesWritesAndFaultsSettings(t *testing.T) {
 					return errInitialApplicationFailed
 				}
 
-				if !storageFailure {
+				if tc.failRuntime {
 					return errRuntimeRestorationFailed
 				}
 
@@ -108,17 +129,45 @@ func TestFailedCompensationDisablesWritesAndFaultsSettings(t *testing.T) {
 			s.SetRecoveryFailureHandler(func() { closed = true })
 
 			_, err = s.Update(t.Context(), Update{Changes: map[string]json.RawMessage{"write-actions": json.RawMessage("true")}, ConfirmWriteActions: true})
-			if err == nil || !strings.Contains(err.Error(), "restore") || !closed || calls != 2 {
-				t.Fatalf("failed compensation error=%v closed=%t apply calls=%d", err, closed, calls)
+			if !errors.Is(err, errInitialApplicationFailed) {
+				t.Errorf("update error = %v, want initial application failure", err)
 			}
 
-			if string(store.overrides["write-actions"]) != "false" || s.Effective()["write-actions"] != false || s.Snapshot().RecoveryError == "" {
-				t.Fatalf("unsafe recovery overrides=%v snapshot=%+v", store.overrides, s.Snapshot())
+			if errors.Is(err, errRollbackStorageUnavailable) != tc.failStorage {
+				t.Errorf("storage rollback error = %v, want present %v", err, tc.failStorage)
 			}
 
-			_, updateErr := s.Update(t.Context(), Update{Revision: s.Snapshot().Revision})
-			if updateErr == nil {
-				t.Fatal("faulted settings accepted another update")
+			if errors.Is(err, errRuntimeRestorationFailed) != tc.failRuntime {
+				t.Errorf("runtime rollback error = %v, want present %v", err, tc.failRuntime)
+			}
+
+			if !closed {
+				t.Error("recovery did not close mutation gate")
+			}
+
+			if calls != 2 {
+				t.Errorf("apply calls = %d, want 2", calls)
+			}
+
+			if got := string(store.overrides["write-actions"]); got != "false" {
+				t.Errorf("persisted write-actions = %q, want false", got)
+			}
+
+			if got := s.Effective()["write-actions"]; got != false {
+				t.Errorf("effective write-actions = %v, want false", got)
+			}
+
+			if got := s.Snapshot().RecoveryError; !strings.Contains(got, "restore") {
+				t.Errorf("recovery diagnostic = %q, want restoration context", got)
+			}
+
+			if store.revision != tc.wantRevision {
+				t.Errorf("persisted revision = %d, want %d", store.revision, tc.wantRevision)
+			}
+
+			_, err = s.Update(t.Context(), Update{Revision: s.Snapshot().Revision})
+			if !errors.Is(err, errRecoveryRequired) {
+				t.Errorf("faulted update error = %v, want %v", err, errRecoveryRequired)
 			}
 		})
 	}
