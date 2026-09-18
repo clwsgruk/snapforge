@@ -386,6 +386,10 @@ func (s *Service) rerunWorkflow(ctx dbos.Context, input findingInput) (recovery.
 	}
 
 	result, err := dbos.RunAsStep(ctx, func(stepContext context.Context) (recovery.RerunResult, error) {
+		if !s.currentConfig().WritesEnabled {
+			return recovery.RerunResult{}, errWritesDisabled
+		}
+
 		if input.RunID <= 0 || input.RunAttempt <= 0 || input.HeadSHA == "" {
 			observation := map[string]any{}
 
