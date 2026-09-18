@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,7 +120,12 @@ func (s *Store) Put(ctx context.Context, record Record, reader io.Reader, maxByt
 	defer func() { _ = os.Remove(temporaryPath) }() // The final rename removes the temporary path on success.
 
 	hash := sha256.New()
-	written, copyErr := io.Copy(io.MultiWriter(temporary, hash), io.LimitReader(reader, maxBytes+1))
+	readLimit := maxBytes
+	if readLimit < math.MaxInt64 {
+		readLimit++ // Read one extra byte to detect streams exceeding the limit.
+	}
+
+	written, copyErr := io.Copy(io.MultiWriter(temporary, hash), io.LimitReader(reader, readLimit))
 	closeErr := temporary.Close()
 
 	joinErr := errors.Join(copyErr, closeErr)
