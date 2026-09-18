@@ -2,8 +2,11 @@ import { Button } from "@canonical/react-ds-global";
 import { useCallback } from "react";
 
 import { navigate, useLocation } from "@monitor/app/router";
+import { EmptyTableRow } from "@monitor/components/empty-state";
+import { TableDetailButton } from "@monitor/components/table-detail-button";
 import { TableSurface } from "@monitor/components/table-surface";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import { repositoryName } from "@monitor/lib/repository";
 
 import { githubLink, readAnalytics, utcDate } from "./analytics-api";
 import { AnalyticsFilters } from "./analytics-filters";
@@ -93,67 +96,71 @@ const AnalyticsPage = (): React.JSX.Element => {
       <section aria-labelledby="matching-failures-title">
         <h2 id="matching-failures-title">Matching failures</h2>
         <TableSurface className="analytics-table-shell">
-          <table className="monitor-table monitor-table--stacked analytics-table">
+          <table className="monitor-table analytics-table">
+            <colgroup>
+              <col className="analytics-table__job-column" />
+              <col className="analytics-table__classifier-column" />
+              <col className="analytics-table__evidence-column" />
+              <col className="analytics-table__time-column" />
+            </colgroup>
             <thead>
               <tr>
-                <th>Failure (UTC)</th>
-                <th>Repository / job</th>
-                <th>Classifier</th>
-                <th>Evidence</th>
-                <th>Failure link</th>
+                <th scope="col">Repository / job</th>
+                <th scope="col">Classifier</th>
+                <th scope="col">Evidence</th>
+                <th scope="col">Failure (UTC)</th>
               </tr>
             </thead>
             <tbody>
               {data?.page.items.map((row) => {
                 const link = githubLink(row.attempt.job_url || row.attempt.attempt_url);
+                const jobName = row.attempt.job_name || row.attempt.job_id || "Unknown job";
 
                 return (
                   <tr key={row.id} className={String(row.id) === selected ? "is-selected" : undefined}>
                     <td>
-                      <time dateTime={row.attempt.failed_at}>{utcDate(row.attempt.failed_at)}</time>
-                      <small>Attempt {row.attempt.run_attempt}</small>
+                      <div className="analytics-table__identity">
+                        <strong>{repositoryName(row.attempt.repository)}</strong>
+                        {link ? (
+                          <a
+                            className="app-link"
+                            href={link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open failed job for ${row.attempt.repository}: ${jobName}`}
+                          >
+                            {jobName}
+                          </a>
+                        ) : (
+                          <span>{jobName}</span>
+                        )}
+                      </div>
                     </td>
                     <td>
-                      <strong>{row.attempt.repository}</strong>
-                      <small>{row.attempt.job_name || row.attempt.job_id}</small>
-                    </td>
-                    <td>
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="analytics-inline-action"
-                        onClick={() => selectMatch(row.id)}
-                      >
-                        {row.classifier}
-                      </Button>
+                      <TableDetailButton onClick={() => selectMatch(row.id)}>{row.classifier}</TableDetailButton>
                       <small>
                         {row.disposition} · {row.role}
                       </small>
                     </td>
                     <td>
-                      <code className="analytics-excerpt">{row.evidence[0] || "No excerpt retained"}</code>
+                      <span className="analytics-excerpt">{row.evidence[0] || "No excerpt retained"}</span>
                       <small>
                         {row.complete ? "Complete evidence" : "Incomplete evidence"} · {row.origin}
                       </small>
                     </td>
                     <td>
-                      {link ? (
-                        <a href={link} target="_blank" rel="noreferrer">
-                          View failure ↗
-                        </a>
-                      ) : (
-                        "Link unavailable"
-                      )}
+                      <div className="analytics-table__metadata">
+                        <time dateTime={row.attempt.failed_at}>{utcDate(row.attempt.failed_at)}</time>
+                        <small>Attempt {row.attempt.run_attempt}</small>
+                      </div>
                     </td>
                   </tr>
                 );
               })}
               {data && data.page.items.length === 0 && (
-                <tr>
-                  <td colSpan={5}>
-                    No classifier matches for these filters. Try another date range or include historical replay.
-                  </td>
-                </tr>
+                <EmptyTableRow columns={4}>
+                  No classifier matches for these filters. Try another date range or filter.
+                </EmptyTableRow>
               )}
             </tbody>
           </table>

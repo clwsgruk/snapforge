@@ -1,5 +1,3 @@
-import { Button } from "@canonical/react-ds-global";
-
 import { FilterField } from "@monitor/components/filter-field";
 
 import type { Overview } from "./analytics-types";
@@ -54,30 +52,7 @@ export const AnalyticsFilters = ({ params, overview, onChange }: Props): React.J
           />
         </FilterField>
       </div>
-      <div className="analytics-actions">
-        <Button type="button" onClick={() => onChange("disposition", "transient")}>
-          Transient failures
-        </Button>
-        <span>Default: last 30 UTC days, including today. Maximum range: 366 days.</span>
-      </div>
-      <details>
-        <summary>Advanced filters</summary>
-        <div className="analytics-filters analytics-filters--advanced">
-          {select(
-            "origin",
-            "Assessment origin",
-            ["live", "backfill", "historical-replay", "all"],
-            "Live and saved assessments",
-          )}
-          {select("producer", "Producer", ["agent", "all"], "Deterministic classifiers")}
-          {select(
-            "match_role",
-            "Role in job decision",
-            ["representative", "supporting", "weak", "conflict", "review-only", "unavailable"],
-            "All roles",
-          )}
-        </div>
-      </details>
+      <p className="analytics-note">Default: last 30 UTC days, including today. Maximum range: 366 days.</p>
     </div>
   );
 };

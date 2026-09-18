@@ -32,8 +32,24 @@ for (const width of [1440, 864, 768, 390]) {
     await expect(page.getByText("99", { exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Repository", exact: true }).selectOption("snapcrafters/audacity");
     await expect(page).toHaveURL(/repository=snapcrafters%2Faudacity/);
-    await page.getByRole("button", { name: "Transient failures", exact: true }).click();
+    await page.getByRole("combobox", { name: "Disposition", exact: true }).selectOption("transient");
     await expect(page).toHaveURL(/disposition=transient/);
+    await expect(page.getByText("Advanced filters", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Transient failures", exact: true })).toHaveCount(0);
+    await expect(page.locator(".analytics-coverage")).toHaveCount(0);
+
+    const failures = page.locator(".analytics-table");
+
+    await expect(failures.getByRole("columnheader")).toHaveText([
+      "Repository / job",
+      "Classifier",
+      "Evidence",
+      "Failure (UTC)",
+    ]);
+    await expect(
+      failures.getByRole("link", { name: /Open failed job for snapcrafters\/audacity:/ }).first(),
+    ).toHaveAttribute("href", analyticsDetail.evaluation.attempt.job_url);
+    await expect(failures.getByRole("link", { name: /View failure/ })).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
       path: `test-results/analytics-overview-${width}.png`,
@@ -47,6 +63,17 @@ for (const width of [1440, 864, 768, 390]) {
       animations: "disabled",
     });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    if (width <= 768) {
+      const cellWidth = await failures
+        .locator("tbody td")
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().width);
+
+      const tableWidth = await failures.evaluate((element) => element.getBoundingClientRect().width);
+
+      expect(cellWidth).toBeGreaterThan(tableWidth * 0.9);
+    }
 
     const trigger = page.locator(".analytics-table").getByRole("button", { name: "external-transport" });
 
