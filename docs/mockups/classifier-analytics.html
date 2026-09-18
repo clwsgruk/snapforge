@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snapforge · Classifier analytics proposal</title>
+<style>
+:root{--ink:#171717;--muted:#686868;--line:#dedede;--blue:#065ecc;--nav:#242424;--orange:#e95420;--paper:#fff;--field:#f2f2f2;--green:#298348;--amber:#996509;--red:#b92639;font-family:"Ubuntu Sans",Ubuntu,"Segoe UI",Arial,sans-serif;color:var(--ink);font-size:14px;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--paper)}button,input,select{font:inherit}button,a,input,select,summary{outline-offset:4px}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--blue)}button:disabled{cursor:default;color:#aaa}a,.link{color:var(--blue);text-decoration:none}.link{border:0;background:none;padding:0;text-align:left}.link:hover,a:hover{text-decoration:underline}h1,h2,h3,p{margin:0}h1{font-size:25px;font-weight:400}h2{font-size:23px;font-weight:400}h3{font-size:17px;font-weight:500}.muted{color:var(--muted)}.small{font-size:12px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.045em;color:var(--muted);margin-bottom:8px}code,pre{font-family:"Ubuntu Sans Mono",Consolas,monospace}code{font-size:12px;overflow-wrap:anywhere}button.plain{background:#fff;border:1px solid #aaa;padding:8px 14px;min-height:36px}.plain:hover{background:#f4f4f4}.primary{background:var(--blue);color:white;border:0;padding:9px 16px}.shell{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:100vh}.rail{background:var(--nav);color:#d7d7d7;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}.brand{height:64px;display:flex;align-items:center;gap:9px;padding:12px 16px;font-size:25px;font-weight:350}.brand svg{width:20px;height:30px;flex-shrink:0}.nav-item{display:flex;gap:14px;align-items:center;min-height:38px;padding:8px 17px;color:#c7c7c7;font-size:14px}.nav-item svg{width:15px;height:15px;flex-shrink:0}.nav-item.active{background:#3a3a3a;border-left:4px solid #bdbdbd;padding-left:13px;color:#fff}.nav-item.disabled{color:#b4b4b4}.nav-bottom{margin-top:auto;border-top:1px solid #4c4c4c;margin-bottom:25px}.workspace{min-width:0;display:flex;flex-direction:column}.topbar{padding:17px 32px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.topbar p{color:var(--muted);margin-top:5px;font-size:13px}.topbar-actions{display:flex;gap:8px;flex-shrink:0}.preview{padding:9px 32px;background:#f9f7f3;border-bottom:1px solid #e6e1d9;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:12px;color:#655b4b}.preview strong{font-weight:500}.presets{display:flex;gap:12px;flex-wrap:wrap}.presets button{font-size:12px}.content{padding:28px 32px 40px;min-width:0;flex:1}.intro{display:flex;justify-content:space-between;gap:20px;align-items:end}.intro p{margin-top:9px;line-height:1.5;color:var(--muted);max-width:740px}.coverage{font-size:12px;white-space:nowrap;display:flex;gap:7px;align-items:center;color:var(--muted)}.dot{width:7px;height:7px;display:inline-block;border-radius:100%;background:var(--green);flex-shrink:0}.filters{margin-top:25px;display:grid;grid-template-columns:minmax(150px,1fr) minmax(170px,1.25fr) minmax(120px,.8fr) minmax(125px,.8fr) minmax(125px,.8fr) auto;gap:12px;align-items:end}label{font-size:12px;color:#555;display:block}select,input{display:block;border:0;border-bottom:1px solid #818181;background:var(--field);color:var(--ink);width:100%;height:39px;margin-top:6px;padding:8px;min-width:0}select:focus,input:focus{border-color:var(--blue)}.reset{min-height:39px}.scope{margin-top:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;line-height:1.5}.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:26px 0 30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:20px 0}.metric{padding:0 22px;border-right:1px solid var(--line)}.metric:first-child{padding-left:0}.metric:last-child{border-right:0}.metric strong{font-size:34px;font-weight:350;display:block;line-height:1.2;margin:6px 0}.metric .caption{font-size:12px;color:var(--muted)}.charts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;margin-bottom:28px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.section-head small{color:var(--muted);font-size:12px}.trend svg{width:100%;height:172px;display:block;margin-top:14px}.chart-note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:7px}.breakdown{display:grid;gap:9px;margin-top:17px}.breakdown button{display:grid;grid-template-columns:minmax(0,1fr) 70px 30px;gap:12px;align-items:center;background:none;border:0;padding:2px 0;text-align:left;width:100%;font-size:12px;color:var(--blue)}.breakdown button:hover .rule-name{text-decoration:underline}.rule-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-track{height:7px;background:#edf1f5}.bar-track span{display:block;height:100%;background:#5487bd}.bar-count{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}.table-heading{padding-top:23px;border-top:1px solid var(--line);margin-bottom:10px}.table-heading p{margin-top:7px;color:var(--muted);font-size:12px}.match-table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:13px}.match-table th{font-size:11px;text-transform:uppercase;font-weight:500;color:var(--muted);text-align:left;padding:12px 8px;border-bottom:1px solid #bbb}.match-table td{padding:13px 8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}.match-table th:first-child,.match-table td:first-child{padding-left:0}.match-table th:nth-child(1){width:12%}.match-table th:nth-child(2){width:19%}.match-table th:nth-child(3){width:24%}.match-table th:nth-child(4){width:32%}.match-table th:nth-child(5){width:13%}.match-table tr:hover td{background:#fafafa}.cell-sub{display:block;font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}.classifier-button{font-size:12px;line-height:1.45}.evidence-preview{font-size:11px;line-height:1.6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:break-word}.status{display:inline-flex;align-items:center;gap:6px;font-size:11px;margin-top:7px}.status .dot{width:6px;height:6px;background:var(--blue)}.status.blocked .dot{background:var(--amber)}.status.non-transient .dot{background:var(--red)}.status.unknown .dot{background:#888}.role{display:inline-block;font-size:10px;padding:2px 5px;background:#f0f0f0;color:#595959;margin-left:6px}.role.conflicting{background:#fff1dc;color:#805707}.pager{display:flex;justify-content:space-between;gap:12px;align-items:center;padding-top:14px;font-size:12px;color:var(--muted)}.pager-controls{display:flex;gap:16px}.empty{text-align:center;padding:40px 20px;color:var(--muted)}.empty strong{display:block;color:var(--ink);font-size:17px;font-weight:400;margin-bottom:8px}.empty button{margin-top:14px}.footnote{margin-top:25px;padding:12px 0;font-size:12px;color:var(--muted);line-height:1.6}.statusbar{border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;padding:12px 16px;font-size:11px;color:var(--muted)}dialog{border:0;padding:0;color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.2)}#detail{margin:0 0 0 auto;max-height:none;height:100dvh;max-width:100vw;width:610px;box-shadow:-5px 0 24px #0002}#detail .drawer-header{position:sticky;top:0;background:white;z-index:2;padding:22px 26px 17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:start;gap:15px}.drawer-header h2{font-size:21px;overflow-wrap:anywhere}.close{border:0;background:none;padding:4px;font-size:24px;line-height:1;color:#666}.drawer-body{padding:23px 26px 32px}.decision-note{background:#f4f7fa;border-left:3px solid #5487bd;padding:13px 15px;font-size:13px;line-height:1.6}.decision-note.conflict{background:#fff8ec;border-color:var(--amber)}.metadata{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}.metadata dt{font-size:11px;color:var(--muted);margin-bottom:5px}.metadata dd{font-size:13px;margin:0;overflow-wrap:anywhere}.drawer-section{margin-top:25px}.drawer-section>p{font-size:12px;line-height:1.6;color:var(--muted);margin-top:7px}.log{border:1px solid var(--line);margin-top:12px;background:#fbfbfb}.log-label{border-bottom:1px solid var(--line);padding:8px 12px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between}.log pre{margin:0;font-size:11px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px}.log .trigger{display:block;background:#fff0ca;border-left:2px solid #d8a850;padding:3px 8px;margin:4px -3px}.line-number{color:#929292;user-select:none;margin-right:10px}.gap{display:block;color:#888;font-style:italic;margin:6px 0}.drawer-links{display:flex;gap:15px;flex-wrap:wrap;margin-top:20px;font-size:13px}.other-match{padding:12px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.6}.other-match strong{font-weight:500}.drawer-section details{border-top:1px solid var(--line);padding-top:15px}.drawer-section summary{cursor:pointer;color:var(--blue);font-size:13px}.history{margin:12px 0;font-size:12px;line-height:1.8;color:var(--muted)}#link-info{width:520px;max-width:calc(100% - 32px);padding:25px;box-shadow:0 6px 30px #0003}#link-info h2{font-size:20px;margin-bottom:12px}#link-info p{line-height:1.7;font-size:13px;margin:10px 0}#link-info code{display:block;padding:12px;background:#f4f4f4;margin:15px 0}#link-info button{float:right;margin-top:10px}.plan{max-width:1000px;margin:0 auto}.plan .plan-intro{padding-bottom:22px;border-bottom:1px solid var(--line);margin-bottom:25px}.plan .plan-intro p{margin-top:10px;color:var(--muted);line-height:1.7}.plan-body{line-height:1.75;font-size:14px}.plan-body h1{display:none}.plan-body h2{font-size:23px;border-top:1px solid var(--line);padding-top:22px;margin:30px 0 13px}.plan-body h3{font-size:17px;margin:23px 0 10px}.plan-body p{margin:10px 0}.plan-body ul,.plan-body ol{padding-left:23px}.plan-body li{margin:5px 0}.plan-body table{width:100%;border-collapse:collapse;font-size:13px;margin:18px 0}.plan-body th,.plan-body td{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}.plan-body th{background:#f4f4f4}.plan-body code{background:#f3f3f3;padding:2px 3px}.plan-body pre{white-space:pre-wrap}.hidden,[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(min-width:1700px){.content{max-width:1550px;width:100%;margin:auto}.charts{grid-template-columns:1.5fr 1fr}.trend svg{height:200px}}
+@media(max-width:1150px){.filters{grid-template-columns:1fr 1.25fr 1fr}.filters .reset{justify-self:start}.coverage{white-space:normal;text-align:right}.charts{grid-template-columns:1fr 1fr;gap:22px}.content{padding:24px}.preview{padding-inline:24px}.topbar{padding-inline:24px}.metric{padding-inline:13px}.match-table th:nth-child(1){width:13%}.match-table th:nth-child(2){width:19%}.match-table th:nth-child(3){width:27%}.match-table th:nth-child(4){width:27%}.match-table th:nth-child(5){width:14%}}
+@media(max-width:900px){.shell{grid-template-columns:64px minmax(0,1fr)}.brand{justify-content:center;padding:12px}.brand span,.nav-item span{display:none}.nav-item{justify-content:center;padding:12px}.nav-item.active{padding-left:8px}.preview{align-items:start;flex-direction:column;gap:8px}.charts{grid-template-columns:1fr 1fr}.topbar-actions .plain{font-size:12px;padding:7px 10px}}
+@media(max-width:700px){.charts{grid-template-columns:1fr;gap:25px}.intro{display:block}.coverage{margin-top:12px}.metrics{grid-template-columns:1fr 1fr;gap:18px}.metric{padding-left:0;border:0}.metric strong{font-size:30px}.filters{grid-template-columns:1fr 1fr}.filters label:nth-child(2){grid-column:1/-1;grid-row:1}.topbar{align-items:start}.topbar-actions{flex-direction:column}.match-table thead{display:none}.match-table,.match-table tbody,.match-table tr,.match-table td{display:block;width:100%!important}.match-table tr{border-bottom:1px solid var(--line);padding:14px 0;position:relative}.match-table td{border:0;padding:4px 0;font-size:13px}.match-table td:first-child{font-size:11px;color:var(--muted)}.match-table td:last-child{padding-top:9px;display:flex;gap:18px}.match-table td:last-child .cell-sub{margin-top:0;font-size:12px}.match-table .cell-sub{margin-top:3px}.match-table td:nth-child(4){margin-top:6px}.evidence-preview{-webkit-line-clamp:3}.metric .caption{font-size:11px}.content{padding:22px 17px}.topbar{padding:16px 17px}.preview{padding:10px 17px}.topbar p{font-size:12px;line-height:1.5}.topbar h1{font-size:23px}.presets{gap:10px}.statusbar{font-size:10px;flex-wrap:wrap}.metadata{gap:14px}#detail .drawer-header{padding:20px}.drawer-body{padding:20px}.plan-body table{font-size:12px;display:block;overflow-x:auto}.pager{align-items:start}.chart-note{font-size:11px}.section-head{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="rail" aria-label="Application navigation">
+ <div class="brand"><svg viewBox="0 0 20 30" aria-hidden="true"><path fill="#e95420" d="M0 0h20v30H0z"/><path fill="#fff" d="m5 21 8-5 1 2-8 5zm1 3h10l-3 2h-2v2H8v-2z"/></svg><span>Snapforge</span></div>
+ <div class="nav-item disabled"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m2 7 6-5 6 5M4 6v8h3v-4h2v4h3V6"/></svg><span>Dashboard</span></div>
+ <div class="nav-item disabled"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1 9h3l2-6 3 10 2-6 2 2h2"/></svg><span>Snapforge runs</span></div>
+ <div class="nav-item disabled"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 3H3v11h10V3h-2M6 2h4v3H6zM5 8h6M5 11h6"/></svg><span>Audit log</span></div>
+ <a href="#analytics" class="nav-item active" aria-current="page" aria-label="Analytics" id="nav-analytics"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 2v12h13M5 11V8M9 11V4M13 11V6"/></svg><span>Analytics</span></a>
+ <div class="nav-bottom"><div class="nav-item disabled"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v3m0 8v3M1 8h3m8 0h3M3 3l2 2m6 6 2 2M3 13l2-2m6-6 2-2"/></svg><span>Settings</span></div></div>
+</aside>
+<div class="workspace">
+ <header class="topbar"><div><h1 id="page-title">Analytics</h1><p id="page-subtitle">Classifier matches across observed failures</p></div><div class="topbar-actions"><button class="plain" id="view-plan">Implementation plan</button><button class="plain hidden" id="view-mockup">Back to mockup</button></div></header>
+ <div class="preview"><span><strong>Design preview · v1</strong> &nbsp; Synthetic data, 18 Sep 2026</span><div class="presets" aria-label="Mockup scenarios"><button class="link" data-preset="overview">Overview</button><button class="link" data-preset="transient">Transient only</button><button class="link" data-preset="evidence">Evidence detail</button><button class="link" data-preset="empty">Empty results</button></div></div>
+ <main class="content" id="main">
+ <section id="analytics-view" aria-label="Classifier analytics">
+  <div class="intro"><div><div class="eyebrow">Failure patterns</div><h2>What keeps failing?</h2><p>Track recurring diagnostics, see which rules matched, and inspect the evidence behind each failure.</p></div><div class="coverage"><span class="dot"></span><span>Observed history since 20 Aug<br><span class="small">Last collected 18 Sep, 14:30 UTC</span></span></div></div>
+  <form class="filters" id="filters">
+   <label>Repository<select id="repository" name="repository"><option value="">All repositories</option></select></label>
+   <label>Classifier<select id="classifier" name="classifier"><option value="">All classifiers</option></select></label>
+   <label>Disposition<select id="disposition" name="disposition"><option value="">All dispositions</option><option value="transient">Transient</option><option value="non-transient">Non-transient</option><option value="blocked">Blocked</option><option value="unknown">Unknown</option></select></label>
+   <label>From (UTC)<input id="from" name="from" type="date" value="2026-08-20"></label>
+   <label>To (UTC)<input id="to" name="to" type="date" value="2026-09-18"></label>
+   <button type="button" class="link reset" id="reset">Clear filters</button>
+  </form>
+  <div class="scope"><span class="small muted" id="filter-summary">All observed deterministic matches</span><span class="small muted">·</span><span class="small muted">Original assessments · Repeated scans counted once</span></div>
+  <div id="date-error" class="small" role="alert" hidden style="color:var(--red);margin-top:10px">Choose a start date on or before the end date.</div>
+  <div class="metrics" aria-label="Filtered summary" aria-live="polite">
+   <div class="metric"><span>Classifier matches</span><strong id="metric-matches">—</strong><span class="caption">One per rule and failed job attempt</span></div>
+   <div class="metric"><span>Unique failed jobs</span><strong id="metric-jobs">—</strong><span class="caption">A job can match more than one rule</span></div>
+   <div class="metric"><span>Repositories affected</span><strong id="metric-repos">—</strong><span class="caption">Within the selected filters</span></div>
+   <div class="metric"><span>Incomplete assessments</span><strong id="metric-incomplete">—</strong><span class="caption">Jobs with incomplete evidence</span></div>
+  </div>
+  <div class="charts">
+   <section class="trend"><div class="section-head"><h3>Matching failed jobs over time</h3><small>Daily · UTC</small></div><div id="trend-chart"></div><div class="chart-note">Unique job attempts by failure date. Today is partial.</div><details class="small" style="margin-top:8px"><summary class="link">View daily counts</summary><div id="daily-counts" style="max-height:140px;overflow:auto;margin-top:8px"></div></details></section>
+   <section><div class="section-head"><h3>Matches by classifier</h3><small>Select to filter</small></div><div id="breakdown" class="breakdown"></div><p class="chart-note">All matched rules, including those not selected for the decision.</p></section>
+  </div>
+  <div class="table-heading"><div class="section-head"><h3>Matching failures</h3><span id="result-count" class="small muted"></span></div><p>Inspect a match to see its triggering evidence, retained input and final decision.</p></div>
+  <table class="match-table"><thead><tr><th>Failure time · UTC</th><th>Repository / job</th><th>Classifier / role</th><th>Triggering evidence</th><th>Source</th></tr></thead><tbody id="matches"></tbody></table>
+  <div class="pager"><span id="page-label"></span><div class="pager-controls"><button class="link" id="previous">← Previous</button><button class="link" id="next">Next →</button></div></div>
+  <p class="footnote">These are observed classifier matches, not distinct infrastructure outages. Coverage follows collection; failures that completed between scans may be missing. Historical replay will be shown separately.</p>
+ </section>
+ <section id="plan-view" class="plan hidden"><div class="plan-intro"><div class="eyebrow">Proposed implementation</div><h2>From a failure to a useful history</h2><p>Persist every match with its evidence and immutable GitHub coordinates. Keep counts stable across scans and reclassification, and make incomplete coverage visible.</p></div><div class="plan-body" id="plan-body"></div></section>
+ </main>
+ <footer class="statusbar"><span>Snapforge · Analytics design proposal</span><span>Interactive prototype · No live data or actions</span></footer>
+</div>
+</div>
+<dialog id="detail" aria-labelledby="detail-title"><div class="drawer-header"><div><div class="eyebrow">Classifier match</div><h2 id="detail-title"></h2></div><button class="close" aria-label="Close evidence" id="close-detail">×</button></div><div class="drawer-body" id="detail-body"></div></dialog>
+<dialog id="link-info" aria-labelledby="link-title"><h2 id="link-title">Illustrative failure link</h2><p>This is synthetic data. In Snapforge, this link opens the exact GitHub job or run attempt that produced the evidence.</p><code id="link-value"></code><p class="muted small">No request has been made to a real workflow. The production page will also link to the recorded Snapforge assessment.</p><button class="plain" id="close-link">Close</button></dialog>
+<script id="implementation-plan" type="text/plain"># Classifier analytics: implementation and interaction plan
+
+Status: proposed; 18 September 2026. This document plans the feature. The accompanying
+[interactive mockup](mockups/classifier-analytics.html) uses synthetic data and does
+not connect to GitHub or change the live application.
+
+Published review: [Botbin interactive proposal](https://botbin.io/4rt2tf).
+
+## Outcome
+
+Add **Analytics** as the fourth primary navigation item after Dashboard, Snapforge
+runs and Audit log. Operators should be able to answer:
+
+- Which infrastructure failures recur, and when?
+- Which classifier matched, for which repository and failed job attempt?
+- Exactly which retained log lines or annotations supported that match?
+- Was the match selected, corroborating, weak, or part of a conflicting decision?
+- Where is the original GitHub failure and its Snapforge assessment?
+
+Start with occurrence counts and evidence. Do not label a match count as an outage
+count, a confirmed root cause, or an infrastructure failure rate. Several jobs can
+share one outage; several classifiers can match one job; successful jobs are not
+currently available as a complete denominator.
+
+## Current foundation and gaps
+
+`internal/features/maintenance/classification.go` already persists a
+`classification-evidence` document containing the run decision, workflow path,
+job identities/URLs, retained job lines/annotations, and every returned `Signal`.
+The separate `classifications` table stores the aggregate decision only. Counting
+that table would count synthetic identities such as `job-consensus` and omit
+corroborating classifiers. Finding identity also groups by workflow kind and SHA;
+it is not an incident or job-attempt key.
+
+Existing documents are immutable but `CreateDocument` appends a random suffix.
+Retries can create multiple evidence documents, and the returned reference is
+currently discarded by `classifyFinding`. A SQL index with explicit immutable
+coordinates and idempotent writes is needed; application logs alone are unsuitable.
+
+`collection.latestFailingRunsByKind` selects current failures for maintenance.
+It is deliberately not a historical census. An hourly scan can miss a failure
+followed by success. Existing evidence supports an **observed failures** launch;
+reliable longitudinal reporting additionally needs attempt-history ingestion.
+
+## Counting and time contract
+
+| Concept | Definition |
+| --- | --- |
+| Job attempt | Repository + GitHub run ID + run attempt + job ID. Persist all coordinates, head SHA and workflow path; never infer them from the current finding. |
+| Evaluation | One immutable classification of a particular evidence snapshot, with policy revision, producer, evaluation time and evidence digest. |
+| Canonical evaluation | First successfully persisted live assessment for a job attempt. Its original matches remain the default historical view. Errors do not become canonical. Incomplete assessments remain visibly incomplete. |
+| Classifier match | One `(canonical evaluation, rule ID)` with `Matched=true`, regardless of whether it won. Repeated matching lines count once. |
+| Unique failed jobs | Distinct job attempts represented by the filtered matches. These are not necessarily distinct runs or incidents. |
+| Affected runs | Distinct repository/run IDs, with attempts counted separately only in the attempt metric. |
+| Selected | The classifier supplying the per-job selected identity, not merely any authoritative agreeing signal. |
+| Decision | Persisted job and run results, separately from each rule's disposition. Human decisions are revisions, not classifier matches. |
+| Failure time | GitHub job completion time, or run-attempt completion time if job time is absent. Store a time-source field. |
+| Recorded time | When Snapforge persisted the assessment. If failure time is unavailable, expose recorded time as an explicit fallback. |
+
+Default analytics uses original, as-recorded assessments. Polling, DBOS retries,
+write/observe-mode changes and policy re-evaluations must not increase counts.
+Subsequent evaluations remain accessible in the detail history but do not replace
+canonical matches. A future “latest interpretation” view must be an explicit mode,
+never a silent rewrite of historical trends. Backfill may designate a canonical
+assessment only where none exists and must retain its provenance.
+
+Default range: last 30 UTC calendar days including today, with today's bucket marked
+partial. Date parameters are normalized to inclusive `from` / exclusive `to` UTC
+instants. Charts group by failure time, not collection, evaluation or rerun time.
+Each response shares one `as_of` snapshot so charts, totals and rows reconcile.
+
+Preserve stable rule IDs, add a rule revision and optional family ID, and persist
+the policy revision. A rename has an explicit alias mapping; a semantic split gets
+new IDs with lineage. Family rollups use distinct job-attempt counts, not summed
+rule counts. Show policy-change markers because changed detection can change trends.
+
+## Screen and interaction design
+
+### Overview
+
+The existing charcoal rail and white Pragma content surface remain. Analytics has
+no action badge: it describes history rather than pending work. Settings remains
+in the navigation footer.
+
+1. Header: “Analytics — Classifier matches across observed failures”.
+2. Filters: repository, classifier, disposition, and date range; optional match-role
+   and origin filters under More filters. Default includes every deterministic
+   disposition; transient is a one-click preset. Agent diagnoses are an explicit
+   separate producer filter; synthetic review/consensus IDs are not classifier options.
+3. Summary: classifier matches, unique failed jobs, affected repositories and
+   incomplete job assessments. Each metric uses the same active filters. Incomplete
+   means evidence completeness, independently of whether a complete assessment needs review.
+4. Daily trend of unique matching failed jobs, with a count axis, date labels and an
+   accessible data alternative. No percentage delta until comparison coverage is known.
+5. Classifier breakdown: stable ID, disposition, match count, unique repositories,
+   last seen. Selecting a classifier filters the whole screen. Matched and selected
+   counts remain distinct; an overlap explanation accompanies totals.
+6. Recent matches: failure time, repository/job/attempt, classifier, match role,
+   one or two triggering lines, and “View failure”. Rows open an evidence drawer.
+
+Filters are shareable query parameters. Back/forward restores filters, pagination,
+selection and scroll. Applying a filter resets pagination. Clearing filters is one
+action. Server pagination is 25 rows, maximum 100; stable cursors include timestamp
+and event ID. Repository and classifier facets include retired rules present in history.
+Facet choices respect other filters but not their own current value.
+
+### Match detail
+
+A keyboard-accessible right drawer keeps the filtered table visible at desktop;
+mobile uses a full-width dialog. Focus enters on open, Escape closes, and focus
+returns to the originating row. A selected-match URL restores the detail on reload.
+
+- Classifier name and stable ID; rule revision and policy revision in metadata.
+- Repository, workflow, job, attempt, failure time and evidence completeness.
+- The rule's disposition and whether it was selected, corroborating, weak or
+  conflicting; the final job/run decision shown independently.
+- **Triggering evidence** first: exact matched lines or annotations, with origin and
+  original line positions when available. Distinguish the matched span from context.
+- **Retained input** second: bounded input supplied to the classifier, including
+  workflow/job context and annotations; gaps explicitly marked. Never call this the
+  full GitHub log. Older evidence without positions is labelled accordingly.
+- Other matching classifiers and evaluation history. A conflict remains visible even
+  when one individual rule says transient. Human overrides do not erase the record.
+- Links to the exact GitHub job, pinned run attempt and existing Snapforge execution.
+  If a coordinate is unavailable, show an unavailable label rather than invent a link.
+
+Use the same external-link behavior as Audit log. Source links and evidence survive
+finding resolution; GitHub log expiry does not remove locally retained snippets.
+
+### Coverage and non-happy paths
+
+Always show coverage start, latest successfully collected history watermark and
+whether ingestion is current, catching up or partial. Missing coverage is not zero.
+Empty filtered results offer Clear filters. No collected history explains when
+recording starts. A failed refresh preserves existing data with a visible stale/error
+notice. Expired/missing evidence retains the match row and source link. Long IDs and
+diagnostics wrap; mobile rows stack without horizontal page overflow. Loading,
+empty, stale, missing-evidence and overlapping-match states belong in visual fixtures.
+
+## Evidence fidelity prerequisite
+
+The preceding classifier review found that noncontiguous trimmed log lines can
+acquire false context, and that combined Pages/Snapcraft rules can suppress recovery
+constraints. Address these alongside instrumentation, before treating new analytics
+as a reliable account of rule behavior.
+
+Introduce structured evidence references: source kind (`job-log` or
+`check-annotation`), source identity, original line number/index, segment identity,
+matched spans and retained context. Preserve gap/step boundaries through extraction.
+Rules should return the actual matched references, not reselect loosely related
+lines via an OR search. Multiple signatures within one rule retain all evidence.
+Split rules with distinct recovery semantics so every diagnosis is observable.
+
+Legacy `Signal.Evidence` remains readable during migration, with provenance marked
+“legacy excerpt; exact trigger positions unavailable”. Do not fabricate line numbers
+or retrospectively call all legacy context lines exact matches.
+
+## Persistence and recording
+
+Use the existing SQLite database and state volume. Add a feature-owned analytics
+read model; no separate log backend or metrics service is required for this scope.
+
+| Proposed record | Important fields and constraints |
+| --- | --- |
+| `failure_attempts` | Stable job-attempt key; immutable repository/run/attempt/job/SHA/workflow/job URL/run-attempt URL; failure time and source; first/last observed; canonical evaluation ID. |
+| `classifier_evaluations` | ID, attempt key, evidence document reference/digest, policy revision, application revision, producer/profile, origin, recorded time, completeness, job decision, run decision, execution ID, status. |
+| `classifier_matches` | Evaluation ID + rule ID unique; rule revision/family, disposition/confidence, authoritative flag, match role, recovery and validator requirements, structured evidence references and bounded display excerpt. |
+| `analytics_ingestion` | Per-repository history cursor/watermark, coverage interval, last success, gaps/errors and schema/backfill progress. |
+
+Record evaluations even when no rule matches so unknowns, errors and classifier
+coverage remain inspectable. Errors are evaluation outcomes, not fictional classifier
+matches. Agent profile/version is recorded separately from deterministic rule identity.
+
+The ingestion operation atomically writes the immutable assessment document, evaluation,
+job/match rows and canonical references in one transaction. Integrate classification
+storage into this operation rather than calling `CreateDocument` and ignoring its
+reference. An idempotency key binds immutable run coordinates, policy, evidence digest
+and producer; retries return the existing evaluation. Store all jobs even when the run
+needs review. Do not add GitHub writes, network effects or analytics SQL inside rules.
+
+Within a job, annotate all agreeing authoritative matches as contributors; only the
+winner is selected. Weak signals remain weak. Record explicit conflict participants
+from the resolver, rather than reconstructing them from text in the UI.
+
+Indexes: attempt uniqueness; failure-time/ID ordering; repository/time; rule/evaluation;
+evaluation/attempt; and canonical-evaluation lookup. Validate representative queries
+with SQLite query plans and a synthetic 100,000-job history. Avoid loading every JSON
+document per page. Store input once per evaluation/job, not once per matched rule.
+
+A transactional durable record is part of completing a classification; storage errors
+must be retried, not silently dropped. Replay must not rerun an agent whose durable
+result is already available. If integration makes that difficult, journal the resolved
+assessment first and project it idempotently through a durable outbox before declaring
+analytics coverage current.
+
+## Collection completeness and historical recovery
+
+**First delivery:** index new live assessments and migrate usable persisted
+`classification-evidence` documents. Show the resulting coverage as observed, not
+all GitHub failures. Existing live behavior and write gates remain unchanged.
+
+Backfill is bounded, resumable and idempotent. Join each document to its immutable
+classification/observation; verify repo, run ID, attempt, job and SHA. Do not use a
+finding's current observation or current source URL. Deduplicate retry documents;
+prefer the earliest successfully committed assessment. Keep ambiguous documents out
+of canonical counts and report how many could not be linked. Preserve original policy
+when available; otherwise record `legacy/unknown`, not today's revision. Missing
+timestamps and evidence carry explicit quality flags.
+
+**Second delivery:** add an analytics-only history collection workflow with a cursor
+per repository. Enumerate completed runs and all relevant attempts, including earlier
+failed attempts of ultimately successful runs, with pagination and a configurable
+overlap window. Advance a watermark only after all pages and attempts are persisted.
+Retry incomplete reads and expose gaps/rate-limit delays. Deduplicate against live
+records by immutable job-attempt coordinates. Separate this cursor and completeness
+contract from current-finding selection.
+
+Previously unseen historic attempts may be evaluated deterministically under today's
+policy with origin `historical-replay`, preserving the actual failure time and current
+evaluation time. They must never create maintenance actions, run agents, rerun GitHub
+jobs or replace an original live assessment. Default views keep replay separate; an
+origin filter can include it with a visible coverage note. Historical logs that expired
+before collection are missing evidence, not “no rule matched”. GitHub API availability
+and rate limits bound achievable historical completeness.
+
+## API and ownership
+
+Add `internal/features/analytics` for query contracts, aggregation semantics and
+coverage presentation. `maintenance` owns recording orchestration; `triage` owns
+evidence-backed results; `state` implements storage; `httpserver` adapts requests.
+Declare new feature dependencies in architecture tests and keep them acyclic.
+Frontend ownership is `frontend/src/views/analytics`; reuse the existing shell,
+router, polling hook and appropriate shared components without importing another
+page's private data model.
+
+Proposed read-only endpoints:
+
+- `GET /api/v1/analytics/classifiers`: filtered metrics, daily buckets, classifier
+  breakdown, facets, coverage and shared `as_of` token.
+- `GET /api/v1/analytics/matches`: filtered cursor page, pinned to the overview's
+  `as_of`, with lightweight snippets and failure links.
+- `GET /api/v1/analytics/matches/{id}`: full bounded evidence, immutable coordinates,
+  sibling matches, job/run decisions and evaluation history.
+
+Parameters: `repository`, `classifier`, `disposition`, `match_role`, `origin`,
+`from`, `to`, `cursor`, `limit`, `as_of`. Validate enum values and dates; cap ranges
+and page sizes; use parameterized SQL. Missing IDs return 404. Apply existing
+dashboard authentication/access controls. Refresh serially, abort stale requests,
+and preserve active filters and selected evidence while refreshing.
+
+Diagnostic text must be escaped in HTML and sanitized at the display/storage boundary.
+Keep useful host/path information while removing credentials, authorization headers,
+URL userinfo and sensitive query parameters. Classification still evaluates the
+original bounded input before redaction. Store a digest and redaction status; do not
+claim the visible excerpt is byte-identical when redacted. Public mockups contain
+only synthetic diagnostics and clearly labelled illustrative links.
+
+Proposed retention: keep compact match metadata and redacted triggering evidence
+indefinitely for trends; retain expanded bounded input for 180 days by default.
+Make retention configurable. Full input expires explicitly without deleting counts.
+Existing immutable evidence documents duplicate this input, so expiration must cover
+all references/copies, including legacy documents; a new table's cleanup alone would
+not enforce retention. Measure SQLite/backup growth before finalizing defaults.
+
+## Delivery sequence and acceptance gates
+
+1. **Evidence and identity contracts.** Add structured references, rule revisions,
+   exact matching evidence and the interaction regressions from the review. Specify
+   canonical counting with examples before changing storage. Keep semantic fixes
+   separate from mechanical classifier reorganization.
+2. **Durable recording and migration.** Add schema/indexes, atomic idempotent writes,
+   all-match capture and resumable legacy import. Start recording without UI or
+   write permissions. A retried assessment produces exactly one canonical fact.
+3. **Read API and Analytics UI.** Deliver filters, reconciled metrics/trend/table,
+   drawer, exact failure links, coverage and URL state. The mockup is the interaction
+   reference, not production code. Use installed Pragma components/tokens and locally
+   served assets in the real frontend.
+4. **History ingestion.** Add separate bounded read-only collection of attempts missed
+   by live scans, explicit replay origin and coverage watermarks. Validate on a small
+   repository set before extending the range.
+5. **Operational validation.** Check query plans, retention, ingestion lag, backup size,
+   persisted-count reconciliation and served UI assets after a separately requested
+   deployment. Publish metric definitions and coverage limitations in durable docs.
+
+These are separate reviewable changes. The storage and collector work dominate the
+scope; the page is a moderate frontend addition. An observed-history release can land
+before the historical collector without pretending to provide complete outage rates.
+
+## Testing strategy
+
+- Rule and resolver tests: exact trigger references, all overlapping matches, Pages
+  outage/collision permutations, Snapcraft multi-signature recovery, independent
+  cancellation annotations, and gaps that prevent false transport context.
+- State tests: repeated scans, retries, observe/write mode, policy revisions and two
+  classifiers on one job; ensure each classifier counts once and the job total once.
+  Test transaction rollback, concurrent insert, canonical selection and immutable links.
+- Migration tests: duplicate immutable documents, missing observation, ambiguous
+  coordinates, malformed payload, legacy policy/time, and checkpoint restart.
+- Collector tests: pagination, failure then success between polls, all run attempts,
+  overlapping windows, interrupted enumeration, expired logs and rate-limit recovery.
+  Assert historical replay invokes no agent and no GitHub mutation.
+- API tests: combined filters, historical/retired IDs, date boundaries, UTC buckets,
+  stable pagination, same-snapshot totals, no-match evaluations, missing evidence,
+  input validation, access controls and HTML/script-like log text.
+- UI tests: filter/reset/back behavior, matching counts and chart, selected versus
+  corroborating/conflicting roles, exact failure links, evidence/context distinction,
+  expired input, empty/stale/loading states and keyboard focus return.
+- Visual tests at 1440, 864, 768 and 390 pixels, with long logs and IDs, overview,
+  filtered results and open detail. Check page overflow, console errors and assets.
+- Complete the repository toolchain for implementation: `mise run install`,
+  `mise run generate`, `mise run check`, `mise run test`; then frontend production
+  smoke and visual verification. Keep generated bundles/screenshots out of git.
+
+## Mockup review guide and remaining product choices
+
+Use the prototype's **Overview**, **Transient only**, **Evidence detail** and
+**Empty results** presets. Change classifier/repository filters and click a classifier
+bar or “Inspect evidence”. The Implementation plan view contains this proposal.
+Dates and counts are synthetic; external failure controls explain the proposed
+pinned link rather than claiming to navigate to a real incident.
+
+The principal choices for iteration are whether the trend leads with unique failed
+jobs (recommended) or matches, whether the drawer has enough context, and whether
+180-day expanded-input retention is appropriate. CSV export, provider-wide incident
+grouping, success-rate denominators, alerting and arbitrary full-log search are later
+work; they are not required to answer which rule matched which observed failure.
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rules=[
+ {id:'external-transport',disposition:'transient',summary:'A Git fetch ended with premature TLS termination.',line:"fatal: unable to access 'https://git.launchpad.net/~example/project/': GnuTLS recv error (-110): The TLS connection was non-properly terminated.",context:"git fetch --depth=1 origin main",source:'Job log',recovery:'Guarded failed-job rerun'},
+ {id:'snapcraft-service',disposition:'transient',summary:'Snapcraft encountered a remote service error.',line:'snapcraft internal error: SSLEOFError(8, EOF occurred in violation of protocol)',context:'snapcraft remote-build --launchpad-accept-public-upload',source:'Job log',recovery:'Guarded failed-job rerun'},
+ {id:'launchpad-unavailable',disposition:'transient',summary:'The Launchpad build archive was unreachable.',line:'E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Could not connect to ftpmaster.internal:80',context:'apt-get install libc6-dev',source:'Job log',recovery:'Guarded failed-job rerun'},
+ {id:'remote-build-request',disposition:'transient',summary:'Snapcraft could not submit its remote build request.',line:'Could not find repository at path ~example/example-craft-remote-build/+git/snapcraft-project-4f901d',context:'Starting new build. It may take a while to upload large projects.',source:'Job log',recovery:'Guarded failed-job rerun'},
+ {id:'github-job-timeout',disposition:'transient',summary:'GitHub stopped this job at its execution limit.',line:'The job has exceeded the maximum execution time of 6h0m0s',context:'Trusted GitHub check-run annotation',source:'Check annotation',recovery:'Timeout recovery'},
+ {id:'github-pages',disposition:'transient',summary:'A Pages deployment was already in progress.',line:'Deployment request failed due to in progress deployment. Please wait for it to complete.',context:'Run actions/deploy-pages@v4',source:'Job log',recovery:'Check Pages deployment state'},
+ {id:'repository-configuration',disposition:'non-transient',summary:'A workflow references a retired action version.',line:'This request has been automatically failed because it uses a deprecated version of actions/upload-artifact: v3.',context:'Prepare workflow actions',source:'Job log',recovery:'Review repair with workflow validation'},
+ {id:'configuration-blocked',disposition:'blocked',summary:'The build runner cannot access LXD.',line:'LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied',context:'snapcraft pack --use-lxd',source:'Job log',recovery:'Operator configuration required'},
+ {id:'remote-build-artifact',disposition:'unknown',summary:'Missing output does not establish a root cause.',line:'project_1.2.0_arm64.snap does not exist',context:'Collect remote build artifacts',source:'Job log',recovery:'Review required'},
+ {id:'build-diagnostic',disposition:'unknown',summary:'A compiler diagnostic requires investigation of the failing phase.',line:'main.cpp:12:3: error: unknown type name',context:'Compile project sources',source:'Job log',recovery:'Review required'}
+];
+const repositories=['audacity','discord','helm','opentyrian','terraform','terragrunt','vlc'];
+const weights=[0,0,0,1,1,2,2,3,4,5,6,7,8];
+const rows=[];
+for(let i=0;i<86;i++){
+ const r=rules[weights[i%weights.length]], repo=repositories[(i*3)%repositories.length];
+ const day=i<30?Math.floor(i/2):i<65?24+Math.floor((i-30)/10):28+Math.floor((i-65)/11);
+ const time=new Date(Date.UTC(2026,7,20+Math.min(day,29),7+(i%8),(i*13)%60));
+ const item={...r,classifier:r.id,id:'match-'+i,jobKey:'job-'+i,repo:'snapcrafters/'+repo,job:r.id==='github-pages'?'deploy-pages':r.id==='repository-configuration'?'publish-artifacts':'release ('+(i%3===0?'armhf':i%3===1?'arm64':'amd64')+')',attempt:1+i%3,run:18000000000+i,jobId:51000000000+i,time:time.toISOString(),role:r.disposition==='unknown'?'Weak':'Selected',complete:i%19!==0,policy:i<30?'triage-v12':'triage-v13',lineNo:142+i,decision:i%19===0?'unknown':r.disposition,recovery:r.recovery};
+ if(i%17===0&&r.disposition==='transient'){item.role='Conflicting';item.decision='unknown';item.recovery='Review required: independent build diagnostic';item.peer='build-diagnostic';rows.push({...item,...rules[9],id:item.id+'-build',classifier:'build-diagnostic',role:'Conflicting',decision:'unknown',peer:r.id});}
+ rows.push(item);
+ if(r.id==='launchpad-unavailable'&&i%2===0){rows.push({...item,...rules[0],id:item.id+'-overlap',classifier:'external-transport',summary:'A Git fetch received an HTTP 503 response from Launchpad.',line:"fatal: unable to access 'https://git.launchpad.net/~example/project/': The requested URL returned error: 503",role:'Corroborating',peer:'launchpad-unavailable'});item.peer='external-transport';item.line="fatal: unable to access 'https://git.launchpad.net/~example/project/': The requested URL returned error: 503";item.summary='Launchpad returned an HTTP 503 response during a Git fetch.';}
+}
+// A pinned example makes the evidence preset reproducible across filters and dates.
+rows.unshift({...rules[0],classifier:'external-transport',id:'match-example',repo:'snapcrafters/terragrunt',job:'release (arm64)',jobKey:'job-example',attempt:2,run:18000001000,jobId:51000001000,time:'2026-09-18T13:42:00Z',role:'Selected',complete:true,policy:'triage-v13',lineNo:142,decision:'transient',recovery:'Guarded failed-job rerun'});
+rows.sort((a,b)=>b.time.localeCompare(a.time)||a.id.localeCompare(b.id));
+let page=0,filtered=[],view='analytics',opener=null;const pageSize=8;
+const controls=['repository','classifier','disposition','from','to'];
+for(const repo of repositories)$('repository').add(new Option('snapcrafters/'+repo,'snapcrafters/'+repo));
+for(const rule of rules)$('classifier').add(new Option(rule.id,rule.id));
+const snapshot={repository:'',classifier:'',disposition:'',from:'2026-08-20',to:'2026-09-18'};
+function urlState(){const q=new URLSearchParams;for(const k of controls)if($(k).value!==snapshot[k])q.set(k,$(k).value);if(page)q.set('page',page+1);if(view==='plan')q.set('view','plan');if($('detail').open)q.set('match',$('detail').dataset.id);return q;}
+function persist(replace=false){const q=urlState().toString();try{history[replace?'replaceState':'pushState']({},'',location.pathname+(q?'?'+q:'')+location.hash);}catch{}}
+function restore(){const p=new URLSearchParams(location.search);for(const k of controls)$(k).value=p.has(k)?p.get(k):snapshot[k];page=Math.max(0,Number(p.get('page')||1)-1)||0;setView(p.get('view')==='plan'?'plan':'analytics',false);render();const row=rows.find(r=>r.id===p.get('match'));if(row)openDetail(row.id,false);else if($('detail').open)$('detail').close();}
+function setView(next,save=true){view=next;$('analytics-view').classList.toggle('hidden',next!=='analytics');$('plan-view').classList.toggle('hidden',next!=='plan');$('view-plan').classList.toggle('hidden',next==='plan');$('view-mockup').classList.toggle('hidden',next!=='plan');$('page-title').textContent=next==='plan'?'Analytics implementation plan':'Analytics';$('page-subtitle').textContent=next==='plan'?'Data contracts, delivery sequence and testing strategy':'Classifier matches across observed failures';if(save){persist();window.scrollTo(0,0);}}
+function render(){
+ const values=Object.fromEntries(controls.map(k=>[k,$(k).value]));const invalid=values.from&&values.to&&values.from>values.to;$('date-error').hidden=!invalid;
+ filtered=invalid?[]:rows.filter(r=>(!values.repository||r.repo===values.repository)&&(!values.classifier||r.classifier===values.classifier)&&(!values.disposition||r.disposition===values.disposition)&&(!values.from||r.time.slice(0,10)>=values.from)&&(!values.to||r.time.slice(0,10)<=values.to));
+ $('metric-matches').textContent=filtered.length;$('metric-jobs').textContent=new Set(filtered.map(r=>r.jobKey)).size;$('metric-repos').textContent=new Set(filtered.map(r=>r.repo)).size;$('metric-incomplete').textContent=new Set(filtered.filter(r=>!r.complete).map(r=>r.jobKey)).size;
+ $('filter-summary').textContent=[values.repository,values.classifier,values.disposition].filter(Boolean).join(' · ')||'All observed deterministic matches';
+ const counts=rules.map(r=>({id:r.id,count:filtered.filter(x=>x.classifier===r.id).length})).filter(r=>r.count).sort((a,b)=>b.count-a.count);
+ const max=Math.max(1,...counts.map(x=>x.count));$('breakdown').innerHTML=counts.length?counts.slice(0,6).map(r=>`<button data-rule="${r.id}" aria-label="Filter by ${r.id}: ${r.count} matches"><span class="rule-name">${r.id}</span><span class="bar-track"><span style="width:${r.count/max*100}%"></span></span><span class="bar-count">${r.count}</span></button>`).join(''):'<p class="muted small">No matching classifiers in this range.</p>';
+ renderTrend(values.from,values.to);page=Math.min(page,Math.max(0,Math.ceil(filtered.length/pageSize)-1));const slice=filtered.slice(page*pageSize,(page+1)*pageSize);
+ $('matches').innerHTML=slice.length?slice.map(r=>`<tr><td>${new Date(r.time).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})}<span class="cell-sub">${r.time.slice(11,16)}</span></td><td>${esc(r.repo.split('/')[1])}<span class="cell-sub">${esc(r.job)} · Attempt ${r.attempt}</span></td><td><button class="link classifier-button" data-match="${r.id}">${esc(r.classifier)}</button><br><span class="status ${r.disposition}"><span class="dot"></span>${r.disposition}</span><span class="role ${r.role.toLowerCase()}">${r.role}</span></td><td><code class="evidence-preview">${esc(r.line)}</code></td><td><button class="link" data-source="${r.id}">View failure ↗</button><button class="link cell-sub" data-match="${r.id}">Inspect evidence</button></td></tr>`).join(''):'<tr><td colspan="5"><div class="empty"><strong>No matching failures</strong>Try another classifier, repository or date range.<br><button class="link" data-reset="true">Clear filters</button></div></td></tr>';
+ $('result-count').textContent=filtered.length+' matches';$('page-label').textContent=filtered.length?`${page*pageSize+1}–${Math.min((page+1)*pageSize,filtered.length)} of ${filtered.length} matches`:'0 matches';$('previous').disabled=page===0;$('next').disabled=(page+1)*pageSize>=filtered.length;
+}
+function renderTrend(from,to){
+ let start=new Date((from||'2026-08-20')+'T00:00:00Z'),end=new Date((to||'2026-09-18')+'T00:00:00Z');const points=[];let day=start;
+ for(let i=0;day<=end&&i<366;i++,day=new Date(+day+86400000)){const date=day.toISOString().slice(0,10);points.push({date,count:new Set(filtered.filter(r=>r.time.startsWith(date)).map(r=>r.jobKey)).size});}
+ const max=Math.max(4,...points.map(p=>p.count)),width=540,height=160,base=130,left=28,plot=500,step=plot/Math.max(1,points.length);
+ const grid=[0,Math.ceil(max/2),max].map(v=>{const y=base-v/max*112;return `<line x1="${left}" x2="530" y1="${y}" y2="${y}" stroke="#e5e5e5"/><text x="19" y="${y+4}" text-anchor="end" fill="#777" font-size="10">${v}</text>`}).join('');
+ const bars=points.map((p,i)=>`<rect x="${left+i*step+2}" y="${base-p.count/max*112}" width="${Math.max(1,step-4)}" height="${p.count/max*112}" fill="${p.date==='2026-09-18'?'#a9c1d9':'#5487bd'}"><title>${p.date}: ${p.count} unique failed jobs</title></rect>`).join('');
+ const labels=points.filter((_,i)=>i===0||i===points.length-1||i===Math.floor(points.length/2)).map(p=>{const i=points.indexOf(p);return `<text x="${left+i*step+step/2}" y="153" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}" fill="#777" font-size="10">${new Date(p.date+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})}</text>`}).join('');
+ $('trend-chart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Daily unique failed job attempts for the current filters. Exact values are available in View daily counts.">${grid}${bars}${labels}</svg>`;$('daily-counts').innerHTML=points.map(p=>`<div>${p.date}: ${p.count} failed jobs</div>`).join('')||'No dates in range.';
+}
+function openDetail(id,save=true){const r=rows.find(x=>x.id===id);if(!r)return;opener=document.activeElement;$('detail').dataset.id=id;$('detail-title').textContent=r.classifier;
+ const conflict=r.role==='Conflicting',siblings=rows.filter(x=>x.jobKey===r.jobKey&&x.id!==r.id);
+ const roleText=conflict?'This rule matched, but an independent build diagnostic prevents an automatic run-level decision.':r.role==='Corroborating'?'This rule agrees with the selected diagnosis. It is counted as a match even though another rule supplied the selected identity.':r.role==='Weak'?'This is a symptom match. It does not establish a root cause or authorize a rerun.':'This rule supplied the selected job diagnosis. The match count does not imply that a rerun was requested.';
+ const sourceURL=`https://github.com/${r.repo}/actions/runs/${r.run}/job/${r.jobId}`;
+ $('detail-body').innerHTML=`<div class="decision-note ${conflict?'conflict':''}"><strong>${esc(r.role)} match · ${esc(r.disposition)}</strong><br>${roleText}</div><dl class="metadata"><div><dt>Repository</dt><dd>${esc(r.repo)}</dd></div><div><dt>Job / attempt</dt><dd>${esc(r.job)} · ${r.attempt}</dd></div><div><dt>Failure time</dt><dd>${r.time.slice(0,10)} ${r.time.slice(11,16)} UTC</dd></div><div><dt>Evidence</dt><dd>${r.complete?'Complete bounded input':'Incomplete · annotation page truncated'}</dd></div><div><dt>Policy / rule revision</dt><dd>${r.policy} / 1</dd></div><div><dt>Final run decision</dt><dd>${esc(r.decision)}${!r.complete?' · review required':''}</dd></div></dl><div class="drawer-section"><h3>Triggering evidence</h3><p>${esc(r.summary)} This is the line that matched the rule.</p><div class="log"><div class="log-label"><span>${esc(r.source)}</span><span>${r.source==='Job log'?'Original line '+r.lineNo:'Annotation 1'}</span></div><pre><span class="trigger">${esc(r.line)}</span></pre></div></div><div class="drawer-links"><button class="link" data-url="${sourceURL}">View GitHub job ↗</button><button class="link" data-url="https://github.com/${r.repo}/actions/runs/${r.run}/attempts/${r.attempt}">View run attempt ↗</button></div><div class="drawer-section"><h3>Retained input</h3><p>Bounded input supplied to the classifier. Highlighted lines triggered this match; surrounding lines provide context. Omitted ranges cannot supply operation context.</p><div class="log"><div class="log-label"><span>${esc(r.job)} · Input excerpt</span><span>Synthetic sample</span></div><pre>${r.source==='Job log'?`<span class="line-number">${r.lineNo-1}</span>${esc(r.context)}<span class="trigger"><span class="line-number">${r.lineNo}</span>${esc(r.line)}</span><span class="line-number">${r.lineNo+1}</span>Process completed with exit code 1.<span class="gap">··· Lines ${r.lineNo+2}–${r.lineNo+34} omitted ···</span><span class="line-number">${r.lineNo+35}</span>Post job cleanup`:`Log input: not collected for this cancelled job.\n\nAnnotation 1:\n${esc(r.line)}`}</pre></div></div><div class="drawer-section"><h3>Decision and other matches</h3><p>${esc(r.complete?r.recovery:'Incomplete evidence requires operator review before recovery.')}</p>${siblings.length?siblings.map(s=>`<div class="other-match"><button class="link" data-match="${s.id}">${esc(s.classifier)}</button><br>${s.role} · ${s.disposition}</div>`).join(''):r.peer==='build-diagnostic'?'<div class="other-match"><strong>build-diagnostic</strong><br>Compiler diagnostic conflicts with automatic recovery.</div>':'<p>No other classifier matched this job in this assessment.</p>'}</div><div class="drawer-section"><details><summary>Assessment history and provenance</summary><div class="history">Original deterministic assessment · ${r.policy}<br>Recorded ${r.time.slice(0,10)} 14:30 UTC<br>Failure timestamp from GitHub job completion<br>Input digest: sha256:6d8c…92b1 (illustrative)<br>No later evaluations. Repeated scans do not add matches.</div></details></div>`;
+ if(!$('detail').open)$('detail').showModal();$('close-detail').focus();if(save)persist();}
+function closeDetail(){if($('detail').open)$('detail').close();persist();if(opener&&opener.isConnected)opener.focus();}
+function linkInfo(url){$('link-value').textContent=url;$('link-info').showModal();$('close-link').focus();}
+function reset(save=true){for(const k of controls)$(k).value=snapshot[k];page=0;render();if(save)persist();}
+document.addEventListener('click',event=>{const t=event.target.closest('button,a');if(!t)return;
+ if(t.dataset.rule){$('classifier').value=t.dataset.rule;page=0;render();persist();}
+ if(t.dataset.match)openDetail(t.dataset.match);
+ if(t.dataset.source){const r=rows.find(x=>x.id===t.dataset.source);linkInfo(`https://github.com/${r.repo}/actions/runs/${r.run}/job/${r.jobId}`);}
+ if(t.dataset.url)linkInfo(t.dataset.url);
+ if(t.dataset.reset)reset();
+ if(t.dataset.preset){if($('detail').open)$('detail').close();setView('analytics',false);reset(false);if(t.dataset.preset==='transient')$('disposition').value='transient';if(t.dataset.preset==='empty'){$('classifier').value='github-job-timeout';$('repository').value='snapcrafters/opentyrian';$('from').value='2026-09-18';}render();if(t.dataset.preset==='evidence')openDetail('match-example',false);persist();window.scrollTo(0,0);}
+});
+$('filters').addEventListener('submit',e=>e.preventDefault());for(const k of controls)$(k).addEventListener('change',()=>{page=0;render();persist();});
+$('reset').onclick=()=>reset();$('previous').onclick=()=>{page--;render();persist();};$('next').onclick=()=>{page++;render();persist();};$('view-plan').onclick=()=>setView('plan');$('view-mockup').onclick=()=>setView('analytics');$('nav-analytics').onclick=e=>{e.preventDefault();setView('analytics');};$('close-detail').onclick=closeDetail;$('detail').addEventListener('cancel',e=>{e.preventDefault();closeDetail();});$('close-link').onclick=()=>$('link-info').close();window.addEventListener('popstate',restore);
+// Render the embedded proposal without external libraries or network access.
+function inline(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\[([^\]]+)\]\(([^)]+)\)/g,'$1');}
+function markdown(text){const lines=text.split('\n');let out='',para=[],list='',table=false;function flush(){if(para.length){out+='<p>'+inline(para.join(' '))+'</p>';para=[];}}function closeList(){if(list){out+='</'+list+'>';list='';}}function closeTable(){if(table){out+='</tbody></table>';table=false;}}
+ for(const line of lines){if(line.startsWith('|')){flush();closeList();const cells=line.split('|').slice(1,-1).map(x=>x.trim());if(cells.every(x=>/^-+$/.test(x)))continue;if(!table){out+='<table><thead><tr>'+cells.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>';table=true;}else out+='<tr>'+cells.map(c=>'<td>'+inline(c)+'</td>').join('')+'</tr>';continue;}closeTable();const heading=line.match(/^(#{1,3}) (.+)/);if(heading){flush();closeList();out+=`<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`;continue;}const li=line.match(/^(- |\d+\. )(.+)/);if(li){flush();const type=li[1]==='- '?'ul':'ol';if(type!==list){closeList();out+='<'+type+'>';list=type;}out+='<li>'+inline(li[2])+'</li>';continue;}if(!line.trim()){flush();closeList();continue;}if(list&&/^  /.test(line)){out=out.slice(0,-5)+' '+inline(line.trim())+'</li>';continue;}closeList();para.push(line);}flush();closeList();closeTable();return out;}
+$('plan-body').innerHTML=markdown($('implementation-plan').textContent);restore();
+</script>
+</body>
+</html>
