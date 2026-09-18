@@ -9,11 +9,9 @@ import (
 
 func (s *Store) classifierHealth(ctx context.Context, query classifierstats.Query) (classifierstats.Health, error) {
 	result := classifierstats.Health{RecentErrors: []classifierstats.Evaluation{}}
-	from, _ := classifierstats.NormalizeTimestamp(query.From)
-	to, _ := classifierstats.NormalizeTimestamp(query.To)
 	terms := []string{"e.sequence<=?", "a.failed_at>=?", "a.failed_at<?"}
 
-	args := []any{query.AsOf, from, to}
+	args := []any{query.AsOf, query.From, query.To}
 	if query.Repository != "" {
 		terms = append(terms, "a.repository=?")
 		args = append(args, query.Repository)

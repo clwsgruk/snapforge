@@ -22,98 +22,108 @@ func (s *Store) RecordClassifierEvaluations(ctx context.Context, values []classi
 	}
 	defer func() { _ = tx.Rollback() }() // Harmless after commit.
 
-	for _, e := range values {
-		if e.ID == "" || e.Attempt.ID == "" || e.Attempt.Repository == "" || e.RecordedAt == "" {
-			return errInvalidEvaluationIdentity
+	for _, evaluation := range values {
+		if err := recordClassifierEvaluation(ctx, tx, evaluation); err != nil {
+			return err
 		}
+	}
 
-		failedAt, err := classifierstats.NormalizeTimestamp(e.Attempt.FailedAt)
-		if err != nil {
-			return fmt.Errorf("normalize failure timestamp: %w", err)
-		}
+	return tx.Commit()
+}
 
-		recordedAt, err := classifierstats.NormalizeTimestamp(e.RecordedAt)
-		if err != nil {
-			return fmt.Errorf("normalize assessment timestamp: %w", err)
-		}
+// recordClassifierEvaluation projects one assessment inside the caller's batch
+// transaction. Repeated IDs leave the existing assessment and matches unchanged.
+func recordClassifierEvaluation(ctx context.Context, tx *sql.Tx, evaluation classifierstats.Evaluation) error {
+	if evaluation.ID == "" || evaluation.Attempt.ID == "" || evaluation.Attempt.Repository == "" || evaluation.RecordedAt == "" {
+		return errInvalidEvaluationIdentity
+	}
 
-		e.Attempt.FailedAt = failedAt
-		e.RecordedAt = recordedAt
+	failedAt, err := classifierstats.NormalizeTimestamp(evaluation.Attempt.FailedAt)
+	if err != nil {
+		return fmt.Errorf("normalize failure timestamp: %w", err)
+	}
 
-		a, err := json.Marshal(e.Attempt)
+	recordedAt, err := classifierstats.NormalizeTimestamp(evaluation.RecordedAt)
+	if err != nil {
+		return fmt.Errorf("normalize assessment timestamp: %w", err)
+	}
+
+	evaluation.Attempt.FailedAt = failedAt
+	evaluation.RecordedAt = recordedAt
+
+	attemptPayload, err := json.Marshal(evaluation.Attempt)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO failure_attempts(id, repository, failed_at, payload)
+		VALUES (?, ?, ?, ?)`,
+		evaluation.Attempt.ID, evaluation.Attempt.Repository, evaluation.Attempt.FailedAt, string(attemptPayload))
+	if err != nil {
+		return err
+	}
+
+	matches, input := evaluation.Matches, evaluation.Input
+	evaluation.Matches = nil
+	evaluation.Input = nil
+
+	payload, err := json.Marshal(evaluation)
+	if err != nil {
+		return err
+	}
+
+	if len(input) == 0 {
+		input = json.RawMessage(`null`)
+	}
+
+	scope := "live"
+	if evaluation.Origin == "historical-replay" {
+		scope = "historical-replay"
+	}
+
+	canonical := evaluation.Status == "ok" && evaluation.Attempt.JobID != ""
+
+	result, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO classifier_evaluations
+   (id,attempt_id,origin,scope,canonical,status,complete,excluded_reason,recorded_at,policy_revision,payload,input,input_expired)
+   VALUES(?,?,?,?,? AND NOT EXISTS(SELECT 1 FROM classifier_evaluations WHERE attempt_id=? AND scope=? AND canonical=1),?,?,?,?,?,?,?,?)`,
+		evaluation.ID, evaluation.Attempt.ID, evaluation.Origin, scope, canonical, evaluation.Attempt.ID, scope,
+		evaluation.Status, evaluation.Complete, evaluation.ExcludedReason, evaluation.RecordedAt, evaluation.PolicyRevision,
+		string(payload), string(input), evaluation.InputExpired)
+	if err != nil {
+		return fmt.Errorf("insert classifier evaluation: %w", err)
+	}
+
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if inserted == 0 {
+		return nil
+	}
+
+	if evaluation.Status != "ok" {
+		return nil
+	}
+
+	for _, match := range matches {
+		data, err := json.Marshal(match)
 		if err != nil {
 			return err
 		}
 
 		_, err = tx.ExecContext(ctx, `
-			INSERT OR IGNORE INTO failure_attempts(id, repository, failed_at, payload)
-			VALUES (?, ?, ?, ?)`,
-			e.Attempt.ID, e.Attempt.Repository, e.Attempt.FailedAt, string(a))
+			INSERT INTO classifier_matches
+				(evaluation_id, classifier, family, producer, disposition, role, payload)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			evaluation.ID, match.Classifier, match.Family, match.Producer, match.Disposition, match.Role, string(data))
 		if err != nil {
-			return err
-		}
-
-		matches, input := e.Matches, e.Input
-		e.Matches = nil
-		e.Input = nil
-
-		payload, err := json.Marshal(e)
-		if err != nil {
-			return err
-		}
-
-		if len(input) == 0 {
-			input = json.RawMessage(`null`)
-		}
-
-		scope := "live"
-		if e.Origin == "historical-replay" {
-			scope = "historical-replay"
-		}
-
-		canonical := e.Status == "ok" && e.Attempt.JobID != ""
-
-		result, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO classifier_evaluations
-   (id,attempt_id,origin,scope,canonical,status,complete,excluded_reason,recorded_at,policy_revision,payload,input,input_expired)
-   VALUES(?,?,?,?,? AND NOT EXISTS(SELECT 1 FROM classifier_evaluations WHERE attempt_id=? AND scope=? AND canonical=1),?,?,?,?,?,?,?,?)`,
-			e.ID, e.Attempt.ID, e.Origin, scope, canonical, e.Attempt.ID, scope,
-			e.Status, e.Complete, e.ExcludedReason, e.RecordedAt, e.PolicyRevision,
-			string(payload), string(input), e.InputExpired)
-		if err != nil {
-			return fmt.Errorf("insert classifier evaluation: %w", err)
-		}
-
-		inserted, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-
-		if inserted == 0 {
-			continue
-		}
-
-		if e.Status != "ok" {
-			continue
-		}
-
-		for _, m := range matches {
-			data, err := json.Marshal(m)
-			if err != nil {
-				return err
-			}
-
-			_, err = tx.ExecContext(ctx, `
-				INSERT INTO classifier_matches
-					(evaluation_id, classifier, family, producer, disposition, role, payload)
-				VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				e.ID, m.Classifier, m.Family, m.Producer, m.Disposition, m.Role, string(data))
-			if err != nil {
-				return fmt.Errorf("insert classifier match: %w", err)
-			}
+			return fmt.Errorf("insert classifier match: %w", err)
 		}
 	}
 
-	return tx.Commit()
+	return nil
 }
 
 // ClassifierCoverage returns persisted history and migration progress.
