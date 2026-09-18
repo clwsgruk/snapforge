@@ -85,7 +85,7 @@ func TestParseTimestamps(t *testing.T) {
 }
 
 func TestFindingDefaultTimestampsRoundtrip(t *testing.T) {
-	store := newTimestampTestStore(t)
+	store := newTestStore(t)
 
 	err := store.UpsertFinding(t.Context(), harness.Finding{ID: "finding", Repository: "owner/repo", Fingerprint: "fingerprint", ObservationRef: "observation"})
 	if err != nil {
@@ -111,7 +111,7 @@ func TestFindingDefaultTimestampsRoundtrip(t *testing.T) {
 }
 
 func TestProposalDefaultTimestampsRoundtrip(t *testing.T) {
-	store := newTimestampTestStore(t)
+	store := newTestStore(t)
 
 	err := store.UpsertFinding(t.Context(), harness.Finding{ID: "finding", Repository: "owner/repo", Fingerprint: "fingerprint", ObservationRef: "observation"})
 	if err != nil {
@@ -138,7 +138,7 @@ func TestProposalDefaultTimestampsRoundtrip(t *testing.T) {
 }
 
 func TestActionDefaultTimestampsRoundtrip(t *testing.T) {
-	store := newTimestampTestStore(t)
+	store := newTestStore(t)
 
 	err := store.CreateActionItem(t.Context(), harness.ActionItem{ID: "action", Repository: "owner/repo", BindingHash: "binding", Nonce: "nonce"})
 	if err != nil {
@@ -165,22 +165,4 @@ func TestActionDefaultTimestampsRoundtrip(t *testing.T) {
 	if !got[0].DecidedAt.IsZero() {
 		t.Errorf("DecidedAt = %v, want zero", got[0].DecidedAt)
 	}
-}
-
-func newTimestampTestStore(t *testing.T) *Store {
-	t.Helper()
-
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-
-	t.Cleanup(func() {
-		err := store.Close()
-		if err != nil {
-			t.Errorf("Close() failed: %v", err)
-		}
-	})
-
-	return store
 }

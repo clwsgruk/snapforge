@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,7 +10,7 @@ import (
 )
 
 func TestClassifierQueryAtOneHundredThousandJobs(t *testing.T) {
-	store := analyticsTestStore(t)
+	store := newTestStore(t)
 	// SQL seed keeps this a query test, avoiding 100,000 adapter serializations.
 	statements := []string{
 		`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<100000)
@@ -79,7 +80,7 @@ func TestClassifierQueryAtOneHundredThousandJobs(t *testing.T) {
 }
 
 func TestClassifierTimeBoundariesAndFacets(t *testing.T) {
-	store := analyticsTestStore(t)
+	store := newTestStore(t)
 
 	for index, timestamp := range []string{
 		"2026-09-01T12:00:00Z", "2026-09-01T12:00:00.5Z", "2026-09-01T12:00:01Z",
@@ -91,26 +92,96 @@ func TestClassifierTimeBoundariesAndFacets(t *testing.T) {
 		recordEvaluations(t, store, evaluation)
 	}
 
-	query := testClassifierQuery(t, store)
-	query.From = "2026-09-01T12:00:00Z"
-	query.To = "2026-09-01T12:00:01Z"
+	base := testClassifierQuery(t, store)
 
-	overview, err := store.ClassifierOverview(t.Context(), query)
-	if err != nil || overview.Matches != 2 {
-		t.Fatalf("inclusive/exclusive subsecond boundaries: %+v, %v", overview, err)
+	tests := []struct {
+		name                 string
+		from                 string
+		to                   string
+		repository           string
+		classifier           string
+		wantIDs              []string
+		wantRepositoryFacets []string
+		wantClassifierFacets []string
+	}{
+		{
+			name:                 "inclusive lower exclusive upper boundary",
+			from:                 "2026-09-01T12:00:00Z",
+			to:                   "2026-09-01T12:00:01Z",
+			wantIDs:              []string{"1", "0"},
+			wantRepositoryFacets: []string{"snapcrafters/repo-0", "snapcrafters/repo-1"},
+			wantClassifierFacets: []string{"rule-0", "rule-1"},
+		},
+		{
+			name:                 "subsecond lower boundary",
+			from:                 "2026-09-01T12:00:00.5Z",
+			to:                   "2026-09-01T12:00:01Z",
+			wantIDs:              []string{"1"},
+			wantRepositoryFacets: []string{"snapcrafters/repo-1"},
+			wantClassifierFacets: []string{"rule-1"},
+		},
+		{
+			name:                 "repository facet omits its own filter",
+			from:                 "2026-09-01T12:00:00Z",
+			to:                   "2026-09-01T12:00:01Z",
+			repository:           "snapcrafters/repo-0",
+			wantIDs:              []string{"0"},
+			wantRepositoryFacets: []string{"snapcrafters/repo-0", "snapcrafters/repo-1"},
+			wantClassifierFacets: []string{"rule-0"},
+		},
+		{
+			name:                 "classifier facet omits its own filter",
+			from:                 "2026-09-01T12:00:00Z",
+			to:                   "2026-09-01T12:00:01Z",
+			classifier:           "rule-1",
+			wantIDs:              []string{"1"},
+			wantRepositoryFacets: []string{"snapcrafters/repo-1"},
+			wantClassifierFacets: []string{"rule-0", "rule-1"},
+		},
+		{
+			name:                 "repository input is parameterized",
+			from:                 "2026-09-01T12:00:00Z",
+			to:                   "2026-09-01T12:00:01Z",
+			repository:           "' OR 1=1 --",
+			wantRepositoryFacets: []string{"snapcrafters/repo-0", "snapcrafters/repo-1"},
+		},
 	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			query := base
+			query.From, query.To = tc.from, tc.to
+			query.Repository, query.Classifier = tc.repository, tc.classifier
 
-	query.Repository = "snapcrafters/repo-0"
+			overview, err := store.ClassifierOverview(t.Context(), query)
+			if err != nil {
+				t.Fatalf("ClassifierOverview() failed: %v", err)
+			}
 
-	overview, err = store.ClassifierOverview(t.Context(), query)
-	if err != nil || len(overview.RepositoryFacets) != 2 || len(overview.ClassifierFacets) != 1 {
-		t.Fatalf("facet did not omit only its own filter: %+v, %v", overview, err)
-	}
+			if overview.Matches != len(tc.wantIDs) {
+				t.Errorf("Matches = %d, want %d", overview.Matches, len(tc.wantIDs))
+			}
 
-	query.Repository = "' OR 1=1 --"
+			if !slices.Equal(overview.RepositoryFacets, tc.wantRepositoryFacets) {
+				t.Errorf("RepositoryFacets = %q, want %q", overview.RepositoryFacets, tc.wantRepositoryFacets)
+			}
 
-	overview, err = store.ClassifierOverview(t.Context(), query)
-	if err != nil || overview.Matches != 0 {
-		t.Fatalf("repository filter was not parameterized: %+v, %v", overview, err)
+			if !slices.Equal(overview.ClassifierFacets, tc.wantClassifierFacets) {
+				t.Errorf("ClassifierFacets = %q, want %q", overview.ClassifierFacets, tc.wantClassifierFacets)
+			}
+
+			page, err := store.ClassifierPage(t.Context(), query)
+			if err != nil {
+				t.Fatalf("ClassifierPage() failed: %v", err)
+			}
+
+			ids := make([]string, len(page.Items))
+			for i, item := range page.Items {
+				ids[i] = item.EvaluationID
+			}
+
+			if !slices.Equal(ids, tc.wantIDs) {
+				t.Errorf("EvaluationIDs = %q, want %q", ids, tc.wantIDs)
+			}
+		})
 	}
 }

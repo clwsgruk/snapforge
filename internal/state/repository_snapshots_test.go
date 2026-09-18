@@ -5,11 +5,7 @@ import (
 )
 
 func TestLatestSnapshotAggregatesLatestRepositoryObservations(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }() // TempDir cleanup remains authoritative for this test database.
+	store := newTestStore(t)
 
 	_, saveDocumentErr := store.SaveDocument(t.Context(), "repository_inventory", "current", map[string]any{
 		"repositories": []string{"beta", "alpha"},

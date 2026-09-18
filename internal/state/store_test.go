@@ -12,11 +12,7 @@ import (
 )
 
 func TestConfigurationOverridesAreRevisionedAndClearable(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }()
+	store := newTestStore(t)
 
 	revision, values, err := store.ConfigurationOverrides(t.Context())
 	if err != nil {
@@ -53,11 +49,7 @@ func TestConfigurationOverridesAreRevisionedAndClearable(t *testing.T) {
 }
 
 func TestConfigurationAndAuditAreStructured(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }()
+	store := newTestStore(t)
 
 	saveConfigurationErr := store.SaveConfiguration(t.Context(), map[string]any{"write-actions": false})
 	if saveConfigurationErr != nil {
@@ -85,17 +77,30 @@ func TestConfigurationAndAuditAreStructured(t *testing.T) {
 		t.Fatalf("AuditLog() failed: %v", err)
 	}
 
-	if len(entries) != 1 || entries[0].Repository != "snapcrafters/example" || entries[0].PRNumber != "42" || entries[0].ErrorCode != "push_failed" || entries[0].Reason != "push rejected" {
-		t.Fatalf("audit entries=%#v", entries)
+	if len(entries) != 1 {
+		t.Fatalf("AuditLog() count = %d, want 1", len(entries))
+	}
+
+	got := entries[0]
+	if got.Repository != "snapcrafters/example" {
+		t.Errorf("audit Repository = %q, want snapcrafters/example", got.Repository)
+	}
+
+	if got.PRNumber != "42" {
+		t.Errorf("audit PRNumber = %q, want 42", got.PRNumber)
+	}
+
+	if got.ErrorCode != "push_failed" {
+		t.Errorf("audit ErrorCode = %q, want push_failed", got.ErrorCode)
+	}
+
+	if got.Reason != "push rejected" {
+		t.Errorf("audit Reason = %q, want push rejected", got.Reason)
 	}
 }
 
 func TestCreateDocumentDoesNotMutateEarlierDocument(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }()
+	store := newTestStore(t)
 
 	first, err := store.CreateDocument(t.Context(), "classification", "same-key", map[string]any{"class": "first"})
 	if err != nil {
@@ -123,16 +128,27 @@ func TestCreateDocumentDoesNotMutateEarlierDocument(t *testing.T) {
 	}
 }
 
-func TestReadDocumentRejectsFilesystemReferences(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }()
+func TestReadDocumentRejectsInvalidReferences(t *testing.T) {
+	store := newTestStore(t)
 
-	readDocumentErr := store.ReadDocument(t.Context(), "/tmp/observation.json", &map[string]any{})
-	if readDocumentErr == nil {
-		t.Fatal("ReadDocument() accepted a filesystem reference")
+	tests := []struct {
+		name      string
+		reference string
+	}{
+		{name: "filesystem path", reference: "/tmp/observation.json"},
+		{name: "wrong scheme", reference: "file://documents/1"},
+		{name: "non numeric ID", reference: "db://documents/example"},
+		{name: "zero ID", reference: "db://documents/0"},
+		{name: "negative ID", reference: "db://documents/-1"},
+		{name: "missing ID", reference: "db://documents/"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := store.ReadDocument(t.Context(), tc.reference, &map[string]any{})
+			if !errors.Is(err, errInvalidDocumentReference) {
+				t.Errorf("ReadDocument(%q) error = %v, want invalid document reference", tc.reference, err)
+			}
+		})
 	}
 }
 
@@ -165,11 +181,7 @@ func TestLegacyStateFilesAreIgnored(t *testing.T) {
 }
 
 func TestCurrentSchemaHasNoMigrationOrCycleTables(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }()
+	store := newTestStore(t)
 
 	var count int
 
@@ -184,11 +196,7 @@ func TestCurrentSchemaHasNoMigrationOrCycleTables(t *testing.T) {
 }
 
 func TestConcurrentAuditWrites(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }()
+	store := newTestStore(t)
 
 	var group sync.WaitGroup
 
@@ -217,13 +225,9 @@ func TestConcurrentAuditWrites(t *testing.T) {
 }
 
 func TestEmptyStore(t *testing.T) {
-	store, err := New(t.TempDir())
-	if err != nil {
-		t.Fatalf("New() failed: %v", err)
-	}
-	defer func() { _ = store.Close() }()
+	store := newTestStore(t)
 
-	_, err = store.LatestSnapshot(t.Context())
+	_, err := store.LatestSnapshot(t.Context())
 	if !errors.Is(err, snapshot.ErrNoSnapshot) {
 		t.Fatalf("err=%v", err)
 	}
