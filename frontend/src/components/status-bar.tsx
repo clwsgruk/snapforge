@@ -1,3 +1,5 @@
+import "@monitor/components/status-bar.css";
+
 type StatusBarProps = {
   lastUpdatedAt: number | null;
   version: string | undefined;

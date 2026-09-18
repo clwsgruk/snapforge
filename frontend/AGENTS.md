@@ -16,3 +16,22 @@ These instructions apply below `frontend/`.
 - Import the global `@canonical/styles` stylesheet once in `src/main.tsx`. Keep shell and cross-feature additions in `src/styles.css`, colocate feature-specific styles with their owning view or component, and prefer Pragma design tokens over literal colours and spacing.
 - Pragma is pre-1.0 and its APIs can change. Before adding or upgrading a component, inspect the current official `canonical/pragma` documentation and component types, using the configured MCP tooling when available.
 - Pragma `Icon` and icon-bearing component props load SVGs from `/icons` at runtime. Do not use them unless the build also serves the required `@canonical/ds-assets` files and production verification covers those requests.
+
+## CSS ownership and reuse
+
+- Keep styles with the component or view that owns their markup. Reserve
+  `src/styles.css` for document/application layout and intentionally shared
+  additions; do not reference feature-internal classes from shell styles.
+- Before adding a custom rule, check existing presentation patterns and Pragma
+  props, variants, composition APIs, and tokens. Share a coherent UI component
+  when two concrete consumers need it; keep feature-specific layouts local.
+- Scope custom presentation under application-owned classes. Do not globally
+  repaint Pragma components through selectors such as `.ds.chip` or `.ds.button`.
+- Avoid selectors that depend on Pragma's internal markup and avoid `!important`.
+  Where an upstream limitation makes either necessary, colocate and narrowly
+  scope the override, and comment its reason and removal condition. Resolve
+  application-owned cascade conflicts through ownership and composition.
+- For CSS refactors, compare deterministic visual fixtures at the affected
+  desktop and mobile widths and check keyboard focus and overflow. Use the
+  existing `frontend/visual/` suite; screenshot capture alone does not establish
+  visual equivalence. Keep review captures and reports out of git.

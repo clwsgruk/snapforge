@@ -46,6 +46,7 @@ const MonitorApp = (): React.JSX.Element => {
   const state = useDashboard();
   const dashboard = state.dashboard;
   const title = pageTitle(location.pathname);
+  const fillContent = location.pathname.startsWith("/configuration") && !(state.loading && !dashboard);
 
   let page: React.JSX.Element;
 
@@ -86,7 +87,7 @@ const MonitorApp = (): React.JSX.Element => {
       <main className="main-panel" id="main-content">
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
         <div className="app-content">
-          <ContentLayout>
+          <ContentLayout className={fillContent ? "content-layout--fill" : undefined}>
             {state.error && (
               <div className="notification negative" role="alert">
                 <strong>Monitor data unavailable</strong>

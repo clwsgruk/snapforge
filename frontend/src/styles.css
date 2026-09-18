@@ -44,112 +44,6 @@ body {
   --application-layout-gap: 0;
   min-block-size: 100%;
 }
-.ds.side-navigation.monitor-navigation {
-  background: var(--monitor-navigation-background);
-  block-size: 100%;
-  box-sizing: border-box;
-  color: var(--color-text-contrasted);
-  gap: 0;
-  inline-size: 13.5rem;
-  overflow: hidden;
-  padding-block-end: 3rem;
-  position: relative;
-  transition: inline-size 150ms ease-out;
-}
-.monitor-navigation .side-navigation-header,
-.monitor-navigation .side-navigation-item > .row {
-  align-items: center;
-  color: color-mix(in srgb, var(--color-text-contrasted) 75%, transparent);
-  padding-inline: var(--dimension-200);
-}
-.monitor-navigation .side-navigation-header {
-  block-size: 3.5rem;
-  gap: var(--dimension-100);
-  grid-template-columns: var(--sidenav-start) 1fr;
-}
-.monitor-navigation .side-navigation-item > .row {
-  block-size: 2.25rem;
-  font-size: var(--dimension-size-fontSize-250);
-  column-gap: var(--dimension-200);
-}
-.monitor-navigation .side-navigation-item .label {
-  font-size: var(--dimension-size-fontSize-300);
-  font-weight: var(--typography-weight-regular);
-}
-.monitor-navigation .side-navigation-header .title {
-  align-self: center;
-  font-size: var(--dimension-size-fontSize-500);
-  font-weight: var(--typography-weight-regular);
-  margin-inline-start: var(--dimension-100);
-}
-.monitor-navigation .nav-tree > .group > .header {
-  display: none;
-}
-.monitor-navigation > .footer {
-  border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
-  padding-block: var(--dimension-050) var(--dimension-100);
-}
-.monitor-navigation .side-navigation-item:hover > .row {
-  background: color-mix(in srgb, currentColor 8%, transparent);
-}
-.monitor-navigation .side-navigation-item[data-active="true"] > .row {
-  background: color-mix(in srgb, currentColor 13%, transparent);
-  box-shadow: inset var(--dimension-050) 0 currentColor;
-}
-.monitor-navigation .collapse-toggle {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 0;
-  block-size: 2.5rem;
-  bottom: 0;
-  color: var(--color-text-contrasted);
-  box-sizing: border-box;
-  display: flex;
-  inline-size: 100%;
-  justify-content: flex-end;
-  padding-inline: var(--dimension-100);
-  padding-block: 0;
-  position: absolute;
-  right: 0;
-}
-.ds.side-navigation.monitor-navigation.collapsed {
-  --sidenav-row-columns: 1fr;
-  inline-size: 4rem;
-}
-.monitor-navigation.collapsed .side-navigation-header {
-  gap: 0;
-  grid-template-columns: 1fr;
-  padding-inline: 0;
-}
-.monitor-navigation.collapsed .side-navigation-header .brand {
-  justify-content: center;
-}
-.monitor-navigation.collapsed .side-navigation-header > .ds.collapse-toggle {
-  justify-self: center;
-}
-.monitor-navigation.collapsed .side-navigation-header .title,
-.monitor-navigation.collapsed .nav-tree > .group > .header,
-.monitor-navigation.collapsed .side-navigation-item .label,
-.monitor-navigation.collapsed .side-navigation-item .end {
-  display: none;
-}
-.monitor-navigation.collapsed .side-navigation-header,
-.monitor-navigation.collapsed .side-navigation-item > .row {
-  gap: 0;
-  grid-template-columns: 1fr;
-  padding-inline: 0;
-}
-.monitor-navigation.collapsed .collapse-toggle {
-  justify-content: center;
-  padding-inline: 0;
-}
-.snapforge-tag {
-  block-size: 1.875rem;
-  display: block;
-  inline-size: 1.25rem;
-}
 .ds.chip {
   --chip-solid-background: var(--color-foreground-primary-information);
 
@@ -199,12 +93,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.monitor-navigation .ds.badge {
-  font-size: var(--dimension-size-fontSize-200);
-  line-height: 1rem;
-  min-inline-size: 1.25rem;
-  padding-inline: var(--dimension-050);
-}
 .skip-link {
   background: var(--color-background-contrasted);
   color: var(--color-text-contrasted);
@@ -225,53 +113,6 @@ body {
   min-block-size: 0;
   min-inline-size: 0;
 }
-.app-header {
-  align-items: center;
-  background: var(--color-background);
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  display: flex;
-  gap: var(--dimension-400);
-  justify-content: flex-start;
-  min-block-size: var(--dimension-700);
-  padding: var(--dimension-100) var(--dimension-400);
-  position: relative;
-}
-.app-header__title {
-  min-inline-size: 0;
-}
-.app-header__title h1 {
-  font-size: var(--dimension-size-fontSize-500);
-  line-height: var(--dimension-400);
-  margin: 0;
-  font-weight: var(--typography-weight-regular);
-}
-.app-header__metadata {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--dimension-050) var(--dimension-150);
-  margin-block-start: var(--dimension-025);
-}
-.app-header__summary {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-300);
-}
-.refresh-progress {
-  background: var(--color-border-muted);
-  block-size: var(--dimension-025);
-  inset-block-end: 0;
-  inset-inline: 0;
-  overflow: hidden;
-  position: absolute;
-}
-.refresh-progress span {
-  animation: refresh-progress 1.2s ease-in-out infinite;
-  background: var(--color-brand-primary);
-  display: block;
-  block-size: 100%;
-  inline-size: 35%;
-}
-
 .app-content {
   background: var(--color-background);
   min-block-size: 0;
@@ -281,11 +122,13 @@ body {
 .app-content > .ds.content-layout {
   --grid-row-gap: var(--dimension-400);
 }
-.app-content > .ds.content-layout:has(.configuration-page) {
+.app-content > .content-layout--fill {
   align-content: stretch;
   grid-template-rows: 1fr;
   min-block-size: 100%;
 }
+/* Pragma 0.37 seats app buttons on a 32px baseline. Preserve the shell
+ * control height and centered labels until an equivalent density API exists. */
 .monitor-application .ds.button {
   align-items: center;
   justify-content: center;
@@ -297,29 +140,6 @@ body {
   font-family: var(--typography-fontFamily-monospace);
   font-size: var(--dimension-size-fontSize-300);
 }
-.status-bar {
-  align-items: center;
-  background: var(--color-background);
-  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  color: var(--color-text-muted);
-  display: flex;
-  font-size: var(--dimension-size-fontSize-250);
-  justify-content: space-between;
-  min-block-size: 2.5rem;
-  padding-inline: var(--dimension-200);
-}
-.status-bar__version,
-.status-bar__updated {
-  white-space: nowrap;
-}
-.status-bar__updated strong {
-  color: var(--color-text);
-  font-weight: var(--typography-weight-medium);
-}
-.action-queue,
-.attention-panel,
-.workflows-page,
-.configuration-page,
 .notification,
 .loading-state {
   grid-column: 1 / -1;
@@ -335,8 +155,7 @@ body {
   gap: var(--dimension-300);
   justify-content: space-between;
 }
-.section-heading h2,
-.configuration-intro h2 {
+.section-heading h2 {
   font-weight: var(--typography-weight-regular);
   font-size: var(--dimension-size-fontSize-500);
   line-height: var(--dimension-500);
@@ -449,21 +268,9 @@ body {
     transform: rotate(360deg);
   }
 }
-@keyframes refresh-progress {
-  from {
-    transform: translateX(-110%);
-  }
-  to {
-    transform: translateX(320%);
-  }
-}
-
 @media (max-width: 48rem) {
   .app-content {
     padding: var(--dimension-200);
-  }
-  .app-header {
-    padding-inline: var(--dimension-200);
   }
 }
 @media (max-width: 32rem) {
@@ -472,8 +279,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loading-indicator,
-  .refresh-progress span {
+  .loading-indicator {
     animation: none;
   }
 }

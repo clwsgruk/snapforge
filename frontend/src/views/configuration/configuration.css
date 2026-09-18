@@ -1,4 +1,5 @@
 .configuration-page {
+  grid-column: 1 / -1;
   display: grid;
   column-gap: var(--dimension-400);
   grid-template-columns: 10rem minmax(0, 1fr);
@@ -193,4 +194,11 @@
   .configuration-save-bar__actions > * {
     flex: 1;
   }
+}
+
+.configuration-intro h2 {
+  font-weight: var(--typography-weight-regular);
+  font-size: var(--dimension-size-fontSize-500);
+  line-height: var(--dimension-500);
+  margin: var(--dimension-025) 0 0;
 }

@@ -1,3 +1,7 @@
+.workflows-page {
+  grid-column: 1 / -1;
+}
+
 .workflow-tabs {
   margin-block: var(--dimension-200);
 }

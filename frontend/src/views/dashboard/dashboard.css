@@ -1,3 +1,8 @@
+.action-queue,
+.attention-panel {
+  grid-column: 1 / -1;
+}
+
 .action-stack {
   display: grid;
   gap: var(--dimension-200);

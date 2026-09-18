@@ -1,3 +1,5 @@
+import "@monitor/components/page-header.css";
+
 type PageHeaderProps = {
   title: string;
   summary: string;

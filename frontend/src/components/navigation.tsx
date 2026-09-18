@@ -1,3 +1,4 @@
+import "@monitor/components/navigation.css";
 import { SideNavigation, type NavItem } from "@canonical/react-ds-app";
 import { Badge } from "@canonical/react-ds-global";
 

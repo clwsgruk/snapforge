@@ -1,0 +1,109 @@
+/* Pragma 0.37 provides structural navigation styles but no props for rail
+ * widths, group-heading visibility, or a footer collapse control. Keep these
+ * overrides local until those presentation APIs are available upstream. */
+.ds.side-navigation.monitor-navigation {
+  background: var(--monitor-navigation-background);
+  block-size: 100%;
+  box-sizing: border-box;
+  color: var(--color-text-contrasted);
+  gap: 0;
+  inline-size: 13.5rem;
+  overflow: hidden;
+  padding-block-end: 3rem;
+  position: relative;
+  transition: inline-size 150ms ease-out;
+}
+.monitor-navigation .side-navigation-header,
+.monitor-navigation .side-navigation-item > .row {
+  align-items: center;
+  color: color-mix(in srgb, var(--color-text-contrasted) 75%, transparent);
+  padding-inline: var(--dimension-200);
+}
+.monitor-navigation .side-navigation-header {
+  block-size: 3.5rem;
+  gap: var(--dimension-100);
+  grid-template-columns: var(--sidenav-start) 1fr;
+}
+.monitor-navigation .side-navigation-item > .row {
+  block-size: 2.25rem;
+  font-size: var(--dimension-size-fontSize-250);
+  column-gap: var(--dimension-200);
+}
+.monitor-navigation .side-navigation-item .label {
+  font-size: var(--dimension-size-fontSize-300);
+  font-weight: var(--typography-weight-regular);
+}
+.monitor-navigation .side-navigation-header .title {
+  align-self: center;
+  font-size: var(--dimension-size-fontSize-500);
+  font-weight: var(--typography-weight-regular);
+  margin-inline-start: var(--dimension-100);
+}
+.monitor-navigation .nav-tree > .group > .header {
+  display: none;
+}
+.monitor-navigation > .footer {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
+  padding-block: var(--dimension-050) var(--dimension-100);
+}
+.monitor-navigation .side-navigation-item:hover > .row {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.monitor-navigation .side-navigation-item[data-active="true"] > .row {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  box-shadow: inset var(--dimension-050) 0 currentColor;
+}
+.monitor-navigation .collapse-toggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0;
+  block-size: 2.5rem;
+  bottom: 0;
+  color: var(--color-text-contrasted);
+  box-sizing: border-box;
+  display: flex;
+  inline-size: 100%;
+  justify-content: flex-end;
+  padding-inline: var(--dimension-100);
+  padding-block: 0;
+  position: absolute;
+  right: 0;
+}
+.ds.side-navigation.monitor-navigation.collapsed {
+  --sidenav-row-columns: 1fr;
+  inline-size: 4rem;
+}
+.monitor-navigation.collapsed .side-navigation-header .brand {
+  justify-content: center;
+}
+.monitor-navigation.collapsed .side-navigation-header > .ds.collapse-toggle {
+  justify-self: center;
+}
+.monitor-navigation.collapsed .side-navigation-header .title,
+.monitor-navigation.collapsed .side-navigation-item .label,
+.monitor-navigation.collapsed .side-navigation-item .end {
+  display: none;
+}
+.monitor-navigation.collapsed .side-navigation-header,
+.monitor-navigation.collapsed .side-navigation-item > .row {
+  gap: 0;
+  grid-template-columns: 1fr;
+  padding-inline: 0;
+}
+.monitor-navigation.collapsed .collapse-toggle {
+  justify-content: center;
+  padding-inline: 0;
+}
+.snapforge-tag {
+  block-size: 1.875rem;
+  display: block;
+  inline-size: 1.25rem;
+}
+.monitor-navigation .ds.badge {
+  font-size: var(--dimension-size-fontSize-200);
+  line-height: 1rem;
+  min-inline-size: 1.25rem;
+  padding-inline: var(--dimension-050);
+}

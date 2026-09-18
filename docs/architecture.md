@@ -23,12 +23,12 @@ internal/
   httpserver/              HTTP routes, middleware and embedded UI
 frontend/src/
   app/                     shell, routing and shared polling
-  components/              shared shell components
+  components/              shared shell and presentation components
   lib/                     API models used by multiple views
   views/<feature>/         page, tests, styles and feature-local components
-  visual/                  Playwright design review
   main.tsx                 application composition
-  styles.css               shared shell and Pragma styles
+  styles.css               document/application layout and shared additions
+frontend/visual/           Playwright design review fixtures
 ```
 
 Packages encapsulate capabilities; files divide responsibilities. Classifiers,
@@ -79,6 +79,26 @@ adapting observations into triage inputs. Subpackages require a separately impor
   ESLint Stylistic's `padding-line-between-statements` rule loaded through Oxlint.
   From `frontend/`, run `bunx vp lint --fix` and `bunx vp fmt` to apply the policy;
   `bun run check` verifies it.
+
+### Frontend style ownership
+
+Styles belong to the component or view that owns their markup. Global styles
+provide document/application layout and intentionally shared additions; shell
+styles do not select feature internals. Shared presentation components require
+two concrete consumers, while specialized charts, timelines, evidence rendering,
+and table column layouts remain feature-local.
+
+Use Pragma composition, variants, and tokens before adding custom rules. Passive
+status indicators and other presentations without a matching Pragma surface use
+semantic HTML and application-owned classes. Avoid blanket component restyling,
+selectors coupled to upstream markup, and `!important`. An unavoidable upstream
+override is narrowly scoped, owned alongside its consumer, and documents both
+the limitation and the condition for removal.
+
+CSS refactors use deterministic fixtures in `frontend/visual/` to compare affected
+desktop and mobile layouts, with keyboard focus and overflow checks. Screenshot
+capture alone does not prove visual equivalence. Keep review captures and reports
+outside git.
 
 ## Tests and generated assets
 
