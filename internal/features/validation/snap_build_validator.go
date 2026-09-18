@@ -132,6 +132,10 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 	}
 
 	_, statErr := os.Stat(filepath.Join(projectDirectory, "spread.yaml"))
+	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+		return result, fmt.Errorf("discover Spread configuration: %w", statErr)
+	}
+
 	if statErr == nil {
 		testLog := filepath.Join(input.OutputDir, "snapcraft-test.log")
 		exitCode, duration, runErr := v.Runner.Run(ctx, Command{Name: "snapcraft", Arguments: []string{"test"}, Directory: projectDirectory, LogPath: testLog})
