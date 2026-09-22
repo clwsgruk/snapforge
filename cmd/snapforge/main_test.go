@@ -123,7 +123,7 @@ func TestAgentEnvironmentKeysUseEnvironmentCase(t *testing.T) {
 agent-profiles:
   - name: codex
     environment:
-      CODEX_MODEL: gpt-5.6-sol
+      codex_model: gpt-5.6-sol
 `), 0o600)
 	if writeFileErr != nil {
 		t.Fatalf("write config: %v", writeFileErr)
@@ -136,6 +136,37 @@ agent-profiles:
 
 	if len(configured.AgentProfiles) != 1 || configured.AgentProfiles[0].Environment["CODEX_MODEL"] != "gpt-5.6-sol" {
 		t.Fatalf("agent environment=%v", configured.AgentProfiles)
+	}
+}
+
+func TestCodexProfileDefaultsModelWithoutChangingOtherProfiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "monitor.yaml")
+	if err := os.WriteFile(path, []byte(`
+agent-profiles:
+  - name: codex
+    environment:
+      OTHER: unchanged
+  - name: other
+    environment: {}
+`), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	configured, err := newConfigLoader().load(path)
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	if got := configured.AgentProfiles[0].Environment["CODEX_MODEL"]; got != defaultCodexModel {
+		t.Errorf("codex model = %q, want %q", got, defaultCodexModel)
+	}
+
+	if got := configured.AgentProfiles[0].Environment["OTHER"]; got != "unchanged" {
+		t.Errorf("other codex environment = %q, want unchanged", got)
+	}
+
+	if _, exists := configured.AgentProfiles[1].Environment["CODEX_MODEL"]; exists {
+		t.Error("non-Codex profile gained a model")
 	}
 }
 

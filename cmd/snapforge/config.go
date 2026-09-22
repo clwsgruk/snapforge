@@ -24,7 +24,10 @@ var (
 	errNonPositiveSetting       = errors.New("parse config: setting must be positive")
 )
 
-const defaultStateDir = "/var/lib/snapforge"
+const (
+	defaultStateDir   = "/var/lib/snapforge"
+	defaultCodexModel = "gpt-6-sol"
+)
 
 type settings struct {
 	StateDir                string          `mapstructure:"state-dir"`
@@ -108,6 +111,12 @@ func (l *configLoader) load(path string) (settings, error) {
 		environment := make(map[string]string, len(result.AgentProfiles[index].Environment))
 		for key, value := range result.AgentProfiles[index].Environment {
 			environment[strings.ToUpper(key)] = value
+		}
+
+		if result.AgentProfiles[index].Name == "codex" {
+			if _, exists := environment["CODEX_MODEL"]; !exists {
+				environment["CODEX_MODEL"] = defaultCodexModel
+			}
 		}
 
 		result.AgentProfiles[index].Environment = environment

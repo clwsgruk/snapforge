@@ -22,6 +22,8 @@ Requests select a host-owned profile and validated model (`CODEX_MODEL`), CPU,
 memory, process-limit and timeout options. Images, commands, networks, arbitrary
 environment, capabilities and credential mounts are not tunable. Options apply to
 a profile copy; dispatched/queued requests retain theirs.
+The `codex` profile defaults to `gpt-6-sol` when `CODEX_MODEL` is absent.
+An explicit profile value or saved dashboard override takes precedence.
 
 ## Host preparation
 
