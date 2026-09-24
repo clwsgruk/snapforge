@@ -5,7 +5,7 @@ source_dir=""
 keep_images=2
 skip_local_checks=false
 ssh_target="${DEPLOY_STAGING_SSH_TARGET:-jon@snapforge-staging.tailnet-d5da.ts.net}"
-ssh_identity="${DEPLOY_STAGING_SSH_IDENTITY:-/home/jon/.ssh/snapforge_staging_codex}"
+ssh_identity="${DEPLOY_STAGING_SSH_IDENTITY-/home/jon/.ssh/snapforge_staging_codex}"
 deploy_dir="${DEPLOY_STAGING_CONFIG_DIR:-/home/jon/.config/snapforge-staging}"
 endpoint="${DEPLOY_STAGING_ENDPOINT:-https://snapforge-staging.tailnet-d5da.ts.net}"
 
@@ -69,7 +69,7 @@ if [[ ! $keep_images =~ ^[1-9][0-9]*$ ]]; then
   printf '%s\n' '--keep-images must be a positive integer' >&2
   exit 2
 fi
-if [[ ! -f $ssh_identity ]]; then
+if [[ -n $ssh_identity && ! -f $ssh_identity ]]; then
   printf 'SSH identity does not exist: %s\n' "$ssh_identity" >&2
   exit 2
 fi
@@ -131,11 +131,13 @@ else
 fi
 
 ssh_options=(
-  -i "$ssh_identity"
   -o BatchMode=yes
   -o ConnectTimeout=15
   -o StrictHostKeyChecking=yes
 )
+if [[ -n $ssh_identity ]]; then
+  ssh_options=(-i "$ssh_identity" "${ssh_options[@]}")
+fi
 
 printf '%s\n' 'Checking staging host and deployment configuration...'
 ssh "${ssh_options[@]}" "$ssh_target" \
