@@ -1,5 +1,5 @@
 import { Button } from "@canonical/react-ds-global";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AppLink } from "@monitor/app/router";
 import { DetailPanelHeader, DetailPanelClose } from "@monitor/components/detail-panel";
@@ -47,6 +47,7 @@ type ExecutionDetailViewProps = {
   onCancel: () => void;
   onClose: () => void;
   onRerun: () => void;
+  onRetryRemediation: (guidance: string) => void;
   returnID: string | null;
   selectedID: string;
   executionHref: (id: string, expanded: boolean) => string;
@@ -146,6 +147,54 @@ const groupArtifactsByRepository = (artifacts: ExecutionArtifact[]): Array<[stri
     }, {}),
   );
 
+const RemediationRetryForm = ({
+  busy,
+  detail,
+  findings,
+  onRetry,
+}: {
+  busy: boolean;
+  detail: ExecutionDetail;
+  findings: Finding[];
+  onRetry: (guidance: string) => void;
+}): React.JSX.Element | null => {
+  const [guidance, setGuidance] = useState("");
+
+  if (
+    detail.kind !== "remediation" ||
+    detail.status !== "succeeded" ||
+    detail.outcome !== "validation-failed" ||
+    !findings.some((finding) => finding.id === detail.finding_id && finding.status === "open")
+  )
+    return null;
+
+  return (
+    <form
+      className="remediation-retry-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onRetry(guidance);
+      }}
+    >
+      <label htmlFor="remediation-retry-guidance">Guidance for the next repair attempt (optional)</label>
+      <textarea
+        id="remediation-retry-guidance"
+        maxLength={4000}
+        onChange={(event) => setGuidance(event.target.value)}
+        rows={3}
+        value={guidance}
+      />
+      <small>
+        The agent receives the last patch and failed validation log. A new run will validate its patch before any
+        proposal.
+      </small>
+      <Button importance="primary" anticipation="constructive" loading={busy} type="submit">
+        Retry remediation
+      </Button>
+    </form>
+  );
+};
+
 export const ExecutionDetailView = ({
   actions,
   busy,
@@ -157,6 +206,7 @@ export const ExecutionDetailView = ({
   onCancel,
   onClose,
   onRerun,
+  onRetryRemediation,
   returnID,
   selectedID,
   executionHref,
@@ -325,6 +375,12 @@ export const ExecutionDetailView = ({
                 />
               )}
               {detail.kind === "automatic-rerun" && detail.github_run && <GitHubRerunSummary run={detail.github_run} />}
+              {detail.retry_of && (
+                <p className="remediation-retry-origin">
+                  Continued from <AppLink href={executionHref(detail.retry_of, expanded)}>previous remediation</AppLink>
+                  .
+                </p>
+              )}
               {(remediations.length > 0 || directArtifacts.length > 0 || relatedArtifactGroups.length > 0) && (
                 <section className="run-artifacts" aria-labelledby="run-artifacts-heading">
                   <h4 id="run-artifacts-heading">Run output</h4>
@@ -459,6 +515,7 @@ export const ExecutionDetailView = ({
                       Re-run GitHub workflow
                     </Button>
                   )}
+                  <RemediationRetryForm busy={busy} detail={detail} findings={findings} onRetry={onRetryRemediation} />
                   <h4>Steps</h4>
                   <ol className="step-list">
                     {detail.steps.map((step) => {

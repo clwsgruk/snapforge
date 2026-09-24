@@ -56,3 +56,14 @@ export const rerunGitHubWorkflow = async (id: string, csrfToken: string): Promis
 
   return executionID(response, `Rerun failed with HTTP ${response.status}.`);
 };
+
+export const retryRemediation = async (id: string, csrfToken: string, guidance: string): Promise<string> => {
+  const response = await fetch(`/api/v1/executions/${encodeURIComponent(id)}/retry-remediation`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+    body: JSON.stringify({ guidance }),
+  });
+
+  return executionID(response, `Remediation retry failed with HTTP ${response.status}.`);
+};

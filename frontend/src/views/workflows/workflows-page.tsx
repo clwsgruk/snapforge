@@ -113,6 +113,7 @@ const WorkflowsPage = ({
     busy,
     cancel,
     rerun,
+    retryRemediation,
   } = useExecutionController({
     selectedID,
     csrfToken: dashboard?.csrf_token,
@@ -269,6 +270,7 @@ const WorkflowsPage = ({
           findings={dashboard?.findings ?? []}
           onCancel={() => void cancel()}
           onRerun={() => void rerun()}
+          onRetryRemediation={(guidance) => void retryRemediation(guidance)}
           onClose={closeDetail}
           returnID={returnID}
           selectedID={selectedID}

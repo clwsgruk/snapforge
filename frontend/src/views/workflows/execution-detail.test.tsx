@@ -23,6 +23,7 @@ const DetailJourney = (): React.JSX.Element => {
           onCancel={() => {}}
           onClose={() => setOpen(false)}
           onRerun={() => {}}
+          onRetryRemediation={() => {}}
           returnID="parent"
           selectedID="child"
           executionHref={(id, expanded) => (expanded ? `/audit-log/runs/${id}` : `/audit-log?execution=${id}`)}

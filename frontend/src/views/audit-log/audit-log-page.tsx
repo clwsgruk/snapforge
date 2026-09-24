@@ -122,6 +122,7 @@ const AuditLogPage = ({
     busy,
     cancel,
     rerun,
+    retryRemediation,
   } = useExecutionController({
     selectedID,
     csrfToken: dashboard?.csrf_token,
@@ -221,6 +222,7 @@ const AuditLogPage = ({
           indexLabel="action history"
           onCancel={() => void cancel()}
           onRerun={() => void rerun()}
+          onRetryRemediation={(guidance) => void retryRemediation(guidance)}
           onClose={closeDetail}
           returnID={returnID}
           selectedID={selectedID}

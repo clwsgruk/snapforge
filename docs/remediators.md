@@ -46,6 +46,15 @@ feed bounded failed-command log excerpts and the previous complete patch into th
 next repair. Validation and human revision requests share the three-iteration
 limit; exhausted checks report `validation-failed` without staging or a PR. Worker,
 filesystem and cancellation errors stop execution without requesting a source repair.
+An authenticated operator may retry a terminal `validation-failed` remediation
+while its finding remains open. Each retry is a separate durable parent run,
+linked to its predecessor and limited to three new agent/validation iterations.
+Repeated requests against one predecessor return the same successor. The first
+agent receives the previous complete patch, failed validator diagnostics and
+final command-log excerpts, plus up to 4,000 characters of operator guidance.
+It resolves the current repository base and must produce a complete new patch;
+the normal validation, staging and approval gates still apply. A terminal
+retry can itself be retried after inspection.
 Full failed-job logs and an accessible observation URL
 are not guaranteed. The runner derives the patch; the authenticated harness owns
 staging and PR submission. Agents have no GitHub credentials.

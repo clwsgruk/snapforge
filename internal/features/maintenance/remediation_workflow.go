@@ -28,6 +28,7 @@ type remediationInput struct {
 	Attempt            int                    `json:"attempt"`
 	RequiredValidators []string               `json:"required_validators"`
 	WorkflowPath       string                 `json:"workflow_path"`
+	RetryOf            string                 `json:"retry_of,omitempty"`
 }
 
 type remediationResult struct {
@@ -219,9 +220,14 @@ func (s *Service) remediationWorkflow(ctx dbos.Context, input remediationInput) 
 			continue
 		}
 
+		stageFindingID := input.Finding.ID + fmt.Sprintf("-%d", attempt)
+		if input.RetryOf != "" {
+			stageFindingID += "-" + shortExecutionHash(parentExecutionID)
+		}
+
 		stage, err := s.stageRemediationAttempt(ctx, remediation.StageInput{
 			Repository: input.Finding.Repository,
-			FindingID:  input.Finding.ID + fmt.Sprintf("-%d", attempt),
+			FindingID:  stageFindingID,
 			Summary:    remediationCommitMessage(input, agentResult),
 			BaseSHA:    base.SHA,
 			Commits:    agentResult.Commits,
@@ -322,8 +328,13 @@ func (s *Service) agentWorkflow(ctx dbos.Context, input agentAttemptInput) (reme
 			return remediation.Result{}, preflightErr
 		}
 
+		agentExecutionID := fmt.Sprintf("%s-%d", input.Classification.ID, input.Attempt)
+		if input.RetryOf != "" {
+			agentExecutionID += "-" + shortExecutionHash(input.ParentExecutionID)
+		}
+
 		candidate := remediation.Input{
-			ExecutionID: fmt.Sprintf("%s-%d", input.Classification.ID, input.Attempt), Finding: input.Finding,
+			ExecutionID: agentExecutionID, Finding: input.Finding,
 			Classification: input.Classification, BaseSHA: input.BaseSHA, ContextRef: input.Finding.ObservationRef, Guidance: input.Guidance,
 		}
 

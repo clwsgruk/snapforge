@@ -120,6 +120,82 @@ test("starts a discovery run and opens its details", async () => {
   expect(onChanged).toHaveBeenCalledOnce();
 });
 
+test("retries a rejected remediation with guidance and opens the new run", async () => {
+  window.history.replaceState(null, "", "/workflows?view=all&execution=remediate-1");
+
+  const failed = {
+    id: "remediate-1",
+    kind: "remediation",
+    repository: "snapcrafters/example",
+    finding_id: "finding-1",
+    status: "succeeded",
+    outcome: "validation-failed",
+    attempts: 1,
+    created_at: "2026-09-05T09:00:00Z",
+    updated_at: "2026-09-05T09:15:00Z",
+    workflow_name: "maintenance.remediate",
+    steps: [],
+  };
+
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    let url: string;
+
+    if (typeof input === "string") url = input;
+    else if (input instanceof URL) url = input.toString();
+    else url = input.url;
+
+    if (url === "/api/v1/executions/remediate-1/retry-remediation")
+      return new Response(JSON.stringify({ execution_id: "remediate-retry-1" }), { status: 202 });
+
+    if (url === "/api/v1/executions/remediate-1") return new Response(JSON.stringify(failed));
+
+    if (url === "/api/v1/executions/remediate-retry-1")
+      return new Response(
+        JSON.stringify({ ...failed, id: "remediate-retry-1", status: "queued", retry_of: failed.id }),
+      );
+
+    return new Response(JSON.stringify(emptyPage));
+  });
+
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <WorkflowsPage
+      dashboard={{
+        ...dashboard,
+        findings: [
+          {
+            id: "finding-1",
+            repository: "snapcrafters/example",
+            kind: "failed-run",
+            status: "open",
+            summary: "Build failed",
+            first_seen_at: "2026-09-05T09:00:00Z",
+            last_seen_at: "2026-09-05T09:00:00Z",
+          },
+        ],
+      }}
+      onChanged={() => {}}
+    />,
+  );
+  fireEvent.change(await screen.findByLabelText("Guidance for the next repair attempt (optional)"), {
+    target: { value: "Check part ordering" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Retry remediation" }));
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/executions/remediate-1/retry-remediation", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": "csrf-token" },
+      body: JSON.stringify({ guidance: "Check part ordering" }),
+    }),
+  );
+  await waitFor(() => expect(window.location.search).toBe("?view=all&execution=remediate-retry-1"));
+  expect(await screen.findByRole("link", { name: "previous remediation" })).toHaveAttribute(
+    "href",
+    "/workflows?view=all&execution=remediate-1",
+  );
+});
+
 test.each([
   ["all", "No runs yet."],
   ["in-flight", "No runs in progress."],

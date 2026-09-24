@@ -36,6 +36,8 @@ const (
 	KindAttribute = "kind"
 	// FindingAttribute links an execution to a stable finding when applicable.
 	FindingAttribute = "finding_id"
+	// RetryOfAttribute links a new remediation run to its terminal predecessor.
+	RetryOfAttribute = "retry_of"
 )
 
 // Config configures the embedded DBOS runtime.
@@ -264,6 +266,7 @@ type Projection struct {
 	Kind         string    `json:"kind"`
 	Repository   string    `json:"repository"`
 	FindingID    string    `json:"finding_id,omitempty"`
+	RetryOf      string    `json:"retry_of,omitempty"`
 	Status       string    `json:"status"`
 	Attempts     int       `json:"attempts"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -381,7 +384,8 @@ func project(workflow dbos.WorkflowStatus) Projection {
 	result := Projection{
 		ID: workflow.ID, ParentID: workflow.ParentWorkflowID, Kind: attribute(workflow, KindAttribute),
 		Repository: attribute(workflow, RepositoryAttribute), FindingID: attribute(workflow, FindingAttribute),
-		Status: status, Attempts: workflow.Attempts, CreatedAt: workflow.CreatedAt, UpdatedAt: workflow.UpdatedAt,
+		RetryOf: attribute(workflow, RetryOfAttribute),
+		Status:  status, Attempts: workflow.Attempts, CreatedAt: workflow.CreatedAt, UpdatedAt: workflow.UpdatedAt,
 		StartedAt: workflow.StartedAt, CompletedAt: workflow.CompletedAt, Queue: queue, ScheduleName: workflow.ScheduleName,
 	}
 	if result.Kind == "" {

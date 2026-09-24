@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
-import { cancelExecution, rerunGitHubWorkflow } from "@monitor/views/workflows/lib/execution-actions";
+import { cancelExecution, rerunGitHubWorkflow, retryRemediation } from "@monitor/views/workflows/lib/execution-actions";
 import { getExecution } from "@monitor/views/workflows/lib/get-execution";
 
 type ControllerInput = {
@@ -24,6 +24,7 @@ export const useExecutionController = ({
   busy: boolean;
   cancel: () => Promise<void>;
   rerun: () => Promise<void>;
+  retryRemediation: (guidance: string) => Promise<void>;
 } => {
   const read = useCallback((signal: AbortSignal) => getExecution(selectedID ?? "", signal), [selectedID]);
   const resource = usePolledResource(selectedID, read, "Execution details could not be loaded.");
@@ -40,7 +41,7 @@ export const useExecutionController = ({
     };
   }, [selectedID]);
 
-  const mutate = async (kind: "cancel" | "rerun"): Promise<void> => {
+  const mutate = async (kind: "cancel" | "rerun" | "retry-remediation", guidance = ""): Promise<void> => {
     const id = selectedID;
 
     if (!id || !resource.data || pending.current.has(id)) return;
@@ -56,8 +57,11 @@ export const useExecutionController = ({
     setActionError(null);
 
     try {
-      const nextID =
-        kind === "cancel" ? await cancelExecution(id, csrfToken) : await rerunGitHubWorkflow(id, csrfToken);
+      let nextID: string | void;
+
+      if (kind === "cancel") nextID = await cancelExecution(id, csrfToken);
+      else if (kind === "rerun") nextID = await rerunGitHubWorkflow(id, csrfToken);
+      else nextID = await retryRemediation(id, csrfToken, guidance);
 
       resource.refresh();
       refreshHistory();
@@ -85,5 +89,6 @@ export const useExecutionController = ({
     busy: selectedID !== null && busyIDs.has(selectedID),
     cancel: () => mutate("cancel"),
     rerun: () => mutate("rerun"),
+    retryRemediation: (guidance) => mutate("retry-remediation", guidance),
   };
 };

@@ -33,6 +33,8 @@ type fakeControl struct {
 	scans         int
 	cancellations int
 	reruns        int
+	retries       int
+	retryGuidance string
 	detail        execution.Detail
 	details       map[string]execution.Detail
 	page          execution.Page
@@ -67,6 +69,13 @@ func (c *fakeControl) ManualRerun(string, string, string) (string, error) {
 	c.reruns++
 
 	return "rerun-override-1", nil
+}
+
+func (c *fakeControl) RetryRemediation(_, guidance, _ string) (string, error) {
+	c.retries++
+	c.retryGuidance = guidance
+
+	return "remediate-retry-1", nil
 }
 func (*fakeControl) DeliverDecisions(context.Context) error { return nil }
 func (c *fakeControl) Execution(id string) (execution.Detail, error) {
@@ -380,5 +389,19 @@ func TestDashboardMutationsRequireTrustedIdentityAndCSRF(t *testing.T) {
 
 	if rerun.ExecutionID != "rerun-override-1" {
 		t.Errorf("rerun ID = %q, want rerun-override-1", rerun.ExecutionID)
+	}
+
+	retryRequest := httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example/api/v1/executions/remediate-1/retry-remediation", strings.NewReader(`{"guidance":"Check part ordering"}`))
+	retryRequest.RemoteAddr = "127.0.0.1:1234"
+	retryRequest.Header.Set("Origin", "https://monitor.example")
+	retryRequest.Header.Set("Tailscale-User-Login", "jon@example.com")
+	retryRequest.Header.Set("X-Csrf-Token", dashboardBody.CSRFToken)
+	retryRequest.AddCookie(cookies[0])
+
+	retryResponse := httptest.NewRecorder()
+	handler.ServeHTTP(retryResponse, retryRequest)
+
+	if retryResponse.Code != stdhttp.StatusAccepted || control.retries != 1 || control.retryGuidance != "Check part ordering" || !strings.Contains(retryResponse.Body.String(), "remediate-retry-1") {
+		t.Fatalf("remediation retry status=%d retries=%d guidance=%q body=%s", retryResponse.Code, control.retries, control.retryGuidance, retryResponse.Body.String())
 	}
 }

@@ -78,6 +78,34 @@ func (h *Handler) rerunExecution(writer http.ResponseWriter, request *http.Reque
 	writeJSON(writer, http.StatusAccepted, map[string]string{"execution_id": executionID})
 }
 
+func (h *Handler) retryRemediation(writer http.ResponseWriter, request *http.Request) {
+	request.Body = http.MaxBytesReader(writer, request.Body, 8<<10)
+
+	var input struct {
+		Guidance string `json:"guidance"`
+	}
+
+	decoder := json.NewDecoder(request.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&input); err != nil {
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "Invalid remediation retry request."})
+
+		return
+	}
+
+	actor, _ := request.Context().Value(actorContextKey{}).(string)
+
+	executionID, err := h.control.RetryRemediation(request.PathValue("id"), input.Guidance, actor)
+	if err != nil {
+		writeJSON(writer, http.StatusConflict, map[string]string{"error": err.Error()})
+
+		return
+	}
+
+	writeJSON(writer, http.StatusAccepted, map[string]string{"execution_id": executionID})
+}
+
 func (h *Handler) decideAction(writer http.ResponseWriter, request *http.Request) {
 	if h.decisions == nil {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Dashboard decisions are not configured."})

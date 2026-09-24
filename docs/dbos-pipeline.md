@@ -78,6 +78,7 @@ Collection observes live state, not a historical archive.
 | Classification evidence | Policy revision, job provenance, matches and exclusions, stored as a document and step result |
 | Classification-agent output | Policy revision + finding + observation + job ID + base SHA |
 | Rerun / remediation child | Finding + classification ID |
+| Operator remediation retry | Hash of terminal predecessor ID; predecessor recorded in `retry_of` |
 | Agent / validation child | Remediation execution + iteration |
 | Proposal | Finding, iteration, patch/validation/staged-commit hashes; approval also binds base SHA |
 

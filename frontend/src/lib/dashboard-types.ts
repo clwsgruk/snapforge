@@ -121,6 +121,7 @@ export type Execution = {
   kind: string;
   repository: string;
   finding_id?: string;
+  retry_of?: string;
   status: "queued" | "running" | "retrying" | "succeeded" | "failed" | "cancelled" | "unknown";
   attempts: number;
   created_at: string;

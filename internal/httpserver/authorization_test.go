@@ -177,6 +177,7 @@ func TestDashboardMutationAuthorizationRejections(t *testing.T) {
 				{method: stdhttp.MethodPost, path: "/api/v1/repositories/snapcrafters/example/scans"},
 				{method: stdhttp.MethodPost, path: "/api/v1/executions/example/cancel"},
 				{method: stdhttp.MethodPost, path: "/api/v1/executions/example/rerun"},
+				{method: stdhttp.MethodPost, path: "/api/v1/executions/example/retry-remediation"},
 				{method: stdhttp.MethodPost, path: "/api/v1/actions/example/decision"},
 				{method: stdhttp.MethodPatch, path: "/api/v1/configuration"},
 			} {
