@@ -229,6 +229,7 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	if rootBody.RelatedArtifacts[1].Summary != "Updated the stale desktop template path." {
 		t.Fatalf("agent summary=%q, want extracted final summary", rootBody.RelatedArtifacts[1].Summary)
 	}
+
 	if rootBody.RelatedArtifacts[1].PRTitle != "fix(desktop): update template path" ||
 		len(rootBody.RelatedArtifacts[1].Commits) != 1 || rootBody.RelatedArtifacts[1].Commits[0].Paths[0] != "snap/snapcraft.yaml" {
 		t.Fatalf("agent proposal=%+v, want structured PR and commit details", rootBody.RelatedArtifacts[1])
