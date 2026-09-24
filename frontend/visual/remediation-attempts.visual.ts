@@ -20,20 +20,43 @@ const execution: Execution = {
   updated_at: "2026-09-17T10:23:00Z",
 };
 
-const artifact = (number: number, kind: ExecutionArtifact["kind"]): ExecutionArtifact => ({
-  id: `${number}-${kind}`,
-  kind,
-  label: kind === "patch" ? "Patch" : kind,
-  size: 2048,
-  created_at: execution.created_at,
-  url: `/api/v1/executions/${execution.id}/artifacts/${number}-${kind}`,
-  execution_id: execution.id,
-  repository: execution.repository,
-  summary:
-    kind === "agent-log"
-      ? `Attempt ${number}: guard WebDriverClassic logging references and correct the workflow filter.`
-      : undefined,
-});
+const artifact = (number: number, kind: ExecutionArtifact["kind"]): ExecutionArtifact => {
+  let summary: string | undefined;
+
+  if (kind === "agent-log")
+    summary =
+      number === 3
+        ? "The [failed release](https://github.com/snapcrafters/example/actions/runs/123) stopped before dependency installation.\n\nRemove the duplicate patch and use the upstream fix."
+        : `Attempt ${number}: guard WebDriverClassic logging references and correct the workflow filter.`;
+
+  return {
+    id: `${number}-${kind}`,
+    kind,
+    label: kind === "patch" ? "Patch" : kind,
+    size: 2048,
+    created_at: execution.created_at,
+    url: `/api/v1/executions/${execution.id}/artifacts/${number}-${kind}`,
+    execution_id: execution.id,
+    repository: execution.repository,
+    summary,
+    pr_title: kind === "agent-log" && number === 3 ? "fix(snap): use upstream fs-extra patch" : undefined,
+    commits:
+      kind === "agent-log" && number === 3
+        ? [
+            {
+              subject: "fix(snap): use upstream fs-extra patch",
+              body: "Remove the duplicate patch now that upstream carries the workaround.",
+              paths: ["snap/patches/fs-extra+11.3.4.patch", "snap/snapcraft.yaml"],
+            },
+            {
+              subject: "fix(desktop): use icon name in launcher",
+              body: "Reference the packaged icon by name.",
+              paths: ["snap/gui/example.desktop"],
+            },
+          ]
+        : undefined,
+  };
+};
 
 const attempts: RemediationAttempt[] = [1, 2, 3].map((number) => ({
   number,
@@ -125,6 +148,9 @@ for (const width of [1440, 864, 768, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(`/workflows?view=all&execution=${execution.id}`);
     await expect(page.getByRole("heading", { name: "Final result" })).toBeVisible();
+    await expect(page.getByText("fix(snap): use upstream fs-extra patch")).toHaveCount(2);
+    await expect(page.getByRole("link", { name: "failed release" })).toBeVisible();
+    await expect(page.getByText("Commits · 2")).toBeVisible();
     await expect(page.getByLabel("Patch preview")).toContainText("3-patch");
     expect(artifactRequests.every((path) => path.includes("3-patch"))).toBe(true);
     await page.screenshot({

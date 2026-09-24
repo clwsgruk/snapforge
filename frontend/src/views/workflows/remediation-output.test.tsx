@@ -118,3 +118,67 @@ test("does not equate a completed workflow with successful validation", () => {
   expect(screen.getByRole("tab", { name: "Validation" })).toHaveFocus();
   expect(screen.getByRole("tabpanel")).toHaveTextContent("Build result 2");
 });
+
+test("presents the pull request, summary, and commit details separately", () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("patch"));
+
+  const structured: RemediationRun = {
+    ...run,
+    attempts: [
+      {
+        ...run.attempts[2],
+        artifacts: run.attempts[2].artifacts.map((artifact) =>
+          artifact.kind === "agent-log"
+            ? {
+                ...artifact,
+                summary:
+                  "The [failed release](https://example.com/run) stopped before installation.\n\nRemove the duplicate patch.",
+                pr_title: "fix(snap): use upstream patch",
+                commits: [
+                  {
+                    subject: "fix(snap): remove duplicate patch",
+                    body: "Use upstream's fix.",
+                    paths: ["snap/snapcraft.yaml"],
+                  },
+                ],
+              }
+            : artifact,
+        ),
+      },
+    ],
+  };
+
+  render(<RemediationOutput run={structured} expanded actions={[]} />);
+  expect(screen.getByText("fix(snap): use upstream patch")).toBeVisible();
+  expect(screen.getByRole("link", { name: "failed release" })).toHaveAttribute("href", "https://example.com/run");
+  expect(screen.getByText("fix(snap): remove duplicate patch")).toBeVisible();
+  fireEvent.click(screen.getByText("1 file"));
+  expect(screen.getByText("snap/snapcraft.yaml")).toBeVisible();
+});
+
+test("extracts legacy commit JSON without showing its raw serialization", () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("patch"));
+
+  const legacy: RemediationRun = {
+    ...run,
+    attempts: [
+      {
+        ...run.attempts[0],
+        artifacts: run.attempts[0].artifacts.map((artifact) =>
+          artifact.kind === "agent-log"
+            ? {
+                ...artifact,
+                summary:
+                  'pr_title: fix(snap): remove patch\nbody: Remove the duplicate. commits: [{"subject":"fix(snap): remove patch","body":"Use upstream.","paths":["snap/snapcraft.yaml"]}]',
+              }
+            : artifact,
+        ),
+      },
+    ],
+  };
+
+  render(<RemediationOutput run={legacy} expanded actions={[]} />);
+  expect(screen.getAllByText("fix(snap): remove patch")).toHaveLength(2);
+  expect(screen.getByText("Remove the duplicate.")).toBeVisible();
+  expect(screen.queryByText(/\{"subject"/)).not.toBeInTheDocument();
+});

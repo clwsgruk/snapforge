@@ -155,6 +155,8 @@ export type ExecutionArtifact = {
   repository?: string;
   execution_id?: string;
   summary?: string;
+  pr_title?: string;
+  commits?: { subject: string; body: string; paths: string[] }[];
   disposition?: string;
 };
 

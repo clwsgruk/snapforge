@@ -5,6 +5,7 @@ import type { ActionItem, ExecutionArtifact, RemediationAttempt, RemediationRun 
 import { relativeTime } from "@monitor/lib/format";
 import { ArtifactReadiness } from "@monitor/views/workflows/artifact-readiness";
 import { ArtifactResult } from "@monitor/views/workflows/artifact-result";
+import { RepairResult } from "@monitor/views/workflows/repair-result";
 import "@monitor/views/workflows/remediation-output.css";
 
 const artifactSize = (size: number): string => {
@@ -205,7 +206,7 @@ const AttemptPanel = ({
     eyebrow = "Earlier attempt · Superseded";
   }
 
-  const summary = attempt.artifacts.find((artifact) => artifact.kind === "agent-log" && artifact.summary)?.summary;
+  const agentResult = attempt.artifacts.find((artifact) => artifact.kind === "agent-log");
 
   return (
     <div className="attempt-panel">
@@ -215,7 +216,7 @@ const AttemptPanel = ({
           <h5>{heading}</h5>
           <StatusIndicator tone={status.criticality} label={status.label} />
         </div>
-        {summary && <p>{summary}</p>}
+        {agentResult && <RepairResult artifact={agentResult} />}
         <p className="attempt-reason">{attemptReason(attempt)}</p>
         <dl className="attempt-facts">
           <div>

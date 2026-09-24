@@ -124,7 +124,7 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 	}
 	patch := put("patch", "diff --git a/snapcraft.yaml b/snapcraft.yaml\n")
 	agentLog := put("agent-log", "agent completed remediation\n"+
-		`{"status":"completed","summary":"Updated the stale desktop template path.","disposition":"change-proposed"}`+"\n")
+		`{"status":"completed","summary":"Updated the stale desktop template path.","pr_title":"fix(desktop): update template path","commits":[{"subject":"fix(desktop): update template path","body":"Use the current template.","paths":["snap/snapcraft.yaml"]}],"disposition":"change-proposed"}`+"\n")
 	validationLog := put("validation-log", "snap build completed\n")
 
 	validationPayload, err := json.Marshal(map[string]any{"commands": []any{map[string]string{"log_path": validationLog.Reference}}})
@@ -228,6 +228,10 @@ func TestExecutionArtifactsAreBrowsableAndScopedToTheExecution(t *testing.T) {
 
 	if rootBody.RelatedArtifacts[1].Summary != "Updated the stale desktop template path." {
 		t.Fatalf("agent summary=%q, want extracted final summary", rootBody.RelatedArtifacts[1].Summary)
+	}
+	if rootBody.RelatedArtifacts[1].PRTitle != "fix(desktop): update template path" ||
+		len(rootBody.RelatedArtifacts[1].Commits) != 1 || rootBody.RelatedArtifacts[1].Commits[0].Paths[0] != "snap/snapcraft.yaml" {
+		t.Fatalf("agent proposal=%+v, want structured PR and commit details", rootBody.RelatedArtifacts[1])
 	}
 
 	if rootBody.RelatedArtifacts[1].Disposition != "change-proposed" {

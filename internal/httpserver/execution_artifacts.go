@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/execution"
 )
 
@@ -53,17 +54,19 @@ func (h *Handler) executionDetail(writer http.ResponseWriter, request *http.Requ
 }
 
 type executionArtifact struct {
-	Reference   string    `json:"-"`
-	Digest      string    `json:"id"`
-	Kind        string    `json:"kind"`
-	Label       string    `json:"label"`
-	Size        int64     `json:"size"`
-	CreatedAt   time.Time `json:"created_at"`
-	URL         string    `json:"url"`
-	Repository  string    `json:"repository,omitempty"`
-	ExecutionID string    `json:"execution_id,omitempty"`
-	Summary     string    `json:"summary,omitempty"`
-	Disposition string    `json:"disposition,omitempty"`
+	Reference   string         `json:"-"`
+	Digest      string         `json:"id"`
+	Kind        string         `json:"kind"`
+	Label       string         `json:"label"`
+	Size        int64          `json:"size"`
+	CreatedAt   time.Time      `json:"created_at"`
+	URL         string         `json:"url"`
+	Repository  string         `json:"repository,omitempty"`
+	ExecutionID string         `json:"execution_id,omitempty"`
+	Summary     string         `json:"summary,omitempty"`
+	PRTitle     string         `json:"pr_title,omitempty"`
+	Commits     []agent.Commit `json:"commits,omitempty"`
+	Disposition string         `json:"disposition,omitempty"`
 }
 
 type executionDetailResponse struct {
@@ -227,7 +230,8 @@ func (h *Handler) executionArtifacts(ctx context.Context, detail execution.Detai
 		result = append(result, executionArtifact{
 			Reference: record.Reference, Digest: record.SHA256, Kind: record.Kind,
 			Label: artifactLabel(record.Kind), Size: record.Size, CreatedAt: record.CreatedAt,
-			Summary: agentResult.Summary, Disposition: agentResult.Disposition,
+			Summary: agentResult.Summary, PRTitle: agentResult.PRTitle,
+			Commits: agentResult.Commits, Disposition: agentResult.Disposition,
 		})
 	}
 
@@ -257,8 +261,10 @@ func (h *Handler) executionArtifacts(ctx context.Context, detail execution.Detai
 }
 
 type agentLogResult struct {
-	Summary     string `json:"summary"`
-	Disposition string `json:"disposition"`
+	Summary     string         `json:"summary"`
+	PRTitle     string         `json:"pr_title"`
+	Commits     []agent.Commit `json:"commits"`
+	Disposition string         `json:"disposition"`
 }
 
 func extractAgentResult(reader io.ReadSeeker, size int64) agentLogResult {
@@ -292,6 +298,7 @@ func extractAgentResult(reader io.ReadSeeker, size int64) agentLogResult {
 		}
 
 		result.Summary = summary
+		result.PRTitle = strings.TrimSpace(result.PRTitle)
 		result.Disposition = strings.TrimSpace(result.Disposition)
 
 		return result
