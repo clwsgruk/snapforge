@@ -98,6 +98,7 @@ func Serve(ctx context.Context, config ServerConfig) error {
 	mux.HandleFunc("POST /v1/agent", h.agent)
 	mux.HandleFunc("POST /v1/command", h.command)
 	mux.HandleFunc("POST /v1/check-tools", h.checkTools)
+	mux.HandleFunc("POST /v1/snapcraft-cleanup", h.snapcraftCleanup)
 	httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 
 	return serveHTTP(ctx, httpServer, listener, 15*time.Second)

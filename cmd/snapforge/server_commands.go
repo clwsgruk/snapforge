@@ -292,24 +292,18 @@ func (t *commandTree) maintenanceServiceWithActivity(ctx context.Context, store 
 
 	config := maintenancePolicy(t.settings, writes)
 
-	var client *runner.Client
+	client, err := runner.New(t.runnerPath(t.settings.RunnerSocket))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	client = client.WithRuntimeOptions(profileOptions(t.settings, configuration))
 
 	remediationConfigured := false
 
 	for _, profile := range t.settings.AgentProfiles {
 		if !slices.Contains(profile.Capabilities, agent.Classify) && !slices.Contains(profile.Capabilities, agent.Remediate) {
 			continue
-		}
-
-		if client == nil {
-			client, err = runner.New(t.runnerPath(t.settings.RunnerSocket))
-			if err == nil {
-				client = client.WithRuntimeOptions(profileOptions(t.settings, configuration))
-			}
-		}
-
-		if err != nil {
-			return nil, nil, err
 		}
 
 		if config.AgentClassifier == nil && slices.Contains(profile.Capabilities, agent.Classify) {
@@ -339,7 +333,7 @@ func (t *commandTree) maintenanceServiceWithActivity(ctx context.Context, store 
 	}
 
 	service, err := maintenance.New(config, maintenance.Dependencies{
-		Engine: engine, Store: store, Gateway: gateway, Logger: slog.Default(), Activity: activity,
+		Engine: engine, Store: store, Gateway: gateway, Logger: slog.Default(), Activity: activity, Cleaner: containerCleaner{client: client},
 	})
 	if err != nil {
 		return nil, nil, err
@@ -362,6 +356,14 @@ func maintenancePolicy(value settings, writes bool) maintenance.Config {
 }
 
 type validationRunner struct{ client *runner.Client }
+
+type containerCleaner struct{ client *runner.Client }
+
+func (c containerCleaner) CleanupSnapcraftContainers(ctx context.Context, cutoff time.Time) (maintenance.CleanupResult, error) {
+	result, err := c.client.CleanupSnapcraftContainers(ctx, cutoff)
+
+	return maintenance.CleanupResult{Removed: result.Removed, Skipped: result.Skipped}, err
+}
 
 func (r validationRunner) CheckTools(ctx context.Context, names []string) error {
 	return r.client.CheckTools(ctx, names)

@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 var errMissingSnapcraftRunner = errors.New("snapcraft validation worker is unavailable")
+
+var errSnapcraftCleanupExit = errors.New("snapcraft cleanup exited unsuccessfully")
 
 // SnapBuildValidator builds a native snap with Snapcraft's LXD provider and runs declared tests.
 type SnapBuildValidator struct {
@@ -24,8 +27,8 @@ func (v SnapBuildValidator) Preflight(ctx context.Context) error {
 }
 
 // Validate builds the snap and runs Snapcraft tests when the repository declares Spread configuration.
-func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, error) {
-	result := Result{
+func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result Result, validationErr error) {
+	result = Result{
 		ValidatorID:              v.ID(),
 		Status:                   "unavailable",
 		Architecture:             input.Architecture,
@@ -67,6 +70,30 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, 
 		// Project-local cleanup is best-effort on failed builds; the registry
 		// removes validation.snap after all dependent checks finish.
 		_ = os.Remove(projectSnapPath)
+	}()
+	defer func() {
+		// Cleanup needs its own deadline after a failed or cancelled build. The
+		// validation queue remains occupied until this attempt has finished.
+		cleanupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+		defer cancel()
+
+		clean, cleanErr := runCommand(cleanupContext, v.Runner, "snapcraft clean --use-lxd", Command{
+			Name: "snapcraft", Arguments: []string{"clean", "--use-lxd"},
+			Directory: projectDirectory, LogPath: filepath.Join(input.OutputDir, "snapcraft-clean-final.log"),
+		})
+
+		result.Commands = append(result.Commands, clean)
+		if cleanErr != nil || clean.ExitCode != 0 {
+			// A failed cleanup is operational even when the build was rejected.
+			// Keep the rejection for diagnostics without exposing it as the
+			// returned error category used by remediation routing.
+			validationDiagnostic := fmt.Sprint(validationErr)
+			if cleanErr != nil {
+				validationErr = fmt.Errorf("snapcraft cleanup: %w (validation error: %s)", cleanErr, validationDiagnostic)
+			} else {
+				validationErr = fmt.Errorf("%w: status %d (validation error: %s)", errSnapcraftCleanupExit, clean.ExitCode, validationDiagnostic)
+			}
+		}
 	}()
 
 	result, err = v.buildSnap(ctx, input, projectDirectory, projectSnapPath, result)

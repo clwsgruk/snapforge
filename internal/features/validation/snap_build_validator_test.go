@@ -28,6 +28,10 @@ func (f *packArtifactRunner) Run(_ context.Context, command Command) (int, time.
 		return 1, time.Second, errUnexpectedValidationCommand
 	}
 
+	if command.Arguments[0] == "clean" {
+		return 0, time.Second, nil
+	}
+
 	if command.Arguments[0] != "pack" {
 		return 1, time.Second, errUnexpectedValidationCommand
 	}
@@ -100,6 +104,10 @@ func (r *buildScriptRunner) Run(_ context.Context, command Command) (int, time.D
 
 	r.commands = append(r.commands, command)
 	if index >= len(r.steps) {
+		if command.Name == "snapcraft" && len(command.Arguments) == 2 && command.Arguments[0] == "clean" {
+			return 0, time.Second, nil
+		}
+
 		return 1, time.Second, errUnexpectedValidationCommand
 	}
 
@@ -144,8 +152,8 @@ func TestSnapBuildRecoversStaleLXDDevice(t *testing.T) {
 		t.Fatalf("Validate() = %#v, %v, want recovered build", result, err)
 	}
 
-	if len(runner.commands) != 3 || len(result.Commands) != 3 {
-		t.Fatalf("validation commands = %d runner calls and %#v, want build, clean, build", len(runner.commands), result.Commands)
+	if len(runner.commands) != 4 || len(result.Commands) != 4 {
+		t.Fatalf("validation commands = %d runner calls and %#v, want build, clean, build, clean", len(runner.commands), result.Commands)
 	}
 
 	for i, want := range []string{"snapcraft pack --use-lxd", "snapcraft clean --use-lxd", "snapcraft pack --use-lxd (retry)"} {
@@ -192,8 +200,8 @@ func TestSnapBuildCommandFailures(t *testing.T) {
 				t.Errorf("error = %v, want cause %v", err, test.wantCause)
 			}
 
-			if len(runner.commands) != len(test.steps) || len(result.Commands) != len(test.steps) {
-				t.Fatalf("command counts = %d/%d, want %d", len(runner.commands), len(result.Commands), len(test.steps))
+			if len(runner.commands) != len(test.steps)+1 || len(result.Commands) != len(test.steps)+1 {
+				t.Fatalf("command counts = %d/%d, want %d", len(runner.commands), len(result.Commands), len(test.steps)+1)
 			}
 
 			for i, step := range test.steps {
@@ -206,5 +214,21 @@ func TestSnapBuildCommandFailures(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSnapBuildCleanupFailureIsOperational(t *testing.T) {
+	runner := &buildScriptRunner{steps: []buildCommandStep{
+		{operation: "pack", exit: 2},
+		{operation: "clean", exit: 3},
+	}}
+
+	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: t.TempDir(), OutputDir: t.TempDir()})
+	if result.Status != "failed" || len(result.Commands) != 2 || err == nil {
+		t.Fatalf("Validate() = %+v, %v; want failed build and cleanup evidence", result, err)
+	}
+
+	if _, rejected := errors.AsType[*Failure](err); rejected {
+		t.Fatalf("cleanup error classified as a rejected proposal: %v", err)
 	}
 }

@@ -52,23 +52,23 @@ func TestSnapBuildSpreadDiscovery(t *testing.T) {
 		{
 			name:          "absent Spread builds only",
 			wantStatus:    "passed",
-			wantArguments: [][]string{{"pack", "--use-lxd"}},
+			wantArguments: [][]string{{"pack", "--use-lxd"}, {"clean", "--use-lxd"}},
 		},
 		{
 			name:          "declared Spread builds then tests",
 			spreadFile:    true,
 			wantStatus:    "passed",
-			wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}},
+			wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}, {"clean", "--use-lxd"}},
 		},
 		{
 			name:          "discovery error cannot silently pass",
 			spreadLoop:    true,
 			wantStatus:    "unavailable",
-			wantArguments: [][]string{{"pack", "--use-lxd"}},
+			wantArguments: [][]string{{"pack", "--use-lxd"}, {"clean", "--use-lxd"}},
 			wantError:     syscall.ELOOP,
 		},
-		{name: "Spread test rejection", spreadFile: true, testExit: 2, wantStatus: "failed", wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}}, wantFailure: "snap tests exited with status 2"},
-		{name: "Spread worker error", spreadFile: true, testError: errWorkerUnavailable, wantStatus: "failed", wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}}, wantError: errWorkerUnavailable},
+		{name: "Spread test rejection", spreadFile: true, testExit: 2, wantStatus: "failed", wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}, {"clean", "--use-lxd"}}, wantFailure: "snap tests exited with status 2"},
+		{name: "Spread worker error", spreadFile: true, testError: errWorkerUnavailable, wantStatus: "failed", wantArguments: [][]string{{"pack", "--use-lxd"}, {"test"}, {"clean", "--use-lxd"}}, wantError: errWorkerUnavailable},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -14,6 +14,10 @@ const runDescriptions: Record<string, ExecutionPresentation> = {
     title: "Run scheduled discovery",
     description: "Starts the regular inventory scan from the DBOS cron schedule.",
   },
+  "maintenance.snapcraft-cleanup": {
+    title: "Clean up Snapcraft containers",
+    description: "Removes old stopped Snapcraft build containers left by interrupted validation runs.",
+  },
   "repository-scan": {
     title: "Repository activity",
     description: "Summarizes this repository inspection and any follow-up work it started.",
@@ -52,6 +56,10 @@ const stepDescriptions: Record<string, ExecutionPresentation> = {
   "collect-expired-artifacts": {
     title: "Clean up expired artifacts",
     description: "Removes execution artifacts whose retention period has elapsed.",
+  },
+  "remove-stale-snapcraft-containers": {
+    title: "Remove stale build containers",
+    description: "Checks the Snapcraft LXD project and deletes old stopped build instances.",
   },
   "collect-repository": {
     title: "Collect repository state",
@@ -155,6 +163,8 @@ export const describeExecutionScope = (kind: string, repository: string): string
   if (repository) return repositoryName(repository);
 
   if (kind === "maintenance.scheduled-discovery") return "Scheduled discovery";
+
+  if (kind === "maintenance.snapcraft-cleanup") return "Host cleanup";
 
   return "Harness";
 };

@@ -40,11 +40,12 @@ const (
 	// Bump it when an existing DBOS journal cannot safely replay the new code.
 	RuntimeVersion = "maintenance-v3"
 
-	discoveryQueueName  = "repository-discovery"
-	discoveryWorkflow   = "maintenance.discovery"
-	repositoryQueueName = "repository-maintenance"
-	mutationQueueName   = "github-mutations"
-	discoverySchedule   = "hourly-repository-discovery"
+	discoveryQueueName       = "repository-discovery"
+	discoveryWorkflow        = "maintenance.discovery"
+	repositoryQueueName      = "repository-maintenance"
+	mutationQueueName        = "github-mutations"
+	discoverySchedule        = "hourly-repository-discovery"
+	snapcraftCleanupSchedule = "stale-snapcraft-container-cleanup"
 )
 
 // Config configures durable maintenance policy.
@@ -83,10 +84,23 @@ type ActivityRecorder interface {
 	MaintenanceFinished(phase string, started time.Time, err error)
 }
 
+// ContainerCleaner removes only stopped Snapcraft build instances older than cutoff.
+// Calls must be safe to repeat when a DBOS step is retried after interruption.
+type ContainerCleaner interface {
+	CleanupSnapcraftContainers(context.Context, time.Time) (CleanupResult, error)
+}
+
+// CleanupResult summarizes a scheduled host cleanup for the Runs page.
+type CleanupResult struct {
+	Removed []string `json:"removed"`
+	Skipped int      `json:"skipped"`
+}
+
 // Dependencies supplies process-owned services to the maintenance feature.
 type Dependencies struct {
 	// Activity is optional process-local instrumentation, independent of workflow state.
 	Activity ActivityRecorder
+	Cleaner  ContainerCleaner
 	Engine   *execution.Engine
 	Store    *state.Store
 	Gateway  Gateway
@@ -96,6 +110,7 @@ type Dependencies struct {
 // Service registers and starts the maintenance workflow harness.
 type Service struct {
 	activity    ActivityRecorder
+	cleaner     ContainerCleaner
 	config      atomic.Pointer[Config]
 	engine      *execution.Engine
 	store       *state.Store
@@ -145,6 +160,7 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 
 	s := &Service{
 		activity: dependencies.Activity,
+		cleaner:  dependencies.Cleaner,
 		engine:   dependencies.Engine, store: dependencies.Store, gateway: dependencies.Gateway, collector: collection.New(dependencies.Gateway, dependencies.Store),
 		triage: triage.New(triage.Registry(), config.AgentClassifier), rerunner: recovery.New(dependencies.Gateway), logger: dependencies.Logger,
 		remediators: config.Remediators, validators: config.Validators, artifacts: config.Artifacts, stager: config.Stager,
@@ -190,6 +206,7 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 
 	dbos.RegisterWorkflow(ctx, s.classifierHistoryWorkflow, dbos.WithWorkflowName("maintenance.classifier-history"))
 	dbos.RegisterWorkflow(ctx, s.scheduledDiscovery, dbos.WithWorkflowName("maintenance.scheduled-discovery"))
+	dbos.RegisterWorkflow(ctx, s.scheduledSnapcraftCleanup, dbos.WithWorkflowName("maintenance.snapcraft-cleanup"))
 	dbos.RegisterWorkflow(ctx, s.discoveryWorkflow, dbos.WithWorkflowName(discoveryWorkflow))
 	dbos.RegisterWorkflow(ctx, s.repositoryWorkflow, dbos.WithWorkflowName("maintenance.repository-scan"))
 	dbos.RegisterWorkflow(ctx, s.findingWorkflow, dbos.WithWorkflowName("maintenance.finding"))
@@ -202,18 +219,20 @@ func New(config Config, dependencies Dependencies) (*Service, error) {
 	return s, nil
 }
 
-// ApplySchedule creates or updates the durable hourly discovery schedule after launch.
+// ApplySchedule creates or updates the durable discovery and cleanup schedules after launch.
 func (s *Service) ApplySchedule() error {
 	config := s.currentConfig()
 
 	applySchedulesErr := dbos.ApplySchedules(s.engine.Context(), []dbos.ScheduleSpec{{
 		ScheduleName: discoverySchedule, Schedule: config.Schedule, Workflow: s.scheduledDiscovery,
+	}, {
+		ScheduleName: snapcraftCleanupSchedule, Schedule: "0 0 */3 * * *", Workflow: s.scheduledSnapcraftCleanup,
 	}})
 	if applySchedulesErr != nil {
 		return applySchedulesErr
 	}
 
-	return dbos.ResumeSchedule(s.engine.Context(), discoverySchedule)
+	return errors.Join(dbos.ResumeSchedule(s.engine.Context(), discoverySchedule), dbos.ResumeSchedule(s.engine.Context(), snapcraftCleanupSchedule))
 }
 
 // UpdatePolicy atomically changes settings read by future workflow decisions.
@@ -254,20 +273,22 @@ func (s *Service) DisableWrites() {
 	}
 }
 
-// PauseSchedule disables the durable discovery cron if it was registered previously.
+// PauseSchedule disables durable maintenance crons registered previously.
 func (s *Service) PauseSchedule() error {
 	schedules, err := dbos.ListSchedules(s.engine.Context())
 	if err != nil {
 		return err
 	}
 
+	var pauseErrors []error
+
 	for _, schedule := range schedules {
-		if schedule.ScheduleName == discoverySchedule {
-			return dbos.PauseSchedule(s.engine.Context(), discoverySchedule)
+		if schedule.ScheduleName == discoverySchedule || schedule.ScheduleName == snapcraftCleanupSchedule {
+			pauseErrors = append(pauseErrors, dbos.PauseSchedule(s.engine.Context(), schedule.ScheduleName))
 		}
 	}
 
-	return nil
+	return errors.Join(pauseErrors...)
 }
 
 // Discover enqueues an immediate inventory discovery and returns its durable ID.

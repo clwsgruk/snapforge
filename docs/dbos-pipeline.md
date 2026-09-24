@@ -36,12 +36,13 @@ for agent, validation and operator decisions. Only clean scans resolve absent fi
 
 ## Workflow and queue inventory
 
-The [service](../internal/features/maintenance/service.go) registers these nine
+The [service](../internal/features/maintenance/service.go) registers these ten
 `maintenance.*` workflows. Partitioned concurrency limits apply per partition.
 
 | Workflow | Queue / partition | Responsibility |
 | --- | --- | --- |
 | `scheduled-discovery` | DBOS schedule | Artifact expiry, inventory and scan fan-out |
+| `snapcraft-cleanup` | DBOS schedule, every three hours | Remove stopped Snapcraft LXD build instances older than three hours; validation also runs `snapcraft clean --use-lxd` on completion |
 | `discovery` | `repository-discovery`; concurrency 1 | Manual inventory and fan-out |
 | `repository-scan` | `repository-maintenance`; repository partition | Collect observation; publish findings |
 | `finding` | No named queue | Classify, review, route; durable Pages checks |

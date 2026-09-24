@@ -67,6 +67,14 @@ Commands constrain actionlint, desktop-file-validate and desktop-only unsquashfs
 no arbitrary shells, linter executable overrides or unscoped/out-of-root extraction.
 Workflow/desktop reads are bounded; escaping symlinks are rejected.
 
+Native Snapcraft validation runs `snapcraft clean --use-lxd` after each build or
+test attempt, including rejected and cancelled attempts. The runner also exposes
+a narrow host cleanup operation for the scheduled DBOS fallback. It only deletes
+stopped `snapcraft-*` instances in the `snapcraft` LXD project after at least
+three hours of age and last use. Running instances and the reusable base image
+remain untouched. Deploy the host runner binary from the same revision as the
+dashboard image so the scheduled operation is available.
+
 ## Verification
 
 Keep `SNAPFORGE_WRITE_ACTIONS=false` during preflight. As the runner user:
