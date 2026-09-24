@@ -120,7 +120,15 @@ test("starts a discovery run and opens its details", async () => {
   expect(onChanged).toHaveBeenCalledOnce();
 });
 
-test("retries a rejected remediation with guidance and opens the new run", async () => {
+test.each([
+  { caseName: "validation rejection", status: "succeeded", outcome: "validation-failed" },
+  {
+    caseName: "runner failure",
+    status: "failed",
+    retryOf: "remediate-older",
+    error: "maintenance runner request failed: 422 Unprocessable Entity",
+  },
+])("retries a remediation after $caseName and opens the new run", async ({ status, outcome, retryOf, error }) => {
   window.history.replaceState(null, "", "/workflows?view=all&execution=remediate-1");
 
   const failed = {
@@ -128,8 +136,10 @@ test("retries a rejected remediation with guidance and opens the new run", async
     kind: "remediation",
     repository: "snapcrafters/example",
     finding_id: "finding-1",
-    status: "succeeded",
-    outcome: "validation-failed",
+    status,
+    outcome,
+    retry_of: retryOf,
+    error,
     attempts: 1,
     created_at: "2026-09-05T09:00:00Z",
     updated_at: "2026-09-05T09:15:00Z",

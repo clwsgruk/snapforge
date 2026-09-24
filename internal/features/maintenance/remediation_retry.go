@@ -19,7 +19,7 @@ import (
 )
 
 var (
-	errInvalidRemediationRetry = errors.New("only a completed remediation with failed validation can be retried")
+	errInvalidRemediationRetry = errors.New("only failed validation or a failed runner retry can be retried")
 	errRetryFindingClosed      = errors.New("the remediation finding is no longer open")
 	errRetryProposalActive     = errors.New("a remediation proposal is already active for this finding")
 	errRetryGuidanceTooLong    = errors.New("retry guidance exceeds 4000 characters")
@@ -37,8 +37,8 @@ func remediationRetryID(sourceID string) string {
 	return "remediate-retry:" + shortExecutionHash(sourceID)
 }
 
-// RetryRemediation starts one linked, idempotent remediation batch after a
-// completed validation rejection. Each terminal retry can be retried again.
+// RetryRemediation starts one linked, idempotent remediation batch after failed
+// validation or a runner failure on a retry. Each eligible retry can continue.
 func (s *Service) RetryRemediation(sourceID, guidance, actor string) (string, error) {
 	if strings.TrimSpace(actor) == "" {
 		return "", errMissingRerunActor
@@ -53,7 +53,7 @@ func (s *Service) RetryRemediation(sourceID, guidance, actor string) (string, er
 		return "", err
 	}
 
-	if source.Kind != "remediation" || source.Status != "succeeded" || source.Outcome != "validation-failed" || source.FindingID == "" {
+	if !retryableRemediation(source) {
 		return "", errInvalidRemediationRetry
 	}
 
@@ -107,7 +107,15 @@ func (s *Service) RetryRemediation(sourceID, guidance, actor string) (string, er
 		return "", fmt.Errorf("retry validation preflight: %w", err)
 	}
 
-	feedback, err := s.retryEvidence(ctx, source)
+	evidenceSource := source
+	for evidenceSource.Status == "failed" {
+		evidenceSource, err = s.engine.Detail(evidenceSource.RetryOf)
+		if err != nil {
+			return "", fmt.Errorf("load previous validation evidence: %w", err)
+		}
+	}
+
+	feedback, err := s.retryEvidence(ctx, evidenceSource)
 	if err != nil {
 		return "", err
 	}
@@ -140,6 +148,28 @@ func (s *Service) RetryRemediation(sourceID, guidance, actor string) (string, er
 	}
 
 	return handle.GetWorkflowID(), nil
+}
+
+func retryableRemediation(source execution.Detail) bool {
+	if source.Kind != "remediation" || source.FindingID == "" {
+		return false
+	}
+
+	if source.Status == "succeeded" && source.Outcome == "validation-failed" {
+		return true
+	}
+
+	if source.Status != "failed" || source.RetryOf == "" || !strings.Contains(source.Error, "maintenance runner request failed") {
+		return false
+	}
+
+	for _, step := range source.Steps {
+		if strings.HasPrefix(step.Name, "stage-remediation-") {
+			return false
+		}
+	}
+
+	return true
 }
 
 func (s *Service) retryClassification(ctx context.Context, origin execution.Detail, findingID string) (harness.Classification, []string, string, error) {

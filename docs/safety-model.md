@@ -52,9 +52,10 @@ Staging copies and verifies the stored patch, uses a fresh checkout, and binds t
 branch to base and result tree. Retries reuse only matching commits; concurrent branch
 creation fails closed rather than overwriting another change.
 
-An operator retry of a terminal validation rejection requires the finding to
-remain open, write actions enabled, available validators, and no active
-proposal. It starts one idempotent successor for that rejected execution and
+An operator retry of a terminal validation rejection or runner-invocation
+failure on a retry requires the finding to remain open, write actions enabled,
+available validators, and no active proposal. Runner failures after staging
+are excluded. It starts one idempotent successor for that execution and
 rechecks write policy at the existing agent, staging and submission gates.
 
 A proposal binds base SHA, patch hash, validation hash and staging commit. PRs require

@@ -160,10 +160,16 @@ const RemediationRetryForm = ({
 }): React.JSX.Element | null => {
   const [guidance, setGuidance] = useState("");
 
+  const validationFailed = detail.status === "succeeded" && detail.outcome === "validation-failed";
+
+  const runnerRetryFailed =
+    detail.status === "failed" &&
+    Boolean(detail.retry_of) &&
+    detail.error?.includes("maintenance runner request failed") === true;
+
   if (
     detail.kind !== "remediation" ||
-    detail.status !== "succeeded" ||
-    detail.outcome !== "validation-failed" ||
+    (!validationFailed && !runnerRetryFailed) ||
     !findings.some((finding) => finding.id === detail.finding_id && finding.status === "open")
   )
     return null;

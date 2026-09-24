@@ -25,17 +25,26 @@ import (
 var errWorkerPermissionDenied = errors.New("worker permission denied")
 
 type feedbackRemediator struct {
-	root   string
-	mu     sync.Mutex
-	inputs []remediation.Input
+	root         string
+	mu           sync.Mutex
+	inputs       []remediation.Input
+	failureCalls map[int]bool
 }
+
+var errSimulatedRunnerFailure = errors.New("maintenance runner request failed: 422 Unprocessable Entity")
 
 func (*feedbackRemediator) ID() string                     { return "feedback-repair" }
 func (*feedbackRemediator) Matches(remediation.Input) bool { return true }
 func (r *feedbackRemediator) Remediate(_ context.Context, input remediation.Input) (remediation.Result, error) {
 	r.mu.Lock()
 	r.inputs = append(r.inputs, input)
+	fail := r.failureCalls[len(r.inputs)]
 	r.mu.Unlock()
+
+	if fail {
+		return remediation.Result{}, errSimulatedRunnerFailure
+	}
+
 	directory := filepath.Join(r.root, input.ExecutionID)
 
 	mkdirAllErr := os.MkdirAll(directory, 0o770)

@@ -188,4 +188,84 @@ func TestRetryRemediationCarriesEvidenceAndIsIdempotent(t *testing.T) {
 	if err != nil || secondDetail.RetryOf != retryID {
 		t.Fatalf("second batch lineage = %+v, %v", secondDetail, err)
 	}
+
+	repair.mu.Lock()
+	repair.failureCalls = map[int]bool{10: true, 11: true}
+	repair.mu.Unlock()
+
+	failedID, err := service.RetryRemediation(second, "", "operator")
+	if err != nil {
+		t.Fatalf("start runner-failed batch: %v", err)
+	}
+
+	failedHandle, err := dbos.RetrieveWorkflow[remediationResult](engine.Context(), failedID)
+	if err != nil {
+		t.Fatalf("retrieve runner-failed batch: %v", err)
+	}
+
+	failedResult, failedErr := failedHandle.GetResult(dbos.WithHandleTimeout(time.Minute))
+	if failedErr == nil {
+		repair.mu.Lock()
+		failedInputs := append([]remediation.Input(nil), repair.inputs...)
+		repair.mu.Unlock()
+		t.Fatalf("runner-failed batch unexpectedly succeeded: %+v, agent calls %d", failedResult, len(failedInputs))
+	}
+
+	failedDetail, err := engine.Detail(failedID)
+	if err != nil || !retryableRemediation(failedDetail) {
+		t.Fatalf("runner-failed batch is not retryable: %+v, %v", failedDetail, err)
+	}
+
+	repair.mu.Lock()
+	repair.failureCalls = nil
+	repair.mu.Unlock()
+
+	recoveredID, err := service.RetryRemediation(failedID, "Runner credentials restored.", "operator")
+	if err != nil {
+		t.Fatalf("continue after runner failure: %v", err)
+	}
+
+	recoveredHandle, err := dbos.RetrieveWorkflow[remediationResult](engine.Context(), recoveredID)
+	if err != nil {
+		t.Fatalf("retrieve recovered batch: %v", err)
+	}
+
+	if result, err = recoveredHandle.GetResult(dbos.WithHandleTimeout(time.Minute)); err != nil || result.Outcome != "validation-failed" {
+		t.Fatalf("recovered batch result = %+v, %v", result, err)
+	}
+
+	repair.mu.Lock()
+	inputs = append([]remediation.Input(nil), repair.inputs...)
+	repair.mu.Unlock()
+
+	for _, text := range []string{"original repair patch", "paths filter is not available", "Runner credentials restored."} {
+		if !strings.Contains(inputs[11].Guidance, text) {
+			t.Errorf("recovered guidance omits %q", text)
+		}
+	}
+
+	recoveredDetail, err := engine.Detail(recoveredID)
+	if err != nil || recoveredDetail.RetryOf != failedID {
+		t.Fatalf("recovered lineage = %+v, %v", recoveredDetail, err)
+	}
+}
+
+func TestRetryableRemediationRejectsUnrelatedFailures(t *testing.T) {
+	base := execution.Projection{
+		Kind: "remediation", FindingID: "finding", RetryOf: "previous", Status: "failed",
+		Error: "maintenance runner request failed: 422 Unprocessable Entity",
+	}
+	if !retryableRemediation(execution.Detail{Projection: base}) {
+		t.Fatal("runner failure on retry should be eligible")
+	}
+
+	for _, detail := range []execution.Detail{
+		{Projection: execution.Projection{Kind: "remediation", FindingID: "finding", Status: "failed", Error: base.Error}},
+		{Projection: execution.Projection{Kind: "remediation", FindingID: "finding", RetryOf: "previous", Status: "failed", Error: "database unavailable"}},
+		{Projection: base, Steps: []execution.StepProjection{{Name: "stage-remediation-1"}}},
+	} {
+		if retryableRemediation(detail) {
+			t.Errorf("unexpectedly eligible: %+v", detail)
+		}
+	}
 }
