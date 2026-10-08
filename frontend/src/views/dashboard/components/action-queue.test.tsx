@@ -135,6 +135,30 @@ test("shows exact review links without opaque artifact URLs, even outside the fi
   );
 });
 
+test("formats a legacy approval prompt into a title, linked summary, and commit fields", () => {
+  const summary =
+    'PR title: `fix(snap): remove manual review` Remove the plug. See the [failed run](https://github.com/snapcrafters/example/actions/runs/42). Use `snap pack`. Commits: 1. `{"subject":"fix(snap): remove plug","body":"Remove the custom plug.","paths":["snap/snapcraft.yaml"]}` 2. `{"subject":"fix(desktop): use icon name","body":"Use the installed icon.","paths":["snap/gui/example.desktop"]}`';
+
+  const approvalReviews = {
+    ...fixture.approval_reviews,
+    "approve:one": { ...fixture.approval_reviews!["approve:one"], summary },
+  };
+
+  render(<ActionQueue dashboard={{ ...fixture, approval_reviews: approvalReviews }} onChanged={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+
+  expect(screen.getByText("fix(snap): remove manual review")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "failed run" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/example/actions/runs/42",
+  );
+  expect(screen.getByText("snap pack").tagName).toBe("CODE");
+  expect(screen.getByText("Commits · 2")).toBeInTheDocument();
+  expect(screen.getByText("fix(snap): remove plug")).toBeInTheDocument();
+  expect(screen.getByText("snap/snapcraft.yaml")).toBeInTheDocument();
+  expect(screen.queryByText(/\{"subject"/)).not.toBeInTheDocument();
+});
+
 test("missing review details disable approval without hiding the execution or leaking references", () => {
   render(<ActionQueue dashboard={{ ...fixture, approval_reviews: {} }} onChanged={() => {}} />);
   fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));

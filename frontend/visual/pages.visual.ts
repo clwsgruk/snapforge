@@ -433,6 +433,9 @@ const captureApprovalReview = async (page: Page): Promise<void> => {
     dashboard.approval_reviews["approve:proposal-discord"].compare_url,
   );
   await expect(approvalCard.getByRole("link", { name: "View failed GitHub run" })).toBeVisible();
+  await expect(approvalCard.getByRole("link", { name: "failed release run" })).toBeVisible();
+  await expect(approvalCard.getByText("Commits · 1")).toBeVisible();
+  await expect(approvalCard).not.toContainText('{"subject"');
   await expect(approvalCard).not.toContainText("artifact://");
   await captureViewport(page, "test-results/dashboard-approval-desktop.png");
   await page.setViewportSize({ width: 390, height: 844 });

@@ -141,7 +141,8 @@ export const dashboard = {
   ],
   approval_reviews: {
     "approve:proposal-discord": {
-      summary: "Updated the upstream archive URL so the release build can download the source again.",
+      summary:
+        'PR title: `fix(discord): update upstream archive` Updated the archive URL so the release build can download the source again. See the [failed release run](https://github.com/snapcrafters/discord/actions/runs/773). Commits: 1. `{"subject":"fix(discord): update archive URL","body":"Point the source download at the current release asset.","paths":["snap/snapcraft.yaml"]}`',
       failure_url: "https://github.com/snapcrafters/discord/actions/runs/773",
       compare_url: `https://github.com/snapcrafters/discord/compare/${"a".repeat(40)}...${"b".repeat(40)}`,
       branch_url: "https://github.com/clwsgruk/discord/tree/maintenance%2Ffinding-discord-1",

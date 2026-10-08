@@ -108,6 +108,47 @@
 .action-card__summary {
   overflow-wrap: anywhere;
 }
+.approval-prompt {
+  display: grid;
+  gap: var(--dimension-150);
+  margin-block: var(--dimension-150) var(--dimension-100);
+  max-inline-size: 75ch;
+  overflow-wrap: anywhere;
+}
+.approval-prompt h4 {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  font-weight: var(--typography-weight-medium);
+  margin: 0 0 var(--dimension-050);
+}
+.approval-prompt__title,
+.approval-prompt__prose p {
+  margin: 0;
+}
+.approval-prompt__title {
+  font-weight: var(--typography-weight-medium);
+}
+.approval-prompt__prose p + p {
+  margin-block-start: var(--dimension-100);
+}
+.approval-prompt__commits {
+  display: grid;
+  gap: var(--dimension-100);
+  margin: 0;
+  padding-inline-start: var(--dimension-250);
+}
+.approval-prompt__commits .approval-prompt__prose,
+.approval-prompt__commits details {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+}
+.approval-prompt__commits details {
+  margin-block-start: var(--dimension-050);
+}
+.approval-prompt__commits ul {
+  margin: var(--dimension-050) 0;
+  padding-inline-start: var(--dimension-200);
+}
 .guidance-field small {
   color: var(--color-text-muted);
   font-weight: var(--typography-weight-regular);

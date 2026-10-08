@@ -8,6 +8,7 @@ import type { ActionItem, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 import { ApprovalEvidence } from "@monitor/views/dashboard/components/approval-evidence";
+import { ApprovalPrompt } from "@monitor/views/dashboard/components/approval-prompt";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { decideAction, type DecisionInput } from "@monitor/views/dashboard/lib/decide-action";
 
@@ -99,9 +100,13 @@ export const ActionQueue = ({ dashboard, onChanged }: ActionQueueProps): React.J
               </button>
               {isExpanded && (
                 <div className="action-card__body" id={detailsID}>
-                  <p className="action-card__summary">
-                    {(review?.summary ?? item.summary).replace(/artifact:\/\/\S+/g, "(see patch and logs)")}
-                  </p>
+                  {approval && review ? (
+                    <ApprovalPrompt summary={review.summary} />
+                  ) : (
+                    <p className="action-card__summary">
+                      {item.summary.replace(/artifact:\/\/\S+/g, "(see patch and logs)")}
+                    </p>
+                  )}
                   <div className="action-card__meta">
                     <span>Queued {relativeTime(item.created_at)}</span>
                     {!approval && sourceURL && <ExternalLink url={sourceURL} label="Inspect the failed run" />}
