@@ -159,6 +159,37 @@ test("formats a legacy approval prompt into a title, linked summary, and commit 
   expect(screen.queryByText(/\{"subject"/)).not.toBeInTheDocument();
 });
 
+test("formats the live numbered JSON prompt without backticks", () => {
+  const summary = String.raw`PR title: fix(ci): tolerate failures in delegated screenshot collection
+
+The release failed because the screenshot action exited. See the [failed run](https://github.com/snapcrafters/android-studio-canary/actions/runs/38753342405/attempts/3).
+
+Commits:
+1. {"subject":"fix(ci): tolerate screenshot collection failures","body":"Allow releases to continue when the delegated screenshot action fails.\nThe current action aborts while removing a nonexistent autostart file.","paths":[".github/workflows/release-to-candidate.yml"]}
+2. {"subject":"fix(desktop): use validator-compliant metadata","body":"Replace the unexpanded icon path with an icon name.","paths":["snap/gui/android-studio-canary.desktop"]}`;
+
+  const approvalReviews = {
+    ...fixture.approval_reviews,
+    "approve:one": { ...fixture.approval_reviews!["approve:one"], summary },
+  };
+
+  render(<ActionQueue dashboard={{ ...fixture, approval_reviews: approvalReviews }} onChanged={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));
+
+  expect(screen.getByText("fix(ci): tolerate failures in delegated screenshot collection")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "failed run" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/android-studio-canary/actions/runs/38753342405/attempts/3",
+  );
+  expect(screen.getByText("Commits · 2")).toBeInTheDocument();
+  expect(screen.getByText("fix(ci): tolerate screenshot collection failures")).toBeInTheDocument();
+  expect(screen.getByText(/The current action aborts while removing/)).toBeInTheDocument();
+  expect(screen.getByText(".github/workflows/release-to-candidate.yml")).toBeInTheDocument();
+  expect(screen.getByText("snap/gui/android-studio-canary.desktop")).toBeInTheDocument();
+  expect(screen.queryByText(/Commits:\s*1\./)).not.toBeInTheDocument();
+  expect(screen.queryByText(/\{"subject"/)).not.toBeInTheDocument();
+});
+
 test("missing review details disable approval without hiding the execution or leaking references", () => {
   render(<ActionQueue dashboard={{ ...fixture, approval_reviews: {} }} onChanged={() => {}} />);
   fireEvent.click(screen.getByRole("button", { name: /Approve timeout fix/ }));

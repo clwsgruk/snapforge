@@ -21,13 +21,30 @@ const parseCommits = (text: string): Commit[] | undefined => {
       return Array.isArray(value) && value.every(isCommit) ? value : undefined;
     }
 
-    const entries = [...text.matchAll(/(?:^|\s)\d+\.\s*`(\{[^`]+\})`/g)];
+    const quoted = [...text.matchAll(/(?:^|\s)\d+\.\s*`(\{[^`]+\})`/g)];
 
-    if (!entries.length || text.replace(/(?:^|\s)\d+\.\s*`\{[^`]+\}`/g, "").trim()) return undefined;
+    if (quoted.length && !text.replace(/(?:^|\s)\d+\.\s*`\{[^`]+\}`/g, "").trim()) {
+      const values: unknown[] = quoted.map((entry) => JSON.parse(entry[1]));
 
-    const values: unknown[] = entries.map((entry) => JSON.parse(entry[1]));
+      return values.every(isCommit) ? values : undefined;
+    }
 
-    return values.every(isCommit) ? values : undefined;
+    const lines = text
+      .split(/\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const values: unknown[] = [];
+
+    for (const line of lines) {
+      const entry = /^\d+\.\s*(\{.*\})$/.exec(line);
+
+      if (!entry) return undefined;
+
+      values.push(JSON.parse(entry[1]));
+    }
+
+    return values.length > 0 && values.every(isCommit) ? values : undefined;
   } catch {
     return undefined;
   }
@@ -41,10 +58,17 @@ const parsePrompt = (summary: string): { title?: string; body: string; commits?:
   if (titleMatch) {
     title = titleMatch[1];
     body = body.slice(titleMatch[0].length).trim();
+  } else {
+    const plainTitle = /^PR title:[ \t]*([^\n]+)(?:\n|$)/i.exec(body);
+
+    if (plainTitle) {
+      title = plainTitle[1].trim();
+      body = body.slice(plainTitle[0].length).trim();
+    }
   }
 
   let commits: Commit[] | undefined;
-  const marker = /\bCommits:\s*(?=\[|\d+\.\s*`\{)/gi;
+  const marker = /\bCommits:\s*(?=\[|\d+\.\s*`?\{)/gi;
   const last = [...body.matchAll(marker)].at(-1);
 
   if (last?.index !== undefined) {
