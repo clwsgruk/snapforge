@@ -7,18 +7,21 @@ description: Review and iterate on the Snapforge dashboard using deterministic P
 
 Read `frontend/AGENTS.md` before editing. It owns the current Pragma rules; this skill owns the repeatable review workflow and does not duplicate component guidance.
 
-Start with the deterministic fixture suite from the repository root:
+Start with the deterministic fixture suite from the repository root. First
+launch the workshop, install the frontend dependencies and provision Chromium as
+described in the [development instructions](../../../README.md#development).
 
 ```bash
-./.agents/skills/review-dashboard-ui/scripts/review.sh
+workshop exec -- ./.agents/skills/review-dashboard-ui/scripts/review.sh
 ```
 
 This runs `bun run test:visual`. Inspect every PNG in `frontend/test-results/`, not only the test exit status. The suite covers dashboard, configuration, workflow history, fly-out and expanded run views at desktop, 864px, 768px, and mobile widths, including overflow assertions.
 
-When a user supplies a staging URL or asks for live validation, capture it at the standard responsive widths too:
+When a user supplies a staging URL or asks for live validation, capture it at the
+standard responsive widths too, from a workshop with tailnet access:
 
 ```bash
-./.agents/skills/review-dashboard-ui/scripts/review.sh --live '<staging URL>'
+workshop exec -- ./.agents/skills/review-dashboard-ui/scripts/review.sh --live '<staging URL>'
 ```
 
 Add each materially different URL with another `--live`. Live captures go under ignored `scratch/`; never commit them. Use an interactive browser or CDP when available to exercise expansion, row selection, back-navigation, artifact viewers, and resize behavior before capturing the relevant state. The command-line live capture is baseline evidence, not a substitute for requested interaction.

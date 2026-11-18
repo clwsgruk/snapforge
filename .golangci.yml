@@ -9,7 +9,7 @@ linters:
   default: standard
   # Started from autofix-capable, nondeprecated linters in golangci-lint 2.13.2.
   # noinlineerr is deliberately omitted: scoped error checks are idiomatic Go.
-  # mise exec -- golangci-lint help linters --json
+  # workshop exec -- golangci-lint help linters --json
   # https://golangci-lint.run/docs/linters/
   enable:
     - canonicalheader
@@ -44,6 +44,10 @@ linters:
     - usetesting
     - whitespace
     - wsl_v5
+
+formatters:
+  enable:
+    - gofumpt
 
 issues:
   # Report every diagnostic instead of capping repeated findings.

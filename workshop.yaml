@@ -1,0 +1,54 @@
+name: snapforge-dev
+base: ubuntu@24.04
+
+sdks:
+  - name: go
+    channel: 1.26/stable
+  - name: node
+    channel: 24/stable
+  - name: codex
+    channel: latest/stable
+  - name: project-tools
+    slots:
+      dashboard:
+        interface: tunnel
+        endpoint: localhost:8080
+  - name: system
+    plugs:
+      dashboard:
+        interface: tunnel
+        endpoint: localhost:8080
+
+actions:
+  install: |
+    cd frontend
+    bun install --frozen-lockfile
+  generate: |
+    cd frontend
+    bun run build
+  check: |
+    golangci-lint fmt --diff ./...
+    go vet ./...
+    golangci-lint run ./...
+    cd frontend
+    bun run check
+  format-go: golangci-lint fmt ./...
+  test: |
+    go test ./...
+    cd frontend
+    bun run test
+  test-race: |
+    go version
+    go env GOOS GOARCH CGO_ENABLED CC
+    CGO_ENABLED=1 go test -race -count=1 -timeout=15m \
+      ./internal/artifact ./internal/runner ./internal/agent \
+      ./internal/execution ./internal/github ./internal/httpserver \
+      ./internal/telemetry ./internal/features/configuration \
+      ./internal/features/remediation ./internal/features/validation \
+      ./internal/features/maintenance ./internal/state
+  test-production: |
+    cd frontend
+    bun run test:production
+  serve: |
+    SNAPFORGE_WRITE_ACTIONS=false go run ./cmd/snapforge serve \
+      --listen=127.0.0.1:8080 --scheduler=false --state-dir=/tmp/snapforge

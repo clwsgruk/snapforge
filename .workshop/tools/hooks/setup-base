@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+
+bun_version=1.4.0
+lint_version=2.13.2
+arch=$(dpkg --print-architecture)
+case "$arch" in
+  amd64)
+    bun_arch=x64
+    bun_sha=2d03fb5fb83ac8b567aca0a281b2ce1a1a19d488f56c2968d88c3f25e92fe452
+    lint_sha=2277d43b98ec0054280f2ac26b53268bae97682444678a59a657dd565da021d6
+    ;;
+  arm64)
+    bun_arch=aarch64
+    bun_sha=4b1a332ee861983eb93bcfe6f770fff94e3e31b2c388bdaea3c8ed35e58eed0e
+    lint_sha=a2a4e0065aa41be71f7c5ac90f271b61751331e5d04314e62afe4027855f0893
+    ;;
+  *) printf 'Unsupported Snapforge Workshop architecture: %s\n' "$arch" >&2; exit 1 ;;
+esac
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  ca-certificates curl gcc libc6-dev unzip
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+cd "$tmp"
+
+bun_asset=bun-linux-$bun_arch
+lint_asset=golangci-lint-$lint_version-linux-$arch
+curl -fsSLo "$bun_asset.zip" \
+  "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/$bun_asset.zip"
+curl -fsSLo "$lint_asset.tar.gz" \
+  "https://github.com/golangci/golangci-lint/releases/download/v$lint_version/$lint_asset.tar.gz"
+printf '%s  %s\n' "$bun_sha" "$bun_asset.zip" "$lint_sha" "$lint_asset.tar.gz" | sha256sum -c
+
+unzip -q "$bun_asset.zip"
+tar -xzf "$lint_asset.tar.gz" "$lint_asset/golangci-lint"
+install -m 0755 "$bun_asset/bun" "$lint_asset/golangci-lint" /usr/local/bin/

@@ -11,34 +11,48 @@ rerun transient failures and validate agent repairs. Patches are staged to a
 
 ## Development
 
+Install [Canonical Workshop and LXD](https://ubuntu.com/workshop/docs/tutorial/part-1-get-started/#tut-install).
+From the checkout, launch the development environment and run the same actions
+used in CI:
+
 ```bash
-mise install
-mise run install
-mise run generate
-mise run format:go
-mise run check
-mise run test
-go run ./cmd/snapforge serve --scheduler=false --state-dir /tmp/snapforge
+workshop launch
+workshop run -- install
+workshop run -- generate
+workshop run -- check
+workshop run -- test
+workshop run -- test-production
 ```
 
+`workshop.yaml` uses Canonical's Go 1.26, Node.js 24 and Codex SDKs, and an
+in-project SDK for Bun, golangci-lint and the C compiler. No project toolchain
+needs to be installed on the host. Run `workshop refresh` to apply SDK changes,
+`workshop shell` for an interactive shell, or `workshop exec -- codex` to start
+Codex and authenticate inside the workshop. The Workshop Codex SDK is for
+development; it does not configure Snapforge's deployed remediation agents.
+
+After generating the bundle, run `workshop run -- serve` and open
+<http://localhost:8080>. This serves the dashboard with scheduling and write
+actions disabled and uses `/tmp/snapforge` inside the workshop for state.
+
 Stack: Go, Cobra/Viper, DBOS/SQLite and React/TypeScript with Pragma, Vite+ and Bun.
-The binary embeds `internal/httpserver/dist/`, built by `mise run generate` and
-never committed. See [architecture](docs/architecture.md) for source ownership.
+The binary embeds `internal/httpserver/dist/`, built by `workshop run -- generate`
+and never committed. See [architecture](docs/architecture.md) for source ownership.
 
 Go linting uses [`.golangci.yml`](.golangci.yml), which enables all non-deprecated
 autofix linters in the pinned golangci-lint release alongside its standard checks.
-`mise run check:go` reports findings without changing source. To apply available
-fixes, run `mise exec -- golangci-lint run --fix ./...`, then `mise run format:go`
-and review the diff. Autofix support does not mean every finding can be fixed
-automatically.
+`workshop run -- check` reports findings without changing source. To apply
+available fixes, run `workshop exec -- golangci-lint run --fix ./...`, then
+`workshop run -- format-go` and review the diff.
 
-Additional checks:
+`workshop run -- test-race` runs the uncached Go race suite used in CI.
+For optional browser checks, install Playwright's Chromium and its system
+dependencies in the workshop after installing frontend dependencies:
 
 ```bash
-cd frontend
-bun run test:production
-# Optional browser review; requires Chromium:
-bun run test:visual
+workshop exec --uid 0 --cwd /project/frontend -- bun run playwright install-deps chromium
+workshop exec --cwd /project/frontend -- bun run playwright install chromium
+workshop exec --cwd /project/frontend -- bun run test:visual
 ```
 
 ## Commands and endpoints
@@ -92,8 +106,8 @@ docker build -t snapforge:local .
 ```
 
 The image builds/tests frontend and Go, then runs an unprivileged binary under
-Pebble in Chiseled Ubuntu 24.04, without a package manager. Host `mise run check`
-provides the type-aware frontend check; that analyzer exceeds Docker builder memory.
+Pebble in Chiseled Ubuntu 24.04, without a package manager. Workshop's `check`
+action provides the type-aware frontend check; that analyzer exceeds Docker builder memory.
 
 The private `clwsgruk/workspace` repository owns deployment configuration,
 credentials and procedures. Monitor and [host runner](docs/hermes-runner.md) must

@@ -22,23 +22,28 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
-      - name: Install pinned toolchain
-        uses: jdx/mise-action@v3
         with:
-          cache: true
+          persist-credentials: false
+
+      - name: Launch Workshop
+        uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1
+        with:
+          cache: go:mod-cache
 
       - name: Install frontend dependencies
-        run: mise run install
+        run: workshop run -- install
 
       - name: Build embedded frontend
-        run: mise run generate
+        run: workshop run -- generate
 
       - name: Run static checks
-        run: mise run check
+        run: workshop run -- check
 
       - name: Run tests
-        run: mise run test
+        run: workshop run -- test
+
+      - name: Smoke-test production frontend
+        run: workshop run -- test-production
 
   race:
     name: Go race tests
@@ -47,23 +52,22 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Record checked revision
         run: git rev-parse HEAD
 
-      - name: Verify runner C compiler
-        run: gcc --version
-
-      - name: Install pinned toolchain
-        uses: jdx/mise-action@v3
+      - name: Launch Workshop
+        uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1
         with:
-          cache: true
+          cache: go:mod-cache
 
       - name: Install frontend dependencies
-        run: mise run install
+        run: workshop run -- install
 
       - name: Build embedded frontend
-        run: mise run generate
+        run: workshop run -- generate
 
       - name: Run uncached Go race tests
-        run: mise run test:race
+        run: workshop run -- test-race

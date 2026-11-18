@@ -36,16 +36,18 @@ Follow [the architecture guide](docs/architecture.md). In summary:
 
 ## Development workflow
 
-Use the repository toolchain for a complete change:
+Use Canonical Workshop for the development and CI toolchain. Launch it from
+the checkout as described in [README.md](README.md), then run:
 
 ```bash
-mise run install
-mise run generate
-mise run check
-mise run test
+workshop run -- install
+workshop run -- generate
+workshop run -- check
+workshop run -- test
+workshop run -- test-production
 ```
 
-For a frontend-only iteration, the focused equivalent is:
+For a frontend-only iteration, run the focused checks inside `workshop shell`:
 
 ```bash
 cd frontend
@@ -60,7 +62,7 @@ commit generated files under `internal/httpserver/dist/`; builds regenerate
 them.
 
 Go source follows the Google Go style guide and is formatted with
-`mise run format:go`. Document packages and exported names, handle returned
+`workshop run -- format-go`. Document packages and exported names, handle returned
 errors deliberately, prefer keyed non-trivial struct literals, and derive test
 contexts from `t.Context()`.
 

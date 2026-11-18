@@ -7,7 +7,8 @@ description: Deploy a committed Snapforge revision to the snapforge-staging host
 
 Deploy only when the user has explicitly requested a staging deployment. Invocation does not authorize production changes, enabling write actions, resetting state, or changing host configuration.
 
-The deployment helper is [scripts/deploy.sh](scripts/deploy.sh). Run it from the Snapforge checkout:
+The deployment helper is [scripts/deploy.sh](scripts/deploy.sh). Run it on the host
+from the Snapforge checkout after launching its Workshop for local checks:
 
 ```bash
 ./.agents/skills/deploy-staging/scripts/deploy.sh
@@ -16,7 +17,7 @@ The deployment helper is [scripts/deploy.sh](scripts/deploy.sh). Run it from the
 The helper:
 
 - requires a clean `main` worktree whose `HEAD` is present at `origin/main`;
-- runs the repository's install, generate, check, and test tasks;
+- runs the repository's install, generate, check, and test Workshop actions;
 - streams the committed tree to a private temporary build context on `snapforge-staging`;
 - builds an immutable `snapforge:staging-<short-sha>` image with the full revision as an OCI label;
 - records but does not change the staging write-actions setting, atomically updates only the image in `.env`, recreates the Compose service, and rolls back the image selection if activation or validation fails;
@@ -28,7 +29,7 @@ When a revision changes its Unix-socket protocol, update that binary from the
 same staging image and restart `snapcrafters-monitor-runner.service`; verify the
 runner socket after restart. The helper does not update the host runner.
 
-Use `--skip-local-checks` only when all four canonical repository tasks have already passed for the exact clean revision during the current work. Use `--keep-images N` when the user asks for a different retention count; `N` includes the active image and must be at least one. Run `--help` for connection and source overrides.
+Use `--skip-local-checks` only when all four Workshop actions have already passed for the exact clean revision during the current work. Use `--keep-images N` when the user asks for a different retention count; `N` includes the active image and must be at least one. Run `--help` for connection and source overrides.
 Set `DEPLOY_STAGING_SSH_IDENTITY` to an empty string when the staging host uses Tailscale SSH instead of a local private key.
 
 Do not manually synchronize the host's old `/home/jon/snapforge` checkout. It is not the deployment source of truth. Do not copy `.git`, ignored files, runtime state, credentials, logs, or generated `internal/httpserver/dist` assets; the Docker build regenerates and embeds the frontend.

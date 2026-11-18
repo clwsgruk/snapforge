@@ -4,6 +4,9 @@
 .pytest_cache
 .ruff_cache
 .venv
+.workshop
+.workshop.lock
+workshop.yaml
 frontend/node_modules
 frontend/test-results
 internal/httpserver/dist

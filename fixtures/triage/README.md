@@ -22,8 +22,8 @@ execution without additional mutations. Unit tests cover agent agreement/errors 
 bounded fuzz tests cover original positions, omitted ranges and recovery conflicts.
 
 ```bash
-mise exec -- go test ./internal/features/maintenance -run 'TestCollectedClassificationReplay|TestClassificationReplaysCoverRegistry|TestFindingPolicyRoutes'
-mise exec -- go test ./internal/features/triage ./internal/features/collection ./internal/features/recovery
+workshop exec -- go test ./internal/features/maintenance -run 'TestCollectedClassificationReplay|TestClassificationReplaysCoverRegistry|TestFindingPolicyRoutes'
+workshop exec -- go test ./internal/features/triage ./internal/features/collection ./internal/features/recovery
 ```
 
 ## Legacy fixture migration

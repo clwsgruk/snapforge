@@ -18,7 +18,7 @@ Deploy the current committed Snapforge revision to snapforge-staging.
 Options:
   --source DIR          Source checkout (default: current Git worktree)
   --keep-images N       Retain N staging images including active (default: 2)
-  --skip-local-checks   Skip mise tasks only when they already passed for HEAD
+  --skip-local-checks   Skip Workshop checks only when they already passed for HEAD
   --ssh-target TARGET   SSH destination
   --identity FILE       SSH private key
   --help                Show this help
@@ -115,10 +115,10 @@ if [[ $skip_local_checks == false ]]; then
   printf '%s\n' 'Running canonical local checks...'
   (
     cd "$source_dir"
-    mise run install
-    mise run generate
-    mise run check
-    mise run test
+    workshop run -- install
+    workshop run -- generate
+    workshop run -- check
+    workshop run -- test
   )
   git -C "$source_dir" diff --check
   if [[ -n $(git -C "$source_dir" status --porcelain=v1 --untracked-files=all) ]]; then

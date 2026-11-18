@@ -77,7 +77,7 @@ adapting observations into triage inputs. Subpackages require a separately impor
   Consecutive single-line variable declarations can stay together; multiline
   declarations get breathing room. `frontend/vite.config.ts` enforces this with
   ESLint Stylistic's `padding-line-between-statements` rule loaded through Oxlint.
-  From `frontend/`, run `bunx vp lint --fix` and `bunx vp fmt` to apply the policy;
+  From `frontend/` in `workshop shell`, run `bunx vp lint --fix` and `bunx vp fmt`;
   `bun run check` verifies it.
 
 ### Frontend style ownership
