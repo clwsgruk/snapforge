@@ -156,7 +156,7 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 	mux.HandleFunc("POST /api/v1/executions/{id}/cancel", h.authorize(h.cancelExecution))
 	mux.HandleFunc("POST /api/v1/executions/{id}/rerun", h.authorize(h.rerunExecution))
 	mux.HandleFunc("POST /api/v1/executions/{id}/retry-remediation", h.authorize(h.retryRemediation))
-	mux.HandleFunc("POST /api/v1/actions/{id}/decision", h.authorizeMutation(h.decideAction, h.approval.DecisionCapability))
+	mux.HandleFunc("POST /api/v1/actions/{id}/decision", h.authorize(h.decideAction))
 	mux.HandleFunc("GET /api/v1/", func(writer http.ResponseWriter, _ *http.Request) {
 		writeJSON(writer, http.StatusNotFound, map[string]string{"error": "API endpoint not found."})
 	})

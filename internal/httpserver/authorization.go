@@ -14,10 +14,8 @@ import (
 )
 
 func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
-	return h.authorizeMutation(next, "")
-}
+	capability := h.approval.DecisionCapability
 
-func (h *Handler) authorizeMutation(next http.HandlerFunc, capability string) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		if h.control == nil || (h.approval.Approver == "" && capability == "") || h.approval.IdentityHeader == "" || len(h.approval.TrustedProxies) == 0 {
 			writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Dashboard mutations are not configured."})

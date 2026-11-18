@@ -218,11 +218,12 @@ func TestDashboardMutationAuthorizationRejections(t *testing.T) {
 	}
 }
 
-func TestDecisionCapabilityAuthorization(t *testing.T) {
+func TestDashboardCapabilityAuthorization(t *testing.T) {
 	const (
-		capability   = "example.com/cap/staging-approve"
-		granted      = `{"` + capability + `":[{}]}`
-		decisionPath = "/api/v1/actions/example/decision"
+		capability        = "example.com/cap/staging-approve"
+		granted           = `{"` + capability + `":[{}]}`
+		decisionPath      = "/api/v1/actions/example/decision"
+		configurationPath = "/api/v1/configuration"
 	)
 
 	for _, test := range []struct {
@@ -230,17 +231,18 @@ func TestDecisionCapabilityAuthorization(t *testing.T) {
 		want                              int
 	}{
 		{"granted", decisionPath, "127.0.0.1:1234", granted, "token", stdhttp.StatusAccepted},
-		{"other mutation", "/api/v1/runs", "127.0.0.1:1234", granted, "token", stdhttp.StatusForbidden},
+		{"configuration update", configurationPath, "127.0.0.1:1234", granted, "token", stdhttp.StatusOK},
+		{"configuration missing CSRF token", configurationPath, "127.0.0.1:1234", granted, "", stdhttp.StatusForbidden},
 		{"untrusted proxy", decisionPath, "192.0.2.1:1234", granted, "token", stdhttp.StatusForbidden},
 		{"missing CSRF token", decisionPath, "127.0.0.1:1234", granted, "", stdhttp.StatusForbidden},
 		{"different capability", decisionPath, "127.0.0.1:1234", `{"example.com/cap/other":[{}]}`, "token", stdhttp.StatusForbidden},
 		{"malformed header", decisionPath, "127.0.0.1:1234", "{", "token", stdhttp.StatusForbidden},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			decisions := &fakeDecisions{}
+			decisions, config := &fakeDecisions{}, &csrfConfiguration{}
 			handler := newControlHandler(ControlHandlerOptions{
 				Dashboard: dashboard.New(repository{snapshot: snapshot.EmptySnapshot()}),
-				Control:   &fakeControl{}, Decisions: decisions,
+				Control:   &fakeControl{}, Decisions: decisions, Configuration: config,
 				Approval: ApprovalConfig{
 					Approver: "jon@example.com", IdentityHeader: "Tailscale-User-Login",
 					DecisionCapability: capability, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")},
@@ -248,7 +250,12 @@ func TestDecisionCapabilityAuthorization(t *testing.T) {
 				Logger: slog.New(slog.DiscardHandler),
 			}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 
-			request := httptest.NewRequest(stdhttp.MethodPost, "https://monitor.example"+test.path, strings.NewReader(`{"state":"approved"}`))
+			method, body := stdhttp.MethodPost, `{"state":"approved"}`
+			if test.path == configurationPath {
+				method, body = stdhttp.MethodPatch, `{"revision":0,"changes":{}}`
+			}
+
+			request := httptest.NewRequest(method, "https://monitor.example"+test.path, strings.NewReader(body))
 			request.RemoteAddr = test.remote
 			request.Header.Set("Origin", "https://monitor.example")
 			request.Header.Set("Tailscale-App-Capabilities", test.header)
@@ -260,6 +267,15 @@ func TestDecisionCapabilityAuthorization(t *testing.T) {
 
 			if response.Code != test.want {
 				t.Fatalf("status = %d, want %d, body = %s", response.Code, test.want, response.Body)
+			}
+
+			wantUpdates := 0
+			if test.want == stdhttp.StatusOK {
+				wantUpdates = 1
+			}
+
+			if config.updates != wantUpdates {
+				t.Fatalf("configuration updates = %d, want %d", config.updates, wantUpdates)
 			}
 
 			if test.want == stdhttp.StatusAccepted {

@@ -66,10 +66,10 @@ fail closed. Rejection stops work; revision repeats agent/validation within the
 ## Dashboard authorization
 
 The proxy must overwrite identity and capability headers and match trusted CIDRs.
-Mutations require the exact configured approver, same origin and a strict-cookie
-CSRF token. With `dashboard-decision-capability` set, the action decision endpoint
-also accepts that app capability from Tailscale Serve. The audit record identifies
-capability-based decisions by capability name. Bind the HTTP server to loopback
+Mutations require the exact configured approver or the app capability specified
+by `dashboard-decision-capability` from Tailscale Serve. Both require same origin
+and a strict-cookie CSRF token. The audit record identifies capability-based
+decisions by capability name. Bind the HTTP server to loopback
 and configure Serve to forward the capability with `--accept-app-caps`. Scope the
 tailnet grant to the intended devices and destination. The capability setting is
 empty by default.
