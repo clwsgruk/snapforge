@@ -52,6 +52,8 @@ type settings struct {
 	RunsPerRepository       int             `mapstructure:"runs-per-repo"`
 	WorkflowRunsPerWorkflow int             `mapstructure:"workflow-runs-per-workflow"`
 	RepositoryConcurrency   int             `mapstructure:"repository-concurrency"`
+
+	DashboardDecisionCapability string `mapstructure:"dashboard-decision-capability"`
 }
 
 type configLoader struct {
@@ -71,7 +73,7 @@ func newConfigLoader() *configLoader {
 	defaults := map[string]any{
 		"state-dir": defaultStateDir, "listen": ":8080", "scheduler-enabled": true,
 		"maintenance-schedule": "0 0 * * * *", "write-actions": false, "notification-user": "jnsgruk",
-		"dashboard-approver": "", "dashboard-identity-header": "Tailscale-User-Login",
+		"dashboard-decision-capability": "", "dashboard-approver": "", "dashboard-identity-header": "Tailscale-User-Login",
 		"dashboard-trusted-proxies": []string{"127.0.0.1/32", "::1/128"},
 		"runner-socket":             "runner.sock", "runner-root": "runner", "agent-profiles": []agent.Profile{},
 		"validation-timeout": 2 * time.Hour, "guardrails-enabled": true,
@@ -157,7 +159,7 @@ func (s settings) configuration() map[string]any {
 		"state-dir": s.StateDir, "listen": s.Listen, "scheduler-enabled": s.SchedulerEnabled,
 		"maintenance-schedule": s.MaintenanceSchedule, "write-actions": s.WriteActions,
 		"notification-user": s.NotificationUser, "dashboard-approver": s.DashboardApprover,
-		"dashboard-identity-header": s.DashboardIdentityHeader,
+		"dashboard-identity-header": s.DashboardIdentityHeader, "dashboard-decision-capability": s.DashboardDecisionCapability,
 		"dashboard-trusted-proxies": s.DashboardTrustedProxies, "health-url": s.HealthURL,
 		"runner-socket": s.RunnerSocket, "runner-root": s.RunnerRoot, "validation-timeout": s.ValidationTimeout,
 		"guardrails-enabled": s.GuardrailsEnabled, "tokenator-repository": s.TokenatorRepository,

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/netip"
@@ -13,8 +14,12 @@ import (
 )
 
 func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
+	return h.authorizeMutation(next, "")
+}
+
+func (h *Handler) authorizeMutation(next http.HandlerFunc, capability string) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
-		if h.control == nil || h.approval.Approver == "" || h.approval.IdentityHeader == "" || len(h.approval.TrustedProxies) == 0 {
+		if h.control == nil || (h.approval.Approver == "" && capability == "") || h.approval.IdentityHeader == "" || len(h.approval.TrustedProxies) == 0 {
 			writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "Dashboard mutations are not configured."})
 
 			return
@@ -27,7 +32,11 @@ func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		actor := strings.TrimSpace(request.Header.Get(h.approval.IdentityHeader))
-		if actor != h.approval.Approver {
+		if actor == "" || actor != h.approval.Approver {
+			actor = capabilityActor(request, capability)
+		}
+
+		if actor == "" {
 			writeJSON(writer, http.StatusForbidden, map[string]string{"error": "This dashboard identity cannot approve actions."})
 
 			return
@@ -44,6 +53,21 @@ func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
 
 		next(writer, request.WithContext(context.WithValue(request.Context(), actorContextKey{}, actor)))
 	}
+}
+
+func capabilityActor(request *http.Request, capability string) string {
+	if capability == "" {
+		return ""
+	}
+
+	var grants map[string][]json.RawMessage
+
+	err := json.Unmarshal([]byte(request.Header.Get("Tailscale-App-Capabilities")), &grants)
+	if err != nil || len(grants[capability]) == 0 {
+		return ""
+	}
+
+	return "tailscale-capability:" + capability
 }
 
 func (h *Handler) trustedProxy(remoteAddress string) bool {

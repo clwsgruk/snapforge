@@ -394,7 +394,7 @@ func approvalConfig(value settings) (web.ApprovalConfig, error) {
 		prefixes = append(prefixes, prefix)
 	}
 
-	return web.ApprovalConfig{Approver: value.DashboardApprover, IdentityHeader: value.DashboardIdentityHeader, TrustedProxies: prefixes}, nil
+	return web.ApprovalConfig{Approver: value.DashboardApprover, IdentityHeader: value.DashboardIdentityHeader, DecisionCapability: value.DashboardDecisionCapability, TrustedProxies: prefixes}, nil
 }
 
 func serveUntilCanceled(ctx context.Context, server *http.Server, listener net.Listener, shutdownTimeout time.Duration) error {

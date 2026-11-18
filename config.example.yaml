@@ -11,6 +11,8 @@ notification-user: jnsgruk
 # Leave dashboard-approver empty until it is set to the exact value supplied by
 # the trusted Tailscale identity proxy. Mutating endpoints fail closed while empty.
 dashboard-approver: ""
+# Optional Tailscale Serve app capability for action decisions.
+dashboard-decision-capability: ""
 dashboard-identity-header: Tailscale-User-Login
 dashboard-trusted-proxies:
   - 127.0.0.1/32

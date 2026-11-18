@@ -65,9 +65,14 @@ fail closed. Rejection stops work; revision repeats agent/validation within the
 
 ## Dashboard authorization
 
-The proxy must overwrite identity headers and match trusted CIDRs. Mutations require
-the exact configured approver, same origin and a strict-cookie CSRF token. Direct or
-untrusted requests, invalid identity/token and an unset approver fail closed.
+The proxy must overwrite identity and capability headers and match trusted CIDRs.
+Mutations require the exact configured approver, same origin and a strict-cookie
+CSRF token. With `dashboard-decision-capability` set, the action decision endpoint
+also accepts that app capability from Tailscale Serve. The audit record identifies
+capability-based decisions by capability name. Bind the HTTP server to loopback
+and configure Serve to forward the capability with `--accept-app-caps`. Scope the
+tailnet grant to the intended devices and destination. The capability setting is
+empty by default.
 
 [Runtime tuning](hermes-runner.md#runtime-tuning) permits only bounded model/resource
 options, never isolation or credential settings. Manual discovery uses the same write
