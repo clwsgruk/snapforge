@@ -157,8 +157,8 @@ agent-profiles:
 		t.Fatalf("load config: %v", err)
 	}
 
-	if got := configured.AgentProfiles[0].Environment["CODEX_MODEL"]; got != defaultCodexModel {
-		t.Errorf("codex model = %q, want %q", got, defaultCodexModel)
+	if got := configured.AgentProfiles[0].Environment["CODEX_MODEL"]; got != "gpt-6.2-sol" {
+		t.Errorf("codex model = %q, want gpt-6.2-sol", got)
 	}
 
 	if got := configured.AgentProfiles[0].Environment["OTHER"]; got != "unchanged" {

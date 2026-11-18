@@ -104,7 +104,7 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 
 	name := "maintenance-" + safeName(input.Task.ExecutionID)
 
-	arguments, err := containerArguments(input.Profile, input.Task.Purpose, workspace, providerDirectory, name)
+	arguments, err := containerArguments(input.Profile, input.Task.Purpose, workspace, outputDirectory, providerDirectory, name)
 	if err != nil {
 		return Result{}, err
 	}

@@ -33,7 +33,7 @@ agent-profiles: []
 #     credentials:
 #       - source: /home/maintenance-runner/.codex
 #         target: /run/agent-credentials/codex
-#     environment: {} # codex defaults to CODEX_MODEL=gpt-6-sol; set it to override
+#     environment: {} # codex defaults to CODEX_MODEL=gpt-6.2-sol; set it to override
 #     network: maintenance-egress
 #     cpus: "4"
 #     memory: 8g

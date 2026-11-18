@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -8,7 +9,7 @@ import (
 
 // containerArguments defines the container's mount, resource and environment
 // policy. Credential sources are checked before the subprocess can start.
-func containerArguments(profile Profile, purpose Purpose, workspace, providerDirectory, name string) ([]string, error) {
+func containerArguments(profile Profile, purpose Purpose, workspace, outputDirectory, providerDirectory, name string) ([]string, error) {
 	workspaceMode := "rw"
 	if purpose == Classify {
 		workspaceMode = "ro"
@@ -30,6 +31,16 @@ func containerArguments(profile Profile, purpose Purpose, workspace, providerDir
 		"--volume", filepath.Join(workspace, ".git") + ":/workspace/.git:ro,Z",
 		"--volume", providerDirectory + ":/output:rw,Z",
 		"--workdir", "/workspace",
+	}
+
+	if profile.Name == "codex" {
+		// Use Codex's system config layer so user config and CLI flags still override the default.
+		configPath := filepath.Join(outputDirectory, "codex-config.toml")
+		if err := os.WriteFile(configPath, []byte("model_reasoning_effort = \"medium\"\n"), 0o644); err != nil {
+			return nil, fmt.Errorf("write Codex defaults: %w", err)
+		}
+
+		arguments = append(arguments, "--volume", configPath+":/etc/codex/config.toml:ro,Z")
 	}
 
 	for _, credential := range profile.Credentials {

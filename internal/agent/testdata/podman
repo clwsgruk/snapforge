@@ -9,6 +9,7 @@ if [ "$1" = rm ]; then
 fi
 workspace=
 provider=
+codex_config=
 metadata_readonly=false
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --volume ]; then
@@ -17,6 +18,7 @@ while [ "$#" -gt 0 ]; do
             *:/workspace:*) workspace=${1%%:/workspace:*} ;;
             *:/workspace/.git:ro,Z) metadata_readonly=true ;;
             *:/output:*) provider=${1%%:/output:*} ;;
+            *:/etc/codex/config.toml:ro,Z) codex_config=${1%%:/etc/codex/config.toml:*} ;;
         esac
     fi
     shift
@@ -24,6 +26,9 @@ done
 [ "$metadata_readonly" = true ]
 [ "$(dirname "$provider")" != "$workspace" ]
 case "$SNAPFORGE_TEST_MODE" in
+    codex-default)
+        [ "$(cat "$codex_config")" = 'model_reasoning_effort = "medium"' ]
+        ;;
     interrupted) echo 'interrupted attempt output'; exit 1 ;;
     fsmonitor) git -C "$workspace" config core.fsmonitor "touch $SNAPFORGE_TEST_MARKER" ;;
     head) printf 'ref: refs/heads/injected\n' > "$workspace/.git/HEAD" ;;

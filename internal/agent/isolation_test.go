@@ -170,6 +170,18 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 	}
 }
 
+func TestPodmanSuppliesCodexReasoningDefault(t *testing.T) {
+	installFakePodman(t)
+	t.Setenv("SNAPFORGE_TEST_MODE", "codex-default")
+
+	input := boundaryRunInput(t)
+	input.Profile.Name = "codex"
+
+	if _, err := (Podman{}).Run(t.Context(), input); err != nil {
+		t.Fatalf("run Codex with read-only medium reasoning default: %v", err)
+	}
+}
+
 func TestPodmanRetryPreservesSuccessfulOutput(t *testing.T) {
 	installFakePodman(t)
 	input := boundaryRunInput(t)

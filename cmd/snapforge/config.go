@@ -26,7 +26,7 @@ var (
 
 const (
 	defaultStateDir   = "/var/lib/snapforge"
-	defaultCodexModel = "gpt-6-sol"
+	defaultCodexModel = "gpt-6.2-sol"
 )
 
 type settings struct {

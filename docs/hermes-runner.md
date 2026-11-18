@@ -22,8 +22,12 @@ Requests select a host-owned profile and validated model (`CODEX_MODEL`), CPU,
 memory, process-limit and timeout options. Images, commands, networks, arbitrary
 environment, capabilities and credential mounts are not tunable. Options apply to
 a profile copy; dispatched/queued requests retain theirs.
-The `codex` profile defaults to `gpt-6-sol` when `CODEX_MODEL` is absent.
-An explicit profile value or saved dashboard override takes precedence.
+For the `codex` profile, Snapforge supplies `gpt-6.2-sol` when `CODEX_MODEL` is
+absent. An explicit profile model or saved dashboard override takes precedence.
+The runner mounts a read-only `/etc/codex/config.toml` with
+`model_reasoning_effort = "medium"` as the system default. Codex images should
+reserve that path for the runner. Higher-precedence Codex configuration and
+explicit CLI flags can override the effort.
 
 ## Host preparation
 
