@@ -10,8 +10,6 @@ sdks:
     channel: latest/stable
   - name: gh-cli
     channel: latest/stable
-  - name: tailnet
-    channel: latest/beta
   - name: project-tools
     slots:
       dashboard:
@@ -22,16 +20,6 @@ sdks:
       dashboard:
         interface: tunnel
         endpoint: localhost:8080
-      tailscale-auth:
-        interface: tunnel
-        endpoint: localhost:8765
-    slots:
-      tailscale-oauth-app:
-        interface: secret
-        collection: default
-        attributes:
-          service: tailscale.com/workshop/oauth-app
-          app: Canonical-Workshop
 
 actions:
   install: |
