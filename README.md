@@ -31,6 +31,23 @@ to apply SDK changes or `workshop shell` for an interactive shell. Authenticate
 inside the workshop with `gh auth login` and `codex login` as needed. The
 Workshop Codex SDK does not configure Snapforge's deployed remediation agents.
 
+To connect the workshop to Tailscale, set up the `Canonical-Workshop` OAuth app
+credential in the Workshop host's desktop keyring. See the
+[Tailnet SDK setup guide](https://github.com/canonical/tailscale-sdk#using-the-sdk)
+for creating the app or importing an existing credential. From the Workshop host,
+refresh an existing workshop (or run `workshop launch` on first setup), then run:
+
+```bash
+workshop connect snapforge-dev/tailnet:tailscale-oauth-app \
+  snapforge-dev/system:tailscale-oauth-app
+workshop shell
+```
+
+Open the authorization URL printed by the shell in a browser on the Workshop
+host and approve the request. The browser returns to
+`http://127.0.0.1:8765/callback`. Run `tailscale status` inside the workshop to
+verify that it joined your tailnet.
+
 After generating the bundle, run `workshop run -- serve` and open
 <http://localhost:8080>. This serves the dashboard with scheduling and write
 actions disabled and uses `/tmp/snapforge` inside the workshop for state.
