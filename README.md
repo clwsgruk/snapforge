@@ -24,12 +24,12 @@ workshop run -- test
 workshop run -- test-production
 ```
 
-`workshop.yaml` uses Canonical's Go 1.26, Node.js 24 and Codex SDKs, and an
-in-project SDK for Bun, golangci-lint and the C compiler. No project toolchain
-needs to be installed on the host. Run `workshop refresh` to apply SDK changes,
-`workshop shell` for an interactive shell, or `workshop exec -- codex` to start
-Codex and authenticate inside the workshop. The Workshop Codex SDK is for
-development; it does not configure Snapforge's deployed remediation agents.
+`workshop.yaml` uses Canonical SDKs for Go 1.26, Node.js 24, Codex, and the
+GitHub CLI, plus an in-project SDK for Bun, golangci-lint, and the C compiler.
+No project toolchain needs to be installed on the host. Run `workshop refresh`
+to apply SDK changes or `workshop shell` for an interactive shell. Authenticate
+inside the workshop with `gh auth login` and `codex login` as needed. The
+Workshop Codex SDK does not configure Snapforge's deployed remediation agents.
 
 After generating the bundle, run `workshop run -- serve` and open
 <http://localhost:8080>. This serves the dashboard with scheduling and write

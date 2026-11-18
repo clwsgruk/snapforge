@@ -8,6 +8,8 @@ sdks:
     channel: 24/stable
   - name: codex
     channel: latest/stable
+  - name: gh-cli
+    channel: latest/stable
   - name: project-tools
     slots:
       dashboard:
