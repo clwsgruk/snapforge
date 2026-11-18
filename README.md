@@ -28,8 +28,9 @@ workshop run -- test-production
 GitHub CLI, plus an in-project SDK for Bun, golangci-lint, and the C compiler.
 No project toolchain needs to be installed on the host. Run `workshop refresh`
 to apply SDK changes or `workshop shell` for an interactive shell. Authenticate
-inside the workshop with `gh auth login` and `codex login` as needed. The
-Workshop Codex SDK does not configure Snapforge's deployed remediation agents.
+inside the workshop with `gh auth login` and `codex login` as needed.
+`workshop run -- codex` defaults to GPT-6.2 Sol with medium reasoning effort.
+This action does not configure Snapforge's deployed remediation agents.
 
 After generating the bundle, run `workshop run -- serve` and open
 <http://localhost:8080>. This serves the dashboard with scheduling and write
