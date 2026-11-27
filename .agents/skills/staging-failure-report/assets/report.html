@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snapforge staging · Failure history</title>
+<style>
+:root{color-scheme:light;--ink:#152438;--muted:#4d6075;--line:#d9e2eb;--accent:#185d96;--canvas:#f2f6fa}*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1280px;margin:auto;padding:32px 24px 60px}
+header{background:#142941;color:white;padding:26px 30px;border-radius:16px}header p{color:#cfdeec;margin:4px 0}h1{margin:0;font-size:clamp(26px,5vw,42px);letter-spacing:-.035em}h2{font-size:21px;margin:0 0 12px}p{margin:4px 0 12px}
+.metrics,.charts{display:grid;gap:14px;margin:18px 0}.metrics{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}
+.card,section{background:white;border:1px solid var(--line);border-radius:12px;padding:18px}.card strong{display:block;font-size:31px;line-height:1.15;font-variant-numeric:tabular-nums}section{margin:18px 0}.muted,.card span,small{color:var(--muted)}small{display:block}
+.filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:14px}label{display:grid;gap:4px;font-weight:600;flex:1 1 155px;min-width:0}input,select,button{font:inherit;color:inherit}input,select,.control{border:1px solid #aebdcd;background:white;border-radius:7px;padding:7px;max-width:100%}button,summary{cursor:pointer}button:disabled{cursor:default;opacity:.5}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin:7px 0}.bar button{color:var(--accent);background:none;border:0;text-align:left;padding:0;overflow-wrap:anywhere}.bar button[aria-pressed=true]{font-weight:750;text-decoration:underline}.bar meter{width:100%;height:9px;grid-column:1/-1;accent-color:var(--accent)}.bar span{font-variant-numeric:tabular-nums}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#eef4f9}th button{background:none;border:0;padding:0;font-weight:700;text-align:left}td:nth-child(1){white-space:nowrap}td{overflow-wrap:anywhere}a{color:var(--accent)}a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pager{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}ul{padding-left:20px}.details{max-width:520px}.details li{margin:6px 0}
+@media(max-width:550px){main{padding:14px}header{padding:20px}.card,section{padding:13px}}
+</style>
+<main>
+<header><p>Snapforge staging</p><h1>GitHub Actions failure history</h1><p id="dates"></p></header>
+<div class="metrics" id="metrics" aria-label="Snapshot totals"></div>
+<section><h2>Latest monitored failures</h2><p class="muted" id="snapshot"></p><div class="scroll" tabindex="0" role="region" aria-label="Latest failed runs"><table><thead><tr><th>First failure (UTC)</th><th>Repository</th><th>Workflow</th><th>Branch</th><th>Failure streak</th><th>GitHub</th></tr></thead><tbody id="current"></tbody></table></div></section>
+<section><h2>Explore recorded job failures</h2>
+<div class="filters">
+<label>Search<input id="search" type="search" placeholder="Repository, job, error, run ID"></label>
+<label>Repository<select id="repository"></select></label>
+<label>Classifier<select id="classifier"></select></label>
+<label>Error family<select id="family"></select></label>
+<label>Disposition<select id="disposition"></select></label>
+<button type="button" class="control" id="reset">Clear filters</button>
+</div>
+<p id="results" class="muted" aria-live="polite"></p>
+<div class="charts" id="charts"></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Historical job failures"><table><thead><tr id="columns"></tr></thead><tbody id="history"></tbody></table></div>
+<div class="pager"><button class="control" id="prev">Previous</button><span id="page" aria-live="polite"></span><button class="control" id="next">Next</button></div>
+</section>
+<section><h2>Coverage</h2><p>History includes every match returned by staging’s classifier analytics API, across all available dates, origins, producers and match roles. Each history row is one distinct failed job attempt. A job can count in multiple chart categories when it has multiple matches.</p><p id="coverage" class="muted"></p><p class="muted" id="exported"></p></section>
+<noscript>Enable JavaScript to explore this embedded snapshot.</noscript>
+</main>
+<script type="application/json" id="data">__REPORT_DATA__</script>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const data = JSON.parse(get('data').textContent);
+const jobs = data.jobs;
+const fmt = new Intl.NumberFormat('en');
+const utc = value => value ? value.slice(0, 19).replace('T', ' ') : '—';
+const date = value => value.slice(0, 10);
+const unique = values => [...new Set(values)];
+const runCount = rows => unique(rows.map(job => JSON.stringify([job.repository, job.run_id]))).length;
+const props = ['repository','classifier','family','disposition'];
+const category = (match, key) => match[key] || 'Unspecified';
+const values = (job, key) => key === 'repository' ? [job.repository] : unique(job.matches.map(match => category(match, key)));
+function el(tag, text, parent) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (parent) parent.append(node);
+  return node;
+}
+function link(parent, href, label) {
+  if (!href || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+(?:\/(?:attempts|job)\/\d+)?$/.test(href)) return;
+  const node = el('a', label, parent);
+  node.href = href;
+  node.target = '_blank';
+  node.rel = 'noopener noreferrer';
+}
+function runURL(job) {
+  return 'https://github.com/' + job.repository + '/actions/runs/' + job.run_id + '/attempts/' + job.run_attempt;
+}
+const days = jobs.map(job => date(job.failed_at)).sort();
+get('dates').textContent = days.length ? 'All recorded classifier matches · ' + days[0] + ' through ' + days.at(-1) + ' UTC' : 'No recorded classifier matches';
+for (const [label, count] of [['Matched job failures',jobs.length],['GitHub workflow runs',runCount(jobs)],['Repositories with matches',unique(jobs.map(job => job.repository)).length],['Latest failed runs',data.current.length]]) {
+  const card = el('div',null,get('metrics'));
+  card.className = 'card';
+  el('strong',fmt.format(count),card);
+  el('span',label,card);
+}
+get('snapshot').textContent = 'Monitor observation at ' + utc(data.collected) + ' UTC.';
+for (const run of [...data.current].sort((a,b) => String(b.first_failed_at).localeCompare(String(a.first_failed_at)))) {
+  const row = el('tr',null,get('current'));
+  [utc(run.first_failed_at),run.repo,run.name,run.head_branch || '—',run.failure_streak ?? '—'].forEach(value => el('td',value,row));
+  link(el('td',null,row),run.html_url,'Run #' + run.id + ' · attempt ' + run.run_attempt);
+}
+get('coverage').textContent = 'Staging also reports ' + data.health.unmatched_jobs + ' unmatched jobs, ' + data.health.excluded_jobs + ' excluded jobs and ' + data.health.failed_evaluations + ' failed evaluations. These are service counters and can overlap. Assessment migration skipped ' + data.skipped + ' assessments without verified attempt binding or usable job evidence. The history table represents the available match records.';
+get('exported').textContent = 'Read-only snapshot exported ' + utc(data.exported) + ' UTC.';
+for (const key of props) {
+  el('option','All',get(key)).value = '';
+  for (const value of unique(jobs.flatMap(job => values(job,key))).sort()) el('option',value,get(key)).value = value;
+}
+const columns = [['failed_at','Failed at (UTC)'],['repository','Repository'],['job_name','Job / workflow'],['classifier','Classifier details'],['disposition','Disposition']];
+for (const [key,label] of columns) {
+  const th = el('th',null,get('columns'));
+  const button = el('button',label,th);
+  button.onclick = () => {
+    direction = sortKey === key ? -direction : key === 'failed_at' ? -1 : 1;
+    sortKey = key;
+    page = 0;
+    render();
+  };
+  th.dataset.key = key;
+}
+el('th','GitHub',get('columns'));
+let sortKey = 'failed_at', direction = -1, page = 0;
+const pageSize = 25;
+const searchIndex = new Map(jobs.map(job => [job,JSON.stringify(job).toLowerCase()]));
+function selectedMatches(job) {
+  return job.matches.filter(match => props.slice(1).every(key => !get(key).value || category(match,key) === get(key).value));
+}
+function chart(rows,key,title) {
+  const card = el('div',null,get('charts'));
+  card.className = 'card';
+  el('h3',title,card).style.margin = '0 0 8px';
+  const counts = new Map();
+  for (const job of rows) {
+    for (const value of unique(selectedMatches(job).map(match => category(match,key)))) counts.set(value,(counts.get(value) || 0) + 1);
+  }
+  if (!counts.size) el('p','No matching jobs',card);
+  for (const [label,count] of [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))) {
+    const row = el('div',null,card);
+    row.className = 'bar';
+    const button = el('button',label,row);
+    button.setAttribute('aria-pressed',String(get(key).value === label));
+    button.onclick = () => {
+      get(key).value = get(key).value === label ? '' : label;
+      updateFilters();
+      get(key).focus();
+    };
+    el('span',fmt.format(count),row);
+    const meter = el('meter',null,row);
+    meter.max = rows.length;
+    meter.value = count;
+    meter.setAttribute('aria-label',label + ' share of matching jobs');
+  }
+}
+function render() {
+  const terms = get('search').value.trim().toLowerCase().split(/\s+/);
+  const repository = get('repository').value;
+  const rows = jobs.filter(job => (!repository || job.repository === repository) &&
+      selectedMatches(job).length && terms.every(term => searchIndex.get(job).includes(term)));
+  const sortValue = job => ['classifier','disposition'].includes(sortKey) ?
+      unique(selectedMatches(job).map(match => category(match,sortKey))).sort().join(', ') : String(job[sortKey] ?? '');
+  rows.sort((a,b) => direction * sortValue(a).localeCompare(sortValue(b)) || b.failed_at.localeCompare(a.failed_at));
+  for (const [index,[key,label]] of columns.entries()) {
+    const th = get('columns').children[index];
+    if (key === sortKey) th.setAttribute('aria-sort',direction > 0 ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+    th.firstChild.textContent = label + (key === sortKey ? direction > 0 ? ' ↑' : ' ↓' : '');
+  }
+  get('results').textContent = fmt.format(rows.length) + ' of ' + fmt.format(jobs.length) + ' job failures · ' + fmt.format(runCount(rows)) + ' distinct workflow runs';
+  get('charts').replaceChildren();
+  chart(rows,'classifier','Classifier distribution');
+  chart(rows,'family','Error family distribution');
+  chart(rows,'disposition','Disposition distribution');
+  get('history').replaceChildren();
+  if (!rows.length) el('td','No failures match these filters.',el('tr',null,get('history'))).colSpan = 6;
+  for (const job of rows.slice(page * pageSize,(page + 1) * pageSize)) {
+    const row = el('tr',null,get('history'));
+    el('td',utc(job.failed_at),row);
+    el('td',job.repository,row);
+    const name = el('td',job.job_name || 'Unnamed job',row);
+    if (job.workflow_path) el('small',job.workflow_path,name);
+    const matches = selectedMatches(job);
+    const cell = el('td',null,row);
+    cell.className = 'details';
+    const details = el('details',null,cell);
+    el('summary',unique(matches.map(match => category(match,'classifier'))).join(', '),details);
+    const list = el('ul',null,details);
+    for (const match of matches) {
+      const item = el('li',match.summary || 'No summary available.',list);
+      el('small',[category(match,'classifier'),category(match,'family'),category(match,'disposition'),match.role,match.producer,match.origin,
+        match.complete ? '' : 'Incomplete evidence'].filter(Boolean).join(' · '),item);
+    }
+    el('td',unique(matches.map(match => category(match,'disposition'))).sort().join(', '),row);
+    const links = el('td',null,row);
+    link(links,job.attempt_url || runURL(job),'Run #' + job.run_id + ' · attempt ' + job.run_attempt);
+    link(el('small',null,links),job.job_url,'Job #' + job.job_id);
+  }
+  get('page').textContent = rows.length ? (page * pageSize + 1) + '–' + Math.min((page + 1) * pageSize,rows.length) + ' of ' + rows.length : '0 results';
+  get('prev').disabled = page === 0;
+  get('next').disabled = (page + 1) * pageSize >= rows.length;
+}
+function updateFilters() { page = 0; render(); }
+get('search').oninput = updateFilters;
+for (const key of props) get(key).onchange = updateFilters;
+get('reset').onclick = () => { for (const key of ['search',...props]) get(key).value = ''; updateFilters(); };
+get('prev').onclick = () => { page--; render(); };
+get('next').onclick = () => { page++; render(); };
+render();
+</script>
+</html>
