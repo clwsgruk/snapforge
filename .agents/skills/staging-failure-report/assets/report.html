@@ -1,36 +1,73 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
 <title>Snapforge staging · Failure history</title>
+<!-- Vanilla Framework © Canonical Ltd, LGPLv3. Source and license:
+     https://github.com/canonical/vanilla-framework/tree/v4.61.0 -->
+<style>__VANILLA_CSS__</style>
 <style>
-:root{color-scheme:light;--ink:#152438;--muted:#4d6075;--line:#d9e2eb;--accent:#185d96;--canvas:#f2f6fa}*{box-sizing:border-box}
-body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1280px;margin:auto;padding:32px 24px 60px}
-header{background:#142941;color:white;padding:26px 30px;border-radius:16px}header p{color:#cfdeec;margin:4px 0}h1{margin:0;font-size:clamp(26px,5vw,42px);letter-spacing:-.035em}h2{font-size:21px;margin:0 0 12px}p{margin:4px 0 12px}
-.metrics,.charts{display:grid;gap:14px;margin:18px 0}.metrics{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}
-.card,section{background:white;border:1px solid var(--line);border-radius:12px;padding:18px}.card strong{display:block;font-size:31px;line-height:1.15;font-variant-numeric:tabular-nums}section{margin:18px 0}.muted,.card span,small{color:var(--muted)}small{display:block}
-.filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:14px}label{display:grid;gap:4px;font-weight:600;flex:1 1 155px;min-width:0}input,select,button{font:inherit;color:inherit}input,select,.control{border:1px solid #aebdcd;background:white;border-radius:7px;padding:7px;max-width:100%}button,summary{cursor:pointer}button:disabled{cursor:default;opacity:.5}
-.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin:7px 0}.bar button{color:var(--accent);background:none;border:0;text-align:left;padding:0;overflow-wrap:anywhere}.bar button[aria-pressed=true]{font-weight:750;text-decoration:underline}.bar meter{width:100%;height:9px;grid-column:1/-1;accent-color:var(--accent)}.bar span{font-variant-numeric:tabular-nums}
-.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#eef4f9}th button{background:none;border:0;padding:0;font-weight:700;text-align:left}td:nth-child(1){white-space:nowrap}td{overflow-wrap:anywhere}a{color:var(--accent)}a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pager{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}ul{padding-left:20px}.details{max-width:520px}.details li{margin:6px 0}
-@media(max-width:550px){main{padding:14px}header{padding:20px}.card,section{padding:13px}}
+body { background: #f7f7f7; font-family: Ubuntu, system-ui, sans-serif; }
+.report { max-width: 90rem; margin: auto; padding: 0 clamp(1rem, 4vw, 3rem) 3rem; }
+.report-header { border-top: .25rem solid #e95420; background: #fff; }
+.report-header .report { padding-top: 2rem; padding-bottom: 2rem; }
+.report-header h1 { margin-bottom: .5rem; }
+.report-context { font-weight: 500; margin-bottom: .75rem; }
+.report-section { margin: 2rem 0; }
+.metrics, .charts { display: grid; gap: 1rem; margin: 1.5rem 0; }
+.metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.metrics .p-card, .charts .p-card { margin: 0; min-width: 0; }
+.metric-value { display: block; font-variant-numeric: tabular-nums; }
+.report-muted, .report small { color: #595959; }
+.report small { display: block; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: end; gap: 1rem; }
+.filters input, .filters select, .filters button { width: 100%; margin-bottom: .5rem; }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .5rem; margin-bottom: .5rem; }
+.report .text-button { display: inline; border: 0; padding: 0; margin: 0; background: transparent; color: #005ea8; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.report .text-button:hover, .report .text-button[aria-pressed=true] { text-decoration: underline; }
+.bar meter { width: 100%; height: .6rem; grid-column: 1 / -1; appearance: none; }
+.bar meter::-webkit-meter-bar { background: #ebebeb; border: 0; border-radius: 0; }
+.bar meter::-webkit-meter-optimum-value { background: #7a356b; }
+.bar meter::-moz-meter-bar { background: #7a356b; }
+.bar span, .pager span { font-variant-numeric: tabular-nums; }
+.scroll { overflow: auto; }
+.scroll table { min-width: 52rem; margin-bottom: 0; }
+.scroll th, .scroll td { vertical-align: top; overflow-wrap: anywhere; }
+.scroll td:first-child { white-space: nowrap; }
+.scroll th { background: #f3f3f3; }
+.pager { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.details { min-width: 13rem; }
+.details li { margin: .5rem 0; }
+.details summary { cursor: pointer; }
 </style>
-<main>
-<header><p>Snapforge staging</p><h1>GitHub Actions failure history</h1><p id="dates"></p></header>
+</head>
+<body>
+<header class="report-header"><div class="report">
+<p class="report-context">Snapforge staging</p>
+<h1>GitHub Actions failure history</h1>
+<p class="report-muted u-no-margin--bottom" id="dates"></p>
+</div></header>
+<main class="report">
 <div class="metrics" id="metrics" aria-label="Snapshot totals"></div>
-<section><h2>Latest monitored failures</h2><p class="muted" id="snapshot"></p><div class="scroll" tabindex="0" role="region" aria-label="Latest failed runs"><table><thead><tr><th>First failure (UTC)</th><th>Repository</th><th>Workflow</th><th>Branch</th><th>Failure streak</th><th>GitHub</th></tr></thead><tbody id="current"></tbody></table></div></section>
-<section><h2>Explore recorded job failures</h2>
+<section class="report-section p-card"><h2>Latest monitored failures</h2><p class="report-muted" id="snapshot"></p><div class="scroll" tabindex="0" role="region" aria-label="Latest failed runs"><table><thead><tr><th>First failure (UTC)</th><th>Repository</th><th>Workflow</th><th>Branch</th><th>Failure streak</th><th>GitHub</th></tr></thead><tbody id="current"></tbody></table></div></section>
+<section class="report-section p-card"><h2>Explore recorded job failures</h2>
 <div class="filters">
 <label>Search<input id="search" type="search" placeholder="Repository, job, error, run ID"></label>
 <label>Repository<select id="repository"></select></label>
 <label>Classifier<select id="classifier"></select></label>
 <label>Error family<select id="family"></select></label>
 <label>Disposition<select id="disposition"></select></label>
-<button type="button" class="control" id="reset">Clear filters</button>
+<button type="button" class="p-button" id="reset">Clear filters</button>
 </div>
-<p id="results" class="muted" aria-live="polite"></p>
+<p id="results" class="report-muted" aria-live="polite"></p>
 <div class="charts" id="charts"></div>
 <div class="scroll" tabindex="0" role="region" aria-label="Historical job failures"><table><thead><tr id="columns"></tr></thead><tbody id="history"></tbody></table></div>
-<div class="pager"><button class="control" id="prev">Previous</button><span id="page" aria-live="polite"></span><button class="control" id="next">Next</button></div>
+<div class="pager"><button type="button" class="p-button" id="prev">Previous</button><span id="page" aria-live="polite"></span><button type="button" class="p-button" id="next">Next</button></div>
 </section>
-<section><h2>Coverage</h2><p>History includes every match returned by staging’s classifier analytics API, across all available dates, origins, producers and match roles. Each history row is one distinct failed job attempt. A job can count in multiple chart categories when it has multiple matches.</p><p id="coverage" class="muted"></p><p class="muted" id="exported"></p></section>
+<section class="report-section p-card"><h2>Coverage</h2><p>History includes every match returned by staging’s classifier analytics API, across all available dates, origins, producers and match roles. Each history row is one distinct failed job attempt. A job can count in multiple chart categories when it has multiple matches.</p><p id="coverage" class="report-muted"></p><p class="report-muted" id="exported"></p></section>
 <noscript>Enable JavaScript to explore this embedded snapshot.</noscript>
 </main>
 <script type="application/json" id="data">__REPORT_DATA__</script>
@@ -67,9 +104,9 @@ const days = jobs.map(job => date(job.failed_at)).sort();
 get('dates').textContent = days.length ? 'All recorded classifier matches · ' + days[0] + ' through ' + days.at(-1) + ' UTC' : 'No recorded classifier matches';
 for (const [label, count] of [['Matched job failures',jobs.length],['GitHub workflow runs',runCount(jobs)],['Repositories with matches',unique(jobs.map(job => job.repository)).length],['Latest failed runs',data.current.length]]) {
   const card = el('div',null,get('metrics'));
-  card.className = 'card';
-  el('strong',fmt.format(count),card);
-  el('span',label,card);
+  card.className = 'p-card';
+  el('strong',fmt.format(count),card).className = 'metric-value p-heading--2 u-no-margin--bottom';
+  el('span',label,card).className = 'report-muted';
 }
 get('snapshot').textContent = 'Monitor observation at ' + utc(data.collected) + ' UTC.';
 for (const run of [...data.current].sort((a,b) => String(b.first_failed_at).localeCompare(String(a.first_failed_at)))) {
@@ -87,6 +124,7 @@ const columns = [['failed_at','Failed at (UTC)'],['repository','Repository'],['j
 for (const [key,label] of columns) {
   const th = el('th',null,get('columns'));
   const button = el('button',label,th);
+  button.className = 'text-button';
   button.onclick = () => {
     direction = sortKey === key ? -direction : key === 'failed_at' ? -1 : 1;
     sortKey = key;
@@ -104,8 +142,8 @@ function selectedMatches(job) {
 }
 function chart(rows,key,title) {
   const card = el('div',null,get('charts'));
-  card.className = 'card';
-  el('h3',title,card).style.margin = '0 0 8px';
+  card.className = 'p-card';
+  el('h3',title,card).className = 'p-heading--4';
   const counts = new Map();
   for (const job of rows) {
     for (const value of unique(selectedMatches(job).map(match => category(match,key)))) counts.set(value,(counts.get(value) || 0) + 1);
@@ -115,6 +153,7 @@ function chart(rows,key,title) {
     const row = el('div',null,card);
     row.className = 'bar';
     const button = el('button',label,row);
+    button.className = 'text-button';
     button.setAttribute('aria-pressed',String(get(key).value === label));
     button.onclick = () => {
       get(key).value = get(key).value === label ? '' : label;
@@ -183,4 +222,5 @@ get('prev').onclick = () => { page--; render(); };
 get('next').onclick = () => { page++; render(); };
 render();
 </script>
+</body>
 </html>

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Export the full classifier history and latest failed runs from staging."""
 
+import hashlib
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +15,8 @@ API = "https://snapforge-staging.tailnet-d5da.ts.net/api/v1/"
 SKILL = Path(__file__).resolve().parents[1]
 REPORTS = SKILL.parents[2] / "reports"
 BASENAME = "snapforge-staging-failures"
+VANILLA_URL = "https://assets.ubuntu.com/v1/vanilla_framework_version_4.61.0.min.css"
+VANILLA_SHA256 = "535dc8daf2f9fe57cc1e5a743ea0f24cff9dd78ad97e7bd0f5ebc3ee150e5a6b"
 ALL_MATCHES = {"origin": "all", "producer": "all"}
 
 JOB_FIELDS = (
@@ -128,12 +131,21 @@ def json_text(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def vanilla_stylesheet():
+    with urlopen(VANILLA_URL, timeout=20) as response:
+        css = response.read()
+    if hashlib.sha256(css).hexdigest() != VANILLA_SHA256:
+        raise ValueError("Canonical Vanilla stylesheet checksum mismatch")
+    return css.decode("utf-8")
+
+
 def write_reports(report):
     template = (SKILL / "assets" / "report.html").read_text(encoding="utf-8")
     data = json_text(report).replace("<", r"\u003c")
-    html = template.replace("__REPORT_DATA__", data)
-    if html == template:
-        raise ValueError("Report template is missing its data placeholder")
+    for placeholder in ("__VANILLA_CSS__", "__REPORT_DATA__"):
+        if template.count(placeholder) != 1:
+            raise ValueError(f"Expected exactly one {placeholder} placeholder")
+    html = template.replace("__VANILLA_CSS__", vanilla_stylesheet()).replace("__REPORT_DATA__", data)
 
     REPORTS.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=REPORTS) as temp:
