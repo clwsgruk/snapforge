@@ -74,6 +74,8 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 		return rerun(ctx, dependencies.GitHub, request, action)
 	case operation.ActionCancel:
 		return cancel(ctx, dependencies.GitHub, request, action)
+	case operation.ActionNotify:
+		return notify(ctx, dependencies.GitHub, request, action)
 	default:
 		return operation.Envelope{}, fmt.Errorf("%w: action %s has no apply handler", errInvalidRequest, request.Action)
 	}

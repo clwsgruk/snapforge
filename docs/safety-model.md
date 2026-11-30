@@ -94,8 +94,11 @@ same binding and expiry before constructing a target client. The
 `target-writes` environment supplies `SNAPFORGE_TARGET_PAT` only to that trusted
 effect step. If it is absent, the typed result is exactly **skipped: no write
 credential**. Reruns are restricted to the original `run_attempt == 1` and re-read
-attempt and head live; cancellation also re-reads both before its POST. A replayed
-terminal apply request performs no further target calls.
+attempt and head live; cancellation also re-reads both before its POST. FYI uses
+the existing participation-aware notifier: the issue's `created_at` drives the
+24-hour cooldown, and any existing `clwsgruk` authorship, assignment, mention,
+comment or review closes the effect without a write. A replayed terminal apply
+request performs no further target calls.
 
 Every snapshot is bound to the resolved data-head SHA. A trusted head has the
 publisher bot as its top-level author (user ID 363120791 and the matching noreply

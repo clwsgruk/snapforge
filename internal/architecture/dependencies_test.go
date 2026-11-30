@@ -18,7 +18,7 @@ import (
 const internalImport = "github.com/clwsgruk/snapforge/internal/"
 
 var allowedFeatureDependencies = map[string]map[string]bool{
-	"apply":       {"recovery": true},
+	"apply":       {"notification": true, "recovery": true},
 	"collection":  {"triage": true},
 	"maintenance": {"collection": true, "notification": true, "recovery": true, "remediation": true, "triage": true, "validation": true},
 }
