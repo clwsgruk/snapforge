@@ -10,6 +10,7 @@ COPY frontend/package.json frontend/bun.lock ./
 COPY frontend/patches/ ./patches/
 RUN bun install --frozen-lockfile
 COPY frontend/ ./
+COPY fixtures/snapshot/ /src/fixtures/snapshot/
 RUN bunx --bun vp fmt --check --threads=1 && \
     bunx --bun oxlint src --threads=1 && \
     bunx --bun vp exec vitest run && \
