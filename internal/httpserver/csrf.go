@@ -2,14 +2,34 @@ package httpserver
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
-// CSRFToken preserves a session token across polling, settings reads and tabs.
-// Mutations still require trusted identity, same origin and a matching header.
+// CSRFToken preserves the legacy dashboard's secure session token across
+// polling, settings reads and tabs. Its HTTPS-only behavior is unchanged.
 func CSRFToken(writer http.ResponseWriter, request *http.Request) (string, error) {
+	return csrfToken(writer, request, true)
+}
+
+// CSRFTokenWithPublicURL issues a token for the direct data-branch dashboard.
+// Plain loopback HTTP can store the cookie; HTTPS requests or an explicitly
+// configured HTTPS public URL require Secure. Forwarded headers are ignored.
+func CSRFTokenWithPublicURL(writer http.ResponseWriter, request *http.Request, publicURL string) (string, error) {
+	secure := request.TLS != nil
+
+	parsed, err := url.Parse(publicURL)
+	if err == nil && parsed.Scheme == "https" {
+		secure = true
+	}
+
+	return csrfToken(writer, request, secure)
+}
+
+func csrfToken(writer http.ResponseWriter, request *http.Request, secure bool) (string, error) {
 	cookieCookie, cookieErr := request.Cookie("monitor_csrf")
 	if cookieErr == nil && len(cookieCookie.Value) == 64 {
 		_, decodeStringErr := hex.DecodeString(cookieCookie.Value)
@@ -23,7 +43,7 @@ func CSRFToken(writer http.ResponseWriter, request *http.Request) (string, error
 		return "", err
 	}
 
-	http.SetCookie(writer, &http.Cookie{Name: "monitor_csrf", Value: token, Path: "/api/v1/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(writer, &http.Cookie{Name: "monitor_csrf", Value: token, Path: "/api/v1/", Secure: secure, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 
 	return token, nil
 }
@@ -49,7 +69,17 @@ func SameOrigin(request *http.Request) bool {
 
 	parsed, err := url.Parse(origin)
 
-	return err == nil && parsed.Host == request.Host && (parsed.Scheme == "https" || parsed.Scheme == "http")
+	return err == nil && parsed.Host == request.Host && parsed.User == nil && parsed.Path == "" && parsed.RawQuery == "" &&
+		!parsed.ForceQuery && parsed.Fragment == "" && !strings.ContainsAny(origin, "?#") && (parsed.Scheme == "https" || parsed.Scheme == "http")
+}
+
+// ValidMutationRequest checks the strict-cookie CSRF token and exact same-origin
+// Origin header required by every dashboard mutation.
+func ValidMutationRequest(request *http.Request) bool {
+	cookie, err := request.Cookie("monitor_csrf")
+	token := request.Header.Get("X-Csrf-Token")
+
+	return err == nil && token != "" && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) == 1 && SameOrigin(request)
 }
 
 // SecurityHeaders applies the dashboard's baseline browser security policy.

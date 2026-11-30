@@ -3,7 +3,6 @@ package legacy
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -40,10 +39,7 @@ func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		cookie, err := request.Cookie("monitor_csrf")
-
-		token := request.Header.Get("X-Csrf-Token")
-		if err != nil || token == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) != 1 || !httpserver.SameOrigin(request) {
+		if !httpserver.ValidMutationRequest(request) {
 			writeJSON(writer, http.StatusForbidden, map[string]string{"error": "Dashboard request verification failed."})
 
 			return

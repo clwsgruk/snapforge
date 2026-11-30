@@ -1,13 +1,8 @@
 package main
 
 import (
-	"errors"
-	"fmt"
-
 	"github.com/spf13/cobra"
 )
-
-var errNotImplemented = errors.New("not implemented")
 
 func newRootCommand() *cobra.Command {
 	var configPath string
@@ -18,11 +13,16 @@ func newRootCommand() *cobra.Command {
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		Args:          cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
-			return fmt.Errorf("snapforge-dashboard: %w", errNotImplemented)
+		RunE: func(command *cobra.Command, _ []string) error {
+			cfg, err := loadConfig(configPath)
+			if err != nil {
+				return err
+			}
+
+			return run(command.Context(), cfg)
 		},
 	}
-	root.Flags().StringVar(&configPath, "config", "", "YAML configuration file")
+	root.Flags().StringVar(&configPath, "config", "", "YAML configuration file (required)")
 
 	return root
 }
