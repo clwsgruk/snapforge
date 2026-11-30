@@ -1,0 +1,295 @@
+name: Monitor
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: snapforge-monitor
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      discovered: ${{ steps.discovery.outputs.discovered }}
+      inventory-digest: ${{ steps.discovery.outputs.inventory-digest }}
+      manifest-attempt: ${{ steps.discovery.outputs.manifest-attempt }}
+      matrix: ${{ steps.discovery.outputs.matrix }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # TODO(release): replace this isolated source-build step with the
+      # checksummed, digest-pinned worker download from release.yml.
+      - name: Build worker from source
+        run: |
+          mkdir -p "$RUNNER_TEMP/snapforge-bin"
+          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
+          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+
+      - name: Download earlier discovery on retry
+        if: github.run_attempt > 1
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: monitor-${{ github.run_id }}-attempt-*-discovery
+          path: ${{ runner.temp }}/snapforge/original-discovery
+          merge-multiple: false
+
+      - name: Discover inventory
+        id: discovery
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          source_attempt="${{ github.run_attempt }}"
+          manifest_input=""
+          for ((attempt = source_attempt - 1; attempt >= 1; attempt--)); do
+            candidate="$RUNNER_TEMP/snapforge/original-discovery/monitor-${{ github.run_id }}-attempt-${attempt}-discovery/manifest.json"
+            if [ -f "$candidate" ]; then
+              source_attempt="$attempt"
+              manifest_input="$candidate"
+              break
+            fi
+          done
+          # No earlier manifest means no batch can exist, so discovery is safe.
+          # discover refuses to refetch when an existing manifest is unreadable or invalid.
+          snapforge discover \
+            --scan-id="scan-${{ github.run_id }}" \
+            --run-attempt="$source_attempt" \
+            --manifest-input="$manifest_input" \
+            --manifest-output="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
+            --failure-output="$RUNNER_TEMP/snapforge/discovery/discovery-failure.json" \
+            --github-output="$GITHUB_OUTPUT"
+
+      - name: Retain immutable discovery
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: monitor-${{ github.run_id }}-attempt-${{ github.run_attempt }}-discovery
+          path: |
+            ${{ runner.temp }}/snapforge/discovery/manifest.json
+            ${{ runner.temp }}/snapforge/discovery/discovery-failure.json
+          if-no-files-found: error
+          retention-days: 60
+
+  scan:
+    needs: discover
+    if: needs.discover.outputs.discovered == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # TODO(release): replace this isolated source-build step with the
+      # checksummed, digest-pinned worker download from release.yml.
+      - name: Build worker from source
+        run: |
+          mkdir -p "$RUNNER_TEMP/snapforge-bin"
+          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
+          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+
+      - name: Download original manifest
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: monitor-${{ github.run_id }}-attempt-${{ needs.discover.outputs.manifest-attempt }}-discovery
+          path: ${{ runner.temp }}/snapforge/discovery
+
+      - name: Collect batch
+        id: work
+        timeout-minutes: 30
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          snapforge scan \
+            --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
+            --batch-id="${{ matrix.batch_id }}" \
+            --run-id="${{ github.run_id }}" \
+            --run-attempt="${{ github.run_attempt }}" \
+            --run-repository="${{ github.repository }}" \
+            --output="$RUNNER_TEMP/snapforge/envelope-raw.json" \
+            --detail-output="$RUNNER_TEMP/snapforge/batch-detail-raw.json"
+
+      - name: Normalize batch result
+        id: normalize
+        if: always()
+        run: |
+          snapforge scan \
+            --normalize \
+            --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
+            --batch-id="${{ matrix.batch_id }}" \
+            --run-id="${{ github.run_id }}" \
+            --run-attempt="${{ github.run_attempt }}" \
+            --run-repository="${{ github.repository }}" \
+            --step-outcome="${{ steps.work.outcome }}" \
+            --input="$RUNNER_TEMP/snapforge/envelope-raw.json" \
+            --detail-input="$RUNNER_TEMP/snapforge/batch-detail-raw.json" \
+            --output="$RUNNER_TEMP/snapforge/envelope.json" \
+            --detail-output="$RUNNER_TEMP/snapforge/batch-detail.json"
+          event_id="$(jq -r '.event_id' "$RUNNER_TEMP/snapforge/envelope.json")"
+          if [ -z "$event_id" ] || [ "$event_id" = "null" ]; then
+            exit 1
+          fi
+          echo "event-id=$event_id" >> "$GITHUB_OUTPUT"
+
+      - name: Retain batch envelope
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: monitor-${{ github.run_id }}-attempt-${{ github.run_attempt }}-batch-${{ matrix.batch_id }}
+          path: |
+            ${{ runner.temp }}/snapforge/envelope.json
+            ${{ runner.temp }}/snapforge/batch-detail.json
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Upload batch event envelope
+        if: always() && steps.normalize.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.normalize.outputs.event-id }}
+          path: ${{ runner.temp }}/snapforge/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Summarize batch
+        if: always()
+        run: |
+          {
+            echo "### Scan batch ${{ matrix.batch_id }}"
+            echo
+            echo "Worker outcome: \`${{ steps.work.outcome }}\`."
+            echo "Redacted result: run-scoped batch envelope artifact."
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  reconcile:
+    needs: [discover, scan]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # TODO(release): replace this isolated source-build step with the
+      # checksummed, digest-pinned worker download from release.yml.
+      - name: Build worker from source
+        run: |
+          mkdir -p "$RUNNER_TEMP/snapforge-bin"
+          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
+          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+
+      - name: Download original discovery
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: monitor-${{ github.run_id }}-attempt-${{ needs.discover.outputs.manifest-attempt }}-discovery
+          path: ${{ runner.temp }}/snapforge/discovery
+
+      - name: Download every batch attempt
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: monitor-${{ github.run_id }}-attempt-*-batch-*
+          path: ${{ runner.temp }}/snapforge/results
+          merge-multiple: false
+
+      - name: Reconcile scan coverage
+        id: coverage
+        if: always()
+        run: |
+          snapforge reconcile \
+            --scan-id="scan-${{ github.run_id }}" \
+            --run-id="${{ github.run_id }}" \
+            --run-attempt="${{ github.run_attempt }}" \
+            --run-repository="${{ github.repository }}" \
+            --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
+            --discovery-failure="$RUNNER_TEMP/snapforge/discovery/discovery-failure.json" \
+            --results="$RUNNER_TEMP/snapforge/results" \
+            --coverage-output="$RUNNER_TEMP/snapforge/reconcile/coverage.json" \
+            --envelope-output="$RUNNER_TEMP/snapforge/reconcile/envelope.json" \
+            --routes-output="$RUNNER_TEMP/snapforge/reconcile/routes.json"
+          event_id="$(jq -r '.event_id' "$RUNNER_TEMP/snapforge/reconcile/envelope.json")"
+          if [ -z "$event_id" ] || [ "$event_id" = "null" ]; then
+            exit 1
+          fi
+          echo "event-id=$event_id" >> "$GITHUB_OUTPUT"
+
+      - name: Retain coverage and due work
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: monitor-${{ github.run_id }}-attempt-${{ github.run_attempt }}-reconcile
+          path: ${{ runner.temp }}/snapforge/reconcile
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Upload coverage event envelope
+        if: always() && steps.coverage.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.coverage.outputs.event-id }}
+          path: ${{ runner.temp }}/snapforge/reconcile/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Summarize coverage
+        if: always()
+        run: |
+          {
+            echo "### Scan reconcile"
+            echo
+            echo "Coverage and redacted due-work routes are retained as run-scoped artifacts."
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: reconcile
+    if: always()
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}

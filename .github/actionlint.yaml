@@ -1,0 +1,5 @@
+# actionlint v1.7.9 predates the GitHub-hosted ubuntu-26.04 runner image.
+# Declare the label for static analysis only; workflow jobs remain GitHub-hosted.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
