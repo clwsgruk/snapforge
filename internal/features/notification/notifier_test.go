@@ -368,3 +368,59 @@ func TestNotifyOperationOutcomes(t *testing.T) {
 		})
 	}
 }
+
+func TestAutomaticFYIChecksLiveTargetBeforePosting(t *testing.T) {
+	t.Parallel()
+
+	const (
+		issue = "repos/snapcrafters/example/issues/42"
+		pull  = "repos/snapcrafters/example/pulls/42"
+	)
+
+	now := time.Date(2026, time.September, 4, 14, 0, 0, 0, time.UTC)
+
+	for _, test := range []struct {
+		name, kind, state, pullResponse string
+		wantWritten                     bool
+		fail                            bool
+	}{
+		{name: "open issue", kind: "issue", state: "open", wantWritten: true},
+		{name: "closed issue", kind: "issue", state: "closed"},
+		{name: "missing issue state", kind: "issue"},
+		{name: "failed live pull request read", kind: "pull-request", fail: true},
+		{name: "open pull request", kind: "pull-request", pullResponse: `{"state":"open","merged":false}`, wantWritten: true},
+		{name: "closed pull request", kind: "pull-request", pullResponse: `{"state":"closed","merged":false}`},
+		{name: "merged pull request", kind: "pull-request", pullResponse: `{"state":"open","merged":true}`},
+		{name: "missing merge status", kind: "pull-request", pullResponse: `{"state":"open"}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := &fakeGitHub{responses: map[string]string{
+				issue:                            fmt.Sprintf(`{"created_at":%q,"state":%q}`, now.Add(-commentCooldown).Format(time.RFC3339), test.state),
+				issue + "/comments?per_page=100": "[]",
+				pull + "/requested_reviewers":    "{}",
+				pull + "/reviews?per_page=100":   "[]",
+				pull:                             test.pullResponse,
+			}}
+			lastGET := issue
+
+			var expectedErr error
+
+			if test.kind == "pull-request" {
+				lastGET = pull
+			}
+
+			if test.fail {
+				github.getErrors = map[string]error{lastGET: errNotificationGateway}
+				expectedErr = errNotificationGateway
+			}
+
+			written, err := newTestNotifier(t, github, now).Notify(t.Context(), Candidate{
+				Repository: "snapcrafters/example", Number: 42, Kind: test.kind, RequireOpen: true,
+			})
+			if !errors.Is(err, expectedErr) || written != test.wantWritten || (len(github.posts) == 1) != test.wantWritten ||
+				github.gets[len(github.gets)-1] != lastGET {
+				t.Fatalf("FYI = %t, GETs=%v, POSTs=%v, err=%v", written, github.gets, github.posts, err)
+			}
+		})
+	}
+}

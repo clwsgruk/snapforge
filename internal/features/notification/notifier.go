@@ -28,6 +28,8 @@ type Candidate struct {
 	Repository string
 	Number     int
 	Kind       string
+	// RequireOpen rechecks the item's live state immediately before posting.
+	RequireOpen bool
 }
 
 // Notifier adds a one-time FYI after the cooldown when observable participation is absent.
@@ -139,6 +141,13 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 		}
 	}
 
+	if candidate.RequireOpen {
+		open, err := n.stillOpen(ctx, candidate, endpoint)
+		if err != nil || !open {
+			return false, err
+		}
+	}
+
 	body := map[string]string{"body": "FYI @" + n.login}
 
 	doErr := n.github.Do(ctx, "POST", endpoint+"/comments", body)
@@ -147,6 +156,33 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 	}
 
 	return true, nil
+}
+
+func (n *Notifier) stillOpen(ctx context.Context, candidate Candidate, issueEndpoint string) (bool, error) {
+	endpoint := issueEndpoint
+	if candidate.Kind == "pull-request" {
+		endpoint = fmt.Sprintf("repos/%s/pulls/%d", candidate.Repository, candidate.Number)
+	}
+
+	var target struct {
+		State       string    `json:"state"`
+		Merged      *bool     `json:"merged"`
+		PullRequest *struct{} `json:"pull_request"`
+	}
+
+	if err := n.github.Get(ctx, endpoint, &target); err != nil {
+		return false, fmt.Errorf("recheck live FYI target state: %w", err)
+	}
+
+	if target.State != "open" {
+		return false, nil
+	}
+
+	if candidate.Kind == "pull-request" {
+		return target.Merged != nil && !*target.Merged, nil
+	}
+
+	return target.PullRequest == nil, nil
 }
 
 // ObservedFYI verifies the exact comment body, author and time on a candidate

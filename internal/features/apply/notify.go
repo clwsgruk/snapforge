@@ -20,16 +20,22 @@ func notify(ctx context.Context, github GitHub, request Request, action snapshot
 		return operation.Envelope{}, fmt.Errorf("create FYI notifier: %w", err)
 	}
 
+	automatic := operation.UsesAutomaticEffectNamespace(request.OperationID)
+
 	posted, err := notifier.Notify(ctx, notification.Candidate{
-		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind,
+		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind, RequireOpen: automatic,
 	})
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("apply guarded FYI: %w", err)
 	}
 
 	if !posted {
-		return result(request, operation.OutcomePolicyRefused,
-			"policy refused: FYI cooldown or clwsgruk participation guard already applies", false), nil
+		reason := "policy refused: FYI cooldown or clwsgruk participation guard already applies"
+		if automatic {
+			reason = "policy refused: live FYI eligibility, cooldown or clwsgruk participation check did not pass"
+		}
+
+		return result(request, operation.OutcomePolicyRefused, reason, false), nil
 	}
 
 	return withReceipt(request, operation.OutcomeCompleted, "FYI comment posted after cooldown and participation checks", commentReceipt(action)), nil
