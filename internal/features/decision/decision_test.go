@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -29,6 +30,13 @@ func decisionFixture() (snapshot.Dashboard, Request) {
 	}
 
 	return snapshot.Dashboard{
+		Findings: []harness.Finding{{
+			ID: action.FindingID, Repository: action.Repository, Status: harness.FindingOpen,
+		}},
+		Classifications: []harness.Classification{{
+			FindingID: action.FindingID, Repository: action.Repository, Revision: 1, Authoritative: true,
+			Disposition: harness.NonTransient, Summary: "native source defect",
+		}},
 		PendingActions: []snapshot.PendingAction{action},
 		AllowedControls: []snapshot.Control{{
 			Action: string(operation.ActionApprove), SubjectID: action.ID, BindingHash: testBinding, Enabled: true,
@@ -160,4 +168,32 @@ func TestEvaluateAuthorizesEligibleRepairRetry(t *testing.T) {
 	if envelope.Outcome != operation.OutcomeRetryRequested || envelope.Lineage.RetryOf != "op-repair-old" {
 		t.Fatalf("retry envelope = %+v", envelope)
 	}
+}
+
+func TestNewClassificationRevokesPreviouslyOfferedRepairRevision(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		dashboard, request := decisionFixture()
+		request.Action = operation.ActionRevise
+		request.Guidance = "Keep the existing icon path"
+		dashboard.AllowedControls[0].Action = string(operation.ActionRevise)
+		dashboard.Operations = []snapshot.Operation{{
+			ID: request.Lineage.ParentOperationID, Kind: operation.KindRepair, Status: operation.StatusSucceeded,
+			Budget: &snapshot.RepairBudget{MaxIterations: 3, UsedIterations: 1},
+		}}
+		latest := dashboard.Classifications[0]
+		latest.Revision++
+
+		if hegel.Draw(ht, hegel.Booleans()) {
+			latest.Authoritative = false
+		} else {
+			latest.Disposition = harness.Blocked
+		}
+
+		dashboard.Classifications = append(dashboard.Classifications, latest)
+
+		envelope, err := Evaluate(dashboard, request)
+		if err != nil || envelope.Outcome != operation.OutcomeStaleBinding {
+			ht.Fatalf("stale classification authorized repair: %+v, err = %v", envelope, err)
+		}
+	})
 }

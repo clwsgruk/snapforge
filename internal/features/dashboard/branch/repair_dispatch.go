@@ -8,6 +8,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (d *Dispatcher) repairInputs(view View, request DispatchRequest, target dispatchTarget) (map[string]string, error) {
@@ -30,17 +31,9 @@ func (d *Dispatcher) repairInputs(view View, request DispatchRequest, target dis
 		return nil, fmt.Errorf("%w: repair finding is not open at this snapshot", ErrActionRefused)
 	}
 
-	var classification *harness.Classification
+	classification := snapshot.LatestClassification(view.ClassificationHistory, finding.Repository, finding.ID)
 
-	for index := range view.ClassificationHistory {
-		candidate := &view.ClassificationHistory[index]
-		if candidate.FindingID == finding.ID && candidate.Repository == finding.Repository && candidate.Authoritative &&
-			candidate.Disposition == harness.NonTransient && (classification == nil || candidate.Revision > classification.Revision) {
-			classification = candidate
-		}
-	}
-
-	if classification == nil || classification.Summary == "" {
+	if classification == nil || !classification.Authoritative || classification.Disposition != harness.NonTransient || classification.Summary == "" {
 		return nil, fmt.Errorf("%w: authoritative source-defect classification is unavailable", ErrActionRefused)
 	}
 

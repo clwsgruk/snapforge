@@ -121,7 +121,10 @@ func loadOperatorDashboard(ctx context.Context, client workerGitHub, options ope
 		operations = append(operations, op.Operation)
 	}
 
-	return snapshot.Dashboard{Operations: operations, PendingActions: view.PendingActions, AllowedControls: view.AllowedControls}, nil
+	return snapshot.Dashboard{
+		Operations: operations, PendingActions: view.PendingActions, AllowedControls: view.AllowedControls,
+		Findings: view.Findings, Classifications: view.ClassificationHistory,
+	}, nil
 }
 
 func encodeOperatorEnvelope(envelope operation.Envelope) ([]byte, error) {

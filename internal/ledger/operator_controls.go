@@ -155,17 +155,16 @@ func (r *reduction) projectOperatorControls() {
 	dashboard := &r.state.Dashboard
 	controls := []snapshot.Control{{Action: string(operation.ActionScan), Enabled: true}}
 
-	open := make(map[string]bool)
-	for _, finding := range dashboard.Findings {
-		open[finding.ID] = finding.Status == harness.FindingOpen
-	}
-
 	for _, action := range dashboard.PendingActions {
 		if action.State != snapshot.ActionPending || expiredAction(action, r.now) {
 			continue
 		}
 
 		for _, verb := range pendingVerbs(action, r.state.Operations[action.OperationID].Operation) {
+			if verb == operation.ActionRevise && !snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
+				continue
+			}
+
 			controls = append(controls, snapshot.Control{Action: string(verb), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true})
 		}
 	}
@@ -179,7 +178,8 @@ func (r *reduction) projectOperatorControls() {
 	}
 
 	for _, op := range dashboard.Operations {
-		if op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed && !retried[op.ID] && open[op.Subject.FindingID] {
+		if op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed && !retried[op.ID] &&
+			snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, op.Subject.Repository, op.Subject.FindingID) {
 			controls = append(controls, snapshot.Control{Action: string(operation.ActionRetry), SubjectID: op.ID, Enabled: true})
 		}
 	}

@@ -66,6 +66,11 @@ func validateRequest(request Request) error {
 }
 
 func bind(dashboard snapshot.Dashboard, request Request) (operation.Subject, operation.Lineage, operation.Outcome, string) {
+	if (request.Action == operation.ActionRetry || request.Action == operation.ActionRevise) &&
+		!snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, request.Subject.Repository, request.Subject.FindingID) {
+		return request.Subject, request.Lineage, operation.OutcomeStaleBinding, "stale binding: the latest classification does not authorize repair"
+	}
+
 	if !controlAllowed(dashboard, request) {
 		return request.Subject, request.Lineage, operation.OutcomeStaleBinding, "stale binding: action is not an enabled control"
 	}
