@@ -10,14 +10,23 @@ type SnapshotOverviewProps = { dashboard: Dashboard; onChanged: () => void };
 export const SnapshotOverview = ({ dashboard, onChanged }: SnapshotOverviewProps): React.JSX.Element => {
   const staleCoverage = (dashboard.coverage ?? []).filter((repository) => repository.stale).length;
   const scanRequest = useRef<string | null>(null);
+  const submitting = useRef(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [submittedScanRequest, setSubmittedScanRequest] = useState<string | null>(null);
-  const scanOperation = (dashboard.operations ?? []).find((operation) => operation.request_id === submittedScanRequest);
+
+  const scanOperation = (dashboard.operations ?? []).find(
+    (operation) =>
+      operation.request_id === submittedScanRequest && operation.status !== "pending" && operation.status !== "running",
+  );
+
+  const awaitingScan = Boolean(submittedScanRequest && !scanOperation);
 
   const scan = async (): Promise<void> => {
-    if (scanBusy || !dashboard.csrf_token) return;
+    if (submitting.current || awaitingScan || !dashboard.csrf_token) return;
+
+    submitting.current = true;
 
     scanRequest.current ??= newActionRequestID();
     setScanBusy(true);
@@ -36,6 +45,7 @@ export const SnapshotOverview = ({ dashboard, onChanged }: SnapshotOverviewProps
     } catch (caught) {
       setScanError(caught instanceof Error ? caught.message : "The scan could not be submitted.");
     } finally {
+      submitting.current = false;
       setScanBusy(false);
     }
   };
@@ -54,7 +64,7 @@ export const SnapshotOverview = ({ dashboard, onChanged }: SnapshotOverviewProps
           />
           <Button
             importance="secondary"
-            disabled={scanBusy || !dashboard.mutations_enabled || !dashboard.csrf_token}
+            disabled={scanBusy || awaitingScan || !dashboard.mutations_enabled || !dashboard.csrf_token}
             onClick={() => void scan()}
           >
             {scanBusy ? "Submitting scan…" : "Scan now"}

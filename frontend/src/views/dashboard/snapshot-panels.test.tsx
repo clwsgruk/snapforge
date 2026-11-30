@@ -295,7 +295,15 @@ test("submits an approval against the exact proposal binding", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Approve and open PR" }));
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const approve = screen.getByRole("button", { name: "Approve and open PR" });
+
+  await waitFor(() => {
+    expect(approve).toBeDisabled();
+    expect(screen.getByText(/Awaiting the next snapshot/)).toBeInTheDocument();
+  });
+  fireEvent.click(approve);
+  fireEvent.click(screen.getByRole("button", { name: "Decline proposal" }));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(requestBody).toMatchObject({
     action: "approve",
     subject_id: action.id,

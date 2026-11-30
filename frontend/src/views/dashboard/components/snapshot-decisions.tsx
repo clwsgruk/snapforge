@@ -40,18 +40,14 @@ const controlFor = (
 const outcomeFor = (operations: SnapshotOperation[], requestID: string | undefined): SnapshotOperation | undefined => {
   if (!requestID) return undefined;
 
-  return operations.find((operation) => operation.request_id === requestID && operation.status !== "pending");
+  const matching = operations.filter((operation) => operation.request_id === requestID);
+  const terminal = matching.filter((operation) => operation.status !== "pending" && operation.status !== "running");
+  const effect = terminal.find((operation) => operation.kind === "apply" || operation.kind === "repair");
+
+  return effect ?? terminal.find((operation) => operation.outcome !== "approved");
 };
 
 export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsProps): React.JSX.Element => {
-  const actions = (dashboard.pending_actions ?? []).filter(
-    (action) => action.state === "pending" || action.state === "submitted",
-  );
-
-  const retryOperations = (dashboard.operations ?? []).filter((operation) =>
-    controlFor(dashboard.allowed_controls ?? [], "retry", operation.id),
-  );
-
   const requestIDs = useRef(new Map<string, string>());
   const pending = useRef(new Set<string>());
   const [busy, setBusy] = useState(new Set<string>());
@@ -60,12 +56,31 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
   const [error, setError] = useState<string | null>(null);
   const controls = dashboard.allowed_controls ?? [];
 
+  const actions = (dashboard.pending_actions ?? []).filter(
+    (action) =>
+      action.state === "pending" ||
+      action.state === "submitted" ||
+      action.state === "approved" ||
+      Boolean(submissions[action.id]),
+  );
+
+  const retryOperations = (dashboard.operations ?? []).filter(
+    (operation) => controlFor(controls, "retry", operation.id) || Boolean(submissions[operation.id]),
+  );
+
   const decide = async (action: PendingSnapshotAction, verb: OperatorAction): Promise<void> => {
     const key = `${action.id}:${verb}`;
 
-    if (pending.current.has(key) || !dashboard.csrf_token) return;
+    const previous = submissions[action.id];
 
-    pending.current.add(key);
+    if (
+      pending.current.has(action.id) ||
+      !dashboard.csrf_token ||
+      (previous && !outcomeFor(dashboard.operations ?? [], previous.requestID))
+    )
+      return;
+
+    pending.current.add(action.id);
     setBusy(new Set(pending.current));
     setError(null);
 
@@ -90,7 +105,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The decision could not be submitted.");
     } finally {
-      pending.current.delete(key);
+      pending.current.delete(action.id);
       setBusy(new Set(pending.current));
     }
   };
@@ -98,9 +113,9 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
   const retry = async (operation: SnapshotOperation): Promise<void> => {
     const key = `${operation.id}:retry`;
 
-    if (pending.current.has(key) || !dashboard.csrf_token) return;
+    if (pending.current.has(operation.id) || submissions[operation.id] || !dashboard.csrf_token) return;
 
-    pending.current.add(key);
+    pending.current.add(operation.id);
     setBusy(new Set(pending.current));
     setError(null);
 
@@ -119,7 +134,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The retry could not be submitted.");
     } finally {
-      pending.current.delete(key);
+      pending.current.delete(operation.id);
       setBusy(new Set(pending.current));
     }
   };
@@ -150,8 +165,21 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
           const approve = controlFor(controls, "approve", action.id, action.binding_hash);
           const reject = controlFor(controls, "reject", action.id, action.binding_hash);
           const revise = controlFor(controls, "revise", action.id, action.binding_hash);
-          const canMutate = Boolean(dashboard.mutations_enabled && dashboard.csrf_token && !outcome);
+
+          const canMutate = Boolean(
+            dashboard.mutations_enabled &&
+            dashboard.csrf_token &&
+            action.state === "pending" &&
+            (!submission || outcome) &&
+            !busy.has(action.id),
+          );
+
           const proposal = action.kind === "proposal-approval";
+
+          const awaitingLabel =
+            action.state === "approved"
+              ? `Approved · ${requestID}. Awaiting the apply outcome.`
+              : `Submitted · ${submission?.action ?? "decision"} · ${requestID}. Awaiting the next snapshot.`;
 
           return (
             <article key={action.id} id={`action-${encodeURIComponent(action.id)}`}>
@@ -210,22 +238,22 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                   effectControls.map(({ action: verb, label }) => {
                     const control = controlFor(controls, verb, action.id, action.binding_hash);
 
-                    return (
+                    return control ? (
                       <Button
                         key={verb}
                         importance="secondary"
-                        disabled={!canMutate || !control?.enabled || busy.has(`${action.id}:${verb}`)}
+                        disabled={!canMutate || !control.enabled}
                         onClick={() => void decide(action, verb)}
                       >
                         {label}
                       </Button>
-                    );
+                    ) : null;
                   })}
                 {proposal && (
                   <Button
                     importance="primary"
                     anticipation="constructive"
-                    disabled={!canMutate || !approve?.enabled || !action.review || busy.has(`${action.id}:approve`)}
+                    disabled={!canMutate || !approve?.enabled || !action.review}
                     onClick={() => void decide(action, "approve")}
                   >
                     Approve and open PR
@@ -234,31 +262,28 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                 {proposal && (
                   <Button
                     importance="secondary"
-                    disabled={
-                      !canMutate ||
-                      !revise?.enabled ||
-                      !(guidance[action.id] ?? "").trim() ||
-                      busy.has(`${action.id}:revise`)
-                    }
+                    disabled={!canMutate || !revise?.enabled || !(guidance[action.id] ?? "").trim()}
                     onClick={() => void decide(action, "revise")}
                   >
                     Request agent revision
                   </Button>
                 )}
-                <Button
-                  importance="tertiary"
-                  anticipation="destructive"
-                  disabled={!canMutate || !reject?.enabled || busy.has(`${action.id}:reject`)}
-                  onClick={() => void decide(action, "reject")}
-                >
-                  Decline proposal
-                </Button>
+                {proposal && (
+                  <Button
+                    importance="tertiary"
+                    anticipation="destructive"
+                    disabled={!canMutate || !reject?.enabled}
+                    onClick={() => void decide(action, "reject")}
+                  >
+                    Decline proposal
+                  </Button>
+                )}
               </div>
               {requestID && (
                 <p className="control-help" role="status">
                   {outcome
                     ? `${outcome.label} · ${outcome.reason ?? outcome.outcome ?? "Outcome recorded"} · ${requestID}`
-                    : `Submitted · ${submission?.action ?? "decision"} · ${requestID}. Awaiting the next snapshot.`}
+                    : awaitingLabel}
                 </p>
               )}
               {effectURL && <ExternalLink url={effectURL} label="Open the resulting pull request" />}
@@ -281,8 +306,8 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                   !dashboard.mutations_enabled ||
                   !dashboard.csrf_token ||
                   !control?.enabled ||
-                  Boolean(outcome) ||
-                  busy.has(`${operation.id}:retry`)
+                  Boolean(submission) ||
+                  busy.has(operation.id)
                 }
                 onClick={() => void retry(operation)}
               >
