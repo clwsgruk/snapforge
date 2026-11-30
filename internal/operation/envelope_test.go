@@ -197,9 +197,14 @@ func TestEligibleForStagingMatchesItsDefinition(t *testing.T) {
 
 	hegel.Test(t, func(ht *hegel.T) {
 		envelope := drawEnvelope(ht, hegel.Draw(ht, hegel.Booleans()))
+		if hegel.Draw(ht, hegel.Booleans()) {
+			violation := hegel.Draw(ht, hegel.SampledFrom(violations))
+			ht.Note("invalidating violation: " + violation.name)
+			violation.mutate(ht, &envelope)
+		}
 
-		want := envelope.Kind == KindRepair && envelope.Status == StatusSucceeded && envelope.Outcome == OutcomeValidated &&
-			envelope.RepairIteration >= 1 && envelope.Run != nil && len(envelope.Evidence) > 0
+		want := envelope.Validate() == nil && envelope.Kind == KindRepair && envelope.Status == StatusSucceeded &&
+			envelope.Outcome == OutcomeValidated && envelope.RepairIteration >= 1 && envelope.Run != nil && len(envelope.Evidence) > 0
 
 		for _, ref := range envelope.Evidence {
 			want = want && envelope.Run != nil && ref.RunID == envelope.Run.ID && ref.RunAttempt == envelope.Run.Attempt
@@ -207,6 +212,67 @@ func TestEligibleForStagingMatchesItsDefinition(t *testing.T) {
 
 		if got := envelope.EligibleForStaging(); got != want {
 			ht.Fatalf("EligibleForStaging() = %t, want %t for %+v", got, want, envelope)
+		}
+	})
+}
+
+// TestInvalidCandidatesAreNeverEligibleForStaging checks the validity guard
+// independently of the other staging conditions. Every broken candidate would
+// otherwise look like a validated repair with same-run evidence.
+func TestInvalidCandidatesAreNeverEligibleForStaging(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		candidate := drawEnvelope(ht, true)
+		run := drawRun(ht)
+		candidate.Kind, candidate.Run = KindRepair, &run
+		candidate.Scan, candidate.ScanBatch, candidate.Measure = nil, nil, nil
+		candidate.Status, candidate.Outcome = StatusSucceeded, OutcomeValidated
+		candidate.OperatorRetryAllowed = false
+		candidate.RepairIteration = hegel.Draw(ht, hegel.Integers(1, MaxRepairIterations))
+		candidate.Evidence = nil
+
+		for range hegel.Draw(ht, hegel.Integers(1, 3)) {
+			ref := drawEvidence(ht, run)
+			ref.RunID, ref.RunAttempt = run.ID, run.Attempt
+			candidate.Evidence = append(candidate.Evidence, ref)
+		}
+
+		if err := candidate.Validate(); err != nil {
+			ht.Fatalf("generated staging candidate is invalid: %v", err)
+		}
+
+		invalidations := []struct {
+			name   string
+			mutate func(*hegel.T, *Envelope)
+		}{
+			{name: "schema version", mutate: func(_ *hegel.T, e *Envelope) { e.SchemaVersion = "" }},
+			{name: "event identifier", mutate: func(_ *hegel.T, e *Envelope) { e.EventID = "" }},
+			{name: "unredacted reason", mutate: func(ht *hegel.T, e *Envelope) {
+				text, _ := drawSecret(ht)
+				e.Reason = text
+			}},
+			{name: "evidence credential", mutate: func(ht *hegel.T, e *Envelope) {
+				e.Evidence[0].Name = "log-" + drawToken(ht)
+			}},
+			{name: "unredacted evidence", mutate: func(_ *hegel.T, e *Envelope) { e.Evidence[0].Redacted = false }},
+		}
+
+		for _, invalidation := range invalidations {
+			broken, err := Decode(mustEncode(ht, candidate))
+			if err != nil {
+				ht.Fatalf("decode staging candidate: %v", err)
+			}
+
+			invalidation.mutate(ht, &broken)
+
+			if broken.Validate() == nil {
+				ht.Fatalf("%s did not invalidate the staging candidate", invalidation.name)
+			}
+
+			if broken.EligibleForStaging() {
+				ht.Fatalf("%s produced an invalid candidate eligible for staging", invalidation.name)
+			}
 		}
 	})
 }
