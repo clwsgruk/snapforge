@@ -78,7 +78,10 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 				return writeWorkerFile(detailOutput, detail)
 			}
 
-			client, err := dependencies.client()
+			var usage scanUsage
+			defer usage.report(command.ErrOrStderr())
+
+			client, err := dependencies.withTransport(&usage).client()
 			if err != nil {
 				return err
 			}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -25,6 +26,7 @@ type workerGitHub interface {
 type workerDependencies struct {
 	newGitHub func(github.Options) (workerGitHub, error)
 	now       func() time.Time
+	transport http.RoundTripper
 }
 
 func defaultWorkerDependencies() workerDependencies {
@@ -36,8 +38,14 @@ func defaultWorkerDependencies() workerDependencies {
 	}
 }
 
+func (d workerDependencies) withTransport(transport http.RoundTripper) workerDependencies {
+	d.transport = transport
+
+	return d
+}
+
 func (d workerDependencies) client() (workerGitHub, error) {
-	client, err := d.newGitHub(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN")})
+	client, err := d.newGitHub(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN"), Transport: d.transport})
 	if err != nil {
 		return nil, fmt.Errorf("initialise GitHub client: %w", err)
 	}

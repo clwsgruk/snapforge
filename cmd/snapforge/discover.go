@@ -28,6 +28,9 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 		Short: "Fetch Tokenator once and emit an immutable manifest and batch matrix",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			var usage scanUsage
+			defer usage.report(command.ErrOrStderr())
+
 			dependencies.now = nonNilNow(dependencies.now)
 			failure := collection.NewDiscoveryFailure(scanID, repository, path, dependencies.now())
 
@@ -48,7 +51,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 					return fmt.Errorf("%w: original manifest scan ID mismatch", collection.ErrInvalidManifest)
 				}
 			} else {
-				client, err := dependencies.client()
+				client, err := dependencies.withTransport(&usage).client()
 				if err != nil {
 					return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
 				}
