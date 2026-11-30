@@ -119,6 +119,14 @@ phase is associated only when its recorded interval overlaps the attempt. An
 operation whose outcome is unknown or which is awaiting reconciliation remains
 readable with its recorded run link and reason.
 
+The Dashboard route presents `latest_measurement` as **Data-branch growth**:
+current tree and `dashboard.json` bytes, reachable history, seven-day growth,
+file and commit counts, raw snapshot fetch milliseconds and measurement time.
+The 5 MiB snapshot and 250 MiB reachable-history thresholds produce visible
+archive-planning or rotation-review flags only. The panel explicitly states that
+measurement did not compact or rotate anything. Permanent weekly history stays
+in monthly stats records even when only the newest measurement is projected.
+
 ## Time and health semantics
 
 The schedule is **hourly at :17 UTC, best effort**. GitHub may delay or drop a

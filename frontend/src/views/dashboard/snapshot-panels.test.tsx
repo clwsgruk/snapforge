@@ -110,6 +110,41 @@ test("renders the snapshot schedule, times, findings and exhausted repair", () =
   expect(screen.queryByText(/next collection|countdown/i)).not.toBeInTheDocument();
 });
 
+test("shows weekly branch measurements and non-mutating threshold flags", () => {
+  const measured: Dashboard = {
+    ...snapshotDashboard,
+    latest_measurement: {
+      measured_at: "2026-11-30T12:04:00Z",
+      measure: {
+        tree_bytes: 4 * 1024 * 1024,
+        dashboard_bytes: 6 * 1024 * 1024,
+        reachable_history_bytes: 260 * 1024 * 1024,
+        weekly_growth_bytes: 2 * 1024 * 1024,
+        file_count: 1234,
+        commit_count: 5678,
+        snapshot_fetch_ms: 187,
+      },
+      snapshot_over_limit: true,
+      history_over_limit: true,
+    },
+  };
+
+  render(<DashboardPage dashboard={measured} onChanged={() => {}} />);
+
+  expect(screen.getByRole("heading", { name: "Data-branch growth" })).toBeInTheDocument();
+  expect(screen.getByText("4.00 MiB")).toBeInTheDocument();
+  expect(screen.getByText("6.00 MiB")).toBeInTheDocument();
+  expect(screen.getByText("260 MiB")).toBeInTheDocument();
+  expect(screen.getByText("+2.00 MiB")).toBeInTheDocument();
+  expect(screen.getByText("1,234")).toBeInTheDocument();
+  expect(screen.getByText("5,678")).toBeInTheDocument();
+  expect(screen.getByText("187 ms")).toBeInTheDocument();
+  expect(screen.getByText("Over 5 MiB · archive planning flagged")).toBeInTheDocument();
+  expect(screen.getByText("Over 250 MiB · rotation review flagged")).toBeInTheDocument();
+  expect(screen.getByText("Threshold review flagged")).toBeInTheDocument();
+  expect(screen.getByText(/did not compact the snapshot or rotate history/)).toBeInTheDocument();
+});
+
 test("shows pending decisions without enabling legacy mutation controls", () => {
   render(<DashboardPage dashboard={snapshotDashboard} onChanged={() => {}} />);
 

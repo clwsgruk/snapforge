@@ -603,16 +603,20 @@ func TestMeasureValidationAndRoundTrip(t *testing.T) {
 		assertEnvelopeRoundTrip(ht, measureEnvelope(&measure))
 
 		negative := -1 - hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64-1))
-		switch hegel.Draw(ht, hegel.Integers(0, 4)) {
+		switch hegel.Draw(ht, hegel.Integers(0, 6)) {
 		case 0:
 			measure.TreeBytes = negative
 		case 1:
 			measure.DashboardBytes = negative
 		case 2:
-			measure.FileCount = negative
+			measure.ReachableHistoryBytes = negative
 		case 3:
-			measure.CommitCount = negative
+			measure.WeeklyGrowthBytes = negative
 		case 4:
+			measure.FileCount = negative
+		case 5:
+			measure.CommitCount = negative
+		case 6:
 			measure.SnapshotFetchMilliseconds = negative
 		}
 

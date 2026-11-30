@@ -28,12 +28,12 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 
 		terminalAlready = record.Operation.Status.Terminal() || record.TerminalEventID != ""
 
-		replaceTerminal = supersedesRecovery(record, event)
+		replaceTerminal = supersedesRecovery(record, event) || completesMeasurementRetry(record, event)
 		if replaceTerminal {
 			terminalAlready = false
 		}
 
-		if terminalAlready && event.Scan == nil && event.ScanBatch == nil && event.Measure == nil {
+		if terminalAlready && event.Scan == nil && event.ScanBatch == nil {
 			return false, true, nil
 		}
 	} else {
@@ -130,6 +130,23 @@ func supersedesRecovery(record OperationRecord, event operation.Envelope) bool {
 	}
 
 	return sameWorkflowRun(*record.TerminalRecovery, *event.Run) && event.Run.Attempt >= record.TerminalRecovery.Attempt
+}
+
+func completesMeasurementRetry(record OperationRecord, event operation.Envelope) bool {
+	if event.Kind != operation.KindMeasure || event.Measure == nil || event.Outcome != operation.OutcomeCompleted ||
+		event.Run == nil || !record.Operation.Status.Terminal() || record.Operation.Status == operation.StatusSucceeded {
+		return false
+	}
+
+	var previousAttempt int
+
+	for _, phase := range record.Operation.Phases {
+		if sameWorkflowRun(phase.Run, *event.Run) {
+			previousAttempt = max(previousAttempt, phase.Run.Attempt)
+		}
+	}
+
+	return previousAttempt > 0 && event.Run.Attempt > previousAttempt
 }
 
 func checkOperationBinding(current snapshot.Operation, event operation.Envelope) error {

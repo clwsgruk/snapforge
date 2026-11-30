@@ -54,6 +54,8 @@ type Dashboard struct {
 	// PublicationBacklog reports unprocessed or expired evidence rather than
 	// presenting a long publication gap as a healthy, current feed.
 	PublicationBacklog *PublicationBacklog `json:"publication_backlog,omitempty"`
+	// LatestMeasurement is the newest weekly stats record projected for operators.
+	LatestMeasurement *Measurement `json:"latest_measurement,omitempty"`
 	// LastCompletedScanAt is when a scan last finished reconcile with a
 	// complete or incomplete result; see ScanOverdue.
 	LastCompletedScanAt time.Time `json:"last_completed_scan_at,omitzero"`

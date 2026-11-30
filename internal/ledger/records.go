@@ -154,6 +154,7 @@ type MeasurementRecord struct {
 	EventID       string            `json:"event_id"`
 	PayloadDigest string            `json:"payload_digest"`
 	OperationID   string            `json:"operation_id"`
+	MeasuredAt    time.Time         `json:"measured_at"`
 	RecordedAt    time.Time         `json:"recorded_at"`
 	Measure       operation.Measure `json:"measure"`
 }

@@ -120,6 +120,16 @@ func (d Dashboard) Validate() error {
 			"publication_backlog requires oldest_unprocessed_at and non-negative lag_seconds")
 	}
 
+	if d.LatestMeasurement != nil {
+		measurement := d.LatestMeasurement
+		p.check(!measurement.MeasuredAt.IsZero(), "latest_measurement.measured_at is required")
+		p.check(measurement.Measure.Validate() == nil, "latest_measurement.measure must contain non-negative bounded metrics")
+		p.check(measurement.SnapshotOverLimit == measurement.Measure.SnapshotOverThreshold(),
+			"latest_measurement.snapshot_over_limit does not match dashboard_bytes")
+		p.check(measurement.HistoryOverLimit == measurement.Measure.HistoryOverThreshold(),
+			"latest_measurement.history_over_limit does not match reachable_history_bytes")
+	}
+
 	for index, configError := range d.Observations.ConfigErrors {
 		field := fmt.Sprintf("observations.config_errors[%d]", index)
 		p.text(field+".message", configError.Message)

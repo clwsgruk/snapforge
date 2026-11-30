@@ -380,6 +380,8 @@ func (m Measure) Validate() error {
 	}{
 		{name: "tree_bytes", value: m.TreeBytes},
 		{name: "dashboard_bytes", value: m.DashboardBytes},
+		{name: "reachable_history_bytes", value: m.ReachableHistoryBytes},
+		{name: "weekly_growth_bytes", value: m.WeeklyGrowthBytes},
 		{name: "file_count", value: m.FileCount},
 		{name: "commit_count", value: m.CommitCount},
 		{name: "snapshot_fetch_ms", value: m.SnapshotFetchMilliseconds},

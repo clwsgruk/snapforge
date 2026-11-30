@@ -227,6 +227,21 @@ export type OperationReceipt = {
   recorded_at: string;
 };
 
+export type BranchMeasurement = {
+  measured_at: string;
+  measure: {
+    tree_bytes: number;
+    dashboard_bytes: number;
+    reachable_history_bytes: number;
+    weekly_growth_bytes: number;
+    file_count: number;
+    commit_count: number;
+    snapshot_fetch_ms: number;
+  };
+  snapshot_over_limit: boolean;
+  history_over_limit: boolean;
+};
+
 export type SnapshotOperation = {
   id: string;
   kind: "scan" | "repair" | "decision" | "apply" | "sweep" | "measure";
@@ -285,6 +300,7 @@ export type Dashboard = {
   controller_repository?: string;
   schedule?: SnapshotSchedule;
   scan_overdue?: boolean;
+  latest_measurement?: BranchMeasurement;
   coverage?: RepositoryCoverage[];
   operations?: SnapshotOperation[];
   pending_actions?: PendingSnapshotAction[];

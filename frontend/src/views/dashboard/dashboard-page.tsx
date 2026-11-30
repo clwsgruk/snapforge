@@ -1,5 +1,6 @@
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { ActionQueue } from "@monitor/views/dashboard/components/action-queue";
+import { BranchMeasurementPanel } from "@monitor/views/dashboard/components/branch-measurement";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { FindingsPanel } from "@monitor/views/dashboard/components/findings-panel";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
@@ -34,6 +35,7 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
       {branchSnapshot ? (
         <>
           <SnapshotOverview dashboard={dashboard} />
+          {dashboard.latest_measurement && <BranchMeasurementPanel measurement={dashboard.latest_measurement} />}
           <FindingsPanel findings={dashboard.findings ?? []} />
           <RepairStatus operations={dashboard.operations ?? []} />
         </>

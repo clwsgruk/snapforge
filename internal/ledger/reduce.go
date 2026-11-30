@@ -169,13 +169,19 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 		changed = true
 	}
 
-	if event.Measure != nil && event.Kind == operation.KindMeasure && event.Outcome == operation.OutcomeCompleted {
+	if !protected && event.Measure != nil && event.Kind == operation.KindMeasure && event.Outcome == operation.OutcomeCompleted {
 		record := MeasurementRecord{
 			SchemaVersion: RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest,
-			OperationID: event.OperationID, RecordedAt: r.now, Measure: *event.Measure,
+			OperationID: event.OperationID, MeasuredAt: event.OccurredAt, RecordedAt: r.now, Measure: *event.Measure,
 		}
 		if err := putRecord(r.changes, measurementPath(event), record); err != nil {
 			return false, err
+		}
+
+		latest := r.state.Dashboard.LatestMeasurement
+		if latest == nil || !event.OccurredAt.Before(latest.MeasuredAt) {
+			projected := snapshot.NewMeasurement(event.OccurredAt, *event.Measure)
+			r.state.Dashboard.LatestMeasurement = &projected
 		}
 
 		changed = true

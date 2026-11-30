@@ -27,6 +27,7 @@ type View struct {
 	Schedule              snapshot.Schedule             `json:"schedule"`
 	ScanOverdue           bool                          `json:"scan_overdue"`
 	LastScan              *snapshot.Scan                `json:"last_scan,omitempty"`
+	LatestMeasurement     *snapshot.Measurement         `json:"latest_measurement,omitempty"`
 	Coverage              []snapshot.RepositoryCoverage `json:"coverage"`
 	Findings              []harness.Finding             `json:"findings"`
 	ClassificationHistory []harness.Classification      `json:"classification_history"`
@@ -142,6 +143,13 @@ func (s *Source) view(cached entry) View {
 		lastScan = &scan
 	}
 
+	var latestMeasurement *snapshot.Measurement
+
+	if dashboard.LatestMeasurement != nil {
+		measurement := *dashboard.LatestMeasurement
+		latestMeasurement = &measurement
+	}
+
 	settings := dashboard.Settings
 	if settings == nil {
 		settings = map[string]json.RawMessage{}
@@ -160,7 +168,7 @@ func (s *Source) view(cached entry) View {
 		Snapshot: observations, SnapshotSchemaVersion: dashboard.SchemaVersion,
 		ApplicationVersion: dashboard.ApplicationVersion, GeneratedAt: dashboard.GeneratedAt, DataSHA: cached.sha,
 		ControllerRepository: s.repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
-		Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
+		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
 		Operations: operations, PendingActions: list(dashboard.PendingActions), AllowedControls: controls,
 		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.trusted, TrustWarning: cached.trustWarning,
 		MutationsEnabled: false, WritesEnabled: dashboard.WritesEnabled, ActionItems: []harness.ActionItem{},

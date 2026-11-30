@@ -11,6 +11,8 @@ const MaxMeasureBytes = 1024
 type Measure struct {
 	TreeBytes                 int64 `json:"tree_bytes"`
 	DashboardBytes            int64 `json:"dashboard_bytes"`
+	ReachableHistoryBytes     int64 `json:"reachable_history_bytes"`
+	WeeklyGrowthBytes         int64 `json:"weekly_growth_bytes"`
 	FileCount                 int64 `json:"file_count"`
 	CommitCount               int64 `json:"commit_count"`
 	SnapshotFetchMilliseconds int64 `json:"snapshot_fetch_ms"`

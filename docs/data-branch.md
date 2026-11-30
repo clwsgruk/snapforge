@@ -38,10 +38,18 @@ operation IDs.
 Reads use raw Contents GETs for affected paths at one pinned SHA, never one
 recursive tree. The audit and batch indexes make that possible without listing
 whole directories. This avoids the roughly 100,000-entry recursive-tree
-truncation limit. Weekly measurements include tree/dashboard bytes and
-file/commit counts; when any single index reaches 10,000 entries, shard that
-index before its size or read amplification becomes a bottleneck. Existing
-snapshot and reachable-history thresholds remain independent triggers.
+truncation limit. Weekly measurements include current-tree and dashboard bytes,
+reachable-history bytes, file/commit counts, seven-day growth and pinned raw
+snapshot fetch milliseconds. Measurement fetches all objects reachable from the
+pinned data head into a disposable bare repository with packed object storage.
+Seven-day growth starts at zero history when the branch is younger than seven
+days. The newest measurement and its derived threshold flags appear as
+`dashboard.json.latest_measurement`. Every event remains in monthly stats.
+Dashboard bytes over 5 MiB flag archive planning and reachable history over
+250 MiB flags a rotation review. The flags do not perform either operation.
+When any single index reaches 10,000 entries, shard that index before its size
+or read amplification becomes a bottleneck. Existing snapshot and
+reachable-history thresholds remain independent triggers.
 
 ## Staged scan publication
 

@@ -243,6 +243,8 @@ func drawMeasure(ht *hegel.T) Measure {
 	return Measure{
 		TreeBytes:                 hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
 		DashboardBytes:            hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
+		ReachableHistoryBytes:     hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
+		WeeklyGrowthBytes:         hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
 		FileCount:                 hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
 		CommitCount:               hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
 		SnapshotFetchMilliseconds: hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),

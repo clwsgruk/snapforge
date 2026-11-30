@@ -19,6 +19,7 @@ internal/
     dashboard/             legacy DBOS dashboard read model
       branch/              pinned data-head cache and snapshot API projection
     maintenance/           DBOS scheduling and orchestration
+    measurement/           weekly data-branch size, growth and fetch measurements
     notification/          participation-aware FYI comments
     recovery/              guarded reruns, Pages checks and missing-outcome sweeps
     remediation/           agent repair, staging and PR submission
@@ -111,7 +112,8 @@ must not depend on DBOS, SQLite or the host runner:
   reconcile producers mark overflowing repositories incomplete, preserving
   prior state instead of emitting an invalid envelope. Successful measurements
   carry a typed `measure` section with non-negative tree bytes, dashboard bytes,
-  file/commit counts and pinned snapshot fetch milliseconds. Every section has
+  reachable-history bytes, weekly growth, file/commit counts and pinned snapshot
+  fetch milliseconds. Every section has
   an independent encoded size cap. Scan strings, including nested observation
   and triage text, must pass `Diagnostic`; the publication walk fails closed
   on unhandled value kinds, and measure has no free-form text.
@@ -137,6 +139,13 @@ must not depend on DBOS, SQLite or the host runner:
   absent and, with incomplete repositories, cannot resolve prior findings. A redacted due-work
   sidecar preserves stable route IDs and policy constraints for later repair and
   apply packets, but reconcile does not dispatch them.
+- `features/measurement` resolves one data head and times only its raw pinned-SHA
+  dashboard fetch. A fresh single-branch bare clone measures current-tree blob
+  bytes and file count, reachable commit count and object bytes, and growth from
+  the newest commit at or before the seven-day cutoff. Completed measure
+  envelopes produce permanent monthly stats records and a latest-measurement
+  dashboard projection. Dashboard bytes over 5 MiB and reachable history over
+  250 MiB set review flags only; no compaction or rotation runs.
 - `features/recovery` loads the outstanding operations at one pinned data head,
   finds missing run registrations through the run-name grammar, and re-reads the
   latest attempt before recording recovery. It leaves active attempts inside

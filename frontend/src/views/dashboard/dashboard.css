@@ -264,6 +264,15 @@
   margin: var(--dimension-025) 0 0;
   overflow-wrap: anywhere;
 }
+.branch-measurement__facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.branch-measurement__facts dd small {
+  color: var(--color-foreground-primary-warning);
+  display: block;
+  font-size: var(--dimension-size-fontSize-250);
+  margin-block-start: var(--dimension-050);
+}
 .snapshot-action-list,
 .repair-status-list {
   display: grid;
@@ -328,6 +337,9 @@
 }
 
 @media (max-width: 64rem) {
+  .branch-measurement__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .github-workflow-table th,
   .github-workflow-table td {
     padding-inline: var(--dimension-050);
