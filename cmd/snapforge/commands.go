@@ -9,10 +9,8 @@ import (
 
 var errNotImplemented = errors.New("not implemented")
 
-// jobRoles are the worker subcommands, one per GitHub Actions job role.
+// jobRoles are the worker roles owned by later packets that remain stubs.
 var jobRoles = []struct{ name, short string }{
-	{name: "scan", short: "Collect observations for one inventory batch"},
-	{name: "reconcile", short: "Compare batch results with the manifest and route due work"},
 	{name: "repair", short: "Run the bounded agent repair loop for a finding"},
 	{name: "validate", short: "Run parity validators on an exact repair candidate"},
 	{name: "apply", short: "Perform one guarded target-repository effect"},
@@ -25,6 +23,14 @@ func newRootCommand() *cobra.Command {
 }
 
 func newRootCommandWithAPI(factory gitAPIFactory) *cobra.Command {
+	return newRootCommandWithDependenciesAndAPI(defaultWorkerDependencies(), factory)
+}
+
+func newRootCommandWithDependencies(dependencies workerDependencies) *cobra.Command {
+	return newRootCommandWithDependenciesAndAPI(dependencies, defaultGitAPIFactory)
+}
+
+func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, factory gitAPIFactory) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "snapforge",
 		Short:         "Run Snapforge GitHub Actions jobs",
@@ -35,6 +41,8 @@ func newRootCommandWithAPI(factory gitAPIFactory) *cobra.Command {
 			return command.Help()
 		},
 	}
+
+	root.AddCommand(newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand())
 
 	for _, role := range jobRoles {
 		root.AddCommand(&cobra.Command{

@@ -4,7 +4,10 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 func main() {
@@ -13,7 +16,11 @@ func main() {
 
 	err := command.Execute()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		reportError(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func reportError(writer io.Writer, err error) {
+	_, _ = fmt.Fprintln(writer, operation.Diagnostic(err.Error())) // Process exit is already decided; stderr reporting is best effort.
 }
