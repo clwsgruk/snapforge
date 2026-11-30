@@ -65,7 +65,7 @@ func TestBatchEnvelopeAndDetailNormalizeRoundTrip(t *testing.T) {
 		t.Fatalf("validate prepared artifact: %v", err)
 	}
 
-	normalized, detail, err := NormalizeBatchEnvelope(manifest, "batch-0001", run, envelopeData, prepared.Detail, operation.StepSuccess, occurredAt)
+	normalized, detail, err := NormalizeBatchEnvelope(manifest, "batch-0001", run, "", envelopeData, prepared.Detail, operation.StepSuccess, occurredAt)
 	if err != nil {
 		t.Fatalf("normalize batch envelope: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestNormalizeBatchEnvelopeSynthesizesRunningWorkerError(t *testing.T) {
 	manifest, _ := assessedEnvelopeInput(t)
 	run := envelopeTestRun()
 
-	envelope, detail, err := NormalizeBatchEnvelope(manifest, "batch-0001", run, nil, nil, operation.StepFailure, time.Now())
+	envelope, detail, err := NormalizeBatchEnvelope(manifest, "batch-0001", run, "", nil, nil, operation.StepFailure, time.Now())
 	if err != nil {
 		t.Fatalf("normalize missing worker output: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestNormalizeBatchEnvelopeRejectsDetailDigestTampering(t *testing.T) {
 
 	tamperedDetail := append(bytes.Clone(prepared.Detail), ' ')
 
-	normalized, detail, err := NormalizeBatchEnvelope(manifest, "batch-0001", run, envelopeData, tamperedDetail, operation.StepSuccess, time.Now())
+	normalized, detail, err := NormalizeBatchEnvelope(manifest, "batch-0001", run, "", envelopeData, tamperedDetail, operation.StepSuccess, time.Now())
 	if err != nil {
 		t.Fatalf("normalize tampered detail: %v", err)
 	}

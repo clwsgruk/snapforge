@@ -96,7 +96,7 @@ func TestReconcileRejectsBatchAttemptFromFuture(t *testing.T) {
 	manifest := twoBatchManifest(t)
 	future := archivedArtifact(t, manifest, "batch-0001", 3)
 
-	selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), []BatchArtifact{future})
+	selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), "", []BatchArtifact{future})
 	if len(selected) != 0 {
 		t.Fatal("batch attempt later than reconcile was accepted")
 	}

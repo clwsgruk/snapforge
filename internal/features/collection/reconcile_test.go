@@ -88,7 +88,7 @@ func TestSelectBatchArtifactsUsesNewestAttemptAndRejectsConflicts(t *testing.T) 
 	first := archivedArtifact(t, manifest, "batch-0001", 1)
 	retry := archivedArtifact(t, manifest, "batch-0001", 2)
 
-	selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), []BatchArtifact{retry, first})
+	selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), "", []BatchArtifact{retry, first})
 	if len(selected) != 1 || selected[0].Envelope.ScanBatch.RunAttempt != 2 {
 		t.Fatalf("selected artifacts = %#v, want original-manifest attempt 2", selected)
 	}
@@ -104,7 +104,7 @@ func TestSelectBatchArtifactsUsesNewestAttemptAndRejectsConflicts(t *testing.T) 
 	conflicting.Envelope.ScanBatch = &section
 	conflicting.Detail = nil
 
-	if selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), []BatchArtifact{retry, conflicting}); len(selected) != 0 {
+	if selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), "", []BatchArtifact{retry, conflicting}); len(selected) != 0 {
 		t.Fatalf("same-attempt conflict was accepted: %#v", selected)
 	}
 
@@ -117,7 +117,7 @@ func TestSelectBatchArtifactsUsesNewestAttemptAndRejectsConflicts(t *testing.T) 
 		t.Fatal("mismatched monitor scan ID produced an envelope")
 	}
 
-	selected = SelectBatchArtifacts(manifest, reconcileTestRun(2), []BatchArtifact{first, retry})
+	selected = SelectBatchArtifacts(manifest, reconcileTestRun(2), "", []BatchArtifact{first, retry})
 	if len(selected) != 1 || selected[0].Envelope.ScanBatch.RunAttempt != 2 {
 		t.Fatalf("candidate order changed the selected attempt: %#v", selected)
 	}
@@ -130,7 +130,7 @@ func TestSelectBatchArtifactsRejectsAnotherMonitorRun(t *testing.T) {
 	otherRun.ID = 999
 	artifact.Envelope.Run = &otherRun
 
-	selected := SelectBatchArtifacts(manifest, reconcileTestRun(1), []BatchArtifact{artifact})
+	selected := SelectBatchArtifacts(manifest, reconcileTestRun(1), "", []BatchArtifact{artifact})
 	if len(selected) != 0 {
 		t.Fatal("artifact from another monitor run was accepted")
 	}

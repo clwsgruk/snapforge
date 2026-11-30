@@ -7,7 +7,54 @@ import (
 	"hegel.dev/go/hegel"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
+
+func TestOperatorBatchRequestSurvivesNormalizationAndReconcile(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		requestID := hegel.Draw(ht, hegel.FromRegex(`req-[0-9a-f]{32}`, true))
+		manifest := twoBatchManifest(t)
+		run := reconcileTestRun(1)
+		artifacts := make([]BatchArtifact, 0, len(manifest.Batches))
+
+		for _, batch := range manifest.Batches {
+			artifact := archivedArtifact(t, manifest, batch.ID, run.Attempt)
+			artifact.Envelope.RequestID = requestID
+
+			raw, err := EncodeEnvelope(artifact.Envelope)
+			if err != nil {
+				ht.Fatalf("encode operator batch: %v", err)
+			}
+
+			detail, err := artifact.Detail.Encode()
+			if err != nil {
+				ht.Fatalf("encode operator batch detail: %v", err)
+			}
+
+			normalized, retained, err := NormalizeBatchEnvelope(manifest, batch.ID, run, requestID, raw, detail, operation.StepSuccess, artifact.Envelope.OccurredAt)
+			if err != nil || normalized.RequestID != requestID || !normalized.ScanBatch.Repositories[0].Complete || len(retained) == 0 {
+				ht.Fatalf("normalization lost completed operator batch %s: %v", batch.ID, err)
+			}
+
+			artifact.Envelope = normalized
+			artifacts = append(artifacts, artifact)
+		}
+
+		request := ReconcileRequest{Manifest: &manifest, Run: run, RequestID: requestID, Artifacts: artifacts}
+
+		result, err := Reconcile(request)
+		if err != nil || result.Status != CoverageComplete {
+			ht.Fatalf("reconcile lost operator batches: %s %v", result.Reason, err)
+		}
+
+		request.RequestID += "-different"
+
+		result, err = Reconcile(request)
+		if err != nil || len(result.MissingRepositories) != len(manifest.Repositories()) {
+			ht.Fatalf("reconcile accepted a different operator request: %#v, %v", result.Coverage, err)
+		}
+	}, hegel.WithTestCases(20))
+}
 
 func TestSelectBatchArtifactsMatchesAttemptOracle(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
@@ -66,7 +113,7 @@ func TestSelectBatchArtifactsMatchesAttemptOracle(t *testing.T) {
 			candidates[index], candidates[other] = candidates[other], candidates[index]
 		}
 
-		selected := SelectBatchArtifacts(manifest, reconcileTestRun(reconcileAttempt), candidates)
+		selected := SelectBatchArtifacts(manifest, reconcileTestRun(reconcileAttempt), "", candidates)
 
 		byBatch := make(map[string]BatchArtifact, len(selected))
 		for _, artifact := range selected {

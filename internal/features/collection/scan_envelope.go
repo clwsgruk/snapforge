@@ -128,7 +128,7 @@ func BuildBatchEnvelope(result BatchResult, run operation.Run, occurredAt time.T
 // NormalizeBatchEnvelope validates worker output against independently known
 // dispatch, manifest and detail bindings. Any failure becomes a worker-error
 // envelope with no detail artifact, never a claimed batch result.
-func NormalizeBatchEnvelope(manifest Manifest, batchID string, run operation.Run, envelopeData, detailData []byte, stepOutcome operation.StepOutcome, occurredAt time.Time) (operation.Envelope, []byte, error) {
+func NormalizeBatchEnvelope(manifest Manifest, batchID string, run operation.Run, requestID string, envelopeData, detailData []byte, stepOutcome operation.StepOutcome, occurredAt time.Time) (operation.Envelope, []byte, error) {
 	if manifest.ScanID != scanOperationID(run) || run.Workflow != "monitor.yml" {
 		return operation.Envelope{}, nil, fmt.Errorf("%w: manifest does not match monitor run", ErrInvalidManifest)
 	}
@@ -140,7 +140,7 @@ func NormalizeBatchEnvelope(manifest Manifest, batchID string, run operation.Run
 
 	envelope, normalizeErr := operation.Decode(envelopeData)
 	if normalizeErr == nil {
-		normalizeErr = validateRunningBatchEnvelope(manifest, batchID, run, envelope)
+		normalizeErr = validateRunningBatchEnvelope(manifest, batchID, run, requestID, envelope)
 	}
 
 	if normalizeErr == nil {
@@ -148,7 +148,7 @@ func NormalizeBatchEnvelope(manifest Manifest, batchID string, run operation.Run
 	}
 
 	if normalizeErr != nil {
-		return workerErrorBatchEnvelope(manifest, batch, run, stepOutcome, occurredAt)
+		return workerErrorBatchEnvelope(manifest, batch, run, requestID, stepOutcome, occurredAt)
 	}
 
 	if err := envelope.Validate(); err != nil {
@@ -158,19 +158,19 @@ func NormalizeBatchEnvelope(manifest Manifest, batchID string, run operation.Run
 	return envelope, detailData, nil
 }
 
-func validateRunningBatchEnvelope(manifest Manifest, batchID string, run operation.Run, envelope operation.Envelope) error {
+func validateRunningBatchEnvelope(manifest Manifest, batchID string, run operation.Run, requestID string, envelope operation.Envelope) error {
 	if envelope.OperationID != scanEnvelopeOperationID(manifest.ScanID) || envelope.Kind != operation.KindScan || run.Workflow != "monitor.yml" ||
 		envelope.Status != operation.StatusRunning || envelope.Outcome != "" || envelope.OperatorRetryAllowed ||
 		envelope.EventID != scanEventID(scanEnvelopeOperationID(manifest.ScanID)+":"+batchID, run) || envelope.Run == nil || *envelope.Run != run ||
 		envelope.RecordedBy != nil || envelope.RepairIteration != 0 || envelope.Subject != (operation.Subject{}) ||
-		envelope.Lineage != (operation.Lineage{}) || envelope.RequestID != "" {
+		envelope.Lineage != (operation.Lineage{}) || envelope.RequestID != requestID {
 		return fmt.Errorf("%w: running batch envelope does not match its dispatch", ErrInvalidBatch)
 	}
 
 	return nil
 }
 
-func workerErrorBatchEnvelope(manifest Manifest, batch Batch, run operation.Run, stepOutcome operation.StepOutcome, occurredAt time.Time) (operation.Envelope, []byte, error) {
+func workerErrorBatchEnvelope(manifest Manifest, batch Batch, run operation.Run, requestID string, stepOutcome operation.StepOutcome, occurredAt time.Time) (operation.Envelope, []byte, error) {
 	reason := "worker-error: batch result unavailable or invalid"
 	if stepOutcome != "" {
 		reason += "; step outcome " + string(stepOutcome)
@@ -200,6 +200,7 @@ func workerErrorBatchEnvelope(manifest Manifest, batch Batch, run operation.Run,
 		OperationID:   scanEnvelopeOperationID(manifest.ScanID),
 		Kind:          operation.KindScan,
 		Run:           &runCopy,
+		RequestID:     requestID,
 		Status:        operation.StatusRunning,
 		Reason:        boundedDiagnostic(reason, operation.MaxRepositoryReasonRunes),
 		OccurredAt:    occurredAt.UTC().Truncate(time.Second),

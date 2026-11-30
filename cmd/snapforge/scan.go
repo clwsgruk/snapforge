@@ -57,13 +57,11 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 					detailInputData = nil
 				}
 
-				envelope, detail, err := collection.NormalizeBatchEnvelope(manifest, batchID, run, envelopeInput, detailInputData,
+				envelope, detail, err := collection.NormalizeBatchEnvelope(manifest, batchID, run, requestID, envelopeInput, detailInputData,
 					operation.StepOutcome(stepOutcome), nonNilNow(dependencies.now)())
 				if err != nil {
 					return err
 				}
-
-				envelope.RequestID = requestID
 
 				encoded, err := collection.EncodeEnvelope(envelope)
 				if err != nil {

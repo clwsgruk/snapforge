@@ -51,6 +51,7 @@ type ReconcileRequest struct {
 	Failure         *DiscoveryFailure
 	Artifacts       []BatchArtifact
 	Run             operation.Run
+	RequestID       string
 }
 
 // Reconciliation contains coverage, a recoverable due-work sidecar and summary diagnostics.
@@ -80,7 +81,7 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 		return Reconciliation{}, fmt.Errorf("%w: reconcile scan ID differs from manifest or monitor run", ErrInvalidManifest)
 	}
 
-	selected := SelectBatchArtifacts(manifest, request.Run, request.Artifacts)
+	selected := SelectBatchArtifacts(manifest, request.Run, request.RequestID, request.Artifacts)
 
 	byBatch := make(map[string]BatchArtifact, len(selected))
 	for _, artifact := range selected {
@@ -193,7 +194,7 @@ func reconcileWithoutManifest(request ReconcileRequest) (Reconciliation, error) 
 // SelectBatchArtifacts chooses the latest valid attempt for each expected batch.
 // Every accepted envelope belongs to the same monitor run and operation. Conflicting
 // sections for one batch and attempt make that batch missing.
-func SelectBatchArtifacts(manifest Manifest, run operation.Run, candidates []BatchArtifact) []BatchArtifact {
+func SelectBatchArtifacts(manifest Manifest, run operation.Run, requestID string, candidates []BatchArtifact) []BatchArtifact {
 	selected := make([]BatchArtifact, 0, len(manifest.Batches))
 
 	for _, expected := range manifest.Batches {
@@ -217,7 +218,7 @@ func SelectBatchArtifacts(manifest Manifest, run operation.Run, candidates []Bat
 				continue
 			}
 
-			if candidate.Envelope.Validate() != nil || validateRunningBatchEnvelope(manifest, expected.ID, *candidate.Envelope.Run, candidate.Envelope) != nil ||
+			if candidate.Envelope.Validate() != nil || validateRunningBatchEnvelope(manifest, expected.ID, *candidate.Envelope.Run, requestID, candidate.Envelope) != nil ||
 				section.ScanID != manifest.ScanID || section.InventoryDigest != manifest.Inventory.Digest ||
 				section.RunAttempt != candidate.Envelope.Run.Attempt || !slices.Equal(section.ExpectedRepositories, expected.Repositories) ||
 				section.Validate() != nil {

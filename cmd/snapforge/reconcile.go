@@ -50,6 +50,7 @@ func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 				Failure:         failure,
 				Artifacts:       results,
 				Run:             run,
+				RequestID:       requestID,
 			})
 
 			occurredAt := nonNilNow(dependencies.now)()
