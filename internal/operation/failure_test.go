@@ -89,6 +89,10 @@ var bindingMutations = []bindingMutation{
 
 		e.RecordedBy = &recorder
 	}},
+	{name: "non-terminal status", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Status = hegel.Draw(ht, hegel.SampledFrom([]Status{StatusPending, StatusRunning}))
+		e.Outcome, e.OperatorRetryAllowed = "", false
+	}},
 	{name: "iteration rollback", mutate: func(ht *hegel.T, e *Envelope, x Expected) {
 		ht.Assume(e.Kind == KindRepair && x.RepairIteration > 0 && e.Outcome != OutcomeValidationExhausted)
 		e.RepairIteration = hegel.Draw(ht, hegel.Integers(0, x.RepairIteration-1))
@@ -119,6 +123,28 @@ func TestNormalizeRejectsAnyBindingMismatch(t *testing.T) {
 		}
 
 		assertFailureRecord(ht, got, expected)
+	})
+}
+
+// TestNormalizeRejectsNonTerminalResults checks that pending and running
+// worker output cannot be admitted as the operation's terminal result.
+func TestNormalizeRejectsNonTerminalResults(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		envelope := drawEnvelope(ht, true)
+		expected := expectedFor(ht, envelope)
+
+		for _, status := range []Status{StatusPending, StatusRunning} {
+			envelope.Status, envelope.Outcome, envelope.OperatorRetryAllowed = status, "", false
+
+			got, err := Normalize(mustEncode(ht, envelope), expected)
+			if !errors.Is(err, errNotTerminal) {
+				ht.Fatalf("Normalize accepted status %q: error = %v, want errNotTerminal", status, err)
+			}
+
+			assertFailureRecord(ht, got, expected)
+		}
 	})
 }
 
