@@ -270,7 +270,10 @@ A repository without Actions workflows passes the workflow check without a
 command. Agent transcripts, provider sessions, raw runner logs and credentials
 stay outside the bundle.
 
-The trusted staging consumer downloads the artifact as data and must:
+A separate staging job starts after the publisher confirms the exact validation
+event. The job reads its accepted audit and operation records at one trusted
+data SHA. The candidate evidence stays bound to the original validation
+attempt across a staging retry. Then the staging worker must:
 
 1. call `remediation.VerifyRepairCandidateBundle` to strictly decode the
    bounded ZIP, reject extra, unsafe or oversized members, verify the patch and
@@ -278,7 +281,14 @@ The trusted staging consumer downloads the artifact as data and must:
 2. apply `candidate.patch` to a fresh checkout of `base_sha`, reproduce
    `tree_sha`, and verify that the complete commit plan reproduces the same tree;
 3. require the four validator results and their bindings to this exact candidate;
-4. use the trusted effect path to create or reuse the fork branch.
+4. re-read the target's default-branch SHA and verify the expected fork
+   parent before pushing or reusing the deterministic branch.
+
+An absent target-write credential produces a typed staging skip. The stage
+result is a separate repair phase and preserves the validated outcome, attempt
+and evidence. Successful staging projects one receipt and one approval action
+with a binding covering the exact fork branch and commit, base, patch,
+validation archive and evidence expiry.
 
 The snap digest binds the native build used for validation; the snap itself is
 not staged or archived. Staging must remain closed when the envelope is missing,

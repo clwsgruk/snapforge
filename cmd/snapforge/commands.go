@@ -30,7 +30,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand(dependencies),
 		newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies),
 		newApplyCommand(dependencies), newRepairCommand(dependencies), newValidateCommand(), newAgentGatewayCommand(),
-		newPublishCommand(factory), newRouteRepairsCommand(),
+		newPublishCommand(factory), newRouteRepairsCommand(), newStageRepairCommand(),
 	)
 
 	return root

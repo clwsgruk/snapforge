@@ -88,6 +88,8 @@ type Envelope struct {
 	RepairAttempts []RepairAttemptSummary `json:"repair_attempts,omitempty"`
 	// Receipt is the verified target effect of an apply operation.
 	Receipt *EffectReceipt `json:"receipt,omitempty"`
+	// Staging reports one separately executed repair staging transition.
+	Staging *RepairStaging `json:"staging,omitempty"`
 }
 
 // Run identifies one attempt of a GitHub Actions workflow run in the
@@ -212,6 +214,7 @@ func (e Envelope) Validate() error {
 	}
 
 	validateEffectReceipt(e, &p)
+	validateRepairStaging(e, &p)
 
 	for index, evidence := range e.Evidence {
 		evidence.validate(&p, fmt.Sprintf("evidence[%d]", index))
@@ -280,7 +283,7 @@ func (e Envelope) validateOutcome(p *problems) {
 func (e Envelope) validateSections(p *problems) {
 	if e.IsRecovered() {
 		p.check(recoveredOutcome(e.Outcome), "sweep recorded_by requires a recovery outcome")
-		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && len(e.Evidence) == 0,
+		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && e.Staging == nil && len(e.Evidence) == 0,
 			"a sweep-recorded recovery cannot include result sections or evidence")
 	}
 

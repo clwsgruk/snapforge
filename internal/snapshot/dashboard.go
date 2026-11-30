@@ -180,6 +180,7 @@ type ProposalReview struct {
 	StagingBranch     string `json:"staging_branch"`
 	StagingCommitSHA  string `json:"staging_commit_sha"`
 	PatchDigest       string `json:"patch_digest"`
+	ValidationDigest  string `json:"validation_digest,omitempty"`
 	FailureURL        string `json:"failure_url,omitempty"`
 }
 

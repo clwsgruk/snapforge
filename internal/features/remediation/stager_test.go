@@ -441,3 +441,77 @@ func TestStageRejectsLongLegacySubject(t *testing.T) {
 		t.Fatal("accepted a legacy subject exceeding 99 columns")
 	}
 }
+
+func TestTrustedStageChecksPlanAndReconcilesLostPush(t *testing.T) {
+	t.Parallel()
+
+	fixture := stagingTestFixture(t)
+	input := fixture.input()
+	input.Commits = []agent.Commit{{Subject: "fix: repair", Body: "Repair the package.", Paths: []string{"app.txt"}}}
+
+	gitTest(t, fixture.upstream, "add", "app.txt")
+	input.ExpectedTreeSHA = strings.TrimSpace(gitTest(t, fixture.upstream, "write-tree"))
+
+	run := fixture.stager.command
+	ghCalls, pushes := 0, 0
+	base := input.BaseSHA
+	fixture.stager.command = func(ctx context.Context, directory, name string, args ...string) (string, error) {
+		if name == "gh" {
+			ghCalls++
+
+			switch strings.Join(args, " ") {
+			case "repo view snapcrafters/example --json defaultBranchRef --jq .defaultBranchRef.name":
+				return "main", nil
+			case "api repos/snapcrafters/example/git/ref/heads/main --jq .object.sha":
+				return base, nil
+			case "api repos/operator/example --jq .parent.full_name":
+				return input.Repository, nil
+			default:
+				return "example", nil
+			}
+		}
+
+		result, err := run(ctx, directory, name, args...)
+		if err == nil && args[0] == "push" {
+			pushes++
+
+			return "", errStageInterrupted
+		}
+
+		return result, err
+	}
+
+	wrongTree := input
+
+	wrongTree.ExpectedTreeSHA = strings.Repeat("0", 40)
+	if _, err := fixture.stager.Stage(t.Context(), wrongTree); !errors.Is(err, errStagingTreeMismatch) || ghCalls != 0 {
+		t.Fatalf("wrong tree reached GitHub before rejection: calls=%d, error=%v", ghCalls, err)
+	}
+
+	wrongPlan := input
+
+	wrongPlan.Commits = []agent.Commit{{Subject: "fix: wrong path", Body: "An invalid plan.", Paths: []string{"other.file"}}}
+	if _, err := fixture.stager.Stage(t.Context(), wrongPlan); !errors.Is(err, errInvalidCommitPath) || ghCalls != 0 {
+		t.Fatalf("wrong plan reached GitHub before rejection: calls=%d, error=%v", ghCalls, err)
+	}
+
+	base = strings.Repeat("d", 40)
+
+	if _, err := fixture.stager.Stage(t.Context(), input); !errors.Is(err, errChangedTargetBranch) || ghCalls != 2 || pushes != 0 {
+		t.Fatalf("a stale base did not stop before fork access: calls=%d, pushes=%d, error=%v", ghCalls, pushes, err)
+	}
+
+	base = input.BaseSHA
+
+	staged, err := fixture.stager.Stage(t.Context(), input)
+	if err != nil || pushes != 1 {
+		t.Fatalf("lost push response was not reconciled: pushes=%d, error=%v", pushes, err)
+	}
+
+	verifyStaged(t, fixture, staged, "after\n")
+
+	replay, err := fixture.stager.Stage(t.Context(), input)
+	if err != nil || replay != staged || pushes != 1 {
+		t.Fatalf("trusted staging replay pushes=%d, result=%+v, error=%v", pushes, replay, err)
+	}
+}

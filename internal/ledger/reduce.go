@@ -160,6 +160,10 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 		}
 	}
 
+	if event.Staging != nil {
+		return r.applyRepairStaging(event, digest)
+	}
+
 	changed, protected, err := r.applyOperation(event, digest)
 	if err != nil {
 		return false, err
@@ -222,6 +226,10 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 
 func (r *reduction) recordAudit(event operation.Envelope, digest string, accepted bool) error {
 	action := string(event.Kind) + "." + string(event.Status)
+	if event.Staging != nil {
+		action = "repair.staging." + string(event.Status)
+	}
+
 	if !accepted {
 		action = "terminal-event-protected"
 	}

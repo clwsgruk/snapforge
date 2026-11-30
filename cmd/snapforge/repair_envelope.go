@@ -115,6 +115,10 @@ func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidate
 	}
 
 	envelope, err := operation.Normalize(raw, expected)
+	if err == nil && envelope.Staging != nil {
+		err = fmt.Errorf("%w: validation worker cannot report target staging", errRepairCandidateBinding)
+	}
+
 	if err == nil && envelope.Outcome == operation.OutcomeValidated {
 		var candidate operation.RepairCandidate
 

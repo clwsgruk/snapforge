@@ -196,9 +196,11 @@ validated candidate when one exists, and the one-file operation envelope. The
 existing publisher consumes the envelope through a reusable call with
 `secrets: inherit`, so the protected data-publisher environment key is available
 only in that trusted workflow. Candidate artifact name, digest and
-iteration are job outputs for the separate trusted staging effect owned by the
-operator-effects packet; `repair.yml` itself has no staging job or target-write
-credential.
+iteration identify the evidence for the fresh staging job. That job runs in
+`target-writes` after the publisher confirms the validation event. It verifies
+the bundle and reproduces the Git tree and commit plan. A missing PAT records a
+staging skip. Successful staging records the exact fork commit for operator
+approval through the separately scoped apply workflow.
 
 ## Recovery and support operations
 

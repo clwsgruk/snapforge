@@ -41,7 +41,7 @@ var (
 		reflect.TypeFor[harness.Finding]():        excludedJSONFields("id", "repository", "kind", "fingerprint", "status", "observation_ref"),
 		reflect.TypeFor[harness.Classification](): excludedJSONFields("id", "finding_id", "repository", "classifier_id", "disposition"),
 		reflect.TypeFor[PendingAction]():          excludedJSONFields("id", "repository", "finding_id", "operation_id", "proposal_id", "state", "request_id", "binding_hash"),
-		reflect.TypeFor[ProposalReview]():         excludedJSONFields("base_sha", "staging_repository", "staging_commit_sha", "patch_digest"),
+		reflect.TypeFor[ProposalReview]():         excludedJSONFields("base_sha", "staging_repository", "staging_commit_sha", "patch_digest", "validation_digest"),
 		reflect.TypeFor[Control]():                excludedJSONFields("subject_id", "binding_hash"),
 		reflect.TypeFor[AuditEntry]():             excludedJSONFields("event_id", "operation_id", "kind", "repository", "actor", "status", "outcome", "request_id"),
 	}

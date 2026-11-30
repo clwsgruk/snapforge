@@ -21,6 +21,7 @@ var (
 	errIncompleteStagingInput = errors.New("staging workspace, patch, and base SHA are required")
 	errNoRepositoryChanges    = errors.New("agent remediation produced no repository changes")
 	errInvalidStagingRef      = errors.New("unexpected staging branch reference")
+	errWrongStagingFork       = errors.New("staging repository is not a fork of the target")
 	errStagingTreeMismatch    = errors.New("staging branch does not match validated tree and base")
 	errStagingPlanMismatch    = errors.New("staging branch does not match commit plan")
 	errChangedTargetBranch    = errors.New("target default branch changed after remediation approval was prepared")
@@ -30,12 +31,13 @@ var (
 
 // StageInput identifies validated local changes that may be pushed to an operator-owned fork.
 type StageInput struct {
-	Repository string
-	PatchPath  string
-	FindingID  string
-	Summary    string
-	Commits    []agent.Commit
-	BaseSHA    string
+	Repository      string
+	PatchPath       string
+	FindingID       string
+	Summary         string
+	Commits         []agent.Commit
+	BaseSHA         string
+	ExpectedTreeSHA string
 }
 
 // StageResult binds a fork commit without opening a pull request.
@@ -121,16 +123,15 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 
 	fork := s.Owner + "/" + name
 
-	if err := s.ensureStagingFork(ctx, input.Repository, fork); err != nil {
-		return StageResult{}, err
-	}
-
 	tree, err := s.run(ctx, workspace, "git", "write-tree")
 	if err != nil {
 		return StageResult{}, err
 	}
 
 	tree = strings.TrimSpace(tree)
+	if input.ExpectedTreeSHA != "" && input.ExpectedTreeSHA != tree {
+		return StageResult{}, errStagingTreeMismatch
+	}
 
 	plan, err := json.Marshal(input.Commits)
 	if err != nil {
@@ -178,6 +179,32 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		}
 	}
 
+	if input.ExpectedTreeSHA != "" {
+		_, baseSHA, err := s.CurrentBase(ctx, input.Repository)
+		if err != nil {
+			return StageResult{}, err
+		}
+
+		if baseSHA != input.BaseSHA {
+			return StageResult{}, errChangedTargetBranch
+		}
+	}
+
+	if err := s.ensureStagingFork(ctx, input.Repository, fork); err != nil {
+		return StageResult{}, err
+	}
+
+	if input.ExpectedTreeSHA != "" {
+		parent, err := s.run(ctx, "", "gh", "api", "repos/"+fork, "--jq", ".parent.full_name")
+		if err != nil {
+			return StageResult{}, fmt.Errorf("verify target fork's parent: %w", err)
+		}
+
+		if strings.TrimSpace(parent) != input.Repository {
+			return StageResult{}, errWrongStagingFork
+		}
+	}
+
 	remote := "https://github.com/" + fork + ".git"
 
 	_, remoteErr := s.run(ctx, workspace, "git", "remote", "add", "maintenance-fork", remote)
@@ -201,7 +228,16 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
 	_, pushErr := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
 	if pushErr != nil {
-		return StageResult{}, pushErr
+		if input.ExpectedTreeSHA == "" {
+			return StageResult{}, pushErr
+		}
+
+		recovered, exists, inspectErr := s.existingStagingCommit(ctx, workspace, input.BaseSHA, branch, tree)
+		if inspectErr != nil || !exists {
+			return StageResult{}, errors.Join(pushErr, inspectErr)
+		}
+
+		return StageResult{Repository: fork, Branch: branch, CommitSHA: recovered}, nil
 	}
 
 	return StageResult{Repository: fork, Branch: branch, CommitSHA: strings.TrimSpace(sha)}, nil

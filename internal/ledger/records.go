@@ -87,6 +87,7 @@ type OperationRecord struct {
 	Events           []EventReference   `json:"events"`
 	TerminalEventID  string             `json:"terminal_event_id,omitempty"`
 	TerminalRecovery *operation.Run     `json:"terminal_recovery,omitempty"`
+	StagingOutcome   operation.Outcome  `json:"staging_outcome,omitempty"`
 }
 
 // AuditRecord is the immutable dedupe receipt and dashboard audit source for

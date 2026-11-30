@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,6 +22,9 @@ type repairWorkflow struct {
 		Permissions map[string]string `yaml:"permissions"`
 		Uses        string            `yaml:"uses"`
 		Secrets     string            `yaml:"secrets"`
+		Needs       any               `yaml:"needs"`
+		If          string            `yaml:"if"`
+		With        map[string]any    `yaml:"with"`
 		Steps       []struct {
 			Name string         `yaml:"name"`
 			If   string         `yaml:"if"`
@@ -60,8 +64,32 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 		t.Error("repair does not expose the publisher environment secret to the reusable effect path")
 	}
 
-	if _, exists := workflow.Jobs["stage"]; exists {
-		t.Error("packet F must not stage; trusted staging belongs to packet E")
+	stage := workflow.Jobs["stage"]
+
+	dependencies, _ := stage.Needs.([]any)
+	if stage.Environment != "target-writes" || !slices.Equal(dependencies, []any{"repair", "publish"}) ||
+		!strings.Contains(stage.If, "needs.publish.result == 'success'") ||
+		!strings.Contains(stage.If, "needs.repair.outputs.validated == 'true'") ||
+		workflow.Jobs["publish"].With["producer_event_id"] != "${{ needs.repair.outputs.event-id }}" {
+		t.Error("staging must follow exact validation publication in the isolated target environment")
+	}
+
+	targetSteps := 0
+
+	for _, step := range stage.Steps {
+		for name, value := range step.Env {
+			if strings.Contains(name, "OPENROUTER") {
+				t.Error("staging receives the provider credential")
+			}
+
+			if name == "GH_TOKEN" && value == "${{ secrets.SNAPFORGE_TARGET_PAT }}" {
+				targetSteps++
+			}
+		}
+	}
+
+	if targetSteps != 1 || workflow.Jobs["publish-staging"].With["producer_event_id"] != "${{ needs.stage.outputs.event-id }}" {
+		t.Error("staging must isolate target credentials and confirm the stage result")
 	}
 
 	secretSteps := 0

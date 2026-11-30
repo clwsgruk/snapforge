@@ -12,6 +12,7 @@ import (
 )
 
 var (
+	validationDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	// forbiddenSetting matches setting keys that must never be published:
 	// secrets, keys, credential locations and host-local dashboard identity
 	// configuration.
@@ -257,6 +258,7 @@ func (d Dashboard) validateRecords(p *problems) {
 
 		if action.Review != nil {
 			p.text(field+".review.staging_branch", action.Review.StagingBranch)
+			p.check(action.Review.ValidationDigest == "" || validationDigest.MatchString(action.Review.ValidationDigest), "%s.review.validation_digest is not a SHA-256 digest", field)
 			p.link(field+".review.failure_url", action.Review.FailureURL)
 		}
 

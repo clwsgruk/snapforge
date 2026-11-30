@@ -140,7 +140,7 @@ func drawEnvelope(ht *hegel.T, terminal bool) Envelope {
 		envelope.Status = hegel.Draw(ht, hegel.SampledFrom([]Status{StatusPending, StatusRunning}))
 		envelope.RepairIteration = drawIteration(ht, kind, "")
 	} else {
-		outcome := hegel.Draw(ht, hegel.SampledFrom(outcomesWhere(func(o Outcome, _ outcomeRule) bool { return o.permits(kind) })))
+		outcome := hegel.Draw(ht, hegel.SampledFrom(outcomesWhere(func(o Outcome, _ outcomeRule) bool { return o != OutcomeStaged && o.permits(kind) })))
 		envelope.Status, envelope.Outcome = outcome.Status(), outcome
 		envelope.OperatorRetryAllowed = outcome.Retryable() && hegel.Draw(ht, hegel.Booleans())
 		envelope.RepairIteration = drawIteration(ht, kind, outcome)

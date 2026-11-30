@@ -401,3 +401,83 @@ jobs:
       producer_run_id: ${{ github.run_id }}
       producer_run_attempt: ${{ github.run_attempt }}
       producer_event_id: ${{ needs.repair.outputs.event-id }}
+
+  stage:
+    needs: [repair, publish]
+    if: needs.publish.result == 'success' && needs.repair.outputs.validated == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: target-writes
+    permissions:
+      contents: read
+    outputs:
+      event-id: ${{ steps.stage.outputs.event-id }}
+    steps:
+      - name: Check out trusted staging worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # TODO(release): install the verified worker binary instead of building.
+      - name: Build the staging worker
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge-stage" ./cmd/snapforge
+
+      - name: Download the exact validation envelope
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: snapforge-envelope-${{ needs.repair.outputs.event-id }}
+          path: ${{ runner.temp }}/snapforge-stage-validation
+
+      - name: Download the validated candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.repair.outputs.candidate-artifact }}
+          path: ${{ runner.temp }}/snapforge-stage-candidate
+
+      - name: Verify the published validation and stage its exact tree
+        id: stage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+          VALIDATION_EVENT_ID: ${{ needs.repair.outputs.event-id }}
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            gh auth setup-git
+          fi
+          output="$RUNNER_TEMP/snapforge-stage-output/envelope.json"
+          "$RUNNER_TEMP/snapforge-stage" stage-repair \
+            --repository="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID" --run-attempt="$GITHUB_RUN_ATTEMPT" \
+            --validation-event-id="$VALIDATION_EVENT_ID" \
+            --validation-envelope="$RUNNER_TEMP/snapforge-stage-validation/envelope.json" \
+            --candidate="$RUNNER_TEMP/snapforge-stage-candidate/candidate.zip" \
+            --workspace-root="$RUNNER_TEMP/snapforge-stage-work" --output="$output"
+          if [[ -f "$output" ]]; then
+            echo "event-id=$(jq -er '.event_id' "$output")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the bound stage result
+        if: steps.stage.outputs.event-id != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.stage.outputs.event-id }}
+          path: ${{ runner.temp }}/snapforge-stage-output/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+  publish-staging:
+    needs: stage
+    if: always() && needs.stage.outputs.event-id != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}
+      producer_event_id: ${{ needs.stage.outputs.event-id }}
