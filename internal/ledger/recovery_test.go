@@ -371,14 +371,30 @@ func TestCollectorAuthenticatesRetainedAutomaticAttemptAfterUnauthorizedRerun(t 
 	unauthorized.Run = &unauthorizedRun
 	addEventArtifact(fake, 3, original.UpdatedAt, unauthorized)
 
+	untrusted := original
+	untrusted.ID, untrusted.HeadBranch = 44, "untrusted"
+	fake.runs[44] = map[int]ActionsRun{1: untrusted}
+	spoofedArtifact := admission
+	spoofedArtifact.EventID = "evt-auto-untrusted-admission"
+	spoofedRun := run
+	spoofedRun.ID = 44
+	spoofedArtifact.Run = &spoofedRun
+	addEventArtifact(fake, 4, original.UpdatedAt, spoofedArtifact)
+
 	collected, err := (Collector{API: newActionsAPI(t, fake)}).Collect(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("collect retained automatic attempts: %v", err)
 	}
 
-	if len(collected.Events) != 2 || len(collected.Quarantined) != 1 ||
-		collected.Quarantined[0].EventID != unauthorized.EventID || fake.attemptCalls[42] != 3 {
-		t.Fatalf("automatic collection = %+v, attempt calls = %d", collected, fake.attemptCalls[42])
+	if len(collected.Events) != 2 || len(collected.Quarantined) != 2 ||
+		fake.attemptCalls[42] != 3 || fake.downloadCalls[4] != 0 {
+		t.Fatalf("automatic collection = %+v, attempt calls = %d, untrusted downloads = %d", collected, fake.attemptCalls[42], fake.downloadCalls[4])
+	}
+
+	for _, quarantine := range collected.Quarantined {
+		if quarantine.EventID != unauthorized.EventID && quarantine.EventID != spoofedArtifact.EventID {
+			t.Fatalf("quarantined wrong automatic attempt: %+v", quarantine)
+		}
 	}
 
 	for _, event := range collected.Events {

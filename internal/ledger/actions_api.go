@@ -95,6 +95,17 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 	return run, nil
 }
 
+// verifyRunBeforeAttempt verifies stable provenance before resolving an
+// attempt. Automatic effects authenticate the triggering actor on the exact
+// attempt, since the latest trigger can belong to an unrelated rerun.
+func (a *GitAPI) verifyRunBeforeAttempt(ctx context.Context, run ActionsRun, compared map[string]bool) error {
+	if run.Workflow == operation.AutomaticEffectWorkflow {
+		run.TriggeringActor, run.TriggeringActorID = run.Actor, run.ActorID
+	}
+
+	return a.verifyRunCached(ctx, run, compared)
+}
+
 func (a *GitAPI) verifyRunCached(ctx context.Context, run ActionsRun, compared map[string]bool) error {
 	kind, err := kindForWorkflow(run.Workflow)
 	if err != nil {

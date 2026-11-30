@@ -32,16 +32,14 @@ func (c Collector) normalizeRecoveredArtifact(ctx context.Context, event operati
 		return operation.Envelope{}, err
 	}
 
+	if err := c.API.verifyRunBeforeAttempt(ctx, originalLatest, compared); err != nil {
+		return operation.Envelope{}, err
+	}
+
 	// The reducer binds automatic recovery to the one admitted attempt.
 	// Subsequent runs of that workflow cannot obtain a second admission.
-	if originalLatest.Workflow != operation.AutomaticEffectWorkflow {
-		if err := c.API.verifyRunCached(ctx, originalLatest, compared); err != nil {
-			return operation.Envelope{}, err
-		}
-
-		if event.Run.Attempt < originalLatest.Attempt {
-			return operation.Envelope{}, fmt.Errorf("%w: original attempt has been superseded by attempt %d", ErrArtifactBinding, originalLatest.Attempt)
-		}
+	if originalLatest.Workflow != operation.AutomaticEffectWorkflow && event.Run.Attempt < originalLatest.Attempt {
+		return operation.Envelope{}, fmt.Errorf("%w: original attempt has been superseded by attempt %d", ErrArtifactBinding, originalLatest.Attempt)
 	}
 
 	original, err := c.verifiedRecordedAttempt(ctx, originalLatest, *event.Run, compared)
