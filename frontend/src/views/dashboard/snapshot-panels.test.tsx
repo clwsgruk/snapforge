@@ -328,3 +328,68 @@ test("distinguishes a stale cache from an untrusted head commit", () => {
   expect(screen.getByText("Untrusted data-branch snapshot")).toBeInTheDocument();
   expect(screen.getByText(/expected snapforge-publisher\[bot\]/)).toBeInTheDocument();
 });
+
+test("checks GitHub for the same published effect request", async () => {
+  const action = snapshotDashboard.pending_actions?.[0];
+
+  if (!action) throw new Error("pending action fixture is required");
+
+  const requestID = "req-reconcile";
+
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        request_id: requestID,
+        action: "approve",
+        subject_id: action.id,
+        state: "submitted",
+        submitted_at: "2026-11-30T12:06:00Z",
+      }),
+      { status: 202 },
+    ),
+  );
+
+  render(
+    <DashboardPage
+      dashboard={{
+        ...snapshotDashboard,
+        csrf_token: "csrf-token",
+        mutations_enabled: true,
+        allowed_controls: [],
+        pending_actions: [{ ...action, state: "approved", request_id: requestID }],
+        operations: [
+          {
+            id: "op-apply-req-reconcile",
+            request_id: requestID,
+            kind: "apply",
+            status: "unknown",
+            outcome: "outcome-unknown",
+            label: "Awaiting reconciliation",
+            intent: { action: "approve", subject_id: action.id, expected_binding: action.binding_hash },
+            created_at: "2026-11-30T12:00:00Z",
+            updated_at: "2026-11-30T12:05:00Z",
+            operator_retry_allowed: false,
+            phases: [],
+          },
+        ],
+      }}
+      onChanged={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Check GitHub for the effect" }));
+  expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/v1/actions",
+    expect.objectContaining({
+      body: JSON.stringify({
+        request_id: requestID,
+        action: "approve",
+        subject_id: action.id,
+        expected_binding: action.binding_hash,
+        reconcile: true,
+      }),
+    }),
+  );
+});

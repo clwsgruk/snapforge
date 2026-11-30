@@ -137,6 +137,12 @@ func supersedesRecovery(record OperationRecord, event operation.Envelope) bool {
 		return false
 	}
 
+	// A read-only reconciliation can confirm the original effect from a new
+	// operator run. Its typed receipt passed the same durable reservation check.
+	if event.Kind == operation.KindApply && event.Outcome == operation.OutcomeAlreadyApplied && event.Receipt != nil {
+		return true
+	}
+
 	return sameWorkflowRun(*record.TerminalRecovery, *event.Run) && event.Run.Attempt >= record.TerminalRecovery.Attempt
 }
 

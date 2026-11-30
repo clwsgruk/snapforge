@@ -227,9 +227,36 @@ jobs:
       producer_run_attempt: ${{ github.run_attempt }}
       producer_event_id: ${{ needs.decision.outputs.event-id }}
 
-  apply:
+  plan-apply:
     needs: [decision, publish]
     if: needs.publish.result == 'success' && needs.decision.outputs.outcome == 'approved'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      due: ${{ steps.reservation.outputs.due }}
+    steps:
+      - name: Check the published effect reservation
+        id: reservation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION_ID: ${{ inputs.apply_operation_id }}
+          REQUEST_ID: ${{ inputs.request_id }}
+        run: |
+          [[ "$OPERATION_ID" =~ ^op-apply-[a-zA-Z0-9][a-zA-Z0-9._:-]{0,118}$ ]]
+          record=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/operations/$OPERATION_ID.json?ref=data")
+          jq -e --arg id "$OPERATION_ID" --arg request "$REQUEST_ID" '
+            .operation | .id == $id and .request_id == $request and .kind == "apply"
+          ' <<< "$record" >/dev/null
+          due=$(jq -r '.operation | .status == "pending" or
+            (.outcome | . == "outcome-unknown" or . == "cancelled" or . == "interrupted" or . == "timed-out")' <<< "$record")
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+
+  apply:
+    needs: plan-apply
+    if: needs.plan-apply.outputs.due == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/apply.yml
@@ -270,7 +297,6 @@ jobs:
           FINDING_SUMMARY: ${{ inputs.finding_summary }}
           CLASSIFICATION_SUMMARY: ${{ inputs.classification_summary }}
           CLASSIFICATION_EVIDENCE: ${{ inputs.classification_evidence_json }}
-          BASE_SHA: ${{ inputs.base_sha }}
           ITERATION: ${{ inputs.repair_iteration }}
           PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
           RETRY_OF: ${{ inputs.retry_of }}
@@ -279,6 +305,33 @@ jobs:
         run: |
           if [ -z "$PARENT_OPERATION_ID" ]; then PARENT_OPERATION_ID="-"; fi
           if [ -z "$RETRY_OF" ]; then RETRY_OF="-"; fi
+          [[ "$REPAIR_OPERATION_ID" =~ ^op-repair-(revision|retry)-[a-zA-Z0-9][a-zA-Z0-9._:-]*$ ]]
+          [[ ${#REPAIR_OPERATION_ID} -le 128 ]]
+          record=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/operations/$REPAIR_OPERATION_ID.json?ref=data")
+          jq -e --arg id "$REPAIR_OPERATION_ID" --arg request "$REQUEST_ID" \
+            --arg repo "$REPOSITORY" --arg finding "$FINDING_ID" \
+            --arg parent "$PARENT_OPERATION_ID" --arg retry "$RETRY_OF" '
+              .operation | .id == $id and .request_id == $request and .kind == "repair" and
+              .subject.repository == $repo and .subject.finding_id == $finding and
+              (.lineage.parent_operation_id // "-") == $parent and (.lineage.retry_of // "-") == $retry
+            ' <<< "$record" >/dev/null
+          if ! jq -e '.operation | .status == "pending" and (.phases | length) == 0' <<< "$record" >/dev/null; then
+            exit 0
+          fi
+          jq -e --arg iteration "$ITERATION" '.operation.budget.used_iterations | tostring == $iteration' <<< "$record" >/dev/null
+          created=$(jq -r '.operation.created_at | sub("[.][0-9]+Z$"; "Z")' <<< "$record")
+          title="snapforge:repair:op=$REPAIR_OPERATION_ID;repo=$REPOSITORY;finding=$FINDING_ID;parent=$PARENT_OPERATION_ID;retry=$RETRY_OF;iteration=$ITERATION;request=$REQUEST_ID"
+          runs=$(gh api --method GET --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/repair.yml/runs" \
+            -f branch=gha -f event=workflow_dispatch -f "created=>=$created" -f per_page=100)
+          if jq -e --arg repo "$GITHUB_REPOSITORY" --arg title "$title" '
+            any(.[].workflow_runs[]; .display_title == $title and .actor.login == "github-actions[bot]" and
+              .head_repository.full_name == $repo and .head_branch == "gha")
+          ' <<< "$runs" >/dev/null; then
+            exit 0
+          fi
+          jq -e 'type == "array" and length > 0 and all(.[]; (.total_count | type) == "number" and .total_count < 1000 and (.workflow_runs | type) == "array")' <<< "$runs" >/dev/null
           jq -n \
             --arg operation_id "$REPAIR_OPERATION_ID" \
             --arg request_id "$REQUEST_ID" \
@@ -287,7 +340,6 @@ jobs:
             --arg finding_summary "$FINDING_SUMMARY" \
             --arg classification_summary "$CLASSIFICATION_SUMMARY" \
             --arg classification_evidence_json "$CLASSIFICATION_EVIDENCE" \
-            --arg base_sha "$BASE_SHA" \
             --arg iteration "$ITERATION" \
             --arg parent_operation_id "$PARENT_OPERATION_ID" \
             --arg retry_of "$RETRY_OF" \
@@ -301,7 +353,6 @@ jobs:
               finding_summary: $finding_summary,
               classification_summary: $classification_summary,
               classification_evidence_json: $classification_evidence_json,
-              base_sha: $base_sha,
               iteration: $iteration,
               parent_operation_id: $parent_operation_id,
               retry_of: $retry_of,

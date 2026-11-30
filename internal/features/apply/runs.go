@@ -16,7 +16,7 @@ func rerun(ctx context.Context, github GitHub, request Request, action snapshot.
 
 	run := *action.Effect.Run
 
-	rerunResult, err := recovery.New(github).RerunWorkflow(ctx, recovery.RerunInput{
+	rerunResult, err := recovery.New(github).RerunFailedJobs(ctx, recovery.RerunInput{
 		Repository: run.Repository, RunID: run.ID, RunAttempt: run.Attempt, HeadSHA: action.Effect.HeadSHA,
 	})
 	if err != nil {
@@ -49,9 +49,10 @@ func cancel(ctx context.Context, github GitHub, request Request, action snapshot
 	path := fmt.Sprintf("repos/%s/actions/runs/%d", run.Repository, run.ID)
 
 	var current struct {
-		Attempt int    `json:"run_attempt"`
-		HeadSHA string `json:"head_sha"`
-		Status  string `json:"status"`
+		Attempt    int    `json:"run_attempt"`
+		HeadSHA    string `json:"head_sha"`
+		Status     string `json:"status"`
+		Conclusion string `json:"conclusion"`
 	}
 	if err := github.Get(ctx, path, &current); err != nil {
 		return operation.Envelope{}, fmt.Errorf("revalidate cancellation target: %w", err)
@@ -62,8 +63,12 @@ func cancel(ctx context.Context, github GitHub, request Request, action snapshot
 	}
 
 	if current.Status == "completed" {
-		return withReceipt(request, operation.OutcomeAlreadyApplied, "workflow run is already complete; cancellation is unnecessary",
-			runReceipt(operation.EffectCancel, run)), nil
+		if current.Conclusion == "cancelled" {
+			return withReceipt(request, operation.OutcomeAlreadyApplied, "the bound workflow attempt is cancelled",
+				runReceipt(operation.EffectCancel, run)), nil
+		}
+
+		return result(request, operation.OutcomePolicyRefused, "policy refused: the workflow attempt already finished without cancellation", false), nil
 	}
 
 	if current.Status != "queued" && current.Status != "in_progress" {

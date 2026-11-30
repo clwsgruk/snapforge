@@ -271,6 +271,19 @@ func (s GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, er
 	return "", errors.Join(err, lookupErr)
 }
 
+// FindApprovedPullRequest looks up a PR by its exact fork commit and target
+// branch. It performs no mutation and can reconcile an uncertain submission.
+func (s GitHubStager) FindApprovedPullRequest(ctx context.Context, input SubmitInput) (string, error) {
+	branch, _, err := s.CurrentBase(ctx, input.Repository)
+	if err != nil {
+		return "", err
+	}
+
+	owner, _, _ := strings.Cut(input.StagingRepository, "/")
+
+	return s.findApprovedPullRequest(ctx, input, branch, owner)
+}
+
 func (s GitHubStager) findApprovedPullRequest(ctx context.Context, input SubmitInput, branch, owner string) (string, error) {
 	response, err := s.run(ctx, "", "gh", "api", "repos/"+input.Repository+"/pulls",
 		"--method", "GET", "--paginate", "--slurp",

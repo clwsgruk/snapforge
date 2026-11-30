@@ -170,3 +170,53 @@ func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
 		t.Fatalf("conflicting durable replay = %v, dispatched %d", err, len(client.calls))
 	}
 }
+
+func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
+	client := &recordingDispatcher{}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+	})
+	view := actionView()
+	item := &view.PendingActions[0]
+	request := DispatchRequest{
+		Action: operation.ActionApprove, RequestID: "req-durable", SubjectID: item.ID,
+		BindingHash: item.BindingHash, Reconcile: true,
+	}
+	item.State, item.RequestID = snapshot.ActionApproved, request.RequestID
+	intent := operation.NewIntent(request.Action, request.SubjectID, request.BindingHash, "")
+	view.AllowedControls = nil
+	view.Operations = []Operation{
+		{Operation: snapshot.Operation{
+			ID: "op-decision-req-durable", Kind: operation.KindDecision, RequestID: request.RequestID, Intent: &intent,
+			Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved,
+			Subject: operation.Subject{Repository: item.Repository, FindingID: item.FindingID, ProposalID: item.ProposalID, ActionID: item.ID},
+			Lineage: operation.Lineage{ParentOperationID: item.OperationID},
+		}},
+		{Operation: snapshot.Operation{
+			ID: "op-apply-req-durable", Kind: operation.KindApply, RequestID: request.RequestID, Intent: &intent,
+			Status: operation.StatusUnknown, Outcome: operation.OutcomeUnknown,
+			Subject: operation.Subject{Repository: item.Repository, FindingID: item.FindingID, ProposalID: item.ProposalID, ActionID: item.ID},
+			Lineage: operation.Lineage{ParentOperationID: item.OperationID},
+		}},
+	}
+
+	_, err := dispatcher.Submit(t.Context(), view, request)
+	if err != nil || len(client.calls) != 1 || client.calls[0].inputs["request_id"] != request.RequestID {
+		t.Fatalf("resume dispatch: %v, calls = %+v", err, client.calls)
+	}
+
+	wrong := request
+	wrong.BindingHash = "changed"
+
+	_, err = dispatcher.Submit(t.Context(), view, wrong)
+	if !errors.Is(err, ErrRequestConflict) || len(client.calls) != 1 {
+		t.Fatalf("changed intent = %v, calls = %+v", err, client.calls)
+	}
+
+	view.Operations[1].Status, view.Operations[1].Outcome = operation.StatusSucceeded, operation.OutcomeCompleted
+
+	_, err = dispatcher.Submit(t.Context(), view, request)
+	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 1 {
+		t.Fatalf("completed effect = %v, calls = %+v", err, client.calls)
+	}
+}

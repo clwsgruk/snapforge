@@ -107,3 +107,40 @@ func operatorEffectFixture() (State, operation.Envelope, operation.Envelope) {
 
 	return state, decision, effect
 }
+
+func TestReadOnlyEffectReceiptSupersedesSweepFallback(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		state, decision, effect := operatorEffectFixture()
+		state, _ = applyChange(ht, state, decision)
+
+		sweep := operation.Run{Repository: effect.Run.Repository, Workflow: "sweep.yml", ID: 300, Attempt: 1}
+
+		recovered, err := operation.RecoveredRecord(operation.Expected{
+			OperationID: effect.OperationID, Kind: operation.KindApply, Run: *effect.Run, RecordedBy: &sweep,
+			Subject: effect.Subject, Lineage: effect.Lineage, RequestID: effect.RequestID, OccurredAt: testPublishTime,
+		}, operation.OutcomeUnknown, "")
+		if err != nil {
+			ht.Fatalf("construct recovery: %v", err)
+		}
+
+		state, fallback := applyChange(ht, state, recovered)
+
+		if fallback.Dashboard.PendingActions[0].State != snapshot.ActionApproved {
+			ht.Fatalf("ambiguous effect lost the approval: %+v", fallback.Dashboard.PendingActions)
+		}
+
+		run := *effect.Run
+		run.ID = int64(hegel.Draw(ht, hegel.Integers(301, 450)))
+		effect.Run, effect.EventID = &run, "evt-confirmed-reconcile"
+		effect.Outcome, effect.Status = operation.OutcomeAlreadyApplied, operation.StatusSucceeded
+		state, result := applyChange(ht, state, effect)
+		op := state.Operations[effect.OperationID].Operation
+
+		if op.Outcome != operation.OutcomeAlreadyApplied || len(op.Receipts) != 1 ||
+			result.Dashboard.PendingActions[0].State != snapshot.ActionAcknowledged {
+			ht.Fatalf("reconciliation did not publish the verified receipt: %+v", op)
+		}
+	})
+}

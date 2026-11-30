@@ -103,7 +103,10 @@ attempt and head live; cancellation also re-reads both before its POST. FYI uses
 the existing participation-aware notifier: the issue's `created_at` drives the
 24-hour cooldown, and any existing `clwsgruk` authorship, assignment, mention,
 comment or review closes the effect without a write. A replayed terminal apply
-request performs no further target calls.
+request with a confirmed outcome performs no further target calls. After a
+missing receipt, another controller run reads GitHub to confirm the bound
+effect. Only the attempt recorded at reservation can perform the write. An
+unconfirmed result leaves the approval available for reconciliation.
 
 PR apply requires the matching approved decision and the exact current proposal
 review. The existing remediation submitter re-reads the upstream base and staging

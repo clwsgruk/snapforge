@@ -149,6 +149,27 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 	return true, nil
 }
 
+// ObservedFYI verifies the exact comment body, author and time on a candidate
+// after an uncertain submission. It only reads the target.
+func (n *Notifier) ObservedFYI(ctx context.Context, candidate Candidate, after time.Time) (bool, error) {
+	endpoint := fmt.Sprintf("repos/%s/issues/%d/comments", candidate.Repository, candidate.Number)
+
+	return n.scanParticipation(ctx, endpoint, func(path string) (int, bool, error) {
+		var comments []participationComment
+		if err := n.github.Get(ctx, path, &comments); err != nil {
+			return 0, false, err
+		}
+
+		for _, item := range comments {
+			if strings.EqualFold(item.User.Login, n.login) && item.Body == "FYI @"+n.login && !item.CreatedAt.IsZero() && !item.CreatedAt.Before(after.Truncate(time.Second)) {
+				return len(comments), true, nil
+			}
+		}
+
+		return len(comments), false, nil
+	})
+}
+
 // scanParticipation fails closed if bounded pagination cannot prove absence.
 func (n *Notifier) scanParticipation(ctx context.Context, endpoint string, read func(string) (int, bool, error)) (bool, error) {
 	const maxPages = 100
@@ -186,8 +207,9 @@ type participationItem struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 type participationComment struct {
-	User user   `json:"user"`
-	Body string `json:"body"`
+	User      user      `json:"user"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
 }
 type participationReview struct {
 	User user `json:"user"`

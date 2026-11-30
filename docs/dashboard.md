@@ -72,7 +72,11 @@ current `pending_actions` binding; repair retries bind the eligible operation an
 use `retry_of`. The operator App dispatches `decision.yml`. That workflow
 confirms the decision at the data head before calling the reusable apply
 workflow. An HTTP 202 acknowledges the decision dispatch. The apply receipt
-supplies the effect's outcome.
+supplies the effect's outcome. A pending effect can be checked against GitHub from
+the same request. The follow-up only reads the approved target. An observable
+effect supplies a receipt, and an uncertain result keeps the approval
+available for reconciliation. A pending repair can resume dispatch if its
+latest finding remains eligible and GitHub has no registered child run.
 
 ## Snapshot reads and trust
 

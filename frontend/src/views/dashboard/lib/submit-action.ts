@@ -14,6 +14,7 @@ export type ActionRequest = {
   subject_id?: string;
   expected_binding?: string;
   guidance?: string;
+  reconcile?: boolean;
 };
 
 export const newActionRequestID = (): string => `req-${globalThis.crypto.randomUUID()}`;

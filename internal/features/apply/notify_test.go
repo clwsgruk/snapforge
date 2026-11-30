@@ -3,6 +3,7 @@ package apply
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -104,4 +105,26 @@ func hasWriteCall(calls []targetCall) bool {
 	}
 
 	return false
+}
+
+func TestNotifyReentryReadsOnlyMatchingAuthorBodyAndTime(t *testing.T) {
+	dashboard, request := notifyFixture()
+	request.Run.ID++
+	comment := map[string]any{
+		"user": map[string]any{"login": "clwsgruk"},
+		"body": "FYI @clwsgruk", "created_at": dashboard.Operations[1].CreatedAt.Add(-time.Second),
+	}
+	target := &notificationTarget{comments: []map[string]any{comment}}
+
+	_, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	if !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
+		t.Fatalf("older FYI = %v, calls = %+v", err, target.calls)
+	}
+
+	comment["created_at"] = dashboard.Operations[1].CreatedAt.Add(time.Second)
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+
+	if err != nil || envelope.Outcome != operation.OutcomeAlreadyApplied || envelope.Receipt == nil || hasWriteCall(target.calls) {
+		t.Fatalf("observed FYI = %+v, calls = %+v, error = %v", envelope, target.calls, err)
+	}
 }

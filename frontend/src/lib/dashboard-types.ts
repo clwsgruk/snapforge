@@ -252,6 +252,7 @@ export type SnapshotOperation = {
   subject?: { repository?: string; finding_id?: string; proposal_id?: string; action_id?: string };
   lineage?: { parent_operation_id?: string; retry_of?: string };
   request_id?: string;
+  intent?: { action: OperatorControlAction; subject_id: string; expected_binding?: string };
   created_at: string;
   updated_at: string;
   completed_at?: string;

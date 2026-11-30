@@ -210,3 +210,18 @@ func (o Operation) Label() string {
 
 	return fmt.Sprintf("%s · %d of %d attempts", label, len(o.Attempts), o.Budget.MaxIterations)
 }
+
+// ApplyNeedsReconciliation identifies an unresolved effect reservation or a
+// sweep's provisional outcome. A follow-up can verify its remote result.
+func (o Operation) ApplyNeedsReconciliation() bool {
+	if o.Kind != operation.KindApply || o.Intent == nil {
+		return false
+	}
+
+	switch o.Outcome {
+	case "", operation.OutcomeUnknown, operation.OutcomeInterrupted, operation.OutcomeTimedOut, operation.OutcomeCancelled:
+		return true
+	default:
+		return false
+	}
+}

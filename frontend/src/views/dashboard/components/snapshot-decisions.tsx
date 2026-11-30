@@ -47,6 +47,23 @@ const outcomeFor = (operations: SnapshotOperation[], requestID: string | undefin
   return effect ?? terminal.find((operation) => operation.outcome !== "approved");
 };
 
+const unresolvedChild = (
+  operations: SnapshotOperation[],
+  requestID: string | undefined,
+): SnapshotOperation | undefined => {
+  if (!requestID) return undefined;
+
+  return operations.find((item) => {
+    if (item.request_id !== requestID) return false;
+
+    if (item.kind === "repair") return item.status === "pending" && item.phases.length === 0;
+
+    if (item.kind !== "apply" || !item.intent) return false;
+
+    return !item.outcome || ["outcome-unknown", "timed-out", "interrupted", "cancelled"].includes(item.outcome);
+  });
+};
+
 export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsProps): React.JSX.Element => {
   const requestIDs = useRef(new Map<string, string>());
   const pending = useRef(new Set<string>());
@@ -55,18 +72,63 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
   const [guidance, setGuidance] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const controls = dashboard.allowed_controls ?? [];
+  const operations = dashboard.operations ?? [];
 
   const actions = (dashboard.pending_actions ?? []).filter(
     (action) =>
       action.state === "pending" ||
       action.state === "submitted" ||
       action.state === "approved" ||
+      Boolean(unresolvedChild(operations, action.request_id)) ||
       Boolean(submissions[action.id]),
   );
 
-  const retryOperations = (dashboard.operations ?? []).filter(
-    (operation) => controlFor(controls, "retry", operation.id) || Boolean(submissions[operation.id]),
+  const pendingRetry = (operationID: string): string | undefined => {
+    const decision = operations.find(
+      (item) =>
+        item.kind === "decision" &&
+        item.outcome === "retry-requested" &&
+        item.intent?.action === "retry" &&
+        item.intent.subject_id === operationID,
+    );
+
+    return unresolvedChild(operations, decision?.request_id) ? decision?.request_id : undefined;
+  };
+
+  const retryOperations = operations.filter(
+    (operation) =>
+      controlFor(controls, "retry", operation.id) ||
+      Boolean(submissions[operation.id]) ||
+      Boolean(pendingRetry(operation.id)),
   );
+
+  const resume = async (requestID: string, verb: OperatorAction, subjectID: string, binding: string): Promise<void> => {
+    if (pending.current.has(subjectID) || !dashboard.csrf_token) return;
+
+    pending.current.add(subjectID);
+    setBusy(new Set(pending.current));
+    setError(null);
+
+    try {
+      await submitAction(
+        {
+          request_id: requestID,
+          action: verb,
+          subject_id: subjectID,
+          expected_binding: binding,
+          reconcile: true,
+          ...(verb === "revise" && guidance[subjectID]?.trim() ? { guidance: guidance[subjectID].trim() } : {}),
+        },
+        dashboard.csrf_token,
+      );
+      onChanged();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The pending request could not be checked.");
+    } finally {
+      pending.current.delete(subjectID);
+      setBusy(new Set(pending.current));
+    }
+  };
 
   const decide = async (action: PendingSnapshotAction, verb: OperatorAction): Promise<void> => {
     const key = `${action.id}:${verb}`;
@@ -160,7 +222,9 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
         {actions.map((action) => {
           const submission = submissions[action.id];
           const requestID = submission?.requestID ?? action.request_id;
-          const outcome = outcomeFor(dashboard.operations ?? [], requestID);
+          const outcome = outcomeFor(operations, requestID);
+          const child = unresolvedChild(operations, action.request_id);
+          const resumeAction = child?.kind === "apply" ? child.intent?.action : "revise";
           const effectURL = outcome ? pullRequestEffectURL(outcome) : undefined;
           const approve = controlFor(controls, "approve", action.id, action.binding_hash);
           const reject = controlFor(controls, "reject", action.id, action.binding_hash);
@@ -234,6 +298,20 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                 </label>
               )}
               <div className="action-card__controls">
+                {child && action.request_id && resumeAction && (
+                  <Button
+                    importance="secondary"
+                    disabled={
+                      !dashboard.mutations_enabled ||
+                      !dashboard.csrf_token ||
+                      busy.has(action.id) ||
+                      (resumeAction === "revise" && !guidance[action.id]?.trim())
+                    }
+                    onClick={() => void resume(action.request_id ?? "", resumeAction, action.id, action.binding_hash)}
+                  >
+                    {child.kind === "apply" ? "Check GitHub for the effect" : "Resume repair dispatch"}
+                  </Button>
+                )}
                 {!proposal &&
                   effectControls.map(({ action: verb, label }) => {
                     const control = controlFor(controls, verb, action.id, action.binding_hash);
@@ -294,6 +372,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
           const submission = submissions[operation.id];
           const outcome = outcomeFor(dashboard.operations ?? [], submission?.requestID);
           const control = controlFor(controls, "retry", operation.id);
+          const pendingRequest = pendingRetry(operation.id);
 
           return (
             <article key={operation.id}>
@@ -313,6 +392,15 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
               >
                 Retry repair with a fresh budget
               </Button>
+              {pendingRequest && (
+                <Button
+                  importance="secondary"
+                  disabled={!dashboard.mutations_enabled || !dashboard.csrf_token || busy.has(operation.id)}
+                  onClick={() => void resume(pendingRequest, "retry", operation.id, "")}
+                >
+                  Resume repair dispatch
+                </Button>
+              )}
               {submission && (
                 <p className="control-help" role="status">
                   {outcome ? `${outcome.label} · ${outcome.request_id}` : `Submitted · retry · ${submission.requestID}`}

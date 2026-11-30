@@ -30,6 +30,13 @@ func TestApplyCommandWithoutPATRecordsSkip(t *testing.T) {
 		ID: "op-decision-req-skip", Kind: operation.KindDecision, Status: operation.StatusSucceeded,
 		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-skip", Intent: &intent,
 		Phases: []snapshot.Phase{}, Receipts: []snapshot.Receipt{},
+	}, {
+		ID: "op-apply-req-skip", Kind: operation.KindApply, Status: operation.StatusPending, Intent: &intent,
+		RequestID: "req-skip", Subject: subject, Lineage: lineage, CreatedAt: now,
+		Phases: []snapshot.Phase{{
+			Status: snapshot.PhaseQueued,
+			Run:    operation.Run{Repository: "clwsgruk/snapforge", Workflow: "apply.yml", ID: 43, Attempt: 1},
+		}},
 	}}
 	dashboard.AllowedControls = []snapshot.Control{{
 		Action: string(operation.ActionRerun), SubjectID: "action-one", BindingHash: binding, Enabled: true,

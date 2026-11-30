@@ -47,6 +47,7 @@ type DispatchRequest struct {
 	SubjectID   string           `json:"subject_id,omitempty"`
 	BindingHash string           `json:"expected_binding,omitempty"`
 	Guidance    string           `json:"guidance,omitempty"`
+	Reconcile   bool             `json:"reconcile,omitempty"`
 }
 
 // Submission acknowledges dispatch, not completion. The operation carrying the
@@ -123,16 +124,18 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if previous, ok := d.handled[request.RequestID]; ok {
-		if previous.fingerprint != fingerprint {
-			return Submission{}, ErrRequestConflict
+	if !request.Reconcile {
+		if previous, ok := d.handled[request.RequestID]; ok {
+			if previous.fingerprint != fingerprint {
+				return Submission{}, ErrRequestConflict
+			}
+
+			return previous.submission, nil
 		}
 
-		return previous.submission, nil
-	}
-
-	if submission, found, err := durableSubmission(view, request); found || err != nil {
-		return submission, err
+		if submission, found, err := durableSubmission(view, request); found || err != nil {
+			return submission, err
+		}
 	}
 
 	workflow, inputs, subjectID, err := d.inputs(view, request)
@@ -152,7 +155,9 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 	submission := Submission{
 		RequestID: request.RequestID, Action: request.Action, SubjectID: subjectID, State: "submitted", SubmittedAt: d.now().UTC(),
 	}
-	d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint, submission: submission}
+	if !request.Reconcile {
+		d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint, submission: submission}
+	}
 
 	return submission, nil
 }
@@ -202,14 +207,14 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 	}
 
 	if request.Action == operation.ActionScan {
-		if request.SubjectID != "" || request.BindingHash != "" || request.Guidance != "" {
+		if request.Reconcile || request.SubjectID != "" || request.BindingHash != "" || request.Guidance != "" {
 			return "", nil, "", fmt.Errorf("%w: scan accepts only a request ID", ErrActionRefused)
 		}
 
 		return "monitor.yml", map[string]string{"request_id": request.RequestID, "actor": d.actor}, "", nil
 	}
 
-	target, err := boundTarget(view, request)
+	target, err := dispatchTargetForRequest(view, request)
 	if err != nil {
 		return "", nil, "", err
 	}
@@ -266,6 +271,14 @@ type dispatchTarget struct {
 	subject operation.Subject
 	lineage operation.Lineage
 	review  *snapshot.ProposalReview
+}
+
+func dispatchTargetForRequest(view View, request DispatchRequest) (dispatchTarget, error) {
+	if request.Reconcile {
+		return resumeTarget(view, request)
+	}
+
+	return boundTarget(view, request)
 }
 
 func boundTarget(view View, request DispatchRequest) (dispatchTarget, error) {

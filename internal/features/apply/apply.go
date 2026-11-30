@@ -54,27 +54,31 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 		return operation.Envelope{}, err
 	}
 
-	for _, existing := range dashboard.Operations {
-		if existing.Kind == operation.KindApply && existing.RequestID == request.RequestID {
-			if existing.ID != request.OperationID || existing.Intent == nil || *existing.Intent != request.intent() ||
-				existing.Subject != request.Subject || existing.Lineage != request.Lineage {
-				return operation.Envelope{}, fmt.Errorf("%w: request ID has a conflicting or unfinished apply", errInvalidRequest)
-			}
-
-			if !existing.Status.Terminal() {
-				break
-			}
-
-			envelope := result(request, existing.Outcome, existing.Reason, existing.OperatorRetryAllowed)
-			envelope.Receipt = projectedReceipt(existing.Receipts)
-
-			return envelope, nil
-		}
+	reservation, err := boundReservation(dashboard, request)
+	if err != nil {
+		return operation.Envelope{}, err
 	}
 
-	action, outcome, reason := authorize(dashboard, request)
+	if reservation.Status.Terminal() && !reservation.ApplyNeedsReconciliation() {
+		envelope := result(request, reservation.Outcome, reservation.Reason, reservation.OperatorRetryAllowed)
+		envelope.Receipt = projectedReceipt(reservation.Receipts)
+
+		return envelope, nil
+	}
+
+	reconcile := !sameReservedRun(reservation, request.Run)
+
+	action, outcome, reason := authorize(dashboard, request, reconcile)
 	if outcome != "" {
+		if reconcile {
+			return operation.Envelope{}, fmt.Errorf("%w: %s", errUnobservedEffect, reason)
+		}
+
 		return result(request, outcome, reason, false), nil
+	}
+
+	if reconcile {
+		return reconcileEffect(ctx, dependencies, request, action, reservation.CreatedAt)
 	}
 
 	if dependencies.GitHub == nil {
@@ -95,6 +99,38 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 	}
 }
 
+func boundReservation(dashboard snapshot.Dashboard, request Request) (snapshot.Operation, error) {
+	for _, existing := range dashboard.Operations {
+		if existing.ID != request.OperationID {
+			continue
+		}
+
+		if existing.Kind != operation.KindApply || existing.RequestID != request.RequestID ||
+			existing.Intent == nil || *existing.Intent != request.intent() ||
+			existing.Subject != request.Subject || existing.Lineage != request.Lineage {
+			break
+		}
+
+		return existing, nil
+	}
+
+	return snapshot.Operation{}, fmt.Errorf("%w: no matching effect reservation", errInvalidRequest)
+}
+
+func sameReservedRun(reservation snapshot.Operation, run operation.Run) bool {
+	if reservation.Status != operation.StatusPending {
+		return false
+	}
+
+	for _, phase := range reservation.Phases {
+		if phase.Status == snapshot.PhaseQueued && phase.Run == run {
+			return true
+		}
+	}
+
+	return false
+}
+
 func validateRequest(request Request) error {
 	operationID, err := operation.IDForRequest(operation.KindApply, request.RequestID)
 	if err != nil || request.OperationID != operationID || !operation.ValidOperator(request.Actor) ||
@@ -106,7 +142,7 @@ func validateRequest(request Request) error {
 	return nil
 }
 
-func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingAction, operation.Outcome, string) {
+func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (snapshot.PendingAction, operation.Outcome, string) {
 	decisionID, _ := operation.IDForRequest(operation.KindDecision, request.RequestID)
 	approved := false
 
@@ -138,11 +174,12 @@ func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingA
 			return action, operation.OutcomeStaleBinding, "stale binding: pending action changed before apply"
 		}
 
-		if !action.ExpiresAt.IsZero() && !request.OccurredAt.Before(action.ExpiresAt) || action.EvidenceStale {
+		if !reconcile && ((!action.ExpiresAt.IsZero() && !request.OccurredAt.Before(action.ExpiresAt)) || action.EvidenceStale) {
 			return action, operation.OutcomeExpired, "expired: proposal or evidence requires revalidation"
 		}
 
-		if action.State != snapshot.ActionApproved || action.RequestID != request.RequestID {
+		available := action.State == snapshot.ActionApproved || (reconcile && action.State == snapshot.ActionInvalidated)
+		if !available || action.RequestID != request.RequestID {
 			return action, operation.OutcomeStaleBinding, "stale binding: pending action is no longer awaiting this request"
 		}
 

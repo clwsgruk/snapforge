@@ -25,7 +25,8 @@ func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
 		return fmt.Errorf("%w: operator event does not have its deterministic identity", ErrBindingConflict)
 	}
 
-	if previous, exists := r.state.Operations[event.OperationID]; exists && previous.Operation.Status.Terminal() {
+	if previous, exists := r.state.Operations[event.OperationID]; exists && previous.Operation.Status.Terminal() &&
+		(event.Kind != operation.KindApply || !supersedesRecovery(previous, event)) {
 		return checkOperationBinding(previous.Operation, event)
 	}
 

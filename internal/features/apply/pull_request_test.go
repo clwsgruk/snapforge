@@ -105,3 +105,33 @@ func TestPullRequestURLRejectsNonNumericSuffix(t *testing.T) {
 		}
 	})
 }
+
+type recoverableSubmitter struct {
+	submissions int
+	lookups     []remediation.SubmitInput
+}
+
+func (s *recoverableSubmitter) Submit(context.Context, remediation.SubmitInput) (string, error) {
+	s.submissions++
+
+	return "", errLostPRResponse
+}
+
+func (s *recoverableSubmitter) FindApprovedPullRequest(_ context.Context, input remediation.SubmitInput) (string, error) {
+	s.lookups = append(s.lookups, input)
+
+	return "https://github.com/snapcrafters/example/pull/17", nil
+}
+
+func TestPullRequestReentryUsesReadOnlyExactCommitLookup(t *testing.T) {
+	dashboard, request := pullRequestFixture()
+	submitter := &recoverableSubmitter{}
+	request.Run.Attempt++
+
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
+	if err != nil || envelope.Outcome != operation.OutcomeAlreadyApplied || envelope.Receipt == nil ||
+		envelope.Receipt.Number != 17 || submitter.submissions != 0 || len(submitter.lookups) != 1 ||
+		submitter.lookups[0].StagingCommitSHA != dashboard.PendingActions[0].Review.StagingCommitSHA {
+		t.Fatalf("reconciled PR = %+v, lookups = %+v, submissions = %d, error = %v", envelope, submitter.lookups, submitter.submissions, err)
+	}
+}
