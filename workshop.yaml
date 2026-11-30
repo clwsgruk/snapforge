@@ -9,7 +9,7 @@ sdks:
   - name: codex
     channel: latest/stable
   - name: opencode
-    channel: latest/stable
+    channel: 2/stable
   - name: gh-cli
     channel: latest/stable
   - name: project-tools
