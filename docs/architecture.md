@@ -44,8 +44,9 @@ frontend/visual/           Playwright design review fixtures
 Packages encapsulate capabilities; files divide responsibilities. Classifiers,
 remediators and validators use narrow interfaces, explicit registries and one
 implementation per file. Triage rules report matches; its resolver owns authority,
-review and recovery agreement. Collection preserves evidence provenance, with maintenance
-adapting observations into triage inputs. Subpackages require a separately imported domain boundary.
+review and recovery agreement. Collection preserves evidence provenance and adapts
+redacted observations into deterministic triage inputs for Actions batches; the
+legacy maintenance path uses the same boundary. Subpackages require a separately imported domain boundary.
 
 ## GitHub Actions contracts
 
@@ -176,7 +177,8 @@ Data writes, App committer verification and one-time bootstrap.
 - Keep code feature-local until a concrete second consumer needs a shared package.
   Process-level adapters are explicit exceptions.
 - Interfaces belong to the consumer and describe only the behaviour it needs.
-- `maintenance` orchestrates collection, triage, recovery, notification, remediation
+- `collection` adapts redacted Actions observations into triage assessments.
+  `maintenance` orchestrates collection, triage, recovery, notification, remediation
   and validation. `httpserver` adapts data-branch reads directly and keeps legacy
   dashboard reads and maintenance controls under `httpserver/legacy`.
 - Shared capabilities do not import features; the HTTP adapter is the explicit

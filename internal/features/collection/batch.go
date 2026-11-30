@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -34,13 +35,14 @@ var (
 // expected repository. Complete is false when any acquisition or decoding gap
 // makes absence unsafe; reducers must then retain previous unresolved findings.
 type RepositoryResult struct {
-	Repository     string            `json:"repository"`
-	Complete       bool              `json:"complete"`
-	CollectedAt    time.Time         `json:"collected_at,omitzero"`
-	ObservationRef string            `json:"observation_ref,omitempty"`
-	Observation    map[string]any    `json:"observation,omitempty"`
-	Findings       []harness.Finding `json:"findings"`
-	Error          string            `json:"error,omitempty"`
+	Repository     string              `json:"repository"`
+	Complete       bool                `json:"complete"`
+	CollectedAt    time.Time           `json:"collected_at,omitzero"`
+	ObservationRef string              `json:"observation_ref,omitempty"`
+	Observation    map[string]any      `json:"observation,omitempty"`
+	Findings       []harness.Finding   `json:"findings"`
+	Assessments    []triage.Assessment `json:"assessments"`
+	Error          string              `json:"error,omitempty"`
 }
 
 // BatchResult binds all repository observations to the immutable manifest and
@@ -60,7 +62,11 @@ type BatchResult struct {
 
 // CollectBatch observes each repository independently. One repository failure
 // does not discard successful siblings or abort the remaining batch.
-func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID string, runAttempt int, options Options) (BatchResult, error) {
+func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID string, runAttempt int, options Options, classifier *triage.Service) (BatchResult, error) {
+	if classifier == nil {
+		return BatchResult{}, fmt.Errorf("%w: deterministic classifier is required", ErrInvalidBatch)
+	}
+
 	batch, err := manifest.Batch(batchID)
 	if err != nil {
 		return BatchResult{}, err
@@ -89,8 +95,9 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 		}
 
 		repositoryResult := RepositoryResult{
-			Repository: repository,
-			Findings:   []harness.Finding{},
+			Repository:  repository,
+			Findings:    []harness.Finding{},
+			Assessments: []triage.Assessment{},
 		}
 		name := strings.TrimPrefix(repository, "snapcrafters/")
 
@@ -129,6 +136,12 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 			repositoryResult.Error = "repository findings could not be decoded"
 		} else {
 			repositoryResult.Findings = findings
+
+			repositoryResult.Assessments, findingErr = assessFailedRuns(ctx, classifier, findings, redacted, repositoryResult.ObservationRef, collectedAt)
+			if findingErr != nil {
+				repositoryResult.Complete = false
+				repositoryResult.Error = "repository findings could not be classified"
+			}
 		}
 
 		result.Repositories = append(result.Repositories, repositoryResult)
@@ -196,9 +209,10 @@ func NormalizeBatchResult(manifest Manifest, batchID string, runAttempt int, dat
 	repositories := make([]RepositoryResult, 0, len(batch.Repositories))
 	for _, repository := range batch.Repositories {
 		repositories = append(repositories, RepositoryResult{
-			Repository: repository,
-			Findings:   []harness.Finding{},
-			Error:      "batch worker did not return a valid result",
+			Repository:  repository,
+			Findings:    []harness.Finding{},
+			Assessments: []triage.Assessment{},
+			Error:       "batch worker did not return a valid result",
 		})
 	}
 
@@ -316,6 +330,8 @@ func (r BatchResult) Validate() error {
 		check(operation.IsDiagnostic(repository.Error), "repository error is not redacted")
 		check(repository.CollectedAt.IsZero() || !repository.CollectedAt.Before(r.StartedAt), "observation predates batch")
 		check(repository.Findings != nil, "findings must be an array")
+		check(repository.Assessments != nil, "assessments must be an array")
+		check(validAssessments(repository), "assessments are not bound to the repository findings")
 
 		if repository.Observation != nil {
 			check(redactionFixedPoint(repository.Observation), "observation is not redacted or has the wrong fingerprint")

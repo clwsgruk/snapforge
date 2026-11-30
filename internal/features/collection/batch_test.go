@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"hegel.dev/go/hegel"
+
+	"github.com/clwsgruk/snapforge/internal/features/triage"
 )
 
 func TestCollectBatchRoundTripAndCoverage(t *testing.T) {
@@ -21,7 +23,7 @@ func TestCollectBatchRoundTripAndCoverage(t *testing.T) {
 		service := New(observationGateway{}, nil)
 		service.now = func() time.Time { return now }
 
-		result, err := service.CollectBatch(t.Context(), manifest, batch.ID, 2, Options{})
+		result, err := service.CollectBatch(t.Context(), manifest, batch.ID, 2, Options{}, triage.New(triage.Registry(), nil))
 		if err != nil {
 			ht.Fatalf("collect batch: %v", err)
 		}
@@ -96,7 +98,7 @@ func TestNormalizeRejectsSuccessfulResultFromWrongAttempt(t *testing.T) {
 
 	service := New(observationGateway{}, nil)
 
-	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{})
+	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{}, triage.New(triage.Registry(), nil))
 	if err != nil {
 		t.Fatalf("collect original attempt: %v", err)
 	}
@@ -153,7 +155,7 @@ func TestCollectBatchRetainsSuccessfulSiblingWhenOneRepositoryFails(t *testing.T
 
 	service := New(incompleteBatchGateway{}, nil)
 
-	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{})
+	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{}, triage.New(triage.Registry(), nil))
 	if err != nil {
 		t.Fatalf("collect batch: %v", err)
 	}
@@ -264,7 +266,7 @@ func TestDecodeBatchRejectsBoundFieldMutations(t *testing.T) {
 		manifest := drawManifest(ht)
 		service := New(observationGateway{}, nil)
 
-		result, err := service.CollectBatch(t.Context(), manifest, manifest.Batches[0].ID, 1, Options{})
+		result, err := service.CollectBatch(t.Context(), manifest, manifest.Batches[0].ID, 1, Options{}, triage.New(triage.Registry(), nil))
 		if err != nil {
 			ht.Fatalf("collect batch: %v", err)
 		}
