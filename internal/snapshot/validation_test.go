@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -186,7 +187,7 @@ func breakLink(ht *hegel.T, link string) string {
 	base, _, _ := strings.Cut(rest, "#")
 	base, _, _ = strings.Cut(base, "?")
 
-	switch hegel.Draw(ht, hegel.Integers(0, 4)) {
+	switch hegel.Draw(ht, hegel.Integers(0, 10)) {
 	case 0:
 		return "https://" + hegel.Draw(ht, hegel.FromRegex(`[a-z-]{1,16}`, true)) + ":" + drawToken(ht) + "@" + rest
 	case 1:
@@ -199,8 +200,26 @@ func breakLink(ht *hegel.T, link string) string {
 		value := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[A-Za-z0-9_]{1,20}`, true), func(v string) bool { return strings.Trim(v, "0123456789") != "" }))
 
 		return "https://" + base + "?pr=" + value
-	default:
+	case 4:
 		return "https://" + base + "#" + hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{0,8}[?#/ %][A-Za-z0-9]{0,8}`, true))
+	case 5:
+		return "https://" + base + "#" + drawToken(ht)
+	case 6:
+		return "https://" + base + "/" + drawToken(ht)
+	case 7:
+		token := drawToken(ht)
+
+		return fmt.Sprintf("https://%s/%%%02X%s", base, token[0], token[1:])
+	case 8:
+		value := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[A-Za-z0-9_]{1,20}`, true), func(v string) bool { return v != "true" }))
+
+		return "https://" + base + "?check_suite_focus=" + value
+	case 9:
+		return "https://" + base + "?"
+	default:
+		// URL parsing decodes this fragment. Re-encoding must not silently
+		// replace the original link with a different canonical spelling.
+		return "https://" + base + "#%73tep"
 	}
 }
 
@@ -433,6 +452,21 @@ func TestRegressionReviewFindings(t *testing.T) {
 		"A7 email actor":       func(d map[string]any) { audit(d)["actor"] = "jnsgruk@example.com" },
 		"N1 token query":       func(d map[string]any) { receipt(d)["url"] = "https://github.com/o/r/pull/1?pr=12&token=abc" },
 		"R3 zero-width splits": func(d map[string]any) { repair(d)["reason"] = "ghp_abcdefgh\u200bijklmnopqrstuvwxyz0123" },
+		"B1 fragment token": func(d map[string]any) {
+			audit(d)["url"] = "https://github.com/o/r#ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+		},
+		"B1 labelled fragment token": func(d map[string]any) {
+			audit(d)["url"] = "https://github.com/o/r#token:ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+		},
+		"B1 fragment access key": func(d map[string]any) {
+			audit(d)["url"] = "https://github.com/o/r#AKIAIOSFODNN7EXAMPLE"
+		},
+		"B1 fragment JSON token": func(d map[string]any) {
+			audit(d)["url"] = "https://github.com/o/r#eyJhbGciOiJIUzI1NiJ9"
+		},
+		"B1 encoded path token": func(d map[string]any) {
+			audit(d)["url"] = "https://github.com/o/r/%67hp_abcdefghijklmnopqrstuvwxyz0123456789"
+		},
 	}
 
 	for name, mutate := range rejected {

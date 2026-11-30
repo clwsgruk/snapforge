@@ -20,6 +20,8 @@ var (
 	actorHandle = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$`)
 	// urlFragment matches page anchors such as GitHub comment and step links.
 	urlFragment = regexp.MustCompile(`^[A-Za-z0-9_:-]{1,128}$`)
+	// compactJSONCredential is a token-like JSON header, not a page anchor.
+	compactJSONCredential = regexp.MustCompile(`^eyJ[A-Za-z0-9_-]{4,}$`)
 	// urlQueryParameter matches the only query parameters GitHub links need.
 	urlQueryParameter = regexp.MustCompile(`^(?:pr=[0-9]{1,10}|check_suite_focus=true)$`)
 )
@@ -48,7 +50,8 @@ func (p *problems) link(field, value string) {
 
 	parsed, err := url.Parse(value)
 	ok := err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil &&
-		!parsed.ForceQuery && (parsed.Fragment == "" || urlFragment.MatchString(parsed.Fragment))
+		!parsed.ForceQuery && (parsed.Fragment == "" ||
+		(urlFragment.MatchString(parsed.Fragment) && !compactJSONCredential.MatchString(parsed.Fragment)))
 
 	if ok && parsed.RawQuery != "" {
 		for parameter := range strings.SplitSeq(parsed.RawQuery, "&") {
@@ -69,7 +72,13 @@ func (p *problems) link(field, value string) {
 			canonical += "#" + parsed.Fragment
 		}
 
-		ok = canonical == value && operation.IsDiagnostic(base.String())
+		// Diagnostic's URL display safeguard removes every query and fragment.
+		// Hide only the scheme separator for this fixed-point check so it checks
+		// the whole link for credentials without discarding those components.
+		// Path and Fragment are also checked in their percent-decoded forms.
+		diagnostic := strings.Replace(value, "://", ":", 1)
+		ok = canonical == value && operation.IsDiagnostic(diagnostic) &&
+			operation.IsDiagnostic(parsed.Path) && operation.IsDiagnostic(parsed.Fragment)
 	}
 
 	p.check(ok, "%s must be an HTTPS link without credentials or unsupported query parameters", field)
