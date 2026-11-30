@@ -70,6 +70,33 @@ jobs:
       - name: Run uncached Go race tests
         run: workshop run -- test-race
 
+  visual:
+    name: Visual suite
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Launch Workshop
+        uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1
+
+      - name: Install frontend dependencies
+        run: workshop run -- install
+
+      - name: Run the visual suite
+        run: workshop run -- test-visual
+
+      - name: Upload visual results
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: visual-results
+          path: frontend/test-results/
+          retention-days: 14
+
   dashboard-image:
     name: Dashboard image
     runs-on: ubuntu-26.04
