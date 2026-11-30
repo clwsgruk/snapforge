@@ -1,0 +1,379 @@
+name: Repair
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation_id:
+        description: Repair operation ID
+        required: true
+        type: string
+      repository:
+        description: Target owner/name
+        required: true
+        type: string
+      finding_id:
+        description: Stable finding ID
+        required: true
+        type: string
+      finding_summary:
+        description: Redacted finding summary
+        required: true
+        type: string
+      classification_summary:
+        description: Redacted source-defect summary
+        required: true
+        type: string
+      classification_evidence_json:
+        description: JSON array of redacted evidence lines
+        default: '[]'
+        type: string
+      base_sha:
+        description: Target base SHA; empty resolves the default-branch HEAD once
+        default: ''
+        type: string
+      failed_head_sha:
+        description: Failed workflow head SHA, kept separately from the repair base
+        default: ''
+        type: string
+      iteration:
+        description: Iterations already used by this repair (0, 1 or 2)
+        default: '0'
+        type: string
+      parent_operation_id:
+        description: Parent operation ID or -
+        default: '-'
+        type: string
+      retry_of:
+        description: Previous repair operation ID or -
+        default: '-'
+        type: string
+      request_id:
+        description: Published operator request ID or -
+        default: '-'
+        type: string
+
+      context_ref:
+        description: Redacted observation reference
+        default: ''
+        type: string
+      guidance:
+        description: Redacted operator guidance
+        default: ''
+        type: string
+      workflow_path:
+        description: Original failed workflow path
+        default: ''
+        type: string
+      time_budget_minutes:
+        description: Go repair budget, below the 330-minute job timeout
+        default: '300'
+        type: string
+      validation_reserve_minutes:
+        description: Time reserved for another build and validation
+        default: '45'
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: snapforge-repair-${{ inputs.operation_id }}
+  cancel-in-progress: false
+
+run-name: snapforge:repair:op=${{ inputs.operation_id }};repo=${{ inputs.repository }};finding=${{ inputs.finding_id }};parent=${{ inputs.parent_operation_id }};retry=${{ inputs.retry_of }};iteration=${{ inputs.iteration }};request=${{ inputs.request_id }}
+
+jobs:
+  repair:
+    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    environment: repair-agent
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      event-id: ${{ steps.normalize.outputs.event-id }}
+      validated: ${{ steps.normalize.outputs.validated }}
+      candidate-artifact: ${{ steps.normalize.outputs.candidate-artifact }}
+      candidate-digest: ${{ steps.normalize.outputs.candidate-digest }}
+      candidate-iteration: ${{ steps.normalize.outputs.candidate-iteration }}
+      stats-artifact: ${{ steps.normalize.outputs.stats-artifact }}
+    steps:
+      - name: Set the repair deadline
+        env:
+          TIME_BUDGET: ${{ inputs.time_budget_minutes }}
+          VALIDATION_RESERVE: ${{ inputs.validation_reserve_minutes }}
+        run: |
+          if ! [[ "$TIME_BUDGET" =~ ^[1-9][0-9]{0,2}$ && "$VALIDATION_RESERVE" =~ ^[1-9][0-9]{0,2}$ ]] ||
+            (( TIME_BUDGET > 300 || VALIDATION_RESERVE >= TIME_BUDGET )); then
+            echo 'Invalid repair budget or validation reserve.' >&2
+            exit 1
+          fi
+          deadline=$(date --utc --date="+$TIME_BUDGET minutes" +%Y-%m-%dT%H:%M:%SZ)
+          echo "REPAIR_DEADLINE=$deadline" >> "$GITHUB_ENV"
+
+      - name: Prepare the repair request
+        env:
+          OPERATION_ID: ${{ inputs.operation_id }}
+          REPOSITORY: ${{ inputs.repository }}
+          FINDING_ID: ${{ inputs.finding_id }}
+          FINDING_SUMMARY: ${{ inputs.finding_summary }}
+          CLASSIFICATION_SUMMARY: ${{ inputs.classification_summary }}
+          CLASSIFICATION_EVIDENCE: ${{ inputs.classification_evidence_json }}
+          BASE_SHA: ${{ inputs.base_sha }}
+          FAILED_HEAD_SHA: ${{ inputs.failed_head_sha }}
+          ITERATION: ${{ inputs.iteration }}
+          PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
+          RETRY_OF: ${{ inputs.retry_of }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          CONTEXT_REF: ${{ inputs.context_ref }}
+          GUIDANCE: ${{ inputs.guidance }}
+          WORKFLOW_PATH: ${{ inputs.workflow_path }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_REPOSITORY: ${{ github.repository }}
+        run: |
+          [[ "$OPERATION_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$ ]]
+          [[ "$FINDING_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$ ]]
+          [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "$ITERATION" =~ ^[0-2]$ ]]
+          [[ "$BASE_SHA" == '' || "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$FAILED_HEAD_SHA" == '' || "$FAILED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          for value in "$PARENT_OPERATION_ID" "$RETRY_OF" "$REQUEST_ID"; do
+            [[ "$value" == '-' || "$value" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$ ]]
+          done
+
+          mkdir -p "$RUNNER_TEMP/snapforge"
+          jq -n \
+            --arg operation_id "$OPERATION_ID" \
+            --arg repository "$REPOSITORY" \
+            --arg finding_id "$FINDING_ID" \
+            --arg finding_summary "$FINDING_SUMMARY" \
+            --arg classification_summary "$CLASSIFICATION_SUMMARY" \
+            --argjson evidence "$CLASSIFICATION_EVIDENCE" \
+            --arg base_sha "$BASE_SHA" \
+            --arg failed_head_sha "$FAILED_HEAD_SHA" \
+            --argjson iteration "$ITERATION" \
+            --arg parent "$PARENT_OPERATION_ID" \
+            --arg retry "$RETRY_OF" \
+            --arg request "$REQUEST_ID" \
+            --arg context_ref "$CONTEXT_REF" \
+            --arg guidance "$GUIDANCE" \
+            --arg workflow_path "$WORKFLOW_PATH" \
+            --arg run_repository "$RUN_REPOSITORY" \
+            --argjson run_id "$RUN_ID" \
+            --argjson run_attempt "$RUN_ATTEMPT" \
+            '{
+              schema_version: "snapforge-repair-request-v1",
+              operation_id: $operation_id,
+              run: {repository: $run_repository, workflow: "repair.yml", run_id: $run_id, run_attempt: $run_attempt},
+              repair_iteration: $iteration,
+              finding: {id: $finding_id, repository: $repository, summary: $finding_summary, status: "open"},
+              classification: {
+                finding_id: $finding_id,
+                summary: $classification_summary,
+                evidence: $evidence,
+                disposition: "non-transient",
+                confidence: 1,
+                authoritative: true
+              },
+              base_sha: $base_sha,
+              failed_head_sha: $failed_head_sha,
+              context_ref: $context_ref,
+              guidance: $guidance,
+              workflow_path: $workflow_path,
+              lineage: {
+                parent_operation_id: (if $parent == "-" then "" else $parent end),
+                retry_of: (if $retry == "-" then "" else $retry end)
+              },
+              request_id: (if $request == "-" then "" else $request end)
+            }' > "$RUNNER_TEMP/snapforge/repair-request.json"
+          repair_root=$(mktemp -d /var/tmp/snapforge-repair.XXXXXXXX)
+          credential_root=$(mktemp -d /var/tmp/snapforge-credential.XXXXXXXX)
+          chmod 0700 "$repair_root" "$credential_root"
+          mkdir -p "$repair_root/work" "$repair_root/output"
+          {
+            echo "REPAIR_ROOT=$repair_root"
+            echo "REPAIR_CREDENTIAL=$credential_root/openrouter"
+          } >> "$GITHUB_ENV"
+
+      - name: Check out controller source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build the worker from trusted source
+        run: |
+          mkdir -p /var/tmp/snapforge-worker-bin
+          CGO_ENABLED=0 go build -trimpath -o /var/tmp/snapforge-worker-bin/snapforge ./cmd/snapforge
+          echo /var/tmp/snapforge-worker-bin >> "$GITHUB_PATH"
+
+      - name: Admit the published repair and retrieve its predecessor
+        id: admission
+        env:
+          SNAPFORGE_ADMISSION_TOKEN: ${{ github.token }}
+        run: |
+          snapforge repair --admit \
+            --request="$RUNNER_TEMP/snapforge/repair-request.json" \
+            --revision-patch="$REPAIR_ROOT/revision.patch"
+
+      - name: Load the trusted release image pin
+        env:
+          RELEASE_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+        run: |
+          if ! [[ "$RELEASE_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo 'Set SNAPFORGE_REPAIR_AGENT_DIGEST to the published agent image digest.' >&2
+            exit 1
+          fi
+          echo "AGENT_IMAGE=ghcr.io/clwsgruk/snapforge-agent@$RELEASE_IMAGE_DIGEST" >> "$GITHUB_ENV"
+
+      - name: Install validator and sandbox tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            desktop-file-utils \
+            fuse-overlayfs \
+            passt \
+            podman \
+            slirp4netns \
+            squashfs-tools \
+            uidmap
+          sudo snap install snapcraft --classic --channel=latest/stable
+          curl --fail --silent --show-error --location \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output /var/tmp/actionlint.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /var/tmp/actionlint.tar.gz' \
+            | sha256sum --check --strict
+          sudo tar -xzf /var/tmp/actionlint.tar.gz -C /usr/local/bin actionlint
+
+      - name: Set up LXD
+        uses: canonical/setup-lxd@25c036d6aa7fd68c4d980887ad2c0fb122234cd0 # main, 2026-11-10
+
+      - name: Create the internal agent network and mirror proxy
+        run: |
+          podman pull "$AGENT_IMAGE"
+          bash internal/agent/repair-network.sh prepare "$AGENT_IMAGE" "$REPAIR_ROOT"
+
+      - name: Run the bounded OpenCode repair
+        id: work
+        continue-on-error: true
+        env:
+          VALIDATION_RESERVE: ${{ inputs.validation_reserve_minutes }}
+          SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          install -m 0600 /dev/null "$REPAIR_CREDENTIAL"
+          printf '%s' "$SNAPFORGE_OPENROUTER_SECRET" > "$REPAIR_CREDENTIAL"
+          unset SNAPFORGE_OPENROUTER_SECRET
+          trap 'rm -f "$REPAIR_CREDENTIAL"' EXIT
+          bash internal/agent/repair-network.sh provider \
+            "$AGENT_IMAGE" /var/tmp/snapforge-worker-bin/snapforge "$REPAIR_CREDENTIAL"
+          # The provider gateway owns the mounted inode. The path on the host is no longer needed.
+          rm -f "$REPAIR_CREDENTIAL"
+          bash internal/agent/repair-network.sh verify "$AGENT_IMAGE"
+          revision=()
+          if [[ -f "$REPAIR_ROOT/revision.patch" ]]; then
+            revision=(--revision-patch="$REPAIR_ROOT/revision.patch")
+          fi
+          snapforge repair \
+            --request="$RUNNER_TEMP/snapforge/repair-request.json" \
+            --workspace-root="$REPAIR_ROOT/work" \
+            --output-root="$REPAIR_ROOT/output" \
+            --candidate="$REPAIR_ROOT/output/candidate.zip" \
+            --stats="$REPAIR_ROOT/output/stats.json" \
+            --output="$REPAIR_ROOT/output/envelope-raw.json" \
+            --agent-image="$AGENT_IMAGE" \
+            --agent-provider=http://10.89.250.3:8081/api/v1 \
+            --agent-network=snapforge-repair \
+            --agent-proxy=http://10.89.250.2:3128 \
+            --deadline="$REPAIR_DEADLINE" \
+            --validation-reserve="${VALIDATION_RESERVE}m" "${revision[@]}"
+
+      - name: Normalize the repair result
+        id: normalize
+        if: always() && steps.admission.outcome == 'success'
+        env:
+          STEP_OUTCOME: ${{ steps.work.outcome }}
+        run: |
+          snapforge repair --normalize \
+            --request="$RUNNER_TEMP/snapforge/repair-request.json" \
+            --candidate="$REPAIR_ROOT/output/candidate.zip" \
+            --input="$REPAIR_ROOT/output/envelope-raw.json" \
+            --output="$REPAIR_ROOT/output/envelope.json" \
+            --step-outcome="$STEP_OUTCOME"
+          event_id=$(jq -r '.event_id' "$REPAIR_ROOT/output/envelope.json")
+          validated=$(jq -r '.outcome == "validated"' "$REPAIR_ROOT/output/envelope.json")
+          candidate_name=$(jq -r '.evidence // [] | map(select(.kind == "repair-candidate")) | .[0].name // ""' "$REPAIR_ROOT/output/envelope.json")
+          candidate_digest=$(jq -r '.evidence // [] | map(select(.kind == "repair-candidate")) | .[0].digest // ""' "$REPAIR_ROOT/output/envelope.json")
+          candidate_iteration=$(jq -r 'if .outcome == "validated" then .repair_iteration else 0 end' "$REPAIR_ROOT/output/envelope.json")
+          stats_name=$(jq -r '.evidence // [] | map(select(.kind == "repair-attempts")) | .[0].name // ""' "$REPAIR_ROOT/output/envelope.json")
+          {
+            echo "event-id=$event_id"
+            echo "validated=$validated"
+            echo "candidate-artifact=$candidate_name"
+            echo "candidate-digest=$candidate_digest"
+            echo "candidate-iteration=$candidate_iteration"
+            echo "stats-artifact=$stats_name"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload redacted attempt statistics
+        if: always() && steps.normalize.outputs.stats-artifact != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.normalize.outputs.stats-artifact }}
+          path: ${{ env.REPAIR_ROOT }}/output/stats.json
+          if-no-files-found: warn
+          retention-days: 60
+
+      - name: Upload the validated candidate
+        if: always() && steps.normalize.outputs.validated == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.normalize.outputs.candidate-artifact }}
+          path: ${{ env.REPAIR_ROOT }}/output/candidate.zip
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Upload the operation envelope
+        if: always() && steps.normalize.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.normalize.outputs.event-id }}
+          path: ${{ env.REPAIR_ROOT }}/output/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Summarize the domain result
+        if: always() && steps.normalize.outcome == 'success'
+        run: |
+          {
+            echo '### Repair'
+            echo
+            jq -r '"Outcome: **" + .outcome + "** · iteration " + (.repair_iteration | tostring) + " of 3"' \
+              "$REPAIR_ROOT/output/envelope.json"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove provider credentials and sandbox state
+        if: always()
+        run: |
+          rm -f "$REPAIR_CREDENTIAL"
+          if [[ "${REPAIR_ROOT:-}" == /var/tmp/snapforge-repair.* ]]; then
+            rm -rf -- "$REPAIR_ROOT"
+          fi
+          bash internal/agent/repair-network.sh cleanup || true
+
+  publish:
+    needs: repair
+    if: always() && needs.repair.outputs.event-id != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}

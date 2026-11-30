@@ -231,21 +231,22 @@ exactly once. The manifest also records `agent.model`, non-negative input/output
 tokens and runner seconds (never prices), and the ordered `validators` evidence.
 Validator entries must be `github-workflow`, `snapcraft-architecture`,
 `snapcraft-native-lxd` and `desktop-entry`, in that order, all with status
-`passed` and architecture `amd64`. Each command records its name, zero exit code,
-duration, evidence-relative log path and redacted log digest. Agent transcripts,
-provider sessions, raw runner logs and credentials are not bundle members.
+`passed` and architecture `amd64`. Each command records its name, exit code,
+duration, evidence-relative log path and redacted log digest. A failed native
+pack remains in the evidence when followed by successful cleanup and retry.
+A repository without Actions workflows passes the workflow check without a
+command. Agent transcripts, provider sessions, raw runner logs and credentials
+stay outside the bundle.
 
 The trusted staging consumer downloads the artifact as data and must:
 
-1. hash `candidate.zip` and call `RepairCandidate.ValidateForEnvelope` with the
-   validated repair envelope and that digest, thereby checking operation, run,
-   attempt, iteration, repository, finding and evidence identity;
-2. strictly decode the manifest, reject extra or unsafe members, and verify the
-   patch and every redacted log against its declared digest;
-3. apply `candidate.patch` to a fresh checkout of `base_sha`, reproduce
+1. call `remediation.VerifyRepairCandidateBundle` to strictly decode the
+   bounded ZIP, reject extra, unsafe or oversized members, verify the patch and
+   logs, and bind the ZIP digest and manifest to the exact repair envelope;
+2. apply `candidate.patch` to a fresh checkout of `base_sha`, reproduce
    `tree_sha`, and verify that the complete commit plan reproduces the same tree;
-4. require all four validator results and their bindings to this exact candidate;
-5. only then use the trusted effect path to create or reuse the fork branch.
+3. require the four validator results and their bindings to this exact candidate;
+4. use the trusted effect path to create or reuse the fork branch.
 
 The snap digest binds the native build used for validation; the snap itself is
 not staged or archived. Staging must remain closed when the envelope is missing,

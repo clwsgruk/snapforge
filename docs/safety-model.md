@@ -163,14 +163,15 @@ retained as redacted data but is not dispatched by the monitor.
 
 Repair uses the same public-artifact posture. The rootless OpenCode container
 has a read-only root filesystem, no capabilities and no-new-privileges; only the
-workspace (with `.git` read-only), its private output and the read-only
-OpenRouter credential file are mounted. An internal Podman network removes the
-direct internet route and permits only the allowlisted forwarding proxy for
-OpenRouter and package mirrors. The Podman CLI receives a scrubbed environment
+workspace (with `.git` read-only) and its private output are mounted. An
+internal Podman network connects the editor to a trusted OpenRouter gateway and
+an allowlisted package mirror proxy. The provider key is mounted read-only
+into the gateway alone. The Podman CLI receives a scrubbed environment
 and refuses Docker or remote-Podman socket configuration. Agent transcripts and
 provider error streams stay out of artifacts; validator logs are redacted and
 bounded before their digests enter a candidate bundle. Validation commands run
-outside that container without provider or target-write credentials.
+outside that container against a fresh candidate tree, with an explicit process
+environment allowlist and a private home.
 
 ### Legacy local evidence
 

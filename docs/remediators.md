@@ -110,12 +110,12 @@ separately pinned OpenRouter model IDs; changing a model is a profile/image
 change, not a Go code change. There is no Z.ai routing or price recording.
 
 Only the repair job's protected `repair-agent` environment supplies
-`OPENROUTER_API_KEY`. The host writes it to a mode-0600 file and Podman mounts
-that file read-only at `/run/agent-credentials/openrouter`; it is never an
-`OPENROUTER_API_KEY` environment variable inside the container. OpenCode reads
-it through its `{file:...}` provider setting. The agent receives neither
-`ACTIONS_RUNTIME_TOKEN` nor `GITHUB_TOKEN`, and cannot mount runner temp, home,
-tool caches, remote Podman connections or container sockets.
+`OPENROUTER_API_KEY`. The rootless provider gateway alone mounts the mode-0600
+key file read-only and uses it for HTTPS requests to OpenRouter's models and
+chat completions endpoints. The agent uses the gateway over its internal
+network. Its workspace and private output are the only host mounts, with
+`.git` read-only. It has no provider key, Actions tokens, runner directories,
+tool caches or container sockets.
 
 OpenCode writes its raw JSON transcript and provider error output only to the
 private attempt directory. They are not uploaded. Public candidate bundles
@@ -139,7 +139,7 @@ and worker failures stay distinct from candidate rejections.
 used, finding and classification, resolved base SHA (or empty to resolve the
 default-branch HEAD once), an optional failed workflow head SHA kept separately,
 optional context/guidance/workflow path, lineage and request ID. Flags identify the clean workspace root, private output root,
-digest-pinned agent image, credential file, restricted network/proxy, deadline or
+digest-pinned agent image, provider gateway URL, restricted network/proxy, deadline or
 300-minute Go budget, validation reserve, candidate ZIP, statistics JSON and
 envelope output. `snapforge repair --normalize` needs only the request, raw
 envelope, candidate path and Actions step outcome; it requires no provider or
@@ -157,6 +157,28 @@ iteration and per-attempt model, input/output tokens, runner seconds, patch
 digest and redacted validator results. It contains no costs or provider sessions.
 A validated repair additionally emits the candidate ZIP specified in
 [data-branch](data-branch.md#validated-repair-candidate-bundles).
+
+`.github/workflows/repair.yml` uses the repository variable
+`SNAPFORGE_REPAIR_AGENT_DIGEST` to pin `ghcr.io/clwsgruk/snapforge-agent`.
+CI builds the same image and checks real rootless mounts and network isolation
+with a fixture credential. The repair job runs on `ubuntu-26.04` with a
+330-minute job cap, `contents: read`, `actions: read`, no persisted checkout
+credential, and no OIDC permission. A read step confirms the signed data-head
+reservation and, for revisions, retrieves the verified predecessor patch at
+its recorded base and attempt. Only that job declares `repair-agent`. The internal agent
+network reaches the gateway and a separate forwarding proxy for explicitly
+listed package mirrors. The validator receives a fresh tree materialized from
+the pinned base and immutable complete patch, plus an allowlisted process
+environment and a private home directory.
+
+After normalization, the workflow uploads only redacted attempt statistics, a
+validated candidate when one exists, and the one-file operation envelope. The
+existing publisher consumes the envelope through a reusable call with
+`secrets: inherit`, so the protected data-publisher environment key is available
+only in that trusted workflow. Candidate artifact name, digest and
+iteration are job outputs for the separate trusted staging effect owned by the
+operator-effects packet; `repair.yml` itself has no staging job or target-write
+credential.
 
 ## Recovery and support operations
 
