@@ -16,6 +16,7 @@ var (
 	errPodmanUnavailable      = errors.New("rootless Podman is not installed")
 	errRootlessModeRequired   = errors.New("agent runner requires Podman rootless mode under a non-root account")
 	errDockerSocketConfigured = errors.New("agent runner refuses a configured Docker socket")
+	errRemotePodmanConfigured = errors.New("agent runner refuses a configured remote Podman connection")
 	errOverlappingDirectories = errors.New("workspace and output directories must not overlap")
 	errCheckoutBaseMismatch   = errors.New("agent checkout HEAD does not match the recorded base")
 	errInvalidCredentialPaths = errors.New("agent credential mounts require absolute source and target paths")
@@ -38,7 +39,16 @@ func (Podman) Preflight(ctx context.Context) error {
 		return errPodmanUnavailable
 	}
 
+	if socket := os.Getenv("DOCKER_HOST"); socket != "" {
+		return errDockerSocketConfigured
+	}
+
+	if os.Getenv("CONTAINER_HOST") != "" || os.Getenv("PODMAN_HOST") != "" || os.Getenv("PODMAN_SOCKET") != "" {
+		return errRemotePodmanConfigured
+	}
+
 	command := exec.CommandContext(ctx, path, "info", "--format", "{{.Host.Security.Rootless}}")
+	command.Env = podmanEnvironment()
 
 	output, err := command.Output()
 	if err != nil {
@@ -49,15 +59,13 @@ func (Podman) Preflight(ctx context.Context) error {
 		return errRootlessModeRequired
 	}
 
-	if socket := os.Getenv("DOCKER_HOST"); socket != "" {
-		return errDockerSocketConfigured
-	}
-
 	return nil
 }
 
 // Run executes one provider profile in a bounded, socket-free container.
 func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
+	started := time.Now()
+
 	if err := validateProfile(input.Profile, input.Task.Purpose); err != nil {
 		return Result{}, err
 	}
@@ -110,6 +118,7 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 	}
 
 	command := exec.CommandContext(runContext, "podman", arguments...)
+	command.Env = podmanEnvironment()
 
 	logFile, err := createOutput(outputDirectory, "execution.log")
 	if err != nil {
@@ -124,7 +133,9 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 		cleanupContext, cleanupCancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cleanupCancel()
 
-		cleanupErr := exec.CommandContext(cleanupContext, "podman", "rm", "--force", "--ignore", name).Run()
+		cleanup := exec.CommandContext(cleanupContext, "podman", "rm", "--force", "--ignore", name)
+		cleanup.Env = podmanEnvironment()
+		cleanupErr := cleanup.Run()
 
 		if runErr != nil {
 			runErr = fmt.Errorf("run agent container: %w", runErr)
@@ -161,7 +172,29 @@ func (p Podman) Run(ctx context.Context, input RunInput) (Result, error) {
 		}
 	}
 
+	result.RunnerSeconds = int64(time.Since(started) / time.Second)
+
 	return result, nil
+}
+
+// podmanEnvironment gives the host CLI only the process settings rootless
+// operation needs. Actions credentials and runner configuration never reach the
+// CLI, much less the container's explicitly constructed environment.
+func podmanEnvironment() []string {
+	allowed := map[string]bool{
+		"PATH": true, "HOME": true, "USER": true, "LOGNAME": true, "SHELL": true,
+		"LANG": true, "LC_ALL": true, "XDG_RUNTIME_DIR": true, "TMPDIR": true,
+	}
+	environment := make([]string, 0, len(allowed))
+
+	for _, value := range os.Environ() {
+		name, _, _ := strings.Cut(value, "=")
+		if allowed[name] || strings.HasPrefix(name, "SNAPFORGE_TEST_") {
+			environment = append(environment, value)
+		}
+	}
+
+	return environment
 }
 
 func workspaceGitEnvironment() []string {

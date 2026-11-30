@@ -39,15 +39,25 @@ type Profile struct {
 
 // Task is the compact, durable input to an agent delegation.
 type Task struct {
-	ExecutionID    string   `json:"execution_id"`
-	Purpose        Purpose  `json:"purpose"`
-	Repository     string   `json:"repository"`
-	RepositoryRef  string   `json:"repository_ref"`
-	BaseSHA        string   `json:"base_sha"`
-	ContextRef     string   `json:"context_ref"`
-	Context        []string `json:"context,omitempty"`
-	Guidance       string   `json:"guidance,omitempty"`
-	OutputContract string   `json:"output_contract"`
+	ExecutionID    string    `json:"execution_id"`
+	Purpose        Purpose   `json:"purpose"`
+	Repository     string    `json:"repository"`
+	RepositoryRef  string    `json:"repository_ref"`
+	BaseSHA        string    `json:"base_sha"`
+	FailedHeadSHA  string    `json:"failed_head_sha,omitempty"`
+	ContextRef     string    `json:"context_ref"`
+	Context        []string  `json:"context,omitempty"`
+	Guidance       string    `json:"guidance,omitempty"`
+	OutputContract string    `json:"output_contract"`
+	Feedback       *Feedback `json:"feedback,omitempty"`
+}
+
+// Feedback carries the preceding complete candidate and bounded validator
+// diagnostics into a new attempt. PatchPath is host-only and is copied to
+// /output/previous.patch; the provider cannot nominate a host path.
+type Feedback struct {
+	PatchPath   string   `json:"-"`
+	Diagnostics []string `json:"diagnostics"`
 }
 
 // Commit describes one logical change for the authenticated harness to commit.
@@ -70,6 +80,12 @@ type Result struct {
 	Verification []string `json:"verification,omitempty"`
 	PatchPath    string   `json:"patch_path,omitempty"`
 	LogPath      string   `json:"log_path"`
+	// Model and token counts come from the local usage adapter, never from the
+	// model-controlled maintenance result. RunnerSeconds is host-measured.
+	Model         string `json:"-"`
+	InputTokens   int64  `json:"-"`
+	OutputTokens  int64  `json:"-"`
+	RunnerSeconds int64  `json:"-"`
 }
 
 // RunInput identifies one isolated agent execution and its local directories.

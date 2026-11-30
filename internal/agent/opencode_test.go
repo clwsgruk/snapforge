@@ -1,0 +1,139 @@
+package agent
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTrustedOpenCodeConfiguration(t *testing.T) {
+	data, err := os.ReadFile("opencode.json")
+	if err != nil {
+		t.Fatalf("read OpenCode profile: %v", err)
+	}
+
+	var profile struct {
+		Agents map[string]struct {
+			Model string `json:"model"`
+		} `json:"agents"`
+		Providers map[string]struct {
+			Settings struct {
+				APIKey  string `json:"apiKey"`
+				BaseURL string `json:"baseURL"`
+			} `json:"settings"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal(data, &profile); err != nil {
+		t.Fatalf("decode OpenCode profile: %v", err)
+	}
+
+	repair, triage := profile.Agents["repair"].Model, profile.Agents["triage"].Model
+	if repair == "" || triage == "" || repair == triage || !strings.HasPrefix(repair, "openrouter/") || !strings.HasPrefix(triage, "openrouter/") {
+		t.Fatalf("repair/triage models are not independently pinned in OpenRouter: %q / %q", repair, triage)
+	}
+
+	provider := profile.Providers["openrouter"]
+	if provider.Settings.APIKey != "snapforge-gateway" || provider.Settings.BaseURL != "{env:SNAPFORGE_OPENROUTER_URL}" {
+		t.Fatalf("unexpected provider configuration: %#v", provider)
+	}
+
+	text := string(data)
+	if strings.Contains(strings.ToLower(text), "z.ai") || strings.Contains(text, "{env:OPENROUTER_API_KEY}") {
+		t.Fatal("trusted profile contains retired routing or an environment credential")
+	}
+}
+
+func TestOpenCodeEntrypointSyntax(t *testing.T) {
+	command := exec.CommandContext(t.Context(), "bash", "-n", "opencode-entrypoint.sh")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("OpenCode entrypoint syntax: %v: %s", err, output)
+	}
+}
+
+func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		event       string
+		providerErr string
+		wantModel   string
+		wantStatus  string
+	}{
+		{
+			name: "pinned CLI step events",
+			event: `{"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
+{"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
+{"type":"step_finish","part":{"id":"part-2","tokens":{"input":5,"output":11}}}`,
+			wantModel: "openrouter/anthropic/claude-sonnet-5.5", wantStatus: ResultCompleted,
+		},
+		{
+			name:       "structured refusal despite successful shell exit",
+			event:      `{"type":"error","error":{"name":"APIError","data":{"message":"content_policy_violation"}}}`,
+			wantStatus: ResultProviderRefusal,
+		},
+		{name: "provider refusal on stderr", providerErr: "provider refused the request", wantStatus: ResultProviderRefusal},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			output := t.TempDir()
+
+			task := filepath.Join(output, "task.json")
+			if err := os.WriteFile(task, []byte(`{"purpose":"remediate","output_contract":"maintenance-agent-result-v1"}`), 0o600); err != nil {
+				t.Fatalf("write task: %v", err)
+			}
+
+			bin := t.TempDir()
+
+			script := "#!/bin/sh\n"
+			if test.providerErr != "" {
+				script += "echo '" + test.providerErr + "' >&2\nexit 1\n"
+			} else {
+				script += "printf '%s\\n' '" + test.event + "'\n"
+				script += "printf '%s\\n' '{\"status\":\"completed\",\"summary\":\"done\"}' > \"$MAINTENANCE_OUTPUT/result.json\"\n"
+			}
+
+			if err := os.WriteFile(filepath.Join(bin, "opencode"), []byte(script), 0o755); err != nil {
+				t.Fatalf("install fake OpenCode: %v", err)
+			}
+
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("MAINTENANCE_TASK", task)
+			t.Setenv("MAINTENANCE_OUTPUT", output)
+			t.Setenv("SNAPFORGE_OPENCODE_CONFIG", "opencode.json")
+
+			command := exec.CommandContext(t.Context(), "bash", "opencode-entrypoint.sh")
+			if combined, err := command.CombinedOutput(); err != nil {
+				t.Fatalf("run adapter: %v: %s", err, combined)
+			}
+
+			resultData, err := os.ReadFile(filepath.Join(output, "result.json"))
+			if err != nil {
+				t.Fatalf("read adapted result: %v", err)
+			}
+
+			result, err := decodeMaintenanceResult(resultData)
+			if err != nil || result.Status != test.wantStatus {
+				t.Fatalf("result status = %q, err=%v; want %q", result.Status, err, test.wantStatus)
+			}
+
+			if test.wantStatus != ResultCompleted {
+				return
+			}
+
+			usageData, err := os.ReadFile(filepath.Join(output, "usage.json"))
+			if err != nil {
+				t.Fatalf("read adapted usage: %v", err)
+			}
+
+			usage, err := decodeUsage(usageData)
+			if err != nil || usage.Model != test.wantModel || usage.InputTokens != 17 || usage.OutputTokens != 14 {
+				t.Fatalf("usage = %#v, err=%v", usage, err)
+			}
+
+			if strings.Contains(string(usageData), "cost") {
+				t.Fatal("usage artifact contains price data")
+			}
+		})
+	}
+}

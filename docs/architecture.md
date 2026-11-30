@@ -28,6 +28,8 @@ internal/
     triage/                deterministic and agent classification
     validation/            workflow, architecture, build and desktop checks
   <capability>/            shared models/adapters with concrete consumers
+  agent/                   maintenance result adapter, OpenCode profile and
+                           rootless Podman sandbox
   ledger/                  data-branch records, reducer and Git Data publisher
   observation/             repository facts shared by scans and snapshots
   operation/               operation result envelope, outcomes and redaction
@@ -122,6 +124,18 @@ must not depend on DBOS, SQLite or the host runner:
   an independent encoded size cap. Scan strings, including nested observation
   and triage text, must pass `Diagnostic`; the publication walk fails closed
   on unhandled value kinds, and measure has no free-form text.
+- `internal/agent` strictly decodes `maintenance-agent-result-v1`, discarding
+  provider-nominated host paths and reading model/token usage only from the
+  local OpenCode event adapter. Its digest-pinned image carries a trusted system
+  profile with separate repair and triage models, OpenRouter's native provider
+  and a `{file:...}` credential reference. The rootless Podman runner passes no
+  Actions or GitHub credentials, mounts only the checkout, output and read-only
+  provider key file, and never permits a remote container connection.
+- `internal/operation` also defines `snapforge-repair-candidate-v1`. A validated
+  candidate binds the exact patch, Git tree, native snap, commit plan, agent
+  usage and redacted parity evidence to the repair envelope and candidate ZIP
+  digest consumed by trusted staging. [Candidate bundles](data-branch.md#validated-repair-candidate-bundles)
+  specifies the archive and staging checks.
 - `internal/observation` owns the repository observation records used by both
   the typed scan body and the dashboard. `snapshot.Observation` remains an
   alias of that shared type, so producers and readers use identical JSON.

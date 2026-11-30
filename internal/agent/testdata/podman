@@ -7,6 +7,10 @@ fi
 if [ "$1" = rm ]; then
     exit 0
 fi
+if [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
+    echo 'Actions credential reached the container CLI boundary' >&2
+    exit 90
+fi
 workspace=
 provider=
 codex_config=

@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -60,14 +59,24 @@ func providerResult(directory string) (Result, error) {
 		return Result{}, fmt.Errorf("read agent result: %w", err)
 	}
 
-	var result Result
-
-	unmarshalErr := json.Unmarshal(data, &result)
-	if unmarshalErr != nil {
-		return Result{}, fmt.Errorf("decode agent result: %w", unmarshalErr)
+	result, err := decodeMaintenanceResult(data)
+	if err != nil {
+		return Result{}, fmt.Errorf("decode agent result: %w", err)
 	}
-	// Provider JSON cannot nominate paths in either the runner or monitor.
-	result.PatchPath, result.LogPath = "", ""
+
+	usageData, err := readRegular(root, "usage.json", 16<<10)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Result{}, fmt.Errorf("read agent usage: %w", err)
+	}
+
+	if err == nil {
+		usage, decodeErr := decodeUsage(usageData)
+		if decodeErr != nil {
+			return Result{}, decodeErr
+		}
+
+		result.Model, result.InputTokens, result.OutputTokens = usage.Model, usage.InputTokens, usage.OutputTokens
+	}
 
 	return result, nil
 }

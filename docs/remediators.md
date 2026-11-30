@@ -100,6 +100,29 @@ Preflight runs at admission and each agent invocation; missing tools/capabilitie
 produce `validation-unavailable`. See [tools](hermes-runner.md#failure-specific-validation-tools)
 and [approval guards](safety-model.md#remediation-and-pull-requests).
 
+## GitHub Actions OpenCode profile
+
+The Actions repair worker uses OpenCode 2 in the digest-pinned image defined by
+[`internal/agent/Dockerfile`](../internal/agent/Dockerfile). The image verifies
+the OpenCode release archive's SHA-256 and installs the trusted system profile
+[`opencode.json`](../internal/agent/opencode.json). Repair and triage have
+separately pinned OpenRouter model IDs; changing a model is a profile/image
+change, not a Go code change. There is no Z.ai routing or price recording.
+
+Only the repair job's protected `repair-agent` environment supplies
+`OPENROUTER_API_KEY`. The host writes it to a mode-0600 file and Podman mounts
+that file read-only at `/run/agent-credentials/openrouter`; it is never an
+`OPENROUTER_API_KEY` environment variable inside the container. OpenCode reads
+it through its `{file:...}` provider setting. The agent receives neither
+`ACTIONS_RUNTIME_TOKEN` nor `GITHUB_TOKEN`, and cannot mount runner temp, home,
+tool caches, remote Podman connections or container sockets.
+
+OpenCode writes its raw JSON transcript and provider error output only to the
+private attempt directory. They are not uploaded. Public candidate bundles
+contain only the derived patch, bounded redacted validator logs and the typed
+manifest. The usage adapter records model, input/output tokens, outcome and
+host-measured runner seconds, without cost fields.
+
 ## Recovery and support operations
 
 These deterministic procedures depend on external state; they are not source remediators.

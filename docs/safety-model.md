@@ -161,6 +161,17 @@ out with `persist-credentials: false`, and receive no target-write credential.
 Artifact names are scoped by run, attempt and batch. Repair/apply routing is
 retained as redacted data but is not dispatched by the monitor.
 
+Repair uses the same public-artifact posture. The rootless OpenCode container
+has a read-only root filesystem, no capabilities and no-new-privileges; only the
+workspace (with `.git` read-only), its private output and the read-only
+OpenRouter credential file are mounted. An internal Podman network removes the
+direct internet route and permits only the allowlisted forwarding proxy for
+OpenRouter and package mirrors. The Podman CLI receives a scrubbed environment
+and refuses Docker or remote-Podman socket configuration. Agent transcripts and
+provider error streams stay out of artifacts; validator logs are redacted and
+bounded before their digests enter a candidate bundle. Validation commands run
+outside that container without provider or target-write credentials.
+
 ### Legacy local evidence
 
 DBOS stores workflow/step outcomes; application records hold classifications,
