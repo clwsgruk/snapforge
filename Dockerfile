@@ -29,7 +29,9 @@ COPY --from=web /src/internal/httpserver/dist/ internal/httpserver/dist/
 RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath \
         -ldflags="-s -w -X github.com/clwsgruk/snapforge/internal/httpserver/legacy.applicationVersion=${APP_REVISION}" \
-        -o /out/snapforge ./cmd/snapforge-legacy
+        -o /out/snapforge ./cmd/snapforge-legacy && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+        -o /out/snapforge-dashboard ./cmd/snapforge-dashboard
 
 FROM golang:1.26.7-bookworm AS pebble
 ARG PEBBLE_VERSION
@@ -68,6 +70,26 @@ RUN tar -xzf /tmp/chisel.tar.gz -C /usr/local/bin chisel && \
     printf 'snapforge:x:1000:\n' >>/rootfs/etc/group && \
     printf 'snapforge:x:1000:1000:Snapforge:/home/snapforge:/bin/sh\n' >>/rootfs/etc/passwd && \
     chown -R 1000:1000 /rootfs/var/lib/pebble/default
+
+FROM ubuntu:${UBUNTU_RELEASE} AS dashboard-rootfs
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    install -D -m 0644 /etc/ssl/certs/ca-certificates.crt /rootfs/etc/ssl/certs/ca-certificates.crt && \
+    install -d -o 1000 -g 1000 -m 0750 /rootfs/home/snapforge && \
+    install -d -m 0755 /rootfs/etc && \
+    printf 'snapforge:x:1000:\n' >>/rootfs/etc/group && \
+    printf 'snapforge:x:1000:1000:Snapforge:/home/snapforge:/bin/sh\n' >>/rootfs/etc/passwd
+
+FROM scratch AS dashboard
+COPY --from=dashboard-rootfs /rootfs /
+COPY --from=backend /out/snapforge-dashboard /usr/local/bin/snapforge-dashboard
+COPY dashboard.example.yaml /etc/snapforge/dashboard.yaml
+USER 1000:1000
+ENV HOME=/home/snapforge
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/snapforge-dashboard"]
+CMD ["--config", "/etc/snapforge/dashboard.yaml"]
 
 FROM scratch AS runtime
 COPY --from=runtime-rootfs /rootfs /

@@ -16,7 +16,9 @@ const modulePath = "github.com/clwsgruk/snapforge"
 var isolatedPackages = []string{
 	"cmd/snapforge",
 	"cmd/snapforge-dashboard",
+	"internal/features/dashboard/branch",
 	"internal/github",
+	"internal/httpserver",
 	"internal/ledger",
 	"internal/operation",
 	"internal/snapshot",

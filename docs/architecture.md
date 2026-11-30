@@ -16,7 +16,8 @@ internal/
     analytics/             classifier history and coverage reads
     collection/            inventory and GitHub observations
     configuration/         settings baseline, overrides and policy
-    dashboard/             dashboard read model
+    dashboard/             legacy DBOS dashboard read model
+      branch/              pinned data-head cache and snapshot API projection
     maintenance/           DBOS scheduling and orchestration
     notification/          participation-aware FYI comments
     recovery/              guarded reruns and Pages checks
@@ -27,7 +28,7 @@ internal/
   ledger/                  data-branch records and publisher (skeleton)
   operation/               operation result envelope, outcomes and redaction
   snapshot/                observations and the versioned dashboard.json contract
-  httpserver/              shared browser security and embedded UI assets
+  httpserver/              data-branch read routes, browser security and embedded UI
     legacy/                temporary DBOS dashboard routes and authorization
 frontend/src/
   app/                     shell, routing and shared polling
@@ -70,6 +71,15 @@ must not depend on DBOS, SQLite or the host runner:
   summaries. The canonical fixture is
   [`fixtures/snapshot/dashboard.json`](../fixtures/snapshot/dashboard.json).
 
+`snapforge-dashboard` authenticates as the operator GitHub App without consulting
+CLI credentials. `features/dashboard/branch` resolves the data ref on every browser
+poll, verifies the head committer and GitHub signature, and fetches raw contents
+only when the commit SHA changes. Its in-memory cache distinguishes initial fetch
+failure from stale cached data. `httpserver` projects that cache into the existing
+flattened dashboard response with operations, schedule and overdue state; it does
+not import the legacy handlers, DBOS or SQLite. Publisher identity mismatches are
+visible, read-only data rather than a reason to hide an otherwise valid projection.
+
 The controller repository is public, so envelopes, the data branch, job logs
 and artifacts are world-readable. All published free text, including reasons,
 attempt diagnostics, audit reasons and string settings, must be produced by
@@ -93,7 +103,8 @@ automated work, never an email address.
   Process-level adapters are explicit exceptions.
 - Interfaces belong to the consumer and describe only the behaviour it needs.
 - `maintenance` orchestrates collection, triage, recovery, notification, remediation
-  and validation. `httpserver` adapts dashboard reads and maintenance controls.
+  and validation. `httpserver` adapts data-branch reads directly and keeps legacy
+  dashboard reads and maintenance controls under `httpserver/legacy`.
 - Shared capabilities do not import features; the HTTP adapter is the explicit
   exception. GitHub, HTTP, runner and data-branch ledger adapters are exempt
   from consumer counts. Cross-feature edges are acyclic and declared in

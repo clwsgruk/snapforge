@@ -1,0 +1,14 @@
+listen: 0.0.0.0:8080
+repository: clwsgruk/snapforge
+state-ref: refs/heads/data
+snapshot-path: dashboard.json
+workflow-ref: gha
+github-app-id: 5993321
+github-app-installation-id: 187507950
+github-app-key-file: /run/secrets/snapforge-operator-key
+operator: jnsgruk
+public-url: http://localhost:8080
+allowed-hosts:
+  - localhost:8080
+  - 127.0.0.1:8080
+  - "[::1]:8080"

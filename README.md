@@ -59,6 +59,7 @@ workshop exec --cwd /project/frontend -- bun run test:visual
 
 | Command / endpoint | Purpose |
 | --- | --- |
+| `snapforge-dashboard --config PATH` | Serve the read-only data-branch dashboard; see [local operation](docs/dashboard.md) |
 | `serve --scheduler` | Serve dashboard/API and register the configured DBOS cron |
 | `run` | Enqueue one durable inventory discovery |
 | `runner` | Run the dedicated host worker; see [host setup](docs/hermes-runner.md) |
@@ -103,10 +104,13 @@ See [DBOS persistence](docs/dbos-pipeline.md#persistence-recovery-and-decisions)
 
 ```bash
 docker build -t snapforge:local .
+docker build --target dashboard -t snapforge-dashboard:local .
 ```
 
-The image builds/tests frontend and Go, then runs an unprivileged binary under
-Pebble in Chiseled Ubuntu 24.04, without a package manager. Workshop's `check`
+The default image builds/tests frontend and Go, then runs an unprivileged binary under
+Pebble in Chiseled Ubuntu 24.04, without a package manager. The `dashboard` target
+instead contains only the [read-only data-branch dashboard](docs/dashboard.md).
+Workshop's `check`
 action provides the type-aware frontend check; that analyzer exceeds Docker builder memory.
 
 The private `clwsgruk/workspace` repository owns deployment configuration,

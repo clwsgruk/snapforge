@@ -61,6 +61,26 @@ Independent registries have independent collectors. Samples survive process
 restart through durable inventory/cache state; the scrape completion time does
 not survive or change the stored observation timestamps.
 
+## Data-branch dashboard health
+
+The new `snapforge-dashboard` process does not expose the legacy DBOS maintenance
+metrics. `GET /api/v1/health` reports cached projection health, observation and
+generation times, stale cache state, publisher trust and scan-overdue state
+without making a GitHub request. Its
+`initial-fetch-failed` response means no snapshot has ever loaded; `stale: true`
+means a validated cached snapshot remains available after a refresh failure.
+These states have different operator meanings and must not share an alert.
+
+The browser polls the dashboard API every minute. This is not the monitor
+schedule. Collection is hourly at :17 UTC on a best-effort GitHub Actions schedule,
+with an overdue flag after two hours without a completed scan. There is no
+next-collection countdown to alert on. Observation time, publisher generation
+time and browser refresh time remain separate.
+
+Each poll resolves the data ref once; raw `dashboard.json` fetches occur only for
+a changed SHA. Repeated raw fetches of an unchanged SHA indicate a cache or schema
+failure, not normal polling.
+
 ## HTTP and GitHub requests
 
 HTTP request counters and durations use route and method labels, with response
