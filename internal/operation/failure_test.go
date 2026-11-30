@@ -148,6 +148,42 @@ func TestNormalizeRejectsNonTerminalResults(t *testing.T) {
 	})
 }
 
+// TestNormalizeRejectsIterationRollback checks non-attempted repair outcomes
+// independently of the new-attempt rule: a worker cannot move the dispatched
+// iteration budget backwards.
+func TestNormalizeRejectsIterationRollback(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		envelope := drawEnvelope(ht, true)
+		outcome := hegel.Draw(ht, hegel.SampledFrom(outcomesWhere(func(o Outcome, rule outcomeRule) bool {
+			return o.permits(KindRepair) && !rule.attempted
+		})))
+		dispatched := hegel.Draw(ht, hegel.Integers(1, MaxRepairIterations))
+		envelope.Kind, envelope.Outcome, envelope.Status = KindRepair, outcome, outcome.Status()
+		envelope.Scan, envelope.ScanBatch, envelope.Measure = nil, nil, nil
+		envelope.OperatorRetryAllowed, envelope.RepairIteration = false, dispatched
+
+		if err := envelope.Validate(); err != nil {
+			ht.Fatalf("generated repair envelope is invalid: %v", err)
+		}
+
+		expected := expectedFor(ht, envelope)
+		expected.RepairIteration = dispatched
+
+		for used := range dispatched {
+			envelope.RepairIteration = used
+
+			got, err := Normalize(mustEncode(ht, envelope), expected)
+			if !errors.Is(err, errIterationMismatch) {
+				ht.Fatalf("Normalize accepted iteration rollback %d -> %d: error = %v, want errIterationMismatch", dispatched, used, err)
+			}
+
+			assertFailureRecord(ht, got, expected)
+		}
+	})
+}
+
 // TestNormalizeNeverStagesUnboundOutput checks that arbitrary worker output,
 // including valid envelopes for another dispatch, can only become a staging
 // candidate when it is bound to the expected dispatch.
