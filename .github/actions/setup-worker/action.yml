@@ -1,0 +1,29 @@
+name: Set up the Snapforge worker
+
+description: Install the worker pinned by the trusted workflow revision
+
+outputs:
+  revision:
+    description: Source commit used to build the installed worker
+    value: ${{ steps.install.outputs.revision }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download and verify the release binary
+      id: install
+      shell: bash
+      run: |
+        lock="$GITHUB_WORKSPACE/.github/worker-release.json"
+        tag=$(jq -er '.tag | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$lock")
+        digest=$(jq -er '.sha256 | select(test("^[0-9a-f]{64}$"))' "$lock")
+        revision=$(jq -er '.revision | select(test("^[0-9a-f]{40}$"))' "$lock")
+        directory=$(mktemp -d "$RUNNER_TEMP/snapforge-worker.XXXXXX")
+        binary="$directory/snapforge"
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+          --retry 3 --max-time 120 --output "$binary" \
+          "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/snapforge-linux-amd64"
+        printf '%s  %s\n' "$digest" "$binary" | sha256sum --check --status --strict
+        chmod 0755 "$binary"
+        echo "$directory" >> "$GITHUB_PATH"
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"
