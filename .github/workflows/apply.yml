@@ -166,6 +166,7 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
       producer_run_attempt: ${{ github.run_attempt }}
