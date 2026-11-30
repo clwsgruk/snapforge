@@ -19,6 +19,12 @@ import { newActionRequestID, submitAction, type OperatorAction } from "@monitor/
 type SnapshotDecisionsProps = { dashboard: Dashboard; onChanged: () => void };
 type Submission = { requestID: string; action: OperatorAction };
 
+const effectControls = [
+  { action: "rerun", label: "Rerun failed jobs once" },
+  { action: "cancel", label: "Cancel workflow run" },
+  { action: "notify", label: "Post FYI comment" },
+] as const;
+
 const controlFor = (
   controls: SnapshotControl[],
   action: OperatorControlAction,
@@ -198,6 +204,21 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                 </label>
               )}
               <div className="action-card__controls">
+                {!proposal &&
+                  effectControls.map(({ action: verb, label }) => {
+                    const control = controlFor(controls, verb, action.id, action.binding_hash);
+
+                    return (
+                      <Button
+                        key={verb}
+                        importance="secondary"
+                        disabled={!canMutate || !control?.enabled || busy.has(`${action.id}:${verb}`)}
+                        onClick={() => void decide(action, verb)}
+                      >
+                        {label}
+                      </Button>
+                    );
+                  })}
                 {proposal && (
                   <Button
                     importance="primary"

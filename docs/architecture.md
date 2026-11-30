@@ -14,6 +14,7 @@ cmd/
 internal/
   features/
     analytics/             classifier history and coverage reads
+    apply/                 PAT-gated rerun, cancellation, notification and PR effects
     collection/            inventory and GitHub observations
     configuration/         settings baseline, overrides and policy
     dashboard/             legacy DBOS dashboard read model
@@ -179,6 +180,15 @@ outcome before current policy is consulted. Proposal approval retains the repair
 as its parent; an eligible repair retry uses `retry_of`. Stale and expired requests
 produce no authorization for a later apply job. The canonical run-name and all
 explicit worker inputs are constructed and validated by the dashboard backend.
+For an effect action, the same backend dispatches `apply.yml` immediately after
+`decision.yml`, as the same operator App and with matching request, subject and
+lineage inputs. These are separate runs: a reusable called job would retain its
+parent workflow identity and fail publication binding. The apply worker polls
+the verified data head for a bounded period until that decision is terminal. It
+then replays an existing apply outcome or rechecks the approval and current
+binding before using the target credential. Only the apply effect step receives
+`SNAPFORGE_TARGET_PAT` from the `target-writes` environment; a missing secret
+produces `skipped-no-write-credential` and no target client.
 
 The frontend Workflows feature consumes `operations` from that same response for
 both its index and detail routes. It presents operation lineage, repair attempts,

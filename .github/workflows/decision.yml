@@ -10,6 +10,12 @@ on:
       operation_id:
         required: true
         type: string
+      apply_run_name:
+        required: true
+        type: string
+      apply_operation_id:
+        required: true
+        type: string
       request_id:
         required: true
         type: string

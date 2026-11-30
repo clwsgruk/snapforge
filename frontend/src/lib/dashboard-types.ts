@@ -289,6 +289,12 @@ export type PendingSnapshotAction = {
   expires_at?: string;
   evidence_stale?: boolean;
   review?: SnapshotProposalReview;
+  effect?: {
+    run?: { repository: string; run_id: number; run_attempt: number };
+    head_sha?: string;
+    issue_number?: number;
+    issue_kind?: "issue" | "pull-request";
+  };
 };
 
 export type SnapshotControl = {

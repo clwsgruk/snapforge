@@ -74,7 +74,7 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 		t.Fatalf("duplicate Submit(): %v", err)
 	}
 
-	if first != second || len(client.calls) != 1 {
+	if first != second || len(client.calls) != 2 {
 		t.Fatalf("submissions = %+v and %+v; dispatch calls = %d", first, second, len(client.calls))
 	}
 
@@ -88,6 +88,12 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 		"proposal=proposal-example;action=action-proposal;request=req-duplicate;parent=op-repair-example;retry=-;actor=jnsgruk"
 	if call.inputs["run_name"] != wantRunName {
 		t.Errorf("run_name = %q, want %q", call.inputs["run_name"], wantRunName)
+	}
+
+	apply := client.calls[1]
+	if apply.workflow != "apply.yml" || apply.inputs["run_name"] != call.inputs["apply_run_name"] ||
+		apply.inputs["operation_id"] != "op-apply-req-duplicate" {
+		t.Errorf("apply dispatch = %+v", apply)
 	}
 }
 

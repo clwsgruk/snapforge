@@ -68,7 +68,10 @@ same request ID. Duplicate in-process submissions return the original response,
 while deterministic operation IDs provide durable replay protection. Decision
 controls additionally require an enabled `allowed_controls` entry and the exact
 current `pending_actions` binding; repair retries bind the eligible operation and
-use `retry_of`. There is no Tailscale identity, app-capability, or
+use `retry_of`. Approve, rerun, cancel and notify dispatch `decision.yml` and then
+`apply.yml` as the operator App. Apply waits for the durable decision outcome, so
+an HTTP 202 still means only that both runs were submitted. There is no Tailscale
+identity, app-capability, or
 `SNAPFORGE_WRITE_ACTIONS` gate on this path.
 
 ## Snapshot reads and trust

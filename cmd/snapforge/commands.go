@@ -13,7 +13,6 @@ var errNotImplemented = errors.New("not implemented")
 var jobRoles = []struct{ name, short string }{
 	{name: "repair", short: "Run the bounded agent repair loop for a finding"},
 	{name: "validate", short: "Run parity validators on an exact repair candidate"},
-	{name: "apply", short: "Perform one guarded target-repository effect"},
 }
 
 func newRootCommand() *cobra.Command {
@@ -40,7 +39,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		},
 	}
 
-	root.AddCommand(newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand(dependencies), newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies))
+	root.AddCommand(newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand(dependencies), newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies), newApplyCommand(dependencies))
 
 	for _, role := range jobRoles {
 		root.AddCommand(&cobra.Command{

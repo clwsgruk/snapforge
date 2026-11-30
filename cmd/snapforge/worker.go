@@ -45,7 +45,11 @@ func (d workerDependencies) withTransport(transport http.RoundTripper) workerDep
 }
 
 func (d workerDependencies) client() (workerGitHub, error) {
-	client, err := d.newGitHub(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN"), Transport: d.transport})
+	return d.clientWithToken(os.Getenv("GITHUB_TOKEN"))
+}
+
+func (d workerDependencies) clientWithToken(token string) (workerGitHub, error) {
+	client, err := d.newGitHub(github.Options{AuthToken: token, Transport: d.transport})
 	if err != nil {
 		return nil, fmt.Errorf("initialise GitHub client: %w", err)
 	}

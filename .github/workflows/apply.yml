@@ -1,0 +1,171 @@
+name: Apply
+run-name: ${{ inputs.run_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_name:
+        required: true
+        type: string
+      operation_id:
+        required: true
+        type: string
+      request_id:
+        required: true
+        type: string
+      action:
+        required: true
+        type: string
+      subject_id:
+        required: true
+        type: string
+      action_id:
+        required: false
+        type: string
+        default: ""
+      expected_binding:
+        required: true
+        type: string
+      actor:
+        required: true
+        type: string
+      repository:
+        required: true
+        type: string
+      finding_id:
+        required: false
+        type: string
+        default: ""
+      proposal_id:
+        required: false
+        type: string
+        default: ""
+      parent_operation_id:
+        required: false
+        type: string
+        default: ""
+      retry_of:
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  reject-unauthorized:
+    if: github.triggering_actor != 'snapforge-operator[bot]'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Reject a non-operator dispatcher
+        run: |
+          echo "apply.yml must be dispatched by snapforge-operator[bot]" >&2
+          exit 1
+
+  apply:
+    if: github.triggering_actor == 'snapforge-operator[bot]'
+    runs-on: ubuntu-26.04
+    environment: target-writes
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the trusted worker source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: gha
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build the worker
+        run: |
+          mkdir -p "$RUNNER_TEMP/snapforge-bin"
+          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
+          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+
+      - name: Apply the guarded target effect
+        id: work
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+          GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+        run: |
+          snapforge apply \
+            --operation-id="${{ inputs.operation_id }}" \
+            --request-id="${{ inputs.request_id }}" \
+            --action="${{ inputs.action }}" \
+            --subject-id="${{ inputs.subject_id }}" \
+            --action-id="${{ inputs.action_id }}" \
+            --expected-binding="${{ inputs.expected_binding }}" \
+            --actor="${{ inputs.actor }}" \
+            --repository="${{ inputs.repository }}" \
+            --finding-id="${{ inputs.finding_id }}" \
+            --proposal-id="${{ inputs.proposal_id }}" \
+            --parent-operation-id="${{ inputs.parent_operation_id }}" \
+            --retry-of="${{ inputs.retry_of }}" \
+            --run-repository="${{ github.repository }}" \
+            --run-id="${{ github.run_id }}" \
+            --run-attempt="${{ github.run_attempt }}" \
+            --output="$RUNNER_TEMP/snapforge/envelope-raw.json"
+
+      - name: Normalize the apply result
+        id: normalize
+        if: always()
+        run: |
+          snapforge apply --normalize \
+            --operation-id="${{ inputs.operation_id }}" \
+            --request-id="${{ inputs.request_id }}" \
+            --action="${{ inputs.action }}" \
+            --subject-id="${{ inputs.subject_id }}" \
+            --action-id="${{ inputs.action_id }}" \
+            --expected-binding="${{ inputs.expected_binding }}" \
+            --actor="${{ inputs.actor }}" \
+            --repository="${{ inputs.repository }}" \
+            --finding-id="${{ inputs.finding_id }}" \
+            --proposal-id="${{ inputs.proposal_id }}" \
+            --parent-operation-id="${{ inputs.parent_operation_id }}" \
+            --retry-of="${{ inputs.retry_of }}" \
+            --run-repository="${{ github.repository }}" \
+            --run-id="${{ github.run_id }}" \
+            --run-attempt="${{ github.run_attempt }}" \
+            --step-outcome="${{ steps.work.outcome }}" \
+            --input="$RUNNER_TEMP/snapforge/envelope-raw.json" \
+            --output="$RUNNER_TEMP/snapforge/envelope.json" \
+            --github-output="$GITHUB_OUTPUT"
+
+      - name: Upload the apply envelope
+        if: always() && steps.normalize.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.normalize.outputs.event-id }}
+          path: ${{ runner.temp }}/snapforge/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Summarize the apply result
+        if: always()
+        env:
+          APPLY_OUTCOME: ${{ steps.normalize.outputs.outcome }}
+        run: |
+          {
+            echo "### Guarded apply"
+            echo
+            echo "Request: \`${{ inputs.request_id }}\`"
+            echo "Outcome: \`$APPLY_OUTCOME\`"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: apply
+    if: always() && github.triggering_actor == 'snapforge-operator[bot]'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}

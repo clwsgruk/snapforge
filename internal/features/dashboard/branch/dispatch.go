@@ -144,6 +144,22 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 		return Submission{}, err
 	}
 
+	if workflow == "decision.yml" && operation.ApplyAction(request.Action) {
+		applyInputs := make(map[string]string, len(inputs)-2)
+		for key, value := range inputs {
+			if key != "apply_run_name" && key != "apply_operation_id" {
+				applyInputs[key] = value
+			}
+		}
+
+		applyInputs["run_name"] = inputs["apply_run_name"]
+		applyInputs["operation_id"] = inputs["apply_operation_id"]
+
+		if err := client.DispatchWorkflow(ctx, d.repository, "apply.yml", d.ref, applyInputs); err != nil {
+			return Submission{}, fmt.Errorf("decision dispatched; apply dispatch failed and must be retried with the same request ID: %w", err)
+		}
+	}
+
 	submission := Submission{
 		RequestID: request.RequestID, Action: request.Action, SubjectID: subjectID, State: "submitted", SubmittedAt: d.now().UTC(),
 	}
@@ -191,9 +207,20 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
+	applyOperationID, err := operation.IDForRequest(operation.KindApply, request.RequestID)
+	if err != nil {
+		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
+	}
+
+	applyRunName, err := operation.DecisionRunName(operation.KindApply, subject, lineage, request.RequestID, d.actor)
+	if err != nil {
+		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
+	}
+
 	inputs := map[string]string{
-		"run_name": runName, "operation_id": operationID, "request_id": request.RequestID,
-		"action": string(request.Action), "subject_id": target.id, "action_id": subject.ActionID, "expected_binding": request.BindingHash,
+		"run_name": runName, "operation_id": operationID, "apply_run_name": applyRunName, "apply_operation_id": applyOperationID,
+		"request_id": request.RequestID,
+		"action":     string(request.Action), "subject_id": target.id, "action_id": subject.ActionID, "expected_binding": request.BindingHash,
 		"actor": d.actor, "repository": subject.Repository, "finding_id": subject.FindingID,
 		"proposal_id": subject.ProposalID, "parent_operation_id": lineage.ParentOperationID, "retry_of": lineage.RetryOf,
 	}

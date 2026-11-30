@@ -88,6 +88,15 @@ A replayed terminal request returns its original outcome instead of being
 re-evaluated against changed policy. Proposal approval keeps its repair parent,
 and a retry creates a `retry_of` link rather than mutating the failed repair.
 
+Effect requests dispatch a separate operator-App `apply.yml` run after the
+decision run. Apply waits for the decision to become durable, then rechecks the
+same binding and expiry before constructing a target client. The
+`target-writes` environment supplies `SNAPFORGE_TARGET_PAT` only to that trusted
+effect step. If it is absent, the typed result is exactly **skipped: no write
+credential**. Reruns are restricted to the original `run_attempt == 1` and re-read
+attempt and head live; cancellation also re-reads both before its POST. A replayed
+terminal apply request performs no further target calls.
+
 Every snapshot is bound to the resolved data-head SHA. A trusted head has the
 publisher bot as its top-level author (user ID 363120791 and the matching noreply
 email), `web-flow` as its top-level committer (user ID 19864447 with

@@ -255,6 +255,8 @@ func (d Dashboard) validateRecords(p *problems) {
 			p.text(field+".review.staging_branch", action.Review.StagingBranch)
 			p.link(field+".review.failure_url", action.Review.FailureURL)
 		}
+
+		action.Effect.validate(p, field+".effect", action.Repository)
 	}
 
 	for index, control := range d.AllowedControls {

@@ -1,0 +1,158 @@
+package apply
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+const applyBinding = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+type targetCall struct {
+	method, path string
+}
+
+type fakeTarget struct {
+	calls      []targetCall
+	runAttempt int
+	headSHA    string
+	status     string
+	conclusion string
+}
+
+func (f *fakeTarget) Get(_ context.Context, _ string, target any) error {
+	f.calls = append(f.calls, targetCall{method: "GET"})
+
+	attempt := f.runAttempt
+	if attempt == 0 {
+		attempt = 1
+	}
+
+	encoded := []byte(fmt.Sprintf(`{"run_attempt":%d,"head_sha":%q,"status":%q,"conclusion":%q}`, attempt, f.headSHA, f.status, f.conclusion))
+
+	return json.Unmarshal(encoded, target)
+}
+
+func (f *fakeTarget) Do(_ context.Context, method, path string, _ any) error {
+	f.calls = append(f.calls, targetCall{method: method, path: path})
+
+	return nil
+}
+
+func applyFixture(action operation.Action) (snapshot.Dashboard, Request) {
+	now := time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC)
+	subject := operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-one", ActionID: "action-one"}
+	lineage := operation.Lineage{ParentOperationID: "op-repair-one"}
+	pending := snapshot.PendingAction{
+		ID: "action-one", Repository: subject.Repository, FindingID: subject.FindingID, OperationID: lineage.ParentOperationID,
+		State: snapshot.ActionPending, BindingHash: applyBinding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
+		Effect: &snapshot.EffectBinding{
+			Run: &snapshot.TargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
+		},
+	}
+	decision := snapshot.Operation{
+		ID: "op-decision-req-one", Kind: operation.KindDecision, Status: operation.StatusSucceeded,
+		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-one",
+	}
+	request := Request{
+		OperationID: "op-apply-req-one", RequestID: "req-one", Action: action, SubjectID: pending.ID,
+		ExpectedBinding: applyBinding, Actor: operation.OperatorActor, Subject: subject, Lineage: lineage,
+		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "apply.yml", ID: 43, Attempt: 1}, OccurredAt: now,
+	}
+
+	return snapshot.Dashboard{PendingActions: []snapshot.PendingAction{pending}, Operations: []snapshot.Operation{decision}}, request
+}
+
+func TestExecuteWithoutCredentialRecordsSkipAfterBindingChecks(t *testing.T) {
+	dashboard, request := applyFixture(operation.ActionRerun)
+
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{})
+	if err != nil {
+		t.Fatalf("Execute(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomeSkippedNoWriteCredential || envelope.Reason != "skipped: no write credential" || !envelope.OperatorRetryAllowed {
+		t.Fatalf("skip envelope = %+v", envelope)
+	}
+}
+
+func TestExecuteRejectsStaleApprovalWithZeroTargetCalls(t *testing.T) {
+	dashboard, request := applyFixture(operation.ActionRerun)
+	dashboard.PendingActions[0].BindingHash = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
+
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	if err != nil {
+		t.Fatalf("Execute(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomeStaleBinding || len(target.calls) != 0 {
+		t.Fatalf("stale outcome = %s, target calls = %+v", envelope.Outcome, target.calls)
+	}
+}
+
+func TestExecuteRerunsOnlyBoundFirstAttempt(t *testing.T) {
+	dashboard, request := applyFixture(operation.ActionRerun)
+	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
+
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	if err != nil {
+		t.Fatalf("Execute(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomeCompleted || len(target.calls) != 2 || target.calls[1].method != "POST" ||
+		!strings.HasSuffix(target.calls[1].path, "/rerun") {
+		t.Fatalf("rerun outcome = %s, calls = %+v", envelope.Outcome, target.calls)
+	}
+
+	dashboard.PendingActions[0].Effect.Run.Attempt = 2
+	target.calls = nil
+
+	envelope, err = Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	if err != nil {
+		t.Fatalf("second-attempt Execute(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomePolicyRefused || len(target.calls) != 0 {
+		t.Fatalf("second-attempt outcome = %s, calls = %+v", envelope.Outcome, target.calls)
+	}
+}
+
+func TestExecuteCancelRechecksHeadBeforeWriting(t *testing.T) {
+	dashboard, request := applyFixture(operation.ActionCancel)
+	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("b", 40), status: "in_progress"}
+
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	if err != nil {
+		t.Fatalf("Execute(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomePolicyRefused || len(target.calls) != 1 || target.calls[0].method != "GET" {
+		t.Fatalf("changed-head outcome = %s, calls = %+v", envelope.Outcome, target.calls)
+	}
+}
+
+func TestExecuteReplayReturnsOriginalOutcomeWithoutTargetCalls(t *testing.T) {
+	dashboard, request := applyFixture(operation.ActionRerun)
+	dashboard.Operations = append(dashboard.Operations, snapshot.Operation{
+		ID: request.OperationID, Kind: operation.KindApply, Status: operation.StatusSucceeded,
+		Outcome: operation.OutcomeCompleted, Reason: "original rerun receipt", Subject: request.Subject,
+		Lineage: request.Lineage, RequestID: request.RequestID,
+	})
+	target := &fakeTarget{}
+
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	if err != nil {
+		t.Fatalf("Execute(): %v", err)
+	}
+
+	if envelope.Reason != "original rerun receipt" || len(target.calls) != 0 {
+		t.Fatalf("replay envelope = %+v, target calls = %+v", envelope, target.calls)
+	}
+}

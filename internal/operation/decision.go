@@ -62,6 +62,17 @@ func ValidAction(action Action) bool {
 // than directly to monitor.yml.
 func DecisionAction(action Action) bool { return ValidAction(action) && action != ActionScan }
 
+// ApplyAction reports whether an approved decision has a guarded target effect
+// that must run in apply.yml after the decision is durable.
+func ApplyAction(action Action) bool {
+	switch action {
+	case ActionApprove, ActionRerun, ActionCancel, ActionNotify:
+		return true
+	default:
+		return false
+	}
+}
+
 // IDForRequest returns the deterministic operation identity used when
 // a request is dispatched again after a lost response.
 func IDForRequest(kind Kind, requestID string) (string, error) {

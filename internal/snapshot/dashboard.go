@@ -170,6 +170,7 @@ type PendingAction struct {
 	// revalidation before approval.
 	EvidenceStale bool            `json:"evidence_stale"`
 	Review        *ProposalReview `json:"review,omitempty"`
+	Effect        *EffectBinding  `json:"effect,omitempty"`
 }
 
 // ProposalReview exposes the exact staged change behind a pending approval.
