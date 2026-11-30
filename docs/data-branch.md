@@ -206,6 +206,51 @@ are therefore found independently of global run ID order. A cancelled publisher
 leaves the old cursor and acknowledgements uncommitted, so the next run drains
 the same artifact again.
 
+## Validated repair candidate bundles
+
+A repair that passes every parity validator produces a separate, deterministic
+inner ZIP named `candidate.zip`. The operation envelope references its SHA-256
+as redacted evidence with kind `repair-candidate`; the outer Actions artifact
+contains that one file and uses 60-day retention. A rejected or incomplete
+repair has no candidate bundle and is never eligible for staging.
+
+The inner ZIP contains exactly these manifest inputs plus the logs they name:
+
+| Path | Contents |
+| --- | --- |
+| `candidate.json` | Strict `snapforge-repair-candidate-v1` manifest (`operation.RepairCandidate`), at most 1 MiB |
+| `candidate.patch` | Binary-capable Git patch whose SHA-256 equals `patch_digest` |
+| `evidence/*.log` | Bounded, redacted validator output whose SHA-256 equals the corresponding `log_digest` |
+
+`candidate.json` records `operation_id`, the complete controller `run`, the
+1-based `repair_iteration`, target `repository` and `finding_id`, `base_sha`,
+`patch_digest`, exact Git `tree_sha`, native `snap_digest`, `pr_title`, `summary`
+and the ordered `commits` plan. Each commit has a Conventional Commit `subject`,
+non-empty `body` and exact repository-relative `paths`; every changed path occurs
+exactly once. The manifest also records `agent.model`, non-negative input/output
+tokens and runner seconds (never prices), and the ordered `validators` evidence.
+Validator entries must be `github-workflow`, `snapcraft-architecture`,
+`snapcraft-native-lxd` and `desktop-entry`, in that order, all with status
+`passed` and architecture `amd64`. Each command records its name, zero exit code,
+duration, evidence-relative log path and redacted log digest. Agent transcripts,
+provider sessions, raw runner logs and credentials are not bundle members.
+
+The trusted staging consumer downloads the artifact as data and must:
+
+1. hash `candidate.zip` and call `RepairCandidate.ValidateForEnvelope` with the
+   validated repair envelope and that digest, thereby checking operation, run,
+   attempt, iteration, repository, finding and evidence identity;
+2. strictly decode the manifest, reject extra or unsafe members, and verify the
+   patch and every redacted log against its declared digest;
+3. apply `candidate.patch` to a fresh checkout of `base_sha`, reproduce
+   `tree_sha`, and verify that the complete commit plan reproduces the same tree;
+4. require all four validator results and their bindings to this exact candidate;
+5. only then use the trusted effect path to create or reuse the fork branch.
+
+The snap digest binds the native build used for validation; the snap itself is
+not staged or archived. Staging must remain closed when the envelope is missing,
+malformed, rejected, exhausted, timed out, or bound to any other patch or run.
+
 ## Atomic Git Data API writes
 
 The publisher uses no checkout of the data branch. For each attempt it:
