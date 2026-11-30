@@ -86,8 +86,12 @@ func TestRawContentsRequiresAnExplicitTokenClient(t *testing.T) {
 }
 
 var (
-	repositoryNames = hegel.FromRegex(`[A-Za-z0-9_.-]{1,20}/[A-Za-z0-9_.-]{1,20}`, true)
-	pathSegments    = hegel.Filter(hegel.Text().MinSize(1).MaxSize(12).ExcludeCharacters("/"), func(segment string) bool {
+	repositoryNames = hegel.Filter(hegel.FromRegex(`[A-Za-z0-9](?:[A-Za-z0-9-]{0,17}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,20}`, true), func(value string) bool {
+		_, name, _ := strings.Cut(value, "/")
+
+		return name != "." && name != ".."
+	})
+	pathSegments = hegel.Filter(hegel.Text().MinSize(1).MaxSize(12).ExcludeCharacters("/"), func(segment string) bool {
 		return segment != "." && segment != ".."
 	})
 )
@@ -120,6 +124,29 @@ func TestRawContentsPathEscapesEveryComponent(t *testing.T) {
 	})
 }
 
+// TestRawContentsPathRejectsInvalidRepositorySegments checks owner/name
+// syntax independently of path escaping, including the ../.. review finding.
+func TestRawContentsPathRejectsInvalidRepositorySegments(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		path := strings.Join(hegel.Draw(ht, hegel.Lists(pathSegments).MinSize(1).MaxSize(4)), "/")
+		ref := hegel.Draw(ht, hegel.Text().MinSize(1).MaxSize(20))
+		repositories := []string{
+			"../..", "./repo", "owner/.", "owner/..", "owner//repo", "owner/repo/extra",
+			"-owner/repo", "owner-/repo", "owner_name/repo", strings.Repeat("a", 40) + "/repo",
+			"owner/" + strings.Repeat("r", 101),
+		}
+
+		for _, repository := range repositories {
+			_, err := rawContentsPath(repository, path, ref)
+			if !errors.Is(err, errInvalidContentsRequest) {
+				ht.Fatalf("rawContentsPath(%q, %q, %q) error = %v, want an invalid request", repository, path, ref, err)
+			}
+		}
+	})
+}
+
 // TestRawContentsPathRejectsInvalidRequests checks that a path with an empty,
 // current or parent segment, an invalid repository or an empty ref is
 // rejected before any request is made.
@@ -138,7 +165,7 @@ func TestRawContentsPathRejectsInvalidRequests(t *testing.T) {
 			segments = append(segments[:at], append([]string{bad}, segments[at:]...)...)
 		case 1:
 			repository = hegel.Draw(ht, hegel.Filter(hegel.Text().MaxSize(40), func(value string) bool {
-				return !contentsRepository.MatchString(value)
+				return !validContentsRepository(value)
 			}))
 		default:
 			ref = ""

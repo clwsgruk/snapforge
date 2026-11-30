@@ -23,7 +23,7 @@ var (
 	errRawContentsUnavailable = errors.New("raw contents require a client created by NewWithToken")
 	errRawContentsTooLarge    = errors.New("GitHub file contents exceed the 100 MiB limit")
 	errInvalidContentsRequest = errors.New("invalid GitHub contents request")
-	contentsRepository        = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+	contentsRepository        = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}$`)
 )
 
 // RawContents returns the bytes of the file at path in repository at ref.
@@ -79,8 +79,14 @@ func (c *Client) rawContents(ctx context.Context, endpoint string) ([]byte, erro
 	return contents, nil
 }
 
+func validContentsRepository(repository string) bool {
+	_, name, found := strings.Cut(repository, "/")
+
+	return found && contentsRepository.MatchString(repository) && name != "." && name != ".."
+}
+
 func rawContentsPath(repository, path, ref string) (string, error) {
-	if !contentsRepository.MatchString(repository) {
+	if !validContentsRepository(repository) {
 		return "", fmt.Errorf("%w: repository %q must be owner/name", errInvalidContentsRequest, repository)
 	}
 
