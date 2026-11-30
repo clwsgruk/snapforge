@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { dashboard } from "./dashboard-fixture";
+import { operationDashboard } from "./operations-fixture";
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-09-18T09:12:00Z"));
@@ -29,61 +30,6 @@ test.beforeEach(({ page }) => {
 test.afterEach(({ page }) => {
   expect(browserErrors.get(page)).toEqual([]);
 });
-
-const scheduledSteps = [
-  {
-    id: 1,
-    name: "collect-expired-artifacts",
-    completed_at: "2026-09-03T12:00:01Z",
-  },
-  {
-    id: 2,
-    name: "discover-tokenator-repositories",
-    completed_at: "2026-09-03T12:00:02Z",
-    output: ["code", "routine"],
-  },
-  {
-    id: 3,
-    name: "maintenance.repository-scan",
-    child_execution_id: "repository-scan:snapcrafters-code:98",
-  },
-  {
-    id: 4,
-    name: "maintenance.repository-scan",
-    child_execution_id: "repository-scan:snapcrafters-routine:98",
-  },
-];
-
-const repositorySteps = [
-  {
-    id: 1,
-    name: "collect-repository",
-    started_at: "2026-09-03T12:00:00Z",
-    completed_at: "2026-09-03T12:01:00Z",
-  },
-  {
-    id: 2,
-    name: "publish-repository-findings",
-    started_at: "2026-09-03T12:01:00Z",
-    completed_at: "2026-09-03T12:02:00Z",
-    output: [
-      {
-        finding: {
-          id: "finding-code",
-          status: "open",
-          summary: "Build workflow failed",
-          source_url: "https://github.com/snapcrafters/code/actions/runs/773",
-        },
-      },
-    ],
-  },
-  {
-    id: 3,
-    name: "maintenance.finding",
-    child_execution_id: "finding:finding-code:1",
-    started_at: "2026-09-03T12:02:00Z",
-  },
-];
 
 const actionEventPage = {
   events: [
@@ -305,8 +251,8 @@ const captureAuditDesktop = async (page: Page): Promise<void> => {
   expect(sourceBox).not.toBeNull();
   expect(sourceBox?.y ?? 0).toBeGreaterThanOrEqual((actionBox?.y ?? 0) + (actionBox?.height ?? 0));
   await page.getByRole("row", { name: "Open run for Pushed branch" }).click();
-  await expect(page.getByRole("dialog", { name: "remediation" })).toBeVisible();
-  await page.getByRole("button", { name: "Close execution details" }).click();
+  await expect(page.getByRole("dialog", { name: "Operation details" })).toBeVisible();
+  await page.getByRole("button", { name: "Close operation details" }).click();
   await captureViewport(page, "test-results/audit-log-desktop.png");
 };
 
@@ -335,10 +281,8 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
 const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
   await page.goto("/workflows?view=failed");
 
-  const runControl = page.locator(".workflow-run-control");
-
-  await expect(runControl).toHaveCSS("flex-direction", "column");
-  await expect(runControl.getByRole("button", { name: "Run now" })).toBeVisible();
+  await expect(page.locator(".operations-intro")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Operation history" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await captureViewport(page, "test-results/workflows-index-mobile.png");
 };
@@ -425,8 +369,11 @@ const expectMobileWorkflowSeparators = async (page: Page): Promise<void> => {
 
 const captureApprovalReview = async (page: Page): Promise<void> => {
   const approvalCard = page.locator(".action-card").filter({ hasText: "Approve pull request" });
+  const toggle = approvalCard.locator(".action-card__header");
 
-  await expect(approvalCard.locator(".action-card__header")).toHaveAttribute("aria-expanded", "true");
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(approvalCard.getByRole("button", { name: "Approve and open PR" })).toBeEnabled();
   await expect(approvalCard.getByRole("link", { name: "Compare changes with upstream" })).toHaveAttribute(
     "href",
@@ -440,200 +387,34 @@ const captureApprovalReview = async (page: Page): Promise<void> => {
   await captureViewport(page, "test-results/dashboard-approval-desktop.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
+
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+
   await expect(approvalCard.getByRole("link", { name: "Compare changes with upstream" })).toBeVisible();
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
   await approvalCard.locator(".approval-evidence").scrollIntoViewIfNeeded();
   await captureViewport(page, "test-results/dashboard-approval-mobile.png");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
-  await approvalCard.getByRole("link", { name: "Review patch and logs" }).click();
-  await expect(page).toHaveURL(/\/workflows\/runs\/remediate%3Afinding-discord%3A1/);
-  await expect(page.getByRole("heading", { name: "Run output", exact: true })).toBeVisible();
 };
 
-const verifyRunKeyboardNavigation = async (page: Page): Promise<void> => {
-  await expect(page.getByRole("heading", { name: "Run scheduled discovery" })).toBeFocused();
+const verifyOperationKeyboardNavigation = async (page: Page): Promise<void> => {
+  await expect(page.getByRole("heading", { name: "Repair operation" })).toBeFocused();
   await page.keyboard.press("Escape");
 
-  const opener = page.getByRole("button", { name: "Open details for Run scheduled discovery" });
+  const opener = page.getByRole("button", { name: "Open details for Repair operation op-repair-audacity-2" });
 
   await expect(opener).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
 };
 
 test("capture key pages for design review", async ({ page }) => {
-  await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
+  await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: operationDashboard }));
   await page.route("**/api/v1/configuration", (route) => route.fulfill({ json: configuration }));
   await page.route("**/api/v1/action-events?**", (route) => route.fulfill({ json: actionEventPage }));
-  await page.route("**/api/v1/executions?**", (route) => {
-    const view = new URL(route.request().url()).searchParams.get("view") ?? "in-flight";
-    const byID = new Map(dashboard.executions.map((execution) => [execution.id, execution]));
-
-    const run = (rootID: string, executionIDs: string[], status: string, artifacts: object[] = []): object => ({
-      root: byID.get(rootID),
-      executions: executionIDs.map((id) => byID.get(id)),
-      status,
-      artifacts,
-    });
-
-    const patch = {
-      id: "0000000000000000000000000000000000000000000000000000000000000000",
-      kind: "patch",
-      label: "Patch",
-      size: 2048,
-      created_at: "2026-09-03T14:24:00Z",
-      url: "/api/v1/executions/remediate:finding-discord:1/artifacts/0000000000000000000000000000000000000000000000000000000000000000",
-      repository: "snapcrafters/discord",
-      execution_id: "remediate:finding-discord:1",
-    };
-
-    const agent = {
-      id: "1111111111111111111111111111111111111111111111111111111111111111",
-      kind: "agent-log",
-      label: "Agent log",
-      size: 4096,
-      created_at: "2026-09-03T14:24:00Z",
-      url: "/api/v1/executions/remediate:finding-discord:1/artifacts/1111111111111111111111111111111111111111111111111111111111111111",
-      repository: "snapcrafters/discord",
-      execution_id: "remediate:finding-discord:1",
-      summary: "Removed the conflicting architecture input so the snap manifest remains authoritative.",
-      disposition: "change-proposed",
-    };
-
-    const latest = run(
-      "finding:finding-discord:2",
-      ["finding:finding-discord:2", "remediate:finding-discord:1"],
-      "in-flight",
-      [patch, agent],
-    );
-
-    const failed = [
-      run("repository-scan:snapcrafters-spotify:99", ["repository-scan:snapcrafters-spotify:99"], "failed"),
-      run(
-        "sched-hourly-repository-discovery-2026-09-03T12:00:00Z",
-        [
-          "sched-hourly-repository-discovery-2026-09-03T12:00:00Z",
-          "repository-scan:snapcrafters-code:98",
-          "repository-scan:snapcrafters-routine:98",
-          "finding:finding-code:1",
-          "remediate:finding-code:1",
-        ],
-        "failed",
-        [
-          { ...patch, repository: "snapcrafters/code" },
-          { ...agent, repository: "snapcrafters/code" },
-        ],
-      ),
-    ];
-
-    let runs: object[] = [latest, ...failed];
-
-    if (view === "in-flight") runs = [latest];
-
-    if (view === "failed") runs = failed;
-
-    if (view === "cancelled") runs = [run("validate:finding-old:1", ["validate:finding-old:1"], "cancelled")];
-
-    if (view === "completed") runs = [];
-
-    return route.fulfill({
-      json: { latest, runs, page: 1, page_size: 10, has_previous: false, has_next: view === "all" },
-    });
-  });
-  await page.route("**/api/v1/executions/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
-
-    if (path.includes("/artifacts/")) {
-      return route.fulfill({
-        status: 206,
-        contentType: "text/plain",
-        headers: { "Content-Range": "bytes 0-63/64" },
-        body: "@@ -1 +1 @@\n-base: core20\n+base: core22\n",
-      });
-    }
-
-    const id = decodeURIComponent(path.split("/api/v1/executions/")[1]?.split("/")[0] ?? "");
-    const selected = dashboard.executions.find((execution) => execution.id === id) ?? dashboard.executions[0];
-
-    const workflowSteps = [
-      {
-        id: 1,
-        name: "resolve-remediation-base",
-        started_at: "2026-09-03T14:20:00Z",
-        completed_at: "2026-09-03T14:20:03Z",
-        output: { branch: "main", sha: "31e783beb151" },
-      },
-      { id: 2, name: "invoke-remediation-agent", started_at: "2026-09-03T14:20:04Z" },
-      {
-        id: 3,
-        name: "maintenance.repository-scan",
-        started_at: "2026-09-03T14:20:05Z",
-        child_execution_id: "repository-scan:snapcrafters-code:98",
-      },
-      {
-        id: 4,
-        name: "maintenance.repository-scan",
-        started_at: "2026-09-03T14:20:05Z",
-        child_execution_id: "repository-scan:snapcrafters-routine:98",
-      },
-      { id: 5, name: "DBOS.recv", completed_at: "2026-09-03T14:20:06Z" },
-      { id: 6, name: "DBOS.sleep", completed_at: "2026-09-03T14:20:07Z" },
-      {
-        id: 7,
-        name: "DBOS.getResult",
-        completed_at: "2026-09-03T14:20:08Z",
-        error: "DBOS Error MaxStepRetriesExceeded: repeated child failure",
-      },
-    ];
-
-    const patchArtifact = {
-      id: "0000000000000000000000000000000000000000000000000000000000000000",
-      kind: "patch",
-      label: "Patch",
-      size: 2048,
-      created_at: "2026-09-03T14:24:00Z",
-      url: "/api/v1/executions/remediate:finding-discord:1/artifacts/0000000000000000000000000000000000000000000000000000000000000000",
-    };
-
-    const agentLogArtifact = {
-      id: "1111111111111111111111111111111111111111111111111111111111111111",
-      kind: "agent-log",
-      label: "Agent log",
-      size: 4096,
-      created_at: "2026-09-03T14:24:00Z",
-      url: "/api/v1/executions/remediate:finding-discord:1/artifacts/1111111111111111111111111111111111111111111111111111111111111111",
-      summary: "Removed the conflicting architecture input so the snap manifest remains authoritative.",
-      disposition: "change-proposed",
-    };
-
-    let steps: object[] = workflowSteps;
-
-    if (selected.kind === "repository-scan") steps = repositorySteps;
-
-    if (selected.kind === "maintenance.scheduled-discovery") steps = scheduledSteps;
-
-    return route.fulfill({
-      json: {
-        ...selected,
-        workflow_name: "maintenance.remediate",
-        executor_id: "snapforge-staging",
-        application_version: "visual",
-        steps,
-        artifacts: selected.kind === "maintenance.scheduled-discovery" ? [] : [patchArtifact],
-        related_artifacts:
-          selected.kind === "maintenance.scheduled-discovery"
-            ? [patchArtifact, agentLogArtifact].map((artifact) => ({
-                ...artifact,
-                repository: "snapcrafters/code",
-                execution_id: "remediate:finding-code:1",
-              }))
-            : [],
-      },
-    });
-  });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
@@ -680,193 +461,38 @@ test("capture key pages for design review", async ({ page }) => {
   }
 
   await failedWorkflows.screenshot({ path: "test-results/dashboard-failures-desktop.png" });
+  await captureApprovalReview(page);
   await page.goto("/workflows?view=failed");
   await expect(page.locator(".workflow-tabs a").first()).toHaveText("All");
-  await expect(page.getByRole("heading", { name: "Latest parent run" })).toHaveCount(0);
-  await expect(page.getByText("Latest parent run", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Starts the regular inventory scan/)).toHaveCount(0);
-  await expect(page.locator(".parent-run-table tbody")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Operation history" })).toBeVisible();
+  await expect(page.locator(".operation-table tbody")).toHaveCount(3);
 
-  const scheduledRun = page.locator(".parent-run-table tbody").nth(1);
+  const repairRow = page.getByRole("row", { name: "Open details for Repair operation op-repair-audacity-2" });
 
-  await expect(scheduledRun.getByRole("button", { name: /Expand Run/ })).toHaveCount(0);
-  await scheduledRun.locator(".parent-run-row").click();
-  await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toBeVisible();
-  await verifyRunKeyboardNavigation(page);
+  await repairRow.click();
+  await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
+  await verifyOperationKeyboardNavigation(page);
+  await repairRow.click();
   await captureViewport(page, "test-results/workflows-history-desktop.png");
-  await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
-  await expect(page.getByRole("link", { name: "Open DBOS Console" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
-  await expect(page.locator(".workflow-detail")).not.toContainText("DBOS.recv");
-  await expect(page.locator(".workflow-detail")).not.toContainText("DBOS.sleep");
-  await expect(page.locator(".workflow-detail")).not.toContainText("DBOS.getResult");
-  await expect(page.getByText("Pins the exact source revision the proposed fix will be based on.")).toBeVisible();
-  await expect(page.getByText("Latest parent run", { exact: true })).toBeVisible();
-  await expect(page.getByText("Patch", { exact: true })).toBeVisible();
 
-  const approvalLink = page.getByRole("link", { name: "Review and decide on the Dashboard" });
+  const operationDetail = page.getByRole("dialog", { name: "Repair operation" });
 
-  await expect(approvalLink).toBeVisible();
-  await approvalLink.click();
-  await captureApprovalReview(page);
-  await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
-  await page.getByText("Patch", { exact: true }).click();
-  await expect(page.locator(".diff-line--addition")).toContainText("+base: core22");
-  await expect(page.getByRole("link", { name: "Open standalone" })).toBeVisible();
-  await expect(page.locator(".step-marker")).toHaveCount(4);
-
-  const scanList = page.locator(".repository-scan-list--activity");
-
-  await expect(page.getByText("Follow-up activity", { exact: true })).toBeVisible();
-  await expect(scanList.getByRole("link", { name: "code" })).toBeVisible();
-  await expect(scanList.getByRole("img", { name: "Remediation failed" })).toBeVisible();
-  await expect(scanList.getByText("Remediation failed", { exact: false })).toBeVisible();
-  await expect(scanList.locator(".status-indicator")).toHaveCount(0);
-  await expect(scanList).not.toContainText("Executes the durable");
-  await scanList.getByRole("button", { name: "Show finding flow for code" }).click();
-
-  const downstreamClassification = scanList.getByText("Finding handling", { exact: true });
-
-  await expect(downstreamClassification).toBeVisible();
-  await expect(downstreamClassification).toHaveCSS("font-size", "12px");
-
-  const repositoryLinkX = (await scanList.getByRole("link", { name: "code" }).boundingBox())?.x ?? 0;
-  const downstreamLinkX = (await downstreamClassification.boundingBox())?.x ?? 0;
-
-  expect(downstreamLinkX - repositoryLinkX).toBeLessThan(32);
-  await expect(scanList.getByText("Remediation", { exact: true })).toBeVisible();
-  await expect(scanList.getByRole("link", { name: "Finding handling" })).toHaveCount(0);
-  await expect(scanList.getByRole("link", { name: "Remediation" })).toHaveCount(0);
-
-  const repositoryScans = page.locator(".repository-scans");
-
-  await expect(repositoryScans.getByText("2 completed", { exact: true })).toBeVisible();
-  await expect(page.getByText("Routine scans", { exact: true })).toHaveCount(0);
-  await expect(repositoryScans.getByRole("link", { name: "routine" })).not.toBeVisible();
-  await repositoryScans.locator("summary").click();
-  await expect(repositoryScans.getByRole("link", { name: "routine" })).toBeVisible();
-  await expect(scanList).toHaveCSS("border-top-style", "none");
-  await page.getByText("JSON result", { exact: true }).click();
-  await expect(page.locator(".json-result")).toContainText('"branch": "main"');
-  await expect(page.locator(".json-token--key").first()).toHaveCSS("color", /.+/);
-  await expect(page.getByRole("link", { name: "Open in new tab" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Download JSON" })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("height", "1000px");
-  await expect(page.locator(".parent-run-table tbody td").nth(1)).toHaveCSS("display", "table-cell");
-  await expect(page.locator(".parent-run-table tbody td").nth(1)).toHaveCSS("border-bottom-style", "solid");
+  await expect(operationDetail.getByText("Validation failed · 3 of 3 attempts", { exact: true }).first()).toBeVisible();
+  await expect(operationDetail.getByRole("heading", { name: "Actions phases", exact: true })).toBeVisible();
+  await expect(operationDetail.getByRole("heading", { name: "Operation lineage" })).toBeVisible();
+  await expect(operationDetail.locator(".operation-attempt[open] .operation-evidence-list code").first()).toBeVisible();
   await captureViewport(page, "test-results/workflows-desktop.png");
-  await page.getByRole("link", { name: "Expand run" }).click();
-  await expect(page).toHaveURL(/\/workflows\/runs\/remediate%3Afinding-discord%3A1\?view=in-flight$/);
-  await expect(page.getByRole("heading", { name: "Snapforge run", level: 1 })).toBeVisible();
-  await expect(page.getByRole("region", { name: "remediation" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Run history" })).not.toBeVisible();
-  await expect(page.locator(".diff-line--addition")).toContainText("+base: core22");
-  await expect(page.locator(".json-result")).toContainText('"branch": "main"');
-  await expect(page.getByRole("link", { name: "Download", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
-
-  const wrapLines = page.getByRole("button", { name: "Wrap lines" });
-
-  await expect(wrapLines).toHaveAttribute("aria-pressed", "true");
-  await wrapLines.click();
-  await expect(wrapLines).toHaveAttribute("aria-pressed", "false");
+  await operationDetail.getByRole("link", { name: "Expand operation" }).click();
+  await expect(page).toHaveURL(/\/workflows\/operations\/op-repair-audacity-2\?view=failed$/);
+  await expect(page.getByRole("heading", { name: "Snapforge operation", level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Repair operation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Operation history" })).toHaveCount(0);
   await captureViewport(page, "test-results/workflows-expanded-desktop.png");
   await page.getByRole("link", { name: "Collapse to fly-out" }).click();
-  await expect(page.getByRole("dialog", { name: "remediation" })).toBeVisible();
-  await expect(page.locator(".diff-line--addition")).toBeVisible();
-  await expect(page.locator(".json-result")).toBeVisible();
-  await page.locator(".repository-scan-list--activity").getByRole("link", { name: "code" }).click();
-  await expect(page.getByRole("link", { name: "Back to scheduled discovery" })).toBeVisible();
-  await expect(page).toHaveURL(/return=remediate%3Afinding-discord%3A1$/);
-
-  const repositoryDetail = page.locator(".workflow-detail");
-
-  await expect(page.getByRole("heading", { name: "Repository activity" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Repository outcome" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Build workflow failed" })).toBeVisible();
-  await expect(page.getByText("Remediation failed", { exact: true })).toBeVisible();
-  await expect(page.getByText("The authenticated GitHub account could not create the expected fork.")).toBeVisible();
-  await expect(page.getByText("Non-transient · authoritative", { exact: true })).toBeVisible();
-
-  const runOutput = page.getByRole("region", { name: "Run output" });
-
-  await expect(runOutput).toBeVisible();
-  await expect(runOutput.getByText("Patch", { exact: true })).toBeVisible();
-  await expect(repositoryDetail.getByText("maintenance.repository-scan", { exact: true })).toHaveCount(0);
-  await expect(repositoryDetail.getByText("publish-repository-findings", { exact: true })).toHaveCount(0);
-
-  const technicalExecution = repositoryDetail.locator(".technical-execution");
-
-  await expect(technicalExecution).not.toHaveAttribute("open", "");
-  await expect(repositoryDetail.locator(".detail-metadata")).not.toBeVisible();
-
-  const delegatedStep = repositoryDetail.locator(".step-list > li").filter({ hasText: "Classify detected issue" });
-
-  await expect(delegatedStep).not.toBeVisible();
-
-  const consolidatedReport = page.locator(".execution-report");
-
-  await expect(consolidatedReport.getByText("Consolidated JSON report", { exact: true })).toBeVisible();
-  await captureViewport(page, "test-results/workflows-repository-outcome-desktop.png");
-  await technicalExecution.getByText("Technical execution", { exact: true }).click();
-  await expect(repositoryDetail.locator(".detail-metadata dd").first()).toHaveCSS("font-size", "14px");
-  await expect(delegatedStep).toContainText("Completed");
-  await expect(delegatedStep).not.toContainText("In progress");
-
-  const childRunsHeading = page.getByRole("heading", { name: "Child runs" });
-
-  await expect(childRunsHeading).toBeVisible();
-
-  const childRunsX = (await childRunsHeading.boundingBox())?.x;
-  const stepsX = (await page.getByRole("heading", { name: "Steps", exact: true }).boundingBox())?.x;
-
-  expect(childRunsX).toBe(stepsX);
-  await expect(page.getByText("Handle finding", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Handle finding" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Open technical run" })).toHaveCount(0);
-  await consolidatedReport.getByText("Consolidated JSON report", { exact: true }).click();
-  await expect(consolidatedReport.locator(".json-result")).toContainText('"follow_up_executions"');
-  await expect(consolidatedReport.locator(".json-result")).toContainText('"classifications"');
-  await page.goto("/workflows?view=completed&execution=sched-hourly-repository-discovery-2026-09-03T12%3A00%3A00Z");
-  await expect(page.getByText("Latest parent run", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Child runs" })).toHaveCount(0);
-  await expect(page.getByText("Repository scans", { exact: true })).toBeVisible();
-  await expect(page.getByText("View inventory", { exact: true })).toHaveCount(0);
-
-  const compactStepTimes = page.locator(".step-list__compact-setup small");
-
-  await expect(compactStepTimes).toHaveCount(2);
-  await expect(compactStepTimes.first()).toHaveCSS("white-space", "nowrap");
-
-  const firstTime = await compactStepTimes.nth(0).boundingBox();
-  const secondTime = await compactStepTimes.nth(1).boundingBox();
-  const firstTimeRight = (firstTime?.x ?? 0) + (firstTime?.width ?? 0);
-  const secondTimeRight = (secondTime?.x ?? 0) + (secondTime?.width ?? 0);
-
-  expect(Math.abs(firstTimeRight - secondTimeRight)).toBeLessThan(4);
-  expect(firstTime?.height).toBe(secondTime?.height);
-  expect((secondTime?.y ?? 0) - (firstTime?.y ?? 0)).toBeGreaterThanOrEqual(36);
-  await expect(page.locator(".step-list")).toHaveCSS("padding-left", "0px");
-
-  const timelineStyle = await page
-    .locator(".step-list > li")
-    .first()
-    .evaluate((element) => getComputedStyle(element, "::before").borderInlineStartStyle);
-
-  expect(timelineStyle).toBe("solid");
-  await expect(page.getByRole("heading", { name: "Run output" })).toBeVisible();
-  await expect(page.locator(".run-artifact-group").getByText("code", { exact: true })).toBeVisible();
-  await expect(page.getByText("Not ready", { exact: true })).toBeVisible();
-  await expect(page.getByText("Removed the conflicting architecture input", { exact: false })).toBeVisible();
-  await page.goto("/workflows/runs/remediate%3Afinding-discord%3A1?view=in-flight");
+  await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
+  await page.goto("/workflows/runs/op-repair-audacity-2?view=failed");
   await page.reload();
-  await expect(page.getByRole("region", { name: "remediation" })).toBeVisible();
-  await page.goto("/workflows?view=failed&execution=remediate%3Afinding-code%3A1");
-  await expect(page.getByText("What happened", { exact: true })).toBeVisible();
-  await expect(page.getByText("Patch is not ready for approval", { exact: true })).toBeVisible();
-  await expect(page.getByText("The authenticated GitHub account could not create the expected fork.")).toBeVisible();
-  await expect(page.getByText("DBOS Error MaxStepRetriesExceeded", { exact: false })).not.toBeVisible();
-  await expect(page.getByText("Technical details", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Repair operation" })).toBeVisible();
   await captureConfigurationDesktop(page);
   await captureAuditDesktop(page);
   await page.setViewportSize({ width: 864, height: 900 });
@@ -924,16 +550,16 @@ test("capture key pages for design review", async ({ page }) => {
   await expectMobileWorkflowSeparators(page);
   await captureViewport(page, "test-results/dashboard-mobile-tables.png");
   await captureWorkflowsIndexMobile(page);
-  await expect(page.locator(".parent-run-table tbody").first()).toHaveCSS("display", "block");
-  await page.locator(".parent-run-table tbody").nth(1).locator(".parent-run-row").click();
-  await expect(page.getByRole("dialog", { name: "Run scheduled discovery" })).toHaveCSS("width", "390px");
+  await expect(page.locator(".operation-table tbody").first()).toHaveCSS("display", "block");
+  await page.getByRole("row", { name: "Open details for Repair operation op-repair-audacity-2" }).click();
+  await expect(page.getByRole("dialog", { name: "Repair operation" })).toHaveCSS("width", "390px");
   await captureViewport(page, "test-results/workflows-history-mobile.png");
   await captureAuditMobile(page);
-  await page.goto("/workflows?view=in-flight&execution=remediate%3Afinding-discord%3A1");
-  await expect(page.getByRole("dialog", { name: "remediation" })).toHaveCSS("width", "390px");
+  await page.goto("/workflows?view=failed&operation=op-repair-audacity-2");
+  await expect(page.getByRole("dialog", { name: "Repair operation" })).toHaveCSS("width", "390px");
   await captureViewport(page, "test-results/workflows-mobile.png");
-  await page.getByRole("link", { name: "Expand run" }).click();
-  await expect(page.getByRole("region", { name: "remediation" })).toHaveCSS("position", "static");
+  await page.getByRole("link", { name: "Expand operation" }).click();
+  await expect(page.getByRole("region", { name: "Repair operation" })).toHaveCSS("position", "static");
   await captureViewport(page, "test-results/workflows-expanded-mobile.png");
 });
 

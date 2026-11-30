@@ -257,6 +257,58 @@ export type RepositoryCoverage = {
   stale: boolean;
 };
 
+export type OperationRun = {
+  repository: string;
+  workflow: string;
+  run_id: number;
+  run_attempt: number;
+  job_id?: number;
+};
+
+export type OperationPhase = {
+  name: string;
+  job: string;
+  step?: string;
+  status: string;
+  run: OperationRun;
+  iteration?: number;
+  started_at?: string;
+  completed_at?: string;
+};
+
+export type OperationEvidence = {
+  name: string;
+  kind?: string;
+  digest: string;
+  run_id: number;
+  run_attempt: number;
+  artifact_id?: number;
+  expires_at: string;
+  redacted: boolean;
+};
+
+export type OperationAttempt = {
+  iteration: number;
+  status: string;
+  failed_validator?: string;
+  diagnostic?: string;
+  patch_digest?: string;
+  validations?: Array<{ name: string; status: string }>;
+  usage?: { model?: string; input_tokens: number; output_tokens: number; runner_seconds: number };
+  started_at?: string;
+  completed_at?: string;
+  evidence?: OperationEvidence[];
+};
+
+export type OperationReceipt = {
+  effect: string;
+  repository: string;
+  url?: string;
+  number?: number;
+  target_run?: { repository: string; run_id: number; run_attempt: number };
+  recorded_at: string;
+};
+
 export type SnapshotOperation = {
   id: string;
   kind: "scan" | "repair" | "decision" | "apply" | "sweep" | "measure";
@@ -264,26 +316,18 @@ export type SnapshotOperation = {
   outcome?: string;
   reason?: string;
   label: string;
-  subject?: { repository?: string; finding_id?: string; proposal_id?: string };
+  subject?: { repository?: string; finding_id?: string; proposal_id?: string; action_id?: string };
+  lineage?: { parent_operation_id?: string; retry_of?: string };
+  request_id?: string;
   created_at: string;
   updated_at: string;
   completed_at?: string;
   operator_retry_allowed: boolean;
   budget?: { max_iterations: number; used_iterations: number };
-  phases: Array<{
-    name: string;
-    job: string;
-    step?: string;
-    status: string;
-    run: { repository: string; workflow: string; run_id: number; run_attempt: number; job_id?: number };
-  }>;
-  attempts?: Array<{
-    iteration: number;
-    status: string;
-    failed_validator?: string;
-    diagnostic?: string;
-    validations?: Array<{ name: string; status: string }>;
-  }>;
+  phases: OperationPhase[];
+  attempts?: OperationAttempt[];
+  receipts?: OperationReceipt[];
+  evidence?: OperationEvidence[];
 };
 
 export type PendingSnapshotAction = {
@@ -320,6 +364,7 @@ export type Dashboard = {
   snapshot_schema_version?: string;
   snapshot_generated_at?: string;
   data_sha?: string;
+  controller_repository?: string;
   schedule?: SnapshotSchedule;
   scan_overdue?: boolean;
   coverage?: RepositoryCoverage[];

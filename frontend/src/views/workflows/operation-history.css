@@ -1,0 +1,93 @@
+.workflows-page {
+  grid-column: 1 / -1;
+}
+.workflow-tabs {
+  margin-block: var(--dimension-200);
+}
+.operations-intro {
+  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding-block-end: var(--dimension-250);
+}
+.operations-intro p {
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  margin: var(--dimension-050) 0 0;
+  max-inline-size: 60rem;
+}
+.operation-history-heading {
+  align-items: end;
+  display: flex;
+  gap: var(--dimension-200);
+  justify-content: space-between;
+  margin-block-start: var(--dimension-250);
+}
+.operation-history-heading h2 {
+  font-size: var(--dimension-size-fontSize-500);
+  line-height: 1.2;
+  margin: var(--dimension-025) 0 0;
+}
+.operation-table {
+  margin-block-start: var(--dimension-150);
+  table-layout: fixed;
+}
+.operation-table th:first-child {
+  inline-size: 32%;
+}
+.operation-table th:nth-child(2) {
+  inline-size: 38%;
+}
+.operation-table th:nth-child(3) {
+  inline-size: 15%;
+}
+.operation-table th:nth-child(4) {
+  inline-size: 15%;
+}
+.operation-identity {
+  display: grid;
+  gap: var(--dimension-025);
+  min-inline-size: 0;
+}
+.operation-identity small {
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.operation-table__outcome {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-300);
+  overflow-wrap: anywhere;
+}
+.operation-table time {
+  white-space: nowrap;
+}
+@media (max-width: 48rem) {
+  .operation-table,
+  .operation-table tbody,
+  .operation-table tr,
+  .operation-table td {
+    display: block;
+  }
+  .operation-table thead {
+    display: none;
+  }
+  .operation-table tbody:has(.operation-row) {
+    border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  }
+  .operation-table .operation-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--dimension-100);
+  }
+  .operation-table .operation-row > td {
+    border: 0;
+    padding-block: var(--dimension-050);
+  }
+  .operation-table tbody > tr:first-child > td:first-child,
+  .operation-table tbody > tr:first-child > td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .operation-table tbody > tr:first-child > td:nth-child(4) {
+    text-align: end;
+  }
+}

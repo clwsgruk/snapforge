@@ -83,6 +83,35 @@ with `stale: true` and a refresh diagnostic. A failure before the first success
 returns HTTP 503 with `fetch_status: initial-fetch-failed`; it never fabricates an
 empty snapshot. A later successful poll recovers either state.
 
+## Operations interface
+
+The Workflows route presents the snapshot's **operations**, not a local execution
+journal. Its filters cover active, failed, completed, cancelled and unknown work;
+scan, repair, decision, apply, sweep and measure records all use the same status,
+outcome and reason presentation. The index and detail view read the same
+minute-polled `/api/v1/dashboard` response and do not call a separate history or
+detail API.
+
+An operation detail links its parent operation and shows the deterministic
+`retry_of` chain available in the snapshot. Missing or cyclic lineage cannot
+trap navigation. Repairs show their candidate attempts with validators, failed
+validator diagnostics, candidate and evidence digests, evidence run/attempt and
+expiry, and redacted-artifact links. Artifact downloads are offered only for
+redacted, unexpired evidence with a matching controller-workflow phase; expired
+evidence is marked **Expired**, while unredacted or unverifiable evidence is **Not
+published**. Receipt links allow only HTTPS URLs on `github.com` beneath the
+receipt's repository path; other values are unavailable. Query parameters are
+limited to `pr=<digits>` and `check_suite_focus=true`, with all others stripped. An exhausted repair is
+labelled **Validation failed · 3 of 3 attempts** and states whether its recorded
+outcome permits an operator retry. Effect receipts link to the recorded target
+result.
+
+Every Actions phase links to its immutable run attempt and, when present, its
+specific job. The operation-level run link selects the latest recorded attempt. Attempt phases use their explicit repair iteration; an unnumbered
+phase is associated only when its recorded interval overlaps the attempt. An
+operation whose outcome is unknown or which is awaiting reconciliation remains
+readable with its recorded run link and reason.
+
 ## Time and health semantics
 
 The schedule is **hourly at :17 UTC, best effort**. GitHub may delay or drop a
@@ -95,8 +124,8 @@ separate in the API and UI:
 - browser refresh: when the browser completed its latest minute poll.
 
 `GET /api/v1/dashboard` retains the flattened observation fields and adds
-operations, findings, schedule, coverage, pending actions, data SHA, trust, and
-cache state. `GET /api/v1/health` exposes the cached observation/generation times, stale,
+operations, findings, schedule, coverage, pending actions, data SHA, controller
+repository, trust, and cache state. `GET /api/v1/health` exposes the cached observation/generation times, stale,
 trust, and scan-overdue status without polling GitHub. A stale cache is readable
 rather than hidden.
 

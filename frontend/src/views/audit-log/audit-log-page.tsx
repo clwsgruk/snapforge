@@ -10,8 +10,7 @@ import type { ActionEvent, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 import { getActionEvents, type ActionEventFilters } from "@monitor/views/audit-log/lib/get-action-events";
-import { ExecutionDetailView } from "@monitor/views/workflows/execution-detail";
-import { useExecutionController } from "@monitor/views/workflows/use-execution-controller";
+import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import "@monitor/views/audit-log/audit-log.css";
 
 const actionLabels: Record<string, string> = {
@@ -33,7 +32,7 @@ const positivePage = (value: string | null): number => {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 };
 
-const expandedExecutionID = (pathname: string): string | null => {
+const expandedOperationID = (pathname: string): string | null => {
   const prefix = "/audit-log/runs/";
 
   if (!pathname.startsWith(prefix)) return null;
@@ -53,16 +52,16 @@ const filtersFrom = (params: URLSearchParams): ActionEventFilters => ({
   to: params.get("to") ?? "",
 });
 
-const auditURL = (filters: ActionEventFilters, page: number, executionID?: string, expanded = false): string => {
+const auditURL = (filters: ActionEventFilters, page: number, operationID?: string, expanded = false): string => {
   const query = new URLSearchParams();
 
   for (const [name, value] of Object.entries(filters)) if (value) query.set(name, value);
 
   if (page > 1) query.set("page", String(page));
 
-  if (executionID && !expanded) query.set("execution", executionID);
+  if (operationID && !expanded) query.set("operation", operationID);
 
-  const pathname = expanded && executionID ? `/audit-log/runs/${encodeURIComponent(executionID)}` : "/audit-log";
+  const pathname = expanded && operationID ? `/audit-log/runs/${encodeURIComponent(operationID)}` : "/audit-log";
   const suffix = query.toString();
 
   return suffix ? `${pathname}?${suffix}` : pathname;
@@ -73,29 +72,22 @@ const actionLabel = (action: string): string =>
 
 const shortSHA = (sha: string | undefined): string => (sha ? sha.slice(0, 12) : "");
 
-const AuditLogPage = ({
-  dashboard,
-  onChanged,
-}: {
-  dashboard: Dashboard | null;
-  onChanged: () => void;
-}): React.JSX.Element => {
+const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const filters = useMemo(() => filtersFrom(new URLSearchParams(location.search)), [location.search]);
   const page = positivePage(params.get("page"));
-  const expandedID = expandedExecutionID(location.pathname);
+  const expandedID = expandedOperationID(location.pathname);
   const expanded = expandedID !== null;
-  const selectedID = expandedID ?? params.get("execution");
-  const returnID = params.get("return");
+  const selectedID = expandedID ?? params.get("operation");
   const requestKey = `${JSON.stringify(filters)}:${page}`;
   const readHistory = useCallback((signal: AbortSignal) => getActionEvents(filters, page, signal), [filters, page]);
 
-  const {
-    data: pageData,
-    error: loadError,
-    refresh: refreshHistory,
-  } = usePolledResource(requestKey, readHistory, "Action history could not be loaded.");
+  const { data: pageData, error: loadError } = usePolledResource(
+    requestKey,
+    readHistory,
+    "Action history could not be loaded.",
+  );
 
   useEffect(() => {
     if (!selectedID || expanded) return (): void => {};
@@ -110,26 +102,13 @@ const AuditLogPage = ({
   }, [expanded, filters, page, selectedID]);
 
   const closeDetail = useCallback((): void => navigate(auditURL(filters, page)), [filters, page]);
-  const selectExecution = (id: string): void => navigate(auditURL(filters, page, id));
-  const executionHref = (id: string, asExpanded: boolean): string => auditURL(filters, page, id, asExpanded);
+  const selectOperation = (id: string): void => navigate(auditURL(filters, page, id));
+  const operationHref = (id: string, asExpanded: boolean): string => auditURL(filters, page, id, asExpanded);
+  const operations = dashboard?.operations ?? [];
+  const selectedOperation = operations.find((operation) => operation.id === selectedID);
 
   const setFilter = (name: keyof ActionEventFilters, value: string): void =>
     navigate(auditURL({ ...filters, [name]: value }, 1));
-
-  const {
-    detail: selectedDetail,
-    error: detailError,
-    busy,
-    cancel,
-    rerun,
-    retryRemediation,
-  } = useExecutionController({
-    selectedID,
-    csrfToken: dashboard?.csrf_token,
-    onChanged,
-    refreshHistory,
-    selectExecution,
-  });
 
   return (
     <section className={`audit-log-page${expanded ? " audit-log-page--expanded" : ""}`}>
@@ -138,7 +117,7 @@ const AuditLogPage = ({
           <div>
             <span className="eyebrow">Completed actions</span>
             <h2>Action history</h2>
-            <p>Successful external changes and operator decisions, tied to their Snapforge runs.</p>
+            <p>Successful external changes and operator decisions, tied to their Snapforge operations.</p>
           </div>
         </div>
         <div className="audit-filters" aria-label="Filter action history">
@@ -190,7 +169,7 @@ const AuditLogPage = ({
           </div>
         )}
         {pageData && (!loadError || pageData.events.length > 0) && (
-          <ActionEventTable events={pageData.events} selectedID={selectedID} onSelect={selectExecution} />
+          <ActionEventTable events={pageData.events} selectedID={selectedID} onSelect={selectOperation} />
         )}
         {pageData && (pageData.has_previous || pageData.has_next) && (
           <nav className="run-pagination" aria-label="Action history pages">
@@ -209,23 +188,15 @@ const AuditLogPage = ({
         )}
       </div>
       {selectedID && (
-        <ExecutionDetailView
-          actions={dashboard?.action_items ?? []}
-          busy={busy}
-          classifications={dashboard?.classification_history ?? []}
-          detail={selectedDetail}
-          error={detailError}
-          executions={dashboard?.executions ?? []}
+        <OperationDetailView
+          controllerRepository={dashboard?.controller_repository}
           expanded={expanded}
-          executionHref={executionHref}
-          findings={dashboard?.findings ?? []}
           indexLabel="action history"
-          onCancel={() => void cancel()}
-          onRerun={() => void rerun()}
-          onRetryRemediation={(guidance) => void retryRemediation(guidance)}
-          onClose={closeDetail}
-          returnID={returnID}
+          operation={selectedOperation}
+          operationHref={operationHref}
+          operations={operations}
           selectedID={selectedID}
+          onClose={closeDetail}
         />
       )}
     </section>

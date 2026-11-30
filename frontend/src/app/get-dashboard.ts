@@ -10,6 +10,7 @@ const isDashboard = (value: unknown): value is Dashboard => {
     (typeof value.snapshot_schema_version === "string" &&
       typeof value.snapshot_generated_at === "string" &&
       typeof value.data_sha === "string" &&
+      typeof value.controller_repository === "string" &&
       isRecord(value.schedule) &&
       typeof value.schedule.label === "string" &&
       typeof value.scan_overdue === "boolean" &&

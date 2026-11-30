@@ -23,6 +23,7 @@ type View struct {
 	ApplicationVersion    string                        `json:"application_version"`
 	GeneratedAt           time.Time                     `json:"snapshot_generated_at"`
 	DataSHA               string                        `json:"data_sha"`
+	ControllerRepository  string                        `json:"controller_repository"`
 	Schedule              snapshot.Schedule             `json:"schedule"`
 	ScanOverdue           bool                          `json:"scan_overdue"`
 	LastScan              *snapshot.Scan                `json:"last_scan,omitempty"`
@@ -158,7 +159,7 @@ func (s *Source) view(cached entry) View {
 	return View{
 		Snapshot: observations, SnapshotSchemaVersion: dashboard.SchemaVersion,
 		ApplicationVersion: dashboard.ApplicationVersion, GeneratedAt: dashboard.GeneratedAt, DataSHA: cached.sha,
-		Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
+		ControllerRepository: s.repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
 		Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
 		Operations: operations, PendingActions: list(dashboard.PendingActions), AllowedControls: controls,
 		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.trusted, TrustWarning: cached.trustWarning,

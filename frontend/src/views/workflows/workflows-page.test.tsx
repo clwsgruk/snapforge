@@ -1,22 +1,19 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Dashboard } from "@monitor/lib/dashboard-types";
-import { deferred } from "@monitor/test-deferred";
+import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
-const emptyPage = {
-  runs: [],
-  page: 1,
-  page_size: 10,
-  has_previous: false,
-  has_next: false,
-};
+const fixture: { operations: SnapshotOperation[] } = JSON.parse(
+  readFileSync(`${process.cwd()}/../fixtures/snapshot/dashboard.json`, "utf8"),
+);
 
 const dashboard: Dashboard = {
   schema_version: 3,
   application_version: "1234567890abcdef",
-  collected_at: "2026-09-05T09:00:00Z",
+  collected_at: "2026-11-30T12:05:00Z",
   repository_source: "snapcrafters/tokenator:tokenator.yaml",
   repositories: [],
   failed_runs: [],
@@ -27,7 +24,6 @@ const dashboard: Dashboard = {
   testing_issues: [],
   config_errors: [],
   audit_log: [],
-  csrf_token: "csrf-token",
   configuration: {},
   monitor: { running: false },
   summary: {
@@ -37,217 +33,82 @@ const dashboard: Dashboard = {
     needs_review_count: 0,
     health: "healthy",
   },
+  operations: fixture.operations,
 };
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.useRealTimers();
   window.history.replaceState(null, "", "/");
 });
 
-test("defaults the run history to all statuses", async () => {
+test("defaults to all operations without requesting execution history", () => {
   window.history.replaceState(null, "", "/workflows");
 
-  const fetchMock = vi
-    .fn<typeof fetch>()
-    .mockResolvedValue(
-      new Response(JSON.stringify(emptyPage), { status: 200, headers: { "Content-Type": "application/json" } }),
-    );
+  const fetchMock = vi.fn<typeof fetch>();
 
   vi.stubGlobal("fetch", fetchMock);
+  render(<WorkflowsPage dashboard={dashboard} />);
 
-  render(<WorkflowsPage dashboard={null} onChanged={() => {}} />);
-
-  await waitFor(() =>
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/executions?view=all&page=1&page_size=10",
-      expect.objectContaining({ headers: { Accept: "application/json" } }),
-    ),
-  );
   expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("heading", { name: "Operation history" })).toBeInTheDocument();
+  expect(screen.getByText("7 operations", { exact: true })).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test("starts a discovery run and opens its details", async () => {
-  window.history.replaceState(null, "", "/workflows");
+test("filters operations locally and opens a repair from the fixture", () => {
+  window.history.replaceState(null, "", "/workflows?view=failed");
+  render(<WorkflowsPage dashboard={dashboard} />);
 
-  const fetchMock = vi.fn<typeof fetch>(async (input) => {
-    let url: string;
+  expect(screen.getByRole("link", { name: "Failed" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByText("3 operations", { exact: true })).toBeInTheDocument();
+  expect(screen.queryByText(/op-decision-retry-audacity/)).not.toBeInTheDocument();
 
-    if (typeof input === "string") url = input;
-    else if (input instanceof URL) url = input.toString();
-    else url = input.url;
+  fireEvent.click(screen.getByRole("button", { name: "Open details for Repair operation op-repair-audacity-2" }));
 
-    if (url === "/api/v1/runs") {
-      return new Response(JSON.stringify({ execution_id: "discovery:manual-1" }), { status: 202 });
-    }
+  expect(window.location.search).toBe("?view=failed&operation=op-repair-audacity-2");
+  expect(screen.getByRole("dialog", { name: "Repair operation" })).toBeInTheDocument();
+  expect(screen.getAllByText("Validation failed · 3 of 3 attempts", { exact: true }).length).toBeGreaterThan(0);
 
-    if (url === "/api/v1/executions/discovery%3Amanual-1") {
-      return new Response(
-        JSON.stringify({
-          id: "discovery:manual-1",
-          kind: "maintenance.discovery",
-          repository: "",
-          status: "queued",
-          attempts: 0,
-          created_at: "2026-09-05T09:00:00Z",
-          updated_at: "2026-09-05T09:00:00Z",
-          workflow_name: "maintenance.discovery",
-          steps: [],
-        }),
-        { status: 200 },
-      );
-    }
-
-    return new Response(JSON.stringify(emptyPage), { status: 200 });
-  });
-
-  vi.stubGlobal("fetch", fetchMock);
-
-  const onChanged = vi.fn<() => void>();
-
-  render(<WorkflowsPage dashboard={dashboard} onChanged={onChanged} />);
-  fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-
-  await waitFor(() =>
-    expect(fetchMock).toHaveBeenCalledWith("/api/v1/runs", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "X-CSRF-Token": "csrf-token" },
-    }),
-  );
-  await waitFor(() => expect(window.location.search).toBe("?view=all&execution=discovery%3Amanual-1"));
-  expect(onChanged).toHaveBeenCalledOnce();
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(window.location.search).toBe("?view=failed");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 test.each([
-  { caseName: "validation rejection", status: "succeeded", outcome: "validation-failed" },
-  {
-    caseName: "runner failure",
-    status: "failed",
-    retryOf: "remediate-older",
-    error: "maintenance runner request failed: 422 Unprocessable Entity",
-  },
-])("retries a remediation after $caseName and opens the new run", async ({ status, outcome, retryOf, error }) => {
-  window.history.replaceState(null, "", "/workflows?view=all&execution=remediate-1");
+  "/workflows/operations/op-repair-audacity-2?view=failed",
+  "/workflows/runs/op-repair-audacity-2?view=failed",
+])("opens the expanded operation route %s", (path) => {
+  window.history.replaceState(null, "", path);
+  render(<WorkflowsPage dashboard={dashboard} />);
 
-  const failed = {
-    id: "remediate-1",
-    kind: "remediation",
-    repository: "snapcrafters/example",
-    finding_id: "finding-1",
-    status,
-    outcome,
-    retry_of: retryOf,
-    error,
-    attempts: 1,
-    created_at: "2026-09-05T09:00:00Z",
-    updated_at: "2026-09-05T09:15:00Z",
-    workflow_name: "maintenance.remediate",
-    steps: [],
-  };
-
-  const fetchMock = vi.fn<typeof fetch>(async (input) => {
-    let url: string;
-
-    if (typeof input === "string") url = input;
-    else if (input instanceof URL) url = input.toString();
-    else url = input.url;
-
-    if (url === "/api/v1/executions/remediate-1/retry-remediation")
-      return new Response(JSON.stringify({ execution_id: "remediate-retry-1" }), { status: 202 });
-
-    if (url === "/api/v1/executions/remediate-1") return new Response(JSON.stringify(failed));
-
-    if (url === "/api/v1/executions/remediate-retry-1")
-      return new Response(
-        JSON.stringify({ ...failed, id: "remediate-retry-1", status: "queued", retry_of: failed.id }),
-      );
-
-    return new Response(JSON.stringify(emptyPage));
-  });
-
-  vi.stubGlobal("fetch", fetchMock);
-  render(
-    <WorkflowsPage
-      dashboard={{
-        ...dashboard,
-        findings: [
-          {
-            id: "finding-1",
-            repository: "snapcrafters/example",
-            kind: "failed-run",
-            status: "open",
-            summary: "Build failed",
-            first_seen_at: "2026-09-05T09:00:00Z",
-            last_seen_at: "2026-09-05T09:00:00Z",
-          },
-        ],
-      }}
-      onChanged={() => {}}
-    />,
-  );
-  fireEvent.change(await screen.findByLabelText("Guidance for the next repair attempt (optional)"), {
-    target: { value: "Check part ordering" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Retry remediation" }));
-  await waitFor(() =>
-    expect(fetchMock).toHaveBeenCalledWith("/api/v1/executions/remediate-1/retry-remediation", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": "csrf-token" },
-      body: JSON.stringify({ guidance: "Check part ordering" }),
-    }),
-  );
-  await waitFor(() => expect(window.location.search).toBe("?view=all&execution=remediate-retry-1"));
-  expect(await screen.findByRole("link", { name: "previous remediation" })).toHaveAttribute(
+  expect(screen.getByRole("region", { name: "Repair operation" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Repair operation", level: 2 })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Operation history" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Collapse to fly-out" })).toHaveAttribute(
     "href",
-    "/workflows?view=all&execution=remediate-1",
+    "/workflows?view=failed&operation=op-repair-audacity-2",
   );
+});
+
+test("reports a selected operation missing from the snapshot", () => {
+  window.history.replaceState(null, "", "/workflows?operation=op-removed");
+  render(<WorkflowsPage dashboard={dashboard} />);
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Operation op-removed is not present in this snapshot.");
 });
 
 test.each([
-  ["all", "No runs yet."],
-  ["in-flight", "No runs in progress."],
-  ["failed", "No failed runs."],
-  ["completed", "No completed runs yet."],
-  ["cancelled", "No cancelled runs."],
-])("shows a quiet table row for empty %s history", async (view, message) => {
+  ["all", "No operations recorded in this snapshot."],
+  ["in-flight", "No active operations."],
+  ["failed", "No failed operations."],
+  ["completed", "No completed operations."],
+  ["cancelled", "No cancelled operations."],
+  ["unknown", "No operations with an unknown outcome."],
+])("shows a quiet table row for empty %s operations", (view, message) => {
   window.history.replaceState(null, "", `/workflows?view=${view}`);
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(emptyPage))));
-  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
-  expect(await screen.findByRole("cell", { name: message })).toHaveAttribute("colspan", "4");
+  render(<WorkflowsPage dashboard={{ ...dashboard, operations: [] }} />);
+
+  expect(screen.getByRole("cell", { name: message })).toHaveAttribute("colspan", "4");
   expect(screen.getAllByRole("columnheader")).toHaveLength(4);
-  expect(screen.queryByText("Page 1")).not.toBeInTheDocument();
-  expect(screen.queryByRole("navigation", { name: "Run history pages" })).not.toBeInTheDocument();
-});
-
-test("does not describe loading or failed history as empty", async () => {
-  const response = deferred<Response>();
-
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(response.promise));
-  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
-  expect(screen.getByRole("status")).toHaveTextContent("Loading durable parent runs");
-  expect(screen.queryByText("No runs yet.")).not.toBeInTheDocument();
-  response.reject(new Error("Connection unavailable"));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Connection unavailable");
-  expect(screen.queryByText("No runs yet.")).not.toBeInTheDocument();
-});
-
-test("replaces a stale empty result with the refresh error", async () => {
-  vi.useFakeTimers();
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(JSON.stringify(emptyPage)))
-      .mockRejectedValue(new Error("Refresh unavailable")),
-  );
-  await act(async () => {
-    render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
-  });
-  expect(screen.getByText("No runs yet.")).toBeInTheDocument();
-  await act(() => vi.advanceTimersByTimeAsync(60_000));
-  expect(screen.getByRole("alert")).toHaveTextContent("Refresh unavailable");
-  expect(screen.queryByText("No runs yet.")).not.toBeInTheDocument();
 });

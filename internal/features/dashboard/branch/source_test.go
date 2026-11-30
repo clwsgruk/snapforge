@@ -143,6 +143,10 @@ func TestSourcePinsSnapshotsAndDistinguishesStaleAndUntrusted(t *testing.T) {
 		t.Errorf("snapshot times: collected=%q generated=%s", view.CollectedAt, view.GeneratedAt)
 	}
 
+	if view.ControllerRepository != "clwsgruk/snapforge" {
+		t.Errorf("controller repository = %q", view.ControllerRepository)
+	}
+
 	failedRepair := findOperation(view.Operations, "op-repair-audacity-2")
 	if failedRepair == nil || failedRepair.Label != "Validation failed · 3 of 3 attempts" {
 		t.Fatalf("failed repair = %+v", failedRepair)

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Dashboard } from "@monitor/lib/dashboard-types";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 
 const actionPage = {
@@ -30,6 +31,39 @@ const actionPage = {
   },
 };
 
+const dashboard: Dashboard = {
+  schema_version: 3,
+  application_version: "test",
+  collected_at: "2026-09-04T12:00:00Z",
+  repository_source: "snapcrafters/tokenator:tokenator.yaml",
+  repositories: ["snapcrafters/example"],
+  failed_runs: [],
+  in_progress_runs: [],
+  disabled_workflows: [],
+  workflow_filename_drift: [],
+  pull_requests: [],
+  testing_issues: [],
+  config_errors: [],
+  audit_log: [],
+  configuration: {},
+  monitor: { running: false },
+  summary: { repository_count: 1, failed_count: 0, in_progress_count: 0, needs_review_count: 0, health: "healthy" },
+  operations: [
+    {
+      id: "remediate:finding-1",
+      kind: "repair",
+      status: "succeeded",
+      outcome: "validated",
+      label: "Validated · 1 of 3 attempts",
+      subject: { repository: "snapcrafters/example" },
+      created_at: "2026-09-04T11:00:00Z",
+      updated_at: "2026-09-04T12:00:00Z",
+      operator_retry_allowed: false,
+      phases: [],
+    },
+  ],
+};
+
 const requestURL = (input: RequestInfo | URL): string => {
   if (input instanceof Request) return input.url;
 
@@ -48,20 +82,7 @@ describe("AuditLogPage", () => {
 
         if (url.startsWith("/api/v1/action-events")) return new Response(JSON.stringify(actionPage), { status: 200 });
 
-        return new Response(
-          JSON.stringify({
-            id: "remediate:finding-1",
-            kind: "remediation",
-            repository: "snapcrafters/example",
-            status: "succeeded",
-            attempts: 1,
-            created_at: "2026-09-04T11:00:00Z",
-            updated_at: "2026-09-04T12:00:00Z",
-            workflow_name: "maintenance.remediate",
-            steps: [],
-          }),
-          { status: 200 },
-        );
+        throw new Error(`Unexpected fetch: ${url}`);
       }),
     );
   });
@@ -72,20 +93,29 @@ describe("AuditLogPage", () => {
     vi.useRealTimers();
   });
 
-  it("shows completed action context and opens the associated run", async () => {
-    render(<AuditLogPage dashboard={null} onChanged={vi.fn<() => void>()} />);
+  it("shows completed action context and opens the associated operation", async () => {
+    render(<AuditLogPage dashboard={dashboard} />);
     expect(await screen.findByRole("cell", { name: /Pushed branch/ })).toBeVisible();
     expect(screen.getByText("maintenance/finding-1 · 1234567890ab")).toBeVisible();
     expect(screen.getByRole("link", { name: /View commit/ })).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("link", { name: /View commit/ })).toHaveAccessibleName("View commit (opens in a new tab)");
 
     fireEvent.click(screen.getByRole("row", { name: "Open run for Pushed branch" }));
-    expect(await screen.findByRole("dialog", { name: "Coordinate remediation" })).toBeVisible();
-    expect(window.location.search).toContain("execution=remediate%3Afinding-1");
+    expect(await screen.findByRole("dialog", { name: "Repair operation" })).toBeVisible();
+    expect(window.location.search).toContain("operation=remediate%3Afinding-1");
+  });
+
+  it("reports an audit operation absent from the snapshot", async () => {
+    render(<AuditLogPage dashboard={null} />);
+    fireEvent.click(await screen.findByRole("row", { name: "Open run for Pushed branch" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Operation remediate:finding-1 is not present in this snapshot.",
+    );
   });
 
   it("stores filters in the URL and requests a filtered first page", async () => {
-    render(<AuditLogPage dashboard={null} onChanged={vi.fn<() => void>()} />);
+    render(<AuditLogPage dashboard={dashboard} />);
 
     const repository = await screen.findByLabelText("Repository");
 
@@ -109,7 +139,7 @@ describe("AuditLogPage", () => {
         .mockRejectedValue(new Error("Refresh unavailable")),
     );
     await act(async () => {
-      render(<AuditLogPage dashboard={null} onChanged={() => {}} />);
+      render(<AuditLogPage dashboard={dashboard} />);
     });
     expect(screen.getByRole("cell", { name: "No actions found." })).toHaveAttribute("colspan", "4");
     expect(screen.getAllByRole("columnheader")).toHaveLength(4);

@@ -60,6 +60,7 @@ const realisticSnapshot = ({
   snapshot_schema_version: "snapforge-dashboard-v1",
   snapshot_generated_at: "2026-11-30T12:05:00Z",
   data_sha: sha,
+  controller_repository: "clwsgruk/snapforge",
   repositories: [repository],
   failed_runs: [
     {

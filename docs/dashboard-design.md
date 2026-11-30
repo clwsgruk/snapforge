@@ -45,28 +45,27 @@ use `/actions/runs/<id>/attempts/<attempt>`; missing attempts show as unavailabl
 Missing, invalidated or mismatched evidence disables approval, not inspection,
 revision or rejection. The backend enforces [authorization](safety-model.md#dashboard-authorization).
 
-Run details and histories poll serially and refresh after controls complete; stale
-responses cannot replace the selected run. Keyboard-accessible row buttons open
-details, focus enters the view and returns on close. Diagnosis text comes from the
-backend; unfinished scans never display a successful “Quiet” result.
+Operation details and history come from the same snapshot poll. Keyboard-accessible
+row buttons open details, focus enters the view and returns on close. Expanded
+operation routes remove the index from the render tree; the fly-out preserves its
+opener and Escape behavior. Outcome and diagnosis text come from the typed snapshot
+fields rather than runtime error parsing.
 
-## Remediation output
+## Repair attempts and operation phases
 
-The run fly-out opens on the latest agent attempt, with its summary and patch,
-validation and agent-log tabs. Earlier attempts are collapsed in chronological
-order. The expanded run keeps attempt navigation beside the same output; selecting
-an attempt switches all its artifacts together and marks older output as superseded.
-The submitted, validated attempt is labelled “Final result”. In-progress, failed,
-cancelled and unconfirmed output remains explicitly distinct from validated output.
+The operation fly-out opens the latest repair attempt and keeps earlier attempts
+collapsed in chronological order. Every attempt retains its own validators,
+diagnostic, candidate digest, Actions phases and evidence references. Evidence
+shows its digest, run/attempt and expiry rather than implying that an expired or
+missing artifact is available. The expanded operation exposes the same content as
+the fly-out.
 
-The API derives attempt membership from numbered persistence steps and the bound
-agent/validation child workflows. These numbers are separate from DBOS execution
-retry counts. Validation status and command-log associations come from the persisted
-validation manifest, not workflow completion, timestamps or numbered file labels.
-Identical content can belong to several attempts. A new attempt remains visible
-before it produces artifacts; missing or expired evidence is not inferred as success.
-Older records without reliable attempt provenance retain the existing artifact view.
-History counts current patches separately from the number of agent attempts.
+Retry lineage is a bounded path through `retry_of`, with the parent operation shown
+separately. It is not a parent-workflow tree. Phases link to immutable run attempts
+and specific Actions jobs. Explicit repair iterations determine attempt membership;
+an unnumbered phase is reused for an attempt only when its recorded time interval
+overlaps that attempt. Receipts and retry eligibility remain visible independently
+of whether guarded controls are wired.
 
 ## Styling and verification
 
@@ -75,5 +74,5 @@ The Bun patch for `@canonical/react-ds-app@0.37.0` filters navigation-only DOM
 properties and removes a React special-key read.
 
 Use the dashboard review skill's deterministic Playwright suite; inspect every
-desktop/tablet/mobile screenshot across settings, decisions, history, execution
-details, code and audit views. Screenshots and build assets remain untracked.
+desktop/tablet/mobile screenshot across settings, decisions, operation history,
+operation details, code and audit views. Screenshots and build assets remain untracked.

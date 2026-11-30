@@ -9,11 +9,12 @@ test.beforeEach(async ({ page }) => {
 const emptyPage = { runs: [], page: 1, page_size: 10, has_previous: false, has_next: false };
 
 const tabs = [
-  ["all", "All", "No runs yet."],
-  ["in-flight", "In flight", "No runs in progress."],
-  ["failed", "Failed", "No failed runs."],
-  ["completed", "Completed", "No completed runs yet."],
-  ["cancelled", "Cancelled", "No cancelled runs."],
+  ["all", "All", "No operations recorded in this snapshot."],
+  ["in-flight", "Active", "No active operations."],
+  ["failed", "Failed", "No failed operations."],
+  ["completed", "Completed", "No completed operations."],
+  ["cancelled", "Cancelled", "No cancelled operations."],
+  ["unknown", "Unknown", "No operations with an unknown outcome."],
 ] as const;
 
 const capture = async (page: Page, name: string): Promise<void> => {
@@ -63,6 +64,7 @@ for (const width of [1440, 864, 768, 390]) {
           failed_runs: [],
           in_progress_runs: [],
           executions: [],
+          operations: [],
           testing_issues: [],
           pull_requests: [],
           summary: {
@@ -75,7 +77,6 @@ for (const width of [1440, 864, 768, 390]) {
         },
       }),
     );
-    await page.route("**/api/v1/executions?**", (route) => route.fulfill({ json: emptyPage }));
     await page.route("**/api/v1/action-events?**", (route) =>
       route.fulfill({
         json: {

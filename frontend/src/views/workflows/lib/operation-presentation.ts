@@ -1,0 +1,75 @@
+import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { repositoryName } from "@monitor/lib/repository";
+
+export type Tone = "success" | "error" | "warning" | "information";
+
+const kindTitles: Record<SnapshotOperation["kind"], string> = {
+  scan: "Scan",
+  repair: "Repair",
+  decision: "Decision",
+  apply: "Apply",
+  sweep: "Sweep",
+  measure: "Measure",
+};
+
+const outcomeLabels: Record<string, string> = {
+  validated: "Validated",
+  "no-patch": "No patch",
+  "validation-exhausted": "Validation failed",
+  "time-budget-exhausted": "Time budget exhausted",
+  "provider-unavailable": "Provider unavailable",
+  "provider-refusal": "Provider refused",
+  "validator-unavailable": "Validator unavailable",
+  "skipped-no-write-credential": "Skipped: no write credential",
+  "worker-error": "Worker error",
+  "timed-out": "Timed out",
+  interrupted: "Interrupted",
+  cancelled: "Cancelled",
+  "outcome-unknown": "Outcome unknown",
+  "scan-incomplete": "Scan incomplete",
+  "inventory-unavailable": "Inventory unavailable",
+};
+
+export const humanize = (value: string): string => {
+  const words = value.replaceAll(/[._-]+/g, " ").trim();
+
+  return words ? words[0].toUpperCase() + words.slice(1) : "Not recorded";
+};
+
+export const operationTitle = (operation: Pick<SnapshotOperation, "kind">): string => kindTitles[operation.kind];
+
+export const operationLabel = (operation: SnapshotOperation): string => {
+  const label =
+    operation.label ||
+    (operation.outcome ? outcomeLabels[operation.outcome] : undefined) ||
+    humanize(operation.outcome ?? operation.status);
+
+  const terminal = ["succeeded", "failed", "skipped", "cancelled", "unknown"].includes(operation.status);
+
+  if (operation.label || operation.kind !== "repair" || !operation.budget || !terminal) return label;
+
+  return `${label} · ${operation.attempts?.length ?? 0} of ${operation.budget.max_iterations} attempts`;
+};
+
+export const operationScope = (operation: SnapshotOperation): string =>
+  operation.subject?.repository ? repositoryName(operation.subject.repository) : "Controller repository";
+
+export const operationTone = (operation: SnapshotOperation): Tone => {
+  if (operation.status === "failed") return "error";
+
+  if (operation.status === "succeeded") return "success";
+
+  if (operation.status === "cancelled" || operation.status === "unknown") return "warning";
+
+  return "information";
+};
+
+export const phaseTone = (status: string): Tone => {
+  if (status === "failure") return "error";
+
+  if (status === "success") return "success";
+
+  if (status === "cancelled" || status === "skipped") return "warning";
+
+  return "information";
+};

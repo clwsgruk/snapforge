@@ -18,19 +18,19 @@ const pageTitle = (pathname: string): { title: string; summary: string } => {
   }
 
   if (pathname.startsWith("/audit-log/runs/")) {
-    return { title: "Snapforge run", summary: "Inspect the run associated with a completed action" };
+    return { title: "Snapforge operation", summary: "Inspect the operation associated with a completed action" };
   }
 
   if (pathname.startsWith("/audit-log")) {
     return { title: "Audit log", summary: "Review completed external actions and operator decisions" };
   }
 
-  if (pathname.startsWith("/workflows/runs/")) {
-    return { title: "Snapforge run", summary: "Inspect execution output, durable steps and related runs" };
+  if (pathname.startsWith("/workflows/operations/") || pathname.startsWith("/workflows/runs/")) {
+    return { title: "Snapforge operation", summary: "Inspect operation outcomes, repair attempts and Actions phases" };
   }
 
   if (pathname.startsWith("/workflows")) {
-    return { title: "Snapforge runs", summary: "Inspect, diagnose and control durable maintenance executions" };
+    return { title: "Snapforge operations", summary: "Inspect scans, repairs, decisions and other recorded work" };
   }
 
   if (pathname.startsWith("/configuration")) {
@@ -53,9 +53,9 @@ const MonitorApp = (): React.JSX.Element => {
   if (location.pathname.startsWith("/analytics")) {
     page = <AnalyticsPage />;
   } else if (location.pathname.startsWith("/audit-log")) {
-    page = <AuditLogPage dashboard={dashboard} onChanged={state.refresh} />;
+    page = <AuditLogPage dashboard={dashboard} />;
   } else if (location.pathname.startsWith("/workflows")) {
-    page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
+    page = <WorkflowsPage dashboard={dashboard} />;
   } else if (location.pathname.startsWith("/configuration")) {
     page = (
       <ConfigurationPage

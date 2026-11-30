@@ -80,6 +80,19 @@ flattened dashboard response with operations, schedule and overdue state; it doe
 not import the legacy handlers, DBOS or SQLite. Publisher identity mismatches are
 visible, read-only data rather than a reason to hide an otherwise valid projection.
 
+The frontend Workflows feature consumes `operations` from that same response for
+both its index and detail routes. It presents operation lineage, repair attempts,
+receipts and Actions-job phases without querying the legacy execution history.
+The view derives immutable run-attempt, job and artifact links from the recorded
+coordinates. External operation links allow only HTTPS on `github.com` and strip
+query parameters other than `pr=<digits>` and `check_suite_focus=true`; receipts
+must also stay beneath their repository path. The branch view exposes its
+configured `controller_repository`, with one legacy fallback constant in the UI.
+Evidence uses a controller-workflow phase with the matching run and attempt and
+links only redacted, unexpired artifacts. Repair phases associate by explicit iteration or, for unnumbered phases,
+an overlapping recorded time interval. Typed outcome labels and reasons are
+rendered directly rather than inferred from runtime error strings.
+
 The controller repository is public, so envelopes, the data branch, job logs
 and artifacts are world-readable. All published free text, including reasons,
 attempt diagnostics, audit reasons and string settings, must be produced by
