@@ -132,6 +132,32 @@ reserves time for validation. A run that cannot fit another attempt records
 `time-budget-exhausted` and remains retryable without staging. Provider, validator
 and worker failures stay distinct from candidate rejections.
 
+### Worker entrypoints
+
+`snapforge repair --request repair-request.json` consumes strict
+`snapforge-repair-request-v1` JSON: operation/run identity, iterations already
+used, finding and classification, resolved base SHA (or empty to resolve the
+default-branch HEAD once), an optional failed workflow head SHA kept separately,
+optional context/guidance/workflow path, lineage and request ID. Flags identify the clean workspace root, private output root,
+digest-pinned agent image, credential file, restricted network/proxy, deadline or
+300-minute Go budget, validation reserve, candidate ZIP, statistics JSON and
+envelope output. `snapforge repair --normalize` needs only the request, raw
+envelope, candidate path and Actions step outcome; it requires no provider or
+agent image and turns missing, malformed, mismatched or unbound output into
+`worker-error`.
+
+`snapforge validate --workspace ... --repository owner/name --base-sha ...` runs
+the same ordered parity registry without invoking an agent. Its
+`snapforge-validation-report-v1` output contains the base, typed outcome and
+redacted validator/command results without host log paths. Rejection and
+unavailability are reported outcomes rather than unexpected process failures.
+
+Every repair emits `snapforge-repair-stats-v1` with the operation, base, optional failed head, outcome,
+iteration and per-attempt model, input/output tokens, runner seconds, patch
+digest and redacted validator results. It contains no costs or provider sessions.
+A validated repair additionally emits the candidate ZIP specified in
+[data-branch](data-branch.md#validated-repair-candidate-bundles).
+
 ## Recovery and support operations
 
 These deterministic procedures depend on external state; they are not source remediators.

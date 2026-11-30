@@ -251,6 +251,13 @@ The snap digest binds the native build used for validation; the snap itself is
 not staged or archived. Staging must remain closed when the envelope is missing,
 malformed, rejected, exhausted, timed out, or bound to any other patch or run.
 
+A separate `repair-attempts` evidence artifact contains strict
+`snapforge-repair-stats-v1` JSON for validated and unsuccessful repairs alike:
+operation, resolved base, optional failed workflow head, outcome, iteration and per-attempt model, tokens,
+runner seconds, patch digest and redacted validator summaries. It has no prices,
+host paths, credentials or raw transcripts. Only `repair-candidate` evidence can
+open staging; attempt statistics and diagnostics cannot.
+
 ## Atomic Git Data API writes
 
 The publisher uses no checkout of the data branch. For each attempt it:

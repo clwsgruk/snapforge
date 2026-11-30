@@ -255,6 +255,8 @@ Data writes, publisher-authored commit verification and one-time bootstrap.
 - `collection` adapts redacted Actions observations into triage assessments.
   `remediation` drives `validation` for the stateless Actions feedback loop and
   binds only the passing candidate; its trusted staging boundary remains separate.
+  `validation.LocalCommandRunner` executes only the four fixed tool names with a
+  credential-scrubbed environment and does not use the legacy host-runner service.
   `maintenance` orchestrates collection, triage, recovery, notification, remediation
   and validation for the legacy runner. `httpserver` adapts data-branch reads directly and keeps legacy
   dashboard reads and maintenance controls under `httpserver/legacy`.

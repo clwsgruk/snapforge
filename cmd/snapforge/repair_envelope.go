@@ -1,0 +1,162 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
+
+func newRepairEnvelope(request repairCommandRequest, result remediation.RepairResult, occurredAt time.Time) (operation.Envelope, error) {
+	run := request.Run
+	envelope := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, OperationID: request.OperationID, Kind: operation.KindRepair,
+		Run: &run, RepairIteration: result.RepairIteration, Status: result.Outcome.Status(), Outcome: result.Outcome,
+		Reason: operation.Diagnostic(result.Reason), OccurredAt: occurredAt.UTC(), Subject: request.subject(),
+		OperatorRetryAllowed: result.Outcome.Retryable(), Lineage: request.Lineage, RequestID: request.RequestID,
+		Evidence: []operation.EvidenceRef{},
+	}
+
+	if result.StatsPath != "" {
+		statsDigest, err := digestWorkerFile(result.StatsPath)
+		if err != nil {
+			return operation.Envelope{}, fmt.Errorf("hash repair statistics: %w", err)
+		}
+
+		envelope.Evidence = append(envelope.Evidence, operation.EvidenceRef{
+			Name: repairEvidenceName("repair-attempts", request.OperationID), Kind: "repair-attempts", Digest: statsDigest,
+			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: occurredAt.UTC().Add(60 * 24 * time.Hour), Redacted: true,
+		})
+	}
+
+	candidateDigest := ""
+
+	if result.Outcome == operation.OutcomeValidated {
+		if result.Candidate == nil || result.CandidatePath == "" {
+			return operation.Envelope{}, fmt.Errorf("%w: validated repair has no candidate bundle", errRepairCandidateBinding)
+		}
+
+		var err error
+
+		candidateDigest, err = digestWorkerFile(result.CandidatePath)
+		if err != nil {
+			return operation.Envelope{}, fmt.Errorf("hash repair candidate: %w", err)
+		}
+
+		envelope.Evidence = append(envelope.Evidence, operation.EvidenceRef{
+			Name: repairEvidenceName("repair-candidate", request.OperationID), Kind: "repair-candidate", Digest: candidateDigest,
+			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: occurredAt.UTC().Add(60 * 24 * time.Hour), Redacted: true,
+		})
+	} else if result.Candidate != nil || result.CandidatePath != "" {
+		return operation.Envelope{}, fmt.Errorf("%w: non-validated repair produced a candidate bundle", errRepairCandidateBinding)
+	}
+
+	envelope.EventID = repairEventID(envelope, candidateDigest)
+	if err := envelope.Validate(); err != nil {
+		return operation.Envelope{}, err
+	}
+
+	if result.Outcome == operation.OutcomeValidated {
+		if err := result.Candidate.ValidateForEnvelope(envelope, candidateDigest); err != nil {
+			return operation.Envelope{}, err
+		}
+	}
+
+	return envelope, nil
+}
+
+func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidatePath, stepOutcome string, occurredAt time.Time) operation.Envelope {
+	expected := operation.Expected{
+		OperationID: request.OperationID, Kind: operation.KindRepair, Run: request.Run,
+		RepairIteration: request.RepairIteration, Subject: request.subject(), Lineage: request.Lineage,
+		RequestID: request.RequestID, StepOutcome: operation.StepOutcome(stepOutcome), OccurredAt: occurredAt,
+	}
+
+	envelope, err := operation.Normalize(raw, expected)
+	if err == nil && envelope.Outcome == operation.OutcomeValidated {
+		_, _, err = remediation.VerifyRepairCandidateBundle(candidatePath, envelope)
+	}
+
+	if err == nil && envelope.Outcome != operation.OutcomeValidated {
+		for _, evidence := range envelope.Evidence {
+			if evidence.Kind == "repair-candidate" {
+				err = fmt.Errorf("%w: non-validated repair references a staging candidate", errRepairCandidateBinding)
+			}
+		}
+	}
+
+	if err != nil {
+		return operation.FailureRecord(expected, err)
+	}
+
+	return envelope
+}
+
+func repairEvidenceName(kind, operationID string) string {
+	var builder strings.Builder
+	builder.WriteString(kind)
+	builder.WriteByte('-')
+
+	for _, character := range operationID {
+		if character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z' ||
+			character >= '0' && character <= '9' || character == '.' || character == '_' || character == '-' {
+			builder.WriteRune(character)
+		} else {
+			builder.WriteByte('-')
+		}
+	}
+
+	name := strings.Trim(builder.String(), "-")
+	if len(name) > 220 {
+		name = name[:220]
+	}
+
+	return name
+}
+
+func repairEventID(envelope operation.Envelope, candidateDigest string) string {
+	identity := strings.Join([]string{
+		envelope.OperationID, envelope.Run.Repository, envelope.Run.Workflow,
+		strconv.FormatInt(envelope.Run.ID, 10), strconv.Itoa(envelope.Run.Attempt),
+		strconv.Itoa(envelope.RepairIteration), string(envelope.Outcome), candidateDigest,
+		envelope.OccurredAt.UTC().Format(time.RFC3339Nano),
+	}, "\x00")
+	digest := sha256.Sum256([]byte(identity))
+
+	return "evt-" + hex.EncodeToString(digest[:16])
+}
+
+func digestWorkerFile(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+
+	hash := sha256.New()
+	_, copyErr := io.Copy(hash, file)
+
+	closeErr := file.Close()
+	if err := errors.Join(copyErr, closeErr); err != nil {
+		return "", err
+	}
+
+	return "sha256:" + hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func encodeRepairEnvelope(envelope operation.Envelope) ([]byte, error) {
+	data, err := json.MarshalIndent(envelope, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+
+	return append(data, '\n'), nil
+}
