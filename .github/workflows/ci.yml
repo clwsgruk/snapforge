@@ -69,3 +69,22 @@ jobs:
 
       - name: Run uncached Go race tests
         run: workshop run -- test-race
+
+  dashboard-image:
+    name: Dashboard image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build the dashboard image
+        run: docker build --target dashboard --tag snapforge-dashboard:ci .
+
+      - name: Check the image contents
+        run: |
+          container=$(docker create snapforge-dashboard:ci)
+          docker cp "$container:/etc/snapforge/dashboard.yaml" - | tar -tv
+          docker rm "$container"
