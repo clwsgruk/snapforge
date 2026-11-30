@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
@@ -186,7 +187,7 @@ func prepareGuestSpread(ctx context.Context, project, output string) (string, er
 		return "", fmt.Errorf("copy the candidate for nested Spread: %w", err)
 	}
 
-	if err := writeGuestSpread(root, workspace); err != nil {
+	if err := writeGuestSpread(ctx, root, workspace); err != nil {
 		_ = os.RemoveAll(root) // The failed, private staging tree has no external consumers.
 
 		return "", err
@@ -195,7 +196,7 @@ func prepareGuestSpread(ctx context.Context, project, output string) (string, er
 	return root, nil
 }
 
-func writeGuestSpread(root, workspace string) error {
+func writeGuestSpread(ctx context.Context, root, workspace string) error {
 	config, err := guestSpreadConfig(workspace)
 	if err != nil || config == nil {
 		return errGuestSpreadPolicy
@@ -206,15 +207,20 @@ func writeGuestSpread(root, workspace string) error {
 		return err
 	}
 
+	excludes, err := guestSpreadExcludes(ctx, root, config["exclude"])
+	if err != nil {
+		return err
+	}
+
 	generated := map[string]any{
 		"project": "snapforge-test", "path": "/root/proj", "reroot": "workspace",
 		"backends":    map[string]any{"craft": map[string]any{"type": "lxd", "systems": systems}},
 		"environment": map[string]string{"PROJECT_PATH": "/root/proj", "CRAFT_ARTIFACT": "/root/proj/" + guestSpreadArtifact},
-		"exclude":     []string{".git", ".tox"},
+		"include":     []string{"."}, "exclude": excludes,
 	}
 
 	for _, field := range []string{
-		"suites", "exclude", "prepare", "restore", "debug", "prepare-each", "restore-each", "debug-each", "kill-timeout",
+		"suites", "prepare", "restore", "debug", "prepare-each", "restore-each", "debug-each", "kill-timeout",
 	} {
 		if value := config[field]; value != nil {
 			generated[field] = value
@@ -227,6 +233,65 @@ func writeGuestSpread(root, workspace string) error {
 	}
 
 	return os.WriteFile(filepath.Join(root, "spread.yaml"), data, 0o600)
+}
+
+func guestSpreadExcludes(ctx context.Context, root string, node *yaml.Node) ([]string, error) {
+	if node == nil || node.Tag == "!!null" || node.Kind == yaml.SequenceNode && len(node.Content) == 0 {
+		return []string{".git", ".tox"}, nil
+	}
+
+	if node.Kind != yaml.SequenceNode {
+		return nil, errGuestSpreadPolicy
+	}
+
+	patterns := make([]string, 0, len(node.Content))
+	arguments := []string{"--create", "--file=-", "--exclude=.spread-reuse.*"}
+
+	for _, value := range node.Content {
+		if value.Kind != yaml.ScalarNode || value.Tag != "!!str" || strings.ContainsRune(value.Value, '$') {
+			return nil, fmt.Errorf("%w: exclude patterns must be literal strings", errGuestSpreadPolicy)
+		}
+
+		patterns = append(patterns, value.Value)
+		arguments = append(arguments, "--exclude="+value.Value)
+	}
+
+	// Exercise the same GNU tar matching and dot operand used by Spread.
+	// The empty probe uses the exact name at the root of the real archive.
+	probe, err := os.MkdirTemp(root, ".artifact-probe-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(probe) }() // The probe is disposable and never packed for a guest.
+
+	if err := os.WriteFile(filepath.Join(probe, guestSpreadArtifact), nil, 0o600); err != nil {
+		return nil, err
+	}
+
+	command := exec.CommandContext(ctx, "/usr/bin/tar", append(arguments, "--", ".")...)
+	command.Dir = probe
+	command.Env = []string{"LC_ALL=C", "PATH=/usr/bin:/bin"}
+
+	contents, err := command.Output()
+	if err != nil {
+		return nil, fmt.Errorf("check Spread exclude patterns: %w", err)
+	}
+
+	archive := tar.NewReader(bytes.NewReader(contents))
+	for {
+		header, err := archive.Next()
+		if errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("%w: an exclude pattern removes the validated snap", errGuestSpreadPolicy)
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		if strings.TrimPrefix(header.Name, "./") == guestSpreadArtifact && header.Typeflag == tar.TypeReg {
+			return patterns, nil
+		}
+	}
 }
 
 func stageGuestSpreadArtifact(root, artifact string) error {

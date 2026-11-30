@@ -193,7 +193,10 @@ unavailable VM stops the repair without invoking validators on the runner.
 For `snapcraft-test.yaml` and legacy `spread.yaml`, the worker audits the
 candidate configuration and task files before packing. It runs Snapcraft's
 bundled Spread against the exact packed snap using a generated LXD backend
-and a separate copy of the suites. Candidate-defined host substitutions,
+and a separate copy of the suites. The VM installs signed Snap Store amd64
+revision `19607` (Snapcraft `9.2.2`) and verifies the bundled Spread executable
+checksum before use. The runner supplies a fixed archive operand and checks
+that candidate exclusions preserve the packed snap. Candidate-defined host substitutions,
 allocators, repack directives and project Spread launchers produce a
 `validator-unavailable` outcome for manual review. The native CI fixture
 checks a nested guest suite, a refused host directive, synthetic credentials,

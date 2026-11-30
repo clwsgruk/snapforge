@@ -4,6 +4,10 @@ set -euo pipefail
 bridge=sfvalid0
 template=snapforge-validator-template
 blocked=(10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16)
+# Snapcraft 9.2.2, amd64, from the official Snap Store. The runtime SHA-256
+# covers the exact Spread executable admitted by the reviewed guest policy.
+snapcraft_revision=19607
+spread_sha256=3cf5c61cd0be4a2c97cef84f6c33ef168c0b1424006208a90357c6c613f54651
 
 guest() {
     lxc exec "local:$template" --mode=non-interactive -- /usr/bin/env -i \
@@ -49,9 +53,16 @@ case "$1" in
         guest /usr/bin/apt-get update
         guest /usr/bin/apt-get install --no-install-recommends -y desktop-file-utils git squashfs-tools
         guest /usr/bin/snap install lxd --channel=6/stable
-        guest /usr/bin/snap install snapcraft --classic --channel=latest/stable
-        guest /usr/bin/ln -s /snap/snapcraft/current/libexec/snapcraft/craft.spread /usr/local/bin/craft.spread
-        guest /usr/bin/test -x /usr/local/bin/craft.spread
+        guest /usr/bin/snap install snapcraft --classic --revision="$snapcraft_revision"
+        guest /usr/bin/snap refresh --hold=24h snapcraft
+        spread="/snap/snapcraft/$snapcraft_revision/libexec/snapcraft/craft.spread"
+        installed=$(guest /usr/bin/readlink -f /snap/snapcraft/current)
+        actual=$(guest /usr/bin/sha256sum "$spread")
+        if [[ "$installed" != "/snap/snapcraft/$snapcraft_revision" || "${actual%% *}" != "$spread_sha256" ]]; then
+            echo 'The installed Snapcraft revision or bundled Spread checksum did not match the audited runtime.' >&2
+            exit 1
+        fi
+        guest /usr/bin/ln -s "$spread" /usr/local/bin/craft.spread
         guest /snap/bin/lxd waitready --timeout=120
         guest /snap/bin/lxd init --auto
         lxc file push "$worker" "local:$template/usr/local/bin/snapforge-validator"
