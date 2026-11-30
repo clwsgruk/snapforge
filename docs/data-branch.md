@@ -163,6 +163,17 @@ operation ID, and the same intent. A successful effect adds one typed receipt
 to the apply operation. The calling workflow confirms the event in
 `audit/index/<event-id>.json` before continuing.
 
+Terminal repair worker envelopes may include `repair_attempts`. The section
+covers the consecutive iterations run after the dispatch's starting iteration,
+up to the three-iteration budget. Each entry carries its outcome, ordered
+timestamps, model usage and any redacted validator summary. Repair evidence
+references use the same Actions run and attempt. A repaired operation projects
+each observed iteration, and the publisher keeps model ID, token counts,
+runner seconds and outcome in its monthly `stats` record with the operation,
+event and run identity. The receipt and stats share one data commit. A replay
+or a later staging phase adds no duplicate usage. Older envelopes may omit
+the section. Sweep and other operation kinds cannot supply it.
+
 Every artifact's `workflow_run.id` is resolved through the Actions API. Runs
 must have an event allowed for their kind (`schedule` for monitor/sweep/measure,
 `workflow_dispatch`, or the `workflow_call` parent case), must have

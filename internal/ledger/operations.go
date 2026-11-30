@@ -89,7 +89,11 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 		}
 
 		projected.Budget.UsedIterations = max(projected.Budget.UsedIterations, event.RepairIteration)
-		if !event.IsRecovered() {
+		if advance && len(event.RepairAttempts) > 0 {
+			if err := r.publishRepairAttempts(&projected, event); err != nil {
+				return false, false, err
+			}
+		} else if advance && !event.IsRecovered() {
 			updateAttempt(&projected, event)
 		}
 	}
@@ -264,20 +268,28 @@ func updateAttempt(projected *snapshot.Operation, event operation.Envelope) {
 		return
 	}
 
-	for len(projected.Attempts) < event.RepairIteration {
-		iteration := len(projected.Attempts) + 1
-		projected.Attempts = append(projected.Attempts, snapshot.Attempt{
-			Iteration: iteration, Status: snapshot.AttemptError, Diagnostic: "attempt transition not retained",
-			StartedAt: event.OccurredAt, CompletedAt: event.OccurredAt,
-		})
-	}
+	fillMissingAttempts(projected, event.RepairIteration, event.OccurredAt)
 
 	attempt := &projected.Attempts[event.RepairIteration-1]
+	if !attempt.CompletedAt.IsZero() && attempt.Status != snapshot.AttemptRunning && attempt.Diagnostic != "attempt transition not retained" {
+		return
+	}
+
 	attempt.Status = attemptStatus(event)
 	attempt.StartedAt = firstNonZero(attempt.StartedAt, event.OccurredAt)
 	attempt.CompletedAt = completedAt(event)
 	attempt.Diagnostic = event.Reason
 	attempt.Evidence = slices.Clone(event.Evidence)
+}
+
+func fillMissingAttempts(projected *snapshot.Operation, count int, occurredAt time.Time) {
+	for len(projected.Attempts) < count {
+		iteration := len(projected.Attempts) + 1
+		projected.Attempts = append(projected.Attempts, snapshot.Attempt{
+			Iteration: iteration, Status: snapshot.AttemptError, Diagnostic: "attempt transition not retained",
+			StartedAt: occurredAt, CompletedAt: occurredAt,
+		})
+	}
 }
 
 func attemptStatus(event operation.Envelope) snapshot.AttemptStatus {
@@ -288,7 +300,9 @@ func attemptStatus(event operation.Envelope) snapshot.AttemptStatus {
 	switch event.Outcome {
 	case operation.OutcomeValidated:
 		return snapshot.AttemptValidated
-	case operation.OutcomeNoPatch, operation.OutcomeValidationExhausted:
+	case operation.OutcomeNoPatch:
+		return snapshot.AttemptNoPatch
+	case operation.OutcomeValidationExhausted:
 		return snapshot.AttemptRejected
 	default:
 		return snapshot.AttemptError

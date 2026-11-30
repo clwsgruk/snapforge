@@ -186,7 +186,7 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 			SchemaVersion: RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest,
 			OperationID: event.OperationID, MeasuredAt: event.OccurredAt, RecordedAt: r.now, Measure: *event.Measure,
 		}
-		if err := putRecord(r.changes, measurementPath(event), record); err != nil {
+		if err := putRecord(r.changes, statsPath(event), record); err != nil {
 			return false, err
 		}
 

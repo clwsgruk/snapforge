@@ -75,6 +75,8 @@ type RepairResult struct {
 type RepairAttempt struct {
 	Iteration   int                        `json:"iteration"`
 	Status      string                     `json:"status"`
+	StartedAt   time.Time                  `json:"started_at"`
+	CompletedAt time.Time                  `json:"completed_at"`
 	Agent       operation.RepairAgentStats `json:"agent"`
 	PatchDigest string                     `json:"patch_digest,omitempty"`
 	Validators  []RepairValidatorStats     `json:"validators,omitempty"`
@@ -170,6 +172,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 				"remaining time cannot fit another build and validation", attempts)
 		}
 
+		startedAt := l.Now().UTC()
 		agentDeadline := request.Deadline.Add(-request.ValidationReserve)
 		agentContext, cancelAgent := context.WithDeadline(runContext, agentDeadline)
 		agentResult, err := l.Agent.Remediate(agentContext, Input{
@@ -183,6 +186,12 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 
 		if err != nil {
 			if agentExpired || deadlineExceeded(runContext, request.Deadline) {
+				finishedAt := l.Now().UTC()
+				attempts = append(attempts, RepairAttempt{
+					Iteration: iteration, Status: "unvalidated", StartedAt: startedAt, CompletedAt: finishedAt,
+					Agent: operation.RepairAgentStats{RunnerSeconds: max(int64(finishedAt.Sub(startedAt)/time.Second), 0)},
+				})
+
 				return l.complete(request, operation.OutcomeTimeBudgetExhausted, iteration,
 					"agent invocation reached the repair time budget", attempts)
 			}
@@ -191,7 +200,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 		}
 
 		attempt := RepairAttempt{
-			Iteration: iteration, Status: "agent-completed",
+			Iteration: iteration, Status: "agent-completed", StartedAt: startedAt,
 			Agent: operation.RepairAgentStats{
 				Model: operation.Diagnostic(agentResult.Model), InputTokens: agentResult.InputTokens,
 				OutputTokens: agentResult.OutputTokens, RunnerSeconds: agentResult.RunnerSeconds,
@@ -254,6 +263,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 		})
 		removeCandidateWorktree(workspace)
 
+		attempt.CompletedAt = l.Now().UTC()
 		attempt.Validators = ValidatorStats(results)
 		attempts = append(attempts, attempt)
 
@@ -307,6 +317,12 @@ func (l RepairLoop) validationFits(request RepairRequest) bool {
 }
 
 func (l RepairLoop) complete(request RepairRequest, outcome operation.Outcome, iteration int, reason string, attempts []RepairAttempt) (RepairResult, error) {
+	for index := range attempts {
+		if attempts[index].CompletedAt.IsZero() {
+			attempts[index].CompletedAt = l.Now().UTC()
+		}
+	}
+
 	result := RepairResult{
 		Outcome: outcome, RepairIteration: iteration, Reason: operation.Diagnostic(reason),
 		Attempts: attempts, StatsPath: request.StatsPath,

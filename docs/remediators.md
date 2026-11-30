@@ -161,6 +161,11 @@ digest and redacted validator results. It contains no costs or provider sessions
 A validated repair additionally emits the candidate ZIP specified in
 [data-branch](data-branch.md#validated-repair-candidate-bundles).
 
+The terminal repair envelope carries a bounded summary of the iterations
+actually run. A rejected iteration keeps its validator and redacted diagnostic
+after a later candidate passes. The data branch retains monthly model usage and
+outcomes independently of the detailed Actions artifacts' retention.
+
 `.github/workflows/repair.yml` uses the repository variable
 `SNAPFORGE_REPAIR_AGENT_DIGEST` to pin `ghcr.io/clwsgruk/snapforge-agent`.
 CI builds the same image and checks real rootless mounts and network isolation

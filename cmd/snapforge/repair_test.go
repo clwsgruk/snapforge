@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -275,18 +276,28 @@ func TestThirdRejectionEnvelopeHasNoStagingCandidate(t *testing.T) {
 		t.Fatalf("write repair stats: %v", err)
 	}
 
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	result := remediation.RepairResult{
 		Outcome: operation.OutcomeValidationExhausted, RepairIteration: operation.MaxRepairIterations,
 		Reason: "github-workflow rejected candidate", StatsPath: statsPath,
-		Attempts: make([]remediation.RepairAttempt, operation.MaxRepairIterations),
 	}
 
-	envelope, err := newRepairEnvelope(testRepairCommandRequest(), result, time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
+	for iteration := range operation.MaxRepairIterations {
+		result.Attempts = append(result.Attempts, remediation.RepairAttempt{
+			Iteration: iteration + 1, Status: "rejected", StartedAt: now.Add(-time.Minute), CompletedAt: now.Add(-time.Minute),
+			Agent:       operation.RepairAgentStats{Model: "openrouter/example", InputTokens: 32, RunnerSeconds: 1},
+			PatchDigest: "sha256:" + strings.Repeat("a", 64),
+			Validators:  []remediation.RepairValidatorStats{{ValidatorID: "github-workflow", Status: "failed"}},
+		})
+	}
+
+	envelope, err := newRepairEnvelope(testRepairCommandRequest(), result, now)
 	if err != nil {
 		t.Fatalf("build exhausted envelope: %v", err)
 	}
 
-	if envelope.EligibleForStaging() || envelope.Status != operation.StatusFailed || !envelope.OperatorRetryAllowed {
+	if envelope.EligibleForStaging() || envelope.Status != operation.StatusFailed || !envelope.OperatorRetryAllowed ||
+		len(envelope.RepairAttempts) != operation.MaxRepairIterations || envelope.RepairAttempts[0].Outcome != operation.RepairAttemptRejected {
 		t.Fatalf("exhausted repair became stageable or was not visibly retryable: %#v", envelope)
 	}
 

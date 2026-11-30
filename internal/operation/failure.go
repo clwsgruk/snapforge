@@ -97,7 +97,9 @@ func (x Expected) check(envelope Envelope) error {
 
 	if x.Kind == KindRepair {
 		used := envelope.RepairIteration
-		if used < x.RepairIteration || used > MaxRepairIterations || (outcomeRules[envelope.Outcome].attempted && used <= x.RepairIteration) {
+		if used < x.RepairIteration || used > MaxRepairIterations ||
+			(outcomeRules[envelope.Outcome].attempted && used <= x.RepairIteration) ||
+			(len(envelope.RepairAttempts) > 0 && envelope.RepairAttempts[0].Iteration != x.RepairIteration+1) {
 			return errIterationMismatch
 		}
 	}

@@ -23,7 +23,7 @@ func newRepairEnvelope(request repairCommandRequest, result remediation.RepairRe
 		Run: &run, RepairIteration: result.RepairIteration, Status: result.Outcome.Status(), Outcome: result.Outcome,
 		Reason: operation.Diagnostic(result.Reason), OccurredAt: occurredAt.UTC(), Subject: request.subject(),
 		OperatorRetryAllowed: result.Outcome.Retryable(), Lineage: request.Lineage, RequestID: request.RequestID,
-		Evidence: []operation.EvidenceRef{},
+		Evidence: []operation.EvidenceRef{}, RepairAttempts: repairAttemptSummaries(result),
 	}
 
 	if result.StatsPath != "" {
@@ -69,9 +69,42 @@ func newRepairEnvelope(request repairCommandRequest, result remediation.RepairRe
 		if err := result.Candidate.ValidateForEnvelope(envelope, candidateDigest); err != nil {
 			return operation.Envelope{}, err
 		}
+
+		if err := checkCandidateAttemptSummary(envelope, *result.Candidate); err != nil {
+			return operation.Envelope{}, err
+		}
 	}
 
 	return envelope, nil
+}
+
+func repairAttemptSummaries(result remediation.RepairResult) []operation.RepairAttemptSummary {
+	if len(result.Attempts) == 0 {
+		return nil
+	}
+
+	summaries := make([]operation.RepairAttemptSummary, 0, len(result.Attempts))
+
+	for _, attempt := range result.Attempts {
+		outcome := operation.RepairAttemptOutcome(result.Outcome)
+		if attempt.Status == "rejected" {
+			outcome = operation.RepairAttemptRejected
+		}
+
+		summary := operation.RepairAttemptSummary{
+			Iteration: attempt.Iteration, Outcome: outcome, Agent: attempt.Agent,
+			StartedAt: attempt.StartedAt, CompletedAt: attempt.CompletedAt, PatchDigest: attempt.PatchDigest,
+		}
+		for _, validator := range attempt.Validators {
+			summary.Validators = append(summary.Validators, operation.RepairValidatorSummary{
+				Name: validator.ValidatorID, Status: validator.Status, Diagnostic: validator.Diagnostic,
+			})
+		}
+
+		summaries = append(summaries, summary)
+	}
+
+	return summaries
 }
 
 func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidatePath, stepOutcome string, occurredAt time.Time) operation.Envelope {
@@ -83,7 +116,12 @@ func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidate
 
 	envelope, err := operation.Normalize(raw, expected)
 	if err == nil && envelope.Outcome == operation.OutcomeValidated {
-		_, _, err = remediation.VerifyRepairCandidateBundle(candidatePath, envelope)
+		var candidate operation.RepairCandidate
+
+		candidate, _, err = remediation.VerifyRepairCandidateBundle(candidatePath, envelope)
+		if err == nil {
+			err = checkCandidateAttemptSummary(envelope, candidate)
+		}
 	}
 
 	if err == nil && envelope.Outcome != operation.OutcomeValidated {
@@ -99,6 +137,19 @@ func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidate
 	}
 
 	return envelope
+}
+
+func checkCandidateAttemptSummary(envelope operation.Envelope, candidate operation.RepairCandidate) error {
+	if len(envelope.RepairAttempts) == 0 {
+		return nil // Retained envelopes from earlier workers predate the summary.
+	}
+
+	final := envelope.RepairAttempts[len(envelope.RepairAttempts)-1]
+	if final.PatchDigest != candidate.PatchDigest || final.Agent != candidate.Agent {
+		return fmt.Errorf("%w: validated attempt summary disagrees with the manifest", errRepairCandidateBinding)
+	}
+
+	return nil
 }
 
 func repairEvidenceName(kind, operationID string, run operation.Run) string {

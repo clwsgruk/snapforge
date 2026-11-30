@@ -84,6 +84,8 @@ type Envelope struct {
 	ScanBatch *ScanBatchResult `json:"scan_batch,omitempty"`
 	// Measure contains weekly branch measurements for a measure operation.
 	Measure *Measure `json:"measure,omitempty"`
+	// RepairAttempts contains this repair run's finished candidate iterations.
+	RepairAttempts []RepairAttemptSummary `json:"repair_attempts,omitempty"`
 	// Receipt is the verified target effect of an apply operation.
 	Receipt *EffectReceipt `json:"receipt,omitempty"`
 }
@@ -203,6 +205,7 @@ func (e Envelope) Validate() error {
 	e.validateOutcome(&p)
 	e.validateLinks(&p)
 	e.validateSections(&p)
+	e.validateRepairAttempts(&p)
 
 	if e.Intent != nil {
 		p.check(e.Intent.Validate(e.Kind) == nil, "intent does not match the operation kind or action contract")
@@ -277,7 +280,7 @@ func (e Envelope) validateOutcome(p *problems) {
 func (e Envelope) validateSections(p *problems) {
 	if e.IsRecovered() {
 		p.check(recoveredOutcome(e.Outcome), "sweep recorded_by requires a recovery outcome")
-		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && len(e.Evidence) == 0,
+		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && len(e.Evidence) == 0,
 			"a sweep-recorded recovery cannot include result sections or evidence")
 	}
 

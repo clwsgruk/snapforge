@@ -85,6 +85,7 @@ func TestRecoveredEnvelopeRejectsOtherOutcomesAndPublishedSections(t *testing.T)
 			func(e *Envelope) { e.Measure = &Measure{} },
 			func(e *Envelope) { e.Intent = &Intent{} },
 			func(e *Envelope) { e.Receipt = &EffectReceipt{} },
+			func(e *Envelope) { e.RepairAttempts = []RepairAttemptSummary{{Iteration: 1}} },
 			func(e *Envelope) { e.Evidence = []EvidenceRef{{}} },
 		} {
 			mutated := event

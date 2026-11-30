@@ -184,7 +184,7 @@ func auditPath(event operation.Envelope) string {
 	return fmt.Sprintf("audit/%s/%s.json", event.OccurredAt.UTC().Format("2006/01"), event.EventID)
 }
 
-func measurementPath(event operation.Envelope) string {
+func statsPath(event operation.Envelope) string {
 	return fmt.Sprintf("stats/%s/%s.json", event.OccurredAt.UTC().Format("2006/01"), event.EventID)
 }
 
