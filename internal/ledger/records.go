@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
@@ -39,6 +40,36 @@ var (
 	recordComponent = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	recordDigest    = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
+
+// ArtifactCursorEntry records one handled artifact in the overlap window.
+type ArtifactCursorEntry struct {
+	ID        int64     `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// PublicationCursor is the durable artifact-created_at high-water mark.
+// Acknowledged artifacts in the overlap window are skipped without download.
+type PublicationCursor struct {
+	SchemaVersion         string                `json:"schema_version"`
+	ArtifactCreatedAt     time.Time             `json:"artifact_created_at"`
+	CollectedAt           time.Time             `json:"collected_at"`
+	AcknowledgedArtifacts []ArtifactCursorEntry `json:"acknowledged_artifacts,omitempty"`
+}
+
+// Equal reports whether two cursors would produce the same record.
+func (c *PublicationCursor) Equal(other *PublicationCursor) bool {
+	if c == nil || other == nil {
+		return c == other
+	}
+
+	if c.SchemaVersion != other.SchemaVersion || !c.ArtifactCreatedAt.Equal(other.ArtifactCreatedAt) || !c.CollectedAt.Equal(other.CollectedAt) {
+		return false
+	}
+
+	return slices.EqualFunc(c.AcknowledgedArtifacts, other.AcknowledgedArtifacts, func(left, right ArtifactCursorEntry) bool {
+		return left.ID == right.ID && left.CreatedAt.Equal(right.CreatedAt)
+	})
+}
 
 // EventReference acknowledges one accepted transition in an operation record.
 type EventReference struct {
@@ -192,6 +223,29 @@ func decodeRecord(data []byte, target any) error {
 	}
 
 	return nil
+}
+
+// DecodePublicationCursor strictly decodes the durable collection high-water mark.
+func DecodePublicationCursor(data []byte) (PublicationCursor, error) {
+	var record PublicationCursor
+	if err := decodeRecord(data, &record); err != nil {
+		return PublicationCursor{}, err
+	}
+
+	if record.SchemaVersion != RecordSchemaVersion || record.ArtifactCreatedAt.IsZero() || record.CollectedAt.IsZero() {
+		return PublicationCursor{}, fmt.Errorf("%w: publication cursor schema or timestamps", ErrInvalidRecord)
+	}
+
+	seen := make(map[int64]bool)
+	for _, artifact := range record.AcknowledgedArtifacts {
+		if artifact.ID <= 0 || artifact.CreatedAt.IsZero() || seen[artifact.ID] {
+			return PublicationCursor{}, fmt.Errorf("%w: acknowledged artifact identity or timestamp", ErrInvalidRecord)
+		}
+
+		seen[artifact.ID] = true
+	}
+
+	return record, nil
 }
 
 // DecodeOperationRecord strictly decodes one operation transition record.

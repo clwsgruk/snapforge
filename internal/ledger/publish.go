@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errPublisherAPI = errors.New("ledger publisher requires a Git Data API client")
@@ -35,6 +36,16 @@ type Publisher struct {
 // ref update races safely with other publishers: the loser reloads and reduces
 // the same envelopes again against the winner's head.
 func (p *Publisher) Publish(ctx context.Context, events []operation.Envelope) (Publication, error) {
+	return p.PublishWithCursor(ctx, events, nil)
+}
+
+// PublishWithCursor also persists an Actions collection high-water mark in the
+// same commit, or in a cursor-only commit when no new envelopes were found.
+func (p *Publisher) PublishWithCursor(ctx context.Context, events []operation.Envelope, cursor *PublicationCursor) (Publication, error) {
+	return p.publishWithQuarantine(ctx, events, nil, cursor, nil, false)
+}
+
+func (p *Publisher) publishWithQuarantine(ctx context.Context, events []operation.Envelope, quarantined []QuarantineInput, cursor *PublicationCursor, backlog *snapshot.PublicationBacklog, drain bool) (Publication, error) {
 	if p.API == nil {
 		return Publication{}, errPublisherAPI
 	}
@@ -62,7 +73,23 @@ func (p *Publisher) Publish(ctx context.Context, events []operation.Envelope) (P
 			return Publication{}, err
 		}
 
-		if change.Empty() {
+		change, err = ApplyQuarantine(change, quarantined, p.Options)
+		if err != nil {
+			return Publication{}, err
+		}
+
+		backlogChanged := drain && !publicationBacklogEqual(change.Dashboard.PublicationBacklog, backlog)
+		if drain {
+			change.Dashboard.PublicationBacklog = backlog
+		}
+
+		cursorChanged := cursor != nil && !cursor.Equal(change.Cursor)
+		if cursorChanged {
+			updated := *cursor
+			change.Cursor = &updated
+		}
+
+		if change.Empty() && !cursorChanged && !backlogChanged {
 			return Publication{Base: head, Acknowledged: change.Acknowledged, Attempts: attempt}, nil
 		}
 
@@ -78,7 +105,7 @@ func (p *Publisher) Publish(ctx context.Context, events []operation.Envelope) (P
 
 		lastErr = err
 
-		confirmed, confirmedHead, confirmErr := p.confirm(ctx, events)
+		confirmed, confirmedHead, confirmErr := p.confirm(ctx, events, change.Cursor)
 		if confirmErr != nil {
 			return Publication{}, confirmErr
 		}
@@ -95,6 +122,40 @@ func (p *Publisher) Publish(ctx context.Context, events []operation.Envelope) (P
 	}
 
 	return Publication{}, fmt.Errorf("%w: %w", ErrPublicationNotConfirmed, lastErr)
+}
+
+// Drain loads the durable cursor, collects every retained envelope and commits
+// the results and next cursor together.
+func (p *Publisher) Drain(ctx context.Context, collector Collector) (Publication, error) {
+	if p.API == nil {
+		return Publication{}, errPublisherAPI
+	}
+
+	head, err := p.API.currentHead(ctx)
+	if err != nil {
+		return Publication{}, err
+	}
+
+	state, err := p.API.Load(ctx, head, nil)
+	if err != nil {
+		return Publication{}, err
+	}
+
+	collected, err := collector.Collect(ctx, state.Cursor)
+	if err != nil {
+		return Publication{}, err
+	}
+
+	return p.publishWithQuarantine(ctx, collected.Events, collected.Quarantined, collected.Cursor, collected.Backlog, true)
+}
+
+func publicationBacklogEqual(left, right *snapshot.PublicationBacklog) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+
+	return left.OldestUnprocessedAt.Equal(right.OldestUnprocessedAt) && left.LagSeconds == right.LagSeconds &&
+		left.PageLimitReached == right.PageLimitReached && left.RetentionGap == right.RetentionGap
 }
 
 // Bootstrap creates the independent data-only root commit with dashboard.json
@@ -151,6 +212,15 @@ func (p *Publisher) commitChange(ctx context.Context, head Head, change Change) 
 	}
 
 	records := append(slices.Clone(change.Records), Record{Path: DashboardPath, Content: encoded})
+	if change.Cursor != nil {
+		cursorRecord, err := encodeRecord(change.Cursor)
+		if err != nil {
+			return "", err
+		}
+
+		records = append(records, Record{Path: publicationCursorPath, Content: cursorRecord})
+	}
+
 	slices.SortFunc(records, func(left, right Record) int { return compareString(left.Path, right.Path) })
 
 	treeSHA, err := p.API.createTree(ctx, head.TreeSHA, records)
@@ -161,7 +231,7 @@ func (p *Publisher) commitChange(ctx context.Context, head Head, change Change) 
 	return p.API.createCommit(ctx, "chore(data): publish operation envelopes", treeSHA, []string{head.CommitSHA})
 }
 
-func (p *Publisher) confirm(ctx context.Context, events []operation.Envelope) (bool, Head, error) {
+func (p *Publisher) confirm(ctx context.Context, events []operation.Envelope, cursor *PublicationCursor) (bool, Head, error) {
 	head, err := p.API.currentHead(ctx)
 	if errors.Is(err, ErrNoDataBranch) {
 		return false, Head{}, nil
@@ -173,6 +243,10 @@ func (p *Publisher) confirm(ctx context.Context, events []operation.Envelope) (b
 
 	state, err := p.API.Load(ctx, head, events)
 	if err != nil {
+		return false, Head{}, nil
+	}
+
+	if cursor != nil && !state.Cursor.Equal(cursor) {
 		return false, Head{}, nil
 	}
 

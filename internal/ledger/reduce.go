@@ -96,7 +96,7 @@ func Apply(base State, events []operation.Envelope, options Options) (Change, er
 	}
 
 	if len(r.changes) == 0 {
-		return Change{Dashboard: r.state.Dashboard, Acknowledged: acknowledged}, nil
+		return Change{Dashboard: r.state.Dashboard, Acknowledged: acknowledged, Cursor: r.state.Cursor}, nil
 	}
 
 	r.normalizeDashboard()
@@ -114,7 +114,7 @@ func Apply(base State, events []operation.Envelope, options Options) (Change, er
 
 	slices.SortFunc(records, func(left, right Record) int { return compareString(left.Path, right.Path) })
 
-	return Change{Records: records, Dashboard: r.state.Dashboard, Acknowledged: acknowledged}, nil
+	return Change{Records: records, Dashboard: r.state.Dashboard, Acknowledged: acknowledged, Cursor: r.state.Cursor}, nil
 }
 
 func (r *reduction) processEvent(event operation.Envelope) (string, string, error) {
@@ -235,6 +235,11 @@ func cloneState(base State) (State, error) {
 	}
 
 	state := NewState(base.Head, dashboard)
+	if base.Cursor != nil {
+		cursor := *base.Cursor
+		state.Cursor = &cursor
+	}
+
 	state.Operations = maps.Clone(base.Operations)
 	state.Scans = maps.Clone(base.Scans)
 	state.ScanBatches = maps.Clone(base.ScanBatches)

@@ -252,6 +252,13 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 
 func loadRecord(state *State, path string, data []byte) error {
 	switch {
+	case path == publicationCursorPath:
+		record, err := DecodePublicationCursor(data)
+		if err != nil {
+			return err
+		}
+
+		state.Cursor = &record
 	case strings.HasPrefix(path, "operations/"):
 		record, err := DecodeOperationRecord(data)
 		if err != nil {

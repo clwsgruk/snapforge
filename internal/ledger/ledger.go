@@ -35,6 +35,7 @@ type Change struct {
 	Records      []Record
 	Dashboard    snapshot.Dashboard
 	Acknowledged []string
+	Cursor       *PublicationCursor
 }
 
 // Empty reports whether every event was already acknowledged at the base and
@@ -51,6 +52,7 @@ type State struct {
 	Scans       map[string]ScanRecord
 	ScanBatches map[string]ScanBatchRecord
 	Events      map[string]AuditRecord
+	Cursor      *PublicationCursor
 }
 
 // NewState returns a mutable reduction base around dashboard with non-nil indexes.

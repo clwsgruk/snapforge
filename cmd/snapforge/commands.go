@@ -13,7 +13,6 @@ var errNotImplemented = errors.New("not implemented")
 var jobRoles = []struct{ name, short string }{
 	{name: "scan", short: "Collect observations for one inventory batch"},
 	{name: "reconcile", short: "Compare batch results with the manifest and route due work"},
-	{name: "publish", short: "Commit unacknowledged envelopes to the data branch"},
 	{name: "repair", short: "Run the bounded agent repair loop for a finding"},
 	{name: "validate", short: "Run parity validators on an exact repair candidate"},
 	{name: "apply", short: "Perform one guarded target-repository effect"},
@@ -22,6 +21,10 @@ var jobRoles = []struct{ name, short string }{
 }
 
 func newRootCommand() *cobra.Command {
+	return newRootCommandWithAPI(defaultGitAPIFactory)
+}
+
+func newRootCommandWithAPI(factory gitAPIFactory) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "snapforge",
 		Short:         "Run Snapforge GitHub Actions jobs",
@@ -43,6 +46,8 @@ func newRootCommand() *cobra.Command {
 			},
 		})
 	}
+
+	root.AddCommand(newPublishCommand(factory))
 
 	return root
 }
