@@ -282,11 +282,19 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 		return operation.Expected{}, err
 	}
 
+	if kind == operation.KindDecision || kind == operation.KindApply {
+		id, err := operation.IDForRequest(kind, binding.RequestID)
+		if err != nil || id != binding.OperationID {
+			return operation.Expected{}, fmt.Errorf("%w: run name has a nondeterministic request operation ID", ErrArtifactBinding)
+		}
+	}
+
 	expected.OperationID = binding.OperationID
 	expected.RepairIteration = binding.RepairIteration
 	expected.Subject = binding.Subject
 	expected.Lineage = binding.Lineage
 	expected.RequestID = binding.RequestID
+	expected.IntentDigest = binding.IntentDigest
 
 	return expected, nil
 }
@@ -314,4 +322,23 @@ func expectedRunWorkflow(kind operation.Kind, workflow string) (string, error) {
 	}
 
 	return workflow, nil
+}
+
+// expectedForEnvelopeRun binds a reusable apply job to its authenticated
+// operator decision workflow run, which owns the artifact in the Actions API.
+func expectedForEnvelopeRun(run ActionsRun, kind operation.Kind) (operation.Expected, error) {
+	expected, err := expectedForRun(run)
+	if err != nil || run.Workflow != "decision.yml" || kind != operation.KindApply {
+		return expected, err
+	}
+
+	id, err := operation.IDForRequest(operation.KindApply, expected.RequestID)
+	if err != nil {
+		return operation.Expected{}, fmt.Errorf("%w: apply operation ID: %w", ErrArtifactBinding, err)
+	}
+
+	expected.OperationID = id
+	expected.Kind = operation.KindApply
+
+	return expected, nil
 }

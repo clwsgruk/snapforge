@@ -1,6 +1,7 @@
 package operation
 
 import (
+	"fmt"
 	"net/url"
 	"time"
 )
@@ -36,19 +37,67 @@ type EffectReceipt struct {
 func validateEffectReceipt(envelope Envelope, problems *problems) {
 	receipt := envelope.Receipt
 	if receipt == nil {
+		problems.check(envelope.Kind != KindApply || envelope.Intent == nil ||
+			(envelope.Outcome != OutcomeCompleted && envelope.Outcome != OutcomeAlreadyApplied),
+			"a successful operator apply requires a receipt")
+
 		return
 	}
 
 	problems.check(envelope.Kind == KindApply, "receipt applies only to apply operations")
-	problems.check(validEffect(receipt.Effect), "receipt.effect %q is not recognised", receipt.Effect)
-	problems.check(repository.MatchString(receipt.Repository), "receipt.repository must be owner/name")
-	problems.check(receipt.Number >= 0, "receipt.number cannot be negative")
-	problems.check(!receipt.RecordedAt.IsZero(), "receipt.recorded_at is required")
-	validateReceiptLink(problems, receipt.URL)
+	problems.check(envelope.Outcome == OutcomeCompleted || envelope.Outcome == OutcomeAlreadyApplied, "receipt requires a successful effect")
+	problems.check(envelope.Subject.Repository == receipt.Repository, "receipt.repository must match its operation")
 
-	if receipt.TargetRun != nil {
-		problems.check(repository.MatchString(receipt.TargetRun.Repository) && receipt.TargetRun.Repository == receipt.Repository &&
-			receipt.TargetRun.ID > 0 && receipt.TargetRun.Attempt > 0, "receipt.target_run must match its repository and identify a positive attempt")
+	if envelope.Intent != nil {
+		problems.check(receipt.Effect == effectForAction(envelope.Intent.Action), "receipt effect does not match the approved action")
+	}
+
+	receipt.validate(problems)
+}
+
+func (r EffectReceipt) validate(problems *problems) {
+	problems.check(validEffect(r.Effect), "receipt.effect %q is not recognised", r.Effect)
+	problems.check(repository.MatchString(r.Repository), "receipt.repository must be owner/name")
+	problems.check(r.Number >= 0, "receipt.number cannot be negative")
+	problems.check(!r.RecordedAt.IsZero(), "receipt.recorded_at is required")
+	validateReceiptLink(problems, r.URL)
+
+	switch r.Effect {
+	case EffectPullRequest:
+		problems.check(r.TargetRun == nil && r.Number > 0 && r.URL == fmt.Sprintf("https://github.com/%s/pull/%d", r.Repository, r.Number),
+			"pull request receipt requires its exact numbered URL")
+	case EffectComment:
+		problems.check(r.TargetRun == nil && r.Number > 0 &&
+			(r.URL == fmt.Sprintf("https://github.com/%s/issues/%d", r.Repository, r.Number) ||
+				r.URL == fmt.Sprintf("https://github.com/%s/pull/%d", r.Repository, r.Number)),
+			"comment receipt requires its exact numbered issue or pull request URL")
+	case EffectRerun, EffectCancel:
+		validRun := r.TargetRun != nil && r.TargetRun.Repository == r.Repository &&
+			r.TargetRun.ID > 0 && r.TargetRun.Attempt > 0 && (r.Effect != EffectRerun || r.TargetRun.Attempt == 1)
+		problems.check(validRun && r.Number == 0 && r.URL == receiptRunURL(r.TargetRun), "run receipt requires its exact attempt URL")
+	}
+}
+
+func receiptRunURL(run *EffectTargetRun) string {
+	if run == nil {
+		return ""
+	}
+
+	return fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt)
+}
+
+func effectForAction(action Action) string {
+	switch action {
+	case ActionApprove:
+		return EffectPullRequest
+	case ActionNotify:
+		return EffectComment
+	case ActionRerun:
+		return EffectRerun
+	case ActionCancel:
+		return EffectCancel
+	default:
+		return ""
 	}
 }
 
@@ -76,8 +125,7 @@ func validateReceiptLink(problems *problems, value string) {
 func (r EffectReceipt) Validate() error {
 	var p problems
 
-	envelope := Envelope{Kind: KindApply, Receipt: &r}
-	validateEffectReceipt(envelope, &p)
+	r.validate(&p)
 
 	return p.err()
 }

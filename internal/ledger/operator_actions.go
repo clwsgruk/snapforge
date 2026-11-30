@@ -1,0 +1,239 @@
+package ledger
+
+import (
+	"fmt"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+// checkOperatorEvent re-evaluates the approval against the same head that will
+// record it. Concurrent scans and competing decisions cannot authorize a stale
+// or already reserved action.
+func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
+	if event.Kind != operation.KindApply && event.Kind != operation.KindDecision {
+		return nil
+	}
+
+	intent := event.Intent
+	if intent == nil {
+		return fmt.Errorf("%w: operator event has no bound intent", ErrBindingConflict)
+	}
+
+	expectedID, err := operation.IDForRequest(event.Kind, event.RequestID)
+	if err != nil || expectedID != event.OperationID {
+		return fmt.Errorf("%w: operator event does not have its deterministic identity", ErrBindingConflict)
+	}
+
+	if previous, exists := r.state.Operations[event.OperationID]; exists && previous.Operation.Status.Terminal() {
+		return checkOperationBinding(previous.Operation, event)
+	}
+
+	index := r.actionIndex(intent.SubjectID)
+	if event.Kind == operation.KindApply {
+		return r.checkApplyReservation(event, index)
+	}
+
+	if !intent.Authorizes(event.Outcome) {
+		switch event.Outcome {
+		case operation.OutcomeExpired, operation.OutcomeStaleBinding, operation.OutcomeWorkerError, operation.OutcomeCancelled:
+			return nil
+		default:
+			return fmt.Errorf("%w: incompatible operator decision outcome", ErrBindingConflict)
+		}
+	}
+
+	if !r.controlEnabled(*intent) {
+		return fmt.Errorf("%w: decision no longer matches an enabled control", ErrBindingConflict)
+	}
+
+	if intent.Action == operation.ActionRetry && intent.ExpectedBinding == "" {
+		parent, ok := r.state.Operations[intent.SubjectID]
+		if !ok || parent.Operation.Subject != event.Subject || event.Lineage != (operation.Lineage{RetryOf: intent.SubjectID}) {
+			return fmt.Errorf("%w: retry parent differs from the authorized repair", ErrBindingConflict)
+		}
+
+		return nil
+	}
+
+	if index < 0 {
+		return fmt.Errorf("%w: decision matches no pending action", ErrBindingConflict)
+	}
+
+	action := r.state.Dashboard.PendingActions[index]
+	if action.State != snapshot.ActionPending || !matchesAction(action, event) || expiredAction(action, r.now) {
+		return fmt.Errorf("%w: decision matches no current pending action", ErrBindingConflict)
+	}
+
+	return nil
+}
+
+func (r *reduction) controlEnabled(intent operation.Intent) bool {
+	for _, control := range r.state.Dashboard.AllowedControls {
+		if control.Enabled && control.Action == string(intent.Action) && control.SubjectID == intent.SubjectID &&
+			control.BindingHash == intent.ExpectedBinding {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (r *reduction) checkApplyReservation(event operation.Envelope, index int) error {
+	decisionID, _ := operation.IDForRequest(operation.KindDecision, event.RequestID)
+	record, exists := r.state.Operations[decisionID]
+
+	if event.Outcome == operation.OutcomeStaleBinding && (!exists || record.Operation.Outcome != operation.OutcomeApproved) {
+		return nil // A refused apply may report the absence of an approval.
+	}
+
+	if !exists || record.Operation.Outcome != operation.OutcomeApproved || record.Operation.Intent == nil ||
+		*record.Operation.Intent != *event.Intent || record.Operation.Subject != event.Subject ||
+		record.Operation.Lineage != event.Lineage || index < 0 {
+		return fmt.Errorf("%w: apply has no matching approved decision", ErrBindingConflict)
+	}
+
+	action := r.state.Dashboard.PendingActions[index]
+	if action.RequestID != event.RequestID || !matchesAction(action, event) {
+		return fmt.Errorf("%w: apply differs from the reserved action", ErrBindingConflict)
+	}
+
+	if event.Receipt != nil && !receiptMatchesAction(*event.Receipt, action) {
+		return fmt.Errorf("%w: effect receipt differs from the reserved action", ErrBindingConflict)
+	}
+
+	return nil
+}
+
+func (r *reduction) actionIndex(id string) int {
+	for index, action := range r.state.Dashboard.PendingActions {
+		if action.ID == id {
+			return index
+		}
+	}
+
+	return -1
+}
+
+func matchesAction(action snapshot.PendingAction, event operation.Envelope) bool {
+	return event.Subject == (operation.Subject{
+		Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
+	}) && event.Lineage == (operation.Lineage{ParentOperationID: action.OperationID}) &&
+		event.Intent.ExpectedBinding == action.BindingHash
+}
+
+func receiptMatchesAction(receipt operation.EffectReceipt, action snapshot.PendingAction) bool {
+	if receipt.TargetRun != nil {
+		return action.Effect != nil && action.Effect.Run != nil &&
+			*receipt.TargetRun == operation.EffectTargetRun(*action.Effect.Run)
+	}
+
+	if receipt.Effect == operation.EffectComment {
+		return action.Effect != nil && action.Effect.IssueNumber == receipt.Number
+	}
+
+	return action.Review != nil && receipt.Effect == operation.EffectPullRequest
+}
+
+func (r *reduction) projectOperatorEvent(event operation.Envelope) {
+	if event.Intent == nil {
+		return
+	}
+
+	index := r.actionIndex(event.Intent.SubjectID)
+	if index < 0 {
+		return
+	}
+
+	action := &r.state.Dashboard.PendingActions[index]
+
+	if event.Kind == operation.KindDecision {
+		switch event.Outcome {
+		case operation.OutcomeApproved:
+			action.State = snapshot.ActionApproved
+		case operation.OutcomeRejected:
+			action.State = snapshot.ActionRejected
+		case operation.OutcomeRevisionRequested:
+			action.State = snapshot.ActionRevisionRequested
+		default:
+			return
+		}
+
+		action.RequestID = event.RequestID
+		action.SubmittedAt = event.OccurredAt
+
+		return
+	}
+
+	if event.Kind != operation.KindApply || action.RequestID != event.RequestID {
+		return
+	}
+
+	switch event.Outcome {
+	case operation.OutcomeCompleted, operation.OutcomeAlreadyApplied, operation.OutcomePolicyRefused:
+		action.State = snapshot.ActionAcknowledged
+	case operation.OutcomeStaleBinding, operation.OutcomeExpired:
+		action.State = snapshot.ActionInvalidated
+	case operation.OutcomeSkippedNoWriteCredential:
+		action.State = snapshot.ActionPending
+	}
+}
+
+// reserveOperatorChild publishes the next operation in the same commit as the
+// accepted decision. A retry sees the same destination before it dispatches.
+func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
+	if event.Kind != operation.KindDecision || event.Intent == nil || !event.Intent.Authorizes(event.Outcome) {
+		return nil
+	}
+
+	child := snapshot.Operation{
+		Subject: event.Subject, Lineage: event.Lineage, CreatedAt: event.OccurredAt, UpdatedAt: event.OccurredAt,
+		RequestID: event.RequestID, Status: operation.StatusPending, Phases: []snapshot.Phase{},
+	}
+
+	var err error
+
+	switch event.Outcome {
+	case operation.OutcomeApproved:
+		child.Kind = operation.KindApply
+		child.ID, err = operation.IDForRequest(child.Kind, event.RequestID)
+
+		child.Intent = event.Intent
+		if event.Run != nil {
+			child.Phases = append(child.Phases, snapshot.Phase{
+				Name: "apply", Job: event.Run.Workflow, Status: snapshot.PhaseQueued, Run: *event.Run,
+			})
+		}
+	case operation.OutcomeRevisionRequested, operation.OutcomeRetryRequested:
+		child.Kind = operation.KindRepair
+		child.ID, err = operation.RepairIDForRequest(event.Intent.Action, event.RequestID)
+		child.Subject.ActionID = ""
+		child.Subject.ProposalID = ""
+
+		child.Budget = &snapshot.RepairBudget{MaxIterations: operation.MaxRepairIterations}
+		if event.Intent.Action == operation.ActionRevise {
+			parent := r.state.Operations[child.Lineage.ParentOperationID].Operation
+
+			child.Budget.UsedIterations = len(parent.Attempts)
+			if parent.Budget != nil {
+				child.Budget.UsedIterations = parent.Budget.UsedIterations
+			}
+		}
+	default:
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if _, exists := r.state.Operations[child.ID]; exists {
+		return fmt.Errorf("%w: operator child operation %s already exists", ErrBindingConflict, child.ID)
+	}
+
+	record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
+	r.state.Operations[child.ID] = record
+	r.storeOperationProjection(child)
+
+	return putRecord(r.changes, operationPath(child.ID), record)
+}

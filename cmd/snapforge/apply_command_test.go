@@ -20,14 +20,15 @@ func TestApplyCommandWithoutPATRecordsSkip(t *testing.T) {
 	binding := "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	dashboard.PendingActions = []snapshot.PendingAction{{
 		ID: "action-one", Repository: subject.Repository, FindingID: subject.FindingID, OperationID: lineage.ParentOperationID,
-		State: snapshot.ActionPending, BindingHash: binding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
+		State: snapshot.ActionApproved, RequestID: "req-skip", BindingHash: binding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
 		Effect: &snapshot.EffectBinding{
 			Run: &snapshot.TargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 		},
 	}}
+	intent := operation.NewIntent(operation.ActionRerun, "action-one", binding, "")
 	dashboard.Operations = []snapshot.Operation{{
 		ID: "op-decision-req-skip", Kind: operation.KindDecision, Status: operation.StatusSucceeded,
-		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-skip",
+		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-skip", Intent: &intent,
 		Phases: []snapshot.Phase{}, Receipts: []snapshot.Receipt{},
 	}}
 	dashboard.AllowedControls = []snapshot.Control{{
@@ -64,5 +65,22 @@ func TestApplyCommandWithoutPATRecordsSkip(t *testing.T) {
 
 	if envelope.Outcome != operation.OutcomeSkippedNoWriteCredential || envelope.Reason != "skipped: no write credential" {
 		t.Fatalf("apply envelope = %+v", envelope)
+	}
+}
+
+func TestApplyNormalizeLeavesAnUnobservedEffectForReconciliation(t *testing.T) {
+	path := t.TempDir()
+	output := filepath.Join(path, "envelope.json")
+
+	err := executeWorkerCommand(t, testWorkerDependencies(&fakeWorkerGitHub{}, nil), "apply", "--normalize",
+		"--operation-id=op-apply-req-missing", "--request-id=req-missing", "--action=rerun", "--subject-id=action-one",
+		"--action-id=action-one", "--expected-binding=fixture-binding", "--repository=snapcrafters/example",
+		"--run-id=42", "--step-outcome=failure", "--input="+filepath.Join(path, "missing.json"), "--output="+output)
+	if err == nil || !strings.Contains(err.Error(), "requires reconciliation") {
+		t.Fatalf("normalize apply result for an unobserved effect: %v", err)
+	}
+
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Fatalf("no terminal envelope should exist: %v", err)
 	}
 }

@@ -41,7 +41,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 			SchemaVersion: RecordSchemaVersion,
 			Operation: snapshot.Operation{
 				ID: event.OperationID, Kind: event.Kind, Subject: event.Subject, Lineage: event.Lineage,
-				RequestID: event.RequestID, CreatedAt: event.OccurredAt, UpdatedAt: event.OccurredAt,
+				RequestID: event.RequestID, Intent: event.Intent, CreatedAt: event.OccurredAt, UpdatedAt: event.OccurredAt,
 				Phases: []snapshot.Phase{}, Attempts: []snapshot.Attempt{}, Receipts: []snapshot.Receipt{}, Evidence: []operation.EvidenceRef{},
 			},
 			Events: []EventReference{},
@@ -92,6 +92,14 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 		if !event.IsRecovered() {
 			updateAttempt(&projected, event)
 		}
+	}
+
+	if advance && event.Receipt != nil {
+		receipt := event.Receipt
+		projected.Receipts = append(projected.Receipts, snapshot.Receipt{
+			Effect: receipt.Effect, Repository: receipt.Repository, URL: receipt.URL, Number: receipt.Number,
+			TargetRun: (*snapshot.TargetRun)(receipt.TargetRun), RecordedAt: receipt.RecordedAt,
+		})
 	}
 
 	if advance && len(event.Evidence) > 0 {
@@ -151,7 +159,8 @@ func completesMeasurementRetry(record OperationRecord, event operation.Envelope)
 
 func checkOperationBinding(current snapshot.Operation, event operation.Envelope) error {
 	if current.ID != event.OperationID || current.Kind != event.Kind || current.Subject != event.Subject ||
-		current.Lineage != event.Lineage || current.RequestID != event.RequestID {
+		current.Lineage != event.Lineage || current.RequestID != event.RequestID ||
+		(event.Intent != nil && (current.Intent == nil || *current.Intent != *event.Intent)) {
 		return fmt.Errorf("%w: operation %s", ErrBindingConflict, event.OperationID)
 	}
 

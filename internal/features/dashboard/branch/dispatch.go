@@ -64,7 +64,6 @@ type DispatcherOptions struct {
 	Repository string
 	Ref        string
 	Actor      string
-	AgentImage string
 	Now        func() time.Time
 }
 
@@ -76,7 +75,6 @@ type Dispatcher struct {
 	repository string
 	ref        string
 	actor      string
-	agentImage string
 	now        func() time.Time
 
 	mu      sync.Mutex
@@ -96,7 +94,7 @@ func NewDispatcher(clients DispatchClientProvider, options DispatcherOptions) *D
 	}
 
 	return &Dispatcher{
-		clients: clients, repository: options.Repository, ref: options.Ref, actor: options.Actor, agentImage: options.AgentImage,
+		clients: clients, repository: options.Repository, ref: options.Ref, actor: options.Actor,
 		now: now, handled: make(map[string]dispatchResult),
 	}
 }
@@ -147,20 +145,6 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 		return Submission{}, err
 	}
 
-	if workflow == "decision.yml" && operation.ApplyAction(request.Action) {
-		applyInputs := map[string]string{"run_name": inputs["apply_run_name"], "operation_id": inputs["apply_operation_id"]}
-		for _, key := range []string{
-			"request_id", "action", "subject_id", "action_id", "expected_binding", "actor", "repository",
-			"finding_id", "proposal_id", "parent_operation_id", "retry_of",
-		} {
-			applyInputs[key] = inputs[key]
-		}
-
-		if err := client.DispatchWorkflow(ctx, d.repository, "apply.yml", d.ref, applyInputs); err != nil {
-			return Submission{}, fmt.Errorf("decision dispatched; apply dispatch failed and must be retried with the same request ID: %w", err)
-		}
-	}
-
 	submission := Submission{
 		RequestID: request.RequestID, Action: request.Action, SubjectID: subjectID, State: "submitted", SubmittedAt: d.now().UTC(),
 	}
@@ -195,6 +179,11 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		return "", nil, "", err
 	}
 
+	intent := operation.NewIntent(request.Action, target.id, request.BindingHash, request.Guidance)
+	if err := intent.Validate(operation.KindDecision); err != nil {
+		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
+	}
+
 	subject := target.subject
 	lineage := target.lineage
 
@@ -203,7 +192,7 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
-	runName, err := operation.DecisionRunName(operation.KindDecision, subject, lineage, request.RequestID, d.actor)
+	runName, err := operation.DecisionRunName(operation.KindDecision, subject, lineage, request.RequestID, d.actor, intent.Digest())
 	if err != nil {
 		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
@@ -213,13 +202,8 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
-	applyRunName, err := operation.DecisionRunName(operation.KindApply, subject, lineage, request.RequestID, d.actor)
-	if err != nil {
-		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
-	}
-
 	inputs := map[string]string{
-		"run_name": runName, "operation_id": operationID, "apply_run_name": applyRunName, "apply_operation_id": applyOperationID,
+		"run_name": runName, "operation_id": operationID, "apply_operation_id": applyOperationID,
 		"request_id": request.RequestID,
 		"action":     string(request.Action), "subject_id": target.id, "action_id": subject.ActionID, "expected_binding": request.BindingHash,
 		"actor": d.actor, "repository": subject.Repository, "finding_id": subject.FindingID,

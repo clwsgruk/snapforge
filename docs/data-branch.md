@@ -115,13 +115,13 @@ snapforge:<kind>:op=<operation-id>;repo=<owner/name>;finding=<finding-id>;propos
 Every field is present in canonical order; `-` is the explicit empty marker.
 The fixed field sets are:
 
-- repair: `op;repo;finding;parent;retry;iteration`;
-- decision/apply: `op;repo;finding;proposal;action;request;parent;retry;actor`;
+- repair: `op;repo;finding;parent;retry;iteration;request`;
+- decision/apply: `op;repo;finding;proposal;action;request;parent;retry;actor;intent`;
 - sweep: `op;repo;finding;proposal;action;request;parent;retry`.
 
 Repair requires non-marker `op`, `repo`, `finding` and an `iteration` matching
 `^[0-3]$`; `01` and `+1` are invalid.
-Decision/apply require `op`, `repo`, `request` and `actor`; `actor` must be in
+Decision/apply require `op`, `repo`, `request`, `actor` and `intent`; `actor` must be in
 the operator allowlist, currently only `jnsgruk`. Sweep requires `op`. IDs use
 the operation identifier alphabet and `repo` is `owner/name`. Dashboard and
 reconcile dispatchers must validate every input against that alphabet before
@@ -132,6 +132,15 @@ and `op-measure-<run_id>`. An operator scan uses
 derives that request and human audit actor only for a dispatch from the
 operator App, using both its API login and numeric ID. Manual and scheduled
 scans carry no operator request.
+
+The intent hash binds the verb, subject ID, expected action binding and any
+revision guidance digest. The publisher records the typed intent with the
+decision operation and reserves an approved action for that request. The
+reusable apply workflow inherits the operator-triggered decision run. Its
+envelope carries that run's identity, the derived `op-apply-<request-id>`
+operation ID, and the same intent. A successful effect adds one typed receipt
+to the apply operation. The calling workflow confirms the event in
+`audit/index/<event-id>.json` before continuing.
 
 Every artifact's `workflow_run.id` is resolved through the Actions API. Runs
 must have an event allowed for their kind (`schedule` for monitor/sweep/measure,

@@ -51,6 +51,7 @@ var (
 		reflect.TypeFor[operation.Run]():         true,
 		reflect.TypeFor[operation.Subject]():     true,
 		reflect.TypeFor[operation.Lineage]():     true,
+		reflect.TypeFor[operation.Intent]():      true,
 		reflect.TypeFor[operation.EvidenceRef](): true,
 		reflect.TypeFor[TargetRun]():             true,
 	}

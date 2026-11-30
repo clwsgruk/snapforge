@@ -92,12 +92,12 @@ repair only after the decision is published. Retry starts a fresh linked repair
 at iteration zero. Repair routing uses the job's scoped `GITHUB_TOKEN`, never the
 operator or target-write credential, and the agent image must be GHCR digest-pinned.
 
-Effect requests dispatch a separate operator-App `apply.yml` run after the
-decision run. Apply waits for the decision to become durable, then rechecks the
-same binding, expiry and currently enabled control before constructing a target
-client. Revoking the control after approval therefore prevents the effect. The
-`target-writes` environment supplies `SNAPFORGE_TARGET_PAT` only to that trusted
-effect step. If it is absent, the typed result is exactly **skipped: no write
+The publisher rechecks the intent at the data head and commits a reservation.
+The decision workflow confirms the published event before calling the reusable
+apply job with the same operator App provenance. Apply verifies the reserved
+request, verb, binding and expiry before constructing a target client.
+The `target-writes` environment supplies `SNAPFORGE_TARGET_PAT` only to that
+trusted effect step. An absent credential records **skipped: no write
 credential**. Reruns are restricted to the original `run_attempt == 1` and re-read
 attempt and head live; cancellation also re-reads both before its POST. FYI uses
 the existing participation-aware notifier: the issue's `created_at` drives the
@@ -107,10 +107,10 @@ request performs no further target calls.
 
 PR apply requires the matching approved decision and the exact current proposal
 review. The existing remediation submitter re-reads the upstream base and staging
-commit, lists an open PR for the same fork branch before creating, and never
-merges. Consequently a retry after a lost create response reuses the PR rather
-than opening a duplicate. A changed proposal or staging binding stops before the
-submitter is called.
+commit, then searches for a PR with the exact fork commit and target base ref.
+If the create response is ambiguous, the worker searches GitHub for that same
+PR and uses its URL for the receipt. The worker leaves an unobserved effect
+available for reconciliation. A changed proposal binding prevents submission.
 
 Every snapshot is bound to the resolved data-head SHA. A trusted head has the
 publisher bot as its top-level author (user ID 363120791 and the matching noreply

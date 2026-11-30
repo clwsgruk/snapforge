@@ -56,12 +56,14 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 
 	for _, existing := range dashboard.Operations {
 		if existing.Kind == operation.KindApply && existing.RequestID == request.RequestID {
-			if existing.ID != request.OperationID || !existing.Status.Terminal() {
+			if existing.ID != request.OperationID || existing.Intent == nil || *existing.Intent != request.intent() ||
+				existing.Subject != request.Subject || existing.Lineage != request.Lineage {
 				return operation.Envelope{}, fmt.Errorf("%w: request ID has a conflicting or unfinished apply", errInvalidRequest)
 			}
 
-			request.Subject = existing.Subject
-			request.Lineage = existing.Lineage
+			if !existing.Status.Terminal() {
+				break
+			}
 
 			envelope := result(request, existing.Outcome, existing.Reason, existing.OperatorRetryAllowed)
 			envelope.Receipt = projectedReceipt(existing.Receipts)
@@ -96,8 +98,8 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 func validateRequest(request Request) error {
 	operationID, err := operation.IDForRequest(operation.KindApply, request.RequestID)
 	if err != nil || request.OperationID != operationID || !operation.ValidOperator(request.Actor) ||
-		request.Run.Workflow != "apply.yml" || request.Run.ID <= 0 || request.Run.Attempt <= 0 || request.OccurredAt.IsZero() ||
-		!operation.ValidIdentifier(request.SubjectID) || request.ExpectedBinding == "" || !operation.ValidIdentifier(request.ExpectedBinding) {
+		(request.Run.Workflow != "decision.yml" && request.Run.Workflow != "apply.yml") || request.Run.ID <= 0 || request.Run.Attempt <= 0 || request.OccurredAt.IsZero() ||
+		request.intent().Validate(operation.KindApply) != nil {
 		return fmt.Errorf("%w: operation, actor, run, or binding", errInvalidRequest)
 	}
 
@@ -110,7 +112,8 @@ func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingA
 
 	for _, decision := range dashboard.Operations {
 		if decision.ID == decisionID && decision.Kind == operation.KindDecision && decision.RequestID == request.RequestID &&
-			decision.Outcome == operation.OutcomeApproved && decision.Subject == request.Subject && decision.Lineage == request.Lineage {
+			decision.Outcome == operation.OutcomeApproved && decision.Subject == request.Subject && decision.Lineage == request.Lineage &&
+			decision.Intent != nil && *decision.Intent == request.intent() {
 			approved = true
 
 			break
@@ -119,10 +122,6 @@ func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingA
 
 	if !approved {
 		return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: no matching approved decision is recorded"
-	}
-
-	if !controlAllowed(dashboard, request) {
-		return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: action control was revoked before apply"
 	}
 
 	for _, action := range dashboard.PendingActions {
@@ -143,9 +142,7 @@ func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingA
 			return action, operation.OutcomeExpired, "expired: proposal or evidence requires revalidation"
 		}
 
-		awaiting := action.State == snapshot.ActionPending || action.State == snapshot.ActionApproved
-		if !awaiting && (action.State != snapshot.ActionSubmitted || action.RequestID != request.RequestID) ||
-			action.State != snapshot.ActionPending && action.RequestID != request.RequestID {
+		if action.State != snapshot.ActionApproved || action.RequestID != request.RequestID {
 			return action, operation.OutcomeStaleBinding, "stale binding: pending action is no longer awaiting this request"
 		}
 
@@ -155,25 +152,19 @@ func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingA
 	return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: pending action is unavailable"
 }
 
-func controlAllowed(dashboard snapshot.Dashboard, request Request) bool {
-	for _, control := range dashboard.AllowedControls {
-		if control.Enabled && control.Action == string(request.Action) && control.SubjectID == request.SubjectID &&
-			control.BindingHash == request.ExpectedBinding {
-			return true
-		}
-	}
-
-	return false
+func (r Request) intent() operation.Intent {
+	return operation.NewIntent(r.Action, r.SubjectID, r.ExpectedBinding, "")
 }
 
 func result(request Request, outcome operation.Outcome, reason string, retryAllowed bool) operation.Envelope {
 	run := request.Run
+	intent := request.intent()
 
 	return operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: operation.RequestEventID(operation.KindApply, request.OperationID, run),
 		OperationID: request.OperationID, Kind: operation.KindApply, Run: &run, Status: outcome.Status(), Outcome: outcome,
 		Reason: operation.Diagnostic(reason), OccurredAt: request.OccurredAt.UTC(), Subject: request.Subject,
-		OperatorRetryAllowed: retryAllowed, Lineage: request.Lineage, RequestID: request.RequestID, Actor: request.Actor,
+		OperatorRetryAllowed: retryAllowed, Lineage: request.Lineage, RequestID: request.RequestID, Actor: request.Actor, Intent: &intent,
 	}
 }
 

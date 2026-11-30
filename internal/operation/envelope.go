@@ -76,6 +76,8 @@ type Envelope struct {
 	// Actor is the server-verified GitHub handle associated with this event.
 	// The publisher derives it from Actions metadata rather than worker logs.
 	Actor string `json:"actor,omitempty"`
+	// Intent is the API-bound operator decision or apply request.
+	Intent *Intent `json:"intent,omitempty"`
 	// Scan is reconcile's typed inventory and coverage result.
 	Scan *Scan `json:"scan,omitempty"`
 	// ScanBatch is one batch job's typed repository result.
@@ -201,6 +203,11 @@ func (e Envelope) Validate() error {
 	e.validateOutcome(&p)
 	e.validateLinks(&p)
 	e.validateSections(&p)
+
+	if e.Intent != nil {
+		p.check(e.Intent.Validate(e.Kind) == nil, "intent does not match the operation kind or action contract")
+	}
+
 	validateEffectReceipt(e, &p)
 
 	for index, evidence := range e.Evidence {

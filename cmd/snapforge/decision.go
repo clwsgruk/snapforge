@@ -66,7 +66,7 @@ func normalizeDecision(dependencies workerDependencies, options operatorCommandO
 	}
 
 	if err := appendGitHubOutputs(options.githubOutput, map[string]string{
-		"event_id": envelope.EventID, "outcome": string(envelope.Outcome), "request_id": envelope.RequestID, "action": options.action,
+		"event-id": envelope.EventID, "outcome": string(envelope.Outcome), "request_id": envelope.RequestID, "action": options.action,
 	}); err != nil {
 		return err
 	}

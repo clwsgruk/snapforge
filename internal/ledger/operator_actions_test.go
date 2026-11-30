@@ -1,0 +1,109 @@
+package ledger
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"hegel.dev/go/hegel"
+)
+
+func TestOperatorApprovalReservesAndProjectsExactlyOneEffect(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		state, decision, effect := operatorEffectFixture()
+		state, change := applyChange(ht, state, decision)
+		action := change.Dashboard.PendingActions[0]
+
+		reservation, ok := state.Operations[effect.OperationID]
+		if !ok || reservation.Operation.Status != operation.StatusPending || action.State != snapshot.ActionApproved ||
+			action.RequestID != decision.RequestID || len(change.Dashboard.AllowedControls) != 1 {
+			ht.Fatalf("approval did not reserve the exact effect: action=%+v reservation=%+v controls=%+v",
+				action, reservation, change.Dashboard.AllowedControls)
+		}
+
+		duplicateDecision := decision
+		duplicateDecision.EventID += "-duplicate"
+		duplicateDecision.RequestID = "request-duplicate"
+		duplicateDecision.OperationID, _ = operation.IDForRequest(operation.KindDecision, duplicateDecision.RequestID)
+
+		_, conflict := applyChange(ht, state, duplicateDecision)
+		if len(conflict.Dashboard.Quarantined) != 1 {
+			ht.Fatalf("competing approval got a second reservation: %+v", conflict.Dashboard.Quarantined)
+		}
+
+		mutatedEffect := effect
+		mutatedEffect.EventID += "-mutation"
+		intent, receipt := *effect.Intent, *effect.Receipt
+		mutatedEffect.Intent, mutatedEffect.Receipt = &intent, &receipt
+
+		switch hegel.Draw(ht, hegel.Integers[int](0, 3)) {
+		case 0:
+			intent.ExpectedBinding += "-changed"
+		case 1:
+			intent.Action = operation.ActionCancel
+		case 2:
+			receipt.Repository = "snapcrafters/other"
+		case 3:
+			mutatedEffect.Receipt = nil
+		}
+
+		_, refused := applyChange(ht, state, mutatedEffect)
+		if len(refused.Dashboard.Quarantined) != 1 {
+			ht.Fatalf("mutated effect was not quarantined: %+v", mutatedEffect)
+		}
+
+		state, result := applyChange(ht, state, effect)
+
+		op := state.Operations[effect.OperationID].Operation
+		if len(op.Receipts) != 1 || op.Receipts[0].URL != effect.Receipt.URL || result.Dashboard.PendingActions[0].State != snapshot.ActionAcknowledged {
+			ht.Fatalf("effect receipt or resolved action missing: op=%+v actions=%+v", op, result.Dashboard.PendingActions)
+		}
+
+		_, replay := applyChange(ht, state, effect)
+		if !replay.Empty() {
+			ht.Fatalf("duplicate effect wrote %d records", len(replay.Records))
+		}
+	})
+}
+
+func operatorEffectFixture() (State, operation.Envelope, operation.Envelope) {
+	const (
+		repository = "snapcrafters/project"
+		request    = "request-one"
+	)
+
+	state := testBase()
+	action := snapshot.PendingAction{
+		ID: "action-one", OperationID: "op-scan-first", Repository: repository, FindingID: "finding-one", State: snapshot.ActionPending,
+		BindingHash: "sha256:" + strings.Repeat("a", 64), Kind: string(operation.ActionRerun),
+		Effect: &snapshot.EffectBinding{
+			Run: &snapshot.TargetRun{Repository: repository, ID: 17, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
+		},
+	}
+	state.Dashboard.PendingActions = []snapshot.PendingAction{action}
+	state.Dashboard.AllowedControls = []snapshot.Control{
+		{Action: string(operation.ActionRerun), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true},
+	}
+	intent := operation.NewIntent(operation.ActionRerun, action.ID, action.BindingHash, "")
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 268, Attempt: 1}
+	decision := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-operator-decision", OperationID: "op-decision-" + request,
+		Kind: operation.KindDecision, Run: &run, Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved,
+		OccurredAt: testPublishTime.Add(-time.Minute), RequestID: request, Actor: operation.OperatorActor, Intent: &intent,
+		Subject: operation.Subject{Repository: repository, FindingID: action.FindingID, ActionID: action.ID},
+		Lineage: operation.Lineage{ParentOperationID: action.OperationID},
+	}
+	effect := decision
+	effect.EventID, effect.OperationID = "evt-operator-apply", "op-apply-"+request
+	effect.Kind, effect.Outcome, effect.OccurredAt = operation.KindApply, operation.OutcomeCompleted, testPublishTime
+	effect.Receipt = &operation.EffectReceipt{
+		Effect: operation.EffectRerun, Repository: repository, URL: "https://github.com/snapcrafters/project/actions/runs/17/attempts/1",
+		TargetRun: &operation.EffectTargetRun{Repository: repository, ID: 17, Attempt: 1}, RecordedAt: testPublishTime,
+	}
+
+	return state, decision, effect
+}

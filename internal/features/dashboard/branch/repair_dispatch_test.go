@@ -1,7 +1,6 @@
 package branch
 
 import (
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -10,8 +9,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
-
-const testAgentImage = "ghcr.io/clwsgruk/snapforge-agent@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 func revisionView() View {
 	view := actionView()
@@ -40,7 +37,7 @@ func revisionView() View {
 
 func TestRepairInputsUsePacketFContractAndRemainingBudget(t *testing.T) {
 	dispatcher := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor, AgentImage: testAgentImage,
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
 	})
 	request := DispatchRequest{
 		RequestID: "req-revise", Action: operation.ActionRevise, SubjectID: "action-proposal",
@@ -58,7 +55,7 @@ func TestRepairInputsUsePacketFContractAndRemainingBudget(t *testing.T) {
 		"repair_operation_id": "op-repair-revision-req-revise", "repair_iteration": "1",
 		"finding_summary": "snapcraft pack failed", "classification_summary": "Source defect in the snap",
 		"classification_evidence_json": `["compiler exited 1"]`, "base_sha": strings.Repeat("b", 40),
-		"context_ref": "scan-current", "agent_image": testAgentImage, "guidance": request.Guidance,
+		"context_ref": "scan-current", "guidance": request.Guidance,
 	}
 	for key, want := range checks {
 		if inputs[key] != want {
@@ -74,20 +71,6 @@ func TestRepairInputsUsePacketFContractAndRemainingBudget(t *testing.T) {
 	}
 }
 
-func TestRepairInputsRequirePinnedAgentImage(t *testing.T) {
-	dispatcher := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
-	})
-
-	_, _, _, err := dispatcher.inputs(revisionView(), DispatchRequest{
-		RequestID: "req-revise", Action: operation.ActionRevise, SubjectID: "action-proposal",
-		BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Guidance: "Revise",
-	})
-	if !errors.Is(err, ErrActionRefused) {
-		t.Fatalf("inputs() error = %v, want ErrActionRefused", err)
-	}
-}
-
 func TestRetryInputsStartFreshLinkedRepair(t *testing.T) {
 	view := revisionView()
 	view.PendingActions = nil
@@ -96,7 +79,7 @@ func TestRetryInputsStartFreshLinkedRepair(t *testing.T) {
 	view.Operations[0].Outcome = operation.OutcomeValidationExhausted
 	view.Operations[0].OperatorRetryAllowed = true
 	dispatcher := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor, AgentImage: testAgentImage,
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
 		Now: func() time.Time { return time.Unix(0, 0) },
 	})
 

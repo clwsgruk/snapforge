@@ -51,14 +51,15 @@ func applyFixture(action operation.Action) (snapshot.Dashboard, Request) {
 	lineage := operation.Lineage{ParentOperationID: "op-repair-one"}
 	pending := snapshot.PendingAction{
 		ID: "action-one", Repository: subject.Repository, FindingID: subject.FindingID, OperationID: lineage.ParentOperationID,
-		State: snapshot.ActionPending, BindingHash: applyBinding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
+		State: snapshot.ActionApproved, RequestID: "req-one", BindingHash: applyBinding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
 		Effect: &snapshot.EffectBinding{
 			Run: &snapshot.TargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 		},
 	}
+	intent := operation.NewIntent(action, pending.ID, applyBinding, "")
 	decision := snapshot.Operation{
 		ID: "op-decision-req-one", Kind: operation.KindDecision, Status: operation.StatusSucceeded,
-		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-one",
+		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-one", Intent: &intent,
 	}
 	request := Request{
 		OperationID: "op-apply-req-one", RequestID: "req-one", Action: action, SubjectID: pending.ID,
@@ -141,9 +142,9 @@ func TestExecuteCancelRechecksHeadBeforeWriting(t *testing.T) {
 	}
 }
 
-func TestExecuteRevokedControlHasZeroTargetCalls(t *testing.T) {
+func TestExecuteInvalidatedReservationHasZeroTargetCalls(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
-	dashboard.AllowedControls[0].Enabled = false
+	dashboard.PendingActions[0].State = snapshot.ActionInvalidated
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
 	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
@@ -152,16 +153,17 @@ func TestExecuteRevokedControlHasZeroTargetCalls(t *testing.T) {
 	}
 
 	if envelope.Outcome != operation.OutcomeStaleBinding || len(target.calls) != 0 {
-		t.Fatalf("revoked-control outcome = %s, calls = %+v", envelope.Outcome, target.calls)
+		t.Fatalf("invalidated-reservation outcome = %s, calls = %+v", envelope.Outcome, target.calls)
 	}
 }
 
 func TestExecuteReplayReturnsOriginalOutcomeWithoutTargetCalls(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
+	intent := request.intent()
 	dashboard.Operations = append(dashboard.Operations, snapshot.Operation{
 		ID: request.OperationID, Kind: operation.KindApply, Status: operation.StatusSucceeded,
 		Outcome: operation.OutcomeCompleted, Reason: "original rerun receipt", Subject: request.Subject,
-		Lineage: request.Lineage, RequestID: request.RequestID,
+		Lineage: request.Lineage, RequestID: request.RequestID, Intent: &intent,
 	})
 	target := &fakeTarget{}
 

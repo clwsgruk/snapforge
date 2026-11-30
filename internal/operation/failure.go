@@ -53,6 +53,8 @@ type Expected struct {
 	Subject         Subject
 	Lineage         Lineage
 	RequestID       string
+	IntentDigest    string
+	Intent          *Intent
 	StepOutcome     StepOutcome
 	// OccurredAt is the reporter's observation time, used for synthesized records.
 	OccurredAt time.Time
@@ -86,6 +88,10 @@ func (x Expected) check(envelope Envelope) error {
 	}
 
 	if envelope.Subject != x.Subject || envelope.Lineage != x.Lineage || envelope.RequestID != x.RequestID {
+		return errSubjectMismatch
+	}
+
+	if x.IntentDigest != "" && (envelope.Intent == nil || x.IntentDigest != envelope.Intent.Digest()) {
 		return errSubjectMismatch
 	}
 
@@ -156,6 +162,7 @@ func FailureRecord(expected Expected, cause error) Envelope {
 		OperatorRetryAllowed: true,
 		Lineage:              expected.Lineage,
 		RequestID:            expected.RequestID,
+		Intent:               expected.Intent,
 	}
 }
 

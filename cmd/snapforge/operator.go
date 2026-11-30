@@ -14,10 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	errUntrustedOperatorSnapshot = errors.New("operator decision snapshot is not trusted and current")
-	errDecisionNotPublished      = errors.New("decision outcome was not published before the apply admission deadline")
-)
+var errUntrustedOperatorSnapshot = errors.New("operator decision snapshot is not trusted and current")
 
 type operatorCommandOptions struct {
 	operationID     string
@@ -97,9 +94,11 @@ func (o operatorCommandOptions) decisionRequest(now func() time.Time) decision.R
 }
 
 func (o operatorCommandOptions) expected(kind operation.Kind, now func() time.Time) operation.Expected {
+	intent := operation.NewIntent(operation.Action(o.action), o.subjectID, o.expectedBinding, o.guidance)
+
 	return operation.Expected{
 		OperationID: o.operationID, Kind: kind, Run: o.run(), Subject: o.subject(), Lineage: o.lineage(),
-		RequestID: o.requestID, StepOutcome: operation.StepOutcome(o.stepOutcome), OccurredAt: now().UTC(),
+		RequestID: o.requestID, IntentDigest: intent.Digest(), Intent: &intent, StepOutcome: operation.StepOutcome(o.stepOutcome), OccurredAt: now().UTC(),
 	}
 }
 
@@ -123,44 +122,6 @@ func loadOperatorDashboard(ctx context.Context, client workerGitHub, options ope
 	}
 
 	return snapshot.Dashboard{Operations: operations, PendingActions: view.PendingActions, AllowedControls: view.AllowedControls}, nil
-}
-
-func waitForDecision(ctx context.Context, client workerGitHub, options operatorCommandOptions) (snapshot.Dashboard, error) {
-	deadline := time.NewTimer(10 * time.Minute)
-	defer deadline.Stop()
-
-	var lastErr error
-
-	for {
-		dashboard, err := loadOperatorDashboard(ctx, client, options)
-		if err == nil {
-			decisionID, _ := operation.IDForRequest(operation.KindDecision, options.requestID)
-			for _, op := range dashboard.Operations {
-				if op.ID == decisionID && op.Kind == operation.KindDecision && op.RequestID == options.requestID && op.Status.Terminal() {
-					return dashboard, nil
-				}
-			}
-		} else {
-			lastErr = err
-		}
-
-		timer := time.NewTimer(5 * time.Second)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-
-			return snapshot.Dashboard{}, ctx.Err()
-		case <-deadline.C:
-			timer.Stop()
-
-			if lastErr != nil {
-				return snapshot.Dashboard{}, fmt.Errorf("%w: %w", errDecisionNotPublished, lastErr)
-			}
-
-			return snapshot.Dashboard{}, errDecisionNotPublished
-		case <-timer.C:
-		}
-	}
 }
 
 func encodeOperatorEnvelope(envelope operation.Envelope) ([]byte, error) {

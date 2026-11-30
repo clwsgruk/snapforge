@@ -16,9 +16,8 @@ snapforge-dashboard --config /etc/snapforge/dashboard.yaml
 `--config` is required and unknown YAML keys fail startup. The defaults select
 `clwsgruk/snapforge`, `refs/heads/data`, `dashboard.json`, and trusted workflow
 ref `gha`. `operator` is the GitHub handle recorded for human decisions; it is
-not read from an HTTP identity header. `agent-image` is optional for reads and
-other controls, but revise/retry requires a full GHCR image reference pinned by
-`@sha256:<digest>`. The browser never supplies this value.
+not read from an HTTP identity header. Repair selects its pinned image from
+trusted controller configuration.
 
 The operator App defaults are `snapforge-operator` (App ID 5993321), installation
 187507950. Its bot is `snapforge-operator[bot]` (user ID 363122711). Contents read
@@ -70,11 +69,10 @@ same request ID. Duplicate in-process submissions return the original response,
 while deterministic operation IDs provide durable replay protection. Decision
 controls additionally require an enabled `allowed_controls` entry and the exact
 current `pending_actions` binding; repair retries bind the eligible operation and
-use `retry_of`. Approve, rerun, cancel and notify dispatch `decision.yml` and then
-`apply.yml` as the operator App. Apply waits for the durable decision outcome, so
-an HTTP 202 still means only that both runs were submitted. There is no Tailscale
-identity, app-capability, or
-`SNAPFORGE_WRITE_ACTIONS` gate on this path.
+use `retry_of`. The operator App dispatches `decision.yml`. That workflow
+confirms the decision at the data head before calling the reusable apply
+workflow. An HTTP 202 acknowledges the decision dispatch. The apply receipt
+supplies the effect's outcome.
 
 ## Snapshot reads and trust
 

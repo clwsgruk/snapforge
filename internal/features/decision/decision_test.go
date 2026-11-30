@@ -46,7 +46,7 @@ func TestEvaluateReplaysOriginalOutcomeBeforeCurrentPolicy(t *testing.T) {
 
 	dashboard.Operations = []snapshot.Operation{{
 		ID: request.OperationID, Kind: operation.KindDecision, RequestID: request.RequestID, Status: approved.Status,
-		Outcome: approved.Outcome, Reason: approved.Reason, Subject: approved.Subject, Lineage: approved.Lineage,
+		Outcome: approved.Outcome, Reason: approved.Reason, Subject: approved.Subject, Lineage: approved.Lineage, Intent: approved.Intent,
 	}}
 	dashboard.PendingActions[0].BindingHash = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	request.Run.ID++

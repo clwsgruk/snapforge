@@ -265,26 +265,27 @@ func TestCollectorForkQuarantineAndOtherArtifactProceeds(t *testing.T) {
 }
 
 func TestCollectorDecisionActorBinding(t *testing.T) {
+	intent := operation.NewIntent(operation.ActionRerun, "action-one", "binding-one", "")
 	decisionEvent := func(run ActionsRun) operation.Envelope {
 		producer := operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
 
 		return operation.Envelope{
-			SchemaVersion: operation.SchemaVersion, EventID: "evt-decision-42", OperationID: "op-decision-42",
+			SchemaVersion: operation.SchemaVersion, EventID: "evt-decision-42", OperationID: "op-decision-request-1",
 			Kind: operation.KindDecision, Run: &producer, Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved,
-			RequestID: "request-1", Subject: operation.Subject{Repository: "snapcrafters/example"}, OccurredAt: time.Unix(1_700_000_000, 0).UTC(),
+			RequestID: "request-1", Intent: &intent, Subject: operation.Subject{Repository: "snapcrafters/example"}, OccurredAt: time.Unix(1_700_000_000, 0).UTC(),
 		}
 	}
 	wrongRun := validRun(42, 1)
 	wrongRun.Workflow = "decision.yml"
-	wrongRun.DisplayTitle = "snapforge:decision:op=op-decision-42;repo=snapcrafters/example;finding=-;proposal=-;action=-;request=request-1;parent=-;retry=-;actor=jnsgruk"
+	wrongRun.DisplayTitle = "snapforge:decision:op=op-decision-request-1;repo=snapcrafters/example;finding=-;proposal=-;action=-;request=request-1;parent=-;retry=-;actor=jnsgruk;intent=" + intent.Digest()
 	valid := validRun(43, 1)
 	valid.Workflow = "decision.yml"
 	valid.TriggeringActor = "snapforge-operator[bot]"
 	valid.TriggeringActorID = 363122711
-	valid.DisplayTitle = "snapforge:decision:op=op-decision-42;repo=snapcrafters/example;finding=-;proposal=-;action=-;request=request-1;parent=-;retry=-;actor=jnsgruk"
+	valid.DisplayTitle = "snapforge:decision:op=op-decision-request-1;repo=snapcrafters/example;finding=-;proposal=-;action=-;request=request-1;parent=-;retry=-;actor=jnsgruk;intent=" + intent.Digest()
 	validEvent := decisionEvent(valid)
 	validEvent.EventID = "evt-decision-43"
-	validEvent.OperationID = "op-decision-42"
+	validEvent.OperationID = "op-decision-request-1"
 	validEvent.Run.ID = 43
 
 	fake := newFakeActions()

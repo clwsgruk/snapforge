@@ -100,7 +100,7 @@ func TestDecisionNormalizeAccountsForMissingWorkerOutput(t *testing.T) {
 
 	err := executeWorkerCommand(t, testWorkerDependencies(&fakeWorkerGitHub{}, nil), "decision", "--normalize",
 		"--operation-id=op-decision-req-missing", "--request-id=req-missing", "--action=reject", "--subject-id=action-one",
-		"--action-id=action-one", "--repository=snapcrafters/example", "--run-id=42", "--step-outcome=failure",
+		"--action-id=action-one", "--expected-binding=fixture-binding", "--repository=snapcrafters/example", "--run-id=42", "--step-outcome=failure",
 		"--input="+filepath.Join(t.TempDir(), "missing.json"), "--output="+output, "--github-output="+githubOutput)
 	if err != nil {
 		t.Fatalf("decision --normalize: %v", err)
@@ -117,7 +117,8 @@ func TestDecisionNormalizeAccountsForMissingWorkerOutput(t *testing.T) {
 	}
 
 	outputs, err := os.ReadFile(githubOutput)
-	if err != nil || !strings.Contains(string(outputs), "outcome=worker-error\n") {
+	if err != nil || !strings.Contains(string(outputs), "outcome=worker-error\n") ||
+		!strings.Contains(string(outputs), "event-id="+envelope.EventID+"\n") {
 		t.Fatalf("GitHub outputs = %q, err = %v", outputs, err)
 	}
 }

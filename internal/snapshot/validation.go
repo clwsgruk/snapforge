@@ -187,6 +187,10 @@ func (d Dashboard) validateOperations(p *problems) {
 		p.check(op.Lineage.RetryOf != op.ID, "%s cannot retry itself", field)
 		p.text(field+".reason", op.Reason)
 
+		if op.Intent != nil {
+			p.check(op.Intent.Validate(op.Kind) == nil, "%s.intent does not match its operation", field)
+		}
+
 		if op.Budget != nil {
 			p.check(op.Budget.MaxIterations > 0 && op.Budget.UsedIterations <= op.Budget.MaxIterations && len(op.Attempts) <= op.Budget.MaxIterations,
 				"%s budget is inconsistent with its attempts", field)

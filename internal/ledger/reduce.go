@@ -148,6 +148,10 @@ func (r *reduction) processEvent(event operation.Envelope) (string, string, erro
 }
 
 func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, error) {
+	if err := r.checkOperatorEvent(event); err != nil {
+		return false, err
+	}
+
 	changed, protected, err := r.applyOperation(event, digest)
 	if err != nil {
 		return false, err
@@ -189,6 +193,20 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 
 	if protected && !changed {
 		return false, nil // A late generic failure cannot replace a terminal event.
+	}
+
+	if changed {
+		r.projectOperatorEvent(event)
+
+		if err := r.reserveOperatorChild(event); err != nil {
+			return false, err
+		}
+
+		if event.Scan != nil || event.ScanBatch != nil {
+			r.projectScanActions()
+		}
+
+		r.projectOperatorControls()
 	}
 
 	return changed, nil

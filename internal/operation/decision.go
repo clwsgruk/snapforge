@@ -101,7 +101,7 @@ func RequestEventID(kind Kind, operationID string, run Run) string {
 
 // DecisionRunName builds the canonical decision/apply display title consumed by
 // the publisher. Every optional field is present with '-' as its empty marker.
-func DecisionRunName(kind Kind, subject Subject, lineage Lineage, requestID, actor string) (string, error) {
+func DecisionRunName(kind Kind, subject Subject, lineage Lineage, requestID, actor, intentDigest string) (string, error) {
 	if kind != KindDecision && kind != KindApply {
 		return "", fmt.Errorf("%w: run name kind must be decision or apply", ErrInvalid)
 	}
@@ -126,6 +126,7 @@ func DecisionRunName(kind Kind, subject Subject, lineage Lineage, requestID, act
 		{name: "parent", value: lineage.ParentOperationID, id: true},
 		{name: "retry", value: lineage.RetryOf, id: true},
 		{name: "actor", value: actor, required: true},
+		{name: "intent", value: intentDigest, required: true},
 	}
 
 	parts := make([]string, 0, len(fields))
@@ -154,5 +155,30 @@ func DecisionRunName(kind Kind, subject Subject, lineage Lineage, requestID, act
 		return "", fmt.Errorf("%w: run-name actor is not an allowed operator", ErrInvalid)
 	}
 
+	if !ValidIntentDigest(intentDigest) {
+		return "", fmt.Errorf("%w: run-name intent digest is invalid", ErrInvalid)
+	}
+
 	return "snapforge:" + string(kind) + ":" + strings.Join(parts, ";"), nil
+}
+
+// RepairIDForRequest returns the reserved child identity for a revision or retry.
+func RepairIDForRequest(action Action, requestID string) (string, error) {
+	var prefix string
+
+	switch action {
+	case ActionRevise:
+		prefix = "op-repair-revision-"
+	case ActionRetry:
+		prefix = "op-repair-retry-"
+	default:
+		return "", fmt.Errorf("%w: repair request requires revision or retry", ErrInvalid)
+	}
+
+	id := prefix + requestID
+	if !ValidIdentifier(requestID) || !ValidIdentifier(id) {
+		return "", fmt.Errorf("%w: request_id cannot form a repair identity", ErrInvalid)
+	}
+
+	return id, nil
 }

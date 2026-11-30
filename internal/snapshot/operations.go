@@ -19,6 +19,7 @@ type Operation struct {
 	Subject              operation.Subject       `json:"subject,omitzero"`
 	Lineage              operation.Lineage       `json:"lineage,omitzero"`
 	RequestID            string                  `json:"request_id,omitempty"`
+	Intent               *operation.Intent       `json:"intent,omitempty"`
 	CreatedAt            time.Time               `json:"created_at"`
 	UpdatedAt            time.Time               `json:"updated_at"`
 	CompletedAt          time.Time               `json:"completed_at,omitzero"`

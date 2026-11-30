@@ -16,13 +16,15 @@ func TestDecisionRunNameRejectsNonCanonicalInputs(t *testing.T) {
 		}
 		lineage := Lineage{ParentOperationID: drawOptional(ht, identifiers), RetryOf: drawOptional(ht, identifiers)}
 
-		runName, err := DecisionRunName(KindDecision, subject, lineage, requestID, OperatorActor)
+		intent := NewIntent(ActionRerun, "action-one", "binding-one", "").Digest()
+
+		runName, err := DecisionRunName(KindDecision, subject, lineage, requestID, OperatorActor, intent)
 		if err != nil {
 			ht.Fatalf("DecisionRunName(): %v", err)
 		}
 
 		if !strings.HasPrefix(runName, "snapforge:decision:op=op-decision-"+requestID+";repo="+subject.Repository+";") ||
-			!strings.HasSuffix(runName, ";actor="+OperatorActor) {
+			!strings.HasSuffix(runName, ";actor="+OperatorActor+";intent="+intent) {
 			ht.Fatalf("run name %q does not preserve its binding", runName)
 		}
 
@@ -48,7 +50,7 @@ func TestDecisionRunNameRejectsNonCanonicalInputs(t *testing.T) {
 			actor = mutation.value
 		}
 
-		if _, err := DecisionRunName(KindDecision, subject, lineage, requestID, actor); err == nil {
+		if _, err := DecisionRunName(KindDecision, subject, lineage, requestID, actor, intent); err == nil {
 			ht.Fatalf("mutation %s=%q was accepted", mutation.field, mutation.value)
 		}
 	})

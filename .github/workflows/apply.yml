@@ -1,12 +1,8 @@
 name: Apply
-run-name: ${{ inputs.run_name }}
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      run_name:
-        required: true
-        type: string
       operation_id:
         required: true
         type: string
@@ -52,31 +48,37 @@ on:
 permissions: {}
 
 jobs:
-  reject-unauthorized:
-    if: github.triggering_actor != 'snapforge-operator[bot]'
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Reject a non-operator dispatcher
-        run: |
-          echo "apply.yml must be dispatched by snapforge-operator[bot]" >&2
-          exit 1
-
   apply:
-    if: github.triggering_actor == 'snapforge-operator[bot]'
+    if: github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]'
     runs-on: ubuntu-26.04
     environment: target-writes
     timeout-minutes: 20
+    outputs:
+      event-id: ${{ steps.normalize.outputs.event-id }}
     permissions:
       contents: read
+    env:
+      SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
+      SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
+      SNAPFORGE_ACTION: ${{ inputs.action }}
+      SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
+      SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
+      SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
+      SNAPFORGE_ACTOR: ${{ inputs.actor }}
+      SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
+      SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
+      SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
+      SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
+      SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
     steps:
       - name: Check out the trusted worker source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: gha
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -89,48 +91,48 @@ jobs:
 
       - name: Apply the guarded target effect
         id: work
-        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
           GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
         run: |
           snapforge apply \
-            --operation-id="${{ inputs.operation_id }}" \
-            --request-id="${{ inputs.request_id }}" \
-            --action="${{ inputs.action }}" \
-            --subject-id="${{ inputs.subject_id }}" \
-            --action-id="${{ inputs.action_id }}" \
-            --expected-binding="${{ inputs.expected_binding }}" \
-            --actor="${{ inputs.actor }}" \
-            --repository="${{ inputs.repository }}" \
-            --finding-id="${{ inputs.finding_id }}" \
-            --proposal-id="${{ inputs.proposal_id }}" \
-            --parent-operation-id="${{ inputs.parent_operation_id }}" \
-            --retry-of="${{ inputs.retry_of }}" \
-            --run-repository="${{ github.repository }}" \
+            --operation-id="$SNAPFORGE_OPERATION_ID" \
+            --request-id="$SNAPFORGE_REQUEST_ID" \
+            --action="$SNAPFORGE_ACTION" \
+            --subject-id="$SNAPFORGE_SUBJECT_ID" \
+            --action-id="$SNAPFORGE_ACTION_ID" \
+            --expected-binding="$SNAPFORGE_EXPECTED_BINDING" \
+            --actor="$SNAPFORGE_ACTOR" \
+            --repository="$SNAPFORGE_REPOSITORY" \
+            --finding-id="$SNAPFORGE_FINDING_ID" \
+            --proposal-id="$SNAPFORGE_PROPOSAL_ID" \
+            --parent-operation-id="$SNAPFORGE_PARENT_OPERATION_ID" \
+            --retry-of="$SNAPFORGE_RETRY_OF" \
+            --workflow=decision.yml \
+            --run-repository="$GITHUB_REPOSITORY" \
             --run-id="${{ github.run_id }}" \
             --run-attempt="${{ github.run_attempt }}" \
             --output="$RUNNER_TEMP/snapforge/envelope-raw.json"
 
       - name: Normalize the apply result
         id: normalize
-        if: always()
         run: |
           snapforge apply --normalize \
-            --operation-id="${{ inputs.operation_id }}" \
-            --request-id="${{ inputs.request_id }}" \
-            --action="${{ inputs.action }}" \
-            --subject-id="${{ inputs.subject_id }}" \
-            --action-id="${{ inputs.action_id }}" \
-            --expected-binding="${{ inputs.expected_binding }}" \
-            --actor="${{ inputs.actor }}" \
-            --repository="${{ inputs.repository }}" \
-            --finding-id="${{ inputs.finding_id }}" \
-            --proposal-id="${{ inputs.proposal_id }}" \
-            --parent-operation-id="${{ inputs.parent_operation_id }}" \
-            --retry-of="${{ inputs.retry_of }}" \
-            --run-repository="${{ github.repository }}" \
+            --operation-id="$SNAPFORGE_OPERATION_ID" \
+            --request-id="$SNAPFORGE_REQUEST_ID" \
+            --action="$SNAPFORGE_ACTION" \
+            --subject-id="$SNAPFORGE_SUBJECT_ID" \
+            --action-id="$SNAPFORGE_ACTION_ID" \
+            --expected-binding="$SNAPFORGE_EXPECTED_BINDING" \
+            --actor="$SNAPFORGE_ACTOR" \
+            --repository="$SNAPFORGE_REPOSITORY" \
+            --finding-id="$SNAPFORGE_FINDING_ID" \
+            --proposal-id="$SNAPFORGE_PROPOSAL_ID" \
+            --parent-operation-id="$SNAPFORGE_PARENT_OPERATION_ID" \
+            --retry-of="$SNAPFORGE_RETRY_OF" \
+            --workflow=decision.yml \
+            --run-repository="$GITHUB_REPOSITORY" \
             --run-id="${{ github.run_id }}" \
             --run-attempt="${{ github.run_attempt }}" \
             --step-outcome="${{ steps.work.outcome }}" \
@@ -155,14 +157,14 @@ jobs:
           {
             echo "### Guarded apply"
             echo
-            echo "Request: \`${{ inputs.request_id }}\`"
+            echo "Request: \`$SNAPFORGE_REQUEST_ID\`"
             echo "Outcome: \`$APPLY_OUTCOME\`"
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     needs: apply
-    if: always() && github.triggering_actor == 'snapforge-operator[bot]'
+    if: always() && github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]'
     permissions:
       contents: read
     uses: ./.github/workflows/publish-state.yml
@@ -170,3 +172,4 @@ jobs:
     with:
       producer_run_id: ${{ github.run_id }}
       producer_run_attempt: ${{ github.run_attempt }}
+      producer_event_id: ${{ needs.apply.outputs.event-id }}

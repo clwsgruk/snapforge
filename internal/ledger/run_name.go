@@ -15,6 +15,7 @@ type runNameBinding struct {
 	Lineage         operation.Lineage
 	RequestID       string
 	Actor           string
+	IntentDigest    string
 }
 
 type runNameField struct {
@@ -40,6 +41,7 @@ var (
 			{name: "parent", kind: "id"},
 			{name: "retry", kind: "id"},
 			{name: "iteration", kind: "iteration", required: true},
+			{name: "request", kind: "id"},
 		},
 		operation.KindDecision: decisionRunNameFields(),
 		operation.KindApply:    decisionRunNameFields(),
@@ -67,6 +69,7 @@ func decisionRunNameFields() []runNameField {
 		{name: "parent", kind: "id"},
 		{name: "retry", kind: "id"},
 		{name: "actor", kind: "actor", required: true},
+		{name: "intent", kind: "intent", required: true},
 	}
 }
 
@@ -82,6 +85,10 @@ func parseRunName(title string, kind operation.Kind) (runNameBinding, error) {
 	}
 
 	parts := strings.Split(strings.TrimPrefix(title, prefix), ";")
+	if kind == operation.KindRepair && len(parts) == len(fields)-1 {
+		parts = append(parts, "request=-")
+	}
+
 	if len(parts) != len(fields) {
 		return runNameBinding{}, fmt.Errorf("%w: run-name has %d fields, want %d", ErrArtifactBinding, len(parts), len(fields))
 	}
@@ -117,6 +124,10 @@ func parseRunName(title string, kind operation.Kind) (runNameBinding, error) {
 			}
 
 			binding.RepairIteration = int(value[0] - '0')
+		case "intent":
+			if !operation.ValidIntentDigest(value) {
+				return runNameBinding{}, fmt.Errorf("%w: run-name intent digest is invalid", ErrArtifactBinding)
+			}
 		case "actor":
 			if !operatorHandles[value] || !quarantineActor.MatchString(value) {
 				return runNameBinding{}, fmt.Errorf("%w: run-name actor is not an allowed operator", ErrArtifactBinding)
@@ -142,6 +153,8 @@ func parseRunName(title string, kind operation.Kind) (runNameBinding, error) {
 			binding.Lineage.RetryOf = value
 		case "actor":
 			binding.Actor = value
+		case "intent":
+			binding.IntentDigest = value
 		}
 	}
 

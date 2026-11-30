@@ -37,27 +37,23 @@ func Evaluate(dashboard snapshot.Dashboard, request Request) (operation.Envelope
 
 	for _, existing := range dashboard.Operations {
 		if existing.Kind == operation.KindDecision && existing.RequestID == request.RequestID {
-			if existing.ID != request.OperationID || !existing.Status.Terminal() {
+			if existing.ID != request.OperationID || !existing.Status.Terminal() || existing.Intent == nil ||
+				*existing.Intent != request.intent() || existing.Subject != request.Subject || existing.Lineage != request.Lineage {
 				return operation.Envelope{}, fmt.Errorf("%w: request ID has a conflicting or unfinished operation", errInvalidRequest)
 			}
-
-			request.Subject = existing.Subject
-			request.Lineage = existing.Lineage
 
 			return result(request, existing.Outcome, existing.Reason, existing.OperatorRetryAllowed), nil
 		}
 	}
 
-	subject, lineage, outcome, reason := bind(dashboard, request)
-	request.Subject = subject
-	request.Lineage = lineage
+	_, _, outcome, reason := bind(dashboard, request)
 
 	return result(request, outcome, reason, false), nil
 }
 
 func validateRequest(request Request) error {
 	operationID, err := operation.IDForRequest(operation.KindDecision, request.RequestID)
-	if err != nil || request.OperationID != operationID || !operation.DecisionAction(request.Action) ||
+	if err != nil || request.OperationID != operationID || request.intent().Validate(operation.KindDecision) != nil ||
 		!operation.ValidOperator(request.Actor) || request.Run.Workflow != "decision.yml" || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
 		request.OccurredAt.IsZero() || !operation.ValidIdentifier(request.SubjectID) ||
 		request.ExpectedBinding != "" && !operation.ValidIdentifier(request.ExpectedBinding) ||
@@ -183,11 +179,16 @@ func reasonFor(action operation.Action) string {
 
 func result(request Request, outcome operation.Outcome, reason string, retryAllowed bool) operation.Envelope {
 	run := request.Run
+	intent := request.intent()
 
 	return operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: operation.RequestEventID(operation.KindDecision, request.OperationID, run),
 		OperationID: request.OperationID, Kind: operation.KindDecision, Run: &run, Status: outcome.Status(), Outcome: outcome,
 		Reason: operation.Diagnostic(reason), OccurredAt: request.OccurredAt.UTC(), Subject: request.Subject,
-		OperatorRetryAllowed: retryAllowed, Lineage: request.Lineage, RequestID: request.RequestID, Actor: request.Actor,
+		OperatorRetryAllowed: retryAllowed, Lineage: request.Lineage, RequestID: request.RequestID, Actor: request.Actor, Intent: &intent,
 	}
+}
+
+func (r Request) intent() operation.Intent {
+	return operation.NewIntent(r.Action, r.SubjectID, r.ExpectedBinding, r.Guidance)
 }

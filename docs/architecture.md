@@ -183,20 +183,19 @@ outcome before current policy is consulted. Proposal approval retains the repair
 as its parent; an eligible repair retry uses `retry_of`. Stale and expired requests
 produce no authorization for a later apply job. The canonical run-name and all
 explicit worker inputs are constructed and validated by the dashboard backend.
-After decision publication, a minimal `actions: write` routing job dispatches
-`repair.yml` for revision/retry. Revision creates a linked operation beginning at
-the old used-iteration count; retry creates a `retry_of` operation at zero. The
-backend derives F's finding, classification, evidence, base and context inputs
-from the same snapshot and supplies the configured digest-pinned GHCR agent image.
-For an effect action, the same backend dispatches `apply.yml` immediately after
-`decision.yml`, as the same operator App and with matching request, subject and
-lineage inputs. These are separate runs: a reusable called job would retain its
-parent workflow identity and fail publication binding. The apply worker polls
-the verified data head for a bounded period until that decision is terminal. It
-then replays an existing apply outcome or rechecks the approval and current
-binding before using the target credential. Only the apply effect step receives
-`SNAPFORGE_TARGET_PAT` from the `target-writes` environment; a missing secret
-produces `skipped-no-write-credential` and no target client.
+The publisher rechecks the typed verb and binding at the commit head, reserves
+one child operation, and updates available controls in the decision commit. The
+workflow confirms that exact event before continuing. A scoped `actions: write`
+job dispatches repair for revision or retry. Revision retains the predecessor's
+used-iteration count and retry starts at zero.
+
+For an effect, `decision.yml` calls the reusable `apply.yml` after publication.
+The caller's authenticated Actions run binds the apply operation to the same
+intent and request. The workflow serializes requests by target repository
+through publication of the result. Apply rechecks the reservation and any
+binding expiry before using the target credential, then publishes a typed
+receipt. Only the apply effect step receives `SNAPFORGE_TARGET_PAT` from
+`target-writes`. An absent credential produces `skipped-no-write-credential`.
 
 The frontend Workflows feature consumes `operations` from that same response for
 both its index and detail routes. It presents operation lineage, repair attempts,

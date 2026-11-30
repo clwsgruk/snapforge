@@ -341,7 +341,7 @@ func (c Collector) normalizeArtifact(ctx context.Context, data []byte, name stri
 		}
 	}
 
-	expected, err := expectedForRun(verified)
+	expected, err := expectedForEnvelopeRun(verified, decoded.Kind)
 	if err != nil {
 		return operation.Envelope{}, err
 	}
@@ -364,7 +364,8 @@ func (c Collector) normalizeArtifact(ctx context.Context, data []byte, name stri
 
 	if decoded.OperationID != expected.OperationID || decoded.Kind != expected.Kind || decoded.Subject != expected.Subject ||
 		decoded.Lineage != expected.Lineage || decoded.RequestID != expected.RequestID ||
-		!sameOptionalRun(decoded.RecordedBy, expected.RecordedBy) {
+		!sameOptionalRun(decoded.RecordedBy, expected.RecordedBy) ||
+		(expected.IntentDigest != "" && (decoded.Intent == nil || decoded.Intent.Digest() != expected.IntentDigest)) {
 		return operation.Envelope{}, fmt.Errorf("%w: non-terminal operation binding", ErrArtifactBinding)
 	}
 
@@ -378,7 +379,7 @@ func (c Collector) normalizeArtifact(ctx context.Context, data []byte, name stri
 }
 
 func checkProducingRun(event operation.Envelope, run ActionsRun) error {
-	if _, err := expectedRunWorkflow(event.Kind, run.Workflow); err != nil {
+	if _, err := expectedRunWorkflow(event.Kind, run.Workflow); err != nil && (run.Workflow != "decision.yml" || event.Kind != operation.KindApply) {
 		return err
 	}
 

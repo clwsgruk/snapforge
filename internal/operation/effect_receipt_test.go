@@ -29,7 +29,7 @@ func TestEffectReceiptRejectsUnsafeLinks(t *testing.T) {
 
 		err := receipt.Validate()
 
-		wantValid := candidate == valid || candidate == ""
+		wantValid := candidate == valid
 		if (err == nil) != wantValid {
 			ht.Fatalf("receipt URL %q validation error = %v, want valid = %t", candidate, err, wantValid)
 		}

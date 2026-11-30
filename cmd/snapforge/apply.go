@@ -30,7 +30,7 @@ func newApplyCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			dashboard, err := waitForDecision(command.Context(), client, options)
+			dashboard, err := loadOperatorDashboard(command.Context(), client, options)
 			if err != nil {
 				return err
 			}
@@ -85,7 +85,10 @@ func normalizeApply(dependencies workerDependencies, options operatorCommandOpti
 		input = nil
 	}
 
-	envelope, normalizeErr := operation.Normalize(input, options.expected(operation.KindApply, dependencies.now))
+	envelope, err := operation.Normalize(input, options.expected(operation.KindApply, dependencies.now))
+	if err != nil {
+		return fmt.Errorf("apply result requires reconciliation: %w", err)
+	}
 
 	encoded, err := encodeOperatorEnvelope(envelope)
 	if err != nil {
@@ -97,13 +100,10 @@ func normalizeApply(dependencies workerDependencies, options operatorCommandOpti
 	}
 
 	if err := appendGitHubOutputs(options.githubOutput, map[string]string{
-		"event_id": envelope.EventID, "outcome": string(envelope.Outcome), "request_id": envelope.RequestID, "action": options.action,
+		"event-id": envelope.EventID, "outcome": string(envelope.Outcome), "request_id": envelope.RequestID, "action": options.action,
 	}); err != nil {
 		return err
 	}
-
-	// The synthesized terminal envelope accounts for malformed worker output.
-	_ = normalizeErr
 
 	return nil
 }
