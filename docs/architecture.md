@@ -25,7 +25,7 @@ internal/
     triage/                deterministic and agent classification
     validation/            workflow, architecture, build and desktop checks
   <capability>/            shared models/adapters with concrete consumers
-  ledger/                  data-branch records and publisher (skeleton)
+  ledger/                  data-branch records, reducer and Git Data publisher
   observation/             repository facts shared by scans and snapshots
   operation/               operation result envelope, outcomes and redaction
   snapshot/                dashboard.json contract and observation aliases
@@ -166,6 +166,10 @@ alike. The snapshot publishes no credentials, no cost or price data and no
 host-local dashboard configuration. The audit actor is a GitHub-style handle: the configured
 operator handle (`jnsgruk`) for human decisions or the GitHub actor for
 automated work, never an email address.
+
+[Data branch and publication protocol](data-branch.md) specifies the record
+layout, staged-batch authorization, origin bindings, durable cursor, atomic Git
+Data writes, App committer verification and one-time bootstrap.
 
 ## Ownership and dependencies
 

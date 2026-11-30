@@ -1,0 +1,93 @@
+name: Publish state
+
+on:
+  workflow_call:
+    inputs:
+      bootstrap:
+        description: Create the independent data root; fails if data already exists
+        required: false
+        type: boolean
+        default: false
+      producer_run_id:
+        description: Optional calling run metadata; every run is drained regardless
+        required: false
+        type: string
+        default: ""
+      producer_run_attempt:
+        description: Optional calling attempt metadata; every run is drained regardless
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: Create the independent data root; fails if data already exists
+        required: true
+        type: boolean
+        default: false
+      producer_run_id:
+        description: Optional calling run metadata; every run is drained regardless
+        required: false
+        type: string
+        default: ""
+      producer_run_attempt:
+        description: Optional calling attempt metadata; every run is drained regardless
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapforge-data-writer
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    environment: data-publisher
+    timeout-minutes: 30
+    steps:
+      - name: Check out the trusted worker source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: gha
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: 1.26.x
+          cache: false
+
+      - name: Build the publisher
+        run: go build -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+
+      - name: Mint the publisher App installation token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SNAPFORGE_PUBLISHER_CLIENT_ID }}
+          private-key: ${{ secrets.SNAPFORGE_PUBLISHER_PRIVATE_KEY }}
+          owner: clwsgruk
+          repositories: snapforge
+          permission-contents: write
+          permission-actions: read
+
+      - name: Drain all retained envelopes
+        if: "${{ !inputs.bootstrap }}"
+        env:
+          SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: >-
+          APP_VERSION="$(git rev-parse HEAD)" &&
+          "$RUNNER_TEMP/snapforge" publish --repository clwsgruk/snapforge --application-version "$APP_VERSION"
+
+      - name: Bootstrap the data-only root
+        if: "${{ inputs.bootstrap }}"
+        env:
+          SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: >-
+          APP_VERSION="$(git rev-parse HEAD)" &&
+          "$RUNNER_TEMP/snapforge" publish --bootstrap --repository clwsgruk/snapforge --application-version "$APP_VERSION"

@@ -14,6 +14,7 @@ Start with the [README](../README.md) for setup and commands.
 | [Local dashboard](dashboard.md) | Data-branch reads, operator App authentication, trust and container operation |
 | [Dashboard design](dashboard-design.md) | Shell, settings, approval review and visual checks |
 | [Architecture](architecture.md) | Package ownership, dependencies and code conventions |
+| [Data branch](data-branch.md) | Records, staged scans, drain-all publication, App identity and bootstrap |
 | [Hermes runner](hermes-runner.md) | Isolation, host requirements and operational verification |
 
 Live deployment configuration and credentials belong to the private

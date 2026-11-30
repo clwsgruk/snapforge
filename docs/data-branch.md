@@ -1,0 +1,258 @@
+# Data branch and publication protocol
+
+Snapforge keeps its durable records on the data-only `refs/heads/data` branch of
+the public `clwsgruk/snapforge` repository. The branch, Actions logs and
+artifacts are world-readable. Producers therefore publish only values accepted
+by `operation.Diagnostic` and the typed envelope contracts; credentials,
+provider sessions, private configuration and unredacted excerpts are never
+inputs to this protocol.
+
+## Records
+
+The publisher chooses every path. Producers cannot nominate paths or provide a
+replacement `dashboard.json`.
+
+| Path | Contents |
+| --- | --- |
+| `dashboard.json` | Versioned projection regenerated from records in the same commit |
+| `scans/<scan-id>.json` | All coverage attempts for one `scan-<run_id>` and its inventory binding |
+| `scans/<scan-id>/batches/<batch-id>.json` | Staged batch attempts and their run/operation bindings |
+| `scans/<scan-id>/batches/index.json` | Path-based batch discovery index |
+| `findings/<id>.json` | Current state of one stable finding |
+| `proposals/<id>.json` | Reserved for validated repair proposals and their bindings |
+| `decisions/<request-id>.json` | Reserved for bound human decisions |
+| `operations/<id>.json` | Lifecycle, phases, lineage, retries and event references |
+| `publication/cursor.json` | Artifact-created_at high-water mark and acknowledged artifact IDs in the overlap window |
+| `publication/quarantine/artifact-<id>.json` | Collector-level rejected artifact receipt, separate from event dedupe |
+| `stats/YYYY/MM/<event-id>.json` | Measurements and operation statistics, without prices |
+| `audit/YYYY/MM/<event-id>.json` | Immutable event ID, canonical payload digest, acceptance and run reference |
+| `audit/index/<event-id>.json` | Path-based dedupe receipt, independent of event timestamp |
+
+Audit and statistics records are permanent. Open findings, pending decisions,
+unresolved intents and active retry chains are retained regardless of age.
+Unreferenced staged batches are retained for 60 days before becoming eligible
+for garbage collection; referenced attempts remain durable. `publication/` and
+`audit/index/` are reserved publisher path spaces, not producer-controlled
+operation IDs.
+
+Reads use raw Contents GETs for affected paths at one pinned SHA, never one
+recursive tree. The audit and batch indexes make that possible without listing
+whole directories. This avoids the roughly 100,000-entry recursive-tree
+truncation limit. Weekly measurements include tree/dashboard bytes and
+file/commit counts; when any single index reaches 10,000 entries, shard that
+index before its size or read amplification becomes a bottleneck. Existing
+snapshot and reachable-history thresholds remain independent triggers.
+
+## Staged scan publication
+
+Every monitor run derives `scan-<run_id>`. Its batch and reconcile envelopes
+use `monitor.yml`, the same repository and run ID, and the same operation ID.
+Batch attempts have fresh event IDs, status `running`, no outcome and no
+`recorded_by`. Reconcile supplies the terminal coverage event, also without
+`recorded_by`.
+
+A batch artifact is **staged only** when published. It changes no observation or
+finding until a coverage entry references the exact `(scan_id, batch_id,
+run_attempt, result_digest)` tuple. `result_digest` is
+`ScanBatchResult.Digest()` over canonical section JSON. Before applying it, the
+reducer verifies all of the following:
+
+- the Actions run repository, workflow and run ID match;
+- the operation ID and inventory digest match;
+- expected repositories are identical;
+- the coverage returned set equals the batch's result repository set; and
+- the coverage complete set equals the results whose `complete` flag is true.
+
+A non-empty returned set requires `run_attempt` and `result_digest`. An empty
+returned set has neither field, means no result was staged, and preserves prior
+state. A batch claiming repositories outside its coverage entry is rejected.
+
+Pending is per batch. Other referenced batches apply independently while a
+missing reference is shown as `awaiting batch`. If the referenced result cannot
+be paired within the 60-day envelope retention window, its repositories are
+treated as not returned and the scan remains `scan-incomplete`. A result whose
+`collected_at` is equal to or older than the stored observation has no effect,
+including absent-finding resolution. A finding or classification ID already
+owned by another repository quarantines the batch without a partial projection
+effect. Repository `ConfigError.Scope` must equal that repository; empty scopes
+are rejected so global errors cannot accumulate across scans.
+
+Absent findings resolve only for a complete repository through an exact
+coverage reference. Replaying an event ID with the same canonical payload digest
+is acknowledged without another commit; reusing the ID with another digest is a
+conflict.
+
+## Envelope artifacts and drain-all
+
+Every producer artifact is a ZIP named `snapforge-envelope-<event-id>` with
+60-day retention and **one file only**: `envelope.json`, at most 1 MiB, in the
+versioned operation envelope format. There is no `origin.json`; producer JSON
+is never an independent source of dispatch truth.
+
+| Producer | Files and producer-supplied values | Binding derived from the Actions API |
+| --- | --- | --- |
+| Each `monitor.yml` batch job | `snapforge-envelope-<batch-event-id>` containing a running `scan_batch` envelope, its batch ID, expected repositories, observations/findings and classifications | `op-scan-<run_id>`, run identity, event, actor, attempt, `gha` provenance and compare result |
+| `monitor.yml` reconcile | `snapforge-envelope-<coverage-event-id>` containing the terminal coverage `scan` envelope and batch references | The same scan operation and run identity, plus attempt-specific metadata |
+| `measure.yml` | `snapforge-envelope-<measure-event-id>` containing a completed `measure` envelope | `op-measure-<run_id>` and all run/actor/provenance fields |
+| `repair.yml`, `decision.yml`, `apply.yml`, `sweep.yml` | One operation envelope whose subject, lineage, request and iteration match the dispatch | Operation binding parsed from the run's `display_title`; decision/apply also require `triggering_actor=snapforge-operator[bot]` |
+
+For non-scan/measure workflows, `run-name` is built from dispatch inputs and
+therefore appears as `display_title` through the API:
+
+```text
+snapforge:<kind>:op=<operation-id>;repo=<owner/name>;finding=<finding-id>;proposal=<proposal-id>;action=<action-id>;request=<request-id>;parent=<operation-id>;retry=<operation-id>;iteration=<0-3>
+```
+
+Every field is present in canonical order; `-` is the explicit empty marker.
+The fixed field sets are:
+
+- repair: `op;repo;finding;parent;retry;iteration`;
+- decision/apply: `op;repo;finding;proposal;action;request;parent;retry;actor`;
+- sweep: `op;repo;finding;proposal;action;request;parent;retry`.
+
+Repair requires non-marker `op`, `repo`, `finding` and an `iteration` matching
+`^[0-3]$`; `01` and `+1` are invalid.
+Decision/apply require `op`, `repo`, `request` and `actor`; `actor` must be in
+the operator allowlist, currently only `jnsgruk`. Sweep requires `op`. IDs use
+the operation identifier alphabet and `repo` is `owner/name`. Dashboard and
+reconcile dispatchers must validate every input against that alphabet before
+constructing `run-name`; reordering, missing fields and embedded `;key=` fields
+are invalid. Scan and measure ignore this grammar because their operation IDs
+are derived as `op-scan-<run_id>` and `op-measure-<run_id>`.
+
+Every artifact's `workflow_run.id` is resolved through the Actions API. Runs
+must have an event allowed for their kind (`schedule` for monitor/measure,
+`workflow_dispatch`, or the `workflow_call` parent case), must have
+`head_repository.full_name=clwsgruk/snapforge` and `head_branch=gha`, and their
+`head_sha` must compare `behind` or `identical` to `gha` (with `per_page=1`).
+This check relies on the active `gha-integrity` non-fast-forward ruleset: a
+force-push can otherwise make a previously trusted SHA unreachable and change
+what the comparison proves. This excludes fork PR runs and unrelated refs. An envelope attempt may be any value from 1 through
+`run_attempt`; the publisher fetches `/actions/runs/<id>/attempts/<n>` and
+repeats path/event/head checks for that attempt. The API `triggering_actor`
+becomes the envelope/audit actor after an optional actor field cross-check.
+
+Empty or malformed envelope JSON, and every other bad artifact or event,
+receives a quarantine receipt with `accepted:false`, a `worker-error` outcome
+and a Diagnostic-safe reason. Other artifacts and
+the cursor continue. `dashboard.json.quarantined` lists the authoritative artifact/event ID,
+reason, run and recording time. For collector artifacts this is `artifact-<id>`;
+any event ID claimed by the artifact name is shown separately as unverified
+`claimed_event_id`, never as the audit identity. To recover, inspect the reason, correct the
+producer, and upload a new artifact with a new event ID (or remove the bad
+artifact); never reuse a forged run as an approval. The snapshot keeps the 500
+most recent quarantines, matching `MaxRecentAudit`; full receipts remain under
+`publication/quarantine/`. Transient API failures do not advance the cursor and
+are retried by the next publish run.
+
+`dashboard.json.publication_backlog` records the oldest unprocessed artifact
+time, lag seconds, page-cap exhaustion and retention gaps. Alert on this marker:
+an outage longer than the 60-day artifact retention leaves expired evidence
+that can never be reconstructed. The artifact-list `name=` filter is exact-match
+only, so it cannot select the envelope prefix. Hitting the page limit publishes
+current progress and marks lag instead of aborting or silently skipping it.
+
+Every invocation drains **all** retained producers, not only its caller. The
+collector pages `GET /actions/artifacts` newest-first back to
+`artifact_created_at - 7 days`, then resolves each artifact's workflow run.
+`publication/cursor.json` stores the newest artifact timestamp and acknowledged
+artifact IDs in that overlap window. Acknowledged artifacts are skipped without
+downloading; events also deduplicate by event ID. Late uploads from older runs
+are therefore found independently of global run ID order. A cancelled publisher
+leaves the old cursor and acknowledgements uncommitted, so the next run drains
+the same artifact again.
+
+## Atomic Git Data API writes
+
+The publisher uses no checkout of the data branch. For each attempt it:
+
+1. resolves `refs/heads/data` and its commit tree for `base_tree`;
+2. fetches `dashboard.json` and only affected operations, scans, batch indexes,
+   audit indexes and the publication cursor by raw path at that same SHA;
+3. reduces all unseen envelopes and creates blobs only for changed records;
+4. creates a tree with `base_tree` set to the observed tree;
+5. creates **one** `POST /git/commits` commit whose only parent is the observed
+   head; and
+6. updates the ref with `force:false`.
+
+If another writer wins, the loser reloads, deduplicates, rechecks bindings and
+reduces the same envelopes against the new head. After an ambiguous response,
+the publisher looks up every event ID and digest. Matching receipts confirm
+success, conflicting payloads fail, and missing receipts cause a bounded retry.
+
+Commit creation never includes `author` or `committer` overrides. The App
+installation token makes GitHub record and sign the publisher identity. Do not
+replace this with GraphQL `createCommitOnBranch` or the Contents API: those can
+record `web-flow` instead of the publisher App.
+
+Readers must verify all of the following for a trusted data commit using
+`GET /repos/clwsgruk/snapforge/commits/<sha>`:
+
+- top-level `committer.id` is `363120791`;
+- top-level `committer.login` is `snapforge-publisher[bot]`;
+- `commit.verification.verified` is `true`; and
+- `commit.committer.email` is
+  `363120791+snapforge-publisher[bot]@users.noreply.github.com`.
+
+For example:
+
+```bash
+gh api "repos/clwsgruk/snapforge/commits/$SHA" --jq '{
+  id: .committer.id,
+  login: .committer.login,
+  verified: .commit.verification.verified,
+  email: .commit.committer.email
+}'
+```
+
+The `data-publisher-only` ruleset targets `refs/heads/data`, blocks creation,
+update, deletion and non-fast-forward updates by default, and requires linear
+history. Its only bypass is GitHub App 5993255 (`snapforge-publisher`). The
+publisher App installation is 187504655. No PAT, `GITHUB_TOKEN`, operator App or
+other credential can update the branch. Live integration must exercise a push
+with each non-App credential class and verify that it is refused.
+
+The reusable `publish-state.yml` job runs in the protected `data-publisher`
+environment on `ubuntu-26.04`. Its `GITHUB_TOKEN` has `contents: read` only;
+artifact/run/compare API reads use the publisher App token with `actions: read`,
+and writes use that token with `contents: write`. Its private key is available
+only from that environment on `gha`. The `snapforge-data-writer` concurrency
+group uses `queue: max` and never cancels an active writer.
+
+A `monitor.yml` job on the trusted `gha` ref calls the reusable workflow after
+reconcile as follows. Caller inputs are optional invocation metadata only; they
+do not limit drain-all collection. The called job declares `data-publisher`, so
+no `secrets: inherit` is used or needed.
+
+```yaml
+  publish:
+    needs: reconcile
+    if: always()
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}
+```
+
+## One-time bootstrap
+
+`refs/heads/data` starts as an independent, data-only root commit containing
+only a valid empty `dashboard.json`. It has no parent and imports no SQLite or
+DBOS state. The coordinator dispatches the protected workflow once:
+
+```bash
+gh workflow run publish-state.yml --ref gha -f bootstrap=true
+```
+
+Equivalent local invocation, using a separately minted publisher App
+installation token, is:
+
+```bash
+SNAPFORGE_PUBLISHER_TOKEN=<installation-token> snapforge publish --bootstrap
+```
+
+Bootstrap fails with `ErrBranchExists` if the ref already exists. Ordinary
+publication before bootstrap fails with `ErrNoDataBranch` rather than creating a
+root implicitly.
