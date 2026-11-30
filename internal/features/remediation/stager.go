@@ -38,6 +38,7 @@ type StageInput struct {
 	Commits         []agent.Commit
 	BaseSHA         string
 	ExpectedTreeSHA string
+	BeforeWrite     func(context.Context) error
 }
 
 // StageResult binds a fork commit without opening a pull request.
@@ -69,6 +70,7 @@ type Stager interface {
 type GitHubStager struct {
 	Owner         string
 	WorkspaceRoot string
+	BeforeSubmit  func(context.Context) error
 	command       func(context.Context, string, string, ...string) (string, error)
 }
 
@@ -190,7 +192,13 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		}
 	}
 
-	if err := s.ensureStagingFork(ctx, input.Repository, fork); err != nil {
+	if input.BeforeWrite != nil {
+		if err := input.BeforeWrite(ctx); err != nil {
+			return StageResult{}, err
+		}
+	}
+
+	if err := s.ensureStagingFork(ctx, input.Repository, fork, input.BeforeWrite); err != nil {
 		return StageResult{}, err
 	}
 
@@ -225,6 +233,13 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	if exists {
 		return StageResult{Repository: fork, Branch: branch, CommitSHA: existingSHA}, nil
 	}
+
+	if input.BeforeWrite != nil {
+		if err := input.BeforeWrite(ctx); err != nil {
+			return StageResult{}, err
+		}
+	}
+
 	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
 	_, pushErr := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
 	if pushErr != nil {
@@ -289,6 +304,12 @@ func (s GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, er
 	existing, err := s.findApprovedPullRequest(ctx, input, branch, owner)
 	if err != nil || existing != "" {
 		return existing, err
+	}
+
+	if s.BeforeSubmit != nil {
+		if err := s.BeforeSubmit(ctx); err != nil {
+			return "", err
+		}
 	}
 
 	url, err := s.run(ctx, "", "gh", "pr", "create", "--repo", input.Repository, "--base", branch,

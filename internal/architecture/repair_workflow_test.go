@@ -75,8 +75,17 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 	}
 
 	targetSteps := 0
+	stageUploaded, stageFailure := false, false
 
 	for _, step := range stage.Steps {
+		if step.Name == "Upload the bound stage result" {
+			stageUploaded = true
+		}
+
+		if step.Name == "Mark the staging job failed for rerun" {
+			stageFailure = stageUploaded && strings.Contains(step.If, "'worker-error'") && step.Run == "exit 1"
+		}
+
 		for name, value := range step.Env {
 			if strings.Contains(name, "OPENROUTER") {
 				t.Error("staging receives the provider credential")
@@ -88,7 +97,9 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 		}
 	}
 
-	if targetSteps != 1 || workflow.Jobs["publish-staging"].With["producer_event_id"] != "${{ needs.stage.outputs.event-id }}" {
+	publishStage := workflow.Jobs["publish-staging"]
+	if targetSteps != 1 || !stageFailure || !strings.Contains(publishStage.If, "always()") ||
+		publishStage.With["producer_event_id"] != "${{ needs.stage.outputs.event-id }}" {
 		t.Error("staging must isolate target credentials and confirm the stage result")
 	}
 

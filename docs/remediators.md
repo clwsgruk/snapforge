@@ -211,6 +211,16 @@ the bundle and reproduces the Git tree and commit plan. A missing PAT records a
 staging skip. Successful staging records the exact fork commit for operator
 approval through the separately scoped apply workflow.
 
+For a staging failure, the workflow uploads and publishes the typed stage
+result before completing the run. To retry the effect, rerun the **stage** job
+in GitHub Actions or run `gh run rerun --job JOB_ID` with its job ID. GitHub
+retains the completed repair and validation job outputs and reruns the stage
+publisher as a dependent job. The same job-only rerun is available after an
+operator installs the target-write PAT following a successful no-credential
+skip. Staging rechecks the retained validation evidence, live default base and
+current finding before any target write.
+[GitHub job rerun documentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+
 ## Recovery and support operations
 
 These deterministic procedures depend on external state; they are not source remediators.

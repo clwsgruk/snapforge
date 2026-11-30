@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -58,7 +59,14 @@ func newApplyCommand(dependencies workerDependencies) *cobra.Command {
 					return errTargetCapability
 				}
 
-				pullRequests = remediation.GitHubStager{}
+				pullRequests = remediation.GitHubStager{BeforeSubmit: func(ctx context.Context) error {
+					latest, err := loadOperatorDashboard(ctx, client, options)
+					if err != nil {
+						return err
+					}
+
+					return apply.RecheckApprovalForWrite(latest, request, dependencies.now())
+				}}
 			}
 
 			envelope, err := apply.Execute(command.Context(), dashboard, request, apply.Dependencies{GitHub: target, PullRequests: pullRequests})

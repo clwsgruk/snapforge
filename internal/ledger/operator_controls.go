@@ -156,12 +156,27 @@ func (r *reduction) projectOperatorControls() {
 	controls := []snapshot.Control{{Action: string(operation.ActionScan), Enabled: true}}
 
 	for _, action := range dashboard.PendingActions {
-		if action.State != snapshot.ActionPending || expiredAction(action, r.now) {
+		if action.State != snapshot.ActionPending {
 			continue
 		}
 
-		for _, verb := range pendingVerbs(action, r.state.Operations[action.OperationID].Operation) {
-			if verb == operation.ActionRevise && !snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
+		parent := r.state.Operations[action.OperationID].Operation
+		if parent.ID == "" {
+			for _, item := range dashboard.Operations {
+				if item.ID == action.OperationID {
+					parent = item
+
+					break
+				}
+			}
+		}
+
+		for _, verb := range pendingVerbs(action, parent) {
+			if verb != operation.ActionReject && expiredAction(action, r.now) {
+				continue
+			}
+
+			if (verb == operation.ActionApprove || verb == operation.ActionRevise) && !snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
 				continue
 			}
 

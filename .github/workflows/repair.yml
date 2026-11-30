@@ -458,7 +458,10 @@ jobs:
             --candidate="$RUNNER_TEMP/snapforge-stage-candidate/candidate.zip" \
             --workspace-root="$RUNNER_TEMP/snapforge-stage-work" --output="$output"
           if [[ -f "$output" ]]; then
-            echo "event-id=$(jq -er '.event_id' "$output")" >> "$GITHUB_OUTPUT"
+            {
+              echo "event-id=$(jq -er '.event_id' "$output")"
+              echo "outcome=$(jq -er '.outcome' "$output")"
+            } >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload the bound stage result
@@ -469,6 +472,10 @@ jobs:
           path: ${{ runner.temp }}/snapforge-stage-output/envelope.json
           if-no-files-found: error
           retention-days: 60
+
+      - name: Mark the staging job failed for rerun
+        if: steps.stage.outputs.outcome == 'worker-error'
+        run: exit 1
 
   publish-staging:
     needs: stage

@@ -341,7 +341,19 @@ func (c Collector) normalizeArtifact(ctx context.Context, data []byte, name stri
 		}
 	}
 
-	expected, err := expectedForEnvelopeRun(verified, decoded.Kind)
+	bindingRun := verified
+	if decoded.Staging != nil {
+		// GitHub reuses the original workflow actor's authority for a
+		// job-only rerun. Preserve it for the binding and retain the
+		// current triggering actor for the public audit.
+		if verified.Actor == "" || verified.ActorID <= 0 {
+			return operation.Envelope{}, fmt.Errorf("%w: staging lacks the original workflow actor", ErrArtifactBinding)
+		}
+
+		bindingRun.TriggeringActor, bindingRun.TriggeringActorID = verified.Actor, verified.ActorID
+	}
+
+	expected, err := expectedForEnvelopeRun(bindingRun, decoded.Kind)
 	if err != nil {
 		return operation.Envelope{}, err
 	}

@@ -61,8 +61,16 @@ func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
 		return fmt.Errorf("%w: decision matches no pending action", ErrBindingConflict)
 	}
 
-	action := r.state.Dashboard.PendingActions[index]
-	if action.State != snapshot.ActionPending || !matchesAction(action, event) || expiredAction(action, r.now) {
+	dashboard := r.state.Dashboard
+
+	action := dashboard.PendingActions[index]
+	if (intent.Action == operation.ActionApprove || intent.Action == operation.ActionRevise) &&
+		!snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
+		return fmt.Errorf("%w: the current finding does not authorize approval or revision", ErrBindingConflict)
+	}
+
+	if action.State != snapshot.ActionPending || !matchesAction(action, event) ||
+		(intent.Action != operation.ActionReject && expiredAction(action, r.now)) {
 		return fmt.Errorf("%w: decision matches no current pending action", ErrBindingConflict)
 	}
 

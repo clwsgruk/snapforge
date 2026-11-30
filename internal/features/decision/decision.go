@@ -66,7 +66,7 @@ func validateRequest(request Request) error {
 }
 
 func bind(dashboard snapshot.Dashboard, request Request) (operation.Subject, operation.Lineage, operation.Outcome, string) {
-	if (request.Action == operation.ActionRetry || request.Action == operation.ActionRevise) &&
+	if (request.Action == operation.ActionRetry || request.Action == operation.ActionRevise || request.Action == operation.ActionApprove) &&
 		!snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, request.Subject.Repository, request.Subject.FindingID) {
 		return request.Subject, request.Lineage, operation.OutcomeStaleBinding, "stale binding: the latest classification does not authorize repair"
 	}
@@ -89,7 +89,8 @@ func bind(dashboard snapshot.Dashboard, request Request) (operation.Subject, ope
 			return subject, lineage, operation.OutcomeStaleBinding, "stale binding: pending action inputs changed"
 		}
 
-		if !action.ExpiresAt.IsZero() && !request.OccurredAt.Before(action.ExpiresAt) || action.EvidenceStale {
+		if request.Action != operation.ActionReject &&
+			((!action.ExpiresAt.IsZero() && !request.OccurredAt.Before(action.ExpiresAt)) || action.EvidenceStale) {
 			return subject, lineage, operation.OutcomeExpired, "expired: proposal or evidence requires revalidation"
 		}
 

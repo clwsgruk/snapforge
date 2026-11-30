@@ -33,9 +33,15 @@ func (s GitHubStager) prepareStagingCheckout(ctx context.Context, workspace stri
 
 // ensureStagingFork verifies the expected owner repository exists after any fork
 // creation. The authenticated GitHub actor must create the expected fork.
-func (s GitHubStager) ensureStagingFork(ctx context.Context, repository, fork string) error {
+func (s GitHubStager) ensureStagingFork(ctx context.Context, repository, fork string, beforeWrite func(context.Context) error) error {
 	_, viewErr := s.run(ctx, "", "gh", "repo", "view", fork, "--json", "name")
 	if viewErr != nil {
+		if beforeWrite != nil {
+			if err := beforeWrite(ctx); err != nil {
+				return err
+			}
+		}
+
 		_, forkErr := s.run(ctx, "", "gh", "repo", "fork", repository, "--clone=false")
 		if forkErr != nil {
 			return fmt.Errorf("create staging fork: %w", forkErr)

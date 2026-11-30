@@ -13,6 +13,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
 )
 
@@ -124,11 +125,42 @@ func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, att
 
 	stager := remediation.GitHubStager{Owner: "clwsgruk", WorkspaceRoot: root}
 
-	return stagePublishedRepair(ctx, stager, record, audit, validation, attempt, archive, root, os.Getenv("GH_TOKEN") != "", time.Now().UTC())
+	options := stageOptions{
+		attempt: attempt, archive: archive, root: root, canWrite: os.Getenv("GH_TOKEN") != "", now: time.Now().UTC(),
+		authorize: func(ctx context.Context, expiresAt time.Time) error {
+			if !time.Now().Before(expiresAt) {
+				return remediation.ErrStagingObsolete
+			}
+
+			latest, err := source.Current(ctx)
+			if err != nil {
+				return fmt.Errorf("re-read staging authorization: %w", err)
+			}
+
+			if !latest.Trusted || latest.Stale ||
+				!snapshot.CanRepair(latest.Findings, latest.ClassificationHistory, validation.Subject.Repository, validation.Subject.FindingID) ||
+				!time.Now().Before(expiresAt) {
+				return remediation.ErrStagingObsolete
+			}
+
+			return nil
+		},
+	}
+
+	return stagePublishedRepair(ctx, stager, record, audit, validation, options)
 }
 
-func stagePublishedRepair(ctx context.Context, stager remediation.RepairStager, record ledger.OperationRecord, audit ledger.AuditRecord, validation operation.Envelope, attempt int, archive, root string, canWrite bool, now time.Time) (operation.Envelope, error) {
-	if !validation.EligibleForStaging() || validation.Run.Attempt > attempt || audit.EventID != validation.EventID ||
+type stageOptions struct {
+	attempt   int
+	archive   string
+	root      string
+	canWrite  bool
+	now       time.Time
+	authorize func(context.Context, time.Time) error
+}
+
+func stagePublishedRepair(ctx context.Context, stager remediation.RepairStager, record ledger.OperationRecord, audit ledger.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
+	if !validation.EligibleForStaging() || validation.Run.Attempt > options.attempt || audit.EventID != validation.EventID ||
 		audit.Entry.OperationID != validation.OperationID || audit.Entry.Outcome != operation.OutcomeValidated ||
 		audit.Entry.Run == nil || *audit.Entry.Run != *validation.Run || !audit.Accepted {
 		return operation.Envelope{}, errStagingPublication
@@ -144,10 +176,10 @@ func stagePublishedRepair(ctx context.Context, stager remediation.RepairStager, 
 	}
 
 	run := *validation.Run
-	run.Attempt, run.JobID = attempt, 0
+	run.Attempt, run.JobID = options.attempt, 0
 	stage := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, OperationID: validation.OperationID, Kind: operation.KindRepair,
-		Run: &run, RepairIteration: validation.RepairIteration, OccurredAt: now,
+		Run: &run, RepairIteration: validation.RepairIteration, OccurredAt: options.now,
 		Subject: validation.Subject, Lineage: validation.Lineage, RequestID: validation.RequestID,
 		Staging: &operation.RepairStaging{ValidationEventID: validation.EventID, ValidationAttempt: validation.Run.Attempt},
 	}
@@ -163,7 +195,7 @@ func stagePublishedRepair(ctx context.Context, stager remediation.RepairStager, 
 	}
 
 	bound, ok := ledger.RepairStagingEvidence(record, stage)
-	if !ok || !now.Before(bound.ExpiresAt) {
+	if !ok || !options.now.Before(bound.ExpiresAt) {
 		return operation.Envelope{}, errStagingPublication
 	}
 
@@ -171,13 +203,27 @@ func stagePublishedRepair(ctx context.Context, stager remediation.RepairStager, 
 		return operation.Envelope{}, nil
 	}
 
-	result, outcome, reason, err := remediation.StageRepair(ctx, stager, validation, archive, root, canWrite)
-	if err != nil {
-		return operation.Envelope{}, err
+	authorize := func(ctx context.Context) error {
+		if options.authorize != nil {
+			return options.authorize(ctx, bound.ExpiresAt)
+		}
+
+		return nil
 	}
 
-	stage.Outcome, stage.Status, stage.Reason = outcome, outcome.Status(), reason
-	stage.Staging.Proposal = result
+	if err := authorize(ctx); err != nil {
+		stage.Outcome, stage.Status = operation.OutcomeWorkerError, operation.StatusFailed
+		stage.Reason = "The finding or its validation evidence is no longer eligible for staging"
+	} else {
+		result, outcome, reason, err := remediation.StageRepair(ctx, stager, validation, options.archive, options.root, options.canWrite, authorize)
+		if err != nil {
+			return operation.Envelope{}, err
+		}
+
+		stage.Outcome, stage.Status, stage.Reason = outcome, outcome.Status(), reason
+		stage.Staging.Proposal = result
+	}
+
 	stage.EventID = repairEventID(stage, stage.Staging.CandidateDigest)
 
 	return stage, stage.Validate()

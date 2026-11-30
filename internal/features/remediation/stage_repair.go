@@ -14,6 +14,8 @@ import (
 var (
 	errStageBeforeValidation = errors.New("repair staging requires a validated candidate")
 	errNoRepairStager        = errors.New("trusted repair stager is unavailable")
+	// ErrStagingObsolete indicates that authorization changed before a target write.
+	ErrStagingObsolete = errors.New("repair finding or candidate is no longer eligible for staging")
 )
 
 // RepairStager stages one verified tree and commit plan in the target's fork.
@@ -24,7 +26,7 @@ type RepairStager interface {
 // StageRepair verifies a validated envelope's complete candidate archive
 // before consulting the write gate. The caller must verify the envelope
 // against the durable validation event first.
-func StageRepair(ctx context.Context, stager RepairStager, validated operation.Envelope, archive, workRoot string, canWrite bool) (*operation.StagedProposal, operation.Outcome, string, error) {
+func StageRepair(ctx context.Context, stager RepairStager, validated operation.Envelope, archive, workRoot string, canWrite bool, beforeWrite func(context.Context) error) (*operation.StagedProposal, operation.Outcome, string, error) {
 	if !validated.EligibleForStaging() {
 		return nil, "", "", errStageBeforeValidation
 	}
@@ -64,8 +66,12 @@ func StageRepair(ctx context.Context, stager RepairStager, validated operation.E
 
 	staged, err := stager.Stage(ctx, StageInput{
 		Repository: candidate.Repository, PatchPath: patchPath, FindingID: candidate.FindingID, Summary: candidate.PRTitle,
-		Commits: commits, BaseSHA: candidate.BaseSHA, ExpectedTreeSHA: candidate.TreeSHA,
+		Commits: commits, BaseSHA: candidate.BaseSHA, ExpectedTreeSHA: candidate.TreeSHA, BeforeWrite: beforeWrite,
 	})
+	if errors.Is(err, ErrStagingObsolete) {
+		return nil, operation.OutcomeWorkerError, "The finding or its validation evidence is no longer eligible for staging", nil
+	}
+
 	if errors.Is(err, errChangedTargetBranch) {
 		return nil, operation.OutcomeWorkerError, "Target default branch advanced after validation", nil
 	}

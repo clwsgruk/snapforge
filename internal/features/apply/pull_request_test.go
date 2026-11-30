@@ -5,8 +5,10 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
+	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -42,6 +44,14 @@ func pullRequestFixture() (snapshot.Dashboard, Request) {
 		StagingBranch: "snapforge/proposal-one", StagingCommitSHA: strings.Repeat("b", 40),
 	}
 	request.Subject.ProposalID = "proposal-one"
+
+	dashboard.Findings = []harness.Finding{{
+		ID: request.Subject.FindingID, Repository: request.Subject.Repository, Status: harness.FindingOpen,
+	}}
+	dashboard.Classifications = []harness.Classification{{
+		ID: "current-defect", FindingID: request.Subject.FindingID, Repository: request.Subject.Repository,
+		Disposition: harness.NonTransient, Authoritative: true, Summary: "A source defect",
+	}}
 
 	for index := range dashboard.Operations {
 		dashboard.Operations[index].Subject.ProposalID = "proposal-one"
@@ -133,5 +143,27 @@ func TestPullRequestReentryUsesReadOnlyExactCommitLookup(t *testing.T) {
 		envelope.Receipt.Number != 17 || submitter.submissions != 0 || len(submitter.lookups) != 1 ||
 		submitter.lookups[0].StagingCommitSHA != dashboard.PendingActions[0].Review.StagingCommitSHA {
 		t.Fatalf("reconciled PR = %+v, lookups = %+v, submissions = %d, error = %v", envelope, submitter.lookups, submitter.submissions, err)
+	}
+}
+
+func TestApprovalBeforeWriteRejectsChangedFindingOrExpiry(t *testing.T) {
+	t.Parallel()
+
+	dashboard, request := pullRequestFixture()
+	if err := RecheckApprovalForWrite(dashboard, request, request.OccurredAt); err != nil {
+		t.Fatalf("valid stored approval with an older review shape was refused: %v", err)
+	}
+
+	expired := dashboard.PendingActions[0].ExpiresAt
+	if err := RecheckApprovalForWrite(dashboard, request, expired.Add(time.Second)); !errors.Is(err, ErrApprovalExpired) {
+		t.Fatalf("expired approval recheck: %v", err)
+	}
+
+	dashboard.Findings[0].Status = harness.FindingResolved
+	submitter := &lostResponseSubmitter{}
+
+	result, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
+	if err != nil || result.Outcome != operation.OutcomeStaleBinding || len(submitter.inputs) != 0 {
+		t.Fatalf("resolved finding reached PR submission: result=%s, err=%v, submissions=%v", result.Outcome, err, submitter.inputs)
 	}
 }

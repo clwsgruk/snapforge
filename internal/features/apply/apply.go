@@ -99,6 +99,31 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 	}
 }
 
+// RecheckApprovalForWrite verifies the exact reservation and latest finding
+// immediately before opening a pull request.
+func RecheckApprovalForWrite(dashboard snapshot.Dashboard, request Request, now time.Time) error {
+	if request.Action != operation.ActionApprove {
+		return ErrApprovalNoLongerCurrent
+	}
+
+	request.OccurredAt = now.UTC()
+
+	reservation, err := boundReservation(dashboard, request)
+	if err != nil || !sameReservedRun(reservation, request.Run) {
+		return ErrApprovalNoLongerCurrent
+	}
+
+	_, outcome, _ := authorize(dashboard, request, false)
+	switch outcome {
+	case "":
+		return nil
+	case operation.OutcomeExpired:
+		return ErrApprovalExpired
+	default:
+		return ErrApprovalNoLongerCurrent
+	}
+}
+
 func boundReservation(dashboard snapshot.Dashboard, request Request) (snapshot.Operation, error) {
 	for _, existing := range dashboard.Operations {
 		if existing.ID != request.OperationID {
@@ -172,6 +197,11 @@ func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (s
 
 		if action.BindingHash != request.ExpectedBinding || subject != request.Subject || lineage != request.Lineage {
 			return action, operation.OutcomeStaleBinding, "stale binding: pending action changed before apply"
+		}
+
+		if !reconcile && request.Action == operation.ActionApprove &&
+			!snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
+			return action, operation.OutcomeStaleBinding, "stale binding: the latest classification does not authorize application of this repair"
 		}
 
 		if !reconcile && ((!action.ExpiresAt.IsZero() && !request.OccurredAt.Before(action.ExpiresAt)) || action.EvidenceStale) {

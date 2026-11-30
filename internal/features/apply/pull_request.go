@@ -15,6 +15,11 @@ import (
 )
 
 var (
+	// ErrApprovalNoLongerCurrent means the exact repair is no longer authorized.
+	ErrApprovalNoLongerCurrent = errors.New("proposal approval is no longer current")
+	// ErrApprovalExpired means the approval or its validation evidence expired.
+	ErrApprovalExpired = errors.New("proposal or its validation evidence expired")
+
 	errMissingPRSubmitter = errors.New("pull request submitter is not configured")
 	errInvalidPRURL       = errors.New("pull request submitter returned an invalid target URL")
 	prNumberPath          = regexp.MustCompile(`^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
@@ -41,6 +46,14 @@ func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, reques
 		Repository: action.Repository, StagingRepository: review.StagingRepository, Branch: review.StagingBranch,
 		StagingCommitSHA: review.StagingCommitSHA, BaseSHA: review.BaseSHA, Title: title, Body: body,
 	})
+	if errors.Is(err, ErrApprovalExpired) {
+		return result(request, operation.OutcomeExpired, "Proposal or validation evidence expired before the write", false), nil
+	}
+
+	if errors.Is(err, ErrApprovalNoLongerCurrent) {
+		return result(request, operation.OutcomeStaleBinding, "The finding or approval changed before the write", false), nil
+	}
+
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("open or reuse approved pull request: %w", err)
 	}

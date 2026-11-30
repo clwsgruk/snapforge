@@ -148,8 +148,14 @@ type stagingRecorder struct {
 	inputs []remediation.StageInput
 }
 
-func (sr *stagingRecorder) Stage(_ context.Context, input remediation.StageInput) (remediation.StageResult, error) {
+func (sr *stagingRecorder) Stage(ctx context.Context, input remediation.StageInput) (remediation.StageResult, error) {
 	sr.inputs = append(sr.inputs, input)
+
+	if input.BeforeWrite != nil {
+		if err := input.BeforeWrite(ctx); err != nil {
+			return remediation.StageResult{}, err
+		}
+	}
 
 	return remediation.StageResult{
 		Repository: "clwsgruk/example", Branch: "maintenance/finding-one-0123456789abcdef", CommitSHA: strings.Repeat("c", 40),
@@ -164,7 +170,7 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 	for _, writable := range []bool{false, true} {
 		stager := &stagingRecorder{}
 
-		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, 3, fixture.archive, t.TempDir(), writable, fixture.now)
+		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: writable, now: fixture.now})
 		if err != nil {
 			t.Fatalf("execute trusted stage: %v", err)
 		}
@@ -254,7 +260,7 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 				t.Fatalf("decode staged operation: %v", err)
 			}
 
-			replay, err := stagePublishedRepair(t.Context(), stager, record, fixture.audit, fixture.validation, 3, fixture.archive, t.TempDir(), true, fixture.now)
+			replay, err := stagePublishedRepair(t.Context(), stager, record, fixture.audit, fixture.validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now})
 
 			return err == nil && replay.EventID == "" && len(stager.inputs) == 1
 		}) {
@@ -288,7 +294,7 @@ func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
 
 		stager := &stagingRecorder{}
 
-		_, err := stagePublishedRepair(t.Context(), stager, record, audit, validation, 3, fixture.archive, t.TempDir(), true, now)
+		_, err := stagePublishedRepair(t.Context(), stager, record, audit, validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: now})
 		if !errors.Is(err, errStagingPublication) || len(stager.inputs) != 0 {
 			ht.Fatalf("invalid validation reached GitHub: %v %+v", err, stager.inputs)
 		}
@@ -305,8 +311,79 @@ func TestTrustedStagingRejectsCorruptArchiveBeforeEffects(t *testing.T) {
 
 	stager := &stagingRecorder{}
 
-	stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, 3, fixture.archive, t.TempDir(), true, fixture.now)
+	stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now})
 	if err != nil || stage.Outcome != operation.OutcomeWorkerError || len(stager.inputs) != 0 {
 		t.Fatalf("corrupt archive reached GitHub: %s %v %+v", stage.Outcome, err, stager.inputs)
+	}
+}
+
+func TestPublishedStageRechecksScopeBeforeWriting(t *testing.T) {
+	t.Parallel()
+
+	fixture := buildStagedRepairFixture(t)
+	stager := &stagingRecorder{}
+	checks := 0
+	options := stageOptions{
+		attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now,
+		authorize: func(_ context.Context, expiresAt time.Time) error {
+			checks++
+			if !expiresAt.Equal(fixture.validation.Evidence[0].ExpiresAt) || checks > 1 {
+				return remediation.ErrStagingObsolete
+			}
+
+			return nil
+		},
+	}
+
+	stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, options)
+	if err != nil || stage.Outcome != operation.OutcomeWorkerError || stage.Staging.Proposal != nil || checks != 2 {
+		t.Fatalf("staging recheck outcome=%s, err=%v, checks=%d", stage.Outcome, err, checks)
+	}
+}
+
+func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
+	t.Parallel()
+
+	fixture := buildStagedRepairFixture(t)
+
+	stage, err := stagePublishedRepair(t.Context(), &stagingRecorder{}, fixture.record, fixture.audit, fixture.validation,
+		stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now})
+	if err != nil {
+		t.Fatalf("stage bound fixture: %v", err)
+	}
+
+	fixture.state.Dashboard.Findings[0].Status = harness.FindingResolved
+	expired := fixture.validation.Evidence[0].ExpiresAt.Add(time.Minute)
+
+	projection, err := ledger.Apply(fixture.state, []operation.Envelope{stage}, ledger.Options{Now: func() time.Time { return expired }})
+	if err != nil || len(projection.Dashboard.PendingActions) != 1 {
+		t.Fatalf("publish obsolete stage for rejection: %v, actions=%v", err, projection.Dashboard.PendingActions)
+	}
+
+	dashboard := projection.Dashboard
+
+	action := dashboard.PendingActions[0]
+	for _, control := range dashboard.AllowedControls {
+		if control.SubjectID == action.ID && control.Action != string(operation.ActionReject) {
+			t.Fatalf("obsolete proposal exposed control %+v", control)
+		}
+	}
+
+	id, err := operation.IDForRequest(operation.KindDecision, "req-obsolete")
+	if err != nil {
+		t.Fatalf("derive rejection operation ID: %v", err)
+	}
+
+	request := decision.Request{
+		OperationID: id, RequestID: "req-obsolete", Actor: operation.OperatorActor, Action: operation.ActionReject,
+		SubjectID: action.ID, ExpectedBinding: action.BindingHash, OccurredAt: expired,
+		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 103, Attempt: 1},
+		Subject: operation.Subject{Repository: action.Repository, FindingID: action.FindingID, ActionID: action.ID, ProposalID: action.ProposalID},
+		Lineage: operation.Lineage{ParentOperationID: action.OperationID},
+	}
+
+	result, err := decision.Evaluate(dashboard, request)
+	if err != nil || result.Outcome != operation.OutcomeRejected {
+		t.Fatalf("obsolete proposal rejection=%q, err=%v", result.Outcome, err)
 	}
 }
