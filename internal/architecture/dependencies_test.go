@@ -21,6 +21,7 @@ var allowedFeatureDependencies = map[string]map[string]bool{
 	"apply":       {"notification": true, "recovery": true, "remediation": true},
 	"collection":  {"triage": true},
 	"maintenance": {"collection": true, "notification": true, "recovery": true, "remediation": true, "triage": true, "validation": true},
+	"remediation": {"validation": true},
 }
 
 // processAdapters are exempt from shared-package consumer counts. The ledger is

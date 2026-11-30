@@ -48,6 +48,7 @@ type Result struct {
 	Status                   string          `json:"status"`
 	Diagnostic               string          `json:"diagnostic,omitempty"`
 	Architecture             string          `json:"architecture"`
+	SnapDigest               string          `json:"snap_digest,omitempty"`
 	Commands                 []CommandResult `json:"commands"`
 	UnvalidatedArchitectures []string        `json:"unvalidated_architectures"`
 }
@@ -101,6 +102,17 @@ func (r *Registry) Validate(ctx context.Context, input Input) (results []Result,
 
 	for _, validator := range r.validators {
 		result, err := validator.Validate(ctx, input)
+		if result.Architecture == "" {
+			result.Architecture = input.Architecture
+		}
+
+		if result.Commands == nil {
+			result.Commands = []CommandResult{}
+		}
+
+		if result.UnvalidatedArchitectures == nil {
+			result.UnvalidatedArchitectures = []string{}
+		}
 
 		if failure, ok := errors.AsType[*Failure](err); ok {
 			result.Diagnostic = failure.Error()

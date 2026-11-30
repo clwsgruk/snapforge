@@ -16,12 +16,15 @@ var (
 
 // Input is the immutable context supplied to one remediation attempt.
 type Input struct {
-	ExecutionID    string
-	Finding        harness.Finding
-	Classification harness.Classification
-	BaseSHA        string
-	ContextRef     string
-	Guidance       string
+	ExecutionID          string
+	Finding              harness.Finding
+	Classification       harness.Classification
+	BaseSHA              string
+	FailedHeadSHA        string
+	ContextRef           string
+	Guidance             string
+	PreviousPatchPath    string
+	ValidatorDiagnostics []string
 }
 
 // Result identifies the agent output for subsequent validation.
@@ -35,6 +38,11 @@ type Result struct {
 	PatchPath       string
 	LogPath         string
 	Verification    []string
+	Status          string
+	Model           string
+	InputTokens     int64
+	OutputTokens    int64
+	RunnerSeconds   int64
 }
 
 // Remediator owns an eligible finding and produces a patch without GitHub access.

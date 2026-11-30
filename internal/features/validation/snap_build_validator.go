@@ -110,6 +110,11 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result R
 		return result, fmt.Errorf("move snap artifact into validation output: %w", renameErr)
 	}
 
+	result.SnapDigest, err = requireSnapDigest(snapOutput)
+	if err != nil {
+		return result, err
+	}
+
 	_, statErr := os.Stat(filepath.Join(projectDirectory, "spread.yaml"))
 	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return result, fmt.Errorf("discover Spread configuration: %w", statErr)

@@ -44,11 +44,17 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 	workspace := filepath.Join(r.WorkspaceRoot, executionID)
 	output := filepath.Join(r.OutputRoot, executionID)
 
+	var feedback *agent.Feedback
+	if input.PreviousPatchPath != "" || len(input.ValidatorDiagnostics) > 0 {
+		feedback = &agent.Feedback{PatchPath: input.PreviousPatchPath, Diagnostics: input.ValidatorDiagnostics}
+	}
+
 	result, err := r.Runner.Run(ctx, agent.RunInput{
 		Profile: r.Profile,
 		Task: agent.Task{
 			ExecutionID: executionID, Purpose: agent.Remediate, Repository: input.Finding.Repository,
-			RepositoryRef: workspace, BaseSHA: input.BaseSHA, ContextRef: input.ContextRef, Guidance: input.Guidance,
+			RepositoryRef: workspace, BaseSHA: input.BaseSHA, FailedHeadSHA: input.FailedHeadSHA, ContextRef: input.ContextRef, Guidance: input.Guidance,
+			Feedback: feedback,
 			Context: append([]string{
 				input.Finding.Summary, input.Classification.Summary,
 				"Return pr_title as a Conventional Commit subject: <type>(optional-scope): <imperative summary>. The title must summarize the actual repair or the main purpose of the PR; do not use the failed workflow name, finding summary, or validator category as the title. Limit PR titles, commit subjects, and every commit body line to 99 columns. Wrap prose at word boundaries, preserve paragraphs, and keep URLs and identifiers intact; shorten the wording rather than exceeding the limit. Return commits as an ordered array of {subject, body, paths}, with a Conventional Commit subject and a separate description explaining what changed and why for each logical change. Keep the primary repair and unrelated drive-by fixes (including workflow issues caught by actionlint) in separate commits. Assign every changed file exactly once using exact repository-relative paths; keep changes to the same file together. Do not run git commit; the authenticated harness creates these commits from the validated patch.",
@@ -69,7 +75,8 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 
 	return Result{
 		RemediatorID: r.ID(), Summary: result.Summary, Workspace: workspace, OutputDirectory: output,
-		PRTitle: result.PRTitle, Commits: result.Commits,
+		PRTitle: result.PRTitle, Commits: result.Commits, Status: result.Status,
 		PatchPath: result.PatchPath, LogPath: result.LogPath, Verification: result.Verification,
+		Model: result.Model, InputTokens: result.InputTokens, OutputTokens: result.OutputTokens, RunnerSeconds: result.RunnerSeconds,
 	}, nil
 }

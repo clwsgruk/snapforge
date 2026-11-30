@@ -1,6 +1,9 @@
 package validation
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // Failure reports a completed check that rejected a proposed change. Worker,
 // filesystem, and cancellation errors are not failures of the proposed change.
@@ -10,6 +13,22 @@ type Failure struct {
 
 // Error returns the failed check's diagnostic.
 func (f *Failure) Error() string { return f.Reason }
+
+// IsRejected reports a completed validator decision that the candidate did not
+// pass, rather than an operational failure.
+func IsRejected(err error) bool {
+	var failure *Failure
+
+	return errors.As(err, &failure) || errors.Is(err, errValidationRejected)
+}
+
+// IsUnavailable reports that a required validator could not run. Callers must
+// not turn this infrastructure state into feedback for another model attempt.
+func IsUnavailable(err error) bool {
+	return errors.Is(err, errValidationUnavailable) || errors.Is(err, errValidationNotConfigured) ||
+		errors.Is(err, errPreflightUnsupported) || errors.Is(err, errMissingSnapcraftRunner) ||
+		errors.Is(err, errMissingWorkflowRunner) || errors.Is(err, errMissingDesktopRunner)
+}
 
 func commandFailure(name string, exit int, err error) error {
 	if err != nil {

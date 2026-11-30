@@ -24,7 +24,7 @@ internal/
     measurement/           weekly data-branch size, growth and fetch measurements
     notification/          participation-aware FYI comments
     recovery/              guarded reruns, Pages checks and missing-outcome sweeps
-    remediation/           agent repair, staging and PR submission
+    remediation/           bounded repair, candidate validation, staging and PR submission
     triage/                deterministic and agent classification
     validation/            workflow, architecture, build and desktop checks
   <capability>/            shared models/adapters with concrete consumers
@@ -253,8 +253,10 @@ Data writes, publisher-authored commit verification and one-time bootstrap.
   Process-level adapters are explicit exceptions.
 - Interfaces belong to the consumer and describe only the behaviour it needs.
 - `collection` adapts redacted Actions observations into triage assessments.
+  `remediation` drives `validation` for the stateless Actions feedback loop and
+  binds only the passing candidate; its trusted staging boundary remains separate.
   `maintenance` orchestrates collection, triage, recovery, notification, remediation
-  and validation. `httpserver` adapts data-branch reads directly and keeps legacy
+  and validation for the legacy runner. `httpserver` adapts data-branch reads directly and keeps legacy
   dashboard reads and maintenance controls under `httpserver/legacy`.
 - Shared capabilities do not import features; the HTTP adapter is the explicit
   exception. GitHub, HTTP, runner and data-branch ledger adapters are exempt

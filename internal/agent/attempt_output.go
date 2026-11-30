@@ -2,10 +2,14 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+var errValidatorFeedbackTooLarge = errors.New("validator feedback exceeds 64 KiB")
 
 // prepareAttemptOutput allocates fresh host and provider directories and writes
 // the task into provider output. Attempt directories survive failures and retries
@@ -39,5 +43,62 @@ func prepareAttemptOutput(outputDirectory string, task Task) (string, string, er
 		return "", "", fmt.Errorf("write agent task: %w", err)
 	}
 
+	if err := copyAttemptFeedback(providerDirectory, task.Feedback); err != nil {
+		return "", "", err
+	}
+
 	return outputDirectory, providerDirectory, nil
+}
+
+func copyAttemptFeedback(providerDirectory string, feedback *Feedback) error {
+	if feedback == nil {
+		return nil
+	}
+
+	if feedback.PatchPath != "" {
+		source, err := os.OpenRoot(filepath.Dir(feedback.PatchPath))
+		if err != nil {
+			return fmt.Errorf("open previous candidate patch: %w", err)
+		}
+
+		patch, readErr := readRegular(source, filepath.Base(feedback.PatchPath), 16<<20)
+
+		closeErr := source.Close()
+		if err := errors.Join(readErr, closeErr); err != nil {
+			return fmt.Errorf("read previous candidate patch: %w", err)
+		}
+
+		if err := writeAttemptFeedback(providerDirectory, "previous.patch", patch); err != nil {
+			return err
+		}
+	}
+
+	if len(feedback.Diagnostics) > 0 {
+		text := strings.Join(feedback.Diagnostics, "\n\n") + "\n"
+		if len(text) > 64<<10 {
+			return errValidatorFeedbackTooLarge
+		}
+
+		if err := writeAttemptFeedback(providerDirectory, "diagnostics.txt", []byte(text)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func writeAttemptFeedback(directory, name string, data []byte) error {
+	file, err := createOutput(directory, name)
+	if err != nil {
+		return fmt.Errorf("create %s: %w", name, err)
+	}
+
+	_, writeErr := file.Write(data)
+
+	closeErr := file.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		return fmt.Errorf("write %s: %w", name, err)
+	}
+
+	return nil
 }

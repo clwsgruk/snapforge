@@ -123,6 +123,15 @@ contain only the derived patch, bounded redacted validator logs and the typed
 manifest. The usage adapter records model, input/output tokens, outcome and
 host-measured runner seconds, without cost fields.
 
+One repair has at most three candidate iterations, shared with operator revisions;
+an operator retry starts a linked repair with a fresh budget. Each rejected patch
+and its bounded validator diagnostics are supplied to the next attempt. A third
+rejection records `validation-exhausted`; it creates no candidate bundle and cannot
+call staging. Before every agent/build phase, Go checks the remaining deadline and
+reserves time for validation. A run that cannot fit another attempt records
+`time-budget-exhausted` and remains retryable without staging. Provider, validator
+and worker failures stay distinct from candidate rejections.
+
 ## Recovery and support operations
 
 These deterministic procedures depend on external state; they are not source remediators.
@@ -139,8 +148,10 @@ These deterministic procedures depend on external state; they are not source rem
 
 ## Validation
 
-Four deterministic strategies run in order; all must pass. Architecture validation
-is conditional on classification requirements; the others apply to every patch.
+Four deterministic strategies run in order; all must pass. The stateless Actions
+repair loop requires all four on every candidate. The legacy runner retains its
+conditional architecture-validation admission based on classification requirements;
+the other legacy checks apply to every patch.
 
 | Validator | Checks | Limits |
 | --- | --- | --- |
