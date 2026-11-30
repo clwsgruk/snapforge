@@ -260,13 +260,17 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
   await page.goto("/audit-log");
 
   const filters = page.locator(".audit-filters");
+
   await expect(filters).toHaveCSS("display", "grid");
   await page.evaluate(() => document.fonts.ready);
+
   const columns = await filters.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
 
   expect(columns.split(" ")).toHaveLength(1);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
   const table = page.locator(".audit-table-shell");
+
   await expect.poll(() => table.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await captureViewport(page, "test-results/audit-log-mobile.png");
   await page.goto("/configuration/harness");
