@@ -6,7 +6,7 @@ The [registry](../internal/features/remediation/registry.go) contains one remedi
 
 | ID | Determinism | Eligibility | Output |
 | --- | --- | --- | --- |
-| `agent` / `AgentRemediator` | Non-deterministic repair; deterministic admission | Authoritative non-transient classification at confidence `>= 0.80`, writes enabled, runner and required validation available | Edited checkout, summary, verification claims, log and optional patch |
+| `agent` / `AgentRemediator` | Non-deterministic repair; deterministic admission | Authoritative non-transient classification at confidence `>= 0.80` with required validation available | Edited checkout, summary, verification claims, log and optional patch |
 
 Selection requires exactly one match. Wiring uses the first remediation-capable
 profile, independently of classification; models are not chosen by failure type.
@@ -46,18 +46,14 @@ feed bounded failed-command log excerpts and the previous complete patch into th
 next repair. Validation and human revision requests share the three-iteration
 limit; exhausted checks report `validation-failed` without staging or a PR. Worker,
 filesystem and cancellation errors stop execution without requesting a source repair.
-An authenticated operator may retry a terminal `validation-failed` remediation
-or a retry that failed while invoking the maintenance runner, while its finding
-remains open. Each retry is a separate durable parent run,
-linked to its predecessor and limited to three new agent/validation iterations.
+An authenticated operator may retry an eligible terminal repair while the
+finding remains open. A retry links to its predecessor and receives a budget
+of three new agent and validation iterations.
 Repeated requests against one predecessor return the same successor. The first
 agent receives the previous complete patch, failed validator diagnostics and
 final command-log excerpts, plus up to 4,000 characters of operator guidance.
-It resolves the current repository base and must produce a complete new patch;
-the normal validation, staging and approval gates still apply. A terminal
-retry can itself be retried after inspection. A runner-failed retry inherits
-patch and validation evidence from its most recent validation-rejected ancestor;
-failures after staging and unrelated application errors are not retryable.
+It resolves the current repository base and must produce a complete new patch.
+The normal validation, staging and approval gates apply.
 Full failed-job logs and an accessible observation URL
 are not guaranteed. The runner derives the patch; the authenticated harness owns
 staging and PR submission. Agents have no GitHub credentials.
@@ -91,14 +87,13 @@ the upstream cause; unavailable introducing commits should be stated explicitly
 with a verified upstream source or issue link instead. Older outputs with an empty summary fall back to the classification.
 
 A collapsed **Snapforge Metadata** details box contains finding, proposal and
-execution IDs, classification, patch and validation SHA-256 digests, links to the
-base and staging commits, and the configured `notification-user` mention. Digests
+operation IDs, classification, patch and validation SHA-256 digests, links to the
+base and staging commits, and the operator mention where applicable. Digests
 remain plain identifiers: they are not Git commit hashes or public artifact URLs.
 
 Required validators are unioned across jobs and preserved through human decisions.
 Preflight runs at admission and each agent invocation; missing tools/capabilities
-produce `validation-unavailable`. See [tools](hermes-runner.md#failure-specific-validation-tools)
-and [approval guards](safety-model.md#remediation-and-pull-requests).
+produce `validation-unavailable`. See [validation](#validation) and [approval guards](safety-model.md#remediation-and-pull-requests).
 
 ## GitHub Actions OpenCode profile
 
@@ -230,8 +225,8 @@ These deterministic procedures depend on external state; they are not source rem
 
 | Operation | Behaviour / guard |
 | --- | --- |
-| Failed-job rerun | One automatic rerun per finding for ordinary transient failures; authoritative GitHub job timeouts and exact Snapcraft internal `BadRequest()` service failures always retry. Completed conclusion and attempt/head guards still apply. See [recovery policy](safety-model.md#classification-and-recovery). |
-| Operator full rerun | Explicit control on a failed automatic-rerun execution; failed/cancelled runs with attempt/head guards. |
+| Failed-job rerun | One guarded rerun for the failed first attempt. The worker verifies the completed conclusion, attempt and head. See [recovery policy](safety-model.md#classification-and-recovery). |
+| Operator full rerun | The operator can submit a bound rerun request. The same live attempt and head guards apply. |
 | Pages recovery | Finish, wait, retry or review according to [deployment state](classifiers.md#pages-state-aware-recovery); never cancel or patch. |
 | Configuration blocker | Acknowledgement-only notice for unsupported base, LXD permissions or Copilot model; no automatic configuration edit. |
 | FYI notification | Participation and cooldown checks before a comment; see [safety](safety-model.md#participation-aware-notifications). |
@@ -270,7 +265,5 @@ directories.
   branch/worktree cleanup are incomplete.
 
 Source: [agent](../internal/features/remediation/agent_remediator.go),
-[workflow](../internal/features/maintenance/remediation_workflow.go),
 [staging](../internal/features/remediation/stager.go),
-[rerun guards](../internal/features/recovery/rerunner.go),
-[process wiring](../cmd/snapforge-legacy/server_commands.go).
+[rerun guards](../internal/features/recovery/rerunner.go).

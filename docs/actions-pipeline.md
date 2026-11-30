@@ -1,0 +1,55 @@
+# GitHub Actions pipeline
+
+Snapforge observes the repositories in the Tokenator inventory, records
+classification and recovery outcomes, and validates repair candidates with
+parity validators. The controller repository's trusted workflow ref is `gha`.
+The publisher App commits redacted records to `refs/heads/data`. The local
+dashboard renders the projection at that exact commit.
+
+## Workflow roles
+
+| Workflow | Work |
+| --- | --- |
+| `monitor.yml` | Fetch inventory once, run parallel repository batches, and reconcile coverage against the immutable manifest. |
+| `decision.yml` | Verify the operator App and bind an operator request to fresh published intent. |
+| `apply.yml` | Revalidate the reserved effect against GitHub and record a receipt. |
+| `repair.yml` | Run an isolated, digest-pinned repair agent and validate the exact patch. |
+| `sweep.yml` | Reconcile unfinished operations against Actions run attempts and record outcomes for missing worker results. |
+| `measure.yml` | Measure data-branch growth and snapshot fetch time weekly. |
+| `publish-state.yml` | Drain retained envelopes and atomically publish records and projection. |
+
+The monitor is scheduled hourly at minute 17 UTC, best effort. Retries reuse
+the original inventory manifest. An incomplete repository retains its previous
+findings until a complete observation can resolve them. The dashboard polls
+every minute and flags overdue scans after two hours without a completed scan.
+
+## Decisions and recovery
+
+The dashboard dispatches fixed workflows as the operator App and correlates
+the resulting operations by request ID. The publisher checks run provenance
+independently. A decision records the exact intent and reserves the follow-up
+operation before execution. A later receipt or typed failure shows the effect's
+outcome. The `target-writes` environment provides `SNAPFORGE_TARGET_PAT` only to
+a trusted target-write step. Without the credential, that step records a skip.
+
+Repairs keep a link to the source finding and immutable Actions attempts.
+Validation checks the exact candidate against its pinned base. Operator
+revision consumes the remaining iteration budget, while retry creates a linked
+operation with a new budget. Proposal approval binds the recorded candidate
+and staging commit.
+
+The publisher rereads the data head before committing. A concurrent writer
+must use the resulting head, and an ambiguous response is reconciled by looking
+up receipts. Operation identity and event digest keep retries idempotent.
+The sweep inspects incomplete operations and lets a retained worker outcome
+take precedence over inferred recovery.
+
+## Records and health
+
+- [Data branch and publication](data-branch.md) covers envelope authorization,
+  record layout, bootstrap, retention and publisher identity.
+- [Safety model](safety-model.md) covers credentials, browser authorization
+  and target effects.
+- [Local dashboard](dashboard.md) covers snapshot polling and cached health.
+- [Remediators and validators](remediators.md) covers the repair lifecycle and
+  validation.

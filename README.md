@@ -1,19 +1,17 @@
 # Snapforge
 
-A durable maintenance harness for repositories in
-`snapcrafters/tokenator:tokenator.yaml`: collect GitHub activity, classify failures,
-rerun transient failures and validate agent repairs. Patches are staged to a
-`clwsgruk` fork; opening a PR requires approval of the exact proposal.
+Snapforge monitors the repositories in `snapcrafters/tokenator:tokenator.yaml`
+through GitHub Actions. It records findings, classifies failures, and supports
+guarded reruns and agent repairs. A local dashboard reads the publisher's
+immutable snapshot and dispatches operator requests.
 
-[Documentation](docs/index.md): [pipeline](docs/dbos-pipeline.md),
-[classifiers](docs/classifiers.md), [remediators](docs/remediators.md),
-[safety](docs/safety-model.md), [architecture](docs/architecture.md).
+Start with the [documentation index](docs/index.md), the
+[Actions pipeline](docs/actions-pipeline.md) and the [safety model](docs/safety-model.md).
 
 ## Development
 
 Install [Canonical Workshop and LXD](https://ubuntu.com/workshop/docs/tutorial/part-1-get-started/#tut-install).
-From the checkout, launch the development environment and run the same actions
-used in CI:
+From the checkout, launch the environment and run the same actions used in CI.
 
 ```bash
 workshop launch
@@ -22,93 +20,34 @@ workshop run -- generate
 workshop run -- check
 workshop run -- test
 workshop run -- test-production
+workshop run -- test-visual
 ```
 
-`workshop.yaml` uses Canonical SDKs for Go 1.26, Node.js 24, Codex, and the
-GitHub CLI, plus an in-project SDK for Bun, golangci-lint, and the C compiler.
-No project toolchain needs to be installed on the host. Run `workshop refresh`
-to apply SDK changes or `workshop shell` for an interactive shell. Authenticate
-inside the workshop with `gh auth login` and `codex login` as needed. The
-Workshop Codex SDK does not configure Snapforge's deployed remediation agents.
+Workshop provides Go, Node, Bun, golangci-lint, Chromium libraries and the GitHub
+CLI. Run `workshop refresh` after SDK changes or `workshop shell` for an
+interactive shell. `workshop run -- test-race` runs the uncached Go race suite.
+The production dashboard embeds the React frontend generated under
+`internal/httpserver/dist/`.
 
-After generating the bundle, run `workshop run -- serve` and open
-<http://localhost:8080>. This serves the dashboard with scheduling and write
-actions disabled and uses `/tmp/snapforge` inside the workshop for state.
-
-Stack: Go, Cobra/Viper, DBOS/SQLite and React/TypeScript with Pragma, Vite+ and Bun.
-The binary embeds `internal/httpserver/dist/`, built by `workshop run -- generate`
-and never committed. See [architecture](docs/architecture.md) for source ownership.
-
-Go linting uses [`.golangci.yml`](.golangci.yml), which enables all non-deprecated
-autofix linters in the pinned golangci-lint release alongside its standard checks.
-`workshop run -- check` reports findings without changing source. To apply
-available fixes, run `workshop exec -- golangci-lint run --fix ./...`, then
-`workshop run -- format-go` and review the diff.
-
-`workshop run -- test-race` runs the uncached Go race suite used in CI.
-`workshop run -- test-visual` installs Playwright's Chromium and runs the
-deterministic visual suite in `frontend/visual/`. The project SDK installs the
-browser's system libraries and fonts when the workshop is launched.
+`workshop run -- serve /path/to/dashboard.yaml` starts the dashboard with the
+specified [local configuration](docs/dashboard.md). The defaults in
+[`dashboard.example.yaml`](dashboard.example.yaml) select the production
+controller repository and its data branch.
 
 ## Commands and endpoints
 
-| Command / endpoint | Purpose |
+| Command or endpoint | Purpose |
 | --- | --- |
-| `snapforge-dashboard --config PATH` | Serve the read-only data-branch dashboard; see [local operation](docs/dashboard.md) |
-| `serve --scheduler` | Serve dashboard/API and register the configured DBOS cron |
-| `run` | Enqueue one durable inventory discovery |
-| `runner` | Run the dedicated host worker; see [host setup](docs/hermes-runner.md) |
-| `healthcheck` | Check readiness without curl |
-| `GET /api/v1/dashboard` | Findings, classifications, pending actions and executions |
-| `GET /api/v1/health` | Liveness/readiness |
-| `GET /metrics` | Prometheus metrics |
+| `snapforge discover`, `scan`, `reconcile` | Discover Tokenator inventory, collect a batch and reconcile coverage. |
+| `snapforge decision`, `apply` | Bind an operator decision and perform its guarded effect. |
+| `snapforge repair`, `validate` | Produce and validate a repair candidate. |
+| `snapforge sweep`, `measure`, `publish` | Recover missing outcomes, measure data growth and publish durable records. |
+| `snapforge-dashboard --config PATH` | Serve the embedded UI and read the verified data-branch snapshot. |
+| `GET /api/v1/dashboard` | Load findings, coverage, operations and available controls. |
+| `POST /api/v1/actions` | Dispatch an authorized operator request. |
+| `GET /api/v1/health` | Report cached snapshot health and trust. |
 
-Dashboard controls provide authenticated discovery, cancellation and review.
-
-## Configuration
-
-Use [config.example.yaml](config.example.yaml) with `--config PATH`, or place
-`snapforge.yaml` in `/etc/snapforge` or the working directory.
-Unknown YAML keys and invalid values fail startup.
-
-Precedence: file/defaults → `SNAPFORGE_*` environment → saved dashboard
-overrides. The file/environment result is the deployment baseline; clearing and
-saving an override restores it. Deployment trust and runner isolation settings
-are visible but locked. See [settings behaviour](docs/dashboard-design.md#settings).
-
-Defaults: listen `:8080`; hourly cron `0 0 * * * *`; state
-`/var/lib/snapforge`; Tokenator inventory; no agent profiles or dashboard
-approver; GitHub writes disabled. Agent images must implement
-the [task/result contract](docs/hermes-runner.md#host-preparation).
-
-## Safety and state
-
-Keep `SNAPFORGE_WRITE_ACTIONS=false` unless writes are authorized.
-The [safety model](docs/safety-model.md) defines write gates, isolation and approvals.
-
-DBOS and application records share `monitor.db`. Logs, patches and snaps live under
-`<state-dir>/artifacts`: default capacity 10 GiB, warning at 80%, cleanup at 90%.
-Active/submitted proposal evidence is pinned. Dashboard artifact access is scoped
-and read-only; filesystem paths, built snaps and raw DBOS controls are not exposed.
-
-Runtime state belongs in `snapforge-state`; never commit databases,
-WAL/SHM files, credentials, worktrees or logs.
-See [DBOS persistence](docs/dbos-pipeline.md#persistence-recovery-and-decisions).
-
-## Container and deployment
-
-```bash
-docker build -t snapforge:local .
-docker build --target dashboard -t snapforge-dashboard:local .
-```
-
-The default image builds/tests frontend and Go, then runs an unprivileged binary under
-Pebble in Chiseled Ubuntu 24.04, without a package manager. The `dashboard` target
-instead contains only the [read-only data-branch dashboard](docs/dashboard.md).
-Workshop's `check`
-action provides the type-aware frontend check; that analyzer exceeds Docker builder memory.
-
-The private `clwsgruk/workspace` repository owns deployment configuration,
-credentials and procedures. Monitor and [host runner](docs/hermes-runner.md) must
-use the same release. Deployment requires service recreation, health checks and
-served-asset verification; a commit or local build is insufficient.
+The public controller repository retains only redacted records and evidence. See
+[publication and bootstrap](docs/data-branch.md) for branch ownership and
+[operator authorization](docs/safety-model.md#dashboard-authorization) for
+effect admission.

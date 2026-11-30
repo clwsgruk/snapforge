@@ -11,23 +11,10 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/classifierstats"
-
-	"github.com/clwsgruk/snapforge/internal/state"
 )
 
-func TestQueryUTCDefaultsWithRealStore(t *testing.T) {
-	store, err := state.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("open analytics store: %v", err)
-	}
-
-	t.Cleanup(func() {
-		if err := store.Close(); err != nil {
-			t.Errorf("close analytics store: %v", err)
-		}
-	})
-
-	service := New(store)
+func TestQueryUTCDefaults(t *testing.T) {
+	service := New(&analyticsStore{})
 
 	query, err := service.Query(t.Context(), url.Values{})
 	if err != nil {

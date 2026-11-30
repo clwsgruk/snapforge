@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 )
@@ -41,11 +40,7 @@ func (c *Client) RawContents(ctx context.Context, repository, path, ref string) 
 		return nil, err
 	}
 
-	started := time.Now()
-	contents, err := c.rawContents(ctx, endpoint)
-	c.metrics.GitHubFinished("raw-contents", started, err)
-
-	return contents, err
+	return c.rawContents(ctx, endpoint)
 }
 
 func (c *Client) rawContents(ctx context.Context, endpoint string) ([]byte, error) {

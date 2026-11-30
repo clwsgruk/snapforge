@@ -17,22 +17,9 @@ browser poll. None is a countdown to the next scheduled collection.
 
 ## Settings
 
-Secondary navigation selects configuration sections. Pencil controls edit local
-drafts; revisioned saves persist overrides, cancel discards them, and clearing/saving
-restores the baseline. Enabling writes requires confirmation. The save bar stays
-above the status bar; settings and audit rows stack on narrow screens.
-
-Failed saves attempt persistence/runtime rollback independently of browser cancellation.
-Unresolved recovery disables writes and editing, displays the error, and requires
-operator reconciliation; a restart is safe only after storage is verified.
-
-Editable tuning: free-text model (`CODEX_MODEL`), fractional CPU, memory (whole bytes
-or `b`/`k`/`m`/`g`, minimum 6 MiB), process limit and timeout. Saved values apply to
-new runner requests, not dispatched work.
-
-Profile names, images, commands, capabilities, networks, credential mounts, service
-paths and access policy stay visible but deployment-managed. See the
-[runner contract](hermes-runner.md#runtime-tuning).
+The dashboard listener and operator App configuration are deployment-managed.
+The snapshot contains only redacted settings for display. See
+[dashboard configuration](dashboard.md#configuration-and-startup).
 
 ## Approval review
 

@@ -18,7 +18,6 @@ import (
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
-	"github.com/clwsgruk/snapforge/internal/telemetry"
 )
 
 type numericLocalTransport struct {
@@ -246,7 +245,7 @@ func TestFreshObservationPreservesAdapterNumericIdentity(t *testing.T) {
 	}
 }
 
-func TestGetRecordsFinalResponseResult(t *testing.T) {
+func TestGetDecodesResponse(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		body    string
@@ -272,32 +271,14 @@ func TestGetRecordsFinalResponseResult(t *testing.T) {
 			target := struct {
 				ID int64 `json:"id"`
 			}{ID: 7}
-			metrics := telemetry.New()
 
-			err := (&Client{rest: rest, metrics: metrics}).Get(t.Context(), "repos/example", &target)
+			err := (&Client{rest: rest}).Get(t.Context(), "repos/example", &target)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("get error = %v, want error %t", err, tc.wantErr)
 			}
 
 			if !tc.wantErr && target.ID != tc.wantID {
 				t.Errorf("response ID = %d, want %d", target.ID, tc.wantID)
-			}
-
-			result := "success"
-			if tc.wantErr {
-				result = "error"
-			}
-
-			response := httptest.NewRecorder()
-			metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
-
-			wantCounter := `snapforge_github_requests_total{method="GET",result="` + result + `"} 1`
-			if !strings.Contains(response.Body.String(), wantCounter) {
-				t.Errorf("missing final-result metric %s", wantCounter)
-			}
-
-			if !strings.Contains(response.Body.String(), `snapforge_github_request_duration_seconds_count{method="GET"} 1`) {
-				t.Error("GitHub duration metric must record exactly one operation")
 			}
 		})
 	}

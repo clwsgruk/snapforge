@@ -9,18 +9,14 @@ Go capabilities live under `internal/features/`; React/TypeScript pages under
 cmd/
   snapforge/               GitHub Actions worker, one subcommand per job role
   snapforge-dashboard/     local dashboard server for the data-branch snapshot
-  snapforge-legacy/        temporary DBOS serve/runner binary, installed as
-                           `snapforge` in the Hermes image until DBOS is removed
 internal/
   features/
     analytics/             classifier history and coverage reads
     apply/                 PAT-gated rerun, cancellation, notification and PR effects
     collection/            inventory and GitHub observations
-    configuration/         settings baseline, overrides and policy
-    dashboard/             legacy DBOS dashboard read model
+    dashboard/             dashboard read model and operator dispatch
       branch/              pinned data-head cache, snapshot API and operator dispatch
     decision/              replay-safe operator binding and decision envelopes
-    maintenance/           DBOS scheduling and orchestration
     measurement/           weekly data-branch size, growth and fetch measurements
     notification/          participation-aware FYI comments
     recovery/              guarded reruns, Pages checks and missing-outcome sweeps
@@ -35,7 +31,6 @@ internal/
   operation/               operation result envelope, outcomes and redaction
   snapshot/                dashboard.json contract and observation aliases
   httpserver/              data-branch reads, guarded operator dispatch and embedded UI
-    legacy/                temporary DBOS dashboard routes and authorization
 frontend/src/
   app/                     shell, routing and shared polling
   components/              shared shell and presentation components
@@ -50,13 +45,12 @@ Packages encapsulate capabilities; files divide responsibilities. Classifiers,
 remediators and validators use narrow interfaces, explicit registries and one
 implementation per file. Triage rules report matches; its resolver owns authority,
 review and recovery agreement. Collection preserves evidence provenance and adapts
-redacted observations into deterministic triage inputs for Actions batches; the
-legacy maintenance path uses the same boundary. Subpackages require a separately imported domain boundary.
+redacted observations into deterministic triage inputs for Actions batches.
+Subpackages require a separately imported domain boundary.
 
 ## GitHub Actions contracts
 
-The GitHub Actions pipeline replaces DBOS incrementally. Its shared contracts
-must not depend on DBOS, SQLite or the host runner:
+The GitHub Actions pipeline shares the following contracts.
 
 - `internal/operation` defines the envelope every worker job reports for a
   scan, repair, decision, apply, sweep or measure operation: event, operation
@@ -161,7 +155,7 @@ must not depend on DBOS, SQLite or the host runner:
   results. After exact coverage publication, the monitor routes eligible
   reservations from the trusted dashboard snapshot.
 - `features/measurement` resolves one data head and times only its raw pinned-SHA
-  dashboard fetch. A fresh single-branch bare clone measures current-tree blob
+  dashboard fetch. A bare repository fetched at that commit measures current-tree blob
   bytes and file count, reachable commit count and object bytes, and growth from
   the newest commit at or before the seven-day cutoff. Completed measure
   envelopes produce permanent monthly stats records and a latest-measurement
@@ -169,8 +163,8 @@ must not depend on DBOS, SQLite or the host runner:
   250 MiB set review flags only; no compaction or rotation runs.
 - `features/recovery` loads the outstanding operations at one pinned data head,
   finds missing run registrations through the run-name grammar, and re-reads the
-  latest attempt before recording recovery. It leaves active attempts inside
-  their workflow deadline alone, records actual cancellation, timeout or
+  latest attempt before recording recovery. It leaves active attempts pending
+  and records actual cancellation, timeout or
   interruption, and otherwise records `Outcome unknown` with the original run
   link. Deterministic recovery events carry the original operation binding and a
   sweep `recorded_by`. The publisher verifies both run attempts and drains all
@@ -186,10 +180,8 @@ failure from stale cached data. `httpserver` projects that cache into the existi
 flattened dashboard response with operations, schedule and overdue state. A
 same-origin, CSRF-verified action POST is dispatched as the operator App only
 when that snapshot is fresh and trusted. The branch dispatcher owns the action
-allowlist, fixed workflow mapping, request dedupe and canonical run-name inputs;
-it does not import the legacy handlers, DBOS or SQLite. Publisher identity
-mismatches are visible, read-only data rather than a reason to hide an otherwise
-valid projection.
+allowlist, fixed workflow mapping, request dedupe and canonical run-name inputs. Publisher identity mismatches
+keep the projection visible and disable operator actions.
 
 `decision.yml` accepts only `snapforge-operator[bot]` as its triggering actor.
 The decision worker resolves a verified data-head snapshot and rechecks the
@@ -215,7 +207,7 @@ receipt. Only the apply effect step receives `SNAPFORGE_TARGET_PAT` from
 
 The frontend Workflows feature consumes `operations` from that same response for
 both its index and detail routes. It presents operation lineage, repair attempts,
-receipts and Actions-job phases without querying the legacy execution history.
+receipts and Actions-job phases.
 The view derives immutable run-attempt, job and artifact links from the recorded
 coordinates. External operation links allow only HTTPS on `github.com` and strip
 query parameters other than `pr=<digits>` and `check_suite_focus=true`; receipts
@@ -255,22 +247,18 @@ Data writes, publisher-authored commit verification and one-time bootstrap.
   Process-level adapters are explicit exceptions.
 - Interfaces belong to the consumer and describe only the behaviour it needs.
 - `collection` adapts redacted Actions observations into triage assessments.
-  `remediation` drives `validation` for the stateless Actions feedback loop and
-  binds only the passing candidate; its trusted staging boundary remains separate.
-  `validation.LocalCommandRunner` executes only the four fixed tool names with an
-  allowlisted process environment and a private home. Snapcraft uses LXD for the
-  package build.
-  `maintenance` orchestrates collection, triage, recovery, notification, remediation
-  and validation for the legacy runner. `httpserver` adapts data-branch reads directly and keeps legacy
-  dashboard reads and maintenance controls under `httpserver/legacy`.
+  `remediation` drives `validation` for the bounded feedback loop. Native parity
+  runs in a disposable LXD VM against the exact candidate. The trusted staging
+  job consumes the validated bundle.
+  `httpserver` adapts data-branch reads and operator requests.
 - Shared capabilities do not import features; the HTTP adapter is the explicit
-  exception. GitHub, HTTP, runner and data-branch ledger adapters are exempt
+  exception. GitHub, HTTP and data-branch ledger adapters are exempt
   from consumer counts. Cross-feature edges are acyclic and declared in
   [architecture tests](../internal/architecture/dependencies_test.go).
 - GitHub Actions pipeline packages must not link `internal/execution`,
   `internal/state`, `internal/runner`, `internal/features/maintenance`, DBOS or
   SQLite, including from their tests. The architecture tests check their
-  `go list -deps -test` closure.
+  `go list -deps -test` closure and the full module graph.
 - No horizontal `domain`, `application`, `infrastructure`, `api`, `types`, `common`,
   `util`, `utils`, `platform`, `presentation` or `helpers` packages, forwarding files
   or re-export aliases.

@@ -419,8 +419,8 @@ every credential in an environment and none at repository level.
 ## One-time bootstrap
 
 `refs/heads/data` starts as an independent, data-only root commit containing
-only a valid empty `dashboard.json`. It has no parent and imports no SQLite or
-DBOS state. The coordinator dispatches the protected workflow once:
+only a valid empty `dashboard.json`. It starts an independent history. The
+coordinator dispatches the protected workflow once.
 
 ```bash
 gh workflow run publish-state.yml --ref gha -f bootstrap=true

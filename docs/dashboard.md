@@ -1,9 +1,7 @@
 # Local data-branch dashboard
 
-`snapforge-dashboard` serves the embedded React UI and a read-only view of the
-controller repository's public data branch. It does not open SQLite, start DBOS,
-read Tokenator locally, use a `gh` login, or require Tailscale. The legacy Hermes
-binary remains separate until its removal packet.
+`snapforge-dashboard` serves the embedded React UI from the controller
+repository's public data branch and dispatches authorized operator requests.
 
 ## Configuration and startup
 
@@ -41,12 +39,9 @@ Environment GitHub tokens and CLI configuration are not consulted.
 
 ## Listener and browser authorization
 
-The image supplies `/etc/snapforge/dashboard.yaml` with the defaults from
-`dashboard.example.yaml`. The container listens on `0.0.0.0:8080`; publish its
-port only on host loopback. Mount the operator App private key at exactly
-`/run/secrets/snapforge-operator-key`. These are the configuration path,
-credential path, and listener required by the image; no other credential
-location is needed.
+The container listens on port `8080` and reads its baked configuration from
+`/etc/snapforge/dashboard.yaml`. Mount the operator App key at
+`/run/secrets/snapforge-operator-key`.
 
 `allowed-hosts` is a required nonempty allowlist for the browser's exact Host
 header, including a non-default port. The defaults are `localhost:8080`,
@@ -109,8 +104,7 @@ empty snapshot. A later successful poll recovers either state.
 
 ## Operations interface
 
-The Workflows route presents the snapshot's **operations**, not a local execution
-journal. Its filters cover active, failed, completed, cancelled and unknown work;
+The Workflows route presents the snapshot's **operations**. Its filters cover active, failed, completed, cancelled and unknown work;
 scan, repair, decision, apply, sweep and measure records all use the same status,
 outcome and reason presentation. The index and detail view read the same
 minute-polled `/api/v1/dashboard` response and do not call a separate history or
@@ -167,17 +161,3 @@ operations, findings, schedule, coverage, pending actions, data SHA, controller
 repository, trust, and cache state. `GET /api/v1/health` exposes the cached observation/generation times, stale,
 trust, and scan-overdue status without polling GitHub. A stale cache is readable
 rather than hidden.
-
-## Image build
-
-Build the dedicated target (the default `runtime` target remains the legacy
-Hermes image):
-
-```bash
-docker build --target dashboard -t snapforge-dashboard:local .
-```
-
-The target tests and builds the frontend, embeds it in
-`snapforge-dashboard`, and runs as an unprivileged user with CA certificates. It
-contains neither Pebble nor the legacy worker. GHCR publication and release
-packaging are separate migration packets.

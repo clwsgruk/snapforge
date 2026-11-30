@@ -205,10 +205,9 @@ more specific identities; other rule IDs are unchanged:
 | `snapcraft-service` | `snapcraft-service`, `snapcraft-bad-request`, `snapcraft-internal-unknown` |
 | `launchpad-unavailable` | `launchpad-git-unavailable`, `launchpad-archive-unavailable` |
 
-[Executable replay cases](../fixtures/triage/README.md) pass raw evidence through collection,
-persistence and maintenance classification. The maintenance routing matrix also uses
-real collection before exercising DBOS and fake recovery/repair gateways. Rule/resolver
-unit tests cover negative scope, confidence and conflicts; job tests cover agent agreement,
+[Executable replay cases](../fixtures/triage/README.md) collect raw evidence, redact
+the observation and classify the bound job evidence with the current resolver.
+Unit tests cover negative scope, confidence and conflicts; job tests cover agent agreement,
 cancellation and completeness. Bounded fuzz targets cover gaps, excerpt positions and
 repeated/conflicting diagnoses. Fixture coverage is not measured production accuracy.
 

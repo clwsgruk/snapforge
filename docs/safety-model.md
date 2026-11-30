@@ -1,71 +1,40 @@
 # Safety model
 
-## Default posture
+## Target-write admission
 
-GitHub writes default to disabled. Enable via `SNAPFORGE_WRITE_ACTIONS=true`,
-YAML `write-actions`, or a confirmed dashboard override. This gates reruns, comments,
-forks, staging and PRs without bypassing action-specific guards. Unclear authorization
-means writes stay disabled.
+Only trusted stages in the `target-writes` environment receive
+`SNAPFORGE_TARGET_PAT`. A missing credential records **skipped: no write
+credential**. Each effect independently checks its action-specific policy and
+the exact published request reservation before opening a target client.
 
-Remediation rechecks write policy at agent invocation, staging and approved PR
-submission, including after queue/approval waits. Comments and reruns also renew
-write admission at the start of each durable mutation-step attempt, including
-retries. An admitted attempt may finish if policy closes during its reads or
-mutation. Completed journaled step results replay without new mutations.
-
-Agent containers and validation execution have no GitHub credentials. The private
-`clwsgruk/workspace` repository owns live credentials, deployment and operator policy.
+The publisher App advances only the protected `data` branch. The dashboard
+uses a separate operator App. Agent and validation processes receive only
+the inputs needed for repair and its parity checks.
 
 ## Classification and recovery
 
-[Incomplete, conflicting or non-authoritative evidence](classifiers.md) requires review.
-Authoritative transient/blocked results bypass both agents; retry exhaustion never
-turns a transient failure into a source defect.
-
-One automatic failed-job rerun is allowed per finding for ordinary transient
-failures. Recovery rereads repository, run, attempt and head SHA, requires a
-completed failure, and stops on a later attempt. A cancelled run is eligible only
-when its check-run annotation authoritatively identifies GitHub's maximum job
-execution timeout. Those timeout retries and exact Snapcraft internal
-`BadRequest()` service failures bypass the per-finding allowance.
-Successful ordinary requests are deduplicated by finding; further reruns require
-confirmation.
-
-The operator's full rerun control on a failed automatic-rerun execution accepts
-failed/cancelled runs with the same attempt/head guards. Pages uses
-[deployment-state recovery](classifiers.md#pages-state-aware-recovery), never cancellation or repair.
+[Incomplete, conflicting or non-authoritative evidence](classifiers.md) requires
+review. An authoritative transient classification stays transient after retry
+exhaustion. A guarded rerun requires the failed first attempt and matching live
+head. Cancellation re-reads the bound run before requesting the effect.
 
 ## Participation-aware notifications
 
-One `FYI @<user>` comment is allowed per finding with a 24-hour cooldown and
-deduplication. Fresh issue/PR, comment and review reads must show no participation:
-authoring, assignment, mention, review request, review or comment.
+The FYI effect checks the target's age, comments and prior participation with
+fresh GitHub reads. Existing operator participation or the 24-hour cooldown
+closes the effect.
 
 ## Remediation and pull requests
 
-Only authoritative non-transient findings with available validators/tools enter
-repair. The agent edits a worktree; the runner derives a patch. All validators must
-pass before the harness applies it to the recorded base and pushes a finding-specific
-fork branch. Staging does not create a PR.
+Validation binds the candidate patch to its pinned base. An operator approval
+binds the exact staged proposal and its validation result. The PR effect rechecks
+the bound commits before opening a PR. The workflow uses an exact matching
+existing PR to reconcile a lost response. Operator revisions retain the repair's
+iteration budget. A retry creates a linked repair with a fresh budget.
 
-Staging copies and verifies the stored patch, uses a fresh checkout, and binds the
-branch to base and result tree. Retries reuse only matching commits; concurrent branch
-creation fails closed rather than overwriting another change.
+## Dashboard authorization
 
-An operator retry of a terminal validation rejection or runner-invocation
-failure on a retry requires the finding to remain open, write actions enabled,
-available validators, and no active proposal. Runner failures after staging
-are excluded. It starts one idempotent successor for that execution and
-rechecks write policy at the existing agent, staging and submission gates.
-
-A proposal binds base SHA, patch hash, validation hash and staging commit. PRs require
-authenticated, nonce-bound approval and fresh target/staging commit checks; changes
-fail closed. Rejection stops work; revision repeats agent/validation within the
-[iteration limit](remediators.md#agent-repair-lifecycle).
-
-## Data-branch dashboard
-
-The new `snapforge-dashboard` path uses the operator App's Contents read and
+`snapforge-dashboard` uses the operator App's Contents read and
 Actions read/write permissions, never the publisher credential or a CLI login.
 Its private key stays backend-only and installation tokens expire and refresh in
 memory. A missing or invalid key prevents startup; App, installation and
@@ -75,10 +44,8 @@ are fixed workflows on `gha`, not workflow names or refs supplied by the browser
 Publish the container port only on host loopback and configure the exact Host
 allowlist. Mutation requests require same-origin and strict-cookie CSRF checks,
 then a fresh trusted snapshot. Stale and untrusted snapshots remain read-only.
-There is no Tailscale identity or capability dependency and no write-actions
-override on this path. The configured `operator` handle is the human audit actor,
-not a header supplied by the browser. Stable request IDs collapse duplicate
-submissions and bind later snapshot outcomes to the original request.
+The configured `operator` handle supplies the human audit actor. Stable request
+IDs collapse duplicate submissions and bind later snapshot outcomes to the original request.
 
 `decision.yml` rejects every triggering actor other than `snapforge-operator[bot]`;
 the publisher independently enforces that actor and user ID. The decision worker
@@ -136,21 +103,6 @@ tamper signal. The actual write guarantee is the `data-publisher-only` ruleset,
 which allows only publisher App 5993255 to update `refs/heads/data` and was
 verified live when an administrator's push was rejected.
 
-## Legacy dashboard authorization
-
-The proxy must overwrite identity and capability headers and match trusted CIDRs.
-Mutations require the exact configured approver or the app capability specified
-by `dashboard-decision-capability` from Tailscale Serve. Both require same origin
-and a strict-cookie CSRF token. The audit record identifies capability-based
-decisions by capability name. Bind the HTTP server to loopback
-and configure Serve to forward the capability with `--accept-app-caps`. Scope the
-tailnet grant to the intended devices and destination. The capability setting is
-empty by default.
-
-[Runtime tuning](hermes-runner.md#runtime-tuning) permits only bounded model/resource
-options, never isolation or credential settings. Manual discovery uses the same write
-policy and approvals as scheduled work.
-
 ## Evidence
 
 ### Public GitHub Actions artifacts
@@ -166,8 +118,8 @@ incomplete repositories cannot resolve previous findings.
 
 Monitor jobs use only the per-job `GITHUB_TOKEN` for public GitHub reads, check
 out with `persist-credentials: false`, and receive no target-write credential.
-Artifact names are scoped by run, attempt and batch. Repair/apply routing is
-retained as redacted data but is not dispatched by the monitor.
+Artifact names include their run and attempt. The monitor routes automatic repair
+reservations after exact coverage publication.
 
 Repair uses the same public-artifact posture. The rootless OpenCode container
 has a read-only root filesystem, no capabilities and no-new-privileges; only the
@@ -177,17 +129,6 @@ an allowlisted package mirror proxy. The provider key is mounted read-only
 into the gateway alone. The Podman CLI receives a scrubbed environment
 and refuses Docker or remote-Podman socket configuration. Agent transcripts and
 provider error streams stay out of artifacts; validator logs are redacted and
-bounded before their digests enter a candidate bundle. Validation commands run
-outside that container against a fresh candidate tree, with an explicit process
-environment allowlist and a private home.
-
-### Legacy local evidence
-
-DBOS stores workflow/step outcomes; application records hold classifications,
-proposals, decisions and [action history](action-history.md). Large outputs use the
-bounded artifact store. Success requires verifying remote effects and served assets.
-
-Shared artifacts retain every execution's pin and the longest expiry. Publication,
-retention and collection are serialized across processes using the artifact root's
-permanent `.lifecycle.lock`; all mutations must use the artifact store on a local
-volume supporting advisory locks. Never remove that lock file while services run.
+bounded before their digests enter a candidate bundle. Native validators run against the exact candidate in a disposable LXD VM.
+The VM has a dedicated network and receives only the candidate source and
+trusted validator tools. Snapcraft builds use LXD within that VM.

@@ -1,16 +1,15 @@
 # Action history
 
-The Audit Log retains append-only events indefinitely for completed service actions
-and authenticated operator interventions:
+The data branch retains immutable audit entries for Snapforge operations and
+operator requests. The publisher stores an event receipt in the same commit as
+its operation update and the regenerated dashboard. Replaying an accepted event
+with its existing digest preserves that receipt.
 
-- GitHub comments, workflow reruns, staging pushes and PR creation;
-- operator rerun requests, cancellations, remediation approvals/rejections/revisions
-  and finding acknowledgements.
+A decision's request ID ties the operator response to the published intent and
+follow-up operation. Completed target effects include a typed receipt with the
+applicable GitHub URL. Pending, skipped and failed outcomes remain visible in the
+operation record with their reported reason and Actions attempt.
 
-Stable keys deduplicate retries. Routine orchestration, including scan requests,
-is excluded. Internal `audit_log` records attempted, skipped, failed and dry-run actions
-separately for safety and deduplication.
-
-Events identify execution, actor and applicable repository/branch/commit/GitHub URL.
-`/api/v1/action-events` is paginated with repository/action/actor/UTC-time filters.
-Rows open execution details; external links open GitHub.
+Use the dashboard's operation history to trace a scan, repair, decision or
+apply step. See [data-branch records](data-branch.md) and
+[dashboard operations](dashboard.md#operations-interface).

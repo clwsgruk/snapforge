@@ -45,11 +45,10 @@ actions:
     go version
     go env GOOS GOARCH CGO_ENABLED CC
     CGO_ENABLED=1 go test -race -count=1 -timeout=15m \
-      ./internal/artifact ./internal/runner ./internal/agent \
-      ./internal/execution ./internal/github ./internal/httpserver \
-      ./internal/telemetry ./internal/features/configuration \
-      ./internal/features/remediation ./internal/features/validation \
-      ./internal/features/maintenance ./internal/state
+      ./cmd/snapforge ./cmd/snapforge-dashboard ./internal/agent \
+      ./internal/github ./internal/httpserver ./internal/ledger \
+      ./internal/features/dashboard/branch ./internal/features/recovery \
+      ./internal/features/remediation ./internal/features/validation
   test-production: |
     cd frontend
     bun run test:production
@@ -58,7 +57,6 @@ actions:
     bun x playwright install chromium
     TZ=UTC bun run test:visual
   serve: |
-    SNAPFORGE_WRITE_ACTIONS=false go run ./cmd/snapforge-legacy serve \
-      --listen=127.0.0.1:8080 --scheduler=false --state-dir=/tmp/snapforge
+    go run ./cmd/snapforge-dashboard --config "${1:-dashboard.example.yaml}"
   codex: codex --yolo "$@"
   opencode: opencode "$@"

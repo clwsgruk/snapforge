@@ -9,12 +9,6 @@ import (
 	"strings"
 )
 
-// CSRFToken preserves the legacy dashboard's secure session token across
-// polling, settings reads and tabs. Its HTTPS-only behavior is unchanged.
-func CSRFToken(writer http.ResponseWriter, request *http.Request) (string, error) {
-	return csrfToken(writer, request, true)
-}
-
 // CSRFTokenWithPublicURL issues a token for the direct data-branch dashboard.
 // Plain loopback HTTP can store the cookie; HTTPS requests or an explicitly
 // configured HTTPS public URL require Secure. Forwarded headers are ignored.

@@ -10,9 +10,7 @@ import (
 
 const modulePath = "github.com/clwsgruk/snapforge"
 
-// isolatedPackages are the GitHub Actions pipeline packages. They replace the
-// DBOS runtime and must build without it, so the legacy packages can be
-// deleted once nothing else uses them.
+// isolatedPackages cover the release binaries and Actions pipeline packages.
 var isolatedPackages = []string{
 	"cmd/snapforge",
 	"cmd/snapforge-dashboard",
@@ -35,8 +33,29 @@ var legacyDependencies = []string{
 	modulePath + "/internal/state",
 	modulePath + "/internal/runner",
 	modulePath + "/internal/features/maintenance",
+	modulePath + "/internal/httpserver/legacy",
+	modulePath + "/cmd/snapforge-legacy",
 	"github.com/dbos-inc/",
+	"github.com/mattn/go-sqlite3",
 	"modernc.org/sqlite",
+}
+
+func TestModuleGraphExcludesLegacyRuntime(t *testing.T) {
+	t.Parallel()
+
+	command := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Path}}", "all")
+	command.Dir = filepath.Dir(internalRoot(t))
+
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("list module graph: %v\n%s", err, output)
+	}
+
+	for module := range strings.FieldsSeq(string(output)) {
+		if diagnostic := legacyDependencyDiagnostic(module); diagnostic != "" {
+			t.Errorf("module graph includes %s: %s", module, diagnostic)
+		}
+	}
 }
 
 func TestIsolatedPackagesDoNotLinkTheLegacyRuntime(t *testing.T) {
@@ -68,7 +87,10 @@ func TestLegacyDependencyDiagnostic(t *testing.T) {
 		{dependency: modulePath + "/internal/state", forbidden: true},
 		{dependency: modulePath + "/internal/runner", forbidden: true},
 		{dependency: modulePath + "/internal/features/maintenance", forbidden: true},
+		{dependency: modulePath + "/internal/httpserver/legacy", forbidden: true},
+		{dependency: modulePath + "/cmd/snapforge-legacy", forbidden: true},
 		{dependency: "github.com/dbos-inc/dbos-transact-golang/dbos", forbidden: true},
+		{dependency: "github.com/mattn/go-sqlite3", forbidden: true},
 		{dependency: "modernc.org/sqlite/lib", forbidden: true},
 		{dependency: modulePath + "/internal/statefile"},
 		{dependency: modulePath + "/internal/features/collection"},

@@ -170,18 +170,6 @@ func TestBranchCSRFSecureFlagMatchesDirectTransportOrPublicURL(t *testing.T) {
 			}
 		})
 	}
-
-	legacyResponse := httptest.NewRecorder()
-
-	legacyRequest := httptest.NewRequest(http.MethodGet, "http://monitor.example/api/v1/dashboard", nil)
-	if _, err := CSRFToken(legacyResponse, legacyRequest); err != nil {
-		t.Fatalf("legacy CSRFToken: %v", err)
-	}
-
-	legacyCookies := legacyResponse.Result().Cookies()
-	if len(legacyCookies) != 1 || !legacyCookies[0].Secure {
-		t.Errorf("legacy HTTP cookie lost Secure behavior: %+v", legacyCookies)
-	}
 }
 
 func TestHostAllowlistMatchesOnlyConfiguredHosts(t *testing.T) {

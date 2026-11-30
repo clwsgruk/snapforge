@@ -1,4 +1,4 @@
-package maintenance
+package collection
 
 import (
 	"context"
@@ -7,9 +7,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/clwsgruk/snapforge/internal/features/collection"
-	"github.com/clwsgruk/snapforge/internal/state"
 )
 
 var (
@@ -157,45 +154,26 @@ func (g replayGateway) JobLog(_ context.Context, _, id string) (string, error) {
 	return "", fmt.Errorf("%w %s", errUnexpectedReplayJob, id)
 }
 
-func collectReplayObservation(t *testing.T, store *state.Store, input replayCollection) findingInput {
+func collectReplayObservation(t *testing.T, input replayCollection) map[string]any {
 	t.Helper()
 
 	if input.WorkflowPath == "" {
 		input.WorkflowPath = ".github/workflows/release-to-candidate.yml"
 	}
 
-	if input.LineLimit == 0 {
-		input.LineLimit = 80
-	}
+	collector := New(replayGateway{jobs: input.Jobs, path: input.WorkflowPath}, nil)
 
-	options := collection.Options{
-		FailedLogLines:          input.LineLimit,
-		FailedAnnotationLimit:   20,
-		RunsPerRepository:       10,
-		WorkflowRunsPerWorkflow: 10,
-	}
-	gateway := replayGateway{
-		jobs: input.Jobs,
-		path: input.WorkflowPath,
-	}
-	collector := collection.New(gateway, store)
-
-	reference, err := collector.CollectRepository(t.Context(), options, "snapcrafters/example")
+	observation, _, err := collector.observeRepository(t.Context(), batchOptions(Options{
+		FailedLogLines: input.LineLimit,
+	}), "example")
 	if err != nil {
 		t.Fatalf("collect replay: %v", err)
 	}
 
-	observation := map[string]any{}
-
-	readDocumentErr := store.ReadDocument(t.Context(), reference, &observation)
-	if readDocumentErr != nil {
-		t.Fatalf("reload observation: %v", readDocumentErr)
+	redacted, err := redactObservation(observation)
+	if err != nil {
+		t.Fatalf("redact replay observation: %v", err)
 	}
 
-	findings := extractFindings("snapcrafters/example", reference, observation)
-	if len(findings) != 1 {
-		t.Fatalf("collected %d findings, want one; observation=%+v", len(findings), observation)
-	}
-
-	return findings[0]
+	return redacted
 }

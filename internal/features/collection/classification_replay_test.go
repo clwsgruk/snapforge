@@ -1,36 +1,47 @@
-package maintenance
+package collection
 
 import (
 	"context"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/state"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestCollectedClassificationReplay(t *testing.T) {
 	for _, fixture := range loadClassificationReplays(t) {
 		t.Run(fixture.ID, func(t *testing.T) {
-			store := newReplayStore(t)
+			const observationRef = "scan:scan-replay:batch-0001:snapcrafters/example"
 
-			input := collectReplayObservation(t, store, fixture.collectionInput())
+			observation := collectReplayObservation(t, fixture.collectionInput())
 			if fixture.Legacy {
-				input = storeLegacyObservation(t, store, input)
+				removeReplayLineProvenance(observation)
 			}
 
-			upsertFindingErr := store.UpsertFinding(t.Context(), input.Finding)
-			if upsertFindingErr != nil {
-				t.Fatalf("store replay finding: %v", upsertFindingErr)
+			findings, err := ExtractFindings("snapcrafters/example", observationRef, observation, time.Now().UTC().Truncate(time.Second))
+			if err != nil || len(findings) != 1 {
+				t.Fatalf("extract replay findings: got %d, want 1: %v", len(findings), err)
 			}
 
+			run, details, err := findingRun(findings[0], observation)
+			if err != nil {
+				t.Fatalf("bind replay evidence to failed run: %v", err)
+			}
+
+			evidence, err := snapshot.DecodeJobEvidence(details["job_evidence"])
+			if err != nil {
+				t.Fatalf("decode replay evidence: %v", err)
+			}
+
+			complete, _ := details["evidence_complete"].(bool)
 			agent := &replayClassifier{outputs: fixture.Agent}
-			service := &Service{
-				store:  store,
-				triage: triage.New(triage.Registry(), agent),
-			}
-			assessment, err := service.classifyFinding(t.Context(), input)
+			service := triage.New(triage.Registry(), agent)
+			signal, jobs, err := service.ClassifyJobs(t.Context(), triage.Input{
+				Finding: findings[0], BaseSHA: run.HeadSHA, WorkflowPath: run.Path,
+			}, assessmentJobs(evidence), complete)
 
 			want := fixture.Expected
 			if agent.calls != want.AgentCalls {
@@ -49,16 +60,14 @@ func TestCollectedClassificationReplay(t *testing.T) {
 				t.Fatalf("classify collected evidence: %v", err)
 			}
 
-			assertReplayAssessment(t, assessment, want)
-			assertPersistedAssessment(t, store, assessment)
+			assertReplayAssessment(t, signal, jobs, want)
 		})
 	}
 }
 
-func assertReplayAssessment(t *testing.T, assessment classificationAssessment, want replayExpectation) {
+func assertReplayAssessment(t *testing.T, signal triage.Signal, jobs []triage.JobResult, want replayExpectation) {
 	t.Helper()
 
-	signal := assessment.Signal
 	if signal.ClassifierID != want.Classifier {
 		t.Errorf("selected classifier = %q, want %q", signal.ClassifierID, want.Classifier)
 	}
@@ -83,7 +92,7 @@ func assertReplayAssessment(t *testing.T, assessment classificationAssessment, w
 		t.Errorf("required validators = %v, want %v", signal.Validation, want.Validators)
 	}
 
-	matches, excluded := replayJobIdentities(assessment.Jobs)
+	matches, excluded := replayJobIdentities(jobs)
 	if !slices.Equal(matches, want.Matches) {
 		t.Errorf("matched rules = %v, want %v", matches, want.Matches)
 	}
@@ -110,56 +119,17 @@ func replayJobIdentities(jobs []triage.JobResult) (matches, excluded []string) {
 	return slices.Compact(matches), excluded
 }
 
-func assertPersistedAssessment(t *testing.T, store *state.Store, want classificationAssessment) {
-	t.Helper()
-
-	var persisted classificationAssessment
-
-	_, latestDocumentErr := store.LatestDocument(t.Context(), "classification-evidence", &persisted)
-	if latestDocumentErr != nil {
-		t.Fatalf("reload classification evidence: %v", latestDocumentErr)
-	}
-
-	if persisted.PolicyRevision != triage.PolicyRevision {
-		t.Errorf("persisted policy revision = %q, want %q", persisted.PolicyRevision, triage.PolicyRevision)
-	}
-
-	if !slices.Equal(persisted.Signal.Constraints, want.Signal.Constraints) {
-		t.Errorf("persisted constraints = %v, want %v", persisted.Signal.Constraints, want.Signal.Constraints)
-	}
-
-	if len(persisted.Jobs) != len(want.Jobs) {
-		t.Fatalf("persisted job count = %d, want %d", len(persisted.Jobs), len(want.Jobs))
-	}
-
-	for index, job := range persisted.Jobs {
-		original := want.Jobs[index]
-		if !slices.Equal(job.Job.LineSources, original.Job.LineSources) {
-			t.Errorf("job %s lost log provenance during persistence", job.Job.ID)
-		}
-
-		if job.ExcludedReason != original.ExcludedReason {
-			t.Errorf("job %s lost exclusion reason during persistence", job.Job.ID)
+// removeReplayLineProvenance recreates the flat excerpts used by the older
+// evidence format while exercising the same current classification rules.
+func removeReplayLineProvenance(observation map[string]any) {
+	for _, run := range objectList(observation["failed_runs"]) {
+		details, _ := run["details"].(map[string]any)
+		for _, job := range objectList(details["job_evidence"]) {
+			delete(job, "line_sources")
+			delete(job, "evidence_version")
+			delete(job, "omitted_diagnostics")
 		}
 	}
-}
-
-func newReplayStore(t *testing.T) *state.Store {
-	t.Helper()
-
-	store, err := state.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("open replay state: %v", err)
-	}
-
-	t.Cleanup(func() {
-		closeErr := store.Close()
-		if closeErr != nil {
-			t.Errorf("close replay state: %v", closeErr)
-		}
-	})
-
-	return store
 }
 
 // replayClassifier abstains after the supplied responses have been consumed.
