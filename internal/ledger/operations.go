@@ -210,10 +210,12 @@ func updatePhase(projected *snapshot.Operation, event operation.Envelope) {
 
 	run := *event.Run
 	status := PhaseForEvent(event)
+	finished := completedAt(event)
 
 	step := ""
 	if event.ScanBatch != nil {
 		step = "batch:" + event.ScanBatch.BatchID
+		finished = event.OccurredAt
 	} else if event.Scan != nil {
 		step = "reconcile"
 	}
@@ -222,7 +224,7 @@ func updatePhase(projected *snapshot.Operation, event operation.Envelope) {
 		if phase.Run.Repository == run.Repository && phase.Run.ID == run.ID && phase.Run.Attempt == run.Attempt && phase.Job == run.Workflow && phase.Step == step {
 			projected.Phases[index].Status = status
 
-			projected.Phases[index].CompletedAt = completedAt(event)
+			projected.Phases[index].CompletedAt = finished
 			if projected.Phases[index].StartedAt.IsZero() {
 				projected.Phases[index].StartedAt = event.OccurredAt
 			}
@@ -233,12 +235,24 @@ func updatePhase(projected *snapshot.Operation, event operation.Envelope) {
 
 	projected.Phases = append(projected.Phases, snapshot.Phase{
 		Name: string(event.Kind), Job: run.Workflow, Step: step, Status: status, Run: run,
-		Iteration: event.RepairIteration, StartedAt: event.OccurredAt, CompletedAt: completedAt(event),
+		Iteration: event.RepairIteration, StartedAt: event.OccurredAt, CompletedAt: finished,
 	})
 }
 
 // PhaseForEvent maps an envelope's lifecycle to its Actions phase conclusion.
 func PhaseForEvent(event operation.Envelope) snapshot.PhaseStatus {
+	// Batch envelopes keep the overall scan running while recording the
+	// final result of a worker that has already returned.
+	if event.ScanBatch != nil {
+		if slices.ContainsFunc(event.ScanBatch.Repositories, func(repository operation.RepositoryScan) bool {
+			return !repository.Complete
+		}) {
+			return snapshot.PhaseFailure
+		}
+
+		return snapshot.PhaseSuccess
+	}
+
 	switch event.Status {
 	case operation.StatusPending:
 		return snapshot.PhaseQueued

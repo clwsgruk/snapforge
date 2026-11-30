@@ -27,6 +27,34 @@ func testBase() State {
 	return NewState(Head{CommitSHA: "base", TreeSHA: "tree"}, EmptyDashboard("test", testPublishTime.Add(-time.Hour)))
 }
 
+func TestReturnedScanBatchFinishesItsPhase(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		batch, _ := testScanEvents(42, "snapcrafters/first", testPublishTime.Add(-time.Hour), nil)
+		want := snapshot.PhaseSuccess
+
+		if !hegel.Draw(ht, hegel.Booleans()) {
+			batch.ScanBatch.Repositories[0] = operation.RepositoryScan{
+				Repository: "snapcrafters/first", Reason: "worker-error",
+			}
+			want = snapshot.PhaseFailure
+		}
+
+		state, _ := applyChange(ht, testBase(), batch)
+		projected := state.Operations[batch.OperationID].Operation
+
+		if projected.Status != operation.StatusRunning || len(projected.Phases) != 1 {
+			ht.Fatalf("batch must leave one phase on a running scan: %+v", projected)
+		}
+
+		got := projected.Phases[0]
+		if got.Status != want || !got.CompletedAt.Equal(batch.OccurredAt) {
+			ht.Fatalf("returned batch phase = %+v, want %s at %s", got, want, batch.OccurredAt)
+		}
+	})
+}
+
 func testScanEvents(runID int64, repository string, collectedAt time.Time, findings []harness.Finding) (operation.Envelope, operation.Envelope) {
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "monitor.yml", ID: runID, Attempt: 1}
 	operationID := fmt.Sprintf("op-scan-%d", runID)
