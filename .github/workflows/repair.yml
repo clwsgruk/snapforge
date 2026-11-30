@@ -400,3 +400,4 @@ jobs:
     with:
       producer_run_id: ${{ github.run_id }}
       producer_run_attempt: ${{ github.run_attempt }}
+      producer_event_id: ${{ needs.repair.outputs.event-id }}
