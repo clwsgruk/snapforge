@@ -35,9 +35,9 @@ cd "$tmp"
 
 bun_asset=bun-linux-$bun_arch
 lint_asset=golangci-lint-$lint_version-linux-$arch
-curl -fsSLo "$bun_asset.zip" \
+curl --retry 3 -fsSLo "$bun_asset.zip" \
   "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/$bun_asset.zip"
-curl -fsSLo "$lint_asset.tar.gz" \
+curl --retry 3 -fsSLo "$lint_asset.tar.gz" \
   "https://github.com/golangci/golangci-lint/releases/download/v$lint_version/$lint_asset.tar.gz"
 printf '%s  %s\n' "$bun_sha" "$bun_asset.zip" "$lint_sha" "$lint_asset.tar.gz" | sha256sum -c
 
