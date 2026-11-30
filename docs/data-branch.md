@@ -221,8 +221,11 @@ group uses `queue: max` and never cancels an active writer.
 
 A `monitor.yml` job on the trusted `gha` ref calls the reusable workflow after
 reconcile as follows. Caller inputs are optional invocation metadata only; they
-do not limit drain-all collection. The called job declares `data-publisher`, so
-no `secrets: inherit` is used or needed.
+do not limit drain-all collection. The called job declares `data-publisher`,
+but GitHub only exposes that environment's secrets to a called workflow when the
+caller passes `secrets: inherit`; without it the App key resolves to an empty
+string. `inherit` also forwards repository-level secrets, so Snapforge keeps
+every credential in an environment and none at repository level.
 
 ```yaml
   publish:
@@ -231,6 +234,7 @@ no `secrets: inherit` is used or needed.
     permissions:
       contents: read
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
       producer_run_attempt: ${{ github.run_attempt }}
