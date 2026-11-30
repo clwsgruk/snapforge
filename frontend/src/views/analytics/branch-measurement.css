@@ -1,0 +1,19 @@
+.branch-measurement .branch-measurement__facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.branch-measurement__facts dd small {
+  color: var(--color-foreground-primary-warning);
+  display: block;
+  font-size: var(--dimension-size-fontSize-250);
+  margin-block-start: var(--dimension-050);
+}
+@media (max-width: 64rem) {
+  .branch-measurement .branch-measurement__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 36rem) {
+  .branch-measurement .branch-measurement__facts {
+    grid-template-columns: 1fr;
+  }
+}

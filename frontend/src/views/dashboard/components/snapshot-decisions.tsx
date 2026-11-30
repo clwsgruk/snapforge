@@ -13,9 +13,9 @@ import type {
 } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
+import { newActionRequestID, submitAction, type OperatorAction } from "@monitor/lib/submit-action";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
-import { newActionRequestID, submitAction, type OperatorAction } from "@monitor/views/dashboard/lib/submit-action";
 
 type SnapshotDecisionsProps = { dashboard: Dashboard; onChanged: () => void };
 type Submission = { requestID: string; action: OperatorAction };

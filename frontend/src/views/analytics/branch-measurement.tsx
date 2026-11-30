@@ -1,6 +1,8 @@
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { BranchMeasurement } from "@monitor/lib/dashboard-types";
 
+import "./branch-measurement.css";
+
 const formatBytes = (bytes: number): string => {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let value = bytes;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { CollectionStatus } from "@monitor/views/workflows/collection-status";
 import {
   isOperationView,
   newestOperations,
@@ -41,7 +42,13 @@ const historyURL = (view: OperationView, operationID?: string): string => {
   return `/workflows?${params}`;
 };
 
-const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
+const WorkflowsPage = ({
+  dashboard,
+  onChanged,
+}: {
+  dashboard: Dashboard | null;
+  onChanged: () => void;
+}): React.JSX.Element => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const expandedID = expandedOperationID(location.pathname);
@@ -103,6 +110,7 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
               to inspect its outcome, lineage, repair attempts and Actions phases.
             </p>
           </div>
+          {dashboard?.snapshot_schema_version && <CollectionStatus dashboard={dashboard} onChanged={onChanged} />}
           <Tabs
             aria-label="Filter Snapforge operations by status"
             className="workflow-tabs"

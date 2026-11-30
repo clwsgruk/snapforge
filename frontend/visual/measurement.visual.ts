@@ -48,7 +48,7 @@ for (const width of [1440, 390]) {
     await page.clock.setFixedTime(new Date("2026-11-30T12:06:00Z"));
     await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: measuredDashboard }));
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/");
+    await page.goto("/analytics");
 
     const panel = page.getByRole("region", { name: "Data-branch growth" });
 
@@ -60,5 +60,15 @@ for (const width of [1440, 390]) {
     expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.evaluate(() => document.fonts.ready);
     await panel.screenshot({ path: `test-results/branch-measurement-${width}.png`, animations: "disabled" });
+
+    await expect(page.getByRole("heading", { name: "Collection status" })).toHaveCount(0);
+    await page.goto("/workflows");
+
+    const collection = page.getByRole("region", { name: "Collection status" });
+
+    await expect(collection.getByRole("button", { name: "Scan now" })).toBeVisible();
+    await expect(page.locator("footer.status-bar")).toContainText("2026-11-30T11:22:31Z");
+    await expect(page.getByRole("heading", { name: "Data-branch growth" })).toHaveCount(0);
+    await collection.screenshot({ path: `test-results/collection-operations-${width}.png`, animations: "disabled" });
   });
 }

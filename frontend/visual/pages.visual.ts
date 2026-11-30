@@ -91,154 +91,6 @@ const actionEventPage = {
   },
 };
 
-const configuration = {
-  revision: 0,
-  csrf_token: "visual",
-  settings: [
-    {
-      key: "scheduler-enabled",
-      section: "harness",
-      label: "Scheduler Enabled",
-      description: "Run repository discovery on the configured schedule.",
-      type: "boolean",
-      baseline: true,
-      effective: true,
-      editable: true,
-    },
-    {
-      key: "maintenance-schedule",
-      section: "harness",
-      label: "Maintenance Schedule",
-      description: "Cron schedule used for automatic repository discovery.",
-      type: "string",
-      baseline: "0 0 * * * *",
-      effective: "0 0 * * * *",
-      editable: true,
-    },
-    {
-      key: "write-actions",
-      section: "harness",
-      label: "Write Actions",
-      description: "Allow approved workflows to make external GitHub changes.",
-      type: "boolean",
-      baseline: false,
-      override: true,
-      effective: true,
-      editable: true,
-    },
-    {
-      key: "notification-user",
-      section: "harness",
-      label: "Notification User",
-      description: "GitHub user used for participation-aware notifications.",
-      type: "string",
-      baseline: "jnsgruk",
-      effective: "jnsgruk",
-      editable: true,
-    },
-    {
-      key: "validation-timeout",
-      section: "harness",
-      label: "Validation Timeout",
-      description: "Maximum validation runtime in nanoseconds.",
-      type: "duration",
-      baseline: 7200000000000,
-      effective: 7200000000000,
-      editable: true,
-    },
-    {
-      key: "agent-profile-1-name",
-      section: "agent",
-      label: "Agent Profile 1 Name",
-      description: "Managed by the deployment and locked in the dashboard.",
-      type: "string",
-      baseline: "codex",
-      effective: "codex",
-      editable: false,
-    },
-    {
-      key: "agent-profile-1-model",
-      section: "agent",
-      label: "Agent Profile 1 Model",
-      description: "Model used by future agent runs.",
-      type: "string",
-      baseline: "gpt-5.6-codex",
-      effective: "gpt-5.6-codex",
-      editable: true,
-    },
-    {
-      key: "agent-profile-1-memory",
-      section: "agent",
-      label: "Agent Profile 1 Memory",
-      description: "Memory limit for future runs, for example 8g or 512m (minimum 6m).",
-      type: "string",
-      baseline: "4g",
-      effective: "4g",
-      editable: true,
-    },
-    {
-      key: "runner-root",
-      section: "agent",
-      label: "Runner Root",
-      description: "Managed by the deployment and locked in the dashboard.",
-      type: "string",
-      baseline: "runner",
-      effective: "runner",
-      editable: false,
-    },
-    {
-      key: "agent-profile-1-cpus",
-      section: "agent",
-      label: "Agent Profile 1 CPUs",
-      description: "CPU limit for future runs; fractional values are supported.",
-      type: "string",
-      baseline: "4",
-      effective: "4",
-      editable: true,
-    },
-    {
-      key: "agent-profile-1-pids",
-      section: "agent",
-      label: "Agent Profile 1 PIDs",
-      description: "Maximum processes in each future agent container.",
-      type: "integer",
-      baseline: 512,
-      effective: 512,
-      editable: true,
-    },
-    {
-      key: "agent-profile-1-timeout",
-      section: "agent",
-      label: "Agent Profile 1 Timeout",
-      description: "Maximum runtime for future agent attempts.",
-      type: "duration",
-      baseline: 2700000000000,
-      effective: 2700000000000,
-      editable: true,
-    },
-    {
-      key: "tokenator-repository",
-      section: "tokenator",
-      label: "Tokenator Repository",
-      description: "Repository containing the Snapcrafters inventory.",
-      type: "string",
-      baseline: "snapcrafters/tokenator",
-      effective: "snapcrafters/tokenator",
-      editable: true,
-    },
-    {
-      key: "tokenator-path",
-      section: "tokenator",
-      label: "Tokenator Path",
-      description: "Inventory path within the Tokenator repository.",
-      type: "string",
-      baseline: "tokenator.yaml",
-      effective: "tokenator.yaml",
-      editable: true,
-    },
-  ],
-};
-
 const captureAuditDesktop = async (page: Page): Promise<void> => {
   await page.goto("/audit-log");
   await expect(page.getByRole("heading", { name: "Action history" })).toBeVisible();
@@ -273,13 +125,6 @@ const captureAuditMobile = async (page: Page): Promise<void> => {
 
   await expect.poll(() => table.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await captureViewport(page, "test-results/audit-log-mobile.png");
-  await page.goto("/configuration/harness");
-  await page.getByRole("button", { name: "Edit Notification User", exact: true }).click();
-  await page.getByRole("textbox", { name: "Notification User override" }).fill("snapforge-bot");
-  await expect(page.getByRole("button", { name: "Save changes" })).toBeInViewport();
-  await expect(page.getByRole("textbox", { name: "Notification User override" })).toBeInViewport();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await captureViewport(page, "test-results/configuration-mobile.png");
 };
 
 const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
@@ -291,46 +136,6 @@ const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await captureViewport(page, "test-results/workflows-index-mobile.png");
-};
-
-const captureConfigurationDesktop = async (page: Page): Promise<void> => {
-  await page.goto("/configuration/harness");
-  await page.getByRole("button", { name: "Edit Notification User", exact: true }).click();
-  await page.getByRole("textbox", { name: "Notification User override" }).fill("snapforge-bot");
-  await expect(page.getByText("1 unsaved change")).toBeVisible();
-
-  const saveBar = await page.locator(".configuration-save-bar").boundingBox();
-  const statusBar = await page.locator(".status-bar").boundingBox();
-
-  expect(saveBar).not.toBeNull();
-  expect(statusBar).not.toBeNull();
-  expect(Math.abs(saveBar!.y + saveBar!.height - statusBar!.y)).toBeLessThanOrEqual(1);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(1000);
-  await captureViewport(page, "test-results/configuration-edit-desktop.png");
-  await page.goto("/configuration/agent");
-  await expect(page.getByRole("heading", { name: "Agent runtime" })).toBeVisible();
-  await captureViewport(page, "test-results/configuration-desktop.png");
-  await page.getByRole("button", { name: "Edit Agent Profile 1 Model", exact: true }).click();
-  await page.getByRole("textbox", { name: "Agent Profile 1 Model override" }).fill("new-model");
-  await page.getByRole("button", { name: "Edit Agent Profile 1 CPUs", exact: true }).click();
-  await page.getByRole("textbox", { name: "Agent Profile 1 CPUs override" }).fill("0.5");
-  await expect(page.getByText("2 unsaved changes")).toBeVisible();
-  await captureViewport(page, "test-results/configuration-agent-edit-desktop.png");
-  await expectNavigationToggleCentered(page);
-  await page.getByRole("button", { name: "Collapse navigation" }).click();
-  await expectNavigationToggleCentered(page);
-  await page.getByRole("button", { name: "Expand navigation" }).click();
-};
-
-const expectNavigationToggleCentered = async (page: Page): Promise<void> => {
-  const toggle = page.locator(".monitor-navigation .collapse-toggle");
-  const button = await toggle.boundingBox();
-  const icon = await toggle.locator(".ds.icon").boundingBox();
-
-  expect(button).not.toBeNull();
-  expect(icon).not.toBeNull();
-  expect(icon!.y - button!.y).toBeGreaterThanOrEqual(8);
-  expect(Math.abs(icon!.y + icon!.height / 2 - button!.y - button!.height / 2)).toBeLessThanOrEqual(1);
 };
 
 const expectBrandTagBesideTitle = async (page: Page): Promise<void> => {
@@ -419,7 +224,6 @@ const verifyOperationKeyboardNavigation = async (page: Page): Promise<void> => {
 
 test("capture key pages for design review", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: operationDashboard }));
-  await page.route("**/api/v1/configuration", (route) => route.fulfill({ json: configuration }));
   await page.route("**/api/v1/action-events?**", (route) => route.fulfill({ json: actionEventPage }));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
@@ -435,7 +239,7 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Needs your decision" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Monitor status" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Configuration errors/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Settings" }).locator(".ds.badge")).toHaveText("1");
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
 
   const actionToggle = page.locator(".action-card__header").first();
 
@@ -499,7 +303,6 @@ test("capture key pages for design review", async ({ page }) => {
   await page.goto("/workflows/runs/op-repair-audacity-2?view=failed");
   await page.reload();
   await expect(page.getByRole("region", { name: "Repair operation" })).toBeVisible();
-  await captureConfigurationDesktop(page);
   await captureAuditDesktop(page);
   await page.setViewportSize({ width: 864, height: 900 });
   await page.goto("/");

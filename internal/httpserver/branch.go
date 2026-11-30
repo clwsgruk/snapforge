@@ -61,6 +61,7 @@ func newBranchHandler(options BranchHandlerOptions, assets fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
+	mux.HandleFunc("GET /api/v1/action-events", h.actionEvents)
 	mux.HandleFunc("POST /api/v1/actions", h.submitAction)
 	mux.HandleFunc("POST /api/v1/", h.readOnlyMutation)
 	mux.HandleFunc("GET /api/v1/", func(writer http.ResponseWriter, _ *http.Request) {

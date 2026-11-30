@@ -1,5 +1,4 @@
 import { ApplicationLayout, ContentLayout } from "@canonical/react-ds-app";
-import { useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
@@ -7,14 +6,14 @@ import { Navigation } from "@monitor/components/navigation";
 import { PageHeader } from "@monitor/components/page-header";
 import { StatusBar } from "@monitor/components/status-bar";
 import AnalyticsPage from "@monitor/views/analytics/analytics-page";
+import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
-import ConfigurationPage from "@monitor/views/configuration/configuration-page";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const pageTitle = (pathname: string): { title: string; summary: string } => {
   if (pathname.startsWith("/analytics")) {
-    return { title: "Analytics", summary: "Track classifier matches and recurring failures over time" };
+    return { title: "Analytics", summary: "Review classifier activity and data-branch growth" };
   }
 
   if (pathname.startsWith("/audit-log/runs/")) {
@@ -33,38 +32,23 @@ const pageTitle = (pathname: string): { title: string; summary: string } => {
     return { title: "Snapforge operations", summary: "Inspect scans, repairs, decisions and other recorded work" };
   }
 
-  if (pathname.startsWith("/configuration")) {
-    return { title: "Configuration", summary: "Effective settings for the harness and its integrations" };
-  }
-
   return { title: "Dashboard", summary: "Decisions and repository problems that need attention" };
 };
 
 const MonitorApp = (): React.JSX.Element => {
-  const [actionsContainer, setActionsContainer] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const state = useDashboard();
   const dashboard = state.dashboard;
   const title = pageTitle(location.pathname);
-  const fillContent = location.pathname.startsWith("/configuration") && !(state.loading && !dashboard);
 
   let page: React.JSX.Element;
 
-  if (location.pathname.startsWith("/analytics")) {
-    page = <AnalyticsPage />;
+  if (location.pathname.startsWith("/analytics") && dashboard) {
+    page = dashboard.snapshot_schema_version ? <SnapshotAnalytics dashboard={dashboard} /> : <AnalyticsPage />;
   } else if (location.pathname.startsWith("/audit-log")) {
     page = <AuditLogPage dashboard={dashboard} />;
   } else if (location.pathname.startsWith("/workflows")) {
-    page = <WorkflowsPage dashboard={dashboard} />;
-  } else if (location.pathname.startsWith("/configuration")) {
-    page = (
-      <ConfigurationPage
-        actionsContainer={actionsContainer}
-        dashboard={dashboard}
-        pathname={location.pathname}
-        onChanged={state.refresh}
-      />
-    );
+    page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
   } else {
     page = <DashboardPage dashboard={dashboard} onChanged={state.refresh} />;
   }
@@ -81,7 +65,6 @@ const MonitorApp = (): React.JSX.Element => {
             0
           }
           reviewCount={dashboard?.summary.needs_review_count ?? 0}
-          configurationErrorCount={dashboard?.config_errors.length ?? 0}
         />
       }
     >
@@ -91,7 +74,7 @@ const MonitorApp = (): React.JSX.Element => {
       <main className="main-panel" id="main-content">
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
         <div className="app-content">
-          <ContentLayout className={fillContent ? "content-layout--fill" : undefined}>
+          <ContentLayout>
             {state.error && (
               <div className="notification negative" role="alert">
                 <strong>{dashboard ? "Monitor data refresh failed" : "Initial snapshot fetch failed"}</strong>
@@ -114,7 +97,6 @@ const MonitorApp = (): React.JSX.Element => {
             )}
           </ContentLayout>
         </div>
-        <div ref={setActionsContainer} className="page-actions" />
         <StatusBar
           generatedAt={dashboard?.snapshot_generated_at}
           lastUpdatedAt={state.lastRefreshedAt}

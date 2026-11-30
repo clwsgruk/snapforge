@@ -104,7 +104,8 @@ empty snapshot. A later successful poll recovers either state.
 
 ## Operations interface
 
-The Workflows route presents the snapshot's **operations**. Its filters cover active, failed, completed, cancelled and unknown work;
+The Operations page presents **Collection status**, including the scan
+schedule, repository coverage and the **Scan now** control. Its filters cover active, failed, completed, cancelled and unknown work;
 scan, repair, decision, apply, sweep and measure records all use the same status,
 outcome and reason presentation. The index and detail view read the same
 minute-polled `/api/v1/dashboard` response and do not call a separate history or
@@ -137,13 +138,21 @@ ID. The card then renders the decision/apply operation carrying the same request
 ID from the next snapshot; a successful HTTP dispatch alone is never presented as
 a completed effect. Stale, untrusted or control-less snapshots disable the buttons.
 
-The Dashboard route presents `latest_measurement` as **Data-branch growth**:
+**Audit log** shows recent operator requests and decisions and completed target
+effects from the published snapshot. Its read-only `GET /api/v1/action-events`
+route filters and pages the retained audit summary.
+
+**Analytics** presents `latest_measurement` as **Data-branch growth** with the
 current tree and `dashboard.json` bytes, reachable history, seven-day growth,
 file and commit counts, raw snapshot fetch milliseconds and measurement time.
 The 5 MiB snapshot and 250 MiB reachable-history thresholds produce visible
 archive-planning or rotation-review flags only. The panel explicitly states that
 measurement did not compact or rotate anything. Permanent weekly history stays
 in monthly stats records even when only the newest measurement is projected.
+Classifier activity counts the classification records retained in the snapshot.
+
+Dashboard configuration is managed outside the browser. The dashboard has no
+Settings page.
 
 ## Time and health semantics
 

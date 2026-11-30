@@ -37,7 +37,7 @@ export const getActionEvents = async (
 
   if (filters.from) query.set("from", `${filters.from}T00:00:00Z`);
 
-  if (filters.to) query.set("to", `${filters.to}T23:59:59Z`);
+  if (filters.to) query.set("to", `${filters.to}T23:59:59.999999999Z`);
 
   const response = await fetch(`/api/v1/action-events?${query}`, { signal });
 

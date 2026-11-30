@@ -3,11 +3,11 @@ import { useRef, useState } from "react";
 
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
-import { newActionRequestID, submitAction } from "@monitor/views/dashboard/lib/submit-action";
+import { newActionRequestID, submitAction } from "@monitor/lib/submit-action";
 
-type SnapshotOverviewProps = { dashboard: Dashboard; onChanged: () => void };
+type CollectionStatusProps = { dashboard: Dashboard; onChanged: () => void };
 
-export const SnapshotOverview = ({ dashboard, onChanged }: SnapshotOverviewProps): React.JSX.Element => {
+export const CollectionStatus = ({ dashboard, onChanged }: CollectionStatusProps): React.JSX.Element => {
   const staleCoverage = (dashboard.coverage ?? []).filter((repository) => repository.stale).length;
   const scanRequest = useRef<string | null>(null);
   const submitting = useRef(false);

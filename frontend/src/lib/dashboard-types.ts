@@ -136,7 +136,7 @@ export type Execution = {
 };
 
 export type ActionEvent = {
-  id: number;
+  id: string | number;
   occurred_at: string;
   action: string;
   actor_type: "snapforge" | "operator";
@@ -369,23 +369,4 @@ export type Dashboard = {
     needs_review_count: number;
     health: "starting" | "healthy" | "attention" | "degraded";
   };
-};
-
-export type ConfigurationSetting = {
-  key: string;
-  section: "harness" | "agent" | "tokenator";
-  label: string;
-  description: string;
-  type: "boolean" | "integer" | "duration" | "string";
-  baseline: unknown;
-  override?: unknown;
-  effective: unknown;
-  editable: boolean;
-};
-
-export type ConfigurationSnapshot = {
-  revision: number;
-  settings: ConfigurationSetting[];
-  csrf_token?: string;
-  recovery_error?: string;
 };

@@ -87,11 +87,6 @@ body {
 .app-content > .ds.content-layout {
   --grid-row-gap: var(--dimension-400);
 }
-.app-content > .content-layout--fill {
-  align-content: stretch;
-  grid-template-rows: 1fr;
-  min-block-size: 100%;
-}
 /* Pragma 0.37 seats app buttons on a 32px baseline. Preserve the shell
  * control height and centered labels until an equivalent density API exists. */
 .monitor-application .ds.button {
@@ -226,5 +221,25 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .loading-indicator {
     animation: none;
+  }
+}
+
+.snapshot-facts {
+  display: grid;
+  gap: var(--dimension-150);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: var(--dimension-200) 0 0;
+}
+.snapshot-facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+}
+.snapshot-facts dd {
+  margin: var(--dimension-025) 0 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 36rem) {
+  .snapshot-facts {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

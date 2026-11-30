@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
+import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const snapshotDashboard: Dashboard = {
   schema_version: 3,
@@ -97,13 +99,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("renders the snapshot schedule, times, findings and exhausted repair", () => {
+test("renders findings and exhausted repair on the overview", () => {
   render(<DashboardPage dashboard={snapshotDashboard} onChanged={() => {}} />);
 
-  expect(screen.getByText("hourly at :17 UTC, best effort")).toBeInTheDocument();
-  expect(screen.getByText("Scan overdue")).toBeInTheDocument();
-  expect(screen.getAllByText("2026-11-30T11:22:31Z")).toHaveLength(2);
-  expect(screen.getByText("2026-11-30T12:05:00Z")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Collection status" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Data-branch growth" })).not.toBeInTheDocument();
   expect(screen.getByText("snapcraft pack could not find libportaudio2")).toBeInTheDocument();
   expect(screen.getByText("Validation failed · 3 of 3 attempts")).toBeInTheDocument();
   expect(screen.getAllByText("Failed validator: snapcraft-native-lxd")).toHaveLength(3);
@@ -111,7 +111,6 @@ test("renders the snapshot schedule, times, findings and exhausted repair", () =
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
   );
-  expect(screen.queryByText(/next collection|countdown/i)).not.toBeInTheDocument();
 });
 
 test("shows weekly branch measurements and non-mutating threshold flags", () => {
@@ -133,7 +132,7 @@ test("shows weekly branch measurements and non-mutating threshold flags", () => 
     },
   };
 
-  render(<DashboardPage dashboard={measured} onChanged={() => {}} />);
+  render(<SnapshotAnalytics dashboard={measured} />);
 
   expect(screen.getByRole("heading", { name: "Data-branch growth" })).toBeInTheDocument();
   expect(screen.getByText("4.00 MiB")).toBeInTheDocument();
@@ -173,11 +172,17 @@ test("submits one stable scan request for duplicate clicks", async () => {
   });
 
   const { rerender } = render(
-    <DashboardPage
+    <WorkflowsPage
       dashboard={{ ...snapshotDashboard, mutations_enabled: true, csrf_token: "csrf-token" }}
       onChanged={() => {}}
     />,
   );
+
+  expect(screen.getByText("hourly at :17 UTC, best effort")).toBeInTheDocument();
+  expect(screen.getByText("Scan overdue")).toBeInTheDocument();
+  expect(screen.getByText("2026-11-30T11:22:31Z")).toBeInTheDocument();
+  expect(screen.getByText("2026-11-30T12:05:00Z")).toBeInTheDocument();
+  expect(screen.queryByText(/next collection|countdown/i)).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Scan now" }));
   fireEvent.click(screen.getByRole("button", { name: "Submitting scan…" }));
@@ -208,7 +213,7 @@ test("submits one stable scan request for duplicate clicks", async () => {
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`Scan submitted · ${String(requestID)}`));
 
   rerender(
-    <DashboardPage
+    <WorkflowsPage
       dashboard={{
         ...snapshotDashboard,
         mutations_enabled: true,
