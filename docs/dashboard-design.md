@@ -8,10 +8,12 @@ The dashboard uses Pragma components and tokens with
 - Compact charcoal navigation rail, muted labels and separated icons.
 - Light headings, blue links, white tables with fine rules, green constructive actions.
 - Status text alongside coloured dots; locally served Ubuntu Sans and Ubuntu Sans Mono.
-- Bottom status bar: `Version: <commit>` on the left, browser last update on the right.
+- Bottom status bar: `Version: <commit>` on the left, followed by distinct
+  `Observation`, `Snapshot generated` and `Browser refresh` times.
 
-“Last refresh” / “Next refresh” refer to minute-by-minute browser polling.
-`collected_at` / snapshot age refer to the normally hourly monitor observation.
+“Observation” is the latest repository observation, “Snapshot generated” is the
+publisher's projection time, and “Browser refresh” is the latest minute-by-minute
+browser poll. None is a countdown to the next scheduled collection.
 
 ## Settings
 

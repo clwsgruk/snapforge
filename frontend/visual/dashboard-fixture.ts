@@ -2,6 +2,7 @@ export const dashboard = {
   schema_version: 3,
   application_version: "f6644d38b827f7034ef02fcd9d7f25db79a19a21",
   collected_at: "2026-09-03T15:00:00Z",
+  snapshot_generated_at: "2026-09-03T15:00:30Z",
   repository_source: "snapcrafters/tokenator:tokenator.yaml",
   repositories: ["snapcrafters/discord", "snapcrafters/spotify", "snapcrafters/code"],
   failed_runs: [

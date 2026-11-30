@@ -639,7 +639,9 @@ test("capture key pages for design review", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText("Version: f6644d38b827")).toBeVisible();
-  await expect(page.getByText("Last Updated:")).toBeVisible();
+  await expect(page.getByText("Observation:")).toBeVisible();
+  await expect(page.getByText("Snapshot generated:")).toBeVisible();
+  await expect(page.getByText("Browser refresh:")).toBeVisible();
   await expect(page.getByRole("button", { name: "Refresh dashboard" })).toHaveCount(0);
   await expect(page.getByText("Repositories", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "View GitHub Actions" })).toHaveCSS("text-decoration-line", "none");
