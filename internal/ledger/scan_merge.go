@@ -244,3 +244,26 @@ func unionStrings(groups ...[]string) []string {
 
 	return result
 }
+
+func sameMonitorRun(left, right operation.Run) bool {
+	return left.Repository == right.Repository && left.Workflow == right.Workflow && left.ID == right.ID
+}
+
+func sameStringSet(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+
+	leftSet := make(map[string]bool, len(left))
+	for _, value := range left {
+		leftSet[value] = true
+	}
+
+	for _, value := range right {
+		if !leftSet[value] {
+			return false
+		}
+	}
+
+	return true
+}

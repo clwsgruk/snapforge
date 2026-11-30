@@ -133,6 +133,10 @@ func (r *reduction) applyScanBatch(event operation.Envelope, digest string) erro
 		return err
 	}
 
+	if err := r.writeScanBatchIndex(batch.ScanID); err != nil {
+		return err
+	}
+
 	// Staging alone has no projection effect. Only an existing exact coverage
 	// reference can apply this result, including coverage retained from an
 	// earlier publisher run.
@@ -252,29 +256,6 @@ func (r *reduction) missingReference(coverage ScanCoverageAttempt) referenceResu
 	return referenceAwaiting
 }
 
-func sameMonitorRun(left, right operation.Run) bool {
-	return left.Repository == right.Repository && left.Workflow == right.Workflow && left.ID == right.ID
-}
-
-func sameStringSet(left, right []string) bool {
-	if len(left) != len(right) {
-		return false
-	}
-
-	leftSet := make(map[string]bool, len(left))
-	for _, value := range left {
-		leftSet[value] = true
-	}
-
-	for _, value := range right {
-		if !leftSet[value] {
-			return false
-		}
-	}
-
-	return true
-}
-
 func (r *reduction) checkScanDigest(scanID, inventoryDigest string) error {
 	if record, ok := r.state.Scans[scanID]; ok && record.InventoryDigest != inventoryDigest {
 		return fmt.Errorf("%w: scan %s inventory digest", ErrEventConflict, scanID)
@@ -329,6 +310,26 @@ func (r *reduction) checkBatchBindings(batch operation.ScanBatchResult) error {
 	}
 
 	return nil
+}
+
+func scanBatchIndexPath(scanID string) string {
+	return "scans/" + scanID + "/batches/index.json"
+}
+
+func (r *reduction) writeScanBatchIndex(scanID string) error {
+	ids := make([]string, 0)
+
+	for _, record := range r.state.ScanBatches {
+		if record.ScanID == scanID {
+			ids = append(ids, record.BatchID)
+		}
+	}
+
+	slices.Sort(ids)
+
+	return putRecord(r.changes, scanBatchIndexPath(scanID), ScanBatchIndexRecord{
+		SchemaVersion: RecordSchemaVersion, ScanID: scanID, BatchIDs: ids,
+	})
 }
 
 func (r *reduction) markIncompleteCoverage(scan operation.Scan) {
