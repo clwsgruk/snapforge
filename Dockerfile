@@ -20,6 +20,9 @@ RUN bunx --bun vp fmt --check --threads=1 && \
 FROM golang:1.26.7-bookworm AS backend
 ARG APP_REVISION=development
 WORKDIR /src
+RUN apt-get update && \
+    apt-get install --no-install-recommends -y jq && \
+    rm -rf /var/lib/apt/lists/*
 COPY go.mod go.sum ./
 RUN go mod download
 COPY config.example.yaml ./
