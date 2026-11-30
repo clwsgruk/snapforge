@@ -51,8 +51,8 @@ func TestDiagnosticIsIdempotent(t *testing.T) {
 }
 
 // TestDiagnosticIsBoundedPrintableText checks that the result is valid UTF-8
-// within the cap, without terminal escapes or control or format characters
-// other than newline and tab.
+// within the cap, without terminal escapes, default-ignorable characters or
+// control characters other than newline and tab.
 func TestDiagnosticIsBoundedPrintableText(t *testing.T) {
 	t.Parallel()
 
@@ -64,8 +64,9 @@ func TestDiagnosticIsBoundedPrintableText(t *testing.T) {
 		}
 
 		for _, character := range got {
-			if character != '\n' && character != '\t' && (unicode.IsControl(character) || unicode.Is(unicode.Cf, character)) {
-				ht.Fatalf("Diagnostic left control or format character %U in %q", character, got)
+			if character != '\n' && character != '\t' &&
+				(unicode.IsControl(character) || defaultIgnorable(character)) {
+				ht.Fatalf("Diagnostic left control or default-ignorable character %U in %q", character, got)
 			}
 		}
 	})
@@ -87,6 +88,26 @@ func TestNoSecretSurvivesDiagnostic(t *testing.T) {
 
 			if got := Diagnostic(input); strings.Contains(got, secret) {
 				ht.Fatalf("shape %d: Diagnostic(%q) = %q still contains %q", shape, input, got, secret)
+			}
+		}
+	})
+}
+
+// TestDiagnosticDeletesSplittersBeforeRedaction checks every splitting
+// character explicitly: after deletion, the complete credential is redacted
+// exactly as it is without the splitter.
+func TestDiagnosticDeletesSplittersBeforeRedaction(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		token := drawToken(ht)
+		at := hegel.Draw(ht, hegel.Integers(1, len(token)-1))
+		want := Diagnostic(token)
+
+		for _, splitter := range splitters {
+			input := token[:at] + splitter + token[at:]
+			if got := Diagnostic(input); got != want {
+				ht.Fatalf("Diagnostic(%q) = %q, want %q after deleting %q", input, got, want, splitter)
 			}
 		}
 	})

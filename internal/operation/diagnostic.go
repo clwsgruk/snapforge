@@ -61,6 +61,14 @@ func IsDiagnostic(text string) bool {
 	return diagnosticPass(text) == text
 }
 
+// defaultIgnorable implements Unicode's derived Default_Ignorable_Code_Point
+// property from the tables exposed by the standard library.
+func defaultIgnorable(character rune) bool {
+	return unicode.Is(unicode.Cf, character) ||
+		unicode.Is(unicode.Other_Default_Ignorable_Code_Point, character) ||
+		unicode.Is(unicode.Variation_Selector, character)
+}
+
 func diagnosticPass(text string) string {
 	text = strings.ToValidUTF8(text, "\uFFFD")
 	text = ansiSequence.ReplaceAllString(text, "")
@@ -68,9 +76,10 @@ func diagnosticPass(text string) string {
 		switch {
 		case character == '\n' || character == '\t':
 			return character
-		case unicode.Is(unicode.Cf, character):
-			// Format characters such as zero-width spaces are deleted, not
-			// spaced, so they cannot split a credential to evade redaction.
+		case defaultIgnorable(character):
+			// Default-ignorable characters such as zero-width spaces, combining
+			// joiners and variation selectors are deleted, not spaced, so they
+			// cannot split a credential to evade redaction.
 			return -1
 		case unicode.IsControl(character):
 			// Other control characters are deleted for the same reason.

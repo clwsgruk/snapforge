@@ -376,7 +376,11 @@ func drawSecretShapeAt(ht *hegel.T, shape int) (text, secret string) {
 
 // splitters are characters an attacker might insert to break a credential
 // pattern; Diagnostic deletes them before redaction.
-var splitters = []string{"\u200b", "\u00ad", "\u2060", "\ufeff", "\u200d", "\x00", "\x01", "\x07", "\x0b", "\x0c", "\r", "\x7f", "\u0085", "\u009f"}
+var splitters = []string{
+	"\u200b", "\u00ad", "\u2060", "\ufeff", "\u200d",
+	"\u034f", "\ufe0f", "\u3164", "\u115f", "\u180b", "\U000e0100",
+	"\x00", "\x01", "\x07", "\x0b", "\x0c", "\r", "\x7f", "\u0085", "\u009f",
+}
 
 func split(ht *hegel.T, value string) string {
 	runes := []rune(value)

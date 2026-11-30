@@ -165,12 +165,13 @@ and artifacts are world-readable. All published free text, including reasons,
 attempt diagnostics, audit reasons and string settings, must be produced by
 `operation.Diagnostic`, which strips terminal controls, redacts common
 credentials and caps length. Validation rejects text that `Diagnostic` would
-change instead of rewriting it; format characters such as zero-width spaces
-and control characters other than newline and tab are deleted so they cannot
-split a credential. Published links must be HTTPS without credentials in any
-component, including percent-decoded paths and fragments. Scan observations
-and findings may link only to `github.com` or `raw.githubusercontent.com`.
-The only query parameters allowed are `pr=<digits>` and `check_suite_focus=true`.
+change instead of rewriting it; format and other Unicode default-ignorable
+characters, and control characters other than newline and tab, are deleted so
+they cannot split a credential. Published links must be HTTPS without
+credentials in any component, including percent-decoded paths and fragments.
+Scan observations and findings may link only to `github.com` or
+`raw.githubusercontent.com`. The only query parameters allowed are
+`pr=<digits>` and `check_suite_focus=true`.
 Evidence names and kinds are redacted identifier characters; evidence must
 point only to redacted material and say so with `redacted: true`, and
 validation rejects any other reference, in envelopes and in the snapshot
