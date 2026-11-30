@@ -14,6 +14,7 @@ import type {
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
+import { pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
 import { newActionRequestID, submitAction, type OperatorAction } from "@monitor/views/dashboard/lib/submit-action";
 
 type SnapshotDecisionsProps = { dashboard: Dashboard; onChanged: () => void };
@@ -145,6 +146,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
           const submission = submissions[action.id];
           const requestID = submission?.requestID ?? action.request_id;
           const outcome = outcomeFor(dashboard.operations ?? [], requestID);
+          const effectURL = outcome ? pullRequestEffectURL(outcome) : undefined;
           const approve = controlFor(controls, "approve", action.id, action.binding_hash);
           const reject = controlFor(controls, "reject", action.id, action.binding_hash);
           const revise = controlFor(controls, "revise", action.id, action.binding_hash);
@@ -259,6 +261,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                     : `Submitted · ${submission?.action ?? "decision"} · ${requestID}. Awaiting the next snapshot.`}
                 </p>
               )}
+              {effectURL && <ExternalLink url={effectURL} label="Open the resulting pull request" />}
             </article>
           );
         })}

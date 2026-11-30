@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -22,7 +23,13 @@ type GitHub interface {
 // Dependencies contains the target-only clients. A nil GitHub means the PAT is
 // absent; no target client should be constructed in that case.
 type Dependencies struct {
-	GitHub GitHub
+	GitHub       GitHub
+	PullRequests PullRequestSubmitter
+}
+
+// PullRequestSubmitter opens or reuses an exact approved staging commit's PR.
+type PullRequestSubmitter interface {
+	Submit(context.Context, remediation.SubmitInput) (string, error)
 }
 
 // Request is the trusted decision workflow's binding for one apply run.
@@ -70,6 +77,8 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 	}
 
 	switch request.Action {
+	case operation.ActionApprove:
+		return openPullRequest(ctx, dependencies.PullRequests, request, action)
 	case operation.ActionRerun:
 		return rerun(ctx, dependencies.GitHub, request, action)
 	case operation.ActionCancel:

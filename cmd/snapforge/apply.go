@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/clwsgruk/snapforge/internal/features/apply"
+	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/spf13/cobra"
 )
@@ -42,6 +43,8 @@ func newApplyCommand(dependencies workerDependencies) *cobra.Command {
 
 			var target apply.GitHub
 
+			var pullRequests apply.PullRequestSubmitter
+
 			if os.Getenv("SNAPFORGE_TARGET_PAT") != "" {
 				targetClient, err := dependencies.clientWithToken(os.Getenv("SNAPFORGE_TARGET_PAT"))
 				if err != nil {
@@ -54,9 +57,11 @@ func newApplyCommand(dependencies workerDependencies) *cobra.Command {
 				if !ok {
 					return errTargetCapability
 				}
+
+				pullRequests = remediation.GitHubStager{}
 			}
 
-			envelope, err := apply.Execute(command.Context(), dashboard, request, apply.Dependencies{GitHub: target})
+			envelope, err := apply.Execute(command.Context(), dashboard, request, apply.Dependencies{GitHub: target, PullRequests: pullRequests})
 			if err != nil {
 				return fmt.Errorf("execute guarded apply: %w", err)
 			}

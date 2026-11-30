@@ -100,6 +100,13 @@ the existing participation-aware notifier: the issue's `created_at` drives the
 comment or review closes the effect without a write. A replayed terminal apply
 request performs no further target calls.
 
+PR apply requires the matching approved decision and the exact current proposal
+review. The existing remediation submitter re-reads the upstream base and staging
+commit, lists an open PR for the same fork branch before creating, and never
+merges. Consequently a retry after a lost create response reuses the PR rather
+than opening a duplicate. A changed proposal or staging binding stops before the
+submitter is called.
+
 Every snapshot is bound to the resolved data-head SHA. A trusted head has the
 publisher bot as its top-level author (user ID 363120791 and the matching noreply
 email), `web-flow` as its top-level committer (user ID 19864447 with
