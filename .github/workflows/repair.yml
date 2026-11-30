@@ -344,20 +344,38 @@ jobs:
           NORMALIZED_VALIDATED: ${{ steps.normalize.outputs.validated }}
           STATS_ARTIFACT: ${{ steps.normalize.outputs.stats-artifact }}
           STATS_UPLOAD: ${{ steps.stats_upload.outcome }}
+          STATS_ARTIFACT_ID: ${{ steps.stats_upload.outputs.artifact-id }}
           CANDIDATE_UPLOAD: ${{ steps.candidate_upload.outcome }}
+          CANDIDATE_ARTIFACT: ${{ steps.normalize.outputs.candidate-artifact }}
+          CANDIDATE_ARTIFACT_ID: ${{ steps.candidate_upload.outputs.artifact-id }}
         run: |
-          if [[ "$NORMALIZED_VALIDATED" == true && "$CANDIDATE_UPLOAD" != success ]] ||
-             [[ -n "$STATS_ARTIFACT" && "$STATS_UPLOAD" != success ]]; then
+          envelope="$REPAIR_ROOT/output/envelope.json"
+          if [[ "$NORMALIZED_VALIDATED" == true &&
+                ( "$CANDIDATE_UPLOAD" != success || ! "$CANDIDATE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ) ]] ||
+             [[ -n "$STATS_ARTIFACT" &&
+                ( "$STATS_UPLOAD" != success || ! "$STATS_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ) ]]; then
             echo 'Required repair evidence upload failed; publishing a retryable worker error.'
             snapforge repair --normalize \
               --request="$RUNNER_TEMP/snapforge/repair-request.json" \
               --input="$REPAIR_ROOT/output/missing-evidence-envelope.json" \
-              --output="$REPAIR_ROOT/output/envelope.json" \
+              --output="$envelope" \
               --step-outcome=failure
+          elif [[ -n "$STATS_ARTIFACT" || "$NORMALIZED_VALIDATED" == true ]]; then
+            jq --arg stats "$STATS_ARTIFACT" --arg stats_id "$STATS_ARTIFACT_ID" \
+              --arg candidate "$CANDIDATE_ARTIFACT" --arg candidate_id "$CANDIDATE_ARTIFACT_ID" '
+                .evidence |= map(
+                  if .kind == "repair-attempts" and .name == $stats then
+                    .artifact_id = ($stats_id | tonumber)
+                  elif .kind == "repair-candidate" and .name == $candidate then
+                    .artifact_id = ($candidate_id | tonumber)
+                  else . end
+                )
+              ' "$envelope" > "$envelope.tmp"
+            mv -- "$envelope.tmp" "$envelope"
           fi
           {
-            printf 'event-id=%s\n' "$(jq -er '.event_id' "$REPAIR_ROOT/output/envelope.json")"
-            printf 'validated=%s\n' "$(jq -r '.outcome == "validated"' "$REPAIR_ROOT/output/envelope.json")"
+            printf 'event-id=%s\n' "$(jq -er '.event_id' "$envelope")"
+            printf 'validated=%s\n' "$(jq -r '.outcome == "validated"' "$envelope")"
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload the operation envelope
