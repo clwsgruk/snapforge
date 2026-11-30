@@ -10,7 +10,16 @@ print_fixture_report() {
         commands: [(.commands // [])[] | {name, exit_code}]}]}' "$1"
 }
 
-mkdir "$fixture/workspace"
+mkdir -p "$fixture/workspace/.github/workflows"
+cat >"$fixture/workspace/.github/workflows/check.yml" <<'YAML'
+name: Candidate check fixture
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: 'true'
+YAML
 printf 'host-only canary\n' > "$fixture/runner-only"
 cat >"$fixture/workspace/snapcraft.yaml" <<EOF
 name: snapforge-validation-fixture
@@ -52,14 +61,14 @@ execute: |
 YAML
 
 git -C "$fixture/workspace" init --quiet
-git -C "$fixture/workspace" add snapcraft.yaml snapcraft-test.yaml spread
+git -C "$fixture/workspace" add snapcraft.yaml snapcraft-test.yaml spread .github/workflows/check.yml
 git -C "$fixture/workspace" -c user.name=Fixture -c user.email=fixture@example.invalid \
     -c commit.gpgsign=false commit --quiet -m 'test: add isolated validation fixture'
 git -C "$fixture/workspace" tag v1.0.0
 base=$(git -C "$fixture/workspace" rev-parse HEAD)
 GITHUB_TOKEN=fixture ACTIONS_RUNTIME_TOKEN=fixture OPENROUTER_API_KEY=fixture \
     "$worker" validate --validation-vm-template=snapforge-validator-template \
-    --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" \
+    --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" --workflow=.github/workflows/check.yml \
     --output-dir="$fixture/evidence" --output="$fixture/result.json"
 print_fixture_report "$fixture/result.json"
 if ! jq -e '.outcome == "validated" and (.validators | length == 4)' "$fixture/result.json"; then
@@ -75,7 +84,7 @@ fi
 printf 'repack: ""\n' >> "$fixture/workspace/snapcraft-test.yaml"
 git -C "$fixture/workspace" add snapcraft-test.yaml
 "$worker" validate --validation-vm-template=snapforge-validator-template \
-    --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" \
+    --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" --workflow=.github/workflows/check.yml \
     --output-dir="$fixture/refused" --output="$fixture/refused.json"
 print_fixture_report "$fixture/refused.json"
 jq -e '.outcome == "validator-unavailable" and

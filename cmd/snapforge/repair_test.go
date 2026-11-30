@@ -122,10 +122,12 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 		if err := bindRepairObservation(&request, view); err == nil {
 			ht.Fatal("a different observed attempt was admitted")
 		}
+
 		view.LastScan.ID = "scan-5"
 		if hasCurrentRepairCoverage(view, finding) {
 			ht.Fatal("older scan coverage remained eligible")
 		}
+
 		view.LastScan.ID = "scan-4"
 
 		view.Coverage[0].Stale = true
