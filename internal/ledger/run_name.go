@@ -179,6 +179,6 @@ func auditActorForRun(run ActionsRun) string {
 
 func operatorScan(run ActionsRun) bool {
 	return run.Workflow == "monitor.yml" && run.Event == "workflow_dispatch" &&
-		run.TriggeringActor == operation.OperatorBot && run.TriggeringActorID == 363122711 &&
+		run.Actor == operation.OperatorBot && run.ActorID == 363122711 &&
 		strings.HasPrefix(run.DisplayTitle, "snapforge:scan:")
 }

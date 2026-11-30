@@ -28,6 +28,8 @@ type ActionsRun struct {
 	HeadRepository    string
 	HeadBranch        string
 	HeadSHA           string
+	Actor             string
+	ActorID           int64
 	TriggeringActor   string
 	TriggeringActorID int64
 	DisplayTitle      string
@@ -37,15 +39,19 @@ type ActionsRun struct {
 }
 
 type actionsRunResponse struct {
-	ID              int64  `json:"id"`
-	RunAttempt      int    `json:"run_attempt"`
-	Path            string `json:"path"`
-	Event           string `json:"event"`
-	HeadBranch      string `json:"head_branch"`
-	HeadSHA         string `json:"head_sha"`
-	DisplayTitle    string `json:"display_title"`
-	Status          string `json:"status"`
-	Conclusion      string `json:"conclusion"`
+	ID           int64  `json:"id"`
+	RunAttempt   int    `json:"run_attempt"`
+	Path         string `json:"path"`
+	Event        string `json:"event"`
+	HeadBranch   string `json:"head_branch"`
+	HeadSHA      string `json:"head_sha"`
+	DisplayTitle string `json:"display_title"`
+	Status       string `json:"status"`
+	Conclusion   string `json:"conclusion"`
+	Actor        struct {
+		Login string `json:"login"`
+		ID    int64  `json:"id"`
+	} `json:"actor"`
 	TriggeringActor struct {
 		Login string `json:"login"`
 		ID    int64  `json:"id"`
@@ -72,6 +78,7 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 		Attempt: response.RunAttempt, LatestAttempt: response.RunAttempt,
 		Event: response.Event, HeadRepository: response.HeadRepository.FullName,
 		HeadBranch: response.HeadBranch, HeadSHA: response.HeadSHA,
+		Actor: response.Actor.Login, ActorID: response.Actor.ID,
 		TriggeringActor: response.TriggeringActor.Login, TriggeringActorID: response.TriggeringActor.ID,
 		DisplayTitle: response.DisplayTitle, Status: response.Status, Conclusion: response.Conclusion, UpdatedAt: response.UpdatedAt,
 	}

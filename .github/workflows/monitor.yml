@@ -20,7 +20,7 @@ on:
 permissions: {}
 
 env:
-  SNAPFORGE_REQUEST_ID: ${{ github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]' && inputs.request_id || '' }}
+  SNAPFORGE_REQUEST_ID: ${{ github.actor == 'snapforge-operator[bot]' && inputs.request_id || '' }}
 
 concurrency:
   group: snapforge-monitor

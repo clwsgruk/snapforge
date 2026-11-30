@@ -131,7 +131,8 @@ and `op-measure-<run_id>`. An operator scan uses
 `snapforge:scan:request=<request-id>;actor=<operator-handle>`. The publisher
 derives that request and human audit actor only for a dispatch from the
 operator App, using both its API login and numeric ID. Manual and scheduled
-scans carry no operator request.
+scans carry no operator request. A maintainer rerun of an operator scan
+preserves that binding using the original run actor and App user ID.
 
 The intent hash binds the verb, subject ID, expected action binding and any
 revision guidance digest. The publisher records the typed intent with the

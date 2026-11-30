@@ -111,6 +111,7 @@ func (f *fakeActions) serveRun(w http.ResponseWriter, r *http.Request) {
 		"id": run.ID, "run_attempt": run.Attempt, "path": ".github/workflows/" + run.Workflow,
 		"event": run.Event, "head_branch": run.HeadBranch, "head_sha": run.HeadSHA,
 		"display_title": run.DisplayTitle, "status": run.Status, "conclusion": run.Conclusion,
+		"actor":            map[string]any{"login": run.Actor, "id": run.ActorID},
 		"triggering_actor": map[string]any{"login": run.TriggeringActor, "id": run.TriggeringActorID},
 		"updated_at":       run.UpdatedAt, "head_repository": map[string]any{"full_name": run.HeadRepository},
 	})
@@ -527,8 +528,8 @@ func TestScanRequestIsBoundToOperatorApp(t *testing.T) {
 		request := hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9][A-Za-z0-9._:-]{0,24}`, true))
 		run := ActionsRun{
 			Repository: "clwsgruk/snapforge", Workflow: "monitor.yml", Event: "workflow_dispatch", ID: 113, Attempt: 1,
-			DisplayTitle:    "snapforge:scan:request=" + request + ";actor=" + operation.OperatorActor,
-			TriggeringActor: operation.OperatorBot, TriggeringActorID: 363122711,
+			DisplayTitle: "snapforge:scan:request=" + request + ";actor=" + operation.OperatorActor,
+			Actor:        operation.OperatorBot, ActorID: 363122711, TriggeringActor: "maintainer", TriggeringActorID: 100,
 		}
 
 		binding, err := expectedForRun(run)
@@ -540,9 +541,9 @@ func TestScanRequestIsBoundToOperatorApp(t *testing.T) {
 		case 0:
 			run.Event = "schedule"
 		case 1:
-			run.TriggeringActor = "clwsgruk"
+			run.Actor = "clwsgruk"
 		case 2:
-			run.TriggeringActorID++
+			run.ActorID++
 		}
 
 		binding, err = expectedForRun(run)
