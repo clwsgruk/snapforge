@@ -8,7 +8,7 @@
     "build": "vp build",
     "check": "vp check",
     "test": "vitest run",
-    "test:visual": "playwright test",
+    "test:visual": "node node_modules/@playwright/test/cli.js test",
     "test:production": "bun scripts/smoke-production.ts"
   },
   "dependencies": {

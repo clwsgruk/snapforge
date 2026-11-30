@@ -42,6 +42,7 @@ for (const width of [1440, 864, 768, 390]) {
           ),
         ),
     ).toBe(true);
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
       path: `test-results/operations-exhausted-flyout-${width}.png`,
       fullPage: false,
@@ -63,6 +64,7 @@ for (const width of [1440, 864, 768, 390]) {
     await expect(expanded).toBeVisible();
     await expect(page.getByRole("heading", { name: "Operation history" })).toHaveCount(0);
     await expect(page).toHaveURL(/\/workflows\/operations\/op-repair-audacity-2\?view=failed$/);
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
       path: `test-results/operations-exhausted-expanded-${width}.png`,
       fullPage: false,
@@ -115,6 +117,7 @@ for (const width of [1440, 390]) {
       "href",
       "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
     );
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
       path: `test-results/operations-unknown-${width}.png`,
       fullPage: false,

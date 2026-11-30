@@ -283,7 +283,9 @@ const captureWorkflowsIndexMobile = async (page: Page): Promise<void> => {
 
   await expect(page.locator(".operations-intro")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operation history" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(page.locator(".operation-table tbody").first()).toHaveCSS("display", "block");
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await captureViewport(page, "test-results/workflows-index-mobile.png");
 };
 
@@ -550,7 +552,6 @@ test("capture key pages for design review", async ({ page }) => {
   await expectMobileWorkflowSeparators(page);
   await captureViewport(page, "test-results/dashboard-mobile-tables.png");
   await captureWorkflowsIndexMobile(page);
-  await expect(page.locator(".operation-table tbody").first()).toHaveCSS("display", "block");
   await page.getByRole("row", { name: "Open details for Repair operation op-repair-audacity-2" }).click();
   await expect(page.getByRole("dialog", { name: "Repair operation" })).toHaveCSS("width", "390px");
   await captureViewport(page, "test-results/workflows-history-mobile.png");
