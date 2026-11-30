@@ -26,6 +26,7 @@ COPY config.example.yaml ./
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY fixtures/ fixtures/
+COPY .github/ .github/
 COPY --from=web /src/internal/httpserver/dist/ internal/httpserver/dist/
 RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath \
