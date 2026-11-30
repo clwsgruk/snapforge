@@ -154,6 +154,15 @@ jobs:
             printf 'Dashboard image `%s`\n\n' "$DASHBOARD_IMAGE"
             printf 'Repair agent image `%s`\n' "$AGENT_IMAGE"
           } > release-notes.md
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          ref="refs/tags/$RELEASE_TAG"
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" >/dev/null; then
+            tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" \
+              --jq 'select(.object.type == "commit").object.sha')
+            if [[ "$tagged" != "$GITHUB_SHA" ]]; then
+              echo 'The release tag is bound to a different revision.' >&2
+              exit 1
+            fi
+          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Snapforge $RELEASE_TAG" --notes-file release-notes.md \
             snapforge-linux-amd64 snapforge-dashboard-linux-amd64 SHA256SUMS release.json
