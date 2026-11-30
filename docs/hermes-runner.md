@@ -6,7 +6,8 @@ runbook belong to private `clwsgruk/workspace`.
 ## Process boundary
 
 Run both processes from the same release. Both are the legacy binary built from
-`./cmd/snapforge-legacy` and installed as `snapforge`.
+`./cmd/snapforge-legacy` and installed as `snapforge`; `./cmd/snapforge` is
+the GitHub Actions worker and does not provide these commands.
 
 | Process | Owns |
 | --- | --- |

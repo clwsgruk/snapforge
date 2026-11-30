@@ -14,6 +14,8 @@ const modulePath = "github.com/clwsgruk/snapforge"
 // DBOS runtime and must build without it, so the legacy packages can be
 // deleted once nothing else uses them.
 var isolatedPackages = []string{
+	"cmd/snapforge",
+	"cmd/snapforge-dashboard",
 	"internal/github",
 	"internal/ledger",
 	"internal/operation",

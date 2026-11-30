@@ -7,6 +7,8 @@ Go capabilities live under `internal/features/`; React/TypeScript pages under
 
 ```text
 cmd/
+  snapforge/               GitHub Actions worker, one subcommand per job role
+  snapforge-dashboard/     local dashboard server for the data-branch snapshot
   snapforge-legacy/        temporary DBOS serve/runner binary, installed as
                            `snapforge` in the Hermes image until DBOS is removed
 internal/
