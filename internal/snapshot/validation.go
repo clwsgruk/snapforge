@@ -39,9 +39,10 @@ func (p *problems) text(field, value string) {
 	p.check(operation.IsDiagnostic(value), "%s must be redacted, bounded text; pass it through operation.Diagnostic", field)
 }
 
-// link requires a published URL to be an HTTPS link without credentials whose
-// text, apart from a plain page anchor and allowlisted query parameters, is
-// redacted diagnostic text. Other query strings are rejected because they
+// link requires a published URL to be an HTTPS link on github.com or
+// raw.githubusercontent.com, without a port or credentials, whose text, apart
+// from a plain page anchor and allowlisted query parameters, is redacted
+// diagnostic text. Other query strings are rejected because they
 // commonly carry tokens.
 func (p *problems) link(field, value string) {
 	if value == "" {
@@ -49,7 +50,9 @@ func (p *problems) link(field, value string) {
 	}
 
 	parsed, err := url.Parse(value)
-	ok := err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil &&
+	ok := err == nil && parsed.Scheme == "https" && parsed.User == nil &&
+		(strings.EqualFold(parsed.Hostname(), "github.com") || strings.EqualFold(parsed.Hostname(), "raw.githubusercontent.com")) &&
+		parsed.Port() == "" && !strings.HasSuffix(parsed.Host, ":") &&
 		!parsed.ForceQuery && (parsed.Fragment == "" ||
 		(urlFragment.MatchString(parsed.Fragment) && !compactJSONCredential.MatchString(parsed.Fragment)))
 
@@ -81,7 +84,7 @@ func (p *problems) link(field, value string) {
 			operation.IsDiagnostic(parsed.Path) && operation.IsDiagnostic(parsed.Fragment)
 	}
 
-	p.check(ok, "%s must be an HTTPS link without credentials or unsupported query parameters", field)
+	p.check(ok, "%s must be an HTTPS link on github.com or raw.githubusercontent.com without a port, credentials or unsupported query parameters", field)
 }
 
 // evidence applies the envelope evidence rules to a published reference.

@@ -152,7 +152,9 @@ func TestStringSettingsMustBeRedacted(t *testing.T) {
 
 // drawLink draws an HTTPS link of the allowed shape.
 func drawLink(ht *hegel.T) string {
-	link := "https://" + hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,10}(\.[a-z0-9]{1,10}){1,2}(/[A-Za-z0-9_~-]{1,10}){0,4}`, true))
+	host := hegel.Draw(ht, hegel.SampledFrom([]string{"github.com", "raw.githubusercontent.com"}))
+	path := hegel.Draw(ht, hegel.FromRegex(`(/[A-Za-z0-9_~-]{1,10}){0,4}`, true))
+	link := "https://" + host + path
 
 	var query []string
 	if hegel.Draw(ht, hegel.Booleans()) {
@@ -180,7 +182,7 @@ func drawLink(ht *hegel.T) string {
 
 // breakLink adds credentials, an insecure scheme, an unsupported query
 // parameter or an unsafe anchor to an allowed link.
-const maxLinkViolation = 10
+const maxLinkViolation = 13
 
 func breakLinkAt(ht *hegel.T, link string, violation int) string {
 	rest := strings.TrimPrefix(link, "https://")
@@ -216,10 +218,26 @@ func breakLinkAt(ht *hegel.T, link string, violation int) string {
 		return "https://" + base + "?check_suite_focus=" + value
 	case 9:
 		return "https://" + base + "?"
-	default:
+	case 10:
 		// URL parsing decodes this fragment. Re-encoding must not silently
 		// replace the original link with a different canonical spelling.
 		return "https://" + base + "#%73tep"
+	case 11:
+		host := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[a-z0-9-]{1,12}(\.[a-z0-9-]{1,12}){1,2}`, true), func(host string) bool {
+			return host != "github.com" && host != "raw.githubusercontent.com"
+		}))
+		_, path, _ := strings.Cut(base, "/")
+
+		return "https://" + host + "/" + path
+	case 12:
+		host, path, _ := strings.Cut(base, "/")
+		port := hegel.Draw(ht, hegel.Integers(1, 65535))
+
+		return fmt.Sprintf("https://%s:%d/%s", host, port, path)
+	default:
+		host, path, _ := strings.Cut(base, "/")
+
+		return "https://" + host + ":/" + path
 	}
 }
 
@@ -537,6 +555,15 @@ func TestRegressionReviewFindings(t *testing.T) {
 		},
 		"B1 encoded path token": func(d map[string]any) {
 			audit(d)["url"] = "https://github.com/o/r/%67hp_abcdefghijklmnopqrstuvwxyz0123456789"
+		},
+		"D2 non-GitHub host": func(d map[string]any) {
+			audit(d)["url"] = "https://example.com/o/r"
+		},
+		"D2 explicit port": func(d map[string]any) {
+			audit(d)["url"] = "https://github.com:443/o/r"
+		},
+		"D2 empty explicit port": func(d map[string]any) {
+			audit(d)["url"] = "https://github.com:/o/r"
 		},
 	}
 
