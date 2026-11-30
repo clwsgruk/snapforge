@@ -190,8 +190,23 @@ func TestDecodeRejectsMalformedInput(t *testing.T) {
 	})
 }
 
+// TestDecodeRejectsOversizedEnvelope uses valid JSON followed by whitespace,
+// so the size limit is the only rule that can reject the input.
+func TestDecodeRejectsOversizedEnvelope(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		data := mustEncode(ht, drawEnvelope(ht, false))
+		data = append(data, bytes.Repeat([]byte(" "), MaxEnvelopeBytes+1-len(data))...)
+
+		if _, err := Decode(data); !errors.Is(err, errTooLarge) {
+			ht.Fatalf("Decode() error = %v for %d bytes, want errTooLarge", err, len(data))
+		}
+	})
+}
+
 // TestEligibleForStagingMatchesItsDefinition checks staging eligibility
-// against an independent statement of the rule for any valid envelope.
+// against an independent statement of the rule for valid and invalid envelopes.
 func TestEligibleForStagingMatchesItsDefinition(t *testing.T) {
 	t.Parallel()
 
