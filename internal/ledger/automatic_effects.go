@@ -64,19 +64,24 @@ func (r *reduction) checkAutomaticEffect(event operation.Envelope) error {
 		return err
 	}
 
-	registered := false
-	exact := false
+	var registered, exact, admitted bool
 
 	for _, phase := range reservation.Phases {
-		if phase.Run.Workflow == operation.AutomaticEffectWorkflow {
-			registered = true
-			exact = exact || sameRun(phase.Run, *event.Run)
+		if phase.Run.Workflow != operation.AutomaticEffectWorkflow {
+			continue
+		}
+
+		registered = true
+
+		if sameRun(phase.Run, *event.Run) {
+			exact = true
+			admitted = admitted || phase.Status == snapshot.PhaseInProgress
 		}
 	}
 
 	if event.IsRecovered() {
-		if !exact {
-			return fmt.Errorf("%w: recovery must match the registered effect attempt", ErrBindingConflict)
+		if !admitted && (!reservation.Status.Terminal() || !exact) {
+			return fmt.Errorf("%w: recovery must match the admitted effect attempt", ErrBindingConflict)
 		}
 
 		return nil

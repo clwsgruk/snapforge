@@ -91,6 +91,33 @@ func TestAutomaticEffectRequiresConfirmedCoverageAndOneAdmission(t *testing.T) {
 			ht.Fatal("a second run obtained write authority")
 		}
 
+		recorder := operation.Run{Repository: run.Repository, Workflow: "sweep.yml", ID: 3010, Attempt: 1}
+
+		fallback, err := operation.RecoveredRecord(operation.Expected{
+			OperationID: operationID, Kind: operation.KindApply, Run: run, RecordedBy: &recorder,
+			Subject: reserved.Subject, Lineage: reserved.Lineage, RequestID: requestID, OccurredAt: testPublishTime.Add(time.Minute),
+		}, operation.OutcomeInterrupted, "")
+		if err != nil {
+			ht.Fatalf("automatic recovery envelope: %v", err)
+		}
+
+		unregistered := fallback
+		unregistered.EventID = "evt-auto-unregistered-recovery"
+		rerun := run
+		rerun.Attempt++
+		unregistered.Run = &rerun
+
+		_, wrongRecovery := applyChange(ht, state, unregistered)
+		if len(wrongRecovery.Dashboard.Quarantined) != 1 {
+			ht.Fatal("unregistered recovery did not quarantine")
+		}
+
+		state, _ = applyChange(ht, state, fallback)
+		if got := state.Operations[operationID]; got.Operation.Outcome != operation.OutcomeInterrupted ||
+			got.TerminalRecovery == nil || *got.TerminalRecovery != run {
+			ht.Fatalf("exact admitted recovery was not projected: %+v", got)
+		}
+
 		skip.OccurredAt = skip.OccurredAt.Add(time.Second)
 
 		state, _ = applyChange(ht, state, skip)

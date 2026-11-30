@@ -32,12 +32,16 @@ func (c Collector) normalizeRecoveredArtifact(ctx context.Context, event operati
 		return operation.Envelope{}, err
 	}
 
-	if err := c.API.verifyRunCached(ctx, originalLatest, compared); err != nil {
-		return operation.Envelope{}, err
-	}
+	// The reducer binds automatic recovery to the one admitted attempt.
+	// Subsequent runs of that workflow cannot obtain a second admission.
+	if originalLatest.Workflow != operation.AutomaticEffectWorkflow {
+		if err := c.API.verifyRunCached(ctx, originalLatest, compared); err != nil {
+			return operation.Envelope{}, err
+		}
 
-	if event.Run.Attempt < originalLatest.Attempt {
-		return operation.Envelope{}, fmt.Errorf("%w: original attempt has been superseded by attempt %d", ErrArtifactBinding, originalLatest.Attempt)
+		if event.Run.Attempt < originalLatest.Attempt {
+			return operation.Envelope{}, fmt.Errorf("%w: original attempt has been superseded by attempt %d", ErrArtifactBinding, originalLatest.Attempt)
+		}
 	}
 
 	original, err := c.verifiedRecordedAttempt(ctx, originalLatest, *event.Run, compared)
@@ -91,7 +95,7 @@ func (c Collector) normalizeRecoveredArtifact(ctx context.Context, event operati
 }
 
 // verifiedRecordedAttempt resolves an exact attempt after checking the latest
-// run metadata. The caller has already verified latest's trusted provenance.
+// run identity. Authorization and trusted provenance come from that attempt.
 func (c Collector) verifiedRecordedAttempt(ctx context.Context, latest ActionsRun, wanted operation.Run, compared map[string]bool) (ActionsRun, error) {
 	if wanted.Repository != latest.Repository || wanted.Workflow != latest.Workflow || wanted.ID != latest.ID ||
 		wanted.Attempt < 1 || wanted.Attempt > latest.Attempt {

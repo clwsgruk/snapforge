@@ -203,14 +203,19 @@ func (c Collector) collectArtifact(ctx context.Context, artifact actionsArtifact
 		return nil, nil, err
 	}
 
-	if err := c.API.verifyRunCached(ctx, latest, compared); err != nil {
-		if errors.Is(err, ErrArtifactBinding) {
-			input := quarantineForArtifact(artifact, latest, err)
+	// An automatic effect's original attempt retains its own authority even
+	// when a newer attempt has an unauthorized triggering actor. Authenticate
+	// the claimed attempt after decoding the bounded envelope.
+	if latest.Workflow != operation.AutomaticEffectWorkflow {
+		if err := c.API.verifyRunCached(ctx, latest, compared); err != nil {
+			if errors.Is(err, ErrArtifactBinding) {
+				input := quarantineForArtifact(artifact, latest, err)
 
-			return nil, &input, nil
+				return nil, &input, nil
+			}
+
+			return nil, nil, err
 		}
-
-		return nil, nil, err
 	}
 
 	data, err := c.API.downloadArtifact(ctx, artifact.ID)
@@ -328,7 +333,14 @@ func (c Collector) normalizeArtifact(ctx context.Context, data []byte, name stri
 	}
 
 	verified := latest
-	if attempt != latest.Attempt {
+	if latest.Workflow == operation.AutomaticEffectWorkflow {
+		attemptRun, err := c.verifiedRecordedAttempt(ctx, latest, *decoded.Run, compared)
+		if err != nil {
+			return operation.Envelope{}, err
+		}
+
+		verified = attemptRun
+	} else if attempt != latest.Attempt {
 		attemptRun, err := c.API.workflowRun(ctx, latest.ID, attempt)
 		if err != nil {
 			return operation.Envelope{}, err

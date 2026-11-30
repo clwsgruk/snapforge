@@ -316,3 +316,74 @@ func assertRetainedTerminalSupersedesRecovery(t *testing.T, runAttempt int) {
 		t.Fatalf("actual terminal event did not replace recovery: %+v", projected)
 	}
 }
+
+func TestCollectorAuthenticatesRetainedAutomaticAttemptAfterUnauthorizedRerun(t *testing.T) {
+	t.Parallel()
+
+	fake := newFakeActions()
+	fake.runs = recoveredRepairRuns()
+
+	subject := operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-1", ActionID: "action-1"}
+	operationID, requestID := operation.AutomaticEffectIDs(subject.Repository, subject.FindingID)
+	lineage := operation.Lineage{ParentOperationID: "op-scan-1"}
+	intent := operation.NewIntent(operation.ActionRerun, subject.ActionID, "binding-one", "")
+	binding := operation.AutomaticEffectBinding{
+		OperationID: operationID, RequestID: requestID, Subject: subject, Lineage: lineage, IntentDigest: intent.Digest(),
+	}
+
+	title, err := binding.RunName()
+	if err != nil {
+		t.Fatalf("automatic title: %v", err)
+	}
+
+	original := fake.runs[42][1]
+	original.Workflow, original.DisplayTitle = operation.AutomaticEffectWorkflow, title
+	original.Actor, original.ActorID = operation.AutomaticRepairActor, operation.AutomaticRepairActorID
+	fake.runs[42][1] = original
+	rerun := original
+	rerun.Attempt, rerun.TriggeringActor, rerun.TriggeringActorID = 2, "maintainer", 12345
+	fake.runs[42][2] = rerun
+
+	run := operation.Run{Repository: original.Repository, Workflow: original.Workflow, ID: original.ID, Attempt: original.Attempt}
+	recorder := *recoveredRepairEvent().RecordedBy
+
+	recovered, err := operation.RecoveredRecord(operation.Expected{
+		OperationID: operationID, Kind: operation.KindApply, Run: run, RecordedBy: &recorder,
+		Subject: subject, Lineage: lineage, RequestID: requestID, OccurredAt: original.UpdatedAt,
+	}, operation.OutcomeCancelled, "")
+	if err != nil {
+		t.Fatalf("automatic recovery envelope: %v", err)
+	}
+
+	addSweepArtifact(fake, 1, recovered)
+
+	admission := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-auto-original-admission", OperationID: operationID,
+		Kind: operation.KindApply, Status: operation.StatusRunning, Subject: subject, Lineage: lineage, RequestID: requestID,
+		Actor: operation.AutomaticRepairActor, Intent: &intent, Run: &run, OccurredAt: original.UpdatedAt.Add(-time.Minute),
+	}
+	addEventArtifact(fake, 2, admission.OccurredAt, admission)
+
+	unauthorized := admission
+	unauthorized.EventID = "evt-auto-maintainer-admission"
+	unauthorizedRun := run
+	unauthorizedRun.Attempt = 2
+	unauthorized.Run = &unauthorizedRun
+	addEventArtifact(fake, 3, original.UpdatedAt, unauthorized)
+
+	collected, err := (Collector{API: newActionsAPI(t, fake)}).Collect(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("collect retained automatic attempts: %v", err)
+	}
+
+	if len(collected.Events) != 2 || len(collected.Quarantined) != 1 ||
+		collected.Quarantined[0].EventID != unauthorized.EventID || fake.attemptCalls[42] != 3 {
+		t.Fatalf("automatic collection = %+v, attempt calls = %d", collected, fake.attemptCalls[42])
+	}
+
+	for _, event := range collected.Events {
+		if event.Run == nil || *event.Run != run || event.OperationID != operationID {
+			t.Fatalf("accepted wrong automatic attempt: %+v", event)
+		}
+	}
+}
