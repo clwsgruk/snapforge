@@ -3,9 +3,7 @@ name: CI
 on:
   push:
     branches:
-      - main
-      - codex/fu-05-race-toolchain-and-ci-harness
-      - codex/go-quality-follow-up
+      - gha
   pull_request:
   workflow_dispatch:
 
@@ -18,7 +16,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -47,7 +45,7 @@ jobs:
 
   race:
     name: Go race tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
       - name: Check out source
