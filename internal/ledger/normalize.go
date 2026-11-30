@@ -1,0 +1,193 @@
+package ledger
+
+import (
+	"encoding/json"
+	"slices"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+func (r *reduction) normalizeDashboard() {
+	dashboard := &r.state.Dashboard
+	r.normalizeObservations()
+
+	slices.SortFunc(dashboard.Coverage, func(left, right snapshot.RepositoryCoverage) int {
+		return compareString(left.Repository, right.Repository)
+	})
+	slices.SortFunc(dashboard.Findings, func(left, right harness.Finding) int { return compareString(left.ID, right.ID) })
+	slices.SortFunc(dashboard.Classifications, func(left, right harness.Classification) int {
+		if compared := left.CreatedAt.Compare(right.CreatedAt); compared != 0 {
+			return compared
+		}
+
+		return compareString(left.ID, right.ID)
+	})
+	slices.SortFunc(dashboard.Operations, func(left, right snapshot.Operation) int { return compareString(left.ID, right.ID) })
+
+	for index := range dashboard.Operations {
+		phases := dashboard.Operations[index].Phases
+		slices.SortFunc(phases, func(left, right snapshot.Phase) int {
+			if left.Run.ID != right.Run.ID {
+				return compareInt64(left.Run.ID, right.Run.ID)
+			}
+
+			if left.Run.Attempt != right.Run.Attempt {
+				return left.Run.Attempt - right.Run.Attempt
+			}
+
+			if compared := compareString(left.Job, right.Job); compared != 0 {
+				return compared
+			}
+
+			return compareString(left.Step, right.Step)
+		})
+		slices.SortFunc(dashboard.Operations[index].Attempts, func(left, right snapshot.Attempt) int {
+			return left.Iteration - right.Iteration
+		})
+	}
+
+	slices.SortFunc(dashboard.Quarantined, func(left, right snapshot.QuarantineEntry) int {
+		if compared := left.RecordedAt.Compare(right.RecordedAt); compared != 0 {
+			return compared
+		}
+
+		if left.ArtifactID != right.ArtifactID {
+			return compareInt64(left.ArtifactID, right.ArtifactID)
+		}
+
+		return compareString(left.EventID, right.EventID)
+	})
+
+	if len(dashboard.Quarantined) > MaxRecentAudit {
+		dashboard.Quarantined = slices.Clone(dashboard.Quarantined[len(dashboard.Quarantined)-MaxRecentAudit:])
+	}
+
+	slices.SortFunc(dashboard.Audit, func(left, right snapshot.AuditEntry) int {
+		if compared := left.RecordedAt.Compare(right.RecordedAt); compared != 0 {
+			return compared
+		}
+
+		return compareString(left.EventID, right.EventID)
+	})
+
+	if len(dashboard.Audit) > MaxRecentAudit {
+		dashboard.Audit = slices.Clone(dashboard.Audit[len(dashboard.Audit)-MaxRecentAudit:])
+	}
+
+	if dashboard.Settings == nil {
+		dashboard.Settings = make(map[string]json.RawMessage)
+	}
+
+	if dashboard.Quarantined == nil {
+		dashboard.Quarantined = []snapshot.QuarantineEntry{}
+	}
+
+	if dashboard.Coverage == nil {
+		dashboard.Coverage = []snapshot.RepositoryCoverage{}
+	}
+
+	if dashboard.Findings == nil {
+		dashboard.Findings = []harness.Finding{}
+	}
+
+	if dashboard.Classifications == nil {
+		dashboard.Classifications = []harness.Classification{}
+	}
+
+	if dashboard.Operations == nil {
+		dashboard.Operations = []snapshot.Operation{}
+	}
+
+	if dashboard.PendingActions == nil {
+		dashboard.PendingActions = []snapshot.PendingAction{}
+	}
+
+	if dashboard.AllowedControls == nil {
+		dashboard.AllowedControls = []snapshot.Control{}
+	}
+}
+
+func (r *reduction) normalizeObservations() {
+	observations := &r.state.Dashboard.Observations
+	if observations.SchemaVersion == 0 {
+		observations.SchemaVersion = 3
+	}
+
+	observations.Repositories = unionStrings(observations.Repositories)
+
+	latest := time.Time{}
+	for _, entry := range r.state.Dashboard.Coverage {
+		if entry.CollectedAt.After(latest) {
+			latest = entry.CollectedAt
+		}
+	}
+
+	if latest.IsZero() {
+		observations.CollectedAt = ""
+	} else {
+		observations.CollectedAt = latest.UTC().Format(time.RFC3339)
+	}
+
+	slices.SortFunc(observations.FailedRuns, compareWorkflowRuns)
+	slices.SortFunc(observations.InProgressRuns, compareWorkflowRuns)
+	slices.SortFunc(observations.DisabledWorkflows, compareWorkflows)
+	slices.SortFunc(observations.WorkflowFilenameDrift, compareWorkflows)
+	slices.SortFunc(observations.PullRequests, func(left, right snapshot.PullRequest) int {
+		if compared := compareString(left.Repository, right.Repository); compared != 0 {
+			return compared
+		}
+
+		return left.Number - right.Number
+	})
+	slices.SortFunc(observations.TestingIssues, func(left, right snapshot.Issue) int {
+		if compared := compareString(left.Repository, right.Repository); compared != 0 {
+			return compared
+		}
+
+		return left.Number - right.Number
+	})
+	slices.SortFunc(observations.ConfigErrors, func(left, right snapshot.ConfigError) int {
+		if compared := compareString(left.Scope, right.Scope); compared != 0 {
+			return compared
+		}
+
+		if compared := compareString(left.Source, right.Source); compared != 0 {
+			return compared
+		}
+
+		return compareString(left.Message, right.Message)
+	})
+}
+
+func compareWorkflowRuns(left, right snapshot.WorkflowRun) int {
+	if compared := compareString(left.Repository, right.Repository); compared != 0 {
+		return compared
+	}
+
+	if left.ID != right.ID {
+		return compareInt64(left.ID, right.ID)
+	}
+
+	return left.Attempt - right.Attempt
+}
+
+func compareWorkflows(left, right snapshot.Workflow) int {
+	if compared := compareString(left.Repository, right.Repository); compared != 0 {
+		return compared
+	}
+
+	return compareString(left.Path, right.Path)
+}
+
+func compareInt64(left, right int64) int {
+	switch {
+	case left < right:
+		return -1
+	case left > right:
+		return 1
+	default:
+		return 0
+	}
+}

@@ -1,11 +1,20 @@
+// Package ledger reduces operation envelopes into data-branch records and
+// publishes record and dashboard changes as one Git commit.
 package ledger
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
 
+	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
+
+var errReducerLoader = errors.New("ledger reducer requires a state loader")
 
 // Head identifies the refs/heads/data commit a reduction is based on.
 type Head struct {
@@ -28,10 +37,98 @@ type Change struct {
 	Acknowledged []string
 }
 
+// Empty reports whether every event was already acknowledged at the base and
+// no records or projection need to be committed.
+func (c Change) Empty() bool { return len(c.Records) == 0 }
+
+// State is the reducer's view of one data-branch head. The loader fetches the
+// dashboard and only operation, scan and audit records relevant to the input
+// events; immutable records not in these maps remain in the base Git tree.
+type State struct {
+	Head        Head
+	Dashboard   snapshot.Dashboard
+	Operations  map[string]OperationRecord
+	Scans       map[string]ScanRecord
+	ScanBatches map[string]ScanBatchRecord
+	Events      map[string]AuditRecord
+}
+
+// NewState returns a mutable reduction base around dashboard with non-nil indexes.
+func NewState(head Head, dashboard snapshot.Dashboard) State {
+	return State{
+		Head:        head,
+		Dashboard:   dashboard,
+		Operations:  make(map[string]OperationRecord),
+		Scans:       make(map[string]ScanRecord),
+		ScanBatches: make(map[string]ScanBatchRecord),
+		Events:      make(map[string]AuditRecord),
+	}
+}
+
+// Loader reads the coherent state at head for events. Implementations must
+// fetch the dashboard and all returned records at the same commit SHA.
+type Loader interface {
+	Load(ctx context.Context, head Head, events []operation.Envelope) (State, error)
+}
+
+// LoaderFunc adapts a function to Loader.
+type LoaderFunc func(context.Context, Head, []operation.Envelope) (State, error)
+
+// Load calls f(ctx, head, events).
+func (f LoaderFunc) Load(ctx context.Context, head Head, events []operation.Envelope) (State, error) {
+	return f(ctx, head, events)
+}
+
 // Reducer folds validated envelopes not yet seen at head into one Change.
 // Envelopes already recorded with the same event ID and digest are
 // acknowledged without new records; a conflicting payload for a known event
 // ID is an error. Reduce has no side effects outside its result.
 type Reducer interface {
 	Reduce(ctx context.Context, head Head, events []operation.Envelope) (Change, error)
+}
+
+// BranchReducer loads and reduces a branch head. Reloading and calling Reduce
+// again with the same envelopes after contention preserves every unseen event.
+type BranchReducer struct {
+	Loader  Loader
+	Options Options
+}
+
+// Reduce loads the current head and applies all unseen envelopes.
+func (r BranchReducer) Reduce(ctx context.Context, head Head, events []operation.Envelope) (Change, error) {
+	if r.Loader == nil {
+		return Change{}, errReducerLoader
+	}
+
+	state, err := r.Loader.Load(ctx, head, events)
+	if err != nil {
+		return Change{}, fmt.Errorf("load ledger head %s: %w", head.CommitSHA, err)
+	}
+
+	return Apply(state, events, r.Options)
+}
+
+// EmptyDashboard returns the valid projection used to bootstrap the data-only
+// root commit. It contains no imported SQLite or DBOS state.
+func EmptyDashboard(version string, generatedAt time.Time) snapshot.Dashboard {
+	if version == "" {
+		version = "dev"
+	}
+
+	return snapshot.Dashboard{
+		SchemaVersion:      snapshot.DashboardSchemaVersion,
+		GeneratedAt:        generatedAt.UTC(),
+		ApplicationVersion: version,
+		Schedule:           snapshot.MonitorSchedule(),
+		Observations:       snapshot.EmptySnapshot(),
+		Coverage:           []snapshot.RepositoryCoverage{},
+		Findings:           []harness.Finding{},
+		Classifications:    []harness.Classification{},
+		Operations:         []snapshot.Operation{},
+		PendingActions:     []snapshot.PendingAction{},
+		AllowedControls:    []snapshot.Control{},
+		Settings:           make(map[string]json.RawMessage),
+		Quarantined:        []snapshot.QuarantineEntry{},
+		Audit:              []snapshot.AuditEntry{},
+	}
 }

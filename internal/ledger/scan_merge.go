@@ -1,0 +1,246 @@
+package ledger
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+func (r *reduction) mergeRepository(scanID string, result operation.RepositoryScan, resolve bool) error {
+	if !result.Complete || result.Observation == nil {
+		return nil
+	}
+
+	collectedAt, err := time.Parse(time.RFC3339, result.Observation.CollectedAt)
+	if err != nil {
+		return fmt.Errorf("parse validated observation time: %w", err)
+	}
+
+	collectedAt = collectedAt.UTC()
+
+	entry, found := r.repositoryCoverage(result.Repository)
+
+	newer := !found || entry.CollectedAt.IsZero() || collectedAt.After(entry.CollectedAt)
+	if found && !entry.CollectedAt.IsZero() && !collectedAt.After(entry.CollectedAt) {
+		// Equal and older results change neither observations nor findings.
+		return nil
+	}
+
+	if newer {
+		r.mergeObservation(result)
+		entry = snapshot.RepositoryCoverage{Repository: result.Repository, CollectedAt: collectedAt, ScanID: scanID}
+		r.storeRepositoryCoverage(entry)
+	}
+
+	if err := r.mergeFindings(scanID, result, collectedAt, newer, resolve); err != nil {
+		return err
+	}
+
+	if newer {
+		if err := r.mergeClassifications(result); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (r *reduction) repositoryCoverage(name string) (snapshot.RepositoryCoverage, bool) {
+	for _, entry := range r.state.Dashboard.Coverage {
+		if entry.Repository == name {
+			return entry, true
+		}
+	}
+
+	return snapshot.RepositoryCoverage{}, false
+}
+
+func (r *reduction) storeRepositoryCoverage(entry snapshot.RepositoryCoverage) {
+	for index, current := range r.state.Dashboard.Coverage {
+		if current.Repository == entry.Repository {
+			r.state.Dashboard.Coverage[index] = entry
+
+			return
+		}
+	}
+
+	r.state.Dashboard.Coverage = append(r.state.Dashboard.Coverage, entry)
+}
+
+func (r *reduction) mergeObservation(result operation.RepositoryScan) {
+	name := result.Repository
+	observation := result.Observation
+	current := &r.state.Dashboard.Observations
+
+	current.FailedRuns = replaceRepositoryItems(current.FailedRuns, observation.FailedRuns, name, func(item snapshot.WorkflowRun) string { return item.Repository })
+	current.InProgressRuns = replaceRepositoryItems(current.InProgressRuns, observation.InProgressRuns, name, func(item snapshot.WorkflowRun) string { return item.Repository })
+	current.WorkflowFilenameDrift = replaceRepositoryItems(current.WorkflowFilenameDrift, observation.WorkflowFilenameDrift, name, func(item snapshot.Workflow) string { return item.Repository })
+	current.PullRequests = replaceRepositoryItems(current.PullRequests, observation.PullRequests, name, func(item snapshot.PullRequest) string { return item.Repository })
+	current.TestingIssues = replaceRepositoryItems(current.TestingIssues, observation.TestingIssues, name, func(item snapshot.Issue) string { return item.Repository })
+	current.ConfigErrors = replaceRepositoryItems(current.ConfigErrors, observation.ConfigErrors, name, func(item snapshot.ConfigError) string { return item.Scope })
+
+	disabled := make([]snapshot.Workflow, 0)
+
+	for _, workflow := range observation.Workflows {
+		if workflow.State == "disabled" {
+			disabled = append(disabled, workflow)
+		}
+	}
+
+	current.DisabledWorkflows = replaceRepositoryItems(current.DisabledWorkflows, disabled, name, func(item snapshot.Workflow) string { return item.Repository })
+}
+
+func replaceRepositoryItems[T any](current, additions []T, name string, repository func(T) string) []T {
+	result := make([]T, 0, len(current)+len(additions))
+	for _, item := range current {
+		if repository(item) != name {
+			result = append(result, item)
+		}
+	}
+
+	result = append(result, additions...)
+
+	return result
+}
+
+func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan, collectedAt time.Time, includeIncoming, resolve bool) error {
+	findings := make(map[string]harness.Finding, len(r.state.Dashboard.Findings))
+	for _, finding := range r.state.Dashboard.Findings {
+		findings[finding.ID] = finding
+	}
+
+	present := make(map[string]bool, len(result.Findings))
+	for _, finding := range result.Findings {
+		present[finding.ID] = true
+	}
+
+	if resolve {
+		for id, previous := range findings {
+			if previous.Repository != result.Repository || present[id] || previous.Status == harness.FindingResolved {
+				continue
+			}
+
+			previous.Status = harness.FindingResolved
+			previous.ResolvedAt = collectedAt
+
+			findings[id] = previous
+			if err := r.writeFinding(previous); err != nil {
+				return err
+			}
+		}
+	}
+
+	if includeIncoming {
+		for _, incoming := range result.Findings {
+			previous, exists := findings[incoming.ID]
+			if exists && previous.Repository != incoming.Repository {
+				return fmt.Errorf("%w: finding %s changed repository", ErrBindingConflict, incoming.ID)
+			}
+
+			if incoming.FirstSeenAt.IsZero() {
+				incoming.FirstSeenAt = collectedAt
+			}
+
+			if exists && !previous.FirstSeenAt.IsZero() {
+				incoming.FirstSeenAt = previous.FirstSeenAt
+			}
+
+			if exists && incoming.LastSeenAt.Before(previous.LastSeenAt) {
+				incoming.LastSeenAt = previous.LastSeenAt
+			} else {
+				incoming.LastSeenAt = collectedAt
+			}
+
+			if incoming.ObservationRef == "" {
+				incoming.ObservationRef = scanID
+			}
+
+			incoming.Status = harness.FindingOpen
+			incoming.ResolvedAt = time.Time{}
+			findings[incoming.ID] = incoming
+
+			if !exists || previous != incoming {
+				if err := r.writeFinding(incoming); err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	r.state.Dashboard.Findings = r.state.Dashboard.Findings[:0]
+	for _, finding := range findings {
+		r.state.Dashboard.Findings = append(r.state.Dashboard.Findings, finding)
+	}
+
+	return nil
+}
+
+func (r *reduction) writeFinding(finding harness.Finding) error {
+	path, err := findingPath(finding.ID)
+	if err != nil {
+		return err
+	}
+
+	return putRecord(r.changes, path, FindingRecord{SchemaVersion: RecordSchemaVersion, Finding: finding})
+}
+
+func (r *reduction) mergeClassifications(result operation.RepositoryScan) error {
+	for _, incoming := range result.Classifications {
+		found := false
+
+		for _, previous := range r.state.Dashboard.Classifications {
+			if previous.ID != incoming.ID {
+				continue
+			}
+
+			found = true
+
+			if previous.Repository != result.Repository {
+				return fmt.Errorf("%w: classification %s changed repository", ErrBindingConflict, incoming.ID)
+			}
+
+			previousJSON, previousErr := json.Marshal(previous)
+
+			incomingJSON, incomingErr := json.Marshal(incoming)
+			if previousErr != nil || incomingErr != nil {
+				return fmt.Errorf("compare immutable classification %s: %w", incoming.ID, errors.Join(previousErr, incomingErr))
+			}
+
+			if !bytes.Equal(previousJSON, incomingJSON) {
+				return fmt.Errorf("%w: classification %s", ErrEventConflict, incoming.ID)
+			}
+		}
+
+		if !found {
+			r.state.Dashboard.Classifications = append(r.state.Dashboard.Classifications, incoming)
+		}
+	}
+
+	return nil
+}
+
+func unionStrings(groups ...[]string) []string {
+	set := make(map[string]bool)
+
+	for _, group := range groups {
+		for _, value := range group {
+			set[value] = true
+		}
+	}
+
+	result := make([]string, 0, len(set))
+	for value := range set {
+		result = append(result, value)
+	}
+
+	slices.Sort(result)
+
+	return result
+}
