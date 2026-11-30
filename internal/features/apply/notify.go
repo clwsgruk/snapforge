@@ -32,5 +32,15 @@ func notify(ctx context.Context, github GitHub, request Request, action snapshot
 			"policy refused: FYI cooldown or clwsgruk participation guard already applies", false), nil
 	}
 
-	return result(request, operation.OutcomeCompleted, "FYI comment posted after cooldown and participation checks", false), nil
+	kind := "issues"
+	if action.Effect.IssueKind == "pull-request" {
+		kind = "pull"
+	}
+
+	receipt := operation.EffectReceipt{
+		Effect: operation.EffectComment, Repository: action.Repository, Number: action.Effect.IssueNumber,
+		URL: fmt.Sprintf("https://github.com/%s/%s/%d", action.Repository, kind, action.Effect.IssueNumber),
+	}
+
+	return withReceipt(request, operation.OutcomeCompleted, "FYI comment posted after cooldown and participation checks", receipt), nil
 }

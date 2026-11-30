@@ -65,6 +65,7 @@ func TestExecutePullRequestReusesCreationAfterLostResponse(t *testing.T) {
 	}
 
 	if envelope.Outcome != operation.OutcomeCompleted || !strings.Contains(envelope.Reason, submitter.url) ||
+		envelope.Receipt == nil || envelope.Receipt.Number != 17 || envelope.Validate() != nil ||
 		submitter.creations != 1 || len(submitter.inputs) != 2 {
 		t.Fatalf("retry outcome = %+v, creations = %d, submissions = %d", envelope, submitter.creations, len(submitter.inputs))
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
@@ -48,7 +49,14 @@ func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, reques
 		return operation.Envelope{}, fmt.Errorf("%w: %q", errInvalidPRURL, prURL)
 	}
 
-	return result(request, operation.OutcomeCompleted, "pull request opened or reused: "+prURL, false), nil
+	number, err := strconv.Atoi(prURL[strings.LastIndex(prURL, "/")+1:])
+	if err != nil {
+		return operation.Envelope{}, fmt.Errorf("parse validated pull request number: %w", err)
+	}
+
+	receipt := operation.EffectReceipt{Effect: operation.EffectPullRequest, Repository: action.Repository, URL: prURL, Number: number}
+
+	return withReceipt(request, operation.OutcomeCompleted, "pull request opened or reused: "+prURL, receipt), nil
 }
 
 func validPullRequestURL(repository, value string) bool {

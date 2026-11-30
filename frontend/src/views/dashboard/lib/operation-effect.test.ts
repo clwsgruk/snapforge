@@ -18,6 +18,22 @@ const operation = (reason: string): SnapshotOperation => ({
   phases: [],
 });
 
+test("prefers a typed pull request receipt", () => {
+  const typed = operation("");
+
+  typed.receipts = [
+    {
+      effect: "pull-request",
+      repository: "snapcrafters/example",
+      url: "https://github.com/snapcrafters/example/pull/23",
+      number: 23,
+      recorded_at: "2026-11-30T12:00:00Z",
+    },
+  ];
+
+  expect(pullRequestEffectURL(typed)).toBe("https://github.com/snapcrafters/example/pull/23");
+});
+
 test("accepts only a numeric PR URL for generated suffixes", () =>
   hegel.test((tc) => {
     const suffix = tc.draw(gs.text({ maxSize: 40 }));

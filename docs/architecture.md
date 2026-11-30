@@ -66,7 +66,10 @@ must not depend on DBOS, SQLite or the host runner:
   budget and reporting run; an outcome implying a candidate attempt must
   use a new iteration) and turns empty, malformed, unredacted or
   mismatched worker output into a `worker-error` record, so invalid output
-  can never claim success. A scan ID is `scan-<run_id>` and is stable across
+  can never claim success. Apply workers attach a typed `EffectReceipt` for PR,
+  comment, rerun and cancellation results; this is the producer contract for the
+  snapshot's typed `Receipt` projection and contains only credential-free GitHub
+  links and immutable target coordinates. A scan ID is `scan-<run_id>` and is stable across
   attempts of that monitor run; every event ID is fresh. Reusing that scan ID
   with another inventory digest is a conflict. Batch and reconcile
   envelopes must use `monitor.yml` and the same run repository and run ID,

@@ -63,7 +63,10 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 			request.Subject = existing.Subject
 			request.Lineage = existing.Lineage
 
-			return result(request, existing.Outcome, existing.Reason, existing.OperatorRetryAllowed), nil
+			envelope := result(request, existing.Outcome, existing.Reason, existing.OperatorRetryAllowed)
+			envelope.Receipt = projectedReceipt(existing.Receipts)
+
+			return envelope, nil
 		}
 	}
 
@@ -172,4 +175,32 @@ func result(request Request, outcome operation.Outcome, reason string, retryAllo
 		Reason: operation.Diagnostic(reason), OccurredAt: request.OccurredAt.UTC(), Subject: request.Subject,
 		OperatorRetryAllowed: retryAllowed, Lineage: request.Lineage, RequestID: request.RequestID, Actor: request.Actor,
 	}
+}
+
+func withReceipt(request Request, outcome operation.Outcome, reason string, receipt operation.EffectReceipt) operation.Envelope {
+	receipt.RecordedAt = request.OccurredAt.UTC()
+	envelope := result(request, outcome, reason, false)
+	envelope.Receipt = &receipt
+
+	return envelope
+}
+
+func projectedReceipt(receipts []snapshot.Receipt) *operation.EffectReceipt {
+	if len(receipts) == 0 {
+		return nil
+	}
+
+	projected := receipts[0]
+
+	receipt := &operation.EffectReceipt{
+		Effect: projected.Effect, Repository: projected.Repository, URL: projected.URL,
+		Number: projected.Number, RecordedAt: projected.RecordedAt,
+	}
+	if projected.TargetRun != nil {
+		receipt.TargetRun = &operation.EffectTargetRun{
+			Repository: projected.TargetRun.Repository, ID: projected.TargetRun.ID, Attempt: projected.TargetRun.Attempt,
+		}
+	}
+
+	return receipt
 }

@@ -82,6 +82,8 @@ type Envelope struct {
 	ScanBatch *ScanBatchResult `json:"scan_batch,omitempty"`
 	// Measure contains weekly branch measurements for a measure operation.
 	Measure *Measure `json:"measure,omitempty"`
+	// Receipt is the verified target effect of an apply operation.
+	Receipt *EffectReceipt `json:"receipt,omitempty"`
 }
 
 // Run identifies one attempt of a GitHub Actions workflow run in the
@@ -199,6 +201,7 @@ func (e Envelope) Validate() error {
 	e.validateOutcome(&p)
 	e.validateLinks(&p)
 	e.validateSections(&p)
+	validateEffectReceipt(e, &p)
 
 	for index, evidence := range e.Evidence {
 		evidence.validate(&p, fmt.Sprintf("evidence[%d]", index))

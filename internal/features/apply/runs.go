@@ -28,18 +28,16 @@ func rerun(ctx context.Context, github GitHub, request Request, action snapshot.
 	}
 
 	if !rerunResult.Requested {
-		outcome := operation.OutcomeAlreadyApplied
-		reason := "rerun was already requested; GitHub exposes a later attempt"
-
 		if rerunResult.CurrentAttempt <= run.Attempt {
-			outcome = operation.OutcomePolicyRefused
-			reason = "policy refused: live run is not eligible for rerun"
+			return result(request, operation.OutcomePolicyRefused, "policy refused: live run is not eligible for rerun", false), nil
 		}
 
-		return result(request, outcome, reason, false), nil
+		return withReceipt(request, operation.OutcomeAlreadyApplied, "rerun was already requested; GitHub exposes a later attempt",
+			runReceipt(operation.EffectRerun, run)), nil
 	}
 
-	return result(request, operation.OutcomeCompleted, "rerun requested for the bound first attempt", false), nil
+	return withReceipt(request, operation.OutcomeCompleted, "rerun requested for the bound first attempt",
+		runReceipt(operation.EffectRerun, run)), nil
 }
 
 func cancel(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
@@ -64,7 +62,8 @@ func cancel(ctx context.Context, github GitHub, request Request, action snapshot
 	}
 
 	if current.Status == "completed" {
-		return result(request, operation.OutcomeAlreadyApplied, "workflow run is already complete; cancellation is unnecessary", false), nil
+		return withReceipt(request, operation.OutcomeAlreadyApplied, "workflow run is already complete; cancellation is unnecessary",
+			runReceipt(operation.EffectCancel, run)), nil
 	}
 
 	if current.Status != "queued" && current.Status != "in_progress" {
@@ -75,5 +74,14 @@ func cancel(ctx context.Context, github GitHub, request Request, action snapshot
 		return operation.Envelope{}, fmt.Errorf("cancel bound workflow run: %w", err)
 	}
 
-	return result(request, operation.OutcomeCompleted, "cancellation requested for the bound workflow run", false), nil
+	return withReceipt(request, operation.OutcomeCompleted, "cancellation requested for the bound workflow run",
+		runReceipt(operation.EffectCancel, run)), nil
+}
+
+func runReceipt(effect string, run snapshot.TargetRun) operation.EffectReceipt {
+	return operation.EffectReceipt{
+		Effect: effect, Repository: run.Repository,
+		URL:       fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt),
+		TargetRun: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt},
+	}
 }
