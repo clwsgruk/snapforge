@@ -78,78 +78,76 @@ func drawText(ht *hegel.T) string {
 	}
 }
 
-type textField struct {
-	name string
-	set  func(map[string]any, string)
-}
-
-func objects(value any) []map[string]any {
-	var result []map[string]any
-	for _, item := range value.([]any) {
-		result = append(result, item.(map[string]any))
+func dashboardWithConfigError(ht *hegel.T, data []byte) Dashboard {
+	dashboard, err := DecodeDashboard(data)
+	if err != nil {
+		ht.Fatalf("DecodeDashboard(fixture): %v", err)
 	}
 
-	return result
+	dashboard.Observations.ConfigErrors = []ConfigError{{
+		Source: "tokenator.yaml", Scope: "repository", Message: "invalid entry", URL: "https://github.com/o/r",
+	}}
+
+	return dashboard
 }
 
-// textFields are the published free-text fields that must be redacted.
-var textFields = []textField{
-	{name: "last_scan.reason", set: func(d map[string]any, v string) { lastScan(d)["reason"] = v }},
-	{name: "last_scan.trigger", set: func(d map[string]any, v string) { lastScan(d)["trigger"] = v }},
-	{name: "last_scan.inventory.source", set: func(d map[string]any, v string) { lastScan(d)["inventory"].(map[string]any)["source"] = v }},
-	{name: "config_errors.message", set: func(d map[string]any, v string) {
-		d["observations"].(map[string]any)["config_errors"] = []any{map[string]any{"message": v}}
-	}},
-	{name: "operation reason", set: func(d map[string]any, v string) { repair(d)["reason"] = v }},
-	{name: "attempt diagnostic", set: func(d map[string]any, v string) { attempts(d)[0].(map[string]any)["diagnostic"] = v }},
-	{name: "attempt failed_validator", set: func(d map[string]any, v string) { attempts(d)[0].(map[string]any)["failed_validator"] = v }},
-	{name: "attempt model", set: func(d map[string]any, v string) {
-		attempts(d)[0].(map[string]any)["usage"].(map[string]any)["model"] = v
-	}},
-	{name: "validation name", set: func(d map[string]any, v string) {
-		attempts(d)[0].(map[string]any)["validations"].([]any)[0].(map[string]any)["name"] = v
-	}},
-	{name: "phase job", set: func(d map[string]any, v string) { objects(repair(d)["phases"])[0]["job"] = v }},
-	{name: "finding summary", set: func(d map[string]any, v string) { objects(d["findings"])[0]["summary"] = v }},
-	{name: "classification evidence", set: func(d map[string]any, v string) { objects(d["classification_history"])[0]["evidence"] = []any{v} }},
-	{name: "pending action summary", set: func(d map[string]any, v string) { submitted(d)["summary"] = v }},
-	{name: "control reason", set: func(d map[string]any, v string) { objects(d["allowed_controls"])[0]["reason"] = v }},
-	{name: "audit reason", set: func(d map[string]any, v string) { audit(d)["reason"] = v }},
-	{name: "string setting", set: func(d map[string]any, v string) { settings(d)["agent-profile"] = v }},
-}
-
-// TestFreeTextMustBeRedacted checks that each published free-text field is
-// accepted exactly when its text is a fixed point of operation.Diagnostic.
+// TestFreeTextMustBeRedacted checks every derived published free-text field,
+// including fields that are empty or absent from the fixture's optional lists.
 func TestFreeTextMustBeRedacted(t *testing.T) {
 	t.Parallel()
 
 	data := readFixtureBytes(t)
 
 	hegel.Test(t, func(ht *hegel.T) {
+		dashboard := dashboardWithConfigError(ht, data)
+		fields := publishedTextFields(&dashboard)
+
+		if len(fields) < 33 {
+			ht.Fatalf("derived only %d published text and link fields, want the complete contract", len(fields))
+		}
+
+		for _, field := range fields {
+			if field.link {
+				continue
+			}
+
+			text := drawText(ht)
+			if operation.IsDiagnostic(text) && text == "" {
+				// Receipt repositories are independently required to be non-empty.
+				text = "x"
+			}
+
+			original := field.value.String()
+			field.value.SetString(text)
+
+			err := dashboard.Validate()
+
+			field.value.SetString(original)
+
+			if want := operation.IsDiagnostic(text); (err == nil) != want {
+				ht.Fatalf("%s = %q: Validate error = %v, want accepted=%t", field.name, text, err, want)
+			}
+		}
+	}, hegel.WithTestCases(20))
+}
+
+// TestStringSettingsMustBeRedacted covers the map value that cannot be
+// represented by the struct field walker.
+func TestStringSettingsMustBeRedacted(t *testing.T) {
+	t.Parallel()
+
+	data := readFixtureBytes(t)
+
+	hegel.Test(t, func(ht *hegel.T) {
 		document := fixtureDocument(ht, data)
-		field := hegel.Draw(ht, hegel.SampledFrom(textFields))
 		text := drawText(ht)
-		field.set(document, text)
+		settings(document)["agent-profile"] = text
 
 		err := decodeDocument(ht, document)
 		if want := operation.IsDiagnostic(text); (err == nil) != want {
-			ht.Fatalf("%s = %q: DecodeDashboard error = %v, want accepted=%t", field.name, text, err, want)
+			ht.Fatalf("string setting = %q: DecodeDashboard error = %v, want accepted=%t", text, err, want)
 		}
 	})
-}
-
-var linkFields = []textField{
-	{name: "audit url", set: func(d map[string]any, v string) { audit(d)["url"] = v }},
-	{name: "receipt url", set: func(d map[string]any, v string) { receipt(d)["url"] = v }},
-	{name: "inventory url", set: func(d map[string]any, v string) { lastScan(d)["inventory"].(map[string]any)["url"] = v }},
-	{name: "finding source", set: func(d map[string]any, v string) { objects(d["findings"])[0]["source_url"] = v }},
-	{name: "review failure url", set: func(d map[string]any, v string) {
-		for _, action := range objects(d["pending_actions"]) {
-			if review, ok := action["review"].(map[string]any); ok {
-				review["failure_url"] = v
-			}
-		}
-	}},
 }
 
 // drawLink draws an HTTPS link of the allowed shape.
@@ -182,12 +180,14 @@ func drawLink(ht *hegel.T) string {
 
 // breakLink adds credentials, an insecure scheme, an unsupported query
 // parameter or an unsafe anchor to an allowed link.
-func breakLink(ht *hegel.T, link string) string {
+const maxLinkViolation = 10
+
+func breakLinkAt(ht *hegel.T, link string, violation int) string {
 	rest := strings.TrimPrefix(link, "https://")
 	base, _, _ := strings.Cut(rest, "#")
 	base, _, _ = strings.Cut(base, "?")
 
-	switch hegel.Draw(ht, hegel.Integers(0, 10)) {
+	switch violation {
 	case 0:
 		return "https://" + hegel.Draw(ht, hegel.FromRegex(`[a-z-]{1,16}`, true)) + ":" + drawToken(ht) + "@" + rest
 	case 1:
@@ -223,74 +223,93 @@ func breakLink(ht *hegel.T, link string) string {
 	}
 }
 
-// TestLinksAreSafe checks that every published link field accepts allowed
-// HTTPS links and rejects any credential, scheme, query or anchor violation.
+// TestLinksAreSafe checks every derived link field against every link rule:
+// allowed HTTPS links survive, while each credential, scheme, query, canonical
+// spelling or anchor violation is rejected.
 func TestLinksAreSafe(t *testing.T) {
 	t.Parallel()
 
 	data := readFixtureBytes(t)
 
 	hegel.Test(t, func(ht *hegel.T) {
-		field := hegel.Draw(ht, hegel.SampledFrom(linkFields))
+		dashboard := dashboardWithConfigError(ht, data)
 		link := drawLink(ht)
+		checked := 0
 
-		document := fixtureDocument(ht, data)
-		field.set(document, link)
+		for _, field := range publishedTextFields(&dashboard) {
+			if !field.link {
+				continue
+			}
 
-		if err := decodeDocument(ht, document); err != nil {
-			ht.Fatalf("%s = %q rejected: %v", field.name, link, err)
+			checked++
+			original := field.value.String()
+			field.value.SetString(link)
+
+			if err := dashboard.Validate(); err != nil {
+				ht.Fatalf("%s = %q rejected: %v", field.name, link, err)
+			}
+
+			for violation := 0; violation <= maxLinkViolation; violation++ {
+				broken := breakLinkAt(ht, link, violation)
+				field.value.SetString(broken)
+
+				if err := dashboard.Validate(); !errors.Is(err, ErrInvalidDashboard) {
+					ht.Fatalf("%s = %q (violation %d): Validate error = %v, want ErrInvalidDashboard", field.name, broken, violation, err)
+				}
+			}
+
+			field.value.SetString(original)
 		}
 
-		broken := breakLink(ht, link)
-		field.set(document, broken)
-
-		if err := decodeDocument(ht, document); !errors.Is(err, ErrInvalidDashboard) {
-			ht.Fatalf("%s = %q: DecodeDashboard error = %v, want ErrInvalidDashboard", field.name, broken, err)
+		if checked == 0 {
+			ht.Fatal("derived no published link fields")
 		}
-	})
+	}, hegel.WithTestCases(20))
 }
 
 var forbiddenWords = []string{"token", "secret", "password", "credential", "private", "approver", "capability", "identity", "email", "key", "keys"}
 
 type documentViolation struct {
-	name   string
-	mutate func(*hegel.T, map[string]any)
+	name       string
+	want       string
+	decodeOnly bool
+	mutate     func(*hegel.T, map[string]any)
 }
 
 // documentViolations each break one structural rule of the snapshot.
 var documentViolations = []documentViolation{
-	{name: "schema version", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "schema version", want: "schema_version", mutate: func(ht *hegel.T, d map[string]any) {
 		d["schema_version"] = hegel.Draw(ht, hegel.Filter(hegel.Text().MaxSize(30), func(v string) bool { return v != DashboardSchemaVersion }))
 	}},
-	{name: "unknown field", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "unknown field", want: "unknown field", decodeOnly: true, mutate: func(ht *hegel.T, d map[string]any) {
 		targets := []map[string]any{d, lastScan(d), repair(d), attempts(d)[0].(map[string]any)["usage"].(map[string]any)}
 		target := targets[hegel.Draw(ht, hegel.Integers(0, len(targets)-1))]
 		field := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`(cost|price|x)_[a-z]{1,8}`, true), func(v string) bool { return target[v] == nil }))
 		target[field] = hegel.Draw(ht, hegel.Integers(0, 1000))
 	}},
-	{name: "outcome contradicts status", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "outcome contradicts status", want: "does not match status", mutate: func(ht *hegel.T, d map[string]any) {
 		status := hegel.Draw(ht, hegel.SampledFrom([]operation.Status{operation.StatusSucceeded, operation.StatusSkipped, operation.StatusCancelled, operation.StatusUnknown}))
 		repair(d)["status"] = string(status)
 	}},
-	{name: "attempt order", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "attempt order", want: ".iteration must be", mutate: func(ht *hegel.T, d map[string]any) {
 		attempts(d)[0].(map[string]any)["iteration"] = hegel.Draw(ht, hegel.Filter(hegel.Integers(-10, 10), func(v int) bool { return v != 1 }))
 	}},
-	{name: "receipt effect", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "receipt effect", want: "requires a known effect", mutate: func(ht *hegel.T, d map[string]any) {
 		receipt(d)["effect"] = hegel.Draw(ht, hegel.Filter(hegel.Text().MaxSize(20), func(v string) bool { return !validEffect(v) }))
 	}},
-	{name: "email actor", mutate: func(ht *hegel.T, d map[string]any) { audit(d)["actor"] = hegel.Draw(ht, hegel.Emails()) }},
-	{name: "forbidden setting key", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "email actor", want: ".actor", mutate: func(ht *hegel.T, d map[string]any) { audit(d)["actor"] = hegel.Draw(ht, hegel.Emails()) }},
+	{name: "forbidden setting key", want: "must not be published", mutate: func(ht *hegel.T, d map[string]any) {
 		key := hegel.Draw(ht, hegel.FromRegex(`([a-z]{1,8}-)?`, true)) + hegel.Draw(ht, hegel.SampledFrom(forbiddenWords)) + hegel.Draw(ht, hegel.FromRegex(`(-[a-z]{1,8})?`, true))
 		settings(d)[key] = hegel.Draw(ht, hegel.Integers(0, 10))
 	}},
-	{name: "structured setting", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "structured setting", want: "must be a string, number, boolean or null", mutate: func(ht *hegel.T, d map[string]any) {
 		settings(d)["agent-profile"] = map[string]any{hegel.Draw(ht, hegel.FromRegex(`[a-z]{1,8}`, true)): 1}
 	}},
-	{name: "submitted without request", mutate: func(_ *hegel.T, d map[string]any) { submitted(d)["request_id"] = "" }},
-	{name: "application version", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "submitted without request", want: "is submitted without request_id", mutate: func(_ *hegel.T, d map[string]any) { submitted(d)["request_id"] = "" }},
+	{name: "application version", want: "application_version is required", mutate: func(ht *hegel.T, d map[string]any) {
 		d["application_version"] = hegel.Draw(ht, hegel.OneOf(hegel.Just(""), hegel.FromRegex(`[a-z0-9.]{0,8} [a-z0-9.]{0,8}`, true)))
 	}},
-	{name: "evidence", mutate: func(ht *hegel.T, d map[string]any) {
+	{name: "evidence", want: ".evidence", mutate: func(ht *hegel.T, d map[string]any) {
 		ref := firstEvidence(d)
 		if hegel.Draw(ht, hegel.Booleans()) {
 			ref = operationEvidence(d)
@@ -352,8 +371,17 @@ func TestStructuralViolationsAreRejected(t *testing.T) {
 		ht.Note("violation: " + violation.name)
 		violation.mutate(ht, document)
 
-		if err := decodeDocument(ht, document); err == nil {
+		err := decodeDocument(ht, document)
+		if err == nil {
 			ht.Fatalf("DecodeDashboard accepted a broken %s", violation.name)
+		}
+
+		if !strings.Contains(err.Error(), violation.want) {
+			ht.Fatalf("%s: DecodeDashboard error = %v, want the %q rule", violation.name, err, violation.want)
+		}
+
+		if !violation.decodeOnly && !errors.Is(err, ErrInvalidDashboard) {
+			ht.Fatalf("%s: DecodeDashboard error = %v, want ErrInvalidDashboard", violation.name, err)
 		}
 	})
 }
@@ -428,6 +456,16 @@ func TestDecodeDashboardRejectsMalformedInput(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestRegressionEmptyObjectIsInvalidDashboard keeps the empty-object finding:
+// valid JSON is still an invalid snapshot and must use the contract error.
+func TestRegressionEmptyObjectIsInvalidDashboard(t *testing.T) {
+	t.Parallel()
+
+	if _, err := DecodeDashboard([]byte("{}")); !errors.Is(err, ErrInvalidDashboard) {
+		t.Fatalf("DecodeDashboard({}) error = %v, want ErrInvalidDashboard", err)
+	}
 }
 
 // TestScanOverdue checks the overdue rule for any completion time, poll time
