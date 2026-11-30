@@ -298,12 +298,18 @@ func projectBatchRepository(result RepositoryResult) (operation.RepositoryScan, 
 		classifications[index].Evidence = boundedEvidence(classifications[index].Evidence)
 	}
 
+	sources, err := classificationSources(result)
+	if err != nil {
+		return operation.RepositoryScan{}, err
+	}
+
 	return operation.RepositoryScan{
-		Repository:      result.Repository,
-		Complete:        true,
-		Observation:     &observed,
-		Findings:        findings,
-		Classifications: classifications,
+		Repository:            result.Repository,
+		Complete:              true,
+		Observation:           &observed,
+		Findings:              findings,
+		Classifications:       classifications,
+		ClassificationSources: sources,
 	}, nil
 }
 

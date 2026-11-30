@@ -183,6 +183,8 @@ func (r RepositoryScan) validate(p *problems, field string, findingIDs, classifi
 		p.check(r.Observation != nil, "%s complete result requires an observation", field)
 	}
 
+	validateClassificationSources(p, field, r)
+
 	if r.Observation != nil {
 		validateScanObservation(p, field+".observation", r.Repository, *r.Observation)
 	}

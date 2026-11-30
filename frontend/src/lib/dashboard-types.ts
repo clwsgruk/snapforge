@@ -244,7 +244,7 @@ export type BranchMeasurement = {
 
 export type SnapshotOperation = {
   id: string;
-  kind: "scan" | "repair" | "decision" | "apply" | "sweep" | "measure";
+  kind: "scan" | "classify" | "repair" | "decision" | "apply" | "sweep" | "measure";
   status: string;
   outcome?: string;
   reason?: string;

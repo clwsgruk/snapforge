@@ -2,8 +2,6 @@ package triage
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"math"
 	"slices"
@@ -90,9 +88,7 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 // AssessmentID returns the immutable classification identity for one finding,
 // observation, policy revision and classifier.
 func AssessmentID(findingID, observationRef, classifierID string) string {
-	hash := sha256.Sum256([]byte(findingID + "\x00" + observationRef + "\x00" + PolicyRevision + "\x00" + classifierID))
-
-	return "classification-" + hex.EncodeToString(hash[:16])
+	return operation.AssessmentID(findingID, observationRef, PolicyRevision, classifierID)
 }
 
 // ValidFor checks that a decoded assessment is redacted and bound to finding,

@@ -16,9 +16,21 @@ func (r *reduction) reserveScannedEffects(event operation.Envelope) error {
 		return nil
 	}
 
+	return r.reserveCurrentEffects(operation.Subject{})
+}
+
+func (r *reduction) reserveCurrentEffects(subject operation.Subject) error {
+	dashboard := &r.state.Dashboard
+	scan := dashboard.LastScan
+
+	if scan == nil {
+		return nil
+	}
+
 	for index, action := range dashboard.PendingActions {
 		verb := operation.Action(action.Kind)
-		if !operation.AutomaticEffectAction(verb) || action.State != snapshot.ActionPending ||
+		if (subject.FindingID != "" && (action.FindingID != subject.FindingID || action.Repository != subject.Repository)) ||
+			!operation.AutomaticEffectAction(verb) || action.State != snapshot.ActionPending ||
 			!snapshot.AutomaticEffectCurrent(*dashboard, action) {
 			continue
 		}

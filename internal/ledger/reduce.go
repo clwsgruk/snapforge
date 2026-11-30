@@ -135,6 +135,13 @@ func (r *reduction) processEvent(event operation.Envelope) (string, string, erro
 		return event.EventID, digest, fmt.Errorf("validate event %s: %w", event.EventID, err)
 	}
 
+	if event.Kind == operation.KindClassify {
+		event, err = r.checkClassificationEvent(event)
+		if err != nil {
+			return event.EventID, digest, err
+		}
+	}
+
 	accepted, err := r.applyEvent(event, digest)
 	if err != nil {
 		return event.EventID, digest, fmt.Errorf("reduce event %s: %w", event.EventID, err)
@@ -212,6 +219,19 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 
 		if err := r.reserveOperatorChild(event); err != nil {
 			return false, err
+		}
+
+		if event.Classification != nil {
+			r.projectClassification(event.Subject.Repository, *event.Classification)
+			r.projectScanActions()
+
+			if err := r.reserveClassifiedRepair(event.Subject.Repository, *event.Classification); err != nil {
+				return false, err
+			}
+
+			if err := r.reserveCurrentEffects(event.Subject); err != nil {
+				return false, err
+			}
 		}
 
 		if event.Scan != nil || event.ScanBatch != nil {

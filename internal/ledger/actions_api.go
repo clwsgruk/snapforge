@@ -99,7 +99,7 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 // attempt. Automatic effects authenticate the triggering actor on the exact
 // attempt, since the latest trigger can belong to an unrelated rerun.
 func (a *GitAPI) verifyRunBeforeAttempt(ctx context.Context, run ActionsRun, compared map[string]bool) error {
-	if run.Workflow == operation.AutomaticEffectWorkflow {
+	if run.Workflow == operation.AutomaticEffectWorkflow || run.Workflow == operation.ClassificationWorkflow {
 		run.TriggeringActor, run.TriggeringActorID = run.Actor, run.ActorID
 	}
 
@@ -124,7 +124,7 @@ func (a *GitAPI) verifyRunCached(ctx context.Context, run ActionsRun, compared m
 		return fmt.Errorf("%w: run triggering_actor lacks login or id", ErrArtifactBinding)
 	}
 
-	if run.Workflow == operation.AutomaticEffectWorkflow && !automaticEffectActor(run) {
+	if (run.Workflow == operation.AutomaticEffectWorkflow || run.Workflow == operation.ClassificationWorkflow) && !automaticEffectActor(run) {
 		return fmt.Errorf("%w: automatic effect requires the controller's Actions bot", ErrArtifactBinding)
 	}
 
@@ -176,7 +176,7 @@ func kindForWorkflow(workflow string) (operation.Kind, error) {
 	}
 
 	for kind, expected := range map[operation.Kind]string{
-		operation.KindScan: "monitor.yml", operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
+		operation.KindScan: "monitor.yml", operation.KindClassify: operation.ClassificationWorkflow, operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
 		operation.KindApply: "apply.yml", operation.KindSweep: "sweep.yml", operation.KindMeasure: "measure.yml",
 	} {
 		if workflow == expected {
@@ -329,6 +329,10 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 		if err != nil || id != binding.OperationID {
 			return operation.Expected{}, fmt.Errorf("%w: run name has a nondeterministic request operation ID", ErrArtifactBinding)
 		}
+	}
+
+	if kind == operation.KindClassify && !automaticEffectActor(run) {
+		return operation.Expected{}, fmt.Errorf("%w: classification requires the controller's Actions bot", ErrArtifactBinding)
 	}
 
 	if kind == operation.KindRepair && operation.UsesAutomaticRepairNamespace(binding.OperationID) &&

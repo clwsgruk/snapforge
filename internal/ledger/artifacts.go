@@ -328,7 +328,7 @@ func (c Collector) normalizeArtifact(ctx context.Context, data []byte, name stri
 	}
 
 	verified := latest
-	if latest.Workflow == operation.AutomaticEffectWorkflow {
+	if latest.Workflow == operation.AutomaticEffectWorkflow || latest.Workflow == operation.ClassificationWorkflow {
 		attemptRun, err := c.verifiedRecordedAttempt(ctx, latest, *decoded.Run, compared)
 		if err != nil {
 			return operation.Envelope{}, err

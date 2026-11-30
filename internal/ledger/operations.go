@@ -98,6 +98,10 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 		}
 	}
 
+	if advance && event.Classification != nil {
+		projected.ClassificationResult = event.Classification
+	}
+
 	if advance && event.Receipt != nil {
 		receipt := event.Receipt
 		projected.Receipts = append(projected.Receipts, snapshot.Receipt{

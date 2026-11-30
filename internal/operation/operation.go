@@ -15,6 +15,8 @@ type Kind string
 const (
 	// KindScan collects observations for the inventory in one monitor run.
 	KindScan Kind = "scan"
+	// KindClassify evaluates a scan finding with an isolated read-only agent.
+	KindClassify Kind = "classify"
 	// KindRepair runs the bounded agent repair and validation loop for a finding.
 	KindRepair Kind = "repair"
 	// KindDecision binds an operator decision to a proposal or action.
@@ -133,7 +135,7 @@ type outcomeRule struct {
 // whether it implies a repair attempt and the kinds that may report it. A nil
 // kinds slice permits every kind.
 var outcomeRules = map[Outcome]outcomeRule{
-	OutcomeCompleted:                {status: StatusSucceeded, kinds: []Kind{KindScan, KindApply, KindSweep, KindMeasure}},
+	OutcomeCompleted:                {status: StatusSucceeded, kinds: []Kind{KindScan, KindClassify, KindApply, KindSweep, KindMeasure}},
 	OutcomeAlreadyApplied:           {status: StatusSucceeded, kinds: []Kind{KindApply}},
 	OutcomeScanIncomplete:           {status: StatusFailed, retryable: true, kinds: []Kind{KindScan}},
 	OutcomeInventoryUnavailable:     {status: StatusFailed, retryable: true, kinds: []Kind{KindScan}},
@@ -142,16 +144,16 @@ var outcomeRules = map[Outcome]outcomeRule{
 	OutcomeNoPatch:                  {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeValidationExhausted:      {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeTimeBudgetExhausted:      {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair}},
-	OutcomeProviderUnavailable:      {status: StatusFailed, retryable: true, kinds: []Kind{KindScan, KindRepair}},
-	OutcomeProviderRefusal:          {status: StatusFailed, retryable: true, kinds: []Kind{KindScan, KindRepair}},
+	OutcomeProviderUnavailable:      {status: StatusFailed, retryable: true, kinds: []Kind{KindScan, KindRepair, KindClassify}},
+	OutcomeProviderRefusal:          {status: StatusFailed, retryable: true, kinds: []Kind{KindScan, KindRepair, KindClassify}},
 	OutcomeValidatorUnavailable:     {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair}},
 	OutcomeApproved:                 {status: StatusSucceeded, kinds: []Kind{KindDecision}},
 	OutcomeRejected:                 {status: StatusSucceeded, kinds: []Kind{KindDecision}},
 	OutcomeRevisionRequested:        {status: StatusSucceeded, kinds: []Kind{KindDecision}},
 	OutcomeRetryRequested:           {status: StatusSucceeded, kinds: []Kind{KindDecision}},
-	OutcomeStaleBinding:             {status: StatusFailed, kinds: []Kind{KindDecision, KindApply}},
+	OutcomeStaleBinding:             {status: StatusFailed, kinds: []Kind{KindDecision, KindApply, KindClassify}},
 	OutcomeExpired:                  {status: StatusFailed, kinds: []Kind{KindDecision, KindApply}},
-	OutcomeUnauthorizedActor:        {status: StatusFailed, kinds: []Kind{KindDecision, KindApply}},
+	OutcomeUnauthorizedActor:        {status: StatusFailed, kinds: []Kind{KindDecision, KindApply, KindClassify}},
 	OutcomePolicyRefused:            {status: StatusSkipped, kinds: []Kind{KindApply}},
 	OutcomeSkippedNoWriteCredential: {status: StatusSkipped, retryable: true, kinds: []Kind{KindRepair, KindApply}},
 	OutcomeWorkerError:              {status: StatusFailed, retryable: true},
@@ -179,7 +181,7 @@ func (o Outcome) permits(kind Kind) bool {
 
 func (k Kind) valid() bool {
 	switch k {
-	case KindScan, KindRepair, KindDecision, KindApply, KindSweep, KindMeasure:
+	case KindScan, KindClassify, KindRepair, KindDecision, KindApply, KindSweep, KindMeasure:
 		return true
 	default:
 		return false

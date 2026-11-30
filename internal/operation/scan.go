@@ -86,10 +86,11 @@ type ScanBatchResult struct {
 // accepted only for complete repositories: an absent finding therefore means
 // resolved only after reconcile also marks the repository complete.
 type RepositoryScan struct {
-	Repository      string                   `json:"repository"`
-	Complete        bool                     `json:"complete"`
-	Reason          string                   `json:"reason,omitempty"`
-	Observation     *observation.Observation `json:"observation,omitempty"`
-	Findings        []harness.Finding        `json:"findings,omitempty"`
-	Classifications []harness.Classification `json:"classifications,omitempty"`
+	Repository            string                   `json:"repository"`
+	Complete              bool                     `json:"complete"`
+	Reason                string                   `json:"reason,omitempty"`
+	Observation           *observation.Observation `json:"observation,omitempty"`
+	Findings              []harness.Finding        `json:"findings,omitempty"`
+	Classifications       []harness.Classification `json:"classifications,omitempty"`
+	ClassificationSources []ClassificationSource   `json:"classification_sources,omitempty"`
 }

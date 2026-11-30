@@ -5,6 +5,7 @@ export type Tone = "success" | "error" | "warning" | "information";
 
 const kindTitles: Record<SnapshotOperation["kind"], string> = {
   scan: "Scan",
+  classify: "Classification",
   repair: "Repair",
   decision: "Decision",
   apply: "Apply",

@@ -219,3 +219,20 @@ When adding or changing a rule:
 4. Assert evidence, recovery constraints and exact required validators.
 5. Check extraction retention, historical decoding and policy revision impact.
 6. Run the focused package tests and repository validation gates.
+
+## Sandboxed classification of ambiguous Actions failures
+
+A complete repository scan can reserve agent triage only when the current
+deterministic policy requests it. The data-branch publisher binds the
+reservation to the finding, observation, policy revision, failed Actions run
+and attempt, workflow path, head SHA and a digest of its redacted job evidence.
+At publication, a verdict for a superseded reservation becomes
+`stale-binding` and cannot change the finding.
+
+The classifier publishes the typed disposition and confidence. The public data
+branch and result artifact contain no classifier prose, job logs or provider
+transcripts. An authoritative source defect uses the ordinary repair
+reservation. An authoritative transient uses the ordinary guarded rerun
+contract. A weak, inconclusive or blocked verdict creates neither effect.
+Success on identical evidence for the same failed attempt and policy is reused
+during later scans.

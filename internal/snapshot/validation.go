@@ -188,6 +188,21 @@ func (d Dashboard) validateOperations(p *problems) {
 		p.check(op.Lineage.RetryOf != op.ID, "%s cannot retry itself", field)
 		p.text(field+".reason", op.Reason)
 
+		if op.Kind == operation.KindClassify {
+			source := op.ClassificationSource
+			p.check(source != nil && source.Validate() == nil && source.FindingID == op.Subject.FindingID &&
+				source.ClassificationID(op.Subject.Repository) == op.ID && operation.ValidRepository(op.Subject.Repository),
+				"%s classification source does not match its operation", field)
+			p.check((op.ClassificationResult != nil) == (op.Outcome == operation.OutcomeCompleted),
+				"%s classification result is required only when completed", field)
+			if result := op.ClassificationResult; result != nil {
+				p.check(source != nil && result.Source == *source && result.Validate() == nil,
+					"%s classification result does not match its source", field)
+			}
+		} else {
+			p.check(op.ClassificationSource == nil && op.ClassificationResult == nil, "%s has unrelated classification fields", field)
+		}
+
 		if op.Intent != nil {
 			p.check(op.Intent.Validate(op.Kind) == nil, "%s.intent does not match its operation", field)
 		}

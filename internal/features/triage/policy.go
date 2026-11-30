@@ -1,13 +1,17 @@
 package triage
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
 
 // PolicyRevision changes whenever classification semantics change. Maintenance
 // includes it in durable finding workflow identity, independently of evidence format.
-const PolicyRevision = "triage-v15"
+const PolicyRevision = operation.ClassificationPolicyRevision
 
 // StrongConfidence is a policy weight, not a measured probability of correctness.
-const StrongConfidence = 0.80
+const StrongConfidence = operation.ClassificationStrongConfidence
 
 // RecoveryPolicy identifies a recovery contract. Different contracts require
 // review, even when both diagnoses are transient. The empty value is ordinary rerun.

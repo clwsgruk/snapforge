@@ -34,6 +34,11 @@ var (
 			{name: "request", kind: "id", required: true},
 			{name: "actor", kind: "actor", required: true},
 		},
+		operation.KindClassify: {
+			{name: "op", kind: "id", required: true},
+			{name: "repo", kind: "repository", required: true},
+			{name: "finding", kind: "id", required: true},
+		},
 		operation.KindRepair: {
 			{name: "op", kind: "id", required: true},
 			{name: "repo", kind: "repository", required: true},

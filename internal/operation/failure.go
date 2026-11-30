@@ -136,6 +136,10 @@ func FailureRecord(expected Expected, cause error) Envelope {
 		reason += ": " + cause.Error()
 	}
 
+	if expected.Kind == KindClassify {
+		reason = ClassificationReason(outcome)
+	}
+
 	run := expected.Run
 	iteration := 0
 
@@ -161,7 +165,7 @@ func FailureRecord(expected Expected, cause error) Envelope {
 		Reason:               Diagnostic(reason),
 		OccurredAt:           occurredAt,
 		Subject:              expected.Subject,
-		OperatorRetryAllowed: true,
+		OperatorRetryAllowed: expected.Kind != KindClassify,
 		Lineage:              expected.Lineage,
 		RequestID:            expected.RequestID,
 		Intent:               expected.Intent,

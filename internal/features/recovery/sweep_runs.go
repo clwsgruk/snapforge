@@ -91,7 +91,7 @@ func operationIDForRun(run actionsRun) string {
 	}
 
 	kind, ok := map[string]operation.Kind{
-		"repair.yml": operation.KindRepair, "decision.yml": operation.KindDecision,
+		"repair.yml": operation.KindRepair, operation.ClassificationWorkflow: operation.KindClassify, "decision.yml": operation.KindDecision,
 		"apply.yml": operation.KindApply, "sweep.yml": operation.KindSweep,
 	}[workflow]
 	if !ok {
@@ -145,7 +145,7 @@ func compareActionRuns(left, right actionsRun) int {
 
 func workflowForKind(kind operation.Kind) string {
 	return map[operation.Kind]string{
-		operation.KindScan: "monitor.yml", operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
+		operation.KindScan: "monitor.yml", operation.KindClassify: operation.ClassificationWorkflow, operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
 		operation.KindApply: "decision.yml", operation.KindSweep: "sweep.yml", operation.KindMeasure: "measure.yml",
 	}[kind]
 }

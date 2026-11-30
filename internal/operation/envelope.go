@@ -82,6 +82,8 @@ type Envelope struct {
 	Scan *Scan `json:"scan,omitempty"`
 	// ScanBatch is one batch job's typed repository result.
 	ScanBatch *ScanBatchResult `json:"scan_batch,omitempty"`
+	// Classification reports the typed, exact-source result of agent triage.
+	Classification *ClassificationResult `json:"classification,omitempty"`
 	// Measure contains weekly branch measurements for a measure operation.
 	Measure *Measure `json:"measure,omitempty"`
 	// RepairAttempts contains this repair run's finished candidate iterations.
@@ -215,6 +217,7 @@ func (e Envelope) Validate() error {
 
 	validateEffectReceipt(e, &p)
 	validateRepairStaging(e, &p)
+	validateClassification(e, &p)
 
 	for index, evidence := range e.Evidence {
 		evidence.validate(&p, fmt.Sprintf("evidence[%d]", index))

@@ -11,24 +11,26 @@ import (
 // map one-to-one to GitHub Actions jobs and steps; repairs also list their
 // candidate attempts.
 type Operation struct {
-	ID                   string                  `json:"id"`
-	Kind                 operation.Kind          `json:"kind"`
-	Status               operation.Status        `json:"status"`
-	Outcome              operation.Outcome       `json:"outcome,omitempty"`
-	Reason               string                  `json:"reason,omitempty"`
-	Subject              operation.Subject       `json:"subject,omitzero"`
-	Lineage              operation.Lineage       `json:"lineage,omitzero"`
-	RequestID            string                  `json:"request_id,omitempty"`
-	Intent               *operation.Intent       `json:"intent,omitempty"`
-	CreatedAt            time.Time               `json:"created_at"`
-	UpdatedAt            time.Time               `json:"updated_at"`
-	CompletedAt          time.Time               `json:"completed_at,omitzero"`
-	OperatorRetryAllowed bool                    `json:"operator_retry_allowed"`
-	Budget               *RepairBudget           `json:"budget,omitempty"`
-	Phases               []Phase                 `json:"phases"`
-	Attempts             []Attempt               `json:"attempts,omitempty"`
-	Receipts             []Receipt               `json:"receipts,omitempty"`
-	Evidence             []operation.EvidenceRef `json:"evidence,omitempty"`
+	ID                   string                          `json:"id"`
+	Kind                 operation.Kind                  `json:"kind"`
+	Status               operation.Status                `json:"status"`
+	Outcome              operation.Outcome               `json:"outcome,omitempty"`
+	Reason               string                          `json:"reason,omitempty"`
+	Subject              operation.Subject               `json:"subject,omitzero"`
+	Lineage              operation.Lineage               `json:"lineage,omitzero"`
+	RequestID            string                          `json:"request_id,omitempty"`
+	Intent               *operation.Intent               `json:"intent,omitempty"`
+	CreatedAt            time.Time                       `json:"created_at"`
+	UpdatedAt            time.Time                       `json:"updated_at"`
+	CompletedAt          time.Time                       `json:"completed_at,omitzero"`
+	OperatorRetryAllowed bool                            `json:"operator_retry_allowed"`
+	Budget               *RepairBudget                   `json:"budget,omitempty"`
+	Phases               []Phase                         `json:"phases"`
+	Attempts             []Attempt                       `json:"attempts,omitempty"`
+	Receipts             []Receipt                       `json:"receipts,omitempty"`
+	Evidence             []operation.EvidenceRef         `json:"evidence,omitempty"`
+	ClassificationSource *operation.ClassificationSource `json:"classification_source,omitempty"`
+	ClassificationResult *operation.ClassificationResult `json:"classification_result,omitempty"`
 }
 
 // Receipt records one verified target-repository effect of an operation, or

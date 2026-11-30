@@ -77,8 +77,18 @@ func (r *reduction) projectScanActions() {
 
 func latestAuthoritative(classifications []harness.Classification) map[string]harness.Classification {
 	latest := make(map[string]harness.Classification)
+	withAgent := make(map[string]bool)
+
 	for _, item := range classifications {
-		if item.Revision > latest[item.FindingID].Revision || latest[item.FindingID].ID == "" {
+		if item.ClassifierID == operation.ClassifierAgentID {
+			withAgent[item.FindingID] = true
+		}
+	}
+
+	for _, item := range classifications {
+		previous := latest[item.FindingID]
+		if item.Revision > previous.Revision || previous.ID == "" ||
+			(withAgent[item.FindingID] && item.Revision == previous.Revision && item.CreatedAt.After(previous.CreatedAt)) {
 			latest[item.FindingID] = item
 		}
 	}
