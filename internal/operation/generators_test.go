@@ -288,26 +288,35 @@ func mustEncode(ht *hegel.T, envelope Envelope) []byte {
 	return data
 }
 
+const (
+	maxTokenShape  = 4
+	maxSecretShape = 14
+)
+
 // drawSecret draws a credential embedded in its usual context. It returns
 // the text and a distinctive part of the secret that must not survive.
 func drawSecret(ht *hegel.T) (text, secret string) {
-	return drawSecretShape(ht, 9)
+	return drawSecretShape(ht, maxSecretShape)
 }
 
 // drawToken draws a credential that is recognisable without context.
 func drawToken(ht *hegel.T) string {
-	token, _ := drawSecretShape(ht, 4)
+	token, _ := drawSecretShape(ht, maxTokenShape)
 
 	return token
 }
 
 func drawSecretShape(ht *hegel.T, shapes int) (text, secret string) {
+	return drawSecretShapeAt(ht, hegel.Draw(ht, hegel.Integers(0, shapes)))
+}
+
+func drawSecretShapeAt(ht *hegel.T, shape int) (text, secret string) {
 	alnum := func(minimum, maximum int) string {
 		return hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{`+strconv.Itoa(minimum)+`,`+strconv.Itoa(maximum)+`}`, true))
 	}
 	hex := func(n int) string { return hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{`+strconv.Itoa(n)+`}`, true)) }
 
-	switch hegel.Draw(ht, hegel.Integers(0, shapes)) {
+	switch shape {
 	case 0:
 		secret = "ghp_" + alnum(36, 40)
 	case 1:
@@ -335,10 +344,31 @@ func drawSecretShape(ht *hegel.T, shapes int) (text, secret string) {
 		value := alnum(16, 40)
 
 		return "https://x-access-token:" + value + "@github.com/o/r.git", value
-	default:
+	case 9:
 		value := alnum(16, 40)
 
 		return "-----BEGIN RSA PRIVATE KEY-----\n" + value + "\n-----END RSA PRIVATE KEY-----", value
+	case 10:
+		value := hex(40)
+
+		return "token " + value, value
+	case 11:
+		value := alnum(16, 40)
+
+		return "Bearer " + value, value
+	case 12:
+		value := alnum(16, 40)
+
+		return "api_key=" + value, value
+	case 13:
+		value := alnum(16, 40)
+
+		return `{"Authorization": "token ` + value + `"}`, value
+	default:
+		prefix := alnum(8, 16)
+		value := alnum(16, 40)
+
+		return `{"token": "` + prefix + `\"` + value + `"}`, value
 	}
 
 	return secret, secret

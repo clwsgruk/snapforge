@@ -78,11 +78,35 @@ func TestNoSecretSurvivesDiagnostic(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		text, secret := drawSecret(ht)
-		input := hegel.Draw(ht, hegel.Text().MaxSize(60)) + " " + split(ht, text) + " " + hegel.Draw(ht, hegel.Text().MaxSize(60))
+		for shape := 0; shape <= maxSecretShape; shape++ {
+			text, secret := drawSecretShapeAt(ht, shape)
+			surrounding := hegel.Filter(hegel.Text().MaxSize(60), func(value string) bool {
+				return !strings.Contains(value, secret)
+			})
+			input := hegel.Draw(ht, surrounding) + " " + split(ht, text) + " " + hegel.Draw(ht, surrounding)
 
-		if got := Diagnostic(input); strings.Contains(got, secret) {
-			ht.Fatalf("Diagnostic(%q) = %q still contains %q", input, got, secret)
+			if got := Diagnostic(input); strings.Contains(got, secret) {
+				ht.Fatalf("shape %d: Diagnostic(%q) = %q still contains %q", shape, input, got, secret)
+			}
+		}
+	})
+}
+
+// TestDiagnosticStripsTerminalSequences checks that removing terminal control
+// sequences cannot leave their printable payload in published diagnostics.
+func TestDiagnosticStripsTerminalSequences(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		plain := hegel.Text().Alphabet("abcdefghijklmnopqrstuvwxyz0123456789 .,()").MaxSize(80)
+		before := hegel.Draw(ht, plain)
+		after := hegel.Draw(ht, plain)
+
+		for _, sequence := range []string{"\x1b[31m", "\x1b[1;2H", "\x1b]0;title\x07", "\x1b]8;;https://example.com\x1b\\"} {
+			input := before + sequence + after
+			if got, want := Diagnostic(input), Diagnostic(before+after); got != want {
+				ht.Fatalf("Diagnostic(%q) = %q, want %q without the terminal sequence", input, got, want)
+			}
 		}
 	})
 }
