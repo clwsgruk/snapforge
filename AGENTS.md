@@ -66,6 +66,11 @@ Go source follows the Google Go style guide and is formatted with
 errors deliberately, prefer keyed non-trivial struct literals, and derive test
 contexts from `t.Context()`.
 
+Test parsing, decoding, validation, redaction and other input handling with
+[Hegel](https://hegel.dev/) property tests (`hegel.dev/go/hegel` in Go,
+`@hegeldev/hegel` in the frontend) rather than one-off examples. Keep named
+examples only as regressions for specific past findings.
+
 ## Commits
 
 - Use Conventional Commits: `<type>(optional-scope): <imperative summary>`.
