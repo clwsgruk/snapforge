@@ -25,7 +25,7 @@ export const OperationLink = ({
   return (
     <a className={className} href={safeURL} target="_blank" rel="noopener noreferrer">
       {children}
-      <span className="visually-hidden"> (opens in a new tab)</span>
+      <span className="monitor-visually-hidden"> (opens in a new tab)</span>
     </a>
   );
 };

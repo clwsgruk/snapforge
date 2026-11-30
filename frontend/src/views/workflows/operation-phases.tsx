@@ -32,13 +32,13 @@ export const PhaseList = ({
             <div className="operation-phase__links">
               <OperationLink url={actionsJobURL(phase)}>
                 Open Actions job
-                <span className="visually-hidden">
+                <span className="monitor-visually-hidden">
                   : {phase.name}, run {phase.run.run_id} attempt {phase.run.run_attempt}
                 </span>
               </OperationLink>
               <OperationLink url={actionsRunURL(phase.run)}>
                 Open run attempt
-                <span className="visually-hidden">
+                <span className="monitor-visually-hidden">
                   : {phase.name}, run {phase.run.run_id} attempt {phase.run.run_attempt}
                 </span>
               </OperationLink>

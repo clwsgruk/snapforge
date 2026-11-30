@@ -255,7 +255,7 @@ const ActionEventTable = ({
                     onClick={(clickEvent) => clickEvent.stopPropagation()}
                   >
                     {event.external_label ?? "View external result"}
-                    <span className="visually-hidden"> (opens in a new tab)</span>
+                    <span className="monitor-visually-hidden"> (opens in a new tab)</span>
                   </a>
                 )}
               </td>

@@ -28,7 +28,7 @@ export const EvidenceList = ({
               {url ? (
                 <OperationLink url={url}>
                   Download artifact (GitHub sign-in required)
-                  <span className="visually-hidden">
+                  <span className="monitor-visually-hidden">
                     : {item.name}, run {item.run_id} attempt {item.run_attempt}
                   </span>
                 </OperationLink>

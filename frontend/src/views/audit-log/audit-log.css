@@ -50,16 +50,6 @@
   margin-block-start: var(--dimension-050);
   position: relative;
 }
-.audit-external-link .visually-hidden {
-  block-size: 1px;
-  clip-path: inset(50%);
-  inline-size: 1px;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-}
 .audit-log-page--expanded .audit-log-index {
   display: none;
 }

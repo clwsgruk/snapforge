@@ -14,11 +14,11 @@ export const ReceiptList = ({ receipts }: { receipts: OperationReceipt[] }): Rea
         <div className="operation-receipt-list__links">
           <OperationLink url={receiptURL(receipt)}>
             Open recorded effect
-            <span className="visually-hidden"> for {receipt.repository}</span>
+            <span className="monitor-visually-hidden"> for {receipt.repository}</span>
           </OperationLink>
           <OperationLink url={receiptRunURL(receipt)}>
             Open target run attempt
-            <span className="visually-hidden"> for {receipt.repository}</span>
+            <span className="monitor-visually-hidden"> for {receipt.repository}</span>
           </OperationLink>
         </div>
         <small>

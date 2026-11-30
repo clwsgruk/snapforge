@@ -97,16 +97,6 @@
 .operation-detail section {
   min-inline-size: 0;
 }
-.operation-detail .visually-hidden {
-  block-size: 1px;
-  clip-path: inset(50%);
-  inline-size: 1px;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-}
 .operation-detail section > h3,
 .operation-section-heading h3 {
   font-size: var(--dimension-size-fontSize-400);

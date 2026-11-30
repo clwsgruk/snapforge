@@ -43,6 +43,17 @@ body {
   outline-offset: var(--dimension-stroke-thickness-medium);
 }
 
+.monitor-visually-hidden {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
 .monitor-application {
   --application-layout-gap: 0;
   min-block-size: 100%;
