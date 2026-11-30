@@ -3,12 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 
 	"github.com/clwsgruk/snapforge/internal/features/collection"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/spf13/cobra"
 )
 
-func newReconcileCommand() *cobra.Command {
+func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 	var (
 		manifestPath    string
 		failurePath     string
@@ -16,7 +18,13 @@ func newReconcileCommand() *cobra.Command {
 		scanID          string
 		inventorySource string
 		coverageOutput  string
+		envelopeOutput  string
 		routesOutput    string
+		runAttempt      int
+		runID           int64
+		jobID           int64
+		runRepository   string
+		workflow        string
 	)
 
 	command := &cobra.Command{
@@ -27,19 +35,54 @@ func newReconcileCommand() *cobra.Command {
 			manifest := readReconcileManifest(manifestPath)
 			failure := readReconcileFailure(failurePath)
 
-			results, err := collection.LoadBatchResults(resultsPath)
+			results, err := collection.LoadBatchArtifacts(resultsPath)
 			if err != nil {
 				results = nil // Lost or unreadable results become missing coverage, never success.
 			}
+
+			run := operation.Run{Repository: runRepository, Workflow: workflow, ID: runID, Attempt: runAttempt, JobID: jobID}
 
 			reconciliation, err := collection.Reconcile(collection.ReconcileRequest{
 				ScanID:          scanID,
 				InventorySource: inventorySource,
 				Manifest:        manifest,
 				Failure:         failure,
-				Results:         results,
+				Artifacts:       results,
+				Run:             run,
 			})
+
+			occurredAt := nonNilNow(dependencies.now)()
+
+			var envelope operation.Envelope
+			if err == nil {
+				envelope, err = collection.BuildCoverageEnvelope(reconciliation, run, occurredAt)
+			}
+
 			if err != nil {
+				reconciliation = collection.Reconciliation{
+					Coverage: collection.ScanCoverage{
+						ScanID:               scanID,
+						Inventory:            collection.InventorySource{URL: inventorySource},
+						ExpectedRepositories: []string{},
+						Batches:              []collection.CoverageBatch{},
+					},
+					Routes: collection.RouteFile{SchemaVersion: collection.RouteSchemaVersion, ScanID: scanID, Routes: []collection.WorkRoute{}},
+				}
+				envelope = operation.FailureRecord(operation.Expected{
+					OperationID: "op-" + scanID,
+					Kind:        operation.KindScan,
+					Run:         run,
+					StepOutcome: operation.StepFailure,
+					OccurredAt:  occurredAt,
+				}, err)
+			}
+
+			envelopeData, err := collection.EncodeEnvelope(envelope)
+			if err != nil {
+				return err
+			}
+
+			if err := writeWorkerFile(envelopeOutput, envelopeData); err != nil {
 				return err
 			}
 
@@ -68,8 +111,14 @@ func newReconcileCommand() *cobra.Command {
 	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan and operation identity")
 	command.Flags().StringVar(&inventorySource, "inventory-source", defaultInventorySource(), "Default-branch Tokenator URL")
 	command.Flags().StringVar(&coverageOutput, "coverage-output", "coverage.json", "Small scan coverage output")
+	command.Flags().StringVar(&envelopeOutput, "envelope-output", "envelope.json", "Terminal scan coverage envelope")
 	command.Flags().StringVar(&routesOutput, "routes-output", "routes.json", "Recoverable due-work routing output")
-	requireFlags(command, "scan-id")
+	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Reconcile workflow run attempt")
+	command.Flags().Int64Var(&runID, "run-id", 0, "Monitor workflow run ID")
+	command.Flags().Int64Var(&jobID, "job-id", 0, "Actions job ID, when known")
+	command.Flags().StringVar(&runRepository, "run-repository", os.Getenv("GITHUB_REPOSITORY"), "Monitor controller repository")
+	command.Flags().StringVar(&workflow, "workflow", "monitor.yml", "Monitor workflow file name")
+	requireFlags(command, "scan-id", "run-id")
 
 	return command
 }

@@ -3,11 +3,14 @@ package collection
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 func twoBatchManifest(t *testing.T) Manifest {
@@ -24,6 +27,10 @@ func twoBatchManifest(t *testing.T) Manifest {
 	return manifest
 }
 
+func reconcileTestRun(attempt int) operation.Run {
+	return operation.Run{Repository: "clwsgruk/snapforge", Workflow: "monitor.yml", ID: 100, Attempt: attempt, JobID: 500}
+}
+
 func collectArchived(t *testing.T, manifest Manifest, batchID string, attempt int) BatchResult {
 	t.Helper()
 
@@ -38,11 +45,25 @@ func collectArchived(t *testing.T, manifest Manifest, batchID string, attempt in
 	return result
 }
 
+func archivedArtifact(t *testing.T, manifest Manifest, batchID string, attempt int) BatchArtifact {
+	t.Helper()
+
+	result := collectArchived(t, manifest, batchID, attempt)
+	run := reconcileTestRun(attempt)
+
+	prepared, err := BuildBatchEnvelope(result, run, time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("build archived artifact: %v", err)
+	}
+
+	return BatchArtifact{Envelope: prepared.Envelope, Detail: &prepared.Result}
+}
+
 func TestReconcileMarksMissingBatchWithoutReturningItsRepositories(t *testing.T) {
 	manifest := twoBatchManifest(t)
-	returned := collectArchived(t, manifest, "batch-0001", 1)
+	returned := archivedArtifact(t, manifest, "batch-0001", 1)
 
-	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Results: []BatchResult{returned}})
+	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []BatchArtifact{returned}, Run: reconcileTestRun(1)})
 	if err != nil {
 		t.Fatalf("reconcile missing batch: %v", err)
 	}
@@ -52,8 +73,9 @@ func TestReconcileMarksMissingBatchWithoutReturningItsRepositories(t *testing.T)
 	}
 
 	coverage := reconciliation.Coverage
-	if len(coverage.Batches[0].ReturnedRepositories) != 1 || len(coverage.Batches[1].ReturnedRepositories) != 0 {
-		t.Fatalf("missing batch returned repositories: %#v", coverage)
+	if len(coverage.Batches[0].ReturnedRepositories) != 1 || len(coverage.Batches[0].CompleteRepositories) != 1 ||
+		len(coverage.Batches[1].ReturnedRepositories) != 0 || coverage.Batches[0].RunAttempt != 1 || coverage.Batches[0].ResultDigest == "" {
+		t.Fatalf("unexpected batch coverage: %#v", coverage)
 	}
 
 	if err := coverage.Validate(); err != nil {
@@ -61,40 +83,62 @@ func TestReconcileMarksMissingBatchWithoutReturningItsRepositories(t *testing.T)
 	}
 }
 
-func TestSelectBatchResultsUsesNewestAttemptAndRejectsConflicts(t *testing.T) {
+func TestSelectBatchArtifactsUsesNewestAttemptAndRejectsConflicts(t *testing.T) {
 	manifest := twoBatchManifest(t)
-	first := collectArchived(t, manifest, "batch-0001", 1)
-	retry := collectArchived(t, manifest, "batch-0001", 2)
+	first := archivedArtifact(t, manifest, "batch-0001", 1)
+	retry := archivedArtifact(t, manifest, "batch-0001", 2)
 
-	selected := SelectBatchResults(manifest, []BatchResult{retry, first})
-	if len(selected) != 1 || selected[0].RunAttempt != 2 {
-		t.Fatalf("selected results = %#v, want original-manifest attempt 2", selected)
+	selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), []BatchArtifact{retry, first})
+	if len(selected) != 1 || selected[0].Envelope.ScanBatch.RunAttempt != 2 {
+		t.Fatalf("selected artifacts = %#v, want original-manifest attempt 2", selected)
 	}
 
 	conflicting := retry
+	section := *retry.Envelope.ScanBatch
+	section.Repositories = slices.Clone(retry.Envelope.ScanBatch.Repositories)
+	observed := *section.Repositories[0].Observation
+	observed.Workflows = append(slices.Clone(observed.Workflows), observation.Workflow{
+		Repository: "snapcrafters/alpha", Name: "Additional", Path: ".github/workflows/additional.yml", State: "active",
+	})
+	section.Repositories[0].Observation = &observed
+	conflicting.Envelope.ScanBatch = &section
+	conflicting.Detail = nil
 
-	conflicting.CompletedAt = conflicting.CompletedAt.Add(time.Second)
-	if selected := SelectBatchResults(manifest, []BatchResult{retry, conflicting}); len(selected) != 0 {
+	if selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), []BatchArtifact{retry, conflicting}); len(selected) != 0 {
 		t.Fatalf("same-attempt conflict was accepted: %#v", selected)
 	}
 
 	otherManifest := manifest
 	otherManifest.ScanID = "scan-other"
+	otherResult := collectArchived(t, otherManifest, "batch-0001", 3)
 
-	other, err := New(observationGateway{}, nil).CollectBatch(t.Context(), otherManifest, "batch-0001", 3, Options{}, triage.New(triage.Registry(), nil))
-	if err != nil {
-		t.Fatalf("collect mismatched manifest: %v", err)
+	otherPrepared, err := BuildBatchEnvelope(otherResult, reconcileTestRun(3), time.Now())
+	if err == nil || otherPrepared.Envelope.ScanBatch != nil {
+		t.Fatal("mismatched monitor scan ID produced an envelope")
 	}
 
-	selected = SelectBatchResults(manifest, []BatchResult{first, other})
-	if len(selected) != 1 || selected[0].RunAttempt != 1 {
-		t.Fatalf("mismatched manifest replaced the original result: %#v", selected)
+	selected = SelectBatchArtifacts(manifest, reconcileTestRun(2), []BatchArtifact{first, retry})
+	if len(selected) != 1 || selected[0].Envelope.ScanBatch.RunAttempt != 2 {
+		t.Fatalf("candidate order changed the selected attempt: %#v", selected)
+	}
+}
+
+func TestSelectBatchArtifactsRejectsAnotherMonitorRun(t *testing.T) {
+	manifest := twoBatchManifest(t)
+	artifact := archivedArtifact(t, manifest, "batch-0001", 1)
+	otherRun := reconcileTestRun(1)
+	otherRun.ID = 999
+	artifact.Envelope.Run = &otherRun
+
+	selected := SelectBatchArtifacts(manifest, reconcileTestRun(1), []BatchArtifact{artifact})
+	if len(selected) != 0 {
+		t.Fatal("artifact from another monitor run was accepted")
 	}
 }
 
 func TestReconcileCarriesInventoryAndObservationTimes(t *testing.T) {
 	manifest, err := NewManifest(DiscoverRequest{
-		ScanID: "scan-times", FetchedAt: time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC),
+		ScanID: "scan-100", FetchedAt: time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC),
 	}, DefaultTokenatorRepository, DefaultTokenatorPath, []byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 	if err != nil {
 		t.Fatalf("build timestamp manifest: %v", err)
@@ -109,7 +153,16 @@ func TestReconcileCarriesInventoryAndObservationTimes(t *testing.T) {
 		t.Fatalf("collect timestamp batch: %v", err)
 	}
 
-	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Results: []BatchResult{result}})
+	run := reconcileTestRun(1)
+
+	prepared, err := BuildBatchEnvelope(result, run, collectedAt.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("build timestamp envelope: %v", err)
+	}
+
+	artifact := BatchArtifact{Envelope: prepared.Envelope, Detail: &prepared.Result}
+
+	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []BatchArtifact{artifact}, Run: run})
 	if err != nil {
 		t.Fatalf("reconcile timestamp batch: %v", err)
 	}
@@ -125,9 +178,9 @@ func TestReconcileCarriesInventoryAndObservationTimes(t *testing.T) {
 }
 
 func TestReconcileFailedInventory(t *testing.T) {
-	failure := NewDiscoveryFailure("scan-unavailable", DefaultTokenatorRepository, DefaultTokenatorPath, time.Now())
+	failure := NewDiscoveryFailure("scan-100", DefaultTokenatorRepository, DefaultTokenatorPath, time.Now())
 
-	reconciliation, err := Reconcile(ReconcileRequest{Failure: &failure})
+	reconciliation, err := Reconcile(ReconcileRequest{Failure: &failure, Run: reconcileTestRun(1)})
 	if err != nil {
 		t.Fatalf("reconcile failed inventory: %v", err)
 	}
@@ -140,7 +193,7 @@ func TestReconcileFailedInventory(t *testing.T) {
 
 func TestReconcileWithoutAnyDiscoveryResultIsWorkerError(t *testing.T) {
 	reconciliation, err := Reconcile(ReconcileRequest{
-		ScanID: "scan-lost", InventorySource: inventorySourceURL(DefaultTokenatorRepository, DefaultTokenatorPath),
+		ScanID: "scan-100", InventorySource: inventorySourceURL(DefaultTokenatorRepository, DefaultTokenatorPath), Run: reconcileTestRun(1),
 	})
 	if err != nil {
 		t.Fatalf("reconcile lost discovery: %v", err)
@@ -151,54 +204,51 @@ func TestReconcileWithoutAnyDiscoveryResultIsWorkerError(t *testing.T) {
 	}
 }
 
-func TestLoadBatchResultsIgnoresMalformedArtifact(t *testing.T) {
+func TestLoadBatchArtifactsIgnoresMalformedEnvelope(t *testing.T) {
 	manifest := twoBatchManifest(t)
-	result := collectArchived(t, manifest, "batch-0001", 1)
+	artifact := archivedArtifact(t, manifest, "batch-0001", 1)
 
-	data, err := result.Encode()
+	envelopeData, err := EncodeEnvelope(artifact.Envelope)
 	if err != nil {
-		t.Fatalf("encode batch: %v", err)
+		t.Fatalf("encode envelope: %v", err)
+	}
+
+	detailData, err := artifact.Detail.Encode()
+	if err != nil {
+		t.Fatalf("encode detail: %v", err)
 	}
 
 	directory := t.TempDir()
-	writeTestFile(t, directory+"/valid.json", data)
-	writeTestFile(t, directory+"/malformed.json", []byte("not JSON"))
+	writeTestFile(t, directory+"/envelope.json", envelopeData)
+	writeTestFile(t, directory+"/batch-detail.json", detailData)
+	writeTestFile(t, directory+"/other/envelope.json", []byte("not JSON"))
 
-	results, err := LoadBatchResults(directory)
+	artifacts, err := LoadBatchArtifacts(directory)
 	if err != nil {
-		t.Fatalf("load batch results: %v", err)
+		t.Fatalf("load batch artifacts: %v", err)
 	}
 
-	if len(results) != 1 || results[0].BatchID != "batch-0001" {
-		t.Fatalf("loaded results = %#v", results)
+	if len(artifacts) != 1 || artifacts[0].Envelope.ScanBatch.BatchID != "batch-0001" || artifacts[0].Detail == nil {
+		t.Fatalf("loaded artifacts = %#v", artifacts)
 	}
 }
 
 func writeTestFile(t *testing.T, path string, data []byte) {
 	t.Helper()
 
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("create artifact directory: %v", err)
+	}
+
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatalf("write %s: %v", path, err)
-	}
-}
-
-func TestReconcileSelectionIsIndependentOfCandidateOrder(t *testing.T) {
-	manifest := twoBatchManifest(t)
-	first := collectArchived(t, manifest, "batch-0001", 1)
-	second := collectArchived(t, manifest, "batch-0001", 2)
-
-	forward := SelectBatchResults(manifest, []BatchResult{first, second})
-
-	reverse := SelectBatchResults(manifest, []BatchResult{second, first})
-	if len(forward) != 1 || len(reverse) != 1 || forward[0].RunAttempt != reverse[0].RunAttempt {
-		t.Fatal("candidate order changed selected attempt")
 	}
 }
 
 func TestReconcileRejectsManifestScanBindingMismatch(t *testing.T) {
 	manifest := twoBatchManifest(t)
 
-	_, err := Reconcile(ReconcileRequest{ScanID: "scan-other", Manifest: &manifest})
+	_, err := Reconcile(ReconcileRequest{ScanID: "scan-other", Manifest: &manifest, Run: reconcileTestRun(1)})
 	if !errors.Is(err, ErrInvalidManifest) {
 		t.Fatalf("binding mismatch error = %v", err)
 	}

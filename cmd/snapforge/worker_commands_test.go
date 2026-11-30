@@ -16,6 +16,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 type fakeWorkerGitHub struct {
@@ -95,6 +96,110 @@ func TestDiscoverCommandWritesOriginalManifestAndMatrix(t *testing.T) {
 	}
 }
 
+func TestDiscoverCommandReusesOriginalManifestWithoutGitHub(t *testing.T) {
+	original, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
+		collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
+		[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
+	if err != nil {
+		t.Fatalf("build original manifest: %v", err)
+	}
+
+	data, err := original.Encode()
+	if err != nil {
+		t.Fatalf("encode original manifest: %v", err)
+	}
+
+	directory := t.TempDir()
+
+	originalPath := filepath.Join(directory, "original.json")
+	if err := os.WriteFile(originalPath, data, 0o600); err != nil {
+		t.Fatalf("write original manifest: %v", err)
+	}
+
+	client := &fakeWorkerGitHub{err: io.ErrUnexpectedEOF}
+	outputPath := filepath.Join(directory, "reused.json")
+	outputsPath := filepath.Join(directory, "outputs")
+
+	err = executeWorkerCommand(t, testWorkerDependencies(client, nil), "discover", "--scan-id=scan-100", "--run-attempt=1",
+		"--manifest-input="+originalPath, "--manifest-output="+outputPath,
+		"--failure-output="+filepath.Join(directory, "failure.json"), "--github-output="+outputsPath)
+	if err != nil {
+		t.Fatalf("reuse original manifest: %v", err)
+	}
+
+	reusedData, err := os.ReadFile(outputPath)
+	if err != nil {
+		t.Fatalf("read reused manifest: %v", err)
+	}
+
+	reused, err := collection.DecodeManifest(reusedData)
+	if err != nil || reused.Inventory.Digest != original.Inventory.Digest || client.calls != 0 {
+		t.Fatalf("reused manifest=%#v calls=%d err=%v", reused, client.calls, err)
+	}
+
+	outputs, err := os.ReadFile(outputsPath)
+	if err != nil || !strings.Contains(string(outputs), "discovered=true\n") || !strings.Contains(string(outputs), "manifest-attempt=1\n") {
+		t.Fatalf("unexpected reused discovery outputs: %s, %v", outputs, err)
+	}
+}
+
+func TestDiscoverCommandFetchesWhenEarlierManifestIsAbsent(t *testing.T) {
+	client := &fakeWorkerGitHub{inventory: "org: snapcrafters\nrepos:\n  - name: example\n"}
+	directory := t.TempDir()
+	manifestPath := filepath.Join(directory, "manifest.json")
+
+	err := executeWorkerCommand(t, testWorkerDependencies(client, nil), "discover", "--scan-id=scan-100", "--run-attempt=2",
+		"--manifest-input="+filepath.Join(directory, "absent.json"), "--manifest-output="+manifestPath,
+		"--failure-output="+filepath.Join(directory, "failure.json"))
+	if err != nil {
+		t.Fatalf("discover with absent earlier manifest: %v", err)
+	}
+
+	if client.calls != 1 {
+		t.Fatalf("inventory fetches = %d, want one after an absent manifest", client.calls)
+	}
+
+	if _, err := os.Stat(manifestPath); err != nil {
+		t.Fatalf("new manifest was not written: %v", err)
+	}
+}
+
+func TestDiscoverCommandRefusesUnreadableOrInvalidEarlierManifest(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		data []byte
+	}{
+		{name: "empty", data: []byte{}},
+		{name: "malformed", data: []byte("not a manifest")},
+		{name: "unreadable"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client := &fakeWorkerGitHub{inventory: "org: snapcrafters\nrepos:\n  - name: example\n"}
+			directory := t.TempDir()
+
+			inputPath := filepath.Join(directory, "input.json")
+			if test.data != nil {
+				if err := os.WriteFile(inputPath, test.data, 0o600); err != nil {
+					t.Fatalf("write invalid earlier manifest: %v", err)
+				}
+			} else {
+				inputPath = directory
+			}
+
+			err := executeWorkerCommand(t, testWorkerDependencies(client, nil), "discover", "--scan-id=scan-100", "--run-attempt=2",
+				"--manifest-input="+inputPath, "--manifest-output="+filepath.Join(directory, "manifest.json"),
+				"--failure-output="+filepath.Join(directory, "failure.json"))
+			if err == nil {
+				t.Fatal("invalid earlier manifest allowed a refetch")
+			}
+
+			if client.calls != 0 {
+				t.Fatalf("inventory was refetched %d times after an invalid earlier manifest", client.calls)
+			}
+		})
+	}
+}
+
 func TestDiscoverFailureArtifactDoesNotExposeNetworkError(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		secret := "ghp_" + hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{36}`, true))
@@ -137,7 +242,7 @@ func TestDiscoverFailureArtifactDoesNotExposeNetworkError(t *testing.T) {
 }
 
 func TestScanNormalizeFailureNeedsNoGitHubToken(t *testing.T) {
-	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-normalize", FetchedAt: time.Now()},
+	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
 		collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
 		[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 	if err != nil {
@@ -160,8 +265,9 @@ func TestScanNormalizeFailureNeedsNoGitHubToken(t *testing.T) {
 	outputPath := filepath.Join(directory, "normalized.json")
 
 	err = executeWorkerCommand(t, dependencies, "scan", "--normalize", "--manifest="+manifestPath,
-		"--batch-id=batch-0001", "--run-attempt=2", "--step-outcome=failure",
-		"--input="+filepath.Join(directory, "missing.json"), "--output="+outputPath)
+		"--batch-id=batch-0001", "--run-id=100", "--run-attempt=2", "--run-repository=clwsgruk/snapforge", "--step-outcome=failure",
+		"--input="+filepath.Join(directory, "missing.json"), "--output="+outputPath,
+		"--detail-output="+filepath.Join(directory, "batch-detail.json"))
 	if err != nil {
 		t.Fatalf("normalize scan: %v", err)
 	}
@@ -171,14 +277,14 @@ func TestScanNormalizeFailureNeedsNoGitHubToken(t *testing.T) {
 		t.Fatalf("read normalized result: %v", err)
 	}
 
-	result, err := collection.DecodeBatchResult(data)
-	if err != nil || result.Complete() || result.Repositories[0].Complete {
+	result, err := operation.Decode(data)
+	if err != nil || result.Status != operation.StatusRunning || result.Outcome != "" || result.ScanBatch == nil || result.ScanBatch.Repositories[0].Complete {
 		t.Fatalf("normalized result=%#v err=%v", result, err)
 	}
 }
 
 func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
-	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-reconcile", FetchedAt: time.Now()},
+	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
 		collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
 		[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 	if err != nil {
@@ -198,11 +304,13 @@ func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
 	}
 
 	coveragePath := filepath.Join(directory, "coverage.json")
+	envelopePath := filepath.Join(directory, "envelope.json")
 	routesPath := filepath.Join(directory, "routes.json")
 
-	err = executeWorkerCommand(t, testWorkerDependencies(nil, nil), "reconcile", "--scan-id=scan-reconcile",
-		"--manifest="+manifestPath, "--discovery-failure="+filepath.Join(directory, "missing-failure.json"),
-		"--results="+filepath.Join(directory, "missing-results"), "--coverage-output="+coveragePath, "--routes-output="+routesPath)
+	err = executeWorkerCommand(t, testWorkerDependencies(nil, nil), "reconcile", "--scan-id=scan-100",
+		"--run-id=100", "--run-repository=clwsgruk/snapforge", "--manifest="+manifestPath, "--discovery-failure="+filepath.Join(directory, "missing-failure.json"),
+		"--results="+filepath.Join(directory, "missing-results"), "--coverage-output="+coveragePath,
+		"--envelope-output="+envelopePath, "--routes-output="+routesPath)
 	if err != nil {
 		t.Fatalf("reconcile command: %v", err)
 	}
@@ -221,6 +329,16 @@ func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
 		t.Fatalf("missing results were returned: %#v", coverage)
 	}
 
+	envelopeData, err := os.ReadFile(envelopePath)
+	if err != nil {
+		t.Fatalf("read coverage envelope: %v", err)
+	}
+
+	envelope, err := operation.Decode(envelopeData)
+	if err != nil || envelope.Outcome != operation.OutcomeScanIncomplete || envelope.Scan == nil || len(envelope.Scan.Batches) != 1 || len(envelope.Scan.Batches[0].ReturnedRepositories) != 0 {
+		t.Fatalf("unexpected coverage envelope: %#v, %v", envelope, err)
+	}
+
 	routesData, err := os.ReadFile(routesPath)
 	if err != nil {
 		t.Fatalf("read routes: %v", err)
@@ -228,6 +346,74 @@ func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
 
 	if _, err := collection.DecodeRoutes(routesData); err != nil {
 		t.Fatalf("decode routes: %v", err)
+	}
+}
+
+func TestReconcileCommandWritesWorkerErrorOnInternalFailure(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		manifestID string
+		zeroTime   bool
+	}{
+		{name: "reconcile error", manifestID: "scan-other"},
+		{name: "coverage envelope error", manifestID: "scan-100", zeroTime: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: test.manifestID, FetchedAt: time.Now()},
+				collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
+				[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
+			if err != nil {
+				t.Fatalf("build failure manifest: %v", err)
+			}
+
+			manifestData, err := manifest.Encode()
+			if err != nil {
+				t.Fatalf("encode failure manifest: %v", err)
+			}
+
+			directory := t.TempDir()
+
+			manifestPath := filepath.Join(directory, "manifest.json")
+			if err := os.WriteFile(manifestPath, manifestData, 0o600); err != nil {
+				t.Fatalf("write failure manifest: %v", err)
+			}
+
+			dependencies := testWorkerDependencies(nil, nil)
+			if test.zeroTime {
+				dependencies.now = func() time.Time { return time.Time{} }
+			}
+
+			envelopePath := filepath.Join(directory, "envelope.json")
+			coveragePath := filepath.Join(directory, "coverage.json")
+			routesPath := filepath.Join(directory, "routes.json")
+
+			err = executeWorkerCommand(t, dependencies, "reconcile", "--scan-id=scan-100", "--run-id=100", "--run-repository=clwsgruk/snapforge",
+				"--manifest="+manifestPath, "--discovery-failure="+filepath.Join(directory, "missing-failure.json"),
+				"--results="+filepath.Join(directory, "missing-results"), "--coverage-output="+coveragePath,
+				"--envelope-output="+envelopePath, "--routes-output="+routesPath)
+			if err != nil {
+				t.Fatalf("reconcile internal failure escaped normalization: %v", err)
+			}
+
+			data, err := os.ReadFile(envelopePath)
+			if err != nil {
+				t.Fatalf("read worker-error envelope: %v", err)
+			}
+
+			envelope, err := operation.Decode(data)
+			if err != nil || envelope.Outcome != operation.OutcomeWorkerError || envelope.Status != operation.StatusFailed || envelope.Scan != nil {
+				t.Fatalf("unexpected normalized failure envelope: %#v, %v", envelope, err)
+			}
+
+			routesData, err := os.ReadFile(routesPath)
+			if err != nil {
+				t.Fatalf("read fallback routes: %v", err)
+			}
+
+			if _, err := collection.DecodeRoutes(routesData); err != nil {
+				t.Fatalf("decode fallback routes: %v", err)
+			}
+		})
 	}
 }
 

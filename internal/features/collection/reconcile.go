@@ -1,8 +1,12 @@
 package collection
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 // CoverageStatus describes fan-in independently of the operation envelope schema.
@@ -19,11 +23,15 @@ const (
 	CoverageWorkerError CoverageStatus = "worker-error"
 )
 
-// CoverageBatch is the small fan-in record for one expected matrix leg.
+// CoverageBatch is the small fan-in record for one expected matrix leg. Attempt
+// and digest identify the exact batch section vouched for by reconcile.
 type CoverageBatch struct {
 	ID                   string   `json:"id"`
+	RunAttempt           int      `json:"run_attempt,omitempty"`
+	ResultDigest         string   `json:"result_digest,omitempty"`
 	ExpectedRepositories []string `json:"expected_repositories"`
 	ReturnedRepositories []string `json:"returned_repositories"`
+	CompleteRepositories []string `json:"complete_repositories"`
 }
 
 // ScanCoverage is reconcile's complete data model; observations and findings
@@ -35,13 +43,14 @@ type ScanCoverage struct {
 	Batches              []CoverageBatch `json:"batches"`
 }
 
-// ReconcileRequest binds stateless fan-in to original discovery artifacts.
+// ReconcileRequest binds stateless fan-in to original discovery artifacts and run.
 type ReconcileRequest struct {
 	ScanID          string
 	InventorySource string
 	Manifest        *Manifest
 	Failure         *DiscoveryFailure
-	Results         []BatchResult
+	Artifacts       []BatchArtifact
+	Run             operation.Run
 }
 
 // Reconciliation contains coverage, a recoverable due-work sidecar and summary diagnostics.
@@ -54,9 +63,9 @@ type Reconciliation struct {
 	IncompleteRepositories []string
 }
 
-// Reconcile compares selected batch results with the immutable manifest. Missing
-// batches return no repository names; explicit incomplete repositories return
-// coverage without creating due-work routes.
+// Reconcile compares selected batch envelopes with the immutable manifest.
+// Missing batches return no repository names; explicit incomplete repositories
+// return coverage without creating due-work routes.
 func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 	if request.Manifest == nil {
 		return reconcileWithoutManifest(request)
@@ -67,15 +76,15 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 		return Reconciliation{}, err
 	}
 
-	if request.ScanID != "" && request.ScanID != manifest.ScanID {
-		return Reconciliation{}, fmt.Errorf("%w: reconcile scan ID differs from manifest", ErrInvalidManifest)
+	if request.ScanID != "" && request.ScanID != manifest.ScanID || manifest.ScanID != scanOperationID(request.Run) {
+		return Reconciliation{}, fmt.Errorf("%w: reconcile scan ID differs from manifest or monitor run", ErrInvalidManifest)
 	}
 
-	selected := SelectBatchResults(manifest, request.Results)
+	selected := SelectBatchArtifacts(manifest, request.Run, request.Artifacts)
 
-	byBatch := make(map[string]BatchResult, len(selected))
-	for _, result := range selected {
-		byBatch[result.BatchID] = result
+	byBatch := make(map[string]BatchArtifact, len(selected))
+	for _, artifact := range selected {
+		byBatch[artifact.Envelope.ScanBatch.BatchID] = artifact
 	}
 
 	coverage := ScanCoverage{
@@ -90,18 +99,32 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 			ID:                   expected.ID,
 			ExpectedRepositories: slices.Clone(expected.Repositories),
 			ReturnedRepositories: []string{},
+			CompleteRepositories: []string{},
 		}
 
-		if result, returned := byBatch[expected.ID]; returned {
-			for _, repository := range result.Repositories {
+		if artifact, returned := byBatch[expected.ID]; returned {
+			section := artifact.Envelope.ScanBatch
+
+			digest, err := section.Digest()
+			if err != nil {
+				return Reconciliation{}, fmt.Errorf("digest accepted batch %s: %w", section.BatchID, err)
+			}
+
+			batch.RunAttempt = section.RunAttempt
+			batch.ResultDigest = digest
+
+			for _, repository := range section.Repositories {
 				batch.ReturnedRepositories = append(batch.ReturnedRepositories, repository.Repository)
+				if repository.Complete {
+					batch.CompleteRepositories = append(batch.CompleteRepositories, repository.Repository)
+				}
 			}
 		}
 
 		coverage.Batches = append(coverage.Batches, batch)
 	}
 
-	missing, incomplete := scanCoverage(coverage, selected)
+	missing, incomplete := scanCoverage(coverage)
 	status := CoverageComplete
 	reason := ""
 
@@ -110,11 +133,18 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 		reason = fmt.Sprintf("scan coverage is incomplete: %d missing and %d incomplete repositories", len(missing), len(incomplete))
 	}
 
+	details := make([]BatchResult, 0, len(selected))
+	for _, artifact := range selected {
+		if artifact.Detail != nil {
+			details = append(details, *artifact.Detail)
+		}
+	}
+
 	return Reconciliation{
 		Coverage:               coverage,
 		Status:                 status,
 		Reason:                 reason,
-		Routes:                 BuildRoutes(manifest.ScanID, selected),
+		Routes:                 BuildRoutes(manifest.ScanID, details),
 		MissingRepositories:    missing,
 		IncompleteRepositories: incomplete,
 	}, nil
@@ -141,7 +171,7 @@ func reconcileWithoutManifest(request ReconcileRequest) (Reconciliation, error) 
 		reason = discoveryErrorMessage
 	}
 
-	if !scanIdentifier.MatchString(scanID) || publishedURL(source) != source || source == "" {
+	if !scanIdentifier.MatchString(scanID) || scanID != scanOperationID(request.Run) || publishedURL(source) != source || source == "" {
 		return Reconciliation{}, fmt.Errorf("%w: reconcile discovery identity is invalid", ErrInvalidInventory)
 	}
 
@@ -160,41 +190,59 @@ func reconcileWithoutManifest(request ReconcileRequest) (Reconciliation, error) 
 	}, nil
 }
 
-// SelectBatchResults chooses the highest valid attempt for each expected batch.
-// Equal-attempt conflicts and all binding mismatches fail closed.
-func SelectBatchResults(manifest Manifest, candidates []BatchResult) []BatchResult {
-	selected := make([]BatchResult, 0, len(manifest.Batches))
+// SelectBatchArtifacts chooses the latest valid attempt for each expected batch.
+// Every accepted envelope belongs to the same monitor run and operation. Conflicting
+// sections for one batch and attempt make that batch missing.
+func SelectBatchArtifacts(manifest Manifest, run operation.Run, candidates []BatchArtifact) []BatchArtifact {
+	selected := make([]BatchArtifact, 0, len(manifest.Batches))
 
 	for _, expected := range manifest.Batches {
 		var (
-			best         *BatchResult
+			best         *BatchArtifact
 			bestEncoding []byte
 			conflict     bool
 		)
 
 		for index := range candidates {
-			candidate := &candidates[index]
-			if candidate.BatchID != expected.ID {
+			candidateValue := candidates[index]
+			candidate := &candidateValue
+
+			section := candidate.Envelope.ScanBatch
+			if section == nil || section.BatchID != expected.ID || candidate.Envelope.Run == nil {
 				continue
 			}
 
-			if candidate.ScanID != manifest.ScanID || candidate.InventoryDigest != manifest.Inventory.Digest ||
-				!candidate.matchesRepositories(expected.Repositories) || candidate.Validate() != nil {
+			if candidate.Envelope.Run.Repository != run.Repository || candidate.Envelope.Run.Workflow != run.Workflow ||
+				candidate.Envelope.Run.ID != run.ID || section.RunAttempt > run.Attempt {
 				continue
 			}
 
-			encoded, err := candidate.Encode()
+			if candidate.Envelope.Validate() != nil || validateRunningBatchEnvelope(manifest, expected.ID, *candidate.Envelope.Run, candidate.Envelope) != nil ||
+				section.ScanID != manifest.ScanID || section.InventoryDigest != manifest.Inventory.Digest ||
+				section.RunAttempt != candidate.Envelope.Run.Attempt || !slices.Equal(section.ExpectedRepositories, expected.Repositories) ||
+				section.Validate() != nil {
+				continue
+			}
+
+			encoded, err := json.Marshal(section)
 			if err != nil {
 				continue
 			}
 
+			if candidate.Detail != nil {
+				detail, err := candidate.Detail.Encode()
+				if err != nil || validateDetailArtifact(candidate.Envelope, expected.Repositories, detail) != nil {
+					candidate.Detail = nil
+				}
+			}
+
 			switch {
-			case best == nil || candidate.RunAttempt > best.RunAttempt:
+			case best == nil || section.RunAttempt > best.Envelope.ScanBatch.RunAttempt:
 				copied := *candidate
 				best = &copied
 				bestEncoding = encoded
 				conflict = false
-			case candidate.RunAttempt == best.RunAttempt && !slices.Equal(encoded, bestEncoding):
+			case section.RunAttempt == best.Envelope.ScanBatch.RunAttempt && !bytes.Equal(encoded, bestEncoding):
 				conflict = true
 			}
 		}
@@ -207,33 +255,32 @@ func SelectBatchResults(manifest Manifest, candidates []BatchResult) []BatchResu
 	return selected
 }
 
-func scanCoverage(coverage ScanCoverage, results []BatchResult) (missing, incomplete []string) {
+func scanCoverage(coverage ScanCoverage) (missing, incomplete []string) {
 	returned := make(map[string]bool)
+	complete := make(map[string]bool)
 
 	for _, batch := range coverage.Batches {
 		for _, repository := range batch.ReturnedRepositories {
 			returned[repository] = true
+		}
+
+		for _, repository := range batch.CompleteRepositories {
+			complete[repository] = true
 		}
 	}
 
 	for _, repository := range coverage.ExpectedRepositories {
 		if !returned[repository] {
 			missing = append(missing, repository)
-		}
-	}
-
-	for _, result := range results {
-		for _, repository := range result.Repositories {
-			if !repository.Complete {
-				incomplete = append(incomplete, repository.Repository)
-			}
+		} else if !complete[repository] {
+			incomplete = append(incomplete, repository)
 		}
 	}
 
 	return missing, incomplete
 }
 
-// Validate checks coverage identity and uniqueness before an envelope adapter runs.
+// Validate checks coverage identity, digest and repository subset invariants.
 func (c ScanCoverage) Validate() error {
 	if !scanIdentifier.MatchString(c.ScanID) || len(c.ExpectedRepositories) > MaxRepositories || len(c.Batches) > MaxBatches {
 		return fmt.Errorf("%w: invalid coverage header", ErrInvalidManifest)
@@ -250,6 +297,7 @@ func (c ScanCoverage) Validate() error {
 
 	assigned := make(map[string]bool)
 	returned := make(map[string]bool)
+	complete := make(map[string]bool)
 	batchIDs := make(map[string]bool)
 
 	for _, batch := range c.Batches {
@@ -260,6 +308,14 @@ func (c ScanCoverage) Validate() error {
 		batchIDs[batch.ID] = true
 		inBatch := make(map[string]bool)
 
+		if (batch.ResultDigest == "") != (batch.RunAttempt == 0) || batch.ResultDigest != "" && !scanDigest.MatchString(batch.ResultDigest) {
+			return fmt.Errorf("%w: invalid accepted batch attempt or digest", ErrInvalidManifest)
+		}
+
+		if batch.ResultDigest == "" && (len(batch.ReturnedRepositories) != 0 || len(batch.CompleteRepositories) != 0) {
+			return fmt.Errorf("%w: missing batch returned coverage", ErrInvalidManifest)
+		}
+
 		for _, repository := range batch.ExpectedRepositories {
 			if !expected[repository] || inBatch[repository] || assigned[repository] {
 				return fmt.Errorf("%w: invalid batch assignment", ErrInvalidManifest)
@@ -268,12 +324,21 @@ func (c ScanCoverage) Validate() error {
 			inBatch[repository], assigned[repository] = true, true
 		}
 
+		batchReturned := make(map[string]bool)
 		for _, repository := range batch.ReturnedRepositories {
-			if !inBatch[repository] || returned[repository] {
+			if !inBatch[repository] || batchReturned[repository] || returned[repository] {
 				return fmt.Errorf("%w: invalid or duplicate returned repository", ErrInvalidManifest)
 			}
 
-			returned[repository] = true
+			batchReturned[repository], returned[repository] = true, true
+		}
+
+		for _, repository := range batch.CompleteRepositories {
+			if !batchReturned[repository] || complete[repository] {
+				return fmt.Errorf("%w: invalid or duplicate complete repository", ErrInvalidManifest)
+			}
+
+			complete[repository] = true
 		}
 	}
 

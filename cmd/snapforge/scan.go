@@ -2,22 +2,30 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/spf13/cobra"
 )
 
 func newScanCommand(dependencies workerDependencies) *cobra.Command {
 	var (
-		manifestPath string
-		batchID      string
-		outputPath   string
-		inputPath    string
-		stepOutcome  string
-		runAttempt   int
-		normalize    bool
-		options      collection.Options
+		manifestPath  string
+		batchID       string
+		outputPath    string
+		inputPath     string
+		detailInput   string
+		detailOutput  string
+		stepOutcome   string
+		runAttempt    int
+		runID         int64
+		jobID         int64
+		runRepository string
+		workflow      string
+		normalize     bool
+		options       collection.Options
 	)
 
 	command := &cobra.Command{
@@ -35,23 +43,39 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
+			run := operation.Run{Repository: runRepository, Workflow: workflow, ID: runID, Attempt: runAttempt, JobID: jobID}
+
 			if normalize {
-				input, err := readOptionalWorkerFile(inputPath, collection.MaxBatchBytes)
+				envelopeInput, err := readOptionalWorkerFile(inputPath, operation.MaxEnvelopeBytes)
 				if err != nil {
-					input = nil // Invalid or unreadable worker output is normalized as worker-error.
+					envelopeInput = nil
 				}
 
-				result, err := collection.NormalizeBatchResult(manifest, batchID, runAttempt, input, stepOutcome, nonNilNow(dependencies.now)())
+				detailInputData, err := readOptionalWorkerFile(detailInput, collection.MaxBatchBytes)
+				if err != nil {
+					detailInputData = nil
+				}
+
+				envelope, detail, err := collection.NormalizeBatchEnvelope(manifest, batchID, run, envelopeInput, detailInputData,
+					operation.StepOutcome(stepOutcome), nonNilNow(dependencies.now)())
 				if err != nil {
 					return err
 				}
 
-				encoded, err := result.Encode()
+				encoded, err := collection.EncodeEnvelope(envelope)
 				if err != nil {
 					return err
 				}
 
-				return writeWorkerFile(outputPath, encoded)
+				if err := writeWorkerFile(outputPath, encoded); err != nil {
+					return err
+				}
+
+				if detail == nil {
+					return removeWorkerFile(detailOutput)
+				}
+
+				return writeWorkerFile(detailOutput, detail)
 			}
 
 			client, err := dependencies.client()
@@ -66,27 +90,42 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 				return fmt.Errorf("collect scan batch: %w", err)
 			}
 
-			encoded, err := result.Encode()
+			prepared, err := collection.BuildBatchEnvelope(result, run, nonNilNow(dependencies.now)())
 			if err != nil {
 				return err
 			}
 
-			return writeWorkerFile(outputPath, encoded)
+			encoded, err := collection.EncodeEnvelope(prepared.Envelope)
+			if err != nil {
+				return err
+			}
+
+			if err := writeWorkerFile(outputPath, encoded); err != nil {
+				return err
+			}
+
+			return writeWorkerFile(detailOutput, prepared.Detail)
 		},
 	}
 
 	command.Flags().StringVar(&manifestPath, "manifest", "manifest.json", "Original immutable manifest artifact")
 	command.Flags().StringVar(&batchID, "batch-id", "", "Manifest batch identity")
-	command.Flags().StringVar(&outputPath, "output", "batch.json", "Normalized per-batch result path")
-	command.Flags().StringVar(&inputPath, "input", "batch.json", "Unnormalized worker result path")
+	command.Flags().StringVar(&outputPath, "output", "envelope.json", "Normalized per-batch envelope path")
+	command.Flags().StringVar(&inputPath, "input", "envelope-raw.json", "Unnormalized worker envelope path")
+	command.Flags().StringVar(&detailInput, "detail-input", "batch-detail-raw.json", "Unnormalized redacted detail path")
+	command.Flags().StringVar(&detailOutput, "detail-output", "batch-detail.json", "Digest-bound redacted detail path")
 	command.Flags().StringVar(&stepOutcome, "step-outcome", "", "Actions worker step outcome for normalization")
-	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Original batch workflow run attempt")
+	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Batch workflow run attempt")
+	command.Flags().Int64Var(&runID, "run-id", 0, "Monitor workflow run ID")
+	command.Flags().Int64Var(&jobID, "job-id", 0, "Actions job ID, when known")
+	command.Flags().StringVar(&runRepository, "run-repository", os.Getenv("GITHUB_REPOSITORY"), "Monitor controller repository")
+	command.Flags().StringVar(&workflow, "workflow", "monitor.yml", "Monitor workflow file name")
 	command.Flags().BoolVar(&normalize, "normalize", false, "Normalize worker output without GitHub access")
 	command.Flags().IntVar(&options.FailedLogLines, "failed-log-lines", 80, "Initial failed-job log excerpt line budget")
 	command.Flags().IntVar(&options.FailedAnnotationLimit, "failed-annotation-limit", 20, "Failed-job annotation budget")
 	command.Flags().IntVar(&options.RunsPerRepository, "runs-per-repository", 20, "Overall workflow runs per repository")
 	command.Flags().IntVar(&options.WorkflowRunsPerWorkflow, "workflow-runs-per-workflow", 10, "Runs fetched per known workflow")
-	requireFlags(command, "batch-id")
+	requireFlags(command, "batch-id", "run-id")
 
 	return command
 }

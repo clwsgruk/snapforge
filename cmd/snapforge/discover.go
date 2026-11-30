@@ -13,6 +13,7 @@ import (
 func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 	var (
 		scanID         string
+		manifestInput  string
 		manifestOutput string
 		failureOutput  string
 		githubOutput   string
@@ -30,20 +31,38 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 			dependencies.now = nonNilNow(dependencies.now)
 			failure := collection.NewDiscoveryFailure(scanID, repository, path, dependencies.now())
 
-			client, err := dependencies.client()
+			var manifest collection.Manifest
+
+			original, err := readOptionalWorkerFile(manifestInput, collection.MaxManifestBytes)
 			if err != nil {
-				return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
+				return fmt.Errorf("read original manifest: %w", err)
 			}
 
-			manifest, err := collection.Discover(command.Context(), client, collection.DiscoverRequest{
-				ScanID:              scanID,
-				TokenatorRepository: repository,
-				TokenatorPath:       path,
-				BatchSize:           batchSize,
-				FetchedAt:           dependencies.now(),
-			})
-			if err != nil {
-				return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
+			if original != nil {
+				manifest, err = collection.DecodeManifest(original)
+				if err != nil {
+					return err
+				}
+
+				if manifest.ScanID != scanID {
+					return fmt.Errorf("%w: original manifest scan ID mismatch", collection.ErrInvalidManifest)
+				}
+			} else {
+				client, err := dependencies.client()
+				if err != nil {
+					return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
+				}
+
+				manifest, err = collection.Discover(command.Context(), client, collection.DiscoverRequest{
+					ScanID:              scanID,
+					TokenatorRepository: repository,
+					TokenatorPath:       path,
+					BatchSize:           batchSize,
+					FetchedAt:           dependencies.now(),
+				})
+				if err != nil {
+					return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
+				}
 			}
 
 			data, err := manifest.Encode()
@@ -74,6 +93,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 	}
 
 	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan and operation identity")
+	command.Flags().StringVar(&manifestInput, "manifest-input", "", "Original manifest to reuse on a workflow retry")
 	command.Flags().StringVar(&manifestOutput, "manifest-output", "manifest.json", "Manifest artifact path")
 	command.Flags().StringVar(&failureOutput, "failure-output", "discovery-failure.json", "Inventory failure artifact path")
 	command.Flags().StringVar(&githubOutput, "github-output", "", "GitHub step output file")

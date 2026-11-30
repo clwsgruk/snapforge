@@ -13,6 +13,7 @@ import (
 	"hegel.dev/go/hegel"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestCollectBatchRoundTripAndCoverage(t *testing.T) {
@@ -58,64 +59,6 @@ func TestCollectBatchRoundTripAndCoverage(t *testing.T) {
 			}
 		}
 	})
-}
-
-func TestNormalizeBatchFailureMarksEveryRepositoryIncomplete(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		manifest := drawManifest(ht)
-		batch := manifest.Batches[hegel.Draw(ht, hegel.Integers(0, len(manifest.Batches)-1))]
-		outcome := hegel.Draw(ht, hegel.SampledFrom([]string{"failure", "cancelled", "skipped"}))
-		data := hegel.Draw(ht, hegel.Binary(0, 256))
-		now := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0)
-
-		result, err := NormalizeBatchResult(manifest, batch.ID, 3, data, outcome, now)
-		if err != nil {
-			ht.Fatalf("normalize failed worker: %v", err)
-		}
-
-		if result.Complete() || result.Error == "" || !result.matchesRepositories(batch.Repositories) {
-			ht.Fatal("failed worker claimed complete or lost expected coverage")
-		}
-
-		for _, repository := range result.Repositories {
-			if repository.Complete || repository.Error == "" || repository.Findings == nil {
-				ht.Fatalf("repository %s was not marked incomplete", repository.Repository)
-			}
-		}
-
-		if _, err := result.Encode(); err != nil {
-			ht.Fatalf("normalized result is invalid: %v", err)
-		}
-	})
-}
-
-func TestNormalizeRejectsSuccessfulResultFromWrongAttempt(t *testing.T) {
-	manifest, err := NewManifest(DiscoverRequest{ScanID: "scan-attempt", FetchedAt: time.Now()},
-		"snapcrafters/tokenator", "tokenator.yaml", []byte("org: snapcrafters\nrepos:\n  - name: example\n"))
-	if err != nil {
-		t.Fatalf("build manifest: %v", err)
-	}
-
-	service := New(observationGateway{}, nil)
-
-	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{}, triage.New(triage.Registry(), nil))
-	if err != nil {
-		t.Fatalf("collect original attempt: %v", err)
-	}
-
-	data, err := result.Encode()
-	if err != nil {
-		t.Fatalf("encode original attempt: %v", err)
-	}
-
-	normalized, err := NormalizeBatchResult(manifest, "batch-0001", 2, data, "success", time.Now())
-	if err != nil {
-		t.Fatalf("normalize wrong-attempt result: %v", err)
-	}
-
-	if normalized.Complete() || normalized.Error == "" || normalized.RunAttempt != 2 {
-		t.Fatalf("wrong-attempt result was accepted: %#v", normalized)
-	}
 }
 
 type incompleteBatchGateway struct{}
@@ -179,6 +122,9 @@ func TestObservationRedactionRemovesCredentialsAtAnyDepth(t *testing.T) {
 				"authorization": secret,
 				"html_url":      "https://x-access-token:" + secret + "@github.com/snapcrafters/example",
 			}},
+			"typed_maps":    []map[string]any{{"check_run_url": "https://api.github.com/repos/example?token=" + secret}},
+			"typed_strings": []string{"log credential " + secret},
+			"typed_jobs":    []snapshot.JobEvidence{{ID: "1", Lines: []string{"log credential " + secret}}},
 		}
 
 		redacted, err := redactObservation(observation)
@@ -298,17 +244,4 @@ func TestDecodeBatchRejectsBoundFieldMutations(t *testing.T) {
 			ht.Fatalf("mutation %d was accepted: %v", mutation, err)
 		}
 	})
-}
-
-func TestNormalizeRejectsInvalidOutcome(t *testing.T) {
-	manifest, err := NewManifest(DiscoverRequest{ScanID: "scan-outcome", FetchedAt: time.Now()},
-		"snapcrafters/tokenator", "tokenator.yaml", []byte("org: snapcrafters\nrepos:\n  - name: example\n"))
-	if err != nil {
-		t.Fatalf("build manifest: %v", err)
-	}
-
-	_, err = NormalizeBatchResult(manifest, "batch-0001", 1, nil, "unexpected", time.Now())
-	if !errors.Is(err, ErrInvalidWorkerOutcome) {
-		t.Fatalf("normalize error = %v, want invalid worker outcome", err)
-	}
 }

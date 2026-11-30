@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
-	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -77,7 +76,7 @@ func newObservedFinding(repository, kind, fingerprint, reference, summary, sourc
 		Kind:           kind,
 		Fingerprint:    fingerprint,
 		Status:         harness.FindingOpen,
-		Summary:        operation.Diagnostic(summary),
+		Summary:        redactedDiagnostic(summary),
 		SourceURL:      publishedURL(sourceURL),
 		ObservationRef: reference,
 		FirstSeenAt:    observedAt.UTC(),

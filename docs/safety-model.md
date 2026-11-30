@@ -102,6 +102,24 @@ policy and approvals as scheduled work.
 
 ## Evidence
 
+### Public GitHub Actions artifacts
+
+The controller repository and its logs, artifacts and data branch are public.
+Discovery, batch and reconcile producers treat upstream API and log text as
+untrusted. They recursively redact credentials in every JSON value, including
+typed slices and nested job evidence, remove credentialed or non-GitHub links,
+and bound diagnostic text. Detailed batch evidence is digest-bound to its typed
+envelope. Unexpected worker output becomes a non-terminal worker-error result
+with incomplete repositories, never a claimed observation. Missing batches and
+incomplete repositories cannot resolve previous findings.
+
+Monitor jobs use only the per-job `GITHUB_TOKEN` for public GitHub reads, check
+out with `persist-credentials: false`, and receive no target-write credential.
+Artifact names are scoped by run, attempt and batch. Repair/apply routing is
+retained as redacted data but is not dispatched by the monitor.
+
+### Legacy local evidence
+
 DBOS stores workflow/step outcomes; application records hold classifications,
 proposals, decisions and [action history](action-history.md). Large outputs use the
 bounded artifact store. Success requires verifying remote effects and served assets.

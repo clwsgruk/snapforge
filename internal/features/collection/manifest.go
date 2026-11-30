@@ -20,6 +20,8 @@ const (
 	ManifestSchemaVersion = "snapforge-scan-manifest-v1"
 	// DefaultBatchSize amortizes worker startup over several repositories.
 	DefaultBatchSize = 8
+	// MaxBatchRepositories bounds one per-batch envelope and its evidence.
+	MaxBatchRepositories = 10
 	// MaxBatches matches the typed scan envelope's coverage limit and stays
 	// below GitHub Actions' matrix job limit.
 	MaxBatches = 128
@@ -121,7 +123,7 @@ func NewManifest(request DiscoverRequest, repository, path string, contents []by
 		batchSize = DefaultBatchSize
 	}
 
-	if !scanIdentifier.MatchString(request.ScanID) || batchSize < 1 || batchSize > 100 || request.FetchedAt.IsZero() {
+	if !scanIdentifier.MatchString(request.ScanID) || batchSize < 1 || batchSize > MaxBatchRepositories || request.FetchedAt.IsZero() {
 		return Manifest{}, fmt.Errorf("%w: invalid discovery request", ErrInvalidManifest)
 	}
 
@@ -260,7 +262,7 @@ func (m Manifest) Validate() error {
 
 	for index, batch := range m.Batches {
 		check(batch.ID == fmt.Sprintf("batch-%04d", index+1), "batch IDs are not contiguous")
-		check(len(batch.Repositories) > 0 && len(batch.Repositories) <= 100, "batch repository count is invalid")
+		check(len(batch.Repositories) > 0 && len(batch.Repositories) <= MaxBatchRepositories, "batch repository count is invalid")
 
 		for _, repository := range batch.Repositories {
 			check(contentsRepositoryName(repository) && strings.HasPrefix(repository, "snapcrafters/"), "invalid batch repository")

@@ -1,6 +1,7 @@
 package collection
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 
 var (
 	pullRequestQuery        = regexp.MustCompile(`^[0-9]+$`)
+	embeddedGitHubToken     = regexp.MustCompile(`(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,})`)
 	privateKeyBegin         = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
 	privateKeyEnd           = regexp.MustCompile(`-----END [A-Z ]*PRIVATE KEY-----`)
 	errObservationRedaction = errors.New("redact repository observation")
@@ -25,7 +27,20 @@ var (
 func redactObservation(observation map[string]any) (map[string]any, error) {
 	delete(observation, "material_fingerprint")
 
-	redacted, ok := redactJSONValue("", observation).(map[string]any)
+	encoded, err := json.Marshal(observation)
+	if err != nil {
+		return nil, fmt.Errorf("encode observation for redaction: %w", err)
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+
+	var generic any
+	if err := decoder.Decode(&generic); err != nil {
+		return nil, fmt.Errorf("decode observation for redaction: %w", err)
+	}
+
+	redacted, ok := redactJSONValue("", generic).(map[string]any)
 	if !ok {
 		return nil, errObservationRedaction
 	}
@@ -52,7 +67,7 @@ func redactJSONValue(key string, value any) any {
 			return publishedURL(item)
 		}
 
-		return operation.Diagnostic(item)
+		return redactedDiagnostic(item)
 	case []any:
 		result := make([]any, len(item))
 		inPrivateKey := false
@@ -101,6 +116,12 @@ func redactJSONValue(key string, value any) any {
 	}
 }
 
+func redactedDiagnostic(value string) string {
+	value = embeddedGitHubToken.ReplaceAllString(value, "[redacted]")
+
+	return operation.Diagnostic(value)
+}
+
 func sensitiveJSONKey(key string) bool {
 	normalized := strings.NewReplacer("_", "", "-", "", " ", "").Replace(strings.ToLower(key))
 
@@ -121,7 +142,8 @@ func isURLKey(key string) bool {
 // queries or fragments. Invalid or credentialed links are omitted, never logged.
 func publishedURL(value string) string {
 	parsed, err := url.Parse(strings.TrimSpace(value))
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil ||
+		(parsed.Host != "github.com" && parsed.Host != "raw.githubusercontent.com") {
 		return ""
 	}
 

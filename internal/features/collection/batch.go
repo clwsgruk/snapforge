@@ -24,12 +24,8 @@ const (
 	MaxBatchBytes = 32 << 20
 )
 
-var (
-	// ErrInvalidBatch reports a result that is malformed or not bound to its dispatch.
-	ErrInvalidBatch = errors.New("invalid scan batch result")
-	// ErrInvalidWorkerOutcome reports an unrecognized Actions step outcome.
-	ErrInvalidWorkerOutcome = errors.New("invalid worker step outcome")
-)
+// ErrInvalidBatch reports a result that is malformed or not bound to its dispatch.
+var ErrInvalidBatch = errors.New("invalid scan batch result")
 
 // RepositoryResult is the redacted observation and stable finding set for one
 // expected repository. Complete is false when any acquisition or decoding gap
@@ -188,52 +184,6 @@ func collectorErrors(observation map[string]any) int {
 	return len(errorsFound)
 }
 
-// NormalizeBatchResult accepts a result only when the worker step succeeded and
-// every dispatch binding matches. All other outcomes synthesize a worker-error
-// result with every expected repository incomplete.
-func NormalizeBatchResult(manifest Manifest, batchID string, runAttempt int, data []byte, stepOutcome string, occurredAt time.Time) (BatchResult, error) {
-	batch, err := manifest.Batch(batchID)
-	if err != nil {
-		return BatchResult{}, err
-	}
-
-	if !validStepOutcome(stepOutcome) || runAttempt < 1 {
-		return BatchResult{}, ErrInvalidWorkerOutcome
-	}
-
-	if stepOutcome == "success" {
-		result, decodeErr := DecodeBatchResult(data)
-		if decodeErr == nil && result.ScanID == manifest.ScanID && result.BatchID == batchID &&
-			result.InventoryDigest == manifest.Inventory.Digest && result.RunAttempt == runAttempt && result.StepOutcome == "success" &&
-			result.matchesRepositories(batch.Repositories) {
-			return result, nil
-		}
-	}
-
-	repositories := make([]RepositoryResult, 0, len(batch.Repositories))
-	for _, repository := range batch.Repositories {
-		repositories = append(repositories, RepositoryResult{
-			Repository:  repository,
-			Findings:    []harness.Finding{},
-			Assessments: []triage.Assessment{},
-			Error:       "batch worker did not return a valid result",
-		})
-	}
-
-	return BatchResult{
-		SchemaVersion:   BatchSchemaVersion,
-		ScanID:          manifest.ScanID,
-		BatchID:         batch.ID,
-		InventoryDigest: manifest.Inventory.Digest,
-		RunAttempt:      runAttempt,
-		StepOutcome:     stepOutcome,
-		StartedAt:       occurredAt.UTC().Truncate(time.Second),
-		CompletedAt:     occurredAt.UTC().Truncate(time.Second),
-		Repositories:    repositories,
-		Error:           operation.Diagnostic("worker-error: batch result unavailable or invalid; step outcome " + stepOutcome),
-	}, nil
-}
-
 func validStepOutcome(outcome string) bool {
 	return outcome == "success" || outcome == "failure" || outcome == "cancelled" || outcome == "skipped"
 }
@@ -279,7 +229,7 @@ func (r BatchResult) Encode() ([]byte, error) {
 
 // DecodeBatchResult strictly decodes a batch and verifies its intrinsic shape,
 // redaction fixed point and observation fingerprints. Dispatch bindings are
-// checked separately by NormalizeBatchResult or reconcile.
+// checked separately by the envelope normalizer or reconcile.
 func DecodeBatchResult(data []byte) (BatchResult, error) {
 	if len(bytes.TrimSpace(data)) == 0 || len(data) > MaxBatchBytes {
 		return BatchResult{}, fmt.Errorf("%w: empty or oversized artifact", ErrInvalidBatch)

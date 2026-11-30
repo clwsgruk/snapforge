@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 const (
@@ -14,12 +16,12 @@ const (
 	maxBatchArtifactBytes = 512 << 20
 )
 
-// LoadBatchResults reads valid batch JSON from an artifact directory tree.
-// Malformed files are ignored and therefore become missing coverage at reconcile;
-// unrelated matrix legs and well-formed retried results remain usable.
-func LoadBatchResults(directory string) ([]BatchResult, error) {
+// LoadBatchArtifacts reads typed batch envelopes from an artifact directory
+// tree. Detail JSON is attached only when its redacted schema, coverage and
+// digest evidence all match. Malformed envelopes become missing coverage.
+func LoadBatchArtifacts(directory string) ([]BatchArtifact, error) {
 	root := os.DirFS(directory)
-	results := []BatchResult{}
+	artifacts := []BatchArtifact{}
 	files, total := 0, 0
 
 	err := fs.WalkDir(root, ".", func(path string, entry fs.DirEntry, walkErr error) error {
@@ -27,7 +29,7 @@ func LoadBatchResults(directory string) ([]BatchResult, error) {
 			return walkErr
 		}
 
-		if entry.IsDir() || !entry.Type().IsRegular() || !strings.HasSuffix(path, ".json") {
+		if entry.IsDir() || !entry.Type().IsRegular() || !strings.HasSuffix(path, "envelope.json") {
 			return nil
 		}
 
@@ -36,16 +38,9 @@ func LoadBatchResults(directory string) ([]BatchResult, error) {
 			return fmt.Errorf("%w: too many batch artifacts", ErrInvalidBatch)
 		}
 
-		file, err := root.Open(path)
+		data, err := readBatchArtifactFile(root, path, operation.MaxEnvelopeBytes)
 		if err != nil {
-			return fmt.Errorf("open batch artifact: %w", err)
-		}
-
-		data, readErr := io.ReadAll(io.LimitReader(file, MaxBatchBytes+1))
-
-		closeErr := file.Close()
-		if err := errors.Join(readErr, closeErr); err != nil {
-			return fmt.Errorf("read batch artifact: %w", err)
+			return err
 		}
 
 		total += len(data)
@@ -53,16 +48,58 @@ func LoadBatchResults(directory string) ([]BatchResult, error) {
 			return fmt.Errorf("%w: batch artifacts exceed the aggregate size limit", ErrInvalidBatch)
 		}
 
-		result, err := DecodeBatchResult(data)
-		if err == nil {
-			results = append(results, result)
+		envelope, err := operation.Decode(data)
+		if err != nil || envelope.Kind != operation.KindScan || envelope.Status != operation.StatusRunning ||
+			envelope.Outcome != "" || envelope.ScanBatch == nil {
+			return nil
 		}
+
+		artifact := BatchArtifact{Envelope: envelope}
+		detailPath := strings.TrimSuffix(path, "envelope.json") + "batch-detail.json"
+
+		detail, detailErr := readBatchArtifactFile(root, detailPath, MaxBatchBytes)
+		if detailErr == nil {
+			total += len(detail)
+
+			if validateDetailArtifact(envelope, envelope.ScanBatch.ExpectedRepositories, detail) == nil {
+				result, decodeErr := DecodeBatchResult(detail)
+				if decodeErr == nil {
+					artifact.Detail = &result
+				}
+			}
+		}
+
+		if total > maxBatchArtifactBytes {
+			return fmt.Errorf("%w: batch artifacts exceed the aggregate size limit", ErrInvalidBatch)
+		}
+
+		artifacts = append(artifacts, artifact)
 
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("load batch results: %w", err)
+		return nil, fmt.Errorf("load batch artifacts: %w", err)
 	}
 
-	return results, nil
+	return artifacts, nil
+}
+
+func readBatchArtifactFile(root fs.FS, path string, limit int) ([]byte, error) {
+	file, err := root.Open(path)
+	if err != nil {
+		return nil, err
+	}
+
+	data, readErr := io.ReadAll(io.LimitReader(file, int64(limit)+1))
+
+	closeErr := file.Close()
+	if err := errors.Join(readErr, closeErr); err != nil {
+		return nil, fmt.Errorf("read batch artifact: %w", err)
+	}
+
+	if len(data) > limit {
+		return nil, fmt.Errorf("%w: batch artifact exceeds its size limit", ErrInvalidBatch)
+	}
+
+	return data, nil
 }

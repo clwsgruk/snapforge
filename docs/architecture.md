@@ -127,11 +127,14 @@ must not depend on DBOS, SQLite or the host runner:
   summaries. The canonical fixture is
   [`fixtures/snapshot/dashboard.json`](../fixtures/snapshot/dashboard.json).
 - `internal/features/collection` fetches Tokenator once per discovery and gives
-  every matrix leg the same immutable manifest and content digest. Each batch
+  every matrix leg the same immutable manifest and content digest. Workflow
+  retries reuse the latest earlier manifest artifact rather than changing that
+  digest. Each batch
   reports its own redacted observations, findings and deterministic
   classifications. Reconcile selects the newest valid attempt for each original
-  batch and emits only inventory and expected/returned coverage; missing batches
-  and incomplete repositories cannot resolve prior findings. A redacted due-work
+  batch and emits only inventory and expected/returned/complete coverage, with
+  the accepted attempt and section digest. Missing batches leave those bindings
+  absent and, with incomplete repositories, cannot resolve prior findings. A redacted due-work
   sidecar preserves stable route IDs and policy constraints for later repair and
   apply packets, but reconcile does not dispatch them.
 
