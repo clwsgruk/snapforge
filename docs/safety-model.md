@@ -87,6 +87,10 @@ a verified data head. A stale or expired binding cannot authorize an apply job.
 A replayed terminal request returns its original outcome instead of being
 re-evaluated against changed policy. Proposal approval keeps its repair parent,
 and a retry creates a `retry_of` link rather than mutating the failed repair.
+Revision requires guidance, a bound base and a remaining iteration; it dispatches
+repair only after the decision is published. Retry starts a fresh linked repair
+at iteration zero. Repair routing uses the job's scoped `GITHUB_TOKEN`, never the
+operator or target-write credential, and the agent image must be GHCR digest-pinned.
 
 Effect requests dispatch a separate operator-App `apply.yml` run after the
 decision run. Apply waits for the decision to become durable, then rechecks the

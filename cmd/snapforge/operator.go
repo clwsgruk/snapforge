@@ -26,6 +26,7 @@ type operatorCommandOptions struct {
 	subjectID       string
 	actionID        string
 	expectedBinding string
+	guidance        string
 	actor           string
 	repository      string
 	findingID       string
@@ -53,6 +54,7 @@ func (o *operatorCommandOptions) flags(command *cobra.Command, kind operation.Ki
 	command.Flags().StringVar(&o.subjectID, "subject-id", "", "Pending action or operation identity")
 	command.Flags().StringVar(&o.actionID, "action-id", "", "Bound pending action identity")
 	command.Flags().StringVar(&o.expectedBinding, "expected-binding", "", "Expected pending-action binding hash")
+	command.Flags().StringVar(&o.guidance, "guidance", "", "Redacted operator revision guidance")
 	command.Flags().StringVar(&o.actor, "actor", operation.OperatorActor, "Server-verified human operator")
 	command.Flags().StringVar(&o.repository, "repository", "", "Target repository")
 	command.Flags().StringVar(&o.findingID, "finding-id", "", "Bound finding identity")
@@ -89,7 +91,8 @@ func (o operatorCommandOptions) lineage() operation.Lineage {
 func (o operatorCommandOptions) decisionRequest(now func() time.Time) decision.Request {
 	return decision.Request{
 		OperationID: o.operationID, RequestID: o.requestID, Action: operation.Action(o.action), SubjectID: o.subjectID,
-		ExpectedBinding: o.expectedBinding, Actor: o.actor, Subject: o.subject(), Lineage: o.lineage(), Run: o.run(), OccurredAt: now().UTC(),
+		ExpectedBinding: o.expectedBinding, Guidance: o.guidance, Actor: o.actor,
+		Subject: o.subject(), Lineage: o.lineage(), Run: o.run(), OccurredAt: now().UTC(),
 	}
 }
 

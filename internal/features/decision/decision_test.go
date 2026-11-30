@@ -95,6 +95,36 @@ func TestEvaluateRejectsEveryBindingMutation(t *testing.T) {
 	})
 }
 
+func TestEvaluateRevisionRequiresRemainingBudget(t *testing.T) {
+	dashboard, request := decisionFixture()
+	request.Action = operation.ActionRevise
+	request.Guidance = "Preserve the packaged icon path"
+	dashboard.Operations = []snapshot.Operation{{
+		ID: request.Lineage.ParentOperationID, Kind: operation.KindRepair, Status: operation.StatusSucceeded,
+		Budget: &snapshot.RepairBudget{MaxIterations: 3, UsedIterations: 3},
+	}}
+
+	envelope, err := Evaluate(dashboard, request)
+	if err != nil {
+		t.Fatalf("Evaluate(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomeStaleBinding {
+		t.Fatalf("exhausted revision outcome = %s", envelope.Outcome)
+	}
+
+	dashboard.Operations[0].Budget.UsedIterations = 1
+
+	envelope, err = Evaluate(dashboard, request)
+	if err != nil {
+		t.Fatalf("remaining-budget Evaluate(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomeRevisionRequested {
+		t.Fatalf("remaining-budget outcome = %s", envelope.Outcome)
+	}
+}
+
 func TestEvaluateAuthorizesEligibleRepairRetry(t *testing.T) {
 	dashboard, request := decisionFixture()
 	dashboard.PendingActions = nil

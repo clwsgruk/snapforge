@@ -59,6 +59,38 @@ on:
         required: false
         type: string
         default: ""
+      repair_operation_id:
+        required: false
+        type: string
+        default: ""
+      repair_iteration:
+        required: false
+        type: string
+        default: "0"
+      finding_summary:
+        required: false
+        type: string
+        default: ""
+      classification_summary:
+        required: false
+        type: string
+        default: ""
+      classification_evidence_json:
+        required: false
+        type: string
+        default: "[]"
+      base_sha:
+        required: false
+        type: string
+        default: ""
+      context_ref:
+        required: false
+        type: string
+        default: ""
+      agent_image:
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -76,6 +108,8 @@ jobs:
     if: github.triggering_actor == 'snapforge-operator[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    outputs:
+      outcome: ${{ steps.normalize.outputs.outcome }}
     permissions:
       contents: read
     steps:
@@ -110,6 +144,7 @@ jobs:
             --subject-id="${{ inputs.subject_id }}" \
             --action-id="${{ inputs.action_id }}" \
             --expected-binding="${{ inputs.expected_binding }}" \
+            --guidance="${{ inputs.guidance }}" \
             --actor="${{ inputs.actor }}" \
             --repository="${{ inputs.repository }}" \
             --finding-id="${{ inputs.finding_id }}" \
@@ -132,6 +167,7 @@ jobs:
             --subject-id="${{ inputs.subject_id }}" \
             --action-id="${{ inputs.action_id }}" \
             --expected-binding="${{ inputs.expected_binding }}" \
+            --guidance="${{ inputs.guidance }}" \
             --actor="${{ inputs.actor }}" \
             --repository="${{ inputs.repository }}" \
             --finding-id="${{ inputs.finding_id }}" \
@@ -175,3 +211,67 @@ jobs:
     with:
       producer_run_id: ${{ github.run_id }}
       producer_run_attempt: ${{ github.run_attempt }}
+
+  route-repair:
+    needs: [decision, publish]
+    if: >-
+      github.triggering_actor == 'snapforge-operator[bot]' &&
+      needs.publish.result == 'success' &&
+      (needs.decision.outputs.outcome == 'revision-requested' || needs.decision.outputs.outcome == 'retry-requested')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch the bound repair
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPAIR_OPERATION_ID: ${{ inputs.repair_operation_id }}
+          REPOSITORY: ${{ inputs.repository }}
+          FINDING_ID: ${{ inputs.finding_id }}
+          FINDING_SUMMARY: ${{ inputs.finding_summary }}
+          CLASSIFICATION_SUMMARY: ${{ inputs.classification_summary }}
+          CLASSIFICATION_EVIDENCE: ${{ inputs.classification_evidence_json }}
+          BASE_SHA: ${{ inputs.base_sha }}
+          ITERATION: ${{ inputs.repair_iteration }}
+          PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
+          RETRY_OF: ${{ inputs.retry_of }}
+          CONTEXT_REF: ${{ inputs.context_ref }}
+          GUIDANCE: ${{ inputs.guidance }}
+          AGENT_IMAGE: ${{ inputs.agent_image }}
+        run: |
+          if [ -z "$PARENT_OPERATION_ID" ]; then PARENT_OPERATION_ID="-"; fi
+          if [ -z "$RETRY_OF" ]; then RETRY_OF="-"; fi
+          jq -n \
+            --arg operation_id "$REPAIR_OPERATION_ID" \
+            --arg repository "$REPOSITORY" \
+            --arg finding_id "$FINDING_ID" \
+            --arg finding_summary "$FINDING_SUMMARY" \
+            --arg classification_summary "$CLASSIFICATION_SUMMARY" \
+            --arg classification_evidence_json "$CLASSIFICATION_EVIDENCE" \
+            --arg base_sha "$BASE_SHA" \
+            --arg iteration "$ITERATION" \
+            --arg parent_operation_id "$PARENT_OPERATION_ID" \
+            --arg retry_of "$RETRY_OF" \
+            --arg context_ref "$CONTEXT_REF" \
+            --arg guidance "$GUIDANCE" \
+            --arg agent_image "$AGENT_IMAGE" \
+            '{ref: "gha", inputs: {
+              operation_id: $operation_id,
+              repository: $repository,
+              finding_id: $finding_id,
+              finding_summary: $finding_summary,
+              classification_summary: $classification_summary,
+              classification_evidence_json: $classification_evidence_json,
+              base_sha: $base_sha,
+              iteration: $iteration,
+              parent_operation_id: $parent_operation_id,
+              retry_of: $retry_of,
+              context_ref: $context_ref,
+              guidance: $guidance,
+              agent_image: $agent_image
+            }}' > "$RUNNER_TEMP/repair-dispatch.json"
+          gh api --method POST \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/repair.yml/dispatches" \
+            --input "$RUNNER_TEMP/repair-dispatch.json"

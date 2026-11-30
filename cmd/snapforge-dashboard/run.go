@@ -58,7 +58,7 @@ func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options run
 
 	dispatcher := branch.NewDispatcher(branch.DispatchClientProviderFunc(func(ctx context.Context) (branch.DispatchClient, error) {
 		return auth.Client(ctx)
-	}), branch.DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator})
+	}), branch.DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator, AgentImage: cfg.AgentImage})
 	handler := httpserver.MustNewBranchHandler(httpserver.BranchHandlerOptions{
 		Reader: source, Dispatcher: dispatcher, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
 	})

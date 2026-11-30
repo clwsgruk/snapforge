@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 
@@ -63,6 +64,7 @@ type DispatcherOptions struct {
 	Repository string
 	Ref        string
 	Actor      string
+	AgentImage string
 	Now        func() time.Time
 }
 
@@ -74,6 +76,7 @@ type Dispatcher struct {
 	repository string
 	ref        string
 	actor      string
+	agentImage string
 	now        func() time.Time
 
 	mu      sync.Mutex
@@ -93,7 +96,7 @@ func NewDispatcher(clients DispatchClientProvider, options DispatcherOptions) *D
 	}
 
 	return &Dispatcher{
-		clients: clients, repository: options.Repository, ref: options.Ref, actor: options.Actor,
+		clients: clients, repository: options.Repository, ref: options.Ref, actor: options.Actor, agentImage: options.AgentImage,
 		now: now, handled: make(map[string]dispatchResult),
 	}
 }
@@ -145,15 +148,13 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 	}
 
 	if workflow == "decision.yml" && operation.ApplyAction(request.Action) {
-		applyInputs := make(map[string]string, len(inputs)-2)
-		for key, value := range inputs {
-			if key != "apply_run_name" && key != "apply_operation_id" {
-				applyInputs[key] = value
-			}
+		applyInputs := map[string]string{"run_name": inputs["apply_run_name"], "operation_id": inputs["apply_operation_id"]}
+		for _, key := range []string{
+			"request_id", "action", "subject_id", "action_id", "expected_binding", "actor", "repository",
+			"finding_id", "proposal_id", "parent_operation_id", "retry_of",
+		} {
+			applyInputs[key] = inputs[key]
 		}
-
-		applyInputs["run_name"] = inputs["apply_run_name"]
-		applyInputs["operation_id"] = inputs["apply_operation_id"]
 
 		if err := client.DispatchWorkflow(ctx, d.repository, "apply.yml", d.ref, applyInputs); err != nil {
 			return Submission{}, fmt.Errorf("decision dispatched; apply dispatch failed and must be retried with the same request ID: %w", err)
@@ -177,8 +178,8 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		return "", nil, "", fmt.Errorf("%w: invalid action, request ID, or operator", ErrActionRefused)
 	}
 
-	if !operation.IsDiagnostic(request.Guidance) {
-		return "", nil, "", fmt.Errorf("%w: guidance must be redacted, bounded text", ErrActionRefused)
+	if !operation.IsDiagnostic(request.Guidance) || request.Action != operation.ActionRevise && request.Guidance != "" {
+		return "", nil, "", fmt.Errorf("%w: guidance must be redacted, bounded text used only for revision", ErrActionRefused)
 	}
 
 	if request.Action == operation.ActionScan {
@@ -224,6 +225,16 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		"actor": d.actor, "repository": subject.Repository, "finding_id": subject.FindingID,
 		"proposal_id": subject.ProposalID, "parent_operation_id": lineage.ParentOperationID, "retry_of": lineage.RetryOf,
 	}
+
+	if request.Action == operation.ActionRevise || request.Action == operation.ActionRetry {
+		repair, err := d.repairInputs(view, request, target)
+		if err != nil {
+			return "", nil, "", err
+		}
+
+		maps.Copy(inputs, repair)
+	}
+
 	if request.Guidance != "" {
 		inputs["guidance"] = request.Guidance
 	}
@@ -235,6 +246,7 @@ type dispatchTarget struct {
 	id      string
 	subject operation.Subject
 	lineage operation.Lineage
+	review  *snapshot.ProposalReview
 }
 
 func boundTarget(view View, request DispatchRequest) (dispatchTarget, error) {
@@ -266,7 +278,7 @@ func boundTarget(view View, request DispatchRequest) (dispatchTarget, error) {
 				subject: operation.Subject{
 					Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
 				},
-				lineage: operation.Lineage{ParentOperationID: action.OperationID},
+				lineage: operation.Lineage{ParentOperationID: action.OperationID}, review: action.Review,
 			}, nil
 		}
 	}

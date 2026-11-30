@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -46,6 +47,7 @@ type config struct {
 	GitHubAppInstallationID int64    `yaml:"github-app-installation-id"`
 	GitHubAppKeyFile        string   `yaml:"github-app-key-file"`
 	Operator                string   `yaml:"operator"`
+	AgentImage              string   `yaml:"agent-image"`
 	PublicURL               string   `yaml:"public-url"`
 	AllowedHosts            []string `yaml:"allowed-hosts"`
 
@@ -167,6 +169,10 @@ func (c config) validate() error {
 
 	if !operatorPattern.MatchString(c.Operator) {
 		return fmt.Errorf("%w: operator must be a GitHub handle", errConfig)
+	}
+
+	if c.AgentImage != "" && !branch.ValidAgentImage(c.AgentImage) {
+		return fmt.Errorf("%w: agent-image must be a full GHCR reference pinned by a sha256 digest", errConfig)
 	}
 
 	if len(c.AllowedHosts) == 0 {

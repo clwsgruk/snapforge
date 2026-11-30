@@ -180,6 +180,11 @@ outcome before current policy is consulted. Proposal approval retains the repair
 as its parent; an eligible repair retry uses `retry_of`. Stale and expired requests
 produce no authorization for a later apply job. The canonical run-name and all
 explicit worker inputs are constructed and validated by the dashboard backend.
+After decision publication, a minimal `actions: write` routing job dispatches
+`repair.yml` for revision/retry. Revision creates a linked operation beginning at
+the old used-iteration count; retry creates a `retry_of` operation at zero. The
+backend derives F's finding, classification, evidence, base and context inputs
+from the same snapshot and supplies the configured digest-pinned GHCR agent image.
 For an effect action, the same backend dispatches `apply.yml` immediately after
 `decision.yml`, as the same operator App and with matching request, subject and
 lineage inputs. These are separate runs: a reusable called job would retain its

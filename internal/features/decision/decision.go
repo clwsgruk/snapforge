@@ -19,6 +19,7 @@ type Request struct {
 	Action          operation.Action
 	SubjectID       string
 	ExpectedBinding string
+	Guidance        string
 	Actor           string
 	Subject         operation.Subject
 	Lineage         operation.Lineage
@@ -59,7 +60,9 @@ func validateRequest(request Request) error {
 	if err != nil || request.OperationID != operationID || !operation.DecisionAction(request.Action) ||
 		!operation.ValidOperator(request.Actor) || request.Run.Workflow != "decision.yml" || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
 		request.OccurredAt.IsZero() || !operation.ValidIdentifier(request.SubjectID) ||
-		request.ExpectedBinding != "" && !operation.ValidIdentifier(request.ExpectedBinding) {
+		request.ExpectedBinding != "" && !operation.ValidIdentifier(request.ExpectedBinding) ||
+		!operation.IsDiagnostic(request.Guidance) || request.Action == operation.ActionRevise && request.Guidance == "" ||
+		request.Action != operation.ActionRevise && request.Guidance != "" {
 		return fmt.Errorf("%w: operation, action, actor, run, or binding", errInvalidRequest)
 	}
 
@@ -93,6 +96,10 @@ func bind(dashboard snapshot.Dashboard, request Request) (operation.Subject, ope
 			return subject, lineage, operation.OutcomeStaleBinding, "stale binding: exact proposal review is unavailable"
 		}
 
+		if request.Action == operation.ActionRevise && (action.Review == nil || !revisionEligible(dashboard, action.OperationID)) {
+			return subject, lineage, operation.OutcomeStaleBinding, "stale binding: revision has no bound base or remaining iteration budget"
+		}
+
 		return subject, lineage, outcomeFor(request.Action), reasonFor(request.Action)
 	}
 
@@ -106,6 +113,23 @@ func bind(dashboard snapshot.Dashboard, request Request) (operation.Subject, ope
 	}
 
 	return request.Subject, request.Lineage, operation.OutcomeStaleBinding, "stale binding: subject is not an eligible pending action"
+}
+
+func revisionEligible(dashboard snapshot.Dashboard, operationID string) bool {
+	for _, op := range dashboard.Operations {
+		if op.ID != operationID || op.Kind != operation.KindRepair {
+			continue
+		}
+
+		used := len(op.Attempts)
+		if op.Budget != nil {
+			used = op.Budget.UsedIterations
+		}
+
+		return used >= 1 && used < operation.MaxRepairIterations
+	}
+
+	return false
 }
 
 func outcomeFor(action operation.Action) operation.Outcome {

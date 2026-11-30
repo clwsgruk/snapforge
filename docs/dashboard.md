@@ -15,8 +15,10 @@ snapforge-dashboard --config /etc/snapforge/dashboard.yaml
 
 `--config` is required and unknown YAML keys fail startup. The defaults select
 `clwsgruk/snapforge`, `refs/heads/data`, `dashboard.json`, and trusted workflow
-ref `gha`. `operator` is the GitHub handle to record for human decisions when
-those controls are wired; it is not read from an HTTP identity header.
+ref `gha`. `operator` is the GitHub handle recorded for human decisions; it is
+not read from an HTTP identity header. `agent-image` is optional for reads and
+other controls, but revise/retry requires a full GHCR image reference pinned by
+`@sha256:<digest>`. The browser never supplies this value.
 
 The operator App defaults are `snapforge-operator` (App ID 5993321), installation
 187507950. Its bot is `snapforge-operator[bot]` (user ID 363122711). Contents read
