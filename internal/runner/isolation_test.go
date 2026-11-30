@@ -92,6 +92,7 @@ func TestPrepareWorkspaceRejectsInjectedGitBeforeFetch(t *testing.T) {
 	}
 
 	command := exec.CommandContext(t.Context(), "git", "-C", workspace, "config", "core.fsmonitor", probe)
+	command.Env = agent.GitEnvironment()
 
 	combinedOutputOutput, combinedOutputErr := command.CombinedOutput()
 	if combinedOutputErr != nil {
@@ -112,6 +113,7 @@ func TestPrepareWorkspaceRejectsInjectedRemoteHelper(t *testing.T) {
 	workspace := newRunnerCheckout(t)
 
 	command := exec.CommandContext(t.Context(), "git", "-C", workspace, "config", "remote.origin.url", "safetyprobe::unused")
+	command.Env = agent.GitEnvironment()
 
 	combinedOutputOutput, combinedOutputErr := command.CombinedOutput()
 	if combinedOutputErr != nil {

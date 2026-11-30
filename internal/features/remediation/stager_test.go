@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,7 +54,7 @@ func stagingTestFixture(t *testing.T) stagingFixture {
 			args[3] = f.fork
 		}
 
-		return outputIn(ctx, directory, name, args...)
+		return outputWithEnvironment(ctx, isolatedGitEnvironment(), directory, name, args...)
 	}
 
 	return f
@@ -63,10 +64,33 @@ func (f stagingFixture) input() StageInput {
 	return StageInput{Repository: "snapcrafters/example", FindingID: "finding-1", PatchPath: f.patch, BaseSHA: f.base, Summary: "repair"}
 }
 
+// isolatedGitEnvironment keeps test git processes away from the enclosing
+// repository and from system and user configuration.
+func isolatedGitEnvironment() []string {
+	var environment []string
+
+	for _, value := range os.Environ() {
+		if !strings.HasPrefix(value, "GIT_") {
+			environment = append(environment, value)
+		}
+	}
+
+	return append(environment, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+}
+
+func TestCommandEnvironmentDropsRepositoryRedirection(t *testing.T) {
+	got := commandEnvironment([]string{"GIT_DIR=/project/.git", "GIT_WORK_TREE=/project", "GIT_INDEX_FILE=/project/.git/index", "GH_TOKEN=token", "GIT_AUTHOR_NAME=clwsgruk", "PATH=/usr/bin"})
+
+	want := []string{"GH_TOKEN=token", "GIT_AUTHOR_NAME=clwsgruk", "PATH=/usr/bin"}
+	if !slices.Equal(got, want) {
+		t.Errorf("commandEnvironment() = %q, want %q", got, want)
+	}
+}
+
 func gitTest(t *testing.T, directory string, args ...string) string {
 	t.Helper()
 
-	result, err := outputIn(t.Context(), directory, "git", args...)
+	result, err := outputWithEnvironment(t.Context(), isolatedGitEnvironment(), directory, "git", args...)
 	if err != nil {
 		t.Fatalf("git %v: %v", args, err)
 	}

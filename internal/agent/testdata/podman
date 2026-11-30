@@ -30,7 +30,12 @@ case "$SNAPFORGE_TEST_MODE" in
         [ "$(cat "$codex_config")" = 'model_reasoning_effort = "medium"' ]
         ;;
     interrupted) echo 'interrupted attempt output'; exit 1 ;;
-    fsmonitor) git -C "$workspace" config core.fsmonitor "touch $SNAPFORGE_TEST_MARKER" ;;
+    fsmonitor)
+        # Target only the fixture workspace, never an inherited repository or user configuration.
+        env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR -u GIT_PREFIX \
+            GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+            git -C "$workspace" config core.fsmonitor "touch $SNAPFORGE_TEST_MARKER"
+        ;;
     head) printf 'ref: refs/heads/injected\n' > "$workspace/.git/HEAD" ;;
     index) printf 'corrupted index\n' > "$workspace/.git/index" ;;
     patch) printf 'new content\n' > "$workspace/new-file" ;;
