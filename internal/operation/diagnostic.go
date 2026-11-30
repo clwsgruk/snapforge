@@ -20,7 +20,9 @@ const (
 )
 
 var (
-	ansiSequence = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[ -/]*[@-~])`)
+	// Only CSI and OSC sequences consume their payload here. A bare ESC is
+	// deleted as a control below, without also consuming a credential's prefix.
+	ansiSequence = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))`)
 	privateKey   = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
 	// authorizationHeader redacts the credential after an optional scheme,
 	// including GitHub's "Authorization: token <value>" form.

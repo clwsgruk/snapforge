@@ -107,8 +107,9 @@ func TestDiagnosticPreservesPlainText(t *testing.T) {
 }
 
 // TestRegressionDiagnosticFindings keeps the review reproductions: a header
-// whose name was redacted instead of its value (A4), and tokens split by a
-// zero-width space (R3) or a NUL byte (N2).
+// whose name was redacted instead of its value (A4), tokens split by a
+// zero-width space (R3) or a NUL byte (N2), and a terminal escape immediately
+// before a private key.
 func TestRegressionDiagnosticFindings(t *testing.T) {
 	t.Parallel()
 
@@ -117,8 +118,9 @@ func TestRegressionDiagnosticFindings(t *testing.T) {
 	}
 
 	for name, input := range map[string]string{
-		"R3": "push with ghp_abcdefgh\u200bijklmnopqrstuvwxyz0123 failed",
-		"N2": "push with ghp_abcdefgh\x00ijklmnopqrstuvwxyz0123 failed",
+		"R3":                            "push with ghp_abcdefgh\u200bijklmnopqrstuvwxyz0123 failed",
+		"N2":                            "push with ghp_abcdefgh\x00ijklmnopqrstuvwxyz0123 failed",
+		"terminal-prefixed private key": "\x1b-----BEGIN RSA PRIVATE KEY-----\nijklmnopqrstuvwxyz0123\n-----END RSA PRIVATE KEY-----",
 	} {
 		if got := Diagnostic(input); strings.Contains(got, "ijklmnop") {
 			t.Errorf("%s: Diagnostic(%q) = %q, still contains the token", name, input, got)
