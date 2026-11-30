@@ -250,20 +250,63 @@ func (s GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, er
 
 	owner, _, _ := strings.Cut(input.StagingRepository, "/")
 
-	existing, err := s.run(ctx, "", "gh", "pr", "list", "--repo", input.Repository, "--state", "open", "--head", owner+":"+input.Branch,
-		"--json", "url", "--jq", ".[0].url")
-	if err != nil {
-		return "", err
-	}
-
-	if strings.TrimSpace(existing) != "" {
-		return strings.TrimSpace(existing), nil
+	existing, err := s.findApprovedPullRequest(ctx, input, branch, owner)
+	if err != nil || existing != "" {
+		return existing, err
 	}
 
 	url, err := s.run(ctx, "", "gh", "pr", "create", "--repo", input.Repository, "--base", branch,
 		"--head", owner+":"+input.Branch, "--title", input.Title, "--body", input.Body)
+	if err == nil {
+		return strings.TrimSpace(url), nil
+	}
 
-	return strings.TrimSpace(url), err
+	// A failed response may follow a successful creation. Reconcile by the
+	// immutable fork commit before returning an uncertain result.
+	existing, lookupErr := s.findApprovedPullRequest(ctx, input, branch, owner)
+	if lookupErr == nil && existing != "" {
+		return existing, nil
+	}
+
+	return "", errors.Join(err, lookupErr)
+}
+
+func (s GitHubStager) findApprovedPullRequest(ctx context.Context, input SubmitInput, branch, owner string) (string, error) {
+	response, err := s.run(ctx, "", "gh", "api", "repos/"+input.Repository+"/pulls",
+		"--method", "GET", "--paginate", "--slurp",
+		"-f", "state=all", "-f", "head="+owner+":"+input.Branch, "-f", "base="+branch)
+	if err != nil {
+		return "", err
+	}
+
+	type pullRef struct {
+		Ref  string `json:"ref"`
+		SHA  string `json:"sha"`
+		Repo struct {
+			FullName string `json:"full_name"`
+		} `json:"repo"`
+	}
+
+	var pages [][]struct {
+		URL  string  `json:"html_url"`
+		Head pullRef `json:"head"`
+		Base pullRef `json:"base"`
+	}
+	if err := json.Unmarshal([]byte(response), &pages); err != nil {
+		return "", fmt.Errorf("decode pull request lookup: %w", err)
+	}
+
+	for _, page := range pages {
+		for _, pull := range page {
+			if strings.EqualFold(pull.Head.Repo.FullName, input.StagingRepository) && pull.Head.Ref == input.Branch &&
+				pull.Head.SHA == input.StagingCommitSHA && strings.EqualFold(pull.Base.Repo.FullName, input.Repository) &&
+				pull.Base.Ref == branch && pull.URL != "" {
+				return pull.URL, nil
+			}
+		}
+	}
+
+	return "", nil
 }
 
 func repositoryName(repository string) (string, error) {

@@ -108,6 +108,8 @@ func TestCurrentBaseCommands(t *testing.T) {
 }
 
 func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
+	const existing = `[[{"html_url":"https://github.com/upstream/project/pull/1","head":{"ref":"repair/finding","sha":"staging-sha","repo":{"full_name":"operator/project"}},"base":{"ref":"main","repo":{"full_name":"upstream/project"}}}]]`
+
 	tests := []struct {
 		name       string
 		responses  []publicationResponse
@@ -121,7 +123,7 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 				{output: " main \n"},
 				{output: " base-sha \n"},
 				{output: " staging-sha \n"},
-				{},
+				{output: "[[]]"},
 				{output: " https://github.com/upstream/project/pull/1 \n"},
 			},
 			wantURL:    "https://github.com/upstream/project/pull/1",
@@ -133,7 +135,7 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 				{output: "main"},
 				{output: "base-sha"},
 				{output: "staging-sha"},
-				{output: " https://github.com/upstream/project/pull/1 \n"},
+				{output: existing},
 			},
 			wantURL: "https://github.com/upstream/project/pull/1",
 		},
@@ -178,10 +180,24 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 				{output: "main"},
 				{output: "base-sha"},
 				{output: "staging-sha"},
-				{},
+				{output: "[[]]"},
 				{err: errRemoteUnavailable},
+				{output: "[[]]"},
 			},
 			wantError:  errRemoteUnavailable,
+			wantCreate: true,
+		},
+		{
+			name: "lost creation response reconciles the exact remote commit",
+			responses: []publicationResponse{
+				{output: "main"},
+				{output: "base-sha"},
+				{output: "staging-sha"},
+				{output: "[[]]"},
+				{err: errRemoteUnavailable},
+				{output: existing},
+			},
+			wantURL:    "https://github.com/upstream/project/pull/1",
 			wantCreate: true,
 		},
 	}
@@ -201,12 +217,17 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 				t.Errorf("URL = %q, want %q", url, tc.wantURL)
 			}
 
+			lookup := []string{
+				"api", "repos/upstream/project/pulls", "--method", "GET", "--paginate", "--slurp",
+				"-f", "state=all", "-f", "head=operator:repair/finding", "-f", "base=main",
+			}
 			commands := [][]string{
 				{"repo", "view", "upstream/project", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"},
 				{"api", "repos/upstream/project/git/ref/heads/main", "--jq", ".object.sha"},
 				{"api", "repos/operator/project/git/ref/heads/repair/finding", "--jq", ".object.sha"},
-				{"pr", "list", "--repo", "upstream/project", "--state", "open", "--head", "operator:repair/finding", "--json", "url", "--jq", ".[0].url"},
+				lookup,
 				{"pr", "create", "--repo", "upstream/project", "--base", "main", "--head", "operator:repair/finding", "--title", "fix: repair", "--body", "Approved description."},
+				lookup,
 			}
 
 			if len(spy.calls) != len(tc.responses) {
