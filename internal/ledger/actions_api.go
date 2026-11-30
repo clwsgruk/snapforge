@@ -296,6 +296,13 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 		}
 	}
 
+	if kind == operation.KindRepair && operation.UsesAutomaticRepairNamespace(binding.OperationID) &&
+		(binding.OperationID != operation.AutomaticRepairID(binding.Subject.Repository, binding.Subject.FindingID) ||
+			binding.RequestID != "" || binding.Lineage != (operation.Lineage{}) || binding.RepairIteration != 0 ||
+			run.TriggeringActor != operation.AutomaticRepairActor || run.TriggeringActorID != operation.AutomaticRepairActorID) {
+		return operation.Expected{}, fmt.Errorf("%w: automatic repair run has no authenticated reservation binding", ErrArtifactBinding)
+	}
+
 	expected.OperationID = binding.OperationID
 	expected.RepairIteration = binding.RepairIteration
 	expected.Subject = binding.Subject

@@ -13,7 +13,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-func (r *reduction) mergeRepository(scanID string, result operation.RepositoryScan, resolve bool) error {
+func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operation.RepositoryScan) error {
 	if !result.Complete || result.Observation == nil {
 		return nil
 	}
@@ -35,11 +35,11 @@ func (r *reduction) mergeRepository(scanID string, result operation.RepositorySc
 
 	if newer {
 		r.mergeObservation(result)
-		entry = snapshot.RepositoryCoverage{Repository: result.Repository, CollectedAt: collectedAt, ScanID: scanID}
+		entry = snapshot.RepositoryCoverage{Repository: result.Repository, CollectedAt: collectedAt, ScanID: coverage.Scan.ID}
 		r.storeRepositoryCoverage(entry)
 	}
 
-	if err := r.mergeFindings(scanID, result, collectedAt, newer, resolve); err != nil {
+	if err := r.mergeFindings(coverage.Scan.ID, result, collectedAt, newer, true); err != nil {
 		return err
 	}
 
@@ -49,7 +49,7 @@ func (r *reduction) mergeRepository(scanID string, result operation.RepositorySc
 		}
 	}
 
-	return nil
+	return r.reserveScannedRepairs(coverage, result)
 }
 
 func (r *reduction) repositoryCoverage(name string) (snapshot.RepositoryCoverage, bool) {

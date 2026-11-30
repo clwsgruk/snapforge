@@ -155,9 +155,11 @@ must not depend on DBOS, SQLite or the host runner:
   classifications. Reconcile selects the newest valid attempt for each original
   batch and emits only inventory and expected/returned/complete coverage, with
   the accepted attempt and section digest. Missing batches leave those bindings
-  absent and, with incomplete repositories, cannot resolve prior findings. A redacted due-work
-  sidecar preserves stable route IDs and policy constraints for later repair and
-  apply packets, but reconcile does not dispatch them.
+  absent and, with incomplete repositories, cannot resolve prior findings.
+  Reconcile retains a redacted due-work sidecar for diagnosis. The publisher
+  records automatic repair reservations from verified complete repository
+  results. After exact coverage publication, the monitor routes eligible
+  reservations from the trusted dashboard snapshot.
 - `features/measurement` resolves one data head and times only its raw pinned-SHA
   dashboard fetch. A fresh single-branch bare clone measures current-tree blob
   bytes and file count, reachable commit count and object bytes, and growth from

@@ -212,6 +212,8 @@ jobs:
 
   reconcile:
     needs: [discover, scan]
+    outputs:
+      event-id: ${{ steps.coverage.outputs.event-id }}
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -312,3 +314,40 @@ jobs:
     with:
       producer_run_id: ${{ github.run_id }}
       producer_run_attempt: ${{ github.run_attempt }}
+      producer_event_id: ${{ needs.reconcile.outputs.event-id }}
+
+  route-repairs:
+    needs: [reconcile, publish]
+    if: >-
+      github.repository == 'clwsgruk/snapforge' &&
+      github.ref == 'refs/heads/gha' &&
+      needs.publish.result == 'success' &&
+      needs.reconcile.outputs.event-id != '' &&
+      vars.SNAPFORGE_REPAIR_AGENT_DIGEST != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Check out controller source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # TODO(release): install the verified worker binary instead of building.
+      - name: Build worker from source
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+
+      - name: Dispatch published repair reservations
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+        run: |
+          "$RUNNER_TEMP/snapforge" route-repairs

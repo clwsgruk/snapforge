@@ -90,6 +90,26 @@ coverage reference. Replaying an event ID with the same canonical payload digest
 is acknowledged without another commit; reusing the ID with another digest is a
 conflict.
 
+## Automatic repair reservations
+
+An exact coverage reference to a complete repository can reserve an initial
+repair for an open finding with a current, authoritative non-transient
+classification. The publisher commits the pending operation with the source
+observation. The repository and finding derive a stable operation ID.
+Reobserving the same finding preserves its existing operation. Delayed older
+coverage cannot authorize a new reservation.
+
+After the publisher confirms its coverage event, monitor reads the trusted data
+head and dispatches up to five eligible reservations to `repair.yml` on
+`gha`. Eligibility requires current complete repository coverage and the latest
+classification. The dispatcher checks Actions history for the exact run name
+and bot identity so a later scan can resume a missed dispatch. The dedicated
+routing job has Actions write permission on the controller and runs when its
+agent image digest is configured. The repair publisher requires the matching
+reservation and the controller's GitHub Actions bot identity for an initial
+automatic repair event. Operator requests retain their own identity and
+approval protocol.
+
 ## Envelope artifacts and drain-all
 
 Every producer artifact is a ZIP named `snapforge-envelope-<event-id>` with

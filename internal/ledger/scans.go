@@ -237,7 +237,7 @@ func (r *reduction) applyCoverageReference(coverage ScanCoverageAttempt, referen
 		}
 
 		for _, result := range staged.Result.Repositories {
-			if err := r.mergeRepository(coverage.Scan.ID, result, result.Complete); err != nil {
+			if err := r.mergeRepository(coverage, result); err != nil {
 				return referenceApplied, err
 			}
 		}
