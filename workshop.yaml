@@ -8,6 +8,8 @@ sdks:
     channel: 24/stable
   - name: codex
     channel: latest/stable
+  - name: opencode
+    channel: latest/stable
   - name: gh-cli
     channel: latest/stable
   - name: project-tools
@@ -55,3 +57,4 @@ actions:
     SNAPFORGE_WRITE_ACTIONS=false go run ./cmd/snapforge serve \
       --listen=127.0.0.1:8080 --scheduler=false --state-dir=/tmp/snapforge
   codex: codex --yolo "$@"
+  opencode: opencode "$@"
