@@ -230,12 +230,14 @@ func receiveValidationGuest(ctx context.Context, instance string, input validati
 		return report.Evidence, nil
 	case "validation-failed":
 		return report.Evidence, &validation.Failure{Reason: "isolated parity validation rejected the candidate"}
-	default:
+	case "validator-unavailable":
 		if len(report.Evidence) > 0 && report.Evidence[len(report.Evidence)-1].Status == "unavailable" {
 			return report.Evidence, errValidationGuest
 		}
 
 		return []validation.Result{{ValidatorID: "github-workflow", Status: "unavailable"}}, errValidationGuest
+	default:
+		return nil, errGuestReport
 	}
 }
 

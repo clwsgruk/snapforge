@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
@@ -93,15 +94,9 @@ func newValidateCommand() *cobra.Command {
 				report.Evidence = results
 			}
 
-			switch {
-			case validationErr == nil:
-				report.Outcome = "validated"
-			case validation.IsRejected(validationErr):
-				report.Outcome = "validation-failed"
-			case validation.IsUnavailable(validationErr):
-				report.Outcome = "validator-unavailable"
-			default:
-				return fmt.Errorf("run parity validation: %w", validationErr)
+			report.Outcome, err = validationCommandOutcome(validationErr)
+			if err != nil {
+				return err
 			}
 
 			return writeValidationCommandReport(outputPath, report)
@@ -123,6 +118,19 @@ func newValidateCommand() *cobra.Command {
 	requireFlags(command, "workspace", "repository", "base-sha")
 
 	return command
+}
+
+func validationCommandOutcome(err error) (string, error) {
+	switch {
+	case err == nil:
+		return "validated", nil
+	case validation.IsRejected(err):
+		return "validation-failed", nil
+	case validation.IsUnavailable(err), errors.Is(err, errValidationGuest):
+		return "validator-unavailable", nil
+	default:
+		return "", fmt.Errorf("run parity validation: %w", err)
+	}
 }
 
 func writeValidationCommandReport(path string, report validationCommandReport) error {

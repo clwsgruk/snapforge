@@ -41,3 +41,10 @@ func TestGuestReportBindsBaseTreeAndPatch(t *testing.T) {
 		}
 	}, hegel.WithTestCases(30))
 }
+
+func TestValidateCommandReportsGuestPolicyRefusal(t *testing.T) {
+	outcome, err := validationCommandOutcome(errValidationGuest)
+	if err != nil || outcome != "validator-unavailable" {
+		t.Fatalf("map the guest's typed unavailable report: outcome=%q error=%v", outcome, err)
+	}
+}
