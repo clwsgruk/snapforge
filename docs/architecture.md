@@ -22,6 +22,7 @@ internal/
     triage/                deterministic and agent classification
     validation/            workflow, architecture, build and desktop checks
   <capability>/            shared models/adapters with concrete consumers
+  ledger/                  data-branch records and publisher (skeleton)
   httpserver/              HTTP routes, middleware and embedded UI
 frontend/src/
   app/                     shell, routing and shared polling
@@ -47,9 +48,13 @@ adapting observations into triage inputs. Subpackages require a separately impor
 - `maintenance` orchestrates collection, triage, recovery, notification, remediation
   and validation. `httpserver` adapts dashboard reads and maintenance controls.
 - Shared capabilities do not import features; the HTTP adapter is the explicit
-  exception. GitHub, HTTP and runner adapters are exempt from consumer counts.
-  Cross-feature edges are acyclic and declared in
+  exception. GitHub, HTTP, runner and data-branch ledger adapters are exempt
+  from consumer counts. Cross-feature edges are acyclic and declared in
   [architecture tests](../internal/architecture/dependencies_test.go).
+- GitHub Actions pipeline packages must not link `internal/execution`,
+  `internal/state`, `internal/runner`, `internal/features/maintenance`, DBOS or
+  SQLite, including from their tests. The architecture tests check their
+  `go list -deps -test` closure.
 - No horizontal `domain`, `application`, `infrastructure`, `api`, `types`, `common`,
   `util`, `utils`, `platform`, `presentation` or `helpers` packages, forwarding files
   or re-export aliases.

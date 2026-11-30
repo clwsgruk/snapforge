@@ -21,7 +21,9 @@ var allowedFeatureDependencies = map[string]map[string]bool{
 	"maintenance": {"collection": true, "notification": true, "recovery": true, "remediation": true, "triage": true, "validation": true},
 }
 
-var processAdapters = map[string]bool{"github": true, "httpserver": true, "runner": true}
+// processAdapters are exempt from shared-package consumer counts. The ledger is
+// the data-branch persistence adapter used by the publisher process.
+var processAdapters = map[string]bool{"github": true, "httpserver": true, "ledger": true, "runner": true}
 
 func TestFeatureFirstStructure(t *testing.T) {
 	t.Parallel()

@@ -1,6 +1,7 @@
 package github
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -17,7 +18,6 @@ import (
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
-	"github.com/clwsgruk/snapforge/internal/state"
 	"github.com/clwsgruk/snapforge/internal/telemetry"
 )
 
@@ -138,17 +138,7 @@ func TestFreshObservationPreservesAdapterNumericIdentity(t *testing.T) {
 				_, _ = io.WriteString(writer, body)
 			}))
 
-			store, err := state.New(t.TempDir())
-			if err != nil {
-				t.Fatalf("create store: %v", err)
-			}
-
-			t.Cleanup(func() {
-				if err := store.Close(); err != nil {
-					t.Errorf("close store: %v", err)
-				}
-			})
-
+			store := &documentStore{documents: map[string][]byte{}}
 			service := collection.New(&Client{rest: rest}, store)
 
 			ref, err := service.CollectRepository(t.Context(), collection.Options{FailedLogLines: 80, FailedAnnotationLimit: 20, RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10}, "snapcrafters/example")
@@ -362,3 +352,45 @@ func TestGetRetainsTransportError(t *testing.T) {
 		t.Fatalf("get error = %v, want original transport failure", err)
 	}
 }
+
+// documentStore keeps collection documents in memory, encoded as JSON like a
+// durable store, so adapter tests do not depend on a storage backend.
+type documentStore struct {
+	documents map[string][]byte
+}
+
+func (s *documentStore) SaveDocument(_ context.Context, kind, key string, value any) (string, error) {
+	return s.put(kind+"/"+key, value)
+}
+
+func (s *documentStore) CreateDocument(_ context.Context, kind, key string, value any) (string, error) {
+	return s.put(fmt.Sprintf("%s/%s/%d", kind, key, len(s.documents)), value)
+}
+
+func (s *documentStore) CacheDocument(context.Context, string, string, string) error { return nil }
+
+func (s *documentStore) put(reference string, value any) (string, error) {
+	payload, err := json.Marshal(value)
+	if err != nil {
+		return "", fmt.Errorf("encode document: %w", err)
+	}
+
+	s.documents[reference] = payload
+
+	return reference, nil
+}
+
+// ReadDocument decodes dynamically typed numbers as json.Number.
+func (s *documentStore) ReadDocument(_ context.Context, reference string, target any) error {
+	payload, ok := s.documents[reference]
+	if !ok {
+		return fmt.Errorf("read document %q: %w", reference, errNoDocument)
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.UseNumber()
+
+	return decoder.Decode(target)
+}
+
+var errNoDocument = errors.New("no document")
