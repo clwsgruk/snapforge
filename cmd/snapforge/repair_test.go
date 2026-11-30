@@ -101,8 +101,10 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 			FindingID: finding.ID, Repository: finding.Repository, Authoritative: true,
 			Disposition: harness.NonTransient, CreatedAt: time.Now(),
 		}
+		finding.LastSeenAt = previous.CreatedAt
 		view := branch.View{
 			Findings: []harness.Finding{finding}, ClassificationHistory: []harness.Classification{previous},
+			LastScan: &snapshot.Scan{ID: "scan-4", Status: snapshot.ScanComplete},
 			Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
 		}
 
@@ -119,6 +121,11 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 		if err := bindRepairObservation(&request, view); err == nil {
 			ht.Fatal("a different observed attempt was admitted")
 		}
+		view.LastScan.ID = "scan-5"
+		if hasCurrentRepairCoverage(view, finding) {
+			ht.Fatal("older scan coverage remained eligible")
+		}
+		view.LastScan.ID = "scan-4"
 
 		view.Coverage[0].Stale = true
 		if hasCurrentRepairCoverage(view, finding) {

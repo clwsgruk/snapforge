@@ -60,7 +60,8 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 		return err
 	}
 
-	if request.RequestID == "" && !hasCurrentRepairCoverage(view, request.Finding) {
+	if request.RequestID == "" && (request.OperationID != operation.AutomaticRepairID(request.Finding.Repository, request.Finding.ID) ||
+		!hasCurrentRepairCoverage(view, request.Finding)) {
 		return errInvalidRepairReservation
 	}
 
@@ -89,13 +90,11 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 
 func hasCurrentRepairCoverage(view branch.View, finding harness.Finding) bool {
 	parts := strings.SplitN(finding.ObservationRef, ":", 4)
-	if len(parts) != 4 || parts[0] != "scan" || parts[3] != finding.Repository {
+	if view.LastScan == nil || len(parts) != 4 || parts[0] != "scan" || parts[1] != view.LastScan.ID || parts[3] != finding.Repository {
 		return false
 	}
 
-	return slices.ContainsFunc(view.Coverage, func(item snapshot.RepositoryCoverage) bool {
-		return item.Repository == finding.Repository && item.ScanID == parts[1] && !item.Stale && !item.CollectedAt.IsZero()
-	})
+	return snapshot.HasCurrentRepairCoverage(view.LastScan, view.Coverage, finding)
 }
 
 func hasPendingRepair(view branch.View, request repairCommandRequest) bool {
