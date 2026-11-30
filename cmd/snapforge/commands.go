@@ -40,7 +40,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		},
 	}
 
-	root.AddCommand(newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand(dependencies), newSweepCommand(dependencies), newMeasureCommand(dependencies))
+	root.AddCommand(newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand(dependencies), newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies))
 
 	for _, role := range jobRoles {
 		root.AddCommand(&cobra.Command{

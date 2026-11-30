@@ -65,8 +65,11 @@ both batch and reconcile envelopes so the scan operation supplies the eventual
 outcome. The response means **submitted**,
 not completed: the authoritative result arrives in a later snapshot under the
 same request ID. Duplicate in-process submissions return the original response,
-while deterministic operation IDs provide durable replay protection. There is no
-Tailscale identity, app-capability, or `SNAPFORGE_WRITE_ACTIONS` gate on this path.
+while deterministic operation IDs provide durable replay protection. Decision
+controls additionally require an enabled `allowed_controls` entry and the exact
+current `pending_actions` binding; repair retries bind the eligible operation and
+use `retry_of`. There is no Tailscale identity, app-capability, or
+`SNAPFORGE_WRITE_ACTIONS` gate on this path.
 
 ## Snapshot reads and trust
 
@@ -125,6 +128,13 @@ specific job. The operation-level run link selects the latest recorded attempt. 
 phase is associated only when its recorded interval overlaps the attempt. An
 operation whose outcome is unknown or which is awaiting reconciliation remains
 readable with its recorded run link and reason.
+
+Pending proposal cards expose the exact base and staged commits and link to the
+owning operation, never a legacy DBOS run route. Approve, reject, revise and retry
+buttons submit one stable request ID and immediately show **Submitted** with that
+ID. The card then renders the decision/apply operation carrying the same request
+ID from the next snapshot; a successful HTTP dispatch alone is never presented as
+a completed effect. Stale, untrusted or control-less snapshots disable the buttons.
 
 The Dashboard route presents `latest_measurement` as **Data-branch growth**:
 current tree and `dashboard.json` bytes, reachable history, seven-day growth,

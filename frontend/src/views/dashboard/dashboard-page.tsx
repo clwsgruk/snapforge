@@ -6,6 +6,7 @@ import { FindingsPanel } from "@monitor/views/dashboard/components/findings-pane
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
 import { RepairStatus } from "@monitor/views/dashboard/components/repair-status";
+import { SnapshotDecisions } from "@monitor/views/dashboard/components/snapshot-decisions";
 import { SnapshotOverview } from "@monitor/views/dashboard/components/snapshot-overview";
 import "@monitor/views/dashboard/dashboard.css";
 
@@ -36,6 +37,7 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
         <>
           <SnapshotOverview dashboard={dashboard} onChanged={onChanged} />
           {dashboard.latest_measurement && <BranchMeasurementPanel measurement={dashboard.latest_measurement} />}
+          <SnapshotDecisions dashboard={dashboard} onChanged={onChanged} />
           <FindingsPanel findings={dashboard.findings ?? []} />
           <RepairStatus operations={dashboard.operations ?? []} />
         </>

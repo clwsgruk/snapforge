@@ -1,0 +1,122 @@
+package decision
+
+import (
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"hegel.dev/go/hegel"
+)
+
+const testBinding = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+func decisionFixture() (snapshot.Dashboard, Request) {
+	occurredAt := time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC)
+	action := snapshot.PendingAction{
+		ID: "action-proposal", Repository: "snapcrafters/example", FindingID: "finding-build", OperationID: "op-repair-one",
+		ProposalID: "proposal-one", State: snapshot.ActionPending, BindingHash: testBinding,
+		CreatedAt: occurredAt.Add(-time.Hour), ExpiresAt: occurredAt.Add(time.Hour), Review: &snapshot.ProposalReview{},
+	}
+	request := Request{
+		OperationID: "op-decision-req-one", RequestID: "req-one", Action: operation.ActionApprove,
+		SubjectID: action.ID, ExpectedBinding: testBinding, Actor: operation.OperatorActor,
+		Subject: operation.Subject{
+			Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
+		},
+		Lineage: operation.Lineage{ParentOperationID: action.OperationID},
+		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 42, Attempt: 1}, OccurredAt: occurredAt,
+	}
+
+	return snapshot.Dashboard{PendingActions: []snapshot.PendingAction{action}}, request
+}
+
+func TestEvaluateReplaysOriginalOutcomeBeforeCurrentPolicy(t *testing.T) {
+	dashboard, request := decisionFixture()
+
+	approved, err := Evaluate(dashboard, request)
+	if err != nil {
+		t.Fatalf("Evaluate(): %v", err)
+	}
+
+	dashboard.Operations = []snapshot.Operation{{
+		ID: request.OperationID, Kind: operation.KindDecision, RequestID: request.RequestID, Status: approved.Status,
+		Outcome: approved.Outcome, Reason: approved.Reason, Subject: approved.Subject, Lineage: approved.Lineage,
+	}}
+	dashboard.PendingActions[0].BindingHash = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	request.Run.ID++
+	request.Run.Attempt = 1
+
+	replay, err := Evaluate(dashboard, request)
+	if err != nil {
+		t.Fatalf("replay Evaluate(): %v", err)
+	}
+
+	if replay.Outcome != operation.OutcomeApproved || replay.Reason != approved.Reason || replay.EventID == approved.EventID {
+		t.Fatalf("replay = %+v, original = %+v", replay, approved)
+	}
+}
+
+func TestEvaluateRejectsEveryBindingMutation(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		dashboard, request := decisionFixture()
+		mutation := hegel.Draw(ht, hegel.Integers(0, 4))
+
+		switch mutation {
+		case 0:
+			request.ExpectedBinding = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+		case 1:
+			request.Subject.Repository = "snapcrafters/other"
+		case 2:
+			request.Subject.ProposalID = "proposal-other"
+		case 3:
+			request.Lineage.ParentOperationID = "op-repair-other"
+		case 4:
+			dashboard.PendingActions[0].ExpiresAt = request.OccurredAt
+		}
+
+		envelope, err := Evaluate(dashboard, request)
+		if err != nil {
+			ht.Fatalf("Evaluate(): %v", err)
+		}
+
+		if envelope.Outcome == operation.OutcomeApproved {
+			ht.Fatalf("binding mutation %d was approved", mutation)
+		}
+
+		want := operation.OutcomeStaleBinding
+		if mutation == 4 {
+			want = operation.OutcomeExpired
+		}
+
+		if envelope.Outcome != want {
+			ht.Fatalf("binding mutation %d outcome = %s, want %s", mutation, envelope.Outcome, want)
+		}
+	})
+}
+
+func TestEvaluateAuthorizesEligibleRepairRetry(t *testing.T) {
+	dashboard, request := decisionFixture()
+	dashboard.PendingActions = nil
+	dashboard.Operations = []snapshot.Operation{{
+		ID: "op-repair-old", Kind: operation.KindRepair, Status: operation.StatusFailed,
+		Outcome: operation.OutcomeValidationExhausted, OperatorRetryAllowed: true,
+		Subject: operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-build"},
+	}}
+	request.OperationID = "op-decision-req-retry"
+	request.RequestID = "req-retry"
+	request.Action = operation.ActionRetry
+	request.SubjectID = "op-repair-old"
+	request.ExpectedBinding = ""
+	request.Subject = dashboard.Operations[0].Subject
+	request.Lineage = operation.Lineage{RetryOf: "op-repair-old"}
+
+	envelope, err := Evaluate(dashboard, request)
+	if err != nil {
+		t.Fatalf("Evaluate(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomeRetryRequested || envelope.Lineage.RetryOf != "op-repair-old" {
+		t.Fatalf("retry envelope = %+v", envelope)
+	}
+}

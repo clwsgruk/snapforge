@@ -118,7 +118,7 @@ test("shows exact review links without opaque artifact URLs, even outside the fi
   );
   expect(screen.getByRole("link", { name: "Review patch and logs" })).toHaveAttribute(
     "href",
-    "/workflows/runs/remediate%3Aone",
+    "/workflows/operations/remediate%3Aone",
   );
   expect(screen.getByRole("link", { name: "operator/example:maintenance/fix" })).toHaveAttribute(
     "href",

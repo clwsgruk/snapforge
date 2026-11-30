@@ -173,15 +173,18 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		return "monitor.yml", map[string]string{"request_id": request.RequestID, "actor": d.actor}, "", nil
 	}
 
-	action, err := boundAction(view, request)
+	target, err := boundTarget(view, request)
 	if err != nil {
 		return "", nil, "", err
 	}
 
-	subject := operation.Subject{
-		Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
+	subject := target.subject
+	lineage := target.lineage
+
+	operationID, err := operation.IDForRequest(operation.KindDecision, request.RequestID)
+	if err != nil {
+		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
-	lineage := operation.Lineage{ParentOperationID: action.OperationID}
 
 	runName, err := operation.DecisionRunName(operation.KindDecision, subject, lineage, request.RequestID, d.actor)
 	if err != nil {
@@ -189,20 +192,28 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 	}
 
 	inputs := map[string]string{
-		"run_name": runName, "request_id": request.RequestID, "action": string(request.Action),
-		"subject_id": action.ID, "expected_binding": request.BindingHash, "actor": d.actor,
+		"run_name": runName, "operation_id": operationID, "request_id": request.RequestID,
+		"action": string(request.Action), "subject_id": target.id, "action_id": subject.ActionID, "expected_binding": request.BindingHash,
+		"actor": d.actor, "repository": subject.Repository, "finding_id": subject.FindingID,
+		"proposal_id": subject.ProposalID, "parent_operation_id": lineage.ParentOperationID, "retry_of": lineage.RetryOf,
 	}
 	if request.Guidance != "" {
 		inputs["guidance"] = request.Guidance
 	}
 
-	return "decision.yml", inputs, action.ID, nil
+	return "decision.yml", inputs, target.id, nil
 }
 
-func boundAction(view View, request DispatchRequest) (snapshot.PendingAction, error) {
+type dispatchTarget struct {
+	id      string
+	subject operation.Subject
+	lineage operation.Lineage
+}
+
+func boundTarget(view View, request DispatchRequest) (dispatchTarget, error) {
 	if !operation.DecisionAction(request.Action) || !operation.ValidIdentifier(request.SubjectID) ||
-		!operation.ValidIdentifier(request.BindingHash) {
-		return snapshot.PendingAction{}, fmt.Errorf("%w: decision requires a valid action, subject, and binding", ErrActionRefused)
+		request.BindingHash != "" && !operation.ValidIdentifier(request.BindingHash) {
+		return dispatchTarget{}, fmt.Errorf("%w: decision requires a valid action, subject, and binding", ErrActionRefused)
 	}
 
 	allowed := false
@@ -217,15 +228,29 @@ func boundAction(view View, request DispatchRequest) (snapshot.PendingAction, er
 	}
 
 	if !allowed {
-		return snapshot.PendingAction{}, fmt.Errorf("%w: action is not an allowed control at this snapshot", ErrActionRefused)
+		return dispatchTarget{}, fmt.Errorf("%w: action is not an allowed control at this snapshot", ErrActionRefused)
 	}
 
 	for _, action := range view.PendingActions {
 		if action.ID == request.SubjectID && action.BindingHash == request.BindingHash &&
 			(action.State == snapshot.ActionPending || action.State == snapshot.ActionSubmitted && action.RequestID == request.RequestID) {
-			return action, nil
+			return dispatchTarget{
+				id: action.ID,
+				subject: operation.Subject{
+					Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
+				},
+				lineage: operation.Lineage{ParentOperationID: action.OperationID},
+			}, nil
 		}
 	}
 
-	return snapshot.PendingAction{}, fmt.Errorf("%w: pending action or binding is stale", ErrActionRefused)
+	if request.Action == operation.ActionRetry && request.BindingHash == "" {
+		for _, op := range view.Operations {
+			if op.ID == request.SubjectID && op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed {
+				return dispatchTarget{id: op.ID, subject: op.Subject, lineage: operation.Lineage{RetryOf: op.ID}}, nil
+			}
+		}
+	}
+
+	return dispatchTarget{}, fmt.Errorf("%w: pending action or binding is stale", ErrActionRefused)
 }

@@ -50,6 +50,7 @@ const snapshotDashboard: Dashboard = {
       title: "Approve the desktop entry fix",
       summary: "fix(desktop): point the Icon key at the packaged icon",
       state: "pending",
+      binding_hash: `sha256:${"a".repeat(64)}`,
       created_at: "2026-11-30T09:41:20Z",
     },
   ],
@@ -148,12 +149,12 @@ test("shows weekly branch measurements and non-mutating threshold flags", () => 
   expect(screen.getByText(/did not compact the snapshot or rotate history/)).toBeInTheDocument();
 });
 
-test("shows pending decisions without enabling legacy mutation controls", () => {
+test("shows pending decisions without enabling controls on a read-only snapshot", () => {
   render(<DashboardPage dashboard={snapshotDashboard} onChanged={() => {}} />);
 
   expect(screen.getByText("Approve the desktop entry fix")).toBeInTheDocument();
-  expect(screen.getByText("Read-only snapshot. Decision controls are unavailable.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Approve and open PR" })).not.toBeInTheDocument();
+  expect(screen.getByText("Snapshot actions require a fresh, trusted snapshot.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Start remediation" })).not.toBeInTheDocument();
 });
 
@@ -233,6 +234,74 @@ test("submits one stable scan request for duplicate clicks", async () => {
     />,
   );
   expect(screen.getByRole("status")).toHaveTextContent(`completed · Requested scan completed · ${String(requestID)}`);
+});
+
+test("submits an approval against the exact proposal binding", async () => {
+  const action = snapshotDashboard.pending_actions?.[0];
+
+  if (!action) throw new Error("pending action fixture is required");
+
+  let requestBody: unknown;
+
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+    if (typeof init?.body !== "string") throw new Error("missing JSON request body");
+
+    requestBody = JSON.parse(init.body);
+
+    const requestID =
+      typeof requestBody === "object" && requestBody !== null && "request_id" in requestBody
+        ? requestBody.request_id
+        : undefined;
+
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          request_id: requestID,
+          action: "approve",
+          subject_id: action.id,
+          state: "submitted",
+          submitted_at: "2026-11-30T12:06:00Z",
+        }),
+        { status: 202 },
+      ),
+    );
+  });
+
+  render(
+    <DashboardPage
+      dashboard={{
+        ...snapshotDashboard,
+        mutations_enabled: true,
+        csrf_token: "csrf-token",
+        allowed_controls: [
+          { action: "approve", subject_id: action.id, binding_hash: action.binding_hash, enabled: true },
+          { action: "reject", subject_id: action.id, binding_hash: action.binding_hash, enabled: true },
+        ],
+        pending_actions: [
+          {
+            ...action,
+            review: {
+              base_sha: "a".repeat(40),
+              staging_repository: "clwsgruk/obs-studio",
+              staging_branch: "snapforge/proposal-obs-1",
+              staging_commit_sha: "b".repeat(40),
+              patch_digest: `sha256:${"c".repeat(64)}`,
+            },
+          },
+        ],
+      }}
+      onChanged={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Approve and open PR" }));
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  expect(requestBody).toMatchObject({
+    action: "approve",
+    subject_id: action.id,
+    expected_binding: action.binding_hash,
+  });
+  expect(await screen.findByText(/Submitted · approve · req-/)).toBeInTheDocument();
 });
 
 test("distinguishes a stale cache from an untrusted head commit", () => {

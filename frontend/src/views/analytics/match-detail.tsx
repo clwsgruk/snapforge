@@ -133,7 +133,10 @@ export const MatchDetail = ({
                 </a>
               )}
               {evaluation.execution_id && (
-                <AppLink className="app-link" href={`/workflows/runs/${encodeURIComponent(evaluation.execution_id)}`}>
+                <AppLink
+                  className="app-link"
+                  href={`/workflows/operations/${encodeURIComponent(evaluation.execution_id)}`}
+                >
                   View Snapforge run
                 </AppLink>
               )}

@@ -263,16 +263,51 @@ export type SnapshotOperation = {
   evidence?: OperationEvidence[];
 };
 
+export type SnapshotProposalReview = {
+  base_sha: string;
+  staging_repository: string;
+  staging_branch: string;
+  staging_commit_sha: string;
+  patch_digest: string;
+  failure_url?: string;
+};
+
 export type PendingSnapshotAction = {
   id: string;
   kind: string;
   repository: string;
+  finding_id?: string;
+  operation_id?: string;
+  proposal_id?: string;
   title: string;
   summary: string;
   state: "pending" | "submitted" | "approved" | "rejected" | "revision-requested" | "acknowledged" | "invalidated";
+  request_id?: string;
+  submitted_at?: string;
+  binding_hash: string;
   created_at: string;
   expires_at?: string;
+  evidence_stale?: boolean;
+  review?: SnapshotProposalReview;
 };
+
+export type SnapshotControl = {
+  action: OperatorControlAction;
+  subject_id?: string;
+  binding_hash?: string;
+  enabled: boolean;
+  reason?: string;
+};
+
+export type OperatorControlAction =
+  | "scan-now"
+  | "approve"
+  | "reject"
+  | "revise"
+  | "retry"
+  | "rerun"
+  | "cancel"
+  | "notify";
 
 export type Dashboard = {
   schema_version: number;
@@ -304,6 +339,7 @@ export type Dashboard = {
   coverage?: RepositoryCoverage[];
   operations?: SnapshotOperation[];
   pending_actions?: PendingSnapshotAction[];
+  allowed_controls?: SnapshotControl[];
   trusted?: boolean;
   trust_warning?: string;
   stale?: boolean;

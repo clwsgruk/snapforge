@@ -14,7 +14,7 @@ export const ApprovalEvidence = ({ review, executionID, failureURL }: ApprovalEv
       )}
       {review?.compare_url && <ExternalLink url={review.compare_url} label="Compare changes with upstream" />}
       {executionID && (
-        <a className="app-link" href={`/workflows/runs/${encodeURIComponent(executionID)}`}>
+        <a className="app-link" href={`/workflows/operations/${encodeURIComponent(executionID)}`}>
           Review patch and logs
         </a>
       )}

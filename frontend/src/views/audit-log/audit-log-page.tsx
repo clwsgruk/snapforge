@@ -61,7 +61,7 @@ const auditURL = (filters: ActionEventFilters, page: number, operationID?: strin
 
   if (operationID && !expanded) query.set("operation", operationID);
 
-  const pathname = expanded && operationID ? `/audit-log/runs/${encodeURIComponent(operationID)}` : "/audit-log";
+  const pathname = expanded && operationID ? `/workflows/operations/${encodeURIComponent(operationID)}` : "/audit-log";
   const suffix = query.toString();
 
   return suffix ? `${pathname}?${suffix}` : pathname;

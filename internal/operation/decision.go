@@ -1,7 +1,10 @@
 package operation
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -72,6 +75,17 @@ func IDForRequest(kind Kind, requestID string) (string, error) {
 	}
 
 	return id, nil
+}
+
+// RequestEventID derives a fresh transition identity for one request operation
+// and run attempt. Replays of that attempt deduplicate; a later attempt cannot
+// replace an already terminal operation in the ledger.
+func RequestEventID(kind Kind, operationID string, run Run) string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{
+		string(kind), operationID, run.Repository, run.Workflow, strconv.FormatInt(run.ID, 10), strconv.Itoa(run.Attempt),
+	}, "\x00")))
+
+	return "evt-" + hex.EncodeToString(sum[:16])
 }
 
 // DecisionRunName builds the canonical decision/apply display title consumed by

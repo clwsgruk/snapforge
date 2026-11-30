@@ -80,6 +80,14 @@ override on this path. The configured `operator` handle is the human audit actor
 not a header supplied by the browser. Stable request IDs collapse duplicate
 submissions and bind later snapshot outcomes to the original request.
 
+`decision.yml` rejects every triggering actor other than `snapforge-operator[bot]`;
+the publisher independently enforces that actor and user ID. The decision worker
+rechecks the proposal's complete subject, lineage, expected binding and expiry at
+a verified data head. A stale or expired binding cannot authorize an apply job.
+A replayed terminal request returns its original outcome instead of being
+re-evaluated against changed policy. Proposal approval keeps its repair parent,
+and a retry creates a `retry_of` link rather than mutating the failed repair.
+
 Every snapshot is bound to the resolved data-head SHA. A trusted head has the
 publisher bot as its top-level author (user ID 363120791 and the matching noreply
 email), `web-flow` as its top-level committer (user ID 19864447 with

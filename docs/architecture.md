@@ -17,7 +17,8 @@ internal/
     collection/            inventory and GitHub observations
     configuration/         settings baseline, overrides and policy
     dashboard/             legacy DBOS dashboard read model
-      branch/              pinned data-head cache and snapshot API projection
+      branch/              pinned data-head cache, snapshot API and operator dispatch
+    decision/              replay-safe operator binding and decision envelopes
     maintenance/           DBOS scheduling and orchestration
     measurement/           weekly data-branch size, growth and fetch measurements
     notification/          participation-aware FYI comments
@@ -169,6 +170,15 @@ allowlist, fixed workflow mapping, request dedupe and canonical run-name inputs;
 it does not import the legacy handlers, DBOS or SQLite. Publisher identity
 mismatches are visible, read-only data rather than a reason to hide an otherwise
 valid projection.
+
+`decision.yml` accepts only `snapforge-operator[bot]` as its triggering actor.
+The decision worker resolves a verified data-head snapshot and rechecks the
+request's action, subject, expected binding, lineage and expiry before emitting a
+typed outcome. A request ID already terminal in that snapshot replays its original
+outcome before current policy is consulted. Proposal approval retains the repair
+as its parent; an eligible repair retry uses `retry_of`. Stale and expired requests
+produce no authorization for a later apply job. The canonical run-name and all
+explicit worker inputs are constructed and validated by the dashboard backend.
 
 The frontend Workflows feature consumes `operations` from that same response for
 both its index and detail routes. It presents operation lineage, repair attempts,
