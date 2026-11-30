@@ -26,7 +26,7 @@ func containerArguments(profile Profile, purpose Purpose, workspace, outputDirec
 		"--pids-limit", strconv.Itoa(profile.PIDs),
 		"--cpus", profile.CPUs,
 		"--memory", profile.Memory,
-		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g",
+		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777",
 		"--volume", workspace + ":/workspace:" + workspaceMode + ",Z",
 		"--volume", filepath.Join(workspace, ".git") + ":/workspace/.git:ro,Z",
 		"--volume", providerDirectory + ":/output:rw,Z",

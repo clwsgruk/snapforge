@@ -29,7 +29,9 @@ RUN curl --fail --silent --show-error --location \
 
 COPY internal/agent/opencode.json /etc/opencode/opencode.json
 COPY internal/agent/opencode-entrypoint.sh /usr/local/bin/snapforge-opencode
-RUN chmod 0755 /usr/local/bin/snapforge-opencode
+RUN chmod 0755 /usr/local/bin/snapforge-opencode && \
+    rm -rf /tmp/opencode && \
+    install -d -m 0700 -o 1000 -g 1000 /tmp/opencode
 
 USER 1000:1000
 ENV HOME=/tmp/opencode/home \
