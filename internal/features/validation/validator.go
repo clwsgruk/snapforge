@@ -23,6 +23,9 @@ type Input struct {
 	Repository         string
 	Workspace          string
 	BaseSHA            string
+	TreeSHA            string
+	PatchDigest        string
+	PatchPath          string
 	OutputDir          string
 	Architecture       string
 	RequiredValidators []string

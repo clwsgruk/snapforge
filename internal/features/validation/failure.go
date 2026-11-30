@@ -27,7 +27,7 @@ func IsRejected(err error) bool {
 func IsUnavailable(err error) bool {
 	return errors.Is(err, errValidationUnavailable) || errors.Is(err, errValidationNotConfigured) ||
 		errors.Is(err, errPreflightUnsupported) || errors.Is(err, errMissingSnapcraftRunner) ||
-		errors.Is(err, errMissingWorkflowRunner) || errors.Is(err, errMissingDesktopRunner)
+		errors.Is(err, errMissingWorkflowRunner) || errors.Is(err, errMissingDesktopRunner) || errors.Is(err, errGuestSpreadPolicy)
 }
 
 func commandFailure(name string, exit int, err error) error {

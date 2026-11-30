@@ -13,6 +13,8 @@ import (
 type validationCommandReport struct {
 	SchemaVersion string                             `json:"schema_version"`
 	BaseSHA       string                             `json:"base_sha"`
+	TreeSHA       string                             `json:"tree_sha,omitempty"`
+	PatchDigest   string                             `json:"patch_digest,omitempty"`
 	Outcome       string                             `json:"outcome"`
 	Validators    []remediation.RepairValidatorStats `json:"validators"`
 	Evidence      []validation.Result                `json:"evidence,omitempty"`
@@ -28,6 +30,9 @@ func newValidateCommand() *cobra.Command {
 		workflowPath string
 		privateLogs  bool
 		vmTemplate   string
+		treeSHA      string
+		patchDigest  string
+		patchPath    string
 	)
 
 	command := &cobra.Command{
@@ -49,8 +54,23 @@ func newValidateCommand() *cobra.Command {
 				return err
 			}
 
+			input := validation.Input{
+				ExecutionID: "validate", Repository: repository, Workspace: workspace, BaseSHA: baseSHA,
+				TreeSHA: treeSHA, PatchDigest: patchDigest, PatchPath: patchPath,
+				OutputDir: outputDir, Architecture: "amd64", RequiredValidators: operation.RequiredRepairValidators(), WorkflowPath: workflowPath,
+			}
+			if privateLogs || vmTemplate != "" {
+				actual, err := validateTreeAndPatch(command.Context(), input)
+				if err != nil {
+					return err
+				}
+
+				input.TreeSHA = actual
+			}
+
 			report := validationCommandReport{
 				SchemaVersion: "snapforge-validation-report-v1", BaseSHA: baseSHA,
+				TreeSHA: input.TreeSHA, PatchDigest: input.PatchDigest,
 				Validators: []remediation.RepairValidatorStats{},
 			}
 
@@ -61,10 +81,12 @@ func newValidateCommand() *cobra.Command {
 				return writeValidationCommandReport(outputPath, report)
 			}
 
-			results, validationErr := registry.Validate(command.Context(), validation.Input{
-				ExecutionID: "validate", Repository: repository, Workspace: workspace, BaseSHA: baseSHA,
-				OutputDir: outputDir, Architecture: "amd64", RequiredValidators: operation.RequiredRepairValidators(), WorkflowPath: workflowPath,
-			})
+			results, validationErr := registry.Validate(command.Context(), input)
+			if privateLogs {
+				if _, err := validateTreeAndPatch(command.Context(), input); err != nil {
+					return err
+				}
+			}
 
 			report.Validators = remediation.ValidatorStats(results)
 			if privateLogs {
@@ -94,6 +116,9 @@ func newValidateCommand() *cobra.Command {
 	command.Flags().StringVar(&workflowPath, "workflow", "", "Original failed workflow path to retain")
 	command.Flags().BoolVar(&privateLogs, "private-guest-evidence", false, "Include private command evidence paths for the validation VM transport")
 	command.Flags().StringVar(&vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for isolated validation")
+	command.Flags().StringVar(&treeSHA, "tree-sha", "", "Expected candidate Git tree for guest validation")
+	command.Flags().StringVar(&patchDigest, "patch-digest", "", "Expected complete candidate patch digest")
+	command.Flags().StringVar(&patchPath, "patch", "", "Complete candidate patch used in the isolated guest")
 	command.MarkFlagsMutuallyExclusive("private-guest-evidence", "validation-vm-template")
 	requireFlags(command, "workspace", "repository", "base-sha")
 

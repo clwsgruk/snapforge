@@ -259,6 +259,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 		results, validationErr := l.Validators.Validate(runContext, validation.Input{
 			ExecutionID: fmt.Sprintf("%s-attempt-%d", request.OperationID, iteration), Repository: request.Finding.Repository,
 			Workspace: workspace, BaseSHA: request.BaseSHA, OutputDir: validationOutput,
+			TreeSHA: candidate.TreeSHA, PatchDigest: candidate.PatchDigest, PatchPath: filepath.Join(filepath.Dir(workspace), "candidate.patch"),
 			Architecture: "amd64", RequiredValidators: operation.RequiredRepairValidators(), WorkflowPath: request.WorkflowPath,
 		})
 		removeCandidateWorktree(workspace)

@@ -50,6 +50,8 @@ case "$1" in
         guest /usr/bin/apt-get install --no-install-recommends -y desktop-file-utils git squashfs-tools
         guest /usr/bin/snap install lxd --channel=6/stable
         guest /usr/bin/snap install snapcraft --classic --channel=latest/stable
+        guest /usr/bin/ln -s /snap/snapcraft/current/libexec/snapcraft/craft.spread /usr/local/bin/craft.spread
+        guest /usr/bin/test -x /usr/local/bin/craft.spread
         guest /snap/bin/lxd waitready --timeout=120
         guest /snap/bin/lxd init --auto
         lxc file push "$worker" "local:$template/usr/local/bin/snapforge-validator"

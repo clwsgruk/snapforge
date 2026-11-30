@@ -84,7 +84,7 @@ func (LocalCommandRunner) Run(ctx context.Context, input Command) (int, time.Dur
 
 func localValidationTool(name string) bool {
 	switch name {
-	case "snapcraft", "actionlint", "unsquashfs", "desktop-file-validate":
+	case "snapcraft", "craft.spread", "actionlint", "unsquashfs", "desktop-file-validate":
 		return true
 	default:
 		return false

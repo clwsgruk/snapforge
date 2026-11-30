@@ -186,10 +186,19 @@ into the guest. It has independently generated Git metadata and pinned tags
 and ancestry for `version: git`. The guest receives no host paths or job
 tokens. Its dedicated network reaches public build dependencies and blocks
 connections to the runner and the private provider network. The controller
-receives the typed report and bounded redacted logs, then deletes the guest.
-The isolated native CI fixture builds a tagged project and checks the boundary
-with synthetic credentials and a host-only file. An unavailable VM stops the
-repair without invoking validators on the runner.
+receives the typed report and bounded redacted logs, checks the Git tree and
+complete patch digest against the candidate, then deletes the guest. An
+unavailable VM stops the repair without invoking validators on the runner.
+
+For `snapcraft-test.yaml` and legacy `spread.yaml`, the worker audits the
+candidate configuration and task files before packing. It runs Snapcraft's
+bundled Spread against the exact packed snap using a generated LXD backend
+and a separate copy of the suites. Candidate-defined host substitutions,
+allocators, repack directives and project Spread launchers produce a
+`validator-unavailable` outcome for manual review. The native CI fixture
+checks a nested guest suite, a refused host directive, synthetic credentials,
+and a host-only file. [Canonical Spread project loader](https://github.com/canonical/spread/blob/d6447c43754c8ca0741901e9db73d5fdb4d21c93/spread/project.go)
+[Craft test backend generator](https://github.com/canonical/craft-application/blob/1ce674ca806ca18282423c76346bde2130f92fca/craft_application/services/testing.py)
 
 After normalization, the workflow uploads only redacted attempt statistics, a
 validated candidate when one exists, and the one-file operation envelope. The

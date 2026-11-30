@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/validation"
@@ -23,6 +24,7 @@ const (
 	guestLogs     = "/var/tmp/snapforge-validation/logs"
 	guestReport   = "/var/tmp/snapforge-validation/report.json"
 	guestWorker   = "/usr/local/bin/snapforge-validator"
+	guestPatch    = "/var/tmp/snapforge-validation/candidate.patch"
 	guestReadMax  = 1 << 20
 )
 
@@ -58,6 +60,13 @@ func (r lxdParityRunner) Preflight(ctx context.Context, _ []string) error {
 }
 
 func (r lxdParityRunner) Validate(ctx context.Context, input validation.Input) ([]validation.Result, error) {
+	tree, err := validateTreeAndPatch(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+
+	input.TreeSHA = tree
+
 	identity := sha256.Sum256([]byte(input.ExecutionID))
 
 	instance := fmt.Sprintf("local:snapforge-validator-attempt-%x", identity[:8])
@@ -84,14 +93,73 @@ func (r lxdParityRunner) Validate(ctx context.Context, input validation.Input) (
 		return nil, err
 	}
 
-	if _, err := runValidationGuest(ctx, instance, guestWorker, "validate",
-		"--workspace="+guestWorktree, "--output-dir="+guestLogs, "--output="+guestReport,
-		"--repository="+input.Repository, "--base-sha="+input.BaseSHA, "--workflow="+input.WorkflowPath,
-		"--private-guest-evidence"); err != nil {
+	arguments := []string{
+		guestWorker, "validate",
+		"--workspace=" + guestWorktree, "--output-dir=" + guestLogs, "--output=" + guestReport,
+		"--repository=" + input.Repository, "--base-sha=" + input.BaseSHA, "--workflow=" + input.WorkflowPath,
+		"--tree-sha=" + input.TreeSHA, "--private-guest-evidence",
+	}
+	if input.PatchPath != "" {
+		if err := copyPatchToGuest(ctx, instance, input.PatchPath); err != nil {
+			return nil, err
+		}
+
+		arguments = append(arguments, "--patch-digest="+input.PatchDigest, "--patch="+guestPatch)
+	}
+
+	if _, err := runValidationGuest(ctx, instance, arguments...); err != nil {
 		return nil, fmt.Errorf("run the isolated parity validator: %w", err)
 	}
 
 	return receiveValidationGuest(ctx, instance, input)
+}
+
+func validateTreeAndPatch(ctx context.Context, input validation.Input) (string, error) {
+	head, err := runRepairGit(ctx, input.Workspace, "rev-parse", "HEAD")
+	if err != nil || strings.TrimSpace(head) != input.BaseSHA {
+		return "", errGuestReport
+	}
+
+	if _, err := runRepairGit(ctx, input.Workspace, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--"); err != nil {
+		return "", errGuestReport
+	}
+
+	output, err := runRepairGit(ctx, input.Workspace, "write-tree")
+
+	tree := strings.TrimSpace(output)
+	if err != nil || !repairCommandBaseSHA.MatchString(tree) || input.TreeSHA != "" && input.TreeSHA != tree {
+		return "", errGuestReport
+	}
+
+	if (input.PatchPath == "") != (input.PatchDigest == "") {
+		return "", errGuestReport
+	}
+
+	if input.PatchPath != "" {
+		digest, err := digestWorkerFile(input.PatchPath)
+		if err != nil || digest != input.PatchDigest {
+			return "", errGuestReport
+		}
+	}
+
+	return tree, nil
+}
+
+func copyPatchToGuest(ctx context.Context, instance, filename string) error {
+	file, err := os.Open(filename)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }() // The transport only reads the patch.
+
+	command := lxdCommand(ctx, guestArguments(instance, "/usr/bin/tee", "--", guestPatch)...)
+
+	command.Stdin = file
+	if err := command.Run(); err != nil {
+		return fmt.Errorf("copy candidate patch proof into the validator guest: %w", err)
+	}
+
+	return nil
 }
 
 func waitValidationGuest(ctx context.Context, instance string) error {
@@ -148,7 +216,7 @@ func receiveValidationGuest(ctx context.Context, instance string, input validati
 		return nil, fmt.Errorf("read guest validation report: %w", err)
 	}
 
-	report, err := decodeGuestReport(data, input.BaseSHA)
+	report, err := decodeGuestReport(data, input)
 	if err != nil {
 		return nil, err
 	}
@@ -163,13 +231,18 @@ func receiveValidationGuest(ctx context.Context, instance string, input validati
 	case "validation-failed":
 		return report.Evidence, &validation.Failure{Reason: "isolated parity validation rejected the candidate"}
 	default:
+		if len(report.Evidence) > 0 && report.Evidence[len(report.Evidence)-1].Status == "unavailable" {
+			return report.Evidence, errValidationGuest
+		}
+
 		return []validation.Result{{ValidatorID: "github-workflow", Status: "unavailable"}}, errValidationGuest
 	}
 }
 
-func decodeGuestReport(data []byte, baseSHA string) (validationCommandReport, error) {
+func decodeGuestReport(data []byte, input validation.Input) (validationCommandReport, error) {
 	var report validationCommandReport
-	if err := json.Unmarshal(data, &report); err != nil || report.SchemaVersion != "snapforge-validation-report-v1" || report.BaseSHA != baseSHA {
+	if err := json.Unmarshal(data, &report); err != nil || report.SchemaVersion != "snapforge-validation-report-v1" ||
+		report.BaseSHA != input.BaseSHA || report.TreeSHA != input.TreeSHA || report.PatchDigest != input.PatchDigest {
 		return validationCommandReport{}, errGuestReport
 	}
 

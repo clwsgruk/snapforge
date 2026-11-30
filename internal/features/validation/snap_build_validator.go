@@ -15,7 +15,8 @@ var errSnapcraftCleanupExit = errors.New("snapcraft cleanup exited unsuccessfull
 
 // SnapBuildValidator builds a native snap with Snapcraft's LXD provider and runs declared tests.
 type SnapBuildValidator struct {
-	Runner CommandRunner
+	Runner             CommandRunner
+	RequireGuestSpread bool
 }
 
 // ID returns the stable validation profile identity.
@@ -52,6 +53,24 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result R
 	projectDirectory, err := snapProjectDirectory(input)
 	if err != nil {
 		return result, fmt.Errorf("resolve workflow Snapcraft project: %w", err)
+	}
+
+	guestTests := ""
+	if v.RequireGuestSpread {
+		guestTests, err = prepareGuestSpread(ctx, projectDirectory, input.OutputDir)
+		if err != nil {
+			result.Diagnostic = err.Error()
+
+			return result, err
+		}
+
+		if guestTests != "" {
+			defer func() { _ = os.RemoveAll(guestTests) }() // The private test copy is disposable.
+
+			if err := checkTools(ctx, v.Runner, "craft.spread"); err != nil {
+				return result, err
+			}
+		}
 	}
 
 	projectSnap, err := os.CreateTemp(projectDirectory, ".snapforge-validation-*.snap")
@@ -115,29 +134,61 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result R
 		return result, err
 	}
 
-	_, statErr := os.Stat(filepath.Join(projectDirectory, "spread.yaml"))
-	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-		return result, fmt.Errorf("discover Spread configuration: %w", statErr)
+	test, err := v.spreadCommand(projectDirectory, input.OutputDir, guestTests, snapOutput)
+	if err != nil {
+		result.Diagnostic = err.Error()
+
+		return result, err
 	}
 
-	if statErr == nil {
-		testLog := filepath.Join(input.OutputDir, "snapcraft-test.log")
-		test, runErr := runCommand(ctx, v.Runner, "snapcraft test", Command{
-			Name:      "snapcraft",
-			Arguments: []string{"test"},
-			Directory: projectDirectory,
-			LogPath:   testLog,
-		})
-		result.Commands = append(result.Commands, test)
+	if test.Name != "" {
+		name := "snapcraft test"
+		if v.RequireGuestSpread {
+			name = "Spread in isolated LXD guests"
+		}
 
-		if runErr != nil || test.ExitCode != 0 {
+		evidence, runErr := runCommand(ctx, v.Runner, name, test)
+
+		result.Commands = append(result.Commands, evidence)
+		if runErr != nil || evidence.ExitCode != 0 {
 			result.Status = "failed"
 
-			return result, commandFailure("snap tests", test.ExitCode, runErr)
+			return result, commandFailure("snap tests", evidence.ExitCode, runErr)
 		}
 	}
 
 	result.Status = "passed"
 
 	return result, nil
+}
+
+func (v SnapBuildValidator) spreadCommand(project, output, guestTests, snap string) (Command, error) {
+	if v.RequireGuestSpread {
+		if guestTests == "" {
+			return Command{}, nil
+		}
+
+		if err := stageGuestSpreadArtifact(guestTests, snap); err != nil {
+			return Command{}, err
+		}
+
+		return Command{
+			Name: "craft.spread", Arguments: []string{"craft:"}, Directory: guestTests,
+			LogPath: filepath.Join(output, "snapcraft-test.log"),
+		}, nil
+	}
+
+	_, err := os.Stat(filepath.Join(project, "spread.yaml"))
+	if errors.Is(err, os.ErrNotExist) {
+		return Command{}, nil
+	}
+
+	if err != nil {
+		return Command{}, fmt.Errorf("discover Spread configuration: %w", err)
+	}
+
+	return Command{
+		Name: "snapcraft", Arguments: []string{"test"}, Directory: project,
+		LogPath: filepath.Join(output, "snapcraft-test.log"),
+	}, nil
 }

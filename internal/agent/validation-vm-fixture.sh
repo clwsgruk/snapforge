@@ -29,8 +29,24 @@ parts:
       DESKTOP
 EOF
 
+mkdir -p "$fixture/workspace/spread/general/guest"
+cat >"$fixture/workspace/snapcraft-test.yaml" <<'YAML'
+backends:
+  craft:
+    systems: [ubuntu-24.04]
+suites:
+  spread/general/:
+    summary: Run against the exact native artifact
+YAML
+cat >"$fixture/workspace/spread/general/guest/task.yaml" <<'YAML'
+summary: Verify the built artifact reaches an isolated guest
+execute: |
+  test -s "$CRAFT_ARTIFACT"
+  test ! -e /run/provider-key
+YAML
+
 git -C "$fixture/workspace" init --quiet
-git -C "$fixture/workspace" add snapcraft.yaml
+git -C "$fixture/workspace" add snapcraft.yaml snapcraft-test.yaml spread
 git -C "$fixture/workspace" -c user.name=Fixture -c user.email=fixture@example.invalid \
     -c commit.gpgsign=false commit --quiet -m 'test: add isolated validation fixture'
 git -C "$fixture/workspace" tag v1.0.0
@@ -40,3 +56,12 @@ GITHUB_TOKEN=fixture ACTIONS_RUNTIME_TOKEN=fixture OPENROUTER_API_KEY=fixture \
     --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" \
     --output-dir="$fixture/evidence" --output="$fixture/result.json"
 jq -e '.outcome == "validated" and (.validators | length == 4)' "$fixture/result.json"
+
+printf 'repack: ""\n' >> "$fixture/workspace/snapcraft-test.yaml"
+git -C "$fixture/workspace" add snapcraft-test.yaml
+"$worker" validate --validation-vm-template=snapforge-validator-template \
+    --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" \
+    --output-dir="$fixture/refused" --output="$fixture/refused.json"
+jq -e '.outcome == "validator-unavailable" and
+    (.validators[] | select(.validator_id == "snapcraft-native-lxd") |
+    (.commands | length == 0) and (.diagnostic | contains("spread configuration requires manual validation")))' "$fixture/refused.json"

@@ -10,7 +10,7 @@ func newParityValidators() (*validation.Registry, error) {
 	return validation.New(
 		validation.WorkflowValidator{Runner: runner},
 		validation.ArchitectureValidator{},
-		validation.SnapBuildValidator{Runner: runner},
+		validation.SnapBuildValidator{Runner: runner, RequireGuestSpread: true},
 		validation.DesktopEntryValidator{Runner: runner},
 	)
 }
