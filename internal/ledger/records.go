@@ -82,10 +82,11 @@ type EventReference struct {
 
 // OperationRecord is the durable operation projection and its transition index.
 type OperationRecord struct {
-	SchemaVersion   string             `json:"schema_version"`
-	Operation       snapshot.Operation `json:"operation"`
-	Events          []EventReference   `json:"events"`
-	TerminalEventID string             `json:"terminal_event_id,omitempty"`
+	SchemaVersion    string             `json:"schema_version"`
+	Operation        snapshot.Operation `json:"operation"`
+	Events           []EventReference   `json:"events"`
+	TerminalEventID  string             `json:"terminal_event_id,omitempty"`
+	TerminalRecovery *operation.Run     `json:"terminal_recovery,omitempty"`
 }
 
 // AuditRecord is the immutable dedupe receipt and dashboard audit source for
@@ -161,6 +162,13 @@ type MeasurementRecord struct {
 // ambiguous-response lookup. Formatting differences in the retained artifact
 // do not change the digest of a decoded envelope.
 func EventDigest(event operation.Envelope) (string, error) {
+	if event.IsRecovered() {
+		// Separate sweeps can observe the same completed attempt. The first
+		// receipt keeps its audit actor, while replay ignores recorder metadata.
+		event.RecordedBy = nil
+		event.Actor = ""
+	}
+
 	encoded, err := json.Marshal(event)
 	if err != nil {
 		return "", fmt.Errorf("encode operation event: %w", err)

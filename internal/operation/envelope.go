@@ -265,8 +265,14 @@ func (e Envelope) validateOutcome(p *problems) {
 }
 
 func (e Envelope) validateSections(p *problems) {
+	if e.IsRecovered() {
+		p.check(recoveredOutcome(e.Outcome), "sweep recorded_by requires a recovery outcome")
+		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && len(e.Evidence) == 0,
+			"a sweep-recorded recovery cannot include result sections or evidence")
+	}
+
 	if e.Kind == KindScan {
-		p.check(e.RecordedBy == nil, "scan envelopes cannot use recorded_by")
+		p.check(e.RecordedBy == nil || e.IsRecovered(), "scan recorded_by is allowed only for a sweep's section-free recovered outcome")
 		p.check(e.Run != nil && e.Run.Workflow == "monitor.yml", "scan envelopes must run in monitor.yml")
 	}
 

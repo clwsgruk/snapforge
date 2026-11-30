@@ -121,7 +121,7 @@ are invalid. Scan and measure ignore this grammar because their operation IDs
 are derived as `op-scan-<run_id>` and `op-measure-<run_id>`.
 
 Every artifact's `workflow_run.id` is resolved through the Actions API. Runs
-must have an event allowed for their kind (`schedule` for monitor/measure,
+must have an event allowed for their kind (`schedule` for monitor/sweep/measure,
 `workflow_dispatch`, or the `workflow_call` parent case), must have
 `head_repository.full_name=clwsgruk/snapforge` and `head_branch=gha`, and their
 `head_sha` must compare `behind` or `identical` to `gha` (with `per_page=1`).
@@ -131,6 +131,18 @@ what the comparison proves. This excludes fork PR runs and unrelated refs. An en
 `run_attempt`; the publisher fetches `/actions/runs/<id>/attempts/<n>` and
 repeats path/event/head checks for that attempt. The API `triggering_actor`
 becomes the envelope/audit actor after an optional actor field cross-check.
+
+A sweep can record a terminal outcome for an outstanding non-sweep operation.
+Its artifact comes from the sweep run named by `recorded_by`, while `run` names
+the original worker attempt. The publisher resolves and verifies both runs and
+both exact attempts, derives the original operation binding from the original
+run, and derives the audit actor from the sweep. The exact original attempt must
+be complete, and its Actions conclusion determines the permitted outcome.
+The publisher sets the occurrence time from that attempt and accepts no result
+sections or evidence from the sweep. Matching recoveries from two sweeps
+acknowledge one transition. The publisher rejects a recovery for a superseded
+worker attempt. A retained terminal result from the same run can replace a
+fallback for that attempt or an earlier one, regardless of publication order.
 
 Empty or malformed envelope JSON, and every other bad artifact or event,
 receives a quarantine receipt with `accepted:false`, a `worker-error` outcome

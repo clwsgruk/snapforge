@@ -31,6 +31,8 @@ type ActionsRun struct {
 	TriggeringActor   string
 	TriggeringActorID int64
 	DisplayTitle      string
+	Status            string
+	Conclusion        string
 	UpdatedAt         time.Time
 }
 
@@ -42,6 +44,8 @@ type actionsRunResponse struct {
 	HeadBranch      string `json:"head_branch"`
 	HeadSHA         string `json:"head_sha"`
 	DisplayTitle    string `json:"display_title"`
+	Status          string `json:"status"`
+	Conclusion      string `json:"conclusion"`
 	TriggeringActor struct {
 		Login string `json:"login"`
 		ID    int64  `json:"id"`
@@ -69,7 +73,7 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 		Event: response.Event, HeadRepository: response.HeadRepository.FullName,
 		HeadBranch: response.HeadBranch, HeadSHA: response.HeadSHA,
 		TriggeringActor: response.TriggeringActor.Login, TriggeringActorID: response.TriggeringActor.ID,
-		DisplayTitle: response.DisplayTitle, UpdatedAt: response.UpdatedAt,
+		DisplayTitle: response.DisplayTitle, Status: response.Status, Conclusion: response.Conclusion, UpdatedAt: response.UpdatedAt,
 	}
 	if run.ID == 0 {
 		run.ID = runID
@@ -141,7 +145,7 @@ func allowedRunEvent(kind operation.Kind, event string) bool {
 		return true
 	}
 
-	return event == "schedule" && (kind == operation.KindScan || kind == operation.KindMeasure)
+	return event == "schedule" && (kind == operation.KindScan || kind == operation.KindSweep || kind == operation.KindMeasure)
 }
 
 func kindForWorkflow(workflow string) (operation.Kind, error) {
@@ -279,7 +283,11 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 }
 
 func sameRun(left, right operation.Run) bool {
-	return left.Repository == right.Repository && left.Workflow == right.Workflow && left.ID == right.ID && left.Attempt == right.Attempt
+	return sameWorkflowRun(left, right) && left.Attempt == right.Attempt
+}
+
+func sameWorkflowRun(left, right operation.Run) bool {
+	return left.Repository == right.Repository && left.Workflow == right.Workflow && left.ID == right.ID
 }
 
 func sameOptionalRun(left, right *operation.Run) bool {

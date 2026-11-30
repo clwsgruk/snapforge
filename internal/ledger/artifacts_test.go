@@ -110,7 +110,7 @@ func (f *fakeActions) serveRun(w http.ResponseWriter, r *http.Request) {
 	writeFakeJSON(w, map[string]any{
 		"id": run.ID, "run_attempt": run.Attempt, "path": ".github/workflows/" + run.Workflow,
 		"event": run.Event, "head_branch": run.HeadBranch, "head_sha": run.HeadSHA,
-		"display_title":    run.DisplayTitle,
+		"display_title": run.DisplayTitle, "status": run.Status, "conclusion": run.Conclusion,
 		"triggering_actor": map[string]any{"login": run.TriggeringActor, "id": run.TriggeringActorID},
 		"updated_at":       run.UpdatedAt, "head_repository": map[string]any{"full_name": run.HeadRepository},
 	})

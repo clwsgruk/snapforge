@@ -11,6 +11,7 @@ import (
 
 func (r *reduction) applyOperation(event operation.Envelope, digest string) (bool, bool, error) {
 	terminalAlready := false
+	replaceTerminal := false
 
 	record, exists := r.state.Operations[event.OperationID]
 	if exists {
@@ -26,6 +27,12 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 		}
 
 		terminalAlready = record.Operation.Status.Terminal() || record.TerminalEventID != ""
+
+		replaceTerminal = supersedesRecovery(record, event)
+		if replaceTerminal {
+			terminalAlready = false
+		}
+
 		if terminalAlready && event.Scan == nil && event.ScanBatch == nil && event.Measure == nil {
 			return false, true, nil
 		}
@@ -43,7 +50,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 
 	projected := record.Operation
 
-	advance := projected.UpdatedAt.IsZero() || !event.OccurredAt.Before(projected.UpdatedAt)
+	advance := replaceTerminal || projected.UpdatedAt.IsZero() || !event.OccurredAt.Before(projected.UpdatedAt)
 	if terminalAlready && event.ScanBatch != nil {
 		advance = false
 	}
@@ -67,6 +74,12 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 
 	if advance && event.Status.Terminal() {
 		record.TerminalEventID = event.EventID
+
+		record.TerminalRecovery = nil
+		if event.IsRecovered() {
+			record.TerminalRecovery = event.Run
+		}
+
 		projected.CompletedAt = event.OccurredAt
 	}
 
@@ -76,7 +89,9 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 		}
 
 		projected.Budget.UsedIterations = max(projected.Budget.UsedIterations, event.RepairIteration)
-		updateAttempt(&projected, event)
+		if !event.IsRecovered() {
+			updateAttempt(&projected, event)
+		}
 	}
 
 	if advance && len(event.Evidence) > 0 {
@@ -107,6 +122,14 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 	}
 
 	return true, false, nil
+}
+
+func supersedesRecovery(record OperationRecord, event operation.Envelope) bool {
+	if record.TerminalRecovery == nil || !event.Status.Terminal() || event.IsRecovered() || event.Run == nil {
+		return false
+	}
+
+	return sameWorkflowRun(*record.TerminalRecovery, *event.Run) && event.Run.Attempt >= record.TerminalRecovery.Attempt
 }
 
 func checkOperationBinding(current snapshot.Operation, event operation.Envelope) error {

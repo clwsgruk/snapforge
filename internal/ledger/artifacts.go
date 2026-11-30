@@ -314,6 +314,10 @@ func (c Collector) normalizeArtifact(ctx context.Context, data []byte, name stri
 		return operation.Envelope{}, fmt.Errorf("%w: artifact name does not match event_id", ErrArtifactBinding)
 	}
 
+	if decoded.IsRecovered() {
+		return c.normalizeRecoveredArtifact(ctx, decoded, latest, compared)
+	}
+
 	if err := checkProducingRun(decoded, latest); err != nil {
 		return operation.Envelope{}, err
 	}
