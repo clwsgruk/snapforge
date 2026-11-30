@@ -455,3 +455,40 @@ func TestSweepReconcilesReservedApplyFromDecisionRun(t *testing.T) {
 		t.Fatalf("recovered effect = %+v", event)
 	}
 }
+
+func TestSweepRecoversOnlyTheAdmittedAutomaticEffectAttempt(t *testing.T) {
+	op := sweepOperation(operation.StatusRunning)
+	op.Kind = operation.KindApply
+	op.Budget = nil
+	op.Subject.ActionID = "action-rerun"
+	op.ID, op.RequestID = operation.AutomaticEffectIDs(op.Subject.Repository, op.Subject.FindingID)
+	op.Lineage.ParentOperationID = "op-scan-17"
+	intent := operation.NewIntent(operation.ActionRerun, op.Subject.ActionID, "binding-one", "")
+	op.Intent = &intent
+
+	binding := operation.AutomaticEffectBinding{
+		OperationID: op.ID, RequestID: op.RequestID, Subject: op.Subject, Lineage: op.Lineage, IntentDigest: intent.Digest(),
+	}
+
+	title, err := binding.RunName()
+	if err != nil {
+		t.Fatalf("automatic title: %v", err)
+	}
+
+	first := sweepRun(1, "completed", "failure")
+	first.Path, first.DisplayTitle = ".github/workflows/auto-apply.yml", title
+	newer := first
+	newer.Attempt, newer.Status, newer.Conclusion = 2, "in_progress", ""
+	admitted := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.AutomaticEffectWorkflow, ID: first.ID, Attempt: first.Attempt}
+	op.Phases = []snapshot.Phase{{Status: snapshot.PhaseInProgress, Run: admitted}}
+
+	github := &fakeSweepGitHub{runs: map[int64]map[int]actionsRun{first.ID: {1: first, 2: newer}}}
+	sweeper := &Sweeper{github: github}
+	recorder := operation.Run{Repository: admitted.Repository, Workflow: "sweep.yml", ID: 70, Attempt: 1}
+
+	event, err := sweeper.recoverOperation(t.Context(), recorder, op, nil)
+	if err != nil || event.Run == nil || *event.Run != admitted || !event.IsRecovered() ||
+		!slices.Equal(github.requests, []string{"repos/clwsgruk/snapforge/actions/runs/42/attempts/1"}) {
+		t.Fatalf("automatic recovery = %+v, requests=%v, error=%v", event, github.requests, err)
+	}
+}

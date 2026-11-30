@@ -124,6 +124,7 @@ func loadOperatorDashboard(ctx context.Context, client workerGitHub, options ope
 	return snapshot.Dashboard{
 		Operations: operations, PendingActions: view.PendingActions, AllowedControls: view.AllowedControls,
 		Findings: view.Findings, Classifications: view.ClassificationHistory,
+		Observations: view.Snapshot, LastScan: view.LastScan, Coverage: view.Coverage,
 	}, nil
 }
 

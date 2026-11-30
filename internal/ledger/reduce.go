@@ -216,6 +216,10 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 
 		if event.Scan != nil || event.ScanBatch != nil {
 			r.projectScanActions()
+
+			if err := r.reserveScannedEffects(event); err != nil {
+				return false, err
+			}
 		}
 
 		r.projectOperatorControls()

@@ -11,6 +11,10 @@ import (
 // record it. Concurrent scans and competing decisions cannot authorize a stale
 // or already reserved action.
 func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
+	if operation.UsesAutomaticEffectNamespace(event.OperationID) || (event.Run != nil && event.Run.Workflow == operation.AutomaticEffectWorkflow) {
+		return r.checkAutomaticEffect(event)
+	}
+
 	if event.IsRecovered() || (event.Kind != operation.KindApply && event.Kind != operation.KindDecision) {
 		return nil
 	}
@@ -138,7 +142,16 @@ func receiptMatchesAction(receipt operation.EffectReceipt, action snapshot.Pendi
 	}
 
 	if receipt.Effect == operation.EffectComment {
-		return action.Effect != nil && action.Effect.IssueNumber == receipt.Number
+		if action.Effect == nil || action.Effect.IssueNumber != receipt.Number {
+			return false
+		}
+
+		target := "issues"
+		if action.Effect.IssueKind == "pull-request" {
+			target = "pull"
+		}
+
+		return receipt.URL == fmt.Sprintf("https://github.com/%s/%s/%d", action.Repository, target, receipt.Number)
 	}
 
 	return action.Review != nil && receipt.Effect == operation.EffectPullRequest

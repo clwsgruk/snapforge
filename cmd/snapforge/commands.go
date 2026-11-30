@@ -31,6 +31,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies),
 		newApplyCommand(dependencies), newRepairCommand(dependencies), newValidateCommand(), newAgentGatewayCommand(),
 		newPublishCommand(factory), newRouteRepairsCommand(), newStageRepairCommand(),
+		newRouteAutomaticEffectsCommand(dependencies), newAutomaticApplyCommand(dependencies),
 	)
 
 	return root

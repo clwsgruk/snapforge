@@ -110,6 +110,24 @@ reservation and the controller's GitHub Actions bot identity for an initial
 automatic repair event. Operator requests retain their own identity and
 approval protocol.
 
+## Automatic reruns and FYI
+
+The publisher commits an automatic effect reservation with a covered scan
+observation. A reservation binds the scan, repository, finding, exact action
+and intent. The repository and finding derive a stable operation and request
+ID. Rerun reservations require an open first-attempt failure with a current
+authoritative transient classification. FYI reservations require an open
+testing issue or pull request in the current observation.
+
+After the publisher confirms the scan's coverage event, monitor can dispatch
+up to ten eligible reservations to `auto-apply.yml` on `gha`. The router uses
+the issue or pull request's creation time to defer FYI work until the 24-hour
+cooldown expires. The worker rechecks eligibility and publishes admission for
+the exact Actions run and attempt. Only the first confirmed admission can
+start a target write. Later runs can verify an existing effect with a read.
+A missing target credential records a typed skip and returns the action to
+the operator controls.
+
 ## Envelope artifacts and drain-all
 
 Every producer artifact is a ZIP named `snapforge-envelope-<event-id>` with
@@ -123,6 +141,7 @@ is never an independent source of dispatch truth.
 | `monitor.yml` reconcile | `snapforge-envelope-<coverage-event-id>` containing the terminal coverage `scan` envelope and batch references | The same scan operation and run identity, plus attempt-specific metadata |
 | `measure.yml` | `snapforge-envelope-<measure-event-id>` containing a completed `measure` envelope | `op-measure-<run_id>` and all run/actor/provenance fields |
 | `repair.yml`, `decision.yml`, `apply.yml` | One operation envelope whose subject, lineage, request and iteration match the dispatch | Operation binding parsed from the run's `display_title`; decision/apply also require `triggering_actor=snapforge-operator[bot]` |
+| `auto-apply.yml` | Admission or outcome for a scan-reserved rerun or FYI | Exact automatic apply title, controller repository and original and triggering Actions bot IDs |
 | `sweep.yml` | Its own terminal sweep envelope plus one section-free recovered envelope per outstanding operation, each in a separate artifact | The sweep's canonical run name; every recovered original run and `recorded_by` attempt is independently API-verified |
 
 For non-scan/measure workflows, `run-name` is built from dispatch inputs and
@@ -137,6 +156,7 @@ The fixed field sets are:
 
 - repair: `op;repo;finding;parent;retry;iteration;request`;
 - decision/apply: `op;repo;finding;proposal;action;request;parent;retry;actor;intent`;
+- automatic apply: `op;repo;finding;action;request;parent;intent`;
 - sweep: `op;repo;finding;proposal;action;request;parent;retry`.
 
 Repair requires non-marker `op`, `repo`, `finding` and an `iteration` matching

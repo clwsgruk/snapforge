@@ -113,7 +113,11 @@ func (a *GitAPI) verifyRunCached(ctx context.Context, run ActionsRun, compared m
 		return fmt.Errorf("%w: run triggering_actor lacks login or id", ErrArtifactBinding)
 	}
 
-	if kind == operation.KindDecision || kind == operation.KindApply {
+	if run.Workflow == operation.AutomaticEffectWorkflow && !automaticEffectActor(run) {
+		return fmt.Errorf("%w: automatic effect requires the controller's Actions bot", ErrArtifactBinding)
+	}
+
+	if kind == operation.KindDecision || (kind == operation.KindApply && run.Workflow != operation.AutomaticEffectWorkflow) {
 		if run.TriggeringActor != "snapforge-operator[bot]" || run.TriggeringActorID != 363122711 || !strings.HasSuffix(run.TriggeringActor, "[bot]") {
 			return fmt.Errorf("%w: %s run triggering_actor is %q (%d)", ErrArtifactBinding, kind, run.TriggeringActor, run.TriggeringActorID)
 		}
@@ -156,6 +160,10 @@ func allowedRunEvent(kind operation.Kind, event string) bool {
 }
 
 func kindForWorkflow(workflow string) (operation.Kind, error) {
+	if workflow == operation.AutomaticEffectWorkflow {
+		return operation.KindApply, nil
+	}
+
 	for kind, expected := range map[operation.Kind]string{
 		operation.KindScan: "monitor.yml", operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
 		operation.KindApply: "apply.yml", operation.KindSweep: "sweep.yml", operation.KindMeasure: "measure.yml",
@@ -264,6 +272,22 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 		Kind: kind, StepOutcome: operation.StepFailure, OccurredAt: run.UpdatedAt,
 		Run: operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt},
 	}
+	if run.Workflow == operation.AutomaticEffectWorkflow {
+		if !automaticEffectActor(run) {
+			return operation.Expected{}, fmt.Errorf("%w: automatic effect requires the controller's Actions bot", ErrArtifactBinding)
+		}
+
+		binding, err := operation.ParseAutomaticEffectRunName(run.DisplayTitle)
+		if err != nil {
+			return operation.Expected{}, fmt.Errorf("%w: %w", ErrArtifactBinding, err)
+		}
+
+		expected.OperationID, expected.RequestID = binding.OperationID, binding.RequestID
+		expected.Subject, expected.Lineage, expected.IntentDigest = binding.Subject, binding.Lineage, binding.IntentDigest
+
+		return expected, nil
+	}
+
 	if kind == operation.KindScan || kind == operation.KindMeasure {
 		expected.OperationID = fmt.Sprintf("op-%s-%d", kind, run.ID)
 
@@ -311,6 +335,11 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 	expected.IntentDigest = binding.IntentDigest
 
 	return expected, nil
+}
+
+func automaticEffectActor(run ActionsRun) bool {
+	return run.Event == "workflow_dispatch" && run.Actor == operation.AutomaticRepairActor && run.ActorID == operation.AutomaticRepairActorID &&
+		run.TriggeringActor == operation.AutomaticRepairActor && run.TriggeringActorID == operation.AutomaticRepairActorID
 }
 
 func sameRun(left, right operation.Run) bool {

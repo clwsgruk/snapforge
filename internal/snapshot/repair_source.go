@@ -10,6 +10,12 @@ import (
 // latest scanned observation. Equal-time conflicting classifications cannot
 // authorize an automatic repair.
 func CurrentSourceDefect(finding harness.Finding, classifications []harness.Classification) (harness.Classification, bool) {
+	latest, ok := currentScannedClassification(finding, classifications)
+
+	return latest, ok && latest.Disposition == harness.NonTransient
+}
+
+func currentScannedClassification(finding harness.Finding, classifications []harness.Classification) (harness.Classification, bool) {
 	if finding.Status != harness.FindingOpen || finding.Kind != "failed-run" || finding.LastSeenAt.IsZero() {
 		return harness.Classification{}, false
 	}
@@ -34,7 +40,7 @@ func CurrentSourceDefect(finding harness.Finding, classifications []harness.Clas
 	}
 
 	eligible := !ambiguous && latest.ID != "" && latest.CreatedAt.Equal(finding.LastSeenAt) &&
-		latest.Authoritative && latest.Disposition == harness.NonTransient
+		latest.Authoritative
 
 	return latest, eligible
 }

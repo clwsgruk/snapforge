@@ -1,0 +1,123 @@
+package ledger
+
+import (
+	"fmt"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+func (r *reduction) reserveScannedEffects(event operation.Envelope) error {
+	dashboard := &r.state.Dashboard
+
+	scan := dashboard.LastScan
+	if scan == nil || event.Run == nil || event.OperationID != scan.OperationID ||
+		event.Run.Repository != scan.Run.Repository || event.Run.Workflow != scan.Run.Workflow || event.Run.ID != scan.Run.ID {
+		return nil
+	}
+
+	for index, action := range dashboard.PendingActions {
+		verb := operation.Action(action.Kind)
+		if !operation.AutomaticEffectAction(verb) || action.State != snapshot.ActionPending ||
+			!snapshot.AutomaticEffectCurrent(*dashboard, action) {
+			continue
+		}
+
+		id, request := operation.AutomaticEffectIDs(action.Repository, action.FindingID)
+		if _, exists := r.state.Operations[id]; exists {
+			continue
+		}
+
+		intent := operation.NewIntent(verb, action.ID, action.BindingHash, "")
+		child := snapshot.Operation{
+			ID: id, Kind: operation.KindApply, Status: operation.StatusPending, RequestID: request, Intent: &intent,
+			Subject: operation.Subject{Repository: action.Repository, FindingID: action.FindingID, ActionID: action.ID},
+			Lineage: operation.Lineage{ParentOperationID: scan.OperationID}, CreatedAt: r.now, UpdatedAt: r.now,
+			Phases: []snapshot.Phase{},
+		}
+		record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
+		r.state.Operations[id] = record
+		r.storeOperationProjection(child)
+
+		action.State, action.RequestID, action.OperationID, action.SubmittedAt = snapshot.ActionSubmitted, request, scan.OperationID, r.now
+		dashboard.PendingActions[index] = action
+
+		if err := putRecord(r.changes, operationPath(id), record); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (r *reduction) checkAutomaticEffect(event operation.Envelope) error {
+	record, found := r.state.Operations[event.OperationID]
+
+	reservation := record.Operation
+	if !found || reservation.Kind != operation.KindApply || event.Kind != operation.KindApply ||
+		reservation.Intent == nil || !operation.AutomaticEffectAction(reservation.Intent.Action) ||
+		event.Run == nil || event.Run.Workflow != operation.AutomaticEffectWorkflow {
+		return fmt.Errorf("%w: automatic effect has no published scan reservation", ErrBindingConflict)
+	}
+
+	if err := checkOperationBinding(reservation, event); err != nil {
+		return err
+	}
+
+	registered := false
+	exact := false
+
+	for _, phase := range reservation.Phases {
+		if phase.Run.Workflow == operation.AutomaticEffectWorkflow {
+			registered = true
+			exact = exact || sameRun(phase.Run, *event.Run)
+		}
+	}
+
+	if event.IsRecovered() {
+		if !exact {
+			return fmt.Errorf("%w: recovery must match the registered effect attempt", ErrBindingConflict)
+		}
+
+		return nil
+	}
+
+	if event.Intent == nil || event.Actor != operation.AutomaticRepairActor {
+		return fmt.Errorf("%w: automatic result is missing the Actions bot intent", ErrBindingConflict)
+	}
+
+	if event.Status == operation.StatusRunning {
+		_, current := snapshot.AutomaticEffectFor(r.state.Dashboard, reservation, false)
+		if registered || reservation.Status != operation.StatusPending || !current {
+			return fmt.Errorf("%w: automatic effect is not eligible for admission", ErrBindingConflict)
+		}
+
+		return nil
+	}
+
+	if !event.Status.Terminal() || !automaticEffectOutcome(event.Outcome) || !registered || (!exact && event.Outcome != operation.OutcomeAlreadyApplied) {
+		return fmt.Errorf("%w: automatic effect result has no matching admission", ErrBindingConflict)
+	}
+
+	action, ok := snapshot.AutomaticEffectFor(r.state.Dashboard, reservation, true)
+	if !ok && !reservation.Status.Terminal() {
+		return fmt.Errorf("%w: automatic effect lost its bound action", ErrBindingConflict)
+	}
+
+	if event.Receipt != nil && (!ok || !receiptMatchesAction(*event.Receipt, action)) &&
+		(!reservation.Status.Terminal() || supersedesRecovery(record, event)) {
+		return fmt.Errorf("%w: automatic effect receipt differs from its reservation", ErrBindingConflict)
+	}
+
+	return nil
+}
+
+func automaticEffectOutcome(outcome operation.Outcome) bool {
+	switch outcome {
+	case operation.OutcomeCompleted, operation.OutcomeAlreadyApplied, operation.OutcomePolicyRefused,
+		operation.OutcomeStaleBinding, operation.OutcomeExpired, operation.OutcomeSkippedNoWriteCredential:
+		return true
+	default:
+		return false
+	}
+}

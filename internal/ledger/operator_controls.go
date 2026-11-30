@@ -62,7 +62,8 @@ func (r *reduction) projectScanActions() {
 			continue
 		}
 
-		if action.State == snapshot.ActionPending || action.State == snapshot.ActionApproved {
+		if action.State == snapshot.ActionPending || action.State == snapshot.ActionApproved ||
+			(action.State == snapshot.ActionSubmitted && operation.AutomaticEffectAction(operation.Action(action.Kind))) {
 			dashboard.PendingActions[index].State = snapshot.ActionInvalidated
 		}
 	}

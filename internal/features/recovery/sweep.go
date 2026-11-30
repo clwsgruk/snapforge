@@ -107,7 +107,7 @@ func (s *Sweeper) Sweep(ctx context.Context, request SweepRequest) (SweepResult,
 	workflows := make(map[string]bool)
 
 	for _, op := range outstanding {
-		if len(registeredRunIDs(op)) == 0 {
+		if len(registeredRunIDs(op)) == 0 && !operation.UsesAutomaticEffectNamespace(op.ID) {
 			workflows[workflowForKind(op.Kind)] = true
 		}
 	}
@@ -181,6 +181,10 @@ func (r *SweepResult) recordLookupIssue(subject string) {
 }
 
 func (s *Sweeper) recoverOperation(ctx context.Context, recorder operation.Run, op snapshot.Operation, candidates []actionsRun) (operation.Envelope, error) {
+	if operation.UsesAutomaticEffectNamespace(op.ID) {
+		return s.recoverExactAutomatic(ctx, recorder, op)
+	}
+
 	for _, runID := range registeredRunIDs(op) {
 		if !containsRun(candidates, runID) {
 			run, err := s.workflowRun(ctx, recorder.Repository, runID, 0)
@@ -239,8 +243,40 @@ func (s *Sweeper) recoverOperation(ctx context.Context, recorder operation.Run, 
 	return event, nil
 }
 
+// recoverExactAutomatic reads only the attempt that held write authority.
+func (s *Sweeper) recoverExactAutomatic(ctx context.Context, recorder operation.Run, op snapshot.Operation) (operation.Envelope, error) {
+	for _, phase := range op.Phases {
+		if phase.Run.Workflow != operation.AutomaticEffectWorkflow || phase.Status != snapshot.PhaseInProgress {
+			continue
+		}
+
+		run, err := s.workflowRun(ctx, recorder.Repository, phase.Run.ID, phase.Run.Attempt)
+		if err != nil {
+			return operation.Envelope{}, fmt.Errorf("load admitted run %d/%d for %s: %w", phase.Run.ID, phase.Run.Attempt, op.ID, err)
+		}
+
+		if !runMatchesOperation(run, op) {
+			return operation.Envelope{}, errSweepBinding
+		}
+
+		if run.Status == "completed" && run.Conclusion != "" {
+			return operation.RecoveredRecord(expectedRecovery(op, run, recorder), operation.RecoveryOutcome(run.Conclusion), "")
+		}
+	}
+
+	return operation.Envelope{}, nil
+}
+
 func runMatchesOperation(run actionsRun, op snapshot.Operation) bool {
 	if op.Kind == operation.KindApply {
+		if operation.UsesAutomaticEffectNamespace(op.ID) {
+			binding, err := operation.ParseAutomaticEffectRunName(run.DisplayTitle)
+
+			return path.Base(run.Path) == operation.AutomaticEffectWorkflow && err == nil && op.Intent != nil &&
+				binding.OperationID == op.ID && binding.Subject == op.Subject && binding.Lineage == op.Lineage &&
+				binding.RequestID == op.RequestID && binding.IntentDigest == op.Intent.Digest()
+		}
+
 		if path.Base(run.Path) == "decision.yml" {
 			return applyIDForDecisionRun(run) == op.ID
 		}

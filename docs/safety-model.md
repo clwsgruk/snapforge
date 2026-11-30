@@ -108,6 +108,13 @@ missing receipt, another controller run reads GitHub to confirm the bound
 effect. Only the attempt recorded at reservation can perform the write. An
 unconfirmed result leaves the approval available for reconciliation.
 
+Automatic effects use a dedicated workflow authenticated as the controller's
+GitHub Actions bot. They can request a first-attempt failed-job rerun or post a
+participation-aware FYI. The publisher must confirm admission for that exact
+run and attempt before the `target-writes` job starts. Reconciliation reads
+GitHub for evidence of the original effect. Automatic runs have no approval,
+cancellation, staging or PR permissions.
+
 PR apply requires the matching approved decision and the exact current proposal
 review. The existing remediation submitter re-reads the upstream base and staging
 commit, then searches for a PR with the exact fork commit and target base ref.

@@ -1,0 +1,142 @@
+name: Automatic effects
+run-name: ${{ inputs.run_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation_id:
+        required: true
+        type: string
+      run_name:
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: snapforge-auto-effect-${{ inputs.operation_id }}
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  admission:
+    if: >-
+      github.repository == 'clwsgruk/snapforge' &&
+      github.ref == 'refs/heads/gha' &&
+      github.actor == 'github-actions[bot]' &&
+      github.triggering_actor == 'github-actions[bot]' &&
+      github.event.sender.id == 41898282
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      event-id: ${{ steps.worker.outputs.event-id }}
+      mode: ${{ steps.worker.outputs.mode }}
+    steps:
+      - name: Check out controller source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # TODO(release): install the verified worker binary instead of building.
+      - name: Build worker from source
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+
+      - name: Check the published reservation
+        id: worker
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+          RUN_NAME: ${{ inputs.run_name }}
+        run: |
+          "$RUNNER_TEMP/snapforge" auto-apply --admit \
+            --operation-id="$OPERATION_ID" --run-name="$RUN_NAME" \
+            --output="$RUNNER_TEMP/admission/envelope.json" --github-output="$GITHUB_OUTPUT"
+
+      - name: Upload the admission envelope
+        if: steps.worker.outputs.mode == 'admit'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.worker.outputs.event-id }}
+          path: ${{ runner.temp }}/admission/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+  publish-admission:
+    needs: admission
+    if: needs.admission.outputs.mode == 'admit'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}
+      producer_event_id: ${{ needs.admission.outputs.event-id }}
+
+  apply:
+    needs: [admission, publish-admission]
+    if: >-
+      always() && !cancelled() && needs.admission.result == 'success' &&
+      (needs.admission.outputs.mode == 'reconcile' ||
+       (needs.admission.outputs.mode == 'admit' && needs.publish-admission.result == 'success'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: target-writes
+    permissions:
+      contents: read
+    outputs:
+      event-id: ${{ steps.worker.outputs.event-id }}
+    steps:
+      - name: Check out controller source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # TODO(release): install the verified worker binary instead of building.
+      - name: Build worker from source
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+
+      - name: Perform or reconcile the automatic effect
+        id: worker
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+          RECONCILE_ONLY: ${{ needs.admission.outputs.mode == 'reconcile' }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+          RUN_NAME: ${{ inputs.run_name }}
+        run: |
+          "$RUNNER_TEMP/snapforge" auto-apply --reconcile-only="$RECONCILE_ONLY" \
+            --operation-id="$OPERATION_ID" --run-name="$RUN_NAME" \
+            --output="$RUNNER_TEMP/result/envelope.json" --github-output="$GITHUB_OUTPUT"
+
+      - name: Upload the result envelope
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.worker.outputs.event-id }}
+          path: ${{ runner.temp }}/result/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+  publish-outcome:
+    needs: apply
+    if: needs.apply.outputs.event-id != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}
+      producer_event_id: ${{ needs.apply.outputs.event-id }}

@@ -351,3 +351,35 @@ jobs:
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
         run: |
           "$RUNNER_TEMP/snapforge" route-repairs
+
+  route-auto-effects:
+    needs: [reconcile, publish]
+    if: >-
+      github.repository == 'clwsgruk/snapforge' &&
+      github.ref == 'refs/heads/gha' &&
+      needs.publish.result == 'success' &&
+      needs.reconcile.outputs.event-id != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Check out controller source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # TODO(release): install the verified worker binary instead of building.
+      - name: Build worker from source
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+
+      - name: Route publisher-confirmed automatic effects
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/snapforge" route-auto-effects'
