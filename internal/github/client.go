@@ -15,17 +15,80 @@ import (
 	"github.com/clwsgruk/snapforge/internal/telemetry"
 )
 
-var errJobLogTooLarge = errors.New("GitHub job log exceeds the 64 MiB limit")
+var (
+	errJobLogTooLarge = errors.New("GitHub job log exceeds the 64 MiB limit")
+	errMissingToken   = errors.New("GitHub client requires an explicit auth token")
+)
 
-const jobLogSizeLimit = 64 << 20
+const (
+	jobLogSizeLimit = 64 << 20
+	defaultHost     = "github.com"
+	defaultAPIHost  = "api.github.com"
+)
 
 // Client performs the GitHub operations required by the monitor.
 type Client struct {
 	rest    *api.RESTClient
+	http    *http.Client
+	baseURL string
 	metrics *telemetry.Metrics
 }
 
-// New returns an authenticated GitHub client.
+// Options configures a client authenticated by an explicit token.
+// Host defaults to github.com. Transport replaces the network round tripper,
+// for example to direct requests to a test server; authentication and default
+// GitHub headers are still applied by go-gh.
+type Options struct {
+	AuthToken string
+	Host      string
+	Transport http.RoundTripper
+	Metrics   *telemetry.Metrics
+}
+
+// NewWithToken returns a GitHub client authenticated only by options.AuthToken.
+// It does not consult gh CLI configuration, environment tokens or keyrings.
+func NewWithToken(options Options) (*Client, error) {
+	if options.AuthToken == "" {
+		return nil, errMissingToken
+	}
+
+	clientOptions := api.ClientOptions{
+		AuthToken:    options.AuthToken,
+		Host:         options.Host,
+		Transport:    options.Transport,
+		LogIgnoreEnv: true,
+	}
+	if clientOptions.Host == "" {
+		clientOptions.Host = defaultHost
+	}
+
+	baseURL := "https://" + clientOptions.Host + "/api/v3/"
+	if clientOptions.Host == defaultHost {
+		// An explicit API host stops go-gh from reading api_host from gh configuration.
+		clientOptions.APIHost = defaultAPIHost
+		baseURL = "https://" + defaultAPIHost + "/"
+	}
+
+	if clientOptions.Transport == nil {
+		// A nil transport would make go-gh read http_unix_socket from gh configuration.
+		clientOptions.Transport = http.DefaultTransport
+	}
+
+	rest, err := api.NewRESTClient(clientOptions)
+	if err != nil {
+		return nil, fmt.Errorf("initialise GitHub API client: %w", err)
+	}
+
+	httpClient, err := api.NewHTTPClient(clientOptions)
+	if err != nil {
+		return nil, fmt.Errorf("initialise GitHub HTTP client: %w", err)
+	}
+
+	return &Client{rest: rest, http: httpClient, baseURL: baseURL, metrics: options.Metrics}, nil
+}
+
+// New returns a GitHub client authenticated from the gh CLI environment.
+// Legacy callers use it; new commands use NewWithToken.
 func New(metrics ...*telemetry.Metrics) (*Client, error) {
 	rest, err := api.DefaultRESTClient()
 	if err != nil {
