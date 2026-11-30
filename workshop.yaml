@@ -54,7 +54,7 @@ actions:
     cd frontend
     bun run test:production
   serve: |
-    SNAPFORGE_WRITE_ACTIONS=false go run ./cmd/snapforge serve \
+    SNAPFORGE_WRITE_ACTIONS=false go run ./cmd/snapforge-legacy serve \
       --listen=127.0.0.1:8080 --scheduler=false --state-dir=/tmp/snapforge
   codex: codex --yolo "$@"
   opencode: opencode "$@"

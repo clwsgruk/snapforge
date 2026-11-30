@@ -147,4 +147,4 @@ Source: [agent](../internal/features/remediation/agent_remediator.go),
 [workflow](../internal/features/maintenance/remediation_workflow.go),
 [staging](../internal/features/remediation/stager.go),
 [rerun guards](../internal/features/recovery/rerunner.go),
-[process wiring](../cmd/snapforge/server_commands.go).
+[process wiring](../cmd/snapforge-legacy/server_commands.go).

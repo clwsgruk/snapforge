@@ -1,5 +1,5 @@
-// The snapforge command collects, classifies, and displays
-// Snapcrafters workflow health.
+// The snapforge-legacy command hosts the DBOS dashboard and Hermes host
+// runner. It is temporary and is removed with the DBOS runtime.
 package main
 
 import (

@@ -29,7 +29,7 @@ COPY --from=web /src/internal/httpserver/dist/ internal/httpserver/dist/
 RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath \
         -ldflags="-s -w -X github.com/clwsgruk/snapforge/internal/httpserver.applicationVersion=${APP_REVISION}" \
-        -o /out/snapforge ./cmd/snapforge
+        -o /out/snapforge ./cmd/snapforge-legacy
 
 FROM golang:1.26.7-bookworm AS pebble
 ARG PEBBLE_VERSION

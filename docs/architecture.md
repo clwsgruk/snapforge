@@ -6,7 +6,9 @@ Go capabilities live under `internal/features/`; React/TypeScript pages under
 ## Layout
 
 ```text
-cmd/snapforge/   process wiring and Cobra commands
+cmd/
+  snapforge-legacy/        temporary DBOS serve/runner binary, installed as
+                           `snapforge` in the Hermes image until DBOS is removed
 internal/
   features/
     analytics/             classifier history and coverage reads
