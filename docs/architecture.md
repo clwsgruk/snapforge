@@ -27,7 +27,8 @@ internal/
   ledger/                  data-branch records and publisher (skeleton)
   operation/               operation result envelope, outcomes and redaction
   snapshot/                observations and the versioned dashboard.json contract
-  httpserver/              HTTP routes, middleware and embedded UI
+  httpserver/              shared browser security and embedded UI assets
+    legacy/                temporary DBOS dashboard routes and authorization
 frontend/src/
   app/                     shell, routing and shared polling
   components/              shared shell and presentation components

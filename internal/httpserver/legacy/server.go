@@ -1,4 +1,4 @@
-package httpserver
+package legacy
 
 import (
 	"context"
@@ -19,6 +19,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/features/analytics"
 	"github.com/clwsgruk/snapforge/internal/features/dashboard"
 	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/httpserver"
 	"github.com/clwsgruk/snapforge/internal/state"
 	"github.com/clwsgruk/snapforge/internal/telemetry"
 	"github.com/felixge/httpsnoop"
@@ -112,7 +113,7 @@ type ControlHandlerOptions struct {
 
 // MustNewControlHandler returns the dashboard with authenticated maintenance endpoints.
 func MustNewControlHandler(options ControlHandlerOptions, metricSets ...*telemetry.Metrics) http.Handler {
-	assets, err := fs.Sub(frontendAssets, "dist")
+	assets, err := fs.Sub(httpserver.FrontendAssets, "dist")
 	if err != nil {
 		panic(err)
 	}
@@ -167,7 +168,7 @@ func newControlHandler(options ControlHandlerOptions, assets fs.FS, metricSets .
 
 	mux.HandleFunc("GET /", h.frontend)
 
-	return requestLog(options.Logger, metrics, mux, securityHeaders(mux))
+	return requestLog(options.Logger, metrics, mux, httpserver.SecurityHeaders(mux))
 }
 
 func (h *Handler) actionEventPage(writer http.ResponseWriter, request *http.Request) {
@@ -284,7 +285,7 @@ func (h *Handler) currentDashboard(writer http.ResponseWriter, request *http.Req
 
 	writer.Header().Set("Cache-Control", "no-store")
 
-	token, err := csrfToken(writer, request)
+	token, err := httpserver.CSRFToken(writer, request)
 	if err != nil {
 		h.logger.Error("create CSRF token failed", "error", err)
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Dashboard token could not be created."})

@@ -1,4 +1,4 @@
-package httpserver
+package legacy
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/clwsgruk/snapforge/internal/features/configuration"
+	"github.com/clwsgruk/snapforge/internal/httpserver"
 	"github.com/clwsgruk/snapforge/internal/state"
 )
 
@@ -23,7 +24,7 @@ func (h *Handler) configurationSnapshot(writer http.ResponseWriter, request *htt
 		return
 	}
 
-	token, err := csrfToken(writer, request)
+	token, err := httpserver.CSRFToken(writer, request)
 	if err != nil {
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Configuration token could not be created."})
 

@@ -27,7 +27,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/features/validation"
 	"github.com/clwsgruk/snapforge/internal/github"
-	web "github.com/clwsgruk/snapforge/internal/httpserver"
+	web "github.com/clwsgruk/snapforge/internal/httpserver/legacy"
 	"github.com/clwsgruk/snapforge/internal/runner"
 	"github.com/clwsgruk/snapforge/internal/state"
 	"github.com/clwsgruk/snapforge/internal/telemetry"

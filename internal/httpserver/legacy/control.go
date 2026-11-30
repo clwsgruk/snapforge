@@ -1,14 +1,15 @@
-package httpserver
+package legacy
 
 import (
 	"encoding/json"
 	"net/http"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/httpserver"
 )
 
 func (h *Handler) startRun(writer http.ResponseWriter, _ *http.Request) {
-	requestID, err := randomToken(12)
+	requestID, err := httpserver.RandomToken(12)
 	if err != nil {
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Run request could not be created."})
 
@@ -28,7 +29,7 @@ func (h *Handler) startRun(writer http.ResponseWriter, _ *http.Request) {
 func (h *Handler) scanRepository(writer http.ResponseWriter, request *http.Request) {
 	repository := request.PathValue("owner") + "/" + request.PathValue("repository")
 
-	requestID, err := randomToken(12)
+	requestID, err := httpserver.RandomToken(12)
 	if err != nil {
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Scan request could not be created."})
 
@@ -59,7 +60,7 @@ func (h *Handler) cancelExecution(writer http.ResponseWriter, request *http.Requ
 }
 
 func (h *Handler) rerunExecution(writer http.ResponseWriter, request *http.Request) {
-	requestID, err := randomToken(12)
+	requestID, err := httpserver.RandomToken(12)
 	if err != nil {
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Rerun request could not be created."})
 

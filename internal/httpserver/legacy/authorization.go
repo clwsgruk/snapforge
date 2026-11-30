@@ -1,16 +1,16 @@
-package httpserver
+// Package legacy serves the temporary DBOS-backed dashboard and its mutations.
+package legacy
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/httpserver"
 )
 
 func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
@@ -43,7 +43,7 @@ func (h *Handler) authorize(next http.HandlerFunc) http.HandlerFunc {
 		cookie, err := request.Cookie("monitor_csrf")
 
 		token := request.Header.Get("X-Csrf-Token")
-		if err != nil || token == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) != 1 || !sameOrigin(request) {
+		if err != nil || token == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) != 1 || !httpserver.SameOrigin(request) {
 			writeJSON(writer, http.StatusForbidden, map[string]string{"error": "Dashboard request verification failed."})
 
 			return
@@ -86,35 +86,4 @@ func (h *Handler) trustedProxy(remoteAddress string) bool {
 	}
 
 	return false
-}
-
-func randomToken(bytes int) (string, error) {
-	value := make([]byte, bytes)
-
-	_, readErr := rand.Read(value)
-	if readErr != nil {
-		return "", readErr
-	}
-
-	return hex.EncodeToString(value), nil
-}
-
-func sameOrigin(request *http.Request) bool {
-	origin := request.Header.Get("Origin")
-	if origin == "" {
-		return false
-	}
-
-	parsed, err := url.Parse(origin)
-
-	return err == nil && parsed.Host == request.Host && (parsed.Scheme == "https" || parsed.Scheme == "http")
-}
-
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		writer.Header().Set("X-Content-Type-Options", "nosniff")
-		writer.Header().Set("Referrer-Policy", "no-referrer")
-		writer.Header().Set("Content-Security-Policy", "default-src 'self'; font-src 'self' https://assets.ubuntu.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
-		next.ServeHTTP(writer, request)
-	})
 }

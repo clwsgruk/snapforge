@@ -3,7 +3,7 @@ package httpserver
 
 import "embed"
 
-// frontendAssets contains the production SPA built with `vp build`.
+// FrontendAssets contains the production SPA built with `vp build`.
 //
 //go:embed all:dist
-var frontendAssets embed.FS
+var FrontendAssets embed.FS

@@ -1,4 +1,4 @@
-package httpserver
+package legacy
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/features/configuration"
 	"github.com/clwsgruk/snapforge/internal/features/dashboard"
+	"github.com/clwsgruk/snapforge/internal/httpserver"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -90,7 +91,7 @@ func TestCSRFReplacesMalformedCookies(t *testing.T) {
 
 		response := httptest.NewRecorder()
 
-		token, err := csrfToken(response, request)
+		token, err := httpserver.CSRFToken(response, request)
 		if err != nil || len(token) != 64 || token == value || len(response.Result().Cookies()) != 1 {
 			t.Fatalf("replace malformed cookie: token=%q err=%v headers=%v", token, err, response.Header())
 		}

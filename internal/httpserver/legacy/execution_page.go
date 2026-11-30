@@ -1,4 +1,4 @@
-package httpserver
+package legacy
 
 import (
 	"context"
