@@ -46,14 +46,9 @@ available fixes, run `workshop exec -- golangci-lint run --fix ./...`, then
 `workshop run -- format-go` and review the diff.
 
 `workshop run -- test-race` runs the uncached Go race suite used in CI.
-For optional browser checks, install Playwright's Chromium and its system
-dependencies in the workshop after installing frontend dependencies:
-
-```bash
-workshop exec --uid 0 --cwd /project/frontend -- bun run playwright install-deps chromium
-workshop exec --cwd /project/frontend -- bun run playwright install chromium
-workshop exec --cwd /project/frontend -- bun run test:visual
-```
+`workshop run -- test-visual` installs Playwright's Chromium and runs the
+deterministic visual suite in `frontend/visual/`. The project SDK installs the
+browser's system libraries and fonts when the workshop is launched.
 
 ## Commands and endpoints
 

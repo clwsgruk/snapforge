@@ -53,6 +53,10 @@ actions:
   test-production: |
     cd frontend
     bun run test:production
+  test-visual: |
+    cd frontend
+    bun x playwright install chromium
+    TZ=UTC bun run test:visual
   serve: |
     SNAPFORGE_WRITE_ACTIONS=false go run ./cmd/snapforge-legacy serve \
       --listen=127.0.0.1:8080 --scheduler=false --state-dir=/tmp/snapforge
