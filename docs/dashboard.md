@@ -70,13 +70,20 @@ SHA. Related reads therefore share one revision and each successfully loaded
 SHA's snapshot is fetched once; failed fetches may be retried. Decoding rejects
 unknown fields and contract violations.
 
-A head is trusted only when its top-level GitHub committer is a Bot named
-`snapforge-publisher[bot]` (user ID 363120791), its Git committer email is
-`363120791+snapforge-publisher[bot]@users.noreply.github.com`, and GitHub reports
-the nested commit signature as verified. Any mismatch
-serves the projection with `trusted: false` and a visible warning. The
-`data-publisher-only` ruleset independently enforces the same publisher boundary.
-Untrusted and stale snapshots always have `mutations_enabled: false`.
+A head is trusted only when its top-level GitHub author is a Bot named
+`snapforge-publisher[bot]` (user ID 363120791), `commit.author.email` is
+`363120791+snapforge-publisher[bot]@users.noreply.github.com`, its top-level
+committer is `web-flow` (user ID 19864447, type User), `commit.committer.email` is
+`noreply@github.com`, and GitHub reports the nested commit signature as verified.
+This is the shape produced by the Git Data API when no author or committer override
+is supplied. Any mismatch serves the projection with `trusted: false` and a visible
+warning. Untrusted and stale snapshots always have `mutations_enabled: false`.
+
+An API caller can choose arbitrary author metadata, so the commit check is a
+consistency and tamper signal, not the write authorization boundary. The real
+write guarantee is the `data-publisher-only` ruleset: only publisher App 5993255
+can update `refs/heads/data`. This was verified live when an administrator's push
+was rejected.
 
 A GitHub or validation failure after a successful fetch serves the last cache
 with `stale: true` and a refresh diagnostic. A failure before the first success

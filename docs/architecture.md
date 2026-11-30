@@ -140,7 +140,7 @@ must not depend on DBOS, SQLite or the host runner:
 
 `snapforge-dashboard` authenticates as the operator GitHub App without consulting
 CLI credentials. `features/dashboard/branch` resolves the data ref on every browser
-poll, verifies the head committer and GitHub signature, and fetches raw contents
+poll, checks publisher authorship, the web-flow committer and GitHub signature, and fetches raw contents
 only when the commit SHA changes. Its in-memory cache distinguishes initial fetch
 failure from stale cached data. `httpserver` projects that cache into the existing
 flattened dashboard response with operations, schedule and overdue state; it does
@@ -181,7 +181,7 @@ automated work, never an email address.
 
 [Data branch and publication protocol](data-branch.md) specifies the record
 layout, staged-batch authorization, origin bindings, durable cursor, atomic Git
-Data writes, App committer verification and one-time bootstrap.
+Data writes, publisher-authored commit verification and one-time bootstrap.
 
 ## Ownership and dependencies
 

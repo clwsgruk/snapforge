@@ -20,6 +20,10 @@ const (
 	publisherBotLogin = "snapforge-publisher[bot]"
 	publisherBotType  = "Bot"
 	publisherBotEmail = "363120791+snapforge-publisher[bot]@users.noreply.github.com"
+	webFlowID         = 19864447
+	webFlowLogin      = "web-flow"
+	webFlowType       = "User"
+	webFlowEmail      = "noreply@github.com"
 	pollTimeout       = 30 * time.Second
 )
 
@@ -209,6 +213,9 @@ func (s *Source) verifyHead(ctx context.Context, client Client, sha string) (boo
 	var commit struct {
 		SHA    string `json:"sha"`
 		Commit struct {
+			Author struct {
+				Email string `json:"email"`
+			} `json:"author"`
 			Committer struct {
 				Email string `json:"email"`
 			} `json:"committer"`
@@ -216,6 +223,11 @@ func (s *Source) verifyHead(ctx context.Context, client Client, sha string) (boo
 				Verified bool `json:"verified"`
 			} `json:"verification"`
 		} `json:"commit"`
+		Author *struct {
+			ID    int64  `json:"id"`
+			Login string `json:"login"`
+			Type  string `json:"type"`
+		} `json:"author"`
 		Committer *struct {
 			ID    int64  `json:"id"`
 			Login string `json:"login"`
@@ -231,15 +243,21 @@ func (s *Source) verifyHead(ctx context.Context, client Client, sha string) (boo
 		return false, "", fmt.Errorf("%w: commit API returned %s for %s", errDataHead, commit.SHA, sha)
 	}
 
-	trustedCommitter := commit.Committer != nil && trustedPublisher(
-		commit.Committer.ID, commit.Committer.Login, commit.Committer.Type, commit.Commit.Committer.Email, commit.Commit.Verification.Verified,
+	trusted := commit.Author != nil && commit.Committer != nil && trustedPublisher(
+		commitIdentity{
+			id: commit.Author.ID, login: commit.Author.Login, accountType: commit.Author.Type, email: commit.Commit.Author.Email,
+		},
+		commitIdentity{
+			id: commit.Committer.ID, login: commit.Committer.Login, accountType: commit.Committer.Type, email: commit.Commit.Committer.Email,
+		},
+		commit.Commit.Verification.Verified,
 	)
-	if trustedCommitter {
+	if trusted {
 		return true, "", nil
 	}
 
 	warning := fmt.Sprintf(
-		"Untrusted data commit %s: expected GitHub-verified committer %s (user id %d). Snapshot is read-only.",
+		"Untrusted data commit %s: expected a GitHub-signed commit authored by %s (user id %d) with the web-flow committer. Snapshot is read-only.",
 		sha, publisherBotLogin, publisherBotID,
 	)
 
@@ -250,8 +268,20 @@ func matchingCommitSHA(got, want string) bool {
 	return commitSHA.MatchString(got) && strings.EqualFold(got, want)
 }
 
-func trustedPublisher(id int64, login, accountType, email string, verified bool) bool {
-	return id == publisherBotID && login == publisherBotLogin && accountType == publisherBotType && email == publisherBotEmail && verified
+type commitIdentity struct {
+	id          int64
+	login       string
+	accountType string
+	email       string
+}
+
+func trustedPublisher(author, committer commitIdentity, verified bool) bool {
+	publisherAuthored := author.id == publisherBotID && author.login == publisherBotLogin &&
+		author.accountType == publisherBotType && author.email == publisherBotEmail
+	gitHubCommitted := committer.id == webFlowID && committer.login == webFlowLogin &&
+		committer.accountType == webFlowType && committer.email == webFlowEmail
+
+	return publisherAuthored && gitHubCommitted && verified
 }
 
 func escapeRef(ref string) string {

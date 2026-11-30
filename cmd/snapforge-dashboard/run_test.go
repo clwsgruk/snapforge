@@ -58,23 +58,38 @@ func (f *dashboardGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Re
 
 		writeDashboardJSON(writer, map[string]any{"object": map[string]string{"type": "commit", "sha": f.sha}})
 	case "/repos/clwsgruk/snapforge/commits/" + f.sha:
-		committerID := int64(363120791)
+		authorID := int64(363120791)
 		if !f.trusted {
-			committerID = 42
+			authorID = 42
 		}
 
 		writeDashboardJSON(writer, map[string]any{
 			"sha": f.sha, "node_id": "C_test", "html_url": "https://github.com/clwsgruk/snapforge/commit/" + f.sha,
 			"commit": map[string]any{
-				"message": "publish snapshot", "committer": map[string]any{
+				"message": "chore(data): initialize the data branch",
+				"author": map[string]any{
 					"name": "snapforge-publisher[bot]", "email": "363120791+snapforge-publisher[bot]@users.noreply.github.com",
-					"date": "2026-11-30T12:05:00Z",
+					"date": "2026-11-30T19:13:38Z",
 				},
-				"verification": map[string]any{"verified": f.trusted, "reason": "valid", "signature": "test-signature", "payload": "test-payload"},
+				"committer": map[string]any{
+					"name": "GitHub", "email": "noreply@github.com", "date": "2026-11-30T19:13:38Z",
+				},
+				"tree": map[string]string{"sha": "9604d11cfd700d8746e276ea8aed5898cf0ac172"},
+				"verification": map[string]any{
+					"verified": f.trusted, "reason": "valid", "signature": "test-signature",
+					"payload":     "author snapforge-publisher[bot] <363120791+snapforge-publisher[bot]@users.noreply.github.com>\ncommitter GitHub <noreply@github.com>",
+					"verified_at": "2026-11-30T19:13:38Z",
+				},
+			},
+			"author": map[string]any{
+				"id": authorID, "login": "snapforge-publisher[bot]", "type": "Bot",
+				"node_id": "BOT_kgDOFaTIlw", "site_admin": false,
 			},
 			"committer": map[string]any{
-				"id": committerID, "login": "snapforge-publisher[bot]", "type": "Bot", "node_id": "BOT_test", "site_admin": false,
+				"id": int64(19864447), "login": "web-flow", "type": "User",
+				"node_id": "MDQ6VXNlcjE5ODY0NDQ3", "site_admin": false,
 			},
+			"parents": []any{},
 		})
 	case "/repos/clwsgruk/snapforge/contents/dashboard.json":
 		f.raws++
@@ -103,7 +118,7 @@ func TestDashboardServesFixtureAndRecoversFromInitialFetchFailure(t *testing.T) 
 	}
 
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(privateKey)})
-	fake := &dashboardGitHub{sha: strings.Repeat("a", 40), trusted: true, failRaw: true, fixture: fixture}
+	fake := &dashboardGitHub{sha: "ad613956c9ae1f8cb4fd92a286232fe5b4b1f93a", trusted: true, failRaw: true, fixture: fixture}
 
 	gitHubServer := httptest.NewServer(fake)
 	defer gitHubServer.Close()

@@ -78,12 +78,18 @@ identity or capability dependency and no write-actions override on this path.
 The configured `operator` handle is the future human audit actor, not a header
 supplied by the browser.
 
-Every snapshot is bound to the resolved data-head SHA. Only a GitHub-verified head
-committed by `snapforge-publisher[bot]` (user ID 363120791) is trusted. A mismatch
-produces a visible warning and disables actions without hiding the public data.
-GitHub failures disable actions as well: a cached snapshot is marked stale, while
-an initial failure returns no invented projection. The `data-publisher-only`
-ruleset remains the server-side write boundary.
+Every snapshot is bound to the resolved data-head SHA. A trusted head has the
+publisher bot as its top-level author (user ID 363120791 and the matching noreply
+email), `web-flow` as its top-level committer (user ID 19864447 with
+`noreply@github.com`), and a GitHub-verified signature. A mismatch produces a
+visible warning and disables actions without hiding the public data. GitHub
+failures disable actions as well: a cached snapshot is marked stale, while an
+initial failure returns no invented projection.
+
+Author metadata can be set by any API caller; this check is only a consistency and
+tamper signal. The actual write guarantee is the `data-publisher-only` ruleset,
+which allows only publisher App 5993255 to update `refs/heads/data` and was
+verified live when an administrator's push was rejected.
 
 ## Legacy dashboard authorization
 

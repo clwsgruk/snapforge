@@ -180,37 +180,51 @@ reduces the same envelopes against the new head. After an ambiguous response,
 the publisher looks up every event ID and digest. Matching receipts confirm
 success, conflicting payloads fail, and missing receipts cause a bounded retry.
 
-Commit creation never includes `author` or `committer` overrides. The App
-installation token makes GitHub record and sign the publisher identity. Do not
-replace this with GraphQL `createCommitOnBranch` or the Contents API: those can
-record `web-flow` instead of the publisher App.
+Commit creation never includes `author` or `committer` overrides. Through the Git
+Data API, GitHub records the publisher App as author, `web-flow` as committer, and
+a verified GitHub signature. Do not replace this with GraphQL
+`createCommitOnBranch` or the Contents API without reviewing the different
+identity shape it produces.
 
 Readers must verify all of the following for a trusted data commit using
 `GET /repos/clwsgruk/snapforge/commits/<sha>`:
 
-- top-level `committer.id` is `363120791`;
-- top-level `committer.login` is `snapforge-publisher[bot]`;
-- `commit.verification.verified` is `true`; and
-- `commit.committer.email` is
-  `363120791+snapforge-publisher[bot]@users.noreply.github.com`.
+- top-level `author.id` is `363120791`, `author.login` is
+  `snapforge-publisher[bot]`, and `author.type` is `Bot`;
+- `commit.author.email` is
+  `363120791+snapforge-publisher[bot]@users.noreply.github.com`;
+- top-level `committer.id` is `19864447`, `committer.login` is `web-flow`, and
+  `committer.type` is `User`;
+- `commit.committer.email` is `noreply@github.com`; and
+- `commit.verification.verified` is `true`.
 
 For example:
 
 ```bash
 gh api "repos/clwsgruk/snapforge/commits/$SHA" --jq '{
-  id: .committer.id,
-  login: .committer.login,
-  verified: .commit.verification.verified,
-  email: .commit.committer.email
+  author_id: .author.id,
+  author_login: .author.login,
+  author_type: .author.type,
+  author_email: .commit.author.email,
+  committer_id: .committer.id,
+  committer_login: .committer.login,
+  committer_type: .committer.type,
+  committer_email: .commit.committer.email,
+  verified: .commit.verification.verified
 }'
 ```
+
+Author metadata can be set by any API caller. This check is a consistency and
+tamper signal on top of the write ruleset, not proof by itself that the publisher
+App created the commit.
 
 The `data-publisher-only` ruleset targets `refs/heads/data`, blocks creation,
 update, deletion and non-fast-forward updates by default, and requires linear
 history. Its only bypass is GitHub App 5993255 (`snapforge-publisher`). The
 publisher App installation is 187504655. No PAT, `GITHUB_TOKEN`, operator App or
-other credential can update the branch. Live integration must exercise a push
-with each non-App credential class and verify that it is refused.
+other credential can update the branch. This is the real write guarantee; live
+integration verified that an administrator's push was rejected. Exercise each
+other non-App credential class as it becomes available and verify refusal too.
 
 The reusable `publish-state.yml` job runs in the protected `data-publisher`
 environment on `ubuntu-26.04`. Its `GITHUB_TOKEN` has `contents: read` only;

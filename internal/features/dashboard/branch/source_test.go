@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	firstSHA  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	firstSHA  = "ad613956c9ae1f8cb4fd92a286232fe5b4b1f93a"
 	secondSHA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
@@ -60,23 +60,37 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 		case "/repos/clwsgruk/snapforge/commits/" + firstSHA, "/repos/clwsgruk/snapforge/commits/" + secondSHA:
 			f.commits++
 
-			committer := map[string]any{
+			author := map[string]any{
 				"id": int64(publisherBotID), "login": publisherBotLogin, "type": publisherBotType,
-				"node_id": "BOT_test", "site_admin": false,
+				"node_id": "BOT_kgDOFaTIlw", "site_admin": false,
 			}
 			if !f.trusted {
-				committer["id"] = int64(42)
+				author["id"] = int64(42)
 			}
 
 			writeJSON(t, writer, map[string]any{
 				"sha": f.sha, "node_id": "C_test", "html_url": "https://github.com/clwsgruk/snapforge/commit/" + f.sha,
 				"commit": map[string]any{
-					"message": "publish snapshot", "committer": map[string]any{
-						"name": publisherBotLogin, "email": publisherBotEmail, "date": "2026-11-30T12:05:00Z",
+					"message": "chore(data): initialize the data branch",
+					"author": map[string]any{
+						"name": publisherBotLogin, "email": publisherBotEmail, "date": "2026-11-30T19:13:38Z",
 					},
-					"verification": map[string]any{"verified": f.trusted, "reason": "valid", "signature": "test-signature", "payload": "test-payload"},
+					"committer": map[string]any{
+						"name": "GitHub", "email": webFlowEmail, "date": "2026-11-30T19:13:38Z",
+					},
+					"tree": map[string]string{"sha": "9604d11cfd700d8746e276ea8aed5898cf0ac172"},
+					"verification": map[string]any{
+						"verified": f.trusted, "reason": "valid", "signature": "test-signature",
+						"payload":     "author " + publisherBotLogin + " <" + publisherBotEmail + ">\ncommitter GitHub <" + webFlowEmail + ">",
+						"verified_at": "2026-11-30T19:13:38Z",
+					},
 				},
-				"committer": committer,
+				"author": author,
+				"committer": map[string]any{
+					"id": int64(webFlowID), "login": webFlowLogin, "type": webFlowType,
+					"node_id": "MDQ6VXNlcjE5ODY0NDQ3", "site_admin": false,
+				},
+				"parents": []any{},
 			})
 		case "/repos/clwsgruk/snapforge/contents/dashboard.json":
 			f.raws++
@@ -368,24 +382,39 @@ func TestMatchingCommitSHARequiresExactWellFormedRevision(t *testing.T) {
 	})
 }
 
-func TestTrustedPublisherRequiresExactIdentityAndVerification(t *testing.T) {
+func TestTrustedPublisherAcceptsLiveShapeAndRejectsEveryBoundMismatch(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		id := hegel.Draw(ht, hegel.SampledFrom([]int64{publisherBotID, publisherBotID + 1, 0}))
-		login := hegel.Draw(ht, hegel.SampledFrom([]string{publisherBotLogin, "snapforge-publisher", ""}))
-		accountType := hegel.Draw(ht, hegel.SampledFrom([]string{publisherBotType, "User", ""}))
-		email := hegel.Draw(ht, hegel.SampledFrom([]string{
-			publisherBotEmail, "snapforge-publisher[bot]@users.noreply.github.com", "publisher@example.com", "",
-		}))
-		verified := hegel.Draw(ht, hegel.Booleans())
+		mutation := hegel.Draw(ht, hegel.Integers(0, 9))
+		author := commitIdentity{id: publisherBotID, login: publisherBotLogin, accountType: publisherBotType, email: publisherBotEmail}
+		committer := commitIdentity{id: webFlowID, login: webFlowLogin, accountType: webFlowType, email: webFlowEmail}
+		verified := true
 
-		got := trustedPublisher(id, login, accountType, email, verified)
+		switch mutation {
+		case 0:
+			// The unmodified live Git Data API response is trusted.
+		case 1:
+			author.id = webFlowID
+		case 2:
+			author.login = webFlowLogin
+		case 3:
+			author.accountType = webFlowType
+		case 4:
+			author.email = webFlowEmail
+		case 5:
+			committer.id = publisherBotID
+		case 6:
+			committer.login = publisherBotLogin
+		case 7:
+			committer.accountType = publisherBotType
+		case 8:
+			committer.email = publisherBotEmail
+		case 9:
+			verified = false
+		}
 
-		want := id == publisherBotID && login == publisherBotLogin && accountType == publisherBotType && email == publisherBotEmail && verified
-		if got != want {
-			ht.Fatalf(
-				"trustedPublisher(%d, %q, %q, %q, %t) = %t, want %t",
-				id, login, accountType, email, verified, got, want,
-			)
+		got := trustedPublisher(author, committer, verified)
+		if got != (mutation == 0) {
+			ht.Fatalf("trustedPublisher(%+v, %+v, %t) = %t for mutation %d", author, committer, verified, got, mutation)
 		}
 	})
 }
