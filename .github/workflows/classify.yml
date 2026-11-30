@@ -57,15 +57,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # TODO(release): install the verified worker binary instead of building.
-      - name: Build worker from source
-        run: go build -trimpath -o "$CLASSIFY_ROOT/snapforge" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Install the sandbox and pull the pinned agent image
         id: sandbox
@@ -108,14 +102,14 @@ jobs:
             trap 'rm -f -- "$credential"' EXIT
             printf '%s' "$OPENROUTER_KEY" > "$credential"
             unset OPENROUTER_KEY
-            if ! bash internal/agent/repair-network.sh provider "$AGENT_IMAGE" "$CLASSIFY_ROOT/snapforge" "$credential" ||
+            if ! bash internal/agent/repair-network.sh provider "$AGENT_IMAGE" "$(command -v snapforge)" "$credential" ||
                ! bash internal/agent/repair-network.sh verify "$AGENT_IMAGE"; then
               fallback=(--runner-unavailable)
             fi
             rm -f -- "$credential"
           fi
           unset OPENROUTER_KEY
-          "$CLASSIFY_ROOT/snapforge" classify \
+          snapforge classify \
             --operation-id="$OPERATION_ID" --repository="$REPOSITORY" --finding-id="$FINDING_ID" \
             --run-id="$GITHUB_RUN_ID" --run-attempt="$GITHUB_RUN_ATTEMPT" \
             --workspace-root="$CLASSIFY_ROOT/work" --private-output-root="$CLASSIFY_ROOT/private" \
@@ -170,25 +164,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # TODO(release): install the verified worker binary instead of building.
-      - name: Build worker from source
-        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Route publisher-confirmed repairs
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-        run: '"$RUNNER_TEMP/snapforge" route-repairs'
+        run: 'snapforge route-repairs'
 
       - name: Route publisher-confirmed automatic effects
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release-worker.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CLASSIFICATION_OPERATION_ID: ${{ inputs.operation_id }}
-        run: '"$RUNNER_TEMP/snapforge" route-auto-effects --classification-operation-id="$CLASSIFICATION_OPERATION_ID"'
+        run: 'snapforge route-auto-effects --classification-operation-id="$CLASSIFICATION_OPERATION_ID"'

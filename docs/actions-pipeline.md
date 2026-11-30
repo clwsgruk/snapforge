@@ -11,6 +11,7 @@ dashboard renders the projection at that exact commit.
 | Workflow | Work |
 | --- | --- |
 | `monitor.yml` | Fetch inventory once, run parallel repository batches, and reconcile coverage against the immutable manifest. |
+| `classify.yml` | Classify an inconclusive failed attempt using the isolated read-only OpenCode profile, then publish the typed verdict. |
 | `decision.yml` | Verify the operator App and bind an operator request to fresh published intent. |
 | `apply.yml` | Revalidate the reserved effect against GitHub and record a receipt. |
 | `auto-apply.yml` | Admit a rerun or FYI from a published scan reservation, then recheck its target and record the outcome. |
@@ -54,7 +55,8 @@ provide a new stable version tag. The release has two Linux amd64 binaries,
 and immutable image references. Workflow jobs verify the worker binary
 against the version and hash in `.github/worker-release.json`. Updating the
 lock advances the installed worker. Set `SNAPFORGE_REPAIR_AGENT_DIGEST` to the
-verified agent image digest from the release manifest to enable repair routing.
+verified agent image digest from the same release manifest to enable
+classification and repair routing.
 
 ## Records and health
 

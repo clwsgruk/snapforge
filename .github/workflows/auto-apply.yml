@@ -39,14 +39,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      # TODO(release): install the verified worker binary instead of building.
-      - name: Build worker from source
-        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Check the published reservation
         id: worker
@@ -55,7 +50,7 @@ jobs:
           OPERATION_ID: ${{ inputs.operation_id }}
           RUN_NAME: ${{ inputs.run_name }}
         run: |
-          "$RUNNER_TEMP/snapforge" auto-apply --admit \
+          snapforge auto-apply --admit \
             --operation-id="$OPERATION_ID" --run-name="$RUN_NAME" \
             --output="$RUNNER_TEMP/admission/envelope.json" --github-output="$GITHUB_OUTPUT"
 
@@ -99,14 +94,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      # TODO(release): install the verified worker binary instead of building.
-      - name: Build worker from source
-        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Perform or reconcile the automatic effect
         id: worker
@@ -117,7 +107,7 @@ jobs:
           OPERATION_ID: ${{ inputs.operation_id }}
           RUN_NAME: ${{ inputs.run_name }}
         run: |
-          "$RUNNER_TEMP/snapforge" auto-apply --reconcile-only="$RECONCILE_ONLY" \
+          snapforge auto-apply --reconcile-only="$RECONCILE_ONLY" \
             --operation-id="$OPERATION_ID" --run-name="$RUN_NAME" \
             --output="$RUNNER_TEMP/result/envelope.json" --github-output="$GITHUB_OUTPUT"
 

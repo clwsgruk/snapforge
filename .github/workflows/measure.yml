@@ -32,14 +32,9 @@ jobs:
           ref: gha
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build worker from source
-        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Measure reachable data history
         id: work
@@ -47,7 +42,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          "$RUNNER_TEMP/snapforge" measure
+          snapforge measure
           --run-id="${{ github.run_id }}"
           --run-attempt="${{ github.run_attempt }}"
           --run-repository="${{ github.repository }}"

@@ -132,17 +132,9 @@ jobs:
           ref: gha
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build the worker
-        run: |
-          mkdir -p "$RUNNER_TEMP/snapforge-bin"
-          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
-          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Evaluate the bound decision
         id: work
@@ -171,7 +163,7 @@ jobs:
 
       - name: Normalize the decision result
         id: normalize
-        if: always()
+        if: always() && steps.release-worker.outcome == 'success'
         run: |
           snapforge decision --normalize \
             --operation-id="$SNAPFORGE_OPERATION_ID" \

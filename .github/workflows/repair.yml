@@ -181,17 +181,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build the worker from trusted source
-        run: |
-          mkdir -p /var/tmp/snapforge-worker-bin
-          CGO_ENABLED=0 go build -trimpath -o /var/tmp/snapforge-worker-bin/snapforge ./cmd/snapforge
-          echo /var/tmp/snapforge-worker-bin >> "$GITHUB_PATH"
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Admit the published repair and retrieve its predecessor
         id: admission
@@ -237,7 +229,7 @@ jobs:
       - name: Prepare the isolated native validator template
         timeout-minutes: 25
         run: |
-          bash internal/agent/validation-vm.sh prepare /var/tmp/snapforge-worker-bin/snapforge /usr/local/bin/actionlint
+          bash internal/agent/validation-vm.sh prepare "$(command -v snapforge)" /usr/local/bin/actionlint
 
       - name: Pull the pinned release image
         env:
@@ -267,7 +259,7 @@ jobs:
           unset SNAPFORGE_OPENROUTER_SECRET
           trap 'rm -f "$REPAIR_CREDENTIAL"' EXIT
           bash internal/agent/repair-network.sh provider \
-            "$AGENT_IMAGE" /var/tmp/snapforge-worker-bin/snapforge "$REPAIR_CREDENTIAL"
+            "$AGENT_IMAGE" "$(command -v snapforge)" "$REPAIR_CREDENTIAL"
           # The provider gateway owns the mounted inode. The path on the host is no longer needed.
           rm -f "$REPAIR_CREDENTIAL"
           bash internal/agent/repair-network.sh verify "$AGENT_IMAGE"
@@ -436,15 +428,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # TODO(release): install the verified worker binary instead of building.
-      - name: Build the staging worker
-        run: go build -trimpath -o "$RUNNER_TEMP/snapforge-stage" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Download the exact validation envelope
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -469,7 +455,7 @@ jobs:
             gh auth setup-git
           fi
           output="$RUNNER_TEMP/snapforge-stage-output/envelope.json"
-          "$RUNNER_TEMP/snapforge-stage" stage-repair \
+          snapforge stage-repair \
             --repository="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID" --run-attempt="$GITHUB_RUN_ATTEMPT" \
             --validation-event-id="$VALIDATION_EVENT_ID" \
             --validation-envelope="$RUNNER_TEMP/snapforge-stage-validation/envelope.json" \

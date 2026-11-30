@@ -43,19 +43,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # TODO(release): replace this isolated source-build step with the
-      # checksummed, digest-pinned worker download from release.yml.
-      - name: Build worker from source
-        run: |
-          mkdir -p "$RUNNER_TEMP/snapforge-bin"
-          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
-          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Download earlier discovery on retry
         if: github.run_attempt > 1
@@ -119,19 +109,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # TODO(release): replace this isolated source-build step with the
-      # checksummed, digest-pinned worker download from release.yml.
-      - name: Build worker from source
-        run: |
-          mkdir -p "$RUNNER_TEMP/snapforge-bin"
-          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
-          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Download original manifest
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -159,7 +139,7 @@ jobs:
 
       - name: Normalize batch result
         id: normalize
-        if: always()
+        if: always() && steps.release-worker.outcome == 'success'
         run: |
           snapforge scan \
             --normalize \
@@ -226,19 +206,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # TODO(release): replace this isolated source-build step with the
-      # checksummed, digest-pinned worker download from release.yml.
-      - name: Build worker from source
-        run: |
-          mkdir -p "$RUNNER_TEMP/snapforge-bin"
-          go build -trimpath -o "$RUNNER_TEMP/snapforge-bin/snapforge" ./cmd/snapforge
-          echo "$RUNNER_TEMP/snapforge-bin" >> "$GITHUB_PATH"
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Download original discovery
         continue-on-error: true
@@ -257,7 +227,7 @@ jobs:
 
       - name: Reconcile scan coverage
         id: coverage
-        if: always()
+        if: always() && steps.release-worker.outcome == 'success'
         run: |
           snapforge reconcile \
             --scan-id="scan-${{ github.run_id }}" \
@@ -336,29 +306,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # TODO(release): install the verified worker binary instead of building.
-      - name: Build worker from source
-        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Dispatch published repair reservations
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
         run: |
-          "$RUNNER_TEMP/snapforge" route-repairs
+          snapforge route-repairs
 
       - name: Dispatch published classification reservations
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release-worker.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-        run: '"$RUNNER_TEMP/snapforge" route-classifications'
+        run: 'snapforge route-classifications'
 
   route-auto-effects:
     needs: [reconcile, publish]
@@ -378,16 +342,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      # TODO(release): install the verified worker binary instead of building.
-      - name: Build worker from source
-        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
 
       - name: Route publisher-confirmed automatic effects
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: '"$RUNNER_TEMP/snapforge" route-auto-effects'
+        run: 'snapforge route-auto-effects'
