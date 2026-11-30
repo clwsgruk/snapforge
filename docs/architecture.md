@@ -108,6 +108,10 @@ Colocate `*_test.go`, normally in the same package. Use `t.Context()`, descripti
 failures and typed equality, not `reflect.DeepEqual`. Prefer named table cases for
 similar inputs and explicit expected results. Keep ordered lifecycle tests as stories.
 Use scoped error checks when the error is needed only within that check.
+Test parsing, decoding, validation, redaction and other input handling with
+[Hegel](https://hegel.dev/) property tests (`hegel.dev/go/hegel`), keeping named
+examples only as regressions for specific past findings; Hegel's local example
+database (`.hegel/`) is not committed.
 
 Architecture style checks are lexical guardrails: selector spelling is checked
 without resolving import aliases or local shadowing. They do not prove full
