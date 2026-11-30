@@ -292,18 +292,51 @@ var documentViolations = []documentViolation{
 	}},
 	{name: "evidence", mutate: func(ht *hegel.T, d map[string]any) {
 		ref := firstEvidence(d)
-
-		switch hegel.Draw(ht, hegel.Integers(0, 3)) {
-		case 0:
-			ref["name"] = hegel.Draw(ht, hegel.FromRegex(`[a-z]{1,8}-`, true)) + drawToken(ht)
-		case 1:
-			ref["kind"] = drawToken(ht)
-		case 2:
-			ref["redacted"] = false
-		default:
-			ref["digest"] = hegel.Draw(ht, hegel.FromRegex(`(md5|sha1):[0-9a-f]{0,40}`, true))
+		if hegel.Draw(ht, hegel.Booleans()) {
+			ref = operationEvidence(d)
 		}
+
+		breakDocumentEvidence(ht, ref)
 	}},
+}
+
+func breakDocumentEvidence(ht *hegel.T, ref map[string]any) {
+	switch hegel.Draw(ht, hegel.Integers(0, 3)) {
+	case 0:
+		ref["name"] = hegel.Draw(ht, hegel.FromRegex(`[a-z]{1,8}-`, true)) + drawToken(ht)
+	case 1:
+		ref["kind"] = drawToken(ht)
+	case 2:
+		ref["redacted"] = false
+	default:
+		ref["digest"] = hegel.Draw(ht, hegel.FromRegex(`(md5|sha1):[0-9a-f]{0,40}`, true))
+	}
+}
+
+// TestEvidenceIsValidatedAtBothLevels checks operation and attempt references
+// independently, so neither location can lose the evidence contract.
+func TestEvidenceIsValidatedAtBothLevels(t *testing.T) {
+	t.Parallel()
+
+	data := readFixtureBytes(t)
+	levels := []struct {
+		name string
+		ref  func(map[string]any) map[string]any
+	}{
+		{name: "operation", ref: operationEvidence},
+		{name: "attempt", ref: firstEvidence},
+	}
+
+	hegel.Test(t, func(ht *hegel.T) {
+		for _, level := range levels {
+			document := fixtureDocument(ht, data)
+			breakDocumentEvidence(ht, level.ref(document))
+
+			if err := decodeDocument(ht, document); !errors.Is(err, ErrInvalidDashboard) {
+				ht.Fatalf("%s evidence: DecodeDashboard error = %v, want ErrInvalidDashboard", level.name, err)
+			}
+		}
+	})
 }
 
 // TestStructuralViolationsAreRejected checks that breaking any one structural

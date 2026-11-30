@@ -247,6 +247,10 @@ func firstEvidence(document map[string]any) map[string]any {
 	return attempts(document)[0].(map[string]any)["evidence"].([]any)[0].(map[string]any)
 }
 
+func operationEvidence(document map[string]any) map[string]any {
+	return repair(document)["evidence"].([]any)[0].(map[string]any)
+}
+
 func audit(document map[string]any) map[string]any {
 	return document["audit"].([]any)[0].(map[string]any)
 }
