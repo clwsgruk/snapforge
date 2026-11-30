@@ -38,6 +38,8 @@ func (c RepairCandidate) Validate() error {
 	p.check(c.RepairIteration >= 1 && c.RepairIteration <= MaxRepairIterations,
 		"repair_iteration must be between 1 and %d", MaxRepairIterations)
 	p.check(gitObjectID.MatchString(c.BaseSHA), "base_sha must be a lowercase Git commit ID")
+	p.check(c.FailedHeadSHA == "" && c.WorkflowPath == "" || gitObjectID.MatchString(c.FailedHeadSHA) && ValidRepairWorkflowPath(c.WorkflowPath),
+		"failed_head_sha and workflow_path must describe one observed workflow")
 	p.check(gitObjectID.MatchString(c.TreeSHA), "tree_sha must be a lowercase Git tree ID")
 	p.check(digest.MatchString(c.PatchDigest), "patch_digest must be sha256:<64 lowercase hex>")
 	p.check(digest.MatchString(c.SnapDigest), "snap_digest must be sha256:<64 lowercase hex>")
@@ -109,6 +111,13 @@ func (c RepairCandidate) Validate() error {
 	p.check(err == nil && len(encoded) <= MaxRepairCandidateBytes, "candidate must encode to at most %d bytes", MaxRepairCandidateBytes)
 
 	return p.err()
+}
+
+// ValidRepairWorkflowPath reports whether name is a repository-relative GitHub
+// Actions workflow filename suitable for the parity validators.
+func ValidRepairWorkflowPath(name string) bool {
+	return path.Dir(name) == ".github/workflows" && path.Clean(name) == name && IsDiagnostic(name) &&
+		(path.Ext(name) == ".yml" || path.Ext(name) == ".yaml")
 }
 
 func recoveredPack(validator RepairValidatorEvidence) bool {

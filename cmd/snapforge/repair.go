@@ -27,6 +27,7 @@ func newRepairCommand(dependencies workerDependencies) *cobra.Command {
 		agentProvider     string
 		agentNetwork      string
 		agentProxy        string
+		validatorTemplate string
 		deadlineValue     string
 		timeBudget        time.Duration
 		validationReserve time.Duration
@@ -103,14 +104,7 @@ func newRepairCommand(dependencies workerDependencies) *cobra.Command {
 
 			baseSHA := request.BaseSHA
 			if baseSHA == "" {
-				baseSHA, err = resolveRepairBase(setupContext, request.Finding.Repository)
-				if err != nil {
-					if errors.Is(setupContext.Err(), context.DeadlineExceeded) {
-						return finishSetupTimeout()
-					}
-
-					return err
-				}
+				return errInvalidRepairReservation
 			}
 
 			workspace := filepath.Join(workspaceRoot, request.OperationID)
@@ -134,15 +128,10 @@ func newRepairCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			validators, err := newParityValidators()
-			if err != nil {
-				return err
-			}
-
 			agentRunner := remediation.AgentRemediator{
 				Runner: agent.Podman{}, Profile: profile, WorkspaceRoot: workspaceRoot, OutputRoot: outputRoot,
 			}
-			loop := remediation.RepairLoop{Agent: agentRunner, Validators: validators, Now: dependencies.now}
+			loop := remediation.RepairLoop{Agent: agentRunner, Validators: lxdParityRunner{template: validatorTemplate}, Now: dependencies.now}
 
 			result, err := loop.Run(command.Context(), remediation.RepairRequest{
 				OperationID: request.OperationID, Run: request.Run, StartingIteration: request.RepairIteration,
@@ -171,6 +160,7 @@ func newRepairCommand(dependencies workerDependencies) *cobra.Command {
 	command.Flags().StringVar(&agentProvider, "agent-provider", "", "Isolated OpenRouter gateway base URL")
 	command.Flags().StringVar(&agentNetwork, "agent-network", "snapforge-repair", "Restricted rootless Podman network")
 	command.Flags().StringVar(&agentProxy, "agent-proxy", "", "Allowlisting HTTP proxy for the agent network")
+	command.Flags().StringVar(&validatorTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
 	command.Flags().StringVar(&deadlineValue, "deadline", "", "Overall repair deadline in RFC3339; defaults to time-budget")
 	command.Flags().DurationVar(&timeBudget, "time-budget", 300*time.Minute, "Go repair budget below the Actions job timeout")
 	command.Flags().DurationVar(&validationReserve, "validation-reserve", 45*time.Minute, "Minimum time reserved for another validation")

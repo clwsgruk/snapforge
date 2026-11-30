@@ -135,10 +135,13 @@ and worker failures stay distinct from candidate rejections.
 ### Worker entrypoints
 
 `snapforge repair --request repair-request.json` consumes strict
-`snapforge-repair-request-v1` JSON: operation/run identity, iterations already
-used, finding and classification, resolved base SHA (or empty to resolve the
-default-branch HEAD once), an optional failed workflow head SHA kept separately,
-optional context/guidance/workflow path, lineage and request ID. Flags identify the clean workspace root, private output root,
+`snapforge-repair-request-v1` JSON. The admission step binds operation and run
+identity, iteration, lineage and operator request to the signed data snapshot.
+It uses the latest classification and exact observed failed attempt. First
+repairs and retries resolve default-branch HEAD once and carry the failed
+workflow head and path separately. Revisions use the verified predecessor
+candidate's base, failed head and workflow path. Flags identify the clean
+workspace root, private output root,
 digest-pinned agent image, provider gateway URL, restricted network/proxy, deadline or
 300-minute Go budget, validation reserve, candidate ZIP, statistics JSON and
 envelope output. `snapforge repair --normalize` needs only the request, raw
@@ -162,14 +165,26 @@ A validated repair additionally emits the candidate ZIP specified in
 `SNAPFORGE_REPAIR_AGENT_DIGEST` to pin `ghcr.io/clwsgruk/snapforge-agent`.
 CI builds the same image and checks real rootless mounts and network isolation
 with a fixture credential. The repair job runs on `ubuntu-26.04` with a
-330-minute job cap, `contents: read`, `actions: read`, no persisted checkout
+330-minute job cap, `contents: read`, `actions: read`, `packages: read`, no persisted checkout
 credential, and no OIDC permission. A read step confirms the signed data-head
 reservation and, for revisions, retrieves the verified predecessor patch at
 its recorded base and attempt. Only that job declares `repair-agent`. The internal agent
 network reaches the gateway and a separate forwarding proxy for explicitly
-listed package mirrors. The validator receives a fresh tree materialized from
-the pinned base and immutable complete patch, plus an allowlisted process
-environment and a private home directory.
+listed package mirrors. GHCR authentication lives in a temporary host file
+deleted after the digest is pulled. Containers start from the locally verified
+image.
+
+Native validation requires hosted KVM, a local LXD daemon and a working Ubuntu
+26.04 VM agent. Each attempt clones a stopped validation VM prepared with
+Snapcraft, its inner LXD provider and the fixed tools. The candidate is streamed
+into the guest. It has independently generated Git metadata and pinned tags
+and ancestry for `version: git`. The guest receives no host paths or job
+tokens. Its dedicated network reaches public build dependencies and blocks
+connections to the runner and the private provider network. The controller
+receives the typed report and bounded redacted logs, then deletes the guest.
+The isolated native CI fixture builds a tagged project and checks the boundary
+with synthetic credentials and a host-only file. An unavailable VM stops the
+repair without invoking validators on the runner.
 
 After normalization, the workflow uploads only redacted attempt statistics, a
 validated candidate when one exists, and the one-file operation envelope. The

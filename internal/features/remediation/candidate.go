@@ -82,6 +82,7 @@ func createRepairCandidate(input candidateInput) (operation.RepairCandidate, err
 		SchemaVersion: operation.RepairCandidateSchemaVersion, OperationID: input.Request.OperationID,
 		Run: input.Request.Run, RepairIteration: input.Iteration, Repository: input.Request.Finding.Repository,
 		FindingID: input.Request.Finding.ID, BaseSHA: input.Request.BaseSHA, PatchDigest: input.PatchDigest,
+		FailedHeadSHA: input.Request.FailedHeadSHA, WorkflowPath: input.Request.WorkflowPath,
 		TreeSHA: input.TreeSHA, SnapDigest: snapDigest, PRTitle: prTitle, Summary: summary, Commits: commits,
 		Agent: operation.RepairAgentStats{
 			Model: operation.Diagnostic(input.Agent.Model), InputTokens: input.Agent.InputTokens,

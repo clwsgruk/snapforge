@@ -52,7 +52,7 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 
 	repair := workflow.Jobs["repair"]
 	if repair.RunsOn != hostedRunner || repair.Timeout != 330 || repair.Environment != "repair-agent" ||
-		len(repair.Permissions) != 2 || repair.Permissions["contents"] != "read" || repair.Permissions["actions"] != "read" {
+		len(repair.Permissions) != 3 || repair.Permissions["contents"] != "read" || repair.Permissions["actions"] != "read" || repair.Permissions["packages"] != "read" {
 		t.Errorf("repair job security settings = %#v", repair)
 	}
 
@@ -67,6 +67,7 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 	secretSteps := 0
 	lxdPinned := false
 	candidateUploadGuarded := false
+	publicationGuarded := false
 
 	for _, step := range repair.Steps {
 		if strings.Contains(step.Run, "secrets.OPENROUTER_API_KEY") {
@@ -94,6 +95,11 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 				!strings.Contains(path, "transcript")
 		}
 
+		if step.Name == "Upload the operation envelope" {
+			publicationGuarded = strings.Contains(step.If, "steps.finalize.outcome == 'success'") &&
+				step.With["name"] == "snapforge-envelope-${{ steps.finalize.outputs.event-id }}"
+		}
+
 		for name, value := range step.Env {
 			if name == "OPENROUTER_API_KEY" || name == "GITHUB_TOKEN" || name == "ACTIONS_RUNTIME_TOKEN" {
 				t.Errorf("step %s exposes credential %s as an environment variable", step.Name, name)
@@ -110,11 +116,15 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 			if name == "SNAPFORGE_ADMISSION_TOKEN" && step.Name != "Admit the published repair and retrieve its predecessor" {
 				t.Errorf("step %s exposes the admission token outside the trusted read step", step.Name)
 			}
+
+			if name == "RELEASE_REGISTRY_TOKEN" && step.Name != "Pull the pinned release image" {
+				t.Errorf("step %s exposes the registry token outside the trusted pull step", step.Name)
+			}
 		}
 	}
 
-	if secretSteps != 1 || !lxdPinned || !candidateUploadGuarded {
-		t.Errorf("repair credential/LXD/candidate contract failed: secret_steps=%d lxd=%t candidate=%t", secretSteps, lxdPinned, candidateUploadGuarded)
+	if secretSteps != 1 || !lxdPinned || !candidateUploadGuarded || !publicationGuarded {
+		t.Errorf("repair credential/LXD/candidate contract failed: secret_steps=%d lxd=%t candidate=%t publication=%t", secretSteps, lxdPinned, candidateUploadGuarded, publicationGuarded)
 	}
 
 	prefix := "snapforge:repair:op=${{ inputs.operation_id }};repo=${{ inputs.repository }};finding=${{ inputs.finding_id }};"

@@ -33,7 +33,7 @@ func newRepairEnvelope(request repairCommandRequest, result remediation.RepairRe
 		}
 
 		envelope.Evidence = append(envelope.Evidence, operation.EvidenceRef{
-			Name: repairEvidenceName("repair-attempts", request.OperationID), Kind: "repair-attempts", Digest: statsDigest,
+			Name: repairEvidenceName("repair-attempts", request.OperationID, run), Kind: "repair-attempts", Digest: statsDigest,
 			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: occurredAt.UTC().Add(60 * 24 * time.Hour), Redacted: true,
 		})
 	}
@@ -53,7 +53,7 @@ func newRepairEnvelope(request repairCommandRequest, result remediation.RepairRe
 		}
 
 		envelope.Evidence = append(envelope.Evidence, operation.EvidenceRef{
-			Name: repairEvidenceName("repair-candidate", request.OperationID), Kind: "repair-candidate", Digest: candidateDigest,
+			Name: repairEvidenceName("repair-candidate", request.OperationID, run), Kind: "repair-candidate", Digest: candidateDigest,
 			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: occurredAt.UTC().Add(60 * 24 * time.Hour), Redacted: true,
 		})
 	} else if result.Candidate != nil || result.CandidatePath != "" {
@@ -101,7 +101,7 @@ func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidate
 	return envelope
 }
 
-func repairEvidenceName(kind, operationID string) string {
+func repairEvidenceName(kind, operationID string, run operation.Run) string {
 	var builder strings.Builder
 	builder.WriteString(kind)
 	builder.WriteByte('-')
@@ -115,12 +115,7 @@ func repairEvidenceName(kind, operationID string) string {
 		}
 	}
 
-	name := strings.Trim(builder.String(), "-")
-	if len(name) > 220 {
-		name = name[:220]
-	}
-
-	return name
+	return fmt.Sprintf("%s-run-%d-attempt-%d", strings.Trim(builder.String(), "-"), run.ID, run.Attempt)
 }
 
 func repairEventID(envelope operation.Envelope, candidateDigest string) string {

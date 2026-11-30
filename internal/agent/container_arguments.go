@@ -46,7 +46,7 @@ func containerArguments(profile Profile, purpose Purpose, workspace, outputDirec
 	if profile.Name == "opencode" {
 		// The image runs as UID/GID 1000. Map that identity to the runner so it
 		// can use the private mounts without granting access to other host files.
-		arguments = append(arguments, "--userns=keep-id:uid=1000,gid=1000")
+		arguments = append(arguments, "--userns=keep-id:uid=1000,gid=1000", "--pull=never")
 	}
 
 	for _, credential := range profile.Credentials {

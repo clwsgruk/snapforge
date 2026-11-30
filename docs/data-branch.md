@@ -224,6 +224,7 @@ The inner ZIP contains exactly these manifest inputs plus the logs they name:
 
 `candidate.json` records `operation_id`, the complete controller `run`, the
 1-based `repair_iteration`, target `repository` and `finding_id`, `base_sha`,
+the observed `failed_head_sha` and `workflow_path` for workflow repairs,
 `patch_digest`, exact Git `tree_sha`, native `snap_digest`, `pr_title`, `summary`
 and the ordered `commits` plan. Each commit has a Conventional Commit `subject`,
 non-empty `body` and exact repository-relative `paths`; every changed path occurs
@@ -258,6 +259,9 @@ operation, resolved base, optional failed workflow head, outcome, iteration and 
 runner seconds, patch digest and redacted validator summaries. It has no prices,
 host paths, credentials or raw transcripts. Only `repair-candidate` evidence can
 open staging; attempt statistics and diagnostics cannot.
+The candidate and statistics artifact names include the Actions run ID and
+attempt. A required evidence upload failure produces a retryable worker-error
+envelope without the unavailable evidence references.
 
 ## Atomic Git Data API writes
 

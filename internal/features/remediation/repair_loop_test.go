@@ -99,13 +99,19 @@ type fakeRepairValidators struct {
 
 func (*fakeRepairValidators) Preflight(context.Context, []string) error { return nil }
 
-func (f *fakeRepairValidators) Validate(_ context.Context, input validation.Input) ([]validation.Result, error) {
+func (f *fakeRepairValidators) Validate(ctx context.Context, input validation.Input) ([]validation.Result, error) {
 	f.calls++
 
-	for _, name := range []string{".git", "transient.txt"} {
-		if _, err := os.Lstat(filepath.Join(input.Workspace, name)); !errors.Is(err, os.ErrNotExist) {
-			return nil, errAgentFilesInValidation
-		}
+	if _, err := os.Lstat(filepath.Join(input.Workspace, "transient.txt")); !errors.Is(err, os.ErrNotExist) {
+		return nil, errAgentFilesInValidation
+	}
+
+	git := exec.CommandContext(ctx, "git", "describe", "--tags", "HEAD")
+	git.Dir = input.Workspace
+
+	git.Env = agent.GitEnvironment()
+	if output, err := git.CombinedOutput(); err != nil || strings.TrimSpace(string(output)) != "v1.0.0" {
+		return nil, fmt.Errorf("candidate Git version ancestry missing: %q, %w", output, err)
 	}
 
 	contents, err := os.ReadFile(filepath.Join(input.Workspace, "fix.txt"))
@@ -172,6 +178,7 @@ func newRepairFixture(t *testing.T) (RepairRequest, *fakeRepairAgent, *fakeRepai
 
 	runRepairGit(t, workspace, "add", "README.md")
 	runRepairGit(t, workspace, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "test: fixture base")
+	runRepairGit(t, workspace, "tag", "v1.0.0")
 	base := strings.TrimSpace(runRepairGit(t, workspace, "rev-parse", "HEAD"))
 	output := t.TempDir()
 	agentRunner := &fakeRepairAgent{workspace: workspace, baseSHA: base, output: output}
@@ -180,7 +187,8 @@ func newRepairFixture(t *testing.T) (RepairRequest, *fakeRepairAgent, *fakeRepai
 		OperationID: "op-repair-test", Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1},
 		Finding:        harness.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Native build failed"},
 		Classification: harness.Classification{FindingID: "finding-test", Summary: "Source input is incorrect"},
-		BaseSHA:        base, FailedHeadSHA: strings.Repeat("f", 40), WorkspaceRoot: t.TempDir(), OutputRoot: output, Deadline: time.Now().Add(time.Hour), ValidationReserve: time.Minute,
+		BaseSHA:        base, FailedHeadSHA: strings.Repeat("f", 40), WorkflowPath: ".github/workflows/native.yml",
+		WorkspaceRoot: t.TempDir(), OutputRoot: output, Deadline: time.Now().Add(time.Hour), ValidationReserve: time.Minute,
 		CandidatePath: filepath.Join(output, "candidate.zip"), StatsPath: filepath.Join(output, "stats.json"),
 	}
 

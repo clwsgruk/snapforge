@@ -44,6 +44,8 @@ type RepairCandidate struct {
 	Repository      string                    `json:"repository"`
 	FindingID       string                    `json:"finding_id"`
 	BaseSHA         string                    `json:"base_sha"`
+	FailedHeadSHA   string                    `json:"failed_head_sha,omitempty"`
+	WorkflowPath    string                    `json:"workflow_path,omitempty"`
 	PatchDigest     string                    `json:"patch_digest"`
 	TreeSHA         string                    `json:"tree_sha"`
 	SnapDigest      string                    `json:"snap_digest"`

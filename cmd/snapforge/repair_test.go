@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -62,6 +63,95 @@ func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
 			ht.Fatal("mismatched or terminal operation admitted")
 		}
 	}, hegel.WithTestCases(40))
+}
+
+func TestRepairAdmissionRejectsDispatchedSourceOverride(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		request := testRepairCommandRequest()
+		request.BaseSHA, request.FailedHeadSHA = "", ""
+
+		sha := hegel.Draw(ht, hegel.FromRegex(`[a-f0-9]{40}`, true))
+		switch hegel.Draw(ht, hegel.Integers[int](0, 2)) {
+		case 0:
+			request.BaseSHA = sha
+		case 1:
+			request.FailedHeadSHA = sha
+		case 2:
+			request.WorkflowPath = ".github/workflows/different.yml"
+		}
+
+		if err := admitRepair(t.Context(), request, "", "", time.Now()); !errors.Is(err, errInvalidRepairReservation) {
+			ht.Fatalf("dispatched source override was not refused before GitHub access: %v", err)
+		}
+	}, hegel.WithTestCases(20))
+}
+
+func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		request := testRepairCommandRequest()
+		head := hegel.Draw(ht, hegel.FromRegex(`[a-f0-9]{40}`, true))
+		run := snapshot.WorkflowRun{
+			Repository: request.Finding.Repository, ID: 88, Attempt: 5,
+			HeadSHA: head, WorkflowKind: "native", Path: ".github/workflows/test.yml",
+		}
+		finding := request.Finding
+		finding.Kind, finding.SourceURL, finding.Fingerprint = "failed-run", run.AttemptURL(), "failed-run:native:"+head
+		finding.Status, finding.ObservationRef = harness.FindingOpen, "scan:scan-4:batch-0001:"+finding.Repository
+		previous := harness.Classification{
+			FindingID: finding.ID, Repository: finding.Repository, Authoritative: true,
+			Disposition: harness.NonTransient, CreatedAt: time.Now(),
+		}
+		view := branch.View{
+			Findings: []harness.Finding{finding}, ClassificationHistory: []harness.Classification{previous},
+			Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
+		}
+
+		view.FailedRuns = []snapshot.WorkflowRun{run}
+		if err := bindRepairFinding(&request, view); err != nil || !hasCurrentRepairCoverage(view, finding) {
+			ht.Fatalf("current classification was not eligible: %v", err)
+		}
+
+		if err := bindRepairObservation(&request, view); err != nil || request.FailedHeadSHA != head || request.WorkflowPath != run.Path {
+			ht.Fatalf("exact observation was not bound: %v", err)
+		}
+
+		view.FailedRuns[0].Attempt++
+		if err := bindRepairObservation(&request, view); err == nil {
+			ht.Fatal("a different observed attempt was admitted")
+		}
+
+		view.Coverage[0].Stale = true
+		if hasCurrentRepairCoverage(view, finding) {
+			ht.Fatal("stale coverage remained eligible")
+		}
+
+		newer := previous
+		newer.CreatedAt = previous.CreatedAt.Add(time.Second)
+		newer.Authoritative = hegel.Draw(ht, hegel.Booleans())
+
+		newer.Disposition = harness.Transient
+		if !newer.Authoritative {
+			newer.Disposition = harness.NonTransient
+		}
+
+		view.ClassificationHistory = append(view.ClassificationHistory, newer)
+		if err := bindRepairFinding(&request, view); err == nil {
+			ht.Fatal("kept an older source-defect classification over the latest revision")
+		}
+	}, hegel.WithTestCases(20))
+}
+
+func TestRepairArtifactIdentityIncludesTheActionsAttempt(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		id := hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,100}`, true))
+		run := operation.Run{ID: hegel.Draw(ht, hegel.Integers[int64](1, 5_000_000_000)), Attempt: hegel.Draw(ht, hegel.Integers[int](1, 100))}
+		first := repairEvidenceName("repair-candidate", id, run)
+
+		run.Attempt++
+		if repairEvidenceName("repair-candidate", id, run) == first {
+			ht.Fatal("distinct Actions attempts would publish the same artifact name")
+		}
+	}, hegel.WithTestCases(20))
 }
 
 func TestRepairRequestRejectsUnknownFields(t *testing.T) {

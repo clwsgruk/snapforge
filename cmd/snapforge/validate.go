@@ -15,6 +15,7 @@ type validationCommandReport struct {
 	BaseSHA       string                             `json:"base_sha"`
 	Outcome       string                             `json:"outcome"`
 	Validators    []remediation.RepairValidatorStats `json:"validators"`
+	Evidence      []validation.Result                `json:"evidence,omitempty"`
 }
 
 func newValidateCommand() *cobra.Command {
@@ -25,6 +26,8 @@ func newValidateCommand() *cobra.Command {
 		outputDir    string
 		outputPath   string
 		workflowPath string
+		privateLogs  bool
+		vmTemplate   string
 	)
 
 	command := &cobra.Command{
@@ -32,7 +35,16 @@ func newValidateCommand() *cobra.Command {
 		Short: "Run parity validators on an exact repair candidate",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			registry, err := newParityValidators()
+			var (
+				registry remediation.RepairValidators
+				err      error
+			)
+			if vmTemplate == "" {
+				registry, err = newParityValidators()
+			} else {
+				registry = lxdParityRunner{template: vmTemplate}
+			}
+
 			if err != nil {
 				return err
 			}
@@ -53,7 +65,11 @@ func newValidateCommand() *cobra.Command {
 				ExecutionID: "validate", Repository: repository, Workspace: workspace, BaseSHA: baseSHA,
 				OutputDir: outputDir, Architecture: "amd64", RequiredValidators: operation.RequiredRepairValidators(), WorkflowPath: workflowPath,
 			})
+
 			report.Validators = remediation.ValidatorStats(results)
+			if privateLogs {
+				report.Evidence = results
+			}
 
 			switch {
 			case validationErr == nil:
@@ -76,6 +92,9 @@ func newValidateCommand() *cobra.Command {
 	command.Flags().StringVar(&outputDir, "output-dir", "validation-output", "Private validator logs and temporary snap")
 	command.Flags().StringVar(&outputPath, "output", "validation-report.json", "Public redacted validation report")
 	command.Flags().StringVar(&workflowPath, "workflow", "", "Original failed workflow path to retain")
+	command.Flags().BoolVar(&privateLogs, "private-guest-evidence", false, "Include private command evidence paths for the validation VM transport")
+	command.Flags().StringVar(&vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for isolated validation")
+	command.MarkFlagsMutuallyExclusive("private-guest-evidence", "validation-vm-template")
 	requireFlags(command, "workspace", "repository", "base-sha")
 
 	return command

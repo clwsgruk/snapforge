@@ -5,7 +5,7 @@ network=snapforge-repair
 egress=snapforge-repair-egress
 mirror=10.89.250.2
 provider=10.89.250.3
-restricted=(--read-only --cap-drop=all --security-opt=no-new-privileges --userns=keep-id:uid=1000,gid=1000)
+restricted=(--pull=never --read-only --cap-drop=all --security-opt=no-new-privileges --userns=keep-id:uid=1000,gid=1000)
 
 case "$1" in
     prepare)
