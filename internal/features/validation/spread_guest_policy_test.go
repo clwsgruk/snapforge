@@ -109,7 +109,8 @@ func TestGuestSpreadRunsAuditedSuiteAgainstThePackedSnap(t *testing.T) {
 		Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64",
 	})
 	if err != nil || result.Status != "passed" || runner.artifact != "snap" ||
-		!strings.Contains(runner.projectYAML, "type: lxd") || !strings.Contains(runner.projectYAML, "spread/general/") {
+		!strings.Contains(runner.projectYAML, "type: lxd") || !strings.Contains(runner.projectYAML, "spread/general/") ||
+		!strings.Contains(runner.projectYAML, "ubuntu-24.04:") || !strings.Contains(runner.projectYAML, "image: ubuntu:24.04") {
 		t.Fatalf("nested Spread did not test the exact built artifact: result=%+v err=%v yaml=%q", result, err, runner.projectYAML)
 	}
 }

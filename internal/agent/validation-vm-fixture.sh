@@ -4,6 +4,12 @@ set -euo pipefail
 worker=$1
 fixture=$(mktemp -d /var/tmp/snapforge-validation-fixture.XXXXXXXX)
 trap 'rm -rf -- "$fixture"' EXIT
+
+print_fixture_report() {
+    jq -c '{outcome, validators: [.validators[] | {id: .validator_id, status, diagnostic,
+        commands: [(.commands // [])[] | {name, exit_code}]}]}' "$1"
+}
+
 mkdir "$fixture/workspace"
 printf 'host-only canary\n' > "$fixture/runner-only"
 cat >"$fixture/workspace/snapcraft.yaml" <<EOF
@@ -55,13 +61,23 @@ GITHUB_TOKEN=fixture ACTIONS_RUNTIME_TOKEN=fixture OPENROUTER_API_KEY=fixture \
     "$worker" validate --validation-vm-template=snapforge-validator-template \
     --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" \
     --output-dir="$fixture/evidence" --output="$fixture/result.json"
-jq -e '.outcome == "validated" and (.validators | length == 4)' "$fixture/result.json"
+print_fixture_report "$fixture/result.json"
+if ! jq -e '.outcome == "validated" and (.validators | length == 4)' "$fixture/result.json"; then
+    for log in "$fixture/evidence"/validator-*-command-*.log; do
+        [ -f "$log" ] || continue
+        printf '%s\n' "Redacted fixture command output $(basename "$log")"
+        head -c 2000 -- "$log"
+        printf '\n'
+    done
+    exit 1
+fi
 
 printf 'repack: ""\n' >> "$fixture/workspace/snapcraft-test.yaml"
 git -C "$fixture/workspace" add snapcraft-test.yaml
 "$worker" validate --validation-vm-template=snapforge-validator-template \
     --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" \
     --output-dir="$fixture/refused" --output="$fixture/refused.json"
+print_fixture_report "$fixture/refused.json"
 jq -e '.outcome == "validator-unavailable" and
     (.validators[] | select(.validator_id == "snapcraft-native-lxd") |
     (.commands | length == 0) and (.diagnostic | contains("spread configuration requires manual validation")))' "$fixture/refused.json"

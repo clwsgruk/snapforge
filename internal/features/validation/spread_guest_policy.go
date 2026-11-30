@@ -100,12 +100,11 @@ func checkGuestSpreadProject(root *os.Root, data []byte) (map[string]*yaml.Node,
 }
 
 type guestSpreadSystem struct {
-	Name    string `yaml:"name"`
 	Image   string `yaml:"image"`
 	Workers int    `yaml:"workers"`
 }
 
-func guestSpreadSystems(node *yaml.Node) ([]guestSpreadSystem, error) {
+func guestSpreadSystems(node *yaml.Node) ([]map[string]guestSpreadSystem, error) {
 	backends, err := spreadMapping(node, "craft")
 	if err != nil {
 		return nil, err
@@ -121,7 +120,7 @@ func guestSpreadSystems(node *yaml.Node) ([]guestSpreadSystem, error) {
 		return nil, errGuestSpreadPolicy
 	}
 
-	result := make([]guestSpreadSystem, 0, len(systems.Content))
+	result := make([]map[string]guestSpreadSystem, 0, len(systems.Content))
 	for _, system := range systems.Content {
 		name := system.Value
 		workers := 1
@@ -157,7 +156,7 @@ func guestSpreadSystems(node *yaml.Node) ([]guestSpreadSystem, error) {
 			return nil, errGuestSpreadPolicy
 		}
 
-		result = append(result, guestSpreadSystem{Name: name, Image: "ubuntu:" + series[1], Workers: workers})
+		result = append(result, map[string]guestSpreadSystem{name: {Image: "ubuntu:" + series[1], Workers: workers}})
 	}
 
 	return result, nil
