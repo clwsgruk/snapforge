@@ -126,6 +126,14 @@ must not depend on DBOS, SQLite or the host runner:
   request, controls with their bindings, analytics, settings and audit
   summaries. The canonical fixture is
   [`fixtures/snapshot/dashboard.json`](../fixtures/snapshot/dashboard.json).
+- `internal/features/collection` fetches Tokenator once per discovery and gives
+  every matrix leg the same immutable manifest and content digest. Each batch
+  reports its own redacted observations, findings and deterministic
+  classifications. Reconcile selects the newest valid attempt for each original
+  batch and emits only inventory and expected/returned coverage; missing batches
+  and incomplete repositories cannot resolve prior findings. A redacted due-work
+  sidecar preserves stable route IDs and policy constraints for later repair and
+  apply packets, but reconcile does not dispatch them.
 
 `snapforge-dashboard` authenticates as the operator GitHub App without consulting
 CLI credentials. `features/dashboard/branch` resolves the data ref on every browser

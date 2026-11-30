@@ -9,6 +9,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -91,6 +92,30 @@ func validAssessments(repository RepositoryResult) bool {
 	}
 
 	return !repository.Complete || len(seen) == len(expected)
+}
+
+func validFinding(repository RepositoryResult, finding harness.Finding) bool {
+	if !scanIdentifier.MatchString(finding.ID) || finding.ID != findingIdentifier(repository.Repository, finding.Fingerprint) ||
+		finding.Repository != repository.Repository || finding.ObservationRef != repository.ObservationRef ||
+		finding.Status != harness.FindingOpen || !finding.ResolvedAt.IsZero() ||
+		!operation.IsDiagnostic(finding.Kind) || !operation.IsDiagnostic(finding.Fingerprint) ||
+		!operation.IsDiagnostic(finding.Summary) || !operation.IsDiagnostic(finding.ObservationRef) ||
+		publishedURL(finding.SourceURL) != finding.SourceURL {
+		return false
+	}
+
+	switch finding.Kind {
+	case "failed-run", "testing-issue", "pull-request":
+	default:
+		return false
+	}
+
+	return utcWholeSeconds(finding.FirstSeenAt) && utcWholeSeconds(finding.LastSeenAt) &&
+		finding.FirstSeenAt.Equal(repository.CollectedAt) && finding.LastSeenAt.Equal(repository.CollectedAt)
+}
+
+func utcWholeSeconds(value time.Time) bool {
+	return !value.IsZero() && value.Location() == time.UTC && value.Nanosecond() == 0
 }
 
 func assessmentJobs(jobs []snapshot.JobEvidence) []triage.JobEvidence {

@@ -70,7 +70,7 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 		Summary:       signal.Summary,
 		Evidence:      slices.Clone(signal.Evidence),
 		Authoritative: signal.Authoritative,
-		CreatedAt:     input.AssessedAt.UTC(),
+		CreatedAt:     input.AssessedAt.UTC().Truncate(time.Second),
 	}
 	if classification.Evidence == nil {
 		classification.Evidence = []string{}
@@ -103,7 +103,7 @@ func (a Assessment) ValidFor(finding harness.Finding, observationRef string, ass
 		classification.Repository != finding.Repository || classification.ID != AssessmentID(finding.ID, observationRef, classification.ClassifierID) ||
 		classification.ClassifierID == "" || !operation.IsDiagnostic(classification.ClassifierID) ||
 		!operation.IsDiagnostic(classification.Summary) || classification.Evidence == nil ||
-		!classification.CreatedAt.Equal(assessedAt) || a.PolicyRevision != PolicyRevision ||
+		!classification.CreatedAt.Equal(assessedAt.UTC().Truncate(time.Second)) || a.PolicyRevision != PolicyRevision ||
 		math.IsNaN(classification.Confidence) || math.IsInf(classification.Confidence, 0) ||
 		classification.Confidence < 0 || classification.Confidence > 1 ||
 		classification.Authoritative && (a.AgentRequired || a.ReviewRequired) || !a.Recovery.Valid() {

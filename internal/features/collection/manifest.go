@@ -20,8 +20,11 @@ const (
 	ManifestSchemaVersion = "snapforge-scan-manifest-v1"
 	// DefaultBatchSize amortizes worker startup over several repositories.
 	DefaultBatchSize = 8
-	// MaxBatches is GitHub Actions' matrix job limit.
-	MaxBatches = 256
+	// MaxBatches matches the typed scan envelope's coverage limit and stays
+	// below GitHub Actions' matrix job limit.
+	MaxBatches = 128
+	// MaxRepositories matches the typed scan envelope's inventory limit.
+	MaxRepositories = 512
 	// MaxManifestBytes bounds a decoded manifest artifact.
 	MaxManifestBytes = 4 << 20
 	// MaxInventoryBytes bounds the upstream Tokenator configuration.
@@ -86,12 +89,12 @@ type DiscoverRequest struct {
 func Discover(ctx context.Context, reader InventoryReader, request DiscoverRequest) (Manifest, error) {
 	repository := request.TokenatorRepository
 	if repository == "" {
-		repository = "snapcrafters/tokenator"
+		repository = DefaultTokenatorRepository
 	}
 
 	path := strings.TrimPrefix(request.TokenatorPath, "/")
 	if path == "" {
-		path = "tokenator.yaml"
+		path = DefaultTokenatorPath
 	}
 
 	if !contentsRepositoryName(repository) || !inventoryPath.MatchString(path) {
@@ -132,8 +135,8 @@ func NewManifest(request DiscoverRequest, repository, path string, contents []by
 		repositories = append(repositories, config.Organisation+"/"+repository.Name)
 	}
 
-	if (len(repositories)+batchSize-1)/batchSize > MaxBatches {
-		return Manifest{}, fmt.Errorf("%w: inventory requires more than %d batches", ErrInvalidInventory, MaxBatches)
+	if len(repositories) > MaxRepositories || (len(repositories)+batchSize-1)/batchSize > MaxBatches {
+		return Manifest{}, fmt.Errorf("%w: inventory exceeds %d repositories or %d batches", ErrInvalidInventory, MaxRepositories, MaxBatches)
 	}
 
 	batches := make([]Batch, 0, (len(repositories)+batchSize-1)/batchSize)
@@ -152,7 +155,7 @@ func NewManifest(request DiscoverRequest, repository, path string, contents []by
 		Inventory: InventorySource{
 			Repository: repository,
 			Path:       path,
-			URL:        "https://github.com/" + repository + "/blob/HEAD/" + path,
+			URL:        inventorySourceURL(repository, path),
 			FetchedAt:  request.FetchedAt.UTC().Truncate(time.Second),
 			Digest:     "sha256:" + hex.EncodeToString(digest[:]),
 		},
@@ -247,7 +250,7 @@ func (m Manifest) Validate() error {
 	check(scanIdentifier.MatchString(m.ScanID), "invalid scan_id")
 	check(contentsRepositoryName(m.Inventory.Repository), "invalid inventory repository")
 	check(inventoryPath.MatchString(m.Inventory.Path), "invalid inventory path")
-	check(m.Inventory.URL == "https://github.com/"+m.Inventory.Repository+"/blob/HEAD/"+m.Inventory.Path, "inventory URL is not the default-branch source")
+	check(m.Inventory.URL == inventorySourceURL(m.Inventory.Repository, m.Inventory.Path), "inventory URL is not the default-branch source")
 	check(!m.Inventory.FetchedAt.IsZero(), "inventory fetch time is required")
 	check(scanDigest.MatchString(m.Inventory.Digest), "invalid inventory digest")
 	check(len(m.Batches) > 0 && len(m.Batches) <= MaxBatches, "invalid batch count")
@@ -268,6 +271,7 @@ func (m Manifest) Validate() error {
 	}
 
 	check(slices.IsSorted(ordered), "repositories are not in deterministic order")
+	check(len(ordered) > 0 && len(ordered) <= MaxRepositories, "invalid repository count")
 
 	if len(problems) != 0 {
 		return fmt.Errorf("%w: %s", ErrInvalidManifest, strings.Join(problems, "; "))

@@ -69,10 +69,10 @@ func ExtractFindings(repository, reference string, observation map[string]any, o
 }
 
 func newObservedFinding(repository, kind, fingerprint, reference, summary, sourceURL string, observedAt time.Time) harness.Finding {
-	hash := sha256.Sum256([]byte(repository + "\x00" + fingerprint))
+	observedAt = observedAt.UTC().Truncate(time.Second)
 
 	return harness.Finding{
-		ID:             "finding-" + hex.EncodeToString(hash[:16]),
+		ID:             findingIdentifier(repository, fingerprint),
 		Repository:     repository,
 		Kind:           kind,
 		Fingerprint:    fingerprint,
@@ -83,6 +83,12 @@ func newObservedFinding(repository, kind, fingerprint, reference, summary, sourc
 		FirstSeenAt:    observedAt.UTC(),
 		LastSeenAt:     observedAt.UTC(),
 	}
+}
+
+func findingIdentifier(repository, fingerprint string) string {
+	hash := sha256.Sum256([]byte(repository + "\x00" + fingerprint))
+
+	return "finding-" + hex.EncodeToString(hash[:16])
 }
 
 func objectList(value any) []map[string]any {

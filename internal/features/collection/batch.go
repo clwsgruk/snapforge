@@ -76,7 +76,7 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 		return BatchResult{}, fmt.Errorf("%w: run attempt must be positive", ErrInvalidBatch)
 	}
 
-	startedAt := s.now().UTC()
+	startedAt := s.now().UTC().Truncate(time.Second)
 	result := BatchResult{
 		SchemaVersion:   BatchSchemaVersion,
 		ScanID:          manifest.ScanID,
@@ -113,6 +113,8 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 			continue
 		}
 
+		observation["repositories"] = []any{repository}
+
 		redacted, redactErr := redactObservation(observation)
 		if redactErr != nil {
 			repositoryResult.Error = "repository observation could not be redacted"
@@ -121,7 +123,9 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 			continue
 		}
 
-		repositoryResult.CollectedAt = collectedAt.UTC()
+		observedAt := collectedAt.UTC().Truncate(time.Second)
+
+		repositoryResult.CollectedAt = observedAt
 		repositoryResult.ObservationRef = observationReference(manifest, batch.ID, repository)
 		repositoryResult.Observation = redacted
 
@@ -130,14 +134,14 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 			repositoryResult.Error = "repository observation is incomplete"
 		}
 
-		findings, findingErr := ExtractFindings(repository, repositoryResult.ObservationRef, redacted, collectedAt)
+		findings, findingErr := ExtractFindings(repository, repositoryResult.ObservationRef, redacted, observedAt)
 		if findingErr != nil {
 			repositoryResult.Complete = false
 			repositoryResult.Error = "repository findings could not be decoded"
 		} else {
 			repositoryResult.Findings = findings
 
-			repositoryResult.Assessments, findingErr = assessFailedRuns(ctx, classifier, findings, redacted, repositoryResult.ObservationRef, collectedAt)
+			repositoryResult.Assessments, findingErr = assessFailedRuns(ctx, classifier, findings, redacted, repositoryResult.ObservationRef, observedAt)
 			if findingErr != nil {
 				repositoryResult.Complete = false
 				repositoryResult.Error = "repository findings could not be classified"
@@ -147,7 +151,7 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 		result.Repositories = append(result.Repositories, repositoryResult)
 	}
 
-	result.CompletedAt = s.now().UTC()
+	result.CompletedAt = s.now().UTC().Truncate(time.Second)
 
 	return result, nil
 }
@@ -223,8 +227,8 @@ func NormalizeBatchResult(manifest Manifest, batchID string, runAttempt int, dat
 		InventoryDigest: manifest.Inventory.Digest,
 		RunAttempt:      runAttempt,
 		StepOutcome:     stepOutcome,
-		StartedAt:       occurredAt.UTC(),
-		CompletedAt:     occurredAt.UTC(),
+		StartedAt:       occurredAt.UTC().Truncate(time.Second),
+		CompletedAt:     occurredAt.UTC().Truncate(time.Second),
 		Repositories:    repositories,
 		Error:           operation.Diagnostic("worker-error: batch result unavailable or invalid; step outcome " + stepOutcome),
 	}, nil
@@ -317,28 +321,45 @@ func (r BatchResult) Validate() error {
 	check(scanDigest.MatchString(r.InventoryDigest), "invalid inventory digest")
 	check(r.RunAttempt > 0, "invalid run attempt")
 	check(validStepOutcome(r.StepOutcome), "invalid step outcome")
-	check(!r.StartedAt.IsZero() && !r.CompletedAt.IsZero() && !r.CompletedAt.Before(r.StartedAt), "invalid batch timestamps")
+	check(utcWholeSeconds(r.StartedAt) && utcWholeSeconds(r.CompletedAt) && !r.CompletedAt.Before(r.StartedAt), "invalid batch timestamps")
 	check(operation.IsDiagnostic(r.Error), "batch error is not redacted")
 	check(len(r.Repositories) > 0, "batch has no repositories")
 
 	seen := make(map[string]bool)
+	findingIDs := make(map[string]bool)
+	classificationIDs := make(map[string]bool)
 
 	for _, repository := range r.Repositories {
 		check(contentsRepositoryName(repository.Repository), "invalid repository")
 		check(!seen[repository.Repository], "duplicate repository")
 		seen[repository.Repository] = true
 		check(operation.IsDiagnostic(repository.Error), "repository error is not redacted")
+		check(repository.Complete || repository.Error != "", "incomplete repository requires a reason")
+		check(repository.CollectedAt.IsZero() || utcWholeSeconds(repository.CollectedAt), "collected_at is not whole-second UTC")
 		check(repository.CollectedAt.IsZero() || !repository.CollectedAt.Before(r.StartedAt), "observation predates batch")
 		check(repository.Findings != nil, "findings must be an array")
 		check(repository.Assessments != nil, "assessments must be an array")
 		check(validAssessments(repository), "assessments are not bound to the repository findings")
 
+		for _, finding := range repository.Findings {
+			check(validFinding(repository, finding), "finding is invalid or not bound to its repository")
+			check(!findingIDs[finding.ID], "finding ID is duplicated across the batch")
+			findingIDs[finding.ID] = true
+		}
+
+		for _, assessment := range repository.Assessments {
+			id := assessment.Classification.ID
+			check(scanIdentifier.MatchString(id) && !classificationIDs[id], "classification ID is invalid or duplicated")
+			classificationIDs[id] = true
+		}
+
 		if repository.Observation != nil {
 			check(redactionFixedPoint(repository.Observation), "observation is not redacted or has the wrong fingerprint")
+			check(observationScope(repository), "observation crosses its repository boundary or timestamp")
 		}
 
 		if repository.Complete {
-			check(repository.Error == "" && repository.Observation != nil && !repository.CollectedAt.IsZero(), "complete repository lacks an observation")
+			check(repository.Error == "" && repository.Observation != nil && repository.ObservationRef != "" && utcWholeSeconds(repository.CollectedAt), "complete repository lacks an observation")
 		}
 	}
 
@@ -347,6 +368,17 @@ func (r BatchResult) Validate() error {
 	}
 
 	return nil
+}
+
+func observationScope(repository RepositoryResult) bool {
+	if repository.Observation["repository"] != repository.Repository ||
+		repository.Observation["collected_at"] != repository.CollectedAt.Format(time.RFC3339) {
+		return false
+	}
+
+	repositories, ok := repository.Observation["repositories"].([]any)
+
+	return ok && len(repositories) == 1 && repositories[0] == repository.Repository
 }
 
 func redactionFixedPoint(observation map[string]any) bool {
