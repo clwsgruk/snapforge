@@ -20,7 +20,7 @@ internal/
       branch/              pinned data-head cache and snapshot API projection
     maintenance/           DBOS scheduling and orchestration
     notification/          participation-aware FYI comments
-    recovery/              guarded reruns and Pages checks
+    recovery/              guarded reruns, Pages checks and missing-outcome sweeps
     remediation/           agent repair, staging and PR submission
     triage/                deterministic and agent classification
     validation/            workflow, architecture, build and desktop checks
@@ -137,6 +137,16 @@ must not depend on DBOS, SQLite or the host runner:
   absent and, with incomplete repositories, cannot resolve prior findings. A redacted due-work
   sidecar preserves stable route IDs and policy constraints for later repair and
   apply packets, but reconcile does not dispatch them.
+- `features/recovery` loads the outstanding operations at one pinned data head,
+  finds missing run registrations through the run-name grammar, and re-reads the
+  latest attempt before recording recovery. It leaves active attempts inside
+  their workflow deadline alone, records actual cancellation, timeout or
+  interruption, and otherwise records `Outcome unknown` with the original run
+  link. Deterministic recovery events carry the original operation binding and a
+  sweep `recorded_by`. The publisher verifies both run attempts and drains all
+  retained worker artifacts in the same pass, so an earlier real terminal event
+  wins over the generic fallback and an interrupted publication replays without
+  a second transition.
 
 `snapforge-dashboard` authenticates as the operator GitHub App without consulting
 CLI credentials. `features/dashboard/branch` resolves the data ref on every browser

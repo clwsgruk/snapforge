@@ -94,7 +94,8 @@ is never an independent source of dispatch truth.
 | Each `monitor.yml` batch job | `snapforge-envelope-<batch-event-id>` containing a running `scan_batch` envelope, its batch ID, expected repositories, observations/findings and classifications | `op-scan-<run_id>`, run identity, event, actor, attempt, `gha` provenance and compare result |
 | `monitor.yml` reconcile | `snapforge-envelope-<coverage-event-id>` containing the terminal coverage `scan` envelope and batch references | The same scan operation and run identity, plus attempt-specific metadata |
 | `measure.yml` | `snapforge-envelope-<measure-event-id>` containing a completed `measure` envelope | `op-measure-<run_id>` and all run/actor/provenance fields |
-| `repair.yml`, `decision.yml`, `apply.yml`, `sweep.yml` | One operation envelope whose subject, lineage, request and iteration match the dispatch | Operation binding parsed from the run's `display_title`; decision/apply also require `triggering_actor=snapforge-operator[bot]` |
+| `repair.yml`, `decision.yml`, `apply.yml` | One operation envelope whose subject, lineage, request and iteration match the dispatch | Operation binding parsed from the run's `display_title`; decision/apply also require `triggering_actor=snapforge-operator[bot]` |
+| `sweep.yml` | Its own terminal sweep envelope plus one section-free recovered envelope per outstanding operation, each in a separate artifact | The sweep's canonical run name; every recovered original run and `recorded_by` attempt is independently API-verified |
 
 For non-scan/measure workflows, `run-name` is built from dispatch inputs and
 therefore appears as `display_title` through the API:
@@ -143,6 +144,15 @@ sections or evidence from the sweep. Matching recoveries from two sweeps
 acknowledge one transition. The publisher rejects a recovery for a superseded
 worker attempt. A retained terminal result from the same run can replace a
 fallback for that attempt or an earlier one, regardless of publication order.
+
+Recovery looks up registered runs directly. For operations without a registered
+run, it searches each relevant workflow on `gha` over at most seven days.
+When a listing reaches the page limit, the sweep still processes the runs it
+found and reports the capped workflows. Missing workflow or run metadata and
+mismatched runs leave the affected operations awaiting reconciliation while the
+sweep continues processing other operations. The summary includes the lookup
+issue count and up to five affected names. An operation without a matching run
+or whose run is still active also remains awaiting reconciliation.
 
 Empty or malformed envelope JSON, and every other bad artifact or event,
 receives a quarantine receipt with `accepted:false`, a `worker-error` outcome

@@ -1,0 +1,119 @@
+name: Sweep missing outcomes
+
+run-name: "snapforge:sweep:op=op-sweep-${{ github.run_id }};repo=-;finding=-;proposal=-;action=-;request=-;parent=-;retry=-"
+
+on:
+  schedule:
+    - cron: '7-57/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: snapforge-sweep
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    outputs:
+      count: ${{ steps.work.outputs.count }}
+      matrix: ${{ steps.work.outputs.matrix }}
+      summary-event-id: ${{ steps.work.outputs.summary-event-id }}
+      data-sha: ${{ steps.work.outputs.data-sha }}
+    steps:
+      - name: Check out the trusted worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gha
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build worker from source
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+
+      - name: Reconcile outstanding operations
+        id: work
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          "$RUNNER_TEMP/snapforge" sweep
+          --run-id="${{ github.run_id }}"
+          --run-attempt="${{ github.run_attempt }}"
+          --run-repository="${{ github.repository }}"
+          --output="$RUNNER_TEMP/snapforge-recovered"
+          --envelope-output="$RUNNER_TEMP/snapforge-sweep/envelope.json"
+          --github-output="$GITHUB_OUTPUT"
+
+      - name: Upload the sweep outcome
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.work.outputs.summary-event-id }}
+          path: ${{ runner.temp }}/snapforge-sweep/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Retain recovered envelopes for matrix upload
+        if: always() && steps.work.outputs.count != '' && steps.work.outputs.count != '0'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sweep-${{ github.run_id }}-attempt-${{ github.run_attempt }}-recovered
+          path: ${{ runner.temp }}/snapforge-recovered
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Summarize recovery
+        if: always()
+        run: |
+          {
+            echo "### Failure recovery"
+            echo
+            echo "Recovered envelopes: ${{ steps.work.outputs.count }}"
+            echo "Data head inspected: ${{ steps.work.outputs.data-sha }}"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  upload:
+    needs: recover
+    if: always() && needs.recover.outputs.count != '' && needs.recover.outputs.count != '0'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.recover.outputs.matrix) }}
+    steps:
+      - name: Download recovered envelopes
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sweep-${{ github.run_id }}-attempt-${{ github.run_attempt }}-recovered
+          path: ${{ runner.temp }}/snapforge-recovered
+
+      - name: Upload one recovered operation envelope
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ matrix.event_id }}
+          path: ${{ runner.temp }}/snapforge-recovered/${{ matrix.event_id }}/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+  publish:
+    needs: [recover, upload]
+    if: always()
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}

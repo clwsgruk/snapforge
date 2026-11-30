@@ -14,7 +14,6 @@ var jobRoles = []struct{ name, short string }{
 	{name: "repair", short: "Run the bounded agent repair loop for a finding"},
 	{name: "validate", short: "Run parity validators on an exact repair candidate"},
 	{name: "apply", short: "Perform one guarded target-repository effect"},
-	{name: "sweep", short: "Recover unreported worker outcomes"},
 	{name: "measure", short: "Record data-branch size and snapshot fetch metrics"},
 }
 
@@ -42,7 +41,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		},
 	}
 
-	root.AddCommand(newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand(dependencies))
+	root.AddCommand(newDiscoverCommand(dependencies), newScanCommand(dependencies), newReconcileCommand(dependencies), newSweepCommand(dependencies))
 
 	for _, role := range jobRoles {
 		root.AddCommand(&cobra.Command{

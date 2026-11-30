@@ -9,7 +9,7 @@ import (
 func TestJobRolesAreNotImplemented(t *testing.T) {
 	t.Parallel()
 
-	for _, role := range []string{"repair", "validate", "apply", "sweep", "measure"} {
+	for _, role := range []string{"repair", "validate", "apply", "measure"} {
 		t.Run(role, func(t *testing.T) {
 			t.Parallel()
 
