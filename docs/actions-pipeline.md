@@ -13,10 +13,12 @@ dashboard renders the projection at that exact commit.
 | `monitor.yml` | Fetch inventory once, run parallel repository batches, and reconcile coverage against the immutable manifest. |
 | `decision.yml` | Verify the operator App and bind an operator request to fresh published intent. |
 | `apply.yml` | Revalidate the reserved effect against GitHub and record a receipt. |
+| `auto-apply.yml` | Admit a rerun or FYI from a published scan reservation, then recheck its target and record the outcome. |
 | `repair.yml` | Run an isolated, digest-pinned repair agent and validate the exact patch. |
 | `sweep.yml` | Reconcile unfinished operations against Actions run attempts and record outcomes for missing worker results. |
 | `measure.yml` | Measure data-branch growth and snapshot fetch time weekly. |
 | `publish-state.yml` | Drain retained envelopes and atomically publish records and projection. |
+| `release.yml` | Package the worker and dashboard binaries and publish the dashboard and repair-agent images. |
 
 The monitor is scheduled hourly at minute 17 UTC, best effort. Retries reuse
 the original inventory manifest. An incomplete repository retains its previous
@@ -43,6 +45,16 @@ must use the resulting head, and an ambiguous response is reconciled by looking
 up receipts. Operation identity and event digest keep retries idempotent.
 The sweep inspects incomplete operations and lets a retained worker outcome
 take precedence over inferred recovery.
+
+## Releases
+
+Dispatch `release.yml` from a commit on `gha` with successful push CI and
+provide a new stable version tag. The release has two Linux amd64 binaries,
+`SHA256SUMS`, and `release.json` containing the source revision, worker hash,
+and immutable image references. Workflow jobs verify the worker binary
+against the version and hash in `.github/worker-release.json`. Updating the
+lock advances the installed worker. Set `SNAPFORGE_REPAIR_AGENT_DIGEST` to the
+verified agent image digest from the release manifest to enable repair routing.
 
 ## Records and health
 
