@@ -94,7 +94,8 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 				return fmt.Errorf("collect scan batch: %w", err)
 			}
 
-			prepared, err := collection.BuildBatchEnvelope(result, run, nonNilNow(dependencies.now)())
+			prepared, err := collection.BuildBatchEnvelopeWithClassification(result, run, nonNilNow(dependencies.now)(),
+				repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")))
 			if err != nil {
 				return err
 			}

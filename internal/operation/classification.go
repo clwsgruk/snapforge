@@ -18,7 +18,7 @@ const (
 	// ClassificationWorkflow executes a scan's reserved agent assessment.
 	ClassificationWorkflow = "classify.yml"
 	// ClassificationPolicyRevision identifies the rules used before and after an agent.
-	ClassificationPolicyRevision = "triage-v15"
+	ClassificationPolicyRevision = "triage-v16"
 	// ClassificationStrongConfidence is the authority threshold in that policy.
 	ClassificationStrongConfidence = 0.80
 	// ClassifierAgentID identifies results projected from trusted classifier runs.
@@ -95,7 +95,7 @@ func (s ClassificationSource) MatchesRun(repo string, run observation.WorkflowRu
 func (s ClassificationSource) MatchesAssessment(repo string, c harness.Classification) bool {
 	return c.ID == s.AssessmentID && c.FindingID == s.FindingID && c.Repository == repo &&
 		c.CreatedAt.Equal(s.ObservedAt) && !c.Authoritative && c.Disposition == harness.Unknown &&
-		(c.ClassifierID == "unclassified" || c.ClassifierID == "unclassified-job") &&
+		(c.ClassifierID == "unclassified" || c.ClassifierID == "unclassified-job" || c.ClassifierID == "unclassified-jobs") &&
 		c.ID == AssessmentID(s.FindingID, s.ObservationRef, s.PolicyRevision, c.ClassifierID)
 }
 
@@ -156,6 +156,7 @@ func (r ClassificationResult) Validate() error {
 func validateClassification(event Envelope, p *problems) {
 	p.check((event.Classification != nil) == (event.Kind == KindClassify && event.Outcome == OutcomeCompleted),
 		"classification result is required only for a completed classification operation")
+
 	if event.Kind != KindClassify {
 		return
 	}
@@ -165,6 +166,7 @@ func validateClassification(event Envelope, p *problems) {
 		event.RequestID == "" && event.Intent == nil && event.Lineage == (Lineage{}) && !event.OperatorRetryAllowed &&
 		len(event.Evidence) == 0 && event.Run != nil && event.Run.Workflow == ClassificationWorkflow,
 		"classification must run with an exact finding subject and no evidence artifacts or effect bindings")
+
 	if !event.IsRecovered() {
 		p.check(event.Reason == ClassificationReason(event.Outcome), "classification requires fixed public diagnostics")
 		p.check(event.Outcome == OutcomeCompleted || event.Outcome == OutcomeStaleBinding || event.Outcome == OutcomeProviderRefusal ||
@@ -183,6 +185,7 @@ func validateClassificationSources(p *problems, field string, r RepositoryScan) 
 	p.check(len(r.ClassificationSources) <= len(r.Findings), "%s has too many classification sources", field)
 
 	seen := make(map[string]bool)
+
 	for _, source := range r.ClassificationSources {
 		var findingOK, runOK, assessmentOK bool
 

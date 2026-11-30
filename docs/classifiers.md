@@ -236,3 +236,19 @@ reservation. An authoritative transient uses the ordinary guarded rerun
 contract. A weak, inconclusive or blocked verdict creates neither effect.
 Success on identical evidence for the same failed attempt and policy is reused
 during later scans.
+
+The monitor enables classifier reservations when
+`SNAPFORGE_REPAIR_AGENT_DIGEST` is a full SHA-256 image digest. Set it to the
+released agent image that supports classification alongside the worker
+release. The classifier re-fetches the reserved attempt's evidence with
+Actions read access, compares the redacted digest, re-runs deterministic
+triage and checks the live attempt again after model work. When all
+participating failed jobs are inconclusive, each job must independently
+produce an authoritative diagnosis and agree with its peers before the
+agent can authorize downstream work.
+
+The `classify.yml` job uses the `repair-agent` environment's OpenRouter secret
+and the existing rootless Podman gateway. Its source checkout is pinned and
+mounted read-only. Model text and raw transcripts stay in a private runner
+directory that is removed after the job. The publisher-confirmed verdict is
+the only handoff to repair or ordinary failed-attempt rerun dispatch.

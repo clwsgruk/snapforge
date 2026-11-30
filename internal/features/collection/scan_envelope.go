@@ -14,7 +14,6 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/harness"
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -41,6 +40,12 @@ type BatchArtifact struct {
 // BuildBatchEnvelope projects a collected batch to the typed contract, marks
 // oversized results incomplete, and binds the redacted detail artifact by digest.
 func BuildBatchEnvelope(result BatchResult, run operation.Run, occurredAt time.Time) (PreparedBatch, error) {
+	return BuildBatchEnvelopeWithClassification(result, run, occurredAt, false)
+}
+
+// BuildBatchEnvelopeWithClassification opts a verified deployment into
+// carrying classification reservations in addition to ordinary scan records.
+func BuildBatchEnvelopeWithClassification(result BatchResult, run operation.Run, occurredAt time.Time, enableClassification bool) (PreparedBatch, error) {
 	if err := result.Validate(); err != nil {
 		return PreparedBatch{}, err
 	}
@@ -60,7 +65,7 @@ func BuildBatchEnvelope(result BatchResult, run operation.Run, occurredAt time.T
 	}
 
 	for index := range result.Repositories {
-		projected, err := projectBatchRepository(result.Repositories[index])
+		projected, err := projectBatchRepository(result.Repositories[index], enableClassification)
 		if err != nil {
 			return PreparedBatch{}, err
 		}
@@ -261,56 +266,19 @@ func validateDetailArtifact(envelope operation.Envelope, expectedRepositories []
 			return fmt.Errorf("%w: detail repository coverage differs", ErrInvalidBatch)
 		}
 
+		if len(projected.ClassificationSources) > 0 {
+			sources, sourceErr := classificationSources(repository)
+			if sourceErr != nil || !slices.Equal(sources, projected.ClassificationSources) {
+				return fmt.Errorf("%w: classification sources differ from the bound batch detail", ErrInvalidBatch)
+			}
+		}
+
 		if !repository.Complete && projected.Reason != boundedDiagnostic(repository.Error, operation.MaxRepositoryReasonRunes) {
 			return fmt.Errorf("%w: incomplete detail reason differs", ErrInvalidBatch)
 		}
 	}
 
 	return nil
-}
-
-func projectBatchRepository(result RepositoryResult) (operation.RepositoryScan, error) {
-	if !result.Complete {
-		return incompleteBatchRepository(result), nil
-	}
-
-	data, err := json.Marshal(result.Observation)
-	if err != nil {
-		return operation.RepositoryScan{}, fmt.Errorf("encode repository observation: %w", err)
-	}
-
-	var observed observation.Observation
-	if err := json.Unmarshal(data, &observed); err != nil {
-		return operation.RepositoryScan{}, fmt.Errorf("decode repository observation: %w", err)
-	}
-
-	observed.Repositories = []string{result.Repository}
-
-	findings := slices.Clone(result.Findings)
-	for index := range findings {
-		findings[index].Summary = boundedDiagnostic(findings[index].Summary, maxRepositorySummaryRunes)
-	}
-
-	classifications := make([]harness.Classification, len(result.Assessments))
-	for index, assessment := range result.Assessments {
-		classifications[index] = assessment.Classification
-		classifications[index].Summary = boundedDiagnostic(classifications[index].Summary, maxRepositorySummaryRunes)
-		classifications[index].Evidence = boundedEvidence(classifications[index].Evidence)
-	}
-
-	sources, err := classificationSources(result)
-	if err != nil {
-		return operation.RepositoryScan{}, err
-	}
-
-	return operation.RepositoryScan{
-		Repository:            result.Repository,
-		Complete:              true,
-		Observation:           &observed,
-		Findings:              findings,
-		Classifications:       classifications,
-		ClassificationSources: sources,
-	}, nil
 }
 
 func incompleteBatchRepository(result RepositoryResult) operation.RepositoryScan {

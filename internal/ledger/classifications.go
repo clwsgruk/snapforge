@@ -57,6 +57,7 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 // can reuse a verified verdict when current deterministic rules still abstain.
 func (r *reduction) reusableClassification(repo string, source operation.ClassificationSource) (operation.ClassificationResult, bool) {
 	var latest *operation.ClassificationResult
+
 	for _, op := range r.state.Dashboard.Operations {
 		verdict := op.ClassificationResult
 		if op.Subject.Repository != repo || verdict == nil || !verdict.Source.ObservedAt.Before(source.ObservedAt) ||
@@ -79,6 +80,7 @@ func (r *reduction) reusableClassification(repo string, source operation.Classif
 
 func (r *reduction) checkClassificationEvent(event operation.Envelope) (operation.Envelope, error) {
 	record, found := r.state.Operations[event.OperationID]
+
 	reservation := record.Operation
 	if !found || reservation.ClassificationSource == nil || event.Run == nil {
 		return event, fmt.Errorf("%w: classifier has no published scan reservation", ErrBindingConflict)
@@ -100,7 +102,7 @@ func (r *reduction) checkClassificationEvent(event operation.Envelope) (operatio
 		return event, fmt.Errorf("%w: classifier result differs from its reservation", ErrBindingConflict)
 	}
 
-	if _, current := snapshot.CurrentClassificationSource(r.state.Dashboard, reservation); !current && !reservation.Status.Terminal() {
+	if _, current := snapshot.CurrentClassificationSource(r.state.Dashboard, reservation); !current && (!reservation.Status.Terminal() || supersedesRecovery(record, event)) {
 		event.Classification = nil
 		event.Outcome, event.Status = operation.OutcomeStaleBinding, operation.StatusFailed
 		event.Reason = operation.ClassificationReason(event.Outcome)
@@ -156,7 +158,8 @@ func (r *reduction) reserveClassifiedRepair(repo string, verdict operation.Class
 			continue
 		}
 
-		if _, eligible := snapshot.CurrentSourceDefect(finding, dashboard.Classifications); eligible {
+		if _, eligible := snapshot.CurrentSourceDefect(finding, dashboard.Classifications); eligible &&
+			snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding) {
 			return r.reserveRepair(finding, r.now)
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -16,6 +17,10 @@ import (
 var (
 	errMissingClassifierRunner = errors.New("agent classifier runner is required")
 	errInvalidAgentDisposition = errors.New("agent returned an invalid classification disposition")
+	// ErrProviderRefusal marks a typed provider refusal for agent classification.
+	ErrProviderRefusal = errors.New("classification provider refused the task")
+	// ErrProviderUnavailable marks a typed provider service or transport failure.
+	ErrProviderUnavailable = errors.New("classification provider is unavailable")
 )
 
 // AgentClassifier delegates ambiguous findings through a provider-neutral profile.
@@ -24,6 +29,8 @@ type AgentClassifier struct {
 	Profile       agent.Profile
 	WorkspaceRoot string
 	OutputRoot    string
+	// PrepareWorkspace optionally populates the job-specific read-only checkout.
+	PrepareWorkspace func(ctx context.Context, repository, sha, directory string) error
 }
 
 // ID returns the stable registry identity for the selected profile.
@@ -47,6 +54,16 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 	workspace := filepath.Join(a.WorkspaceRoot, executionID)
 	output := filepath.Join(a.OutputRoot, executionID)
 
+	if a.PrepareWorkspace != nil {
+		if err := a.PrepareWorkspace(ctx, input.Finding.Repository, input.BaseSHA, workspace); err != nil {
+			return Signal{}, fmt.Errorf("prepare classification workspace: %w", err)
+		}
+
+		if err := os.MkdirAll(output, 0o700); err != nil {
+			return Signal{}, fmt.Errorf("prepare classification output: %w", err)
+		}
+	}
+
 	evidence := []string{
 		input.Finding.Summary,
 		fmt.Sprintf("Failed job %s: %s", input.JobID, input.JobName),
@@ -63,13 +80,20 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 			BaseSHA:        input.BaseSHA,
 			ContextRef:     input.Finding.ObservationRef,
 			Context:        evidence,
-			OutputContract: "maintenance-classification-v1",
+			OutputContract: agent.MaintenanceResultContract,
 		},
 		Workspace:       workspace,
 		OutputDirectory: output,
 	})
 	if err != nil {
 		return Signal{}, err
+	}
+
+	switch result.Status {
+	case agent.ResultProviderRefusal:
+		return Signal{}, ErrProviderRefusal
+	case agent.ResultProviderUnavailable:
+		return Signal{}, ErrProviderUnavailable
 	}
 
 	disposition := harness.Disposition(result.Disposition)

@@ -148,6 +148,12 @@ func (s *Service) classifyParticipatingJobs(ctx context.Context, input Input, re
 		return jobConsensus(results), nil
 	}
 
+	if s.agent == nil && len(results) > 1 && !slices.ContainsFunc(results, func(result JobResult) bool {
+		return result.Job.Conclusion == "cancelled"
+	}) {
+		return aggregateReview("unclassified-jobs", "No failed job has a conclusive deterministic diagnosis.", results), nil
+	}
+
 	// Every participating job is inconclusive. Only now may an agent contribute;
 	// cancellation still never asks an agent to invent a repair.
 	for index := range results {

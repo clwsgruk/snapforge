@@ -145,6 +145,7 @@ jobs:
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
         run: |
           snapforge scan \
             --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
@@ -351,6 +352,13 @@ jobs:
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
         run: |
           "$RUNNER_TEMP/snapforge" route-repairs
+
+      - name: Dispatch published classification reservations
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+        run: '"$RUNNER_TEMP/snapforge" route-classifications'
 
   route-auto-effects:
     needs: [reconcile, publish]

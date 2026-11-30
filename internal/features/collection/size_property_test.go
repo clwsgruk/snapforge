@@ -35,7 +35,7 @@ func TestBatchEnvelopeSizeFittingMatchesOracle(t *testing.T) {
 
 		result.Repositories[0].Observation = redacted
 
-		projected, err := projectBatchRepository(result.Repositories[0])
+		projected, err := projectBatchRepository(result.Repositories[0], false)
 		if err != nil {
 			ht.Fatalf("project generated repository: %v", err)
 		}

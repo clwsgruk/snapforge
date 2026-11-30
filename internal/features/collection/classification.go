@@ -24,6 +24,7 @@ var ErrClassificationSourceChanged = errors.New("classification source does not 
 
 func classificationSources(result RepositoryResult) ([]operation.ClassificationSource, error) {
 	var sources []operation.ClassificationSource
+
 	for _, assessment := range result.Assessments {
 		if !assessment.AgentRequired {
 			continue
@@ -37,6 +38,7 @@ func classificationSources(result RepositoryResult) ([]operation.ClassificationS
 		}
 
 		finding := result.Findings[index]
+
 		run, details, err := findingRun(finding, result.Observation)
 		if err != nil {
 			return nil, err
@@ -54,7 +56,11 @@ func classificationSources(result RepositoryResult) ([]operation.ClassificationS
 			RunID: run.ID, RunAttempt: run.Attempt, WorkflowPath: run.Path, HeadSHA: run.HeadSHA,
 			EvidenceDigest: classificationEvidenceDigest(jobs),
 		}
-		if complete && source.Validate() == nil && source.MatchesFinding(finding) &&
+
+		eligibleJob := slices.ContainsFunc(jobs, func(job snapshot.JobEvidence) bool {
+			return job.Conclusion != "cancelled" && job.Complete && !job.OmittedDiagnostics
+		})
+		if complete && eligibleJob && source.Validate() == nil && source.MatchesFinding(finding) &&
 			source.MatchesAssessment(result.Repository, assessment.Classification) {
 			sources = append(sources, source)
 		}
@@ -80,25 +86,14 @@ func classificationEvidenceDigest(jobs []snapshot.JobEvidence) string {
 // job content. Only a complete, byte-equivalent redacted evidence set can be
 // given to the agent. The latest run must still identify the observed attempt.
 func (s *Service) ClassificationEvidence(ctx context.Context, finding harness.Finding, source operation.ClassificationSource) (triage.AssessmentInput, error) {
-	if source.Validate() != nil || !operation.ValidRepository(finding.Repository) || !source.MatchesFinding(finding) {
-		return triage.AssessmentInput{}, ErrClassificationSourceChanged
-	}
-
-	var run observation.WorkflowRun
-	endpoint := fmt.Sprintf("repos/%s/actions/runs/%d", finding.Repository, source.RunID)
-	if err := s.github.Get(ctx, endpoint, &run); err != nil {
+	if err := s.VerifyClassificationRun(ctx, finding, source); err != nil {
 		return triage.AssessmentInput{}, err
 	}
 
-	run.Repository = finding.Repository
-	if !source.MatchesRun(finding.Repository, run) || run.Status != "completed" ||
-		(run.Conclusion != "failure" && run.Conclusion != "timed_out" && run.Conclusion != "startup_failure" && run.Conclusion != "cancelled") {
-		return triage.AssessmentInput{}, ErrClassificationSourceChanged
-	}
-
 	var acquisitionErrors []any
+
 	details := s.failedDetail(ctx, map[string]any{
-		"repo": finding.Repository, "id": source.RunID, "run_attempt": source.RunAttempt, "html_url": run.URL,
+		"repo": finding.Repository, "id": source.RunID, "run_attempt": source.RunAttempt,
 	}, batchOptions(Options{}), source.ObservedAt.UTC().Format(time.RFC3339), &acquisitionErrors)
 
 	redacted, err := redactObservation(details)
@@ -120,4 +115,27 @@ func (s *Service) ClassificationEvidence(ctx context.Context, finding harness.Fi
 		Finding: finding, ObservationRef: source.ObservationRef, BaseSHA: source.HeadSHA, WorkflowPath: source.WorkflowPath,
 		Jobs: assessmentJobs(jobs), Complete: complete, AssessedAt: source.ObservedAt,
 	}, nil
+}
+
+// VerifyClassificationRun independently checks the latest live run binding.
+// It is safe to call before collecting evidence and again after provider work.
+func (s *Service) VerifyClassificationRun(ctx context.Context, finding harness.Finding, source operation.ClassificationSource) error {
+	if source.Validate() != nil || !operation.ValidRepository(finding.Repository) || !source.MatchesFinding(finding) {
+		return ErrClassificationSourceChanged
+	}
+
+	var run observation.WorkflowRun
+
+	endpoint := fmt.Sprintf("repos/%s/actions/runs/%d", finding.Repository, source.RunID)
+	if err := s.github.Get(ctx, endpoint, &run); err != nil {
+		return err
+	}
+
+	run.Repository = finding.Repository
+	if !source.MatchesRun(finding.Repository, run) || run.Status != "completed" ||
+		(run.Conclusion != "failure" && run.Conclusion != "timed_out" && run.Conclusion != "startup_failure" && run.Conclusion != "cancelled") {
+		return ErrClassificationSourceChanged
+	}
+
+	return nil
 }

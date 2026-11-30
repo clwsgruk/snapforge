@@ -53,7 +53,7 @@ Subpackages require a separately imported domain boundary.
 The GitHub Actions pipeline shares the following contracts.
 
 - `internal/operation` defines the envelope every worker job reports for a
-  scan, repair, decision, apply, sweep or measure operation: event, operation
+  scan, classify, repair, decision, apply, sweep or measure operation: event, operation
   and run identity, repair iteration, status, typed outcome, subject, evidence
   references, retry eligibility, lineage and request ID. Outcomes fix their
   status, retry eligibility and the kinds that may report them. Version 1 has
@@ -154,6 +154,13 @@ The GitHub Actions pipeline shares the following contracts.
   records automatic repair reservations from verified complete repository
   results. After exact coverage publication, the monitor routes eligible
   reservations from the trusted dashboard snapshot.
+
+  On deployments with the pinned agent image, complete verified batches can
+  also reserve classification for an exact inconclusive failed attempt.
+  `classify.yml` rechecks the current observation and redacted evidence digest
+  before using the read-only OpenCode profile. A typed verdict passes through
+  the publisher's independent current-observation check before it can create a
+  repair or guarded rerun reservation.
 - `features/measurement` resolves one data head and times only its raw pinned-SHA
   dashboard fetch. A bare repository fetched at that commit measures current-tree blob
   bytes and file count, reachable commit count and object bytes, and growth from

@@ -4,20 +4,30 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 
 	"github.com/clwsgruk/snapforge/internal/features/apply"
+	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
 )
 
 var errAutomaticRun = errors.New("automatic effects require a valid controller Actions run")
 
 func newRouteAutomaticEffectsCommand(dependencies workerDependencies) *cobra.Command {
-	return &cobra.Command{
+	var classificationID string
+
+	command := &cobra.Command{
 		Use: "route-auto-effects", Short: "Dispatch covered automatic rerun and FYI reservations", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			run, err := automaticRun("monitor.yml")
+			workflow := "monitor.yml"
+			if classificationID != "" {
+				workflow = operation.ClassificationWorkflow
+			}
+
+			run, err := automaticRun(workflow)
 			if err != nil {
 				return err
 			}
@@ -39,7 +49,18 @@ func newRouteAutomaticEffectsCommand(dependencies workerDependencies) *cobra.Com
 				return err
 			}
 
-			count, err := apply.RouteAutomatic(cmd.Context(), router, dashboard, run, dependencies.now())
+			scan := run
+
+			if classificationID != "" {
+				var ok bool
+
+				scan, dashboard, ok = classificationEffectRoute(dashboard, classificationID, run)
+				if !ok {
+					return nil
+				}
+			}
+
+			count, err := apply.RouteAutomatic(cmd.Context(), router, dashboard, scan, dependencies.now())
 			if err != nil {
 				return err
 			}
@@ -49,6 +70,58 @@ func newRouteAutomaticEffectsCommand(dependencies workerDependencies) *cobra.Com
 			return err
 		},
 	}
+
+	command.Flags().StringVar(&classificationID, "classification-operation-id", "", "Route the ordinary rerun of this published classifier result")
+
+	return command
+}
+
+// classificationEffectRoute scopes the existing automatic effect router to the
+// exact transient verdict of this authenticated and published classifier run.
+func classificationEffectRoute(dashboard snapshot.Dashboard, id string, run operation.Run) (operation.Run, snapshot.Dashboard, bool) {
+	scan := dashboard.LastScan
+	if scan == nil || scan.Run.Repository != run.Repository || scan.Run.Workflow != "monitor.yml" {
+		return operation.Run{}, snapshot.Dashboard{}, false
+	}
+
+	for _, op := range dashboard.Operations {
+		if op.ID != id || op.Kind != operation.KindClassify || op.Status != operation.StatusSucceeded || op.ClassificationResult == nil ||
+			op.ClassificationResult.Disposition != harness.Transient || !slices.ContainsFunc(op.Phases, func(phase snapshot.Phase) bool {
+			return phase.Run == run && phase.Status == snapshot.PhaseSuccess
+		}) {
+			continue
+		}
+
+		source := op.ClassificationResult.Source
+		repo := op.Subject.Repository
+
+		latest := snapshot.LatestClassification(dashboard.Classifications, repo, op.Subject.FindingID)
+		if latest == nil || !latest.Authoritative || latest.Disposition != harness.Transient ||
+			latest.ID != operation.AssessmentID(source.FindingID, source.ObservationRef, source.PolicyRevision, operation.ClassifierAgentID) {
+			return operation.Run{}, snapshot.Dashboard{}, false
+		}
+
+		for _, finding := range dashboard.Findings {
+			if finding.Repository != repo || !source.MatchesFinding(finding) ||
+				!snapshot.HasCurrentRepairCoverage(scan, dashboard.Coverage, finding) {
+				continue
+			}
+
+			effectID, _ := operation.AutomaticEffectIDs(repo, finding.ID)
+			filtered := dashboard
+
+			filtered.Operations = nil
+			for _, effect := range dashboard.Operations {
+				if effect.ID == effectID {
+					filtered.Operations = append(filtered.Operations, effect)
+				}
+			}
+
+			return scan.Run, filtered, true
+		}
+	}
+
+	return operation.Run{}, snapshot.Dashboard{}, false
 }
 
 func newAutomaticApplyCommand(dependencies workerDependencies) *cobra.Command {

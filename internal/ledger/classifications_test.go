@@ -32,6 +32,7 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			HeadSHA: source.HeadSHA, Path: source.WorkflowPath,
 		}}
 		result.ClassificationSources = []operation.ClassificationSource{source}
+
 		digest, err := batch.ScanBatch.Digest()
 		if err != nil {
 			ht.Fatal(err)
@@ -39,12 +40,14 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 
 		coverage.Scan.Batches[0].ResultDigest = digest
 		id := source.ClassificationID(repo)
+
 		staged, _ := applyChange(ht, testBase(), batch)
 		if _, found := staged.Operations[id]; found {
 			ht.Fatal("batch without coverage reserved classification")
 		}
 
 		state, _ := applyChange(ht, staged, coverage)
+
 		reservation, found := state.Operations[id]
 		if !found {
 			ht.Fatalf("coverage did not reserve classification: %+v", state.Dashboard.Quarantined)
@@ -54,13 +57,15 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			ht.Fatal("verified reservation does not bind the current observation")
 		}
 
-		variant := hegel.Draw(ht, hegel.Integers(0, 5))
+		variant := hegel.Draw(ht, hegel.Integers(0, 6))
 		if variant == 1 {
 			state.Dashboard.Findings[0].LastSeenAt = observed.Add(time.Minute)
 		}
+
 		if variant == 2 {
 			state.Dashboard.Observations.FailedRuns[0].Attempt++
 		}
+
 		if variant == 3 {
 			state.Dashboard.Classifications[0].Authoritative = true
 			state.Dashboard.Classifications[0].Disposition = harness.Blocked
@@ -83,15 +88,43 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, Reason: operation.ClassificationReason(operation.OutcomeCompleted),
 			Classification: verdict,
 		}
+		if variant == 6 {
+			recorder := operation.Run{Repository: event.Run.Repository, Workflow: "sweep.yml", ID: runID + 8, Attempt: 1}
+
+			recovered, err := operation.RecoveredRecord(operation.Expected{
+				OperationID: id, Kind: operation.KindClassify, Run: *event.Run, Subject: event.Subject,
+				OccurredAt: observed.Add(10 * time.Minute), RecordedBy: &recorder,
+			}, operation.OutcomeUnknown, "")
+			if err != nil {
+				ht.Fatal(err)
+			}
+
+			state, _ = applyChange(ht, state, recovered)
+
+			_, latest := testScanEvents(runID+4, repo, observed.Add(20*time.Minute), nil)
+			latest.Outcome, latest.Status = operation.OutcomeScanIncomplete, operation.StatusFailed
+			entry := &latest.Scan.Batches[0]
+			entry.RunAttempt, entry.ResultDigest = 0, ""
+			entry.CompleteRepositories, entry.ReturnedRepositories = []string{}, []string{}
+
+			state, _ = applyChange(ht, state, latest)
+			if state.Dashboard.Findings[0].Status != harness.FindingOpen {
+				ht.Fatal("incomplete coverage must retain the open finding")
+			}
+		}
+
 		state, _ = applyChange(ht, state, event)
 		got := state.Operations[id].Operation
+
 		want := operation.OutcomeStaleBinding
 		if variant == 0 {
 			want = operation.OutcomeCompleted
 		}
-		if variant >= 4 {
+
+		if variant == 4 || variant == 5 {
 			want = ""
 		}
+
 		if got.Outcome != want {
 			ht.Fatalf("classification outcome = %q, want %q: %+v", got.Outcome, want, state.Dashboard.Quarantined)
 		}

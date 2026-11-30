@@ -195,6 +195,7 @@ func (d Dashboard) validateOperations(p *problems) {
 				"%s classification source does not match its operation", field)
 			p.check((op.ClassificationResult != nil) == (op.Outcome == operation.OutcomeCompleted),
 				"%s classification result is required only when completed", field)
+
 			if result := op.ClassificationResult; result != nil {
 				p.check(source != nil && result.Source == *source && result.Validate() == nil,
 					"%s classification result does not match its source", field)

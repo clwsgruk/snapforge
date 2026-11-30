@@ -44,7 +44,7 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 		return Assessment{}, fmt.Errorf("%w: assessment binding is incomplete", errInvalidFinding)
 	}
 
-	signal, _, err := s.ClassifyJobs(ctx, Input{
+	signal, jobs, err := s.ClassifyJobs(ctx, Input{
 		Finding:      input.Finding,
 		BaseSHA:      input.BaseSHA,
 		WorkflowPath: input.WorkflowPath,
@@ -81,7 +81,10 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 		Constraints:    slices.Clone(signal.Constraints),
 		Validation:     slices.Clone(signal.Validation),
 		ReviewRequired: signal.ReviewRequired,
-		AgentRequired:  !signal.Authoritative && (signal.ClassifierID == "unclassified" || signal.ClassifierID == "unclassified-job"),
+		AgentRequired: !signal.Authoritative && (signal.ClassifierID == "unclassified" || signal.ClassifierID == "unclassified-job" || signal.ClassifierID == "unclassified-jobs") &&
+			slices.ContainsFunc(jobs, func(job JobResult) bool {
+				return job.ExcludedReason == "" && job.Job.Conclusion != "cancelled"
+			}),
 	}, nil
 }
 

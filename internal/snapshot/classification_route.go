@@ -16,6 +16,7 @@ func CurrentClassificationSource(d Dashboard, op Operation) (harness.Finding, bo
 	}
 
 	var finding harness.Finding
+
 	for _, item := range d.Findings {
 		if item.Repository == op.Subject.Repository && source.MatchesFinding(item) {
 			finding = item
@@ -29,6 +30,7 @@ func CurrentClassificationSource(d Dashboard, op Operation) (harness.Finding, bo
 	}
 
 	seenRun := false
+
 	for _, run := range d.Observations.FailedRuns {
 		if source.MatchesRun(finding.Repository, run) {
 			seenRun = true
@@ -42,6 +44,7 @@ func CurrentClassificationSource(d Dashboard, op Operation) (harness.Finding, bo
 	}
 
 	seenAssessment := false
+
 	for _, assessment := range d.Classifications {
 		if assessment.Repository != finding.Repository || assessment.FindingID != finding.ID || assessment.CreatedAt.Before(source.ObservedAt) {
 			continue

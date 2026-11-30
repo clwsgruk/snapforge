@@ -1,0 +1,194 @@
+name: Classify
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation_id:
+        description: Published classification reservation ID
+        type: string
+        required: true
+      repository:
+        description: Target owner/name
+        type: string
+        required: true
+      finding_id:
+        description: Stable finding ID
+        type: string
+        required: true
+
+permissions: {}
+run-name: snapforge:classify:op=${{ inputs.operation_id }};repo=${{ inputs.repository }};finding=${{ inputs.finding_id }}
+
+concurrency:
+  group: snapforge-classify-${{ inputs.operation_id }}
+  cancel-in-progress: false
+
+jobs:
+  classify:
+    if: >-
+      github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha' &&
+      github.actor == 'github-actions[bot]' && github.event.sender.id == 41898282 &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: repair-agent
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    outputs:
+      event-id: ${{ steps.upload.outcome == 'success' && steps.work.outputs.event-id || '' }}
+    steps:
+      - name: Validate controller dispatch and create private work directories
+        env:
+          OPERATION_ID: ${{ inputs.operation_id }}
+          REPOSITORY: ${{ inputs.repository }}
+          FINDING_ID: ${{ inputs.finding_id }}
+        run: |
+          [[ "$OPERATION_ID" =~ ^op-classify-[0-9a-f]{32}$ ]]
+          [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "$FINDING_ID" =~ ^finding-[A-Za-z0-9._:-]{1,119}$ ]]
+          root=$(mktemp -d /var/tmp/snapforge-classify.XXXXXXXX)
+          install -d -m 0700 "$root/private" "$root/work" "$root/public"
+          echo "CLASSIFY_ROOT=$root" >> "$GITHUB_ENV"
+
+      - name: Check out the trusted worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # TODO(release): install the verified worker binary instead of building.
+      - name: Build worker from source
+        run: go build -trimpath -o "$CLASSIFY_ROOT/snapforge" ./cmd/snapforge
+
+      - name: Install the sandbox and pull the pinned agent image
+        id: sandbox
+        continue-on-error: true
+        env:
+          RELEASE_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image="ghcr.io/clwsgruk/snapforge-agent@$RELEASE_IMAGE_DIGEST"
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y fuse-overlayfs passt podman slirp4netns uidmap
+          auth=$(mktemp "$RUNNER_TEMP/snapforge-classify-ghcr.XXXXXXXX")
+          trap 'rm -f -- "$auth"' EXIT
+          printf '%s\n' "$GHCR_TOKEN" | podman login --authfile "$auth" \
+            --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          unset GHCR_TOKEN
+          podman pull --authfile "$auth" "$image"
+          podman image exists "$image"
+          bash internal/agent/repair-network.sh prepare "$image" "$CLASSIFY_ROOT"
+          echo "AGENT_IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Run read-only classification
+        id: work
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OPENROUTER_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SANDBOX_OUTCOME: ${{ steps.sandbox.outcome }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+          REPOSITORY: ${{ inputs.repository }}
+          FINDING_ID: ${{ inputs.finding_id }}
+        run: |
+          fallback=()
+          if [[ "$SANDBOX_OUTCOME" != success ]]; then
+            fallback=(--runner-unavailable)
+          elif [[ -z "$OPENROUTER_KEY" ]]; then
+            fallback=(--provider-unavailable)
+          else
+            credential=$(mktemp "$CLASSIFY_ROOT/provider-key.XXXXXXXX")
+            trap 'rm -f -- "$credential"' EXIT
+            printf '%s' "$OPENROUTER_KEY" > "$credential"
+            unset OPENROUTER_KEY
+            if ! bash internal/agent/repair-network.sh provider "$AGENT_IMAGE" "$CLASSIFY_ROOT/snapforge" "$credential" ||
+               ! bash internal/agent/repair-network.sh verify "$AGENT_IMAGE"; then
+              fallback=(--runner-unavailable)
+            fi
+            rm -f -- "$credential"
+          fi
+          unset OPENROUTER_KEY
+          "$CLASSIFY_ROOT/snapforge" classify \
+            --operation-id="$OPERATION_ID" --repository="$REPOSITORY" --finding-id="$FINDING_ID" \
+            --run-id="$GITHUB_RUN_ID" --run-attempt="$GITHUB_RUN_ATTEMPT" \
+            --workspace-root="$CLASSIFY_ROOT/work" --private-output-root="$CLASSIFY_ROOT/private" \
+            --output="$CLASSIFY_ROOT/public/envelope.json" "${fallback[@]}"
+          event_id=$(jq -er '.event_id | select(test("^evt-classify-[0-9]+-[0-9]+$"))' "$CLASSIFY_ROOT/public/envelope.json")
+          echo "event-id=$event_id" >> "$GITHUB_OUTPUT"
+
+      - name: Upload only the typed classification envelope
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-envelope-${{ steps.work.outputs.event-id }}
+          path: ${{ env.CLASSIFY_ROOT }}/public/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: Remove private workspace and gateway
+        if: always()
+        run: |
+          cleanup=0
+          if command -v podman >/dev/null && [[ -f internal/agent/repair-network.sh ]]; then
+            bash internal/agent/repair-network.sh cleanup || cleanup=$?
+          fi
+          if [[ "${CLASSIFY_ROOT:-}" == /var/tmp/snapforge-classify.* ]]; then
+            rm -rf -- "$CLASSIFY_ROOT"
+          fi
+          exit "$cleanup"
+
+  publish:
+    needs: classify
+    if: always() && needs.classify.outputs.event-id != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
+    with:
+      producer_run_id: ${{ github.run_id }}
+      producer_run_attempt: ${{ github.run_attempt }}
+      producer_event_id: ${{ needs.classify.outputs.event-id }}
+
+  route-classified:
+    needs: publish
+    if: needs.publish.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Check out the trusted worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # TODO(release): install the verified worker binary instead of building.
+      - name: Build worker from source
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge" ./cmd/snapforge
+
+      - name: Route publisher-confirmed repairs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+        run: '"$RUNNER_TEMP/snapforge" route-repairs'
+
+      - name: Route publisher-confirmed automatic effects
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLASSIFICATION_OPERATION_ID: ${{ inputs.operation_id }}
+        run: '"$RUNNER_TEMP/snapforge" route-auto-effects --classification-operation-id="$CLASSIFICATION_OPERATION_ID"'
