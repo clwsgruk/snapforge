@@ -86,9 +86,101 @@ func TestNoSecretSurvivesDiagnostic(t *testing.T) {
 			})
 			input := hegel.Draw(ht, surrounding) + " " + split(ht, text) + " " + hegel.Draw(ht, surrounding)
 
-			if got := Diagnostic(input); strings.Contains(got, secret) {
+			got := Diagnostic(input)
+			if strings.Contains(got, secret) {
 				ht.Fatalf("shape %d: Diagnostic(%q) = %q still contains %q", shape, input, got, secret)
 			}
+
+			if Diagnostic(got) != got || !IsDiagnostic(got) {
+				ht.Fatalf("shape %d: Diagnostic(%q) = %q is not idempotent", shape, input, got)
+			}
+		}
+	})
+}
+
+// TestCredentialAssignmentsPreserveNames checks environment-style assignments
+// exhaustively by shape, including quoted, YAML and JSON forms.
+func TestCredentialAssignmentsPreserveNames(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		for shape := 15; shape <= maxSecretShape; shape++ {
+			text, secret := drawSecretShapeAt(ht, shape)
+			got := Diagnostic(text)
+			want := strings.Replace(text, secret, "[redacted]", 1)
+
+			if got != want {
+				ht.Fatalf("shape %d: Diagnostic(%q) = %q, want %q", shape, text, got, want)
+			}
+
+			if Diagnostic(got) != got || !IsDiagnostic(got) {
+				ht.Fatalf("shape %d: redacted assignment %q is not idempotent", shape, got)
+			}
+		}
+	})
+}
+
+// TestDiagnosticBareAssignmentJudgement checks that prose about keys and
+// spaced token assignments survives, while a compact bare token assignment is
+// still treated as a credential. Bare key= is deliberately not a credential.
+func TestDiagnosticBareAssignmentJudgement(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		value := hegel.Draw(ht, hegel.FromRegex(`[a-z0-9_-]{1,24}`, true))
+		prose := []string{
+			"primary key = " + value,
+			"cache key=" + value,
+			"sort by key=" + value,
+			"the token = " + value + " bytes",
+		}
+
+		for _, input := range prose {
+			if got := Diagnostic(input); got != input {
+				ht.Fatalf("Diagnostic(%q) = %q, want ordinary text unchanged", input, got)
+			}
+		}
+
+		if got := Diagnostic("token=" + value); got != "token=[redacted]" {
+			ht.Fatalf("Diagnostic(token=%q) = %q, want token=[redacted]", value, got)
+		}
+
+		recognisable := drawToken(ht)
+		if got := Diagnostic("the token = " + recognisable); got != "the token = [redacted]" {
+			ht.Fatalf("Diagnostic(the token = %q) = %q, want the token = [redacted]", recognisable, got)
+		}
+	})
+}
+
+// TestPrivateKeyBlocksAreRedacted checks complete multi-line PEM blocks in
+// surrounding prose, including every body line and both markers.
+func TestPrivateKeyBlocksAreRedacted(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		keyType := hegel.Draw(ht, hegel.SampledFrom([]string{"", "RSA ", "EC ", "OPENSSH "}))
+		lines := make([]string, hegel.Draw(ht, hegel.Integers(1, 4)))
+
+		for index := range lines {
+			lines[index] = hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9+/=]{8,40}`, true))
+		}
+
+		input := "before\n-----BEGIN " + keyType + "PRIVATE KEY-----\n" + strings.Join(lines, "\n") +
+			"\n-----END " + keyType + "PRIVATE KEY-----\nafter"
+		got := Diagnostic(input)
+
+		for _, line := range lines {
+			if strings.Contains(got, line) {
+				ht.Fatalf("Diagnostic(%q) = %q still contains body line %q", input, got, line)
+			}
+		}
+
+		if strings.Contains(got, "PRIVATE KEY") || !strings.Contains(got, "before") || !strings.Contains(got, "after") {
+			ht.Fatalf("Diagnostic(%q) = %q did not replace the complete block", input, got)
+		}
+
+		if Diagnostic(got) != got || !IsDiagnostic(got) {
+			ht.Fatalf("redacted private key block %q is not idempotent", got)
 		}
 	})
 }

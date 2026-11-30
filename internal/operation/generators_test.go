@@ -290,7 +290,7 @@ func mustEncode(ht *hegel.T, envelope Envelope) []byte {
 
 const (
 	maxTokenShape  = 4
-	maxSecretShape = 14
+	maxSecretShape = 24
 )
 
 // drawSecret draws a credential embedded in its usual context. It returns
@@ -345,9 +345,10 @@ func drawSecretShapeAt(ht *hegel.T, shape int) (text, secret string) {
 
 		return "https://x-access-token:" + value + "@github.com/o/r.git", value
 	case 9:
+		firstLine := alnum(8, 16)
 		value := alnum(16, 40)
 
-		return "-----BEGIN RSA PRIVATE KEY-----\n" + value + "\n-----END RSA PRIVATE KEY-----", value
+		return "-----BEGIN RSA PRIVATE KEY-----\n" + firstLine + "\n" + value + "\n-----END RSA PRIVATE KEY-----", value
 	case 10:
 		value := hex(40)
 
@@ -364,11 +365,56 @@ func drawSecretShapeAt(ht *hegel.T, shape int) (text, secret string) {
 		value := alnum(16, 40)
 
 		return `{"Authorization": "token ` + value + `"}`, value
-	default:
+	case 14:
 		prefix := alnum(8, 16)
 		value := alnum(16, 40)
 
 		return `{"token": "` + prefix + `\"` + value + `"}`, value
+	case 15:
+		value := hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9+/]{16,40}={0,2}`, true))
+
+		return "SNAPCRAFT_STORE_CREDENTIALS=" + value, value
+	case 16:
+		prefix := alnum(4, 12)
+		value := alnum(16, 40)
+
+		return prefix + "_cReDeNtIaLs=" + value, value
+	case 17:
+		prefix := alnum(4, 12)
+		value := alnum(16, 40)
+
+		return prefix + "_kEy=" + value, value
+	case 18:
+		prefix := alnum(4, 12)
+		value := alnum(16, 40)
+
+		return prefix + "_sEcReT=" + value, value
+	case 19:
+		prefix := alnum(4, 12)
+		value := alnum(16, 40)
+
+		return prefix + "_tOkEn=" + value, value
+	case 20:
+		value := alnum(16, 40)
+
+		return `export SNAPCRAFT_STORE_CREDENTIALS="` + value + `"`, value
+	case 21:
+		value := alnum(16, 40)
+
+		return "OPENROUTER_KEY='" + value + "'", value
+	case 22:
+		value := alnum(16, 40)
+
+		return "SNAPCRAFT_STORE_CREDENTIALS: " + value, value
+	case 23:
+		value := alnum(16, 40)
+
+		return `{"SNAPCRAFT_STORE_CREDENTIALS": "` + value + `"}`, value
+	default:
+		prefix := alnum(4, 12)
+		value := alnum(16, 40)
+
+		return prefix + `_tOkEn: "` + value + `"`, value
 	}
 
 	return secret, secret

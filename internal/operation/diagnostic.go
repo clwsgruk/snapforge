@@ -19,20 +19,30 @@ const (
 	maxDiagnosticPasses = 8
 )
 
+const credentialAssignmentName = `(?i)\b((?:[a-z0-9_]+_(?:credentials|key|secret|token)\s*[:=]\s*|(?:credentials|secret|token)=))`
+
 var (
 	// Only CSI and OSC sequences consume their payload here. A bare ESC is
 	// deleted as a control below, without also consuming a credential's prefix.
 	ansiSequence = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))`)
 	privateKey   = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
+	// Credential assignments preserve environment-style names while redacting
+	// unquoted and matching single- or double-quoted values. Bare key= is left
+	// alone because cache and sort terminology is common prose; bare token= is
+	// retained only without spaces, so "the token = ..." also stays prose.
+	credentialAssignment   = regexp.MustCompile(credentialAssignmentName + `[^\s,;"']+`)
+	doubleQuotedAssignment = regexp.MustCompile(credentialAssignmentName + `"[^"]*"`)
+	singleQuotedAssignment = regexp.MustCompile(credentialAssignmentName + `'[^']*'`)
 	// authorizationHeader redacts the credential after an optional scheme,
 	// including GitHub's "Authorization: token <value>" form.
-	authorizationHeader = regexp.MustCompile(`(?i)\b((?:proxy-)?authorization["']?\s*[:=]\s*["']?)(?:(?:token|bearer|basic)\s+)?[^\s,;"']+`)
-	jsonSecret          = regexp.MustCompile(`(?i)("(?:password|passwd|secret|client[_-]?secret|token|access[_-]?token|refresh[_-]?token|api[_-]?key|access[_-]?key|private[_-]?key)"\s*:\s*")(?:[^"\\]|\\.)*(")`)
-	bearerToken         = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`)
-	jsonWebToken        = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}`)
-	providerToken       = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{16,}`)
-	awsAccessKey        = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)
-	hexToken            = regexp.MustCompile(`(?i)\b(token\s+)[0-9a-f]{40}\b`)
+	authorizationHeader  = regexp.MustCompile(`(?i)\b((?:proxy-)?authorization["']?\s*[:=]\s*["']?)(?:(?:token|bearer|basic)\s+)?[^\s,;"']+`)
+	jsonSecret           = regexp.MustCompile(`(?i)("(?:password|passwd|secret|client[_-]?secret|token|access[_-]?token|refresh[_-]?token|api[_-]?key|access[_-]?key|private[_-]?key|[a-z0-9_]+_(?:credentials|key|secret|token))"\s*:\s*")(?:[^"\\]|\\.)*(")`)
+	bearerToken          = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`)
+	jsonWebToken         = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}`)
+	providerToken        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{16,}`)
+	awsAccessKey         = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)
+	hexToken             = regexp.MustCompile(`(?i)\b(token\s+)[0-9a-f]{40}\b`)
+	proseTokenAssignment = regexp.MustCompile(`(?i)(\btoken\s+=\s*)([^\s,;"']+)`)
 )
 
 // Diagnostic returns text suitable for an envelope reason or any other
@@ -69,6 +79,31 @@ func defaultIgnorable(character rune) bool {
 		unicode.Is(unicode.Variation_Selector, character)
 }
 
+// redactClassifierStats keeps bare, spaced token assignments out of the
+// classifier's credential-assignment rule. Values are still checked separately
+// so a recognisable credential cannot hide in prose such as "token = <value>".
+func redactClassifierStats(text string) string {
+	matches := proseTokenAssignment.FindAllStringSubmatchIndex(text, -1)
+	if len(matches) == 0 {
+		return classifierstats.Redact(text)
+	}
+
+	var redacted strings.Builder
+
+	previous := 0
+
+	for _, match := range matches {
+		redacted.WriteString(classifierstats.Redact(text[previous:match[0]]))
+		redacted.WriteString(text[match[2]:match[3]])
+		redacted.WriteString(classifierstats.Redact(text[match[4]:match[5]]))
+		previous = match[1]
+	}
+
+	redacted.WriteString(classifierstats.Redact(text[previous:]))
+
+	return redacted.String()
+}
+
 func diagnosticPass(text string) string {
 	text = strings.ToValidUTF8(text, "\uFFFD")
 	text = ansiSequence.ReplaceAllString(text, "")
@@ -89,9 +124,12 @@ func diagnosticPass(text string) string {
 		}
 	}, text)
 	text = privateKey.ReplaceAllString(text, "[redacted private key]")
+	text = doubleQuotedAssignment.ReplaceAllString(text, `${1}"[redacted]"`)
+	text = singleQuotedAssignment.ReplaceAllString(text, `${1}'[redacted]'`)
+	text = credentialAssignment.ReplaceAllString(text, "${1}[redacted]")
 	text = authorizationHeader.ReplaceAllString(text, "${1}[redacted]")
 	text = jsonSecret.ReplaceAllString(text, "${1}[redacted]${2}")
-	text = classifierstats.Redact(text)
+	text = redactClassifierStats(text)
 	text = bearerToken.ReplaceAllString(text, "$1 [redacted]")
 	text = jsonWebToken.ReplaceAllString(text, "[redacted]")
 	text = providerToken.ReplaceAllString(text, "[redacted]")
