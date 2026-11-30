@@ -293,6 +293,11 @@ func TestCollectorDecisionActorBinding(t *testing.T) {
 	fake.runs[43] = map[int]ActionsRun{1: valid}
 	addEventArtifact(fake, 1, time.Unix(1_700_100_000, 0).UTC(), decisionEvent(wrongRun))
 	addEventArtifact(fake, 2, time.Unix(1_700_100_100, 0).UTC(), validEvent)
+
+	apply := validEvent
+	apply.Kind, apply.OperationID, apply.EventID = operation.KindApply, "op-apply-request-1", "evt-apply-43"
+	apply.Outcome, apply.Status = operation.OutcomeSkippedNoWriteCredential, operation.StatusSkipped
+	addEventArtifact(fake, 3, time.Unix(1_700_100_200, 0).UTC(), apply)
 	slices.SortFunc(fake.artifacts, func(left, right actionsArtifact) int { return right.CreatedAt.Compare(left.CreatedAt) })
 
 	collected, err := (Collector{API: newActionsAPI(t, fake)}).Collect(t.Context(), nil)
@@ -300,8 +305,10 @@ func TestCollectorDecisionActorBinding(t *testing.T) {
 		t.Fatalf("Collect(): %v", err)
 	}
 
-	if len(collected.Quarantined) != 1 || len(collected.Events) != 1 || collected.Events[0].Actor != "jnsgruk" {
-		t.Fatalf("decision actor was not enforced and API-bound: %+v", collected)
+	if len(collected.Quarantined) != 1 || len(collected.Events) != 2 ||
+		collected.Events[0].Kind != operation.KindApply || collected.Events[0].Actor != "jnsgruk" ||
+		collected.Events[1].Kind != operation.KindDecision || collected.Events[1].Actor != "jnsgruk" {
+		t.Fatalf("decision and reusable apply were not independently bound: %+v", collected)
 	}
 }
 

@@ -277,7 +277,7 @@ func (e Envelope) validateOutcome(p *problems) {
 func (e Envelope) validateSections(p *problems) {
 	if e.IsRecovered() {
 		p.check(recoveredOutcome(e.Outcome), "sweep recorded_by requires a recovery outcome")
-		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && len(e.Evidence) == 0,
+		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && len(e.Evidence) == 0,
 			"a sweep-recorded recovery cannot include result sections or evidence")
 	}
 

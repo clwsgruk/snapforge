@@ -130,7 +130,15 @@ func (s *Sweeper) Sweep(ctx context.Context, request SweepRequest) (SweepResult,
 		}
 
 		for _, run := range runs {
-			if id := operationIDForRun(run); path.Base(run.Path) == workflow && id != "" {
+			if path.Base(run.Path) != workflow {
+				continue
+			}
+
+			if id := operationIDForRun(run); id != "" {
+				byID[id] = append(byID[id], run)
+			}
+
+			if id := applyIDForDecisionRun(run); id != "" {
 				byID[id] = append(byID[id], run)
 			}
 		}
@@ -232,6 +240,14 @@ func (s *Sweeper) recoverOperation(ctx context.Context, recorder operation.Run, 
 }
 
 func runMatchesOperation(run actionsRun, op snapshot.Operation) bool {
+	if op.Kind == operation.KindApply {
+		if path.Base(run.Path) == "decision.yml" {
+			return applyIDForDecisionRun(run) == op.ID
+		}
+
+		return path.Base(run.Path) == "apply.yml" && operationIDForRun(run) == op.ID
+	}
+
 	return path.Base(run.Path) == workflowForKind(op.Kind) && operationIDForRun(run) == op.ID
 }
 

@@ -11,7 +11,7 @@ import (
 // record it. Concurrent scans and competing decisions cannot authorize a stale
 // or already reserved action.
 func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
-	if event.Kind != operation.KindApply && event.Kind != operation.KindDecision {
+	if event.IsRecovered() || (event.Kind != operation.KindApply && event.Kind != operation.KindDecision) {
 		return nil
 	}
 

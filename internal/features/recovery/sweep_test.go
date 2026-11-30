@@ -424,3 +424,34 @@ func TestSweepMissingOrMismatchedMetadataLeavesOnlyAffectedOperationAwaiting(t *
 		})
 	}
 }
+
+func TestSweepReconcilesReservedApplyFromDecisionRun(t *testing.T) {
+	t.Parallel()
+
+	run := sweepRun(1, "completed", "cancelled")
+	run.Path = ".github/workflows/decision.yml"
+	run.DisplayTitle = "snapforge:decision:op=op-decision-request-one;repo=snapcrafters/example"
+	op := sweepOperation(operation.StatusPending)
+	op.ID, op.Kind, op.RequestID, op.Budget = "op-apply-request-one", operation.KindApply, "request-one", nil
+	op.Phases = []snapshot.Phase{{
+		Name: "apply", Job: "decision.yml", Status: snapshot.PhaseQueued,
+		Run: operation.Run{Repository: sweepRecorder().Repository, Workflow: "decision.yml", ID: run.ID, Attempt: run.Attempt},
+	}}
+	client := &fakeSweepGitHub{dashboard: sweepDashboard(op), runs: map[int64]map[int]actionsRun{42: {1: run}}}
+
+	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{
+		Repository: "clwsgruk/snapforge", Recorder: sweepRecorder(),
+	})
+	if err != nil {
+		t.Fatalf("Sweep(): %v", err)
+	}
+
+	if len(result.Events) != 1 || result.Awaiting != 0 {
+		t.Fatalf("Sweep(): %+v", result)
+	}
+
+	event := result.Events[0]
+	if event.OperationID != op.ID || event.Kind != operation.KindApply || event.Run.Workflow != "decision.yml" || event.Outcome != operation.OutcomeCancelled {
+		t.Fatalf("recovered effect = %+v", event)
+	}
+}

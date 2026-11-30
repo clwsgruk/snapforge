@@ -113,6 +113,21 @@ func operationIDForRun(run actionsRun) string {
 	return operationID
 }
 
+func applyIDForDecisionRun(run actionsRun) string {
+	if path.Base(run.Path) != "decision.yml" {
+		return ""
+	}
+
+	request, isDecision := strings.CutPrefix(operationIDForRun(run), "op-decision-")
+	if !isDecision {
+		return ""
+	}
+
+	id, _ := operation.IDForRequest(operation.KindApply, request)
+
+	return id
+}
+
 func compareActionRuns(left, right actionsRun) int {
 	if compared := left.CreatedAt.Compare(right.CreatedAt); compared != 0 {
 		return compared
@@ -131,7 +146,7 @@ func compareActionRuns(left, right actionsRun) int {
 func workflowForKind(kind operation.Kind) string {
 	return map[operation.Kind]string{
 		operation.KindScan: "monitor.yml", operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
-		operation.KindApply: "apply.yml", operation.KindSweep: "sweep.yml", operation.KindMeasure: "measure.yml",
+		operation.KindApply: "decision.yml", operation.KindSweep: "sweep.yml", operation.KindMeasure: "measure.yml",
 	}[kind]
 }
 

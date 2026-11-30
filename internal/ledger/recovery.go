@@ -49,13 +49,15 @@ func (c Collector) normalizeRecoveredArtifact(ctx context.Context, event operati
 		return operation.Envelope{}, fmt.Errorf("%w: recovered outcome does not match the original attempt's conclusion", ErrArtifactBinding)
 	}
 
-	expected, err := expectedForRun(original)
+	expected, err := expectedForEnvelopeRun(original, event.Kind)
 	if err != nil {
 		return operation.Envelope{}, err
 	}
 
 	recordedBy := operation.Run{Repository: recorder.Repository, Workflow: recorder.Workflow, ID: recorder.ID, Attempt: recorder.Attempt}
 	expected.RecordedBy = &recordedBy
+	// Sweep carries no worker intent. The original attempt above supplies the binding.
+	expected.IntentDigest = ""
 
 	expectedActor := auditActorForRun(recorder)
 	if event.Actor != "" && event.Actor != expectedActor {
