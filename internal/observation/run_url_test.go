@@ -1,4 +1,4 @@
-package snapshot
+package observation
 
 import "testing"
 

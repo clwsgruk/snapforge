@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,6 +39,7 @@ var (
 	digest       = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	repository   = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	workflow     = regexp.MustCompile(`^[A-Za-z0-9_.-]+\.ya?ml$`)
+	actorHandle  = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$`)
 )
 
 // Envelope is one immutable operation transition reported by a workflow job.
@@ -71,6 +73,15 @@ type Envelope struct {
 	Lineage              Lineage       `json:"lineage,omitzero"`
 	// RequestID is the operator dispatch request this operation serves.
 	RequestID string `json:"request_id,omitempty"`
+	// Actor is the server-verified GitHub handle associated with this event.
+	// The publisher derives it from Actions metadata rather than worker logs.
+	Actor string `json:"actor,omitempty"`
+	// Scan is reconcile's typed inventory and coverage result.
+	Scan *Scan `json:"scan,omitempty"`
+	// ScanBatch is one batch job's typed repository result.
+	ScanBatch *ScanBatchResult `json:"scan_batch,omitempty"`
+	// Measure contains weekly branch measurements for a measure operation.
+	Measure *Measure `json:"measure,omitempty"`
 }
 
 // Run identifies one attempt of a GitHub Actions workflow run in the
@@ -181,11 +192,13 @@ func (e Envelope) Validate() error {
 	p.check(e.Status.valid(), "status %q is not recognised", e.Status)
 	p.check(!e.OccurredAt.IsZero(), "occurred_at is required")
 	p.check(IsDiagnostic(e.Reason), "reason must be redacted, bounded text; pass it through Diagnostic")
+	p.check(e.Actor == "" || actorHandle.MatchString(e.Actor), "actor %q must be a GitHub-style handle", e.Actor)
 	p.check(len(e.Evidence) <= MaxEvidence, "evidence exceeds %d references", MaxEvidence)
 
 	e.validateRuns(&p)
 	e.validateOutcome(&p)
 	e.validateLinks(&p)
+	e.validateSections(&p)
 
 	for index, evidence := range e.Evidence {
 		evidence.validate(&p, fmt.Sprintf("evidence[%d]", index))
@@ -249,6 +262,61 @@ func (e Envelope) validateOutcome(p *problems) {
 	p.check(e.Outcome != OutcomeValidationExhausted || e.RepairIteration == MaxRepairIterations,
 		"validation-exhausted requires repair_iteration %d", MaxRepairIterations)
 	p.check(!rule.attempted || e.RepairIteration >= 1, "outcome %q requires repair_iteration of at least 1", e.Outcome)
+}
+
+func (e Envelope) validateSections(p *problems) {
+	if e.Kind == KindScan {
+		p.check(e.RecordedBy == nil, "scan envelopes cannot use recorded_by")
+		p.check(e.Run != nil && e.Run.Workflow == "monitor.yml", "scan envelopes must run in monitor.yml")
+	}
+
+	p.check(e.Scan == nil || e.Kind == KindScan, "scan section applies only to scan operations")
+	p.check(e.ScanBatch == nil || e.Kind == KindScan, "scan_batch section applies only to scan operations")
+	p.check(e.Scan == nil || e.ScanBatch == nil, "scan and scan_batch sections are mutually exclusive")
+	p.check(e.Measure == nil || e.Kind == KindMeasure, "measure section applies only to measure operations")
+
+	if e.Scan != nil {
+		e.Scan.validate(p)
+		p.check(e.Run != nil && e.Scan.ID == ScanIDForRun(e.Run.ID), "scan.id must be scan-<run_id> for the reconcile run")
+
+		if e.Run != nil {
+			for _, batch := range e.Scan.Batches {
+				p.check(batch.RunAttempt <= e.Run.Attempt, "scan batch %s run_attempt is after reconcile", batch.ID)
+			}
+		}
+	}
+
+	if e.ScanBatch != nil {
+		e.ScanBatch.validate(p)
+		p.check(e.Status == StatusRunning && e.Outcome == "", "scan_batch must be a running, non-terminal scan event")
+		p.check(e.Run != nil && e.Run.Attempt == e.ScanBatch.RunAttempt, "scan_batch.run_attempt must match the executing run")
+		p.check(e.Run != nil && e.ScanBatch.ScanID == ScanIDForRun(e.Run.ID), "scan_batch.scan_id must be scan-<run_id> for its run")
+	}
+
+	if e.Measure != nil {
+		if err := e.Measure.Validate(); err != nil {
+			p.check(false, "%v", err)
+		}
+	}
+
+	scanResult := e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete || e.Outcome == OutcomeInventoryUnavailable
+	p.check(e.Kind != KindScan || !scanResult || e.Scan != nil || e.ScanBatch != nil, "scan outcome %q requires a scan or scan_batch section", e.Outcome)
+	p.check(e.Kind != KindScan || e.Outcome != OutcomeInventoryUnavailable || e.Scan != nil, "inventory-unavailable requires a coverage-only scan section")
+
+	if e.Kind == KindScan && e.Scan != nil && (e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete) {
+		p.check(e.Scan.Inventory.Digest != "" && !e.Scan.Inventory.FetchedAt.IsZero(),
+			"scan outcome %q requires the fetched inventory digest and timestamp", e.Outcome)
+		p.check(e.Outcome != OutcomeCompleted || e.Scan.CoverageComplete(), "outcome=completed requires full repository coverage")
+		p.check(e.Outcome != OutcomeScanIncomplete || !e.Scan.CoverageComplete(), "incomplete coverage must use outcome=scan-incomplete")
+	}
+
+	p.check(e.Kind != KindMeasure || e.Outcome != OutcomeCompleted || e.Measure != nil, "completed measure operation requires a measure section")
+}
+
+// ScanIDForRun returns the stable scan identity shared by every batch and
+// reconcile attempt of one monitor run.
+func ScanIDForRun(runID int64) string {
+	return "scan-" + strconv.FormatInt(runID, 10)
 }
 
 func (e Envelope) validateLinks(p *problems) {

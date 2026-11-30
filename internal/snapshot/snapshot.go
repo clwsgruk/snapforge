@@ -1,7 +1,12 @@
-// Package snapshot defines monitor observations and the dashboard read model.
+// Package snapshot defines the dashboard read model and retains aliases for
+// the shared observation records used by collection and operation envelopes.
 package snapshot
 
-import "errors"
+import (
+	"errors"
+
+	observationrecord "github.com/clwsgruk/snapforge/internal/observation"
+)
 
 // RepositorySource identifies the canonical monitored-repository inventory.
 const RepositorySource = "snapcrafters/tokenator:tokenator.yaml"
@@ -9,92 +14,25 @@ const RepositorySource = "snapcrafters/tokenator:tokenator.yaml"
 // ErrNoSnapshot reports that no successful monitor cycle is available.
 var ErrNoSnapshot = errors.New("no monitor snapshot is available")
 
-// WorkflowRun describes one observed GitHub Actions workflow run.
-type WorkflowRun struct {
-	Repository   string `json:"repo"`
-	ID           int64  `json:"id"`
-	WorkflowID   int64  `json:"workflow_id,omitempty"`
-	Name         string `json:"name"`
-	DisplayTitle string `json:"display_title,omitempty"`
-	Path         string `json:"path,omitempty"`
-	Role         string `json:"role"`
-	Status       string `json:"status,omitempty"`
-	Conclusion   string `json:"conclusion,omitempty"`
-	Attempt      int    `json:"run_attempt,omitempty"`
-	CreatedAt    string `json:"created_at,omitempty"`
-	UpdatedAt    string `json:"updated_at,omitempty"`
-	URL          string `json:"html_url,omitempty"`
-	Event        string `json:"event,omitempty"`
-	HeadBranch   string `json:"head_branch,omitempty"`
-	HeadSHA      string `json:"head_sha,omitempty"`
-	WorkflowKind string `json:"workflow_kind,omitempty"`
-	PullRequests []struct {
-		Number int `json:"number"`
-	} `json:"pull_requests,omitempty"`
-	FirstObservedAt string `json:"first_observed_at,omitempty"`
-	FirstFailedAt   string `json:"first_failed_at,omitempty"`
-	FailureStreak   int    `json:"failure_streak,omitempty"`
-}
+// WorkflowRun is the repository observation's workflow-run record.
+type WorkflowRun = observationrecord.WorkflowRun
 
-// Workflow describes an observed GitHub Actions workflow.
-type Workflow struct {
-	Repository   string `json:"repo"`
-	ID           int64  `json:"id,omitempty"`
-	Name         string `json:"name"`
-	Path         string `json:"path"`
-	ExpectedPath string `json:"expected_path,omitempty"`
-	Role         string `json:"role,omitempty"`
-	State        string `json:"state"`
-	URL          string `json:"html_url,omitempty"`
-}
+// Workflow is the repository observation's workflow record.
+type Workflow = observationrecord.Workflow
 
-// Issue describes an open testing issue.
-type Issue struct {
-	Repository string `json:"repo"`
-	Number     int    `json:"number"`
-	Title      string `json:"title"`
-	URL        string `json:"url"`
-	CreatedAt  string `json:"createdAt,omitempty"`
-	UpdatedAt  string `json:"updatedAt,omitempty"`
-}
+// Issue is the repository observation's testing-issue record.
+type Issue = observationrecord.Issue
 
-// PullRequest describes an open pull request relevant to monitoring.
-type PullRequest struct {
-	Repository string `json:"repo"`
-	Number     int    `json:"number"`
-	Title      string `json:"title"`
-	URL        string `json:"url"`
-	Base       string `json:"baseRefName,omitempty"`
-	Head       string `json:"headRefName,omitempty"`
-	HeadSHA    string `json:"headRefOid,omitempty"`
-	Draft      bool   `json:"isDraft,omitempty"`
-	UpdatedAt  string `json:"updatedAt,omitempty"`
-}
+// PullRequest is the repository observation's pull-request record.
+type PullRequest = observationrecord.PullRequest
 
-// ConfigError describes a Tokenator inventory configuration problem.
-type ConfigError struct {
-	Source  string `json:"source,omitempty"`
-	Scope   string `json:"scope,omitempty"`
-	Message string `json:"message"`
-	URL     string `json:"url,omitempty"`
-}
+// ConfigError is the repository observation's inventory configuration error.
+type ConfigError = observationrecord.ConfigError
 
-// Observation contains facts gathered during one collection run.
-// Collection writes CollectedAt in UTC RFC3339 format, truncated to seconds.
-// Upstream workflow timestamps retain their separate GitHub provenance.
-type Observation struct {
-	SchemaVersion         int           `json:"schema_version"`
-	CollectedAt           string        `json:"collected_at"`
-	RepositorySource      string        `json:"repository_source"`
-	Repositories          []string      `json:"repositories"`
-	Workflows             []Workflow    `json:"workflows"`
-	FailedRuns            []WorkflowRun `json:"failed_runs"`
-	InProgressRuns        []WorkflowRun `json:"in_progress_runs"`
-	WorkflowFilenameDrift []Workflow    `json:"workflow_filename_drift"`
-	PullRequests          []PullRequest `json:"open_pull_requests"`
-	TestingIssues         []Issue       `json:"testing_issues"`
-	ConfigErrors          []ConfigError `json:"config_errors"`
-}
+// Observation contains facts gathered during one collection run. The alias
+// keeps the existing collection and dashboard API while letting operation
+// envelopes carry exactly the same typed value without an import cycle.
+type Observation = observationrecord.Observation
 
 // Snapshot is the dashboard state assembled from a successful monitor cycle.
 // CollectedAt is the latest observation timestamp in RFC3339 format.

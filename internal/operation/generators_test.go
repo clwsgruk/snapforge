@@ -2,12 +2,14 @@ package operation
 
 import (
 	"encoding/json"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"hegel.dev/go/hegel"
 )
 
@@ -124,6 +126,7 @@ func drawEnvelope(ht *hegel.T, terminal bool) Envelope {
 			ActionID:   drawOptional(ht, identifiers),
 		},
 		RequestID: drawOptional(ht, identifiers),
+		Actor:     hegel.Draw(ht, hegel.SampledFrom([]string{"", "jnsgruk", "github-actions[bot]", "snapforge-operator[bot]"})),
 	}
 
 	if kind == KindDecision && envelope.RequestID == "" {
@@ -153,6 +156,16 @@ func drawEnvelope(ht *hegel.T, terminal bool) Envelope {
 		envelope.RecordedBy = &recorder
 	}
 
+	if kind == KindScan {
+		if envelope.Run == nil {
+			run := drawRun(ht)
+			envelope.Run = &run
+		}
+
+		envelope.Run.Workflow = "monitor.yml"
+		envelope.RecordedBy = nil
+	}
+
 	evidenceRun := drawRun(ht)
 	if envelope.Run != nil {
 		evidenceRun = *envelope.Run
@@ -162,7 +175,78 @@ func drawEnvelope(ht *hegel.T, terminal bool) Envelope {
 		envelope.Evidence = append(envelope.Evidence, drawEvidence(ht, evidenceRun))
 	}
 
+	if kind == KindScan && (envelope.Outcome == OutcomeCompleted || envelope.Outcome == OutcomeScanIncomplete || envelope.Outcome == OutcomeInventoryUnavailable) {
+		scan := drawScanSummary(ht)
+		scan.ID = ScanIDForRun(envelope.Run.ID)
+
+		if envelope.Outcome == OutcomeScanIncomplete {
+			const name = "snapcrafters/missing"
+
+			scan.ExpectedRepositories = []string{name}
+			scan.Batches = []ScanBatch{{
+				ID: "missing-batch", ExpectedRepositories: []string{name},
+				ReturnedRepositories: []string{}, CompleteRepositories: []string{},
+			}}
+		}
+
+		envelope.Scan = &scan
+	}
+
+	if kind == KindScan && envelope.Status == StatusRunning && hegel.Draw(ht, hegel.Booleans()) {
+		batch := drawBatchSummary(ht, envelope.Run.Attempt, false)
+		batch.ScanID = ScanIDForRun(envelope.Run.ID)
+		envelope.ScanBatch = &batch
+	}
+
+	if kind == KindMeasure && envelope.Outcome == OutcomeCompleted {
+		measure := drawMeasure(ht)
+		envelope.Measure = &measure
+	}
+
 	return envelope
+}
+
+func drawScanSummary(ht *hegel.T) Scan {
+	return Scan{
+		ID: hegel.Draw(ht, identifiers),
+		Inventory: ScanInventory{
+			Source:    "https://raw.githubusercontent.com/snapcrafters/tokenator/main/tokenator.yaml",
+			Digest:    hegel.Draw(ht, digests),
+			FetchedAt: drawInstant(ht),
+		},
+		ExpectedRepositories: []string{},
+		Batches:              []ScanBatch{},
+	}
+}
+
+func drawBatchSummary(ht *hegel.T, attempt int, incomplete bool) ScanBatchResult {
+	const name = "snapcrafters/repository"
+
+	result := RepositoryScan{Repository: name, Complete: !incomplete}
+	if incomplete {
+		result.Reason = "worker did not return this repository"
+	} else {
+		result.Observation = &observation.Observation{
+			SchemaVersion: 3, CollectedAt: drawInstant(ht).Format(time.RFC3339),
+			RepositorySource: "snapcrafters/tokenator:tokenator.yaml", Repositories: []string{name},
+		}
+	}
+
+	return ScanBatchResult{
+		ScanID: hegel.Draw(ht, identifiers), InventoryDigest: hegel.Draw(ht, digests),
+		RunAttempt: attempt, BatchID: hegel.Draw(ht, identifiers), ExpectedRepositories: []string{name},
+		Repositories: []RepositoryScan{result},
+	}
+}
+
+func drawMeasure(ht *hegel.T) Measure {
+	return Measure{
+		TreeBytes:                 hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
+		DashboardBytes:            hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
+		FileCount:                 hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
+		CommitCount:               hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
+		SnapshotFetchMilliseconds: hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
+	}
 }
 
 // expectedFor returns a dispatch binding that envelope satisfies.

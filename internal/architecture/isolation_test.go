@@ -20,6 +20,7 @@ var isolatedPackages = []string{
 	"internal/github",
 	"internal/httpserver",
 	"internal/ledger",
+	"internal/observation",
 	"internal/operation",
 	"internal/snapshot",
 }

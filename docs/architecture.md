@@ -26,8 +26,9 @@ internal/
     validation/            workflow, architecture, build and desktop checks
   <capability>/            shared models/adapters with concrete consumers
   ledger/                  data-branch records and publisher (skeleton)
+  observation/             repository facts shared by scans and snapshots
   operation/               operation result envelope, outcomes and redaction
-  snapshot/                observations and the versioned dashboard.json contract
+  snapshot/                dashboard.json contract and observation aliases
   httpserver/              data-branch read routes, browser security and embedded UI
     legacy/                temporary DBOS dashboard routes and authorization
 frontend/src/
@@ -61,7 +62,61 @@ must not depend on DBOS, SQLite or the host runner:
   budget and reporting run; an outcome implying a candidate attempt must
   use a new iteration) and turns empty, malformed, unredacted or
   mismatched worker output into a `worker-error` record, so invalid output
-  can never claim success.
+  can never claim success. A scan ID is `scan-<run_id>` and is stable across
+  attempts of that monitor run; every event ID is fresh. Reusing that scan ID
+  with another inventory digest is a conflict. Batch and reconcile
+  envelopes must use `monitor.yml` and the same run repository and run ID,
+  cannot use `recorded_by`, and batches use the same operation ID. For every
+  envelope, the publisher independently requires the run repository, workflow,
+  run ID and attempt to equal the producing artifact's Actions API run; only a
+  sweep may instead use its `recorded_by` rules. Each batch reports a typed
+  `scan_batch` section
+  with scan ID, inventory digest, run attempt, batch ID, expected repositories
+  and per-repository results. Batch envelopes are non-terminal `running`
+  transitions with no outcome; reconcile's coverage event is terminal.
+
+  Batch results are staged without changing observations or findings. A
+  coverage batch with a non-empty returned set carries `run_attempt` and
+  `result_digest`, the canonical SHA-256 digest of the accepted `scan_batch`
+  section; an empty returned set has neither field and no staged result. The
+  reducer applies a staged result only when coverage references its exact scan
+  ID, batch ID, attempt and digest, the run identity and inventory digest match,
+  expected repositories are identical, the returned set equals the result
+  repository set, and the complete set equals the results with `complete=true`.
+  A batch claiming repositories outside its coverage entry is rejected.
+
+  Pending is per batch: each referenced result applies as soon as both sides
+  are present, while its coverage entry reports `awaiting batch`. A referenced
+  batch that never arrives within the 60-day envelope retention window is
+  treated as not returned and the scan remains `scan-incomplete`. Unreferenced
+  batches never apply; their staged records are retained for 60 days before
+  becoming eligible for garbage collection, while referenced attempts remain
+  durable. Absent findings resolve only through an exact reference for a
+  complete repository. A staged result whose `collected_at` is equal to or
+  older than the stored observation changes neither observations nor findings,
+  including absent-finding resolution. Finding or classification IDs already
+  owned by another repository reject the batch as a failure with no projection
+  effect. Replays with the same event ID and canonical digest are idempotent.
+
+  Reconcile reports expected/returned/complete repositories per batch.
+  `outcome=completed` requires every expected repository to be returned and
+  complete; all other coverage uses `scan-incomplete`. A batch has at most 10
+  repositories and a defence-in-depth 256 KiB cap; each repository is at most
+  24 KiB, with at most 128
+  findings and classifications. Finding and classification summaries are at
+  most 500 runes. IDs use the existing `finding-` and `classification-`
+  prefixes, and classification evidence is at most four lines of 300 runes;
+  complete excerpts belong in digest-bound redacted artifacts. Batch and
+  reconcile producers mark overflowing repositories incomplete, preserving
+  prior state instead of emitting an invalid envelope. Successful measurements
+  carry a typed `measure` section with non-negative tree bytes, dashboard bytes,
+  file/commit counts and pinned snapshot fetch milliseconds. Every section has
+  an independent encoded size cap. Scan strings, including nested observation
+  and triage text, must pass `Diagnostic`; the publication walk fails closed
+  on unhandled value kinds, and measure has no free-form text.
+- `internal/observation` owns the repository observation records used by both
+  the typed scan body and the dashboard. `snapshot.Observation` remains an
+  alias of that shared type, so producers and readers use identical JSON.
 - `internal/snapshot` defines `dashboard.json`, the projection the publisher
   commits to the data branch. It carries the producer version, the
   best-effort schedule, whether target writes are enabled, scan coverage,
@@ -100,8 +155,10 @@ attempt diagnostics, audit reasons and string settings, must be produced by
 credentials and caps length. Validation rejects text that `Diagnostic` would
 change instead of rewriting it; format characters such as zero-width spaces
 and control characters other than newline and tab are deleted so they cannot
-split a credential. Published links must be HTTPS without credentials; the
-only query parameters allowed are `pr=<digits>` and `check_suite_focus=true`.
+split a credential. Published links must be HTTPS without credentials; scan
+observations and findings may link only to `github.com` or
+`raw.githubusercontent.com`. The only query parameters allowed are
+`pr=<digits>` and `check_suite_focus=true`.
 Evidence names and kinds are redacted identifier characters; evidence must
 point only to redacted material and say so with `redacted: true`, and
 validation rejects any other reference, in envelopes and in the snapshot

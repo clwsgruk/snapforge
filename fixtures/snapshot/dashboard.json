@@ -893,6 +893,7 @@
     "repair-iterations": 3,
     "repair-timeout-minutes": 330
   },
+  "quarantined": [],
   "audit": [
     {
       "event_id": "evt-repair-obs-1-validated",

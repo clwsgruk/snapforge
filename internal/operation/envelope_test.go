@@ -74,6 +74,9 @@ var violations = []violation{
 		text, _ := drawSecret(ht)
 		e.Reason = hegel.Draw(ht, hegel.Text().MaxSize(20)) + " " + text
 	}},
+	{name: "invalid actor", mutate: func(_ *hegel.T, e *Envelope) {
+		e.Actor = "actor@example.com"
+	}},
 	{name: "repair iteration out of range", mutate: func(ht *hegel.T, e *Envelope) {
 		if e.Kind == KindRepair {
 			e.RepairIteration = hegel.Draw(ht, hegel.OneOf(hegel.Integers(-5, -1), hegel.Integers(MaxRepairIterations+1, 100)))
@@ -142,6 +145,7 @@ func TestContractViolationsAreRejected(t *testing.T) {
 var envelopeFields = []string{
 	"schema_version", "event_id", "operation_id", "kind", "run", "recorded_by", "repair_iteration", "status",
 	"outcome", "reason", "occurred_at", "subject", "evidence", "operator_retry_allowed", "lineage", "request_id",
+	"actor", "scan", "scan_batch", "measure",
 }
 
 // TestDecodeRejectsMalformedInput checks that truncated encodings, unknown

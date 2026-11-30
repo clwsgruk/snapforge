@@ -103,6 +103,11 @@ func (d Dashboard) Validate() error {
 		p.link("last_scan.inventory.url", d.LastScan.Inventory.URL)
 	}
 
+	if d.PublicationBacklog != nil {
+		p.check(!d.PublicationBacklog.OldestUnprocessedAt.IsZero() && d.PublicationBacklog.LagSeconds >= 0,
+			"publication_backlog requires oldest_unprocessed_at and non-negative lag_seconds")
+	}
+
 	for index, configError := range d.Observations.ConfigErrors {
 		field := fmt.Sprintf("observations.config_errors[%d]", index)
 		p.text(field+".message", configError.Message)
@@ -233,6 +238,21 @@ func (d Dashboard) validateRecords(p *problems) {
 	for index, control := range d.AllowedControls {
 		p.text(fmt.Sprintf("allowed_controls[%d].action", index), control.Action)
 		p.text(fmt.Sprintf("allowed_controls[%d].reason", index), control.Reason)
+	}
+
+	for index, entry := range d.Quarantined {
+		field := fmt.Sprintf("quarantined[%d]", index)
+		p.check(identifierText(entry.EventID), "%s.event_id is required", field)
+		p.check(entry.OperationID == "" || identifierText(entry.OperationID), "%s.operation_id is invalid", field)
+		p.check(entry.ClaimedEventID == "" || (entry.ArtifactID > 0 && identifierText(entry.ClaimedEventID)),
+			"%s.claimed_event_id must be an identifier attached to an artifact", field)
+		p.check(!entry.RecordedAt.IsZero(), "%s.recorded_at is required", field)
+		p.text(field+".reason", entry.Reason)
+
+		if entry.Run != nil {
+			p.text(field+".run.repository", entry.Run.Repository)
+			p.text(field+".run.workflow", entry.Run.Workflow)
+		}
 	}
 
 	for index, entry := range d.Audit {
