@@ -44,7 +44,7 @@ Object.assign(globalThis, {
 });
 browser.document.body.innerHTML = '<div id="root"></div>';
 globalThis.fetch = async (): Promise<Response> =>
-  new Response(JSON.stringify({ error: "No monitor snapshot is available yet." }), {
+  new Response(JSON.stringify({ error: "Initial snapshot fetch failed: GitHub unavailable" }), {
     status: 503,
     headers: { "Content-Type": "application/json" },
   });
@@ -54,7 +54,7 @@ await Bun.sleep(100);
 
 const rendered = browser.document.body.textContent ?? "";
 
-for (const expected of ["Snapforge", "Monitor data unavailable"]) {
+for (const expected of ["Snapforge", "Initial snapshot fetch failed"]) {
   if (!rendered.includes(expected)) {
     throw new Error(`Production bundle did not render expected text: ${expected}`);
   }

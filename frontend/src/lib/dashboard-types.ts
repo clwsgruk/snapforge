@@ -244,6 +244,59 @@ export type ActionEventPage = {
   };
 };
 
+export type SnapshotSchedule = {
+  cron: string;
+  label: string;
+  overdue_after_seconds: number;
+};
+
+export type RepositoryCoverage = {
+  repository: string;
+  collected_at?: string;
+  scan_id?: string;
+  stale: boolean;
+};
+
+export type SnapshotOperation = {
+  id: string;
+  kind: "scan" | "repair" | "decision" | "apply" | "sweep" | "measure";
+  status: string;
+  outcome?: string;
+  reason?: string;
+  label: string;
+  subject?: { repository?: string; finding_id?: string; proposal_id?: string };
+  created_at: string;
+  updated_at: string;
+  completed_at?: string;
+  operator_retry_allowed: boolean;
+  budget?: { max_iterations: number; used_iterations: number };
+  phases: Array<{
+    name: string;
+    job: string;
+    step?: string;
+    status: string;
+    run: { repository: string; workflow: string; run_id: number; run_attempt: number; job_id?: number };
+  }>;
+  attempts?: Array<{
+    iteration: number;
+    status: string;
+    failed_validator?: string;
+    diagnostic?: string;
+    validations?: Array<{ name: string; status: string }>;
+  }>;
+};
+
+export type PendingSnapshotAction = {
+  id: string;
+  kind: string;
+  repository: string;
+  title: string;
+  summary: string;
+  state: "pending" | "submitted" | "approved" | "rejected" | "revision-requested" | "acknowledged" | "invalidated";
+  created_at: string;
+  expires_at?: string;
+};
+
 export type Dashboard = {
   schema_version: number;
   application_version: string;
@@ -264,6 +317,20 @@ export type Dashboard = {
   action_source_urls?: Record<string, string>;
   approval_reviews?: Record<string, ApprovalReview>;
   executions?: Execution[];
+  snapshot_schema_version?: string;
+  snapshot_generated_at?: string;
+  data_sha?: string;
+  schedule?: SnapshotSchedule;
+  scan_overdue?: boolean;
+  coverage?: RepositoryCoverage[];
+  operations?: SnapshotOperation[];
+  pending_actions?: PendingSnapshotAction[];
+  trusted?: boolean;
+  trust_warning?: string;
+  stale?: boolean;
+  fetch_error?: string;
+  mutations_enabled?: boolean;
+  writes_enabled?: boolean;
   csrf_token?: string;
   configuration: Record<string, string | number | boolean | null>;
   monitor: {

@@ -247,6 +247,86 @@
   font-size: var(--dimension-size-fontSize-250);
 }
 
+.snapshot-cache-warning {
+  border-color: var(--color-foreground-primary-warning);
+}
+.snapshot-facts {
+  display: grid;
+  gap: var(--dimension-150);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: var(--dimension-200) 0 0;
+}
+.snapshot-facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+}
+.snapshot-facts dd {
+  margin: var(--dimension-025) 0 0;
+  overflow-wrap: anywhere;
+}
+.snapshot-action-list,
+.repair-status-list {
+  display: grid;
+  gap: var(--dimension-150);
+  margin-block-start: var(--dimension-150);
+}
+.snapshot-action-list article,
+.repair-status-card {
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding: var(--dimension-200);
+}
+.snapshot-action-list h3,
+.repair-status-card h3 {
+  font-size: var(--dimension-size-fontSize-400);
+  margin: var(--dimension-050) 0;
+}
+.snapshot-action-list p,
+.repair-status-card p {
+  margin: var(--dimension-100) 0;
+  overflow-wrap: anywhere;
+}
+.snapshot-action-list small,
+.repair-status-card__meta {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+}
+.snapshot-findings-shell {
+  margin-block-start: var(--dimension-150);
+}
+.snapshot-findings {
+  table-layout: fixed;
+}
+.snapshot-findings th:first-child {
+  inline-size: 18%;
+}
+.snapshot-findings th:nth-child(3),
+.snapshot-findings th:nth-child(4) {
+  inline-size: 20%;
+}
+.snapshot-findings td {
+  overflow-wrap: anywhere;
+}
+.repair-status-card__heading,
+.repair-status-card__meta {
+  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dimension-150);
+  justify-content: space-between;
+}
+.repair-attempts {
+  display: grid;
+  gap: var(--dimension-100);
+  margin: var(--dimension-150) 0 0;
+  padding-inline-start: var(--dimension-300);
+}
+.repair-attempts li {
+  padding-inline-start: var(--dimension-050);
+}
+.repair-attempts li > span {
+  margin-inline-start: var(--dimension-100);
+}
+
 @media (max-width: 64rem) {
   .github-workflow-table th,
   .github-workflow-table td {
@@ -300,6 +380,9 @@
 }
 
 @media (max-width: 32rem) {
+  .snapshot-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .section-heading {
     align-items: start;
     flex-direction: column;

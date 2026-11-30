@@ -5,7 +5,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isDashboard = (value: unknown): value is Dashboard => {
   if (!isRecord(value) || !isRecord(value.summary) || !isRecord(value.monitor)) return false;
 
+  const branchFieldsValid =
+    value.snapshot_schema_version === undefined ||
+    (typeof value.snapshot_schema_version === "string" &&
+      typeof value.snapshot_generated_at === "string" &&
+      typeof value.data_sha === "string" &&
+      isRecord(value.schedule) &&
+      typeof value.schedule.label === "string" &&
+      typeof value.scan_overdue === "boolean" &&
+      Array.isArray(value.coverage) &&
+      Array.isArray(value.operations) &&
+      Array.isArray(value.pending_actions) &&
+      typeof value.trusted === "boolean" &&
+      typeof value.stale === "boolean" &&
+      typeof value.mutations_enabled === "boolean");
+
   return (
+    branchFieldsValid &&
     typeof value.schema_version === "number" &&
     typeof value.application_version === "string" &&
     typeof value.collected_at === "string" &&

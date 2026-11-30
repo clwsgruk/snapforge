@@ -75,7 +75,11 @@ const MonitorApp = (): React.JSX.Element => {
       navigation={
         <Navigation
           currentUrl={location.pathname}
-          failedCount={dashboard?.executions?.filter((item) => item.status === "failed").length ?? 0}
+          failedCount={
+            dashboard?.operations?.filter((item) => item.status === "failed").length ??
+            dashboard?.executions?.filter((item) => item.status === "failed").length ??
+            0
+          }
           reviewCount={dashboard?.summary.needs_review_count ?? 0}
           configurationErrorCount={dashboard?.config_errors.length ?? 0}
         />
@@ -90,7 +94,7 @@ const MonitorApp = (): React.JSX.Element => {
           <ContentLayout className={fillContent ? "content-layout--fill" : undefined}>
             {state.error && (
               <div className="notification negative" role="alert">
-                <strong>Monitor data unavailable</strong>
+                <strong>{dashboard ? "Monitor data refresh failed" : "Initial snapshot fetch failed"}</strong>
                 <span>{state.error}</span>
               </div>
             )}
@@ -111,7 +115,12 @@ const MonitorApp = (): React.JSX.Element => {
           </ContentLayout>
         </div>
         <div ref={setActionsContainer} className="page-actions" />
-        <StatusBar lastUpdatedAt={state.lastRefreshedAt} version={dashboard?.application_version} />
+        <StatusBar
+          generatedAt={dashboard?.snapshot_generated_at}
+          lastUpdatedAt={state.lastRefreshedAt}
+          observedAt={dashboard?.collected_at}
+          version={dashboard?.application_version}
+        />
       </main>
     </ApplicationLayout>
   );
