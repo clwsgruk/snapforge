@@ -47,21 +47,12 @@ const outcomeFor = (operations: SnapshotOperation[], requestID: string | undefin
   return effect ?? terminal.find((operation) => operation.outcome !== "approved");
 };
 
-const unresolvedChild = (
-  operations: SnapshotOperation[],
-  requestID: string | undefined,
-): SnapshotOperation | undefined => {
-  if (!requestID) return undefined;
+const isUnresolvedChild = (item: SnapshotOperation): boolean => {
+  if (item.kind === "repair") return item.status === "pending" && item.phases.length === 0;
 
-  return operations.find((item) => {
-    if (item.request_id !== requestID) return false;
+  if (item.kind !== "apply" || !item.intent) return false;
 
-    if (item.kind === "repair") return item.status === "pending" && item.phases.length === 0;
-
-    if (item.kind !== "apply" || !item.intent) return false;
-
-    return !item.outcome || ["outcome-unknown", "timed-out", "interrupted", "cancelled"].includes(item.outcome);
-  });
+  return !item.outcome || ["outcome-unknown", "timed-out", "interrupted", "cancelled"].includes(item.outcome);
 };
 
 export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsProps): React.JSX.Element => {
@@ -74,32 +65,32 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
   const controls = dashboard.allowed_controls ?? [];
   const operations = dashboard.operations ?? [];
 
+  const unresolved = new Map(
+    operations.filter((item) => item.request_id && isUnresolvedChild(item)).map((item) => [item.request_id, item]),
+  );
+
   const actions = (dashboard.pending_actions ?? []).filter(
     (action) =>
       action.state === "pending" ||
       action.state === "submitted" ||
       action.state === "approved" ||
-      Boolean(unresolvedChild(operations, action.request_id)) ||
+      unresolved.has(action.request_id) ||
       Boolean(submissions[action.id]),
   );
 
-  const pendingRetry = (operationID: string): string | undefined => {
-    const decision = operations.find(
-      (item) =>
-        item.kind === "decision" &&
-        item.outcome === "retry-requested" &&
-        item.intent?.action === "retry" &&
-        item.intent.subject_id === operationID,
-    );
-
-    return unresolvedChild(operations, decision?.request_id) ? decision?.request_id : undefined;
-  };
+  const pendingRetries = new Map(
+    operations
+      .filter(
+        (item) => item.kind === "decision" && item.outcome === "retry-requested" && unresolved.has(item.request_id),
+      )
+      .map((item) => [item.intent?.subject_id, item.request_id]),
+  );
 
   const retryOperations = operations.filter(
     (operation) =>
       controlFor(controls, "retry", operation.id) ||
       Boolean(submissions[operation.id]) ||
-      Boolean(pendingRetry(operation.id)),
+      pendingRetries.has(operation.id),
   );
 
   const resume = async (requestID: string, verb: OperatorAction, subjectID: string, binding: string): Promise<void> => {
@@ -223,7 +214,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
           const submission = submissions[action.id];
           const requestID = submission?.requestID ?? action.request_id;
           const outcome = outcomeFor(operations, requestID);
-          const child = unresolvedChild(operations, action.request_id);
+          const child = unresolved.get(action.request_id);
           const resumeAction = child?.kind === "apply" ? child.intent?.action : "revise";
           const effectURL = outcome ? pullRequestEffectURL(outcome) : undefined;
           const approve = controlFor(controls, "approve", action.id, action.binding_hash);
@@ -372,7 +363,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
           const submission = submissions[operation.id];
           const outcome = outcomeFor(dashboard.operations ?? [], submission?.requestID);
           const control = controlFor(controls, "retry", operation.id);
-          const pendingRequest = pendingRetry(operation.id);
+          const pendingRequest = pendingRetries.get(operation.id);
 
           return (
             <article key={operation.id}>
