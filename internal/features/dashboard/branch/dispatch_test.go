@@ -138,3 +138,35 @@ func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
 		t.Errorf("scan inputs = %+v", inputs)
 	}
 }
+
+func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
+	client := &recordingDispatcher{}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+	})
+	request := DispatchRequest{
+		RequestID: "req-durable", Action: operation.ActionApprove, SubjectID: "action-proposal",
+		BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	}
+	intent := operation.NewIntent(request.Action, request.SubjectID, request.BindingHash, request.Guidance)
+	view := actionView()
+	view.AllowedControls = nil
+	view.PendingActions = nil
+	view.Operations = []Operation{{
+		Operation: snapshot.Operation{
+			ID: "op-decision-req-durable", RequestID: request.RequestID, Intent: &intent,
+			Kind: operation.KindDecision, Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved,
+		},
+	}}
+
+	submission, err := dispatcher.Submit(t.Context(), view, request)
+	if err != nil || submission.RequestID != request.RequestID || len(client.calls) != 0 {
+		t.Fatalf("durable request replay = %+v, dispatched %d, err = %v", submission, len(client.calls), err)
+	}
+
+	request.Action = operation.ActionReject
+
+	if _, err := dispatcher.Submit(t.Context(), view, request); !errors.Is(err, ErrRequestConflict) || len(client.calls) != 0 {
+		t.Fatalf("conflicting durable replay = %v, dispatched %d", err, len(client.calls))
+	}
+}

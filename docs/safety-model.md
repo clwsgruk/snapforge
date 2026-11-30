@@ -95,7 +95,7 @@ operator or target-write credential, and the agent image must be GHCR digest-pin
 The publisher rechecks the intent at the data head and commits a reservation.
 The decision workflow confirms the published event before calling the reusable
 apply job with the same operator App provenance. Apply verifies the reserved
-request, verb, binding and expiry before constructing a target client.
+request, verb, binding and expiry before any target read or write.
 The `target-writes` environment supplies `SNAPFORGE_TARGET_PAT` only to that
 trusted effect step. An absent credential records **skipped: no write
 credential**. Reruns are restricted to the original `run_attempt == 1` and re-read

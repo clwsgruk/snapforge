@@ -131,6 +131,10 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 		return previous.submission, nil
 	}
 
+	if submission, found, err := durableSubmission(view, request); found || err != nil {
+		return submission, err
+	}
+
 	workflow, inputs, subjectID, err := d.inputs(view, request)
 	if err != nil {
 		return Submission{}, err
@@ -153,12 +157,43 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 	return submission, nil
 }
 
+func durableSubmission(view View, request DispatchRequest) (Submission, bool, error) {
+	if !view.Trusted || view.Stale {
+		return Submission{}, false, nil
+	}
+
+	intent := operation.NewIntent(request.Action, request.SubjectID, request.BindingHash, request.Guidance)
+	for _, op := range view.Operations {
+		if op.RequestID != request.RequestID || (op.Kind != operation.KindDecision && op.Kind != operation.KindScan) {
+			continue
+		}
+
+		switch op.Kind {
+		case operation.KindScan:
+			if request.Action != operation.ActionScan || request.SubjectID != "" || request.BindingHash != "" || request.Guidance != "" {
+				return Submission{}, false, ErrRequestConflict
+			}
+		case operation.KindDecision:
+			if op.Intent == nil || *op.Intent != intent {
+				return Submission{}, false, ErrRequestConflict
+			}
+		}
+
+		return Submission{
+			RequestID: request.RequestID, Action: request.Action, SubjectID: request.SubjectID,
+			State: "submitted", SubmittedAt: op.CreatedAt,
+		}, true, nil
+	}
+
+	return Submission{}, false, nil
+}
+
 func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[string]string, string, error) {
 	if !view.Trusted || view.Stale || !view.MutationsEnabled {
 		return "", nil, "", fmt.Errorf("%w: snapshot is stale, untrusted, or read-only", ErrActionRefused)
 	}
 
-	if !operation.ValidAction(request.Action) || !operation.ValidIdentifier(request.RequestID) || !operation.ValidOperator(d.actor) {
+	if !operation.ValidAction(request.Action) || !operation.ValidIdentifier(request.RequestID) || !operation.IsDiagnostic(request.RequestID) || !operation.ValidOperator(d.actor) {
 		return "", nil, "", fmt.Errorf("%w: invalid action, request ID, or operator", ErrActionRefused)
 	}
 
