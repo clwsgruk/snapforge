@@ -23,6 +23,8 @@ internal/
     validation/            workflow, architecture, build and desktop checks
   <capability>/            shared models/adapters with concrete consumers
   ledger/                  data-branch records and publisher (skeleton)
+  operation/               operation result envelope, outcomes and redaction
+  snapshot/                observations and the versioned dashboard.json contract
   httpserver/              HTTP routes, middleware and embedded UI
 frontend/src/
   app/                     shell, routing and shared polling
@@ -39,6 +41,48 @@ remediators and validators use narrow interfaces, explicit registries and one
 implementation per file. Triage rules report matches; its resolver owns authority,
 review and recovery agreement. Collection preserves evidence provenance, with maintenance
 adapting observations into triage inputs. Subpackages require a separately imported domain boundary.
+
+## GitHub Actions contracts
+
+The GitHub Actions pipeline replaces DBOS incrementally. Its shared contracts
+must not depend on DBOS, SQLite or the host runner:
+
+- `internal/operation` defines the envelope every worker job reports for a
+  scan, repair, decision, apply, sweep or measure operation: event, operation
+  and run identity, repair iteration, status, typed outcome, subject, evidence
+  references, retry eligibility, lineage and request ID. Outcomes fix their
+  status, retry eligibility and the kinds that may report them. Version 1 has
+  no free-form payload. `Normalize` checks the envelope against the
+  reporter's dispatch (operation, run, subject, lineage, request, repair
+  budget and reporting run; an outcome implying a candidate attempt must
+  use a new iteration) and turns empty, malformed, unredacted or
+  mismatched worker output into a `worker-error` record, so invalid output
+  can never claim success.
+- `internal/snapshot` defines `dashboard.json`, the projection the publisher
+  commits to the data branch. It carries the producer version, the
+  best-effort schedule, whether target writes are enabled, scan coverage,
+  per-repository observation times, operations with Actions-job phases,
+  repair attempts and effect receipts, pending actions with any submitted
+  request, controls with their bindings, analytics, settings and audit
+  summaries. The canonical fixture is
+  [`fixtures/snapshot/dashboard.json`](../fixtures/snapshot/dashboard.json).
+
+The controller repository is public, so envelopes, the data branch, job logs
+and artifacts are world-readable. All published free text, including reasons,
+attempt diagnostics, audit reasons and string settings, must be produced by
+`operation.Diagnostic`, which strips terminal controls, redacts common
+credentials and caps length. Validation rejects text that `Diagnostic` would
+change instead of rewriting it; format characters such as zero-width spaces
+and control characters other than newline and tab are deleted so they cannot
+split a credential. Published links must be HTTPS without credentials; the
+only query parameters allowed are `pr=<digits>` and `check_suite_focus=true`.
+Evidence names and kinds are redacted identifier characters; evidence must
+point only to redacted material and say so with `redacted: true`, and
+validation rejects any other reference, in envelopes and in the snapshot
+alike. The snapshot publishes no credentials, no cost or price data and no
+host-local dashboard configuration. The audit actor is a GitHub-style handle: the configured
+operator handle (`jnsgruk`) for human decisions or the GitHub actor for
+automated work, never an email address.
 
 ## Ownership and dependencies
 

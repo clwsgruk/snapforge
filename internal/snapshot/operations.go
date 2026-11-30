@@ -1,0 +1,211 @@
+package snapshot
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
+
+// Operation is the dashboard projection of one operation record. Its phases
+// map one-to-one to GitHub Actions jobs and steps; repairs also list their
+// candidate attempts.
+type Operation struct {
+	ID                   string                  `json:"id"`
+	Kind                 operation.Kind          `json:"kind"`
+	Status               operation.Status        `json:"status"`
+	Outcome              operation.Outcome       `json:"outcome,omitempty"`
+	Reason               string                  `json:"reason,omitempty"`
+	Subject              operation.Subject       `json:"subject,omitzero"`
+	Lineage              operation.Lineage       `json:"lineage,omitzero"`
+	RequestID            string                  `json:"request_id,omitempty"`
+	CreatedAt            time.Time               `json:"created_at"`
+	UpdatedAt            time.Time               `json:"updated_at"`
+	CompletedAt          time.Time               `json:"completed_at,omitzero"`
+	OperatorRetryAllowed bool                    `json:"operator_retry_allowed"`
+	Budget               *RepairBudget           `json:"budget,omitempty"`
+	Phases               []Phase                 `json:"phases"`
+	Attempts             []Attempt               `json:"attempts,omitempty"`
+	Receipts             []Receipt               `json:"receipts,omitempty"`
+	Evidence             []operation.EvidenceRef `json:"evidence,omitempty"`
+}
+
+// Receipt records one verified target-repository effect of an operation, or
+// an existing effect it reused.
+type Receipt struct {
+	Effect     string     `json:"effect"`
+	Repository string     `json:"repository"`
+	URL        string     `json:"url,omitempty"`
+	Number     int        `json:"number,omitempty"`
+	TargetRun  *TargetRun `json:"target_run,omitempty"`
+	RecordedAt time.Time  `json:"recorded_at"`
+}
+
+// Receipt effects.
+const (
+	// EffectPullRequest opened or reused a pull request.
+	EffectPullRequest = "pull-request"
+	// EffectComment posted or found an FYI comment.
+	EffectComment = "comment"
+	// EffectRerun requested a workflow rerun.
+	EffectRerun = "rerun"
+	// EffectCancel cancelled a workflow run.
+	EffectCancel = "cancel"
+	// EffectStaging pushed the validated candidate to the fork branch.
+	EffectStaging = "staging"
+)
+
+// TargetRun identifies a workflow run attempt in a target repository.
+type TargetRun struct {
+	Repository string `json:"repository"`
+	ID         int64  `json:"run_id"`
+	Attempt    int    `json:"run_attempt"`
+}
+
+// RepairBudget is a repair's shared validation and revision iteration budget.
+type RepairBudget struct {
+	MaxIterations  int `json:"max_iterations"`
+	UsedIterations int `json:"used_iterations"`
+}
+
+// Phase is one Actions job, or a step within it, that performed part of an operation.
+type Phase struct {
+	Name        string        `json:"name"`
+	Job         string        `json:"job"`
+	Step        string        `json:"step,omitempty"`
+	Status      PhaseStatus   `json:"status"`
+	Run         operation.Run `json:"run"`
+	Iteration   int           `json:"iteration,omitempty"`
+	StartedAt   time.Time     `json:"started_at,omitzero"`
+	CompletedAt time.Time     `json:"completed_at,omitzero"`
+}
+
+// PhaseStatus follows the Actions job lifecycle and conclusion.
+type PhaseStatus string
+
+const (
+	// PhaseQueued is waiting for a runner.
+	PhaseQueued PhaseStatus = "queued"
+	// PhaseInProgress is running.
+	PhaseInProgress PhaseStatus = "in_progress"
+	// PhaseSuccess concluded successfully.
+	PhaseSuccess PhaseStatus = "success"
+	// PhaseFailure concluded with a failure.
+	PhaseFailure PhaseStatus = "failure"
+	// PhaseCancelled was cancelled.
+	PhaseCancelled PhaseStatus = "cancelled"
+	// PhaseSkipped did not run.
+	PhaseSkipped PhaseStatus = "skipped"
+)
+
+// Attempt is one repair candidate iteration: an agent edit followed by
+// parity validation of the exact candidate.
+type Attempt struct {
+	Iteration int           `json:"iteration"`
+	Status    AttemptStatus `json:"status"`
+	// FailedValidator names the first validator that rejected the candidate.
+	FailedValidator string       `json:"failed_validator,omitempty"`
+	Diagnostic      string       `json:"diagnostic,omitempty"`
+	PatchDigest     string       `json:"patch_digest,omitempty"`
+	Validations     []Validation `json:"validations,omitempty"`
+	Usage           Usage        `json:"usage"`
+	StartedAt       time.Time    `json:"started_at"`
+	CompletedAt     time.Time    `json:"completed_at,omitzero"`
+	// Evidence holds redacted artifacts for this attempt, such as the
+	// candidate patch and validator logs.
+	Evidence []operation.EvidenceRef `json:"evidence,omitempty"`
+}
+
+// AttemptStatus is the result of one repair attempt.
+type AttemptStatus string
+
+const (
+	// AttemptRunning has not finished validation.
+	AttemptRunning AttemptStatus = "running"
+	// AttemptValidated passed every validator.
+	AttemptValidated AttemptStatus = "validated"
+	// AttemptRejected failed a validator.
+	AttemptRejected AttemptStatus = "rejected"
+	// AttemptNoPatch produced no change.
+	AttemptNoPatch AttemptStatus = "no-patch"
+	// AttemptError stopped on an infrastructure, provider or time failure.
+	AttemptError AttemptStatus = "error"
+)
+
+// Validation is one parity validator's result for an attempt.
+type Validation struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
+
+// Usage records model and runner consumption, without prices.
+type Usage struct {
+	Model         string `json:"model,omitempty"`
+	InputTokens   int64  `json:"input_tokens"`
+	OutputTokens  int64  `json:"output_tokens"`
+	RunnerSeconds int64  `json:"runner_seconds"`
+}
+
+// Analytics summarizes classifier and model statistics recorded on the data branch.
+type Analytics struct {
+	Classifiers []AnalyticsGroup `json:"classifiers"`
+	Days        []AnalyticsGroup `json:"days"`
+	Models      []ModelUsage     `json:"models"`
+}
+
+// AnalyticsGroup counts classifier matches and failed jobs under one key.
+type AnalyticsGroup struct {
+	Key     string `json:"key"`
+	Matches int    `json:"matches"`
+	Jobs    int    `json:"jobs"`
+}
+
+// ModelUsage aggregates one pinned model's use for a purpose such as triage
+// or repair. Cost is deliberately not recorded.
+type ModelUsage struct {
+	Model              string                    `json:"model"`
+	Purpose            string                    `json:"purpose"`
+	Operations         int                       `json:"operations"`
+	Attempts           int                       `json:"attempts"`
+	FirstPassValidated int                       `json:"first_pass_validated"`
+	InputTokens        int64                     `json:"input_tokens"`
+	OutputTokens       int64                     `json:"output_tokens"`
+	RunnerSeconds      int64                     `json:"runner_seconds"`
+	Outcomes           map[operation.Outcome]int `json:"outcomes"`
+}
+
+var outcomeLabels = map[operation.Outcome]string{
+	operation.OutcomeValidated:                "Validated",
+	operation.OutcomeNoPatch:                  "No patch",
+	operation.OutcomeValidationExhausted:      "Validation failed",
+	operation.OutcomeTimeBudgetExhausted:      "Time budget exhausted",
+	operation.OutcomeProviderUnavailable:      "Provider unavailable",
+	operation.OutcomeProviderRefusal:          "Provider refused",
+	operation.OutcomeValidatorUnavailable:     "Validator unavailable",
+	operation.OutcomeSkippedNoWriteCredential: "Skipped: no write credential",
+	operation.OutcomeWorkerError:              "Worker error",
+	operation.OutcomeTimedOut:                 "Timed out",
+	operation.OutcomeInterrupted:              "Interrupted",
+	operation.OutcomeCancelled:                "Cancelled",
+	operation.OutcomeUnknown:                  "Outcome unknown",
+	operation.OutcomeScanIncomplete:           "Scan incomplete",
+	operation.OutcomeInventoryUnavailable:     "Inventory unavailable",
+}
+
+// Label returns the operator-facing status line, for example
+// "Validation failed · 3 of 3 attempts" for an exhausted repair.
+func (o Operation) Label() string {
+	label, ok := outcomeLabels[o.Outcome]
+	if !ok {
+		label = string(o.Status)
+		if o.Outcome != "" {
+			label = string(o.Outcome)
+		}
+	}
+
+	if o.Kind != operation.KindRepair || o.Budget == nil || !o.Status.Terminal() {
+		return label
+	}
+
+	return fmt.Sprintf("%s · %d of %d attempts", label, len(o.Attempts), o.Budget.MaxIterations)
+}

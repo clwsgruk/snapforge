@@ -16,6 +16,8 @@ const modulePath = "github.com/clwsgruk/snapforge"
 var isolatedPackages = []string{
 	"internal/github",
 	"internal/ledger",
+	"internal/operation",
+	"internal/snapshot",
 }
 
 // legacyDependencies are package paths, or path prefixes ending in "/", that

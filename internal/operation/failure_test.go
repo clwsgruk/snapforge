@@ -1,0 +1,226 @@
+package operation
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"hegel.dev/go/hegel"
+)
+
+// TestNormalizeKeepsBoundTerminalEnvelopes checks that a valid terminal
+// envelope matching its dispatch is returned unchanged, whatever the worker
+// step outcome.
+func TestNormalizeKeepsBoundTerminalEnvelopes(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		envelope := drawEnvelope(ht, true)
+		data := mustEncode(ht, envelope)
+
+		got, err := Normalize(data, expectedFor(ht, envelope))
+		if err != nil {
+			ht.Fatalf("Normalize(%s): %v", data, err)
+		}
+
+		if !bytes.Equal(mustEncode(ht, got), data) {
+			ht.Fatalf("Normalize rewrote a bound envelope: %+v", got)
+		}
+	})
+}
+
+type bindingMutation struct {
+	name   string
+	mutate func(*hegel.T, *Envelope, Expected)
+}
+
+func differentIdentifier(ht *hegel.T, current string) string {
+	return hegel.Draw(ht, hegel.Filter(identifiers, func(v string) bool { return v != current }))
+}
+
+// bindingMutations each change one field the reporter binds independently of
+// the worker output.
+var bindingMutations = []bindingMutation{
+	{name: "operation", mutate: func(ht *hegel.T, e *Envelope, _ Expected) { e.OperationID = differentIdentifier(ht, e.OperationID) }},
+	{name: "run repository", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Run.Repository = hegel.Draw(ht, hegel.Filter(repositories, func(v string) bool { return v != e.Run.Repository }))
+	}},
+	{name: "run workflow", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Run.Workflow = hegel.Draw(ht, hegel.Filter(workflows, func(v string) bool { return v != e.Run.Workflow }))
+	}},
+	{name: "run ID", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Run.ID = hegel.Draw(ht, hegel.Filter(hegel.Integers[int64](1, 1<<53), func(v int64) bool { return v != e.Run.ID }))
+	}},
+	{name: "run attempt", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Run.Attempt = hegel.Draw(ht, hegel.Filter(hegel.Integers(1, 9), func(v int) bool { return v != e.Run.Attempt }))
+	}},
+	{name: "subject repository", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Subject.Repository = hegel.Draw(ht, hegel.Filter(repositories, func(v string) bool { return v != e.Subject.Repository }))
+	}},
+	{name: "subject finding", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Subject.FindingID = differentIdentifier(ht, e.Subject.FindingID)
+	}},
+	{name: "subject proposal", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Subject.ProposalID = differentIdentifier(ht, e.Subject.ProposalID)
+	}},
+	{name: "subject action", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Subject.ActionID = differentIdentifier(ht, e.Subject.ActionID)
+	}},
+	{name: "parent operation", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Lineage.ParentOperationID = hegel.Draw(ht, hegel.Filter(identifiers, func(v string) bool { return v != e.Lineage.ParentOperationID && v != e.OperationID }))
+	}},
+	{name: "retry of", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		e.Lineage.RetryOf = hegel.Draw(ht, hegel.Filter(identifiers, func(v string) bool { return v != e.Lineage.RetryOf && v != e.OperationID }))
+	}},
+	{name: "request", mutate: func(ht *hegel.T, e *Envelope, _ Expected) { e.RequestID = differentIdentifier(ht, e.RequestID) }},
+	{name: "recorded by", mutate: func(ht *hegel.T, e *Envelope, _ Expected) {
+		if e.RecordedBy != nil && hegel.Draw(ht, hegel.Booleans()) {
+			e.RecordedBy = nil
+
+			return
+		}
+
+		recorder := drawRun(ht)
+		if e.RecordedBy != nil {
+			ht.Assume(recorder != *e.RecordedBy)
+		}
+
+		e.RecordedBy = &recorder
+	}},
+	{name: "iteration rollback", mutate: func(ht *hegel.T, e *Envelope, x Expected) {
+		ht.Assume(e.Kind == KindRepair && x.RepairIteration > 0 && e.Outcome != OutcomeValidationExhausted)
+		e.RepairIteration = hegel.Draw(ht, hegel.Integers(0, x.RepairIteration-1))
+		ht.Assume(!outcomeRules[e.Outcome].attempted || e.RepairIteration >= 1)
+	}},
+	{name: "attempted outcome without a new iteration", mutate: func(ht *hegel.T, e *Envelope, x Expected) {
+		ht.Assume(e.Kind == KindRepair && x.RepairIteration > 0)
+		e.Outcome = hegel.Draw(ht, hegel.SampledFrom([]Outcome{OutcomeValidated, OutcomeNoPatch}))
+		e.Status, e.OperatorRetryAllowed, e.RepairIteration = e.Outcome.Status(), false, x.RepairIteration
+	}},
+}
+
+// TestNormalizeRejectsAnyBindingMismatch checks that changing any bound field
+// of a valid envelope yields only a failure record for the expected dispatch.
+func TestNormalizeRejectsAnyBindingMismatch(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		envelope := drawEnvelope(ht, true)
+		expected := expectedFor(ht, envelope)
+		mutation := hegel.Draw(ht, hegel.SampledFrom(bindingMutations))
+		ht.Note("mutation: " + mutation.name)
+		mutation.mutate(ht, &envelope, expected)
+
+		got, err := Normalize(mustEncode(ht, envelope), expected)
+		if err == nil {
+			ht.Fatalf("Normalize accepted a changed %s", mutation.name)
+		}
+
+		assertFailureRecord(ht, got, expected)
+	})
+}
+
+// TestNormalizeNeverStagesUnboundOutput checks that arbitrary worker output,
+// including valid envelopes for another dispatch, can only become a staging
+// candidate when it is bound to the expected dispatch.
+func TestNormalizeNeverStagesUnboundOutput(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		expected := expectedFor(ht, drawEnvelope(ht, true))
+
+		var data []byte
+		if hegel.Draw(ht, hegel.Booleans()) {
+			data = mustEncode(ht, drawEnvelope(ht, true))
+		} else {
+			data = hegel.Draw(ht, hegel.Binary(0, 256))
+		}
+
+		got, err := Normalize(data, expected)
+		if err != nil {
+			assertFailureRecord(ht, got, expected)
+
+			return
+		}
+
+		if got.EligibleForStaging() && expected.check(got) != nil {
+			ht.Fatalf("unbound output %+v is eligible for staging", got)
+		}
+	})
+}
+
+func assertFailureRecord(ht *hegel.T, got Envelope, expected Expected) {
+	if err := got.Validate(); err != nil {
+		ht.Fatalf("failure record is invalid: %v", err)
+	}
+
+	want := OutcomeWorkerError
+	if expected.StepOutcome == StepCancelled {
+		want = OutcomeCancelled
+	}
+
+	if got.Outcome != want || !got.OperatorRetryAllowed || got.EligibleForStaging() || len(got.Evidence) != 0 {
+		ht.Fatalf("failure record = %s retry=%t evidence=%d, want a retryable %s without evidence", got.Outcome, got.OperatorRetryAllowed, len(got.Evidence), want)
+	}
+
+	if got.OperationID != expected.OperationID || got.Kind != expected.Kind || *got.Run != expected.Run ||
+		got.Subject != expected.Subject || got.Lineage != expected.Lineage || got.RequestID != expected.RequestID {
+		ht.Fatalf("failure record binding %+v does not match the dispatch %+v", got, expected)
+	}
+}
+
+// causeError is a worker failure with generated text.
+type causeError string
+
+func (e causeError) Error() string { return string(e) }
+
+// TestFailureRecordProperties checks that failure records are valid, redacted,
+// typed by the step outcome and identified only by operation and run attempt.
+func TestFailureRecordProperties(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		expected := expectedFor(ht, drawEnvelope(ht, true))
+		text, secret := drawSecret(ht)
+		first := FailureRecord(expected, causeError(hegel.Draw(ht, hegel.Text().MaxSize(40))+" "+text))
+		second := FailureRecord(expected, nil)
+
+		assertFailureRecord(ht, first, expected)
+
+		if strings.Contains(first.Reason, secret) {
+			ht.Fatalf("failure reason %q leaks the cause's credential", first.Reason)
+		}
+
+		if first.EventID != second.EventID {
+			ht.Fatalf("event IDs differ for one run attempt: %s, %s", first.EventID, second.EventID)
+		}
+
+		rerun := expected
+		rerun.Run.Attempt++
+
+		if FailureRecord(rerun, nil).EventID == first.EventID {
+			ht.Fatal("a rerun attempt reused the failure event ID")
+		}
+	})
+}
+
+// TestRegressionR4RevisionMustUseANewIteration keeps the review reproduction:
+// a revision dispatched after two iterations once reported validated at two.
+func TestRegressionR4RevisionMustUseANewIteration(t *testing.T) {
+	t.Parallel()
+
+	envelope := testEnvelope(t)
+	envelope.RepairIteration = 2
+	expected := Expected{OperationID: envelope.OperationID, Kind: KindRepair, Run: *envelope.Run, RepairIteration: 2, StepOutcome: StepSuccess}
+
+	data, err := json.Marshal(envelope)
+	if err != nil {
+		t.Fatalf("encode envelope: %v", err)
+	}
+
+	if _, err := Normalize(data, expected); !errors.Is(err, errIterationMismatch) {
+		t.Fatalf("Normalize() error = %v, want %v", err, errIterationMismatch)
+	}
+}

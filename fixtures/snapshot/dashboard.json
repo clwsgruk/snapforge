@@ -1,0 +1,967 @@
+{
+  "schema_version": "snapforge-dashboard-v1",
+  "generated_at": "2026-11-30T12:05:00Z",
+  "application_version": "2026.11.30-9680a94",
+  "schedule": {
+    "cron": "17 * * * *",
+    "label": "hourly at :17 UTC, best effort",
+    "overdue_after_seconds": 7200
+  },
+  "writes_enabled": true,
+  "last_scan": {
+    "id": "scan-20261130T1117Z",
+    "operation_id": "op-scan-20261130T1117Z",
+    "status": "incomplete",
+    "outcome": "scan-incomplete",
+    "reason": "batch-2 returned no result; 1 repository keeps its previous observation",
+    "trigger": "schedule",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yml",
+      "run_id": 17001,
+      "run_attempt": 1
+    },
+    "started_at": "2026-11-30T11:19:42Z",
+    "completed_at": "2026-11-30T11:24:05Z",
+    "inventory": {
+      "source": "snapcrafters/tokenator:tokenator.yaml",
+      "url": "https://raw.githubusercontent.com/snapcrafters/tokenator/main/tokenator.yaml",
+      "fetched_at": "2026-11-30T11:19:50Z",
+      "digest": "sha256:0b4c4be7a7d8fec1d8e7ce52221b8917a7596ddf9a578162eb0cb309659e7673",
+      "repositories": 3
+    },
+    "expected_batches": 2,
+    "returned_batches": 1,
+    "missing_repositories": [
+      "snapcrafters/obs-studio"
+    ]
+  },
+  "last_completed_scan_at": "2026-11-30T11:24:05Z",
+  "inventory_digest": "sha256:0b4c4be7a7d8fec1d8e7ce52221b8917a7596ddf9a578162eb0cb309659e7673",
+  "observations": {
+    "schema_version": 3,
+    "collected_at": "2026-11-30T11:22:31Z",
+    "repository_source": "snapcrafters/tokenator:tokenator.yaml",
+    "repositories": [
+      "snapcrafters/audacity",
+      "snapcrafters/obs-studio",
+      "snapcrafters/signal-desktop"
+    ],
+    "failed_runs": [
+      {
+        "repo": "snapcrafters/audacity",
+        "id": 555001,
+        "workflow_id": 7001,
+        "name": "Build",
+        "path": ".github/workflows/build.yml",
+        "role": "build",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_attempt": 1,
+        "created_at": "2026-11-30T06:02:11Z",
+        "updated_at": "2026-11-30T06:31:40Z",
+        "html_url": "https://github.com/snapcrafters/audacity/actions/runs/555001",
+        "event": "push",
+        "head_branch": "candidate",
+        "head_sha": "4e1c2b7d9a0f3e5c6b8d7a9f0e1c2b3d4e5f6a7b",
+        "workflow_kind": "build",
+        "first_observed_at": "2026-11-30T06:17:00Z",
+        "first_failed_at": "2026-11-30T06:31:40Z",
+        "failure_streak": 2
+      }
+    ],
+    "in_progress_runs": [],
+    "disabled_workflows": [],
+    "workflow_filename_drift": [],
+    "pull_requests": [],
+    "testing_issues": [
+      {
+        "repo": "snapcrafters/signal-desktop",
+        "number": 412,
+        "title": "Call for testing: signal-desktop 7.80.0",
+        "url": "https://github.com/snapcrafters/signal-desktop/issues/412",
+        "createdAt": "2026-11-29T18:00:00Z",
+        "updatedAt": "2026-11-30T08:00:00Z"
+      }
+    ],
+    "config_errors": []
+  },
+  "coverage": [
+    {
+      "repository": "snapcrafters/audacity",
+      "collected_at": "2026-11-30T11:22:31Z",
+      "scan_id": "scan-20261130T1117Z",
+      "stale": false
+    },
+    {
+      "repository": "snapcrafters/obs-studio",
+      "collected_at": "2026-11-30T10:21:58Z",
+      "scan_id": "scan-20261130T1017Z",
+      "stale": true
+    },
+    {
+      "repository": "snapcrafters/signal-desktop",
+      "collected_at": "2026-11-30T11:22:31Z",
+      "scan_id": "scan-20261130T1117Z",
+      "stale": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding-audacity-build",
+      "repository": "snapcrafters/audacity",
+      "kind": "failed-run",
+      "fingerprint": "sha256:86b756e5021d757fc071d9b78d61d8e3e7a1d1417603cf74f885524ee9842177",
+      "status": "open",
+      "summary": "Build failed on candidate: snapcraft pack could not find libportaudio2",
+      "source_url": "https://github.com/snapcrafters/audacity/actions/runs/555001/attempts/1",
+      "observation_ref": "scan-20261130T1117Z",
+      "first_seen_at": "2026-11-30T06:17:00Z",
+      "last_seen_at": "2026-11-30T11:22:31Z",
+      "resolved_at": "0001-01-01T00:00:00Z"
+    },
+    {
+      "id": "finding-obs-desktop-entry",
+      "repository": "snapcrafters/obs-studio",
+      "kind": "failed-run",
+      "fingerprint": "sha256:c2f555637a1f48e7d7fcffca34a109db198c5b4269b98f6de289d89bbcf93318",
+      "status": "open",
+      "summary": "Desktop entry validation failed: Icon key points to a missing file",
+      "source_url": "https://github.com/snapcrafters/obs-studio/actions/runs/554100/attempts/1",
+      "observation_ref": "scan-20261130T1017Z",
+      "first_seen_at": "2026-11-30T09:21:00Z",
+      "last_seen_at": "2026-11-30T10:21:58Z",
+      "resolved_at": "0001-01-01T00:00:00Z"
+    }
+  ],
+  "classification_history": [
+    {
+      "id": "class-audacity-build-1",
+      "finding_id": "finding-audacity-build",
+      "repository": "snapcrafters/audacity",
+      "revision": 1,
+      "classifier_id": "snapcraft-missing-stage-package",
+      "disposition": "non-transient",
+      "confidence": 0.92,
+      "summary": "A stage package is missing from the base archive",
+      "evidence": [
+        "E: Unable to locate package libportaudio2"
+      ],
+      "authoritative": true,
+      "created_at": "2026-11-30T06:20:03Z"
+    }
+  ],
+  "operations": [
+    {
+      "id": "op-scan-20261130T1117Z",
+      "kind": "scan",
+      "status": "failed",
+      "outcome": "scan-incomplete",
+      "reason": "batch-2 returned no result; 1 repository keeps its previous observation",
+      "created_at": "2026-11-30T11:19:42Z",
+      "updated_at": "2026-11-30T11:24:05Z",
+      "completed_at": "2026-11-30T11:24:05Z",
+      "operator_retry_allowed": true,
+      "phases": [
+        {
+          "name": "discover",
+          "job": "discover",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yml",
+            "run_id": 17001,
+            "run_attempt": 1,
+            "job_id": 88001
+          },
+          "started_at": "2026-11-30T11:19:42Z",
+          "completed_at": "2026-11-30T11:20:10Z"
+        },
+        {
+          "name": "scan batch-1",
+          "job": "scan (batch-1)",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yml",
+            "run_id": 17001,
+            "run_attempt": 1,
+            "job_id": 88002
+          },
+          "started_at": "2026-11-30T11:20:20Z",
+          "completed_at": "2026-11-30T11:22:31Z"
+        },
+        {
+          "name": "scan batch-2",
+          "job": "scan (batch-2)",
+          "step": "work",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yml",
+            "run_id": 17001,
+            "run_attempt": 1,
+            "job_id": 88003
+          },
+          "started_at": "2026-11-30T11:20:20Z",
+          "completed_at": "2026-11-30T11:23:02Z"
+        },
+        {
+          "name": "reconcile",
+          "job": "reconcile",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yml",
+            "run_id": 17001,
+            "run_attempt": 1,
+            "job_id": 88004
+          },
+          "started_at": "2026-11-30T11:23:20Z",
+          "completed_at": "2026-11-30T11:24:05Z"
+        }
+      ]
+    },
+    {
+      "id": "op-repair-audacity-1",
+      "kind": "repair",
+      "status": "failed",
+      "outcome": "time-budget-exhausted",
+      "reason": "remaining job time cannot fit another build and validation",
+      "subject": {
+        "repository": "snapcrafters/audacity",
+        "finding_id": "finding-audacity-build"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-20261130T0617Z"
+      },
+      "created_at": "2026-11-30T06:25:00Z",
+      "updated_at": "2026-11-30T11:55:00Z",
+      "completed_at": "2026-11-30T11:55:00Z",
+      "operator_retry_allowed": true,
+      "budget": {
+        "max_iterations": 3,
+        "used_iterations": 2
+      },
+      "phases": [
+        {
+          "name": "repair",
+          "job": "repair",
+          "step": "work",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "repair.yml",
+            "run_id": 17002,
+            "run_attempt": 1,
+            "job_id": 88101
+          },
+          "started_at": "2026-11-30T06:26:00Z",
+          "completed_at": "2026-11-30T11:55:00Z"
+        }
+      ],
+      "attempts": [
+        {
+          "iteration": 1,
+          "status": "rejected",
+          "failed_validator": "snapcraft-native-lxd",
+          "diagnostic": "Stage package not found: libportaudio2",
+          "patch_digest": "sha256:4b3b1c16bad29ad31e28508cac89dfacaecf646c78cc512ba8a359d44fbea3aa",
+          "validations": [
+            {
+              "name": "github-workflow",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-architecture",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-native-lxd",
+              "status": "failed"
+            }
+          ],
+          "usage": {
+            "model": "anthropic/claude-sonnet-4.5",
+            "input_tokens": 182000,
+            "output_tokens": 9100,
+            "runner_seconds": 9300
+          },
+          "started_at": "2026-11-30T06:26:30Z",
+          "completed_at": "2026-11-30T09:01:30Z"
+        },
+        {
+          "iteration": 2,
+          "status": "error",
+          "diagnostic": "time budget exhausted before validation",
+          "patch_digest": "sha256:3c4bb959a017d051f2b1a107cbd738fed5766b70725775020b30004cee95157d",
+          "usage": {
+            "model": "anthropic/claude-sonnet-4.5",
+            "input_tokens": 201000,
+            "output_tokens": 7400,
+            "runner_seconds": 10400
+          },
+          "started_at": "2026-11-30T09:02:00Z",
+          "completed_at": "2026-11-30T11:55:00Z"
+        }
+      ]
+    },
+    {
+      "id": "op-decision-retry-audacity",
+      "kind": "decision",
+      "status": "succeeded",
+      "outcome": "retry-requested",
+      "subject": {
+        "repository": "snapcrafters/audacity",
+        "finding_id": "finding-audacity-build"
+      },
+      "request_id": "req-7f3a2c",
+      "created_at": "2026-11-30T11:57:10Z",
+      "updated_at": "2026-11-30T11:57:40Z",
+      "completed_at": "2026-11-30T11:57:40Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "decision",
+          "job": "decide",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "decision.yml",
+            "run_id": 17003,
+            "run_attempt": 1,
+            "job_id": 88201
+          },
+          "started_at": "2026-11-30T11:57:15Z",
+          "completed_at": "2026-11-30T11:57:40Z"
+        }
+      ]
+    },
+    {
+      "id": "op-repair-audacity-2",
+      "kind": "repair",
+      "status": "failed",
+      "outcome": "validation-exhausted",
+      "reason": "snapcraft-native-lxd rejected all 3 candidates",
+      "subject": {
+        "repository": "snapcrafters/audacity",
+        "finding_id": "finding-audacity-build"
+      },
+      "lineage": {
+        "parent_operation_id": "op-decision-retry-audacity",
+        "retry_of": "op-repair-audacity-1"
+      },
+      "request_id": "req-7f3a2c",
+      "created_at": "2026-11-30T11:57:40Z",
+      "updated_at": "2026-11-30T12:03:30Z",
+      "completed_at": "2026-11-30T12:03:30Z",
+      "operator_retry_allowed": true,
+      "budget": {
+        "max_iterations": 3,
+        "used_iterations": 3
+      },
+      "phases": [
+        {
+          "name": "repair",
+          "job": "repair",
+          "step": "work",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "repair.yml",
+            "run_id": 17004,
+            "run_attempt": 1,
+            "job_id": 88301
+          },
+          "started_at": "2026-11-30T11:58:00Z",
+          "completed_at": "2026-11-30T12:02:50Z"
+        },
+        {
+          "name": "report",
+          "job": "report",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "repair.yml",
+            "run_id": 17004,
+            "run_attempt": 1,
+            "job_id": 88302
+          },
+          "started_at": "2026-11-30T12:03:00Z",
+          "completed_at": "2026-11-30T12:03:30Z"
+        },
+        {
+          "name": "stage",
+          "job": "stage",
+          "status": "skipped",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "repair.yml",
+            "run_id": 17004,
+            "run_attempt": 1,
+            "job_id": 88303
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "iteration": 1,
+          "status": "rejected",
+          "failed_validator": "snapcraft-native-lxd",
+          "diagnostic": "Stage package not found: libportaudio2",
+          "patch_digest": "sha256:3c6510e2f706187252841e6c06bfbc4611d0c78965a695e1c11b32f931c63117",
+          "validations": [
+            {
+              "name": "github-workflow",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-architecture",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-native-lxd",
+              "status": "failed"
+            },
+            {
+              "name": "desktop-entry",
+              "status": "skipped"
+            }
+          ],
+          "usage": {
+            "model": "anthropic/claude-sonnet-4.5",
+            "input_tokens": 150000,
+            "output_tokens": 8200,
+            "runner_seconds": 96
+          },
+          "started_at": "2026-11-30T11:58:10Z",
+          "completed_at": "2026-11-30T11:59:46Z",
+          "evidence": [
+            {
+              "name": "repair-op-repair-audacity-2-attempt-1-patch",
+              "kind": "patch",
+              "digest": "sha256:dec19fd14b0ca5bbb76006aa27397dad9e25c9380b37491796c4325d2b8ecc12",
+              "run_id": 17004,
+              "run_attempt": 1,
+              "artifact_id": 99002,
+              "expires_at": "2027-01-29T09:40:00Z",
+              "redacted": true
+            },
+            {
+              "name": "repair-op-repair-audacity-2-attempt-1-validation",
+              "kind": "validation-log",
+              "digest": "sha256:1f9aa37f7169e1ce865237268bab3e3300075dc293f73be6c8afcfa86a70af5f",
+              "run_id": 17004,
+              "run_attempt": 1,
+              "artifact_id": 99003,
+              "expires_at": "2027-01-29T09:40:00Z",
+              "redacted": true
+            }
+          ]
+        },
+        {
+          "iteration": 2,
+          "status": "rejected",
+          "failed_validator": "snapcraft-native-lxd",
+          "diagnostic": "Package libportaudio2t64 conflicts with libportaudio2",
+          "patch_digest": "sha256:3fddb27a2fad71c29a0876815ba6848d727e2474a7a046f740499dfa397dead8",
+          "validations": [
+            {
+              "name": "github-workflow",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-architecture",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-native-lxd",
+              "status": "failed"
+            },
+            {
+              "name": "desktop-entry",
+              "status": "skipped"
+            }
+          ],
+          "usage": {
+            "model": "anthropic/claude-sonnet-4.5",
+            "input_tokens": 171000,
+            "output_tokens": 6100,
+            "runner_seconds": 88
+          },
+          "started_at": "2026-11-30T11:59:50Z",
+          "completed_at": "2026-11-30T12:01:18Z",
+          "evidence": [
+            {
+              "name": "repair-op-repair-audacity-2-attempt-2-patch",
+              "kind": "patch",
+              "digest": "sha256:e51eb5afeee4968ff3a420bbf1adc7698bc82f4baed81e3b51159bc2a03a0e91",
+              "run_id": 17004,
+              "run_attempt": 1,
+              "artifact_id": 99004,
+              "expires_at": "2027-01-29T09:40:00Z",
+              "redacted": true
+            },
+            {
+              "name": "repair-op-repair-audacity-2-attempt-2-validation",
+              "kind": "validation-log",
+              "digest": "sha256:c565125f9236d00f478aa456efce865e9d3f83639e2ed24779c0bc38cfde2c1f",
+              "run_id": 17004,
+              "run_attempt": 1,
+              "artifact_id": 99005,
+              "expires_at": "2027-01-29T09:40:00Z",
+              "redacted": true
+            }
+          ]
+        },
+        {
+          "iteration": 3,
+          "status": "rejected",
+          "failed_validator": "snapcraft-native-lxd",
+          "diagnostic": "snapcraft pack failed: build-snaps core24 requires base core24",
+          "patch_digest": "sha256:4df959664345f3ddb48d42219b241b86fe1e93f9e0e13e678d056f99e03ed3ad",
+          "validations": [
+            {
+              "name": "github-workflow",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-architecture",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-native-lxd",
+              "status": "failed"
+            },
+            {
+              "name": "desktop-entry",
+              "status": "skipped"
+            }
+          ],
+          "usage": {
+            "model": "anthropic/claude-sonnet-4.5",
+            "input_tokens": 188000,
+            "output_tokens": 5300,
+            "runner_seconds": 92
+          },
+          "started_at": "2026-11-30T12:01:20Z",
+          "completed_at": "2026-11-30T12:02:52Z",
+          "evidence": [
+            {
+              "name": "repair-op-repair-audacity-2-attempt-3-patch",
+              "kind": "patch",
+              "digest": "sha256:91cd7b89dcfba17482ee75548b7afdcfe3b43ce38efd110b7f82aec4b8054981",
+              "run_id": 17004,
+              "run_attempt": 1,
+              "artifact_id": 99006,
+              "expires_at": "2027-01-29T09:40:00Z",
+              "redacted": true
+            },
+            {
+              "name": "repair-op-repair-audacity-2-attempt-3-validation",
+              "kind": "validation-log",
+              "digest": "sha256:dab7a660840dce6fb31ff4283a9c2f4576f0f3ada325fdf2e4a4d4fa81342132",
+              "run_id": 17004,
+              "run_attempt": 1,
+              "artifact_id": 99007,
+              "expires_at": "2027-01-29T09:40:00Z",
+              "redacted": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "name": "repair-op-repair-audacity-2-agent-log",
+          "kind": "agent-log",
+          "digest": "sha256:aa9b36c87de1d422f10a077b388bae28d8e2bf3069b4dab04f9c8040af8a13e9",
+          "run_id": 17004,
+          "run_attempt": 1,
+          "artifact_id": 99100,
+          "expires_at": "2027-01-29T09:40:00Z",
+          "redacted": true
+        }
+      ]
+    },
+    {
+      "id": "op-repair-obs-1",
+      "kind": "repair",
+      "status": "succeeded",
+      "outcome": "validated",
+      "subject": {
+        "repository": "snapcrafters/obs-studio",
+        "finding_id": "finding-obs-desktop-entry",
+        "proposal_id": "proposal-obs-1"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-20261130T0917Z"
+      },
+      "created_at": "2026-11-30T09:25:00Z",
+      "updated_at": "2026-11-30T09:41:20Z",
+      "completed_at": "2026-11-30T09:41:20Z",
+      "operator_retry_allowed": false,
+      "budget": {
+        "max_iterations": 3,
+        "used_iterations": 1
+      },
+      "phases": [
+        {
+          "name": "repair",
+          "job": "repair",
+          "step": "work",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "repair.yml",
+            "run_id": 17010,
+            "run_attempt": 1,
+            "job_id": 88501
+          },
+          "iteration": 1,
+          "started_at": "2026-11-30T09:25:30Z",
+          "completed_at": "2026-11-30T09:39:10Z"
+        },
+        {
+          "name": "stage",
+          "job": "stage",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "repair.yml",
+            "run_id": 17010,
+            "run_attempt": 1,
+            "job_id": 88502
+          },
+          "started_at": "2026-11-30T09:39:30Z",
+          "completed_at": "2026-11-30T09:40:40Z"
+        },
+        {
+          "name": "report",
+          "job": "report",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "repair.yml",
+            "run_id": 17010,
+            "run_attempt": 1,
+            "job_id": 88503
+          },
+          "started_at": "2026-11-30T09:40:50Z",
+          "completed_at": "2026-11-30T09:41:20Z"
+        }
+      ],
+      "attempts": [
+        {
+          "iteration": 1,
+          "status": "validated",
+          "patch_digest": "sha256:1b55a9a0cd1d70da5d0c6bdd752997be4fb592912b8a2b05bb291822151ed80b",
+          "validations": [
+            {
+              "name": "github-workflow",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-architecture",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-native-lxd",
+              "status": "passed"
+            },
+            {
+              "name": "desktop-entry",
+              "status": "passed"
+            }
+          ],
+          "usage": {
+            "model": "anthropic/claude-sonnet-4.5",
+            "input_tokens": 96000,
+            "output_tokens": 4100,
+            "runner_seconds": 820
+          },
+          "started_at": "2026-11-30T09:25:40Z",
+          "completed_at": "2026-11-30T09:39:00Z",
+          "evidence": [
+            {
+              "name": "repair-op-repair-obs-1-attempt-1-patch",
+              "kind": "patch",
+              "digest": "sha256:05991464b18cf198c4a165a551c7433773e323ebd074b24f7289b3c2646a9899",
+              "run_id": 17010,
+              "run_attempt": 1,
+              "artifact_id": 99501,
+              "expires_at": "2027-01-29T08:00:00Z",
+              "redacted": true
+            },
+            {
+              "name": "repair-op-repair-obs-1-attempt-1-validation",
+              "kind": "validation-log",
+              "digest": "sha256:1d46165f438b4e596914a815600138d9425f84c80ed3d717d8f026483299ec18",
+              "run_id": 17010,
+              "run_attempt": 1,
+              "artifact_id": 99502,
+              "expires_at": "2027-01-29T08:00:00Z",
+              "redacted": true
+            }
+          ]
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "staging",
+          "repository": "clwsgruk/obs-studio",
+          "url": "https://github.com/clwsgruk/obs-studio/tree/snapforge/proposal-obs-1",
+          "recorded_at": "2026-11-30T09:40:40Z"
+        }
+      ]
+    },
+    {
+      "id": "op-apply-rerun-signal",
+      "kind": "apply",
+      "status": "skipped",
+      "outcome": "skipped-no-write-credential",
+      "reason": "the write credential is not configured; no rerun was requested",
+      "subject": {
+        "repository": "snapcrafters/signal-desktop",
+        "finding_id": "finding-signal-publish"
+      },
+      "created_at": "2026-11-30T08:30:00Z",
+      "updated_at": "2026-11-30T08:31:10Z",
+      "completed_at": "2026-11-30T08:31:10Z",
+      "operator_retry_allowed": true,
+      "phases": [
+        {
+          "name": "rerun",
+          "job": "apply",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "apply.yml",
+            "run_id": 16950,
+            "run_attempt": 1,
+            "job_id": 87001
+          },
+          "started_at": "2026-11-30T08:30:20Z",
+          "completed_at": "2026-11-30T08:31:10Z"
+        }
+      ]
+    },
+    {
+      "id": "op-apply-fyi-signal",
+      "kind": "apply",
+      "status": "succeeded",
+      "outcome": "already-applied",
+      "reason": "clwsgruk already commented on the testing issue",
+      "subject": {
+        "repository": "snapcrafters/signal-desktop"
+      },
+      "created_at": "2026-11-30T11:30:00Z",
+      "updated_at": "2026-11-30T11:30:40Z",
+      "completed_at": "2026-11-30T11:30:40Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "comment",
+          "job": "apply",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "apply.yml",
+            "run_id": 17005,
+            "run_attempt": 1,
+            "job_id": 88401
+          },
+          "started_at": "2026-11-30T11:30:10Z",
+          "completed_at": "2026-11-30T11:30:40Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "comment",
+          "repository": "snapcrafters/signal-desktop",
+          "url": "https://github.com/snapcrafters/signal-desktop/issues/412#issuecomment-2600001234",
+          "number": 412,
+          "recorded_at": "2026-11-30T11:30:40Z"
+        }
+      ]
+    }
+  ],
+  "pending_actions": [
+    {
+      "id": "action-approve-obs",
+      "kind": "proposal-approval",
+      "repository": "snapcrafters/obs-studio",
+      "finding_id": "finding-obs-desktop-entry",
+      "operation_id": "op-repair-obs-1",
+      "proposal_id": "proposal-obs-1",
+      "title": "Approve the desktop entry fix",
+      "summary": "fix(desktop): point the Icon key at the packaged icon",
+      "state": "pending",
+      "binding_hash": "sha256:a6cbcde263ff052a8f281230e99bcc801208c5494198cca90c2b601937294378",
+      "created_at": "2026-11-30T09:41:20Z",
+      "expires_at": "2026-12-07T09:41:20Z",
+      "evidence_stale": false,
+      "review": {
+        "base_sha": "9c1f0e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7",
+        "staging_repository": "clwsgruk/obs-studio",
+        "staging_branch": "snapforge/proposal-obs-1",
+        "staging_commit_sha": "7ab2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        "patch_digest": "sha256:1b55a9a0cd1d70da5d0c6bdd752997be4fb592912b8a2b05bb291822151ed80b",
+        "failure_url": "https://github.com/snapcrafters/obs-studio/actions/runs/554100/attempts/1"
+      }
+    },
+    {
+      "id": "action-signal-review",
+      "kind": "classification-review",
+      "repository": "snapcrafters/signal-desktop",
+      "title": "Review an unclassified failure",
+      "summary": "No classifier matched the failed publish job.",
+      "state": "submitted",
+      "request_id": "req-91bd04",
+      "submitted_at": "2026-11-30T12:01:00Z",
+      "binding_hash": "sha256:c045bbd76e15a7467d18bf5de25904268ef1960541d51384e4f6b5ffe470d9e6",
+      "created_at": "2026-11-30T10:30:00Z",
+      "expires_at": "2026-12-07T10:30:00Z",
+      "evidence_stale": false
+    }
+  ],
+  "allowed_controls": [
+    {
+      "action": "scan-now",
+      "enabled": true
+    },
+    {
+      "action": "approve",
+      "subject_id": "action-approve-obs",
+      "binding_hash": "sha256:a6cbcde263ff052a8f281230e99bcc801208c5494198cca90c2b601937294378",
+      "enabled": true
+    },
+    {
+      "action": "reject",
+      "subject_id": "action-approve-obs",
+      "binding_hash": "sha256:a6cbcde263ff052a8f281230e99bcc801208c5494198cca90c2b601937294378",
+      "enabled": true
+    },
+    {
+      "action": "retry",
+      "subject_id": "op-repair-audacity-2",
+      "enabled": true
+    },
+    {
+      "action": "retry",
+      "subject_id": "op-scan-20261130T1117Z",
+      "enabled": false,
+      "reason": "Use Scan now to collect missing repositories"
+    }
+  ],
+  "analytics": {
+    "classifiers": [
+      {
+        "key": "snapcraft-missing-stage-package",
+        "matches": 1,
+        "jobs": 1
+      }
+    ],
+    "days": [
+      {
+        "key": "2026-11-30",
+        "matches": 1,
+        "jobs": 2
+      }
+    ],
+    "models": [
+      {
+        "model": "anthropic/claude-sonnet-4.5",
+        "purpose": "repair",
+        "operations": 3,
+        "attempts": 6,
+        "first_pass_validated": 1,
+        "input_tokens": 988000,
+        "output_tokens": 40200,
+        "runner_seconds": 20796,
+        "outcomes": {
+          "time-budget-exhausted": 1,
+          "validated": 1,
+          "validation-exhausted": 1
+        }
+      }
+    ]
+  },
+  "settings": {
+    "batch-size": 10,
+    "evidence-retention-days": 60,
+    "max-parallel": 4,
+    "repair-iterations": 3,
+    "repair-timeout-minutes": 330
+  },
+  "audit": [
+    {
+      "event_id": "evt-repair-obs-1-validated",
+      "recorded_at": "2026-11-30T09:41:30Z",
+      "operation_id": "op-repair-obs-1",
+      "kind": "repair",
+      "action": "repair",
+      "repository": "snapcrafters/obs-studio",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "validated",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "repair.yml",
+        "run_id": 17010,
+        "run_attempt": 1
+      }
+    },
+    {
+      "event_id": "evt-scan-1117-reconciled",
+      "recorded_at": "2026-11-30T11:24:30Z",
+      "operation_id": "op-scan-20261130T1117Z",
+      "kind": "scan",
+      "action": "scan",
+      "actor": "github-actions[bot]",
+      "status": "failed",
+      "outcome": "scan-incomplete",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yml",
+        "run_id": 17001,
+        "run_attempt": 1
+      }
+    },
+    {
+      "event_id": "evt-decision-retry",
+      "recorded_at": "2026-11-30T11:57:45Z",
+      "operation_id": "op-decision-retry-audacity",
+      "kind": "decision",
+      "action": "retry",
+      "repository": "snapcrafters/audacity",
+      "actor": "jnsgruk",
+      "status": "succeeded",
+      "outcome": "retry-requested",
+      "request_id": "req-7f3a2c",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "decision.yml",
+        "run_id": 17003,
+        "run_attempt": 1
+      }
+    },
+    {
+      "event_id": "evt-repair-audacity-2-exhausted",
+      "recorded_at": "2026-11-30T12:03:40Z",
+      "operation_id": "op-repair-audacity-2",
+      "kind": "repair",
+      "action": "repair",
+      "repository": "snapcrafters/audacity",
+      "actor": "github-actions[bot]",
+      "status": "failed",
+      "outcome": "validation-exhausted",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "repair.yml",
+        "run_id": 17004,
+        "run_attempt": 1
+      },
+      "reason": "snapcraft-native-lxd rejected all 3 candidates"
+    }
+  ]
+}
