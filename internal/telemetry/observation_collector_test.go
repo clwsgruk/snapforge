@@ -275,10 +275,11 @@ func TestObservationCollectorQueueBudgetLateReturnAndIndependentRegistries(t *te
 
 	var calls atomic.Int32
 
-	c := NewObservationCollector(m, observationSourceFunc(func(context.Context) (ObservationSample, error) {
+	c := NewObservationCollector(m, observationSourceFunc(func(ctx context.Context) (ObservationSample, error) {
 		if calls.Add(1) == 1 {
 			close(started)
 			<-release
+			<-ctx.Done()
 		}
 
 		return ObservationSample{InventoryAvailable: true}, nil
