@@ -118,6 +118,10 @@ func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingA
 		return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: no matching approved decision is recorded"
 	}
 
+	if !controlAllowed(dashboard, request) {
+		return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: action control was revoked before apply"
+	}
+
 	for _, action := range dashboard.PendingActions {
 		if action.ID != request.SubjectID {
 			continue
@@ -146,6 +150,17 @@ func authorize(dashboard snapshot.Dashboard, request Request) (snapshot.PendingA
 	}
 
 	return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: pending action is unavailable"
+}
+
+func controlAllowed(dashboard snapshot.Dashboard, request Request) bool {
+	for _, control := range dashboard.AllowedControls {
+		if control.Enabled && control.Action == string(request.Action) && control.SubjectID == request.SubjectID &&
+			control.BindingHash == request.ExpectedBinding {
+			return true
+		}
+	}
+
+	return false
 }
 
 func result(request Request, outcome operation.Outcome, reason string, retryAllowed bool) operation.Envelope {

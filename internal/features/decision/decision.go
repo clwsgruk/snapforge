@@ -70,6 +70,10 @@ func validateRequest(request Request) error {
 }
 
 func bind(dashboard snapshot.Dashboard, request Request) (operation.Subject, operation.Lineage, operation.Outcome, string) {
+	if !controlAllowed(dashboard, request) {
+		return request.Subject, request.Lineage, operation.OutcomeStaleBinding, "stale binding: action is not an enabled control"
+	}
+
 	for _, action := range dashboard.PendingActions {
 		if action.ID != request.SubjectID {
 			continue
@@ -113,6 +117,17 @@ func bind(dashboard snapshot.Dashboard, request Request) (operation.Subject, ope
 	}
 
 	return request.Subject, request.Lineage, operation.OutcomeStaleBinding, "stale binding: subject is not an eligible pending action"
+}
+
+func controlAllowed(dashboard snapshot.Dashboard, request Request) bool {
+	for _, control := range dashboard.AllowedControls {
+		if control.Enabled && control.Action == string(request.Action) && control.SubjectID == request.SubjectID &&
+			control.BindingHash == request.ExpectedBinding {
+			return true
+		}
+	}
+
+	return false
 }
 
 func revisionEligible(dashboard snapshot.Dashboard, operationID string) bool {

@@ -120,7 +120,7 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 		return Submission{}, fmt.Errorf("%w: request_id is required", ErrActionRefused)
 	}
 
-	fingerprint := fmt.Sprintf("%q|%q|%q|%q|%q", request.Action, request.SubjectID, request.BindingHash, request.Guidance, view.DataSHA)
+	fingerprint := fmt.Sprintf("%q|%q|%q|%q", request.Action, request.SubjectID, request.BindingHash, request.Guidance)
 
 	d.mu.Lock()
 	defer d.mu.Unlock()

@@ -69,7 +69,10 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 		t.Fatalf("first Submit(): %v", err)
 	}
 
-	second, err := dispatcher.Submit(t.Context(), actionView(), request)
+	refreshed := actionView()
+	refreshed.DataSHA = "fedcba9876543210fedcba9876543210fedcba98"
+
+	second, err := dispatcher.Submit(t.Context(), refreshed, request)
 	if err != nil {
 		t.Fatalf("duplicate Submit(): %v", err)
 	}

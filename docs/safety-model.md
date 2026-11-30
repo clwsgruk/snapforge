@@ -94,7 +94,8 @@ operator or target-write credential, and the agent image must be GHCR digest-pin
 
 Effect requests dispatch a separate operator-App `apply.yml` run after the
 decision run. Apply waits for the decision to become durable, then rechecks the
-same binding and expiry before constructing a target client. The
+same binding, expiry and currently enabled control before constructing a target
+client. Revoking the control after approval therefore prevents the effect. The
 `target-writes` environment supplies `SNAPFORGE_TARGET_PAT` only to that trusted
 effect step. If it is absent, the typed result is exactly **skipped: no write
 credential**. Reruns are restricted to the original `run_attempt == 1` and re-read

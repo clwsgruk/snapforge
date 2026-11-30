@@ -122,7 +122,7 @@ func loadOperatorDashboard(ctx context.Context, client workerGitHub, options ope
 		operations = append(operations, op.Operation)
 	}
 
-	return snapshot.Dashboard{Operations: operations, PendingActions: view.PendingActions}, nil
+	return snapshot.Dashboard{Operations: operations, PendingActions: view.PendingActions, AllowedControls: view.AllowedControls}, nil
 }
 
 func waitForDecision(ctx context.Context, client workerGitHub, options operatorCommandOptions) (snapshot.Dashboard, error) {

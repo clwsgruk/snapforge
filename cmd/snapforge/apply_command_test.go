@@ -30,6 +30,9 @@ func TestApplyCommandWithoutPATRecordsSkip(t *testing.T) {
 		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-skip",
 		Phases: []snapshot.Phase{}, Receipts: []snapshot.Receipt{},
 	}}
+	dashboard.AllowedControls = []snapshot.Control{{
+		Action: string(operation.ActionRerun), SubjectID: "action-one", BindingHash: binding, Enabled: true,
+	}}
 
 	encoded, err := dashboard.Encode()
 	if err != nil {

@@ -28,7 +28,12 @@ func decisionFixture() (snapshot.Dashboard, Request) {
 		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 42, Attempt: 1}, OccurredAt: occurredAt,
 	}
 
-	return snapshot.Dashboard{PendingActions: []snapshot.PendingAction{action}}, request
+	return snapshot.Dashboard{
+		PendingActions: []snapshot.PendingAction{action},
+		AllowedControls: []snapshot.Control{{
+			Action: string(operation.ActionApprove), SubjectID: action.ID, BindingHash: testBinding, Enabled: true,
+		}},
+	}, request
 }
 
 func TestEvaluateReplaysOriginalOutcomeBeforeCurrentPolicy(t *testing.T) {
@@ -99,6 +104,9 @@ func TestEvaluateRevisionRequiresRemainingBudget(t *testing.T) {
 	dashboard, request := decisionFixture()
 	request.Action = operation.ActionRevise
 	request.Guidance = "Preserve the packaged icon path"
+	dashboard.AllowedControls = []snapshot.Control{{
+		Action: string(operation.ActionRevise), SubjectID: request.SubjectID, BindingHash: testBinding, Enabled: true,
+	}}
 	dashboard.Operations = []snapshot.Operation{{
 		ID: request.Lineage.ParentOperationID, Kind: operation.KindRepair, Status: operation.StatusSucceeded,
 		Budget: &snapshot.RepairBudget{MaxIterations: 3, UsedIterations: 3},
@@ -140,6 +148,9 @@ func TestEvaluateAuthorizesEligibleRepairRetry(t *testing.T) {
 	request.ExpectedBinding = ""
 	request.Subject = dashboard.Operations[0].Subject
 	request.Lineage = operation.Lineage{RetryOf: "op-repair-old"}
+	dashboard.AllowedControls = []snapshot.Control{{
+		Action: string(operation.ActionRetry), SubjectID: request.SubjectID, Enabled: true,
+	}}
 
 	envelope, err := Evaluate(dashboard, request)
 	if err != nil {

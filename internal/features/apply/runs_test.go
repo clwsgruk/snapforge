@@ -66,7 +66,10 @@ func applyFixture(action operation.Action) (snapshot.Dashboard, Request) {
 		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "apply.yml", ID: 43, Attempt: 1}, OccurredAt: now,
 	}
 
-	return snapshot.Dashboard{PendingActions: []snapshot.PendingAction{pending}, Operations: []snapshot.Operation{decision}}, request
+	return snapshot.Dashboard{
+		PendingActions: []snapshot.PendingAction{pending}, Operations: []snapshot.Operation{decision},
+		AllowedControls: []snapshot.Control{{Action: string(action), SubjectID: pending.ID, BindingHash: applyBinding, Enabled: true}},
+	}, request
 }
 
 func TestExecuteWithoutCredentialRecordsSkipAfterBindingChecks(t *testing.T) {
@@ -135,6 +138,21 @@ func TestExecuteCancelRechecksHeadBeforeWriting(t *testing.T) {
 
 	if envelope.Outcome != operation.OutcomePolicyRefused || len(target.calls) != 1 || target.calls[0].method != "GET" {
 		t.Fatalf("changed-head outcome = %s, calls = %+v", envelope.Outcome, target.calls)
+	}
+}
+
+func TestExecuteRevokedControlHasZeroTargetCalls(t *testing.T) {
+	dashboard, request := applyFixture(operation.ActionRerun)
+	dashboard.AllowedControls[0].Enabled = false
+	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
+
+	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	if err != nil {
+		t.Fatalf("Execute(): %v", err)
+	}
+
+	if envelope.Outcome != operation.OutcomeStaleBinding || len(target.calls) != 0 {
+		t.Fatalf("revoked-control outcome = %s, calls = %+v", envelope.Outcome, target.calls)
 	}
 }
 
