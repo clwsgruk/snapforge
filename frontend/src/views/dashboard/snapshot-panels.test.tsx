@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
@@ -91,7 +91,10 @@ const snapshotDashboard: Dashboard = {
   mutations_enabled: false,
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 test("renders the snapshot schedule, times, findings and exhausted repair", () => {
   render(<DashboardPage dashboard={snapshotDashboard} onChanged={() => {}} />);
@@ -152,6 +155,84 @@ test("shows pending decisions without enabling legacy mutation controls", () => 
   expect(screen.getByText("Read-only snapshot. Decision controls are unavailable.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Approve and open PR" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Start remediation" })).not.toBeInTheDocument();
+});
+
+test("submits one stable scan request for duplicate clicks", async () => {
+  let requestBody: unknown;
+  let complete: ((response: Response) => void) | undefined;
+
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+    if (typeof init?.body !== "string") throw new Error("missing JSON request body");
+
+    requestBody = JSON.parse(init.body);
+
+    return new Promise<Response>((resolve) => {
+      complete = resolve;
+    });
+  });
+
+  const { rerender } = render(
+    <DashboardPage
+      dashboard={{ ...snapshotDashboard, mutations_enabled: true, csrf_token: "csrf-token" }}
+      onChanged={() => {}}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Scan now" }));
+  fireEvent.click(screen.getByRole("button", { name: "Submitting scan…" }));
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(requestBody).toMatchObject({ action: "scan-now" });
+
+  const requestID =
+    typeof requestBody === "object" && requestBody !== null && "request_id" in requestBody
+      ? requestBody.request_id
+      : undefined;
+
+  expect(requestID).toMatch(/^req-/);
+
+  await act(async () => {
+    complete?.(
+      new Response(
+        JSON.stringify({
+          request_id: requestID,
+          action: "scan-now",
+          state: "submitted",
+          submitted_at: "2026-11-30T12:06:00Z",
+        }),
+        { status: 202 },
+      ),
+    );
+  });
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`Scan submitted · ${String(requestID)}`));
+
+  rerender(
+    <DashboardPage
+      dashboard={{
+        ...snapshotDashboard,
+        mutations_enabled: true,
+        csrf_token: "csrf-token",
+        operations: [
+          ...(snapshotDashboard.operations ?? []),
+          {
+            id: "op-scan-requested",
+            kind: "scan",
+            status: "succeeded",
+            outcome: "completed",
+            label: "completed",
+            reason: "Requested scan completed",
+            request_id: String(requestID),
+            created_at: "2026-11-30T12:06:00Z",
+            updated_at: "2026-11-30T12:07:00Z",
+            operator_retry_allowed: false,
+            phases: [],
+          },
+        ],
+      }}
+      onChanged={() => {}}
+    />,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(`completed · Requested scan completed · ${String(requestID)}`);
 });
 
 test("distinguishes a stale cache from an untrusted head commit", () => {

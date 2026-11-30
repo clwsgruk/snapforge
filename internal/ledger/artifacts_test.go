@@ -511,3 +511,35 @@ func TestWorkflowBase(t *testing.T) {
 		}
 	})
 }
+
+func TestScanRequestIsBoundToOperatorApp(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		request := hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9][A-Za-z0-9._:-]{0,24}`, true))
+		run := ActionsRun{
+			Repository: "clwsgruk/snapforge", Workflow: "monitor.yml", Event: "workflow_dispatch", ID: 113, Attempt: 1,
+			DisplayTitle:    "snapforge:scan:request=" + request + ";actor=" + operation.OperatorActor,
+			TriggeringActor: operation.OperatorBot, TriggeringActorID: 363122711,
+		}
+
+		binding, err := expectedForRun(run)
+		if err != nil || binding.RequestID != request || binding.OperationID != "op-scan-113" || auditActorForRun(run) != operation.OperatorActor {
+			ht.Fatalf("operator binding = %+v, audit actor = %q, err = %v", binding, auditActorForRun(run), err)
+		}
+
+		switch hegel.Draw(ht, hegel.Integers[int](0, 2)) {
+		case 0:
+			run.Event = "schedule"
+		case 1:
+			run.TriggeringActor = "clwsgruk"
+		case 2:
+			run.TriggeringActorID++
+		}
+
+		binding, err = expectedForRun(run)
+		if err != nil || binding.RequestID != "" || auditActorForRun(run) == operation.OperatorActor {
+			ht.Fatalf("non-operator binding = %+v, audit actor = %q, err = %v", binding, auditActorForRun(run), err)
+		}
+	})
+}

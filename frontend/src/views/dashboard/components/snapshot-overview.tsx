@@ -1,11 +1,47 @@
+import { Button } from "@canonical/react-ds-global";
+import { useRef, useState } from "react";
+
 import { EmptyState } from "@monitor/components/empty-state";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { repositoryName } from "@monitor/lib/repository";
+import { newActionRequestID, submitAction } from "@monitor/views/dashboard/lib/submit-action";
 
-export const SnapshotOverview = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Element => {
+type SnapshotOverviewProps = { dashboard: Dashboard; onChanged: () => void };
+
+export const SnapshotOverview = ({ dashboard, onChanged }: SnapshotOverviewProps): React.JSX.Element => {
   const pending = (dashboard.pending_actions ?? []).filter((action) => action.state === "pending");
   const staleCoverage = (dashboard.coverage ?? []).filter((repository) => repository.stale).length;
+  const scanRequest = useRef<string | null>(null);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [submittedScanRequest, setSubmittedScanRequest] = useState<string | null>(null);
+  const scanOperation = (dashboard.operations ?? []).find((operation) => operation.request_id === submittedScanRequest);
+
+  const scan = async (): Promise<void> => {
+    if (scanBusy || !dashboard.csrf_token) return;
+
+    scanRequest.current ??= newActionRequestID();
+    setScanBusy(true);
+    setScanError(null);
+
+    try {
+      const submission = await submitAction(
+        { request_id: scanRequest.current, action: "scan-now" },
+        dashboard.csrf_token,
+      );
+
+      setScanMessage(`Scan submitted · ${submission.request_id}. The outcome will arrive in a later snapshot.`);
+      setSubmittedScanRequest(submission.request_id);
+      scanRequest.current = null;
+      onChanged();
+    } catch (caught) {
+      setScanError(caught instanceof Error ? caught.message : "The scan could not be submitted.");
+    } finally {
+      setScanBusy(false);
+    }
+  };
 
   return (
     <>
@@ -15,11 +51,32 @@ export const SnapshotOverview = ({ dashboard }: { dashboard: Dashboard }): React
             <span className="eyebrow">Data-branch snapshot</span>
             <h2 id="snapshot-overview-heading">Collection status</h2>
           </div>
-          <StatusIndicator
-            tone={dashboard.scan_overdue ? "warning" : "success"}
-            label={dashboard.scan_overdue ? "Scan overdue" : "Scan within overdue window"}
-          />
+          <div className="action-card__controls">
+            <StatusIndicator
+              tone={dashboard.scan_overdue ? "warning" : "success"}
+              label={dashboard.scan_overdue ? "Scan overdue" : "Scan within overdue window"}
+            />
+            <Button
+              importance="secondary"
+              disabled={scanBusy || !dashboard.mutations_enabled || !dashboard.csrf_token}
+              onClick={() => void scan()}
+            >
+              {scanBusy ? "Submitting scan…" : "Scan now"}
+            </Button>
+          </div>
         </div>
+        {scanMessage && (
+          <p className="notification information" role="status">
+            {scanOperation
+              ? `${scanOperation.label} · ${scanOperation.reason ?? scanOperation.outcome ?? "Outcome recorded"} · ${submittedScanRequest}`
+              : scanMessage}
+          </p>
+        )}
+        {scanError && (
+          <div className="notification negative" role="alert">
+            {scanError}
+          </div>
+        )}
         <dl className="snapshot-facts">
           <div>
             <dt>Schedule</dt>

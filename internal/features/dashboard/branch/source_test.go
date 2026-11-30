@@ -143,14 +143,12 @@ func TestSourcePinsSnapshotsAndDistinguishesStaleAndUntrusted(t *testing.T) {
 		t.Fatalf("initial Current: %v", err)
 	}
 
-	if !view.Trusted || view.Stale || !view.ScanOverdue || view.MutationsEnabled {
+	if !view.Trusted || view.Stale || !view.ScanOverdue || !view.MutationsEnabled {
 		t.Errorf("initial health: trusted=%t stale=%t overdue=%t mutations=%t", view.Trusted, view.Stale, view.ScanOverdue, view.MutationsEnabled)
 	}
 
-	for _, control := range view.AllowedControls {
-		if control.Enabled {
-			t.Errorf("read-only API advertised enabled control %+v", control)
-		}
+	if len(view.AllowedControls) == 0 || !view.AllowedControls[0].Enabled || view.AllowedControls[0].Action != "scan-now" {
+		t.Errorf("trusted API did not advertise Scan now: %+v", view.AllowedControls)
 	}
 
 	if view.CollectedAt != "2026-11-30T11:22:31Z" || !view.GeneratedAt.Equal(time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC)) {
@@ -245,7 +243,7 @@ func TestSourceReportsInitialFetchFailureWithoutInventingCache(t *testing.T) {
 	}
 }
 
-func TestViewNormalisesEverySliceAndDisablesControls(t *testing.T) {
+func TestViewNormalisesEverySliceAndGatesControlsOnTrust(t *testing.T) {
 	fixture, err := os.ReadFile("../../../../fixtures/snapshot/dashboard.json")
 	if err != nil {
 		t.Fatalf("read dashboard fixture: %v", err)
@@ -322,16 +320,22 @@ func TestViewNormalisesEverySliceAndDisablesControls(t *testing.T) {
 		}
 
 		source := NewSource(nil, SourceOptions{Now: func() time.Time { return base.GeneratedAt }})
-		view := source.view(entry{dashboard: decoded, trusted: hegel.Draw(ht, hegel.Booleans())})
+		trusted := hegel.Draw(ht, hegel.Booleans())
+		view := source.view(entry{dashboard: decoded, trusted: trusted})
 		assertNonNilSlices(ht, reflect.ValueOf(view), "view")
 
-		if view.MutationsEnabled {
-			ht.Fatal("view enabled mutations")
+		if view.MutationsEnabled != trusted {
+			ht.Fatalf("mutations enabled = %t, trusted = %t", view.MutationsEnabled, trusted)
 		}
 
-		for _, control := range view.AllowedControls {
-			if control.Enabled {
-				ht.Fatalf("view enabled control %+v", control)
+		for index, control := range view.AllowedControls {
+			enabled := trusted
+			if index < len(decoded.AllowedControls) {
+				enabled = trusted && decoded.AllowedControls[index].Enabled
+			}
+
+			if control.Enabled != enabled {
+				ht.Fatalf("control %+v enabled = %t, want %t", control, control.Enabled, enabled)
 			}
 		}
 	})

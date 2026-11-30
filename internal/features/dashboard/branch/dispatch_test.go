@@ -1,0 +1,132 @@
+package branch
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+type dispatchCall struct {
+	repository, workflow, ref string
+	inputs                    map[string]string
+}
+
+type recordingDispatcher struct {
+	mu    sync.Mutex
+	calls []dispatchCall
+	err   error
+}
+
+func (d *recordingDispatcher) DispatchWorkflow(_ context.Context, repository, workflow, ref string, inputs map[string]string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.calls = append(d.calls, dispatchCall{repository: repository, workflow: workflow, ref: ref, inputs: inputs})
+
+	return d.err
+}
+
+type staticDispatchProvider struct{ client *recordingDispatcher }
+
+func (p staticDispatchProvider) DispatchClient(context.Context) (DispatchClient, error) {
+	return p.client, nil
+}
+
+func actionView() View {
+	return View{
+		Trusted: true, MutationsEnabled: true, DataSHA: "0123456789012345678901234567890123456789",
+		AllowedControls: []snapshot.Control{
+			{Action: "scan-now", Enabled: true},
+			{Action: "approve", SubjectID: "action-proposal", BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Enabled: true},
+		},
+		PendingActions: []snapshot.PendingAction{{
+			ID: "action-proposal", Kind: "proposal-approval", Repository: "snapcrafters/example", FindingID: "finding-build",
+			OperationID: "op-repair-example", ProposalID: "proposal-example", Title: "Approve fix", Summary: "Validated proposal",
+			State: snapshot.ActionPending, BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			CreatedAt: time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC),
+		}},
+	}
+}
+
+func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
+	client := &recordingDispatcher{}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Now: func() time.Time { return time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC) },
+	})
+	request := DispatchRequest{
+		RequestID: "req-duplicate", Action: operation.ActionApprove, SubjectID: "action-proposal",
+		BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	}
+
+	first, err := dispatcher.Submit(t.Context(), actionView(), request)
+	if err != nil {
+		t.Fatalf("first Submit(): %v", err)
+	}
+
+	second, err := dispatcher.Submit(t.Context(), actionView(), request)
+	if err != nil {
+		t.Fatalf("duplicate Submit(): %v", err)
+	}
+
+	if first != second || len(client.calls) != 1 {
+		t.Fatalf("submissions = %+v and %+v; dispatch calls = %d", first, second, len(client.calls))
+	}
+
+	call := client.calls[0]
+	if call.workflow != "decision.yml" || call.ref != "gha" || call.inputs["actor"] != operation.OperatorActor ||
+		call.inputs["expected_binding"] != request.BindingHash {
+		t.Errorf("dispatch = %+v", call)
+	}
+
+	wantRunName := "snapforge:decision:op=op-decision-req-duplicate;repo=snapcrafters/example;finding=finding-build;" +
+		"proposal=proposal-example;action=action-proposal;request=req-duplicate;parent=op-repair-example;retry=-;actor=jnsgruk"
+	if call.inputs["run_name"] != wantRunName {
+		t.Errorf("run_name = %q, want %q", call.inputs["run_name"], wantRunName)
+	}
+}
+
+func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
+	client := &recordingDispatcher{}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+	})
+
+	_, err := dispatcher.Submit(t.Context(), actionView(), DispatchRequest{
+		RequestID: "req-stale", Action: operation.ActionApprove, SubjectID: "action-proposal",
+		BindingHash: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+	})
+	if !errors.Is(err, ErrActionRefused) {
+		t.Fatalf("Submit() error = %v, want ErrActionRefused", err)
+	}
+
+	if len(client.calls) != 0 {
+		t.Fatalf("stale binding caused %d dispatches", len(client.calls))
+	}
+}
+
+func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
+	client := &recordingDispatcher{}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+	})
+
+	submission, err := dispatcher.Submit(t.Context(), actionView(), DispatchRequest{RequestID: "req-scan", Action: operation.ActionScan})
+	if err != nil {
+		t.Fatalf("Submit() error = %v", err)
+	}
+
+	if submission.State != "submitted" || len(client.calls) != 1 || client.calls[0].workflow != "monitor.yml" {
+		t.Fatalf("submission = %+v, calls = %+v", submission, client.calls)
+	}
+
+	inputs := client.calls[0].inputs
+	if inputs["request_id"] != "req-scan" || inputs["actor"] != operation.OperatorActor || len(inputs) != 2 {
+		t.Errorf("scan inputs = %+v", inputs)
+	}
+}

@@ -265,7 +265,7 @@ func TestScanNormalizeFailureNeedsNoGitHubToken(t *testing.T) {
 	outputPath := filepath.Join(directory, "normalized.json")
 
 	err = executeWorkerCommand(t, dependencies, "scan", "--normalize", "--manifest="+manifestPath,
-		"--batch-id=batch-0001", "--run-id=100", "--run-attempt=2", "--run-repository=clwsgruk/snapforge", "--step-outcome=failure",
+		"--batch-id=batch-0001", "--run-id=100", "--run-attempt=2", "--run-repository=clwsgruk/snapforge", "--request-id=req-scan", "--step-outcome=failure",
 		"--input="+filepath.Join(directory, "missing.json"), "--output="+outputPath,
 		"--detail-output="+filepath.Join(directory, "batch-detail.json"))
 	if err != nil {
@@ -278,7 +278,7 @@ func TestScanNormalizeFailureNeedsNoGitHubToken(t *testing.T) {
 	}
 
 	result, err := operation.Decode(data)
-	if err != nil || result.Status != operation.StatusRunning || result.Outcome != "" || result.ScanBatch == nil || result.ScanBatch.Repositories[0].Complete {
+	if err != nil || result.Status != operation.StatusRunning || result.Outcome != "" || result.ScanBatch == nil || result.ScanBatch.Repositories[0].Complete || result.RequestID != "req-scan" {
 		t.Fatalf("normalized result=%#v err=%v", result, err)
 	}
 }
@@ -308,7 +308,7 @@ func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
 	routesPath := filepath.Join(directory, "routes.json")
 
 	err = executeWorkerCommand(t, testWorkerDependencies(nil, nil), "reconcile", "--scan-id=scan-100",
-		"--run-id=100", "--run-repository=clwsgruk/snapforge", "--manifest="+manifestPath, "--discovery-failure="+filepath.Join(directory, "missing-failure.json"),
+		"--run-id=100", "--run-repository=clwsgruk/snapforge", "--request-id=req-scan", "--manifest="+manifestPath, "--discovery-failure="+filepath.Join(directory, "missing-failure.json"),
 		"--results="+filepath.Join(directory, "missing-results"), "--coverage-output="+coveragePath,
 		"--envelope-output="+envelopePath, "--routes-output="+routesPath)
 	if err != nil {
@@ -335,7 +335,8 @@ func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
 	}
 
 	envelope, err := operation.Decode(envelopeData)
-	if err != nil || envelope.Outcome != operation.OutcomeScanIncomplete || envelope.Scan == nil || len(envelope.Scan.Batches) != 1 || len(envelope.Scan.Batches[0].ReturnedRepositories) != 0 {
+	if err != nil || envelope.Outcome != operation.OutcomeScanIncomplete || envelope.Scan == nil || len(envelope.Scan.Batches) != 1 ||
+		len(envelope.Scan.Batches[0].ReturnedRepositories) != 0 || envelope.RequestID != "req-scan" {
 		t.Fatalf("unexpected coverage envelope: %#v, %v", envelope, err)
 	}
 

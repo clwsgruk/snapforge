@@ -23,6 +23,7 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 		runID         int64
 		jobID         int64
 		runRepository string
+		requestID     string
 		workflow      string
 		normalize     bool
 		options       collection.Options
@@ -62,6 +63,8 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 					return err
 				}
 
+				envelope.RequestID = requestID
+
 				encoded, err := collection.EncodeEnvelope(envelope)
 				if err != nil {
 					return err
@@ -98,6 +101,8 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
+			prepared.Envelope.RequestID = requestID
+
 			encoded, err := collection.EncodeEnvelope(prepared.Envelope)
 			if err != nil {
 				return err
@@ -122,6 +127,7 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 	command.Flags().Int64Var(&runID, "run-id", 0, "Monitor workflow run ID")
 	command.Flags().Int64Var(&jobID, "job-id", 0, "Actions job ID, when known")
 	command.Flags().StringVar(&runRepository, "run-repository", os.Getenv("GITHUB_REPOSITORY"), "Monitor controller repository")
+	command.Flags().StringVar(&requestID, "request-id", "", "Stable dashboard scan request identity")
 	command.Flags().StringVar(&workflow, "workflow", "monitor.yml", "Monitor workflow file name")
 	command.Flags().BoolVar(&normalize, "normalize", false, "Normalize worker output without GitHub access")
 	command.Flags().IntVar(&options.FailedLogLines, "failed-log-lines", 80, "Initial failed-job log excerpt line budget")

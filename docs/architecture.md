@@ -30,7 +30,7 @@ internal/
   observation/             repository facts shared by scans and snapshots
   operation/               operation result envelope, outcomes and redaction
   snapshot/                dashboard.json contract and observation aliases
-  httpserver/              data-branch read routes, browser security and embedded UI
+  httpserver/              data-branch reads, guarded operator dispatch and embedded UI
     legacy/                temporary DBOS dashboard routes and authorization
 frontend/src/
   app/                     shell, routing and shared polling
@@ -162,9 +162,13 @@ CLI credentials. `features/dashboard/branch` resolves the data ref on every brow
 poll, checks publisher authorship, the web-flow committer and GitHub signature, and fetches raw contents
 only when the commit SHA changes. Its in-memory cache distinguishes initial fetch
 failure from stale cached data. `httpserver` projects that cache into the existing
-flattened dashboard response with operations, schedule and overdue state; it does
-not import the legacy handlers, DBOS or SQLite. Publisher identity mismatches are
-visible, read-only data rather than a reason to hide an otherwise valid projection.
+flattened dashboard response with operations, schedule and overdue state. A
+same-origin, CSRF-verified action POST is dispatched as the operator App only
+when that snapshot is fresh and trusted. The branch dispatcher owns the action
+allowlist, fixed workflow mapping, request dedupe and canonical run-name inputs;
+it does not import the legacy handlers, DBOS or SQLite. Publisher identity
+mismatches are visible, read-only data rather than a reason to hide an otherwise
+valid projection.
 
 The frontend Workflows feature consumes `operations` from that same response for
 both its index and detail routes. It presents operation lineage, repair attempts,

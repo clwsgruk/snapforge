@@ -1,0 +1,133 @@
+package operation
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Action is an allowlisted operator action dispatched by the dashboard.
+type Action string
+
+const (
+	// ActionScan requests a monitor workflow run.
+	ActionScan Action = "scan-now"
+	// ActionApprove approves the exact staged proposal for a pull request.
+	ActionApprove Action = "approve"
+	// ActionReject rejects the exact staged proposal.
+	ActionReject Action = "reject"
+	// ActionRevise requests another repair iteration with operator guidance.
+	ActionRevise Action = "revise"
+	// ActionRetry starts a linked repair with a fresh iteration budget.
+	ActionRetry Action = "retry"
+	// ActionRerun reruns a bound failed workflow attempt.
+	ActionRerun Action = "rerun"
+	// ActionCancel cancels a bound in-progress workflow run.
+	ActionCancel Action = "cancel"
+	// ActionNotify posts a participation-guarded FYI comment.
+	ActionNotify Action = "notify"
+)
+
+// OperatorActor is the only configured human actor accepted in decision and
+// apply run names. The publisher maintains the same allowlist independently.
+const OperatorActor = "jnsgruk"
+
+// OperatorBot is the only GitHub actor allowed to trigger decision and apply.
+const OperatorBot = "snapforge-operator[bot]"
+
+// ValidIdentifier reports whether value uses the operation identifier alphabet.
+func ValidIdentifier(value string) bool { return identifier.MatchString(value) }
+
+// ValidRepository reports whether value is an owner/name repository identifier.
+func ValidRepository(value string) bool { return repository.MatchString(value) }
+
+// ValidOperator reports whether actor is in the publisher's operator allowlist.
+func ValidOperator(actor string) bool {
+	return actor == OperatorActor && actorHandle.MatchString(actor)
+}
+
+// ValidAction reports whether action is one of the fixed dashboard controls.
+func ValidAction(action Action) bool {
+	switch action {
+	case ActionScan, ActionApprove, ActionReject, ActionRevise, ActionRetry, ActionRerun, ActionCancel, ActionNotify:
+		return true
+	default:
+		return false
+	}
+}
+
+// DecisionAction reports whether action is dispatched to decision.yml rather
+// than directly to monitor.yml.
+func DecisionAction(action Action) bool { return ValidAction(action) && action != ActionScan }
+
+// IDForRequest returns the deterministic operation identity used when
+// a request is dispatched again after a lost response.
+func IDForRequest(kind Kind, requestID string) (string, error) {
+	if kind != KindDecision && kind != KindApply {
+		return "", fmt.Errorf("%w: request operations must be decision or apply", ErrInvalid)
+	}
+
+	id := "op-" + string(kind) + "-" + requestID
+	if !ValidIdentifier(requestID) || !ValidIdentifier(id) {
+		return "", fmt.Errorf("%w: request_id %q cannot form an operation identity", ErrInvalid, requestID)
+	}
+
+	return id, nil
+}
+
+// DecisionRunName builds the canonical decision/apply display title consumed by
+// the publisher. Every optional field is present with '-' as its empty marker.
+func DecisionRunName(kind Kind, subject Subject, lineage Lineage, requestID, actor string) (string, error) {
+	if kind != KindDecision && kind != KindApply {
+		return "", fmt.Errorf("%w: run name kind must be decision or apply", ErrInvalid)
+	}
+
+	operationID, err := IDForRequest(kind, requestID)
+	if err != nil {
+		return "", err
+	}
+
+	fields := []struct {
+		name     string
+		value    string
+		required bool
+		id       bool
+	}{
+		{name: "op", value: operationID, required: true, id: true},
+		{name: "repo", value: subject.Repository, required: true},
+		{name: "finding", value: subject.FindingID, id: true},
+		{name: "proposal", value: subject.ProposalID, id: true},
+		{name: "action", value: subject.ActionID, id: true},
+		{name: "request", value: requestID, required: true, id: true},
+		{name: "parent", value: lineage.ParentOperationID, id: true},
+		{name: "retry", value: lineage.RetryOf, id: true},
+		{name: "actor", value: actor, required: true},
+	}
+
+	parts := make([]string, 0, len(fields))
+	for _, field := range fields {
+		value := field.value
+		if value == "" {
+			if field.required {
+				return "", fmt.Errorf("%w: run-name %s is required", ErrInvalid, field.name)
+			}
+
+			value = "-"
+		}
+
+		if field.name == "repo" && value != "-" && !ValidRepository(value) {
+			return "", fmt.Errorf("%w: run-name repository is invalid", ErrInvalid)
+		}
+
+		if field.id && value != "-" && !ValidIdentifier(value) {
+			return "", fmt.Errorf("%w: run-name %s id is invalid", ErrInvalid, field.name)
+		}
+
+		parts = append(parts, field.name+"="+value)
+	}
+
+	if !ValidOperator(actor) {
+		return "", fmt.Errorf("%w: run-name actor is not an allowed operator", ErrInvalid)
+	}
+
+	return "snapforge:" + string(kind) + ":" + strings.Join(parts, ";"), nil
+}

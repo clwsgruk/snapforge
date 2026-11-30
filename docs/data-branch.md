@@ -126,8 +126,12 @@ the operator allowlist, currently only `jnsgruk`. Sweep requires `op`. IDs use
 the operation identifier alphabet and `repo` is `owner/name`. Dashboard and
 reconcile dispatchers must validate every input against that alphabet before
 constructing `run-name`; reordering, missing fields and embedded `;key=` fields
-are invalid. Scan and measure ignore this grammar because their operation IDs
-are derived as `op-scan-<run_id>` and `op-measure-<run_id>`.
+are invalid. Scan and measure operation IDs are derived as `op-scan-<run_id>`
+and `op-measure-<run_id>`. An operator scan uses
+`snapforge:scan:request=<request-id>;actor=<operator-handle>`. The publisher
+derives that request and human audit actor only for a dispatch from the
+operator App, using both its API login and numeric ID. Manual and scheduled
+scans carry no operator request.
 
 Every artifact's `workflow_run.id` is resolved through the Actions API. Runs
 must have an event allowed for their kind (`schedule` for monitor/sweep/measure,

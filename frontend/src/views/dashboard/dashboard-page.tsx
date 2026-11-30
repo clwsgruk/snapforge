@@ -34,7 +34,7 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
       )}
       {branchSnapshot ? (
         <>
-          <SnapshotOverview dashboard={dashboard} />
+          <SnapshotOverview dashboard={dashboard} onChanged={onChanged} />
           {dashboard.latest_measurement && <BranchMeasurementPanel measurement={dashboard.latest_measurement} />}
           <FindingsPanel findings={dashboard.findings ?? []} />
           <RepairStatus operations={dashboard.operations ?? []} />

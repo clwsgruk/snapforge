@@ -1,0 +1,231 @@
+package branch
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+var (
+	// ErrActionRefused reports a request that is not allowed by the current snapshot.
+	ErrActionRefused = errors.New("dashboard action refused")
+	// ErrRequestConflict reports reuse of a request ID for different inputs.
+	ErrRequestConflict = errors.New("request ID was already used for another action")
+)
+
+// DispatchClient is the operator App's workflow-dispatch capability.
+type DispatchClient interface {
+	DispatchWorkflow(context.Context, string, string, string, map[string]string) error
+}
+
+// DispatchClientProvider returns a client with a fresh installation token.
+type DispatchClientProvider interface {
+	DispatchClient(context.Context) (DispatchClient, error)
+}
+
+// DispatchClientProviderFunc adapts a function to DispatchClientProvider.
+type DispatchClientProviderFunc func(context.Context) (DispatchClient, error)
+
+// DispatchClient calls f.
+func (f DispatchClientProviderFunc) DispatchClient(ctx context.Context) (DispatchClient, error) {
+	return f(ctx)
+}
+
+// DispatchRequest is one same-origin operator submission. RequestID remains
+// stable across browser retries and is the durable deduplication identity.
+type DispatchRequest struct {
+	RequestID   string           `json:"request_id"`
+	Action      operation.Action `json:"action"`
+	SubjectID   string           `json:"subject_id,omitempty"`
+	BindingHash string           `json:"expected_binding,omitempty"`
+	Guidance    string           `json:"guidance,omitempty"`
+}
+
+// Submission acknowledges dispatch, not completion. The operation carrying the
+// same request ID in a later snapshot is the authoritative outcome.
+type Submission struct {
+	RequestID   string           `json:"request_id"`
+	Action      operation.Action `json:"action"`
+	SubjectID   string           `json:"subject_id,omitempty"`
+	State       string           `json:"state"`
+	SubmittedAt time.Time        `json:"submitted_at"`
+}
+
+// DispatcherOptions configures the fixed controller repository and trusted ref.
+type DispatcherOptions struct {
+	Repository string
+	Ref        string
+	Actor      string
+	Now        func() time.Time
+}
+
+// Dispatcher validates and deduplicates operator workflow dispatches. Its
+// in-flight map collapses concurrent duplicate clicks; the request identity in
+// the run name supplies durable replay protection after a restart.
+type Dispatcher struct {
+	clients    DispatchClientProvider
+	repository string
+	ref        string
+	actor      string
+	now        func() time.Time
+
+	mu      sync.Mutex
+	handled map[string]dispatchResult
+}
+
+type dispatchResult struct {
+	fingerprint string
+	submission  Submission
+}
+
+// NewDispatcher constructs an operator App dispatcher.
+func NewDispatcher(clients DispatchClientProvider, options DispatcherOptions) *Dispatcher {
+	now := options.Now
+	if now == nil {
+		now = time.Now
+	}
+
+	return &Dispatcher{
+		clients: clients, repository: options.Repository, ref: options.Ref, actor: options.Actor,
+		now: now, handled: make(map[string]dispatchResult),
+	}
+}
+
+// NewRequestID returns a cryptographically random identifier safe for the
+// operation and run-name alphabets.
+func NewRequestID() (string, error) {
+	var value [16]byte
+	if _, err := rand.Read(value[:]); err != nil {
+		return "", fmt.Errorf("generate request ID: %w", err)
+	}
+
+	return "req-" + hex.EncodeToString(value[:]), nil
+}
+
+// Submit validates request against the current trusted view and dispatches its
+// fixed workflow. An identical completed replay returns the original submission
+// without another API call; reuse with different inputs fails closed.
+func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequest) (Submission, error) {
+	if request.RequestID == "" {
+		return Submission{}, fmt.Errorf("%w: request_id is required", ErrActionRefused)
+	}
+
+	fingerprint := fmt.Sprintf("%q|%q|%q|%q|%q", request.Action, request.SubjectID, request.BindingHash, request.Guidance, view.DataSHA)
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if previous, ok := d.handled[request.RequestID]; ok {
+		if previous.fingerprint != fingerprint {
+			return Submission{}, ErrRequestConflict
+		}
+
+		return previous.submission, nil
+	}
+
+	workflow, inputs, subjectID, err := d.inputs(view, request)
+	if err != nil {
+		return Submission{}, err
+	}
+
+	client, err := d.clients.DispatchClient(ctx)
+	if err != nil {
+		return Submission{}, fmt.Errorf("create operator dispatch client: %w", err)
+	}
+
+	if err := client.DispatchWorkflow(ctx, d.repository, workflow, d.ref, inputs); err != nil {
+		return Submission{}, err
+	}
+
+	submission := Submission{
+		RequestID: request.RequestID, Action: request.Action, SubjectID: subjectID, State: "submitted", SubmittedAt: d.now().UTC(),
+	}
+	d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint, submission: submission}
+
+	return submission, nil
+}
+
+func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[string]string, string, error) {
+	if !view.Trusted || view.Stale || !view.MutationsEnabled {
+		return "", nil, "", fmt.Errorf("%w: snapshot is stale, untrusted, or read-only", ErrActionRefused)
+	}
+
+	if !operation.ValidAction(request.Action) || !operation.ValidIdentifier(request.RequestID) || !operation.ValidOperator(d.actor) {
+		return "", nil, "", fmt.Errorf("%w: invalid action, request ID, or operator", ErrActionRefused)
+	}
+
+	if !operation.IsDiagnostic(request.Guidance) {
+		return "", nil, "", fmt.Errorf("%w: guidance must be redacted, bounded text", ErrActionRefused)
+	}
+
+	if request.Action == operation.ActionScan {
+		if request.SubjectID != "" || request.BindingHash != "" || request.Guidance != "" {
+			return "", nil, "", fmt.Errorf("%w: scan accepts only a request ID", ErrActionRefused)
+		}
+
+		return "monitor.yml", map[string]string{"request_id": request.RequestID, "actor": d.actor}, "", nil
+	}
+
+	action, err := boundAction(view, request)
+	if err != nil {
+		return "", nil, "", err
+	}
+
+	subject := operation.Subject{
+		Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
+	}
+	lineage := operation.Lineage{ParentOperationID: action.OperationID}
+
+	runName, err := operation.DecisionRunName(operation.KindDecision, subject, lineage, request.RequestID, d.actor)
+	if err != nil {
+		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
+	}
+
+	inputs := map[string]string{
+		"run_name": runName, "request_id": request.RequestID, "action": string(request.Action),
+		"subject_id": action.ID, "expected_binding": request.BindingHash, "actor": d.actor,
+	}
+	if request.Guidance != "" {
+		inputs["guidance"] = request.Guidance
+	}
+
+	return "decision.yml", inputs, action.ID, nil
+}
+
+func boundAction(view View, request DispatchRequest) (snapshot.PendingAction, error) {
+	if !operation.DecisionAction(request.Action) || !operation.ValidIdentifier(request.SubjectID) ||
+		!operation.ValidIdentifier(request.BindingHash) {
+		return snapshot.PendingAction{}, fmt.Errorf("%w: decision requires a valid action, subject, and binding", ErrActionRefused)
+	}
+
+	allowed := false
+
+	for _, control := range view.AllowedControls {
+		if control.Enabled && control.Action == string(request.Action) && control.SubjectID == request.SubjectID &&
+			control.BindingHash == request.BindingHash {
+			allowed = true
+
+			break
+		}
+	}
+
+	if !allowed {
+		return snapshot.PendingAction{}, fmt.Errorf("%w: action is not an allowed control at this snapshot", ErrActionRefused)
+	}
+
+	for _, action := range view.PendingActions {
+		if action.ID == request.SubjectID && action.BindingHash == request.BindingHash &&
+			(action.State == snapshot.ActionPending || action.State == snapshot.ActionSubmitted && action.RequestID == request.RequestID) {
+			return action, nil
+		}
+	}
+
+	return snapshot.PendingAction{}, fmt.Errorf("%w: pending action or binding is stale", ErrActionRefused)
+}

@@ -20,7 +20,8 @@ those controls are wired; it is not read from an HTTP identity header.
 
 The operator App defaults are `snapforge-operator` (App ID 5993321), installation
 187507950. Its bot is `snapforge-operator[bot]` (user ID 363122711). Contents read
-and Actions read are sufficient for this read-only server. At startup the binary:
+and Actions read are sufficient for snapshot reads; Actions write is additionally
+required for operator workflow dispatch. At startup the binary:
 
 1. reads and parses the mounted RSA private key;
 2. verifies the App ID and slug, then the installation ID and App ID;
@@ -56,10 +57,16 @@ HTTP-only CSRF cookie matched by `X-Csrf-Token`. The cookie is Secure for an
 HTTPS request or when `public-url` has an `https` scheme; direct loopback HTTP
 omits Secure so `127.0.0.1` works. Forwarded-protocol headers are not trusted.
 `public-url` must be an HTTP(S) origin without credentials, path, query, or
-fragment. Packet D exposes no operator mutation: even a valid action POST
-receives a read-only refusal. There is no
-Tailscale identity, app-capability, or `SNAPFORGE_WRITE_ACTIONS` gate on this new
-path.
+fragment. A trusted, freshly verified snapshot enables `POST /api/v1/actions`.
+The backend accepts only fixed action identifiers and dispatches a fixed workflow
+on `workflow-ref`; Scan now maps to `monitor.yml`. Each request carries a stable
+request ID and the configured operator handle. Monitor propagates that ID through
+both batch and reconcile envelopes so the scan operation supplies the eventual
+outcome. The response means **submitted**,
+not completed: the authoritative result arrives in a later snapshot under the
+same request ID. Duplicate in-process submissions return the original response,
+while deterministic operation IDs provide durable replay protection. There is no
+Tailscale identity, app-capability, or `SNAPFORGE_WRITE_ACTIONS` gate on this path.
 
 ## Snapshot reads and trust
 

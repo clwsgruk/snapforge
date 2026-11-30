@@ -65,18 +65,20 @@ fail closed. Rejection stops work; revision repeats agent/validation within the
 
 ## Data-branch dashboard
 
-The new `snapforge-dashboard` path is read-only. It uses the operator App's
-Contents/Actions read permissions, never the publisher credential or a CLI login.
+The new `snapforge-dashboard` path uses the operator App's Contents read and
+Actions read/write permissions, never the publisher credential or a CLI login.
 Its private key stays backend-only and installation tokens expire and refresh in
 memory. A missing or invalid key prevents startup; App, installation and
-repository identity are verified before the listener opens.
+repository identity are verified before the listener opens. Operator dispatches
+are fixed workflows on `gha`, not workflow names or refs supplied by the browser.
 
 Publish the container port only on host loopback and configure the exact Host
-allowlist. Mutation requests require same-origin and strict-cookie CSRF checks;
-this packet refuses them even after those checks pass. There is no Tailscale
-identity or capability dependency and no write-actions override on this path.
-The configured `operator` handle is the future human audit actor, not a header
-supplied by the browser.
+allowlist. Mutation requests require same-origin and strict-cookie CSRF checks,
+then a fresh trusted snapshot. Stale and untrusted snapshots remain read-only.
+There is no Tailscale identity or capability dependency and no write-actions
+override on this path. The configured `operator` handle is the human audit actor,
+not a header supplied by the browser. Stable request IDs collapse duplicate
+submissions and bind later snapshot outcomes to the original request.
 
 Every snapshot is bound to the resolved data-head SHA. A trusted head has the
 publisher bot as its top-level author (user ID 363120791 and the matching noreply

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -15,8 +16,8 @@ type Operation struct {
 }
 
 // View extends the existing flattened dashboard API observations with the
-// data-branch projection and transport health. MutationsEnabled is always
-// false in the read-only server; stale or untrusted snapshots can never enable them.
+// data-branch projection and transport health. MutationsEnabled is true only
+// for a trusted, freshly verified snapshot; callers clear it for a stale cache.
 type View struct {
 	snapshot.Snapshot
 	SnapshotSchemaVersion string                        `json:"snapshot_schema_version"`
@@ -124,11 +125,19 @@ func (s *Source) view(cached entry) View {
 	}
 
 	controls := list(dashboard.AllowedControls)
+	scanControl := false
+
 	for index := range controls {
-		controls[index].Enabled = false
-		if controls[index].Reason == "" {
-			controls[index].Reason = "Dashboard is read-only"
+		controls[index].Enabled = controls[index].Enabled && cached.trusted
+
+		scanControl = scanControl || controls[index].Action == string(operation.ActionScan)
+		if !controls[index].Enabled && controls[index].Reason == "" {
+			controls[index].Reason = "Snapshot actions are unavailable at this revision"
 		}
+	}
+
+	if !scanControl {
+		controls = append(controls, snapshot.Control{Action: string(operation.ActionScan), Enabled: cached.trusted})
 	}
 
 	classifications := list(dashboard.Classifications)
@@ -171,7 +180,7 @@ func (s *Source) view(cached entry) View {
 		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
 		Operations: operations, PendingActions: list(dashboard.PendingActions), AllowedControls: controls,
 		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.trusted, TrustWarning: cached.trustWarning,
-		MutationsEnabled: false, WritesEnabled: dashboard.WritesEnabled, ActionItems: []harness.ActionItem{},
+		MutationsEnabled: cached.trusted, WritesEnabled: dashboard.WritesEnabled, ActionItems: []harness.ActionItem{},
 		Executions: []json.RawMessage{}, AuditLog: []json.RawMessage{}, Monitor: MonitorStatus{Running: false},
 		Summary: Summary{
 			RepositoryCount:  max(len(observations.Repositories), len(findingRepositories)),

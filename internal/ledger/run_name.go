@@ -29,6 +29,10 @@ var (
 	repairIteration = regexp.MustCompile(`^[0-3]$`)
 
 	runNameFields = map[operation.Kind][]runNameField{
+		operation.KindScan: {
+			{name: "request", kind: "id", required: true},
+			{name: "actor", kind: "actor", required: true},
+		},
 		operation.KindRepair: {
 			{name: "op", kind: "id", required: true},
 			{name: "repo", kind: "repository", required: true},
@@ -150,7 +154,7 @@ func auditActorForRun(run ActionsRun) string {
 		return run.TriggeringActor
 	}
 
-	if kind == operation.KindDecision || kind == operation.KindApply {
+	if kind == operation.KindDecision || kind == operation.KindApply || operatorScan(run) {
 		binding, err := parseRunName(run.DisplayTitle, kind)
 		if err == nil {
 			return binding.Actor
@@ -158,4 +162,10 @@ func auditActorForRun(run ActionsRun) string {
 	}
 
 	return run.TriggeringActor
+}
+
+func operatorScan(run ActionsRun) bool {
+	return run.Workflow == "monitor.yml" && run.Event == "workflow_dispatch" &&
+		run.TriggeringActor == operation.OperatorBot && run.TriggeringActorID == 363122711 &&
+		strings.HasPrefix(run.DisplayTitle, "snapforge:scan:")
 }

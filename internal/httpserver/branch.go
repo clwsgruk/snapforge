@@ -19,9 +19,10 @@ type SnapshotReader interface {
 	Cached() (branch.View, error)
 }
 
-// BranchHandlerOptions configures the read-only data-branch dashboard.
+// BranchHandlerOptions configures the data-branch dashboard and operator dispatch.
 type BranchHandlerOptions struct {
 	Reader       SnapshotReader
+	Dispatcher   ActionDispatcher
 	AllowedHosts []string
 	PublicURL    string
 	Logger       *slog.Logger
@@ -29,11 +30,12 @@ type BranchHandlerOptions struct {
 
 // BranchHandler serves the embedded UI and snapshot read endpoints without DBOS.
 type BranchHandler struct {
-	reader    SnapshotReader
-	logger    *slog.Logger
-	publicURL string
-	assetFS   fs.FS
-	assets    http.Handler
+	reader     SnapshotReader
+	dispatcher ActionDispatcher
+	logger     *slog.Logger
+	publicURL  string
+	assetFS    fs.FS
+	assets     http.Handler
 }
 
 // MustNewBranchHandler returns the read-only dashboard with embedded production assets.
@@ -52,10 +54,14 @@ func newBranchHandler(options BranchHandlerOptions, assets fs.FS) http.Handler {
 		logger = slog.New(slog.DiscardHandler)
 	}
 
-	h := &BranchHandler{reader: options.Reader, logger: logger, publicURL: options.PublicURL, assetFS: assets, assets: http.FileServer(http.FS(assets))}
+	h := &BranchHandler{
+		reader: options.Reader, dispatcher: options.Dispatcher, logger: logger, publicURL: options.PublicURL,
+		assetFS: assets, assets: http.FileServer(http.FS(assets)),
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
+	mux.HandleFunc("POST /api/v1/actions", h.submitAction)
 	mux.HandleFunc("POST /api/v1/", h.readOnlyMutation)
 	mux.HandleFunc("GET /api/v1/", func(writer http.ResponseWriter, _ *http.Request) {
 		writeBranchJSON(writer, http.StatusNotFound, map[string]string{"error": "API endpoint not found."})

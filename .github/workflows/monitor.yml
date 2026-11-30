@@ -1,11 +1,26 @@
 name: Monitor
+run-name: ${{ github.actor == 'snapforge-operator[bot]' && inputs.request_id != '' && format('snapforge:scan:request={0};actor={1}', inputs.request_id, inputs.actor) || 'Monitor' }}
 
 on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      request_id:
+        description: Stable dashboard request ID for an operator scan
+        required: false
+        type: string
+        default: ""
+      actor:
+        description: Server-verified human operator handle
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
+
+env:
+  SNAPFORGE_REQUEST_ID: ${{ github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]' && inputs.request_id || '' }}
 
 concurrency:
   group: snapforge-monitor
@@ -137,6 +152,7 @@ jobs:
             --run-id="${{ github.run_id }}" \
             --run-attempt="${{ github.run_attempt }}" \
             --run-repository="${{ github.repository }}" \
+            --request-id="$SNAPFORGE_REQUEST_ID" \
             --output="$RUNNER_TEMP/snapforge/envelope-raw.json" \
             --detail-output="$RUNNER_TEMP/snapforge/batch-detail-raw.json"
 
@@ -151,6 +167,7 @@ jobs:
             --run-id="${{ github.run_id }}" \
             --run-attempt="${{ github.run_attempt }}" \
             --run-repository="${{ github.repository }}" \
+            --request-id="$SNAPFORGE_REQUEST_ID" \
             --step-outcome="${{ steps.work.outcome }}" \
             --input="$RUNNER_TEMP/snapforge/envelope-raw.json" \
             --detail-input="$RUNNER_TEMP/snapforge/batch-detail-raw.json" \
@@ -244,6 +261,7 @@ jobs:
             --run-id="${{ github.run_id }}" \
             --run-attempt="${{ github.run_attempt }}" \
             --run-repository="${{ github.repository }}" \
+            --request-id="$SNAPFORGE_REQUEST_ID" \
             --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
             --discovery-failure="$RUNNER_TEMP/snapforge/discovery/discovery-failure.json" \
             --results="$RUNNER_TEMP/snapforge/results" \

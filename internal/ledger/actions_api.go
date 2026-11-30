@@ -260,6 +260,15 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 	if kind == operation.KindScan || kind == operation.KindMeasure {
 		expected.OperationID = fmt.Sprintf("op-%s-%d", kind, run.ID)
 
+		if operatorScan(run) {
+			binding, err := parseRunName(run.DisplayTitle, kind)
+			if err != nil {
+				return operation.Expected{}, err
+			}
+
+			expected.RequestID = binding.RequestID
+		}
+
 		return expected, nil
 	}
 

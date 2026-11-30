@@ -56,8 +56,11 @@ func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options run
 		logger.Warn("initial data-branch snapshot fetch failed", "error", err)
 	}
 
+	dispatcher := branch.NewDispatcher(branch.DispatchClientProviderFunc(func(ctx context.Context) (branch.DispatchClient, error) {
+		return auth.Client(ctx)
+	}), branch.DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator})
 	handler := httpserver.MustNewBranchHandler(httpserver.BranchHandlerOptions{
-		Reader: source, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
+		Reader: source, Dispatcher: dispatcher, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
 	})
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute}
 

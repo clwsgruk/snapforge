@@ -24,6 +24,7 @@ func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 		runID           int64
 		jobID           int64
 		runRepository   string
+		requestID       string
 		workflow        string
 	)
 
@@ -77,6 +78,8 @@ func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 				}, err)
 			}
 
+			envelope.RequestID = requestID
+
 			envelopeData, err := collection.EncodeEnvelope(envelope)
 			if err != nil {
 				return err
@@ -117,6 +120,7 @@ func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 	command.Flags().Int64Var(&runID, "run-id", 0, "Monitor workflow run ID")
 	command.Flags().Int64Var(&jobID, "job-id", 0, "Actions job ID, when known")
 	command.Flags().StringVar(&runRepository, "run-repository", os.Getenv("GITHUB_REPOSITORY"), "Monitor controller repository")
+	command.Flags().StringVar(&requestID, "request-id", "", "Stable dashboard scan request identity")
 	command.Flags().StringVar(&workflow, "workflow", "monitor.yml", "Monitor workflow file name")
 	requireFlags(command, "scan-id", "run-id")
 
