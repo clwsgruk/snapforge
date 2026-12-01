@@ -142,6 +142,21 @@ func ParseRunName(title string, kind Kind) (RunNameBinding, error) {
 	return binding, nil
 }
 
+// AutomaticRepairRunName formats the title emitted by an initial automatic
+// repair dispatch, with no parent operation, operator request or used budget.
+func AutomaticRepairRunName(operationID string, subject Subject) (string, error) {
+	return formatRunName(KindRepair, map[string]string{
+		"op": operationID, "repo": subject.Repository, "finding": subject.FindingID, "iteration": "0",
+	})
+}
+
+// ClassificationRunName formats a classification reservation's Actions title.
+func ClassificationRunName(operationID string, subject Subject) (string, error) {
+	return formatRunName(KindClassify, map[string]string{
+		"op": operationID, "repo": subject.Repository, "finding": subject.FindingID,
+	})
+}
+
 func runNamePrefix(kind Kind) string { return "snapforge:" + string(kind) + ":" }
 
 func (f runNameField) validate(value string) error {

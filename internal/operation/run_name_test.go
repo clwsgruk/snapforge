@@ -37,3 +37,23 @@ func TestRunNameBindingProperties(t *testing.T) {
 		}
 	})
 }
+
+func TestDispatchRunNamesMatchWorkflowTitles(t *testing.T) {
+	subject := Subject{Repository: "snapcrafters/example", FindingID: "finding-1"}
+
+	for _, tc := range []struct {
+		name  string
+		title func(string, Subject) (string, error)
+		want  string
+	}{
+		{name: "automatic repair", title: AutomaticRepairRunName, want: "snapforge:repair:op=op-test;repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=0;request=-"},
+		{name: "classification", title: ClassificationRunName, want: "snapforge:classify:op=op-test;repo=snapcrafters/example;finding=finding-1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title, err := tc.title("op-test", subject)
+			if err != nil || title != tc.want {
+				t.Fatalf("dispatch title = %q, %v, want %q", title, err, tc.want)
+			}
+		})
+	}
+}

@@ -56,7 +56,9 @@ func (rf *routingFixture) DispatchWorkflow(_ context.Context, repository, workfl
 }
 
 func announcedRepair(repair automaticRepair, actor int64) repairRun {
-	run := repairRun{Title: repair.title(), Event: "workflow_dispatch", Branch: repairRef}
+	title := fmt.Sprintf("snapforge:repair:op=%s;repo=%s;finding=%s;parent=-;retry=-;iteration=0;request=-",
+		repair.operationID, repair.finding.Repository, repair.finding.ID)
+	run := repairRun{Title: title, Event: "workflow_dispatch", Branch: repairRef}
 	run.Actor.ID = actor
 	run.Actor.Login = operation.AutomaticRepairActor
 	run.HeadRepository.Name = routingController

@@ -38,11 +38,6 @@ type automaticRepair struct {
 	reservedAt     time.Time
 }
 
-func (ar automaticRepair) title() string {
-	return fmt.Sprintf("snapforge:repair:op=%s;repo=%s;finding=%s;parent=-;retry=-;iteration=0;request=-",
-		ar.operationID, ar.finding.Repository, ar.finding.ID)
-}
-
 func (ar automaticRepair) inputs() map[string]string {
 	// F resolves the current classification and failed-run binding from data
 	// again at admission. The two summaries are required dispatch inputs.
@@ -68,7 +63,7 @@ func RouteAutomaticRepairs(ctx context.Context, client Dispatcher, repository st
 	count := 0
 
 	for _, repair := range repairs {
-		if dispatched[repair.title()] {
+		if dispatched[repair.operationID] {
 			continue
 		}
 
@@ -150,9 +145,16 @@ type repairRun struct {
 }
 
 func existingRepairRuns(ctx context.Context, client Dispatcher, repository string, repairs []automaticRepair) (map[string]bool, error) {
-	wanted := make(map[string]bool, len(repairs))
+	wanted := make(map[string]string, len(repairs))
 	for _, repair := range repairs {
-		wanted[repair.title()] = true
+		title, err := operation.AutomaticRepairRunName(repair.operationID, operation.Subject{
+			Repository: repair.finding.Repository, FindingID: repair.finding.ID,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("format reserved repair title: %w", err)
+		}
+
+		wanted[title] = repair.operationID
 	}
 
 	existing := make(map[string]bool, len(repairs))
@@ -174,9 +176,10 @@ func existingRepairRuns(ctx context.Context, client Dispatcher, repository strin
 		}
 
 		for _, run := range response.Runs {
+			id, match := wanted[run.Title]
 			if run.Event == "workflow_dispatch" && run.Branch == repairRef && run.HeadRepository.Name == repository &&
-				run.Actor.Login == operation.AutomaticRepairActor && run.Actor.ID == operation.AutomaticRepairActorID && wanted[run.Title] {
-				existing[run.Title] = true
+				run.Actor.Login == operation.AutomaticRepairActor && run.Actor.ID == operation.AutomaticRepairActorID && match {
+				existing[id] = true
 			}
 		}
 

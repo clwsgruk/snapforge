@@ -85,10 +85,6 @@ type classificationRouter interface {
 	DispatchWorkflow(context.Context, string, string, string, map[string]string) error
 }
 
-func classificationRunTitle(op snapshot.Operation) string {
-	return fmt.Sprintf("snapforge:classify:op=%s;repo=%s;finding=%s", op.ID, op.Subject.Repository, op.Subject.FindingID)
-}
-
 func dispatchClassifications(ctx context.Context, client classificationRouter, controller string, dashboard snapshot.Dashboard) (int, error) {
 	var reservations []snapshot.Operation
 
@@ -120,7 +116,7 @@ func dispatchClassifications(ctx context.Context, client classificationRouter, c
 	count := 0
 
 	for _, op := range reservations {
-		if existing[classificationRunTitle(op)] {
+		if existing[op.ID] {
 			continue
 		}
 
@@ -154,9 +150,14 @@ type classificationRun struct {
 }
 
 func dispatchedClassifications(ctx context.Context, client classificationRouter, controller string, reservations []snapshot.Operation) (map[string]bool, error) {
-	wanted := make(map[string]bool, len(reservations))
+	wanted := make(map[string]string, len(reservations))
 	for _, reservation := range reservations {
-		wanted[classificationRunTitle(reservation)] = true
+		title, err := operation.ClassificationRunName(reservation.ID, reservation.Subject)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", errClassificationRunLookup, err)
+		}
+
+		wanted[title] = reservation.ID
 	}
 
 	existing := make(map[string]bool, len(reservations))
@@ -179,9 +180,10 @@ func dispatchedClassifications(ctx context.Context, client classificationRouter,
 		}
 
 		for _, run := range response.Runs {
+			id, match := wanted[run.Title]
 			if run.Event == "workflow_dispatch" && run.Branch == "gha" && run.HeadRepository.Name == controller &&
-				run.Actor.Login == operation.AutomaticRepairActor && run.Actor.ID == operation.AutomaticRepairActorID && wanted[run.Title] {
-				existing[run.Title] = true
+				run.Actor.Login == operation.AutomaticRepairActor && run.Actor.ID == operation.AutomaticRepairActorID && match {
+				existing[id] = true
 			}
 		}
 
