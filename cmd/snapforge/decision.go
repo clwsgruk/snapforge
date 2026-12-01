@@ -6,6 +6,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -50,11 +51,11 @@ func runDecision(ctx context.Context, dependencies workerDependencies, options o
 		return err
 	}
 
-	return writeWorkerFile(options.outputPath, encoded)
+	return workerprocess.WriteFile(options.outputPath, encoded)
 }
 
 func normalizeDecision(dependencies workerDependencies, options operatorCommandOptions) error {
-	input, err := readOptionalWorkerFile(options.inputPath, operation.MaxEnvelopeBytes)
+	input, err := workerprocess.ReadOptionalFile(options.inputPath, operation.MaxEnvelopeBytes)
 	if err != nil {
 		input = nil
 	}
@@ -66,11 +67,11 @@ func normalizeDecision(dependencies workerDependencies, options operatorCommandO
 		return err
 	}
 
-	if err := writeWorkerFile(options.outputPath, encoded); err != nil {
+	if err := workerprocess.WriteFile(options.outputPath, encoded); err != nil {
 		return err
 	}
 
-	if err := appendGitHubOutputs(options.githubOutput, map[string]string{
+	if err := workerprocess.AppendGitHubOutputs(options.githubOutput, map[string]string{
 		"event-id": envelope.EventID, "outcome": string(envelope.Outcome), "request_id": envelope.RequestID, "action": options.action,
 	}); err != nil {
 		return err

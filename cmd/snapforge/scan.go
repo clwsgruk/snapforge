@@ -8,6 +8,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/triage"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -62,7 +63,7 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 
 			manifestPath := scanWorkPath(command, workDir, "manifest", manifestPath, "discovery/manifest.json")
 
-			data, err := readWorkerFile(manifestPath, scan.MaxManifestBytes)
+			data, err := workerprocess.ReadFile(manifestPath, scan.MaxManifestBytes)
 			if err != nil {
 				return fmt.Errorf("read scan manifest: %w", err)
 			}
@@ -78,12 +79,12 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 				outputPath := scanWorkPath(command, workDir, "output", outputPath, "envelope.json")
 				detailOutput := scanWorkPath(command, workDir, "detail-output", detailOutput, "batch-detail.json")
 
-				envelopeInput, err := readOptionalWorkerFile(inputPath, operation.MaxEnvelopeBytes)
+				envelopeInput, err := workerprocess.ReadOptionalFile(inputPath, operation.MaxEnvelopeBytes)
 				if err != nil {
 					envelopeInput = nil
 				}
 
-				detailInputData, err := readOptionalWorkerFile(detailInput, scan.MaxBatchBytes)
+				detailInputData, err := workerprocess.ReadOptionalFile(detailInput, scan.MaxBatchBytes)
 				if err != nil {
 					detailInputData = nil
 				}
@@ -99,14 +100,14 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 					return err
 				}
 
-				if err := writeWorkerFile(outputPath, encoded); err != nil {
+				if err := workerprocess.WriteFile(outputPath, encoded); err != nil {
 					return err
 				}
 
 				if detail == nil {
-					err = removeWorkerFile(detailOutput)
+					err = workerprocess.RemoveFile(detailOutput)
 				} else {
-					err = writeWorkerFile(detailOutput, detail)
+					err = workerprocess.WriteFile(detailOutput, detail)
 				}
 
 				if err != nil {
@@ -117,7 +118,7 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 					return nil
 				}
 
-				return appendGitHubOutputs(githubOutputPath(command, githubOutput), map[string]string{"event-id": envelope.EventID})
+				return workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), map[string]string{"event-id": envelope.EventID})
 			}
 
 			outputPath := scanWorkPath(command, workDir, "output", outputPath, "envelope-raw.json")
@@ -151,11 +152,11 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 				return err
 			}
 
-			if err := writeWorkerFile(outputPath, encoded); err != nil {
+			if err := workerprocess.WriteFile(outputPath, encoded); err != nil {
 				return err
 			}
 
-			return writeWorkerFile(detailOutput, prepared.Detail)
+			return workerprocess.WriteFile(detailOutput, prepared.Detail)
 		},
 	}
 

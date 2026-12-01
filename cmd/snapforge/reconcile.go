@@ -6,6 +6,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/scan"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -103,7 +104,7 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 				return err
 			}
 
-			if err := writeWorkerFile(envelopeOutput, envelopeData); err != nil {
+			if err := workerprocess.WriteFile(envelopeOutput, envelopeData); err != nil {
 				return err
 			}
 
@@ -113,7 +114,7 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 			}
 
 			coverage = append(coverage, '\n')
-			if err := writeWorkerFile(coverageOutput, coverage); err != nil {
+			if err := workerprocess.WriteFile(coverageOutput, coverage); err != nil {
 				return err
 			}
 
@@ -121,7 +122,7 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 				return nil
 			}
 
-			return appendGitHubOutputs(githubOutputPath(command, githubOutput), map[string]string{"event-id": envelope.EventID})
+			return workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), map[string]string{"event-id": envelope.EventID})
 		},
 	}
 
@@ -144,7 +145,7 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 }
 
 func readReconcileManifest(path string) *scan.Manifest {
-	data, err := readOptionalWorkerFile(path, scan.MaxManifestBytes)
+	data, err := workerprocess.ReadOptionalFile(path, scan.MaxManifestBytes)
 	if err != nil || len(data) == 0 {
 		return nil
 	}
@@ -158,7 +159,7 @@ func readReconcileManifest(path string) *scan.Manifest {
 }
 
 func readReconcileFailure(path string) *scan.DiscoveryFailure {
-	data, err := readOptionalWorkerFile(path, scan.MaxDiscoveryFailureBytes)
+	data, err := workerprocess.ReadOptionalFile(path, scan.MaxDiscoveryFailureBytes)
 	if err != nil || len(data) == 0 {
 		return nil
 	}

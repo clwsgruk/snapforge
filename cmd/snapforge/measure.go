@@ -8,6 +8,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -39,7 +40,7 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			if err := appendGitHubOutputs(githubOutputPath(command, githubOutput), measureOutputs(result, envelope)); err != nil {
+			if err := workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), measureOutputs(result, envelope)); err != nil {
 				return err
 			}
 

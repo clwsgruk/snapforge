@@ -8,6 +8,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/validation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -137,5 +138,5 @@ func writeValidationCommandReport(path string, report validation.Report) error {
 		return err
 	}
 
-	return writeWorkerFile(path, append(data, '\n'))
+	return workerprocess.WriteFile(path, append(data, '\n'))
 }

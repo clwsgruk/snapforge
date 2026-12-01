@@ -18,6 +18,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/scan"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
 type fakeWorkerGitHub struct {
@@ -499,7 +500,7 @@ func TestGitHubOutputValueCannotInjectAnotherOutput(t *testing.T) {
 		value := hegel.Draw(ht, hegel.Text().MaxSize(100))
 
 		path := filepath.Join(t.TempDir(), "outputs")
-		if err := appendGitHubOutputs(path, map[string]string{"value": value}); err != nil {
+		if err := workerprocess.AppendGitHubOutputs(path, map[string]string{"value": value}); err != nil {
 			ht.Fatalf("append GitHub output: %v", err)
 		}
 

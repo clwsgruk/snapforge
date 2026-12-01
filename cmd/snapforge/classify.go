@@ -14,6 +14,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/triage"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -51,7 +52,7 @@ func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 
 			dispatch.Run.Workflow = operation.ClassificationWorkflow
 
-			run, err := resolveActionsRun(dispatch.Run, actionsRunOverrides{
+			run, err := workerprocess.ResolveRun(dispatch.Run, workerprocess.RunOverrides{
 				Repository: flags.Changed("run-repository") || flags.Changed("controller"),
 				ID:         flags.Changed("run-id"),
 				Attempt:    flags.Changed("run-attempt"),
@@ -97,7 +98,7 @@ func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			return writeWorkerFile(output, data)
+			return workerprocess.WriteFile(output, data)
 		},
 	}
 	cmd.Flags().StringVar(&dispatch.OperationID, "operation-id", "", "Published classification operation ID")

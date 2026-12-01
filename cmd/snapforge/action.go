@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -121,7 +122,7 @@ func newOperatorActionCommand(dependencies workerDependencies, kind operation.Ki
 	command := &cobra.Command{
 		Use: use, Short: short, Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			data, err := readWorkerFile(requestPath, maxActionRequestBytes)
+			data, err := workerprocess.ReadFile(requestPath, maxActionRequestBytes)
 			if err != nil {
 				return fmt.Errorf("read action request: %w", err)
 			}

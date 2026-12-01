@@ -11,6 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/sweep"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -60,7 +61,7 @@ func newRecoveryCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 				return err
 			}
 
-			if err := appendGitHubOutputs(githubOutputPath(command, githubOutput), sweepOutputs(result, summary)); err != nil {
+			if err := workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), sweepOutputs(result, summary)); err != nil {
 				return err
 			}
 
@@ -151,7 +152,7 @@ func writeCommandEnvelope(path string, envelope operation.Envelope) error {
 		return err
 	}
 
-	if err := writeWorkerFile(path, data); err != nil {
+	if err := workerprocess.WriteFile(path, data); err != nil {
 		return fmt.Errorf("write %s envelope: %w", envelope.EventID, err)
 	}
 

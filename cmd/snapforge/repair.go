@@ -11,6 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/repair"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -86,7 +87,7 @@ func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMo
 				outputPath = repairPathDefault(command, "output", outputPath, outputDefault)
 			}
 
-			data, err := readWorkerFile(requestPath, operation.MaxEnvelopeBytes)
+			data, err := workerprocess.ReadFile(requestPath, operation.MaxEnvelopeBytes)
 			if err != nil {
 				return fmt.Errorf("read repair request: %w", err)
 			}
@@ -105,7 +106,7 @@ func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMo
 			}
 
 			if mode == repairNormalize || normalize {
-				raw, err := readOptionalWorkerFile(inputPath, operation.MaxEnvelopeBytes)
+				raw, err := workerprocess.ReadOptionalFile(inputPath, operation.MaxEnvelopeBytes)
 				if err != nil {
 					raw = nil // Missing or unreadable worker output is normalized as worker-error.
 				}
@@ -117,7 +118,7 @@ func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMo
 					return err
 				}
 
-				return writeWorkerFile(outputPath, encoded)
+				return workerprocess.WriteFile(outputPath, encoded)
 			}
 
 			if mode == repairRun && !command.Flags().Changed("agent-image") {
@@ -311,7 +312,7 @@ func writeRepairResult(request repairCommandRequest, result repair.LoopResult, o
 		return err
 	}
 
-	return writeWorkerFile(outputPath, encoded)
+	return workerprocess.WriteFile(outputPath, encoded)
 }
 
 func repairDeadline(value string, budget time.Duration, now time.Time) (time.Time, error) {

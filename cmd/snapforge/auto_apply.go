@@ -11,6 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -225,7 +226,7 @@ func newAutomaticActionCommand(dependencies workerDependencies, use, short strin
 }
 
 func automaticRun(workflow string) (operation.Run, error) {
-	run, err := resolveActionsRun(operation.Run{Workflow: workflow}, actionsRunOverrides{})
+	run, err := workerprocess.ResolveRun(operation.Run{Workflow: workflow}, workerprocess.RunOverrides{})
 	if err != nil || run.Repository != "clwsgruk/snapforge" {
 		return operation.Run{}, errAutomaticRun
 	}
@@ -240,10 +241,10 @@ func writeAutomaticOutput(event operation.Envelope, mode, filename, outputPath s
 			return err
 		}
 
-		if err := writeWorkerFile(filename, encoded); err != nil {
+		if err := workerprocess.WriteFile(filename, encoded); err != nil {
 			return err
 		}
 	}
 
-	return appendGitHubOutputs(outputPath, map[string]string{"event-id": event.EventID, "mode": mode})
+	return workerprocess.AppendGitHubOutputs(outputPath, map[string]string{"event-id": event.EventID, "mode": mode})
 }

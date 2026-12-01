@@ -14,6 +14,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -44,7 +45,7 @@ func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext b
 			if useActionsContext {
 				var err error
 
-				stagingRun, err = resolveActionsRun(run, actionsRunOverrides{
+				stagingRun, err = workerprocess.ResolveRun(run, workerprocess.RunOverrides{
 					Repository: cmd.Flags().Changed(repositoryFlag),
 					ID:         cmd.Flags().Changed("run-id"),
 					Attempt:    cmd.Flags().Changed("run-attempt"),
@@ -59,7 +60,7 @@ func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext b
 				return errStageOptions
 			}
 
-			raw, err := readWorkerFile(validationFile, operation.MaxEnvelopeBytes)
+			raw, err := workerprocess.ReadFile(validationFile, operation.MaxEnvelopeBytes)
 			if err != nil {
 				return fmt.Errorf("read validation envelope: %w", err)
 			}
@@ -89,7 +90,7 @@ func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext b
 				return err
 			}
 
-			return writeWorkerFile(output, data)
+			return workerprocess.WriteFile(output, data)
 		},
 	}
 	flags := command.Flags()

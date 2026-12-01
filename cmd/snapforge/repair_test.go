@@ -15,6 +15,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/validation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
 func testRepairCommandRequest() repairCommandRequest {
@@ -137,7 +138,7 @@ func TestRepairCommandPhasesShareWorkDirectory(t *testing.T) {
 	}
 
 	requestPath := filepath.Join(workDir, "private", "repair-request.json")
-	if err := writeWorkerFile(requestPath, requestData); err != nil {
+	if err := workerprocess.WriteFile(requestPath, requestData); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
 

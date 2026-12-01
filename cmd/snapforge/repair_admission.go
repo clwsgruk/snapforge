@@ -18,6 +18,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
 func admitRepair(ctx context.Context, request repairCommandRequest, requestPath, revisionPatch string, now time.Time) error {
@@ -78,7 +79,7 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 		return err
 	}
 
-	return writeWorkerFile(requestPath, data)
+	return workerprocess.WriteFile(requestPath, data)
 }
 
 func verifyRepairGuidance(ctx context.Context, client *github.Client, binding repair.AdmissionBinding, repository, dataSHA, guidance string) error {
@@ -137,7 +138,7 @@ func downloadRevisionPatch(ctx context.Context, client *github.Client, binding r
 		return err
 	}
 
-	data, err = readWorkerFile(filepath.Join(directory, "envelope.json"), operation.MaxEnvelopeBytes)
+	data, err = workerprocess.ReadFile(filepath.Join(directory, "envelope.json"), operation.MaxEnvelopeBytes)
 	if err != nil {
 		return err
 	}
@@ -166,7 +167,7 @@ func downloadRevisionPatch(ctx context.Context, client *github.Client, binding r
 
 	request.BaseSHA, request.FailedHeadSHA, request.WorkflowPath = manifest.BaseSHA, manifest.FailedHeadSHA, manifest.WorkflowPath
 
-	return writeWorkerFile(filename, patch)
+	return workerprocess.WriteFile(filename, patch)
 }
 
 func downloadRepairArtifact(ctx context.Context, repository string, runID int64, name, directory, token string) error {

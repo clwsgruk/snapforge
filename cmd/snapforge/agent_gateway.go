@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -34,7 +35,7 @@ func newGatewayCommand(name string) *cobra.Command {
 		Short: "Provide restricted OpenRouter access to the isolated agent",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			data, err := readWorkerFile(credentialPath, 4096)
+			data, err := workerprocess.ReadFile(credentialPath, 4096)
 			if err != nil {
 				return fmt.Errorf("read OpenRouter credential: %w", err)
 			}

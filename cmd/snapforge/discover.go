@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/scan"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -32,7 +33,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 			scanID := scanID
 
 			if !command.Flags().Changed("scan-id") {
-				id, err := resolveActionsRunID(0, false)
+				id, err := workerprocess.RunID(0, false)
 				if err != nil {
 					return err
 				}
@@ -40,7 +41,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 				scanID = fmt.Sprintf("scan-%d", id)
 			}
 
-			runAttempt, err := actionsRunAttempt(runAttempt, command.Flags().Changed("run-attempt"))
+			runAttempt, err := workerprocess.RunAttempt(runAttempt, command.Flags().Changed("run-attempt"))
 			if err != nil {
 				return err
 			}
@@ -57,7 +58,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 
 			var manifest scan.Manifest
 
-			original, err := readOptionalWorkerFile(manifestInput, scan.MaxManifestBytes)
+			original, err := workerprocess.ReadOptionalFile(manifestInput, scan.MaxManifestBytes)
 			if err != nil {
 				return fmt.Errorf("read original manifest: %w", err)
 			}
@@ -94,11 +95,11 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 				return writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput, runAttempt, failure)
 			}
 
-			if err := writeWorkerFile(manifestOutput, data); err != nil {
+			if err := workerprocess.WriteFile(manifestOutput, data); err != nil {
 				return err
 			}
 
-			if err := removeWorkerFile(failureOutput); err != nil {
+			if err := workerprocess.RemoveFile(failureOutput); err != nil {
 				return err
 			}
 
@@ -107,7 +108,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			return appendGitHubOutputs(githubOutput, map[string]string{
+			return workerprocess.AppendGitHubOutputs(githubOutput, map[string]string{
 				"discovered":       "true",
 				"inventory-digest": manifest.Inventory.Digest,
 				"manifest-attempt": strconv.Itoa(runAttempt),
@@ -131,7 +132,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 }
 
 func writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput string, runAttempt int, failure scan.DiscoveryFailure) error {
-	if err := removeWorkerFile(manifestOutput); err != nil {
+	if err := workerprocess.RemoveFile(manifestOutput); err != nil {
 		return err
 	}
 
@@ -140,11 +141,11 @@ func writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput string, r
 		return err
 	}
 
-	if err := writeWorkerFile(failureOutput, data); err != nil {
+	if err := workerprocess.WriteFile(failureOutput, data); err != nil {
 		return err
 	}
 
-	return appendGitHubOutputs(githubOutput, map[string]string{
+	return workerprocess.AppendGitHubOutputs(githubOutput, map[string]string{
 		"discovered":       "false",
 		"inventory-digest": "",
 		"manifest-attempt": strconv.Itoa(runAttempt),
