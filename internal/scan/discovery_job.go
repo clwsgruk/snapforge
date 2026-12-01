@@ -20,28 +20,18 @@ type DiscoveryJob struct {
 	RunAttempt     int
 }
 
-// Run discovers a manifest or reuses an available original. It opens the
-// inventory client only when no original is available.
+// Run reuses the required original when a manifest path was supplied.
+// It only opens the inventory client for fresh discovery.
 func (j DiscoveryJob) Run(ctx context.Context, open func() (InventoryReader, error), now func() time.Time) error {
-	failure := NewDiscoveryFailure(j.Request.ScanID, j.Request.TokenatorRepository, j.Request.TokenatorPath, now())
-
-	original, err := workerprocess.ReadOptionalFile(j.ManifestInput, MaxManifestBytes)
-	if err != nil {
-		return fmt.Errorf("read original manifest: %w", err)
+	if j.ManifestInput != "" {
+		return j.reuseManifest()
 	}
 
-	var manifest Manifest
+	failure := NewDiscoveryFailure(j.Request.ScanID, j.Request.TokenatorRepository, j.Request.TokenatorPath, now())
 
-	if original != nil {
-		manifest, err = decodeOriginalManifest(original, j.Request.ScanID)
-		if err != nil {
-			return err
-		}
-	} else {
-		manifest, err = fetchManifest(ctx, open, j.Request, now)
-		if err != nil {
-			return j.writeFailure(failure)
-		}
+	manifest, err := fetchManifest(ctx, open, j.Request, now)
+	if err != nil {
+		return j.writeFailure(failure)
 	}
 
 	data, err := manifest.Encode()
@@ -52,17 +42,27 @@ func (j DiscoveryJob) Run(ctx context.Context, open func() (InventoryReader, err
 	return j.writeSuccess(manifest, data)
 }
 
-func decodeOriginalManifest(original []byte, scanID string) (Manifest, error) {
+func (j DiscoveryJob) reuseManifest() error {
+	original, err := workerprocess.ReadFile(j.ManifestInput, MaxManifestBytes)
+	if err != nil {
+		return fmt.Errorf("read original manifest: %w", err)
+	}
+
 	manifest, err := DecodeManifest(original)
 	if err != nil {
-		return Manifest{}, err
+		return err
 	}
 
-	if manifest.ScanID != scanID {
-		return Manifest{}, fmt.Errorf("%w: original manifest scan ID mismatch", ErrInvalidManifest)
+	if manifest.ScanID != j.Request.ScanID {
+		return fmt.Errorf("%w: original manifest scan ID mismatch", ErrInvalidManifest)
 	}
 
-	return manifest, nil
+	data, err := manifest.Encode()
+	if err != nil {
+		return err
+	}
+
+	return j.writeSuccess(manifest, data)
 }
 
 func fetchManifest(ctx context.Context, open func() (InventoryReader, error), request DiscoverRequest, now func() time.Time) (Manifest, error) {

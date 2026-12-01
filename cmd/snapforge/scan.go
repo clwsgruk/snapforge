@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -27,6 +28,8 @@ func newScanGroupCommand(dependencies workerDependencies) *cobra.Command {
 	return keepLegacyGroup(group, newScanCommand(dependencies))
 }
 
+var errSourceManifestAttempt = errors.New("--manifest-input requires an explicit positive --run-attempt")
+
 func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 	var (
 		scanID         string
@@ -39,6 +42,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 		batchSize      int
 		runAttempt     int
 		workDir        string
+		quiet          bool
 	)
 
 	command := &cobra.Command{
@@ -57,7 +61,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 				scanID = fmt.Sprintf("scan-%d", id)
 			}
 
-			runAttempt, err := workerprocess.RunAttempt(runAttempt, command.Flags().Changed("run-attempt"))
+			runAttempt, err := discoveryAttempt(manifestInput, runAttempt, command.Flags().Changed("run-attempt"))
 			if err != nil {
 				return err
 			}
@@ -74,7 +78,9 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 			}
 
 			var usage scan.RequestUsage
-			defer usage.Report(command.ErrOrStderr())
+			if !quiet {
+				defer usage.Report(command.ErrOrStderr())
+			}
 
 			open := func() (scan.InventoryReader, error) {
 				return dependencies.withTransport(&usage).client()
@@ -85,17 +91,26 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 	}
 
 	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan identity (defaults to scan-GITHUB_RUN_ID)")
-	command.Flags().StringVar(&manifestInput, "manifest-input", "", "Original manifest to reuse on a workflow retry")
+	command.Flags().StringVar(&manifestInput, "manifest-input", "", "Original manifest to reuse on a workflow retry (omit or leave empty for fresh discovery)")
 	command.Flags().StringVar(&manifestOutput, "manifest-output", "manifest.json", "Manifest artifact path")
 	command.Flags().StringVar(&failureOutput, "failure-output", "discovery-failure.json", "Inventory failure artifact path")
 	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	command.Flags().StringVar(&repository, "tokenator-repository", scan.DefaultTokenatorRepository, "Tokenator source repository")
 	command.Flags().StringVar(&path, "tokenator-path", scan.DefaultTokenatorPath, "Tokenator file on the default branch")
 	command.Flags().IntVar(&batchSize, "batch-size", scan.DefaultBatchSize, "Repositories per scan job")
-	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Source manifest attempt (required when reusing a prior attempt)")
+	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Required source attempt when reusing a manifest. Fresh discovery defaults to GITHUB_RUN_ATTEMPT when set")
 	command.Flags().StringVar(&workDir, "work-dir", "", "Job directory for default discovery artifact paths")
+	command.Flags().BoolVar(&quiet, "quiet", false, "Suppress the GitHub request count")
 
 	return command
+}
+
+func discoveryAttempt(manifestInput string, attempt int, explicit bool) (int, error) {
+	if manifestInput != "" && (!explicit || attempt < 1) {
+		return 0, errSourceManifestAttempt
+	}
+
+	return workerprocess.RunAttempt(attempt, explicit)
 }
 
 type scanBatchFlags struct {
@@ -113,6 +128,7 @@ type scanBatchFlags struct {
 	actions      *actionsContext
 	legacy       bool
 	normalize    bool
+	quiet        bool
 }
 
 func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Command {
@@ -170,6 +186,7 @@ func (f *scanBatchFlags) bind(command *cobra.Command) {
 	}
 
 	if f.legacy || !f.normalize {
+		flags.BoolVar(&f.quiet, "quiet", false, "Suppress the GitHub request count")
 		flags.IntVar(&f.options.FailedLogLines, "failed-log-lines", 80, "Initial failed-job log excerpt line budget")
 		flags.IntVar(&f.options.FailedAnnotationLimit, "failed-annotation-limit", 20, "Failed-job annotation budget")
 		flags.IntVar(&f.options.RunsPerRepository, "runs-per-repository", 20, "Overall workflow runs per repository")
@@ -199,7 +216,9 @@ func (f *scanBatchFlags) run(command *cobra.Command, dependencies workerDependen
 	job.DetailOutput = scanWorkPath(command, f.workDir, "detail-output", f.detailOutput, "batch-detail-raw.json")
 
 	var usage scan.RequestUsage
-	defer usage.Report(command.ErrOrStderr())
+	if !f.quiet {
+		defer usage.Report(command.ErrOrStderr())
+	}
 
 	client, err := dependencies.withTransport(&usage).client()
 	if err != nil {
