@@ -1,10 +1,9 @@
-package main
+package repair
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"time"
 
@@ -12,10 +11,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
-	"github.com/spf13/cobra"
 )
 
 var (
@@ -23,91 +20,52 @@ var (
 	errStageOptions       = errors.New("staging requires validation, candidate, private workspace, output and controller run")
 )
 
-func newStageRepairCommand() *cobra.Command {
-	return newCandidateStagingCommand("stage-repair", "repository", false)
+// StagingOptions identifies the published validation and its private staging inputs.
+type StagingOptions struct {
+	Run                                                              operation.Run
+	ValidationFile, ValidationID, Archive, WorkspaceRoot, OutputPath string
+	ReadToken                                                        string
+	CanWrite                                                         bool
 }
 
-func newRepairStageCommand() *cobra.Command {
-	return newCandidateStagingCommand("stage", "run-repository", true)
-}
-
-func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext bool) *cobra.Command {
-	var (
-		validationFile, validationID, archive, root, output string
-		run                                                 = operation.Run{Workflow: "repair.yml"}
-	)
-
-	command := &cobra.Command{
-		Use: name, Short: "Stage an exactly bound, published repair candidate", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			stagingRun := run
-
-			if useActionsContext {
-				var err error
-
-				stagingRun, err = workerprocess.ResolveRun(run, workerprocess.RunOverrides{
-					Repository: cmd.Flags().Changed(repositoryFlag),
-					ID:         cmd.Flags().Changed("run-id"),
-					Attempt:    cmd.Flags().Changed("run-attempt"),
-				})
-				if err != nil {
-					return err
-				}
-			}
-
-			if validationFile == "" || validationID == "" || archive == "" || root == "" || output == "" ||
-				!operation.ValidRepository(stagingRun.Repository) || stagingRun.ID <= 0 || stagingRun.Attempt <= 0 {
-				return errStageOptions
-			}
-
-			raw, err := workerprocess.ReadFile(validationFile, operation.MaxEnvelopeBytes)
-			if err != nil {
-				return fmt.Errorf("read validation envelope: %w", err)
-			}
-
-			validation, err := operation.Decode(raw)
-			if err != nil {
-				return err
-			}
-
-			if validation.EventID != validationID || !validation.EligibleForStaging() ||
-				validation.Run.Repository != stagingRun.Repository || validation.Run.Workflow != stagingRun.Workflow ||
-				validation.Run.ID != stagingRun.ID || validation.Run.Attempt > stagingRun.Attempt {
-				return errStagingPublication
-			}
-
-			stage, err := stageRepairEnvelope(cmd.Context(), validation, stagingRun.Attempt, archive, root)
-			if err != nil {
-				return err
-			}
-
-			if stage.EventID == "" {
-				return nil
-			}
-
-			data, err := encodeRepairEnvelope(stage)
-			if err != nil {
-				return err
-			}
-
-			return workerprocess.WriteFile(output, data)
-		},
+// StageWorker verifies the validation publication and writes any staging outcome.
+func StageWorker(ctx context.Context, options StagingOptions) error {
+	if options.ValidationFile == "" || options.ValidationID == "" || options.Archive == "" ||
+		options.WorkspaceRoot == "" || options.OutputPath == "" || !operation.ValidRepository(options.Run.Repository) ||
+		options.Run.ID <= 0 || options.Run.Attempt <= 0 {
+		return errStageOptions
 	}
-	flags := command.Flags()
-	flags.StringVar(&validationFile, "validation-envelope", "", "Validated worker envelope from this Actions run")
-	flags.StringVar(&validationID, "validation-event-id", "", "Published validation event identifier")
-	flags.StringVar(&archive, "candidate", "", "Verified repair ZIP from this Actions run")
-	flags.StringVar(&root, "workspace-root", "", "Private staging work directory")
-	flags.StringVar(&output, "output", "", "Staging envelope output")
-	flags.StringVar(&run.Repository, repositoryFlag, "", "Controller repository")
-	flags.Int64Var(&run.ID, "run-id", 0, "Executing workflow run ID")
-	flags.IntVar(&run.Attempt, "run-attempt", 0, "Executing workflow run attempt")
 
-	return command
+	data, err := workerprocess.ReadFile(options.ValidationFile, operation.MaxEnvelopeBytes)
+	if err != nil {
+		return fmt.Errorf("read validation envelope: %w", err)
+	}
+
+	validation, err := operation.Decode(data)
+	if err != nil {
+		return err
+	}
+
+	if validation.EventID != options.ValidationID || !validation.EligibleForStaging() ||
+		validation.Run.Repository != options.Run.Repository || validation.Run.Workflow != options.Run.Workflow ||
+		validation.Run.ID != options.Run.ID || validation.Run.Attempt > options.Run.Attempt {
+		return errStagingPublication
+	}
+
+	staged, err := stageRepairEnvelope(ctx, validation, options)
+	if err != nil {
+		return err
+	}
+
+	if staged.EventID == "" {
+		return nil
+	}
+
+	return writeWorkerEnvelope(options.OutputPath, staged)
 }
 
-func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, attempt int, archive, root string) (operation.Envelope, error) {
-	client, err := github.NewWithToken(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN")})
+func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, options StagingOptions) (operation.Envelope, error) {
+	client, err := github.NewWithToken(github.Options{AuthToken: options.ReadToken})
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("initialize staging read client: %w", err)
 	}
@@ -144,13 +102,13 @@ func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, att
 		return operation.Envelope{}, err
 	}
 
-	stager := repair.GitHubStager{Owner: "clwsgruk", WorkspaceRoot: root}
+	stager := GitHubStager{Owner: "clwsgruk", WorkspaceRoot: options.WorkspaceRoot}
 
-	options := stageOptions{
-		attempt: attempt, archive: archive, root: root, canWrite: os.Getenv("GH_TOKEN") != "", now: time.Now().UTC(),
+	bound := stageOptions{
+		attempt: options.Run.Attempt, archive: options.Archive, root: options.WorkspaceRoot, canWrite: options.CanWrite, now: time.Now().UTC(),
 		authorize: func(ctx context.Context, expiresAt time.Time) error {
 			if !time.Now().Before(expiresAt) {
-				return repair.ErrStagingObsolete
+				return ErrStagingObsolete
 			}
 
 			latest, err := reader.Current(ctx, client)
@@ -161,14 +119,14 @@ func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, att
 			if !latest.Trusted ||
 				!snapshot.CanRepair(latest.Dashboard.Findings, latest.Dashboard.Classifications, validation.Subject.Repository, validation.Subject.FindingID) ||
 				!time.Now().Before(expiresAt) {
-				return repair.ErrStagingObsolete
+				return ErrStagingObsolete
 			}
 
 			return nil
 		},
 	}
 
-	return stagePublishedRepair(ctx, stager, record, audit, validation, options)
+	return stagePublishedRepair(ctx, stager, record, audit, validation, bound)
 }
 
 type stageOptions struct {
@@ -180,7 +138,7 @@ type stageOptions struct {
 	authorize func(context.Context, time.Time) error
 }
 
-func stagePublishedRepair(ctx context.Context, stager repair.Stager, record ledger.OperationRecord, audit ledger.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
+func stagePublishedRepair(ctx context.Context, stager Stager, record ledger.OperationRecord, audit ledger.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
 	if !validation.EligibleForStaging() || validation.Run.Attempt > options.attempt || audit.EventID != validation.EventID ||
 		audit.Entry.OperationID != validation.OperationID || audit.Entry.Outcome != operation.OutcomeValidated ||
 		audit.Entry.Run == nil || *audit.Entry.Run != *validation.Run || !audit.Accepted {
@@ -206,13 +164,15 @@ func stagePublishedRepair(ctx context.Context, stager repair.Stager, record ledg
 	}
 
 	for _, evidence := range validation.Evidence {
-		if evidence.Kind == "repair-candidate" {
-			if stage.Staging.CandidateDigest != "" {
-				return operation.Envelope{}, errStagingPublication
-			}
-
-			stage.Staging.CandidateDigest = evidence.Digest
+		if evidence.Kind != "repair-candidate" {
+			continue
 		}
+
+		if stage.Staging.CandidateDigest != "" {
+			return operation.Envelope{}, errStagingPublication
+		}
+
+		stage.Staging.CandidateDigest = evidence.Digest
 	}
 
 	bound, ok := ledger.RepairStagingEvidence(record, stage)
@@ -236,7 +196,7 @@ func stagePublishedRepair(ctx context.Context, stager repair.Stager, record ledg
 		stage.Outcome, stage.Status = operation.OutcomeWorkerError, operation.StatusFailed
 		stage.Reason = "The finding or its validation evidence is no longer eligible for staging"
 	} else {
-		result, outcome, reason, err := repair.StageRepair(ctx, stager, validation, options.archive, options.root, options.canWrite, authorize)
+		result, outcome, reason, err := StageRepair(ctx, stager, validation, options.archive, options.root, options.canWrite, authorize)
 		if err != nil {
 			return operation.Envelope{}, err
 		}

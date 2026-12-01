@@ -1,16 +1,14 @@
 package main
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/repair"
+	"github.com/clwsgruk/snapforge/internal/validation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
@@ -23,6 +21,12 @@ const (
 	repairRun       repairCommandMode = "run"
 	repairNormalize repairCommandMode = "normalize"
 )
+
+type repairCommandOptions struct {
+	run                                                      repair.WorkerOptions
+	workDir, requestPath, inputPath, stepOutcome, vmTemplate string
+	admit, normalize                                         bool
+}
 
 func newRepairGroupCommand(dependencies workerDependencies) *cobra.Command {
 	group := &cobra.Command{Use: "repair", Short: "Admit, run, validate and stage repairs", Args: cobra.NoArgs}
@@ -42,234 +46,133 @@ func newRepairCommand(dependencies workerDependencies) *cobra.Command {
 }
 
 func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMode, summary string) *cobra.Command {
-	var (
-		workDir           string
-		requestPath       string
-		workspaceRoot     string
-		outputRoot        string
-		candidatePath     string
-		statsPath         string
-		outputPath        string
-		inputPath         string
-		agentImage        string
-		agentProvider     string
-		agentNetwork      string
-		agentProxy        string
-		validatorTemplate string
-		deadlineValue     string
-		timeBudget        time.Duration
-		validationReserve time.Duration
-		stepOutcome       string
-		revisionPatch     string
-		normalize         bool
-		admit             bool
-	)
-
+	options := repairCommandOptions{run: repair.WorkerOptions{Now: nonNilNow(dependencies.now)}}
 	command := &cobra.Command{
-		Use:   string(mode),
-		Short: summary,
-		Args:  cobra.NoArgs,
+		Use: string(mode), Short: summary, Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			if mode != repairLegacy {
-				paths := repairPaths(workDir)
-				requestPath = repairPathDefault(command, "request", requestPath, paths.request)
-				workspaceRoot = repairPathDefault(command, "workspace-root", workspaceRoot, paths.workspace)
-				outputRoot = repairPathDefault(command, "output-root", outputRoot, paths.privateOutput)
-				candidatePath = repairPathDefault(command, "candidate", candidatePath, paths.candidate)
-				statsPath = repairPathDefault(command, "stats", statsPath, paths.stats)
-				inputPath = repairPathDefault(command, "input", inputPath, paths.rawEnvelope)
-
-				outputDefault := paths.envelope
-				if mode == repairRun {
-					outputDefault = paths.rawEnvelope
-				}
-
-				outputPath = repairPathDefault(command, "output", outputPath, outputDefault)
-			}
-
-			data, err := workerprocess.ReadFile(requestPath, operation.MaxEnvelopeBytes)
-			if err != nil {
-				return fmt.Errorf("read repair request: %w", err)
-			}
-
-			request, err := decodeRepairCommandRequest(data)
-			if err != nil {
-				return err
-			}
-
-			if (mode == repairAdmit || mode == repairRun) && request.RepairIteration > 0 {
-				revisionPatch = repairPathDefault(command, "revision-patch", revisionPatch, repairPaths(workDir).revisionPatch)
-			}
-
-			if mode == repairAdmit || admit {
-				return admitRepair(command.Context(), request, requestPath, revisionPatch, nonNilNow(dependencies.now)())
-			}
-
-			if mode == repairNormalize || normalize {
-				raw, err := workerprocess.ReadOptionalFile(inputPath, operation.MaxEnvelopeBytes)
-				if err != nil {
-					raw = nil // Missing or unreadable worker output is normalized as worker-error.
-				}
-
-				envelope := normalizeRepairEnvelope(raw, request, candidatePath, stepOutcome, nonNilNow(dependencies.now)())
-
-				encoded, err := encodeRepairEnvelope(envelope)
-				if err != nil {
-					return err
-				}
-
-				return workerprocess.WriteFile(outputPath, encoded)
-			}
-
-			if mode == repairRun && !command.Flags().Changed("agent-image") {
-				agentImage = os.Getenv("AGENT_IMAGE")
-			}
-
-			if agentImage == "" || agentProvider == "" {
-				if mode == repairRun {
-					return fmt.Errorf("%w: --agent-image or AGENT_IMAGE, and --agent-provider are required", errRepairConfiguration)
-				}
-
-				return fmt.Errorf("%w: --agent-image and --agent-provider are required", errRepairConfiguration)
-			}
-
-			now := nonNilNow(dependencies.now)
-
-			deadline, err := repairDeadline(deadlineValue, timeBudget, now())
-			if err != nil {
-				return err
-			}
-
-			if validationReserve <= 0 {
-				return fmt.Errorf("%w: --validation-reserve must be positive", errRepairConfiguration)
-			}
-
-			checkoutDeadline := deadline.Add(-validationReserve)
-
-			setupContext, cancel := context.WithDeadline(command.Context(), checkoutDeadline)
-			defer cancel()
-
-			finishSetupTimeout := func() error {
-				return writeRepairResult(request, repair.LoopResult{
-					Outcome: operation.OutcomeTimeBudgetExhausted, RepairIteration: request.RepairIteration,
-					Reason: "remaining time cannot complete checkout and validation",
-				}, outputPath, now())
-			}
-			if !now().Before(checkoutDeadline) {
-				return finishSetupTimeout()
-			}
-
-			baseSHA := request.BaseSHA
-			if baseSHA == "" {
-				return repair.ErrInvalidReservation
-			}
-
-			workspace := filepath.Join(workspaceRoot, request.OperationID)
-			if err := prepareRepairCheckout(setupContext, request.Finding.Repository, baseSHA, workspace); err != nil {
-				if errors.Is(setupContext.Err(), context.DeadlineExceeded) {
-					return finishSetupTimeout()
-				}
-
-				return err
-			}
-
-			outputDirectory := filepath.Join(outputRoot, request.OperationID)
-			if err := os.MkdirAll(outputDirectory, 0o750); err != nil {
-				return fmt.Errorf("create repair output: %w", err)
-			}
-
-			profile, err := agent.NewOpenCodeProfile(agent.OpenCodeOptions{
-				Image: agentImage, ProviderURL: agentProvider, Network: agentNetwork, ProxyURL: agentProxy,
-			})
-			if err != nil {
-				return err
-			}
-
-			agentRunner := repair.AgentRemediator{
-				Runner: agent.Podman{}, Profile: profile, WorkspaceRoot: workspaceRoot, OutputRoot: outputRoot,
-			}
-			loop := repair.Loop{Agent: agentRunner, Validators: lxdParityRunner{template: validatorTemplate}, Now: dependencies.now}
-
-			result, err := loop.Run(command.Context(), repair.LoopRequest{
-				OperationID: request.OperationID, Run: request.Run, StartingIteration: request.RepairIteration,
-				Finding: request.Finding, Classification: request.Classification, BaseSHA: baseSHA, FailedHeadSHA: request.FailedHeadSHA,
-				ContextRef: request.ContextRef, Guidance: request.Guidance, WorkflowPath: request.WorkflowPath,
-				WorkspaceRoot: workspaceRoot, OutputRoot: outputRoot,
-				InitialPatchPath: revisionPatch,
-				Deadline:         deadline, ValidationReserve: validationReserve, CandidatePath: candidatePath, StatsPath: statsPath,
-			})
-			if err != nil {
-				return err
-			}
-
-			return writeRepairResult(request, result, outputPath, now())
+			return options.execute(command, mode)
 		},
 	}
+	options.bindFlags(command, mode)
 
-	flags := command.Flags()
-	if mode == repairLegacy {
-		flags.StringVar(&requestPath, "request", "repair-request.json", "Versioned repair request")
-	} else {
-		flags.StringVar(&requestPath, "request", "private/repair-request.json", "Versioned repair request")
-		flags.StringVar(&workDir, "work-dir", ".", "Parent of the repair's private inputs and public artifacts")
+	return command
+}
+
+func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommandMode) error {
+	if mode != repairLegacy {
+		o.resolvePaths(command, mode)
 	}
 
+	request, err := repair.ReadWorkerRequest(o.requestPath)
+	if err != nil {
+		return err
+	}
+
+	if (mode == repairAdmit || mode == repairRun) && request.RepairIteration > 0 {
+		o.run.RevisionPatch = repairPathDefault(command, "revision-patch", o.run.RevisionPatch, repairPaths(o.workDir).revisionPatch)
+	}
+
+	if mode == repairAdmit || o.admit {
+		token := os.Getenv("SNAPFORGE_ADMISSION_TOKEN")
+
+		return repair.AdmitWorker(command.Context(), request, o.requestPath, o.run.RevisionPatch, token, o.run.Now())
+	}
+
+	if mode == repairNormalize || o.normalize {
+		return repair.NormalizeWorker(request, o.inputPath, o.run.CandidatePath, o.run.OutputPath,
+			operation.StepOutcome(o.stepOutcome), o.run.Now())
+	}
+
+	if mode == repairRun && !command.Flags().Changed("agent-image") {
+		o.run.Agent.Image = os.Getenv("AGENT_IMAGE")
+	}
+
+	if o.run.Agent.Image == "" || o.run.Agent.ProviderURL == "" {
+		if mode == repairRun {
+			return fmt.Errorf("%w: --agent-image or AGENT_IMAGE, and --agent-provider are required", repair.ErrWorkerConfiguration)
+		}
+
+		return fmt.Errorf("%w: --agent-image and --agent-provider are required", repair.ErrWorkerConfiguration)
+	}
+
+	o.run.Validators = validation.LXDRunner{Template: o.vmTemplate}
+
+	return repair.RunWorker(command.Context(), request, o.run)
+}
+
+func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairCommandMode) {
+	flags := command.Flags()
 	defaults := repairPaths(".")
+	requestDefault := "private/repair-request.json"
+
 	if mode == repairLegacy {
+		requestDefault = "repair-request.json"
 		defaults = repairCommandPaths{
 			workspace: "repair-workspace", privateOutput: "repair-output", candidate: "repair-output/candidate.zip",
 			stats: "repair-output/stats.json", envelope: "repair-output/envelope.json", rawEnvelope: "repair-output/envelope-raw.json",
 		}
+	} else {
+		flags.StringVar(&o.workDir, "work-dir", ".", "Parent of the repair's private inputs and public artifacts")
 	}
 
+	flags.StringVar(&o.requestPath, "request", requestDefault, "Versioned repair request")
+
 	if mode == repairLegacy || mode == repairRun {
-		flags.StringVar(&workspaceRoot, "workspace-root", defaults.workspace, "Parent for the private target checkout")
-		flags.StringVar(&outputRoot, "output-root", defaults.privateOutput, "Private agent and validator output root")
-		flags.StringVar(&statsPath, "stats", defaults.stats, "Public per-attempt statistics output")
-
-		imageHelp := "Digest-pinned OpenCode agent image"
-		if mode == repairRun {
-			imageHelp += " (defaults to AGENT_IMAGE)"
-		}
-
-		flags.StringVar(&agentImage, "agent-image", "", imageHelp)
-		flags.StringVar(&agentProvider, "agent-provider", "", "Isolated OpenRouter gateway base URL")
-		flags.StringVar(&agentNetwork, "agent-network", "snapforge-repair", "Restricted rootless Podman network")
-		flags.StringVar(&agentProxy, "agent-proxy", "", "Allowlisting HTTP proxy for the agent network")
-		flags.StringVar(&validatorTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
-		flags.StringVar(&deadlineValue, "deadline", "", "Overall repair deadline in RFC3339, defaults to time-budget")
-		flags.DurationVar(&timeBudget, "time-budget", 300*time.Minute, "Go repair budget below the Actions job timeout")
-		flags.DurationVar(&validationReserve, "validation-reserve", 45*time.Minute, "Minimum time reserved for another validation")
+		o.bindRunFlags(command, mode, defaults)
 	}
 
 	if mode == repairLegacy || mode == repairNormalize {
-		flags.StringVar(&inputPath, "input", defaults.rawEnvelope, "Unnormalized worker envelope")
-		flags.StringVar(&stepOutcome, "step-outcome", "", "Actions worker step outcome for normalization")
+		flags.StringVar(&o.inputPath, "input", defaults.rawEnvelope, "Unnormalized worker envelope")
+		flags.StringVar(&o.stepOutcome, "step-outcome", "", "Actions worker step outcome for normalization")
 	}
 
 	if mode != repairAdmit {
-		flags.StringVar(&candidatePath, "candidate", defaults.candidate, "Validated candidate bundle")
-
-		outputDefault := defaults.envelope
-		if mode == repairRun {
-			outputDefault = defaults.rawEnvelope
-		}
-
-		flags.StringVar(&outputPath, "output", outputDefault, "Operation envelope output")
+		flags.StringVar(&o.run.CandidatePath, "candidate", defaults.candidate, "Validated candidate bundle")
+		flags.StringVar(&o.run.OutputPath, "output", defaults.output(mode), "Operation envelope output")
 	}
 
 	if mode != repairNormalize {
-		flags.StringVar(&revisionPatch, "revision-patch", "", "Private path for the verified predecessor patch")
+		flags.StringVar(&o.run.RevisionPatch, "revision-patch", "", "Private path for the verified predecessor patch")
 	}
 
 	if mode == repairLegacy {
-		flags.BoolVar(&normalize, "normalize", false, "Normalize worker output without agent or provider access")
-		flags.BoolVar(&admit, "admit", false, "Verify the published reservation and retrieve the bound revision patch")
+		flags.BoolVar(&o.normalize, "normalize", false, "Normalize worker output without agent or provider access")
+		flags.BoolVar(&o.admit, "admit", false, "Verify the published reservation and retrieve the bound revision patch")
 		command.MarkFlagsMutuallyExclusive("normalize", "admit")
 		requireFlags(command, "request")
 	}
+}
 
-	return command
+func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, mode repairCommandMode, defaults repairCommandPaths) {
+	flags := command.Flags()
+	flags.StringVar(&o.run.WorkspaceRoot, "workspace-root", defaults.workspace, "Parent for the private target checkout")
+	flags.StringVar(&o.run.OutputRoot, "output-root", defaults.privateOutput, "Private agent and validator output root")
+	flags.StringVar(&o.run.StatsPath, "stats", defaults.stats, "Public per-attempt statistics output")
+
+	imageHelp := "Digest-pinned OpenCode agent image"
+	if mode == repairRun {
+		imageHelp += " (defaults to AGENT_IMAGE)"
+	}
+
+	flags.StringVar(&o.run.Agent.Image, "agent-image", "", imageHelp)
+	flags.StringVar(&o.run.Agent.ProviderURL, "agent-provider", "", "Isolated OpenRouter gateway base URL")
+	flags.StringVar(&o.run.Agent.Network, "agent-network", "snapforge-repair", "Restricted rootless Podman network")
+	flags.StringVar(&o.run.Agent.ProxyURL, "agent-proxy", "", "Allowlisting HTTP proxy for the agent network")
+	flags.StringVar(&o.vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
+	flags.StringVar(&o.run.Deadline, "deadline", "", "Overall repair deadline in RFC3339, defaults to time-budget")
+	flags.DurationVar(&o.run.TimeBudget, "time-budget", 300*time.Minute, "Go repair budget below the Actions job timeout")
+	flags.DurationVar(&o.run.ValidationReserve, "validation-reserve", 45*time.Minute, "Minimum time reserved for another validation")
+}
+
+func (o *repairCommandOptions) resolvePaths(command *cobra.Command, mode repairCommandMode) {
+	paths := repairPaths(o.workDir)
+	o.requestPath = repairPathDefault(command, "request", o.requestPath, paths.request)
+	o.run.WorkspaceRoot = repairPathDefault(command, "workspace-root", o.run.WorkspaceRoot, paths.workspace)
+	o.run.OutputRoot = repairPathDefault(command, "output-root", o.run.OutputRoot, paths.privateOutput)
+	o.run.CandidatePath = repairPathDefault(command, "candidate", o.run.CandidatePath, paths.candidate)
+	o.run.StatsPath = repairPathDefault(command, "stats", o.run.StatsPath, paths.stats)
+	o.inputPath = repairPathDefault(command, "input", o.inputPath, paths.rawEnvelope)
+	o.run.OutputPath = repairPathDefault(command, "output", o.run.OutputPath, paths.output(mode))
 }
 
 type repairCommandPaths struct {
@@ -293,6 +196,14 @@ func repairPaths(workDir string) repairCommandPaths {
 	}
 }
 
+func (p repairCommandPaths) output(mode repairCommandMode) string {
+	if mode == repairRun {
+		return p.rawEnvelope
+	}
+
+	return p.envelope
+}
+
 func repairPathDefault(command *cobra.Command, name, value, fallback string) string {
 	if command.Flags().Changed(name) {
 		return value
@@ -301,33 +212,106 @@ func repairPathDefault(command *cobra.Command, name, value, fallback string) str
 	return fallback
 }
 
-func writeRepairResult(request repairCommandRequest, result repair.LoopResult, outputPath string, occurredAt time.Time) error {
-	envelope, err := newRepairEnvelope(request, result, occurredAt)
-	if err != nil {
-		return err
-	}
-
-	encoded, err := encodeRepairEnvelope(envelope)
-	if err != nil {
-		return err
-	}
-
-	return workerprocess.WriteFile(outputPath, encoded)
+func newValidateCommand() *cobra.Command {
+	return newCandidateValidationCommand("repository")
 }
 
-func repairDeadline(value string, budget time.Duration, now time.Time) (time.Time, error) {
-	if value != "" {
-		deadline, err := time.Parse(time.RFC3339, value)
+func newRepairValidateCommand() *cobra.Command {
+	return newCandidateValidationCommand("target-repository")
+}
+
+func newCandidateValidationCommand(repositoryFlag string) *cobra.Command {
+	input := validation.Input{
+		ExecutionID: "validate", Architecture: "amd64", RequiredValidators: operation.RequiredRepairValidators(),
+	}
+
+	var (
+		outputPath, vmTemplate string
+		privateLogs            bool
+	)
+
+	command := &cobra.Command{
+		Use: "validate", Short: "Run parity validators on an exact repair candidate", Args: cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			runner, err := parityRunner(vmTemplate)
+			if err != nil {
+				return err
+			}
+
+			return validation.WriteParityReport(command.Context(), runner, input, outputPath, vmTemplate != "", privateLogs)
+		},
+	}
+	flags := command.Flags()
+	flags.StringVar(&input.Workspace, "workspace", "", "Exact candidate checkout")
+	flags.StringVar(&input.Repository, repositoryFlag, "", "Target owner/name")
+	flags.StringVar(&input.BaseSHA, "base-sha", "", "Candidate base commit")
+	flags.StringVar(&input.OutputDir, "output-dir", "validation-output", "Private validator logs and temporary snap")
+	flags.StringVar(&outputPath, "output", "validation-report.json", "Public redacted validation report")
+	flags.StringVar(&input.WorkflowPath, "workflow", "", "Original failed workflow path to retain")
+	flags.BoolVar(&privateLogs, "private-guest-evidence", false, "Include private command evidence paths for the validation VM transport")
+	flags.StringVar(&vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for isolated validation")
+	flags.StringVar(&input.TreeSHA, "tree-sha", "", "Expected candidate Git tree for guest validation")
+	flags.StringVar(&input.PatchDigest, "patch-digest", "", "Expected complete candidate patch digest")
+	flags.StringVar(&input.PatchPath, "patch", "", "Complete candidate patch used in the isolated guest")
+	command.MarkFlagsMutuallyExclusive("private-guest-evidence", "validation-vm-template")
+	requireFlags(command, "workspace", repositoryFlag, "base-sha")
+
+	return command
+}
+
+func parityRunner(template string) (validation.ReportRunner, error) {
+	if template == "" {
+		return validation.NewParity()
+	}
+
+	return validation.LXDRunner{Template: template}, nil
+}
+
+func newStageRepairCommand() *cobra.Command {
+	return newCandidateStagingCommand("stage-repair", "repository", false)
+}
+
+func newRepairStageCommand() *cobra.Command {
+	return newCandidateStagingCommand("stage", "run-repository", true)
+}
+
+func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext bool) *cobra.Command {
+	options := repair.StagingOptions{Run: operation.Run{Workflow: "repair.yml"}}
+	command := &cobra.Command{
+		Use: name, Short: "Stage an exactly bound, published repair candidate", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return executeRepairStage(cmd, options, repositoryFlag, useActionsContext)
+		},
+	}
+	flags := command.Flags()
+	flags.StringVar(&options.ValidationFile, "validation-envelope", "", "Validated worker envelope from this Actions run")
+	flags.StringVar(&options.ValidationID, "validation-event-id", "", "Published validation event identifier")
+	flags.StringVar(&options.Archive, "candidate", "", "Verified repair ZIP from this Actions run")
+	flags.StringVar(&options.WorkspaceRoot, "workspace-root", "", "Private staging work directory")
+	flags.StringVar(&options.OutputPath, "output", "", "Staging envelope output")
+	flags.StringVar(&options.Run.Repository, repositoryFlag, "", "Controller repository")
+	flags.Int64Var(&options.Run.ID, "run-id", 0, "Executing workflow run ID")
+	flags.IntVar(&options.Run.Attempt, "run-attempt", 0, "Executing workflow run attempt")
+
+	return command
+}
+
+func executeRepairStage(cmd *cobra.Command, options repair.StagingOptions, repositoryFlag string, useActionsContext bool) error {
+	if useActionsContext {
+		run, err := workerprocess.ResolveRun(options.Run, workerprocess.RunOverrides{
+			Repository: cmd.Flags().Changed(repositoryFlag),
+			ID:         cmd.Flags().Changed("run-id"),
+			Attempt:    cmd.Flags().Changed("run-attempt"),
+		})
 		if err != nil {
-			return time.Time{}, fmt.Errorf("parse repair deadline: %w", err)
+			return err
 		}
 
-		return deadline, nil
+		options.Run = run
 	}
 
-	if budget <= 0 {
-		return time.Time{}, fmt.Errorf("%w: time budget must be positive", errRepairConfiguration)
-	}
+	options.ReadToken = os.Getenv("GITHUB_TOKEN")
+	options.CanWrite = os.Getenv("GH_TOKEN") != ""
 
-	return now.Add(budget), nil
+	return repair.StageWorker(cmd.Context(), options)
 }

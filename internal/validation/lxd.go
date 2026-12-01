@@ -1,4 +1,4 @@
-package main
+package validation
 
 import (
 	"bytes"
@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/validation"
 )
 
 const (
@@ -29,18 +29,21 @@ const (
 )
 
 var (
+	validationTreeSHA     = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	validatorTemplateName = regexp.MustCompile(`^snapforge-validator-[a-z0-9-]{1,30}$`)
 	errValidationGuest    = errors.New("isolated validation guest is unavailable")
 )
 
-type lxdParityRunner struct{ template string }
+// LXDRunner validates a candidate in a disposable clone of a trusted VM.
+type LXDRunner struct{ Template string }
 
-func (r lxdParityRunner) Preflight(ctx context.Context, _ []string) error {
-	if !validatorTemplateName.MatchString(r.template) {
+// Preflight checks that the local validator template exists and is stopped.
+func (r LXDRunner) Preflight(ctx context.Context, _ []string) error {
+	if !validatorTemplateName.MatchString(r.Template) {
 		return errValidationGuest
 	}
 
-	output, err := lxdOutput(ctx, "list", "local:", r.template, "--format=json")
+	output, err := lxdOutput(ctx, "list", "local:", r.Template, "--format=json")
 	if err != nil {
 		return fmt.Errorf("read validator VM template: %w", err)
 	}
@@ -51,14 +54,15 @@ func (r lxdParityRunner) Preflight(ctx context.Context, _ []string) error {
 		Type   string `json:"type"`
 	}
 	if err := json.Unmarshal(output, &instances); err != nil || len(instances) != 1 ||
-		instances[0].Name != r.template || instances[0].Status != "Stopped" || instances[0].Type != "virtual-machine" {
+		instances[0].Name != r.Template || instances[0].Status != "Stopped" || instances[0].Type != "virtual-machine" {
 		return errValidationGuest
 	}
 
 	return nil
 }
 
-func (r lxdParityRunner) Validate(ctx context.Context, input validation.Input) ([]validation.Result, error) {
+// Validate runs parity checks in an isolated guest and returns redacted evidence.
+func (r LXDRunner) Validate(ctx context.Context, input Input) ([]Result, error) {
 	tree, err := validateTreeAndPatch(ctx, input)
 	if err != nil {
 		return nil, err
@@ -69,7 +73,7 @@ func (r lxdParityRunner) Validate(ctx context.Context, input validation.Input) (
 	identity := sha256.Sum256([]byte(input.ExecutionID))
 
 	instance := fmt.Sprintf("local:snapforge-validator-attempt-%x", identity[:8])
-	if _, err := lxdOutput(ctx, "copy", "local:"+r.template, instance, "--instance-only"); err != nil {
+	if _, err := lxdOutput(ctx, "copy", "local:"+r.Template, instance, "--instance-only"); err != nil {
 		return nil, fmt.Errorf("clone validator guest: %w", err)
 	}
 
@@ -113,31 +117,31 @@ func (r lxdParityRunner) Validate(ctx context.Context, input validation.Input) (
 	return receiveValidationGuest(ctx, instance, input)
 }
 
-func validateTreeAndPatch(ctx context.Context, input validation.Input) (string, error) {
-	head, err := runRepairGit(ctx, input.Workspace, "rev-parse", "HEAD")
+func validateTreeAndPatch(ctx context.Context, input Input) (string, error) {
+	head, err := agent.RunGit(ctx, input.Workspace, "rev-parse", "HEAD")
 	if err != nil || strings.TrimSpace(head) != input.BaseSHA {
-		return "", validation.ErrInvalidGuestReport
+		return "", ErrInvalidGuestReport
 	}
 
-	if _, err := runRepairGit(ctx, input.Workspace, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--"); err != nil {
-		return "", validation.ErrInvalidGuestReport
+	if _, err := agent.RunGit(ctx, input.Workspace, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--"); err != nil {
+		return "", ErrInvalidGuestReport
 	}
 
-	output, err := runRepairGit(ctx, input.Workspace, "write-tree")
+	output, err := agent.RunGit(ctx, input.Workspace, "write-tree")
 
 	tree := strings.TrimSpace(output)
-	if err != nil || !repairCommandBaseSHA.MatchString(tree) || input.TreeSHA != "" && input.TreeSHA != tree {
-		return "", validation.ErrInvalidGuestReport
+	if err != nil || !validationTreeSHA.MatchString(tree) || input.TreeSHA != "" && input.TreeSHA != tree {
+		return "", ErrInvalidGuestReport
 	}
 
 	if (input.PatchPath == "") != (input.PatchDigest == "") {
-		return "", validation.ErrInvalidGuestReport
+		return "", ErrInvalidGuestReport
 	}
 
 	if input.PatchPath != "" {
-		digest, err := digestWorkerFile(input.PatchPath)
+		digest, err := fileDigest(input.PatchPath)
 		if err != nil || digest != input.PatchDigest {
-			return "", validation.ErrInvalidGuestReport
+			return "", ErrInvalidGuestReport
 		}
 	}
 
@@ -209,13 +213,13 @@ func copyCandidateToGuest(ctx context.Context, instance, workspace string) error
 	return nil
 }
 
-func receiveValidationGuest(ctx context.Context, instance string, input validation.Input) ([]validation.Result, error) {
+func receiveValidationGuest(ctx context.Context, instance string, input Input) ([]Result, error) {
 	data, err := runValidationGuest(ctx, instance, "/usr/bin/head", "-c", "1048577", "--", guestReport)
 	if err != nil {
 		return nil, fmt.Errorf("read guest validation report: %w", err)
 	}
 
-	report, err := validation.DecodeGuestReport(data, input)
+	report, err := DecodeGuestReport(data, input)
 	if err != nil {
 		return nil, err
 	}
@@ -228,39 +232,47 @@ func receiveValidationGuest(ctx context.Context, instance string, input validati
 	case "validated":
 		return report.Evidence, nil
 	case "validation-failed":
-		return report.Evidence, &validation.Failure{Reason: "isolated parity validation rejected the candidate"}
+		return report.Evidence, &Failure{Reason: "isolated parity validation rejected the candidate"}
 	case "validator-unavailable":
 		if len(report.Evidence) > 0 && report.Evidence[len(report.Evidence)-1].Status == "unavailable" {
 			return report.Evidence, errValidationGuest
 		}
 
-		return []validation.Result{{ValidatorID: "github-workflow", Status: "unavailable"}}, errValidationGuest
+		return []Result{{ValidatorID: "github-workflow", Status: "unavailable"}}, errValidationGuest
 	default:
-		return nil, validation.ErrInvalidGuestReport
+		return nil, ErrInvalidGuestReport
 	}
 }
 
-func receiveGuestLogs(ctx context.Context, instance, output string, results []validation.Result) error {
+func receiveGuestLogs(ctx context.Context, instance, output string, results []Result) error {
 	if err := os.MkdirAll(output, 0o750); err != nil {
 		return err
 	}
 
-	for validatorIndex := range results {
-		for commandIndex := range results[validatorIndex].Commands {
-			command := &results[validatorIndex].Commands[commandIndex]
-			if filepath.Dir(command.LogPath) != guestLogs || filepath.Clean(command.LogPath) != command.LogPath {
-				return validation.ErrInvalidGuestReport
-			}
+	for index := range results {
+		if err := receiveValidatorLogs(ctx, instance, output, index+1, results[index].Commands); err != nil {
+			return err
+		}
+	}
 
-			data, err := runValidationGuest(ctx, instance, "/usr/bin/head", "-c", "1048576", "--", command.LogPath)
-			if err != nil {
-				return fmt.Errorf("read bounded validator log: %w", err)
-			}
+	return nil
+}
 
-			command.LogPath = filepath.Join(output, fmt.Sprintf("validator-%02d-command-%02d.log", validatorIndex+1, commandIndex+1))
-			if err := os.WriteFile(command.LogPath, []byte(operation.Diagnostic(string(data))), 0o600); err != nil {
-				return err
-			}
+func receiveValidatorLogs(ctx context.Context, instance, output string, validatorNumber int, commands []CommandResult) error {
+	for index := range commands {
+		command := &commands[index]
+		if filepath.Dir(command.LogPath) != guestLogs || filepath.Clean(command.LogPath) != command.LogPath {
+			return ErrInvalidGuestReport
+		}
+
+		data, err := runValidationGuest(ctx, instance, "/usr/bin/head", "-c", "1048576", "--", command.LogPath)
+		if err != nil {
+			return fmt.Errorf("read bounded validator log: %w", err)
+		}
+
+		command.LogPath = filepath.Join(output, fmt.Sprintf("validator-%02d-command-%02d.log", validatorNumber, index+1))
+		if err := os.WriteFile(command.LogPath, []byte(operation.Diagnostic(string(data))), 0o600); err != nil {
+			return err
 		}
 	}
 
@@ -302,7 +314,7 @@ func lxdOutput(ctx context.Context, arguments ...string) ([]byte, error) {
 	_, readErr := io.Copy(&output, io.LimitReader(stream, guestReadMax+1))
 	if output.Len() > guestReadMax {
 		_ = command.Process.Kill() // Stop the transport before waiting on an over-limit stream.
-		readErr = validation.ErrInvalidGuestReport
+		readErr = ErrInvalidGuestReport
 	}
 
 	if err := errors.Join(readErr, command.Wait()); err != nil {

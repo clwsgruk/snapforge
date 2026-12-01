@@ -1,4 +1,4 @@
-package main
+package repair
 
 import (
 	"archive/zip"
@@ -18,7 +18,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
@@ -145,19 +144,19 @@ func digestStageFixture(data []byte) string {
 }
 
 type stagingRecorder struct {
-	inputs []repair.StageInput
+	inputs []StageInput
 }
 
-func (sr *stagingRecorder) Stage(ctx context.Context, input repair.StageInput) (repair.StageResult, error) {
+func (sr *stagingRecorder) Stage(ctx context.Context, input StageInput) (StageResult, error) {
 	sr.inputs = append(sr.inputs, input)
 
 	if input.BeforeWrite != nil {
 		if err := input.BeforeWrite(ctx); err != nil {
-			return repair.StageResult{}, err
+			return StageResult{}, err
 		}
 	}
 
-	return repair.StageResult{
+	return StageResult{
 		Repository: "clwsgruk/example", Branch: "maintenance/finding-one-0123456789abcdef", CommitSHA: strings.Repeat("c", 40),
 	}, nil
 }
@@ -328,7 +327,7 @@ func TestPublishedStageRechecksScopeBeforeWriting(t *testing.T) {
 		authorize: func(_ context.Context, expiresAt time.Time) error {
 			checks++
 			if !expiresAt.Equal(fixture.validation.Evidence[0].ExpiresAt) || checks > 1 {
-				return repair.ErrStagingObsolete
+				return ErrStagingObsolete
 			}
 
 			return nil

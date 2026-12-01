@@ -1,4 +1,4 @@
-package main
+package repair
 
 import (
 	"context"
@@ -16,17 +16,15 @@ import (
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
-func admitRepair(ctx context.Context, request repairCommandRequest, requestPath, revisionPatch string, now time.Time) error {
+// AdmitWorker verifies the reservation and replaces the private request with admitted evidence.
+func AdmitWorker(ctx context.Context, request Request, requestPath, revisionPatch, token string, now time.Time) error {
 	if request.BaseSHA != "" || request.FailedHeadSHA != "" || request.WorkflowPath != "" {
-		return repair.ErrInvalidReservation
+		return ErrInvalidReservation
 	}
-
-	token := os.Getenv("SNAPFORGE_ADMISSION_TOKEN")
 
 	client, err := github.NewWithToken(github.Options{AuthToken: token})
 	if err != nil {
@@ -37,16 +35,16 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 
 	revision, err := reader.Current(ctx, client)
 	if err != nil || !revision.Trusted {
-		return fmt.Errorf("verify published repair reservation: %w", errors.Join(repair.ErrInvalidReservation, err))
+		return fmt.Errorf("verify published repair reservation: %w", errors.Join(ErrInvalidReservation, err))
 	}
 
-	binding := repair.AdmissionBinding{
+	binding := AdmissionBinding{
 		OperationID: request.OperationID, Subject: request.subject(), Lineage: request.Lineage,
 		RequestID: request.RequestID, RepairIteration: request.RepairIteration,
 	}
 
 	if !binding.Pending(revision.Dashboard) {
-		return repair.ErrInvalidReservation
+		return ErrInvalidReservation
 	}
 
 	if err := verifyRepairGuidance(ctx, client, binding, request.Run.Repository, revision.SHA, request.Guidance); err != nil {
@@ -82,14 +80,14 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 	return workerprocess.WriteFile(requestPath, data)
 }
 
-func verifyRepairGuidance(ctx context.Context, client *github.Client, binding repair.AdmissionBinding, repository, dataSHA, guidance string) error {
+func verifyRepairGuidance(ctx context.Context, client *github.Client, binding AdmissionBinding, repository, dataSHA, guidance string) error {
 	if binding.RequestID == "" {
 		return binding.ValidateGuidance(snapshot.Operation{}, guidance)
 	}
 
 	decisionID, err := operation.IDForRequest(operation.KindDecision, binding.RequestID)
 	if err != nil {
-		return repair.ErrInvalidReservation
+		return ErrInvalidReservation
 	}
 
 	data, err := client.RawContents(ctx, repository, "operations/"+decisionID+".json", dataSHA)
@@ -107,10 +105,10 @@ func verifyRepairGuidance(ctx context.Context, client *github.Client, binding re
 	return binding.ValidateGuidance(decision.Operation, guidance)
 }
 
-func downloadRevisionPatch(ctx context.Context, client *github.Client, binding repair.AdmissionBinding, request *repairCommandRequest, dataSHA, filename, token string, now time.Time) error {
+func downloadRevisionPatch(ctx context.Context, client *github.Client, binding AdmissionBinding, request *Request, dataSHA, filename, token string, now time.Time) error {
 	parentID := request.Lineage.ParentOperationID
 	if parentID == "" || filename == "" {
-		return repair.ErrInvalidReservation
+		return ErrInvalidReservation
 	}
 
 	directory, err := os.MkdirTemp(filepath.Dir(filename), ".revision-source-")
@@ -149,20 +147,20 @@ func downloadRevisionPatch(ctx context.Context, client *github.Client, binding r
 	}
 
 	if !binding.MatchesRevisionEnvelope(previous, request.Run.Repository, parent.TerminalEventID, ref) {
-		return repair.ErrInvalidReservation
+		return ErrInvalidReservation
 	}
 
 	if err := downloadRepairArtifact(ctx, request.Run.Repository, ref.RunID, ref.Name, directory, token); err != nil {
 		return err
 	}
 
-	manifest, patch, err := repair.VerifyRepairCandidateBundle(filepath.Join(directory, "candidate.zip"), previous)
+	manifest, patch, err := VerifyRepairCandidateBundle(filepath.Join(directory, "candidate.zip"), previous)
 	if err != nil {
 		return err
 	}
 
 	if manifest.FailedHeadSHA == "" || manifest.WorkflowPath == "" {
-		return repair.ErrInvalidReservation
+		return ErrInvalidReservation
 	}
 
 	request.BaseSHA, request.FailedHeadSHA, request.WorkflowPath = manifest.BaseSHA, manifest.FailedHeadSHA, manifest.WorkflowPath

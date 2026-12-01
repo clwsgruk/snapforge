@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	"errors"
@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
-	"github.com/spf13/cobra"
 )
 
 const (
@@ -19,46 +18,25 @@ const (
 
 var errInvalidProviderCredential = errors.New("OpenRouter credential must contain one nonempty token")
 
-func newAgentGatewayCommand() *cobra.Command {
-	return newGatewayCommand("agent-gateway")
-}
-
-func newServeGatewayCommand() *cobra.Command {
-	return newGatewayCommand("serve-gateway")
-}
-
-func newGatewayCommand(name string) *cobra.Command {
-	var listen, credentialPath string
-
-	command := &cobra.Command{
-		Use:   name,
-		Short: "Provide restricted OpenRouter access to the isolated agent",
-		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			data, err := workerprocess.ReadFile(credentialPath, 4096)
-			if err != nil {
-				return fmt.Errorf("read OpenRouter credential: %w", err)
-			}
-
-			credential := strings.TrimSpace(string(data))
-			if credential == "" || strings.ContainsAny(credential, " \t\r\n\x00") {
-				return errInvalidProviderCredential
-			}
-
-			server := http.Server{
-				Addr: listen, Handler: agentGateway(credential, http.DefaultTransport),
-				ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
-				WriteTimeout: 11 * time.Minute, IdleTimeout: 30 * time.Second,
-			}
-
-			return server.ListenAndServe()
-		},
+// ServeGateway forwards supported OpenRouter API calls using the mounted credential.
+func ServeGateway(listen, credentialPath string) error {
+	data, err := workerprocess.ReadFile(credentialPath, 4096)
+	if err != nil {
+		return fmt.Errorf("read OpenRouter credential: %w", err)
 	}
-	command.Flags().StringVar(&listen, "listen", "127.0.0.1:8081", "Address reachable only by the isolated agent")
-	command.Flags().StringVar(&credentialPath, "credential", "", "Private OpenRouter key file mounted in the gateway")
-	requireFlags(command, "credential")
 
-	return command
+	credential := strings.TrimSpace(string(data))
+	if credential == "" || strings.ContainsAny(credential, " \t\r\n\x00") {
+		return errInvalidProviderCredential
+	}
+
+	server := http.Server{
+		Addr: listen, Handler: agentGateway(credential, http.DefaultTransport),
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+		WriteTimeout: 11 * time.Minute, IdleTimeout: 30 * time.Second,
+	}
+
+	return server.ListenAndServe()
 }
 
 func agentGateway(credential string, transport http.RoundTripper) http.Handler {

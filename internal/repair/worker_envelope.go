@@ -1,4 +1,4 @@
-package main
+package repair
 
 import (
 	"crypto/sha256"
@@ -8,15 +8,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/repair"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
-func newRepairEnvelope(request repairCommandRequest, result repair.LoopResult, occurredAt time.Time) (operation.Envelope, error) {
+var errRepairCandidateBinding = errors.New("invalid repair candidate binding")
+
+func newRepairEnvelope(request Request, result LoopResult, occurredAt time.Time) (operation.Envelope, error) {
 	run := request.Run
 	envelope := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, OperationID: request.OperationID, Kind: operation.KindRepair,
@@ -78,7 +81,7 @@ func newRepairEnvelope(request repairCommandRequest, result repair.LoopResult, o
 	return envelope, nil
 }
 
-func repairAttemptSummaries(result repair.LoopResult) []operation.RepairAttemptSummary {
+func repairAttemptSummaries(result LoopResult) []operation.RepairAttemptSummary {
 	if len(result.Attempts) == 0 {
 		return nil
 	}
@@ -107,11 +110,11 @@ func repairAttemptSummaries(result repair.LoopResult) []operation.RepairAttemptS
 	return summaries
 }
 
-func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidatePath, stepOutcome string, occurredAt time.Time) operation.Envelope {
+func normalizeRepairEnvelope(raw []byte, request Request, candidatePath string, stepOutcome operation.StepOutcome, occurredAt time.Time) operation.Envelope {
 	expected := operation.Expected{
 		OperationID: request.OperationID, Kind: operation.KindRepair, Run: request.Run,
 		RepairIteration: request.RepairIteration, Subject: request.subject(), Lineage: request.Lineage,
-		RequestID: request.RequestID, StepOutcome: operation.StepOutcome(stepOutcome), OccurredAt: occurredAt,
+		RequestID: request.RequestID, StepOutcome: stepOutcome, OccurredAt: occurredAt,
 	}
 
 	envelope, err := operation.Normalize(raw, expected)
@@ -122,17 +125,17 @@ func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidate
 	if err == nil && envelope.Outcome == operation.OutcomeValidated {
 		var candidate operation.RepairCandidate
 
-		candidate, _, err = repair.VerifyRepairCandidateBundle(candidatePath, envelope)
+		candidate, _, err = VerifyRepairCandidateBundle(candidatePath, envelope)
 		if err == nil {
 			err = checkCandidateAttemptSummary(envelope, candidate)
 		}
 	}
 
 	if err == nil && envelope.Outcome != operation.OutcomeValidated {
-		for _, evidence := range envelope.Evidence {
-			if evidence.Kind == "repair-candidate" {
-				err = fmt.Errorf("%w: non-validated repair references a staging candidate", errRepairCandidateBinding)
-			}
+		if slices.ContainsFunc(envelope.Evidence, func(evidence operation.EvidenceRef) bool {
+			return evidence.Kind == "repair-candidate"
+		}) {
+			err = fmt.Errorf("%w: non-validated repair references a staging candidate", errRepairCandidateBinding)
 		}
 	}
 
@@ -209,4 +212,23 @@ func encodeRepairEnvelope(envelope operation.Envelope) ([]byte, error) {
 	}
 
 	return append(data, '\n'), nil
+}
+
+// NormalizeWorker writes a validated envelope or a typed worker-error envelope.
+func NormalizeWorker(request Request, inputPath, candidatePath, outputPath string, stepOutcome operation.StepOutcome, occurredAt time.Time) error {
+	raw, err := workerprocess.ReadOptionalFile(inputPath, operation.MaxEnvelopeBytes)
+	if err != nil {
+		raw = nil // Missing or unreadable worker output is normalized as worker-error.
+	}
+
+	return writeWorkerEnvelope(outputPath, normalizeRepairEnvelope(raw, request, candidatePath, stepOutcome, occurredAt))
+}
+
+func writeWorkerEnvelope(path string, envelope operation.Envelope) error {
+	data, err := encodeRepairEnvelope(envelope)
+	if err != nil {
+		return err
+	}
+
+	return workerprocess.WriteFile(path, data)
 }
