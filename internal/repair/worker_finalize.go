@@ -54,7 +54,14 @@ func (f Finalization) Write(request Request) error {
 		envelope = operation.FailureRecord(expected, err)
 	}
 
-	return writeWorkerEnvelopeOutputs(f.OutputPath, f.GitHubOutput, envelope, repairEvidenceOutputs)
+	if err := writeWorkerEnvelopeOutputs(f.OutputPath, f.GitHubOutput, envelope, repairEvidenceOutputs); err != nil {
+		return err
+	}
+
+	_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Repair\n\nOutcome **%s** · iteration %d of %d",
+		envelope.Outcome, envelope.RepairIteration, operation.MaxRepairIterations)) // Summary attachment is best effort.
+
+	return nil
 }
 
 func (f Finalization) bindEvidence(envelope *operation.Envelope) error {

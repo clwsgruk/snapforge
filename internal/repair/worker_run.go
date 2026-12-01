@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -25,6 +26,7 @@ type WorkerOptions struct {
 	Deadline                                string
 	TimeBudget, ValidationReserve           time.Duration
 	Now                                     func() time.Time // Optional clock for deterministic runs.
+	Log                                     io.Writer        // Optional Actions phase logging.
 }
 
 // RunWorker checks out the admitted base, runs repair and writes its envelope.
@@ -93,7 +95,18 @@ func runWorkerLoop(ctx context.Context, request Request, options WorkerOptions, 
 	runner := AgentRemediator{
 		Runner: agent.Podman{}, Profile: profile, WorkspaceRoot: options.WorkspaceRoot, OutputRoot: options.OutputRoot,
 	}
-	loop := Loop{Agent: runner, Validators: options.Validators, Now: options.Now}
+	loop := Loop{
+		Agent: runner, Validators: options.Validators, Now: options.Now,
+		StartPhase: func(title string) func() {
+			if options.Log == nil {
+				return func() {}
+			}
+
+			closeGroup, _ := workerprocess.StartGitHubGroup(options.Log, title) // Logging must never change a repair outcome.
+
+			return closeGroup
+		},
+	}
 
 	return loop.Run(ctx, LoopRequest{
 		OperationID: request.OperationID, Run: request.Run, StartingIteration: request.RepairIteration,

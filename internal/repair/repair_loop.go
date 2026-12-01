@@ -98,6 +98,7 @@ type Loop struct {
 	Agent      AttemptAgent
 	Validators Validators
 	Now        func() time.Time
+	StartPhase func(string) func() // Optional phase observer that returns a closure to finish reporting.
 }
 
 // Run executes agent/validation attempts until validation, exhaustion or the
@@ -157,11 +158,15 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 		startedAt := l.Now().UTC()
 		agentDeadline := request.Deadline.Add(-request.ValidationReserve)
 		agentContext, cancelAgent := context.WithDeadline(runContext, agentDeadline)
+		stopAgentPhase := l.startPhase("Run repair agent", iteration)
 		agentResult, err := l.Agent.Remediate(agentContext, Input{
 			ExecutionID: request.OperationID, Finding: request.Finding, Classification: request.Classification,
 			BaseSHA: request.BaseSHA, FailedHeadSHA: request.FailedHeadSHA, ContextRef: request.ContextRef, Guidance: request.Guidance,
 			PreviousPatchPath: previousPatch, ValidatorDiagnostics: diagnostics,
 		})
+
+		stopAgentPhase()
+
 		agentExpired := errors.Is(agentContext.Err(), context.DeadlineExceeded)
 
 		cancelAgent()
@@ -238,12 +243,15 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 		attempt.PatchDigest = candidate.PatchDigest
 		validationOutput := filepath.Join(agentResult.OutputDirectory, fmt.Sprintf("validation-%d", iteration))
+		stopValidationPhase := l.startPhase("Validate candidate", iteration)
 		results, validationErr := l.Validators.Validate(runContext, validation.Input{
 			ExecutionID: fmt.Sprintf("%s-attempt-%d", request.OperationID, iteration), Repository: request.Finding.Repository,
 			Workspace: workspace, BaseSHA: request.BaseSHA, OutputDir: validationOutput,
 			TreeSHA: candidate.TreeSHA, PatchDigest: candidate.PatchDigest, PatchPath: filepath.Join(filepath.Dir(workspace), "candidate.patch"),
 			Architecture: "amd64", RequiredValidators: operation.RequiredRepairValidators(), WorkflowPath: request.WorkflowPath,
 		})
+
+		stopValidationPhase()
 		removeCandidateWorktree(workspace)
 
 		attempt.CompletedAt = l.Now().UTC()
@@ -288,6 +296,14 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 	}
 
 	return LoopResult{}, errRepairBudgetOutcome
+}
+
+func (l Loop) startPhase(name string, iteration int) func() {
+	if l.StartPhase == nil {
+		return func() {}
+	}
+
+	return l.StartPhase(fmt.Sprintf("%s · iteration %d", name, iteration))
 }
 
 func (l Loop) validationFits(request LoopRequest) bool {

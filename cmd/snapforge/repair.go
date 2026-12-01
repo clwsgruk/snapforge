@@ -85,8 +85,11 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 		return o.normalizeResult(command, mode, request)
 	}
 
-	if mode == repairRun && !command.Flags().Changed("agent-image") {
-		o.run.Agent.Image = os.Getenv("AGENT_IMAGE")
+	if mode == repairRun {
+		o.run.Log = command.ErrOrStderr()
+		if !command.Flags().Changed("agent-image") {
+			o.run.Agent.Image = os.Getenv("AGENT_IMAGE")
+		}
 	}
 
 	if o.run.Agent.Image == "" || o.run.Agent.ProviderURL == "" {
