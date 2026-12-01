@@ -257,36 +257,8 @@ func safeBranch(value string) string {
 	return value
 }
 
-// repositoryVariables redirect git to another repository, index or object
-// store. Values inherited from an enclosing git process, such as a hook, must
-// not reach staging commands. Credential, identity and configuration
-// variables are kept, because trusted staging relies on gh auth setup-git.
-var repositoryVariables = map[string]bool{
-	"GIT_DIR":                          true,
-	"GIT_WORK_TREE":                    true,
-	"GIT_INDEX_FILE":                   true,
-	"GIT_OBJECT_DIRECTORY":             true,
-	"GIT_ALTERNATE_OBJECT_DIRECTORIES": true,
-	"GIT_COMMON_DIR":                   true,
-	"GIT_PREFIX":                       true,
-	"GIT_NAMESPACE":                    true,
-}
-
-func commandEnvironment(environment []string) []string {
-	result := make([]string, 0, len(environment))
-
-	for _, value := range environment {
-		name, _, _ := strings.Cut(value, "=")
-		if !repositoryVariables[name] {
-			result = append(result, value)
-		}
-	}
-
-	return result
-}
-
 func outputIn(ctx context.Context, directory, name string, arguments ...string) (string, error) {
-	return outputWithEnvironment(ctx, commandEnvironment(os.Environ()), directory, name, arguments...)
+	return outputWithEnvironment(ctx, github.CommandEnvironment(os.Environ()), directory, name, arguments...)
 }
 
 func outputWithEnvironment(ctx context.Context, environment []string, directory, name string, arguments ...string) (string, error) {

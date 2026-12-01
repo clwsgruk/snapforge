@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -93,15 +92,6 @@ func isolatedGitEnvironment() []string {
 	}
 
 	return append(environment, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
-}
-
-func TestCommandEnvironmentDropsRepositoryRedirection(t *testing.T) {
-	got := commandEnvironment([]string{"GIT_DIR=/project/.git", "GIT_WORK_TREE=/project", "GIT_INDEX_FILE=/project/.git/index", "GH_TOKEN=token", "GIT_AUTHOR_NAME=clwsgruk", "PATH=/usr/bin"})
-
-	want := []string{"GH_TOKEN=token", "GIT_AUTHOR_NAME=clwsgruk", "PATH=/usr/bin"}
-	if !slices.Equal(got, want) {
-		t.Errorf("commandEnvironment() = %q, want %q", got, want)
-	}
 }
 
 func gitTest(t *testing.T, directory string, args ...string) string {
