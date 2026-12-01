@@ -5,51 +5,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
-	"regexp"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-const (
-	publisherBotID    = 363120791
-	publisherBotLogin = "snapforge-publisher[bot]"
-	publisherBotType  = "Bot"
-	publisherBotEmail = "363120791+snapforge-publisher[bot]@users.noreply.github.com"
-	webFlowID         = 19864447
-	webFlowLogin      = "web-flow"
-	webFlowType       = "User"
-	webFlowEmail      = "noreply@github.com"
-	pollTimeout       = 30 * time.Second
-)
-
-var (
-	// ErrNoSnapshot reports that the first successful snapshot has not loaded.
-	ErrNoSnapshot = errors.New("no data-branch dashboard snapshot is available")
-	errDataHead   = errors.New("invalid data-branch head")
-	commitSHA     = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
-)
-
-// Client is the GitHub read surface used by the snapshot cache.
-type Client interface {
-	Get(context.Context, string, any) error
-	RawContents(context.Context, string, string, string) ([]byte, error)
-}
+// ErrNoSnapshot reports that the first successful snapshot has not loaded.
+var ErrNoSnapshot = errors.New("no data-branch dashboard snapshot is available")
 
 // ClientProvider returns a client with a fresh installation token for one poll.
 type ClientProvider interface {
-	Client(context.Context) (Client, error)
+	Client(context.Context) (databranch.Client, error)
 }
 
 // ClientProviderFunc adapts a function to ClientProvider.
-type ClientProviderFunc func(context.Context) (Client, error)
+type ClientProviderFunc func(context.Context) (databranch.Client, error)
 
 // Client calls f.
-func (f ClientProviderFunc) Client(ctx context.Context) (Client, error) {
+func (f ClientProviderFunc) Client(ctx context.Context) (databranch.Client, error) {
 	return f(ctx)
 }
 
@@ -65,23 +40,14 @@ type SourceOptions struct {
 // commit SHA. Polls are serialized so concurrent browser requests cannot fetch
 // the same revision more than once.
 type Source struct {
-	clients      ClientProvider
-	repository   string
-	stateRef     string
-	snapshotPath string
-	now          func() time.Time
+	clients ClientProvider
+	reader  databranch.Reader
+	now     func() time.Time
 
 	mu         sync.Mutex
-	cached     *entry
+	cached     *databranch.Revision
 	stale      bool
 	fetchError string
-}
-
-type entry struct {
-	sha          string
-	dashboard    snapshot.Dashboard
-	trusted      bool
-	trustWarning string
 }
 
 // NewSource constructs an empty data-branch snapshot cache.
@@ -92,7 +58,8 @@ func NewSource(clients ClientProvider, options SourceOptions) *Source {
 	}
 
 	return &Source{
-		clients: clients, repository: options.Repository, stateRef: options.StateRef, snapshotPath: options.SnapshotPath, now: now,
+		clients: clients, now: now,
+		reader: databranch.Reader{Repository: options.Repository, StateRef: options.StateRef, SnapshotPath: options.SnapshotPath},
 	}
 }
 
@@ -100,7 +67,7 @@ func NewSource(clients ClientProvider, options SourceOptions) *Source {
 // failed refresh returns a stale cached view; before the first success it
 // returns ErrNoSnapshot with a distinct initial-fetch diagnostic.
 func (s *Source) Current(ctx context.Context) (View, error) {
-	ctx, cancel := context.WithTimeout(ctx, pollTimeout)
+	ctx, cancel := context.WithTimeout(ctx, databranch.ReadTimeout)
 	defer cancel()
 
 	s.mu.Lock()
@@ -159,136 +126,21 @@ func (s *Source) refresh(ctx context.Context) (View, error) {
 		return View{}, fmt.Errorf("create GitHub read client: %w", err)
 	}
 
-	sha, err := s.resolveHead(ctx, client)
+	sha, err := s.reader.Resolve(ctx, client)
 	if err != nil {
 		return View{}, err
 	}
 
-	if s.cached != nil && s.cached.sha == sha {
+	if s.cached != nil && s.cached.SHA == sha {
 		return s.view(*s.cached), nil
 	}
 
-	trusted, warning, err := s.verifyHead(ctx, client, sha)
+	revision, err := s.reader.ReadPinned(ctx, client, sha)
 	if err != nil {
 		return View{}, err
 	}
 
-	data, err := client.RawContents(ctx, s.repository, s.snapshotPath, sha)
-	if err != nil {
-		return View{}, fmt.Errorf("fetch dashboard.json at %s: %w", sha, err)
-	}
+	s.cached = &revision
 
-	dashboard, err := snapshot.DecodeDashboard(data)
-	if err != nil {
-		return View{}, fmt.Errorf("validate dashboard.json at %s: %w", sha, err)
-	}
-
-	s.cached = &entry{sha: sha, dashboard: dashboard, trusted: trusted, trustWarning: warning}
-
-	return s.view(*s.cached), nil
-}
-
-func (s *Source) resolveHead(ctx context.Context, client Client) (string, error) {
-	path := "repos/" + s.repository + "/git/ref/" + escapeRef(strings.TrimPrefix(s.stateRef, "refs/"))
-
-	var reference struct {
-		Object struct {
-			Type string `json:"type"`
-			SHA  string `json:"sha"`
-		} `json:"object"`
-	}
-
-	if err := client.Get(ctx, path, &reference); err != nil {
-		return "", fmt.Errorf("resolve %s: %w", s.stateRef, err)
-	}
-
-	if reference.Object.Type != "commit" || !commitSHA.MatchString(reference.Object.SHA) {
-		return "", fmt.Errorf("%w: expected a commit SHA, got type %q SHA %q", errDataHead, reference.Object.Type, reference.Object.SHA)
-	}
-
-	return strings.ToLower(reference.Object.SHA), nil
-}
-
-func (s *Source) verifyHead(ctx context.Context, client Client, sha string) (bool, string, error) {
-	var commit struct {
-		SHA    string `json:"sha"`
-		Commit struct {
-			Author struct {
-				Email string `json:"email"`
-			} `json:"author"`
-			Committer struct {
-				Email string `json:"email"`
-			} `json:"committer"`
-			Verification struct {
-				Verified bool `json:"verified"`
-			} `json:"verification"`
-		} `json:"commit"`
-		Author *struct {
-			ID    int64  `json:"id"`
-			Login string `json:"login"`
-			Type  string `json:"type"`
-		} `json:"author"`
-		Committer *struct {
-			ID    int64  `json:"id"`
-			Login string `json:"login"`
-			Type  string `json:"type"`
-		} `json:"committer"`
-	}
-
-	if err := client.Get(ctx, "repos/"+s.repository+"/commits/"+sha, &commit); err != nil {
-		return false, "", fmt.Errorf("verify data commit %s: %w", sha, err)
-	}
-
-	if !matchingCommitSHA(commit.SHA, sha) {
-		return false, "", fmt.Errorf("%w: commit API returned %s for %s", errDataHead, commit.SHA, sha)
-	}
-
-	trusted := commit.Author != nil && commit.Committer != nil && trustedPublisher(
-		commitIdentity{
-			id: commit.Author.ID, login: commit.Author.Login, accountType: commit.Author.Type, email: commit.Commit.Author.Email,
-		},
-		commitIdentity{
-			id: commit.Committer.ID, login: commit.Committer.Login, accountType: commit.Committer.Type, email: commit.Commit.Committer.Email,
-		},
-		commit.Commit.Verification.Verified,
-	)
-	if trusted {
-		return true, "", nil
-	}
-
-	warning := fmt.Sprintf(
-		"Untrusted data commit %s: expected a GitHub-signed commit authored by %s (user id %d) with the web-flow committer. Snapshot is read-only.",
-		sha, publisherBotLogin, publisherBotID,
-	)
-
-	return false, warning, nil
-}
-
-func matchingCommitSHA(got, want string) bool {
-	return commitSHA.MatchString(got) && strings.EqualFold(got, want)
-}
-
-type commitIdentity struct {
-	id          int64
-	login       string
-	accountType string
-	email       string
-}
-
-func trustedPublisher(author, committer commitIdentity, verified bool) bool {
-	publisherAuthored := author.id == publisherBotID && author.login == publisherBotLogin &&
-		author.accountType == publisherBotType && author.email == publisherBotEmail
-	gitHubCommitted := committer.id == webFlowID && committer.login == webFlowLogin &&
-		committer.accountType == webFlowType && committer.email == webFlowEmail
-
-	return publisherAuthored && gitHubCommitted && verified
-}
-
-func escapeRef(ref string) string {
-	segments := strings.Split(ref, "/")
-	for index, segment := range segments {
-		segments[index] = url.PathEscape(segment)
-	}
-
-	return strings.Join(segments, "/")
+	return s.view(revision), nil
 }

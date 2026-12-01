@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/features/decision"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -103,29 +103,18 @@ func (o operatorCommandOptions) expected(kind operation.Kind, now func() time.Ti
 }
 
 func loadOperatorDashboard(ctx context.Context, client workerGitHub, options operatorCommandOptions) (snapshot.Dashboard, error) {
-	source := branch.NewSource(branch.ClientProviderFunc(func(context.Context) (branch.Client, error) {
-		return client, nil
-	}), branch.SourceOptions{Repository: options.controller, StateRef: options.stateRef, SnapshotPath: "dashboard.json"})
+	reader := databranch.Reader{Repository: options.controller, StateRef: options.stateRef}
 
-	view, err := source.Current(ctx)
+	revision, err := reader.Current(ctx, client)
 	if err != nil {
 		return snapshot.Dashboard{}, fmt.Errorf("read operator decision snapshot: %w", err)
 	}
 
-	if !view.Trusted || view.Stale {
+	if !revision.Trusted {
 		return snapshot.Dashboard{}, errUntrustedOperatorSnapshot
 	}
 
-	operations := make([]snapshot.Operation, 0, len(view.Operations))
-	for _, op := range view.Operations {
-		operations = append(operations, op.Operation)
-	}
-
-	return snapshot.Dashboard{
-		Operations: operations, PendingActions: view.PendingActions, AllowedControls: view.AllowedControls,
-		Findings: view.Findings, Classifications: view.ClassificationHistory,
-		Observations: view.Snapshot, LastScan: view.LastScan, Coverage: view.Coverage,
-	}, nil
+	return revision.Dashboard, nil
 }
 
 func encodeOperatorEnvelope(envelope operation.Envelope) ([]byte, error) {

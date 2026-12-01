@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -66,8 +67,8 @@ type MonitorStatus struct {
 	Running bool `json:"running"`
 }
 
-func (s *Source) view(cached entry) View {
-	dashboard := cached.dashboard
+func (s *Source) view(cached databranch.Revision) View {
+	dashboard := cached.Dashboard
 	observations := dashboard.Observations
 	observations.Repositories = list(observations.Repositories)
 	observations.FailedRuns = list(observations.FailedRuns)
@@ -128,7 +129,7 @@ func (s *Source) view(cached entry) View {
 	scanControl := false
 
 	for index := range controls {
-		controls[index].Enabled = controls[index].Enabled && cached.trusted
+		controls[index].Enabled = controls[index].Enabled && cached.Trusted
 
 		scanControl = scanControl || controls[index].Action == string(operation.ActionScan)
 		if !controls[index].Enabled && controls[index].Reason == "" {
@@ -137,7 +138,7 @@ func (s *Source) view(cached entry) View {
 	}
 
 	if !scanControl {
-		controls = append(controls, snapshot.Control{Action: string(operation.ActionScan), Enabled: cached.trusted})
+		controls = append(controls, snapshot.Control{Action: string(operation.ActionScan), Enabled: cached.Trusted})
 	}
 
 	classifications := list(dashboard.Classifications)
@@ -169,18 +170,18 @@ func (s *Source) view(cached entry) View {
 		health = "attention"
 	}
 
-	if len(observations.ConfigErrors) > 0 || !cached.trusted {
+	if len(observations.ConfigErrors) > 0 || !cached.Trusted {
 		health = "degraded"
 	}
 
 	return View{
 		Snapshot: observations, SnapshotSchemaVersion: dashboard.SchemaVersion,
-		ApplicationVersion: dashboard.ApplicationVersion, GeneratedAt: dashboard.GeneratedAt, DataSHA: cached.sha,
-		ControllerRepository: s.repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
+		ApplicationVersion: dashboard.ApplicationVersion, GeneratedAt: dashboard.GeneratedAt, DataSHA: cached.SHA,
+		ControllerRepository: s.reader.Repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
 		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
 		Operations: operations, PendingActions: list(dashboard.PendingActions), AllowedControls: controls,
-		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.trusted, TrustWarning: cached.trustWarning,
-		MutationsEnabled: cached.trusted, WritesEnabled: dashboard.WritesEnabled, ActionItems: []harness.ActionItem{},
+		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.Trusted, TrustWarning: cached.TrustWarning,
+		MutationsEnabled: cached.Trusted, WritesEnabled: dashboard.WritesEnabled, ActionItems: []harness.ActionItem{},
 		Executions: []json.RawMessage{}, AuditLog: []json.RawMessage{}, Monitor: MonitorStatus{Running: false},
 		Summary: Summary{
 			RepositoryCount:  max(len(observations.Repositories), len(findingRepositories)),

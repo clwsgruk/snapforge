@@ -8,18 +8,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var (
-	errMeasureInput    = errors.New("measurement requires GitHub and a controller repository")
-	errMeasureDataHead = errors.New("data branch head is not a full commit SHA")
-	measureRepository  = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-	measureCommitSHA   = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
+	errMeasureInput   = errors.New("measurement requires GitHub and a controller repository")
+	measureRepository = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+	measureCommitSHA  = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 )
 
 // GitHub reads one pinned data head and its raw dashboard snapshot.
@@ -81,27 +80,24 @@ func (s *Service) Measure(ctx context.Context, request Request) (Result, error) 
 
 	measuredAt := s.now().UTC()
 
-	sha, err := s.dataHead(ctx, request.Repository)
+	reader := databranch.Reader{Repository: request.Repository, SnapshotPath: request.SnapshotPath}
+
+	sha, err := reader.Resolve(ctx, s.github)
 	if err != nil {
 		return Result{}, err
 	}
 
-	snapshotPath := request.SnapshotPath
-	if snapshotPath == "" {
-		snapshotPath = "dashboard.json"
-	}
-
 	fetchStarted := s.now()
 
-	data, err := s.github.RawContents(ctx, request.Repository, snapshotPath, sha)
+	data, err := reader.FetchPinned(ctx, s.github, sha)
 	if err != nil {
-		return Result{}, fmt.Errorf("fetch %s at %s: %w", snapshotPath, sha, err)
+		return Result{}, err
 	}
 
 	fetchMilliseconds := max(s.now().Sub(fetchStarted).Milliseconds(), 0)
 
 	if _, err := snapshot.DecodeDashboard(data); err != nil {
-		return Result{}, fmt.Errorf("validate %s at %s: %w", snapshotPath, sha, err)
+		return Result{}, fmt.Errorf("validate snapshot at %s: %w", sha, err)
 	}
 
 	cloneURL := request.CloneURL
@@ -136,24 +132,6 @@ func (s *Service) Measure(ctx context.Context, request Request) (Result, error) 
 	result.Measure.SnapshotFetchMilliseconds = fetchMilliseconds
 
 	return result, nil
-}
-
-func (s *Service) dataHead(ctx context.Context, repository string) (string, error) {
-	var reference struct {
-		Object struct {
-			Type string `json:"type"`
-			SHA  string `json:"sha"`
-		} `json:"object"`
-	}
-	if err := s.github.Get(ctx, "repos/"+repository+"/git/ref/heads/data", &reference); err != nil {
-		return "", fmt.Errorf("resolve data branch: %w", err)
-	}
-
-	if reference.Object.Type != "commit" || !measureCommitSHA.MatchString(reference.Object.SHA) {
-		return "", fmt.Errorf("%w: got type %q SHA %q", errMeasureDataHead, reference.Object.Type, reference.Object.SHA)
-	}
-
-	return strings.ToLower(reference.Object.SHA), nil
 }
 
 func (s *Service) measureClone(ctx context.Context, repository, sha string, measuredAt time.Time) (Result, error) {

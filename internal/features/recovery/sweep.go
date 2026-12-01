@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -27,10 +28,8 @@ const (
 
 var (
 	errSweepInput        = errors.New("sweep requires GitHub, a controller repository and a recording sweep run")
-	errSweepDataHead     = errors.New("data branch head is not a full commit SHA")
 	errSweepBinding      = errors.New("run does not match the operation")
 	controllerRepository = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-	commitSHA            = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 	sweepIdentifier      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 )
 
@@ -288,30 +287,16 @@ func runMatchesOperation(run actionsRun, op snapshot.Operation) bool {
 }
 
 func (s *Sweeper) loadDashboard(ctx context.Context, repository string) (snapshot.Dashboard, string, error) {
-	var reference struct {
-		Object struct {
-			Type string `json:"type"`
-			SHA  string `json:"sha"`
-		} `json:"object"`
-	}
-	if err := s.github.Get(ctx, "repos/"+repository+"/git/ref/heads/data", &reference); err != nil {
-		return snapshot.Dashboard{}, "", fmt.Errorf("resolve data branch: %w", err)
-	}
+	reader := databranch.Reader{Repository: repository}
 
-	if reference.Object.Type != "commit" || !commitSHA.MatchString(reference.Object.SHA) {
-		return snapshot.Dashboard{}, "", fmt.Errorf("%w: got type %q SHA %q", errSweepDataHead, reference.Object.Type, reference.Object.SHA)
-	}
-
-	sha := strings.ToLower(reference.Object.SHA)
-
-	data, err := s.github.RawContents(ctx, repository, "dashboard.json", sha)
+	sha, err := reader.Resolve(ctx, s.github)
 	if err != nil {
-		return snapshot.Dashboard{}, "", fmt.Errorf("fetch dashboard at %s: %w", sha, err)
+		return snapshot.Dashboard{}, "", err
 	}
 
-	dashboard, err := snapshot.DecodeDashboard(data)
+	dashboard, err := reader.LoadPinned(ctx, s.github, sha)
 	if err != nil {
-		return snapshot.Dashboard{}, "", fmt.Errorf("decode dashboard at %s: %w", sha, err)
+		return snapshot.Dashboard{}, "", err
 	}
 
 	return dashboard, sha, nil

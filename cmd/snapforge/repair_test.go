@@ -11,7 +11,6 @@ import (
 
 	"hegel.dev/go/hegel"
 
-	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -40,8 +39,8 @@ func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
 			Budget: &snapshot.RepairBudget{UsedIterations: request.RepairIteration},
 		}
 
-		view := branch.View{Operations: []branch.Operation{{Operation: pending}}}
-		if !hasPendingRepair(view, request) {
+		dashboard := snapshot.Dashboard{Operations: []snapshot.Operation{pending}}
+		if !hasPendingRepair(dashboard, request) {
 			ht.Fatal("matching operation was not admitted")
 		}
 
@@ -57,10 +56,10 @@ func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
 		case 4:
 			request.Lineage.RetryOf = "op-repair-other"
 		case 5:
-			view.Operations[0].Status = operation.StatusSucceeded
+			dashboard.Operations[0].Status = operation.StatusSucceeded
 		}
 
-		if hasPendingRepair(view, request) {
+		if hasPendingRepair(dashboard, request) {
 			ht.Fatal("mismatched or terminal operation admitted")
 		}
 	}, hegel.WithTestCases(40))
@@ -103,35 +102,35 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 			Disposition: harness.NonTransient, CreatedAt: time.Now(),
 		}
 		finding.LastSeenAt = previous.CreatedAt
-		view := branch.View{
-			Findings: []harness.Finding{finding}, ClassificationHistory: []harness.Classification{previous},
+		dashboard := snapshot.Dashboard{
+			Findings: []harness.Finding{finding}, Classifications: []harness.Classification{previous},
 			LastScan: &snapshot.Scan{ID: "scan-4", Status: snapshot.ScanComplete},
 			Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
 		}
 
-		view.FailedRuns = []snapshot.WorkflowRun{run}
-		if err := bindRepairFinding(&request, view); err != nil || !hasCurrentRepairCoverage(view, finding) {
+		dashboard.Observations.FailedRuns = []snapshot.WorkflowRun{run}
+		if err := bindRepairFinding(&request, dashboard); err != nil || !hasCurrentRepairCoverage(dashboard, finding) {
 			ht.Fatalf("current classification was not eligible: %v", err)
 		}
 
-		if err := bindRepairObservation(&request, view); err != nil || request.FailedHeadSHA != head || request.WorkflowPath != run.Path {
+		if err := bindRepairObservation(&request, dashboard); err != nil || request.FailedHeadSHA != head || request.WorkflowPath != run.Path {
 			ht.Fatalf("exact observation was not bound: %v", err)
 		}
 
-		view.FailedRuns[0].Attempt++
-		if err := bindRepairObservation(&request, view); err == nil {
+		dashboard.Observations.FailedRuns[0].Attempt++
+		if err := bindRepairObservation(&request, dashboard); err == nil {
 			ht.Fatal("a different observed attempt was admitted")
 		}
 
-		view.LastScan.ID = "scan-5"
-		if hasCurrentRepairCoverage(view, finding) {
+		dashboard.LastScan.ID = "scan-5"
+		if hasCurrentRepairCoverage(dashboard, finding) {
 			ht.Fatal("older scan coverage remained eligible")
 		}
 
-		view.LastScan.ID = "scan-4"
+		dashboard.LastScan.ID = "scan-4"
 
-		view.Coverage[0].Stale = true
-		if hasCurrentRepairCoverage(view, finding) {
+		dashboard.Coverage[0].Stale = true
+		if hasCurrentRepairCoverage(dashboard, finding) {
 			ht.Fatal("stale coverage remained eligible")
 		}
 
@@ -144,8 +143,8 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 			newer.Disposition = harness.NonTransient
 		}
 
-		view.ClassificationHistory = append(view.ClassificationHistory, newer)
-		if err := bindRepairFinding(&request, view); err == nil {
+		dashboard.Classifications = append(dashboard.Classifications, newer)
+		if err := bindRepairFinding(&request, dashboard); err == nil {
 			ht.Fatal("kept an older source-defect classification over the latest revision")
 		}
 	}, hegel.WithTestCases(20))

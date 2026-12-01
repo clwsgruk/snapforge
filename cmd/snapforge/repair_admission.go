@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
-	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/harness"
@@ -39,38 +39,38 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 		return err
 	}
 
-	source := branch.NewSource(branch.ClientProviderFunc(func(context.Context) (branch.Client, error) {
-		return client, nil
-	}), branch.SourceOptions{Repository: request.Run.Repository, StateRef: "refs/heads/data", SnapshotPath: "dashboard.json"})
+	reader := databranch.Reader{Repository: request.Run.Repository}
 
-	view, err := source.Current(ctx)
-	if err != nil || !view.Trusted || view.Stale {
+	revision, err := reader.Current(ctx, client)
+	if err != nil || !revision.Trusted {
 		return fmt.Errorf("verify published repair reservation: %w", errors.Join(errInvalidRepairReservation, err))
 	}
 
-	if !hasPendingRepair(view, request) {
+	dashboard := revision.Dashboard
+
+	if !hasPendingRepair(dashboard, request) {
 		return errInvalidRepairReservation
 	}
 
-	if err := verifyRepairGuidance(ctx, client, request, view.DataSHA); err != nil {
+	if err := verifyRepairGuidance(ctx, client, request, revision.SHA); err != nil {
 		return err
 	}
 
-	if err := bindRepairFinding(&request, view); err != nil {
+	if err := bindRepairFinding(&request, dashboard); err != nil {
 		return err
 	}
 
 	if request.RequestID == "" && (request.OperationID != operation.AutomaticRepairID(request.Finding.Repository, request.Finding.ID) ||
-		!hasCurrentRepairCoverage(view, request.Finding)) {
+		!hasCurrentRepairCoverage(dashboard, request.Finding)) {
 		return errInvalidRepairReservation
 	}
 
 	if request.RepairIteration > 0 {
-		if err := downloadRevisionPatch(ctx, client, &request, view, revisionPatch, token, now); err != nil {
+		if err := downloadRevisionPatch(ctx, client, &request, revision.SHA, revisionPatch, token, now); err != nil {
 			return err
 		}
 	} else {
-		if err := bindRepairObservation(&request, view); err != nil {
+		if err := bindRepairObservation(&request, dashboard); err != nil {
 			return err
 		}
 
@@ -88,37 +88,37 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 	return writeWorkerFile(requestPath, data)
 }
 
-func hasCurrentRepairCoverage(view branch.View, finding harness.Finding) bool {
+func hasCurrentRepairCoverage(dashboard snapshot.Dashboard, finding harness.Finding) bool {
 	parts := strings.SplitN(finding.ObservationRef, ":", 4)
-	if view.LastScan == nil || len(parts) != 4 || parts[0] != "scan" || parts[1] != view.LastScan.ID || parts[3] != finding.Repository {
+	if dashboard.LastScan == nil || len(parts) != 4 || parts[0] != "scan" || parts[1] != dashboard.LastScan.ID || parts[3] != finding.Repository {
 		return false
 	}
 
-	return snapshot.HasCurrentRepairCoverage(view.LastScan, view.Coverage, finding)
+	return snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
 }
 
-func hasPendingRepair(view branch.View, request repairCommandRequest) bool {
-	return slices.ContainsFunc(view.Operations, func(item branch.Operation) bool {
+func hasPendingRepair(dashboard snapshot.Dashboard, request repairCommandRequest) bool {
+	return slices.ContainsFunc(dashboard.Operations, func(item snapshot.Operation) bool {
 		return item.ID == request.OperationID && item.Kind == operation.KindRepair && item.Status == operation.StatusPending &&
 			item.Subject == request.subject() && item.Lineage == request.Lineage && item.RequestID == request.RequestID &&
 			item.Budget != nil && item.Budget.UsedIterations == request.RepairIteration
 	})
 }
 
-func bindRepairFinding(request *repairCommandRequest, view branch.View) error {
-	finding := slices.IndexFunc(view.Findings, func(item harness.Finding) bool {
+func bindRepairFinding(request *repairCommandRequest, dashboard snapshot.Dashboard) error {
+	finding := slices.IndexFunc(dashboard.Findings, func(item harness.Finding) bool {
 		return item.ID == request.Finding.ID && item.Repository == request.Finding.Repository && item.Status == harness.FindingOpen
 	})
 	if finding < 0 {
 		return errInvalidRepairReservation
 	}
 
-	request.Finding = view.Findings[finding]
+	request.Finding = dashboard.Findings[finding]
 
 	var best *harness.Classification
 
-	for index := range view.ClassificationHistory {
-		item := &view.ClassificationHistory[index]
+	for index := range dashboard.Classifications {
+		item := &dashboard.Classifications[index]
 		if item.FindingID == request.Finding.ID && item.Repository == request.Finding.Repository &&
 			(best == nil || item.Revision > best.Revision || item.Revision == best.Revision && item.CreatedAt.After(best.CreatedAt)) {
 			best = item
@@ -135,8 +135,8 @@ func bindRepairFinding(request *repairCommandRequest, view branch.View) error {
 	return nil
 }
 
-func bindRepairObservation(request *repairCommandRequest, view branch.View) error {
-	for _, run := range view.FailedRuns {
+func bindRepairObservation(request *repairCommandRequest, dashboard snapshot.Dashboard) error {
+	for _, run := range dashboard.Observations.FailedRuns {
 		if request.Finding.Kind == "failed-run" && run.Repository == request.Finding.Repository && run.ID > 0 && run.Attempt > 0 &&
 			run.AttemptURL() == request.Finding.SourceURL && request.Finding.Fingerprint == "failed-run:"+run.WorkflowKind+":"+run.HeadSHA &&
 			repairCommandBaseSHA.MatchString(run.HeadSHA) && operation.ValidRepairWorkflowPath(run.Path) {
@@ -201,7 +201,7 @@ func verifyRepairGuidance(ctx context.Context, client *github.Client, request re
 	return nil
 }
 
-func downloadRevisionPatch(ctx context.Context, client *github.Client, request *repairCommandRequest, view branch.View, filename, token string, now time.Time) error {
+func downloadRevisionPatch(ctx context.Context, client *github.Client, request *repairCommandRequest, dataSHA, filename, token string, now time.Time) error {
 	parentID := request.Lineage.ParentOperationID
 	if parentID == "" || filename == "" {
 		return errInvalidRepairReservation
@@ -213,7 +213,7 @@ func downloadRevisionPatch(ctx context.Context, client *github.Client, request *
 	}
 	defer func() { _ = os.RemoveAll(directory) }() // Source archives are disposable after admission.
 
-	data, err := client.RawContents(ctx, request.Run.Repository, "operations/"+parentID+".json", view.DataSHA)
+	data, err := client.RawContents(ctx, request.Run.Repository, "operations/"+parentID+".json", dataSHA)
 	if err != nil {
 		return fmt.Errorf("read pinned predecessor operation: %w", err)
 	}

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -61,7 +62,7 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 			f.commits++
 
 			author := map[string]any{
-				"id": int64(publisherBotID), "login": publisherBotLogin, "type": publisherBotType,
+				"id": int64(363120791), "login": "snapforge-publisher[bot]", "type": "Bot",
 				"node_id": "BOT_kgDOFaTIlw", "site_admin": false,
 			}
 			if !f.trusted {
@@ -73,21 +74,21 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 				"commit": map[string]any{
 					"message": "chore(data): initialize the data branch",
 					"author": map[string]any{
-						"name": publisherBotLogin, "email": publisherBotEmail, "date": "2026-11-30T19:13:38Z",
+						"name": "snapforge-publisher[bot]", "email": "363120791+snapforge-publisher[bot]@users.noreply.github.com", "date": "2026-11-30T19:13:38Z",
 					},
 					"committer": map[string]any{
-						"name": "GitHub", "email": webFlowEmail, "date": "2026-11-30T19:13:38Z",
+						"name": "GitHub", "email": "noreply@github.com", "date": "2026-11-30T19:13:38Z",
 					},
 					"tree": map[string]string{"sha": "9604d11cfd700d8746e276ea8aed5898cf0ac172"},
 					"verification": map[string]any{
 						"verified": f.trusted, "reason": "valid", "signature": "test-signature",
-						"payload":     "author " + publisherBotLogin + " <" + publisherBotEmail + ">\ncommitter GitHub <" + webFlowEmail + ">",
+						"payload":     "author snapforge-publisher[bot] <363120791+snapforge-publisher[bot]@users.noreply.github.com>\ncommitter GitHub <noreply@github.com>",
 						"verified_at": "2026-11-30T19:13:38Z",
 					},
 				},
 				"author": author,
 				"committer": map[string]any{
-					"id": int64(webFlowID), "login": webFlowLogin, "type": webFlowType,
+					"id": int64(19864447), "login": "web-flow", "type": "User",
 					"node_id": "MDQ6VXNlcjE5ODY0NDQ3", "site_admin": false,
 				},
 				"parents": []any{},
@@ -321,7 +322,7 @@ func TestViewNormalisesEverySliceAndGatesControlsOnTrust(t *testing.T) {
 
 		source := NewSource(nil, SourceOptions{Now: func() time.Time { return base.GeneratedAt }})
 		trusted := hegel.Draw(ht, hegel.Booleans())
-		view := source.view(entry{dashboard: decoded, trusted: trusted})
+		view := source.view(databranch.Revision{Dashboard: decoded, Trusted: trusted})
 		assertNonNilSlices(ht, reflect.ValueOf(view), "view")
 
 		if view.MutationsEnabled != trusted {
@@ -370,63 +371,10 @@ func assertNonNilSlices(ht *hegel.T, value reflect.Value, path string) {
 	}
 }
 
-func TestMatchingCommitSHARequiresExactWellFormedRevision(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		got := hegel.Draw(ht, hegel.Text().MaxSize(80))
-		want := hegel.Draw(ht, hegel.Text().MaxSize(80))
-
-		matched := matchingCommitSHA(got, want)
-		if matched && (!commitSHA.MatchString(got) || !strings.EqualFold(got, want)) {
-			ht.Fatalf("matchingCommitSHA(%q, %q) accepted a mismatched revision", got, want)
-		}
-
-		if commitSHA.MatchString(got) && strings.EqualFold(got, want) && !matched {
-			ht.Fatalf("matchingCommitSHA(%q, %q) rejected an exact revision", got, want)
-		}
-	})
-}
-
-func TestTrustedPublisherAcceptsLiveShapeAndRejectsEveryBoundMismatch(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		mutation := hegel.Draw(ht, hegel.Integers(0, 9))
-		author := commitIdentity{id: publisherBotID, login: publisherBotLogin, accountType: publisherBotType, email: publisherBotEmail}
-		committer := commitIdentity{id: webFlowID, login: webFlowLogin, accountType: webFlowType, email: webFlowEmail}
-		verified := true
-
-		switch mutation {
-		case 0:
-			// The unmodified live Git Data API response is trusted.
-		case 1:
-			author.id = webFlowID
-		case 2:
-			author.login = webFlowLogin
-		case 3:
-			author.accountType = webFlowType
-		case 4:
-			author.email = webFlowEmail
-		case 5:
-			committer.id = publisherBotID
-		case 6:
-			committer.login = publisherBotLogin
-		case 7:
-			committer.accountType = publisherBotType
-		case 8:
-			committer.email = publisherBotEmail
-		case 9:
-			verified = false
-		}
-
-		got := trustedPublisher(author, committer, verified)
-		if got != (mutation == 0) {
-			ht.Fatalf("trustedPublisher(%+v, %+v, %t) = %t for mutation %d", author, committer, verified, got, mutation)
-		}
-	})
-}
-
 func staticClient(t *testing.T, serverURL string) ClientProvider {
 	t.Helper()
 
-	return ClientProviderFunc(func(_ context.Context) (Client, error) {
+	return ClientProviderFunc(func(_ context.Context) (databranch.Client, error) {
 		target, err := url.Parse(serverURL)
 		if err != nil {
 			return nil, err

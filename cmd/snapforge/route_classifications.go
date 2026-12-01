@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -70,24 +70,14 @@ func classificationDashboard(ctx context.Context, controller string) (*github.Cl
 		return nil, snapshot.Dashboard{}, errClassificationState
 	}
 
-	source := branch.NewSource(branch.ClientProviderFunc(func(context.Context) (branch.Client, error) {
-		return client, nil
-	}), branch.SourceOptions{Repository: controller, StateRef: "refs/heads/data", SnapshotPath: "dashboard.json"})
+	reader := databranch.Reader{Repository: controller}
 
-	view, err := source.Current(ctx)
-	if err != nil || !view.Trusted || view.Stale {
+	revision, err := reader.Current(ctx, client)
+	if err != nil || !revision.Trusted {
 		return nil, snapshot.Dashboard{}, errClassificationState
 	}
 
-	dashboard := snapshot.Dashboard{
-		LastScan: view.LastScan, Coverage: view.Coverage, Findings: view.Findings,
-		Classifications: view.ClassificationHistory, Observations: snapshot.Snapshot{FailedRuns: view.FailedRuns},
-	}
-	for _, item := range view.Operations {
-		dashboard.Operations = append(dashboard.Operations, item.Operation)
-	}
-
-	return client, dashboard, nil
+	return client, revision.Dashboard, nil
 }
 
 type classificationRouter interface {

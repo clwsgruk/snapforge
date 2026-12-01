@@ -1,17 +1,15 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
 
-	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
 )
 
@@ -55,28 +53,18 @@ func runRouteRepairs(cmd *cobra.Command, repository string) error {
 		return fmt.Errorf("initialize repair routing client: %w", err)
 	}
 
-	source := branch.NewSource(branch.ClientProviderFunc(func(context.Context) (branch.Client, error) {
-		return client, nil
-	}), branch.SourceOptions{Repository: repository, StateRef: "refs/heads/data", SnapshotPath: "dashboard.json"})
+	reader := databranch.Reader{Repository: repository}
 
-	view, err := source.Current(cmd.Context())
+	revision, err := reader.Current(cmd.Context(), client)
 	if err != nil {
 		return fmt.Errorf("read repair reservations: %w", err)
 	}
 
-	if !view.Trusted || view.Stale {
+	if !revision.Trusted {
 		return errRouteSnapshot
 	}
 
-	dashboard := snapshot.Dashboard{
-		LastScan: view.LastScan, Coverage: view.Coverage, Findings: view.Findings,
-		Classifications: view.ClassificationHistory,
-	}
-	for _, item := range view.Operations {
-		dashboard.Operations = append(dashboard.Operations, item.Operation)
-	}
-
-	count, err := remediation.RouteAutomaticRepairs(cmd.Context(), client, repository, dashboard)
+	count, err := remediation.RouteAutomaticRepairs(cmd.Context(), client, repository, revision.Dashboard)
 	if err != nil {
 		return err
 	}

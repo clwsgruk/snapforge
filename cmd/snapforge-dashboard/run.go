@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/httpserver"
@@ -46,7 +47,7 @@ func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options run
 		logger = slog.Default()
 	}
 
-	source := branch.NewSource(branch.ClientProviderFunc(func(ctx context.Context) (branch.Client, error) {
+	source := branch.NewSource(branch.ClientProviderFunc(func(ctx context.Context) (databranch.Client, error) {
 		return auth.Client(ctx)
 	}), branch.SourceOptions{Repository: cfg.Repository, StateRef: cfg.StateRef, SnapshotPath: cfg.SnapshotPath})
 

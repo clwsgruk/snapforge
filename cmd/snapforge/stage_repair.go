@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/ledger"
@@ -112,20 +112,18 @@ func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, att
 	}
 
 	repository := validation.Run.Repository
-	source := branch.NewSource(branch.ClientProviderFunc(func(context.Context) (branch.Client, error) {
-		return client, nil
-	}), branch.SourceOptions{Repository: repository, StateRef: "refs/heads/data", SnapshotPath: "dashboard.json"})
+	reader := databranch.Reader{Repository: repository}
 
-	view, err := source.Current(ctx)
+	revision, err := reader.Current(ctx, client)
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("read trusted staging snapshot: %w", err)
 	}
 
-	if !view.Trusted || view.Stale {
+	if !revision.Trusted {
 		return operation.Envelope{}, errStagingPublication
 	}
 
-	durable, err := client.RawContents(ctx, repository, "operations/"+validation.OperationID+".json", view.DataSHA)
+	durable, err := client.RawContents(ctx, repository, "operations/"+validation.OperationID+".json", revision.SHA)
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("read durable repair operation: %w", err)
 	}
@@ -135,7 +133,7 @@ func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, att
 		return operation.Envelope{}, err
 	}
 
-	data, err := client.RawContents(ctx, repository, "audit/index/"+validation.EventID+".json", view.DataSHA)
+	data, err := client.RawContents(ctx, repository, "audit/index/"+validation.EventID+".json", revision.SHA)
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("read durable validation audit: %w", err)
 	}
@@ -154,13 +152,13 @@ func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, att
 				return remediation.ErrStagingObsolete
 			}
 
-			latest, err := source.Current(ctx)
+			latest, err := reader.Current(ctx, client)
 			if err != nil {
 				return fmt.Errorf("re-read staging authorization: %w", err)
 			}
 
-			if !latest.Trusted || latest.Stale ||
-				!snapshot.CanRepair(latest.Findings, latest.ClassificationHistory, validation.Subject.Repository, validation.Subject.FindingID) ||
+			if !latest.Trusted ||
+				!snapshot.CanRepair(latest.Dashboard.Findings, latest.Dashboard.Classifications, validation.Subject.Repository, validation.Subject.FindingID) ||
 				!time.Now().Before(expiresAt) {
 				return remediation.ErrStagingObsolete
 			}
