@@ -136,56 +136,28 @@ jobs:
         id: release-worker
         uses: ./.github/actions/setup-worker
 
+      - name: Prepare the bound action request
+        id: request
+        uses: ./.github/actions/prepare-action-request
+
       - name: Evaluate the bound decision
         id: work
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          snapforge decision \
-            --operation-id="$SNAPFORGE_OPERATION_ID" \
-            --request-id="$SNAPFORGE_REQUEST_ID" \
-            --action="$SNAPFORGE_ACTION" \
-            --subject-id="$SNAPFORGE_SUBJECT_ID" \
-            --action-id="$SNAPFORGE_ACTION_ID" \
-            --expected-binding="$SNAPFORGE_EXPECTED_BINDING" \
-            --guidance="$SNAPFORGE_GUIDANCE" \
-            --actor="$SNAPFORGE_ACTOR" \
-            --repository="$SNAPFORGE_REPOSITORY" \
-            --finding-id="$SNAPFORGE_FINDING_ID" \
-            --proposal-id="$SNAPFORGE_PROPOSAL_ID" \
-            --parent-operation-id="$SNAPFORGE_PARENT_OPERATION_ID" \
-            --retry-of="$SNAPFORGE_RETRY_OF" \
-            --run-repository="${{ github.repository }}" \
-            --run-id="${{ github.run_id }}" \
-            --run-attempt="${{ github.run_attempt }}" \
-            --output="$RUNNER_TEMP/snapforge/envelope-raw.json"
+          snapforge action decide \
+            --request "$RUNNER_TEMP/snapforge/action-request.json" --work-dir "$RUNNER_TEMP/snapforge"
 
       - name: Normalize the decision result
         id: normalize
-        if: always() && steps.release-worker.outcome == 'success'
+        if: always() && steps.release-worker.outcome == 'success' && steps.request.outcome == 'success'
+        env:
+          STEP_OUTCOME: ${{ steps.work.outcome }}
         run: |
-          snapforge decision --normalize \
-            --operation-id="$SNAPFORGE_OPERATION_ID" \
-            --request-id="$SNAPFORGE_REQUEST_ID" \
-            --action="$SNAPFORGE_ACTION" \
-            --subject-id="$SNAPFORGE_SUBJECT_ID" \
-            --action-id="$SNAPFORGE_ACTION_ID" \
-            --expected-binding="$SNAPFORGE_EXPECTED_BINDING" \
-            --guidance="$SNAPFORGE_GUIDANCE" \
-            --actor="$SNAPFORGE_ACTOR" \
-            --repository="$SNAPFORGE_REPOSITORY" \
-            --finding-id="$SNAPFORGE_FINDING_ID" \
-            --proposal-id="$SNAPFORGE_PROPOSAL_ID" \
-            --parent-operation-id="$SNAPFORGE_PARENT_OPERATION_ID" \
-            --retry-of="$SNAPFORGE_RETRY_OF" \
-            --run-repository="${{ github.repository }}" \
-            --run-id="${{ github.run_id }}" \
-            --run-attempt="${{ github.run_attempt }}" \
-            --step-outcome="${{ steps.work.outcome }}" \
-            --input="$RUNNER_TEMP/snapforge/envelope-raw.json" \
-            --output="$RUNNER_TEMP/snapforge/envelope.json" \
-            --github-output="$GITHUB_OUTPUT"
+          snapforge action normalize-decision \
+            --request "$RUNNER_TEMP/snapforge/action-request.json" --work-dir "$RUNNER_TEMP/snapforge" \
+            --step-outcome "$STEP_OUTCOME"
 
       - name: Upload the decision envelope
         if: always() && steps.normalize.outcome == 'success'

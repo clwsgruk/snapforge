@@ -66,7 +66,10 @@ func TestAutomaticEffectsCredentialIsolation(t *testing.T) {
 		t.Error("automatic write job must require confirmation of the admission event")
 	}
 
-	var credentialSteps int
+	var (
+		credentialSteps int
+		foundAdmission  bool
+	)
 
 	for name, job := range automatic.Jobs {
 		if (name == "apply" && job.Environment != "target-writes") || (name != "apply" && job.Environment != "") ||
@@ -75,13 +78,21 @@ func TestAutomaticEffectsCredentialIsolation(t *testing.T) {
 		}
 
 		for _, step := range job.Steps {
+			if name == "admission" && strings.Contains(step.Run, "snapforge action admit-automatic") {
+				foundAdmission = true
+			}
+
 			if _, ok := step.Env["SNAPFORGE_TARGET_PAT"]; !ok {
 				continue
 			}
 
 			credentialSteps++
 
-			if name != "apply" || !strings.Contains(step.Run, "auto-apply --reconcile-only=") ||
+			if name != "apply" ||
+				!strings.Contains(step.Run, `phase=apply-automatic`) ||
+				!strings.Contains(step.Run, `if [[ "$RECONCILE_ONLY" == "true" ]]; then`) ||
+				!strings.Contains(step.Run, `phase=reconcile-automatic`) ||
+				!strings.Contains(step.Run, `snapforge action "$phase"`) ||
 				!strings.Contains(step.Env["RECONCILE_ONLY"], "needs.admission.outputs.mode == 'reconcile'") {
 				t.Error("target credential is available outside the gated execution step")
 			}
@@ -90,6 +101,10 @@ func TestAutomaticEffectsCredentialIsolation(t *testing.T) {
 
 	if credentialSteps != 1 {
 		t.Errorf("automatic workflow has %d target credential steps, want one", credentialSteps)
+	}
+
+	if !foundAdmission {
+		t.Error("automatic admission job must invoke snapforge action admit-automatic")
 	}
 
 	monitor := load("monitor.yml")

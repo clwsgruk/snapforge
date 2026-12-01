@@ -21,9 +21,10 @@ type publisherWorkflow struct {
 		RunsOn      string `yaml:"runs-on"`
 		Environment string `yaml:"environment"`
 		Steps       []struct {
-			Uses string         `yaml:"uses"`
-			Run  string         `yaml:"run"`
-			With map[string]any `yaml:"with"`
+			Uses string            `yaml:"uses"`
+			Run  string            `yaml:"run"`
+			With map[string]any    `yaml:"with"`
+			Env  map[string]string `yaml:"env"`
 		} `yaml:"steps"`
 	} `yaml:"jobs"`
 }
@@ -61,8 +62,9 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 	}
 
 	pinnedAppToken := regexp.MustCompile(`^actions/create-github-app-token@[0-9a-f]{40}$`)
-	publishCommand := regexp.MustCompile(`snapforge"? publish(?: |$)`)
-	foundToken, foundPublish := false, false
+	stateCommand := regexp.MustCompile(`snapforge state (publish|bootstrap)(?: |$)`)
+	stateInvocations := make(map[string]int)
+	foundToken := false
 
 	for name, job := range workflow.Jobs {
 		if job.RunsOn != "ubuntu-26.04" || job.Environment != "data-publisher" {
@@ -78,8 +80,21 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 				}
 			}
 
-			if publishCommand.MatchString(step.Run) {
-				foundPublish = true
+			invocation := stateCommand.FindStringSubmatch(step.Run)
+
+			token, hasToken := step.Env["SNAPFORGE_PUBLISHER_TOKEN"]
+			if len(invocation) == 0 {
+				if hasToken {
+					t.Error("publisher token is available outside snapforge state publish or bootstrap")
+				}
+
+				continue
+			}
+
+			stateInvocations[invocation[1]]++
+
+			if token != "${{ steps.app-token.outputs.token }}" {
+				t.Errorf("state %s must use the pinned publisher App token", invocation[1])
 			}
 		}
 	}
@@ -88,7 +103,9 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 		t.Error("publisher App token action is absent or not pinned by full SHA")
 	}
 
-	if !foundPublish {
-		t.Error("publisher workflow does not invoke snapforge publish")
+	for _, verb := range []string{"publish", "bootstrap"} {
+		if stateInvocations[verb] != 1 {
+			t.Errorf("snapforge state %s invocations = %d, want 1", verb, stateInvocations[verb])
+		}
 	}
 }

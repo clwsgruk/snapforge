@@ -116,9 +116,6 @@ jobs:
           REQUEST_ID: ${{ inputs.request_id }}
           CONTEXT_REF: ${{ inputs.context_ref }}
           GUIDANCE: ${{ inputs.guidance }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          RUN_REPOSITORY: ${{ github.repository }}
         run: |
           [[ "$OPERATION_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$ ]]
           [[ "$FINDING_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$ ]]
@@ -128,7 +125,15 @@ jobs:
             [[ "$value" == '-' || "$value" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$ ]]
           done
 
-          mkdir -p "$RUNNER_TEMP/snapforge"
+          repair_root=$(mktemp -d /var/tmp/snapforge-repair.XXXXXXXX)
+          credential_root=$(mktemp -d /var/tmp/snapforge-credential.XXXXXXXX)
+          chmod 0700 "$repair_root" "$credential_root"
+          mkdir -p "$repair_root/private" "$repair_root/public"
+          {
+            echo "REPAIR_ROOT=$repair_root"
+            echo "REPAIR_CREDENTIAL=$credential_root/openrouter"
+          } >> "$GITHUB_ENV"
+
           jq -n \
             --arg operation_id "$OPERATION_ID" \
             --arg repository "$REPOSITORY" \
@@ -142,9 +147,9 @@ jobs:
             --arg request "$REQUEST_ID" \
             --arg context_ref "$CONTEXT_REF" \
             --arg guidance "$GUIDANCE" \
-            --arg run_repository "$RUN_REPOSITORY" \
-            --argjson run_id "$RUN_ID" \
-            --argjson run_attempt "$RUN_ATTEMPT" \
+            --arg run_repository "$GITHUB_REPOSITORY" \
+            --argjson run_id "$GITHUB_RUN_ID" \
+            --argjson run_attempt "$GITHUB_RUN_ATTEMPT" \
             '{
               schema_version: "snapforge-repair-request-v1",
               operation_id: $operation_id,
@@ -166,15 +171,7 @@ jobs:
                 retry_of: (if $retry == "-" then "" else $retry end)
               },
               request_id: (if $request == "-" then "" else $request end)
-            }' > "$RUNNER_TEMP/snapforge/repair-request.json"
-          repair_root=$(mktemp -d /var/tmp/snapforge-repair.XXXXXXXX)
-          credential_root=$(mktemp -d /var/tmp/snapforge-credential.XXXXXXXX)
-          chmod 0700 "$repair_root" "$credential_root"
-          mkdir -p "$repair_root/work" "$repair_root/output"
-          {
-            echo "REPAIR_ROOT=$repair_root"
-            echo "REPAIR_CREDENTIAL=$credential_root/openrouter"
-          } >> "$GITHUB_ENV"
+            }' > "$repair_root/private/repair-request.json"
 
       - name: Check out controller source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -191,9 +188,7 @@ jobs:
         env:
           SNAPFORGE_ADMISSION_TOKEN: ${{ github.token }}
         run: |
-          snapforge repair --admit \
-            --request="$RUNNER_TEMP/snapforge/repair-request.json" \
-            --revision-patch="$REPAIR_ROOT/revision.patch"
+          snapforge repair admit --work-dir "$REPAIR_ROOT"
 
       - name: Load the trusted release image pin
         env:
@@ -263,24 +258,12 @@ jobs:
           # The provider gateway owns the mounted inode. The path on the host is no longer needed.
           rm -f "$REPAIR_CREDENTIAL"
           bash internal/agent/repair-network.sh verify "$AGENT_IMAGE"
-          revision=()
-          if [[ -f "$REPAIR_ROOT/revision.patch" ]]; then
-            revision=(--revision-patch="$REPAIR_ROOT/revision.patch")
-          fi
-          snapforge repair \
-            --request="$RUNNER_TEMP/snapforge/repair-request.json" \
-            --workspace-root="$REPAIR_ROOT/work" \
-            --output-root="$REPAIR_ROOT/output" \
-            --candidate="$REPAIR_ROOT/output/candidate.zip" \
-            --stats="$REPAIR_ROOT/output/stats.json" \
-            --output="$REPAIR_ROOT/output/envelope-raw.json" \
-            --agent-image="$AGENT_IMAGE" \
+          snapforge repair run --work-dir "$REPAIR_ROOT" \
             --agent-provider=http://10.89.250.3:8081/api/v1 \
-            --agent-network=snapforge-repair \
             --agent-proxy=http://10.89.250.2:3128 \
             --validation-vm-template=snapforge-validator-template \
             --deadline="$REPAIR_DEADLINE" \
-            --validation-reserve="${VALIDATION_RESERVE}m" "${revision[@]}"
+            --validation-reserve="${VALIDATION_RESERVE}m"
 
       - name: Normalize the repair result
         id: normalize
@@ -288,18 +271,14 @@ jobs:
         env:
           STEP_OUTCOME: ${{ steps.work.outcome }}
         run: |
-          snapforge repair --normalize \
-            --request="$RUNNER_TEMP/snapforge/repair-request.json" \
-            --candidate="$REPAIR_ROOT/output/candidate.zip" \
-            --input="$REPAIR_ROOT/output/envelope-raw.json" \
-            --output="$REPAIR_ROOT/output/envelope.json" \
-            --step-outcome="$STEP_OUTCOME"
-          event_id=$(jq -r '.event_id' "$REPAIR_ROOT/output/envelope.json")
-          validated=$(jq -r '.outcome == "validated"' "$REPAIR_ROOT/output/envelope.json")
-          candidate_name=$(jq -r '.evidence // [] | map(select(.kind == "repair-candidate")) | .[0].name // ""' "$REPAIR_ROOT/output/envelope.json")
-          candidate_digest=$(jq -r '.evidence // [] | map(select(.kind == "repair-candidate")) | .[0].digest // ""' "$REPAIR_ROOT/output/envelope.json")
-          candidate_iteration=$(jq -r 'if .outcome == "validated" then .repair_iteration else 0 end' "$REPAIR_ROOT/output/envelope.json")
-          stats_name=$(jq -r '.evidence // [] | map(select(.kind == "repair-attempts")) | .[0].name // ""' "$REPAIR_ROOT/output/envelope.json")
+          snapforge repair normalize --work-dir "$REPAIR_ROOT" --step-outcome "$STEP_OUTCOME"
+          envelope="$REPAIR_ROOT/public/envelope.json"
+          event_id=$(jq -r '.event_id' "$envelope")
+          validated=$(jq -r '.outcome == "validated"' "$envelope")
+          candidate_name=$(jq -r '.evidence // [] | map(select(.kind == "repair-candidate")) | .[0].name // ""' "$envelope")
+          candidate_digest=$(jq -r '.evidence // [] | map(select(.kind == "repair-candidate")) | .[0].digest // ""' "$envelope")
+          candidate_iteration=$(jq -r 'if .outcome == "validated" then .repair_iteration else 0 end' "$envelope")
+          stats_name=$(jq -r '.evidence // [] | map(select(.kind == "repair-attempts")) | .[0].name // ""' "$envelope")
           {
             echo "event-id=$event_id"
             echo "validated=$validated"
@@ -315,7 +294,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.normalize.outputs.stats-artifact }}
-          path: ${{ env.REPAIR_ROOT }}/output/stats.json
+          path: ${{ env.REPAIR_ROOT }}/public/stats.json
           if-no-files-found: error
           retention-days: 60
 
@@ -325,7 +304,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.normalize.outputs.candidate-artifact }}
-          path: ${{ env.REPAIR_ROOT }}/output/candidate.zip
+          path: ${{ env.REPAIR_ROOT }}/public/candidate.zip
           if-no-files-found: error
           retention-days: 60
 
@@ -341,17 +320,14 @@ jobs:
           CANDIDATE_ARTIFACT: ${{ steps.normalize.outputs.candidate-artifact }}
           CANDIDATE_ARTIFACT_ID: ${{ steps.candidate_upload.outputs.artifact-id }}
         run: |
-          envelope="$REPAIR_ROOT/output/envelope.json"
+          envelope="$REPAIR_ROOT/public/envelope.json"
           if [[ "$NORMALIZED_VALIDATED" == true &&
                 ( "$CANDIDATE_UPLOAD" != success || ! "$CANDIDATE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ) ]] ||
              [[ -n "$STATS_ARTIFACT" &&
                 ( "$STATS_UPLOAD" != success || ! "$STATS_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ) ]]; then
             echo 'Required repair evidence upload failed; publishing a retryable worker error.'
-            snapforge repair --normalize \
-              --request="$RUNNER_TEMP/snapforge/repair-request.json" \
-              --input="$REPAIR_ROOT/output/missing-evidence-envelope.json" \
-              --output="$envelope" \
-              --step-outcome=failure
+            snapforge repair normalize --work-dir "$REPAIR_ROOT" \
+              --input "$REPAIR_ROOT/private/missing-evidence-envelope.json" --step-outcome failure
           elif [[ -n "$STATS_ARTIFACT" || "$NORMALIZED_VALIDATED" == true ]]; then
             jq --arg stats "$STATS_ARTIFACT" --arg stats_id "$STATS_ARTIFACT_ID" \
               --arg candidate "$CANDIDATE_ARTIFACT" --arg candidate_id "$CANDIDATE_ARTIFACT_ID" '
@@ -375,7 +351,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: snapforge-envelope-${{ steps.finalize.outputs.event-id }}
-          path: ${{ env.REPAIR_ROOT }}/output/envelope.json
+          path: ${{ env.REPAIR_ROOT }}/public/envelope.json
           if-no-files-found: error
           retention-days: 60
 
@@ -386,7 +362,7 @@ jobs:
             echo '### Repair'
             echo
             jq -r '"Outcome: **" + .outcome + "** · iteration " + (.repair_iteration | tostring) + " of 3"' \
-              "$REPAIR_ROOT/output/envelope.json"
+              "$REPAIR_ROOT/public/envelope.json"
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -455,8 +431,7 @@ jobs:
             gh auth setup-git
           fi
           output="$RUNNER_TEMP/snapforge-stage-output/envelope.json"
-          snapforge stage-repair \
-            --repository="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID" --run-attempt="$GITHUB_RUN_ATTEMPT" \
+          snapforge repair stage \
             --validation-event-id="$VALIDATION_EVENT_ID" \
             --validation-envelope="$RUNNER_TEMP/snapforge-stage-validation/envelope.json" \
             --candidate="$RUNNER_TEMP/snapforge-stage-candidate/candidate.zip" \

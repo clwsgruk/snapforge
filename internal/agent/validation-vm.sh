@@ -68,7 +68,7 @@ case "$1" in
         lxc file push "$worker" "local:$template/usr/local/bin/snapforge-validator"
         lxc file push "$actionlint" "local:$template/usr/local/bin/actionlint"
         guest /usr/bin/chmod 0755 /usr/local/bin/snapforge-validator /usr/local/bin/actionlint
-        guest /usr/local/bin/snapforge-validator validate --help >/dev/null
+        guest /usr/local/bin/snapforge-validator repair validate --help >/dev/null
         guest /snap/bin/lxc info >/dev/null
         lxc stop "local:$template" --timeout=120
         ;;

@@ -42,13 +42,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          snapforge measure
-          --run-id="${{ github.run_id }}"
-          --run-attempt="${{ github.run_attempt }}"
-          --run-repository="${{ github.repository }}"
-          --work-dir="$RUNNER_TEMP"
-          --output="$RUNNER_TEMP/snapforge-measure/envelope.json"
-          --github-output="$GITHUB_OUTPUT"
+          snapforge state measure
+          --work-dir "$RUNNER_TEMP"
+          --output "$RUNNER_TEMP/snapforge-measure/envelope.json"
 
       - name: Upload the measure envelope
         if: always()

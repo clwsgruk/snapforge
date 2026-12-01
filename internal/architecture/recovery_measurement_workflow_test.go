@@ -30,8 +30,8 @@ func TestRecoveryAndMeasurementWorkflowsPublishEveryOutcome(t *testing.T) {
 		worker   string
 		command  string
 	}{
-		{filename: "sweep.yml", worker: "recover", command: "snapforge sweep"},
-		{filename: "measure.yml", worker: "measure", command: "snapforge measure"},
+		{filename: "sweep.yml", worker: "recover", command: "snapforge recover"},
+		{filename: "measure.yml", worker: "measure", command: "snapforge state measure"},
 	} {
 		t.Run(test.filename, func(t *testing.T) {
 			path := filepath.Join(filepath.Dir(internalRoot(t)), ".github", "workflows", test.filename)

@@ -49,7 +49,7 @@ SQUID
             --network "$network:ip=$provider" --network "$egress" \
             --volume "$worker:/usr/local/bin/snapforge:ro,Z" \
             --volume "$credential:/run/provider-key:ro,Z" \
-            --entrypoint /usr/local/bin/snapforge "$image" agent-gateway \
+            --entrypoint /usr/local/bin/snapforge "$image" serve-gateway \
             --listen="$provider:8081" --credential=/run/provider-key
         ;;
     verify)

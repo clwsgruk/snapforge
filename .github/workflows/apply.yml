@@ -81,6 +81,10 @@ jobs:
         id: release-worker
         uses: ./.github/actions/setup-worker
 
+      - name: Prepare the bound action request
+        id: request
+        uses: ./.github/actions/prepare-action-request
+
       - name: Apply the guarded target effect
         id: work
         env:
@@ -88,49 +92,17 @@ jobs:
           SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
           GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
         run: |
-          snapforge apply \
-            --operation-id="$SNAPFORGE_OPERATION_ID" \
-            --request-id="$SNAPFORGE_REQUEST_ID" \
-            --action="$SNAPFORGE_ACTION" \
-            --subject-id="$SNAPFORGE_SUBJECT_ID" \
-            --action-id="$SNAPFORGE_ACTION_ID" \
-            --expected-binding="$SNAPFORGE_EXPECTED_BINDING" \
-            --actor="$SNAPFORGE_ACTOR" \
-            --repository="$SNAPFORGE_REPOSITORY" \
-            --finding-id="$SNAPFORGE_FINDING_ID" \
-            --proposal-id="$SNAPFORGE_PROPOSAL_ID" \
-            --parent-operation-id="$SNAPFORGE_PARENT_OPERATION_ID" \
-            --retry-of="$SNAPFORGE_RETRY_OF" \
-            --workflow=decision.yml \
-            --run-repository="$GITHUB_REPOSITORY" \
-            --run-id="${{ github.run_id }}" \
-            --run-attempt="${{ github.run_attempt }}" \
-            --output="$RUNNER_TEMP/snapforge/envelope-raw.json"
+          snapforge action apply \
+            --request "$RUNNER_TEMP/snapforge/action-request.json" --work-dir "$RUNNER_TEMP/snapforge"
 
       - name: Normalize the apply result
         id: normalize
+        env:
+          STEP_OUTCOME: ${{ steps.work.outcome }}
         run: |
-          snapforge apply --normalize \
-            --operation-id="$SNAPFORGE_OPERATION_ID" \
-            --request-id="$SNAPFORGE_REQUEST_ID" \
-            --action="$SNAPFORGE_ACTION" \
-            --subject-id="$SNAPFORGE_SUBJECT_ID" \
-            --action-id="$SNAPFORGE_ACTION_ID" \
-            --expected-binding="$SNAPFORGE_EXPECTED_BINDING" \
-            --actor="$SNAPFORGE_ACTOR" \
-            --repository="$SNAPFORGE_REPOSITORY" \
-            --finding-id="$SNAPFORGE_FINDING_ID" \
-            --proposal-id="$SNAPFORGE_PROPOSAL_ID" \
-            --parent-operation-id="$SNAPFORGE_PARENT_OPERATION_ID" \
-            --retry-of="$SNAPFORGE_RETRY_OF" \
-            --workflow=decision.yml \
-            --run-repository="$GITHUB_REPOSITORY" \
-            --run-id="${{ github.run_id }}" \
-            --run-attempt="${{ github.run_attempt }}" \
-            --step-outcome="${{ steps.work.outcome }}" \
-            --input="$RUNNER_TEMP/snapforge/envelope-raw.json" \
-            --output="$RUNNER_TEMP/snapforge/envelope.json" \
-            --github-output="$GITHUB_OUTPUT"
+          snapforge action normalize-apply \
+            --request "$RUNNER_TEMP/snapforge/action-request.json" --work-dir "$RUNNER_TEMP/snapforge" \
+            --step-outcome "$STEP_OUTCOME"
 
       - name: Upload the apply envelope
         if: always() && steps.normalize.outcome == 'success'

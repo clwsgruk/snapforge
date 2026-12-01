@@ -110,8 +110,7 @@ jobs:
           fi
           unset OPENROUTER_KEY
           snapforge classify \
-            --operation-id="$OPERATION_ID" --repository="$REPOSITORY" --finding-id="$FINDING_ID" \
-            --run-id="$GITHUB_RUN_ID" --run-attempt="$GITHUB_RUN_ATTEMPT" \
+            --operation-id "$OPERATION_ID" --target-repository "$REPOSITORY" --finding-id "$FINDING_ID" \
             --workspace-root="$CLASSIFY_ROOT/work" --private-output-root="$CLASSIFY_ROOT/private" \
             --output="$CLASSIFY_ROOT/public/envelope.json" "${fallback[@]}"
           event_id=$(jq -er '.event_id | select(test("^evt-classify-[0-9]+-[0-9]+$"))' "$CLASSIFY_ROOT/public/envelope.json")
@@ -172,11 +171,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-        run: 'snapforge route-repairs'
+        run: snapforge dispatch --kind repair
 
       - name: Route publisher-confirmed automatic effects
         if: ${{ !cancelled() && steps.release-worker.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CLASSIFICATION_OPERATION_ID: ${{ inputs.operation_id }}
-        run: 'snapforge route-auto-effects --classification-operation-id="$CLASSIFICATION_OPERATION_ID"'
+        run: snapforge dispatch --kind automatic-effect --classification-operation-id "$CLASSIFICATION_OPERATION_ID"

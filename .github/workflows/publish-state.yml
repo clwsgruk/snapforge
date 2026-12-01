@@ -82,7 +82,7 @@ jobs:
           SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_VERSION: ${{ steps.release-worker.outputs.revision }}
         run: >-
-          snapforge publish --repository clwsgruk/snapforge --application-version "$APP_VERSION"
+          snapforge state publish --application-version "$APP_VERSION"
 
       - name: Confirm the producer event
         if: inputs.producer_event_id != ''
@@ -107,4 +107,4 @@ jobs:
           SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_VERSION: ${{ steps.release-worker.outputs.revision }}
         run: >-
-          snapforge publish --bootstrap --repository clwsgruk/snapforge --application-version "$APP_VERSION"
+          snapforge state bootstrap --application-version "$APP_VERSION"

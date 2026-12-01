@@ -50,9 +50,8 @@ jobs:
           OPERATION_ID: ${{ inputs.operation_id }}
           RUN_NAME: ${{ inputs.run_name }}
         run: |
-          snapforge auto-apply --admit \
-            --operation-id="$OPERATION_ID" --run-name="$RUN_NAME" \
-            --output="$RUNNER_TEMP/admission/envelope.json" --github-output="$GITHUB_OUTPUT"
+          snapforge action admit-automatic \
+            --operation-id "$OPERATION_ID" --run-name "$RUN_NAME" --work-dir "$RUNNER_TEMP/admission"
 
       - name: Upload the admission envelope
         if: steps.worker.outputs.mode == 'admit'
@@ -107,9 +106,12 @@ jobs:
           OPERATION_ID: ${{ inputs.operation_id }}
           RUN_NAME: ${{ inputs.run_name }}
         run: |
-          snapforge auto-apply --reconcile-only="$RECONCILE_ONLY" \
-            --operation-id="$OPERATION_ID" --run-name="$RUN_NAME" \
-            --output="$RUNNER_TEMP/result/envelope.json" --github-output="$GITHUB_OUTPUT"
+          phase=apply-automatic
+          if [[ "$RECONCILE_ONLY" == "true" ]]; then
+            phase=reconcile-automatic
+          fi
+          snapforge action "$phase" \
+            --operation-id "$OPERATION_ID" --run-name "$RUN_NAME" --work-dir "$RUNNER_TEMP/result"
 
       - name: Upload the result envelope
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

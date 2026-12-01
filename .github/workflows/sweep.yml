@@ -41,13 +41,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          snapforge sweep
-          --run-id="${{ github.run_id }}"
-          --run-attempt="${{ github.run_attempt }}"
-          --run-repository="${{ github.repository }}"
-          --output="$RUNNER_TEMP/snapforge-recovered"
-          --envelope-output="$RUNNER_TEMP/snapforge-sweep/envelope.json"
-          --github-output="$GITHUB_OUTPUT"
+          snapforge recover
+          --output-dir "$RUNNER_TEMP/snapforge-recovered"
+          --output "$RUNNER_TEMP/snapforge-sweep/envelope.json"
 
       - name: Upload the sweep outcome
         if: always()

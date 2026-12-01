@@ -61,25 +61,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          source_attempt="${{ github.run_attempt }}"
-          manifest_input=""
-          for ((attempt = source_attempt - 1; attempt >= 1; attempt--)); do
-            candidate="$RUNNER_TEMP/snapforge/original-discovery/monitor-${{ github.run_id }}-attempt-${attempt}-discovery/manifest.json"
+          original_manifest=()
+          for ((attempt = GITHUB_RUN_ATTEMPT - 1; attempt >= 1; attempt--)); do
+            candidate="$RUNNER_TEMP/snapforge/original-discovery/monitor-$GITHUB_RUN_ID-attempt-${attempt}-discovery/manifest.json"
             if [ -f "$candidate" ]; then
-              source_attempt="$attempt"
-              manifest_input="$candidate"
+              original_manifest=(--run-attempt "$attempt" --manifest-input "$candidate")
               break
             fi
           done
           # No earlier manifest means no batch can exist, so discovery is safe.
           # discover refuses to refetch when an existing manifest is unreadable or invalid.
-          snapforge discover \
-            --scan-id="scan-${{ github.run_id }}" \
-            --run-attempt="$source_attempt" \
-            --manifest-input="$manifest_input" \
-            --manifest-output="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
-            --failure-output="$RUNNER_TEMP/snapforge/discovery/discovery-failure.json" \
-            --github-output="$GITHUB_OUTPUT"
+          snapforge scan discover --work-dir "$RUNNER_TEMP/snapforge" "${original_manifest[@]}"
 
       - name: Retain immutable discovery
         if: always()
@@ -124,41 +116,22 @@ jobs:
         timeout-minutes: 30
         continue-on-error: true
         env:
+          BATCH_ID: ${{ matrix.batch_id }}
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
         run: |
-          snapforge scan \
-            --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
-            --batch-id="${{ matrix.batch_id }}" \
-            --run-id="${{ github.run_id }}" \
-            --run-attempt="${{ github.run_attempt }}" \
-            --run-repository="${{ github.repository }}" \
-            --request-id="$SNAPFORGE_REQUEST_ID" \
-            --output="$RUNNER_TEMP/snapforge/envelope-raw.json" \
-            --detail-output="$RUNNER_TEMP/snapforge/batch-detail-raw.json"
+          snapforge scan collect --work-dir "$RUNNER_TEMP/snapforge" \
+            --batch-id "$BATCH_ID" --request-id "$SNAPFORGE_REQUEST_ID"
 
       - name: Normalize batch result
         id: normalize
         if: always() && steps.release-worker.outcome == 'success'
+        env:
+          BATCH_ID: ${{ matrix.batch_id }}
+          STEP_OUTCOME: ${{ steps.work.outcome }}
         run: |
-          snapforge scan \
-            --normalize \
-            --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
-            --batch-id="${{ matrix.batch_id }}" \
-            --run-id="${{ github.run_id }}" \
-            --run-attempt="${{ github.run_attempt }}" \
-            --run-repository="${{ github.repository }}" \
-            --request-id="$SNAPFORGE_REQUEST_ID" \
-            --step-outcome="${{ steps.work.outcome }}" \
-            --input="$RUNNER_TEMP/snapforge/envelope-raw.json" \
-            --detail-input="$RUNNER_TEMP/snapforge/batch-detail-raw.json" \
-            --output="$RUNNER_TEMP/snapforge/envelope.json" \
-            --detail-output="$RUNNER_TEMP/snapforge/batch-detail.json"
-          event_id="$(jq -r '.event_id' "$RUNNER_TEMP/snapforge/envelope.json")"
-          if [ -z "$event_id" ] || [ "$event_id" = "null" ]; then
-            exit 1
-          fi
-          echo "event-id=$event_id" >> "$GITHUB_OUTPUT"
+          snapforge scan normalize --work-dir "$RUNNER_TEMP/snapforge" \
+            --batch-id "$BATCH_ID" --request-id "$SNAPFORGE_REQUEST_ID" --step-outcome "$STEP_OUTCOME"
 
       - name: Retain batch envelope
         if: always()
@@ -229,23 +202,7 @@ jobs:
         id: coverage
         if: always() && steps.release-worker.outcome == 'success'
         run: |
-          snapforge reconcile \
-            --scan-id="scan-${{ github.run_id }}" \
-            --run-id="${{ github.run_id }}" \
-            --run-attempt="${{ github.run_attempt }}" \
-            --run-repository="${{ github.repository }}" \
-            --request-id="$SNAPFORGE_REQUEST_ID" \
-            --manifest="$RUNNER_TEMP/snapforge/discovery/manifest.json" \
-            --discovery-failure="$RUNNER_TEMP/snapforge/discovery/discovery-failure.json" \
-            --results="$RUNNER_TEMP/snapforge/results" \
-            --coverage-output="$RUNNER_TEMP/snapforge/reconcile/coverage.json" \
-            --envelope-output="$RUNNER_TEMP/snapforge/reconcile/envelope.json" \
-            --routes-output="$RUNNER_TEMP/snapforge/reconcile/routes.json"
-          event_id="$(jq -r '.event_id' "$RUNNER_TEMP/snapforge/reconcile/envelope.json")"
-          if [ -z "$event_id" ] || [ "$event_id" = "null" ]; then
-            exit 1
-          fi
-          echo "event-id=$event_id" >> "$GITHUB_OUTPUT"
+          snapforge scan reconcile --work-dir "$RUNNER_TEMP/snapforge" --request-id "$SNAPFORGE_REQUEST_ID"
 
       - name: Retain coverage and due work
         if: always()
@@ -315,14 +272,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
         run: |
-          snapforge route-repairs
+          snapforge dispatch --kind repair
 
       - name: Dispatch published classification reservations
         if: ${{ !cancelled() && steps.release-worker.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-        run: 'snapforge route-classifications'
+        run: snapforge dispatch --kind classification
 
   route-auto-effects:
     needs: [reconcile, publish]
@@ -349,4 +306,4 @@ jobs:
       - name: Route publisher-confirmed automatic effects
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: 'snapforge route-auto-effects'
+        run: snapforge dispatch --kind automatic-effect
