@@ -25,33 +25,24 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
+      - name: Check out the requested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build the CI tool
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge-ci" ./cmd/snapforge-ci
       - name: Verify tag and source CI
         id: release
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || ((${#RELEASE_TAG} > 64)); then
-            echo 'The release tag must be a stable vMAJOR.MINOR.PATCH version.' >&2
-            exit 1
-          fi
-          successful=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch gha \
-            --commit "$GITHUB_SHA" --event push --status success --limit 1 --json databaseId --jq 'length')
-          if [[ "$successful" != 1 ]]; then
-            echo 'The release commit must pass the push CI workflow.' >&2
-            exit 1
-          fi
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" \
-            --jq ".[] | select(.ref == \"refs/tags/$RELEASE_TAG\") | .object.sha")
-          if [[ -n "$existing" && "$existing" != "$GITHUB_SHA" ]]; then
-            echo 'The release tag is bound to a different revision.' >&2
-            exit 1
-          fi
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo 'A release already exists for this tag.' >&2
-            exit 1
-          fi
-          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+        run: '"$RUNNER_TEMP/snapforge-ci" release verify --tag "$RELEASE_TAG"'
 
   binaries:
     needs: verify
@@ -63,6 +54,7 @@ jobs:
       - name: Check out the verified revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Launch Workshop
         uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1
@@ -97,37 +89,51 @@ jobs:
       contents: read
       packages: write
     outputs:
-      dashboard: ${{ steps.images.outputs.dashboard }}
-      agent: ${{ steps.images.outputs.agent }}
+      dashboard: ${{ steps.dashboard.outputs.reference }}
+      agent: ${{ steps.agent.outputs.reference }}
     steps:
       - name: Check out the verified revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build the CI tool
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge-ci" ./cmd/snapforge-ci
       - name: Sign in to the package registry
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-      - name: Publish the dashboard and repair agent images
-        id: images
+      - name: Build and push the dashboard image
         env:
           RELEASE_TAG: ${{ needs.verify.outputs.tag }}
-        run: |
-          for image in dashboard agent; do
-            reference="ghcr.io/$GITHUB_REPOSITORY-$image"
-            metadata="$RUNNER_TEMP/snapforge-$image.json"
-            if [[ "$image" == dashboard ]]; then
-              build=(--target dashboard)
-            else
-              build=(--file internal/agent/Dockerfile)
-            fi
-            docker buildx build --platform linux/amd64 --push \
-              --tag "$reference:$RELEASE_TAG" --metadata-file "$metadata" \
-              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-              "${build[@]}" .
-            digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$metadata")
-            echo "$image=$reference@$digest" >> "$GITHUB_OUTPUT"
-          done
+        run: >-
+          docker buildx build --platform linux/amd64 --push --target dashboard
+          --tag "ghcr.io/$GITHUB_REPOSITORY-dashboard:$RELEASE_TAG"
+          --metadata-file "$RUNNER_TEMP/dashboard-image.json"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - name: Record the dashboard image digest
+        id: dashboard
+        run: >-
+          "$RUNNER_TEMP/snapforge-ci" release record-image --image dashboard
+          --metadata "$RUNNER_TEMP/dashboard-image.json"
+      - name: Build and push the repair agent image
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: >-
+          docker buildx build --platform linux/amd64 --push --file internal/agent/Dockerfile
+          --tag "ghcr.io/$GITHUB_REPOSITORY-agent:$RELEASE_TAG"
+          --metadata-file "$RUNNER_TEMP/agent-image.json"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - name: Record the repair agent image digest
+        id: agent
+        run: >-
+          "$RUNNER_TEMP/snapforge-ci" release record-image --image agent
+          --metadata "$RUNNER_TEMP/agent-image.json"
 
   publish:
     needs: [verify, binaries, images]
@@ -136,39 +142,51 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the requested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build the CI tool
+        run: go build -trimpath -o "$RUNNER_TEMP/snapforge-ci" ./cmd/snapforge-ci
       - name: Download release binaries
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-binaries
           path: release
-      - name: Publish checksummed release
+      - name: Verify binaries and assemble the release manifest
         env:
           RELEASE_TAG: ${{ needs.verify.outputs.tag }}
           DASHBOARD_IMAGE: ${{ needs.images.outputs.dashboard }}
           AGENT_IMAGE: ${{ needs.images.outputs.agent }}
+        run: >-
+          "$RUNNER_TEMP/snapforge-ci" release assemble --tag "$RELEASE_TAG"
+          --binary-dir release --dashboard-image "$DASHBOARD_IMAGE" --agent-image "$AGENT_IMAGE"
+      - name: Bind the release tag
+        id: tag
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/snapforge-ci" release bind-tag --tag "$RELEASE_TAG" --binary-dir release'
+      - name: Upload the checksummed release
+        if: steps.tag.outputs.publish == 'true'
+        continue-on-error: true
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
         working-directory: release
-        run: |
-          sha256sum --check --strict SHA256SUMS
-          worker_sha=$(sha256sum snapforge-linux-amd64 | cut -d ' ' -f 1)
-          jq -n --arg tag "$RELEASE_TAG" --arg revision "$GITHUB_SHA" --arg sha256 "$worker_sha" \
-            --arg dashboard_image "$DASHBOARD_IMAGE" --arg agent_image "$AGENT_IMAGE" \
-            '{tag: $tag, revision: $revision, sha256: $sha256, dashboard_image: $dashboard_image, agent_image: $agent_image}' \
-            > release.json
-          {
-            printf 'Source revision `%s`\n\n' "$GITHUB_SHA"
-            printf 'Dashboard image `%s`\n\n' "$DASHBOARD_IMAGE"
-            printf 'Repair agent image `%s`\n' "$AGENT_IMAGE"
-          } > release-notes.md
-          ref="refs/tags/$RELEASE_TAG"
-          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" >/dev/null; then
-            tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" \
-              --jq 'select(.object.type == "commit").object.sha')
-            if [[ "$tagged" != "$GITHUB_SHA" ]]; then
-              echo 'The release tag is bound to a different revision.' >&2
-              exit 1
-            fi
-          fi
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Snapforge $RELEASE_TAG" --notes-file release-notes.md \
-            snapforge-linux-amd64 snapforge-dashboard-linux-amd64 SHA256SUMS release.json
+        run: >-
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag
+          --title "Snapforge $RELEASE_TAG" --notes-file release-notes.md
+          snapforge-linux-amd64 snapforge-dashboard-linux-amd64 SHA256SUMS release.json
+      - name: Confirm the published release and assets
+        if: ${{ !cancelled() && steps.tag.outputs.publish == 'true' }}
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/snapforge-ci" release verify-publication --tag "$RELEASE_TAG" --binary-dir release'
