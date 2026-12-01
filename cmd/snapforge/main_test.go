@@ -35,6 +35,7 @@ func captureWorkerCommand(t *testing.T, args []string) (string, string, error) {
 	t.Helper()
 
 	command := newRootCommand()
+
 	var stdout, stderr bytes.Buffer
 
 	command.SetOut(&stdout)

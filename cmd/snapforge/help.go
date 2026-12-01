@@ -1,10 +1,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
 )
+
+var errHelpCommand = errors.New("unknown help command")
 
 func newHelpCommand() *cobra.Command {
 	return &cobra.Command{
@@ -14,7 +17,7 @@ func newHelpCommand() *cobra.Command {
 		RunE: func(command *cobra.Command, args []string) error {
 			target, remaining, err := command.Root().Find(args)
 			if err != nil || len(remaining) != 0 {
-				return fmt.Errorf("unknown help command at position %d (run snapforge help to list commands)", len(args)-len(remaining)+1)
+				return fmt.Errorf("%w at position %d (run snapforge help to list commands)", errHelpCommand, len(args)-len(remaining)+1)
 			}
 
 			target.InitDefaultHelpFlag()
