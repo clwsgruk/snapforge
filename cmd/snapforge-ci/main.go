@@ -32,7 +32,7 @@ func newRootCommand() *cobra.Command {
 		SilenceErrors: true,
 	}
 	command.CompletionOptions.DisableDefaultCmd = true
-	command.AddCommand(newReleaseCommand())
+	command.AddCommand(newReleaseCommand(), newCheckActionPinsCommand())
 
 	return command
 }

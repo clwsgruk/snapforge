@@ -256,22 +256,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that every remote action is pinned to an existing commit
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify workflow and composite dependency pins
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          status=0
-          while read -r reference; do
-            action=${reference%@*}
-            revision=${reference#*@}
-            repository=$(echo "$action" | cut -d/ -f1-2)
-            if ! [[ $revision =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::$reference is not pinned to a full commit SHA"
-              status=1
-            elif ! gh api "repos/$repository/commits/$revision" --silent; then
-              echo "::error::$reference does not resolve to a commit"
-              status=1
-            fi
-          done < <(grep -hoE '^\s*(- )?uses:\s*[^ #]+' .github/workflows/*.yml \
-            | sed -E 's/^\s*(- )?uses:\s*//' | grep -v '^\./' | sort -u)
-          exit "$status"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run ./cmd/snapforge-ci check-action-pins
