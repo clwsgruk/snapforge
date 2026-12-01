@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,24 +15,37 @@ import (
 )
 
 func newSweepCommand(dependencies workerDependencies) *cobra.Command {
+	return newRecoveryCommand(dependencies, true)
+}
+
+func newRecoverCommand(dependencies workerDependencies) *cobra.Command {
+	return newRecoveryCommand(dependencies, false)
+}
+
+func newRecoveryCommand(dependencies workerDependencies, legacy bool) *cobra.Command {
 	var (
 		outputDirectory string
 		summaryOutput   string
 		githubOutput    string
-		repository      string
-		workflow        string
 		lookback        time.Duration
-		runAttempt      int
-		runID           int64
-		jobID           int64
+		actions         *actionsContext
 	)
 
+	name, directoryFlag, summaryFlag := "recover", "output-dir", "output"
+	if legacy {
+		name, directoryFlag, summaryFlag = "sweep", "output", "envelope-output"
+	}
+
 	command := &cobra.Command{
-		Use:   "sweep",
+		Use:   name,
 		Short: "Recover unreported worker outcomes",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			recorder := operation.Run{Repository: repository, Workflow: workflow, ID: runID, Attempt: runAttempt, JobID: jobID}
+			recorder, err := actions.run(command)
+			if err != nil {
+				return err
+			}
+
 			now := nonNilNow(dependencies.now)
 			result, sweepErr := recoverOutstanding(command, dependencies, recorder, lookback, now())
 			summary := sweepSummary(recorder, result, sweepErr, now())
@@ -48,7 +60,7 @@ func newSweepCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			if err := appendGitHubOutputs(githubOutput, sweepOutputs(result, summary)); err != nil {
+			if err := appendGitHubOutputs(githubOutputPath(command, githubOutput), sweepOutputs(result, summary)); err != nil {
 				return err
 			}
 
@@ -56,16 +68,11 @@ func newSweepCommand(dependencies workerDependencies) *cobra.Command {
 		},
 	}
 
-	command.Flags().StringVar(&outputDirectory, "output", "sweep-results", "Directory for one subdirectory per recovered envelope")
-	command.Flags().StringVar(&summaryOutput, "envelope-output", "sweep-envelope.json", "The sweep's own terminal envelope")
-	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions GITHUB_OUTPUT file for the upload matrix")
-	command.Flags().StringVar(&repository, "run-repository", os.Getenv("GITHUB_REPOSITORY"), "Controller repository as owner/name")
-	command.Flags().StringVar(&workflow, "workflow", "sweep.yml", "Recording workflow file name")
+	command.Flags().StringVar(&outputDirectory, directoryFlag, "sweep-results", "Directory for one subdirectory per recovered envelope")
+	command.Flags().StringVar(&summaryOutput, summaryFlag, "sweep-envelope.json", "Terminal recovery envelope")
+	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions upload matrix output file (defaults to GITHUB_OUTPUT)")
 	command.Flags().DurationVar(&lookback, "lookback", 7*24*time.Hour, "Actions run discovery window, capped at seven days")
-	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Recording sweep run attempt")
-	command.Flags().Int64Var(&runID, "run-id", 0, "Recording sweep run ID")
-	command.Flags().Int64Var(&jobID, "job-id", 0, "Actions job ID, when known")
-	requireFlags(command, "run-id")
+	actions = bindRunFlags(command, "sweep.yml", "", 1)
 
 	return command
 }

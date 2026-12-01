@@ -19,10 +19,18 @@ const (
 var errInvalidProviderCredential = errors.New("OpenRouter credential must contain one nonempty token")
 
 func newAgentGatewayCommand() *cobra.Command {
+	return newGatewayCommand("agent-gateway")
+}
+
+func newServeGatewayCommand() *cobra.Command {
+	return newGatewayCommand("serve-gateway")
+}
+
+func newGatewayCommand(name string) *cobra.Command {
 	var listen, credentialPath string
 
 	command := &cobra.Command{
-		Use:   "agent-gateway",
+		Use:   name,
 		Short: "Provide restricted OpenRouter access to the isolated agent",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {

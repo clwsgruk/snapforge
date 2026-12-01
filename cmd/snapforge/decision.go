@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/features/decision"
@@ -20,32 +21,36 @@ func newDecisionCommand(dependencies workerDependencies) *cobra.Command {
 				return normalizeDecision(dependencies, options)
 			}
 
-			client, err := dependencies.client()
-			if err != nil {
-				return err
-			}
-
-			dashboard, err := loadOperatorDashboard(command.Context(), client, options)
-			if err != nil {
-				return err
-			}
-
-			envelope, err := decision.Evaluate(dashboard, options.decisionRequest(dependencies.now))
-			if err != nil {
-				return fmt.Errorf("evaluate operator decision: %w", err)
-			}
-
-			encoded, err := encodeOperatorEnvelope(envelope)
-			if err != nil {
-				return err
-			}
-
-			return writeWorkerFile(options.outputPath, encoded)
+			return runDecision(command.Context(), dependencies, options)
 		},
 	}
 	options.flags(command, operation.KindDecision)
 
 	return command
+}
+
+func runDecision(ctx context.Context, dependencies workerDependencies, options operatorCommandOptions) error {
+	client, err := dependencies.client()
+	if err != nil {
+		return err
+	}
+
+	dashboard, err := loadOperatorDashboard(ctx, client, options)
+	if err != nil {
+		return err
+	}
+
+	envelope, err := decision.Evaluate(dashboard, options.decisionRequest(dependencies.now))
+	if err != nil {
+		return fmt.Errorf("evaluate operator decision: %w", err)
+	}
+
+	encoded, err := encodeOperatorEnvelope(envelope)
+	if err != nil {
+		return err
+	}
+
+	return writeWorkerFile(options.outputPath, encoded)
 }
 
 func normalizeDecision(dependencies workerDependencies, options operatorCommandOptions) error {

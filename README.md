@@ -38,14 +38,20 @@ controller repository and its data branch.
 
 | Command or endpoint | Purpose |
 | --- | --- |
-| `snapforge discover`, `scan`, `reconcile` | Discover Tokenator inventory, collect a batch and reconcile coverage. |
-| `snapforge decision`, `apply` | Bind an operator decision and perform its guarded effect. |
-| `snapforge repair`, `validate` | Produce and validate a repair candidate. |
-| `snapforge sweep`, `measure`, `publish` | Recover missing outcomes, measure data growth and publish durable records. |
+| `snapforge scan` | Discover Tokenator inventory, collect batches, normalize results and reconcile coverage. |
+| `snapforge classify` | Classify a reserved failed attempt. |
+| `snapforge repair` | Admit a repair, produce and validate a candidate, normalize its result and stage it. |
+| `snapforge action` | Record an operator decision or perform a guarded effect. |
+| `snapforge dispatch --kind KIND` | Dispatch published reservations of one kind. |
+| `snapforge state` | Publish, bootstrap or measure data-branch state. |
+| `snapforge recover` | Recover missing operation outcomes. |
+| `snapforge serve-gateway` | Serve the restricted provider gateway used by the agent runner. |
 | `snapforge-dashboard --config PATH` | Serve the embedded UI and read the verified data-branch snapshot. |
 | `GET /api/v1/dashboard` | Load findings, coverage, operations and available controls. |
 | `POST /api/v1/actions` | Dispatch an authorized operator request. |
 | `GET /api/v1/health` | Report cached snapshot health and trust. |
+
+Run `snapforge help` for command syntax and see the [CLI conventions](docs/cli-guidelines.md).
 
 The public controller repository retains only redacted records and evidence. See
 [publication and bootstrap](docs/data-branch.md) for branch ownership and

@@ -129,7 +129,7 @@ and worker failures stay distinct from candidate rejections.
 
 ### Worker entrypoints
 
-`snapforge repair --request repair-request.json` consumes strict
+`snapforge repair run --request repair-request.json` consumes strict
 `snapforge-repair-request-v1` JSON. The admission step binds operation and run
 identity, iteration, lineage and operator request to the signed data snapshot.
 It uses the latest classification and exact observed failed attempt. First
@@ -139,12 +139,12 @@ candidate's base, failed head and workflow path. Flags identify the clean
 workspace root, private output root,
 digest-pinned agent image, provider gateway URL, restricted network/proxy, deadline or
 300-minute Go budget, validation reserve, candidate ZIP, statistics JSON and
-envelope output. `snapforge repair --normalize` needs only the request, raw
+envelope output. `snapforge repair normalize` needs only the request, raw
 envelope, candidate path and Actions step outcome; it requires no provider or
 agent image and turns missing, malformed, mismatched or unbound output into
 `worker-error`.
 
-`snapforge validate --workspace ... --repository owner/name --base-sha ...` runs
+`snapforge repair validate --workspace ... --target-repository owner/name --base-sha ...` runs
 the same ordered parity registry without invoking an agent. Its
 `snapforge-validation-report-v1` output contains the base, typed outcome and
 redacted validator/command results without host log paths. Rejection and

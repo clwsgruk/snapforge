@@ -1,0 +1,176 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"hegel.dev/go/hegel"
+
+	"github.com/clwsgruk/snapforge/internal/ledger"
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
+
+func actionRequestFixture(kind operation.Kind) actionRequest {
+	return actionRequest{
+		SchemaVersion:   actionRequestSchema,
+		OperationID:     "op-" + string(kind) + "-req-action",
+		RequestID:       "req-action",
+		Action:          operation.ActionRerun,
+		SubjectID:       "action-one",
+		ExpectedBinding: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		Actor:           operation.OperatorActor,
+		Subject:         operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-one", ActionID: "action-one"},
+		Lineage:         operation.Lineage{ParentOperationID: "op-repair-one"},
+	}
+}
+
+func TestActionRequestRejectsUnknownFields(t *testing.T) {
+	data, err := json.Marshal(actionRequestFixture(operation.KindDecision))
+	if err != nil {
+		t.Fatalf("marshal request fixture: %v", err)
+	}
+
+	hegel.Test(t, func(ht *hegel.T) {
+		suffix := hegel.Draw(ht, hegel.Text().MaxSize(64))
+
+		key, err := json.Marshal("unknown:" + suffix)
+		if err != nil {
+			ht.Fatalf("marshal field name: %v", err)
+		}
+
+		bad := append([]byte{}, data[:len(data)-1]...)
+		bad = append(bad, ',')
+		bad = append(bad, key...)
+		bad = append(bad, ":null}"...)
+
+		if _, err := decodeActionRequest(bad, operation.KindDecision); !errors.Is(err, errActionRequest) {
+			ht.Fatalf("decode request with an unexpected field: %v", err)
+		}
+	})
+}
+
+func TestActionDecideAndNormalizeShareRequestAndActionsRun(t *testing.T) {
+	directory := t.TempDir()
+	request := actionRequestFixture(operation.KindDecision)
+	requestPath := filepath.Join(directory, "request.json")
+	stepOutput := filepath.Join(directory, "github-output")
+
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatalf("marshal request: %v", err)
+	}
+
+	if err := os.WriteFile(requestPath, data, 0o600); err != nil {
+		t.Fatalf("write request: %v", err)
+	}
+
+	t.Setenv("GITHUB_REPOSITORY", "clwsgruk/snapforge")
+	t.Setenv("GITHUB_RUN_ID", "82")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "3")
+	t.Setenv("GITHUB_OUTPUT", stepOutput)
+	t.Setenv("GITHUB_TOKEN", "controller-token")
+
+	dependencies := testWorkerDependencies(nil, nil)
+	dashboard := ledger.EmptyDashboard("test", dependencies.now())
+
+	encoded, err := dashboard.Encode()
+	if err != nil {
+		t.Fatalf("encode dashboard: %v", err)
+	}
+
+	client := &decisionWorkerGitHub{dashboard: encoded}
+	dependencies = testWorkerDependencies(client, nil)
+
+	legacyPath := filepath.Join(directory, "legacy.json")
+	if err := executeWorkerCommand(t, dependencies, "decision",
+		"--operation-id", request.OperationID, "--request-id", request.RequestID, "--action", string(request.Action),
+		"--subject-id", request.SubjectID, "--expected-binding", request.ExpectedBinding, "--actor", request.Actor,
+		"--repository", request.Subject.Repository, "--action-id", request.Subject.ActionID, "--finding-id", request.Subject.FindingID,
+		"--parent-operation-id", request.Lineage.ParentOperationID,
+		"--run-repository", "clwsgruk/snapforge", "--run-id", "82", "--run-attempt", "3", "--output", legacyPath,
+	); err != nil {
+		t.Fatalf("legacy decision: %v", err)
+	}
+
+	if err := executeWorkerCommand(t, dependencies, "action", "decide", "--request", requestPath, "--work-dir", directory); err != nil {
+		t.Fatalf("action decide: %v", err)
+	}
+
+	offline := testWorkerDependencies(nil, io.ErrUnexpectedEOF)
+	if err := executeWorkerCommand(t, offline, "action", "normalize-decision", "--request", requestPath,
+		"--work-dir", directory, "--step-outcome", "success"); err != nil {
+		t.Fatalf("action normalize-decision: %v", err)
+	}
+
+	legacy, err := os.ReadFile(legacyPath)
+	if err != nil {
+		t.Fatalf("read legacy envelope: %v", err)
+	}
+
+	for _, name := range []string{"envelope-raw.json", "envelope.json"} {
+		encoded, err := os.ReadFile(filepath.Join(directory, name))
+		if err != nil || !bytes.Equal(encoded, legacy) {
+			t.Fatalf("%s differs from legacy envelope: %v", name, err)
+		}
+	}
+
+	output, err := os.ReadFile(stepOutput)
+	if err != nil || !strings.Contains(string(output), "outcome=stale-binding\n") {
+		t.Fatalf("GitHub outputs = %q, err = %v", output, err)
+	}
+}
+
+func TestActionNormalizeApplyUsesDecisionProducer(t *testing.T) {
+	directory := t.TempDir()
+	request := actionRequestFixture(operation.KindApply)
+	requestPath := filepath.Join(directory, "request.json")
+
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatalf("marshal request: %v", err)
+	}
+
+	if err := os.WriteFile(requestPath, data, 0o600); err != nil {
+		t.Fatalf("write request: %v", err)
+	}
+
+	dependencies := testWorkerDependencies(nil, io.ErrUnexpectedEOF)
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 95, Attempt: 2}
+	t.Setenv("GITHUB_REPOSITORY", run.Repository)
+	t.Setenv("GITHUB_RUN_ID", "95")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "2")
+	t.Setenv("GITHUB_OUTPUT", "")
+
+	intent := operation.NewIntent(request.Action, request.SubjectID, request.ExpectedBinding, "")
+	envelope := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-apply-action", OperationID: request.OperationID,
+		Kind: operation.KindApply, Status: operation.StatusSkipped, Outcome: operation.OutcomeSkippedNoWriteCredential,
+		OccurredAt: dependencies.now(), Run: &run, Subject: request.Subject, Lineage: request.Lineage,
+		RequestID: request.RequestID, Actor: request.Actor, Intent: &intent, OperatorRetryAllowed: true,
+	}
+
+	encoded, err := encodeOperatorEnvelope(envelope)
+	if err != nil {
+		t.Fatalf("encode envelope: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(directory, "envelope-raw.json"), encoded, 0o600); err != nil {
+		t.Fatalf("write envelope: %v", err)
+	}
+
+	if err := executeWorkerCommand(t, dependencies, "action", "normalize-apply", "--request", requestPath,
+		"--work-dir", directory, "--step-outcome", "success"); err != nil {
+		t.Fatalf("action normalize-apply: %v", err)
+	}
+
+	normalized, err := os.ReadFile(filepath.Join(directory, "envelope.json"))
+	if err != nil || !bytes.Equal(normalized, encoded) {
+		t.Fatalf("normalized envelope differs from the bound apply result: %v", err)
+	}
+}

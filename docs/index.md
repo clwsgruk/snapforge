@@ -4,6 +4,7 @@ Start with the [README](../README.md) for setup and commands.
 
 | Reference | Contents |
 | --- | --- |
+| [CLI conventions](cli-guidelines.md) | Command grammar, inputs, output and workflow compatibility |
 | [Actions pipeline](actions-pipeline.md) | Workflow roles, target effects, recovery and publication |
 | [Classifiers](classifiers.md) | Exact patterns, determinism, review rules and evidence limits |
 | [Remediators](remediators.md) | Repair lifecycle, recovery operations and validators |

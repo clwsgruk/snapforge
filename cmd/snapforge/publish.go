@@ -11,20 +11,29 @@ import (
 
 var (
 	defaultGitAPIFactory gitAPIFactory = ledger.NewGitAPI
-	errPublisherToken                  = errors.New("snapforge publish requires SNAPFORGE_PUBLISHER_TOKEN from the publisher App")
+	errPublisherToken                  = errors.New("SNAPFORGE_PUBLISHER_TOKEN from the publisher App is required")
 )
 
 type gitAPIFactory func(ledger.GitAPIOptions) (*ledger.GitAPI, error)
 
 func newPublishCommand(factory gitAPIFactory) *cobra.Command {
-	var (
-		repository, apiURL, version string
-		bootstrap                   bool
-	)
+	return newPublisherCommand(factory, "publish", "Commit unacknowledged envelopes to the data branch", false, true)
+}
+
+func newStatePublishCommand(factory gitAPIFactory) *cobra.Command {
+	return newPublisherCommand(factory, "publish", "Commit unacknowledged envelopes to the data branch", false, false)
+}
+
+func newStateBootstrapCommand(factory gitAPIFactory) *cobra.Command {
+	return newPublisherCommand(factory, "bootstrap", "Create the initial data branch", true, false)
+}
+
+func newPublisherCommand(factory gitAPIFactory, use, short string, bootstrap, legacy bool) *cobra.Command {
+	var repository, apiURL, version string
 
 	command := &cobra.Command{
-		Use:   "publish",
-		Short: "Commit unacknowledged envelopes to the data branch",
+		Use:   use,
+		Short: short,
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			token := os.Getenv("SNAPFORGE_PUBLISHER_TOKEN")
@@ -61,10 +70,18 @@ func newPublishCommand(factory gitAPIFactory) *cobra.Command {
 			})
 		},
 	}
-	command.Flags().StringVar(&repository, "repository", "clwsgruk/snapforge", "controller repository as owner/name")
-	command.Flags().StringVar(&apiURL, "api-url", "https://api.github.com", "GitHub REST API base URL")
-	command.Flags().StringVar(&version, "application-version", "dev", "publisher revision recorded in dashboard.json")
-	command.Flags().BoolVar(&bootstrap, "bootstrap", false, "create the independent data-only root commit; never replaces an existing branch")
+	flags := command.Flags()
+
+	repositoryFlag := "controller-repository"
+	if legacy {
+		repositoryFlag = "repository"
+
+		flags.BoolVar(&bootstrap, "bootstrap", false, "Create the independent data-only root commit")
+	}
+
+	flags.StringVar(&repository, repositoryFlag, "clwsgruk/snapforge", "Controller repository as owner/name")
+	flags.StringVar(&apiURL, "api-url", "https://api.github.com", "GitHub REST API base URL")
+	flags.StringVar(&version, "application-version", "dev", "Publisher revision recorded in dashboard.json")
 
 	return command
 }

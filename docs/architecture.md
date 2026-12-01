@@ -7,7 +7,7 @@ Go capabilities live under `internal/features/`; React/TypeScript pages under
 
 ```text
 cmd/
-  snapforge/               GitHub Actions worker, one subcommand per job role
+  snapforge/               GitHub Actions worker, commands grouped by workflow and effect
   snapforge-dashboard/     local dashboard server for the data-branch snapshot
 internal/
   features/

@@ -230,6 +230,51 @@ func TestRepairNormalizeAccountsForMalformedWorkerOutput(t *testing.T) {
 	}, hegel.WithTestCases(30))
 }
 
+func TestRepairCommandPhasesShareWorkDirectory(t *testing.T) {
+	workDir := t.TempDir()
+	request := testRepairCommandRequest()
+
+	requestData, err := json.Marshal(request)
+	if err != nil {
+		t.Fatalf("marshal request: %v", err)
+	}
+
+	requestPath := filepath.Join(workDir, "private", "repair-request.json")
+	if err := writeWorkerFile(requestPath, requestData); err != nil {
+		t.Fatalf("write request: %v", err)
+	}
+
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	dependencies := testWorkerDependencies(nil, nil)
+	dependencies.now = func() time.Time { return now }
+
+	t.Setenv("AGENT_IMAGE", "unused")
+
+	if err := executeWorkerCommand(t, dependencies, "repair", "run", "--work-dir", workDir,
+		"--agent-provider", "http://provider/api/v1", "--time-budget", "5m"); err != nil {
+		t.Fatalf("write exhausted-budget result: %v", err)
+	}
+
+	rawPath := filepath.Join(workDir, "private", "envelope-raw.json")
+	if _, err := os.Stat(rawPath); err != nil {
+		t.Fatalf("read private result: %v", err)
+	}
+
+	if err := executeWorkerCommand(t, dependencies, "repair", "normalize", "--work-dir", workDir, "--step-outcome", "success"); err != nil {
+		t.Fatalf("normalize exhausted-budget result: %v", err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(workDir, "public", "envelope.json"))
+	if err != nil {
+		t.Fatalf("read public envelope: %v", err)
+	}
+
+	envelope, err := operation.Decode(data)
+	if err != nil || envelope.Outcome != operation.OutcomeTimeBudgetExhausted || envelope.OperationID != request.OperationID {
+		t.Fatalf("unexpected normalized envelope: %#v, %v", envelope, err)
+	}
+}
+
 func TestRepairEndsBeforeCheckoutWithoutTimeForValidation(t *testing.T) {
 	directory := t.TempDir()
 	requestPath, outputPath := filepath.Join(directory, "request.json"), filepath.Join(directory, "result.json")

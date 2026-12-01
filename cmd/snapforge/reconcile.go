@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -11,6 +10,10 @@ import (
 )
 
 func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
+	return newCoverageCommand(dependencies, true)
+}
+
+func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Command {
 	var (
 		manifestPath    string
 		failurePath     string
@@ -20,19 +23,38 @@ func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 		coverageOutput  string
 		envelopeOutput  string
 		routesOutput    string
-		runAttempt      int
-		runID           int64
-		jobID           int64
-		runRepository   string
 		requestID       string
-		workflow        string
+		workDir         string
+		githubOutput    string
+		actions         *actionsContext
 	)
+
+	resultsFlag, envelopeFlag := "results-dir", "output"
+	if legacy {
+		resultsFlag, envelopeFlag = "results", "envelope-output"
+	}
 
 	command := &cobra.Command{
 		Use:   "reconcile",
-		Short: "Compare batch results with the manifest and route due work",
+		Short: "Compare batch results with the manifest and record coverage",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(command *cobra.Command, _ []string) error {
+			run, err := actions.run(command)
+			if err != nil {
+				return err
+			}
+
+			scanID := scanID
+			if !command.Flags().Changed("scan-id") {
+				scanID = fmt.Sprintf("scan-%d", run.ID)
+			}
+
+			manifestPath := scanWorkPath(command, workDir, "manifest", manifestPath, "discovery/manifest.json")
+			failurePath := scanWorkPath(command, workDir, "discovery-failure", failurePath, "discovery/discovery-failure.json")
+			resultsPath := scanWorkPath(command, workDir, resultsFlag, resultsPath, "results")
+			envelopeOutput := scanWorkPath(command, workDir, envelopeFlag, envelopeOutput, "reconcile/envelope.json")
+			coverageOutput := scanWorkPath(command, workDir, "coverage-output", coverageOutput, "reconcile/coverage.json")
+			routesOutput := scanWorkPath(command, workDir, "routes-output", routesOutput, "reconcile/routes.json")
 			manifest := readReconcileManifest(manifestPath)
 			failure := readReconcileFailure(failurePath)
 
@@ -40,8 +62,6 @@ func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 			if err != nil {
 				results = nil // Lost or unreadable results become missing coverage, never success.
 			}
-
-			run := operation.Run{Repository: runRepository, Workflow: workflow, ID: runID, Attempt: runAttempt, JobID: jobID}
 
 			reconciliation, err := collection.Reconcile(collection.ReconcileRequest{
 				ScanID:          scanID,
@@ -105,25 +125,33 @@ func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			return writeWorkerFile(routesOutput, routes)
+			if err := writeWorkerFile(routesOutput, routes); err != nil {
+				return err
+			}
+
+			if legacy {
+				return nil
+			}
+
+			return appendGitHubOutputs(githubOutputPath(command, githubOutput), map[string]string{"event-id": envelope.EventID})
 		},
 	}
 
 	command.Flags().StringVar(&manifestPath, "manifest", "manifest.json", "Original manifest, if discovery succeeded")
 	command.Flags().StringVar(&failurePath, "discovery-failure", "discovery-failure.json", "Discovery failure artifact")
-	command.Flags().StringVar(&resultsPath, "results", "results", "Directory tree of normalized batch results")
-	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan and operation identity")
+	command.Flags().StringVar(&resultsPath, resultsFlag, "results", "Directory tree of normalized batch results")
+	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan identity (defaults to scan-<run-id>)")
 	command.Flags().StringVar(&inventorySource, "inventory-source", defaultInventorySource(), "Default-branch Tokenator URL")
 	command.Flags().StringVar(&coverageOutput, "coverage-output", "coverage.json", "Small scan coverage output")
-	command.Flags().StringVar(&envelopeOutput, "envelope-output", "envelope.json", "Terminal scan coverage envelope")
+	command.Flags().StringVar(&envelopeOutput, envelopeFlag, "envelope.json", "Terminal scan coverage envelope")
 	command.Flags().StringVar(&routesOutput, "routes-output", "routes.json", "Recoverable due-work routing output")
-	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Reconcile workflow run attempt")
-	command.Flags().Int64Var(&runID, "run-id", 0, "Monitor workflow run ID")
-	command.Flags().Int64Var(&jobID, "job-id", 0, "Actions job ID, when known")
-	command.Flags().StringVar(&runRepository, "run-repository", os.Getenv("GITHUB_REPOSITORY"), "Monitor controller repository")
 	command.Flags().StringVar(&requestID, "request-id", "", "Stable dashboard scan request identity")
-	command.Flags().StringVar(&workflow, "workflow", "monitor.yml", "Monitor workflow file name")
-	requireFlags(command, "scan-id", "run-id")
+	actions = bindRunFlags(command, "monitor.yml", "", 1)
+
+	if !legacy {
+		command.Flags().StringVar(&workDir, "work-dir", "", "Job directory for default artifact paths")
+		command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+	}
 
 	return command
 }

@@ -21,6 +21,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 		path           string
 		batchSize      int
 		runAttempt     int
+		workDir        string
 	)
 
 	command := &cobra.Command{
@@ -28,6 +29,26 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 		Short: "Fetch Tokenator once and emit an immutable manifest and batch matrix",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			scanID := scanID
+
+			if !command.Flags().Changed("scan-id") {
+				id, err := resolveActionsRunID(0, false)
+				if err != nil {
+					return err
+				}
+
+				scanID = fmt.Sprintf("scan-%d", id)
+			}
+
+			runAttempt, err := actionsRunAttempt(runAttempt, command.Flags().Changed("run-attempt"))
+			if err != nil {
+				return err
+			}
+
+			manifestOutput := scanWorkPath(command, workDir, "manifest-output", manifestOutput, "discovery/manifest.json")
+			failureOutput := scanWorkPath(command, workDir, "failure-output", failureOutput, "discovery/discovery-failure.json")
+			githubOutput := githubOutputPath(command, githubOutput)
+
 			var usage scanUsage
 			defer usage.report(command.ErrOrStderr())
 
@@ -53,7 +74,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 			} else {
 				client, err := dependencies.withTransport(&usage).client()
 				if err != nil {
-					return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
+					return writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput, runAttempt, failure)
 				}
 
 				manifest, err = collection.Discover(command.Context(), client, collection.DiscoverRequest{
@@ -64,13 +85,13 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 					FetchedAt:           dependencies.now(),
 				})
 				if err != nil {
-					return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
+					return writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput, runAttempt, failure)
 				}
 			}
 
 			data, err := manifest.Encode()
 			if err != nil {
-				return writeDiscoveryFailure(command, manifestOutput, failureOutput, githubOutput, runAttempt, failure)
+				return writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput, runAttempt, failure)
 			}
 
 			if err := writeWorkerFile(manifestOutput, data); err != nil {
@@ -95,21 +116,21 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 		},
 	}
 
-	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan and operation identity")
+	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan identity (defaults to scan-GITHUB_RUN_ID)")
 	command.Flags().StringVar(&manifestInput, "manifest-input", "", "Original manifest to reuse on a workflow retry")
 	command.Flags().StringVar(&manifestOutput, "manifest-output", "manifest.json", "Manifest artifact path")
 	command.Flags().StringVar(&failureOutput, "failure-output", "discovery-failure.json", "Inventory failure artifact path")
-	command.Flags().StringVar(&githubOutput, "github-output", "", "GitHub step output file")
+	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	command.Flags().StringVar(&repository, "tokenator-repository", collection.DefaultTokenatorRepository, "Tokenator source repository")
 	command.Flags().StringVar(&path, "tokenator-path", collection.DefaultTokenatorPath, "Tokenator file on the default branch")
 	command.Flags().IntVar(&batchSize, "batch-size", collection.DefaultBatchSize, "Repositories per scan job")
-	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Discovery workflow run attempt")
-	requireFlags(command, "scan-id")
+	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Source manifest attempt (required when reusing a prior attempt)")
+	command.Flags().StringVar(&workDir, "work-dir", "", "Job directory for default discovery artifact paths")
 
 	return command
 }
 
-func writeDiscoveryFailure(_ *cobra.Command, manifestOutput, failureOutput, githubOutput string, runAttempt int, failure collection.DiscoveryFailure) error {
+func writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput string, runAttempt int, failure collection.DiscoveryFailure) error {
 	if err := removeWorkerFile(manifestOutput); err != nil {
 		return err
 	}

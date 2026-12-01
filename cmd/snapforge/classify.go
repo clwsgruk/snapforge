@@ -30,6 +30,7 @@ type classificationDispatch struct {
 func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 	var (
 		dispatch                               classificationDispatch
+		legacyController, legacyRepository     string
 		workspaceRoot, outputRoot, output      string
 		runnerUnavailable, providerUnavailable bool
 	)
@@ -37,13 +38,34 @@ func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "classify", Short: "Classify a verified failed attempt with a read-only agent", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !operation.ValidRepository(dispatch.Run.Repository) || dispatch.Run.ID < 1 || dispatch.Run.Attempt < 1 ||
-				!operation.ValidIdentifier(dispatch.OperationID) || !operation.ValidRepository(dispatch.Subject.Repository) ||
-				!operation.ValidIdentifier(dispatch.Subject.FindingID) {
-				return errClassificationDispatch
+			dispatch := dispatch
+
+			flags := cmd.Flags()
+			if flags.Changed("repository") {
+				dispatch.Subject.Repository = legacyRepository
+			}
+
+			if flags.Changed("controller") {
+				dispatch.Run.Repository = legacyController
 			}
 
 			dispatch.Run.Workflow = operation.ClassificationWorkflow
+
+			run, err := resolveActionsRun(dispatch.Run, actionsRunOverrides{
+				Repository: flags.Changed("run-repository") || flags.Changed("controller"),
+				ID:         flags.Changed("run-id"),
+				Attempt:    flags.Changed("run-attempt"),
+			})
+			if err != nil {
+				return err
+			}
+
+			dispatch.Run = run
+
+			if !operation.ValidIdentifier(dispatch.OperationID) || !operation.ValidRepository(dispatch.Subject.Repository) ||
+				!operation.ValidIdentifier(dispatch.Subject.FindingID) {
+				return errClassificationDispatch
+			}
 
 			var classification *operation.ClassificationResult
 
@@ -79,17 +101,29 @@ func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&dispatch.OperationID, "operation-id", "", "Published classification operation ID")
-	cmd.Flags().StringVar(&dispatch.Subject.Repository, "repository", "", "Target repository")
+	cmd.Flags().StringVar(&dispatch.Subject.Repository, "target-repository", "", "Target repository")
 	cmd.Flags().StringVar(&dispatch.Subject.FindingID, "finding-id", "", "Reserved finding ID")
-	cmd.Flags().StringVar(&dispatch.Run.Repository, "controller", os.Getenv("GITHUB_REPOSITORY"), "Controller repository")
-	cmd.Flags().Int64Var(&dispatch.Run.ID, "run-id", 0, "Classification workflow run ID")
-	cmd.Flags().IntVar(&dispatch.Run.Attempt, "run-attempt", 0, "Classification workflow run attempt")
+	cmd.Flags().StringVar(&dispatch.Run.Repository, "run-repository", "", "Actions run repository (defaults to GITHUB_REPOSITORY)")
+	cmd.Flags().Int64Var(&dispatch.Run.ID, "run-id", 0, "Actions run ID (defaults to GITHUB_RUN_ID)")
+	cmd.Flags().IntVar(&dispatch.Run.Attempt, "run-attempt", 0, "Actions run attempt (defaults to GITHUB_RUN_ATTEMPT)")
 	cmd.Flags().StringVar(&workspaceRoot, "workspace-root", "", "Private checkout root")
 	cmd.Flags().StringVar(&outputRoot, "private-output-root", "", "Private agent output root")
 	cmd.Flags().StringVar(&output, "output", "", "Public envelope path")
 	cmd.Flags().BoolVar(&runnerUnavailable, "runner-unavailable", false, "Account for sandbox setup failure without invoking the agent")
 	cmd.Flags().BoolVar(&providerUnavailable, "provider-unavailable", false, "Account for missing provider access without invoking the agent")
-	requireFlags(cmd, "operation-id", "repository", "finding-id", "run-id", "run-attempt", "workspace-root", "private-output-root", "output")
+	cmd.Flags().StringVar(&legacyController, "controller", "", "Legacy controller repository flag")
+	cmd.Flags().StringVar(&legacyRepository, "repository", "", "Legacy target repository flag")
+
+	for _, name := range []string{"controller", "repository"} {
+		if err := cmd.Flags().MarkHidden(name); err != nil {
+			panic(err)
+		}
+	}
+
+	cmd.MarkFlagsMutuallyExclusive("controller", "run-repository")
+	cmd.MarkFlagsMutuallyExclusive("repository", "target-repository")
+	cmd.MarkFlagsOneRequired("repository", "target-repository")
+	requireFlags(cmd, "operation-id", "finding-id", "workspace-root", "private-output-root", "output")
 
 	return cmd
 }

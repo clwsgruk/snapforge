@@ -22,6 +22,14 @@ type validationCommandReport struct {
 }
 
 func newValidateCommand() *cobra.Command {
+	return newCandidateValidationCommand("repository")
+}
+
+func newRepairValidateCommand() *cobra.Command {
+	return newCandidateValidationCommand("target-repository")
+}
+
+func newCandidateValidationCommand(repositoryFlag string) *cobra.Command {
 	var (
 		workspace    string
 		repository   string
@@ -104,7 +112,7 @@ func newValidateCommand() *cobra.Command {
 	}
 
 	command.Flags().StringVar(&workspace, "workspace", "", "Exact candidate checkout")
-	command.Flags().StringVar(&repository, "repository", "", "Target owner/name")
+	command.Flags().StringVar(&repository, repositoryFlag, "", "Target owner/name")
 	command.Flags().StringVar(&baseSHA, "base-sha", "", "Candidate base commit")
 	command.Flags().StringVar(&outputDir, "output-dir", "validation-output", "Private validator logs and temporary snap")
 	command.Flags().StringVar(&outputPath, "output", "validation-report.json", "Public redacted validation report")
@@ -115,7 +123,7 @@ func newValidateCommand() *cobra.Command {
 	command.Flags().StringVar(&patchDigest, "patch-digest", "", "Expected complete candidate patch digest")
 	command.Flags().StringVar(&patchPath, "patch", "", "Complete candidate patch used in the isolated guest")
 	command.MarkFlagsMutuallyExclusive("private-guest-evidence", "validation-vm-template")
-	requireFlags(command, "workspace", "repository", "base-sha")
+	requireFlags(command, "workspace", repositoryFlag, "base-sha")
 
 	return command
 }

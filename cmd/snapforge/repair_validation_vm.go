@@ -94,9 +94,9 @@ func (r lxdParityRunner) Validate(ctx context.Context, input validation.Input) (
 	}
 
 	arguments := []string{
-		guestWorker, "validate",
+		guestWorker, "repair", "validate",
 		"--workspace=" + guestWorktree, "--output-dir=" + guestLogs, "--output=" + guestReport,
-		"--repository=" + input.Repository, "--base-sha=" + input.BaseSHA, "--workflow=" + input.WorkflowPath,
+		"--target-repository=" + input.Repository, "--base-sha=" + input.BaseSHA, "--workflow=" + input.WorkflowPath,
 		"--tree-sha=" + input.TreeSHA, "--private-guest-evidence",
 	}
 	if input.PatchPath != "" {

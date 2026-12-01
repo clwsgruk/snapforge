@@ -26,65 +26,69 @@ func newApplyCommand(dependencies workerDependencies) *cobra.Command {
 				return normalizeApply(dependencies, options)
 			}
 
-			client, err := dependencies.client()
-			if err != nil {
-				return err
-			}
-
-			dashboard, err := loadOperatorDashboard(command.Context(), client, options)
-			if err != nil {
-				return err
-			}
-
-			request := apply.Request{
-				OperationID: options.operationID, RequestID: options.requestID, Action: operation.Action(options.action),
-				SubjectID: options.subjectID, ExpectedBinding: options.expectedBinding, Actor: options.actor,
-				Subject: options.subject(), Lineage: options.lineage(), Run: options.run(), OccurredAt: dependencies.now().UTC(),
-			}
-
-			var target apply.GitHub
-
-			var pullRequests apply.PullRequestSubmitter
-
-			if os.Getenv("SNAPFORGE_TARGET_PAT") != "" {
-				targetClient, err := dependencies.clientWithToken(os.Getenv("SNAPFORGE_TARGET_PAT"))
-				if err != nil {
-					return err
-				}
-
-				var ok bool
-
-				target, ok = targetClient.(apply.GitHub)
-				if !ok {
-					return errTargetCapability
-				}
-
-				pullRequests = remediation.GitHubStager{BeforeSubmit: func(ctx context.Context) error {
-					latest, err := loadOperatorDashboard(ctx, client, options)
-					if err != nil {
-						return err
-					}
-
-					return apply.RecheckApprovalForWrite(latest, request, dependencies.now())
-				}}
-			}
-
-			envelope, err := apply.Execute(command.Context(), dashboard, request, apply.Dependencies{GitHub: target, PullRequests: pullRequests})
-			if err != nil {
-				return fmt.Errorf("execute guarded apply: %w", err)
-			}
-
-			encoded, err := encodeOperatorEnvelope(envelope)
-			if err != nil {
-				return err
-			}
-
-			return writeWorkerFile(options.outputPath, encoded)
+			return runApply(command.Context(), dependencies, options)
 		},
 	}
 	options.flags(command, operation.KindApply)
 
 	return command
+}
+
+func runApply(ctx context.Context, dependencies workerDependencies, options operatorCommandOptions) error {
+	client, err := dependencies.client()
+	if err != nil {
+		return err
+	}
+
+	dashboard, err := loadOperatorDashboard(ctx, client, options)
+	if err != nil {
+		return err
+	}
+
+	request := apply.Request{
+		OperationID: options.operationID, RequestID: options.requestID, Action: operation.Action(options.action),
+		SubjectID: options.subjectID, ExpectedBinding: options.expectedBinding, Actor: options.actor,
+		Subject: options.subject(), Lineage: options.lineage(), Run: options.run(), OccurredAt: dependencies.now().UTC(),
+	}
+
+	var target apply.GitHub
+
+	var pullRequests apply.PullRequestSubmitter
+
+	if os.Getenv("SNAPFORGE_TARGET_PAT") != "" {
+		targetClient, err := dependencies.clientWithToken(os.Getenv("SNAPFORGE_TARGET_PAT"))
+		if err != nil {
+			return err
+		}
+
+		var ok bool
+
+		target, ok = targetClient.(apply.GitHub)
+		if !ok {
+			return errTargetCapability
+		}
+
+		pullRequests = remediation.GitHubStager{BeforeSubmit: func(ctx context.Context) error {
+			latest, err := loadOperatorDashboard(ctx, client, options)
+			if err != nil {
+				return err
+			}
+
+			return apply.RecheckApprovalForWrite(latest, request, dependencies.now())
+		}}
+	}
+
+	envelope, err := apply.Execute(ctx, dashboard, request, apply.Dependencies{GitHub: target, PullRequests: pullRequests})
+	if err != nil {
+		return fmt.Errorf("execute guarded apply: %w", err)
+	}
+
+	encoded, err := encodeOperatorEnvelope(envelope)
+	if err != nil {
+		return err
+	}
+
+	return writeWorkerFile(options.outputPath, encoded)
 }
 
 func normalizeApply(dependencies workerDependencies, options operatorCommandOptions) error {

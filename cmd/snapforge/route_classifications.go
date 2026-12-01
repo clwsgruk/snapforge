@@ -32,28 +32,32 @@ func newRouteClassificationsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "route-classifications", Short: "Dispatch published classification reservations", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")) {
-				return nil
-			}
-
-			client, dashboard, err := classificationDashboard(cmd.Context(), controller)
-			if err != nil {
-				return err
-			}
-
-			count, err := dispatchClassifications(cmd.Context(), client, controller, dashboard)
-			if err != nil {
-				return err
-			}
-
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Dispatched %d classification reservation(s)\n", count)
-
-			return err
+			return runRouteClassifications(cmd, controller)
 		},
 	}
 	cmd.Flags().StringVar(&controller, "controller", os.Getenv("GITHUB_REPOSITORY"), "Controller repository")
 
 	return cmd
+}
+
+func runRouteClassifications(cmd *cobra.Command, controller string) error {
+	if !repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")) {
+		return nil
+	}
+
+	client, dashboard, err := classificationDashboard(cmd.Context(), controller)
+	if err != nil {
+		return err
+	}
+
+	count, err := dispatchClassifications(cmd.Context(), client, controller, dashboard)
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Dispatched %d classification reservation(s)\n", count)
+
+	return err
 }
 
 func classificationDashboard(ctx context.Context, controller string) (*github.Client, snapshot.Dashboard, error) {

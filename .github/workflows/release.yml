@@ -67,6 +67,8 @@ jobs:
       - name: Launch Workshop
         uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1
       - name: Build and checksum both binaries
+        env:
+          SNAPFORGE_BUILD_VERSION: ${{ needs.verify.outputs.tag }}
         run: |
           workshop run -- install
           workshop run -- generate

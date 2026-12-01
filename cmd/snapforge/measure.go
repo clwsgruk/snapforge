@@ -15,13 +15,9 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 	var (
 		outputPath    string
 		githubOutput  string
-		repository    string
 		cloneURL      string
 		workDirectory string
-		workflow      string
-		runAttempt    int
-		runID         int64
-		jobID         int64
+		actions       *actionsContext
 	)
 
 	command := &cobra.Command{
@@ -29,9 +25,13 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 		Short: "Record data-branch size and snapshot fetch metrics",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			run := operation.Run{Repository: repository, Workflow: workflow, ID: runID, Attempt: runAttempt, JobID: jobID}
+			run, err := actions.run(command)
+			if err != nil {
+				return err
+			}
+
 			result, measureErr := measureBranch(command, dependencies, measurement.Request{
-				Repository: repository, CloneURL: cloneURL, WorkDirectory: workDirectory,
+				Repository: run.Repository, CloneURL: cloneURL, WorkDirectory: workDirectory,
 			})
 
 			envelope := measureEnvelope(run, result, measureErr, nonNilNow(dependencies.now)())
@@ -39,7 +39,7 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			if err := appendGitHubOutputs(githubOutput, measureOutputs(result, envelope)); err != nil {
+			if err := appendGitHubOutputs(githubOutputPath(command, githubOutput), measureOutputs(result, envelope)); err != nil {
 				return err
 			}
 
@@ -48,15 +48,10 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 	}
 
 	command.Flags().StringVar(&outputPath, "output", "measure-envelope.json", "Terminal measure envelope path")
-	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions GITHUB_OUTPUT file for measurement metadata")
-	command.Flags().StringVar(&repository, "run-repository", os.Getenv("GITHUB_REPOSITORY"), "Controller repository as owner/name")
+	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions measurement output file (defaults to GITHUB_OUTPUT)")
 	command.Flags().StringVar(&cloneURL, "clone-url", "", "Public data remote; defaults to the controller's GitHub URL")
 	command.Flags().StringVar(&workDirectory, "work-dir", os.TempDir(), "Parent for the disposable bare data repository")
-	command.Flags().StringVar(&workflow, "workflow", "measure.yml", "Measure workflow file name")
-	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Measure workflow run attempt")
-	command.Flags().Int64Var(&runID, "run-id", 0, "Measure workflow run ID")
-	command.Flags().Int64Var(&jobID, "job-id", 0, "Actions job ID, when known")
-	requireFlags(command, "run-id")
+	actions = bindRunFlags(command, "measure.yml", "", 1)
 
 	return command
 }

@@ -32,6 +32,12 @@ in `internal/features/<name>` and frontend route features live in
 `internal/<capability>` for a concrete second consumer. Organize code by feature
 ownership.
 
+## Command-line interfaces
+
+Follow the [Snapforge CLI conventions](docs/cli-guidelines.md) when editing
+commands, workflow invocations or runtime launchers. Check command help,
+machine-readable outputs and release compatibility as part of the change.
+
 ## Development workflow
 
 Use Canonical Workshop for development and CI. Launch it from the checkout as

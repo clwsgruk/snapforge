@@ -23,17 +23,39 @@ var (
 )
 
 func newStageRepairCommand() *cobra.Command {
+	return newCandidateStagingCommand("stage-repair", "repository", false)
+}
+
+func newRepairStageCommand() *cobra.Command {
+	return newCandidateStagingCommand("stage", "run-repository", true)
+}
+
+func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext bool) *cobra.Command {
 	var (
-		validationFile, validationID, archive, root, output, repository string
-		runID                                                           int64
-		attempt                                                         int
+		validationFile, validationID, archive, root, output string
+		run                                                 = operation.Run{Workflow: "repair.yml"}
 	)
 
 	command := &cobra.Command{
-		Use: "stage-repair", Short: "Stage an exactly bound, published repair candidate", Args: cobra.NoArgs,
+		Use: name, Short: "Stage an exactly bound, published repair candidate", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			stagingRun := run
+
+			if useActionsContext {
+				var err error
+
+				stagingRun, err = resolveActionsRun(run, actionsRunOverrides{
+					Repository: cmd.Flags().Changed(repositoryFlag),
+					ID:         cmd.Flags().Changed("run-id"),
+					Attempt:    cmd.Flags().Changed("run-attempt"),
+				})
+				if err != nil {
+					return err
+				}
+			}
+
 			if validationFile == "" || validationID == "" || archive == "" || root == "" || output == "" ||
-				!operation.ValidRepository(repository) || runID <= 0 || attempt <= 0 {
+				!operation.ValidRepository(stagingRun.Repository) || stagingRun.ID <= 0 || stagingRun.Attempt <= 0 {
 				return errStageOptions
 			}
 
@@ -48,12 +70,12 @@ func newStageRepairCommand() *cobra.Command {
 			}
 
 			if validation.EventID != validationID || !validation.EligibleForStaging() ||
-				validation.Run.Repository != repository || validation.Run.Workflow != "repair.yml" ||
-				validation.Run.ID != runID || validation.Run.Attempt > attempt {
+				validation.Run.Repository != stagingRun.Repository || validation.Run.Workflow != stagingRun.Workflow ||
+				validation.Run.ID != stagingRun.ID || validation.Run.Attempt > stagingRun.Attempt {
 				return errStagingPublication
 			}
 
-			stage, err := stageRepairEnvelope(cmd.Context(), validation, attempt, archive, root)
+			stage, err := stageRepairEnvelope(cmd.Context(), validation, stagingRun.Attempt, archive, root)
 			if err != nil {
 				return err
 			}
@@ -76,9 +98,9 @@ func newStageRepairCommand() *cobra.Command {
 	flags.StringVar(&archive, "candidate", "", "Verified repair ZIP from this Actions run")
 	flags.StringVar(&root, "workspace-root", "", "Private staging work directory")
 	flags.StringVar(&output, "output", "", "Staging envelope output")
-	flags.StringVar(&repository, "repository", "", "Controller repository")
-	flags.Int64Var(&runID, "run-id", 0, "Executing workflow run ID")
-	flags.IntVar(&attempt, "run-attempt", 0, "Executing workflow run attempt")
+	flags.StringVar(&run.Repository, repositoryFlag, "", "Controller repository")
+	flags.Int64Var(&run.ID, "run-id", 0, "Executing workflow run ID")
+	flags.IntVar(&run.Attempt, "run-attempt", 0, "Executing workflow run attempt")
 
 	return command
 }

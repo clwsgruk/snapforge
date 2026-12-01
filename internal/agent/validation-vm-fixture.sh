@@ -67,8 +67,8 @@ git -C "$fixture/workspace" -c user.name=Fixture -c user.email=fixture@example.i
 git -C "$fixture/workspace" tag v1.0.0
 base=$(git -C "$fixture/workspace" rev-parse HEAD)
 GITHUB_TOKEN=fixture ACTIONS_RUNTIME_TOKEN=fixture OPENROUTER_API_KEY=fixture \
-    "$worker" validate --validation-vm-template=snapforge-validator-template \
-    --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" --workflow=.github/workflows/check.yml \
+    "$worker" repair validate --validation-vm-template=snapforge-validator-template \
+    --workspace="$fixture/workspace" --target-repository=fixture/validator --base-sha="$base" --workflow=.github/workflows/check.yml \
     --output-dir="$fixture/evidence" --output="$fixture/result.json"
 print_fixture_report "$fixture/result.json"
 if ! jq -e '.outcome == "validated" and (.validators | length == 4)' "$fixture/result.json"; then
@@ -83,8 +83,8 @@ fi
 
 printf 'repack: ""\n' >> "$fixture/workspace/snapcraft-test.yaml"
 git -C "$fixture/workspace" add snapcraft-test.yaml
-"$worker" validate --validation-vm-template=snapforge-validator-template \
-    --workspace="$fixture/workspace" --repository=fixture/validator --base-sha="$base" --workflow=.github/workflows/check.yml \
+"$worker" repair validate --validation-vm-template=snapforge-validator-template \
+    --workspace="$fixture/workspace" --target-repository=fixture/validator --base-sha="$base" --workflow=.github/workflows/check.yml \
     --output-dir="$fixture/refused" --output="$fixture/refused.json"
 print_fixture_report "$fixture/refused.json"
 jq -e '.outcome == "validator-unavailable" and

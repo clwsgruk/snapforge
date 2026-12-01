@@ -430,7 +430,7 @@ Equivalent local invocation, using a separately minted publisher App
 installation token, is:
 
 ```bash
-SNAPFORGE_PUBLISHER_TOKEN=<installation-token> snapforge publish --bootstrap
+SNAPFORGE_PUBLISHER_TOKEN=<installation-token> snapforge state bootstrap
 ```
 
 Bootstrap fails with `ErrBranchExists` if the ref already exists. Ordinary

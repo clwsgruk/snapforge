@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -280,6 +281,101 @@ func TestScanNormalizeFailureNeedsNoGitHubToken(t *testing.T) {
 	result, err := operation.Decode(data)
 	if err != nil || result.Status != operation.StatusRunning || result.Outcome != "" || result.ScanBatch == nil || result.ScanBatch.Repositories[0].Complete || result.RequestID != "req-scan" {
 		t.Fatalf("normalized result=%#v err=%v", result, err)
+	}
+}
+
+func TestScanCommandsReadActionsContextAndShareJobPaths(t *testing.T) {
+	client := &fakeWorkerGitHub{inventory: "org: snapcrafters\nrepos:\n  - name: example\n"}
+	dependencies := testWorkerDependencies(client, nil)
+	original := filepath.Join(t.TempDir(), "original")
+	retry := filepath.Join(t.TempDir(), "retry")
+	originalOutput := filepath.Join(t.TempDir(), "github-output-original")
+	retryOutput := filepath.Join(t.TempDir(), "github-output-retry")
+
+	t.Setenv("GITHUB_REPOSITORY", "clwsgruk/snapforge")
+	t.Setenv("GITHUB_RUN_ID", "100")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "2")
+	t.Setenv("GITHUB_OUTPUT", originalOutput)
+
+	err := executeWorkerCommand(t, dependencies, "scan", "discover", "--work-dir", original)
+	if err != nil {
+		t.Fatalf("discover original manifest: %v", err)
+	}
+
+	manifestPath := filepath.Join(original, "discovery", "manifest.json")
+
+	manifest, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatalf("read original manifest: %v", err)
+	}
+
+	t.Setenv("GITHUB_RUN_ATTEMPT", "4")
+	t.Setenv("GITHUB_OUTPUT", retryOutput)
+
+	err = executeWorkerCommand(t, dependencies, "scan", "discover", "--work-dir", retry, "--run-attempt", "2", "--manifest-input", manifestPath)
+	if err != nil {
+		t.Fatalf("reuse original manifest: %v", err)
+	}
+
+	retryPath := filepath.Join(retry, "discovery", "manifest.json")
+
+	reusedManifest, err := os.ReadFile(retryPath)
+	if err != nil || client.calls != 1 || !bytes.Equal(manifest, reusedManifest) {
+		t.Fatalf("manifest reuse = %t, API calls = %d, err = %v", bytes.Equal(manifest, reusedManifest), client.calls, err)
+	}
+
+	err = executeWorkerCommand(t, dependencies, "scan", "normalize", "--work-dir", retry,
+		"--batch-id", "batch-0001", "--request-id", "req-scan", "--step-outcome", "failure")
+	if err != nil {
+		t.Fatalf("normalize missing batch result: %v", err)
+	}
+
+	legacyOutput := filepath.Join(retry, "legacy-envelope.json")
+
+	err = executeWorkerCommand(t, dependencies, "scan", "--normalize", "--manifest", retryPath,
+		"--batch-id", "batch-0001", "--request-id", "req-scan", "--step-outcome", "failure",
+		"--run-id", "100", "--run-attempt", "4", "--run-repository", "clwsgruk/snapforge",
+		"--input", filepath.Join(retry, "missing.json"), "--output", legacyOutput,
+		"--detail-output", filepath.Join(retry, "legacy-detail.json"))
+	if err != nil {
+		t.Fatalf("normalize missing batch result via legacy command: %v", err)
+	}
+
+	legacyEnvelope, err := os.ReadFile(legacyOutput)
+	if err != nil {
+		t.Fatalf("read legacy envelope: %v", err)
+	}
+
+	batchEnvelope, err := os.ReadFile(filepath.Join(retry, "envelope.json"))
+	if err != nil || !bytes.Equal(batchEnvelope, legacyEnvelope) {
+		t.Fatalf("new normalization matches legacy = %t, err = %v", bytes.Equal(batchEnvelope, legacyEnvelope), err)
+	}
+
+	batch, err := operation.Decode(batchEnvelope)
+	if err != nil || batch.Run.Attempt != 4 || batch.RequestID != "req-scan" {
+		t.Fatalf("batch uses current attempt and shared request ID = %+v, err = %v", batch, err)
+	}
+
+	err = executeWorkerCommand(t, dependencies, "scan", "reconcile", "--work-dir", retry, "--request-id", "req-scan")
+	if err != nil {
+		t.Fatalf("reconcile incomplete coverage: %v", err)
+	}
+
+	coverageEnvelope, err := os.ReadFile(filepath.Join(retry, "reconcile", "envelope.json"))
+	if err != nil {
+		t.Fatalf("read coverage envelope: %v", err)
+	}
+
+	coverage, err := operation.Decode(coverageEnvelope)
+	if err != nil || coverage.Run.Attempt != 4 || coverage.Outcome != operation.OutcomeScanIncomplete {
+		t.Fatalf("coverage run and outcome = %+v, err = %v", coverage, err)
+	}
+
+	outputs, err := os.ReadFile(retryOutput)
+	if err != nil || !strings.Contains(string(outputs), "manifest-attempt=2\n") ||
+		!strings.Contains(string(outputs), "event-id="+batch.EventID+"\n") ||
+		!strings.Contains(string(outputs), "event-id="+coverage.EventID+"\n") {
+		t.Fatalf("retry GitHub outputs = %q, err = %v", outputs, err)
 	}
 }
 
