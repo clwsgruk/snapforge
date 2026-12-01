@@ -243,7 +243,7 @@ func (d Dashboard) validateOperations(p *problems) {
 
 		for receipt, value := range op.Receipts {
 			receiptField := fmt.Sprintf("%s.receipts[%d]", field, receipt)
-			p.check(validEffect(value.Effect) && value.Repository != "" && !value.RecordedAt.IsZero(), "%s requires a known effect, repository and recorded_at", receiptField)
+			p.check(operation.ValidEffect(value.Effect) && value.Repository != "" && !value.RecordedAt.IsZero(), "%s requires a known effect, repository and recorded_at", receiptField)
 			p.text(receiptField+".repository", value.Repository)
 			p.link(receiptField+".url", value.URL)
 		}
@@ -326,15 +326,6 @@ func validScanStatus(status ScanStatus) bool {
 func validActionState(state ActionState) bool {
 	switch state {
 	case ActionPending, ActionSubmitted, ActionApproved, ActionRejected, ActionRevisionRequested, ActionAcknowledged, ActionInvalidated:
-		return true
-	default:
-		return false
-	}
-}
-
-func validEffect(effect string) bool {
-	switch effect {
-	case EffectPullRequest, EffectComment, EffectRerun, EffectCancel, EffectStaging:
 		return true
 	default:
 		return false

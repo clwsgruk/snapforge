@@ -37,7 +37,7 @@ var (
 		reflect.TypeFor[Operation]():                  excludedJSONFields("id", "kind", "status", "outcome", "request_id"),
 		reflect.TypeFor[Attempt]():                    excludedJSONFields("status", "patch_digest"),
 		reflect.TypeFor[Phase]():                      excludedJSONFields("status"),
-		reflect.TypeFor[Receipt]():                    excludedJSONFields("effect"),
+		reflect.TypeFor[operation.EffectReceipt]():    excludedJSONFields("effect"),
 		reflect.TypeFor[observation.Finding]():        excludedJSONFields("id", "repository", "kind", "fingerprint", "status", "observation_ref"),
 		reflect.TypeFor[observation.Classification](): excludedJSONFields("id", "finding_id", "repository", "classifier_id", "disposition"),
 		reflect.TypeFor[PendingAction]():              excludedJSONFields("id", "repository", "finding_id", "operation_id", "proposal_id", "state", "request_id", "binding_hash"),
@@ -48,12 +48,12 @@ var (
 	// These nested records contain identifiers or separately validated
 	// evidence, not the free-text fields covered by this walker.
 	structuralRecords = map[reflect.Type]bool{
-		reflect.TypeFor[operation.Run]():         true,
-		reflect.TypeFor[operation.Subject]():     true,
-		reflect.TypeFor[operation.Lineage]():     true,
-		reflect.TypeFor[operation.Intent]():      true,
-		reflect.TypeFor[operation.EvidenceRef](): true,
-		reflect.TypeFor[TargetRun]():             true,
+		reflect.TypeFor[operation.Run]():             true,
+		reflect.TypeFor[operation.Subject]():         true,
+		reflect.TypeFor[operation.Lineage]():         true,
+		reflect.TypeFor[operation.Intent]():          true,
+		reflect.TypeFor[operation.EvidenceRef]():     true,
+		reflect.TypeFor[operation.EffectTargetRun](): true,
 	}
 )
 

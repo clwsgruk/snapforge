@@ -146,7 +146,7 @@ func runEffect(run observation.WorkflowRun) *snapshot.EffectBinding {
 	}
 
 	return &snapshot.EffectBinding{
-		Run: &snapshot.TargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt}, HeadSHA: run.HeadSHA,
+		Run: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt}, HeadSHA: run.HeadSHA,
 	}
 }
 

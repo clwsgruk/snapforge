@@ -54,7 +54,7 @@ func applyFixture(action operation.Action) (snapshot.Dashboard, Request) {
 		ID: "action-one", Repository: subject.Repository, FindingID: subject.FindingID, OperationID: lineage.ParentOperationID,
 		State: snapshot.ActionApproved, RequestID: "req-one", BindingHash: applyBinding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
 		Effect: &snapshot.EffectBinding{
-			Run: &snapshot.TargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
+			Run: &operation.EffectTargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 		},
 	}
 	intent := operation.NewIntent(action, pending.ID, applyBinding, "")

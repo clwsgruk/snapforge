@@ -242,22 +242,16 @@ func withReceipt(request Request, outcome operation.Outcome, reason string, rece
 	return envelope
 }
 
-func projectedReceipt(receipts []snapshot.Receipt) *operation.EffectReceipt {
+func projectedReceipt(receipts []operation.EffectReceipt) *operation.EffectReceipt {
 	if len(receipts) == 0 {
 		return nil
 	}
 
-	projected := receipts[0]
-
-	receipt := &operation.EffectReceipt{
-		Effect: projected.Effect, Repository: projected.Repository, URL: projected.URL,
-		Number: projected.Number, RecordedAt: projected.RecordedAt,
-	}
-	if projected.TargetRun != nil {
-		receipt.TargetRun = &operation.EffectTargetRun{
-			Repository: projected.TargetRun.Repository, ID: projected.TargetRun.ID, Attempt: projected.TargetRun.Attempt,
-		}
+	receipt := receipts[0]
+	if receipt.TargetRun != nil {
+		target := *receipt.TargetRun
+		receipt.TargetRun = &target
 	}
 
-	return receipt
+	return &receipt
 }

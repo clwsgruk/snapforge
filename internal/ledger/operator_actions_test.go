@@ -81,7 +81,7 @@ func operatorEffectFixture() (State, operation.Envelope, operation.Envelope) {
 		ID: "action-one", OperationID: "op-scan-first", Repository: repository, FindingID: "finding-one", State: snapshot.ActionPending,
 		BindingHash: "sha256:" + strings.Repeat("a", 64), Kind: string(operation.ActionRerun),
 		Effect: &snapshot.EffectBinding{
-			Run: &snapshot.TargetRun{Repository: repository, ID: 17, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
+			Run: &operation.EffectTargetRun{Repository: repository, ID: 17, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 		},
 	}
 	state.Dashboard.PendingActions = []snapshot.PendingAction{action}

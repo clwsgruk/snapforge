@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ func TestEffectBindingRejectsInvalidTargets(t *testing.T) {
 		dashboard.PendingActions = append([]PendingAction{}, base.PendingActions...)
 		action := dashboard.PendingActions[0]
 		action.Effect = &EffectBinding{
-			Run: &TargetRun{Repository: action.Repository, ID: 42, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
+			Run: &operation.EffectTargetRun{Repository: action.Repository, ID: 42, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 			IssueNumber: 7, IssueKind: "issue",
 		}
 		dashboard.PendingActions[0] = action

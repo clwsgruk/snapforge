@@ -10,7 +10,6 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type actionEvent struct {
@@ -185,22 +184,22 @@ func decisionAction(outcome operation.Outcome) string {
 	}
 }
 
-func actionReceipt(receipts []snapshot.Receipt) (action, label, url string) {
+func actionReceipt(receipts []operation.EffectReceipt) (action, label, url string) {
 	if len(receipts) == 0 {
 		return "", "", ""
 	}
 
 	receipt := receipts[len(receipts)-1]
 	switch receipt.Effect {
-	case snapshot.EffectPullRequest:
+	case operation.EffectPullRequest:
 		return "opened-pull-request", "View pull request", receipt.URL
-	case snapshot.EffectComment:
+	case operation.EffectComment:
 		return "commented", "View discussion", receipt.URL
-	case snapshot.EffectRerun:
+	case operation.EffectRerun:
 		return "reran-workflow", "View workflow run", receipt.URL
-	case snapshot.EffectCancel:
+	case operation.EffectCancel:
 		return "cancelled-run", "View workflow run", receipt.URL
-	case snapshot.EffectStaging:
+	case operation.EffectStaging:
 		return "pushed-branch", "View staged candidate", receipt.URL
 	default:
 		return "", "", ""

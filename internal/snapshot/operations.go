@@ -27,42 +27,10 @@ type Operation struct {
 	Budget               *RepairBudget                   `json:"budget,omitempty"`
 	Phases               []Phase                         `json:"phases"`
 	Attempts             []Attempt                       `json:"attempts,omitempty"`
-	Receipts             []Receipt                       `json:"receipts,omitempty"`
+	Receipts             []operation.EffectReceipt       `json:"receipts,omitempty"`
 	Evidence             []operation.EvidenceRef         `json:"evidence,omitempty"`
 	ClassificationSource *operation.ClassificationSource `json:"classification_source,omitempty"`
 	ClassificationResult *operation.ClassificationResult `json:"classification_result,omitempty"`
-}
-
-// Receipt records one verified target-repository effect of an operation, or
-// an existing effect it reused.
-type Receipt struct {
-	Effect     string     `json:"effect"`
-	Repository string     `json:"repository"`
-	URL        string     `json:"url,omitempty"`
-	Number     int        `json:"number,omitempty"`
-	TargetRun  *TargetRun `json:"target_run,omitempty"`
-	RecordedAt time.Time  `json:"recorded_at"`
-}
-
-// Receipt effects.
-const (
-	// EffectPullRequest opened or reused a pull request.
-	EffectPullRequest = "pull-request"
-	// EffectComment posted or found an FYI comment.
-	EffectComment = "comment"
-	// EffectRerun requested a workflow rerun.
-	EffectRerun = "rerun"
-	// EffectCancel cancelled a workflow run.
-	EffectCancel = "cancel"
-	// EffectStaging pushed the validated candidate to the fork branch.
-	EffectStaging = "staging"
-)
-
-// TargetRun identifies a workflow run attempt in a target repository.
-type TargetRun struct {
-	Repository string `json:"repository"`
-	ID         int64  `json:"run_id"`
-	Attempt    int    `json:"run_attempt"`
 }
 
 // RepairBudget is a repair's shared validation and revision iteration budget.

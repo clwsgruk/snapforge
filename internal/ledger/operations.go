@@ -42,7 +42,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 			Operation: snapshot.Operation{
 				ID: event.OperationID, Kind: event.Kind, Subject: event.Subject, Lineage: event.Lineage,
 				RequestID: event.RequestID, Intent: event.Intent, CreatedAt: event.OccurredAt, UpdatedAt: event.OccurredAt,
-				Phases: []snapshot.Phase{}, Attempts: []snapshot.Attempt{}, Receipts: []snapshot.Receipt{}, Evidence: []operation.EvidenceRef{},
+				Phases: []snapshot.Phase{}, Attempts: []snapshot.Attempt{}, Receipts: []operation.EffectReceipt{}, Evidence: []operation.EvidenceRef{},
 			},
 			Events: []EventReference{},
 		}
@@ -103,11 +103,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 	}
 
 	if advance && event.Receipt != nil {
-		receipt := event.Receipt
-		projected.Receipts = append(projected.Receipts, snapshot.Receipt{
-			Effect: receipt.Effect, Repository: receipt.Repository, URL: receipt.URL, Number: receipt.Number,
-			TargetRun: (*snapshot.TargetRun)(receipt.TargetRun), RecordedAt: receipt.RecordedAt,
-		})
+		projected.Receipts = append(projected.Receipts, *event.Receipt)
 	}
 
 	if advance && len(event.Evidence) > 0 {

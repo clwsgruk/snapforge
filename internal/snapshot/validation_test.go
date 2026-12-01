@@ -314,7 +314,7 @@ var documentViolations = []documentViolation{
 		attempts(d)[0].(map[string]any)["iteration"] = hegel.Draw(ht, hegel.Filter(hegel.Integers(-10, 10), func(v int) bool { return v != 1 }))
 	}},
 	{name: "receipt effect", want: "requires a known effect", mutate: func(ht *hegel.T, d map[string]any) {
-		receipt(d)["effect"] = hegel.Draw(ht, hegel.Filter(hegel.Text().MaxSize(20), func(v string) bool { return !validEffect(v) }))
+		receipt(d)["effect"] = hegel.Draw(ht, hegel.FromRegex(`unknown-[a-z]{1,12}`, true))
 	}},
 	{name: "email actor", want: ".actor", mutate: func(ht *hegel.T, d map[string]any) { audit(d)["actor"] = hegel.Draw(ht, hegel.Emails()) }},
 	{name: "forbidden setting key", want: "must not be published", mutate: func(ht *hegel.T, d map[string]any) {

@@ -86,11 +86,11 @@ func cancel(ctx context.Context, github GitHub, request Request, action snapshot
 		runReceipt(operation.EffectCancel, run)), nil
 }
 
-func runReceipt(effect string, run snapshot.TargetRun) operation.EffectReceipt {
+func runReceipt(effect string, run operation.EffectTargetRun) operation.EffectReceipt {
 	return operation.EffectReceipt{
 		Effect: effect, Repository: run.Repository,
 		URL:       fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt),
-		TargetRun: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt},
+		TargetRun: &run,
 	}
 }
 

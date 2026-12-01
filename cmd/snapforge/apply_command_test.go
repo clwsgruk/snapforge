@@ -22,14 +22,14 @@ func TestApplyCommandWithoutPATRecordsSkip(t *testing.T) {
 		ID: "action-one", Repository: subject.Repository, FindingID: subject.FindingID, OperationID: lineage.ParentOperationID,
 		State: snapshot.ActionApproved, RequestID: "req-skip", BindingHash: binding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
 		Effect: &snapshot.EffectBinding{
-			Run: &snapshot.TargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
+			Run: &operation.EffectTargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 		},
 	}}
 	intent := operation.NewIntent(operation.ActionRerun, "action-one", binding, "")
 	dashboard.Operations = []snapshot.Operation{{
 		ID: "op-decision-req-skip", Kind: operation.KindDecision, Status: operation.StatusSucceeded,
 		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-skip", Intent: &intent,
-		Phases: []snapshot.Phase{}, Receipts: []snapshot.Receipt{},
+		Phases: []snapshot.Phase{}, Receipts: []operation.EffectReceipt{},
 	}, {
 		ID: "op-apply-req-skip", Kind: operation.KindApply, Status: operation.StatusPending, Intent: &intent,
 		RequestID: "req-skip", Subject: subject, Lineage: lineage, CreatedAt: now,

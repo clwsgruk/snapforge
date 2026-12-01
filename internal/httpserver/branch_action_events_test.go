@@ -37,8 +37,8 @@ func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
 			},
 		},
 		Operations: []branch.Operation{{Operation: snapshot.Operation{
-			ID: "op-apply", Receipts: []snapshot.Receipt{{
-				Effect: snapshot.EffectPullRequest, URL: "https://github.com/snapcrafters/example/pull/12",
+			ID: "op-apply", Receipts: []operation.EffectReceipt{{
+				Effect: operation.EffectPullRequest, URL: "https://github.com/snapcrafters/example/pull/12",
 			}},
 		}}},
 	}

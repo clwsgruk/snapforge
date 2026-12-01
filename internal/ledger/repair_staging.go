@@ -96,8 +96,8 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 		r.state.Dashboard.WritesEnabled = false
 	case operation.OutcomeStaged:
 		proposal := event.Staging.Proposal
-		record.Operation.Receipts = append(record.Operation.Receipts, snapshot.Receipt{
-			Effect: snapshot.EffectStaging, Repository: proposal.StagingRepository,
+		record.Operation.Receipts = append(record.Operation.Receipts, operation.EffectReceipt{
+			Effect: operation.EffectStaging, Repository: proposal.StagingRepository,
 			URL: "https://github.com/" + proposal.StagingRepository + "/tree/" + proposal.StagingBranch, RecordedAt: event.OccurredAt,
 		})
 		r.state.Dashboard.WritesEnabled = true

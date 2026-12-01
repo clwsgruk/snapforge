@@ -22,9 +22,8 @@ type EffectTargetRun struct {
 	Attempt    int    `json:"run_attempt"`
 }
 
-// EffectReceipt is the verified target result of an apply operation. It is the
-// producer-side counterpart of snapshot.Receipt; only the publisher projects it
-// into dashboard.json, never the untrusted worker.
+// EffectReceipt records a target result carried by an apply envelope or
+// published by the ledger. The ledger also records staging receipts.
 type EffectReceipt struct {
 	Effect     string           `json:"effect"`
 	Repository string           `json:"repository"`
@@ -56,7 +55,7 @@ func validateEffectReceipt(envelope Envelope, problems *problems) {
 }
 
 func (r EffectReceipt) validate(problems *problems) {
-	problems.check(validEffect(r.Effect), "receipt.effect %q is not recognised", r.Effect)
+	problems.check(ValidEffect(r.Effect), "receipt.effect %q is not recognised", r.Effect)
 	problems.check(repository.MatchString(r.Repository), "receipt.repository must be owner/name")
 	problems.check(r.Number >= 0, "receipt.number cannot be negative")
 	problems.check(!r.RecordedAt.IsZero(), "receipt.recorded_at is required")
@@ -101,7 +100,8 @@ func effectForAction(action Action) string {
 	}
 }
 
-func validEffect(effect string) bool {
+// ValidEffect reports whether the worker and ledger recognize the effect kind.
+func ValidEffect(effect string) bool {
 	switch effect {
 	case EffectPullRequest, EffectComment, EffectRerun, EffectCancel, EffectStaging:
 		return true

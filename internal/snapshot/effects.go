@@ -13,10 +13,10 @@ var effectHeadSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // or pull request number and kind. The pending action's binding hash covers this
 // entire structure and is rechecked before any target credential is used.
 type EffectBinding struct {
-	Run         *TargetRun `json:"run,omitempty"`
-	HeadSHA     string     `json:"head_sha,omitempty"`
-	IssueNumber int        `json:"issue_number,omitempty"`
-	IssueKind   string     `json:"issue_kind,omitempty"`
+	Run         *operation.EffectTargetRun `json:"run,omitempty"`
+	HeadSHA     string                     `json:"head_sha,omitempty"`
+	IssueNumber int                        `json:"issue_number,omitempty"`
+	IssueKind   string                     `json:"issue_kind,omitempty"`
 }
 
 func (b *EffectBinding) validate(p *problems, field, repository string) {
