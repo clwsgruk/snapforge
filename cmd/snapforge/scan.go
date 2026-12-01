@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/scan"
-	"github.com/clwsgruk/snapforge/internal/triage"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
@@ -27,27 +27,99 @@ func newScanGroupCommand(dependencies workerDependencies) *cobra.Command {
 	return keepLegacyGroup(group, newScanCommand(dependencies))
 }
 
-func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Command {
+func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 	var (
-		manifestPath string
-		batchID      string
-		outputPath   string
-		inputPath    string
-		detailInput  string
-		detailOutput string
-		stepOutcome  string
-		requestID    string
-		workDir      string
-		githubOutput string
-		options      scan.Options
-		actions      *actionsContext
+		scanID         string
+		manifestInput  string
+		manifestOutput string
+		failureOutput  string
+		githubOutput   string
+		repository     string
+		path           string
+		batchSize      int
+		runAttempt     int
+		workDir        string
 	)
 
-	legacy := name == "scan"
-	normalize := name == "normalize"
+	command := &cobra.Command{
+		Use:   "discover",
+		Short: "Fetch Tokenator once and emit an immutable manifest and batch matrix",
+		Args:  cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			scanID := scanID
+
+			if !command.Flags().Changed("scan-id") {
+				id, err := workerprocess.RunID(0, false)
+				if err != nil {
+					return err
+				}
+
+				scanID = fmt.Sprintf("scan-%d", id)
+			}
+
+			runAttempt, err := workerprocess.RunAttempt(runAttempt, command.Flags().Changed("run-attempt"))
+			if err != nil {
+				return err
+			}
+
+			job := scan.DiscoveryJob{
+				Request: scan.DiscoverRequest{
+					ScanID: scanID, TokenatorRepository: repository, TokenatorPath: path, BatchSize: batchSize,
+				},
+				ManifestInput:  manifestInput,
+				ManifestOutput: scanWorkPath(command, workDir, "manifest-output", manifestOutput, "discovery/manifest.json"),
+				FailureOutput:  scanWorkPath(command, workDir, "failure-output", failureOutput, "discovery/discovery-failure.json"),
+				GitHubOutput:   githubOutputPath(command, githubOutput),
+				RunAttempt:     runAttempt,
+			}
+
+			var usage scan.RequestUsage
+			defer usage.Report(command.ErrOrStderr())
+
+			open := func() (scan.InventoryReader, error) {
+				return dependencies.withTransport(&usage).client()
+			}
+
+			return job.Run(command.Context(), open, nonNilNow(dependencies.now))
+		},
+	}
+
+	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan identity (defaults to scan-GITHUB_RUN_ID)")
+	command.Flags().StringVar(&manifestInput, "manifest-input", "", "Original manifest to reuse on a workflow retry")
+	command.Flags().StringVar(&manifestOutput, "manifest-output", "manifest.json", "Manifest artifact path")
+	command.Flags().StringVar(&failureOutput, "failure-output", "discovery-failure.json", "Inventory failure artifact path")
+	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+	command.Flags().StringVar(&repository, "tokenator-repository", scan.DefaultTokenatorRepository, "Tokenator source repository")
+	command.Flags().StringVar(&path, "tokenator-path", scan.DefaultTokenatorPath, "Tokenator file on the default branch")
+	command.Flags().IntVar(&batchSize, "batch-size", scan.DefaultBatchSize, "Repositories per scan job")
+	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Source manifest attempt (required when reusing a prior attempt)")
+	command.Flags().StringVar(&workDir, "work-dir", "", "Job directory for default discovery artifact paths")
+
+	return command
+}
+
+type scanBatchFlags struct {
+	manifestPath string
+	batchID      string
+	outputPath   string
+	inputPath    string
+	detailInput  string
+	detailOutput string
+	stepOutcome  string
+	requestID    string
+	workDir      string
+	githubOutput string
+	options      scan.Options
+	actions      *actionsContext
+	legacy       bool
+	normalize    bool
+}
+
+func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Command {
+	flags := scanBatchFlags{legacy: name == "scan", normalize: name == "normalize"}
 
 	summary := "Collect observations for one inventory batch"
-	if normalize {
+	if flags.normalize {
 		summary = "Normalize one batch result against its manifest and run identity"
 	}
 
@@ -56,147 +128,172 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 		Short: summary,
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			return flags.run(command, dependencies)
+		},
+	}
+	flags.bind(command)
+
+	return command
+}
+
+func (f *scanBatchFlags) bind(command *cobra.Command) {
+	flags := command.Flags()
+	flags.StringVar(&f.manifestPath, "manifest", "manifest.json", "Original immutable manifest artifact")
+	flags.StringVar(&f.batchID, "batch-id", "", "Manifest batch identity")
+	flags.StringVar(&f.requestID, "request-id", "", "Stable dashboard scan request identity")
+
+	f.actions = bindRunFlags(command, "monitor.yml", "", 1)
+	requireFlags(command, "batch-id")
+
+	if f.legacy {
+		flags.BoolVar(&f.normalize, "normalize", false, "Normalize worker output without GitHub access")
+	} else {
+		flags.StringVar(&f.workDir, "work-dir", "", "Job directory for default artifact paths")
+	}
+
+	outputDefault, detailDefault := "envelope.json", "batch-detail.json"
+	if command.Name() == "collect" {
+		outputDefault, detailDefault = "envelope-raw.json", "batch-detail-raw.json"
+	}
+
+	flags.StringVar(&f.outputPath, "output", outputDefault, "Per-batch envelope path")
+	flags.StringVar(&f.detailOutput, "detail-output", detailDefault, "Digest-bound redacted detail path")
+
+	if f.legacy || f.normalize {
+		flags.StringVar(&f.inputPath, "input", "envelope-raw.json", "Unnormalized worker envelope path")
+		flags.StringVar(&f.detailInput, "detail-input", "batch-detail-raw.json", "Unnormalized redacted detail path")
+		flags.StringVar(&f.stepOutcome, "step-outcome", "", "Actions worker step outcome for normalization")
+	}
+
+	if !f.legacy && f.normalize {
+		flags.StringVar(&f.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+	}
+
+	if f.legacy || !f.normalize {
+		flags.IntVar(&f.options.FailedLogLines, "failed-log-lines", 80, "Initial failed-job log excerpt line budget")
+		flags.IntVar(&f.options.FailedAnnotationLimit, "failed-annotation-limit", 20, "Failed-job annotation budget")
+		flags.IntVar(&f.options.RunsPerRepository, "runs-per-repository", 20, "Overall workflow runs per repository")
+		flags.IntVar(&f.options.WorkflowRunsPerWorkflow, "workflow-runs-per-workflow", 10, "Runs fetched per known workflow")
+	}
+}
+
+func (f *scanBatchFlags) run(command *cobra.Command, dependencies workerDependencies) error {
+	run, err := f.actions.run(command)
+	if err != nil {
+		return err
+	}
+
+	manifestPath := scanWorkPath(command, f.workDir, "manifest", f.manifestPath, "discovery/manifest.json")
+
+	manifest, err := scan.ReadManifest(manifestPath)
+	if err != nil {
+		return err
+	}
+
+	job := scan.BatchJob{Manifest: manifest, BatchID: f.batchID, Run: run, RequestID: f.requestID}
+	if f.normalize {
+		return f.normalizeBatch(command, job, nonNilNow(dependencies.now))
+	}
+
+	job.Output = scanWorkPath(command, f.workDir, "output", f.outputPath, "envelope-raw.json")
+	job.DetailOutput = scanWorkPath(command, f.workDir, "detail-output", f.detailOutput, "batch-detail-raw.json")
+
+	var usage scan.RequestUsage
+	defer usage.Report(command.ErrOrStderr())
+
+	client, err := dependencies.withTransport(&usage).client()
+	if err != nil {
+		return err
+	}
+
+	return job.Collect(command.Context(), client, f.options, nonNilNow(dependencies.now),
+		repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")))
+}
+
+func (f *scanBatchFlags) normalizeBatch(command *cobra.Command, job scan.BatchJob, now func() time.Time) error {
+	job.Output = scanWorkPath(command, f.workDir, "output", f.outputPath, "envelope.json")
+	job.DetailOutput = scanWorkPath(command, f.workDir, "detail-output", f.detailOutput, "batch-detail.json")
+
+	inputs := scan.BatchNormalization{
+		Input:       scanWorkPath(command, f.workDir, "input", f.inputPath, "envelope-raw.json"),
+		DetailInput: scanWorkPath(command, f.workDir, "detail-input", f.detailInput, "batch-detail-raw.json"),
+		StepOutcome: operation.StepOutcome(f.stepOutcome),
+	}
+	if !f.legacy {
+		inputs.GitHubOutput = githubOutputPath(command, f.githubOutput)
+	}
+
+	return job.Normalize(inputs, now)
+}
+
+func newReconcileCommand(dependencies workerDependencies) *cobra.Command {
+	return newCoverageCommand(dependencies, true)
+}
+
+func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Command {
+	var (
+		manifestPath    string
+		failurePath     string
+		resultsPath     string
+		scanID          string
+		inventorySource string
+		coverageOutput  string
+		envelopeOutput  string
+		requestID       string
+		workDir         string
+		githubOutput    string
+		actions         *actionsContext
+	)
+
+	resultsFlag, envelopeFlag := "results-dir", "output"
+	if legacy {
+		resultsFlag, envelopeFlag = "results", "envelope-output"
+	}
+
+	command := &cobra.Command{
+		Use:   "reconcile",
+		Short: "Compare batch results with the manifest and record coverage",
+		Args:  cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
 			run, err := actions.run(command)
 			if err != nil {
 				return err
 			}
 
-			manifestPath := scanWorkPath(command, workDir, "manifest", manifestPath, "discovery/manifest.json")
-
-			data, err := workerprocess.ReadFile(manifestPath, scan.MaxManifestBytes)
-			if err != nil {
-				return fmt.Errorf("read scan manifest: %w", err)
+			scanID := scanID
+			if !command.Flags().Changed("scan-id") {
+				scanID = fmt.Sprintf("scan-%d", run.ID)
 			}
 
-			manifest, err := scan.DecodeManifest(data)
-			if err != nil {
-				return err
+			job := scan.CoverageJob{
+				ScanID: scanID, InventorySource: inventorySource, Run: run, RequestID: requestID,
+				Manifest:       scanWorkPath(command, workDir, "manifest", manifestPath, "discovery/manifest.json"),
+				Failure:        scanWorkPath(command, workDir, "discovery-failure", failurePath, "discovery/discovery-failure.json"),
+				Results:        scanWorkPath(command, workDir, resultsFlag, resultsPath, "results"),
+				EnvelopeOutput: scanWorkPath(command, workDir, envelopeFlag, envelopeOutput, "reconcile/envelope.json"),
+				CoverageOutput: scanWorkPath(command, workDir, "coverage-output", coverageOutput, "reconcile/coverage.json"),
+			}
+			if !legacy {
+				job.GitHubOutput = githubOutputPath(command, githubOutput)
 			}
 
-			if normalize {
-				inputPath := scanWorkPath(command, workDir, "input", inputPath, "envelope-raw.json")
-				detailInput := scanWorkPath(command, workDir, "detail-input", detailInput, "batch-detail-raw.json")
-				outputPath := scanWorkPath(command, workDir, "output", outputPath, "envelope.json")
-				detailOutput := scanWorkPath(command, workDir, "detail-output", detailOutput, "batch-detail.json")
-
-				envelopeInput, err := workerprocess.ReadOptionalFile(inputPath, operation.MaxEnvelopeBytes)
-				if err != nil {
-					envelopeInput = nil
-				}
-
-				detailInputData, err := workerprocess.ReadOptionalFile(detailInput, scan.MaxBatchBytes)
-				if err != nil {
-					detailInputData = nil
-				}
-
-				envelope, detail, err := scan.NormalizeBatchEnvelope(manifest, batchID, run, requestID, envelopeInput, detailInputData,
-					operation.StepOutcome(stepOutcome), nonNilNow(dependencies.now)())
-				if err != nil {
-					return err
-				}
-
-				encoded, err := scan.EncodeEnvelope(envelope)
-				if err != nil {
-					return err
-				}
-
-				if err := workerprocess.WriteFile(outputPath, encoded); err != nil {
-					return err
-				}
-
-				if detail == nil {
-					err = workerprocess.RemoveFile(detailOutput)
-				} else {
-					err = workerprocess.WriteFile(detailOutput, detail)
-				}
-
-				if err != nil {
-					return err
-				}
-
-				if legacy {
-					return nil
-				}
-
-				return workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), map[string]string{"event-id": envelope.EventID})
-			}
-
-			outputPath := scanWorkPath(command, workDir, "output", outputPath, "envelope-raw.json")
-			detailOutput := scanWorkPath(command, workDir, "detail-output", detailOutput, "batch-detail-raw.json")
-
-			var usage scanUsage
-			defer usage.report(command.ErrOrStderr())
-
-			client, err := dependencies.withTransport(&usage).client()
-			if err != nil {
-				return err
-			}
-
-			service := scan.New(client)
-
-			result, err := service.CollectBatch(command.Context(), manifest, batchID, run.Attempt, options, triage.New(triage.Registry(), nil))
-			if err != nil {
-				return fmt.Errorf("collect scan batch: %w", err)
-			}
-
-			prepared, err := scan.BuildBatchEnvelopeWithClassification(result, run, nonNilNow(dependencies.now)(),
-				repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")))
-			if err != nil {
-				return err
-			}
-
-			prepared.Envelope.RequestID = requestID
-
-			encoded, err := scan.EncodeEnvelope(prepared.Envelope)
-			if err != nil {
-				return err
-			}
-
-			if err := workerprocess.WriteFile(outputPath, encoded); err != nil {
-				return err
-			}
-
-			return workerprocess.WriteFile(detailOutput, prepared.Detail)
+			return job.Reconcile(nonNilNow(dependencies.now))
 		},
 	}
 
-	flags := command.Flags()
-	flags.StringVar(&manifestPath, "manifest", "manifest.json", "Original immutable manifest artifact")
-	flags.StringVar(&batchID, "batch-id", "", "Manifest batch identity")
-	flags.StringVar(&requestID, "request-id", "", "Stable dashboard scan request identity")
-
+	command.Flags().StringVar(&manifestPath, "manifest", "manifest.json", "Original manifest, if discovery succeeded")
+	command.Flags().StringVar(&failurePath, "discovery-failure", "discovery-failure.json", "Discovery failure artifact")
+	command.Flags().StringVar(&resultsPath, resultsFlag, "results", "Directory tree of normalized batch results")
+	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan identity (defaults to scan-<run-id>)")
+	command.Flags().StringVar(&inventorySource, "inventory-source", scan.DefaultInventorySource, "Default-branch Tokenator URL")
+	command.Flags().StringVar(&coverageOutput, "coverage-output", "coverage.json", "Small scan coverage output")
+	command.Flags().StringVar(&envelopeOutput, envelopeFlag, "envelope.json", "Terminal scan coverage envelope")
+	command.Flags().StringVar(&requestID, "request-id", "", "Stable dashboard scan request identity")
 	actions = bindRunFlags(command, "monitor.yml", "", 1)
-	requireFlags(command, "batch-id")
 
-	if legacy {
-		flags.BoolVar(&normalize, "normalize", false, "Normalize worker output without GitHub access")
-	} else {
-		flags.StringVar(&workDir, "work-dir", "", "Job directory for default artifact paths")
-	}
-
-	outputDefault, detailDefault := "envelope.json", "batch-detail.json"
-	if name == "collect" {
-		outputDefault, detailDefault = "envelope-raw.json", "batch-detail-raw.json"
-	}
-
-	flags.StringVar(&outputPath, "output", outputDefault, "Per-batch envelope path")
-	flags.StringVar(&detailOutput, "detail-output", detailDefault, "Digest-bound redacted detail path")
-
-	if legacy || normalize {
-		flags.StringVar(&inputPath, "input", "envelope-raw.json", "Unnormalized worker envelope path")
-		flags.StringVar(&detailInput, "detail-input", "batch-detail-raw.json", "Unnormalized redacted detail path")
-		flags.StringVar(&stepOutcome, "step-outcome", "", "Actions worker step outcome for normalization")
-	}
-
-	if !legacy && normalize {
-		flags.StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
-	}
-
-	if legacy || !normalize {
-		flags.IntVar(&options.FailedLogLines, "failed-log-lines", 80, "Initial failed-job log excerpt line budget")
-		flags.IntVar(&options.FailedAnnotationLimit, "failed-annotation-limit", 20, "Failed-job annotation budget")
-		flags.IntVar(&options.RunsPerRepository, "runs-per-repository", 20, "Overall workflow runs per repository")
-		flags.IntVar(&options.WorkflowRunsPerWorkflow, "workflow-runs-per-workflow", 10, "Runs fetched per known workflow")
+	if !legacy {
+		command.Flags().StringVar(&workDir, "work-dir", "", "Job directory for default artifact paths")
+		command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	}
 
 	return command
@@ -208,4 +305,12 @@ func scanWorkPath(command *cobra.Command, workDir, flag, explicitPath, relativeP
 	}
 
 	return filepath.Join(workDir, filepath.FromSlash(relativePath))
+}
+
+func nonNilNow(now func() time.Time) func() time.Time {
+	if now == nil {
+		return time.Now
+	}
+
+	return now
 }

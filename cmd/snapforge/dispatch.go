@@ -1,9 +1,18 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
+	"regexp"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
+	"github.com/clwsgruk/snapforge/internal/scan"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
 )
 
@@ -47,4 +56,117 @@ func newDispatchCommand(dependencies workerDependencies) *cobra.Command {
 	requireFlags(command, "kind")
 
 	return command
+}
+
+var (
+	repairAgentDigest   = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	errRouteAgentDigest = errors.New("SNAPFORGE_REPAIR_AGENT_DIGEST must be a SHA-256 image digest")
+	errRouteSnapshot    = errors.New("repair routing requires a trusted and current data snapshot")
+	errRouteController  = errors.New("repair routing requires a controller repository")
+)
+
+func newRouteRepairsCommand() *cobra.Command {
+	var repository string
+
+	command := &cobra.Command{
+		Use: "route-repairs", Short: "Dispatch automatic repairs reserved on the data branch", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runRouteRepairs(cmd, repository)
+		},
+	}
+	command.Flags().StringVar(&repository, "repository", os.Getenv("GITHUB_REPOSITORY"), "Controller repository")
+
+	return command
+}
+
+func runRouteRepairs(cmd *cobra.Command, repository string) error {
+	if !operation.ValidRepository(repository) {
+		return errRouteController
+	}
+
+	digest := os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")
+	if digest == "" {
+		return nil
+	}
+
+	if !repairAgentDigest.MatchString(digest) {
+		return errRouteAgentDigest
+	}
+
+	client, err := github.NewWithToken(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN")})
+	if err != nil {
+		return fmt.Errorf("initialize repair routing client: %w", err)
+	}
+
+	reader := databranch.Reader{Repository: repository}
+
+	revision, err := reader.Current(cmd.Context(), client)
+	if err != nil {
+		return fmt.Errorf("read repair reservations: %w", err)
+	}
+
+	if !revision.Trusted {
+		return errRouteSnapshot
+	}
+
+	count, err := repair.RouteAutomaticRepairs(cmd.Context(), client, repository, revision.Dashboard)
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Dispatched %d automatic repair(s)\n", count)
+
+	return err
+}
+
+func newRouteClassificationsCommand() *cobra.Command {
+	var controller string
+
+	cmd := &cobra.Command{
+		Use: "route-classifications", Short: "Dispatch published classification reservations", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runRouteClassifications(cmd, controller)
+		},
+	}
+	cmd.Flags().StringVar(&controller, "controller", os.Getenv("GITHUB_REPOSITORY"), "Controller repository")
+
+	return cmd
+}
+
+func runRouteClassifications(cmd *cobra.Command, controller string) error {
+	if !repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")) {
+		return nil
+	}
+
+	client, dashboard, err := classificationDashboard(cmd.Context(), controller)
+	if err != nil {
+		return err
+	}
+
+	count, err := scan.DispatchClassifications(cmd.Context(), client, controller, dashboard)
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Dispatched %d classification reservation(s)\n", count)
+
+	return err
+}
+
+func classificationDashboard(ctx context.Context, controller string) (*github.Client, snapshot.Dashboard, error) {
+	if !operation.ValidRepository(controller) {
+		return nil, snapshot.Dashboard{}, scan.ErrClassificationDispatch
+	}
+
+	client, err := github.NewWithToken(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN")})
+	if err != nil {
+		return nil, snapshot.Dashboard{}, scan.ErrClassificationState
+	}
+
+	dashboard, err := scan.ClassificationDashboard(ctx, client, controller)
+	if err != nil {
+		return nil, snapshot.Dashboard{}, err
+	}
+
+	return client, dashboard, nil
 }

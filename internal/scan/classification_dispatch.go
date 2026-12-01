@@ -1,98 +1,58 @@
-package main
+package scan
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
-	"github.com/spf13/cobra"
 )
 
 const classificationDispatchLimit = 5
 
 var (
-	errClassificationState          = errors.New("classification requires a trusted, current data snapshot")
+	// ErrClassificationState indicates classification could not verify a current data snapshot.
+	ErrClassificationState          = errors.New("classification requires a trusted, current data snapshot")
 	errClassificationRunLookup      = errors.New("classification dispatch history could not be verified")
 	errClassificationDispatchFailed = errors.New("classification dispatch failed")
 )
 
-func newRouteClassificationsCommand() *cobra.Command {
-	var controller string
-
-	cmd := &cobra.Command{
-		Use: "route-classifications", Short: "Dispatch published classification reservations", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runRouteClassifications(cmd, controller)
-		},
-	}
-	cmd.Flags().StringVar(&controller, "controller", os.Getenv("GITHUB_REPOSITORY"), "Controller repository")
-
-	return cmd
-}
-
-func runRouteClassifications(cmd *cobra.Command, controller string) error {
-	if !repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")) {
-		return nil
-	}
-
-	client, dashboard, err := classificationDashboard(cmd.Context(), controller)
-	if err != nil {
-		return err
-	}
-
-	count, err := dispatchClassifications(cmd.Context(), client, controller, dashboard)
-	if err != nil {
-		return err
-	}
-
-	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Dispatched %d classification reservation(s)\n", count)
-
-	return err
-}
-
-func classificationDashboard(ctx context.Context, controller string) (*github.Client, snapshot.Dashboard, error) {
-	if !operation.ValidRepository(controller) {
-		return nil, snapshot.Dashboard{}, errClassificationDispatch
-	}
-
-	client, err := github.NewWithToken(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN")})
-	if err != nil {
-		return nil, snapshot.Dashboard{}, errClassificationState
-	}
-
+// ClassificationDashboard reads the trusted and current classification state.
+func ClassificationDashboard(ctx context.Context, client databranch.Client, controller string) (snapshot.Dashboard, error) {
 	reader := databranch.Reader{Repository: controller}
 
 	revision, err := reader.Current(ctx, client)
 	if err != nil || !revision.Trusted {
-		return nil, snapshot.Dashboard{}, errClassificationState
+		return snapshot.Dashboard{}, ErrClassificationState
 	}
 
-	return client, revision.Dashboard, nil
+	return revision.Dashboard, nil
 }
 
-type classificationRouter interface {
+// ClassificationRouter reads dispatch history and routes classification reservations.
+type ClassificationRouter interface {
 	Get(context.Context, string, any) error
 	DispatchWorkflow(context.Context, string, string, string, map[string]string) error
 }
 
-func dispatchClassifications(ctx context.Context, client classificationRouter, controller string, dashboard snapshot.Dashboard) (int, error) {
+// DispatchClassifications dispatches eligible published reservations subject to its per-run limit.
+func DispatchClassifications(ctx context.Context, client ClassificationRouter, controller string, dashboard snapshot.Dashboard) (int, error) {
 	var reservations []snapshot.Operation
 
 	for _, op := range dashboard.Operations {
-		if op.Status == operation.StatusPending && len(op.Phases) == 0 {
-			if _, current := snapshot.CurrentClassificationSource(dashboard, op); current {
-				reservations = append(reservations, op)
-			}
+		if op.Status != operation.StatusPending || len(op.Phases) != 0 {
+			continue
+		}
+
+		if _, current := snapshot.CurrentClassificationSource(dashboard, op); current {
+			reservations = append(reservations, op)
 		}
 	}
 
@@ -149,7 +109,7 @@ type classificationRun struct {
 	} `json:"head_repository"`
 }
 
-func dispatchedClassifications(ctx context.Context, client classificationRouter, controller string, reservations []snapshot.Operation) (map[string]bool, error) {
+func dispatchedClassifications(ctx context.Context, client ClassificationRouter, controller string, reservations []snapshot.Operation) (map[string]bool, error) {
 	wanted := make(map[string]string, len(reservations))
 	for _, reservation := range reservations {
 		title, err := operation.ClassificationRunName(reservation.ID, reservation.Subject)
@@ -180,11 +140,7 @@ func dispatchedClassifications(ctx context.Context, client classificationRouter,
 		}
 
 		for _, run := range response.Runs {
-			id, match := wanted[run.Title]
-			if run.Event == "workflow_dispatch" && run.Branch == "gha" && run.HeadRepository.Name == controller &&
-				run.Actor.Login == operation.AutomaticRepairActor && run.Actor.ID == operation.AutomaticRepairActorID && match {
-				existing[id] = true
-			}
+			recordClassificationDispatch(run, controller, wanted, existing)
 		}
 
 		if len(response.Runs) < 100 || len(existing) == len(wanted) {
@@ -193,4 +149,12 @@ func dispatchedClassifications(ctx context.Context, client classificationRouter,
 	}
 
 	return nil, errClassificationRunLookup
+}
+
+func recordClassificationDispatch(run classificationRun, controller string, wanted map[string]string, existing map[string]bool) {
+	id, match := wanted[run.Title]
+	if run.Event == "workflow_dispatch" && run.Branch == "gha" && run.HeadRepository.Name == controller &&
+		run.Actor.Login == operation.AutomaticRepairActor && run.Actor.ID == operation.AutomaticRepairActorID && match {
+		existing[id] = true
+	}
 }
