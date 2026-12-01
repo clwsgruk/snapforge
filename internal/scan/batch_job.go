@@ -79,6 +79,10 @@ func (j BatchJob) Normalize(inputs BatchNormalization, now func() time.Time) err
 		return err
 	}
 
+	// The summary is best effort. Publication depends on the envelope and outputs.
+	_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Scan batch %s\n\nCollection step: %s\n",
+		j.BatchID, inputs.StepOutcome))
+
 	return workerprocess.AppendGitHubOutputs(inputs.GitHubOutput, map[string]string{"event-id": data.EventID})
 }
 

@@ -20,6 +20,7 @@ func TestGitHubOutputValueCannotInjectAnotherOutput(t *testing.T) {
 			if !errors.Is(err, errGitHubOutput) {
 				ht.Fatalf("append multiline or invalid output: %v", err)
 			}
+
 			return
 		}
 
@@ -39,7 +40,7 @@ func TestGitHubOutputPreservesLiteralPercentEscapes(t *testing.T) {
 
 	err := AppendGitHubOutputs(path, map[string]string{"z": "x=%25%0A", "a": "first"})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("write Actions report: %v", err)
 	}
 
 	data, err := os.ReadFile(path)
@@ -52,12 +53,13 @@ func TestGitHubOutputPreservesLiteralPercentEscapes(t *testing.T) {
 	}
 }
 
+var errPhaseFailed = errors.New("phase failed")
+
 func TestGitHubGroupClosesAfterPhaseError(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 
 	var log strings.Builder
 
-	wantErr := errors.New("phase failed")
 	runPhase := func() error {
 		end, err := StartGitHubGroup(&log, "Validate 10%\n::error::injected")
 		if err != nil {
@@ -66,10 +68,10 @@ func TestGitHubGroupClosesAfterPhaseError(t *testing.T) {
 
 		defer end()
 
-		return wantErr
+		return errPhaseFailed
 	}
-	if err := runPhase(); !errors.Is(err, wantErr) {
-		t.Fatalf("phase error = %v, want %v", err, wantErr)
+	if err := runPhase(); !errors.Is(err, errPhaseFailed) {
+		t.Fatalf("phase error = %v, want %v", err, errPhaseFailed)
 	}
 
 	want := "::group::Validate 10%25%0A::error::injected\n::endgroup::\n"
@@ -86,16 +88,17 @@ func TestGitHubReportingIsOptionalAndRedactsSummary(t *testing.T) {
 
 	end, err := StartGitHubGroup(&log, "Repair")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("write Actions report: %v", err)
 	}
 
 	end()
+
 	if log.Len() > 0 {
 		t.Fatalf("local invocation produced Actions commands: %q", &log)
 	}
 
 	if err := AppendGitHubSummary("ignored"); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write Actions report: %v", err)
 	}
 
 	path := filepath.Join(t.TempDir(), "summary")
@@ -104,7 +107,7 @@ func TestGitHubReportingIsOptionalAndRedactsSummary(t *testing.T) {
 	const credential = "ghp_abcdefghijk123456789"
 
 	if err := AppendGitHubSummary("### Repair\n\nprovider token=" + credential); err != nil {
-		t.Fatal(err)
+		t.Fatalf("write Actions report: %v", err)
 	}
 
 	data, err := os.ReadFile(path)

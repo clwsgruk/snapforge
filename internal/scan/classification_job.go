@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
@@ -17,12 +18,44 @@ import (
 // ErrClassificationDispatch identifies invalid worker dispatch coordinates.
 var ErrClassificationDispatch = errors.New("invalid classification workflow dispatch")
 
+var errClassificationSetup = errors.New("classification setup is missing a valid step outcome or provider status")
+
+// ClassificationSetupOutcome maps the recorded runner and provider setup to a
+// classification outcome. An empty outcome means setup is ready to classify.
+func ClassificationSetupOutcome(sandbox, provider operation.StepOutcome, providerStatus string) (operation.Outcome, error) {
+	switch sandbox {
+	case operation.StepFailure, operation.StepCancelled, operation.StepSkipped:
+		return operation.OutcomeWorkerError, nil
+	case operation.StepSuccess:
+	default:
+		return "", errClassificationSetup
+	}
+
+	switch provider {
+	case operation.StepFailure, operation.StepCancelled, operation.StepSkipped:
+		return operation.OutcomeWorkerError, nil
+	case operation.StepSuccess:
+	default:
+		return "", errClassificationSetup
+	}
+
+	switch providerStatus {
+	case "ready":
+		return "", nil
+	case "provider-unavailable":
+		return operation.OutcomeProviderUnavailable, nil
+	default:
+		return "", errClassificationSetup
+	}
+}
+
 // ClassificationJob binds a classification report to its reservation and Actions run.
 type ClassificationJob struct {
-	OperationID string
-	Subject     operation.Subject
-	Run         operation.Run
-	Output      string
+	OperationID  string
+	Subject      operation.Subject
+	Run          operation.Run
+	Output       string
+	GitHubOutput string
 }
 
 // ValidateDispatch rejects incomplete or invalid reservation coordinates.
@@ -53,7 +86,16 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 		return err
 	}
 
-	return workerprocess.WriteFile(j.Output, data)
+	if err := workerprocess.WriteFile(j.Output, data); err != nil {
+		return err
+	}
+
+	// The summary is best effort. Publication depends on the envelope and outputs.
+	_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Read-only classification\n\nOutcome: %s\n", event.Outcome))
+
+	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, map[string]string{
+		"event-id": event.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt),
+	})
 }
 
 // ClassifyReserved checks the live failed attempt against a published reservation

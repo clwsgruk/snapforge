@@ -3,6 +3,7 @@ package scan
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -96,7 +97,13 @@ func (j CoverageJob) writeOutputs(coverage Coverage, envelope operation.Envelope
 		return err
 	}
 
-	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, map[string]string{"event-id": envelope.EventID})
+	// The summary is best effort. Publication depends on the envelope and outputs.
+	_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Scan coverage\n\nOutcome: %s\n\nExpected repositories: %d\n",
+		envelope.Outcome, len(coverage.ExpectedRepositories)))
+
+	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, map[string]string{
+		"event-id": envelope.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt),
+	})
 }
 
 func readReconcileManifest(path string) *Manifest {

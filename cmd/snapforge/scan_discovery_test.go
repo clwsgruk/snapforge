@@ -338,3 +338,43 @@ func runDiscoveryWithCount(t *testing.T, dependencies workerDependencies, quiet 
 
 	return manifest, outputs, stderr
 }
+
+func TestDiscoverCommandUsesEarlierArtifactCoordinates(t *testing.T) {
+	t.Setenv("GITHUB_REPOSITORY", "clwsgruk/snapforge")
+	t.Setenv("GITHUB_RUN_ID", "100")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "5")
+
+	root := t.TempDir()
+	prior := filepath.Join(root, "prior")
+
+	downloaded := filepath.Join(prior, "monitor-100-attempt-3-discovery")
+	if err := os.MkdirAll(downloaded, 0o700); err != nil {
+		t.Fatalf("create downloaded discovery artifact: %v", err)
+	}
+
+	original := writeScanManifest(t, filepath.Join(downloaded, "manifest.json"), "scan-100")
+	t.Setenv("GITHUB_OUTPUT", filepath.Join(root, "step-outputs"))
+
+	dependencies := testWorkerDependencies(nil, nil)
+	dependencies.newGitHub = func(github.Options) (workerGitHub, error) {
+		t.Fatal("retry should not contact GitHub with an available prior manifest")
+
+		return nil, nil
+	}
+
+	err := executeWorkerCommand(t, dependencies, "scan", "discover", "--work-dir", root,
+		"--prior-discovery-dir", prior, "--prior-download-outcome", "success")
+	if err != nil {
+		t.Fatalf("discover from prior artifact: %v", err)
+	}
+
+	manifest, err := os.ReadFile(filepath.Join(root, "discovery", "manifest.json"))
+	if err != nil || !bytes.Equal(original, manifest) {
+		t.Fatalf("reused manifest matches original = %t, err = %v", bytes.Equal(original, manifest), err)
+	}
+
+	outputs, err := os.ReadFile(filepath.Join(root, "step-outputs"))
+	if err != nil || !strings.Contains(string(outputs), "manifest-attempt=3\n") {
+		t.Fatalf("outputs = %s, err = %v", outputs, err)
+	}
+}

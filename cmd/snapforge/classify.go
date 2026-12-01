@@ -19,6 +19,9 @@ type classificationFlags struct {
 	job                                    scan.ClassificationJob
 	legacyController, legacyRepository     string
 	workspaceRoot, outputRoot              string
+	githubOutput                           string
+	sandboxOutcome, providerOutcome        string
+	providerStatus                         string
 	runnerUnavailable, providerUnavailable bool
 }
 
@@ -47,6 +50,10 @@ func (o *classificationFlags) bind(cmd *cobra.Command) {
 	flags.StringVar(&o.workspaceRoot, "workspace-root", "", "Private checkout root")
 	flags.StringVar(&o.outputRoot, "private-output-root", "", "Private agent output root")
 	flags.StringVar(&o.job.Output, "output", "", "Public envelope path")
+	flags.StringVar(&o.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+	flags.StringVar(&o.sandboxOutcome, "sandbox-outcome", "", "Actions sandbox installation step outcome")
+	flags.StringVar(&o.providerOutcome, "provider-outcome", "", "Actions provider gateway step outcome")
+	flags.StringVar(&o.providerStatus, "provider-status", "", "Provider gateway status (ready or provider-unavailable)")
 	flags.BoolVar(&o.runnerUnavailable, "runner-unavailable", false, "Account for sandbox setup failure without invoking the agent")
 	flags.BoolVar(&o.providerUnavailable, "provider-unavailable", false, "Account for missing provider access without invoking the agent")
 	flags.StringVar(&o.legacyController, "controller", "", "Legacy controller repository flag")
@@ -61,6 +68,9 @@ func (o *classificationFlags) bind(cmd *cobra.Command) {
 	cmd.MarkFlagsMutuallyExclusive("controller", "run-repository")
 	cmd.MarkFlagsMutuallyExclusive("repository", "target-repository")
 	cmd.MarkFlagsOneRequired("repository", "target-repository")
+	cmd.MarkFlagsRequiredTogether("sandbox-outcome", "provider-outcome", "provider-status")
+	cmd.MarkFlagsMutuallyExclusive("sandbox-outcome", "runner-unavailable")
+	cmd.MarkFlagsMutuallyExclusive("sandbox-outcome", "provider-unavailable")
 	requireFlags(cmd, "operation-id", "finding-id", "workspace-root", "private-output-root", "output")
 }
 
@@ -86,23 +96,39 @@ func (o classificationFlags) run(cmd *cobra.Command, dependencies workerDependen
 	}
 
 	o.job.Run = run
+	o.job.GitHubOutput = githubOutputPath(cmd, o.githubOutput)
+
 	if err := o.job.ValidateDispatch(); err != nil {
 		return err
 	}
 
-	classification, outcome := o.classify(cmd.Context())
+	outcome, err := o.setupOutcome(cmd)
+	if err != nil {
+		return err
+	}
+
+	var classification *operation.ClassificationResult
+	if outcome == "" {
+		classification, outcome = o.classify(cmd.Context())
+	}
 
 	return o.job.Write(classification, outcome, dependencies.now())
 }
 
-func (o classificationFlags) classify(ctx context.Context) (*operation.ClassificationResult, operation.Outcome) {
+func (o classificationFlags) setupOutcome(cmd *cobra.Command) (operation.Outcome, error) {
 	switch {
+	case cmd.Flags().Changed("sandbox-outcome"):
+		return scan.ClassificationSetupOutcome(operation.StepOutcome(o.sandboxOutcome), operation.StepOutcome(o.providerOutcome), o.providerStatus)
 	case o.providerUnavailable:
-		return nil, operation.OutcomeProviderUnavailable
+		return operation.OutcomeProviderUnavailable, nil
 	case o.runnerUnavailable:
-		return nil, operation.OutcomeWorkerError
+		return operation.OutcomeWorkerError, nil
+	default:
+		return "", nil
 	}
+}
 
+func (o classificationFlags) classify(ctx context.Context) (*operation.ClassificationResult, operation.Outcome) {
 	ctx, cancel := context.WithTimeout(ctx, classificationTimeout)
 	defer cancel()
 

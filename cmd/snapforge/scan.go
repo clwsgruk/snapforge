@@ -28,81 +28,118 @@ func newScanGroupCommand(dependencies workerDependencies) *cobra.Command {
 	return keepLegacyGroup(group, newScanCommand(dependencies))
 }
 
-var errSourceManifestAttempt = errors.New("--manifest-input requires an explicit positive --run-attempt")
+var (
+	errSourceManifestAttempt = errors.New("--manifest-input requires an explicit positive --run-attempt")
+	errPriorDiscoveryDir     = errors.New("--prior-discovery-dir must identify the Actions download directory")
+	errScanRunMismatch       = errors.New("scan ID does not match the Actions run")
+)
+
+type discoveryFlags struct {
+	job                  scan.DiscoveryJob
+	prior                scan.PriorDiscovery
+	priorDownloadOutcome string
+	workDir              string
+	quiet                bool
+}
 
 func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
-	var (
-		scanID         string
-		manifestInput  string
-		manifestOutput string
-		failureOutput  string
-		githubOutput   string
-		repository     string
-		path           string
-		batchSize      int
-		runAttempt     int
-		workDir        string
-		quiet          bool
-	)
+	var options discoveryFlags
 
 	command := &cobra.Command{
 		Use:   "discover",
 		Short: "Fetch Tokenator once and emit an immutable manifest and batch matrix",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			scanID := scanID
-
-			if !command.Flags().Changed("scan-id") {
-				id, err := workerprocess.RunID(0, false)
-				if err != nil {
-					return err
-				}
-
-				scanID = fmt.Sprintf("scan-%d", id)
-			}
-
-			runAttempt, err := discoveryAttempt(manifestInput, runAttempt, command.Flags().Changed("run-attempt"))
-			if err != nil {
-				return err
-			}
-
-			job := scan.DiscoveryJob{
-				Request: scan.DiscoverRequest{
-					ScanID: scanID, TokenatorRepository: repository, TokenatorPath: path, BatchSize: batchSize,
-				},
-				ManifestInput:  manifestInput,
-				ManifestOutput: scanWorkPath(command, workDir, "manifest-output", manifestOutput, "discovery/manifest.json"),
-				FailureOutput:  scanWorkPath(command, workDir, "failure-output", failureOutput, "discovery/discovery-failure.json"),
-				GitHubOutput:   githubOutputPath(command, githubOutput),
-				RunAttempt:     runAttempt,
-			}
-
-			var usage scan.RequestUsage
-			if !quiet {
-				defer usage.Report(command.ErrOrStderr())
-			}
-
-			open := func() (scan.InventoryReader, error) {
-				return dependencies.withTransport(&usage).client()
-			}
-
-			return job.Run(command.Context(), open, nonNilNow(dependencies.now))
+			return options.run(command, dependencies)
 		},
 	}
-
-	command.Flags().StringVar(&scanID, "scan-id", "", "Stable scan identity (defaults to scan-GITHUB_RUN_ID)")
-	command.Flags().StringVar(&manifestInput, "manifest-input", "", "Original manifest to reuse on a workflow retry (omit or leave empty for fresh discovery)")
-	command.Flags().StringVar(&manifestOutput, "manifest-output", "manifest.json", "Manifest artifact path")
-	command.Flags().StringVar(&failureOutput, "failure-output", "discovery-failure.json", "Inventory failure artifact path")
-	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
-	command.Flags().StringVar(&repository, "tokenator-repository", scan.DefaultTokenatorRepository, "Tokenator source repository")
-	command.Flags().StringVar(&path, "tokenator-path", scan.DefaultTokenatorPath, "Tokenator file on the default branch")
-	command.Flags().IntVar(&batchSize, "batch-size", scan.DefaultBatchSize, "Repositories per scan job")
-	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Required source attempt when reusing a manifest. Fresh discovery defaults to GITHUB_RUN_ATTEMPT when set")
-	command.Flags().StringVar(&workDir, "work-dir", "", "Job directory for default discovery artifact paths")
-	command.Flags().BoolVar(&quiet, "quiet", false, "Suppress the GitHub request count")
+	options.bind(command)
 
 	return command
+}
+
+func (f *discoveryFlags) bind(command *cobra.Command) {
+	flags := command.Flags()
+	flags.StringVar(&f.job.Request.ScanID, "scan-id", "", "Stable scan identity (defaults to scan-GITHUB_RUN_ID)")
+	flags.StringVar(&f.job.ManifestInput, "manifest-input", "", "Original manifest to reuse on a workflow retry (omit or leave empty for fresh discovery)")
+	flags.StringVar(&f.job.ManifestOutput, "manifest-output", "manifest.json", "Manifest artifact path")
+	flags.StringVar(&f.job.FailureOutput, "failure-output", "discovery-failure.json", "Inventory failure artifact path")
+	flags.StringVar(&f.job.GitHubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+	flags.StringVar(&f.job.Request.TokenatorRepository, "tokenator-repository", scan.DefaultTokenatorRepository, "Tokenator source repository")
+	flags.StringVar(&f.job.Request.TokenatorPath, "tokenator-path", scan.DefaultTokenatorPath, "Tokenator file on the default branch")
+	flags.IntVar(&f.job.Request.BatchSize, "batch-size", scan.DefaultBatchSize, "Repositories per scan job")
+	flags.IntVar(&f.job.RunAttempt, "run-attempt", 1, "Required source attempt when reusing a manifest. Fresh discovery defaults to GITHUB_RUN_ATTEMPT when set")
+	flags.StringVar(&f.prior.Directory, "prior-discovery-dir", "", "Directory containing earlier Actions discovery artifact downloads")
+	flags.StringVar(&f.priorDownloadOutcome, "prior-download-outcome", "", "Outcome of the earlier discovery artifact download step")
+	flags.StringVar(&f.workDir, "work-dir", "", "Job directory for default discovery artifact paths")
+	flags.BoolVar(&f.quiet, "quiet", false, "Suppress the GitHub request count")
+
+	command.MarkFlagsMutuallyExclusive("prior-discovery-dir", "manifest-input")
+	command.MarkFlagsMutuallyExclusive("prior-discovery-dir", "run-attempt")
+	command.MarkFlagsRequiredTogether("prior-discovery-dir", "prior-download-outcome")
+}
+
+func (f discoveryFlags) run(command *cobra.Command, dependencies workerDependencies) error {
+	flags := command.Flags()
+	if !flags.Changed("scan-id") {
+		id, err := workerprocess.RunID(0, false)
+		if err != nil {
+			return err
+		}
+
+		f.job.Request.ScanID = fmt.Sprintf("scan-%d", id)
+	}
+
+	attempt, err := discoveryAttempt(f.job.ManifestInput, f.job.RunAttempt, flags.Changed("run-attempt"))
+	if err != nil {
+		return err
+	}
+
+	f.job.RunAttempt = attempt
+	f.job.ManifestOutput = scanWorkPath(command, f.workDir, "manifest-output", f.job.ManifestOutput, "discovery/manifest.json")
+	f.job.FailureOutput = scanWorkPath(command, f.workDir, "failure-output", f.job.FailureOutput, "discovery/discovery-failure.json")
+	f.job.GitHubOutput = githubOutputPath(command, f.job.GitHubOutput)
+
+	var usage scan.RequestUsage
+	if !f.quiet {
+		defer usage.Report(command.ErrOrStderr())
+	}
+
+	dependencies = dependencies.withTransport(&usage)
+	if flags.Changed("prior-discovery-dir") {
+		if err := f.selectPrior(command, dependencies); err != nil {
+			return err
+		}
+	}
+
+	open := func() (scan.InventoryReader, error) {
+		return dependencies.client()
+	}
+
+	return f.job.Run(command.Context(), open, nonNilNow(dependencies.now))
+}
+
+func (f *discoveryFlags) selectPrior(command *cobra.Command, dependencies workerDependencies) error {
+	if f.prior.Directory == "" {
+		return errPriorDiscoveryDir
+	}
+
+	run, err := workerprocess.ResolveRun(operation.Run{Workflow: "monitor.yml"}, workerprocess.RunOverrides{})
+	if err != nil {
+		return err
+	}
+
+	if f.job.Request.ScanID != fmt.Sprintf("scan-%d", run.ID) {
+		return errScanRunMismatch
+	}
+
+	f.prior.Run = run
+	f.prior.DownloadOutcome = operation.StepOutcome(f.priorDownloadOutcome)
+	f.job.ManifestInput, f.job.RunAttempt, err = f.prior.Select(command.Context(), func() (scan.ArtifactLookup, error) {
+		return dependencies.client()
+	})
+
+	return err
 }
 
 func discoveryAttempt(manifestInput string, attempt int, explicit bool) (int, error) {
