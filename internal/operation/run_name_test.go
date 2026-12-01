@@ -1,0 +1,37 @@
+package operation
+
+import (
+	"testing"
+
+	"hegel.dev/go/hegel"
+)
+
+func TestRunNameBindingProperties(t *testing.T) {
+	t.Parallel()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		id := hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9][A-Za-z0-9._:-]{0,24}`, true))
+		title := "snapforge:repair:op=" + id + ";repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=2"
+
+		binding, err := ParseRunName(title, KindRepair)
+		if err != nil {
+			ht.Fatalf("ParseRunName(): %v", err)
+		}
+
+		if binding.OperationID != id || binding.Subject.Repository != "snapcrafters/example" || binding.Subject.FindingID != "finding-1" || binding.RepairIteration != 2 {
+			ht.Fatalf("binding = %+v", binding)
+		}
+
+		mutation := hegel.Draw(ht, hegel.SampledFrom([]string{
+			title + ";parent=op-evil",
+			title + ";finding=finding-2",
+			"snapforge:repair:op=" + id + ";finding=finding-1;repo=snapcrafters/example;parent=-;retry=-;iteration=2",
+			"snapforge:repair:op=" + id + ";repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=99",
+			"snapforge:repair:op=" + id + ";repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=01",
+			"snapforge:repair:op=" + id + ";repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=+1",
+		}))
+		if _, err := ParseRunName(mutation, KindRepair); err == nil {
+			ht.Fatalf("reordered or injected run-name %q was accepted", mutation)
+		}
+	})
+}

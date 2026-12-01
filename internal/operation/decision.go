@@ -30,8 +30,7 @@ const (
 	ActionNotify Action = "notify"
 )
 
-// OperatorActor is the only configured human actor accepted in decision and
-// apply run names. The publisher maintains the same allowlist independently.
+// OperatorActor is the only configured human actor accepted in operator titles.
 const OperatorActor = "jnsgruk"
 
 // OperatorBot is the only GitHub actor allowed to trigger decision and apply.
@@ -111,55 +110,12 @@ func DecisionRunName(kind Kind, subject Subject, lineage Lineage, requestID, act
 		return "", err
 	}
 
-	fields := []struct {
-		name     string
-		value    string
-		required bool
-		id       bool
-	}{
-		{name: "op", value: operationID, required: true, id: true},
-		{name: "repo", value: subject.Repository, required: true},
-		{name: "finding", value: subject.FindingID, id: true},
-		{name: "proposal", value: subject.ProposalID, id: true},
-		{name: "action", value: subject.ActionID, id: true},
-		{name: "request", value: requestID, required: true, id: true},
-		{name: "parent", value: lineage.ParentOperationID, id: true},
-		{name: "retry", value: lineage.RetryOf, id: true},
-		{name: "actor", value: actor, required: true},
-		{name: "intent", value: intentDigest, required: true},
-	}
-
-	parts := make([]string, 0, len(fields))
-	for _, field := range fields {
-		value := field.value
-		if value == "" {
-			if field.required {
-				return "", fmt.Errorf("%w: run-name %s is required", ErrInvalid, field.name)
-			}
-
-			value = "-"
-		}
-
-		if field.name == "repo" && value != "-" && !ValidRepository(value) {
-			return "", fmt.Errorf("%w: run-name repository is invalid", ErrInvalid)
-		}
-
-		if field.id && value != "-" && !ValidIdentifier(value) {
-			return "", fmt.Errorf("%w: run-name %s id is invalid", ErrInvalid, field.name)
-		}
-
-		parts = append(parts, field.name+"="+value)
-	}
-
-	if !ValidOperator(actor) {
-		return "", fmt.Errorf("%w: run-name actor is not an allowed operator", ErrInvalid)
-	}
-
-	if !ValidIntentDigest(intentDigest) {
-		return "", fmt.Errorf("%w: run-name intent digest is invalid", ErrInvalid)
-	}
-
-	return "snapforge:" + string(kind) + ":" + strings.Join(parts, ";"), nil
+	return formatRunName(kind, map[string]string{
+		"op": operationID, "repo": subject.Repository, "finding": subject.FindingID,
+		"proposal": subject.ProposalID, "action": subject.ActionID, "request": requestID,
+		"parent": lineage.ParentOperationID, "retry": lineage.RetryOf, "actor": actor,
+		"intent": intentDigest,
+	})
 }
 
 // RepairIDForRequest returns the reserved child identity for a revision or retry.

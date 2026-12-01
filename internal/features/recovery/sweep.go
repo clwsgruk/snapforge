@@ -31,7 +31,6 @@ var (
 	errSweepInput        = errors.New("sweep requires GitHub, a controller repository and a recording sweep run")
 	errSweepBinding      = errors.New("run does not match the operation")
 	controllerRepository = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-	sweepIdentifier      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 )
 
 // SweepGitHub is the read surface used to load one coherent data-branch
@@ -108,7 +107,7 @@ func (s *Sweeper) Sweep(ctx context.Context, request SweepRequest) (SweepResult,
 
 	for _, op := range outstanding {
 		if len(registeredRunIDs(op)) == 0 && !operation.UsesAutomaticEffectNamespace(op.ID) {
-			workflows[workflowForKind(op.Kind)] = true
+			workflows[operation.LookupWorkflow(op.Kind)] = true
 		}
 	}
 
@@ -284,7 +283,7 @@ func runMatchesOperation(run actionsRun, op snapshot.Operation) bool {
 		return path.Base(run.Path) == "apply.yml" && operationIDForRun(run) == op.ID
 	}
 
-	return path.Base(run.Path) == workflowForKind(op.Kind) && operationIDForRun(run) == op.ID
+	return path.Base(run.Path) == operation.LookupWorkflow(op.Kind) && operationIDForRun(run) == op.ID
 }
 
 func (s *Sweeper) loadDashboard(ctx context.Context, repository string) (snapshot.Dashboard, string, error) {

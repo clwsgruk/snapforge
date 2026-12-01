@@ -171,20 +171,12 @@ func allowedRunEvent(kind operation.Kind, event string) bool {
 }
 
 func kindForWorkflow(workflow string) (operation.Kind, error) {
-	if workflow == operation.AutomaticEffectWorkflow {
-		return operation.KindApply, nil
+	kind, ok := operation.KindForProducerWorkflow(workflow)
+	if !ok {
+		return "", fmt.Errorf("%w: unsupported producer workflow %q", ErrArtifactBinding, workflow)
 	}
 
-	for kind, expected := range map[operation.Kind]string{
-		operation.KindScan: "monitor.yml", operation.KindClassify: operation.ClassificationWorkflow, operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
-		operation.KindApply: "apply.yml", operation.KindSweep: "sweep.yml", operation.KindMeasure: "measure.yml",
-	} {
-		if workflow == expected {
-			return kind, nil
-		}
-	}
-
-	return "", fmt.Errorf("%w: unsupported producer workflow %q", ErrArtifactBinding, workflow)
+	return kind, nil
 }
 
 func workflowBase(path string) string {
@@ -303,9 +295,9 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 		expected.OperationID = fmt.Sprintf("op-%s-%d", kind, run.ID)
 
 		if operatorScan(run) {
-			binding, err := parseRunName(run.DisplayTitle, kind)
+			binding, err := operation.ParseRunName(run.DisplayTitle, kind)
 			if err != nil {
-				return operation.Expected{}, err
+				return operation.Expected{}, fmt.Errorf("%w: %w", ErrArtifactBinding, err)
 			}
 
 			expected.RequestID = binding.RequestID
@@ -319,9 +311,9 @@ func expectedForRun(run ActionsRun) (operation.Expected, error) {
 		expected.RecordedBy = &recordedBy
 	}
 
-	binding, err := parseRunName(run.DisplayTitle, kind)
+	binding, err := operation.ParseRunName(run.DisplayTitle, kind)
 	if err != nil {
-		return operation.Expected{}, err
+		return operation.Expected{}, fmt.Errorf("%w: %w", ErrArtifactBinding, err)
 	}
 
 	if kind == operation.KindDecision || kind == operation.KindApply {

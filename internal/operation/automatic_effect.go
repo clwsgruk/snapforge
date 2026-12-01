@@ -60,34 +60,23 @@ func (b AutomaticEffectBinding) RunName() (string, error) {
 		return "", err
 	}
 
-	return fmt.Sprintf("snapforge:auto-apply:op=%s;repo=%s;finding=%s;action=%s;request=%s;parent=%s;intent=%s",
-		b.OperationID, b.Subject.Repository, b.Subject.FindingID, b.Subject.ActionID, b.RequestID,
-		b.Lineage.ParentOperationID, b.IntentDigest), nil
+	return formatRunName(automaticEffectTitle, map[string]string{
+		"op": b.OperationID, "repo": b.Subject.Repository, "finding": b.Subject.FindingID,
+		"action": b.Subject.ActionID, "request": b.RequestID, "parent": b.Lineage.ParentOperationID,
+		"intent": b.IntentDigest,
+	})
 }
 
 // ParseAutomaticEffectRunName strictly decodes the fixed title grammar.
 func ParseAutomaticEffectRunName(value string) (AutomaticEffectBinding, error) {
-	payload, ok := strings.CutPrefix(value, "snapforge:auto-apply:")
-	fields := strings.Split(payload, ";")
-
-	keys := []string{"op", "repo", "finding", "action", "request", "parent", "intent"}
-	if !ok || len(fields) != len(keys) {
-		return AutomaticEffectBinding{}, fmt.Errorf("%w: invalid automatic effect run name", ErrInvalid)
-	}
-
-	for index, key := range keys {
-		field, ok := strings.CutPrefix(fields[index], key+"=")
-		if !ok {
-			return AutomaticEffectBinding{}, fmt.Errorf("%w: unexpected automatic effect run name field", ErrInvalid)
-		}
-
-		fields[index] = field
+	title, err := ParseRunName(value, automaticEffectTitle)
+	if err != nil {
+		return AutomaticEffectBinding{}, err
 	}
 
 	binding := AutomaticEffectBinding{
-		OperationID: fields[0], RequestID: fields[4],
-		Subject: Subject{Repository: fields[1], FindingID: fields[2], ActionID: fields[3]},
-		Lineage: Lineage{ParentOperationID: fields[5]}, IntentDigest: fields[6],
+		OperationID: title.OperationID, RequestID: title.RequestID,
+		Subject: title.Subject, Lineage: title.Lineage, IntentDigest: title.IntentDigest,
 	}
 
 	return binding, binding.Validate()

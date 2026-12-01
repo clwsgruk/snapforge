@@ -90,27 +90,12 @@ func operationIDForRun(run actionsRun) string {
 		return fmt.Sprintf("op-measure-%d", run.ID)
 	}
 
-	kind, ok := map[string]operation.Kind{
-		"repair.yml": operation.KindRepair, operation.ClassificationWorkflow: operation.KindClassify, "decision.yml": operation.KindDecision,
-		"apply.yml": operation.KindApply, "sweep.yml": operation.KindSweep,
-	}[workflow]
-	if !ok {
+	kind, ok := operation.KindForProducerWorkflow(workflow)
+	if !ok || workflow == operation.AutomaticEffectWorkflow {
 		return ""
 	}
 
-	prefix := "snapforge:" + string(kind) + ":op="
-	if !strings.HasPrefix(run.DisplayTitle, prefix) {
-		return ""
-	}
-
-	remainder := strings.TrimPrefix(run.DisplayTitle, prefix)
-
-	operationID, rest, found := strings.Cut(remainder, ";")
-	if !found || !sweepIdentifier.MatchString(operationID) || !strings.HasPrefix(rest, "repo=") {
-		return ""
-	}
-
-	return operationID
+	return operation.RunNameOperationID(run.DisplayTitle, kind)
 }
 
 func applyIDForDecisionRun(run actionsRun) string {
@@ -143,17 +128,14 @@ func compareActionRuns(left, right actionsRun) int {
 	}
 }
 
-func workflowForKind(kind operation.Kind) string {
-	return map[operation.Kind]string{
-		operation.KindScan: "monitor.yml", operation.KindClassify: operation.ClassificationWorkflow, operation.KindRepair: "repair.yml", operation.KindDecision: "decision.yml",
-		operation.KindApply: "decision.yml", operation.KindSweep: "sweep.yml", operation.KindMeasure: "measure.yml",
-	}[kind]
-}
-
 func expectedRecovery(op snapshot.Operation, run actionsRun, recorder operation.Run) operation.Expected {
 	iteration := 0
+
 	if op.Kind == operation.KindRepair {
-		iteration = runNameIteration(run.DisplayTitle)
+		// Use the same iteration the publisher will verify.
+		if binding, err := operation.ParseRunName(run.DisplayTitle, operation.KindRepair); err == nil {
+			iteration = binding.RepairIteration
+		}
 	}
 
 	return operation.Expected{
@@ -162,15 +144,4 @@ func expectedRecovery(op snapshot.Operation, run actionsRun, recorder operation.
 		RecordedBy: &recorder, RepairIteration: iteration, Subject: op.Subject, Lineage: op.Lineage,
 		RequestID: op.RequestID, OccurredAt: run.UpdatedAt,
 	}
-}
-
-func runNameIteration(title string) int {
-	for field := range strings.SplitSeq(title, ";") {
-		name, value, found := strings.Cut(field, "=")
-		if found && name == "iteration" && len(value) == 1 && value[0] >= '0' && value[0] <= '3' {
-			return int(value[0] - '0')
-		}
-	}
-
-	return 0
 }

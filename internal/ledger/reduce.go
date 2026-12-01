@@ -24,7 +24,7 @@ func (o Options) withDefaults() Options {
 	}
 
 	if o.OperatorActor == "" {
-		o.OperatorActor = "jnsgruk"
+		o.OperatorActor = operation.OperatorActor
 	}
 
 	if o.Now == nil {
