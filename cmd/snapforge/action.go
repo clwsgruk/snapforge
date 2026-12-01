@@ -18,6 +18,7 @@ import (
 
 var (
 	errTargetCapability = errors.New("target GitHub client does not support guarded effects")
+	errActionController = errors.New("controller repository must be owner/name")
 	errAutomaticRun     = errors.New("automatic effects require a valid controller Actions run")
 )
 
@@ -87,9 +88,18 @@ func operatorRequestFromEnvironment() action.OperatorRequest {
 func newActionPlanCommand(dependencies workerDependencies) *cobra.Command {
 	var requestPath, applyID, controller, githubOutput string
 
+	defaultController := os.Getenv("GITHUB_REPOSITORY")
+	if defaultController == "" {
+		defaultController = "clwsgruk/snapforge"
+	}
+
 	command := &cobra.Command{
 		Use: "plan-apply", Short: "Check whether a published operator effect is due", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !operation.ValidRepository(controller) {
+				return errActionController
+			}
+
 			request, err := action.ReadOperatorRequest(requestPath, operation.KindDecision)
 			if err != nil {
 				return err
@@ -115,7 +125,7 @@ func newActionPlanCommand(dependencies workerDependencies) *cobra.Command {
 	}
 	command.Flags().StringVar(&requestPath, "request", "", "Versioned decision request file")
 	command.Flags().StringVar(&applyID, "operation-id", "", "Reserved apply operation identity")
-	command.Flags().StringVar(&controller, "controller-repository", "clwsgruk/snapforge", "Controller repository containing the data branch")
+	command.Flags().StringVar(&controller, "controller-repository", defaultController, "Controller repository containing the data branch (defaults to GITHUB_REPOSITORY when set)")
 	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions step output path (defaults to GITHUB_OUTPUT)")
 	requireFlags(command, "request", "operation-id")
 

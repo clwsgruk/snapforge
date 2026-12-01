@@ -178,3 +178,28 @@ func TestActionNormalizeApplyUsesDecisionProducer(t *testing.T) {
 		t.Fatalf("normalized envelope differs from the bound apply result: %v", err)
 	}
 }
+
+func TestActionPlanUsesActionsRepositoryAndRejectsInvalidOverride(t *testing.T) {
+	dependencies := testWorkerDependencies(nil, io.ErrUnexpectedEOF)
+
+	for _, tc := range []struct {
+		env  string
+		want string
+	}{
+		{env: "owner/controller", want: "owner/controller"},
+		{env: "", want: "clwsgruk/snapforge"},
+	} {
+		t.Setenv("GITHUB_REPOSITORY", tc.env)
+
+		cmd := newActionPlanCommand(dependencies)
+		if got := cmd.Flags().Lookup("controller-repository").DefValue; got != tc.want {
+			t.Errorf("GITHUB_REPOSITORY=%q gives controller %q, want %q", tc.env, got, tc.want)
+		}
+	}
+
+	err := executeWorkerCommand(t, dependencies, "action", "plan-apply", "--request", filepath.Join(t.TempDir(), "request.json"),
+		"--operation-id", "op-apply-req-action", "--controller-repository", "bad controller")
+	if !errors.Is(err, errActionController) {
+		t.Errorf("action plan with invalid controller = %v, want %v", err, errActionController)
+	}
+}
