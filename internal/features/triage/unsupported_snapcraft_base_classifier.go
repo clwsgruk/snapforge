@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type unsupportedSnapcraftBaseClassifier struct{}
@@ -21,7 +21,7 @@ func (unsupportedSnapcraftBaseClassifier) Classify(_ context.Context, input Inpu
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Blocked,
+		Disposition: observation.Blocked,
 		Confidence:  1,
 		Summary:     "The build service's Snapcraft version does not support the snap's required base. Resolution depends on the service upgrading Snapcraft or the project becoming able to move to a supported base.",
 		Evidence:    matchingLines(diagnosticLines(input), signature),

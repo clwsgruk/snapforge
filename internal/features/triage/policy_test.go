@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
@@ -18,122 +18,122 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		annotation     string
 		classifier     string
 		recovery       RecoveryPolicy
-		disposition    harness.Disposition
+		disposition    observation.Disposition
 		wantValidation []string
 	}{
 		{
 			name:        "git500",
 			diagnostic:  "fatal: unable to access 'https://git.videolan.org/git/ffmpeg/nv-codec-headers.git/': The requested URL returned error: 500",
 			classifier:  "external-transport",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "curl504",
 			diagnostic:  "##[group]Run update\ncurl -fsSL https://api.github.com/repos/helm/helm/releases\n##[endgroup]\ncurl: (22) The requested URL returned error: 504",
 			classifier:  "external-transport",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "launchpad504",
 			diagnostic:  "fatal: unable to access 'https://git.launchpad.net/example/': The requested URL returned error: 504",
 			classifier:  "external-transport",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "launchpad-archive-timeout",
 			diagnostic:  "E: Failed to fetch http://ftpmaster.internal/ubuntu/pool/main/g/glibc/libc6-dev_armhf.deb  Could not connect to ftpmaster.internal:80 (10.0.0.1), connection timed out",
 			classifier:  "launchpad-archive-unavailable",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "git-tls-termination",
 			diagnostic:  "fatal: unable to access 'https://git.launchpad.net/~snapcrafters-bot/example/': GnuTLS recv error (-110): The TLS connection was non-properly terminated.\nCould not find snap artefact 'terragrunt_1.1.5_arm64.snap'",
 			classifier:  "external-transport",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "proxy",
 			diagnostic:  "fatal: unable to access 'https://git.launchpad.net/example/': Proxy CONNECT aborted",
 			classifier:  "external-transport",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "snap-eof",
 			diagnostic:  "Download snap \"snapd\" (unexpected EOF)",
 			classifier:  "external-transport",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "proxy-html",
 			diagnostic:  "<title>502 Proxy Error</title>\n<body>\nThe proxy server could not handle the request: Error reading from remote server",
 			classifier:  "external-transport",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "runner-allocation",
 			annotation:  "The job was not acquired by Runner of type hosted even after multiple attempts",
 			classifier:  "github-platform",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "actions-internal",
 			annotation:  "GitHub Actions has encountered an internal error when running your job.",
 			classifier:  "github-platform",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "job-timeout",
 			annotation:  "The job has exceeded the maximum execution time of 6h0m0s",
 			classifier:  "github-job-timeout",
 			recovery:    RecoveryGitHubTimeout,
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "lxd-permissions",
 			diagnostic:  "LXD requires additional permissions",
 			classifier:  "runner-lxd-access",
-			disposition: harness.Blocked,
+			disposition: observation.Blocked,
 		},
 		{
 			name:        "lxd-socket",
 			diagnostic:  "LXD unix socket /var/snap/lxd/common/lxd/unix.socket not accessible: permission denied",
 			classifier:  "runner-lxd-access",
-			disposition: harness.Blocked,
+			disposition: observation.Blocked,
 		},
 		{
 			name:        "copilot-model",
 			job:         "copilot-pull-request-reviewer",
 			diagnostic:  "CAPIError: 400 The requested model is not supported.",
 			classifier:  "copilot-model-configuration",
-			disposition: harness.Blocked,
+			disposition: observation.Blocked,
 		},
 		{
 			name:           "deprecated-action",
 			wantValidation: []string{"github-workflow"},
 			diagnostic:     "This request has been automatically failed because it uses a deprecated version of `actions/upload-artifact: v3`.",
 			classifier:     "retired-upload-artifact",
-			disposition:    harness.NonTransient,
+			disposition:    observation.NonTransient,
 		},
 		{
 			name:           "architecture",
 			wantValidation: []string{"snapcraft-architecture"},
 			diagnostic:     "Cannot use --build-on, architecture list is already set in snapcraft.yaml.",
 			classifier:     "snapcraft-architecture-conflict",
-			disposition:    harness.NonTransient,
+			disposition:    observation.NonTransient,
 		},
 		{
 			name:           "desktop",
 			wantValidation: []string{"desktop-entry"},
 			diagnostic:     "While reading discord.desktop: option 'MimeType' in section 'Desktop Entry' already exists",
 			classifier:     "desktop-duplicate-mimetype",
-			disposition:    harness.NonTransient,
+			disposition:    observation.NonTransient,
 		},
 		{
 			name:        "pages-outage",
 			path:        "dynamic/pages/pages-build-deployment",
 			diagnostic:  "No server is currently available to service your request",
 			classifier:  "github-pages-unavailable",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "pages-retry",
@@ -141,7 +141,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 			diagnostic:  "Deployment failed, try again later.",
 			classifier:  "github-pages-state",
 			recovery:    "pages-state",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "pages-conflict",
@@ -149,19 +149,19 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 			diagnostic:  "Deployment request failed due to in progress deployment. Please cancel abc first or wait for it to complete.",
 			classifier:  "github-pages-state",
 			recovery:    "pages-state",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "remote-build-request",
 			diagnostic:  "snapcraft remote-build\nBuild request failed",
 			classifier:  "remote-build-request",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 		{
 			name:        "remote-source-upload",
 			diagnostic:  "Could not find repository at path ~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-terraform-ee4c2fcabb3ea945b93173a962b70673\nCould not find build log\nCould not find snap artefact 'terraform_1.16.3_arm64.snap'",
 			classifier:  "remote-build-request",
-			disposition: harness.Transient,
+			disposition: observation.Transient,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -171,7 +171,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 				return Signal{}, nil
 			})
 			input := Input{
-				Finding:      harness.Finding{Repository: "snapcrafters/example"},
+				Finding:      observation.Finding{Repository: "snapcrafters/example"},
 				WorkflowPath: test.path,
 			}
 			job := JobEvidence{
@@ -223,7 +223,7 @@ func TestSingleUnclassifiedJobUsesSingularReviewMessage(t *testing.T) {
 		Complete:    true,
 		Annotations: []string{"The operation was canceled."},
 	}
-	input := Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}
+	input := Input{Finding: observation.Finding{Repository: "snapcrafters/example"}}
 
 	result, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), input, capturedJobs([]JobEvidence{job}), true)
 	if err != nil {
@@ -263,8 +263,8 @@ func TestDependentMatrixCancellationsDoNotBlockFailedJobDecision(t *testing.T) {
 		return Signal{}, nil
 	})
 
-	result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, capturedJobs(jobs), true)
-	if err != nil || !result.Authoritative || result.ClassifierID != "launchpad-archive-unavailable" || result.Disposition != harness.Transient {
+	result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: observation.Finding{Repository: "snapcrafters/example"}}, capturedJobs(jobs), true)
+	if err != nil || !result.Authoritative || result.ClassifierID != "launchpad-archive-unavailable" || result.Disposition != observation.Transient {
 		t.Fatalf("result=%+v jobs=%+v err=%v", result, results, err)
 	}
 
@@ -298,7 +298,7 @@ func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 		{"The job has exceeded the maximum execution time of 6h0m0s"},
 	} {
 		result, _, err := New(Registry(), nil).Classify(t.Context(), Input{
-			Finding: harness.Finding{Repository: "snapcrafters/example"},
+			Finding: observation.Finding{Repository: "snapcrafters/example"},
 			Lines:   lines,
 		})
 		if err != nil || result.Authoritative {
@@ -363,7 +363,7 @@ func TestJobConsensusRejectsMixedIncompleteAndSuccessfulNoise(t *testing.T) {
 
 				return Signal{}, nil
 			})
-			input := Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}
+			input := Input{Finding: observation.Finding{Repository: "snapcrafters/example"}}
 
 			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs(test.jobs), test.complete)
 			if err != nil || result.Authoritative != test.authoritative {

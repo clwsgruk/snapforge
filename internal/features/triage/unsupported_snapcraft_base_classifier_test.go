@@ -3,7 +3,7 @@ package triage
 import (
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestUnsupportedSnapcraftBaseClassifier(t *testing.T) {
@@ -16,14 +16,14 @@ func TestUnsupportedSnapcraftBaseClassifier(t *testing.T) {
 			line := "Failed to pack snap: Base 'core20' is not supported by this version of Snapcraft."
 
 			result, signals, err := New(Registry(), nil).Classify(t.Context(), Input{
-				Finding: harness.Finding{ID: "finding-1", Repository: repository},
+				Finding: observation.Finding{ID: "finding-1", Repository: repository},
 				Lines:   []string{"build started", line},
 			})
 			if err != nil {
 				t.Fatalf("Classify(%q) failed: %v", repository, err)
 			}
 
-			if result.ClassifierID != "unsupported-snapcraft-base" || result.Disposition != harness.Blocked ||
+			if result.ClassifierID != "unsupported-snapcraft-base" || result.Disposition != observation.Blocked ||
 				!result.Authoritative || result.Confidence != 1 || len(signals) != 1 {
 				t.Fatalf("Classify(%q) = %#v, signals %#v, want authoritative blocked result", repository, result, signals)
 			}
@@ -39,7 +39,7 @@ func TestUnsupportedSnapcraftBaseClassifierAbstains(t *testing.T) {
 	t.Parallel()
 
 	result, err := (unsupportedSnapcraftBaseClassifier{}).Classify(t.Context(), Input{
-		Finding: harness.Finding{Repository: "snapcrafters/example"},
+		Finding: observation.Finding{Repository: "snapcrafters/example"},
 		Lines:   []string{"Base 'core20' selected", "snapcraft completed"},
 	})
 	if err != nil || result.Matched {

@@ -11,7 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
@@ -219,7 +219,7 @@ func classifyEvidence(ctx context.Context, source operation.ClassificationSource
 	}
 
 	result := operation.ClassificationResult{
-		Source: source, Confidence: assessment.Classification.Confidence, Disposition: harness.Unknown,
+		Source: source, Confidence: assessment.Classification.Confidence, Disposition: observation.Unknown,
 	}
 	if assessment.Classification.Authoritative && !assessment.ReviewRequired {
 		result.Disposition = assessment.Classification.Disposition

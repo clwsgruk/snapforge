@@ -2,18 +2,17 @@ package collection
 
 import (
 	"encoding/json"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"testing"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestEmptyInventoryProjectsAsJSONArray(t *testing.T) {
-	runs, err := encodeInventory([]snapshot.WorkflowRun(nil))
+	runs, err := encodeInventory([]observation.WorkflowRun(nil))
 	if err != nil {
 		t.Fatalf("encode runs: %v", err)
 	}
 
-	workflows, err := encodeInventory([]snapshot.Workflow(nil))
+	workflows, err := encodeInventory([]observation.Workflow(nil))
 	if err != nil {
 		t.Fatalf("encode workflows: %v", err)
 	}
@@ -25,12 +24,12 @@ func TestEmptyInventoryProjectsAsJSONArray(t *testing.T) {
 		}
 	}
 
-	decodedRuns, err := convertJSONItems[snapshot.WorkflowRun]([]map[string]any(nil))
+	decodedRuns, err := convertJSONItems[observation.WorkflowRun]([]map[string]any(nil))
 	if err != nil || decodedRuns == nil || len(decodedRuns) != 0 {
 		t.Errorf("decode empty runs = %#v, error = %v; want nonnil empty slice, nil", decodedRuns, err)
 	}
 
-	decodedPRs, err := convertJSONItems[snapshot.PullRequest]([]map[string]any(nil))
+	decodedPRs, err := convertJSONItems[observation.PullRequest]([]map[string]any(nil))
 	if err != nil || decodedPRs == nil || len(decodedPRs) != 0 {
 		t.Errorf("decode empty pull requests = %#v, error = %v; want nonnil empty slice, nil", decodedPRs, err)
 	}

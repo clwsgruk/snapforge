@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type pagesClassifier struct{}
@@ -37,7 +37,7 @@ func (pagesClassifier) Classify(_ context.Context, input Input) (Match, error) {
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Transient,
+		Disposition: observation.Transient,
 		Confidence:  0.95,
 		Summary:     "GitHub Pages reported service unavailability.",
 		Evidence:    evidence,

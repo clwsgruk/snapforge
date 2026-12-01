@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 const ruffPushFailure = "Git operation failed with: Could not push 'HEAD' to '***git.launchpad.net/~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-ruff-5c78f158adcefe88f2b3b768c7f6efda' with refspec 'refs/heads/candidate:refs/heads/main' for the git repository in '/home/runner/.cache/snapcraft/remote-build/snapcraft-ruff-5c78f158adcefe88f2b3b768c7f6efda/repo'."
@@ -28,7 +28,7 @@ func TestRemoteBuildPushFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := Input{
-				Finding: harness.Finding{Repository: "snapcrafters/ruff"},
+				Finding: observation.Finding{Repository: "snapcrafters/ruff"},
 				Lines:   []string{tc.diagnostic, "Could not find snap artefact 'ruff_0.16.8_riscv64.snap'"},
 			}
 			if !tc.want {
@@ -46,7 +46,7 @@ func TestRemoteBuildPushFailure(t *testing.T) {
 				return Signal{}, nil
 			})).Classify(t.Context(), input)
 			if err != nil || result.ClassifierID != "remote-build-push" || !result.Authoritative ||
-				result.Disposition != harness.Transient || result.Recovery != RecoveryOrdinary {
+				result.Disposition != observation.Transient || result.Recovery != RecoveryOrdinary {
 				t.Fatalf("result=%+v, err=%v", result, err)
 			}
 		})

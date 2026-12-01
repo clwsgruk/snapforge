@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
@@ -42,7 +41,7 @@ func TestBranchHandlerServesSnapshotHealthAndReadOnlyMutations(t *testing.T) {
 		DataSHA: strings.Repeat("a", 40), Schedule: snapshot.MonitorSchedule(), ScanOverdue: true,
 		Trusted: false, TrustWarning: "Untrusted data commit; snapshot is read-only.", Stale: true,
 		FetchError: "temporary GitHub failure", MutationsEnabled: false,
-		Summary: branch.Summary{Health: "degraded"}, ActionItems: []harness.ActionItem{},
+		Summary: branch.Summary{Health: "degraded"}, ActionItems: []json.RawMessage{},
 		Executions: []json.RawMessage{}, AuditLog: []json.RawMessage{},
 	}
 	view.CollectedAt = "2026-11-30T11:22:31Z"

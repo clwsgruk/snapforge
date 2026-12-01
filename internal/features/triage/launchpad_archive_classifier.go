@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type launchpadArchiveClassifier struct{}
@@ -33,7 +33,7 @@ func (launchpadArchiveClassifier) Classify(_ context.Context, input Input) (Matc
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Transient,
+		Disposition: observation.Transient,
 		Confidence:  1,
 		Summary:     "The Launchpad Ubuntu archive was unreachable during the remote build.",
 		Evidence:    evidence,

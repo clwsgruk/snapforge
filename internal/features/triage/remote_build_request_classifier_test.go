@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestRemoteBuildRequestFailureNeverInvokesAgent(t *testing.T) {
@@ -16,7 +16,7 @@ func TestRemoteBuildRequestFailureNeverInvokesAgent(t *testing.T) {
 	diagnostic := "Build request failed"
 
 	result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
-		Finding: harness.Finding{
+		Finding: observation.Finding{
 			Repository: "snapcrafters/terraform",
 			Kind:       "failed-run",
 		},
@@ -31,7 +31,7 @@ func TestRemoteBuildRequestFailureNeverInvokesAgent(t *testing.T) {
 			"Process completed with exit code 1.",
 		},
 	})
-	if err != nil || result.ClassifierID != "remote-build-request" || result.Disposition != harness.Transient || !result.Authoritative || len(signals) != 1 {
+	if err != nil || result.ClassifierID != "remote-build-request" || result.Disposition != observation.Transient || !result.Authoritative || len(signals) != 1 {
 		t.Fatalf("classification=%+v, signals=%v, error=%v", result, signals, err)
 	}
 

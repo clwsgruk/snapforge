@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -278,7 +278,7 @@ func markRepositoryIncomplete(result *RepositoryResult, reason string) {
 	result.Error = reason
 	result.ObservationRef = ""
 	result.Observation = nil
-	result.Findings = []harness.Finding{}
+	result.Findings = []observation.Finding{}
 	result.Assessments = []triage.Assessment{}
 }
 

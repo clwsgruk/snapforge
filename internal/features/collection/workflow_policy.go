@@ -1,10 +1,9 @@
 package collection
 
 import (
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"slices"
 	"strings"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var standardWorkflowPaths = map[string]string{
@@ -54,8 +53,8 @@ func inferWorkflowRole(path, name, event, displayTitle string) string {
 	return "other"
 }
 
-func workflowFilenameDrift(workflows []snapshot.Workflow) []snapshot.Workflow {
-	drift := make([]snapshot.Workflow, 0)
+func workflowFilenameDrift(workflows []observation.Workflow) []observation.Workflow {
+	drift := make([]observation.Workflow, 0)
 
 	for _, item := range workflows {
 		expected := workflowFilenameAliases[item.Path]
@@ -71,7 +70,7 @@ func workflowFilenameDrift(workflows []snapshot.Workflow) []snapshot.Workflow {
 		drift = append(drift, item)
 	}
 
-	slices.SortFunc(drift, func(left, right snapshot.Workflow) int {
+	slices.SortFunc(drift, func(left, right observation.Workflow) int {
 		return strings.Compare(left.Repository+"\x00"+left.Role+"\x00"+left.Path, right.Repository+"\x00"+right.Role+"\x00"+right.Path)
 	})
 

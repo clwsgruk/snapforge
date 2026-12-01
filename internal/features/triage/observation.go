@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -15,7 +15,7 @@ import (
 // and observation. AssessedAt is the repository collection time, not a later
 // publisher clock, so replaying the same scan retains its source timestamps.
 type AssessmentInput struct {
-	Finding        harness.Finding
+	Finding        observation.Finding
 	ObservationRef string
 	BaseSHA        string
 	WorkflowPath   string
@@ -28,13 +28,13 @@ type AssessmentInput struct {
 // only a routing marker for a later sandboxed classifier; Assess never invokes
 // an agent itself when the Service was constructed without one.
 type Assessment struct {
-	Classification harness.Classification `json:"classification"`
-	PolicyRevision string                 `json:"policy_revision"`
-	Recovery       RecoveryPolicy         `json:"recovery,omitempty"`
-	Constraints    []RecoveryPolicy       `json:"constraints,omitempty"`
-	Validation     []string               `json:"validation,omitempty"`
-	ReviewRequired bool                   `json:"review_required"`
-	AgentRequired  bool                   `json:"agent_classification_required"`
+	Classification observation.Classification `json:"classification"`
+	PolicyRevision string                     `json:"policy_revision"`
+	Recovery       RecoveryPolicy             `json:"recovery,omitempty"`
+	Constraints    []RecoveryPolicy           `json:"constraints,omitempty"`
+	Validation     []string                   `json:"validation,omitempty"`
+	ReviewRequired bool                       `json:"review_required"`
+	AgentRequired  bool                       `json:"agent_classification_required"`
 }
 
 // Assess runs job-aware deterministic classification and returns one immutable,
@@ -58,7 +58,7 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 		signal.Evidence[index] = operation.Diagnostic(evidence)
 	}
 
-	classification := harness.Classification{
+	classification := observation.Classification{
 		ID:            AssessmentID(input.Finding.ID, input.ObservationRef, signal.ClassifierID),
 		FindingID:     input.Finding.ID,
 		Repository:    input.Finding.Repository,
@@ -96,7 +96,7 @@ func AssessmentID(findingID, observationRef, classifierID string) string {
 
 // ValidFor checks that a decoded assessment is redacted and bound to finding,
 // observation and collection time. It deliberately does not re-run classification.
-func (a Assessment) ValidFor(finding harness.Finding, observationRef string, assessedAt time.Time) bool {
+func (a Assessment) ValidFor(finding observation.Finding, observationRef string, assessedAt time.Time) bool {
 	classification := a.Classification
 	if finding.ID == "" || finding.Repository == "" || classification.FindingID != finding.ID ||
 		classification.Repository != finding.Repository || classification.ID != AssessmentID(finding.ID, observationRef, classification.ClassifierID) ||
@@ -110,7 +110,7 @@ func (a Assessment) ValidFor(finding harness.Finding, observationRef string, ass
 	}
 
 	switch classification.Disposition {
-	case harness.Transient, harness.NonTransient, harness.Blocked, harness.Unknown:
+	case observation.Transient, observation.NonTransient, observation.Blocked, observation.Unknown:
 	default:
 		return false
 	}

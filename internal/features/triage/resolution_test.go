@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var errEvaluationFailed = errors.New("evaluation failed")
@@ -27,14 +27,14 @@ func (r fixedRule) Classify(context.Context, Input) (Match, error) { return r.ma
 func TestResolverCombinesConstraintsIndependentlyOfRuleOrder(t *testing.T) {
 	first := Match{
 		Matched:     true,
-		Disposition: harness.NonTransient,
+		Disposition: observation.NonTransient,
 		Confidence:  1,
 		Evidence:    []string{"first"},
 		Validation:  []string{"github-workflow"},
 	}
 	second := Match{
 		Matched:     true,
-		Disposition: harness.NonTransient,
+		Disposition: observation.NonTransient,
 		Confidence:  .85,
 		Evidence:    []string{"second"},
 		Validation:  []string{"desktop-entry", "github-workflow"},
@@ -52,7 +52,7 @@ func TestResolverCombinesConstraintsIndependentlyOfRuleOrder(t *testing.T) {
 			slices.Reverse(rules)
 		}
 
-		result, matches, err := New(rules, nil).Classify(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}})
+		result, matches, err := New(rules, nil).Classify(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}})
 		if err != nil {
 			t.Fatalf("resolve agreeing rules (reverse=%v): %v", reverse, err)
 		}
@@ -82,13 +82,13 @@ func TestResolverCombinesConstraintsIndependentlyOfRuleOrder(t *testing.T) {
 func TestResolverReviewAndFallbackContracts(t *testing.T) {
 	strong := Match{
 		Matched:     true,
-		Disposition: harness.Transient,
+		Disposition: observation.Transient,
 		Confidence:  1,
 		Evidence:    []string{"strong"},
 	}
 	compiler := Match{
 		Matched:                true,
-		Disposition:            harness.Unknown,
+		Disposition:            observation.Unknown,
 		Confidence:             .6,
 		Evidence:               []string{"compiler"},
 		ConflictsWithAutomatic: true,
@@ -114,7 +114,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 			name: "unconditional-review",
 			matches: []Match{{
 				Matched:     true,
-				Disposition: harness.Unknown,
+				Disposition: observation.Unknown,
 				HumanReview: true,
 			}},
 			review: true,
@@ -127,7 +127,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 			name: "weak",
 			matches: []Match{{
 				Matched:     true,
-				Disposition: harness.Transient,
+				Disposition: observation.Transient,
 				Confidence:  .79,
 			}},
 			calls: 1,
@@ -140,7 +140,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 
 				return Signal{
 					Matched:     true,
-					Disposition: harness.Unknown,
+					Disposition: observation.Unknown,
 				}, nil
 			})
 			rules := []Rule{}
@@ -152,7 +152,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 				})
 			}
 
-			result, _, err := New(rules, agent).Classify(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}})
+			result, _, err := New(rules, agent).Classify(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}})
 			if err != nil || calls != tc.calls || result.ReviewRequired != tc.review {
 				t.Fatalf("result=%+v calls=%d err=%v", result, calls, err)
 			}
@@ -161,7 +161,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 }
 
 func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
-	input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+	input := Input{Finding: observation.Finding{Repository: "example/repo"}}
 
 	for _, tc := range []struct {
 		name    string
@@ -187,22 +187,22 @@ func TestAgentDiagnosisValidation(t *testing.T) {
 	}{
 		{
 			name:    "negative confidence",
-			signal:  Signal{Disposition: harness.Transient, Confidence: -1},
+			signal:  Signal{Disposition: observation.Transient, Confidence: -1},
 			wantErr: errInvalidConfidence,
 		},
 		{
 			name:    "confidence above one",
-			signal:  Signal{Disposition: harness.Transient, Confidence: 1.01},
+			signal:  Signal{Disposition: observation.Transient, Confidence: 1.01},
 			wantErr: errInvalidConfidence,
 		},
 		{
 			name:    "NaN confidence",
-			signal:  Signal{Disposition: harness.Transient, Confidence: math.NaN()},
+			signal:  Signal{Disposition: observation.Transient, Confidence: math.NaN()},
 			wantErr: errInvalidConfidence,
 		},
 		{
 			name:    "infinite confidence",
-			signal:  Signal{Disposition: harness.Transient, Confidence: math.Inf(1)},
+			signal:  Signal{Disposition: observation.Transient, Confidence: math.Inf(1)},
 			wantErr: errInvalidConfidence,
 		},
 		{
@@ -212,50 +212,50 @@ func TestAgentDiagnosisValidation(t *testing.T) {
 		},
 		{
 			name:    "missing evidence",
-			signal:  Signal{Disposition: harness.Transient, Confidence: 1},
+			signal:  Signal{Disposition: observation.Transient, Confidence: 1},
 			wantErr: errMissingEvidence,
 		},
 		{
 			name:    "whitespace evidence",
-			signal:  Signal{Disposition: harness.Transient, Confidence: 1, Evidence: []string{" "}},
+			signal:  Signal{Disposition: observation.Transient, Confidence: 1, Evidence: []string{" "}},
 			wantErr: errMissingEvidence,
 		},
 		{
 			name:    "special recovery",
-			signal:  Signal{Disposition: harness.Transient, Recovery: RecoveryGitHubTimeout},
+			signal:  Signal{Disposition: observation.Transient, Recovery: RecoveryGitHubTimeout},
 			wantErr: errInvalidAgentPolicy,
 		},
 		{
 			name:    "unknown recovery",
-			signal:  Signal{Disposition: harness.Transient, Recovery: "future-policy"},
+			signal:  Signal{Disposition: observation.Transient, Recovery: "future-policy"},
 			wantErr: errUnknownRecoveryPolicy,
 		},
 		{
 			name:    "constraints",
-			signal:  Signal{Disposition: harness.Transient, Constraints: []RecoveryPolicy{RecoveryOrdinary}},
+			signal:  Signal{Disposition: observation.Transient, Constraints: []RecoveryPolicy{RecoveryOrdinary}},
 			wantErr: errInvalidAgentPolicy,
 		},
 		{
 			name:    "validators",
-			signal:  Signal{Disposition: harness.Transient, Validation: []string{"desktop-entry"}},
+			signal:  Signal{Disposition: observation.Transient, Validation: []string{"desktop-entry"}},
 			wantErr: errInvalidAgentPolicy,
 		},
 		{
 			name:   "ordinary policy",
-			signal: Signal{Disposition: harness.Transient, Confidence: 1, Evidence: []string{"diagnostic"}},
+			signal: Signal{Disposition: observation.Transient, Confidence: 1, Evidence: []string{"diagnostic"}},
 		},
 		{
 			name:   "below actionable threshold",
-			signal: Signal{Disposition: harness.Transient, Confidence: StrongConfidence - .01},
+			signal: Signal{Disposition: observation.Transient, Confidence: StrongConfidence - .01},
 		},
 		{
 			name:    "threshold requires evidence",
-			signal:  Signal{Disposition: harness.Transient, Confidence: StrongConfidence},
+			signal:  Signal{Disposition: observation.Transient, Confidence: StrongConfidence},
 			wantErr: errMissingEvidence,
 		},
 		{
 			name:   "threshold with evidence",
-			signal: Signal{Disposition: harness.Transient, Confidence: StrongConfidence, Evidence: []string{"diagnostic"}},
+			signal: Signal{Disposition: observation.Transient, Confidence: StrongConfidence, Evidence: []string{"diagnostic"}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -263,7 +263,7 @@ func TestAgentDiagnosisValidation(t *testing.T) {
 			signal.Matched = true
 			service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return signal, nil }))
 
-			_, _, err := service.Classify(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}})
+			_, _, err := service.Classify(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}})
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("error = %v, want %v", err, tc.wantErr)
 			}
@@ -303,7 +303,7 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 				}
 
 				input := Input{
-					Finding:      harness.Finding{Repository: "example/repo"},
+					Finding:      observation.Finding{Repository: "example/repo"},
 					WorkflowPath: tc.path,
 					Lines:        lines,
 				}
@@ -341,14 +341,14 @@ func FuzzRecoveryConflictOrder(f *testing.F) {
 		matches := []Match{
 			{
 				Matched:     true,
-				Disposition: harness.Transient,
+				Disposition: observation.Transient,
 				Confidence:  1,
 				Recovery:    RecoveryPagesState,
 				Evidence:    []string{"state"},
 			},
 			{
 				Matched:     true,
-				Disposition: harness.Transient,
+				Disposition: observation.Transient,
 				Confidence:  1,
 				Evidence:    []string{"outage"},
 			},

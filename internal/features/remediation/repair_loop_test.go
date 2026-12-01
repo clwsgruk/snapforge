@@ -18,7 +18,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/features/validation"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -185,8 +185,8 @@ func newRepairFixture(t *testing.T) (RepairRequest, *fakeRepairAgent, *fakeRepai
 	validators := &fakeRepairValidators{}
 	request := RepairRequest{
 		OperationID: "op-repair-test", Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1},
-		Finding:        harness.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Native build failed"},
-		Classification: harness.Classification{FindingID: "finding-test", Summary: "Source input is incorrect"},
+		Finding:        observation.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Native build failed"},
+		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source input is incorrect"},
 		BaseSHA:        base, FailedHeadSHA: strings.Repeat("f", 40), WorkflowPath: ".github/workflows/native.yml",
 		WorkspaceRoot: t.TempDir(), OutputRoot: output, Deadline: time.Now().Add(time.Hour), ValidationReserve: time.Minute,
 		CandidatePath: filepath.Join(output, "candidate.zip"), StatsPath: filepath.Join(output, "stats.json"),

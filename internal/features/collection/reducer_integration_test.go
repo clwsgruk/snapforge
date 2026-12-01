@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -37,9 +36,9 @@ func TestMissingBatchPreservesPreviousFindingThroughLedger(t *testing.T) {
 		Status: "completed", Conclusion: "failure", Attempt: 1, HeadSHA: "0123456789012345678901234567890123456789",
 	}}
 	fingerprint := "failed-run:release:previous"
-	dashboard.Findings = []harness.Finding{{
+	dashboard.Findings = []observation.Finding{{
 		ID: findingIdentifier("snapcrafters/beta", fingerprint), Repository: "snapcrafters/beta", Kind: "failed-run",
-		Fingerprint: fingerprint, Status: harness.FindingOpen, Summary: "Previous failure",
+		Fingerprint: fingerprint, Status: observation.FindingOpen, Summary: "Previous failure",
 		SourceURL: "https://github.com/snapcrafters/beta/actions/runs/1/attempts/1", ObservationRef: "scan-old",
 		FirstSeenAt: previousTime, LastSeenAt: previousTime,
 	}}
@@ -54,8 +53,8 @@ func TestMissingBatchPreservesPreviousFindingThroughLedger(t *testing.T) {
 		t.Fatalf("apply scan with missing batch: %v", err)
 	}
 
-	if !slices.ContainsFunc(change.Dashboard.Findings, func(finding harness.Finding) bool {
-		return finding.Repository == "snapcrafters/beta" && finding.Status == harness.FindingOpen && finding.LastSeenAt.Equal(previousTime)
+	if !slices.ContainsFunc(change.Dashboard.Findings, func(finding observation.Finding) bool {
+		return finding.Repository == "snapcrafters/beta" && finding.Status == observation.FindingOpen && finding.LastSeenAt.Equal(previousTime)
 	}) {
 		t.Fatalf("missing batch resolved or rewrote the previous finding: %#v", change.Dashboard.Findings)
 	}

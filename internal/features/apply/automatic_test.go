@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -73,15 +73,15 @@ func TestAutomaticInitialEffectRequiresCurrentObservationAndPAT(t *testing.T) {
 
 	dashboard.LastScan = &snapshot.Scan{ID: "scan-114", OperationID: action.OperationID, Status: snapshot.ScanComplete}
 	dashboard.Coverage = []snapshot.RepositoryCoverage{{Repository: action.Repository, ScanID: dashboard.LastScan.ID, CollectedAt: now}}
-	dashboard.Findings = []harness.Finding{{
-		Repository: action.Repository, ID: action.FindingID, Kind: "failed-run", Status: harness.FindingOpen, LastSeenAt: now,
+	dashboard.Findings = []observation.Finding{{
+		Repository: action.Repository, ID: action.FindingID, Kind: "failed-run", Status: observation.FindingOpen, LastSeenAt: now,
 		SourceURL: "https://github.com/snapcrafters/example/actions/runs/99/attempts/1",
 	}}
-	dashboard.Classifications = []harness.Classification{{
+	dashboard.Classifications = []observation.Classification{{
 		ID: "classification-one", Repository: action.Repository, FindingID: action.FindingID, CreatedAt: now,
-		Disposition: harness.Transient, Authoritative: true,
+		Disposition: observation.Transient, Authoritative: true,
 	}}
-	dashboard.Observations.FailedRuns = []snapshot.WorkflowRun{{
+	dashboard.Observations.FailedRuns = []observation.WorkflowRun{{
 		Repository: action.Repository, ID: action.Effect.Run.ID, HeadSHA: action.Effect.HeadSHA, Attempt: 1,
 	}}
 
@@ -112,11 +112,11 @@ func TestAutomaticFYIRoutesAfterCooldownFromExactScan(t *testing.T) {
 	now := time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)
 	dashboard.LastScan = &snapshot.Scan{ID: "scan-114", OperationID: action.OperationID, Status: snapshot.ScanComplete, Run: scan}
 	dashboard.Coverage = []snapshot.RepositoryCoverage{{Repository: action.Repository, ScanID: dashboard.LastScan.ID, CollectedAt: now}}
-	dashboard.Findings = []harness.Finding{{
-		Repository: action.Repository, ID: action.FindingID, Kind: "pull-request", Status: harness.FindingOpen, LastSeenAt: now,
+	dashboard.Findings = []observation.Finding{{
+		Repository: action.Repository, ID: action.FindingID, Kind: "pull-request", Status: observation.FindingOpen, LastSeenAt: now,
 		SourceURL: "https://github.com/snapcrafters/example/pull/42",
 	}}
-	dashboard.Observations.PullRequests = []snapshot.PullRequest{{
+	dashboard.Observations.PullRequests = []observation.PullRequest{{
 		Repository: action.Repository, Number: 42, URL: dashboard.Findings[0].SourceURL,
 	}}
 

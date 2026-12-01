@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestGitFetchEOFRequiresContinuousCloneFailure(t *testing.T) {
@@ -35,7 +35,7 @@ func TestGitFetchEOFRequiresContinuousCloneFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := Input{
-				Finding:         harness.Finding{Repository: "snapcrafters/android-studio-canary"},
+				Finding:         observation.Finding{Repository: "snapcrafters/android-studio-canary"},
 				Lines:           slices.Clone(lines),
 				EvidenceVersion: EvidenceVersion,
 				LineSources:     contiguousSources(lines),
@@ -59,7 +59,7 @@ func TestGitFetchEOFRequiresContinuousCloneFailure(t *testing.T) {
 				return Signal{}, nil
 			})).Classify(t.Context(), input)
 			if err != nil || result.ClassifierID != "git-fetch-eof" || !result.Authoritative ||
-				result.Disposition != harness.Transient || result.Recovery != RecoveryOrdinary {
+				result.Disposition != observation.Transient || result.Recovery != RecoveryOrdinary {
 				t.Fatalf("result=%+v, err=%v", result, err)
 			}
 		})

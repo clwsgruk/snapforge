@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -32,18 +32,18 @@ var (
 	// default. Adding a structural string requires a deliberate exclusion;
 	// adding another diagnostic or link cannot silently escape the properties.
 	structuralJSONFields = map[reflect.Type]map[string]bool{
-		reflect.TypeFor[Scan]():                   excludedJSONFields("id", "operation_id", "status", "outcome", "missing_repositories"),
-		reflect.TypeFor[Inventory]():              excludedJSONFields("digest"),
-		reflect.TypeFor[Operation]():              excludedJSONFields("id", "kind", "status", "outcome", "request_id"),
-		reflect.TypeFor[Attempt]():                excludedJSONFields("status", "patch_digest"),
-		reflect.TypeFor[Phase]():                  excludedJSONFields("status"),
-		reflect.TypeFor[Receipt]():                excludedJSONFields("effect"),
-		reflect.TypeFor[harness.Finding]():        excludedJSONFields("id", "repository", "kind", "fingerprint", "status", "observation_ref"),
-		reflect.TypeFor[harness.Classification](): excludedJSONFields("id", "finding_id", "repository", "classifier_id", "disposition"),
-		reflect.TypeFor[PendingAction]():          excludedJSONFields("id", "repository", "finding_id", "operation_id", "proposal_id", "state", "request_id", "binding_hash"),
-		reflect.TypeFor[ProposalReview]():         excludedJSONFields("base_sha", "staging_repository", "staging_commit_sha", "patch_digest", "validation_digest"),
-		reflect.TypeFor[Control]():                excludedJSONFields("subject_id", "binding_hash"),
-		reflect.TypeFor[AuditEntry]():             excludedJSONFields("event_id", "operation_id", "kind", "repository", "actor", "status", "outcome", "request_id"),
+		reflect.TypeFor[Scan]():                       excludedJSONFields("id", "operation_id", "status", "outcome", "missing_repositories"),
+		reflect.TypeFor[Inventory]():                  excludedJSONFields("digest"),
+		reflect.TypeFor[Operation]():                  excludedJSONFields("id", "kind", "status", "outcome", "request_id"),
+		reflect.TypeFor[Attempt]():                    excludedJSONFields("status", "patch_digest"),
+		reflect.TypeFor[Phase]():                      excludedJSONFields("status"),
+		reflect.TypeFor[Receipt]():                    excludedJSONFields("effect"),
+		reflect.TypeFor[observation.Finding]():        excludedJSONFields("id", "repository", "kind", "fingerprint", "status", "observation_ref"),
+		reflect.TypeFor[observation.Classification](): excludedJSONFields("id", "finding_id", "repository", "classifier_id", "disposition"),
+		reflect.TypeFor[PendingAction]():              excludedJSONFields("id", "repository", "finding_id", "operation_id", "proposal_id", "state", "request_id", "binding_hash"),
+		reflect.TypeFor[ProposalReview]():             excludedJSONFields("base_sha", "staging_repository", "staging_commit_sha", "patch_digest", "validation_digest"),
+		reflect.TypeFor[Control]():                    excludedJSONFields("subject_id", "binding_hash"),
+		reflect.TypeFor[AuditEntry]():                 excludedJSONFields("event_id", "operation_id", "kind", "repository", "actor", "status", "outcome", "request_id"),
 	}
 	// These nested records contain identifiers or separately validated
 	// evidence, not the free-text fields covered by this walker.

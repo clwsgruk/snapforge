@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -84,7 +85,7 @@ func dashboardWithConfigError(ht *hegel.T, data []byte) Dashboard {
 		ht.Fatalf("DecodeDashboard(fixture): %v", err)
 	}
 
-	dashboard.Observations.ConfigErrors = []ConfigError{{
+	dashboard.Observations.ConfigErrors = []observation.ConfigError{{
 		Source: "tokenator.yaml", Scope: "repository", Message: "invalid entry", URL: "https://github.com/o/r",
 	}}
 

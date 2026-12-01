@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -23,20 +23,20 @@ func TestAutomaticEffectRequiresConfirmedCoverageAndOneAdmission(t *testing.T) {
 			findingID  = "finding-run"
 		)
 
-		find := harness.Finding{
-			ID: findingID, Repository: repository, Kind: "failed-run", Status: harness.FindingOpen,
+		find := observation.Finding{
+			ID: findingID, Repository: repository, Kind: "failed-run", Status: observation.FindingOpen,
 			SourceURL:   fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/1", repository, id+1000),
 			FirstSeenAt: observed, LastSeenAt: observed,
 		}
-		batch, coverage := testScanEvents(id, repository, observed, []harness.Finding{find})
+		batch, coverage := testScanEvents(id, repository, observed, []observation.Finding{find})
 		item := &batch.ScanBatch.Repositories[0]
 		item.Observation.FailedRuns[0].Attempt = 1
 		item.Observation.FailedRuns[0].HeadSHA = strings.Repeat("a", 40)
 		item.Observation.FailedRuns[0].Status = "completed"
 		item.Observation.FailedRuns[0].Conclusion = "failure"
-		item.Classifications = []harness.Classification{{
+		item.Classifications = []observation.Classification{{
 			ID: "classification-one", Repository: repository, FindingID: findingID, CreatedAt: observed,
-			Disposition: harness.Transient, Authoritative: true,
+			Disposition: observation.Transient, Authoritative: true,
 		}}
 
 		digest, err := batch.ScanBatch.Digest()

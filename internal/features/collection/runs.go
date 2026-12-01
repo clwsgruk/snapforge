@@ -2,11 +2,10 @@ package collection
 
 import (
 	"fmt"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var (
@@ -14,7 +13,7 @@ var (
 	activeStatuses     = map[string]bool{"queued": true, "requested": true, "waiting": true, "pending": true, "in_progress": true}
 )
 
-func workflowRole(run snapshot.WorkflowRun) string {
+func workflowRole(run observation.WorkflowRun) string {
 	if run.Role != "" {
 		return run.Role
 	}
@@ -22,7 +21,7 @@ func workflowRole(run snapshot.WorkflowRun) string {
 	return inferWorkflowRole(run.Path, run.Name, run.Event, run.DisplayTitle)
 }
 
-func runKind(run snapshot.WorkflowRun) (string, string) {
+func runKind(run observation.WorkflowRun) (string, string) {
 	role := workflowRole(run)
 	if run.Path != "" && (role == "release-to-candidate" || role == "pull-request") {
 		return role, fmt.Sprintf("role:%s:path:%s", role, run.Path)
@@ -31,7 +30,7 @@ func runKind(run snapshot.WorkflowRun) (string, string) {
 	return role, "role:" + role
 }
 
-func runsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.Workflow) []snapshot.WorkflowRun {
+func runsForExistingWorkflows(runs []observation.WorkflowRun, workflows []observation.Workflow) []observation.WorkflowRun {
 	ids := make(map[int64]bool)
 	paths := make(map[string]bool)
 
@@ -49,7 +48,7 @@ func runsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.
 		return slices.Clone(runs)
 	}
 
-	current := make([]snapshot.WorkflowRun, 0, len(runs))
+	current := make([]observation.WorkflowRun, 0, len(runs))
 	for _, run := range runs {
 		if ids[run.WorkflowID] || paths[run.Path] || (run.WorkflowID == 0 && run.Path == "") {
 			current = append(current, run)
@@ -59,7 +58,7 @@ func runsForExistingWorkflows(runs []snapshot.WorkflowRun, workflows []snapshot.
 	return current
 }
 
-func runsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapshot.PullRequest, scanOK bool) []snapshot.WorkflowRun {
+func runsForOpenPullRequests(runs []observation.WorkflowRun, pullRequests []observation.PullRequest, scanOK bool) []observation.WorkflowRun {
 	if !scanOK {
 		return slices.Clone(runs)
 	}
@@ -74,7 +73,7 @@ func runsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapsho
 		shas[pullRequest.HeadSHA] = true
 	}
 
-	current := make([]snapshot.WorkflowRun, 0, len(runs))
+	current := make([]observation.WorkflowRun, 0, len(runs))
 	for _, run := range runs {
 		if run.Event != "pull_request" && workflowRole(run) != "pull-request" {
 			current = append(current, run)
@@ -100,9 +99,9 @@ func runsForOpenPullRequests(runs []snapshot.WorkflowRun, pullRequests []snapsho
 	return current
 }
 
-func latestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
+func latestFailingRunsByKind(runs []observation.WorkflowRun) []observation.WorkflowRun {
 	groups := groupRuns(runs)
-	selected := make([]snapshot.WorkflowRun, 0)
+	selected := make([]observation.WorkflowRun, 0)
 
 	for key, group := range groups {
 		ordered := newestFirst(group)
@@ -138,15 +137,15 @@ func latestFailingRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun
 	return selected
 }
 
-func hasNewerActiveRun(runs []snapshot.WorkflowRun) bool {
-	return slices.ContainsFunc(runs, func(run snapshot.WorkflowRun) bool {
+func hasNewerActiveRun(runs []observation.WorkflowRun) bool {
+	return slices.ContainsFunc(runs, func(run observation.WorkflowRun) bool {
 		return activeStatuses[run.Status]
 	})
 }
 
-func latestInProgressRunsByKind(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
+func latestInProgressRunsByKind(runs []observation.WorkflowRun) []observation.WorkflowRun {
 	groups := groupRuns(runs)
-	selected := make([]snapshot.WorkflowRun, 0)
+	selected := make([]observation.WorkflowRun, 0)
 
 	for key, group := range groups {
 		latest := newestFirst(group)[0]
@@ -166,8 +165,8 @@ func latestInProgressRunsByKind(runs []snapshot.WorkflowRun) []snapshot.Workflow
 
 type runGroupKey struct{ role, kind string }
 
-func groupRuns(runs []snapshot.WorkflowRun) map[runGroupKey][]snapshot.WorkflowRun {
-	groups := make(map[runGroupKey][]snapshot.WorkflowRun)
+func groupRuns(runs []observation.WorkflowRun) map[runGroupKey][]observation.WorkflowRun {
+	groups := make(map[runGroupKey][]observation.WorkflowRun)
 
 	for _, run := range runs {
 		role, kind := runKind(run)
@@ -178,9 +177,9 @@ func groupRuns(runs []snapshot.WorkflowRun) map[runGroupKey][]snapshot.WorkflowR
 	return groups
 }
 
-func newestFirst(runs []snapshot.WorkflowRun) []snapshot.WorkflowRun {
+func newestFirst(runs []observation.WorkflowRun) []observation.WorkflowRun {
 	ordered := slices.Clone(runs)
-	slices.SortFunc(ordered, func(left, right snapshot.WorkflowRun) int {
+	slices.SortFunc(ordered, func(left, right observation.WorkflowRun) int {
 		leftTime := githubTime(left.CreatedAt, left.UpdatedAt)
 
 		rightTime := githubTime(right.CreatedAt, right.UpdatedAt)
@@ -216,7 +215,7 @@ func githubTime(created, updated string) time.Time {
 	return parsed
 }
 
-func failureStreak(ordered []snapshot.WorkflowRun) (int, string) {
+func failureStreak(ordered []observation.WorkflowRun) (int, string) {
 	streak := 0
 	firstFailedAt := ""
 
@@ -240,8 +239,8 @@ func failureStreak(ordered []snapshot.WorkflowRun) (int, string) {
 	return streak, firstFailedAt
 }
 
-func sortRunsByIdentity(runs []snapshot.WorkflowRun) {
-	slices.SortFunc(runs, func(left, right snapshot.WorkflowRun) int {
+func sortRunsByIdentity(runs []observation.WorkflowRun) {
+	slices.SortFunc(runs, func(left, right observation.WorkflowRun) int {
 		return strings.Compare(left.Repository+"\x00"+left.Role+"\x00"+left.WorkflowKind, right.Repository+"\x00"+right.Role+"\x00"+right.WorkflowKind)
 	})
 }

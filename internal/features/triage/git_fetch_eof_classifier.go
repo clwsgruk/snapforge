@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type gitFetchEOFClassifier struct{}
@@ -39,7 +39,7 @@ func (gitFetchEOFClassifier) Classify(_ context.Context, input Input) (Match, er
 
 		return Match{
 			Matched:     true,
-			Disposition: harness.Transient,
+			Disposition: observation.Transient,
 			Confidence:  0.95,
 			Summary:     "Git clone received an incomplete pack before index-pack could finish; retry the external fetch without changing repository source.",
 			Evidence:    input.Lines[start : index+1],

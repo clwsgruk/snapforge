@@ -16,8 +16,8 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/features/apply"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/ledger"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -106,9 +106,9 @@ func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 		},
 	}
 	dashboard := ledger.EmptyDashboard("test", now.Add(-time.Hour))
-	dashboard.Findings = []harness.Finding{{ID: findingID, Repository: repository, Status: harness.FindingOpen}}
-	dashboard.Classifications = []harness.Classification{{
-		ID: "defect", FindingID: findingID, Repository: repository, Disposition: harness.NonTransient, Authoritative: true, Summary: "Source defect",
+	dashboard.Findings = []observation.Finding{{ID: findingID, Repository: repository, Status: observation.FindingOpen}}
+	dashboard.Classifications = []observation.Classification{{
+		ID: "defect", FindingID: findingID, Repository: repository, Disposition: observation.NonTransient, Authoritative: true, Summary: "Source defect",
 	}}
 	base := ledger.NewState(ledger.Head{}, dashboard)
 
@@ -352,7 +352,7 @@ func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
 		t.Fatalf("stage bound fixture: %v", err)
 	}
 
-	fixture.state.Dashboard.Findings[0].Status = harness.FindingResolved
+	fixture.state.Dashboard.Findings[0].Status = observation.FindingResolved
 	expired := fixture.validation.Evidence[0].ExpiresAt.Add(time.Minute)
 
 	projection, err := ledger.Apply(fixture.state, []operation.Envelope{stage}, ledger.Options{Now: func() time.Time { return expired }})

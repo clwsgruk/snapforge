@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -124,8 +124,8 @@ func EmptyDashboard(version string, generatedAt time.Time) snapshot.Dashboard {
 		Schedule:           snapshot.MonitorSchedule(),
 		Observations:       snapshot.EmptySnapshot(),
 		Coverage:           []snapshot.RepositoryCoverage{},
-		Findings:           []harness.Finding{},
-		Classifications:    []harness.Classification{},
+		Findings:           []observation.Finding{},
+		Classifications:    []observation.Classification{},
 		Operations:         []snapshot.Operation{},
 		PendingActions:     []snapshot.PendingAction{},
 		AllowedControls:    []snapshot.Control{},

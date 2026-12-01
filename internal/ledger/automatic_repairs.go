@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -32,7 +32,7 @@ func (r *reduction) reserveScannedRepairs(coverage ScanCoverageAttempt, result o
 	return nil
 }
 
-func (r *reduction) reserveRepair(finding harness.Finding, when time.Time) error {
+func (r *reduction) reserveRepair(finding observation.Finding, when time.Time) error {
 	id := operation.AutomaticRepairID(finding.Repository, finding.ID)
 	if _, exists := r.state.Operations[id]; exists || slices.ContainsFunc(r.state.Dashboard.Operations, func(existing snapshot.Operation) bool {
 		return existing.ID == id

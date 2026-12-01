@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type codeloadClassifier struct{}
@@ -29,7 +29,7 @@ func (codeloadClassifier) Classify(_ context.Context, input Input) (Match, error
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Transient,
+		Disposition: observation.Transient,
 		Confidence:  1,
 		Summary:     "GitHub failed while downloading a workflow action archive before repository logic ran.",
 		Evidence:    evidence,

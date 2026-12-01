@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -44,7 +44,7 @@ func (rf *routingFixture) DispatchWorkflow(_ context.Context, repository, workfl
 
 	rf.calls = append(rf.calls, inputs)
 	repair := automaticRepair{
-		operationID: inputs["operation_id"], finding: harness.Finding{Repository: inputs["repository"], ID: inputs["finding_id"]},
+		operationID: inputs["operation_id"], finding: observation.Finding{Repository: inputs["repository"], ID: inputs["finding_id"]},
 	}
 
 	rf.runs = append(rf.runs, announcedRepair(repair, operation.AutomaticRepairActorID))
@@ -70,18 +70,18 @@ func routingSnapshot(number int) snapshot.Dashboard {
 
 	for index := range number {
 		repository := fmt.Sprintf("snapcrafters/repo-%d", index)
-		finding := harness.Finding{
+		finding := observation.Finding{
 			ID: fmt.Sprintf("finding-%d", index), Repository: repository, Kind: "failed-run",
-			Status: harness.FindingOpen, LastSeenAt: observed, Summary: "package build failed",
+			Status: observation.FindingOpen, LastSeenAt: observed, Summary: "package build failed",
 		}
 
 		view.Findings = append(view.Findings, finding)
 		view.Coverage = append(view.Coverage, snapshot.RepositoryCoverage{
 			Repository: repository, ScanID: view.LastScan.ID, CollectedAt: observed,
 		})
-		view.Classifications = append(view.Classifications, harness.Classification{
+		view.Classifications = append(view.Classifications, observation.Classification{
 			ID: fmt.Sprintf("classification-%d", index), Repository: repository, FindingID: finding.ID,
-			Authoritative: true, Disposition: harness.NonTransient, CreatedAt: observed, Summary: "repair required",
+			Authoritative: true, Disposition: observation.NonTransient, CreatedAt: observed, Summary: "repair required",
 		})
 		view.Operations = append(view.Operations, snapshot.Operation{
 			ID: operation.AutomaticRepairID(repository, finding.ID), Kind: operation.KindRepair, Status: operation.StatusPending,
@@ -112,7 +112,7 @@ func TestAutomaticRepairRoutesOnlyCurrentReservations(t *testing.T) {
 		case 4:
 			view.Coverage[0].ScanID = "scan-old"
 		case 5:
-			view.Findings[0].Status = harness.FindingResolved
+			view.Findings[0].Status = observation.FindingResolved
 		default:
 			fake := &routingFixture{}
 

@@ -7,7 +7,7 @@ import (
 
 	"hegel.dev/go/hegel"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -18,18 +18,18 @@ func TestFindingIdentityIsStableAcrossObservationReferences(t *testing.T) {
 		headSHA := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true))
 		runID := hegel.Draw(ht, hegel.Integers[int64](1, 1<<53))
 		attempt := hegel.Draw(ht, hegel.Integers(1, 20))
-		observation := map[string]any{"failed_runs": []any{map[string]any{
+		observed := map[string]any{"failed_runs": []any{map[string]any{
 			"id": runID, "run_attempt": attempt, "workflow_kind": kind, "head_sha": headSHA,
 			"name": hegel.Draw(ht, hegel.Text().MaxSize(80)),
 		}}}
 		firstTime := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_800_000_000)), 0).UTC()
 
-		first, err := ExtractFindings(repository, "scan:first", observation, firstTime)
+		first, err := ExtractFindings(repository, "scan:first", observed, firstTime)
 		if err != nil {
 			ht.Fatalf("extract first finding: %v", err)
 		}
 
-		second, err := ExtractFindings(repository, "scan:second", observation, firstTime.Add(time.Hour))
+		second, err := ExtractFindings(repository, "scan:second", observed, firstTime.Add(time.Hour))
 		if err != nil {
 			ht.Fatalf("extract second finding: %v", err)
 		}
@@ -48,7 +48,7 @@ func TestFindingIdentityIsStableAcrossObservationReferences(t *testing.T) {
 		}
 
 		wantURL := fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", repository, runID, attempt)
-		if first[0].SourceURL != wantURL || first[0].Status != harness.FindingOpen || !operation.IsDiagnostic(first[0].Summary) {
+		if first[0].SourceURL != wantURL || first[0].Status != observation.FindingOpen || !operation.IsDiagnostic(first[0].Summary) {
 			ht.Fatal("finding source, status or redacted summary is invalid")
 		}
 	})

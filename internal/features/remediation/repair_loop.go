@@ -9,7 +9,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/features/validation"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -43,8 +43,8 @@ type RepairRequest struct {
 	OperationID       string
 	Run               operation.Run
 	StartingIteration int
-	Finding           harness.Finding
-	Classification    harness.Classification
+	Finding           observation.Finding
+	Classification    observation.Classification
 	BaseSHA           string
 	FailedHeadSHA     string
 	ContextRef        string

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -115,13 +114,10 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 func (r *reduction) projectStagedProposal(event operation.Envelope, evidence operation.EvidenceRef) {
 	proposal := event.Staging.Proposal
 
-	binding := harness.Proposal{
-		BaseSHA: proposal.BaseSHA, PatchHash: proposal.PatchDigest, ValidationHash: evidence.Digest, StagingCommitSHA: proposal.StagingCommitSHA,
-	}
 	// These are validated strings. Expiry and fork identity also affect the
 	// approval displayed to the operator and belong in its immutable binding.
 	encoded, _ := json.Marshal([]string{
-		binding.ApprovalBindingHash(), event.OperationID, event.Subject.Repository, event.Subject.FindingID,
+		approvalBindingHash(proposal.BaseSHA, proposal.PatchDigest, evidence.Digest, proposal.StagingCommitSHA), event.OperationID, event.Subject.Repository, event.Subject.FindingID,
 		proposal.TreeSHA, proposal.StagingRepository, proposal.StagingBranch, evidence.ExpiresAt.UTC().Format(time.RFC3339Nano),
 	})
 	digest := sha256.Sum256(encoded)
@@ -149,4 +145,12 @@ func (r *reduction) projectStagedProposal(event operation.Envelope, evidence ope
 	slices.SortFunc(r.state.Dashboard.PendingActions, func(left, right snapshot.PendingAction) int {
 		return strings.Compare(left.ID, right.ID)
 	})
+}
+
+// approvalBindingHash retains the ordered encoding used by persisted approvals.
+func approvalBindingHash(baseSHA, patchDigest, validationDigest, stagingCommitSHA string) string {
+	payload, _ := json.Marshal([]string{baseSHA, patchDigest, validationDigest, stagingCommitSHA}) // Strings always encode.
+	hash := sha256.Sum256(payload)
+
+	return hex.EncodeToString(hash[:])
 }

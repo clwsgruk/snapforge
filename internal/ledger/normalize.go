@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -16,8 +16,8 @@ func (r *reduction) normalizeDashboard() {
 	slices.SortFunc(dashboard.Coverage, func(left, right snapshot.RepositoryCoverage) int {
 		return compareString(left.Repository, right.Repository)
 	})
-	slices.SortFunc(dashboard.Findings, func(left, right harness.Finding) int { return compareString(left.ID, right.ID) })
-	slices.SortFunc(dashboard.Classifications, func(left, right harness.Classification) int {
+	slices.SortFunc(dashboard.Findings, func(left, right observation.Finding) int { return compareString(left.ID, right.ID) })
+	slices.SortFunc(dashboard.Classifications, func(left, right observation.Classification) int {
 		if compared := left.CreatedAt.Compare(right.CreatedAt); compared != 0 {
 			return compared
 		}
@@ -89,11 +89,11 @@ func (r *reduction) normalizeDashboard() {
 	}
 
 	if dashboard.Findings == nil {
-		dashboard.Findings = []harness.Finding{}
+		dashboard.Findings = []observation.Finding{}
 	}
 
 	if dashboard.Classifications == nil {
-		dashboard.Classifications = []harness.Classification{}
+		dashboard.Classifications = []observation.Classification{}
 	}
 
 	if dashboard.Operations == nil {
@@ -134,21 +134,21 @@ func (r *reduction) normalizeObservations() {
 	slices.SortFunc(observations.InProgressRuns, compareWorkflowRuns)
 	slices.SortFunc(observations.DisabledWorkflows, compareWorkflows)
 	slices.SortFunc(observations.WorkflowFilenameDrift, compareWorkflows)
-	slices.SortFunc(observations.PullRequests, func(left, right snapshot.PullRequest) int {
+	slices.SortFunc(observations.PullRequests, func(left, right observation.PullRequest) int {
 		if compared := compareString(left.Repository, right.Repository); compared != 0 {
 			return compared
 		}
 
 		return left.Number - right.Number
 	})
-	slices.SortFunc(observations.TestingIssues, func(left, right snapshot.Issue) int {
+	slices.SortFunc(observations.TestingIssues, func(left, right observation.Issue) int {
 		if compared := compareString(left.Repository, right.Repository); compared != 0 {
 			return compared
 		}
 
 		return left.Number - right.Number
 	})
-	slices.SortFunc(observations.ConfigErrors, func(left, right snapshot.ConfigError) int {
+	slices.SortFunc(observations.ConfigErrors, func(left, right observation.ConfigError) int {
 		if compared := compareString(left.Scope, right.Scope); compared != 0 {
 			return compared
 		}
@@ -161,7 +161,7 @@ func (r *reduction) normalizeObservations() {
 	})
 }
 
-func compareWorkflowRuns(left, right snapshot.WorkflowRun) int {
+func compareWorkflowRuns(left, right observation.WorkflowRun) int {
 	if compared := compareString(left.Repository, right.Repository); compared != 0 {
 		return compared
 	}
@@ -173,7 +173,7 @@ func compareWorkflowRuns(left, right snapshot.WorkflowRun) int {
 	return left.Attempt - right.Attempt
 }
 
-func compareWorkflows(left, right snapshot.Workflow) int {
+func compareWorkflows(left, right observation.Workflow) int {
 	if compared := compareString(left.Repository, right.Repository); compared != 0 {
 		return compared
 	}

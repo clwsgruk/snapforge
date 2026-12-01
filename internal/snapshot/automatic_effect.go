@@ -3,7 +3,7 @@ package snapshot
 import (
 	"fmt"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -47,7 +47,7 @@ func AutomaticEffectCurrent(d Dashboard, action PendingAction) bool {
 	}
 
 	for _, finding := range d.Findings {
-		if finding.Repository == action.Repository && finding.ID == action.FindingID && finding.Status == harness.FindingOpen &&
+		if finding.Repository == action.Repository && finding.ID == action.FindingID && finding.Status == observation.FindingOpen &&
 			HasCurrentRepairCoverage(d.LastScan, d.Coverage, finding) {
 			return automaticFindingMatches(d, finding, action)
 		}
@@ -56,11 +56,11 @@ func AutomaticEffectCurrent(d Dashboard, action PendingAction) bool {
 	return false
 }
 
-func automaticFindingMatches(d Dashboard, finding harness.Finding, action PendingAction) bool {
+func automaticFindingMatches(d Dashboard, finding observation.Finding, action PendingAction) bool {
 	switch operation.Action(action.Kind) {
 	case operation.ActionRerun:
 		classification, current := currentScannedClassification(finding, d.Classifications)
-		if !current || classification.Disposition != harness.Transient || action.Effect.Run == nil || action.Effect.Run.Attempt != 1 {
+		if !current || classification.Disposition != observation.Transient || action.Effect.Run == nil || action.Effect.Run.Attempt != 1 {
 			return false
 		}
 

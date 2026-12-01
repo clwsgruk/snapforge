@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
@@ -27,7 +27,7 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 			})
 
 			result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
-				Finding: harness.Finding{
+				Finding: observation.Finding{
 					Repository: "snapcrafters/audacity",
 					Kind:       "failed-run",
 				},
@@ -45,7 +45,7 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 				t.Errorf("classifier = %q, want %q", result.ClassifierID, tc.wantID)
 			}
 
-			if result.Disposition != harness.Transient {
+			if result.Disposition != observation.Transient {
 				t.Errorf("disposition = %q, want transient", result.Disposition)
 			}
 
@@ -70,7 +70,7 @@ func TestUnrelatedServerErrorsAreNotAuthoritativeServiceFailures(t *testing.T) {
 		{"snapcraft internal error: ValueError()", "application test failed: ServerError()"},
 	} {
 		result, err := (snapcraftServiceClassifier{}).Classify(t.Context(), Input{Lines: lines})
-		if err != nil || result.Disposition == harness.Transient {
+		if err != nil || result.Disposition == observation.Transient {
 			t.Fatalf("classification of %v=%+v, error=%v, want no authoritative transient", lines, result, err)
 		}
 	}

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -33,8 +33,8 @@ type RepairDispatcher interface {
 
 type automaticRepair struct {
 	operationID    string
-	finding        harness.Finding
-	classification harness.Classification
+	finding        observation.Finding
+	classification observation.Classification
 	reservedAt     time.Time
 }
 
@@ -88,13 +88,13 @@ func RouteAutomaticRepairs(ctx context.Context, client RepairDispatcher, reposit
 }
 
 func eligibleAutomaticRepairs(dashboard snapshot.Dashboard) []automaticRepair {
-	findings := make(map[operation.Subject]harness.Finding, len(dashboard.Findings))
+	findings := make(map[operation.Subject]observation.Finding, len(dashboard.Findings))
 	for _, finding := range dashboard.Findings {
 		subject := operation.Subject{Repository: finding.Repository, FindingID: finding.ID}
 		findings[subject] = finding
 	}
 
-	classifications := make(map[operation.Subject][]harness.Classification, len(findings))
+	classifications := make(map[operation.Subject][]observation.Classification, len(findings))
 
 	for _, classification := range dashboard.Classifications {
 		subject := operation.Subject{Repository: classification.Repository, FindingID: classification.FindingID}

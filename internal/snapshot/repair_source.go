@@ -3,24 +3,24 @@ package snapshot
 import (
 	"slices"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 // CurrentSourceDefect returns an authoritative classification of the finding's
 // latest scanned observation. Equal-time conflicting classifications cannot
 // authorize an automatic repair.
-func CurrentSourceDefect(finding harness.Finding, classifications []harness.Classification) (harness.Classification, bool) {
+func CurrentSourceDefect(finding observation.Finding, classifications []observation.Classification) (observation.Classification, bool) {
 	latest, ok := currentScannedClassification(finding, classifications)
 
-	return latest, ok && latest.Disposition == harness.NonTransient
+	return latest, ok && latest.Disposition == observation.NonTransient
 }
 
-func currentScannedClassification(finding harness.Finding, classifications []harness.Classification) (harness.Classification, bool) {
-	if finding.Status != harness.FindingOpen || finding.Kind != "failed-run" || finding.LastSeenAt.IsZero() {
-		return harness.Classification{}, false
+func currentScannedClassification(finding observation.Finding, classifications []observation.Classification) (observation.Classification, bool) {
+	if finding.Status != observation.FindingOpen || finding.Kind != "failed-run" || finding.LastSeenAt.IsZero() {
+		return observation.Classification{}, false
 	}
 
-	var latest harness.Classification
+	var latest observation.Classification
 
 	ambiguous := false
 
@@ -47,7 +47,7 @@ func currentScannedClassification(finding harness.Finding, classifications []har
 
 // HasCurrentRepairCoverage reports whether the finding was observed in a
 // complete repository result included in the latest published scan.
-func HasCurrentRepairCoverage(scan *Scan, coverage []RepositoryCoverage, finding harness.Finding) bool {
+func HasCurrentRepairCoverage(scan *Scan, coverage []RepositoryCoverage, finding observation.Finding) bool {
 	if scan == nil || (scan.Status != ScanComplete && scan.Status != ScanIncomplete) ||
 		slices.Contains(scan.MissingRepositories, finding.Repository) {
 		return false

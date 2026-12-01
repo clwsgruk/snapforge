@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type launchpadGitClassifier struct{}
@@ -33,7 +33,7 @@ func (launchpadGitClassifier) Classify(_ context.Context, input Input) (Match, e
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Transient,
+		Disposition: observation.Transient,
 		Confidence:  1,
 		Summary:     "Launchpad Git returned HTTP 503 during an external fetch.",
 		Evidence:    evidence,

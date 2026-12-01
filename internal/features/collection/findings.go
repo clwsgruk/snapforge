@@ -8,18 +8,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 // ExtractFindings projects the stable finding identities from one redacted
 // repository observation. IDs match the legacy reducer, while timestamps and
 // observation references are supplied by the stateless scan boundary.
-func ExtractFindings(repository, reference string, observation map[string]any, observedAt time.Time) ([]harness.Finding, error) {
-	findings := make([]harness.Finding, 0)
+func ExtractFindings(repository, reference string, observed map[string]any, observedAt time.Time) ([]observation.Finding, error) {
+	findings := make([]observation.Finding, 0)
 
-	for _, value := range objectList(observation["failed_runs"]) {
-		var run snapshot.WorkflowRun
+	for _, value := range objectList(observed["failed_runs"]) {
+		var run observation.WorkflowRun
 		if err := convertJSON(value, &run); err != nil {
 			return nil, fmt.Errorf("decode failed-run finding: %w", err)
 		}
@@ -30,8 +29,8 @@ func ExtractFindings(repository, reference string, observation map[string]any, o
 		findings = append(findings, newObservedFinding(repository, "failed-run", fingerprint, reference, summary, run.AttemptURL(), observedAt))
 	}
 
-	for _, value := range objectList(observation["testing_issues"]) {
-		var issue snapshot.Issue
+	for _, value := range objectList(observed["testing_issues"]) {
+		var issue observation.Issue
 		if err := convertJSON(value, &issue); err != nil {
 			return nil, fmt.Errorf("decode testing-issue finding: %w", err)
 		}
@@ -45,8 +44,8 @@ func ExtractFindings(repository, reference string, observation map[string]any, o
 		findings = append(findings, newObservedFinding(repository, "testing-issue", fingerprint, reference, summary, issue.URL, observedAt))
 	}
 
-	for _, value := range objectList(observation["open_pull_requests"]) {
-		var pullRequest snapshot.PullRequest
+	for _, value := range objectList(observed["open_pull_requests"]) {
+		var pullRequest observation.PullRequest
 		if err := convertJSON(value, &pullRequest); err != nil {
 			return nil, fmt.Errorf("decode pull-request finding: %w", err)
 		}
@@ -60,22 +59,22 @@ func ExtractFindings(repository, reference string, observation map[string]any, o
 		findings = append(findings, newObservedFinding(repository, "pull-request", fingerprint, reference, summary, pullRequest.URL, observedAt))
 	}
 
-	slices.SortFunc(findings, func(left, right harness.Finding) int {
+	slices.SortFunc(findings, func(left, right observation.Finding) int {
 		return strings.Compare(left.ID, right.ID)
 	})
 
 	return findings, nil
 }
 
-func newObservedFinding(repository, kind, fingerprint, reference, summary, sourceURL string, observedAt time.Time) harness.Finding {
+func newObservedFinding(repository, kind, fingerprint, reference, summary, sourceURL string, observedAt time.Time) observation.Finding {
 	observedAt = observedAt.UTC().Truncate(time.Second)
 
-	return harness.Finding{
+	return observation.Finding{
 		ID:             findingIdentifier(repository, fingerprint),
 		Repository:     repository,
 		Kind:           kind,
 		Fingerprint:    fingerprint,
-		Status:         harness.FindingOpen,
+		Status:         observation.FindingOpen,
 		Summary:        redactedDiagnostic(summary),
 		SourceURL:      publishedURL(sourceURL),
 		ObservationRef: reference,

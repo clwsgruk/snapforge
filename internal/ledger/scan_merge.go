@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -80,25 +80,25 @@ func (r *reduction) storeRepositoryCoverage(entry snapshot.RepositoryCoverage) {
 
 func (r *reduction) mergeObservation(result operation.RepositoryScan) {
 	name := result.Repository
-	observation := result.Observation
+	observed := result.Observation
 	current := &r.state.Dashboard.Observations
 
-	current.FailedRuns = replaceRepositoryItems(current.FailedRuns, observation.FailedRuns, name, func(item snapshot.WorkflowRun) string { return item.Repository })
-	current.InProgressRuns = replaceRepositoryItems(current.InProgressRuns, observation.InProgressRuns, name, func(item snapshot.WorkflowRun) string { return item.Repository })
-	current.WorkflowFilenameDrift = replaceRepositoryItems(current.WorkflowFilenameDrift, observation.WorkflowFilenameDrift, name, func(item snapshot.Workflow) string { return item.Repository })
-	current.PullRequests = replaceRepositoryItems(current.PullRequests, observation.PullRequests, name, func(item snapshot.PullRequest) string { return item.Repository })
-	current.TestingIssues = replaceRepositoryItems(current.TestingIssues, observation.TestingIssues, name, func(item snapshot.Issue) string { return item.Repository })
-	current.ConfigErrors = replaceRepositoryItems(current.ConfigErrors, observation.ConfigErrors, name, func(item snapshot.ConfigError) string { return item.Scope })
+	current.FailedRuns = replaceRepositoryItems(current.FailedRuns, observed.FailedRuns, name, func(item observation.WorkflowRun) string { return item.Repository })
+	current.InProgressRuns = replaceRepositoryItems(current.InProgressRuns, observed.InProgressRuns, name, func(item observation.WorkflowRun) string { return item.Repository })
+	current.WorkflowFilenameDrift = replaceRepositoryItems(current.WorkflowFilenameDrift, observed.WorkflowFilenameDrift, name, func(item observation.Workflow) string { return item.Repository })
+	current.PullRequests = replaceRepositoryItems(current.PullRequests, observed.PullRequests, name, func(item observation.PullRequest) string { return item.Repository })
+	current.TestingIssues = replaceRepositoryItems(current.TestingIssues, observed.TestingIssues, name, func(item observation.Issue) string { return item.Repository })
+	current.ConfigErrors = replaceRepositoryItems(current.ConfigErrors, observed.ConfigErrors, name, func(item observation.ConfigError) string { return item.Scope })
 
-	disabled := make([]snapshot.Workflow, 0)
+	disabled := make([]observation.Workflow, 0)
 
-	for _, workflow := range observation.Workflows {
+	for _, workflow := range observed.Workflows {
 		if workflow.State == "disabled" {
 			disabled = append(disabled, workflow)
 		}
 	}
 
-	current.DisabledWorkflows = replaceRepositoryItems(current.DisabledWorkflows, disabled, name, func(item snapshot.Workflow) string { return item.Repository })
+	current.DisabledWorkflows = replaceRepositoryItems(current.DisabledWorkflows, disabled, name, func(item observation.Workflow) string { return item.Repository })
 }
 
 func replaceRepositoryItems[T any](current, additions []T, name string, repository func(T) string) []T {
@@ -115,7 +115,7 @@ func replaceRepositoryItems[T any](current, additions []T, name string, reposito
 }
 
 func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan, collectedAt time.Time, includeIncoming, resolve bool) error {
-	findings := make(map[string]harness.Finding, len(r.state.Dashboard.Findings))
+	findings := make(map[string]observation.Finding, len(r.state.Dashboard.Findings))
 	for _, finding := range r.state.Dashboard.Findings {
 		findings[finding.ID] = finding
 	}
@@ -127,11 +127,11 @@ func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan
 
 	if resolve {
 		for id, previous := range findings {
-			if previous.Repository != result.Repository || present[id] || previous.Status == harness.FindingResolved {
+			if previous.Repository != result.Repository || present[id] || previous.Status == observation.FindingResolved {
 				continue
 			}
 
-			previous.Status = harness.FindingResolved
+			previous.Status = observation.FindingResolved
 			previous.ResolvedAt = collectedAt
 
 			findings[id] = previous
@@ -166,7 +166,7 @@ func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan
 				incoming.ObservationRef = scanID
 			}
 
-			incoming.Status = harness.FindingOpen
+			incoming.Status = observation.FindingOpen
 			incoming.ResolvedAt = time.Time{}
 			findings[incoming.ID] = incoming
 
@@ -186,7 +186,7 @@ func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan
 	return nil
 }
 
-func (r *reduction) writeFinding(finding harness.Finding) error {
+func (r *reduction) writeFinding(finding observation.Finding) error {
 	path, err := findingPath(finding.ID)
 	if err != nil {
 		return err

@@ -1,11 +1,11 @@
 package snapshot
 
-import "github.com/clwsgruk/snapforge/internal/harness"
+import "github.com/clwsgruk/snapforge/internal/observation"
 
 // LatestClassification returns the newest classification for the exact finding
 // and repository, including a newer non-authoritative or blocked revision.
-func LatestClassification(history []harness.Classification, repository, findingID string) *harness.Classification {
-	var latest *harness.Classification
+func LatestClassification(history []observation.Classification, repository, findingID string) *observation.Classification {
+	var latest *observation.Classification
 
 	for index := range history {
 		item := &history[index]
@@ -22,12 +22,12 @@ func LatestClassification(history []harness.Classification, repository, findingI
 }
 
 // CanRepair requires an open finding and a current authoritative source defect.
-func CanRepair(findings []harness.Finding, history []harness.Classification, repository, findingID string) bool {
+func CanRepair(findings []observation.Finding, history []observation.Classification, repository, findingID string) bool {
 	for _, finding := range findings {
-		if finding.ID == findingID && finding.Repository == repository && finding.Status == harness.FindingOpen {
+		if finding.ID == findingID && finding.Repository == repository && finding.Status == observation.FindingOpen {
 			latest := LatestClassification(history, repository, findingID)
 
-			return latest != nil && latest.Authoritative && latest.Disposition == harness.NonTransient && latest.Summary != ""
+			return latest != nil && latest.Authoritative && latest.Disposition == observation.NonTransient && latest.Summary != ""
 		}
 	}
 

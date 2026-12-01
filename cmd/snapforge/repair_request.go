@@ -8,7 +8,7 @@ import (
 	"io"
 	"regexp"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -21,19 +21,19 @@ var (
 )
 
 type repairCommandRequest struct {
-	SchemaVersion   string                 `json:"schema_version"`
-	OperationID     string                 `json:"operation_id"`
-	Run             operation.Run          `json:"run"`
-	RepairIteration int                    `json:"repair_iteration"`
-	Finding         harness.Finding        `json:"finding"`
-	Classification  harness.Classification `json:"classification"`
-	BaseSHA         string                 `json:"base_sha"`
-	FailedHeadSHA   string                 `json:"failed_head_sha,omitempty"`
-	ContextRef      string                 `json:"context_ref,omitempty"`
-	Guidance        string                 `json:"guidance,omitempty"`
-	WorkflowPath    string                 `json:"workflow_path,omitempty"`
-	Lineage         operation.Lineage      `json:"lineage,omitzero"`
-	RequestID       string                 `json:"request_id,omitempty"`
+	SchemaVersion   string                     `json:"schema_version"`
+	OperationID     string                     `json:"operation_id"`
+	Run             operation.Run              `json:"run"`
+	RepairIteration int                        `json:"repair_iteration"`
+	Finding         observation.Finding        `json:"finding"`
+	Classification  observation.Classification `json:"classification"`
+	BaseSHA         string                     `json:"base_sha"`
+	FailedHeadSHA   string                     `json:"failed_head_sha,omitempty"`
+	ContextRef      string                     `json:"context_ref,omitempty"`
+	Guidance        string                     `json:"guidance,omitempty"`
+	WorkflowPath    string                     `json:"workflow_path,omitempty"`
+	Lineage         operation.Lineage          `json:"lineage,omitzero"`
+	RequestID       string                     `json:"request_id,omitempty"`
 }
 
 func decodeRepairCommandRequest(data []byte) (repairCommandRequest, error) {

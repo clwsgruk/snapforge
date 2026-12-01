@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -23,13 +23,13 @@ func revisionView() View {
 			Budget:  &snapshot.RepairBudget{MaxIterations: 3, UsedIterations: 1},
 		},
 	}}
-	view.Findings = []harness.Finding{{
-		ID: "finding-build", Repository: "snapcrafters/example", Status: harness.FindingOpen,
+	view.Findings = []observation.Finding{{
+		ID: "finding-build", Repository: "snapcrafters/example", Status: observation.FindingOpen,
 		Summary: "snapcraft pack failed", ObservationRef: "scan-current",
 	}}
-	view.ClassificationHistory = []harness.Classification{{
+	view.ClassificationHistory = []observation.Classification{{
 		FindingID: "finding-build", Repository: "snapcrafters/example", Revision: 1,
-		Disposition: harness.NonTransient, Summary: "Source defect in the snap", Evidence: []string{"compiler exited 1"}, Authoritative: true,
+		Disposition: observation.NonTransient, Summary: "Source defect in the snap", Evidence: []string{"compiler exited 1"}, Authoritative: true,
 	}}
 
 	return view

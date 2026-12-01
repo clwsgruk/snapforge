@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type desktopClassifier struct{}
@@ -29,7 +29,7 @@ func (desktopClassifier) Classify(_ context.Context, input Input) (Match, error)
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.NonTransient,
+		Disposition: observation.NonTransient,
 		Confidence:  1,
 		Summary:     "A desktop entry contains a duplicate MimeType key; validate desktop entries and build the snap.",
 		Evidence:    evidence,

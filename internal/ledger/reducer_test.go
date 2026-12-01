@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -55,7 +54,7 @@ func TestReturnedScanBatchFinishesItsPhase(t *testing.T) {
 	})
 }
 
-func testScanEvents(runID int64, repository string, collectedAt time.Time, findings []harness.Finding) (operation.Envelope, operation.Envelope) {
+func testScanEvents(runID int64, repository string, collectedAt time.Time, findings []observation.Finding) (operation.Envelope, operation.Envelope) {
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "monitor.yml", ID: runID, Attempt: 1}
 	operationID := fmt.Sprintf("op-scan-%d", runID)
 	result := operation.RepositoryScan{
@@ -187,8 +186,8 @@ func TestStagedCoverageOrderingAndReplay(t *testing.T) {
 		base.Dashboard.Observations.Repositories = []string{repository}
 		base.Dashboard.Observations.FailedRuns = []observation.WorkflowRun{{Repository: repository, ID: 99, Name: "old", Role: "build"}}
 		base.Dashboard.Coverage = []snapshot.RepositoryCoverage{{Repository: repository, CollectedAt: oldTime, ScanID: "scan-old"}}
-		base.Dashboard.Findings = []harness.Finding{{
-			ID: "finding-old", Repository: repository, Kind: "failed-run", Status: harness.FindingOpen,
+		base.Dashboard.Findings = []observation.Finding{{
+			ID: "finding-old", Repository: repository, Kind: "failed-run", Status: observation.FindingOpen,
 			Summary: "old failure", ObservationRef: "scan-old", FirstSeenAt: oldTime, LastSeenAt: oldTime,
 		}}
 
@@ -199,7 +198,7 @@ func TestStagedCoverageOrderingAndReplay(t *testing.T) {
 			ht.Fatalf("staged batch changed observation to %q", got)
 		}
 
-		if forward.Dashboard.Findings[0].Status != harness.FindingOpen {
+		if forward.Dashboard.Findings[0].Status != observation.FindingOpen {
 			ht.Fatal("staged batch resolved a finding without coverage")
 		}
 
@@ -227,7 +226,7 @@ func TestStagedCoverageOrderingAndReplay(t *testing.T) {
 			ht.Fatalf("publication order changed dashboard:\nforward %s\nreverse %s", forwardJSON, reverseJSON)
 		}
 
-		if forward.Dashboard.Findings[0].Status != harness.FindingResolved {
+		if forward.Dashboard.Findings[0].Status != observation.FindingResolved {
 			ht.Fatal("exact coverage reference did not resolve the absent finding")
 		}
 
@@ -278,19 +277,19 @@ func TestObservationTimestampOrdering(t *testing.T) {
 		firstTime := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_800_000_000)), 0).UTC()
 		delta := hegel.Draw(ht, hegel.Integers(-60, 60))
 		secondTime := firstTime.Add(time.Duration(delta) * time.Second)
-		finding := harness.Finding{ID: "finding-first", Repository: repository, Summary: "first", Status: harness.FindingOpen}
+		finding := observation.Finding{ID: "finding-first", Repository: repository, Summary: "first", Status: observation.FindingOpen}
 
-		firstBatch, firstCoverage := testScanEvents(runID, repository, firstTime, []harness.Finding{finding})
+		firstBatch, firstCoverage := testScanEvents(runID, repository, firstTime, []observation.Finding{finding})
 		secondBatch, secondCoverage := testScanEvents(runID+1, repository, secondTime, nil)
 		state, _ := applyChange(ht, testBase(), firstBatch, firstCoverage)
 		state, _ = applyChange(ht, state, secondBatch, secondCoverage)
 
 		coverage := state.Dashboard.Coverage[0]
 		if delta > 0 {
-			if coverage.ScanID != operation.ScanIDForRun(runID+1) || state.Dashboard.Findings[0].Status != harness.FindingResolved {
+			if coverage.ScanID != operation.ScanIDForRun(runID+1) || state.Dashboard.Findings[0].Status != observation.FindingResolved {
 				ht.Fatalf("newer observation did not win: coverage %+v finding %+v", coverage, state.Dashboard.Findings[0])
 			}
-		} else if coverage.ScanID != operation.ScanIDForRun(runID) || state.Dashboard.Findings[0].Status != harness.FindingOpen {
+		} else if coverage.ScanID != operation.ScanIDForRun(runID) || state.Dashboard.Findings[0].Status != observation.FindingOpen {
 			ht.Fatalf("older/equal observation replaced existing state: delta %d coverage %+v finding %+v", delta, coverage, state.Dashboard.Findings[0])
 		}
 	})
@@ -354,9 +353,9 @@ func TestFindingRepositoryCollisionIsRejected(t *testing.T) {
 
 	hegel.Test(t, func(ht *hegel.T) {
 		base := testBase()
-		base.Dashboard.Findings = []harness.Finding{{ID: "finding-shared", Repository: "snapcrafters/first", Status: harness.FindingOpen}}
-		finding := harness.Finding{ID: "finding-shared", Repository: "snapcrafters/second", Summary: "collision", Status: harness.FindingOpen}
-		batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []harness.Finding{finding})
+		base.Dashboard.Findings = []observation.Finding{{ID: "finding-shared", Repository: "snapcrafters/first", Status: observation.FindingOpen}}
+		finding := observation.Finding{ID: "finding-shared", Repository: "snapcrafters/second", Summary: "collision", Status: observation.FindingOpen}
+		batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []observation.Finding{finding})
 
 		change, err := Apply(base, []operation.Envelope{batch, coverage}, testOptions())
 		if err != nil {
@@ -419,15 +418,15 @@ func TestClassificationRepositoryCollisionIsRejected(t *testing.T) {
 
 	hegel.Test(t, func(ht *hegel.T) {
 		base := testBase()
-		base.Dashboard.Classifications = []harness.Classification{{
+		base.Dashboard.Classifications = []observation.Classification{{
 			ID: "classification-shared", FindingID: "finding-first", Repository: "snapcrafters/first", Summary: "first",
 		}}
-		finding := harness.Finding{ID: "finding-second", Repository: "snapcrafters/second", Summary: "second", Status: harness.FindingOpen}
-		classification := harness.Classification{
+		finding := observation.Finding{ID: "finding-second", Repository: "snapcrafters/second", Summary: "second", Status: observation.FindingOpen}
+		classification := observation.Classification{
 			ID: "classification-shared", FindingID: finding.ID, Repository: "snapcrafters/second", Summary: "collision", Confidence: 0.5,
 		}
-		batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []harness.Finding{finding})
-		batch.ScanBatch.Repositories[0].Classifications = []harness.Classification{classification}
+		batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []observation.Finding{finding})
+		batch.ScanBatch.Repositories[0].Classifications = []observation.Classification{classification}
 
 		digest, err := batch.ScanBatch.Digest()
 		if err != nil {

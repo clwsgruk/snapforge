@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errFindingRunAbsent = errors.New("failed run is absent from its observation")
 
-func assessFailedRuns(ctx context.Context, service *triage.Service, findingList []harness.Finding, observation map[string]any, reference string, assessedAt time.Time) ([]triage.Assessment, error) {
+func assessFailedRuns(ctx context.Context, service *triage.Service, findingList []observation.Finding, observed map[string]any, reference string, assessedAt time.Time) ([]triage.Assessment, error) {
 	assessments := make([]triage.Assessment, 0)
 
 	for _, finding := range findingList {
@@ -23,7 +23,7 @@ func assessFailedRuns(ctx context.Context, service *triage.Service, findingList 
 			continue
 		}
 
-		run, details, err := findingRun(finding, observation)
+		run, details, err := findingRun(finding, observed)
 		if err != nil {
 			return assessments, err
 		}
@@ -54,11 +54,11 @@ func assessFailedRuns(ctx context.Context, service *triage.Service, findingList 
 	return assessments, nil
 }
 
-func findingRun(finding harness.Finding, observation map[string]any) (snapshot.WorkflowRun, map[string]any, error) {
-	for _, value := range objectList(observation["failed_runs"]) {
-		var run snapshot.WorkflowRun
+func findingRun(finding observation.Finding, observed map[string]any) (observation.WorkflowRun, map[string]any, error) {
+	for _, value := range objectList(observed["failed_runs"]) {
+		var run observation.WorkflowRun
 		if err := convertJSON(value, &run); err != nil {
-			return snapshot.WorkflowRun{}, nil, fmt.Errorf("decode run for %s: %w", finding.ID, err)
+			return observation.WorkflowRun{}, nil, fmt.Errorf("decode run for %s: %w", finding.ID, err)
 		}
 
 		if "failed-run:"+run.WorkflowKind+":"+run.HeadSHA == finding.Fingerprint {
@@ -68,11 +68,11 @@ func findingRun(finding harness.Finding, observation map[string]any) (snapshot.W
 		}
 	}
 
-	return snapshot.WorkflowRun{}, nil, fmt.Errorf("%w: %s", errFindingRunAbsent, finding.ID)
+	return observation.WorkflowRun{}, nil, fmt.Errorf("%w: %s", errFindingRunAbsent, finding.ID)
 }
 
 func validAssessments(repository RepositoryResult) bool {
-	expected := make(map[string]harness.Finding)
+	expected := make(map[string]observation.Finding)
 
 	for _, finding := range repository.Findings {
 		if finding.Kind == "failed-run" {
@@ -94,10 +94,10 @@ func validAssessments(repository RepositoryResult) bool {
 	return !repository.Complete || len(seen) == len(expected)
 }
 
-func validFinding(repository RepositoryResult, finding harness.Finding) bool {
+func validFinding(repository RepositoryResult, finding observation.Finding) bool {
 	if !scanIdentifier.MatchString(finding.ID) || finding.ID != findingIdentifier(repository.Repository, finding.Fingerprint) ||
 		finding.Repository != repository.Repository || finding.ObservationRef != repository.ObservationRef ||
-		finding.Status != harness.FindingOpen || !finding.ResolvedAt.IsZero() ||
+		finding.Status != observation.FindingOpen || !finding.ResolvedAt.IsZero() ||
 		!operation.IsDiagnostic(finding.Kind) || !operation.IsDiagnostic(finding.Fingerprint) ||
 		!operation.IsDiagnostic(finding.Summary) || !operation.IsDiagnostic(finding.ObservationRef) ||
 		publishedURL(finding.SourceURL) != finding.SourceURL {

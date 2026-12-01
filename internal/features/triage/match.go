@@ -3,7 +3,7 @@ package triage
 import (
 	"context"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 // Match records one diagnosis and its constraints, never permission to act.
@@ -15,7 +15,7 @@ type Match struct {
 	ClassifierID       string
 	Family             string
 	Matched            bool
-	Disposition        harness.Disposition
+	Disposition        observation.Disposition
 	Confidence         float64
 	Summary            string
 	Evidence           []string

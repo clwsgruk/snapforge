@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var serverResponse = regexp.MustCompile(`(?i)(requested url returned error:|http error)\s*(500|502|503|504)\b`)
@@ -44,7 +44,7 @@ func (transportClassifier) Classify(_ context.Context, input Input) (Match, erro
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Transient,
+		Disposition: observation.Transient,
 		Confidence:  .95,
 		Summary:     "The failing external fetch reported a server/transport failure; retry without changing repository source.",
 		Evidence:    evidence,

@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var (
@@ -96,8 +96,8 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 		return Signal{}, ErrProviderUnavailable
 	}
 
-	disposition := harness.Disposition(result.Disposition)
-	if disposition != harness.Transient && disposition != harness.NonTransient && disposition != harness.Blocked && disposition != harness.Unknown {
+	disposition := observation.Disposition(result.Disposition)
+	if disposition != observation.Transient && disposition != observation.NonTransient && disposition != observation.Blocked && disposition != observation.Unknown {
 		return Signal{}, errInvalidAgentDisposition
 	}
 

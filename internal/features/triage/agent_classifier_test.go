@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type captureRunner struct{ inputs []agent.RunInput }
@@ -20,7 +20,7 @@ func TestClassificationAgentEvidenceIsIsolatedPerObservationAndJob(t *testing.T)
 	runner := &captureRunner{}
 	classifier := AgentClassifier{Runner: runner, WorkspaceRoot: t.TempDir(), OutputRoot: t.TempDir()}
 
-	input := Input{Finding: harness.Finding{ID: "finding", Repository: "snapcrafters/example", ObservationRef: "observation-1"}, JobID: "1", BaseSHA: "sha"}
+	input := Input{Finding: observation.Finding{ID: "finding", Repository: "snapcrafters/example", ObservationRef: "observation-1"}, JobID: "1", BaseSHA: "sha"}
 	for i := range 3 {
 		_, classifyErr := classifier.Classify(t.Context(), input)
 		if classifyErr != nil {

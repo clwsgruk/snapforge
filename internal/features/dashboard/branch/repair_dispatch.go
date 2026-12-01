@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -16,11 +16,11 @@ func (d *Dispatcher) repairInputs(view View, request DispatchRequest, target dis
 		return nil, fmt.Errorf("%w: revision guidance is required", ErrActionRefused)
 	}
 
-	var finding *harness.Finding
+	var finding *observation.Finding
 
 	for index := range view.Findings {
 		candidate := &view.Findings[index]
-		if candidate.ID == target.subject.FindingID && candidate.Repository == target.subject.Repository && candidate.Status == harness.FindingOpen {
+		if candidate.ID == target.subject.FindingID && candidate.Repository == target.subject.Repository && candidate.Status == observation.FindingOpen {
 			finding = candidate
 
 			break
@@ -33,7 +33,7 @@ func (d *Dispatcher) repairInputs(view View, request DispatchRequest, target dis
 
 	classification := snapshot.LatestClassification(view.ClassificationHistory, finding.Repository, finding.ID)
 
-	if classification == nil || !classification.Authoritative || classification.Disposition != harness.NonTransient || classification.Summary == "" {
+	if classification == nil || !classification.Authoritative || classification.Disposition != observation.NonTransient || classification.Summary == "" {
 		return nil, fmt.Errorf("%w: authoritative source-defect classification is unavailable", ErrActionRefused)
 	}
 

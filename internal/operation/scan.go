@@ -3,7 +3,6 @@ package operation
 import (
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
@@ -82,15 +81,15 @@ type ScanBatchResult struct {
 }
 
 // RepositoryScan is the result for one repository. Observation is the same
-// type exposed as snapshot.Observation. Findings and Classifications are
+// type shared with the dashboard. Findings and Classifications are
 // accepted only for complete repositories: an absent finding therefore means
 // resolved only after reconcile also marks the repository complete.
 type RepositoryScan struct {
-	Repository            string                   `json:"repository"`
-	Complete              bool                     `json:"complete"`
-	Reason                string                   `json:"reason,omitempty"`
-	Observation           *observation.Observation `json:"observation,omitempty"`
-	Findings              []harness.Finding        `json:"findings,omitempty"`
-	Classifications       []harness.Classification `json:"classifications,omitempty"`
-	ClassificationSources []ClassificationSource   `json:"classification_sources,omitempty"`
+	Repository            string                       `json:"repository"`
+	Complete              bool                         `json:"complete"`
+	Reason                string                       `json:"reason,omitempty"`
+	Observation           *observation.Observation     `json:"observation,omitempty"`
+	Findings              []observation.Finding        `json:"findings,omitempty"`
+	Classifications       []observation.Classification `json:"classifications,omitempty"`
+	ClassificationSources []ClassificationSource       `json:"classification_sources,omitempty"`
 }

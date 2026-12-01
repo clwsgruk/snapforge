@@ -3,7 +3,7 @@ package triage
 import (
 	"context"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type snapcraftServiceClassifier struct{}
@@ -14,7 +14,7 @@ func (snapcraftServiceClassifier) Family() string { return "snapcraft-remote-bui
 
 func (snapcraftServiceClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	return snapcraftErrorMatch(input, "ordinary", Match{
-		Disposition: harness.Transient,
+		Disposition: observation.Transient,
 		Confidence:  0.95,
 		Summary:     "Snapcraft reported a remote service failure.",
 		Recovery:    RecoveryOrdinary,

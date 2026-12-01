@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type platformClassifier struct{}
@@ -25,7 +25,7 @@ func (platformClassifier) Classify(_ context.Context, input Input) (Match, error
 
 		return Match{
 			Matched:     true,
-			Disposition: harness.Transient,
+			Disposition: observation.Transient,
 			Confidence:  1,
 			Summary:     "GitHub reported a hosted-runner allocation or internal Actions failure; retry the failed workflow without a source patch.",
 			Evidence:    []string{line},

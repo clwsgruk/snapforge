@@ -4,7 +4,7 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 // Scope retries to Snapcraft's generated Launchpad repository, including URLs
@@ -25,7 +25,7 @@ func (remoteBuildPushClassifier) Classify(_ context.Context, input Input) (Match
 
 		return Match{
 			Matched:     true,
-			Disposition: harness.Transient,
+			Disposition: observation.Transient,
 			Confidence:  0.95,
 			Summary:     "Snapcraft could not push its generated remote-build repository to Launchpad; retry without changing repository source.",
 			Evidence:    []string{line},

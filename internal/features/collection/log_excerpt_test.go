@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestTrimmedEvidenceCannotBorrowSuccessfulOperation(t *testing.T) {
@@ -52,7 +52,7 @@ func TestTrimmedEvidenceCannotBorrowSuccessfulOperation(t *testing.T) {
 			t.Fatalf("decode excerpt: %v", unmarshalErr)
 		}
 
-		input := triage.Input{Finding: harness.Finding{Repository: "example/repo"}}
+		input := triage.Input{Finding: observation.Finding{Repository: "example/repo"}}
 		service := triage.New(triage.Registry(), nil)
 
 		result, _, err := service.ClassifyJobs(t.Context(), input, []triage.JobEvidence{job}, true)
@@ -158,8 +158,8 @@ func TestFailureExcerptExpandsForCompleteTransientEvidence(t *testing.T) {
 			}
 
 			decision, results, err := triage.New(triage.Registry(), nil).ClassifyJobs(t.Context(),
-				triage.Input{Finding: harness.Finding{Repository: "example/repo"}}, jobs, true)
-			if err != nil || !decision.Authoritative || decision.Disposition != harness.Transient ||
+				triage.Input{Finding: observation.Finding{Repository: "example/repo"}}, jobs, true)
+			if err != nil || !decision.Authoritative || decision.Disposition != observation.Transient ||
 				decision.ClassifierID != tc.classifier || decision.Recovery != tc.recovery {
 				t.Fatalf("decision=%+v err=%v", decision, err)
 			}

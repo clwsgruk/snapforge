@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
@@ -78,8 +77,8 @@ func AssessmentID(findingID, observationRef, policy, classifierID string) string
 }
 
 // MatchesFinding verifies the source against the exact projected finding.
-func (s ClassificationSource) MatchesFinding(f harness.Finding) bool {
-	return f.Kind == "failed-run" && f.Status == harness.FindingOpen && f.ID == s.FindingID &&
+func (s ClassificationSource) MatchesFinding(f observation.Finding) bool {
+	return f.Kind == "failed-run" && f.Status == observation.FindingOpen && f.ID == s.FindingID &&
 		f.ObservationRef == s.ObservationRef && f.LastSeenAt.Equal(s.ObservedAt) &&
 		f.SourceURL == fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", f.Repository, s.RunID, s.RunAttempt)
 }
@@ -92,9 +91,9 @@ func (s ClassificationSource) MatchesRun(repo string, run observation.WorkflowRu
 
 // MatchesAssessment requires the exact inconclusive deterministic assessment.
 // The initial assessment cannot be authoritative, blocked or mixed-review.
-func (s ClassificationSource) MatchesAssessment(repo string, c harness.Classification) bool {
+func (s ClassificationSource) MatchesAssessment(repo string, c observation.Classification) bool {
 	return c.ID == s.AssessmentID && c.FindingID == s.FindingID && c.Repository == repo &&
-		c.CreatedAt.Equal(s.ObservedAt) && !c.Authoritative && c.Disposition == harness.Unknown &&
+		c.CreatedAt.Equal(s.ObservedAt) && !c.Authoritative && c.Disposition == observation.Unknown &&
 		(c.ClassifierID == "unclassified" || c.ClassifierID == "unclassified-job" || c.ClassifierID == "unclassified-jobs") &&
 		c.ID == AssessmentID(s.FindingID, s.ObservationRef, s.PolicyRevision, c.ClassifierID)
 }
@@ -128,9 +127,9 @@ func ClassificationReason(outcome Outcome) string {
 // ClassificationResult is the only publishable agent verdict. Summaries,
 // explanations, logs and provider output never appear in this contract.
 type ClassificationResult struct {
-	Source      ClassificationSource `json:"source"`
-	Disposition harness.Disposition  `json:"disposition"`
-	Confidence  float64              `json:"confidence"`
+	Source      ClassificationSource    `json:"source"`
+	Disposition observation.Disposition `json:"disposition"`
+	Confidence  float64                 `json:"confidence"`
 }
 
 // Validate checks a verdict and its independent source binding.
@@ -140,13 +139,13 @@ func (r ClassificationResult) Validate() error {
 	}
 
 	switch r.Disposition {
-	case harness.Transient, harness.NonTransient, harness.Blocked, harness.Unknown:
+	case observation.Transient, observation.NonTransient, observation.Blocked, observation.Unknown:
 	default:
 		return fmt.Errorf("%w: unknown classification disposition", ErrInvalid)
 	}
 
 	if math.IsNaN(r.Confidence) || math.IsInf(r.Confidence, 0) || r.Confidence < 0 || r.Confidence > 1 ||
-		(r.Disposition != harness.Unknown && r.Confidence < ClassificationStrongConfidence) {
+		(r.Disposition != observation.Unknown && r.Confidence < ClassificationStrongConfidence) {
 		return fmt.Errorf("%w: invalid classification confidence", ErrInvalid)
 	}
 

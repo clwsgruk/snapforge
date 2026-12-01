@@ -3,8 +3,7 @@ package collection
 import (
 	"context"
 	"fmt"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type repositoryFacts struct {
@@ -22,7 +21,7 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 
 	workflows, workflowsComplete := s.listWorkflows(ctx, repo, now, errorsFound)
 
-	workflowValues := make([]snapshot.Workflow, 0, len(workflows))
+	workflowValues := make([]observation.Workflow, 0, len(workflows))
 	for _, workflow := range workflows {
 		workflow["repo"] = repo
 		workflow["role"] = inferWorkflowRole(text(workflow["path"]), text(workflow["name"]), "", "")
@@ -88,12 +87,12 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 		runs = mergeRuns(runs, scoped)
 	}
 
-	typedRuns, err := convertJSONItems[snapshot.WorkflowRun](runs)
+	typedRuns, err := convertJSONItems[observation.WorkflowRun](runs)
 	if err != nil {
 		return nil, fmt.Errorf("decode runs for %s: %w", repo, err)
 	}
 
-	typedPRs, err := convertJSONItems[snapshot.PullRequest](pullRequests)
+	typedPRs, err := convertJSONItems[observation.PullRequest](pullRequests)
 	if err != nil {
 		return nil, fmt.Errorf("decode pull requests for %s: %w", repo, err)
 	}

@@ -1,9 +1,8 @@
 package collection
 
 import (
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"testing"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestCollectionTypedProjectionPreservesNumericIdentity(t *testing.T) {
@@ -15,7 +14,7 @@ func TestCollectionTypedProjectionPreservesNumericIdentity(t *testing.T) {
 		{name: "large identity", id: 9007199254740993},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			runs, err := encodeInventory([]snapshot.WorkflowRun{{ID: tc.id, WorkflowID: tc.id, Attempt: 2}})
+			runs, err := encodeInventory([]observation.WorkflowRun{{ID: tc.id, WorkflowID: tc.id, Attempt: 2}})
 			if err != nil || len(runs) != 1 {
 				t.Fatalf("encode runs: count %d, error %v", len(runs), err)
 			}
@@ -25,7 +24,7 @@ func TestCollectionTypedProjectionPreservesNumericIdentity(t *testing.T) {
 				t.Fatalf("run type = %T, want map", runs[0])
 			}
 
-			decoded, err := convertJSONItems[snapshot.WorkflowRun]([]map[string]any{run})
+			decoded, err := convertJSONItems[observation.WorkflowRun]([]map[string]any{run})
 			if err != nil || len(decoded) != 1 {
 				t.Fatalf("decode runs: count %d, error %v", len(decoded), err)
 			}
@@ -34,7 +33,7 @@ func TestCollectionTypedProjectionPreservesNumericIdentity(t *testing.T) {
 				t.Errorf("run roundtrip = %+v, want exact run/workflow %d attempt 2", decoded[0], tc.id)
 			}
 
-			workflows, err := encodeInventory([]snapshot.Workflow{{ID: tc.id}})
+			workflows, err := encodeInventory([]observation.Workflow{{ID: tc.id}})
 			if err != nil || len(workflows) != 1 {
 				t.Fatalf("encode workflows: count %d, error %v", len(workflows), err)
 			}

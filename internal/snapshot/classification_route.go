@@ -1,21 +1,21 @@
 package snapshot
 
 import (
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 // CurrentClassificationSource verifies that a reservation still matches the
 // current open finding, exact failed attempt and only current assessment.
-func CurrentClassificationSource(d Dashboard, op Operation) (harness.Finding, bool) {
+func CurrentClassificationSource(d Dashboard, op Operation) (observation.Finding, bool) {
 	source := op.ClassificationSource
 	if op.Kind != operation.KindClassify || source == nil ||
 		source.PolicyRevision != operation.ClassificationPolicyRevision ||
 		source.ClassificationID(op.Subject.Repository) != op.ID || source.FindingID != op.Subject.FindingID {
-		return harness.Finding{}, false
+		return observation.Finding{}, false
 	}
 
-	var finding harness.Finding
+	var finding observation.Finding
 
 	for _, item := range d.Findings {
 		if item.Repository == op.Subject.Repository && source.MatchesFinding(item) {
@@ -26,7 +26,7 @@ func CurrentClassificationSource(d Dashboard, op Operation) (harness.Finding, bo
 	}
 
 	if finding.ID == "" || !HasCurrentRepairCoverage(d.LastScan, d.Coverage, finding) {
-		return harness.Finding{}, false
+		return observation.Finding{}, false
 	}
 
 	seenRun := false
@@ -40,7 +40,7 @@ func CurrentClassificationSource(d Dashboard, op Operation) (harness.Finding, bo
 	}
 
 	if !seenRun {
-		return harness.Finding{}, false
+		return observation.Finding{}, false
 	}
 
 	seenAssessment := false
@@ -51,7 +51,7 @@ func CurrentClassificationSource(d Dashboard, op Operation) (harness.Finding, bo
 		}
 
 		if !source.MatchesAssessment(finding.Repository, assessment) || seenAssessment {
-			return harness.Finding{}, false
+			return observation.Finding{}, false
 		}
 
 		seenAssessment = true

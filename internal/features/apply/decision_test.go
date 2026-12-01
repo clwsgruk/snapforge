@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -30,12 +30,12 @@ func decisionFixture() (snapshot.Dashboard, DecisionRequest) {
 	}
 
 	return snapshot.Dashboard{
-		Findings: []harness.Finding{{
-			ID: action.FindingID, Repository: action.Repository, Status: harness.FindingOpen,
+		Findings: []observation.Finding{{
+			ID: action.FindingID, Repository: action.Repository, Status: observation.FindingOpen,
 		}},
-		Classifications: []harness.Classification{{
+		Classifications: []observation.Classification{{
 			FindingID: action.FindingID, Repository: action.Repository, Revision: 1, Authoritative: true,
-			Disposition: harness.NonTransient, Summary: "native source defect",
+			Disposition: observation.NonTransient, Summary: "native source defect",
 		}},
 		PendingActions: []snapshot.PendingAction{action},
 		AllowedControls: []snapshot.Control{{
@@ -186,7 +186,7 @@ func TestNewClassificationRevokesPreviouslyOfferedRepairRevision(t *testing.T) {
 		if hegel.Draw(ht, hegel.Booleans()) {
 			latest.Authoritative = false
 		} else {
-			latest.Disposition = harness.Blocked
+			latest.Disposition = observation.Blocked
 		}
 
 		dashboard.Classifications = append(dashboard.Classifications, latest)

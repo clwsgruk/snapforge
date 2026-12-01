@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var errInvalidRepository = errors.New("triage requires one repository")
@@ -90,7 +90,7 @@ func (s *Service) evaluateJobs(ctx context.Context, input Input, jobs []JobEvide
 			selected = Signal{
 				ClassifierID: "unclassified",
 				Matched:      true,
-				Disposition:  harness.Unknown,
+				Disposition:  observation.Unknown,
 			}
 		}
 

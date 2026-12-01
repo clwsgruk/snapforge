@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type retiredActionClassifier struct{}
@@ -32,7 +32,7 @@ func (retiredActionClassifier) Classify(_ context.Context, input Input) (Match, 
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.NonTransient,
+		Disposition: observation.NonTransient,
 		Confidence:  1,
 		Summary:     "The workflow references retired upload-artifact v3; update it with workflow validation.",
 		Evidence:    evidence,

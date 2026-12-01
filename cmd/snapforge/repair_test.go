@@ -13,7 +13,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/features/validation"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -22,8 +22,8 @@ func testRepairCommandRequest() repairCommandRequest {
 	return repairCommandRequest{
 		SchemaVersion: repairRequestSchemaVersion, OperationID: "op-repair-test",
 		Run:            operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1},
-		Finding:        harness.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Build failed"},
-		Classification: harness.Classification{FindingID: "finding-test", Summary: "Source defect"},
+		Finding:        observation.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Build failed"},
+		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source defect"},
 		BaseSHA:        "0123456789abcdef0123456789abcdef01234567", FailedHeadSHA: "fedcba9876543210fedcba9876543210fedcba98",
 	}
 }
@@ -91,25 +91,25 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 	hegel.Test(t, func(ht *hegel.T) {
 		request := testRepairCommandRequest()
 		head := hegel.Draw(ht, hegel.FromRegex(`[a-f0-9]{40}`, true))
-		run := snapshot.WorkflowRun{
+		run := observation.WorkflowRun{
 			Repository: request.Finding.Repository, ID: 88, Attempt: 5,
 			HeadSHA: head, WorkflowKind: "native", Path: ".github/workflows/test.yml",
 		}
 		finding := request.Finding
 		finding.Kind, finding.SourceURL, finding.Fingerprint = "failed-run", run.AttemptURL(), "failed-run:native:"+head
-		finding.Status, finding.ObservationRef = harness.FindingOpen, "scan:scan-4:batch-0001:"+finding.Repository
-		previous := harness.Classification{
+		finding.Status, finding.ObservationRef = observation.FindingOpen, "scan:scan-4:batch-0001:"+finding.Repository
+		previous := observation.Classification{
 			FindingID: finding.ID, Repository: finding.Repository, Authoritative: true,
-			Disposition: harness.NonTransient, CreatedAt: time.Now(),
+			Disposition: observation.NonTransient, CreatedAt: time.Now(),
 		}
 		finding.LastSeenAt = previous.CreatedAt
 		dashboard := snapshot.Dashboard{
-			Findings: []harness.Finding{finding}, Classifications: []harness.Classification{previous},
+			Findings: []observation.Finding{finding}, Classifications: []observation.Classification{previous},
 			LastScan: &snapshot.Scan{ID: "scan-4", Status: snapshot.ScanComplete},
 			Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
 		}
 
-		dashboard.Observations.FailedRuns = []snapshot.WorkflowRun{run}
+		dashboard.Observations.FailedRuns = []observation.WorkflowRun{run}
 		if err := bindRepairFinding(&request, dashboard); err != nil || !hasCurrentRepairCoverage(dashboard, finding) {
 			ht.Fatalf("current classification was not eligible: %v", err)
 		}
@@ -139,9 +139,9 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 		newer.CreatedAt = previous.CreatedAt.Add(time.Second)
 		newer.Authoritative = hegel.Draw(ht, hegel.Booleans())
 
-		newer.Disposition = harness.Transient
+		newer.Disposition = observation.Transient
 		if !newer.Authoritative {
-			newer.Disposition = harness.NonTransient
+			newer.Disposition = observation.NonTransient
 		}
 
 		dashboard.Classifications = append(dashboard.Classifications, newer)

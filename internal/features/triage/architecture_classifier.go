@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type architectureClassifier struct{}
@@ -29,7 +29,7 @@ func (architectureClassifier) Classify(_ context.Context, input Input) (Match, e
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.NonTransient,
+		Disposition: observation.NonTransient,
 		Confidence:  1,
 		Summary:     "The build-on argument conflicts with the Snapcraft architecture configuration.",
 		Evidence:    evidence,

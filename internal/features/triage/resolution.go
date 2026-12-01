@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var (
@@ -58,9 +58,9 @@ func resolveMatches(matches []Match) Signal {
 		switch {
 		case m.HumanReview:
 			m.Role = "review-only"
-		case decision.ReviewRequired && (m.ConflictsWithAutomatic || (m.Disposition != harness.Unknown && m.Confidence >= StrongConfidence)):
+		case decision.ReviewRequired && (m.ConflictsWithAutomatic || (m.Disposition != observation.Unknown && m.Confidence >= StrongConfidence)):
 			m.Role = "conflict"
-		case m.Disposition == harness.Unknown || m.Confidence < StrongConfidence:
+		case m.Disposition == observation.Unknown || m.Confidence < StrongConfidence:
 			m.Role = "weak"
 		case m.ClassifierID == decision.ClassifierID:
 			m.Role = "representative"
@@ -82,7 +82,7 @@ func resolveDecision(matches []Match) Signal {
 		conflictsWithAutomatic = conflictsWithAutomatic || match.ConflictsWithAutomatic
 
 		requiresReview = requiresReview || match.HumanReview
-		if match.Disposition == harness.Unknown || match.Confidence < StrongConfidence {
+		if match.Disposition == observation.Unknown || match.Confidence < StrongConfidence {
 			continue
 		}
 
@@ -122,8 +122,8 @@ func resolveDecision(matches []Match) Signal {
 	return decision
 }
 
-func validateDiagnosis(disposition harness.Disposition, confidence float64, evidence []string, recovery RecoveryPolicy) error {
-	if disposition != harness.Transient && disposition != harness.NonTransient && disposition != harness.Blocked && disposition != harness.Unknown {
+func validateDiagnosis(disposition observation.Disposition, confidence float64, evidence []string, recovery RecoveryPolicy) error {
+	if disposition != observation.Transient && disposition != observation.NonTransient && disposition != observation.Blocked && disposition != observation.Unknown {
 		return errInvalidDisposition
 	}
 
@@ -135,7 +135,7 @@ func validateDiagnosis(disposition harness.Disposition, confidence float64, evid
 		return errUnknownRecoveryPolicy
 	}
 
-	if disposition != harness.Unknown && confidence >= StrongConfidence {
+	if disposition != observation.Unknown && confidence >= StrongConfidence {
 		for _, line := range evidence {
 			if strings.TrimSpace(line) != "" {
 				return nil
@@ -162,7 +162,7 @@ func reviewSignal(id, summary string, matches []Match) Signal {
 	result := Signal{
 		ClassifierID:   id,
 		Matched:        true,
-		Disposition:    harness.Unknown,
+		Disposition:    observation.Unknown,
 		Summary:        summary,
 		ReviewRequired: true,
 	}

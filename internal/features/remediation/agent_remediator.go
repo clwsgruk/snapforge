@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var (
@@ -27,7 +27,7 @@ func (AgentRemediator) ID() string { return "agent" }
 
 // Matches reports whether the authoritative classification is eligible for automatic remediation.
 func (AgentRemediator) Matches(input Input) bool {
-	return input.Classification.Authoritative && input.Classification.Disposition == harness.NonTransient && input.Classification.Confidence >= 0.80
+	return input.Classification.Authoritative && input.Classification.Disposition == observation.NonTransient && input.Classification.Confidence >= 0.80
 }
 
 // Remediate runs the selected profile and returns its local patch and log paths.

@@ -12,7 +12,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -145,8 +145,8 @@ type ScanBatchRecord struct {
 
 // FindingRecord is the durable state of one stable repository finding.
 type FindingRecord struct {
-	SchemaVersion string          `json:"schema_version"`
-	Finding       harness.Finding `json:"finding"`
+	SchemaVersion string              `json:"schema_version"`
+	Finding       observation.Finding `json:"finding"`
 }
 
 // MeasurementRecord is one weekly branch measurement in stats/YYYY/MM/.

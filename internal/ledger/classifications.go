@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -118,29 +118,29 @@ func (r *reduction) projectClassification(repo string, verdict operation.Classif
 	// The accepted scan batch retains the immutable deterministic assessment.
 	// Publish only one classification for this observation in the read model,
 	// so a newer scan can supersede the agent without a global revision bump.
-	index := slices.IndexFunc(history, func(assessment harness.Classification) bool {
+	index := slices.IndexFunc(history, func(assessment observation.Classification) bool {
 		return source.MatchesAssessment(repo, assessment)
 	})
 	if index < 0 {
 		return
 	}
 
-	history[index] = harness.Classification{
+	history[index] = observation.Classification{
 		ID:        operation.AssessmentID(source.FindingID, source.ObservationRef, source.PolicyRevision, operation.ClassifierAgentID),
 		FindingID: source.FindingID, Repository: repo, ClassifierID: operation.ClassifierAgentID,
 		Disposition: verdict.Disposition, Confidence: verdict.Confidence, CreatedAt: source.ObservedAt,
-		Authoritative: verdict.Disposition != harness.Unknown, Summary: classificationSummary(verdict.Disposition),
+		Authoritative: verdict.Disposition != observation.Unknown, Summary: classificationSummary(verdict.Disposition),
 		Evidence: []string{},
 	}
 }
 
-func classificationSummary(disposition harness.Disposition) string {
+func classificationSummary(disposition observation.Disposition) string {
 	switch disposition {
-	case harness.Transient:
+	case observation.Transient:
 		return "Sandboxed triage identified a transient failure."
-	case harness.NonTransient:
+	case observation.NonTransient:
 		return "Sandboxed triage identified a source defect."
-	case harness.Blocked:
+	case observation.Blocked:
 		return "Sandboxed triage identified an external blocker."
 	default:
 		return "Sandboxed triage did not identify an actionable cause."
@@ -148,7 +148,7 @@ func classificationSummary(disposition harness.Disposition) string {
 }
 
 func (r *reduction) reserveClassifiedRepair(repo string, verdict operation.ClassificationResult) error {
-	if verdict.Disposition != harness.NonTransient {
+	if verdict.Disposition != observation.NonTransient {
 		return nil
 	}
 

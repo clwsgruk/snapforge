@@ -19,8 +19,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/github"
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/ledger"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -88,7 +88,7 @@ func admitRepair(ctx context.Context, request repairCommandRequest, requestPath,
 	return writeWorkerFile(requestPath, data)
 }
 
-func hasCurrentRepairCoverage(dashboard snapshot.Dashboard, finding harness.Finding) bool {
+func hasCurrentRepairCoverage(dashboard snapshot.Dashboard, finding observation.Finding) bool {
 	parts := strings.SplitN(finding.ObservationRef, ":", 4)
 	if dashboard.LastScan == nil || len(parts) != 4 || parts[0] != "scan" || parts[1] != dashboard.LastScan.ID || parts[3] != finding.Repository {
 		return false
@@ -106,8 +106,8 @@ func hasPendingRepair(dashboard snapshot.Dashboard, request repairCommandRequest
 }
 
 func bindRepairFinding(request *repairCommandRequest, dashboard snapshot.Dashboard) error {
-	finding := slices.IndexFunc(dashboard.Findings, func(item harness.Finding) bool {
-		return item.ID == request.Finding.ID && item.Repository == request.Finding.Repository && item.Status == harness.FindingOpen
+	finding := slices.IndexFunc(dashboard.Findings, func(item observation.Finding) bool {
+		return item.ID == request.Finding.ID && item.Repository == request.Finding.Repository && item.Status == observation.FindingOpen
 	})
 	if finding < 0 {
 		return errInvalidRepairReservation
@@ -115,7 +115,7 @@ func bindRepairFinding(request *repairCommandRequest, dashboard snapshot.Dashboa
 
 	request.Finding = dashboard.Findings[finding]
 
-	var best *harness.Classification
+	var best *observation.Classification
 
 	for index := range dashboard.Classifications {
 		item := &dashboard.Classifications[index]
@@ -125,7 +125,7 @@ func bindRepairFinding(request *repairCommandRequest, dashboard snapshot.Dashboa
 		}
 	}
 
-	if best == nil || !best.Authoritative || best.Disposition != harness.NonTransient {
+	if best == nil || !best.Authoritative || best.Disposition != observation.NonTransient {
 		return errInvalidRepairReservation
 	}
 

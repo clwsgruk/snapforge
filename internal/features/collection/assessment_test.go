@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type assessedBatchGateway struct{}
@@ -83,7 +83,7 @@ func TestCollectBatchRunsDeterministicClassification(t *testing.T) {
 
 	assessment := repository.Assessments[0]
 	if assessment.Classification.ClassifierID != "git-fetch-eof" || !assessment.Classification.Authoritative ||
-		assessment.Classification.Disposition != harness.Transient || assessment.AgentRequired {
+		assessment.Classification.Disposition != observation.Transient || assessment.AgentRequired {
 		t.Fatalf("unexpected deterministic assessment: %#v", assessment)
 	}
 

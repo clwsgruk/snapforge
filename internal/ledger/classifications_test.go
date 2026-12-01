@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -21,11 +20,11 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 		observed := testPublishTime.Add(-2 * time.Hour)
 		runID := hegel.Draw(ht, hegel.Integers[int64](10, 10000))
 		finding, source := classificationFixture(repo, observed, runID+3)
-		batch, coverage := testScanEvents(runID, repo, observed, []harness.Finding{finding})
+		batch, coverage := testScanEvents(runID, repo, observed, []observation.Finding{finding})
 		result := &batch.ScanBatch.Repositories[0]
-		result.Classifications = []harness.Classification{{
+		result.Classifications = []observation.Classification{{
 			ID: source.AssessmentID, Repository: repo, FindingID: finding.ID, CreatedAt: observed,
-			ClassifierID: "unclassified-job", Disposition: harness.Unknown, Evidence: []string{},
+			ClassifierID: "unclassified-job", Disposition: observation.Unknown, Evidence: []string{},
 		}}
 		result.Observation.FailedRuns = []observation.WorkflowRun{{
 			Repository: repo, ID: source.RunID, Attempt: source.RunAttempt,
@@ -68,10 +67,10 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 
 		if variant == 3 {
 			state.Dashboard.Classifications[0].Authoritative = true
-			state.Dashboard.Classifications[0].Disposition = harness.Blocked
+			state.Dashboard.Classifications[0].Disposition = observation.Blocked
 		}
 
-		verdict := &operation.ClassificationResult{Source: source, Disposition: harness.NonTransient, Confidence: 0.9}
+		verdict := &operation.ClassificationResult{Source: source, Disposition: observation.NonTransient, Confidence: 0.9}
 		if variant == 4 {
 			verdict.Source.EvidenceDigest = "sha256:" + strings.Repeat("b", 64)
 		}
@@ -108,7 +107,7 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			entry.CompleteRepositories, entry.ReturnedRepositories = []string{}, []string{}
 
 			state, _ = applyChange(ht, state, latest)
-			if state.Dashboard.Findings[0].Status != harness.FindingOpen {
+			if state.Dashboard.Findings[0].Status != observation.FindingOpen {
 				ht.Fatal("incomplete coverage must retain the open finding")
 			}
 		}
@@ -141,9 +140,9 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 	})
 }
 
-func classificationFixture(repo string, observed time.Time, runID int64) (harness.Finding, operation.ClassificationSource) {
-	finding := harness.Finding{
-		ID: "finding-test", Repository: repo, Kind: "failed-run", Status: harness.FindingOpen,
+func classificationFixture(repo string, observed time.Time, runID int64) (observation.Finding, operation.ClassificationSource) {
+	finding := observation.Finding{
+		ID: "finding-test", Repository: repo, Kind: "failed-run", Status: observation.FindingOpen,
 		FirstSeenAt: observed, LastSeenAt: observed, ObservationRef: fmt.Sprintf("scan:%d", runID),
 		SourceURL: fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/1", repo, runID),
 	}

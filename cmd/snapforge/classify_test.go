@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -35,7 +35,7 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 	hegel.Test(t, func(ht *hegel.T) {
 		jobCount := hegel.Draw(ht, hegel.Integers(2, 5))
 		variant := hegel.Draw(ht, hegel.Integers(0, 5))
-		finding := harness.Finding{
+		finding := observation.Finding{
 			ID: "finding-test", Repository: "snapcrafters/test", ObservationRef: "scan:fixture",
 		}
 		input := triage.AssessmentInput{
@@ -51,14 +51,14 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 				LineSources: []triage.LineSource{{Line: 1, Segment: 1}},
 			})
 			classifier.signals = append(classifier.signals, triage.Signal{
-				Matched: true, Disposition: harness.NonTransient, Confidence: 0.95,
+				Matched: true, Disposition: observation.NonTransient, Confidence: 0.95,
 				Summary: "unpublished-model-output", Evidence: []string{"unpublished-model-output"},
 			})
 		}
 
 		switch variant {
 		case 1:
-			classifier.signals[0].Disposition = harness.Transient
+			classifier.signals[0].Disposition = observation.Transient
 		case 2:
 			classifier.signals[0].Confidence = 0.7
 		case 3:
@@ -94,9 +94,9 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 			return
 		}
 
-		want := harness.NonTransient
+		want := observation.NonTransient
 		if variant != 0 {
-			want = harness.Unknown
+			want = observation.Unknown
 		}
 
 		if verdict == nil || verdict.Disposition != want || classifier.calls != jobCount || outcome != operation.OutcomeCompleted {
@@ -117,9 +117,9 @@ func TestClassifierRerunRoutesThroughTheBoundMonitor(t *testing.T) {
 		variant := hegel.Draw(ht, hegel.Integers(0, 4))
 		repo := "snapcrafters/test"
 		observed := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
-		finding := harness.Finding{
+		finding := observation.Finding{
 			ID: "finding-test", Repository: repo, ObservationRef: "scan:fixture", Kind: "failed-run",
-			LastSeenAt: observed, Status: harness.FindingOpen,
+			LastSeenAt: observed, Status: observation.FindingOpen,
 			SourceURL: "https://github.com/snapcrafters/test/actions/runs/7/attempts/1",
 		}
 		source := operation.ClassificationSource{
@@ -131,7 +131,7 @@ func TestClassifierRerunRoutesThroughTheBoundMonitor(t *testing.T) {
 		}
 		worker := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.ClassificationWorkflow, ID: 22, Attempt: 1}
 		monitor := operation.Run{Repository: worker.Repository, Workflow: "monitor.yml", ID: 21, Attempt: 1}
-		verdict := operation.ClassificationResult{Source: source, Disposition: harness.Transient, Confidence: 0.9}
+		verdict := operation.ClassificationResult{Source: source, Disposition: observation.Transient, Confidence: 0.9}
 		op := snapshot.Operation{
 			ID: source.ClassificationID(repo), Subject: operation.Subject{Repository: repo, FindingID: finding.ID},
 			Kind: operation.KindClassify, Status: operation.StatusSucceeded, ClassificationResult: &verdict,
@@ -141,10 +141,10 @@ func TestClassifierRerunRoutesThroughTheBoundMonitor(t *testing.T) {
 		d := snapshot.Dashboard{
 			LastScan: &snapshot.Scan{ID: "scan-21", Run: monitor, Status: snapshot.ScanComplete},
 			Coverage: []snapshot.RepositoryCoverage{{Repository: repo, ScanID: "scan-21", CollectedAt: observed}},
-			Findings: []harness.Finding{finding},
-			Classifications: []harness.Classification{{
+			Findings: []observation.Finding{finding},
+			Classifications: []observation.Classification{{
 				ID:        operation.AssessmentID(source.FindingID, source.ObservationRef, source.PolicyRevision, operation.ClassifierAgentID),
-				FindingID: finding.ID, Repository: repo, Authoritative: true, Disposition: harness.Transient, CreatedAt: observed,
+				FindingID: finding.ID, Repository: repo, Authoritative: true, Disposition: observation.Transient, CreatedAt: observed,
 			}},
 			Operations: []snapshot.Operation{op, {ID: effectID}, {ID: "not-this-effect"}},
 		}
@@ -157,7 +157,7 @@ func TestClassifierRerunRoutesThroughTheBoundMonitor(t *testing.T) {
 		case 3:
 			d.Classifications[0].Authoritative = false
 		case 4:
-			d.Operations[0].ClassificationResult.Disposition = harness.NonTransient
+			d.Operations[0].ClassificationResult.Disposition = observation.NonTransient
 		}
 
 		run, scoped, ok := classificationEffectRoute(d, op.ID, worker)

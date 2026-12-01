@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"hegel.dev/go/hegel"
 )
@@ -61,21 +60,21 @@ func drawRepositoryResult(ht *hegel.T, name string, index int) RepositoryScan {
 		}},
 	}
 
-	finding := harness.Finding{
+	finding := observation.Finding{
 		ID: fmt.Sprintf("finding-%d", index), Repository: name, Kind: "failed-run", Fingerprint: "failed-run:update:test",
-		Status: harness.FindingOpen, Summary: drawDiagnosticText(ht), SourceURL: "https://github.com/" + name + "/actions/runs/1",
+		Status: observation.FindingOpen, Summary: drawDiagnosticText(ht), SourceURL: "https://github.com/" + name + "/actions/runs/1",
 		ObservationRef: fmt.Sprintf("observation-%d", index), FirstSeenAt: collectedAt, LastSeenAt: collectedAt,
 	}
-	result.Findings = []harness.Finding{finding}
+	result.Findings = []observation.Finding{finding}
 
 	evidence := make([]string, 0, MaxClassificationEvidence)
 	for range hegel.Draw(ht, hegel.Integers(0, MaxClassificationEvidence)) {
 		evidence = append(evidence, drawDiagnosticText(ht))
 	}
 
-	result.Classifications = []harness.Classification{{
+	result.Classifications = []observation.Classification{{
 		ID: fmt.Sprintf("classification-%d", index), FindingID: finding.ID, Repository: name, Revision: 1,
-		ClassifierID: "test", Disposition: harness.Unknown,
+		ClassifierID: "test", Disposition: observation.Unknown,
 		Confidence: float64(hegel.Draw(ht, hegel.Integers(0, 100))) / 100,
 		Summary:    drawDiagnosticText(ht), Evidence: evidence, CreatedAt: collectedAt,
 	}}
@@ -319,11 +318,11 @@ func ensureCompleteResult(ht *hegel.T, result *RepositoryScan, index int) {
 	}
 
 	if len(result.Findings) == 0 {
-		result.Findings = []harness.Finding{{ID: fmt.Sprintf("finding-extra-%d", index), Repository: name}}
+		result.Findings = []observation.Finding{{ID: fmt.Sprintf("finding-extra-%d", index), Repository: name}}
 	}
 
 	if len(result.Classifications) == 0 {
-		result.Classifications = []harness.Classification{{
+		result.Classifications = []observation.Classification{{
 			ID: fmt.Sprintf("classification-extra-%d", index), FindingID: result.Findings[0].ID,
 			Repository: name, Confidence: 0.5, Evidence: []string{"evidence"},
 		}}
@@ -645,7 +644,7 @@ func TestBatchCapIsDefenceInDepthAfterRepositoryCaps(t *testing.T) {
 				Observation: &observation.Observation{SchemaVersion: 3, CollectedAt: drawInstant(ht).Format(time.RFC3339), RepositorySource: "inventory", Repositories: []string{name}},
 			}
 			for findingIndex := range MaxRepositoryFindings {
-				result.Findings = append(result.Findings, harness.Finding{
+				result.Findings = append(result.Findings, observation.Finding{
 					ID: fmt.Sprintf("finding-%d-%d", repositoryIndex, findingIndex), Repository: name, Summary: filler,
 				})
 			}

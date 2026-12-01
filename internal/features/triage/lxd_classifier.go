@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type lxdClassifier struct{}
@@ -33,7 +33,7 @@ func (lxdClassifier) Classify(_ context.Context, input Input) (Match, error) {
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Blocked,
+		Disposition: observation.Blocked,
 		Confidence:  1,
 		Summary:     "The runner cannot access LXD; check its socket permissions and initialization.",
 		Evidence:    evidence,

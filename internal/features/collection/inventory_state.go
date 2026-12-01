@@ -3,8 +3,7 @@ package collection
 import (
 	"bytes"
 	"encoding/json"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func withoutPullRequests(items []map[string]any) []map[string]any {
@@ -56,12 +55,12 @@ func encodeInventory[Source any](items []Source) ([]any, error) {
 	return mapsToAny(result), nil
 }
 
-func decodeWorkflow(item map[string]any) (snapshot.Workflow, error) {
-	var value snapshot.Workflow
+func decodeWorkflow(item map[string]any) (observation.Workflow, error) {
+	var value observation.Workflow
 
 	convertJSONErr := convertJSON(item, &value)
 	if convertJSONErr != nil {
-		return snapshot.Workflow{}, convertJSONErr
+		return observation.Workflow{}, convertJSONErr
 	}
 
 	return value, nil

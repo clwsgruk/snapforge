@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -30,7 +29,7 @@ func classificationSources(result RepositoryResult) ([]operation.ClassificationS
 			continue
 		}
 
-		index := slices.IndexFunc(result.Findings, func(finding harness.Finding) bool {
+		index := slices.IndexFunc(result.Findings, func(finding observation.Finding) bool {
 			return finding.ID == assessment.Classification.FindingID
 		})
 		if index < 0 {
@@ -85,7 +84,7 @@ func classificationEvidenceDigest(jobs []snapshot.JobEvidence) string {
 // ClassificationEvidence reacquires a reserved failed attempt without storing
 // job content. Only a complete, byte-equivalent redacted evidence set can be
 // given to the agent. The latest run must still identify the observed attempt.
-func (s *Service) ClassificationEvidence(ctx context.Context, finding harness.Finding, source operation.ClassificationSource) (triage.AssessmentInput, error) {
+func (s *Service) ClassificationEvidence(ctx context.Context, finding observation.Finding, source operation.ClassificationSource) (triage.AssessmentInput, error) {
 	if err := s.VerifyClassificationRun(ctx, finding, source); err != nil {
 		return triage.AssessmentInput{}, err
 	}
@@ -119,7 +118,7 @@ func (s *Service) ClassificationEvidence(ctx context.Context, finding harness.Fi
 
 // VerifyClassificationRun independently checks the latest live run binding.
 // It is safe to call before collecting evidence and again after provider work.
-func (s *Service) VerifyClassificationRun(ctx context.Context, finding harness.Finding, source operation.ClassificationSource) error {
+func (s *Service) VerifyClassificationRun(ctx context.Context, finding observation.Finding, source operation.ClassificationSource) error {
 	if source.Validate() != nil || !operation.ValidRepository(finding.Repository) || !source.MatchesFinding(finding) {
 		return ErrClassificationSourceChanged
 	}

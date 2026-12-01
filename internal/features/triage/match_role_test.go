@@ -3,14 +3,14 @@ package triage
 import (
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestResolverRolesExplainAuthorityWithoutGrantingIt(t *testing.T) {
 	matches := []Match{
-		{ClassifierID: "first", Matched: true, Disposition: harness.Transient, Confidence: 0.95},
-		{ClassifierID: "second", Matched: true, Disposition: harness.Transient, Confidence: 0.90},
-		{ClassifierID: "weak", Matched: true, Disposition: harness.Unknown, Confidence: 0.40},
+		{ClassifierID: "first", Matched: true, Disposition: observation.Transient, Confidence: 0.95},
+		{ClassifierID: "second", Matched: true, Disposition: observation.Transient, Confidence: 0.90},
+		{ClassifierID: "weak", Matched: true, Disposition: observation.Unknown, Confidence: 0.40},
 	}
 
 	decision := resolveMatches(matches)

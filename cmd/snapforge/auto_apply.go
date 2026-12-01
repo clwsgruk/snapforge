@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/clwsgruk/snapforge/internal/features/apply"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
@@ -90,7 +90,7 @@ func classificationEffectRoute(dashboard snapshot.Dashboard, id string, run oper
 
 	for _, op := range dashboard.Operations {
 		if op.ID != id || op.Kind != operation.KindClassify || op.Status != operation.StatusSucceeded || op.ClassificationResult == nil ||
-			op.ClassificationResult.Disposition != harness.Transient || !slices.ContainsFunc(op.Phases, func(phase snapshot.Phase) bool {
+			op.ClassificationResult.Disposition != observation.Transient || !slices.ContainsFunc(op.Phases, func(phase snapshot.Phase) bool {
 			return phase.Run == run && phase.Status == snapshot.PhaseSuccess
 		}) {
 			continue
@@ -100,7 +100,7 @@ func classificationEffectRoute(dashboard snapshot.Dashboard, id string, run oper
 		repo := op.Subject.Repository
 
 		latest := snapshot.LatestClassification(dashboard.Classifications, repo, op.Subject.FindingID)
-		if latest == nil || !latest.Authoritative || latest.Disposition != harness.Transient ||
+		if latest == nil || !latest.Authoritative || latest.Disposition != observation.Transient ||
 			latest.ID != operation.AssessmentID(source.FindingID, source.ObservationRef, source.PolicyRevision, operation.ClassifierAgentID) {
 			return operation.Run{}, snapshot.Dashboard{}, false
 		}

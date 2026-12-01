@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type replayExpectation struct {
 	Classifier    string                  `json:"classifier"`
-	Disposition   harness.Disposition     `json:"disposition"`
+	Disposition   observation.Disposition `json:"disposition"`
 	Authoritative bool                    `json:"authoritative"`
 	Recovery      triage.RecoveryPolicy   `json:"recovery"`
 	Constraints   []triage.RecoveryPolicy `json:"constraints"`

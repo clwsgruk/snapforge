@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type remoteBuildClassifier struct{}
@@ -24,7 +24,7 @@ func (remoteBuildClassifier) Classify(_ context.Context, input Input) (Match, er
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Unknown,
+		Disposition: observation.Unknown,
 		Confidence:  0.40,
 		Summary:     "Missing output or a remote-build timeout does not establish the root cause; inspect preceding build diagnostics.",
 		Evidence:    matchingLines(diagnosticLines(input), "timed out waiting for build", ".snap", "no snap artifact"),

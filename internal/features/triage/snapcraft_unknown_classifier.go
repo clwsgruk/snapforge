@@ -3,7 +3,7 @@ package triage
 import (
 	"context"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type snapcraftUnknownClassifier struct{}
@@ -14,7 +14,7 @@ func (snapcraftUnknownClassifier) Family() string { return "snapcraft-remote-bui
 
 func (snapcraftUnknownClassifier) Classify(_ context.Context, input Input) (Match, error) {
 	return snapcraftErrorMatch(input, "unknown", Match{
-		Disposition: harness.Unknown,
+		Disposition: observation.Unknown,
 		Confidence:  0.55,
 		Summary:     "Unrecognized Snapcraft internal error requires root-cause analysis.",
 		Recovery:    RecoveryOrdinary,

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var compilerDiagnostic = regexp.MustCompile(`(?i)\S+\.(c|cpp|h|hpp):[0-9]+:[0-9]+: (fatal )?error:`)
@@ -24,7 +24,7 @@ func (buildDiagnosticClassifier) Classify(_ context.Context, input Input) (Match
 
 		return Match{
 			Matched:                true,
-			Disposition:            harness.Unknown,
+			Disposition:            observation.Unknown,
 			Confidence:             0.6,
 			Summary:                "A compiler or toolchain diagnostic needs root-cause analysis; missing output is not proof of a transient failure.",
 			Evidence:               []string{line},

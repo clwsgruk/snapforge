@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -26,14 +26,14 @@ func (r *reduction) projectScanActions() {
 	classifications := latestAuthoritative(dashboard.Classifications)
 
 	for _, finding := range dashboard.Findings {
-		if finding.Status != harness.FindingOpen {
+		if finding.Status != observation.FindingOpen {
 			continue
 		}
 
 		var candidate snapshot.PendingAction
 
 		switch {
-		case finding.Kind == "failed-run" && classifications[finding.ID].Disposition == harness.Transient:
+		case finding.Kind == "failed-run" && classifications[finding.ID].Disposition == observation.Transient:
 			candidate = rerunAction(dashboard, finding)
 		case finding.Kind == "testing-issue" || finding.Kind == "pull-request":
 			candidate = notifyAction(dashboard, finding)
@@ -75,8 +75,8 @@ func (r *reduction) projectScanActions() {
 	slices.SortFunc(dashboard.PendingActions, func(left, right snapshot.PendingAction) int { return strings.Compare(left.ID, right.ID) })
 }
 
-func latestAuthoritative(classifications []harness.Classification) map[string]harness.Classification {
-	latest := make(map[string]harness.Classification)
+func latestAuthoritative(classifications []observation.Classification) map[string]observation.Classification {
+	latest := make(map[string]observation.Classification)
 	withAgent := make(map[string]bool)
 
 	for _, item := range classifications {
@@ -102,7 +102,7 @@ func latestAuthoritative(classifications []harness.Classification) map[string]ha
 	return latest
 }
 
-func rerunAction(dashboard *snapshot.Dashboard, finding harness.Finding) snapshot.PendingAction {
+func rerunAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
 	for _, run := range dashboard.Observations.FailedRuns {
 		if run.Repository != finding.Repository || run.Attempt != 1 ||
 			finding.SourceURL != fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt) {
@@ -118,7 +118,7 @@ func rerunAction(dashboard *snapshot.Dashboard, finding harness.Finding) snapsho
 	return snapshot.PendingAction{}
 }
 
-func notifyAction(dashboard *snapshot.Dashboard, finding harness.Finding) snapshot.PendingAction {
+func notifyAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
 	for _, issue := range dashboard.Observations.TestingIssues {
 		if issue.Repository == finding.Repository && issue.URL != "" && issue.URL == finding.SourceURL && issue.Number > 0 {
 			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionNotify,
@@ -136,7 +136,7 @@ func notifyAction(dashboard *snapshot.Dashboard, finding harness.Finding) snapsh
 	return snapshot.PendingAction{}
 }
 
-func runEffect(run snapshot.WorkflowRun) *snapshot.EffectBinding {
+func runEffect(run observation.WorkflowRun) *snapshot.EffectBinding {
 	if !operation.ValidRepository(run.Repository) || run.ID <= 0 || run.Attempt <= 0 || len(run.HeadSHA) != 40 {
 		return nil
 	}

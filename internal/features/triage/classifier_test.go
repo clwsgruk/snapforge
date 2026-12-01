@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type classifierFunc func(context.Context, Input) (Signal, error)
@@ -19,7 +19,7 @@ func (f classifierFunc) Classify(ctx context.Context, input Input) (Signal, erro
 func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
 	t.Parallel()
 
-	finding := harness.Finding{
+	finding := observation.Finding{
 		ID:         "finding-1",
 		Repository: "snapcrafters/example",
 	}
@@ -32,7 +32,7 @@ func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
 		t.Fatalf("Classify() failed: %v", err)
 	}
 
-	if result.Disposition != harness.Transient || !result.Authoritative || len(signals) != 1 {
+	if result.Disposition != observation.Transient || !result.Authoritative || len(signals) != 1 {
 		t.Fatalf("Classify() = %#v, signals %#v, want authoritative transient", result, signals)
 	}
 }
@@ -43,13 +43,13 @@ func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 	agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 		return Signal{
 			Matched:     true,
-			Disposition: harness.Unknown,
+			Disposition: observation.Unknown,
 			Confidence:  0.99,
 		}, nil
 	})
 
 	result, _, err := New(nil, agent).Classify(t.Context(), Input{
-		Finding: harness.Finding{
+		Finding: observation.Finding{
 			ID:         "finding-1",
 			Repository: "snapcrafters/example",
 		},

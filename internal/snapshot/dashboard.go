@@ -8,7 +8,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -62,14 +62,14 @@ type Dashboard struct {
 	InventoryDigest     string    `json:"inventory_digest,omitempty"`
 	// Observations is the merged latest observation of every repository,
 	// in the existing dashboard API shape.
-	Observations    Snapshot                 `json:"observations"`
-	Coverage        []RepositoryCoverage     `json:"coverage"`
-	Findings        []harness.Finding        `json:"findings"`
-	Classifications []harness.Classification `json:"classification_history"`
-	Operations      []Operation              `json:"operations"`
-	PendingActions  []PendingAction          `json:"pending_actions"`
-	AllowedControls []Control                `json:"allowed_controls"`
-	Analytics       Analytics                `json:"analytics"`
+	Observations    Snapshot                     `json:"observations"`
+	Coverage        []RepositoryCoverage         `json:"coverage"`
+	Findings        []observation.Finding        `json:"findings"`
+	Classifications []observation.Classification `json:"classification_history"`
+	Operations      []Operation                  `json:"operations"`
+	PendingActions  []PendingAction              `json:"pending_actions"`
+	AllowedControls []Control                    `json:"allowed_controls"`
+	Analytics       Analytics                    `json:"analytics"`
 	// Settings are the effective non-secret settings the workers ran with.
 	Settings    map[string]json.RawMessage `json:"settings"`
 	Quarantined []QuarantineEntry          `json:"quarantined"`

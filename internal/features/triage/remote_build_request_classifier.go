@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type remoteBuildRequestClassifier struct{}
@@ -26,7 +26,7 @@ func (remoteBuildRequestClassifier) Classify(_ context.Context, input Input) (Ma
 
 		return Match{
 			Matched:     true,
-			Disposition: harness.Transient,
+			Disposition: observation.Transient,
 			Confidence:  0.95,
 			Summary:     "Snapcraft could not submit the remote build request; retry without changing repository source.",
 			Evidence:    []string{line},

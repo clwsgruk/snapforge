@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var (
@@ -16,7 +16,7 @@ var (
 
 // Input contains one repository finding and its bounded evidence.
 type Input struct {
-	Finding         harness.Finding
+	Finding         observation.Finding
 	Lines           []string
 	BaseSHA         string
 	WorkflowPath    string
@@ -33,7 +33,7 @@ type Signal struct {
 	ClassifierID  string
 	Family        string
 	Matched       bool
-	Disposition   harness.Disposition
+	Disposition   observation.Disposition
 	Confidence    float64
 	Summary       string
 	Evidence      []string
@@ -108,7 +108,7 @@ func (s *Service) classifyAgent(ctx context.Context, input Input, matches []Matc
 	signal.Family = "agent"
 
 	signal.Authoritative = !signal.ReviewRequired &&
-		signal.Disposition != harness.Unknown && signal.Confidence >= StrongConfidence
+		signal.Disposition != observation.Unknown && signal.Confidence >= StrongConfidence
 	if signal.Authoritative {
 		signal.Constraints = []RecoveryPolicy{RecoveryOrdinary}
 	}
@@ -158,7 +158,7 @@ func unclassifiedSignal(input Input) Signal {
 	return Signal{
 		ClassifierID:  "unclassified",
 		Matched:       true,
-		Disposition:   harness.Unknown,
+		Disposition:   observation.Unknown,
 		Summary:       "Available evidence did not support a safe automatic classification.",
 		Evidence:      agentEvidence(input),
 		Authoritative: false,

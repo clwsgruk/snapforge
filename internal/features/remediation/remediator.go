@@ -6,7 +6,7 @@ import (
 	"errors"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var (
@@ -17,8 +17,8 @@ var (
 // Input is the immutable context supplied to one remediation attempt.
 type Input struct {
 	ExecutionID          string
-	Finding              harness.Finding
-	Classification       harness.Classification
+	Finding              observation.Finding
+	Classification       observation.Classification
 	BaseSHA              string
 	FailedHeadSHA        string
 	ContextRef           string

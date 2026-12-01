@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var errProviderUnavailable = errors.New("provider unavailable")
@@ -122,7 +122,7 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 
 						return Signal{}, nil
 					})
-					input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+					input := Input{Finding: observation.Finding{Repository: "example/repo"}}
 
 					result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs(jobs), true)
 					if err != nil {
@@ -157,36 +157,36 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 func TestJobAgentConsensus(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
-		dispositions  []harness.Disposition
+		dispositions  []observation.Disposition
 		confidences   []float64
 		authoritative bool
 		wantErr       error
 	}{
 		{
 			name:          "agree",
-			dispositions:  []harness.Disposition{harness.Transient, harness.Transient},
+			dispositions:  []observation.Disposition{observation.Transient, observation.Transient},
 			confidences:   []float64{.95, .8},
 			authoritative: true,
 		},
 		{
 			name:          "blocked",
-			dispositions:  []harness.Disposition{harness.Blocked, harness.Blocked},
+			dispositions:  []observation.Disposition{observation.Blocked, observation.Blocked},
 			confidences:   []float64{1, .9},
 			authoritative: true,
 		},
 		{
 			name:         "disagree",
-			dispositions: []harness.Disposition{harness.Transient, harness.NonTransient},
+			dispositions: []observation.Disposition{observation.Transient, observation.NonTransient},
 			confidences:  []float64{1, 1},
 		},
 		{
 			name:         "weak",
-			dispositions: []harness.Disposition{harness.Transient, harness.Transient},
+			dispositions: []observation.Disposition{observation.Transient, observation.Transient},
 			confidences:  []float64{1, .79},
 		},
 		{
 			name:         "unknown",
-			dispositions: []harness.Disposition{harness.Unknown, harness.Transient},
+			dispositions: []observation.Disposition{observation.Unknown, observation.Transient},
 			confidences:  []float64{1, 1},
 		},
 		{
@@ -233,7 +233,7 @@ func TestJobAgentConsensus(t *testing.T) {
 					Lines:      []string{"ambiguous"},
 				},
 			}
-			input := Input{Finding: harness.Finding{Repository: "example/repo"}}
+			input := Input{Finding: observation.Finding{Repository: "example/repo"}}
 
 			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs(jobs), true)
 			if !errors.Is(err, tc.wantErr) {
@@ -305,7 +305,7 @@ func TestIncompleteEvidenceNeverInvokesAgent(t *testing.T) {
 			t.Fatal("ineligible job invoked agent")
 
 			return Signal{}, nil
-		})).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "example/repo"}}, []JobEvidence{job}, true)
+		})).ClassifyJobs(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}}, []JobEvidence{job}, true)
 		if err != nil || result.Authoritative || !result.ReviewRequired {
 			t.Fatalf("result=%+v err=%v", result, err)
 		}

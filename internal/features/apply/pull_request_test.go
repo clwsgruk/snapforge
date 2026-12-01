@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
@@ -44,12 +44,12 @@ func pullRequestFixture() (snapshot.Dashboard, Request) {
 	}
 	request.Subject.ProposalID = "proposal-one"
 
-	dashboard.Findings = []harness.Finding{{
-		ID: request.Subject.FindingID, Repository: request.Subject.Repository, Status: harness.FindingOpen,
+	dashboard.Findings = []observation.Finding{{
+		ID: request.Subject.FindingID, Repository: request.Subject.Repository, Status: observation.FindingOpen,
 	}}
-	dashboard.Classifications = []harness.Classification{{
+	dashboard.Classifications = []observation.Classification{{
 		ID: "current-defect", FindingID: request.Subject.FindingID, Repository: request.Subject.Repository,
-		Disposition: harness.NonTransient, Authoritative: true, Summary: "A source defect",
+		Disposition: observation.NonTransient, Authoritative: true, Summary: "A source defect",
 	}}
 
 	for index := range dashboard.Operations {
@@ -158,7 +158,7 @@ func TestApprovalBeforeWriteRejectsChangedFindingOrExpiry(t *testing.T) {
 		t.Fatalf("expired approval recheck: %v", err)
 	}
 
-	dashboard.Findings[0].Status = harness.FindingResolved
+	dashboard.Findings[0].Status = observation.FindingResolved
 	submitter := &lostResponseSubmitter{}
 
 	result, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})

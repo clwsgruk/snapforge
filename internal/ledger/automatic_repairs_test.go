@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -20,21 +20,21 @@ func TestAutomaticRepairRequiresExactPublishedCoverage(t *testing.T) {
 		authoritative := hegel.Draw(ht, hegel.Booleans())
 		sourceDefect := hegel.Draw(ht, hegel.Booleans())
 		late := hegel.Draw(ht, hegel.Booleans())
-		finding := harness.Finding{
-			ID: "finding-source-defect", Repository: repository, Kind: "failed-run", Status: harness.FindingOpen,
+		finding := observation.Finding{
+			ID: "finding-source-defect", Repository: repository, Kind: "failed-run", Status: observation.FindingOpen,
 			FirstSeenAt: observed, LastSeenAt: observed,
 		}
 
-		classification := harness.Classification{
+		classification := observation.Classification{
 			ID: "classification-test", FindingID: finding.ID, Repository: repository, CreatedAt: observed,
-			Authoritative: authoritative, ClassifierID: "test-policy", Disposition: harness.Transient,
+			Authoritative: authoritative, ClassifierID: "test-policy", Disposition: observation.Transient,
 		}
 		if sourceDefect {
-			classification.Disposition = harness.NonTransient
+			classification.Disposition = observation.NonTransient
 		}
 
-		batch, coverage := testScanEvents(runID, repository, observed, []harness.Finding{finding})
-		batch.ScanBatch.Repositories[0].Classifications = []harness.Classification{classification}
+		batch, coverage := testScanEvents(runID, repository, observed, []observation.Finding{finding})
+		batch.ScanBatch.Repositories[0].Classifications = []observation.Classification{classification}
 
 		digest, err := batch.ScanBatch.Digest()
 		if err != nil {
@@ -83,8 +83,8 @@ func TestAutomaticRepairRequiresExactPublishedCoverage(t *testing.T) {
 		finding.LastSeenAt = updatedAt
 		classification.CreatedAt = updatedAt
 		classification.ID = "classification-later"
-		laterBatch, laterCoverage := testScanEvents(runID+2, repository, updatedAt, []harness.Finding{finding})
-		laterBatch.ScanBatch.Repositories[0].Classifications = []harness.Classification{classification}
+		laterBatch, laterCoverage := testScanEvents(runID+2, repository, updatedAt, []observation.Finding{finding})
+		laterBatch.ScanBatch.Repositories[0].Classifications = []observation.Classification{classification}
 
 		laterDigest, err := laterBatch.ScanBatch.Digest()
 		if err != nil {

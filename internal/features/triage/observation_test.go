@@ -9,12 +9,12 @@ import (
 
 	"hegel.dev/go/hegel"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestAssessmentValidForMatchesBindingOracle(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		finding := harness.Finding{ID: "finding-property", Repository: "snapcrafters/example"}
+		finding := observation.Finding{ID: "finding-property", Repository: "snapcrafters/example"}
 		assessedAt := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0).UTC()
 		input := AssessmentInput{
 			Finding: finding, ObservationRef: "scan:property", BaseSHA: "0123456789012345678901234567890123456789",
@@ -56,7 +56,7 @@ func TestAssessmentIsStableRedactedAndMarksAgentWork(t *testing.T) {
 
 		if withRule {
 			rules = append(rules, fixedRule{id: "property-rule", match: Match{
-				Matched: true, Disposition: harness.NonTransient, Confidence: 1,
+				Matched: true, Disposition: observation.NonTransient, Confidence: 1,
 				Summary: "authorization: bearer " + secret, Evidence: []string{"token " + secret},
 				Validation: []string{"github-workflow"},
 			}})
@@ -64,7 +64,7 @@ func TestAssessmentIsStableRedactedAndMarksAgentWork(t *testing.T) {
 
 		assessedAt := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0).UTC()
 		input := AssessmentInput{
-			Finding:        harness.Finding{ID: "finding-property", Repository: "snapcrafters/example"},
+			Finding:        observation.Finding{ID: "finding-property", Repository: "snapcrafters/example"},
 			ObservationRef: "scan:property:batch-0001:snapcrafters/example",
 			BaseSHA:        "0123456789012345678901234567890123456789",
 			Jobs: capturedJobs([]JobEvidence{{

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -31,8 +31,8 @@ type View struct {
 	LastScan              *snapshot.Scan                `json:"last_scan,omitempty"`
 	LatestMeasurement     *snapshot.Measurement         `json:"latest_measurement,omitempty"`
 	Coverage              []snapshot.RepositoryCoverage `json:"coverage"`
-	Findings              []harness.Finding             `json:"findings"`
-	ClassificationHistory []harness.Classification      `json:"classification_history"`
+	Findings              []observation.Finding         `json:"findings"`
+	ClassificationHistory []observation.Classification  `json:"classification_history"`
 	Operations            []Operation                   `json:"operations"`
 	PendingActions        []snapshot.PendingAction      `json:"pending_actions"`
 	AllowedControls       []snapshot.Control            `json:"allowed_controls"`
@@ -47,10 +47,10 @@ type View struct {
 	WritesEnabled         bool                          `json:"writes_enabled"`
 	// Legacy fields remain empty so the existing shell can render this read model
 	// without mistaking data-branch operations for DBOS executions.
-	ActionItems []harness.ActionItem `json:"action_items"`
-	Executions  []json.RawMessage    `json:"executions"`
-	AuditLog    []json.RawMessage    `json:"audit_log"`
-	Monitor     MonitorStatus        `json:"monitor"`
+	ActionItems []json.RawMessage `json:"action_items"`
+	Executions  []json.RawMessage `json:"executions"`
+	AuditLog    []json.RawMessage `json:"audit_log"`
+	Monitor     MonitorStatus     `json:"monitor"`
 }
 
 // Summary contains dashboard status counts and overall health.
@@ -120,7 +120,7 @@ func (s *Source) view(cached databranch.Revision) View {
 	findingRepositories := make(map[string]bool)
 	for _, finding := range dashboard.Findings {
 		findingRepositories[finding.Repository] = true
-		if finding.Status == harness.FindingOpen && finding.Kind == "failed-run" {
+		if finding.Status == observation.FindingOpen && finding.Kind == "failed-run" {
 			failedFindings++
 		}
 	}
@@ -181,7 +181,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
 		Operations: operations, PendingActions: list(dashboard.PendingActions), AllowedControls: controls,
 		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.Trusted, TrustWarning: cached.TrustWarning,
-		MutationsEnabled: cached.Trusted, WritesEnabled: dashboard.WritesEnabled, ActionItems: []harness.ActionItem{},
+		MutationsEnabled: cached.Trusted, WritesEnabled: dashboard.WritesEnabled, ActionItems: []json.RawMessage{},
 		Executions: []json.RawMessage{}, AuditLog: []json.RawMessage{}, Monitor: MonitorStatus{Running: false},
 		Summary: Summary{
 			RepositoryCount:  max(len(observations.Repositories), len(findingRepositories)),

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -32,7 +31,7 @@ func projectBatchRepository(result RepositoryResult, enableClassification bool) 
 		findings[index].Summary = boundedDiagnostic(findings[index].Summary, maxRepositorySummaryRunes)
 	}
 
-	classifications := make([]harness.Classification, len(result.Assessments))
+	classifications := make([]observation.Classification, len(result.Assessments))
 	for index, assessment := range result.Assessments {
 		classifications[index] = assessment.Classification
 		classifications[index].Summary = boundedDiagnostic(classifications[index].Summary, maxRepositorySummaryRunes)

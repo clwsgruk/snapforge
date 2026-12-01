@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 type copilotClassifier struct{}
@@ -31,7 +31,7 @@ func (copilotClassifier) Classify(_ context.Context, input Input) (Match, error)
 
 	return Match{
 		Matched:     true,
-		Disposition: harness.Blocked,
+		Disposition: observation.Blocked,
 		Confidence:  1,
 		Summary:     "The Copilot integration rejected its configured model; select a supported model.",
 		Evidence:    evidence,

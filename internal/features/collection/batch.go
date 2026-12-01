@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/features/triage"
-	"github.com/clwsgruk/snapforge/internal/harness"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -31,14 +31,14 @@ var ErrInvalidBatch = errors.New("invalid scan batch result")
 // expected repository. Complete is false when any acquisition or decoding gap
 // makes absence unsafe; reducers must then retain previous unresolved findings.
 type RepositoryResult struct {
-	Repository     string              `json:"repository"`
-	Complete       bool                `json:"complete"`
-	CollectedAt    time.Time           `json:"collected_at,omitzero"`
-	ObservationRef string              `json:"observation_ref,omitempty"`
-	Observation    map[string]any      `json:"observation,omitempty"`
-	Findings       []harness.Finding   `json:"findings"`
-	Assessments    []triage.Assessment `json:"assessments"`
-	Error          string              `json:"error,omitempty"`
+	Repository     string                `json:"repository"`
+	Complete       bool                  `json:"complete"`
+	CollectedAt    time.Time             `json:"collected_at,omitzero"`
+	ObservationRef string                `json:"observation_ref,omitempty"`
+	Observation    map[string]any        `json:"observation,omitempty"`
+	Findings       []observation.Finding `json:"findings"`
+	Assessments    []triage.Assessment   `json:"assessments"`
+	Error          string                `json:"error,omitempty"`
 }
 
 // BatchResult binds all repository observations to the immutable manifest and
@@ -92,7 +92,7 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 
 		repositoryResult := RepositoryResult{
 			Repository:  repository,
-			Findings:    []harness.Finding{},
+			Findings:    []observation.Finding{},
 			Assessments: []triage.Assessment{},
 		}
 		name := strings.TrimPrefix(repository, "snapcrafters/")

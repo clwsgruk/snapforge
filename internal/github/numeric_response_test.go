@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -147,15 +148,15 @@ func TestFreshObservationPreservesAdapterNumericIdentity(t *testing.T) {
 
 			var observation struct {
 				FailedRuns []struct {
-					snapshot.WorkflowRun
+					observation.WorkflowRun
 					Details struct {
 						Complete bool                   `json:"evidence_complete"`
 						Jobs     []snapshot.JobEvidence `json:"job_evidence"`
 					} `json:"details"`
 				} `json:"failed_runs"`
-				Workflows   []snapshot.Workflow `json:"workflows"`
-				Errors      []json.RawMessage   `json:"collector_errors"`
-				Fingerprint string              `json:"material_fingerprint"`
+				Workflows   []observation.Workflow `json:"workflows"`
+				Errors      []json.RawMessage      `json:"collector_errors"`
+				Fingerprint string                 `json:"material_fingerprint"`
 			}
 			if err := store.ReadDocument(t.Context(), ref, &observation); err != nil {
 				t.Fatalf("read typed observation: %v", err)
