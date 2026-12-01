@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/collection"
-	"github.com/clwsgruk/snapforge/internal/features/recovery"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/scan"
+	"github.com/clwsgruk/snapforge/internal/sweep"
 	"github.com/spf13/cobra"
 )
 
@@ -77,23 +77,23 @@ func newRecoveryCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 	return command
 }
 
-func recoverOutstanding(command *cobra.Command, dependencies workerDependencies, recorder operation.Run, lookback time.Duration, now time.Time) (recovery.SweepResult, error) {
+func recoverOutstanding(command *cobra.Command, dependencies workerDependencies, recorder operation.Run, lookback time.Duration, now time.Time) (sweep.SweepResult, error) {
 	client, err := dependencies.client()
 	if err != nil {
-		return recovery.SweepResult{}, err
+		return sweep.SweepResult{}, err
 	}
 
-	result, err := recovery.NewSweeper(client, func() time.Time { return now }).Sweep(command.Context(), recovery.SweepRequest{
+	result, err := sweep.NewSweeper(client, func() time.Time { return now }).Sweep(command.Context(), sweep.SweepRequest{
 		Repository: recorder.Repository, Recorder: operation.Run{Repository: recorder.Repository, Workflow: recorder.Workflow, ID: recorder.ID, Attempt: recorder.Attempt}, Lookback: lookback,
 	})
 	if err != nil {
-		return recovery.SweepResult{}, fmt.Errorf("sweep outstanding operations: %w", err)
+		return sweep.SweepResult{}, fmt.Errorf("sweep outstanding operations: %w", err)
 	}
 
 	return result, nil
 }
 
-func sweepSummary(recorder operation.Run, result recovery.SweepResult, sweepErr error, occurredAt time.Time) operation.Envelope {
+func sweepSummary(recorder operation.Run, result sweep.SweepResult, sweepErr error, occurredAt time.Time) operation.Envelope {
 	expected := operation.Expected{
 		OperationID: fmt.Sprintf("op-sweep-%d", recorder.ID), Kind: operation.KindSweep, Run: recorder,
 		RecordedBy: &recorder, StepOutcome: operation.StepSuccess, OccurredAt: occurredAt,
@@ -122,7 +122,7 @@ func sweepSummary(recorder operation.Run, result recovery.SweepResult, sweepErr 
 	}
 }
 
-func sweepOutputs(result recovery.SweepResult, summary operation.Envelope) map[string]string {
+func sweepOutputs(result sweep.SweepResult, summary operation.Envelope) map[string]string {
 	type upload struct {
 		EventID string `json:"event_id"`
 	}
@@ -146,7 +146,7 @@ func sweepOutputs(result recovery.SweepResult, summary operation.Envelope) map[s
 }
 
 func writeCommandEnvelope(path string, envelope operation.Envelope) error {
-	data, err := collection.EncodeEnvelope(envelope)
+	data, err := scan.EncodeEnvelope(envelope)
 	if err != nil {
 		return err
 	}

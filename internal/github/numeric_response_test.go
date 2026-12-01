@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
-	"github.com/clwsgruk/snapforge/internal/features/collection"
-	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/observation"
+	collection "github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
 type numericLocalTransport struct {

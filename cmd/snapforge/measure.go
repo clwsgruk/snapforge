@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/measurement"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/spf13/cobra"
 )
@@ -30,7 +30,7 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			result, measureErr := measureBranch(command, dependencies, measurement.Request{
+			result, measureErr := measureBranch(command, dependencies, databranch.MeasureRequest{
 				Repository: run.Repository, CloneURL: cloneURL, WorkDirectory: workDirectory,
 			})
 
@@ -56,21 +56,21 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 	return command
 }
 
-func measureBranch(command *cobra.Command, dependencies workerDependencies, request measurement.Request) (measurement.Result, error) {
+func measureBranch(command *cobra.Command, dependencies workerDependencies, request databranch.MeasureRequest) (databranch.MeasureResult, error) {
 	client, err := dependencies.client()
 	if err != nil {
-		return measurement.Result{}, err
+		return databranch.MeasureResult{}, err
 	}
 
-	result, err := measurement.New(client, nil, nonNilNow(dependencies.now)).Measure(command.Context(), request)
+	result, err := databranch.NewMeasurer(client, nil, nonNilNow(dependencies.now)).Measure(command.Context(), request)
 	if err != nil {
-		return measurement.Result{}, fmt.Errorf("measure data branch: %w", err)
+		return databranch.MeasureResult{}, fmt.Errorf("measure data branch: %w", err)
 	}
 
 	return result, nil
 }
 
-func measureEnvelope(run operation.Run, result measurement.Result, measureErr error, occurredAt time.Time) operation.Envelope {
+func measureEnvelope(run operation.Run, result databranch.MeasureResult, measureErr error, occurredAt time.Time) operation.Envelope {
 	expected := operation.Expected{
 		OperationID: fmt.Sprintf("op-measure-%d", run.ID), Kind: operation.KindMeasure, Run: run,
 		StepOutcome: operation.StepSuccess, OccurredAt: occurredAt,
@@ -90,7 +90,7 @@ func measureEnvelope(run operation.Run, result measurement.Result, measureErr er
 	}
 }
 
-func measureOutputs(result measurement.Result, envelope operation.Envelope) map[string]string {
+func measureOutputs(result databranch.MeasureResult, envelope operation.Envelope) map[string]string {
 	return map[string]string{
 		"event-id": envelope.EventID, "data-sha": result.HeadSHA,
 		"tree-bytes":              strconv.FormatInt(result.Measure.TreeBytes, 10),

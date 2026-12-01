@@ -11,16 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/spf13/cobra"
 )
 
 var errWorkerFileTooLarge = errors.New("worker input exceeds the size limit")
 
 type workerGitHub interface {
-	collection.Gateway
-	collection.InventoryReader
+	scan.Gateway
+	scan.InventoryReader
 }
 
 type workerDependencies struct {

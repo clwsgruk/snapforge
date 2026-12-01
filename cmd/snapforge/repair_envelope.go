@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
 )
 
-func newRepairEnvelope(request repairCommandRequest, result remediation.RepairResult, occurredAt time.Time) (operation.Envelope, error) {
+func newRepairEnvelope(request repairCommandRequest, result repair.RepairResult, occurredAt time.Time) (operation.Envelope, error) {
 	run := request.Run
 	envelope := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, OperationID: request.OperationID, Kind: operation.KindRepair,
@@ -78,7 +78,7 @@ func newRepairEnvelope(request repairCommandRequest, result remediation.RepairRe
 	return envelope, nil
 }
 
-func repairAttemptSummaries(result remediation.RepairResult) []operation.RepairAttemptSummary {
+func repairAttemptSummaries(result repair.RepairResult) []operation.RepairAttemptSummary {
 	if len(result.Attempts) == 0 {
 		return nil
 	}
@@ -122,7 +122,7 @@ func normalizeRepairEnvelope(raw []byte, request repairCommandRequest, candidate
 	if err == nil && envelope.Outcome == operation.OutcomeValidated {
 		var candidate operation.RepairCandidate
 
-		candidate, _, err = remediation.VerifyRepairCandidateBundle(candidatePath, envelope)
+		candidate, _, err = repair.VerifyRepairCandidateBundle(candidatePath, envelope)
 		if err == nil {
 			err = checkCandidateAttemptSummary(envelope, candidate)
 		}

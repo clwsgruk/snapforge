@@ -5,7 +5,7 @@ declare const Bun: {
   sleep(milliseconds: number): Promise<void>;
 };
 
-const outputRoot = new URL("../../internal/httpserver/dist/", import.meta.url);
+const outputRoot = new URL("../../internal/dashboard/dist/", import.meta.url);
 const index = await Bun.file(new URL("index.html", outputRoot)).text();
 const scriptSource = index.match(/<script[^>]+src="([^"]+\.js)"/)?.[1];
 

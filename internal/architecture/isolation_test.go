@@ -10,32 +10,10 @@ import (
 
 const modulePath = "github.com/clwsgruk/snapforge"
 
-// isolatedPackages cover the release binaries and Actions pipeline packages.
-var isolatedPackages = []string{
-	"cmd/snapforge",
-	"cmd/snapforge-dashboard",
-	"internal/agent",
-	"internal/features/dashboard/branch",
-	"internal/features/remediation",
-	"internal/features/validation",
-	"internal/github",
-	"internal/httpserver",
-	"internal/ledger",
-	"internal/observation",
-	"internal/operation",
-	"internal/snapshot",
-}
-
-// legacyDependencies are package paths, or path prefixes ending in "/", that
-// isolated packages must not link.
-var legacyDependencies = []string{
-	modulePath + "/internal/execution",
-	modulePath + "/internal/state",
-	modulePath + "/internal/runner",
-	modulePath + "/internal/features/maintenance",
-	modulePath + "/internal/httpserver/legacy",
-	modulePath + "/cmd/snapforge-legacy",
-	"github.com/dbos-inc/",
+// retiredRuntimeDependencies are external modules that must stay outside
+// the Actions worker and dashboard.
+var retiredRuntimeDependencies = []string{
+	"github.com/dbos-inc",
 	"github.com/mattn/go-sqlite3",
 	"modernc.org/sqlite",
 }
@@ -58,55 +36,32 @@ func TestModuleGraphExcludesLegacyRuntime(t *testing.T) {
 	}
 }
 
-func TestIsolatedPackagesDoNotLinkTheLegacyRuntime(t *testing.T) {
+func TestPackagesExcludeRetiredRuntime(t *testing.T) {
 	t.Parallel()
-
 	repository := filepath.Dir(internalRoot(t))
 
-	for _, pkg := range isolatedPackages {
-		t.Run(pkg, func(t *testing.T) {
-			t.Parallel()
-
-			for _, dependency := range packageDependencies(t, repository, "./"+pkg) {
-				if diagnostic := legacyDependencyDiagnostic(dependency); diagnostic != "" {
-					t.Errorf("%s links %s: %s", pkg, dependency, diagnostic)
-				}
-			}
-		})
+	for _, dependency := range packageDependencies(t, repository, "./cmd/...", "./internal/...") {
+		if diagnostic := legacyDependencyDiagnostic(dependency); diagnostic != "" {
+			t.Errorf("repository links %s: %s", dependency, diagnostic)
+		}
 	}
 }
 
-func TestLegacyDependencyDiagnostic(t *testing.T) {
+func TestWorkerDoesNotLinkDashboard(t *testing.T) {
 	t.Parallel()
+	repository := filepath.Dir(internalRoot(t))
 
-	for _, tc := range []struct {
-		dependency string
-		forbidden  bool
-	}{
-		{dependency: modulePath + "/internal/execution", forbidden: true},
-		{dependency: modulePath + "/internal/state", forbidden: true},
-		{dependency: modulePath + "/internal/runner", forbidden: true},
-		{dependency: modulePath + "/internal/features/maintenance", forbidden: true},
-		{dependency: modulePath + "/internal/httpserver/legacy", forbidden: true},
-		{dependency: modulePath + "/cmd/snapforge-legacy", forbidden: true},
-		{dependency: "github.com/dbos-inc/dbos-transact-golang/dbos", forbidden: true},
-		{dependency: "github.com/mattn/go-sqlite3", forbidden: true},
-		{dependency: "modernc.org/sqlite/lib", forbidden: true},
-		{dependency: modulePath + "/internal/statefile"},
-		{dependency: modulePath + "/internal/features/collection"},
-		{dependency: modulePath + "/internal/snapshot"},
-		{dependency: "modernc.org/sqlitex"},
-	} {
-		if got := legacyDependencyDiagnostic(tc.dependency) != ""; got != tc.forbidden {
-			t.Errorf("legacyDependencyDiagnostic(%q) forbidden = %t, want %t", tc.dependency, got, tc.forbidden)
+	for _, dependency := range packageDependencies(t, repository, "./cmd/snapforge") {
+		if dependency == modulePath+"/internal/dashboard" || strings.HasPrefix(dependency, modulePath+"/internal/dashboard/") {
+			t.Errorf("worker links browser code through %s", dependency)
 		}
 	}
 }
 
 func legacyDependencyDiagnostic(dependency string) string {
-	for _, legacy := range legacyDependencies {
-		if dependency == legacy || strings.HasPrefix(dependency, strings.TrimSuffix(legacy, "/")+"/") {
-			return "isolated packages must not depend on DBOS, SQLite or the host runner"
+	for _, retired := range retiredRuntimeDependencies {
+		if dependency == retired || strings.HasPrefix(dependency, retired+"/") {
+			return "retired runtime dependency"
 		}
 	}
 
@@ -116,19 +71,20 @@ func legacyDependencyDiagnostic(dependency string) string {
 // packageDependencies lists the transitive dependencies of pattern and of its
 // tests, including external _test packages. Test variants such as
 // "p [p.test]" are reported by their import path.
-func packageDependencies(t *testing.T, repository, pattern string) []string {
+func packageDependencies(t *testing.T, repository string, patterns ...string) []string {
 	t.Helper()
 
-	command := exec.CommandContext(t.Context(), "go", "list", "-deps", "-test", "-f", "{{.ImportPath}}", pattern)
+	arguments := append([]string{"list", "-deps", "-test", "-f", "{{.ImportPath}}"}, patterns...)
+	command := exec.CommandContext(t.Context(), "go", arguments...)
 	command.Dir = repository
 
 	output, err := command.Output()
 	if err != nil {
 		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-			t.Fatalf("go list -deps %s: %v\n%s", pattern, err, exitErr.Stderr)
+			t.Fatalf("go list -deps %s: %v\n%s", patterns, err, exitErr.Stderr)
 		}
 
-		t.Fatalf("go list -deps %s: %v", pattern, err)
+		t.Fatalf("go list -deps %s: %v", patterns, err)
 	}
 
 	var dependencies []string

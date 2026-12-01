@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,24 +18,25 @@ import (
 
 const internalImport = "github.com/clwsgruk/snapforge/internal/"
 
-var allowedFeatureDependencies = map[string]map[string]bool{
-	"apply":       {"notification": true, "recovery": true, "remediation": true},
-	"collection":  {"triage": true},
-	"remediation": {"validation": true},
+// These packages define records, storage, or data reads that must remain
+// independent of workflow workers and browser composition.
+var independentDependencies = map[string][]string{
+	"databranch":  {"operation", "snapshot"},
+	"github":      {},
+	"ledger":      {"github", "observation", "operation", "snapshot"},
+	"observation": {},
+	"operation":   {"observation"},
+	"snapshot":    {"observation", "operation"},
 }
 
-// processAdapters are exempt from shared-package consumer counts. The ledger is
-// the data-branch persistence adapter used by the publisher process.
-var processAdapters = map[string]bool{"github": true, "httpserver": true, "ledger": true}
-
-func TestFeatureFirstStructure(t *testing.T) {
+func TestPackageStructure(t *testing.T) {
 	t.Parallel()
 	root := internalRoot(t)
 
-	for _, name := range []string{"application", "domain", "infrastructure", "platform", "presentation", "api", "types", "common", "util", "utils", "helpers"} {
+	for _, name := range []string{"features", "application", "domain", "infrastructure", "platform", "presentation", "api", "types", "common", "util", "utils", "helpers"} {
 		_, statErr := os.Stat(filepath.Join(root, name))
 		if !os.IsNotExist(statErr) {
-			t.Errorf("internal/%s must not exist; use feature packages or a named shared capability", name)
+			t.Errorf("internal/%s must not exist; use a named capability package", name)
 		}
 	}
 
@@ -42,7 +44,7 @@ func TestFeatureFirstStructure(t *testing.T) {
 	assertFileSizes(t, filepath.Join(filepath.Dir(root), "cmd"), "cmd")
 }
 
-func TestPackageDependenciesRespectFeatureBoundaries(t *testing.T) {
+func TestPackageDependencyBoundaries(t *testing.T) {
 	t.Parallel()
 	root := internalRoot(t)
 
@@ -64,61 +66,6 @@ func TestPackageDependenciesRespectFeatureBoundaries(t *testing.T) {
 			}
 		}
 	})
-}
-
-func TestSharedPackagesHaveMultipleConsumers(t *testing.T) {
-	t.Parallel()
-	internal := internalRoot(t)
-	repository := filepath.Dir(internal)
-	consumers := make(map[string]map[string]bool)
-
-	walkGoFiles(t, repository, func(path, relative string) {
-		if strings.HasSuffix(relative, "_test.go") {
-			return
-		}
-
-		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
-		if err != nil {
-			t.Errorf("parse %s: %v", relative, err)
-
-			return
-		}
-
-		for _, spec := range parsed.Imports {
-			imported := strings.TrimPrefix(importPath(spec), internalImport)
-
-			parts := strings.Split(imported, "/")
-			if imported == importPath(spec) || len(parts) != 1 {
-				continue
-			}
-
-			if consumers[parts[0]] == nil {
-				consumers[parts[0]] = make(map[string]bool)
-			}
-
-			consumers[parts[0]][filepath.ToSlash(filepath.Dir(relative))] = true
-		}
-	})
-
-	entries, err := os.ReadDir(internal)
-	if err != nil {
-		t.Fatalf("read internal packages: %v", err)
-	}
-
-	for _, entry := range entries {
-		name := entry.Name()
-		if !entry.IsDir() || name == "features" || name == "architecture" || processAdapters[name] {
-			continue
-		}
-
-		if !hasProductionGoFiles(t, filepath.Join(internal, name)) {
-			continue
-		}
-
-		if len(consumers[name]) < 2 {
-			t.Errorf("internal/%s has %d production consumer packages; shared capabilities require at least two", name, len(consumers[name]))
-		}
-	}
 }
 
 // TestRepositoryGoConventions checks lexical guardrails, not full style conformance.
@@ -220,25 +167,6 @@ func countLines(t *testing.T, path string) int {
 	return lines
 }
 
-func hasProductionGoFiles(t *testing.T, path string) bool {
-	t.Helper()
-
-	entries, err := os.ReadDir(path)
-	if err != nil {
-		t.Errorf("read package directory %s: %v", path, err)
-
-		return false
-	}
-
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") && !strings.HasSuffix(entry.Name(), "_test.go") {
-			return true
-		}
-	}
-
-	return false
-}
-
 func importPath(spec *ast.ImportSpec) string {
 	value, err := strconv.Unquote(spec.Path.Value)
 	if err != nil {
@@ -249,28 +177,23 @@ func importPath(spec *ast.ImportSpec) string {
 }
 
 func dependencyDiagnostic(source, imported string) string {
-	if !strings.HasPrefix(imported, internalImport) {
+	targetPath, internal := strings.CutPrefix(imported, internalImport)
+	if !internal {
 		return ""
 	}
 
-	sourceParts := strings.Split(source, "/")
-	targetParts := strings.Split(strings.TrimPrefix(imported, internalImport), "/")
-
-	if sourceParts[0] != "features" && sourceParts[0] != "httpserver" && targetParts[0] == "features" {
-		return "shared packages must not import feature packages"
-	}
-
-	if sourceParts[0] == "features" && targetParts[0] == "httpserver" {
-		return "feature packages must not import the HTTP adapter"
-	}
-
-	if len(sourceParts) < 2 || sourceParts[0] != "features" || len(targetParts) < 2 || targetParts[0] != "features" {
+	sourcePackage, _, _ := strings.Cut(source, "/")
+	targetPackage, _, _ := strings.Cut(targetPath, "/")
+	if sourcePackage == targetPackage {
 		return ""
 	}
 
-	sourceFeature, targetFeature := sourceParts[1], targetParts[1]
-	if sourceFeature != targetFeature && !allowedFeatureDependencies[sourceFeature][targetFeature] {
-		return "undeclared cross-feature dependency"
+	if targetPackage == "dashboard" {
+		return "internal services must be independent of the browser server"
+	}
+
+	if allowed, independent := independentDependencies[sourcePackage]; independent && !slices.Contains(allowed, targetPackage) {
+		return "independent package may import only its declared dependencies"
 	}
 
 	return ""

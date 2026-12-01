@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/validation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/validation"
 )
 
 const (

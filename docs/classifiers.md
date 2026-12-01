@@ -1,9 +1,9 @@
 # Failure classifiers
 
 Policy `triage-v15` assigns `transient`, `non-transient`, `blocked` or `unknown` to
-attempt-bound jobs. The [registry](../internal/features/triage/registry.go) contains
+attempt-bound jobs. The [registry](../internal/triage/registry.go) contains
 22 deterministic rules and a separately configured optional classification agent.
-The policy revision is owned by [triage](../internal/features/triage/policy.go).
+The policy revision is owned by [triage](../internal/triage/policy.go).
 
 ## Ownership and contracts
 
@@ -19,19 +19,19 @@ input without run completeness checks and is used for isolated rule evaluation.
 Families organize diagnoses; they do not grant recovery permissions.
 
 To follow a decision through the code, start with
-[`ClassifyJobs`](../internal/features/triage/jobs.go). It evaluates deterministic
+[`ClassifyJobs`](../internal/triage/jobs.go). It evaluates deterministic
 rules for each job, checks whether the participating jobs permit agent fallback,
 and finally requires consensus. Each job keeps its selected `Signal` and all
 `Matches` (stored under the historical JSON key `signals`).
 
-[`resolution.go`](../internal/features/triage/resolution.go) resolves rule matches;
-[`classifier.go`](../internal/features/triage/classifier.go) validates agent output.
-[`evidence.go`](../internal/features/triage/evidence.go) owns log continuity and
-evidence references, while [`policy.go`](../internal/features/triage/policy.go)
+[`resolution.go`](../internal/triage/resolution.go) resolves rule matches;
+[`classifier.go`](../internal/triage/classifier.go) validates agent output.
+[`evidence.go`](../internal/triage/evidence.go) owns log continuity and
+evidence references, while [`policy.go`](../internal/triage/policy.go)
 defines recovery contracts. Individual rules report diagnoses; the service supplies
 their registered identity and audit metadata. Related Snapcraft rules share only
 their exception parsing and evidence collection in
-[`snapcraft_errors.go`](../internal/features/triage/snapcraft_errors.go).
+[`snapcraft_errors.go`](../internal/triage/snapcraft_errors.go).
 
 ## Decision contract
 
@@ -169,22 +169,10 @@ are introduced by this policy.
 
 ## Pages state-aware recovery
 
-After triage establishes the Pages context described above, recovery revalidates
-the run and checks a collision's blocking
-deployment ID, otherwise the original head SHA. Conflicting IDs require review.
-Checks are durable: maximum five, one minute apart, without holding a mutation slot.
-
-| Deployment status | Requested deployment | Different blocking deployment |
-| --- | --- | --- |
-| `succeed` | Finish without rerun | Allow guarded rerun |
-| `deployment_queued`, `deployment_in_progress`, `queued`, `in_progress`, `deployment_attempt_error` | Wait/recheck | Wait/recheck |
-| `deployment_failed`, `deployment_content_failed`, `deployment_cancelled`, `deployment_lost` | Operator review | Allow guarded rerun |
-| Unknown, unreadable or still busy after five checks | Operator review | Operator review |
-
-A newer attempt ends recovery; unverifiable identity requires review. Pages-state
-failures never trigger deployment cancellation or agent repair. See the
-[status API](https://docs.github.com/en/rest/pages/pages#get-the-status-of-a-github-pages-deployment)
-and [recovery implementation](../internal/features/recovery/pages.go).
+Triage retains the deployment-state constraint when the failure indicates a
+blocked or conflicting Pages deployment. Review the deployment state before
+retrying. Automatic routing reserves guarded reruns only for ordinary recovery.
+The active pipeline does not cancel deployments.
 
 ## Compatibility and tests
 

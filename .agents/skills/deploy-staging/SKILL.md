@@ -32,7 +32,7 @@ runner socket after restart. The helper does not update the host runner.
 Use `--skip-local-checks` only when all four Workshop actions have already passed for the exact clean revision during the current work. Use `--keep-images N` when the user asks for a different retention count; `N` includes the active image and must be at least one. Run `--help` for connection and source overrides.
 Set `DEPLOY_STAGING_SSH_IDENTITY` to an empty string when the staging host uses Tailscale SSH instead of a local private key.
 
-Do not manually synchronize the host's old `/home/jon/snapforge` checkout. It is not the deployment source of truth. Do not copy `.git`, ignored files, runtime state, credentials, logs, or generated `internal/httpserver/dist` assets; the Docker build regenerates and embeds the frontend.
+Do not manually synchronize the host's old `/home/jon/snapforge` checkout. It is not the deployment source of truth. Do not copy `.git`, ignored files, runtime state, credentials, logs, or generated `internal/dashboard/dist` assets; the Docker build regenerates and embeds the frontend.
 
 If deployment fails, report the failed phase and whether rollback succeeded. Do not clean the newly built image after a failed activation because it is diagnostic evidence. Do not claim completion unless the helper reaches its final deployment summary.
 

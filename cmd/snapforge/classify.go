@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
-	"github.com/clwsgruk/snapforge/internal/features/collection"
-	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/triage"
 	"github.com/spf13/cobra"
 )
 
@@ -145,10 +145,10 @@ func classifyReserved(ctx context.Context, dispatch classificationDispatch, work
 	}
 
 	source := *reservation.ClassificationSource
-	collector := collection.New(client)
+	collector := scan.New(client)
 
 	input, err := collector.ClassificationEvidence(ctx, finding, source)
-	if errors.Is(err, collection.ErrClassificationSourceChanged) {
+	if errors.Is(err, scan.ErrClassificationSourceChanged) {
 		return nil, operation.OutcomeStaleBinding
 	}
 
@@ -175,7 +175,7 @@ func classifyReserved(ctx context.Context, dispatch classificationDispatch, work
 	}
 
 	err = collector.VerifyClassificationRun(ctx, finding, source)
-	if errors.Is(err, collection.ErrClassificationSourceChanged) {
+	if errors.Is(err, scan.ErrClassificationSourceChanged) {
 		return nil, operation.OutcomeStaleBinding
 	}
 

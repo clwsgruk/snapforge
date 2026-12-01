@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/clwsgruk/snapforge/internal/features/apply"
+	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -47,7 +47,7 @@ func runRouteAutomaticEffects(cmd *cobra.Command, dependencies workerDependencie
 		return err
 	}
 
-	router, ok := client.(apply.AutomaticDispatcher)
+	router, ok := client.(action.AutomaticDispatcher)
 	if !ok {
 		return errTargetCapability
 	}
@@ -70,7 +70,7 @@ func runRouteAutomaticEffects(cmd *cobra.Command, dependencies workerDependencie
 		}
 	}
 
-	count, err := apply.RouteAutomatic(cmd.Context(), router, dashboard, scan, dependencies.now())
+	count, err := action.RouteAutomatic(cmd.Context(), router, dashboard, scan, dependencies.now())
 	if err != nil {
 		return err
 	}
@@ -175,7 +175,7 @@ func newAutomaticActionCommand(dependencies workerDependencies, use, short strin
 			}
 
 			if admit {
-				event, mode, err := apply.PlanAutomatic(dashboard, binding, run, dependencies.now())
+				event, mode, err := action.PlanAutomatic(dashboard, binding, run, dependencies.now())
 				if err != nil {
 					return err
 				}
@@ -183,7 +183,7 @@ func newAutomaticActionCommand(dependencies workerDependencies, use, short strin
 				return writeAutomaticOutput(event, mode, output, githubOutput)
 			}
 
-			var target apply.GitHub
+			var target action.GitHub
 
 			if token := os.Getenv("SNAPFORGE_TARGET_PAT"); token != "" {
 				targetClient, err := dependencies.clientWithToken(token)
@@ -193,13 +193,13 @@ func newAutomaticActionCommand(dependencies workerDependencies, use, short strin
 
 				var ok bool
 
-				target, ok = targetClient.(apply.GitHub)
+				target, ok = targetClient.(action.GitHub)
 				if !ok {
 					return errTargetCapability
 				}
 			}
 
-			event, err := apply.ExecuteAutomatic(cmd.Context(), dashboard, binding, run, dependencies.now(), target, reconcileOnly)
+			event, err := action.ExecuteAutomatic(cmd.Context(), dashboard, binding, run, dependencies.now(), target, reconcileOnly)
 			if err != nil {
 				return err
 			}

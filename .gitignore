@@ -5,8 +5,8 @@
 /frontend/.vite/
 /frontend/test-results/
 /frontend/playwright-report/
-/internal/httpserver/dist/*
-!/internal/httpserver/dist/.gitkeep
+/internal/dashboard/dist/*
+!/internal/dashboard/dist/.gitkeep
 /coverage/
 /snapforge.yaml
 /actions/

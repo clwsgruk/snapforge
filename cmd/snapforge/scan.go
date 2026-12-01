@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/clwsgruk/snapforge/internal/features/collection"
-	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/scan"
+	"github.com/clwsgruk/snapforge/internal/triage"
 	"github.com/spf13/cobra"
 )
 
@@ -38,7 +38,7 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 		requestID    string
 		workDir      string
 		githubOutput string
-		options      collection.Options
+		options      scan.Options
 		actions      *actionsContext
 	)
 
@@ -62,12 +62,12 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 
 			manifestPath := scanWorkPath(command, workDir, "manifest", manifestPath, "discovery/manifest.json")
 
-			data, err := readWorkerFile(manifestPath, collection.MaxManifestBytes)
+			data, err := readWorkerFile(manifestPath, scan.MaxManifestBytes)
 			if err != nil {
 				return fmt.Errorf("read scan manifest: %w", err)
 			}
 
-			manifest, err := collection.DecodeManifest(data)
+			manifest, err := scan.DecodeManifest(data)
 			if err != nil {
 				return err
 			}
@@ -83,18 +83,18 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 					envelopeInput = nil
 				}
 
-				detailInputData, err := readOptionalWorkerFile(detailInput, collection.MaxBatchBytes)
+				detailInputData, err := readOptionalWorkerFile(detailInput, scan.MaxBatchBytes)
 				if err != nil {
 					detailInputData = nil
 				}
 
-				envelope, detail, err := collection.NormalizeBatchEnvelope(manifest, batchID, run, requestID, envelopeInput, detailInputData,
+				envelope, detail, err := scan.NormalizeBatchEnvelope(manifest, batchID, run, requestID, envelopeInput, detailInputData,
 					operation.StepOutcome(stepOutcome), nonNilNow(dependencies.now)())
 				if err != nil {
 					return err
 				}
 
-				encoded, err := collection.EncodeEnvelope(envelope)
+				encoded, err := scan.EncodeEnvelope(envelope)
 				if err != nil {
 					return err
 				}
@@ -131,14 +131,14 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 				return err
 			}
 
-			service := collection.New(client)
+			service := scan.New(client)
 
 			result, err := service.CollectBatch(command.Context(), manifest, batchID, run.Attempt, options, triage.New(triage.Registry(), nil))
 			if err != nil {
 				return fmt.Errorf("collect scan batch: %w", err)
 			}
 
-			prepared, err := collection.BuildBatchEnvelopeWithClassification(result, run, nonNilNow(dependencies.now)(),
+			prepared, err := scan.BuildBatchEnvelopeWithClassification(result, run, nonNilNow(dependencies.now)(),
 				repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")))
 			if err != nil {
 				return err
@@ -146,7 +146,7 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 
 			prepared.Envelope.RequestID = requestID
 
-			encoded, err := collection.EncodeEnvelope(prepared.Envelope)
+			encoded, err := scan.EncodeEnvelope(prepared.Envelope)
 			if err != nil {
 				return err
 			}

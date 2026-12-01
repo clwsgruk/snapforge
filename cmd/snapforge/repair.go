@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/spf13/cobra"
 )
 
@@ -149,7 +149,7 @@ func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMo
 			defer cancel()
 
 			finishSetupTimeout := func() error {
-				return writeRepairResult(request, remediation.RepairResult{
+				return writeRepairResult(request, repair.RepairResult{
 					Outcome: operation.OutcomeTimeBudgetExhausted, RepairIteration: request.RepairIteration,
 					Reason: "remaining time cannot complete checkout and validation",
 				}, outputPath, now())
@@ -184,12 +184,12 @@ func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMo
 				return err
 			}
 
-			agentRunner := remediation.AgentRemediator{
+			agentRunner := repair.AgentRemediator{
 				Runner: agent.Podman{}, Profile: profile, WorkspaceRoot: workspaceRoot, OutputRoot: outputRoot,
 			}
-			loop := remediation.RepairLoop{Agent: agentRunner, Validators: lxdParityRunner{template: validatorTemplate}, Now: dependencies.now}
+			loop := repair.RepairLoop{Agent: agentRunner, Validators: lxdParityRunner{template: validatorTemplate}, Now: dependencies.now}
 
-			result, err := loop.Run(command.Context(), remediation.RepairRequest{
+			result, err := loop.Run(command.Context(), repair.RepairRequest{
 				OperationID: request.OperationID, Run: request.Run, StartingIteration: request.RepairIteration,
 				Finding: request.Finding, Classification: request.Classification, BaseSHA: baseSHA, FailedHeadSHA: request.FailedHeadSHA,
 				ContextRef: request.ContextRef, Guidance: request.Guidance, WorkflowPath: request.WorkflowPath,
@@ -300,7 +300,7 @@ func repairPathDefault(command *cobra.Command, name, value, fallback string) str
 	return fallback
 }
 
-func writeRepairResult(request repairCommandRequest, result remediation.RepairResult, outputPath string, occurredAt time.Time) error {
+func writeRepairResult(request repairCommandRequest, result repair.RepairResult, outputPath string, occurredAt time.Time) error {
 	envelope, err := newRepairEnvelope(request, result, occurredAt)
 	if err != nil {
 		return err

@@ -17,11 +17,11 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -251,7 +251,7 @@ func downloadRevisionPatch(ctx context.Context, client *github.Client, request *
 		return err
 	}
 
-	manifest, patch, err := remediation.VerifyRepairCandidateBundle(filepath.Join(directory, "candidate.zip"), previous)
+	manifest, patch, err := repair.VerifyRepairCandidateBundle(filepath.Join(directory, "candidate.zip"), previous)
 	if err != nil {
 		return err
 	}

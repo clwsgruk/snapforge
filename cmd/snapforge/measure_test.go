@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/measurement"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -53,7 +53,7 @@ func TestMeasureEnvelopeIncludesGrowthAndThresholdInputs(t *testing.T) {
 	t.Parallel()
 
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 43, Attempt: 2}
-	result := measurement.Result{HeadSHA: strings.Repeat("a", 40), Measure: operation.Measure{
+	result := databranch.MeasureResult{HeadSHA: strings.Repeat("a", 40), Measure: operation.Measure{
 		TreeBytes: 100, DashboardBytes: operation.SnapshotThresholdBytes + 1, ReachableHistoryBytes: operation.HistoryThresholdBytes + 1,
 		WeeklyGrowthBytes: 50, FileCount: 1, CommitCount: 2, SnapshotFetchMilliseconds: 25,
 	}}

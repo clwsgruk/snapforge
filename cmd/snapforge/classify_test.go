@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/triage"
 	"hegel.dev/go/hegel"
 )
 

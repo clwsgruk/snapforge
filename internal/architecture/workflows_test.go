@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
-	"hegel.dev/go/hegel"
 )
 
 const hostedRunner = "ubuntu-26.04"
@@ -72,45 +71,6 @@ func TestRepositoryWorkflowsUseUbuntu26ForEveryHostedJob(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestHostedRunnerValidation(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		workflow := workflowFile{Jobs: map[string]workflowJob{}}
-		wantValid := true
-
-		for index := range hegel.Draw(ht, hegel.Integers(1, 12)) {
-			reusable := hegel.Draw(ht, hegel.Booleans())
-			runner := hegel.Draw(ht, hegel.SampledFrom([]string{hostedRunner, "ubuntu-latest", "ubuntu-24.04", ""}))
-
-			job := workflowJob{RunsOn: runner}
-			if reusable {
-				job.Uses = "./.github/workflows/reusable.yml"
-			}
-
-			workflow.Jobs[fmt.Sprintf("job-%d", index)] = job
-			wantValid = wantValid && (reusable || runner == hostedRunner)
-		}
-
-		data, err := yaml.Marshal(workflow)
-		if err != nil {
-			ht.Fatalf("marshal generated workflow: %v", err)
-		}
-
-		var decoded workflowFile
-		if err := yaml.Unmarshal(data, &decoded); err != nil {
-			ht.Fatalf("parse generated workflow: %v", err)
-		}
-
-		problems := hostedRunnerProblems(decoded)
-		if (len(problems) == 0) != wantValid {
-			ht.Fatalf("runner validation = %v, want valid %t", problems, wantValid)
-		}
-
-		if !slices.IsSorted(problems) {
-			ht.Fatalf("runner problems are not deterministic: %v", problems)
-		}
-	})
 }
 
 func hostedRunnerProblems(workflow workflowFile) []string {

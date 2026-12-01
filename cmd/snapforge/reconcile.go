@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/spf13/cobra"
 )
 
@@ -56,12 +56,12 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 			manifest := readReconcileManifest(manifestPath)
 			failure := readReconcileFailure(failurePath)
 
-			results, err := collection.LoadBatchArtifacts(resultsPath)
+			results, err := scan.LoadBatchArtifacts(resultsPath)
 			if err != nil {
 				results = nil // Lost or unreadable results become missing coverage, never success.
 			}
 
-			reconciliation, err := collection.Reconcile(collection.ReconcileRequest{
+			reconciliation, err := scan.Reconcile(scan.ReconcileRequest{
 				ScanID:          scanID,
 				InventorySource: inventorySource,
 				Manifest:        manifest,
@@ -75,16 +75,16 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 
 			var envelope operation.Envelope
 			if err == nil {
-				envelope, err = collection.BuildCoverageEnvelope(reconciliation, run, occurredAt)
+				envelope, err = scan.BuildCoverageEnvelope(reconciliation, run, occurredAt)
 			}
 
 			if err != nil {
-				reconciliation = collection.Reconciliation{
-					Coverage: collection.ScanCoverage{
+				reconciliation = scan.Reconciliation{
+					Coverage: scan.ScanCoverage{
 						ScanID:               scanID,
-						Inventory:            collection.InventorySource{URL: inventorySource},
+						Inventory:            scan.InventorySource{URL: inventorySource},
 						ExpectedRepositories: []string{},
-						Batches:              []collection.CoverageBatch{},
+						Batches:              []scan.CoverageBatch{},
 					},
 				}
 				envelope = operation.FailureRecord(operation.Expected{
@@ -98,7 +98,7 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 
 			envelope.RequestID = requestID
 
-			envelopeData, err := collection.EncodeEnvelope(envelope)
+			envelopeData, err := scan.EncodeEnvelope(envelope)
 			if err != nil {
 				return err
 			}
@@ -143,13 +143,13 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 	return command
 }
 
-func readReconcileManifest(path string) *collection.Manifest {
-	data, err := readOptionalWorkerFile(path, collection.MaxManifestBytes)
+func readReconcileManifest(path string) *scan.Manifest {
+	data, err := readOptionalWorkerFile(path, scan.MaxManifestBytes)
 	if err != nil || len(data) == 0 {
 		return nil
 	}
 
-	manifest, err := collection.DecodeManifest(data)
+	manifest, err := scan.DecodeManifest(data)
 	if err != nil {
 		return nil
 	}
@@ -157,13 +157,13 @@ func readReconcileManifest(path string) *collection.Manifest {
 	return &manifest
 }
 
-func readReconcileFailure(path string) *collection.DiscoveryFailure {
-	data, err := readOptionalWorkerFile(path, collection.MaxDiscoveryFailureBytes)
+func readReconcileFailure(path string) *scan.DiscoveryFailure {
+	data, err := readOptionalWorkerFile(path, scan.MaxDiscoveryFailureBytes)
 	if err != nil || len(data) == 0 {
 		return nil
 	}
 
-	failure, err := collection.DecodeDiscoveryFailure(data)
+	failure, err := scan.DecodeDiscoveryFailure(data)
 	if err != nil {
 		return nil
 	}
@@ -172,5 +172,5 @@ func readReconcileFailure(path string) *collection.DiscoveryFailure {
 }
 
 func defaultInventorySource() string {
-	return "https://github.com/" + collection.DefaultTokenatorRepository + "/blob/HEAD/" + collection.DefaultTokenatorPath
+	return "https://github.com/" + scan.DefaultTokenatorRepository + "/blob/HEAD/" + scan.DefaultTokenatorPath
 }

@@ -15,9 +15,9 @@ import (
 
 	"hegel.dev/go/hegel"
 
-	"github.com/clwsgruk/snapforge/internal/features/collection"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/scan"
 )
 
 type fakeWorkerGitHub struct {
@@ -76,7 +76,7 @@ func TestDiscoverCommandWritesOriginalManifestAndMatrix(t *testing.T) {
 		t.Fatalf("read manifest: %v", err)
 	}
 
-	manifest, err := collection.DecodeManifest(manifestData)
+	manifest, err := scan.DecodeManifest(manifestData)
 	if err != nil || len(manifest.Batches) != 2 || client.calls != 1 {
 		t.Fatalf("manifest=%#v calls=%d err=%v", manifest, client.calls, err)
 	}
@@ -98,8 +98,8 @@ func TestDiscoverCommandWritesOriginalManifestAndMatrix(t *testing.T) {
 }
 
 func TestDiscoverCommandReusesOriginalManifestWithoutGitHub(t *testing.T) {
-	original, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
-		collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
+	original, err := scan.NewManifest(scan.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
+		scan.DefaultTokenatorRepository, scan.DefaultTokenatorPath,
 		[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 	if err != nil {
 		t.Fatalf("build original manifest: %v", err)
@@ -133,7 +133,7 @@ func TestDiscoverCommandReusesOriginalManifestWithoutGitHub(t *testing.T) {
 		t.Fatalf("read reused manifest: %v", err)
 	}
 
-	reused, err := collection.DecodeManifest(reusedData)
+	reused, err := scan.DecodeManifest(reusedData)
 	if err != nil || reused.Inventory.Digest != original.Inventory.Digest || client.calls != 0 {
 		t.Fatalf("reused manifest=%#v calls=%d err=%v", reused, client.calls, err)
 	}
@@ -222,7 +222,7 @@ func TestDiscoverFailureArtifactDoesNotExposeNetworkError(t *testing.T) {
 			ht.Fatalf("read failure artifact: %v", err)
 		}
 
-		if _, err := collection.DecodeDiscoveryFailure(failureData); err != nil {
+		if _, err := scan.DecodeDiscoveryFailure(failureData); err != nil {
 			ht.Fatalf("decode failure artifact: %v", err)
 		}
 
@@ -243,8 +243,8 @@ func TestDiscoverFailureArtifactDoesNotExposeNetworkError(t *testing.T) {
 }
 
 func TestScanNormalizeFailureNeedsNoGitHubToken(t *testing.T) {
-	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
-		collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
+	manifest, err := scan.NewManifest(scan.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
+		scan.DefaultTokenatorRepository, scan.DefaultTokenatorPath,
 		[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 	if err != nil {
 		t.Fatalf("build manifest: %v", err)
@@ -380,8 +380,8 @@ func TestScanCommandsReadActionsContextAndShareJobPaths(t *testing.T) {
 }
 
 func TestReconcileCommandWritesCoverage(t *testing.T) {
-	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
-		collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
+	manifest, err := scan.NewManifest(scan.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
+		scan.DefaultTokenatorRepository, scan.DefaultTokenatorPath,
 		[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 	if err != nil {
 		t.Fatalf("build manifest: %v", err)
@@ -415,7 +415,7 @@ func TestReconcileCommandWritesCoverage(t *testing.T) {
 		t.Fatalf("read coverage: %v", err)
 	}
 
-	var coverage collection.ScanCoverage
+	var coverage scan.ScanCoverage
 	if err := json.Unmarshal(coverageData, &coverage); err != nil {
 		t.Fatalf("decode coverage: %v", err)
 	}
@@ -446,8 +446,8 @@ func TestReconcileCommandWritesWorkerErrorOnInternalFailure(t *testing.T) {
 		{name: "coverage envelope error", manifestID: "scan-100", zeroTime: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: test.manifestID, FetchedAt: time.Now()},
-				collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
+			manifest, err := scan.NewManifest(scan.DiscoverRequest{ScanID: test.manifestID, FetchedAt: time.Now()},
+				scan.DefaultTokenatorRepository, scan.DefaultTokenatorPath,
 				[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 			if err != nil {
 				t.Fatalf("build failure manifest: %v", err)

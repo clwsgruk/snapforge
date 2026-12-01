@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/clwsgruk/snapforge/internal/features/validation"
+	"github.com/clwsgruk/snapforge/internal/validation"
 )
 
 func newParityValidators() (*validation.Registry, error) {

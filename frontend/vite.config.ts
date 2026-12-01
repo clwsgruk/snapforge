@@ -29,7 +29,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   build: {
-    outDir: "../internal/httpserver/dist",
+    outDir: "../internal/dashboard/dist",
     emptyOutDir: true,
   },
   server: {

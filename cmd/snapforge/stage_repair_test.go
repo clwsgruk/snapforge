@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/apply"
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
+	actions "github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
@@ -145,19 +145,19 @@ func digestStageFixture(data []byte) string {
 }
 
 type stagingRecorder struct {
-	inputs []remediation.StageInput
+	inputs []repair.StageInput
 }
 
-func (sr *stagingRecorder) Stage(ctx context.Context, input remediation.StageInput) (remediation.StageResult, error) {
+func (sr *stagingRecorder) Stage(ctx context.Context, input repair.StageInput) (repair.StageResult, error) {
 	sr.inputs = append(sr.inputs, input)
 
 	if input.BeforeWrite != nil {
 		if err := input.BeforeWrite(ctx); err != nil {
-			return remediation.StageResult{}, err
+			return repair.StageResult{}, err
 		}
 	}
 
-	return remediation.StageResult{
+	return repair.StageResult{
 		Repository: "clwsgruk/example", Branch: "maintenance/finding-one-0123456789abcdef", CommitSHA: strings.Repeat("c", 40),
 	}, nil
 }
@@ -230,7 +230,7 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 				t.Fatalf("derive decision operation ID: %v", err)
 			}
 
-			request := apply.DecisionRequest{
+			request := actions.DecisionRequest{
 				OperationID: id, RequestID: "req-stage", Action: verb, Actor: operation.OperatorActor,
 				SubjectID: action.ID, ExpectedBinding: action.BindingHash, OccurredAt: fixture.now,
 				Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 102, Attempt: 1},
@@ -244,7 +244,7 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 				request.Guidance = "Retain the prior layout"
 			}
 
-			confirmation, err := apply.Evaluate(dashboard, request)
+			confirmation, err := actions.Evaluate(dashboard, request)
 			if err != nil || confirmation.Outcome != want {
 				t.Fatalf("decision %s = %s, %v", verb, confirmation.Outcome, err)
 			}
@@ -328,7 +328,7 @@ func TestPublishedStageRechecksScopeBeforeWriting(t *testing.T) {
 		authorize: func(_ context.Context, expiresAt time.Time) error {
 			checks++
 			if !expiresAt.Equal(fixture.validation.Evidence[0].ExpiresAt) || checks > 1 {
-				return remediation.ErrStagingObsolete
+				return repair.ErrStagingObsolete
 			}
 
 			return nil
@@ -374,7 +374,7 @@ func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
 		t.Fatalf("derive rejection operation ID: %v", err)
 	}
 
-	request := apply.DecisionRequest{
+	request := actions.DecisionRequest{
 		OperationID: id, RequestID: "req-obsolete", Actor: operation.OperatorActor, Action: operation.ActionReject,
 		SubjectID: action.ID, ExpectedBinding: action.BindingHash, OccurredAt: expired,
 		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 103, Attempt: 1},
@@ -382,7 +382,7 @@ func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
 		Lineage: operation.Lineage{ParentOperationID: action.OperationID},
 	}
 
-	result, err := apply.Evaluate(dashboard, request)
+	result, err := actions.Evaluate(dashboard, request)
 	if err != nil || result.Outcome != operation.OutcomeRejected {
 		t.Fatalf("obsolete proposal rejection=%q, err=%v", result.Outcome, err)
 	}

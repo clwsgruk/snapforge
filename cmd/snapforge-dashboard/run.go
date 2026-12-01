@@ -9,10 +9,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/dashboard"
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/features/dashboard/branch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
-	"github.com/clwsgruk/snapforge/internal/httpserver"
 )
 
 type operatorAuth interface {
@@ -47,9 +46,9 @@ func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options run
 		logger = slog.Default()
 	}
 
-	source := branch.NewSource(branch.ClientProviderFunc(func(ctx context.Context) (databranch.Client, error) {
+	source := dashboard.NewSource(dashboard.ClientProviderFunc(func(ctx context.Context) (databranch.Client, error) {
 		return auth.Client(ctx)
-	}), branch.SourceOptions{Repository: cfg.Repository, StateRef: cfg.StateRef, SnapshotPath: cfg.SnapshotPath})
+	}), dashboard.SourceOptions{Repository: cfg.Repository, StateRef: cfg.StateRef, SnapshotPath: cfg.SnapshotPath})
 
 	if _, err := source.Current(ctx); err != nil {
 		// A verified service still starts without its first snapshot so the UI can
@@ -57,10 +56,10 @@ func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options run
 		logger.Warn("initial data-branch snapshot fetch failed", "error", err)
 	}
 
-	dispatcher := branch.NewDispatcher(branch.DispatchClientProviderFunc(func(ctx context.Context) (branch.DispatchClient, error) {
+	dispatcher := dashboard.NewDispatcher(dashboard.DispatchClientProviderFunc(func(ctx context.Context) (dashboard.DispatchClient, error) {
 		return auth.Client(ctx)
-	}), branch.DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator})
-	handler := httpserver.MustNewBranchHandler(httpserver.BranchHandlerOptions{
+	}), dashboard.DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator})
+	handler := dashboard.MustNewBranchHandler(dashboard.BranchHandlerOptions{
 		Reader: source, Dispatcher: dispatcher, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
 	})
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute}

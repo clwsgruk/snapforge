@@ -11,11 +11,11 @@ import (
 
 	"hegel.dev/go/hegel"
 
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
-	"github.com/clwsgruk/snapforge/internal/features/validation"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/validation"
 )
 
 func testRepairCommandRequest() repairCommandRequest {
@@ -324,13 +324,13 @@ func TestThirdRejectionEnvelopeHasNoStagingCandidate(t *testing.T) {
 	}
 
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
-	result := remediation.RepairResult{
+	result := repair.RepairResult{
 		Outcome: operation.OutcomeValidationExhausted, RepairIteration: operation.MaxRepairIterations,
 		Reason: "github-workflow rejected candidate", StatsPath: statsPath,
 	}
 
 	for iteration := range operation.MaxRepairIterations {
-		result.Attempts = append(result.Attempts, remediation.RepairAttempt{
+		result.Attempts = append(result.Attempts, repair.RepairAttempt{
 			Iteration: iteration + 1, Status: "rejected", StartedAt: now.Add(-time.Minute), CompletedAt: now.Add(-time.Minute),
 			Agent:       operation.RepairAgentStats{Model: "openrouter/example", InputTokens: 32, RunnerSeconds: 1},
 			PatchDigest: "sha256:" + strings.Repeat("a", 64),

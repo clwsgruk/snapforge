@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
-	"github.com/clwsgruk/snapforge/internal/features/validation"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
+	"github.com/clwsgruk/snapforge/internal/validation"
 	"github.com/spf13/cobra"
 )
 
@@ -40,7 +40,7 @@ func newCandidateValidationCommand(repositoryFlag string) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			var (
-				registry remediation.RepairValidators
+				registry repair.RepairValidators
 				err      error
 			)
 			if vmTemplate == "" {

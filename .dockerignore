@@ -9,7 +9,7 @@
 workshop.yaml
 frontend/node_modules
 frontend/test-results
-internal/httpserver/dist
+internal/dashboard/dist
 coverage
 actions
 classifications

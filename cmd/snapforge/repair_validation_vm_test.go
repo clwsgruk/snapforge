@@ -6,7 +6,7 @@ import (
 
 	"hegel.dev/go/hegel"
 
-	"github.com/clwsgruk/snapforge/internal/features/validation"
+	"github.com/clwsgruk/snapforge/internal/validation"
 )
 
 func TestGuestReportBindsBaseTreeAndPatch(t *testing.T) {

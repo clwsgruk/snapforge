@@ -1,36 +1,29 @@
 # Architecture
 
-Go capabilities live under `internal/features/`; React/TypeScript pages under
-`frontend/src/views/`. Transport and persistence support these feature boundaries.
+Go packages under `internal/` own named capabilities. The worker and dashboard commands compose them, and GitHub Actions owns workflow sequencing, permissions, and credential scope. React and TypeScript views live under `frontend/src/views/`.
 
 ## Layout
 
 ```text
 cmd/
-  snapforge/               GitHub Actions worker, commands grouped by workflow and effect
-  snapforge-dashboard/     local dashboard server for the data-branch snapshot
+  snapforge/               GitHub Actions worker commands
+  snapforge-dashboard/     operator dashboard process
 internal/
-  features/
-    analytics/             classifier history and coverage reads
-    apply/                 PAT-gated rerun, cancellation, notification and PR effects
-    collection/            inventory and GitHub observations
-    dashboard/             dashboard read model and operator dispatch
-      branch/              pinned data-head cache, snapshot API and operator dispatch
-    decision/              replay-safe operator binding and decision envelopes
-    measurement/           weekly data-branch size, growth and fetch measurements
-    notification/          participation-aware FYI comments
-    recovery/              guarded reruns, Pages checks and missing-outcome sweeps
-    remediation/           bounded repair, candidate validation, staging and PR submission
-    triage/                deterministic and agent classification
-    validation/            workflow, architecture, build and desktop checks
-  <capability>/            shared models/adapters with concrete consumers
-  agent/                   maintenance result adapter, OpenCode profile and
-                           rootless Podman sandbox
-  ledger/                  data-branch records, reducer and Git Data publisher
-  observation/             repository facts shared by scans and snapshots
-  operation/               operation result envelope, outcomes and redaction
-  snapshot/                dashboard.json contract and observation aliases
-  httpserver/              data-branch reads, guarded operator dispatch and embedded UI
+  action/                  operator decisions, target effects, and reconciliation
+  agent/                   agent runtime, typed results, and sandbox
+  architecture/            repository-wide dependency and workflow tests
+  dashboard/               HTTP, browser view, cache, and operator dispatch
+  databranch/              pinned reads, publisher verification, and measurement
+  github/                  GitHub authentication, transport, and API mechanics
+  ledger/                  accepted events, reduce, reserve, and publish
+  observation/             repository facts, findings, and classifications
+  operation/               worker envelopes, bindings, outcomes, and diagnostics
+  repair/                  bounded candidate repair, validation loop, and staging
+  scan/                    discovery, evidence collection, and coverage
+  snapshot/                published dashboard schema and queries
+  sweep/                   controller run recovery
+  triage/                  classification rules and match resolution
+  validation/              validator suites and reports
 frontend/src/
   app/                     shell, routing and shared polling
   components/              shared shell and presentation components
@@ -41,7 +34,7 @@ frontend/src/
 frontend/visual/           Playwright design review fixtures
 ```
 
-Packages encapsulate capabilities; files divide responsibilities. Classifiers,
+Packages encapsulate capabilities. Files divide responsibilities. Classifiers,
 remediators and validators use narrow interfaces, explicit registries and one
 implementation per file. Triage rules report matches; its resolver owns authority,
 review and recovery agreement. Collection preserves evidence provenance and adapts
@@ -64,7 +57,7 @@ The GitHub Actions pipeline shares the following contracts.
   mismatched worker output into a `worker-error` record, so invalid output
   can never claim success. Apply workers attach a typed `EffectReceipt` for PR,
   comment, rerun and cancellation results; this is the producer contract for the
-  snapshot's typed `Receipt` projection and contains only credential-free GitHub
+  snapshot's typed receipt projection and contains only credential-free GitHub
   links and immutable target coordinates. A scan ID is `scan-<run_id>` and is stable across
   attempts of that monitor run; every event ID is fresh. Reusing that scan ID
   with another inventory digest is a conflict. Batch and reconcile
@@ -131,8 +124,8 @@ The GitHub Actions pipeline shares the following contracts.
   digest consumed by trusted staging. [Candidate bundles](data-branch.md#validated-repair-candidate-bundles)
   specifies the archive and staging checks.
 - `internal/observation` owns the repository observation records used by both
-  the typed scan body and the dashboard. `snapshot.Observation` remains an
-  alias of that shared type, so producers and readers use identical JSON.
+  the typed scan body and the dashboard. Producers and readers import these
+  records directly.
 - `internal/snapshot` defines `dashboard.json`, the projection the publisher
   commits to the data branch. It carries the producer version, the
   best-effort schedule, whether target writes are enabled, scan coverage,
@@ -141,7 +134,7 @@ The GitHub Actions pipeline shares the following contracts.
   request, controls with their bindings, analytics, settings and audit
   summaries. The canonical fixture is
   [`fixtures/snapshot/dashboard.json`](../fixtures/snapshot/dashboard.json).
-- `internal/features/collection` fetches Tokenator once per discovery and gives
+- `internal/scan` fetches Tokenator once per discovery and gives
   every matrix leg the same immutable manifest and content digest. Workflow
   retries reuse the latest earlier manifest artifact rather than changing that
   digest. Each batch
@@ -160,14 +153,14 @@ The GitHub Actions pipeline shares the following contracts.
   before using the read-only OpenCode profile. A typed verdict passes through
   the publisher's independent current-observation check before it can create a
   repair or guarded rerun reservation.
-- `features/measurement` resolves one data head and times only its raw pinned-SHA
+- `databranch` resolves one data head and times only its raw pinned-SHA
   dashboard fetch. A bare repository fetched at that commit measures current-tree blob
   bytes and file count, reachable commit count and object bytes, and growth from
   the newest commit at or before the seven-day cutoff. Completed measure
   envelopes produce permanent monthly stats records and a latest-measurement
   dashboard projection. Dashboard bytes over 5 MiB and reachable history over
   250 MiB set review flags only; no compaction or rotation runs.
-- `features/recovery` loads the outstanding operations at one pinned data head,
+- `sweep` loads the outstanding operations at one pinned data head,
   finds missing run registrations through the run-name grammar, and re-reads the
   latest attempt before recording recovery. It leaves active attempts pending
   and records actual cancellation, timeout or
@@ -179,10 +172,10 @@ The GitHub Actions pipeline shares the following contracts.
   a second transition.
 
 `snapforge-dashboard` authenticates as the operator GitHub App without consulting
-CLI credentials. `features/dashboard/branch` resolves the data ref on every browser
-poll, checks publisher authorship, the web-flow committer and GitHub signature, and fetches raw contents
-only when the commit SHA changes. Its in-memory cache distinguishes initial fetch
-failure from stale cached data. `httpserver` projects that cache into the existing
+CLI credentials. `dashboard` checks the data ref on every browser poll and uses `databranch`
+to check publisher authorship, the web-flow committer, and GitHub signature.
+It fetches raw contents only when the commit SHA changes. Its in-memory cache distinguishes initial fetch
+failure from stale cached data. `dashboard` projects that cache into the existing
 flattened dashboard response with operations, schedule and overdue state. A
 same-origin, CSRF-verified action POST is dispatched as the operator App only
 when that snapshot is fresh and trusted. The branch dispatcher owns the action
@@ -249,25 +242,28 @@ Data writes, publisher-authored commit verification and one-time bootstrap.
 
 ## Ownership and dependencies
 
-- Keep code feature-local until a concrete second consumer needs a shared package.
-  Process-level adapters are explicit exceptions.
-- Interfaces belong to the consumer and describe only the behaviour it needs.
-- `collection` adapts redacted Actions observations into triage assessments.
-  `remediation` drives `validation` for the bounded feedback loop. Native parity
-  runs in a disposable LXD VM against the exact candidate. The trusted staging
-  job consumes the validated bundle.
-  `httpserver` adapts data-branch reads and operator requests.
-- Shared capabilities do not import features; the HTTP adapter is the explicit
-  exception. GitHub, HTTP and data-branch ledger adapters are exempt
-  from consumer counts. Cross-feature edges are acyclic and declared in
-  [architecture tests](../internal/architecture/dependencies_test.go).
-- GitHub Actions pipeline packages must not link `internal/execution`,
-  `internal/state`, `internal/runner`, `internal/features/maintenance`, DBOS or
-  SQLite, including from their tests. The architecture tests check their
-  `go list -deps -test` closure and the full module graph.
-- No horizontal `domain`, `application`, `infrastructure`, `api`, `types`, `common`,
-  `util`, `utils`, `platform`, `presentation` or `helpers` packages, forwarding files
-  or re-export aliases.
+- Place rules and policy with the capability that owns the outcome. Classifier
+  matches and their resolver belong to `triage`. Workflow envelope and run
+  identity belong to `operation`. Concrete GitHub transport belongs to `github`.
+- Consumer interfaces describe only the operations that consumer needs.
+  `databranch` owns the trusted snapshot read. `dashboard` adds cache and browser
+  behavior, and worker commands consume the published snapshot directly.
+- Keep the publisher independent of worker implementations. `ledger` verifies
+  artifact origin and commits reservations against the current data head. Worker
+  admission and target pre-write checks enforce their own boundaries.
+- The [architecture tests](../internal/architecture/dependencies_test.go) guard
+  dependency direction and executable closures. Use named capability packages,
+  with subpackages only for separately imported boundaries.
+
+| Workflow | Worker commands | Owning packages |
+| --- | --- | --- |
+| `monitor.yml` | `scan discover`, `scan collect`, `scan normalize`, `scan reconcile`, `dispatch` | `scan`, `triage`, and the dispatched capability |
+| `classify.yml` | `classify`, `dispatch` | `scan`, `triage`, `agent` |
+| `repair.yml` | `repair admit`, `repair run`, `repair normalize`, `repair stage` | `repair`, `agent`, `validation` |
+| `decision.yml`, `apply.yml`, `auto-apply.yml` | `action` | `action` |
+| `sweep.yml` | `recover` | `sweep` |
+| `measure.yml` | `state measure` | `databranch` |
+| `publish-state.yml` | `state publish`, `state bootstrap` | `ledger` |
 
 ## Go conventions
 
@@ -333,7 +329,7 @@ without resolving import aliases or local shadowing. They do not prove full
 Google Go style conformance. Shared fixtures belong in
 `fixtures/`; cross-package checks in `internal/architecture/`.
 
-The binary embeds untracked build output from `internal/httpserver/dist/`, not
+The binary embeds untracked build output from `internal/dashboard/dist/`, not
 frontend source. See [development commands](../README.md#development).
 
 Go references: [module layout](https://go.dev/doc/modules/layout),

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/clwsgruk/snapforge/internal/features/apply"
+	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/spf13/cobra"
 )
@@ -44,15 +44,15 @@ func runApply(ctx context.Context, dependencies workerDependencies, options oper
 		return err
 	}
 
-	request := apply.Request{
+	request := action.Request{
 		OperationID: options.operationID, RequestID: options.requestID, Action: operation.Action(options.action),
 		SubjectID: options.subjectID, ExpectedBinding: options.expectedBinding, Actor: options.actor,
 		Subject: options.subject(), Lineage: options.lineage(), Run: options.run(), OccurredAt: dependencies.now().UTC(),
 	}
 
-	var target apply.GitHub
+	var target action.GitHub
 
-	var pullRequests apply.PullRequestSubmitter
+	var pullRequests action.PullRequestSubmitter
 
 	if os.Getenv("SNAPFORGE_TARGET_PAT") != "" {
 		targetClient, err := dependencies.clientWithToken(os.Getenv("SNAPFORGE_TARGET_PAT"))
@@ -62,22 +62,22 @@ func runApply(ctx context.Context, dependencies workerDependencies, options oper
 
 		var ok bool
 
-		target, ok = targetClient.(apply.GitHub)
+		target, ok = targetClient.(action.GitHub)
 		if !ok {
 			return errTargetCapability
 		}
 
-		pullRequests = apply.GitHubPullRequests{BeforeSubmit: func(ctx context.Context) error {
+		pullRequests = action.GitHubPullRequests{BeforeSubmit: func(ctx context.Context) error {
 			latest, err := loadOperatorDashboard(ctx, client, options)
 			if err != nil {
 				return err
 			}
 
-			return apply.RecheckApprovalForWrite(latest, request, dependencies.now())
+			return action.RecheckApprovalForWrite(latest, request, dependencies.now())
 		}}
 	}
 
-	envelope, err := apply.Execute(ctx, dashboard, request, apply.Dependencies{GitHub: target, PullRequests: pullRequests})
+	envelope, err := action.Execute(ctx, dashboard, request, action.Dependencies{GitHub: target, PullRequests: pullRequests})
 	if err != nil {
 		return fmt.Errorf("execute guarded apply: %w", err)
 	}

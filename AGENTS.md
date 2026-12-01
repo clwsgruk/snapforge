@@ -1,7 +1,7 @@
 # Repository guidance
 
 These instructions apply throughout Snapforge. Follow the more specific
-[backend](internal/features/AGENTS.md) and [frontend](frontend/AGENTS.md) rules
+[backend](internal/AGENTS.md) and [frontend](frontend/AGENTS.md) rules
 in those trees. Product documentation starts at [docs/index.md](docs/index.md).
 Keep task reports, implementation plans, proposal mockups, and review captures
 outside the repository.
@@ -13,7 +13,7 @@ outside the repository.
   The data branch ruleset gives `snapforge-publisher` exclusive write access.
 - `snapforge-operator` reads the snapshot and dispatches dashboard actions.
   Its private key stays on the operator host. The dashboard image serves the
-  embedded React bundle from `internal/httpserver/dist/`.
+  embedded React bundle from `internal/dashboard/dist/`.
 - Keep GitHub Actions secrets in their protected environments. The publisher
   key belongs to `data-publisher` and the provider key belongs to `repair-agent`.
   Repository-level secrets would be forwarded by reusable workflow calls.
@@ -26,11 +26,9 @@ outside the repository.
 
 ## Structure
 
-Follow the [architecture guide](docs/architecture.md). Backend capabilities live
-in `internal/features/<name>` and frontend route features live in
-`frontend/src/views/<name>`. Extract a shared Go package at
-`internal/<capability>` for a concrete second consumer. Organize code by feature
-ownership.
+Follow the [architecture guide](docs/architecture.md). Backend packages live in `internal/<capability>` and frontend route features
+live in `frontend/src/views/<name>`. Organize code by ownership. Use a shared
+package for a capability with a distinct contract and concrete consumers.
 
 ## Command-line interfaces
 
@@ -55,7 +53,7 @@ workshop run -- test-visual
 For focused frontend work, run the checks in `frontend` inside `workshop shell`.
 Run `bun run check`, `bun run test`, `bun run build`, `bun run test:production`,
 and `bun run test:visual`. Run `git diff --check` and inspect the scoped status
-before committing. Builds regenerate `internal/httpserver/dist/`.
+before committing. Builds regenerate `internal/dashboard/dist/`.
 
 Go source follows the Google Go style guide. Run `workshop run -- format-go`,
 document packages and exported names, handle returned errors deliberately,

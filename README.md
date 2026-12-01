@@ -27,7 +27,7 @@ Workshop provides Go, Node, Bun, golangci-lint, Chromium libraries and the GitHu
 CLI. Run `workshop refresh` after SDK changes or `workshop shell` for an
 interactive shell. `workshop run -- test-race` runs the uncached Go race suite.
 The production dashboard embeds the React frontend generated under
-`internal/httpserver/dist/`.
+`internal/dashboard/dist/`.
 
 `workshop run -- serve /path/to/dashboard.yaml` starts the dashboard with the
 specified [local configuration](docs/dashboard.md). The defaults in

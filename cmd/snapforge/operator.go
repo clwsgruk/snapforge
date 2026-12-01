@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/features/apply"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
@@ -85,8 +85,8 @@ func (o operatorCommandOptions) lineage() operation.Lineage {
 	return operation.Lineage{ParentOperationID: o.parentID, RetryOf: o.retryOf}
 }
 
-func (o operatorCommandOptions) decisionRequest(now func() time.Time) apply.DecisionRequest {
-	return apply.DecisionRequest{
+func (o operatorCommandOptions) decisionRequest(now func() time.Time) action.DecisionRequest {
+	return action.DecisionRequest{
 		OperationID: o.operationID, RequestID: o.requestID, Action: operation.Action(o.action), SubjectID: o.subjectID,
 		ExpectedBinding: o.expectedBinding, Guidance: o.guidance, Actor: o.actor,
 		Subject: o.subject(), Lineage: o.lineage(), Run: o.run(), OccurredAt: now().UTC(),

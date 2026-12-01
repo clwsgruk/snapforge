@@ -7,9 +7,9 @@ import (
 	"regexp"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/repair"
 	"github.com/spf13/cobra"
 )
 
@@ -64,7 +64,7 @@ func runRouteRepairs(cmd *cobra.Command, repository string) error {
 		return errRouteSnapshot
 	}
 
-	count, err := remediation.RouteAutomaticRepairs(cmd.Context(), client, repository, revision.Dashboard)
+	count, err := repair.RouteAutomaticRepairs(cmd.Context(), client, repository, revision.Dashboard)
 	if err != nil {
 		return err
 	}

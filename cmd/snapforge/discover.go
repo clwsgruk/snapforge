@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/collection"
+	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/spf13/cobra"
 )
 
@@ -53,23 +53,23 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 			defer usage.report(command.ErrOrStderr())
 
 			dependencies.now = nonNilNow(dependencies.now)
-			failure := collection.NewDiscoveryFailure(scanID, repository, path, dependencies.now())
+			failure := scan.NewDiscoveryFailure(scanID, repository, path, dependencies.now())
 
-			var manifest collection.Manifest
+			var manifest scan.Manifest
 
-			original, err := readOptionalWorkerFile(manifestInput, collection.MaxManifestBytes)
+			original, err := readOptionalWorkerFile(manifestInput, scan.MaxManifestBytes)
 			if err != nil {
 				return fmt.Errorf("read original manifest: %w", err)
 			}
 
 			if original != nil {
-				manifest, err = collection.DecodeManifest(original)
+				manifest, err = scan.DecodeManifest(original)
 				if err != nil {
 					return err
 				}
 
 				if manifest.ScanID != scanID {
-					return fmt.Errorf("%w: original manifest scan ID mismatch", collection.ErrInvalidManifest)
+					return fmt.Errorf("%w: original manifest scan ID mismatch", scan.ErrInvalidManifest)
 				}
 			} else {
 				client, err := dependencies.withTransport(&usage).client()
@@ -77,7 +77,7 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 					return writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput, runAttempt, failure)
 				}
 
-				manifest, err = collection.Discover(command.Context(), client, collection.DiscoverRequest{
+				manifest, err = scan.Discover(command.Context(), client, scan.DiscoverRequest{
 					ScanID:              scanID,
 					TokenatorRepository: repository,
 					TokenatorPath:       path,
@@ -121,16 +121,16 @@ func newDiscoverCommand(dependencies workerDependencies) *cobra.Command {
 	command.Flags().StringVar(&manifestOutput, "manifest-output", "manifest.json", "Manifest artifact path")
 	command.Flags().StringVar(&failureOutput, "failure-output", "discovery-failure.json", "Inventory failure artifact path")
 	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
-	command.Flags().StringVar(&repository, "tokenator-repository", collection.DefaultTokenatorRepository, "Tokenator source repository")
-	command.Flags().StringVar(&path, "tokenator-path", collection.DefaultTokenatorPath, "Tokenator file on the default branch")
-	command.Flags().IntVar(&batchSize, "batch-size", collection.DefaultBatchSize, "Repositories per scan job")
+	command.Flags().StringVar(&repository, "tokenator-repository", scan.DefaultTokenatorRepository, "Tokenator source repository")
+	command.Flags().StringVar(&path, "tokenator-path", scan.DefaultTokenatorPath, "Tokenator file on the default branch")
+	command.Flags().IntVar(&batchSize, "batch-size", scan.DefaultBatchSize, "Repositories per scan job")
 	command.Flags().IntVar(&runAttempt, "run-attempt", 1, "Source manifest attempt (required when reusing a prior attempt)")
 	command.Flags().StringVar(&workDir, "work-dir", "", "Job directory for default discovery artifact paths")
 
 	return command
 }
 
-func writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput string, runAttempt int, failure collection.DiscoveryFailure) error {
+func writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput string, runAttempt int, failure scan.DiscoveryFailure) error {
 	if err := removeWorkerFile(manifestOutput); err != nil {
 		return err
 	}
@@ -152,7 +152,7 @@ func writeDiscoveryFailure(manifestOutput, failureOutput, githubOutput string, r
 	})
 }
 
-func discoveryMatrix(manifest collection.Manifest) (string, error) {
+func discoveryMatrix(manifest scan.Manifest) (string, error) {
 	type matrixBatch struct {
 		BatchID string `json:"batch_id"`
 	}
