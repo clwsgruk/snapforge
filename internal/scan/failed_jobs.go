@@ -4,20 +4,31 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (s *Service) failedDetail(ctx context.Context, run map[string]any, options Options, now string, errorsFound *[]any) map[string]any {
-	repo, runID, attempt := text(run["repo"]), text(run["id"]), text(run["run_attempt"])
-	if attempt == "" {
-		attempt = "1"
+	repo, _ := run["repo"].(string)
+	runID, runOK := actionsID(run["id"])
+	attempt, attemptOK := actionsID(run["run_attempt"])
+
+	var (
+		allJobs    []map[string]any
+		complete   bool
+		attemptURL string
+	)
+
+	if operation.ValidRepository(repo) && runOK && attemptOK {
+		allJobs, complete = s.attemptJobs(ctx, repo, runID, attempt, now, errorsFound)
+		attemptURL = fmt.Sprintf("https://github.com/%s/actions/runs/%s/attempts/%s", repo, runID, attempt)
+	} else {
+		*errorsFound = append(*errorsFound, collectorError(now, repo, "failed run has no exact workflow attempt", ""))
 	}
 
-	allJobs, complete := s.attemptJobs(ctx, repo, runID, attempt, now, errorsFound)
 	jobs, annotations, jobLogs := []map[string]any{}, []any{}, []any{}
 	evidence := []snapshot.JobEvidence{}
 	logLines := []string{}
@@ -29,7 +40,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 			continue
 		}
 
-		jobID, valid := jobEvidenceID(job["id"])
+		jobID, valid := actionsID(job["id"])
 		if !valid {
 			complete = false
 			invalidJobIDs++
@@ -112,7 +123,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		"run_id":                 run["id"],
 		"run_url":                run["html_url"],
 		"attempt":                attempt,
-		"attempt_url":            fmt.Sprintf("https://github.com/%s/actions/runs/%s/attempts/%s", repo, runID, attempt),
+		"attempt_url":            attemptURL,
 		"failed_jobs":            jobs,
 		"annotations":            annotations,
 		"failed_job_logs":        jobLogs,
@@ -123,46 +134,32 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 	}
 }
 
-// jobEvidenceID validates numeric metadata before forming diagnostic endpoints.
-// Nonnumeric values retain the historical opaque identity formatting.
-func jobEvidenceID(value any) (string, bool) {
-	var coordinate int64
+// actionsID accepts an exact positive GitHub coordinate. The REST client uses
+// json.Number for dynamic values, and typed callers may provide integers.
+func actionsID(value any) (string, bool) {
+	var id int64
 
 	switch number := value.(type) {
 	case json.Number:
-		result, err := number.Int64()
-		if err != nil || result <= 0 {
+		parsed, err := number.Int64()
+		if err != nil || parsed <= 0 || strconv.FormatInt(parsed, 10) != number.String() {
 			return "", false
 		}
 
-		coordinate = result
-	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		result, err := strconv.ParseInt(fmt.Sprint(number), 10, 64)
-		if err != nil || result <= 0 {
-			return "", false
-		}
-
-		coordinate = result
-	case float64:
-		if !(number > 0 && number <= 1<<53-1 && math.Trunc(number) == number) {
-			return "", false
-		}
-
-		coordinate = int64(number)
-	case float32:
-		// Go float32 inputs can already be rounded beyond their own safe range.
-		// JSON intake produces Number, so this guards historical typed inputs.
-		result := float64(number)
-		if !(result > 0 && result <= 1<<24-1 && math.Trunc(result) == result) {
-			return "", false
-		}
-
-		coordinate = int64(result)
+		return number.String(), true
+	case int:
+		id = int64(number)
+	case int64:
+		id = number
 	default:
-		return text(value), true
+		return "", false
 	}
 
-	return strconv.FormatInt(coordinate, 10), true
+	if id <= 0 {
+		return "", false
+	}
+
+	return strconv.FormatInt(id, 10), true
 }
 
 func (s *Service) attemptJobs(ctx context.Context, repo, runID, attempt, now string, errorsFound *[]any) ([]map[string]any, bool) {

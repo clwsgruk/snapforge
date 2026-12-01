@@ -2,7 +2,6 @@ package scan
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
@@ -31,12 +30,7 @@ func (g *inventoryGateway) Get(_ context.Context, path string, target any) error
 		return response.err
 	}
 
-	data, err := json.Marshal(response.value)
-	if err != nil {
-		return err
-	}
-
-	return json.Unmarshal(data, target)
+	return convertJSON(response.value, target)
 }
 
 func (*inventoryGateway) JobLog(context.Context, string, string) (string, error) {

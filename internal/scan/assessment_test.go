@@ -2,7 +2,6 @@ package scan
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"testing"
@@ -45,12 +44,7 @@ func (assessedBatchGateway) Get(_ context.Context, path string, target any) erro
 		return fmt.Errorf("%w: GitHub path %s", io.ErrUnexpectedEOF, path)
 	}
 
-	data, err := json.Marshal(response)
-	if err != nil {
-		return err
-	}
-
-	return json.Unmarshal(data, target)
+	return convertJSON(response, target)
 }
 
 func (assessedBatchGateway) JobLog(_ context.Context, repository, jobID string) (string, error) {

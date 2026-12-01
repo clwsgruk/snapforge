@@ -46,12 +46,7 @@ func (g replayGateway) Get(_ context.Context, path string, target any) error {
 		return err
 	}
 
-	payload, err := json.Marshal(value)
-	if err != nil {
-		return fmt.Errorf("encode replay response for %s: %w", endpoint, err)
-	}
-
-	return json.Unmarshal(payload, target)
+	return convertJSON(value, target)
 }
 
 func (g replayGateway) response(endpoint string) (any, error) {
@@ -102,7 +97,7 @@ func (g replayGateway) response(endpoint string) (any, error) {
 
 		for _, job := range g.jobs {
 			jobs = append(jobs, map[string]any{
-				"id":            job.ID,
+				"id":            json.Number(job.ID),
 				"name":          job.Name,
 				"conclusion":    job.Conclusion,
 				"check_run_url": "https://api.github.com/" + repository + "/check-runs/" + job.ID,

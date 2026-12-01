@@ -132,12 +132,7 @@ func (g *jobEvidenceGateway) Get(_ context.Context, path string, target any) err
 		return fmt.Errorf("%w: unexpected job evidence endpoint %s", io.ErrUnexpectedEOF, path)
 	}
 
-	data, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-
-	return json.Unmarshal(data, target)
+	return convertJSON(value, target)
 }
 
 func (g *jobEvidenceGateway) JobLog(_ context.Context, repo, id string) (string, error) {
@@ -219,7 +214,7 @@ func TestAttemptJobPaginationCompleteness(t *testing.T) {
 func TestAnnotationTruncationAndMissingLogMarkJobIncomplete(t *testing.T) {
 	gateway := &jobEvidenceGateway{jobs: []map[string]any{{"id": 1, "conclusion": "failure", "check_run_url": "https://api.github.com/check-runs/1"}}, annotations: []map[string]any{{"message": "error one"}, {"message": "error two"}}}
 	errorsFound := []any{}
-	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1}, Options{FailedLogLines: 80, FailedAnnotationLimit: 2}, "now", &errorsFound)
+	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 1}, Options{FailedLogLines: 80, FailedAnnotationLimit: 2}, "now", &errorsFound)
 
 	jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
 	if !ok || len(jobs) != 1 {

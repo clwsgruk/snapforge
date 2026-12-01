@@ -30,11 +30,14 @@ func (g *failedJobGateway) Get(_ context.Context, path string, target any) error
 		return fmt.Errorf("%w: unexpected endpoint %s", io.ErrUnexpectedEOF, path)
 	}
 
-	return json.Unmarshal([]byte(`{"jobs":[
+	decoder := json.NewDecoder(strings.NewReader(`{"jobs":[
 		{"id":101288813001,"name":"Release (amd64)","conclusion":"success","check_run_url":"https://api.github.com/repos/snapcrafters/audacity/check-runs/101288813001"},
 		{"id":101288812850,"name":"Release (arm64)","conclusion":"failure","html_url":"https://github.com/snapcrafters/audacity/actions/runs/33958786670/job/101288812850","check_run_url":"https://api.github.com/repos/snapcrafters/audacity/check-runs/101288812850"},
 		{"id":101293789363,"name":"Call for testing","conclusion":"skipped"}
-	]}`), target)
+	]}`))
+	decoder.UseNumber()
+
+	return decoder.Decode(target)
 }
 
 func (g *failedJobGateway) JobLog(_ context.Context, repository, id string) (string, error) {
