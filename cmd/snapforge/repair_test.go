@@ -14,7 +14,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/repair"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/validation"
 )
 
@@ -26,44 +25,6 @@ func testRepairCommandRequest() repairCommandRequest {
 		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source defect"},
 		BaseSHA:        "0123456789abcdef0123456789abcdef01234567", FailedHeadSHA: "fedcba9876543210fedcba9876543210fedcba98",
 	}
-}
-
-func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		request := testRepairCommandRequest()
-		request.RequestID = "req-" + hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,30}`, true))
-		request.RepairIteration = hegel.Draw(ht, hegel.Integers[int](0, operation.MaxRepairIterations-1))
-		request.Lineage.ParentOperationID = "op-repair-predecessor"
-		pending := snapshot.Operation{
-			ID: request.OperationID, Kind: operation.KindRepair, Status: operation.StatusPending,
-			Subject: request.subject(), Lineage: request.Lineage, RequestID: request.RequestID,
-			Budget: &snapshot.RepairBudget{UsedIterations: request.RepairIteration},
-		}
-
-		dashboard := snapshot.Dashboard{Operations: []snapshot.Operation{pending}}
-		if !hasPendingRepair(dashboard, request) {
-			ht.Fatal("matching operation was not admitted")
-		}
-
-		switch hegel.Draw(ht, hegel.Integers[int](0, 5)) {
-		case 0:
-			request.RequestID += "-old"
-		case 1:
-			request.Finding.ID += "-other"
-		case 2:
-			request.Finding.Repository = "example/other"
-		case 3:
-			request.RepairIteration++
-		case 4:
-			request.Lineage.RetryOf = "op-repair-other"
-		case 5:
-			dashboard.Operations[0].Status = operation.StatusSucceeded
-		}
-
-		if hasPendingRepair(dashboard, request) {
-			ht.Fatal("mismatched or terminal operation admitted")
-		}
-	}, hegel.WithTestCases(40))
 }
 
 func TestRepairAdmissionRejectsDispatchedSourceOverride(t *testing.T) {
@@ -81,72 +42,8 @@ func TestRepairAdmissionRejectsDispatchedSourceOverride(t *testing.T) {
 			request.WorkflowPath = ".github/workflows/different.yml"
 		}
 
-		if err := admitRepair(t.Context(), request, "", "", time.Now()); !errors.Is(err, errInvalidRepairReservation) {
+		if err := admitRepair(t.Context(), request, "", "", time.Now()); !errors.Is(err, repair.ErrInvalidReservation) {
 			ht.Fatalf("dispatched source override was not refused before GitHub access: %v", err)
-		}
-	}, hegel.WithTestCases(20))
-}
-
-func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		request := testRepairCommandRequest()
-		head := hegel.Draw(ht, hegel.FromRegex(`[a-f0-9]{40}`, true))
-		run := observation.WorkflowRun{
-			Repository: request.Finding.Repository, ID: 88, Attempt: 5,
-			HeadSHA: head, WorkflowKind: "native", Path: ".github/workflows/test.yml",
-		}
-		finding := request.Finding
-		finding.Kind, finding.SourceURL, finding.Fingerprint = "failed-run", run.AttemptURL(), "failed-run:native:"+head
-		finding.Status, finding.ObservationRef = observation.FindingOpen, "scan:scan-4:batch-0001:"+finding.Repository
-		previous := observation.Classification{
-			FindingID: finding.ID, Repository: finding.Repository, Authoritative: true,
-			Disposition: observation.NonTransient, CreatedAt: time.Now(),
-		}
-		finding.LastSeenAt = previous.CreatedAt
-		dashboard := snapshot.Dashboard{
-			Findings: []observation.Finding{finding}, Classifications: []observation.Classification{previous},
-			LastScan: &snapshot.Scan{ID: "scan-4", Status: snapshot.ScanComplete},
-			Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
-		}
-
-		dashboard.Observations.FailedRuns = []observation.WorkflowRun{run}
-		if err := bindRepairFinding(&request, dashboard); err != nil || !hasCurrentRepairCoverage(dashboard, finding) {
-			ht.Fatalf("current classification was not eligible: %v", err)
-		}
-
-		if err := bindRepairObservation(&request, dashboard); err != nil || request.FailedHeadSHA != head || request.WorkflowPath != run.Path {
-			ht.Fatalf("exact observation was not bound: %v", err)
-		}
-
-		dashboard.Observations.FailedRuns[0].Attempt++
-		if err := bindRepairObservation(&request, dashboard); err == nil {
-			ht.Fatal("a different observed attempt was admitted")
-		}
-
-		dashboard.LastScan.ID = "scan-5"
-		if hasCurrentRepairCoverage(dashboard, finding) {
-			ht.Fatal("older scan coverage remained eligible")
-		}
-
-		dashboard.LastScan.ID = "scan-4"
-
-		dashboard.Coverage[0].Stale = true
-		if hasCurrentRepairCoverage(dashboard, finding) {
-			ht.Fatal("stale coverage remained eligible")
-		}
-
-		newer := previous
-		newer.CreatedAt = previous.CreatedAt.Add(time.Second)
-		newer.Authoritative = hegel.Draw(ht, hegel.Booleans())
-
-		newer.Disposition = observation.Transient
-		if !newer.Authoritative {
-			newer.Disposition = observation.NonTransient
-		}
-
-		dashboard.Classifications = append(dashboard.Classifications, newer)
-		if err := bindRepairFinding(&request, dashboard); err == nil {
-			ht.Fatal("kept an older source-defect classification over the latest revision")
 		}
 	}, hegel.WithTestCases(20))
 }

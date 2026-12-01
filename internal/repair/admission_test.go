@@ -1,0 +1,122 @@
+package repair
+
+import (
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"hegel.dev/go/hegel"
+)
+
+func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		binding := AdmissionBinding{
+			OperationID: "op-repair-test",
+			Subject:     operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-test"},
+		}
+		binding.RequestID = "req-" + hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,30}`, true))
+		binding.RepairIteration = hegel.Draw(ht, hegel.Integers[int](0, operation.MaxRepairIterations-1))
+		binding.Lineage.ParentOperationID = "op-repair-predecessor"
+		pending := snapshot.Operation{
+			ID: binding.OperationID, Kind: operation.KindRepair, Status: operation.StatusPending,
+			Subject: binding.Subject, Lineage: binding.Lineage, RequestID: binding.RequestID,
+			Budget: &snapshot.RepairBudget{UsedIterations: binding.RepairIteration},
+		}
+
+		dashboard := snapshot.Dashboard{Operations: []snapshot.Operation{pending}}
+		if !binding.Pending(dashboard) {
+			ht.Fatal("matching operation was not admitted")
+		}
+
+		switch hegel.Draw(ht, hegel.Integers[int](0, 5)) {
+		case 0:
+			binding.RequestID += "-old"
+		case 1:
+			binding.Subject.FindingID += "-other"
+		case 2:
+			binding.Subject.Repository = "example/other"
+		case 3:
+			binding.RepairIteration++
+		case 4:
+			binding.Lineage.RetryOf = "op-repair-other"
+		case 5:
+			dashboard.Operations[0].Status = operation.StatusSucceeded
+		}
+
+		if binding.Pending(dashboard) {
+			ht.Fatal("mismatched or terminal operation admitted")
+		}
+	}, hegel.WithTestCases(40))
+}
+
+func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		finding := observation.Finding{ID: "finding-test", Repository: "snapcrafters/example"}
+		head := hegel.Draw(ht, hegel.FromRegex(`[a-f0-9]{40}`, true))
+		run := observation.WorkflowRun{
+			Repository: finding.Repository, ID: 88, Attempt: 5,
+			HeadSHA: head, WorkflowKind: "native", Path: ".github/workflows/test.yml",
+		}
+		finding.Kind, finding.SourceURL, finding.Fingerprint = "failed-run", run.AttemptURL(), "failed-run:native:"+head
+		finding.Status, finding.ObservationRef = observation.FindingOpen, "scan:scan-4:batch-0001:"+finding.Repository
+		previous := observation.Classification{
+			ID: "classification-test", FindingID: finding.ID, Repository: finding.Repository, Authoritative: true,
+			Disposition: observation.NonTransient, CreatedAt: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC),
+		}
+		finding.LastSeenAt = previous.CreatedAt
+		dashboard := snapshot.Dashboard{
+			Findings: []observation.Finding{finding}, Classifications: []observation.Classification{previous},
+			LastScan: &snapshot.Scan{ID: "scan-4", Status: snapshot.ScanComplete},
+			Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
+		}
+
+		dashboard.Observations.FailedRuns = []observation.WorkflowRun{run}
+		binding := AdmissionBinding{
+			OperationID: operation.AutomaticRepairID(finding.Repository, finding.ID),
+			Subject:     operation.Subject{Repository: finding.Repository, FindingID: finding.ID},
+		}
+
+		evidence, err := binding.Evidence(dashboard)
+		if err != nil || evidence.Finding != finding || evidence.Classification.ID != previous.ID ||
+			evidence.FailedHeadSHA != head || evidence.WorkflowPath != run.Path {
+			ht.Fatalf("exact observation and source defect were not bound: %+v, %v", evidence, err)
+		}
+
+		dashboard.Observations.FailedRuns[0].Attempt++
+		if _, err := binding.Evidence(dashboard); err == nil {
+			ht.Fatal("a different observed attempt was admitted")
+		}
+
+		dashboard.Observations.FailedRuns[0].Attempt--
+
+		dashboard.LastScan.ID = "scan-5"
+		if _, err := binding.Evidence(dashboard); err == nil {
+			ht.Fatal("older scan coverage remained eligible")
+		}
+
+		dashboard.LastScan.ID = "scan-4"
+
+		dashboard.Coverage[0].Stale = true
+		if _, err := binding.Evidence(dashboard); err == nil {
+			ht.Fatal("stale coverage remained eligible")
+		}
+
+		dashboard.Coverage[0].Stale = false
+
+		newer := previous
+		newer.CreatedAt = previous.CreatedAt.Add(time.Second)
+		newer.Authoritative = hegel.Draw(ht, hegel.Booleans())
+
+		newer.Disposition = observation.Transient
+		if !newer.Authoritative {
+			newer.Disposition = observation.NonTransient
+		}
+
+		dashboard.Classifications = append(dashboard.Classifications, newer)
+		if _, err := binding.Evidence(dashboard); err == nil {
+			ht.Fatal("kept an older source-defect classification over the latest revision")
+		}
+	}, hegel.WithTestCases(20))
+}

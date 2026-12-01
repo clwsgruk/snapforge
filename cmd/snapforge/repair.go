@@ -160,7 +160,7 @@ func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMo
 
 			baseSHA := request.BaseSHA
 			if baseSHA == "" {
-				return errInvalidRepairReservation
+				return repair.ErrInvalidReservation
 			}
 
 			workspace := filepath.Join(workspaceRoot, request.OperationID)
