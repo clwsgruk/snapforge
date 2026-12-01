@@ -24,8 +24,9 @@ type runtimeOptions struct {
 	ready  chan<- struct{}
 }
 
-// Run verifies the configured operator App and serves the dashboard until cancellation.
-func Run(ctx context.Context, cfg Config) error {
+// Run verifies the operator App and serves the dashboard until cancellation,
+// writing its runtime and HTTP diagnostics to logger when provided.
+func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 	auth, err := gh.NewAppAuth(gh.AppOptions{
 		AppID: cfg.GitHubAppID, InstallationID: cfg.GitHubAppInstallationID, Repository: cfg.Repository, PrivateKey: cfg.appKey,
 	})
@@ -33,7 +34,7 @@ func Run(ctx context.Context, cfg Config) error {
 		return fmt.Errorf("%w: %w", ErrConfig, err)
 	}
 
-	return runWithAuth(ctx, cfg, auth, runtimeOptions{})
+	return runWithAuth(ctx, cfg, auth, runtimeOptions{logger: logger})
 }
 
 func runWithAuth(ctx context.Context, cfg Config, auth operatorAuth, options runtimeOptions) error {
@@ -43,7 +44,7 @@ func runWithAuth(ctx context.Context, cfg Config, auth operatorAuth, options run
 
 	logger := options.logger
 	if logger == nil {
-		logger = slog.Default()
+		logger = slog.New(slog.DiscardHandler)
 	}
 
 	source := NewSource(ClientProviderFunc(func(ctx context.Context) (databranch.Client, error) {
@@ -62,7 +63,10 @@ func runWithAuth(ctx context.Context, cfg Config, auth operatorAuth, options run
 	handler := MustNewBranchHandler(BranchHandlerOptions{
 		Reader: source, Dispatcher: dispatcher, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
 	})
-	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute}
+	server := &http.Server{
+		Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute,
+		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
+	}
 
 	return serve(ctx, cfg, server, logger, options)
 }
