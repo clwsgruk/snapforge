@@ -85,6 +85,7 @@ func TestBatchPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 		writer.Header().Set("Content-Type", "application/json")
 
 		var body string
+
 		switch request.URL.RequestURI() {
 		case "/repos/snapcrafters/example":
 			body = `{"archived":false}`
@@ -109,6 +110,7 @@ func TestBatchPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 
 		_, _ = io.WriteString(writer, body)
 	}))
+
 	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-1", BatchSize: 1, FetchedAt: time.Date(2026, 9, 18, 0, 0, 0, 0, time.UTC)},
 		"snapcrafters/tokenator", "tokenator.yaml", []byte("org: snapcrafters\nrepos:\n  - name: example\n"))
 	if err != nil {

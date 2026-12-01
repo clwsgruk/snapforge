@@ -18,15 +18,15 @@ var (
 	ErrStagingObsolete = errors.New("repair finding or candidate is no longer eligible for staging")
 )
 
-// RepairStager stages one verified tree and commit plan in the target's fork.
-type RepairStager interface {
+// Stager stages one verified tree and commit plan in the target's fork.
+type Stager interface {
 	Stage(context.Context, StageInput) (StageResult, error)
 }
 
 // StageRepair verifies a validated envelope's complete candidate archive
 // before consulting the write gate. The caller must verify the envelope
 // against the durable validation event first.
-func StageRepair(ctx context.Context, stager RepairStager, validated operation.Envelope, archive, workRoot string, canWrite bool, beforeWrite func(context.Context) error) (*operation.StagedProposal, operation.Outcome, string, error) {
+func StageRepair(ctx context.Context, stager Stager, validated operation.Envelope, archive, workRoot string, canWrite bool, beforeWrite func(context.Context) error) (*operation.StagedProposal, operation.Outcome, string, error) {
 	if !validated.EligibleForStaging() {
 		return nil, "", "", errStageBeforeValidation
 	}

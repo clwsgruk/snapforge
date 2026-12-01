@@ -33,24 +33,24 @@ var (
 	controllerRepository = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 )
 
-// SweepGitHub is the read surface used to load one coherent data-branch
+// GitHub is the read surface used to load one coherent data-branch
 // snapshot and inspect Actions runs and attempts.
-type SweepGitHub interface {
+type GitHub interface {
 	Get(context.Context, string, any) error
 	RawContents(context.Context, string, string, string) ([]byte, error)
 }
 
-// SweepRequest identifies one scheduled or dispatched recording sweep.
-type SweepRequest struct {
+// Request identifies one scheduled or dispatched recording sweep.
+type Request struct {
 	Repository string
 	Recorder   operation.Run
 	Lookback   time.Duration
 }
 
-// SweepResult contains recovered transitions and counts for the sweep summary.
+// Result contains recovered transitions and counts for the sweep summary.
 // LookupDiagnostics samples the affected workflow names or operation IDs. The
 // caller uploads each transition separately for the next drain-all publication.
-type SweepResult struct {
+type Result struct {
 	DashboardSHA       string
 	Events             []operation.Envelope
 	Outstanding        int
@@ -62,12 +62,12 @@ type SweepResult struct {
 
 // Sweeper reconciles outstanding dashboard operations with Actions run state.
 type Sweeper struct {
-	github SweepGitHub
+	github GitHub
 	now    func() time.Time
 }
 
 // NewSweeper constructs a sweeper. A nil clock uses time.Now.
-func NewSweeper(github SweepGitHub, now func() time.Time) *Sweeper {
+func NewSweeper(github GitHub, now func() time.Time) *Sweeper {
 	if now == nil {
 		now = time.Now
 	}
@@ -79,17 +79,17 @@ func NewSweeper(github SweepGitHub, now func() time.Time) *Sweeper {
 // operation. An active attempt remains awaiting reconciliation, as job timeouts
 // do not bound the workflow's queue time. A completed attempt without a
 // committed outcome maps to its Actions conclusion.
-func (s *Sweeper) Sweep(ctx context.Context, request SweepRequest) (SweepResult, error) {
+func (s *Sweeper) Sweep(ctx context.Context, request Request) (Result, error) {
 	if s.github == nil || !controllerRepository.MatchString(request.Repository) || request.Recorder.Repository != request.Repository ||
 		request.Recorder.Workflow != "sweep.yml" || request.Recorder.ID <= 0 || request.Recorder.Attempt <= 0 {
-		return SweepResult{}, errSweepInput
+		return Result{}, errSweepInput
 	}
 
 	now := s.now().UTC()
 
 	dashboard, sha, err := s.loadDashboard(ctx, request.Repository)
 	if err != nil {
-		return SweepResult{}, err
+		return Result{}, err
 	}
 
 	outstanding := outstandingOperations(dashboard)
@@ -111,14 +111,14 @@ func (s *Sweeper) Sweep(ctx context.Context, request SweepRequest) (SweepResult,
 		}
 	}
 
-	result := SweepResult{DashboardSHA: sha, Outstanding: len(outstanding), Awaiting: len(outstanding)}
+	result := Result{DashboardSHA: sha, Outstanding: len(outstanding), Awaiting: len(outstanding)}
 	byID := make(map[string][]actionsRun)
 
 	for _, workflow := range slices.Sorted(maps.Keys(workflows)) {
 		runs, truncated, err := s.listWorkflowRuns(ctx, request.Repository, workflow, cutoff)
 		if err != nil {
 			if !isMissingRunMetadata(err) {
-				return SweepResult{}, err
+				return Result{}, err
 			}
 
 			result.recordLookupIssue(workflow)
@@ -151,7 +151,7 @@ func (s *Sweeper) Sweep(ctx context.Context, request SweepRequest) (SweepResult,
 		event, err := s.recoverOperation(ctx, request.Recorder, op, slices.Clone(byID[op.ID]))
 		if err != nil {
 			if !isMissingRunMetadata(err) && !errors.Is(err, errSweepBinding) && !errors.Is(err, errRunResponse) {
-				return SweepResult{}, err
+				return Result{}, err
 			}
 
 			result.recordLookupIssue(op.ID)
@@ -172,7 +172,7 @@ func (s *Sweeper) Sweep(ctx context.Context, request SweepRequest) (SweepResult,
 	return result, nil
 }
 
-func (r *SweepResult) recordLookupIssue(subject string) {
+func (r *Result) recordLookupIssue(subject string) {
 	r.LookupIssues++
 	if len(r.LookupDiagnostics) < maxLookupDiagnostics {
 		r.LookupDiagnostics = append(r.LookupDiagnostics, operation.Diagnostic(subject))

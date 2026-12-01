@@ -17,7 +17,7 @@ import (
 var errInvalidCandidatePatch = errors.New("invalid candidate patch")
 
 type candidateInput struct {
-	Request     RepairRequest
+	Request     LoopRequest
 	Iteration   int
 	Agent       Result
 	TreeSHA     string

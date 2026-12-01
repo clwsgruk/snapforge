@@ -14,7 +14,7 @@ import (
 
 var errInvalidCandidateTree = errors.New("invalid candidate tree ID")
 
-func prepareCandidateTree(ctx context.Context, request RepairRequest, iteration int, result Result) (candidateInput, string, error) {
+func prepareCandidateTree(ctx context.Context, request LoopRequest, iteration int, result Result) (candidateInput, string, error) {
 	patch, err := readCandidatePatch(result.PatchPath)
 	if err != nil {
 		return candidateInput{}, "", err

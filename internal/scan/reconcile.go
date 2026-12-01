@@ -34,9 +34,9 @@ type CoverageBatch struct {
 	CompleteRepositories []string `json:"complete_repositories"`
 }
 
-// ScanCoverage is reconcile's complete data model; observations and findings
+// Coverage is reconcile's complete data model; observations and findings
 // remain in their originating per-batch envelopes.
-type ScanCoverage struct {
+type Coverage struct {
 	ScanID               string          `json:"scan_id"`
 	Inventory            InventorySource `json:"inventory"`
 	ExpectedRepositories []string        `json:"expected_repositories"`
@@ -56,7 +56,7 @@ type ReconcileRequest struct {
 
 // Reconciliation contains fan-in coverage and summary diagnostics.
 type Reconciliation struct {
-	Coverage               ScanCoverage
+	Coverage               Coverage
 	Status                 CoverageStatus
 	Reason                 string
 	MissingRepositories    []string
@@ -87,7 +87,7 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 		byBatch[artifact.ScanBatch.BatchID] = artifact
 	}
 
-	coverage := ScanCoverage{
+	coverage := Coverage{
 		ScanID:               manifest.ScanID,
 		Inventory:            manifest.Inventory,
 		ExpectedRepositories: manifest.Repositories(),
@@ -167,7 +167,7 @@ func reconcileWithoutManifest(request ReconcileRequest) (Reconciliation, error) 
 		return Reconciliation{}, fmt.Errorf("%w: reconcile discovery identity is invalid", ErrInvalidInventory)
 	}
 
-	coverage := ScanCoverage{
+	coverage := Coverage{
 		ScanID:               scanID,
 		Inventory:            InventorySource{URL: source},
 		ExpectedRepositories: []string{},
@@ -236,7 +236,7 @@ func SelectBatchArtifacts(manifest Manifest, run operation.Run, requestID string
 	return selected
 }
 
-func scanCoverage(coverage ScanCoverage) (missing, incomplete []string) {
+func scanCoverage(coverage Coverage) (missing, incomplete []string) {
 	returned := make(map[string]bool)
 	complete := make(map[string]bool)
 
@@ -262,7 +262,7 @@ func scanCoverage(coverage ScanCoverage) (missing, incomplete []string) {
 }
 
 // Validate checks coverage identity, digest and repository subset invariants.
-func (c ScanCoverage) Validate() error {
+func (c Coverage) Validate() error {
 	if !scanIdentifier.MatchString(c.ScanID) || len(c.ExpectedRepositories) > MaxRepositories || len(c.Batches) > MaxBatches {
 		return fmt.Errorf("%w: invalid coverage header", ErrInvalidManifest)
 	}

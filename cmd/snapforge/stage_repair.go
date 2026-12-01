@@ -179,7 +179,7 @@ type stageOptions struct {
 	authorize func(context.Context, time.Time) error
 }
 
-func stagePublishedRepair(ctx context.Context, stager repair.RepairStager, record ledger.OperationRecord, audit ledger.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
+func stagePublishedRepair(ctx context.Context, stager repair.Stager, record ledger.OperationRecord, audit ledger.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
 	if !validation.EligibleForStaging() || validation.Run.Attempt > options.attempt || audit.EventID != validation.EventID ||
 		audit.Entry.OperationID != validation.OperationID || audit.Entry.Outcome != operation.OutcomeValidated ||
 		audit.Entry.Run == nil || *audit.Entry.Run != *validation.Run || !audit.Accepted {

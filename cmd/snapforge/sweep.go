@@ -77,23 +77,23 @@ func newRecoveryCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 	return command
 }
 
-func recoverOutstanding(command *cobra.Command, dependencies workerDependencies, recorder operation.Run, lookback time.Duration, now time.Time) (sweep.SweepResult, error) {
+func recoverOutstanding(command *cobra.Command, dependencies workerDependencies, recorder operation.Run, lookback time.Duration, now time.Time) (sweep.Result, error) {
 	client, err := dependencies.client()
 	if err != nil {
-		return sweep.SweepResult{}, err
+		return sweep.Result{}, err
 	}
 
-	result, err := sweep.NewSweeper(client, func() time.Time { return now }).Sweep(command.Context(), sweep.SweepRequest{
+	result, err := sweep.NewSweeper(client, func() time.Time { return now }).Sweep(command.Context(), sweep.Request{
 		Repository: recorder.Repository, Recorder: operation.Run{Repository: recorder.Repository, Workflow: recorder.Workflow, ID: recorder.ID, Attempt: recorder.Attempt}, Lookback: lookback,
 	})
 	if err != nil {
-		return sweep.SweepResult{}, fmt.Errorf("sweep outstanding operations: %w", err)
+		return sweep.Result{}, fmt.Errorf("sweep outstanding operations: %w", err)
 	}
 
 	return result, nil
 }
 
-func sweepSummary(recorder operation.Run, result sweep.SweepResult, sweepErr error, occurredAt time.Time) operation.Envelope {
+func sweepSummary(recorder operation.Run, result sweep.Result, sweepErr error, occurredAt time.Time) operation.Envelope {
 	expected := operation.Expected{
 		OperationID: fmt.Sprintf("op-sweep-%d", recorder.ID), Kind: operation.KindSweep, Run: recorder,
 		RecordedBy: &recorder, StepOutcome: operation.StepSuccess, OccurredAt: occurredAt,
@@ -122,7 +122,7 @@ func sweepSummary(recorder operation.Run, result sweep.SweepResult, sweepErr err
 	}
 }
 
-func sweepOutputs(result sweep.SweepResult, summary operation.Envelope) map[string]string {
+func sweepOutputs(result sweep.Result, summary operation.Envelope) map[string]string {
 	type upload struct {
 		EventID string `json:"event_id"`
 	}

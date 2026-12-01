@@ -80,7 +80,7 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 
 			if err != nil {
 				reconciliation = scan.Reconciliation{
-					Coverage: scan.ScanCoverage{
+					Coverage: scan.Coverage{
 						ScanID:               scanID,
 						Inventory:            scan.InventorySource{URL: inventorySource},
 						ExpectedRepositories: []string{},

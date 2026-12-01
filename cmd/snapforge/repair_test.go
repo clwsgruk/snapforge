@@ -324,13 +324,13 @@ func TestThirdRejectionEnvelopeHasNoStagingCandidate(t *testing.T) {
 	}
 
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
-	result := repair.RepairResult{
+	result := repair.LoopResult{
 		Outcome: operation.OutcomeValidationExhausted, RepairIteration: operation.MaxRepairIterations,
 		Reason: "github-workflow rejected candidate", StatsPath: statsPath,
 	}
 
 	for iteration := range operation.MaxRepairIterations {
-		result.Attempts = append(result.Attempts, repair.RepairAttempt{
+		result.Attempts = append(result.Attempts, repair.Attempt{
 			Iteration: iteration + 1, Status: "rejected", StartedAt: now.Add(-time.Minute), CompletedAt: now.Add(-time.Minute),
 			Agent:       operation.RepairAgentStats{Model: "openrouter/example", InputTokens: 32, RunnerSeconds: 1},
 			PatchDigest: "sha256:" + strings.Repeat("a", 64),

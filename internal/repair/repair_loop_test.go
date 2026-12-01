@@ -164,7 +164,7 @@ func (f *fakeRepairValidators) Validate(ctx context.Context, input validation.In
 	return results, nil
 }
 
-func newRepairFixture(t *testing.T) (RepairRequest, *fakeRepairAgent, *fakeRepairValidators) {
+func newRepairFixture(t *testing.T) (LoopRequest, *fakeRepairAgent, *fakeRepairValidators) {
 	t.Helper()
 
 	workspace := t.TempDir()
@@ -183,7 +183,7 @@ func newRepairFixture(t *testing.T) (RepairRequest, *fakeRepairAgent, *fakeRepai
 	output := t.TempDir()
 	agentRunner := &fakeRepairAgent{workspace: workspace, baseSHA: base, output: output}
 	validators := &fakeRepairValidators{}
-	request := RepairRequest{
+	request := LoopRequest{
 		OperationID: "op-repair-test", Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1},
 		Finding:        observation.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Native build failed"},
 		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source input is incorrect"},
@@ -213,7 +213,7 @@ func TestRepairFeedbackProducesBoundCorrectedBinaryCandidate(t *testing.T) {
 	request, agentRunner, validators := newRepairFixture(t)
 	validators.failures = 1
 
-	result, err := (RepairLoop{Agent: agentRunner, Validators: validators}).Run(t.Context(), request)
+	result, err := (Loop{Agent: agentRunner, Validators: validators}).Run(t.Context(), request)
 	if err != nil {
 		t.Fatalf("run repair loop: %v", err)
 	}
@@ -278,7 +278,7 @@ func TestRepairFeedbackProducesBoundCorrectedBinaryCandidate(t *testing.T) {
 		t.Fatalf("read repair stats: %v", err)
 	}
 
-	var stats RepairStats
+	var stats Stats
 	if err := json.Unmarshal(statsData, &stats); err != nil {
 		t.Fatalf("decode repair stats: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestThirdRejectionHasVisibleFailureAndNoCandidate(t *testing.T) {
 	request, agentRunner, validators := newRepairFixture(t)
 	validators.failures = operation.MaxRepairIterations
 
-	result, err := (RepairLoop{Agent: agentRunner, Validators: validators}).Run(t.Context(), request)
+	result, err := (Loop{Agent: agentRunner, Validators: validators}).Run(t.Context(), request)
 	if err != nil {
 		t.Fatalf("run exhausted repair: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestPreflightTimeoutProducesTimeBudgetExhausted(t *testing.T) {
 	request.ValidationReserve = time.Millisecond
 	validators := &preflightTimeoutValidators{}
 
-	result, err := (RepairLoop{Agent: agentRunner, Validators: validators}).Run(t.Context(), request)
+	result, err := (Loop{Agent: agentRunner, Validators: validators}).Run(t.Context(), request)
 	if err != nil {
 		t.Fatalf("run preflight timeout repair: %v", err)
 	}
@@ -348,7 +348,7 @@ func TestNearTimeoutProducesTimeBudgetExhausted(t *testing.T) {
 	request.Deadline = now.Add(time.Minute)
 	request.ValidationReserve = 2 * time.Minute
 
-	result, err := (RepairLoop{Agent: agentRunner, Validators: validators, Now: func() time.Time { return now }}).Run(t.Context(), request)
+	result, err := (Loop{Agent: agentRunner, Validators: validators, Now: func() time.Time { return now }}).Run(t.Context(), request)
 	if err != nil {
 		t.Fatalf("run near-timeout repair: %v", err)
 	}

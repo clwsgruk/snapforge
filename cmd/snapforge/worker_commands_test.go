@@ -415,7 +415,7 @@ func TestReconcileCommandWritesCoverage(t *testing.T) {
 		t.Fatalf("read coverage: %v", err)
 	}
 
-	var coverage scan.ScanCoverage
+	var coverage scan.Coverage
 	if err := json.Unmarshal(coverageData, &coverage); err != nil {
 		t.Fatalf("decode coverage: %v", err)
 	}

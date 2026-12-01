@@ -40,7 +40,7 @@ func newCandidateValidationCommand(repositoryFlag string) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			var (
-				registry repair.RepairValidators
+				registry repair.Validators
 				err      error
 			)
 			if vmTemplate == "" {

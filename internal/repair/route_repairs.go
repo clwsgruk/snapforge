@@ -25,8 +25,8 @@ const (
 
 var errRepairRunLimit = errors.New("repair runs exceeded the routing lookup limit")
 
-// RepairDispatcher supplies read-only run history and a fixed workflow dispatch.
-type RepairDispatcher interface {
+// Dispatcher supplies read-only run history and a fixed workflow dispatch.
+type Dispatcher interface {
 	Get(context.Context, string, any) error
 	DispatchWorkflow(context.Context, string, string, string, map[string]string) error
 }
@@ -54,7 +54,7 @@ func (ar automaticRepair) inputs() map[string]string {
 
 // RouteAutomaticRepairs dispatches a bounded number of eligible reservations
 // from an already verified, current dashboard snapshot.
-func RouteAutomaticRepairs(ctx context.Context, client RepairDispatcher, repository string, dashboard snapshot.Dashboard) (int, error) {
+func RouteAutomaticRepairs(ctx context.Context, client Dispatcher, repository string, dashboard snapshot.Dashboard) (int, error) {
 	repairs := eligibleAutomaticRepairs(dashboard)
 	if len(repairs) == 0 {
 		return 0, nil
@@ -149,7 +149,7 @@ type repairRun struct {
 	} `json:"head_repository"`
 }
 
-func existingRepairRuns(ctx context.Context, client RepairDispatcher, repository string, repairs []automaticRepair) (map[string]bool, error) {
+func existingRepairRuns(ctx context.Context, client Dispatcher, repository string, repairs []automaticRepair) (map[string]bool, error) {
 	wanted := make(map[string]bool, len(repairs))
 	for _, repair := range repairs {
 		wanted[repair.title()] = true

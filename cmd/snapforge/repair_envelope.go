@@ -16,7 +16,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/repair"
 )
 
-func newRepairEnvelope(request repairCommandRequest, result repair.RepairResult, occurredAt time.Time) (operation.Envelope, error) {
+func newRepairEnvelope(request repairCommandRequest, result repair.LoopResult, occurredAt time.Time) (operation.Envelope, error) {
 	run := request.Run
 	envelope := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, OperationID: request.OperationID, Kind: operation.KindRepair,
@@ -78,7 +78,7 @@ func newRepairEnvelope(request repairCommandRequest, result repair.RepairResult,
 	return envelope, nil
 }
 
-func repairAttemptSummaries(result repair.RepairResult) []operation.RepairAttemptSummary {
+func repairAttemptSummaries(result repair.LoopResult) []operation.RepairAttemptSummary {
 	if len(result.Attempts) == 0 {
 		return nil
 	}

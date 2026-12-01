@@ -156,7 +156,7 @@ func TestSweepRecoversCancelledPendingOperationFromRunName(t *testing.T) {
 		dashboard: sweepDashboard(op), listed: []actionsRun{run}, runs: map[int64]map[int]actionsRun{42: {1: run}},
 	}
 
-	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{
+	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), Request{
 		Repository: "clwsgruk/snapforge", Recorder: sweepRecorder(),
 	})
 	if err != nil {
@@ -198,7 +198,7 @@ func TestSweepMapsCompletedRunOutcomes(t *testing.T) {
 			op.Phases = []snapshot.Phase{{Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1}}}
 			client := &fakeSweepGitHub{dashboard: sweepDashboard(op), listed: []actionsRun{run}, runs: map[int64]map[int]actionsRun{42: {1: run}}}
 
-			result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{Repository: "clwsgruk/snapforge", Recorder: sweepRecorder()})
+			result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), Request{Repository: "clwsgruk/snapforge", Recorder: sweepRecorder()})
 			if err != nil {
 				t.Fatalf("Sweep(): %v", err)
 			}
@@ -224,7 +224,7 @@ func TestSweepDoesNotCloseAnOperationWithANewerActiveAttempt(t *testing.T) {
 		dashboard: sweepDashboard(op), listed: []actionsRun{second}, runs: map[int64]map[int]actionsRun{42: {1: first, 2: second}},
 	}
 
-	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{Repository: "clwsgruk/snapforge", Recorder: sweepRecorder()})
+	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), Request{Repository: "clwsgruk/snapforge", Recorder: sweepRecorder()})
 	if err != nil {
 		t.Fatalf("Sweep(): %v", err)
 	}
@@ -239,7 +239,7 @@ func TestSweepLeavesPendingOperationWithoutRunAwaitingReconciliation(t *testing.
 
 	client := &fakeSweepGitHub{dashboard: sweepDashboard(sweepOperation(operation.StatusPending)), runs: map[int64]map[int]actionsRun{}}
 
-	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{Repository: "clwsgruk/snapforge", Recorder: sweepRecorder()})
+	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), Request{Repository: "clwsgruk/snapforge", Recorder: sweepRecorder()})
 	if err != nil {
 		t.Fatalf("Sweep(): %v", err)
 	}
@@ -316,7 +316,7 @@ func TestSweepCapsDiscoveryButRecoversKnownAndListedRuns(t *testing.T) {
 		},
 	}
 
-	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{
+	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), Request{
 		Repository: "clwsgruk/snapforge", Recorder: sweepRecorder(), Lookback: 60 * 24 * time.Hour,
 	})
 	if err != nil {
@@ -406,7 +406,7 @@ func TestSweepMissingOrMismatchedMetadataLeavesOnlyAffectedOperationAwaiting(t *
 				}}
 			}
 
-			result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{
+			result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), Request{
 				Repository: repo, Recorder: sweepRecorder(),
 			})
 			if err != nil {
@@ -439,7 +439,7 @@ func TestSweepReconcilesReservedApplyFromDecisionRun(t *testing.T) {
 	}}
 	client := &fakeSweepGitHub{dashboard: sweepDashboard(op), runs: map[int64]map[int]actionsRun{42: {1: run}}}
 
-	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), SweepRequest{
+	result, err := NewSweeper(client, func() time.Time { return sweepTestTime }).Sweep(t.Context(), Request{
 		Repository: "clwsgruk/snapforge", Recorder: sweepRecorder(),
 	})
 	if err != nil {

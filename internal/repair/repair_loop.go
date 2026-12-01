@@ -30,16 +30,16 @@ type AttemptAgent interface {
 	Remediate(context.Context, Input) (Result, error)
 }
 
-// RepairValidators preflights and runs the parity suite on an exact checkout.
-type RepairValidators interface {
+// Validators preflights and runs the parity suite on an exact checkout.
+type Validators interface {
 	Preflight(context.Context, []string) error
 	Validate(context.Context, validation.Input) ([]validation.Result, error)
 }
 
-// RepairRequest binds one Actions repair run to its immutable finding, base and
+// LoopRequest binds one Actions repair run to its immutable finding, base and
 // time budget. StartingIteration is the budget already used by earlier
 // revisions; a new repair or operator retry starts at zero.
-type RepairRequest struct {
+type LoopRequest struct {
 	OperationID       string
 	Run               operation.Run
 	StartingIteration int
@@ -59,20 +59,20 @@ type RepairRequest struct {
 	StatsPath         string
 }
 
-// RepairResult is a typed domain outcome, not a staging instruction. Only
+// LoopResult is a typed domain outcome, not a staging instruction. Only
 // OutcomeValidated has Candidate and CandidatePath.
-type RepairResult struct {
+type LoopResult struct {
 	Outcome         operation.Outcome
 	RepairIteration int
 	Reason          string
-	Attempts        []RepairAttempt
+	Attempts        []Attempt
 	Candidate       *operation.RepairCandidate
 	CandidatePath   string
 	StatsPath       string
 }
 
-// RepairAttempt records one agent invocation without cost data or host paths.
-type RepairAttempt struct {
+// Attempt records one agent invocation without cost data or host paths.
+type Attempt struct {
 	Iteration   int                         `json:"iteration"`
 	Status      string                      `json:"status"`
 	StartedAt   time.Time                   `json:"started_at"`
@@ -82,38 +82,38 @@ type RepairAttempt struct {
 	Validators  []validation.ValidatorStats `json:"validators,omitempty"`
 }
 
-// RepairStats is uploaded as public evidence for every accounted repair run.
-type RepairStats struct {
+// Stats is uploaded as public evidence for every accounted repair run.
+type Stats struct {
 	SchemaVersion   string            `json:"schema_version"`
 	OperationID     string            `json:"operation_id"`
 	BaseSHA         string            `json:"base_sha"`
 	FailedHeadSHA   string            `json:"failed_head_sha,omitempty"`
 	Outcome         operation.Outcome `json:"outcome"`
 	RepairIteration int               `json:"repair_iteration"`
-	Attempts        []RepairAttempt   `json:"attempts"`
+	Attempts        []Attempt         `json:"attempts"`
 }
 
-// RepairLoop enforces the three-iteration shared repair/revision budget.
-type RepairLoop struct {
+// Loop enforces the three-iteration shared repair/revision budget.
+type Loop struct {
 	Agent      AttemptAgent
-	Validators RepairValidators
+	Validators Validators
 	Now        func() time.Time
 }
 
 // Run executes agent/validation attempts until validation, exhaustion or the
 // time budget stops the loop. Domain outcomes return nil error; infrastructure
 // failures remain errors for the workflow's worker-error normalization.
-func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResult, error) {
+func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) {
 	if err := validateRepairRequest(request); err != nil {
-		return RepairResult{}, err
+		return LoopResult{}, err
 	}
 
 	if l.Agent == nil || l.Validators == nil {
-		return RepairResult{}, errRepairDependencies
+		return LoopResult{}, errRepairDependencies
 	}
 
 	if err := removeStaleCandidate(request.CandidatePath); err != nil {
-		return RepairResult{}, err
+		return LoopResult{}, err
 	}
 
 	if l.Now == nil {
@@ -124,7 +124,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 		request.ValidationReserve = defaultValidationReserve
 	}
 
-	attempts := []RepairAttempt{}
+	attempts := []Attempt{}
 	if !l.validationFits(request) {
 		return l.complete(request, operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
 			"remaining time cannot fit another build and validation", attempts)
@@ -169,7 +169,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 		if err != nil {
 			if agentExpired || deadlineExceeded(runContext, request.Deadline) {
 				finishedAt := l.Now().UTC()
-				attempts = append(attempts, RepairAttempt{
+				attempts = append(attempts, Attempt{
 					Iteration: iteration, Status: "unvalidated", StartedAt: startedAt, CompletedAt: finishedAt,
 					Agent: operation.RepairAgentStats{RunnerSeconds: max(int64(finishedAt.Sub(startedAt)/time.Second), 0)},
 				})
@@ -178,10 +178,10 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 					"agent invocation reached the repair time budget", attempts)
 			}
 
-			return RepairResult{}, fmt.Errorf("invoke repair agent: %w", err)
+			return LoopResult{}, fmt.Errorf("invoke repair agent: %w", err)
 		}
 
-		attempt := RepairAttempt{
+		attempt := Attempt{
 			Iteration: iteration, Status: "agent-completed", StartedAt: startedAt,
 			Agent: operation.RepairAgentStats{
 				Model: operation.Diagnostic(agentResult.Model), InputTokens: agentResult.InputTokens,
@@ -233,7 +233,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 					"materializing the candidate reached the repair time budget", attempts)
 			}
 
-			return RepairResult{}, fmt.Errorf("prepare exact candidate tree: %w", err)
+			return LoopResult{}, fmt.Errorf("prepare exact candidate tree: %w", err)
 		}
 
 		attempt.PatchDigest = candidate.PatchDigest
@@ -259,7 +259,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 
 			manifest, err := createRepairCandidate(candidate)
 			if err != nil {
-				return RepairResult{}, fmt.Errorf("bind validated candidate: %w", err)
+				return LoopResult{}, fmt.Errorf("bind validated candidate: %w", err)
 			}
 
 			attempts[len(attempts)-1].Status = "passed"
@@ -283,14 +283,14 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 			return l.complete(request, operation.OutcomeValidatorUnavailable, iteration,
 				"required parity validation became unavailable", attempts)
 		default:
-			return RepairResult{}, fmt.Errorf("validate repair candidate: %w", validationErr)
+			return LoopResult{}, fmt.Errorf("validate repair candidate: %w", validationErr)
 		}
 	}
 
-	return RepairResult{}, errRepairBudgetOutcome
+	return LoopResult{}, errRepairBudgetOutcome
 }
 
-func (l RepairLoop) validationFits(request RepairRequest) bool {
+func (l Loop) validationFits(request LoopRequest) bool {
 	remaining := time.Until(request.Deadline)
 	if l.Now != nil {
 		remaining = request.Deadline.Sub(l.Now())
@@ -299,24 +299,24 @@ func (l RepairLoop) validationFits(request RepairRequest) bool {
 	return remaining > request.ValidationReserve
 }
 
-func (l RepairLoop) complete(request RepairRequest, outcome operation.Outcome, iteration int, reason string, attempts []RepairAttempt) (RepairResult, error) {
+func (l Loop) complete(request LoopRequest, outcome operation.Outcome, iteration int, reason string, attempts []Attempt) (LoopResult, error) {
 	for index := range attempts {
 		if attempts[index].CompletedAt.IsZero() {
 			attempts[index].CompletedAt = l.Now().UTC()
 		}
 	}
 
-	result := RepairResult{
+	result := LoopResult{
 		Outcome: outcome, RepairIteration: iteration, Reason: operation.Diagnostic(reason),
 		Attempts: attempts, StatsPath: request.StatsPath,
 	}
 
-	stats := RepairStats{
+	stats := Stats{
 		SchemaVersion: RepairStatsSchemaVersion, OperationID: request.OperationID, BaseSHA: request.BaseSHA, FailedHeadSHA: request.FailedHeadSHA,
 		Outcome: outcome, RepairIteration: iteration, Attempts: attempts,
 	}
 	if err := writeRepairStats(request.StatsPath, stats); err != nil {
-		return RepairResult{}, fmt.Errorf("write repair statistics: %w", err)
+		return LoopResult{}, fmt.Errorf("write repair statistics: %w", err)
 	}
 
 	return result, nil

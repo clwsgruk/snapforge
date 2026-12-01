@@ -183,6 +183,7 @@ func dependencyDiagnostic(source, imported string) string {
 	}
 
 	sourcePackage, _, _ := strings.Cut(source, "/")
+
 	targetPackage, _, _ := strings.Cut(targetPath, "/")
 	if sourcePackage == targetPackage {
 		return ""

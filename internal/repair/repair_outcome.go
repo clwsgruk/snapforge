@@ -22,7 +22,7 @@ var (
 	repairRequestGitSHA         = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
-func validateRepairRequest(request RepairRequest) error {
+func validateRepairRequest(request LoopRequest) error {
 	switch {
 	case !repairRequestIdentifier.MatchString(request.OperationID):
 		return fmt.Errorf("%w: operation ID is invalid", errInvalidRepairLoopRequest)
@@ -145,7 +145,7 @@ func validationFailureReason(results []validation.Result) string {
 	return operation.Diagnostic(reason)
 }
 
-func writeRepairStats(path string, stats RepairStats) error {
+func writeRepairStats(path string, stats Stats) error {
 	data, err := json.MarshalIndent(stats, "", "  ")
 	if err != nil {
 		return err
