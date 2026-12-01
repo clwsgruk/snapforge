@@ -72,7 +72,8 @@ jobs:
         run: |
           workshop run -- install
           workshop run -- generate
-          workshop run -- build-release
+          workshop run -- build-release "$SNAPFORGE_BUILD_VERSION"
+          test "$(.build/release/snapforge-linux-amd64 version)" = "$SNAPFORGE_BUILD_VERSION"
       - name: Retain release binaries
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
