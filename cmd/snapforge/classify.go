@@ -145,7 +145,7 @@ func classifyReserved(ctx context.Context, dispatch classificationDispatch, work
 	}
 
 	source := *reservation.ClassificationSource
-	collector := collection.New(client, nil)
+	collector := collection.New(client)
 
 	input, err := collector.ClassificationEvidence(ctx, finding, source)
 	if errors.Is(err, collection.ErrClassificationSourceChanged) {

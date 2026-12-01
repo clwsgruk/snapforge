@@ -16,12 +16,23 @@ import (
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
+// observationGateway supplies a complete observation for an archived repository.
+type observationGateway struct{}
+
+func (observationGateway) Get(_ context.Context, _ string, target any) error {
+	return json.Unmarshal([]byte(`{"archived":true}`), target)
+}
+
+func (observationGateway) JobLog(context.Context, string, string) (string, error) {
+	return "", nil
+}
+
 func TestCollectBatchRoundTripAndCoverage(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		manifest := drawManifest(ht)
 		batch := manifest.Batches[hegel.Draw(ht, hegel.Integers(0, len(manifest.Batches)-1))]
 		now := time.Unix(1_800_000_000, 0).UTC()
-		service := New(observationGateway{}, nil)
+		service := New(observationGateway{})
 		service.now = func() time.Time { return now }
 
 		result, err := service.CollectBatch(t.Context(), manifest, batch.ID, 2, Options{}, triage.New(triage.Registry(), nil))
@@ -96,7 +107,7 @@ func TestCollectBatchRetainsSuccessfulSiblingWhenOneRepositoryFails(t *testing.T
 		t.Fatalf("build manifest: %v", err)
 	}
 
-	service := New(incompleteBatchGateway{}, nil)
+	service := New(incompleteBatchGateway{})
 
 	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{}, triage.New(triage.Registry(), nil))
 	if err != nil {
@@ -210,7 +221,7 @@ func TestObservationRedactionRemovesOrphanPrivateKeySuffix(t *testing.T) {
 func TestDecodeBatchRejectsBoundFieldMutations(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		manifest := drawManifest(ht)
-		service := New(observationGateway{}, nil)
+		service := New(observationGateway{})
 
 		result, err := service.CollectBatch(t.Context(), manifest, manifest.Batches[0].ID, 1, Options{}, triage.New(triage.Registry(), nil))
 		if err != nil {

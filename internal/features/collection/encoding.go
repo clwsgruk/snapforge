@@ -3,7 +3,6 @@ package collection
 
 import (
 	"fmt"
-	"maps"
 	"strconv"
 	"strings"
 )
@@ -15,13 +14,6 @@ func collectorError(now, scope, message, stderr string) map[string]any {
 	}
 
 	return item
-}
-
-func clone(value map[string]any) map[string]any {
-	result := map[string]any{}
-	maps.Copy(result, value)
-
-	return result
 }
 
 func text(value any) string {

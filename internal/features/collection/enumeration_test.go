@@ -56,16 +56,15 @@ func TestRepositoryInventoryCompleteness(t *testing.T) {
 		lastPageMatches bool
 		failPage        int
 		wantRetained    bool
-		wantComplete    bool
 		wantErrors      int
 	}{
-		{name: "PR second page", resource: "prs", fullPages: 1, lastPageMatches: true, wantRetained: true, wantComplete: true},
-		{name: "PR absent after complete scan", resource: "prs", fullPages: 1, wantComplete: true},
+		{name: "PR second page", resource: "prs", fullPages: 1, lastPageMatches: true, wantRetained: true},
+		{name: "PR absent after complete scan", resource: "prs", fullPages: 1},
 		{name: "PR failed second page", resource: "prs", fullPages: 1, failPage: 2, wantRetained: true, wantErrors: 1},
 		{name: "PR failed first page", resource: "prs", failPage: 1, wantRetained: true, wantErrors: 1},
 		{name: "PR full page bound", resource: "prs", fullPages: inventoryPageLimit, wantRetained: true, wantErrors: 1},
-		{name: "workflow second page", resource: "workflows", fullPages: 1, lastPageMatches: true, wantRetained: true, wantComplete: true},
-		{name: "workflow absent after complete scan", resource: "workflows", fullPages: 1, wantComplete: true},
+		{name: "workflow second page", resource: "workflows", fullPages: 1, lastPageMatches: true, wantRetained: true},
+		{name: "workflow absent after complete scan", resource: "workflows", fullPages: 1},
 		{name: "workflow failed second page", resource: "workflows", fullPages: 1, failPage: 2, wantRetained: true, wantErrors: 1},
 		{name: "workflow full page bound", resource: "workflows", fullPages: inventoryPageLimit, wantRetained: true, wantErrors: 1},
 	} {
@@ -125,7 +124,7 @@ func TestRepositoryInventoryCompleteness(t *testing.T) {
 
 			var errorsFound []any
 
-			facts, err := New(gateway, nil).collectRepository(t.Context(), "example", Options{RunsPerRepository: 20}, "now", &errorsFound)
+			facts, err := New(gateway).collectRepository(t.Context(), "example", Options{RunsPerRepository: 20}, "now", &errorsFound)
 			if err != nil {
 				t.Fatalf("collectRepository(): %v", err)
 			}
@@ -142,14 +141,6 @@ func TestRepositoryInventoryCompleteness(t *testing.T) {
 
 			if !slices.Equal(ids, wantIDs) {
 				t.Errorf("failed run IDs = %v, want %v", ids, wantIDs)
-			}
-
-			if test.resource == "prs" && facts.pullRequestsScanned != test.wantComplete {
-				t.Errorf("PR scan complete = %t, want %t", facts.pullRequestsScanned, test.wantComplete)
-			}
-
-			if test.resource == "workflows" && facts.workflowsScanned != test.wantComplete {
-				t.Errorf("workflow scan complete = %t, want %t", facts.workflowsScanned, test.wantComplete)
 			}
 
 			if len(errorsFound) != test.wantErrors {

@@ -161,7 +161,7 @@ func collectReplayObservation(t *testing.T, input replayCollection) map[string]a
 		input.WorkflowPath = ".github/workflows/release-to-candidate.yml"
 	}
 
-	collector := New(replayGateway{jobs: input.Jobs, path: input.WorkflowPath}, nil)
+	collector := New(replayGateway{jobs: input.Jobs, path: input.WorkflowPath})
 
 	observation, _, err := collector.observeRepository(t.Context(), batchOptions(Options{
 		FailedLogLines: input.LineLimit,

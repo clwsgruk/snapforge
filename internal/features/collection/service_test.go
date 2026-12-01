@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/features/triage"
 )
 
 func TestExtractLogKeepsLateFailures(t *testing.T) {
@@ -90,7 +92,10 @@ func TestExtractLogKeepsMissingInstallSourceAheadOfWrapperNoise(t *testing.T) {
 type blockingGateway struct{ started chan struct{} }
 
 func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {
-	close(g.started)
+	select {
+	case g.started <- struct{}{}:
+	default:
+	}
 	<-ctx.Done()
 
 	return ctx.Err()
@@ -102,17 +107,24 @@ func (blockingGateway) JobLog(context.Context, string, string) (string, error) {
 
 func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	started := make(chan struct{})
+	defer cancel()
+
+	started := make(chan struct{}, 1)
 	result := make(chan error, 1)
 
-	options := Options{TokenatorRepository: "snapcrafters/tokenator", TokenatorPath: "tokenator.yaml"}
+	manifest := twoBatchManifest(t)
+	classifier := triage.New(nil, nil)
 	go func() {
-		_, err := New(blockingGateway{started: started}, nil).DiscoverRepositories(ctx, options)
+		_, err := New(blockingGateway{started: started}).CollectBatch(ctx, manifest, "batch-0001", 1, Options{}, classifier)
 		result <- err
 	}()
 
-	<-started
-	cancel()
+	select {
+	case <-started:
+		cancel()
+	case <-time.After(time.Second):
+		t.Fatal("collector did not start")
+	}
 
 	select {
 	case err := <-result:

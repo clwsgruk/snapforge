@@ -131,7 +131,7 @@ func newScanModeCommand(dependencies workerDependencies, name string) *cobra.Com
 				return err
 			}
 
-			service := collection.New(client, nil)
+			service := collection.New(client)
 
 			result, err := service.CollectBatch(command.Context(), manifest, batchID, run.Attempt, options, triage.New(triage.Registry(), nil))
 			if err != nil {

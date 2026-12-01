@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/features/triage"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -24,33 +25,29 @@ type jobEvidenceGateway struct {
 	logs            []string
 }
 
-type evidenceObservationStore struct {
-	observationStore
-	payload []byte
+type historicalGateway struct {
+	*inventoryGateway
+	log string
 }
 
-func (s *evidenceObservationStore) CreateDocument(_ context.Context, _, _ string, value any) (string, error) {
-	payload, err := json.Marshal(value)
-	if err != nil {
-		return "", err
+func (g historicalGateway) JobLog(_ context.Context, repo, jobID string) (string, error) {
+	if repo != "snapcrafters/example" || jobID != "10" {
+		return "", io.ErrUnexpectedEOF
 	}
 
-	s.payload = payload
-
-	return "observation-ref", nil
+	return g.log, nil
 }
 
 func TestJobEvidencePreservesObservationFingerprint(t *testing.T) {
-	// Golden hashes were captured from the map-based producer at 6f9ca68.
-	// They cover the complete fixed-clock observation, not just job fields.
+	// Golden hashes cover the complete fixed-clock redacted batch observation.
 	for _, tc := range []struct {
 		name        string
 		conclusion  string
 		annotations []any
 		wantDigest  string
 	}{
-		{name: "logged failure", conclusion: "failure", wantDigest: "8a7a14f27224fca8b649c76f72676450a8b1886aad444f058f90c3c032c00459"},
-		{name: "annotation-only cancellation", conclusion: "cancelled", annotations: []any{map[string]any{"message": "runner unavailable"}}, wantDigest: "10cbc726fe161d6b0d53e2b03ca7c34aaee76da9953f1f19514366b692952340"},
+		{name: "logged failure", conclusion: "failure", wantDigest: "42d9fa65d7a77330809c91f7a597c1a897be5b81de79876220f18fc51ff82715"},
+		{name: "annotation-only cancellation", conclusion: "cancelled", annotations: []any{map[string]any{"message": "runner unavailable"}}, wantDigest: "1a61b029a033bfd6329c4de13ac915f4822c41980471c09249bd2a95bb6b73ad"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const workflowPath = ".github/workflows/release-to-candidate.yml"
@@ -74,24 +71,24 @@ func TestJobEvidencePreservesObservationFingerprint(t *testing.T) {
 				}}}},
 				"repos/snapcrafters/example/check-runs/10/annotations?per_page=20": {value: tc.annotations},
 			}}, log: "build failed"}
-			store := &evidenceObservationStore{}
-			service := New(gateway, store)
+			service := New(gateway)
 			service.now = func() time.Time { return time.Date(2026, time.September, 18, 0, 0, 0, 0, time.UTC) }
 
-			_, err := service.CollectRepository(t.Context(), Options{FailedLogLines: 80, FailedAnnotationLimit: 20, RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10}, "snapcrafters/example")
+			manifest, err := NewManifest(DiscoverRequest{ScanID: "scan-1", FetchedAt: service.now()}, DefaultTokenatorRepository, DefaultTokenatorPath,
+				[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
+			if err != nil {
+				t.Fatalf("create discovery manifest: %v", err)
+			}
+
+			result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1,
+				Options{FailedLogLines: 80, FailedAnnotationLimit: 20, RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10},
+				triage.New(nil, nil))
 			if err != nil {
 				t.Fatalf("collect fixed observation: %v", err)
 			}
 
-			var observation map[string]json.RawMessage
-			if err := json.Unmarshal(store.payload, &observation); err != nil {
-				t.Fatalf("decode captured observation: %v", err)
-			}
-
-			var fingerprint string
-			if err := json.Unmarshal(observation["material_fingerprint"], &fingerprint); err != nil {
-				t.Fatalf("decode fingerprint: %v", err)
-			}
+			observation := result.Repositories[0].Observation
+			fingerprint := observation["material_fingerprint"]
 
 			if fingerprint != tc.wantDigest {
 				t.Errorf("material fingerprint = %q, want %q", fingerprint, tc.wantDigest)
@@ -158,7 +155,7 @@ func TestCancelledPlatformAnnotationIsCollectedWithoutJobLog(t *testing.T) {
 		{"id": 2, "conclusion": "success"},
 	}, annotations: []map[string]any{{"message": "The job was not acquired by Runner of type hosted even after multiple attempts"}}}
 	errorsFound := []any{}
-	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 3}, Options{FailedLogLines: 80}, "now", &errorsFound)
+	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 3}, Options{FailedLogLines: 80}, "now", &errorsFound)
 
 	evidence, ok := detail["job_evidence"].([]snapshot.JobEvidence)
 	if !ok {
@@ -194,7 +191,7 @@ func TestAttemptJobPaginationCompleteness(t *testing.T) {
 
 			errorsFound := []any{}
 
-			detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
+			detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
 			if detail["evidence_complete"] != test.wantComplete {
 				t.Errorf("attempt completeness = %v, want %t", detail["evidence_complete"], test.wantComplete)
 			}
@@ -222,7 +219,7 @@ func TestAttemptJobPaginationCompleteness(t *testing.T) {
 func TestAnnotationTruncationAndMissingLogMarkJobIncomplete(t *testing.T) {
 	gateway := &jobEvidenceGateway{jobs: []map[string]any{{"id": 1, "conclusion": "failure", "check_run_url": "https://api.github.com/check-runs/1"}}, annotations: []map[string]any{{"message": "error one"}, {"message": "error two"}}}
 	errorsFound := []any{}
-	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1}, Options{FailedLogLines: 80, FailedAnnotationLimit: 2}, "now", &errorsFound)
+	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1}, Options{FailedLogLines: 80, FailedAnnotationLimit: 2}, "now", &errorsFound)
 
 	jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
 	if !ok || len(jobs) != 1 {

@@ -2,36 +2,13 @@ package collection
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
-	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-func (s *Service) loadTokenator(ctx context.Context, options Options, now string, errorsFound *[]any) (string, bool) {
-	var response struct {
-		Content string `json:"content"`
-	}
-
-	path := fmt.Sprintf("repos/%s/contents/%s", options.TokenatorRepository, strings.TrimPrefix(options.TokenatorPath, "/"))
-	if !s.get(ctx, path, &response, "tokenator", now, errorsFound) {
-		return "", false
-	}
-
-	payload := strings.TrimSpace(response.Content)
-
-	decoded, decodeErr := base64.StdEncoding.DecodeString(payload)
-	if decodeErr == nil {
-		return string(decoded), true
-	}
-
-	return payload, true
-}
-
 type repositoryFacts struct {
 	workflows, drifts, issues, pullRequests, failedRuns, inProgressRuns []any
-	workflowsScanned, issuesScanned, pullRequestsScanned, runsScanned   bool
 }
 
 func (s *Service) collectRepository(ctx context.Context, name string, options Options, now string, errorsFound *[]any) (*repositoryFacts, error) {
@@ -59,7 +36,7 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 	}
 
 	issues := []map[string]any{}
-	issuesOK := s.get(ctx, "repos/"+repo+"/issues?state=open&labels=testing&per_page=100", &issues, repo+" issues", now, errorsFound)
+	s.get(ctx, "repos/"+repo+"/issues?state=open&labels=testing&per_page=100", &issues, repo+" issues", now, errorsFound)
 
 	issues = withoutPullRequests(issues)
 	for _, item := range issues {
@@ -78,7 +55,7 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 	runResponse := struct {
 		Runs []map[string]any `json:"workflow_runs"`
 	}{}
-	runsOK := s.get(ctx, fmt.Sprintf("repos/%s/actions/runs?per_page=%d", repo, options.RunsPerRepository), &runResponse, repo+" runs", now, errorsFound)
+	s.get(ctx, fmt.Sprintf("repos/%s/actions/runs?per_page=%d", repo, options.RunsPerRepository), &runResponse, repo+" runs", now, errorsFound)
 
 	runs := runResponse.Runs
 	for _, item := range runs {
@@ -143,16 +120,12 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 	}
 
 	return &repositoryFacts{
-		workflows:           mapsToAny(workflows),
-		workflowsScanned:    workflowsComplete,
-		drifts:              drifts,
-		issues:              mapsToAny(issues),
-		pullRequests:        mapsToAny(pullRequests),
-		failedRuns:          failed,
-		inProgressRuns:      inProgress,
-		issuesScanned:       issuesOK,
-		pullRequestsScanned: pullRequestsComplete,
-		runsScanned:         runsOK,
+		workflows:      mapsToAny(workflows),
+		drifts:         drifts,
+		issues:         mapsToAny(issues),
+		pullRequests:   mapsToAny(pullRequests),
+		failedRuns:     failed,
+		inProgressRuns: inProgress,
 	}, nil
 }
 

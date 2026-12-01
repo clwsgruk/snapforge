@@ -34,7 +34,7 @@ func reconcileTestRun(attempt int) operation.Run {
 func collectArchived(t *testing.T, manifest Manifest, batchID string, attempt int) BatchResult {
 	t.Helper()
 
-	service := New(observationGateway{}, nil)
+	service := New(observationGateway{})
 	service.now = func() time.Time { return time.Date(2026, 11, 30, 11, 0, 0, 0, time.UTC) }
 
 	result, err := service.CollectBatch(t.Context(), manifest, batchID, attempt, Options{}, triage.New(triage.Registry(), nil))
@@ -145,7 +145,7 @@ func TestReconcileCarriesInventoryAndObservationTimes(t *testing.T) {
 	}
 
 	collectedAt := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
-	service := New(assessedBatchGateway{}, nil)
+	service := New(assessedBatchGateway{})
 	service.now = func() time.Time { return collectedAt }
 
 	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{}, triage.New(triage.Registry(), nil))

@@ -7,9 +7,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-// observeRepository gathers one repository without persisting or publishing it.
-// The legacy store and Actions batch writer share this acquisition path, while
-// choosing their own immutable observation reference and retention boundary.
+// observeRepository gathers facts and failed-job evidence for one batch member.
 func (s *Service) observeRepository(ctx context.Context, options Options, name string) (map[string]any, time.Time, error) {
 	capturedAt := s.now().UTC()
 	collectedAt := capturedAt.Truncate(time.Second).Format(time.RFC3339)
@@ -23,7 +21,7 @@ func (s *Service) observeRepository(ctx context.Context, options Options, name s
 	fullName := "snapcrafters/" + name
 
 	observation := map[string]any{
-		"schema_version": 3, "collected_at": collectedAt, "dry_run": options.DryRun,
+		"schema_version": 3, "collected_at": collectedAt, "dry_run": false,
 		"repository_source": snapshot.RepositorySource, "repository": fullName,
 		"repositories": []string{}, "workflows": []any{}, "workflow_filename_drift": []any{},
 		"testing_issues": []any{}, "open_pull_requests": []any{}, "failed_runs": []any{}, "in_progress_runs": []any{},

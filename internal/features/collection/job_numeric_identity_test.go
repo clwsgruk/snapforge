@@ -100,7 +100,7 @@ func TestFailedDetailRequiresExactNumericJobIdentity(t *testing.T) {
 				"id": tc.id, "conclusion": "failure", "check_run_url": "https://api.github.com/check-runs/1",
 			}}}
 			errorsFound := []any{}
-			detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
+			detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
 
 			jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
 			if !ok {
@@ -146,7 +146,7 @@ func TestFailedDetailPreservesValidJobOrderAroundInvalidIdentities(t *testing.T)
 		{"id": "job-missing", "conclusion": "failure", "check_run_url": "https://api.github.com/check-runs/5"},
 	}}
 	errorsFound := []any{}
-	detail := New(gateway, nil).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
+	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
 
 	jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
 	if !ok || len(jobs) != 2 {

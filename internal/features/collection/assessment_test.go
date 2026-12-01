@@ -68,7 +68,7 @@ func TestCollectBatchRunsDeterministicClassification(t *testing.T) {
 		t.Fatalf("build manifest: %v", err)
 	}
 
-	service := New(assessedBatchGateway{}, nil)
+	service := New(assessedBatchGateway{})
 	service.now = func() time.Time { return time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC) }
 
 	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{}, triage.New(triage.Registry(), nil))

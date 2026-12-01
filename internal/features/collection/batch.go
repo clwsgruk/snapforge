@@ -169,8 +169,6 @@ func batchOptions(options Options) Options {
 		options.WorkflowRunsPerWorkflow = 10
 	}
 
-	options.DryRun = false
-
 	return options
 }
 

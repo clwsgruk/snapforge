@@ -7,33 +7,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-func makeConfigErrors(options Options, fetchOK bool, parseErrors, repositories []string) []map[string]any {
-	source := options.TokenatorRepository + ":" + options.TokenatorPath
-	base := map[string]any{"repo": options.TokenatorRepository, "source": source, "url": "https://github.com/" + options.TokenatorRepository + "/blob/HEAD/" + options.TokenatorPath}
-	result := []map[string]any{}
-
-	add := func(scope, message string) {
-		item := clone(base)
-		item["scope"], item["message"] = scope, message
-		result = append(result, item)
-	}
-	if !fetchOK {
-		add("fetch", "failed to fetch "+source)
-
-		return result
-	}
-
-	for _, message := range parseErrors {
-		add("parse", message)
-	}
-
-	if len(repositories) == 0 {
-		add("parse", "no repositories parsed from "+source+"; inventory frozen this cycle")
-	}
-
-	return result
-}
-
 func withoutPullRequests(items []map[string]any) []map[string]any {
 	issues := make([]map[string]any, 0, len(items))
 	for _, item := range items {

@@ -115,7 +115,7 @@ func artifactAtTime(t *testing.T, run operation.Run, collectedAt time.Time) (Man
 		t.Fatalf("build timestamp manifest: %v", err)
 	}
 
-	service := New(observationGateway{}, nil)
+	service := New(observationGateway{})
 	service.now = func() time.Time { return collectedAt }
 
 	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", run.Attempt, Options{}, triage.New(triage.Registry(), nil))
