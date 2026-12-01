@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Give each push its own CI run. The shared image queue serializes builds.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -99,8 +100,12 @@ jobs:
 
   dashboard-image:
     name: Dashboard image
+    if: github.event_name != 'push' || github.repository != 'clwsgruk/snapforge'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    concurrency:
+      group: snapforge-image-build
+      queue: max
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,10 +121,58 @@ jobs:
           docker cp "$container:/etc/snapforge/dashboard.yaml" - | tar -tv
           docker rm "$container"
 
+  publish-dashboard:
+    name: Publish dashboard latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/gha' && github.repository == 'clwsgruk/snapforge'
+    needs: [test, race, visual, agent-image, native-validation, action-pins]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: snapforge-image-build
+      queue: max
+    env:
+      IMAGE: ghcr.io/clwsgruk/snapforge-dashboard:latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the dashboard image
+        run: |
+          docker build --platform linux/amd64 --target dashboard --tag "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+
+      - name: Check the image contents
+        run: |
+          container=$(docker create "$IMAGE")
+          docker cp "$container:/etc/snapforge/dashboard.yaml" - | tar -tv
+          docker rm "$container"
+
+      - name: Publish latest for the current gha revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/gha" --jq .object.sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Skipping latest for superseded revision $GITHUB_SHA."
+            exit 0
+          fi
+
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+
   agent-image:
     name: OpenCode agent image
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    concurrency:
+      group: snapforge-image-build
+      queue: max
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

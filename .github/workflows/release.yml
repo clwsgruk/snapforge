@@ -87,6 +87,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    concurrency:
+      group: snapforge-image-build
+      queue: max
     permissions:
       contents: read
       packages: write
