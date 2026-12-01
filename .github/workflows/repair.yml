@@ -126,12 +126,9 @@ jobs:
           done
 
           repair_root=$(mktemp -d /var/tmp/snapforge-repair.XXXXXXXX)
-          credential_root=$(mktemp -d /var/tmp/snapforge-credential.XXXXXXXX)
-          chmod 0700 "$repair_root" "$credential_root"
-          mkdir -p "$repair_root/private" "$repair_root/public"
+          install -d -m 0700 "$repair_root/private" "$repair_root/public"
           {
             echo "REPAIR_ROOT=$repair_root"
-            echo "REPAIR_CREDENTIAL=$credential_root/openrouter"
           } >> "$GITHUB_ENV"
 
           jq -n \
@@ -190,31 +187,24 @@ jobs:
         run: |
           snapforge repair admit --work-dir "$REPAIR_ROOT"
 
-      - name: Load the trusted release image pin
-        env:
-          RELEASE_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-        run: |
-          if ! [[ "$RELEASE_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo 'Set SNAPFORGE_REPAIR_AGENT_DIGEST to the published agent image digest.' >&2
-            exit 1
-          fi
-          echo "AGENT_IMAGE=ghcr.io/clwsgruk/snapforge-agent@$RELEASE_IMAGE_DIGEST" >> "$GITHUB_ENV"
+      - name: Prepare the pinned agent sandbox
+        id: sandbox
+        uses: ./.github/actions/setup-agent-sandbox
+        with:
+          digest: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          work-root: ${{ env.REPAIR_ROOT }}
+          registry-token: ${{ github.token }}
 
-      - name: Install validator and sandbox tools
+      - name: Install the pinned workflow validator
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \
-            fuse-overlayfs \
-            passt \
-            podman \
-            slirp4netns \
-            uidmap
-          curl --fail --silent --show-error --location \
+          archive=$(mktemp "$RUNNER_TEMP/snapforge-actionlint.XXXXXXXX")
+          trap 'rm -f -- "$archive"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
-            --output /var/tmp/actionlint.tar.gz
-          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /var/tmp/actionlint.tar.gz' \
+            --output "$archive"
+          printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$archive" \
             | sha256sum --check --strict
-          sudo tar -xzf /var/tmp/actionlint.tar.gz -C /usr/local/bin actionlint
+          sudo tar -xzf "$archive" -C /usr/local/bin actionlint
 
       - name: Set up LXD
         uses: canonical/setup-lxd@25c036d6aa7fd68c4d980887ad2c0fb122234cd0 # main, 2026-11-10
@@ -226,38 +216,22 @@ jobs:
         run: |
           bash internal/agent/validation-vm.sh prepare "$(command -v snapforge)" /usr/local/bin/actionlint
 
-      - name: Pull the pinned release image
-        env:
-          RELEASE_REGISTRY_TOKEN: ${{ github.token }}
-        run: |
-          auth=$(mktemp "$RUNNER_TEMP/snapforge-ghcr.XXXXXXXX")
-          trap 'rm -f -- "$auth"' EXIT
-          printf '%s\n' "$RELEASE_REGISTRY_TOKEN" | podman login --authfile "$auth" \
-            --username "$GITHUB_ACTOR" --password-stdin ghcr.io
-          unset RELEASE_REGISTRY_TOKEN
-          podman pull --authfile "$auth" "$AGENT_IMAGE"
-          podman image exists "$AGENT_IMAGE"
-
-      - name: Create the internal agent network and mirror proxy
-        run: |
-          bash internal/agent/repair-network.sh prepare "$AGENT_IMAGE" "$REPAIR_ROOT"
-
-      - name: Run the bounded OpenCode repair
-        id: work
+      - name: Start the isolated repair provider gateway
+        id: provider
         continue-on-error: true
         env:
-          VALIDATION_RESERVE: ${{ inputs.validation_reserve_minutes }}
+          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
           SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
+        run: bash internal/agent/workflow-provider.sh required "$AGENT_IMAGE" "$REPAIR_ROOT/private"
+
+      - name: Run and validate the bounded repair
+        id: work
+        continue-on-error: true
+        if: steps.provider.outcome == 'success'
+        env:
+          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
+          VALIDATION_RESERVE: ${{ inputs.validation_reserve_minutes }}
         run: |
-          install -m 0600 /dev/null "$REPAIR_CREDENTIAL"
-          printf '%s' "$SNAPFORGE_OPENROUTER_SECRET" > "$REPAIR_CREDENTIAL"
-          unset SNAPFORGE_OPENROUTER_SECRET
-          trap 'rm -f "$REPAIR_CREDENTIAL"' EXIT
-          bash internal/agent/repair-network.sh provider \
-            "$AGENT_IMAGE" "$(command -v snapforge)" "$REPAIR_CREDENTIAL"
-          # The provider gateway owns the mounted inode. The path on the host is no longer needed.
-          rm -f "$REPAIR_CREDENTIAL"
-          bash internal/agent/repair-network.sh verify "$AGENT_IMAGE"
           snapforge repair run --work-dir "$REPAIR_ROOT" \
             --agent-provider=http://10.89.250.3:8081/api/v1 \
             --agent-proxy=http://10.89.250.2:3128 \
@@ -269,7 +243,7 @@ jobs:
         id: normalize
         if: always() && steps.admission.outcome == 'success'
         env:
-          STEP_OUTCOME: ${{ steps.work.outcome }}
+          STEP_OUTCOME: ${{ steps.work.outcome == 'skipped' && steps.provider.outcome || steps.work.outcome }}
         run: |
           snapforge repair normalize --work-dir "$REPAIR_ROOT" --step-outcome "$STEP_OUTCOME"
           envelope="$REPAIR_ROOT/public/envelope.json"
@@ -366,14 +340,13 @@ jobs:
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Remove provider credentials and sandbox state
+      - name: Clean up sandbox and validation state
         if: always()
         run: |
-          rm -f "$REPAIR_CREDENTIAL"
+          bash internal/agent/repair-network.sh cleanup || true
           if [[ "${REPAIR_ROOT:-}" == /var/tmp/snapforge-repair.* ]]; then
             rm -rf -- "$REPAIR_ROOT"
           fi
-          bash internal/agent/repair-network.sh cleanup || true
           bash internal/agent/validation-vm.sh cleanup
 
   publish:

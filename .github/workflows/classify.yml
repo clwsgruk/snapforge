@@ -61,54 +61,44 @@ jobs:
         id: release-worker
         uses: ./.github/actions/setup-worker
 
-      - name: Install the sandbox and pull the pinned agent image
+      - name: Prepare the pinned agent sandbox
         id: sandbox
         continue-on-error: true
+        uses: ./.github/actions/setup-agent-sandbox
+        with:
+          digest: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          work-root: ${{ env.CLASSIFY_ROOT }}
+          registry-token: ${{ github.token }}
+
+      - name: Start the isolated classification provider gateway
+        id: provider
+        if: steps.sandbox.outcome == 'success'
+        continue-on-error: true
         env:
-          RELEASE_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-          GHCR_TOKEN: ${{ github.token }}
-        run: |
-          [[ "$RELEASE_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          image="ghcr.io/clwsgruk/snapforge-agent@$RELEASE_IMAGE_DIGEST"
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y fuse-overlayfs passt podman slirp4netns uidmap
-          auth=$(mktemp "$RUNNER_TEMP/snapforge-classify-ghcr.XXXXXXXX")
-          trap 'rm -f -- "$auth"' EXIT
-          printf '%s\n' "$GHCR_TOKEN" | podman login --authfile "$auth" \
-            --username "$GITHUB_ACTOR" --password-stdin ghcr.io
-          unset GHCR_TOKEN
-          podman pull --authfile "$auth" "$image"
-          podman image exists "$image"
-          bash internal/agent/repair-network.sh prepare "$image" "$CLASSIFY_ROOT"
-          echo "AGENT_IMAGE=$image" >> "$GITHUB_ENV"
+          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
+          SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
+        run: bash internal/agent/workflow-provider.sh optional "$AGENT_IMAGE" "$CLASSIFY_ROOT/private"
 
       - name: Run read-only classification
         id: work
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          OPENROUTER_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
           SANDBOX_OUTCOME: ${{ steps.sandbox.outcome }}
+          PROVIDER_OUTCOME: ${{ steps.provider.outcome }}
+          PROVIDER_STATUS: ${{ steps.provider.outputs.status }}
           OPERATION_ID: ${{ inputs.operation_id }}
           REPOSITORY: ${{ inputs.repository }}
           FINDING_ID: ${{ inputs.finding_id }}
         run: |
           fallback=()
-          if [[ "$SANDBOX_OUTCOME" != success ]]; then
+          if [[ "$SANDBOX_OUTCOME" != success || "$PROVIDER_OUTCOME" != success ]]; then
             fallback=(--runner-unavailable)
-          elif [[ -z "$OPENROUTER_KEY" ]]; then
+          elif [[ "$PROVIDER_STATUS" == provider-unavailable ]]; then
             fallback=(--provider-unavailable)
-          else
-            credential=$(mktemp "$CLASSIFY_ROOT/provider-key.XXXXXXXX")
-            trap 'rm -f -- "$credential"' EXIT
-            printf '%s' "$OPENROUTER_KEY" > "$credential"
-            unset OPENROUTER_KEY
-            if ! bash internal/agent/repair-network.sh provider "$AGENT_IMAGE" "$(command -v snapforge)" "$credential" ||
-               ! bash internal/agent/repair-network.sh verify "$AGENT_IMAGE"; then
-              fallback=(--runner-unavailable)
-            fi
-            rm -f -- "$credential"
+          elif [[ "$PROVIDER_STATUS" != ready ]]; then
+            fallback=(--runner-unavailable)
           fi
-          unset OPENROUTER_KEY
           snapforge classify \
             --operation-id "$OPERATION_ID" --target-repository "$REPOSITORY" --finding-id "$FINDING_ID" \
             --workspace-root="$CLASSIFY_ROOT/work" --private-output-root="$CLASSIFY_ROOT/private" \

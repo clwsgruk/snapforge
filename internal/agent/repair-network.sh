@@ -73,7 +73,14 @@ SQUID
         ;;
     cleanup)
         podman rm --force --ignore "$network-provider" "$network-mirrors"
-        podman network rm --force "$network" "$egress"
+        status=0
+        podman network rm --force "$network" "$egress" || status=$?
+        # Podman 5 reports an already absent network as 1 and other
+        # failures with different exit codes.
+        if (( status == 1 )); then
+            exit 0
+        fi
+        exit "$status"
         ;;
     *)
         echo 'Usage: repair-network.sh prepare|provider|verify|cleanup' >&2

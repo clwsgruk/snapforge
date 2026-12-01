@@ -26,6 +26,7 @@ type repairWorkflow struct {
 		If          string            `yaml:"if"`
 		With        map[string]any    `yaml:"with"`
 		Steps       []struct {
+			ID   string         `yaml:"id"`
 			Name string         `yaml:"name"`
 			If   string         `yaml:"if"`
 			Uses string         `yaml:"uses"`
@@ -147,7 +148,8 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 			if name == "SNAPFORGE_OPENROUTER_SECRET" {
 				secretSteps++
 
-				if value != "${{ secrets.OPENROUTER_API_KEY }}" {
+				if value != "${{ secrets.OPENROUTER_API_KEY }}" || step.ID != "provider" ||
+					!strings.Contains(step.Run, "workflow-provider.sh required") {
 					t.Errorf("unexpected provider secret source in %s: %v", step.Name, value)
 				}
 			}
@@ -156,7 +158,7 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 				t.Errorf("step %s exposes the admission token outside the trusted read step", step.Name)
 			}
 
-			if name == "RELEASE_REGISTRY_TOKEN" && step.Name != "Pull the pinned release image" {
+			if name == "RELEASE_REGISTRY_TOKEN" {
 				t.Errorf("step %s exposes the registry token outside the trusted pull step", step.Name)
 			}
 		}
