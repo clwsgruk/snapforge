@@ -1,4 +1,4 @@
-package notification
+package apply
 
 import (
 	"errors"
@@ -25,14 +25,14 @@ func TestNewNormalizesLogin(t *testing.T) {
 		{name: "missing gateway", login: "jnsgruk", wantErr: errMissingNotificationDependencies},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			notifier, err := New(tc.github, tc.login)
+			notifier, err := newNotifier(tc.github, tc.login)
 			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("New error = %v, want %v", err, tc.wantErr)
+				t.Fatalf("newNotifier error = %v, want %v", err, tc.wantErr)
 			}
 
 			if tc.wantErr != nil {
 				if notifier != nil {
-					t.Error("New returned a notifier with an invalid dependency")
+					t.Error("newNotifier returned a notifier with an invalid dependency")
 				}
 
 				return
@@ -120,16 +120,16 @@ func TestNotifyUsesNormalizedLoginAndWholeMentions(t *testing.T) {
 				endpoint + "/comments?per_page=100": tc.comments,
 			}}
 
-			notifier, err := New(github, " \t@JNSGRUK \n")
+			notifier, err := newNotifier(github, " \t@JNSGRUK \n")
 			if err != nil {
-				t.Fatalf("New: %v", err)
+				t.Fatalf("newNotifier: %v", err)
 			}
 
 			notifier.now = func() time.Time { return time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC) }
 
-			written, err := notifier.Notify(t.Context(), Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
+			written, err := notifier.postFYI(t.Context(), notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
 			if err != nil {
-				t.Fatalf("Notify: %v", err)
+				t.Fatalf("postFYI: %v", err)
 			}
 
 			if written != tc.wantWritten {

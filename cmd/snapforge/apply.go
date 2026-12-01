@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/clwsgruk/snapforge/internal/features/apply"
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/spf13/cobra"
 )
@@ -68,7 +67,7 @@ func runApply(ctx context.Context, dependencies workerDependencies, options oper
 			return errTargetCapability
 		}
 
-		pullRequests = remediation.GitHubStager{BeforeSubmit: func(ctx context.Context) error {
+		pullRequests = apply.GitHubPullRequests{BeforeSubmit: func(ctx context.Context) error {
 			latest, err := loadOperatorDashboard(ctx, client, options)
 			if err != nil {
 				return err

@@ -65,7 +65,7 @@ func StageRepair(ctx context.Context, stager RepairStager, validated operation.E
 	}
 
 	staged, err := stager.Stage(ctx, StageInput{
-		Repository: candidate.Repository, PatchPath: patchPath, FindingID: candidate.FindingID, Summary: candidate.PRTitle,
+		Repository: candidate.Repository, PatchPath: patchPath, FindingID: candidate.FindingID,
 		Commits: commits, BaseSHA: candidate.BaseSHA, ExpectedTreeSHA: candidate.TreeSHA, BeforeWrite: beforeWrite,
 	})
 	if errors.Is(err, ErrStagingObsolete) {

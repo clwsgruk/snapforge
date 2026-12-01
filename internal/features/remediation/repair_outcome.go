@@ -145,33 +145,6 @@ func validationFailureReason(results []validation.Result) string {
 	return operation.Diagnostic(reason)
 }
 
-// ValidatorStats converts validator output to public evidence without host log
-// paths, raw command text or prices.
-func ValidatorStats(results []validation.Result) []RepairValidatorStats {
-	stats := make([]RepairValidatorStats, 0, len(results))
-
-	for _, result := range results {
-		validator := RepairValidatorStats{
-			ValidatorID: operation.Diagnostic(result.ValidatorID), Status: operation.Diagnostic(result.Status),
-			Diagnostic: operation.Diagnostic(result.Diagnostic), Architecture: operation.Diagnostic(result.Architecture),
-			Commands: make([]RepairCommandStats, 0, len(result.Commands)), UnvalidatedArchitectures: []string{},
-		}
-		for _, command := range result.Commands {
-			validator.Commands = append(validator.Commands, RepairCommandStats{
-				Name: operation.Diagnostic(command.Name), ExitCode: command.ExitCode, DurationMS: command.DurationMS,
-			})
-		}
-
-		for _, architecture := range result.UnvalidatedArchitectures {
-			validator.UnvalidatedArchitectures = append(validator.UnvalidatedArchitectures, operation.Diagnostic(architecture))
-		}
-
-		stats = append(stats, validator)
-	}
-
-	return stats
-}
-
 func writeRepairStats(path string, stats RepairStats) error {
 	data, err := json.MarshalIndent(stats, "", "  ")
 	if err != nil {

@@ -1,4 +1,4 @@
-package notification
+package apply
 
 import (
 	"context"
@@ -66,9 +66,9 @@ func TestParticipationOnLaterPagesPreventsNotification(t *testing.T) {
 				github.responses[test.endpoint+"?per_page=100&page=2"] = test.secondPage
 			}
 
-			written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).Notify(t.Context(), Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"})
+			written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).postFYI(t.Context(), notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"})
 			if !errors.Is(err, test.wantErr) {
-				t.Errorf("Notify error = %v, want %v", err, test.wantErr)
+				t.Errorf("postFYI error = %v, want %v", err, test.wantErr)
 			}
 
 			if written {
@@ -113,9 +113,9 @@ func TestPaginationBoundFailsClosed(t *testing.T) {
 		wantGets = append(wantGets, path)
 	}
 
-	written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).Notify(t.Context(), Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
+	written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).postFYI(t.Context(), notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
 	if !errors.Is(err, errParticipationPageLimit) {
-		t.Errorf("Notify error = %v, want %v", err, errParticipationPageLimit)
+		t.Errorf("postFYI error = %v, want %v", err, errParticipationPageLimit)
 	}
 
 	if written {
@@ -191,7 +191,7 @@ func TestParticipationScan(t *testing.T) {
 
 			var paths []string
 
-			matched, err := (&Notifier{}).scanParticipation(ctx, "comments", func(path string) (int, bool, error) {
+			matched, err := (&notifier{}).scanParticipation(ctx, "comments", func(path string) (int, bool, error) {
 				index := len(paths)
 				paths = append(paths, path)
 

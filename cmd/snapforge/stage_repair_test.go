@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/decision"
+	"github.com/clwsgruk/snapforge/internal/features/apply"
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/ledger"
@@ -230,7 +230,7 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 				t.Fatalf("derive decision operation ID: %v", err)
 			}
 
-			request := decision.Request{
+			request := apply.DecisionRequest{
 				OperationID: id, RequestID: "req-stage", Action: verb, Actor: operation.OperatorActor,
 				SubjectID: action.ID, ExpectedBinding: action.BindingHash, OccurredAt: fixture.now,
 				Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 102, Attempt: 1},
@@ -244,7 +244,7 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 				request.Guidance = "Retain the prior layout"
 			}
 
-			confirmation, err := decision.Evaluate(dashboard, request)
+			confirmation, err := apply.Evaluate(dashboard, request)
 			if err != nil || confirmation.Outcome != want {
 				t.Fatalf("decision %s = %s, %v", verb, confirmation.Outcome, err)
 			}
@@ -374,7 +374,7 @@ func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
 		t.Fatalf("derive rejection operation ID: %v", err)
 	}
 
-	request := decision.Request{
+	request := apply.DecisionRequest{
 		OperationID: id, RequestID: "req-obsolete", Actor: operation.OperatorActor, Action: operation.ActionReject,
 		SubjectID: action.ID, ExpectedBinding: action.BindingHash, OccurredAt: expired,
 		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 103, Attempt: 1},
@@ -382,7 +382,7 @@ func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
 		Lineage: operation.Lineage{ParentOperationID: action.OperationID},
 	}
 
-	result, err := decision.Evaluate(dashboard, request)
+	result, err := apply.Evaluate(dashboard, request)
 	if err != nil || result.Outcome != operation.OutcomeRejected {
 		t.Fatalf("obsolete proposal rejection=%q, err=%v", result.Outcome, err)
 	}

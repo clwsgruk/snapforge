@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/clwsgruk/snapforge/internal/features/notification"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -15,14 +14,14 @@ func notify(ctx context.Context, github GitHub, request Request, action snapshot
 		return result(request, operation.OutcomePolicyRefused, "policy refused: FYI requires a bound issue or pull request", false), nil
 	}
 
-	notifier, err := notification.New(github, "clwsgruk")
+	notifier, err := newNotifier(github, "clwsgruk")
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("create FYI notifier: %w", err)
 	}
 
 	automatic := operation.UsesAutomaticEffectNamespace(request.OperationID)
 
-	posted, err := notifier.Notify(ctx, notification.Candidate{
+	posted, err := notifier.postFYI(ctx, notificationCandidate{
 		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind, RequireOpen: automatic,
 	})
 	if err != nil {

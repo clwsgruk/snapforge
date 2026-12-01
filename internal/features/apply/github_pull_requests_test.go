@@ -1,11 +1,15 @@
-package remediation
+package apply
 
 import (
 	"context"
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/github"
 )
+
+var errRemoteUnavailable = errors.New("remote unavailable")
 
 var errUnexpectedStagerCommand = errors.New("stager issued a command beyond the scripted responses")
 
@@ -15,8 +19,6 @@ type publicationResponse struct {
 }
 
 type publicationCall struct {
-	directory string
-	name      string
 	arguments []string
 }
 
@@ -25,8 +27,8 @@ type publicationSpy struct {
 	calls     []publicationCall
 }
 
-func (p *publicationSpy) run(_ context.Context, directory, name string, arguments ...string) (string, error) {
-	p.calls = append(p.calls, publicationCall{directory: directory, name: name, arguments: slices.Clone(arguments)})
+func (p *publicationSpy) run(_ context.Context, arguments ...string) (string, error) {
+	p.calls = append(p.calls, publicationCall{arguments: slices.Clone(arguments)})
 
 	index := len(p.calls) - 1
 	if index >= len(p.responses) {
@@ -36,75 +38,6 @@ func (p *publicationSpy) run(_ context.Context, directory, name string, argument
 	response := p.responses[index]
 
 	return response.output, response.err
-}
-
-func TestCurrentBaseCommands(t *testing.T) {
-	tests := []struct {
-		name       string
-		responses  []publicationResponse
-		wantBranch string
-		wantSHA    string
-		wantError  error
-	}{
-		{
-			name:       "default branch and commit are trimmed",
-			responses:  []publicationResponse{{output: " main \n"}, {output: " base-sha \n"}},
-			wantBranch: "main",
-			wantSHA:    "base-sha",
-		},
-		{
-			name:      "branch read failure stops before commit lookup",
-			responses: []publicationResponse{{err: errRemoteUnavailable}},
-			wantError: errRemoteUnavailable,
-		},
-		{
-			name:       "commit lookup failure preserves branch",
-			responses:  []publicationResponse{{output: "main\n"}, {err: errRemoteUnavailable}},
-			wantBranch: "main",
-			wantError:  errRemoteUnavailable,
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			spy := &publicationSpy{responses: tc.responses}
-
-			branch, sha, err := (GitHubStager{command: spy.run}).CurrentBase(t.Context(), "upstream/project")
-			if !errors.Is(err, tc.wantError) {
-				t.Errorf("CurrentBase() error = %v, want %v", err, tc.wantError)
-			}
-
-			if branch != tc.wantBranch {
-				t.Errorf("branch = %q, want %q", branch, tc.wantBranch)
-			}
-
-			if sha != tc.wantSHA {
-				t.Errorf("SHA = %q, want %q", sha, tc.wantSHA)
-			}
-
-			commands := [][]string{
-				{"repo", "view", "upstream/project", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"},
-				{"api", "repos/upstream/project/git/ref/heads/main", "--jq", ".object.sha"},
-			}
-
-			if len(spy.calls) != len(tc.responses) {
-				t.Fatalf("command count = %d, want %d", len(spy.calls), len(tc.responses))
-			}
-
-			for i, call := range spy.calls {
-				if call.directory != "" {
-					t.Errorf("command[%d] directory = %q, want empty", i, call.directory)
-				}
-
-				if call.name != "gh" {
-					t.Errorf("command[%d] executable = %q, want gh", i, call.name)
-				}
-
-				if !slices.Equal(call.arguments, commands[i]) {
-					t.Errorf("command[%d] arguments = %q, want %q", i, call.arguments, commands[i])
-				}
-			}
-		})
-	}
 }
 
 func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
@@ -205,7 +138,7 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			spy := &publicationSpy{responses: tc.responses}
 
-			url, err := (GitHubStager{command: spy.run}).Submit(t.Context(), SubmitInput{
+			url, err := (GitHubPullRequests{cli: github.RepositoryCLI{Run: spy.run}}).Submit(t.Context(), SubmitInput{
 				Repository: "upstream/project", StagingRepository: "operator/project", Branch: "repair/finding",
 				StagingCommitSHA: "staging-sha", BaseSHA: "base-sha", Title: "fix: repair", Body: "Approved description.",
 			})
@@ -237,14 +170,6 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 			creates := 0
 
 			for i, call := range spy.calls {
-				if call.directory != "" {
-					t.Errorf("command[%d] directory = %q, want empty", i, call.directory)
-				}
-
-				if call.name != "gh" {
-					t.Errorf("command[%d] executable = %q, want gh", i, call.name)
-				}
-
 				if !slices.Equal(call.arguments, commands[i]) {
 					t.Errorf("command[%d] arguments = %q, want %q", i, call.arguments, commands[i])
 				}

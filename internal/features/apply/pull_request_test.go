@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -17,12 +16,12 @@ import (
 var errLostPRResponse = errors.New("simulated lost response after pull request creation")
 
 type lostResponseSubmitter struct {
-	inputs    []remediation.SubmitInput
+	inputs    []SubmitInput
 	url       string
 	creations int
 }
 
-func (s *lostResponseSubmitter) Submit(_ context.Context, input remediation.SubmitInput) (string, error) {
+func (s *lostResponseSubmitter) Submit(_ context.Context, input SubmitInput) (string, error) {
 	s.inputs = append(s.inputs, input)
 	if s.url == "" {
 		s.url = "https://github.com/snapcrafters/example/pull/17"
@@ -118,16 +117,16 @@ func TestPullRequestURLRejectsNonNumericSuffix(t *testing.T) {
 
 type recoverableSubmitter struct {
 	submissions int
-	lookups     []remediation.SubmitInput
+	lookups     []SubmitInput
 }
 
-func (s *recoverableSubmitter) Submit(context.Context, remediation.SubmitInput) (string, error) {
+func (s *recoverableSubmitter) Submit(context.Context, SubmitInput) (string, error) {
 	s.submissions++
 
 	return "", errLostPRResponse
 }
 
-func (s *recoverableSubmitter) FindApprovedPullRequest(_ context.Context, input remediation.SubmitInput) (string, error) {
+func (s *recoverableSubmitter) FindApprovedPullRequest(_ context.Context, input SubmitInput) (string, error) {
 	s.lookups = append(s.lookups, input)
 
 	return "https://github.com/snapcrafters/example/pull/17", nil

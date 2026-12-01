@@ -1,4 +1,4 @@
-package decision
+package apply
 
 import (
 	"testing"
@@ -12,14 +12,14 @@ import (
 
 const testBinding = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-func decisionFixture() (snapshot.Dashboard, Request) {
+func decisionFixture() (snapshot.Dashboard, DecisionRequest) {
 	occurredAt := time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC)
 	action := snapshot.PendingAction{
 		ID: "action-proposal", Repository: "snapcrafters/example", FindingID: "finding-build", OperationID: "op-repair-one",
 		ProposalID: "proposal-one", State: snapshot.ActionPending, BindingHash: testBinding,
 		CreatedAt: occurredAt.Add(-time.Hour), ExpiresAt: occurredAt.Add(time.Hour), Review: &snapshot.ProposalReview{},
 	}
-	request := Request{
+	request := DecisionRequest{
 		OperationID: "op-decision-req-one", RequestID: "req-one", Action: operation.ActionApprove,
 		SubjectID: action.ID, ExpectedBinding: testBinding, Actor: operation.OperatorActor,
 		Subject: operation.Subject{

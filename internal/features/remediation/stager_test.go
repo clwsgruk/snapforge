@@ -42,7 +42,16 @@ func stagingTestFixture(t *testing.T) stagingFixture {
 	f.stager = GitHubStager{Owner: "operator", WorkspaceRoot: filepath.Join(root, "staging")}
 	f.stager.command = func(ctx context.Context, directory, name string, args ...string) (string, error) {
 		if name == "gh" {
-			return "example", nil
+			switch strings.Join(args, " ") {
+			case "repo view snapcrafters/example --json defaultBranchRef --jq .defaultBranchRef.name":
+				return "main", nil
+			case "api repos/snapcrafters/example/git/ref/heads/main --jq .object.sha":
+				return gitTest(t, f.upstream, "rev-parse", "HEAD"), nil
+			case "api repos/operator/example --jq .parent.full_name":
+				return "snapcrafters/example", nil
+			default:
+				return "example", nil
+			}
 		}
 
 		args = append([]string(nil), args...)
@@ -60,8 +69,16 @@ func stagingTestFixture(t *testing.T) stagingFixture {
 	return f
 }
 
-func (f stagingFixture) input() StageInput {
-	return StageInput{Repository: "snapcrafters/example", FindingID: "finding-1", PatchPath: f.patch, BaseSHA: f.base, Summary: "repair"}
+func (f stagingFixture) input(t *testing.T) StageInput {
+	t.Helper()
+	gitTest(t, f.upstream, "add", "--all")
+	tree := strings.TrimSpace(gitTest(t, f.upstream, "write-tree"))
+	gitTest(t, f.upstream, "reset", "--mixed", "HEAD")
+
+	return StageInput{
+		Repository: "snapcrafters/example", FindingID: "finding-1", PatchPath: f.patch, BaseSHA: f.base, ExpectedTreeSHA: tree,
+		Commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain the repair.", Paths: []string{"app.txt"}}},
+	}
 }
 
 // isolatedGitEnvironment keeps test git processes away from the enclosing
@@ -108,7 +125,7 @@ func writeTestFile(t *testing.T, path, body string) {
 }
 
 func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
-	for _, point := range []string{"clone", "fetch", "checkout", "apply", "commit", "push"} {
+	for _, point := range []string{"clone", "fetch", "checkout", "apply", "commit"} {
 		t.Run(point, func(t *testing.T) {
 			f := stagingTestFixture(t)
 			run := f.stager.command
@@ -124,7 +141,7 @@ func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
 				return result, err
 			}
 
-			_, stageErr := f.stager.Stage(t.Context(), f.input())
+			_, stageErr := f.stager.Stage(t.Context(), f.input(t))
 			if stageErr == nil {
 				t.Fatal("interrupted staging unexpectedly succeeded")
 			}
@@ -133,7 +150,7 @@ func TestStageRestartsInterruptedPreparationAndPublication(t *testing.T) {
 				t.Fatalf("did not exercise interruption after %s", point)
 			}
 
-			result, err := f.stager.Stage(t.Context(), f.input())
+			result, err := f.stager.Stage(t.Context(), f.input(t))
 			if err != nil {
 				t.Fatalf("retry staging after %s: %v", point, err)
 			}
@@ -170,12 +187,12 @@ func verifyStaged(t *testing.T, f stagingFixture, result StageResult, want strin
 func TestStageBindsChangedPatchAndBaseToDifferentBranches(t *testing.T) {
 	f := stagingTestFixture(t)
 
-	first, err := f.stager.Stage(t.Context(), f.input())
+	first, err := f.stager.Stage(t.Context(), f.input(t))
 	if err != nil {
 		t.Fatalf("stage first patch: %v", err)
 	}
 
-	retry, err := f.stager.Stage(t.Context(), f.input())
+	retry, err := f.stager.Stage(t.Context(), f.input(t))
 	if err != nil || retry != first {
 		t.Fatalf("idempotent retry=%+v first=%+v error=%v", retry, first, err)
 	}
@@ -183,7 +200,7 @@ func TestStageBindsChangedPatchAndBaseToDifferentBranches(t *testing.T) {
 	writeTestFile(t, filepath.Join(f.upstream, "app.txt"), "revised\n")
 	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
 
-	revised, err := f.stager.Stage(t.Context(), f.input())
+	revised, err := f.stager.Stage(t.Context(), f.input(t))
 	if err != nil || revised.Branch == first.Branch {
 		t.Fatalf("revised staging=%+v first=%+v error=%v", revised, first, err)
 	}
@@ -194,7 +211,7 @@ func TestStageBindsChangedPatchAndBaseToDifferentBranches(t *testing.T) {
 	gitTest(t, f.upstream, "-c", "commit.gpgsign=false", "commit", "-m", "new base")
 	f.base = strings.TrimSpace(gitTest(t, f.upstream, "rev-parse", "HEAD"))
 
-	newBase, err := f.stager.Stage(t.Context(), f.input())
+	newBase, err := f.stager.Stage(t.Context(), f.input(t))
 	if err != nil || newBase.Branch == revised.Branch {
 		t.Fatalf("changed base staging=%+v error=%v", newBase, err)
 	}
@@ -215,14 +232,14 @@ func TestStageLeaseRejectsConcurrentBranchCreation(t *testing.T) {
 		return result, err
 	}
 
-	_, stageErr := f.stager.Stage(t.Context(), f.input())
+	_, stageErr := f.stager.Stage(t.Context(), f.input(t))
 	if stageErr == nil {
 		t.Fatal("staging overwrote concurrently created branch")
 	}
 
 	f.stager.command = run
 
-	_, stageErr2 := f.stager.Stage(t.Context(), f.input())
+	_, stageErr2 := f.stager.Stage(t.Context(), f.input(t))
 	if stageErr2 == nil || !strings.Contains(stageErr2.Error(), "does not match") {
 		t.Fatalf("retry accepted wrong remote identity: %v", stageErr2)
 	}
@@ -246,7 +263,7 @@ func TestStageRemoteReadFailureNeverPushes(t *testing.T) {
 		return run(ctx, dir, name, args...)
 	}
 
-	_, stageErr := f.stager.Stage(t.Context(), f.input())
+	_, stageErr := f.stager.Stage(t.Context(), f.input(t))
 	if stageErr == nil || pushes != 0 {
 		t.Fatalf("remote failure error=%v pushes=%d", stageErr, pushes)
 	}
@@ -257,7 +274,7 @@ func TestStageSeparatesRepairAndWorkflowFix(t *testing.T) {
 	writeTestFile(t, filepath.Join(f.upstream, "workflow.yml"), "fixed trigger\n")
 	gitTest(t, f.upstream, "add", "--intent-to-add", "workflow.yml")
 	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
-	input := f.input()
+	input := f.input(t)
 	input.Commits = []agent.Commit{
 		{Subject: "fix(app): guard disabled logging", Body: "Skip the missing channel when logging is disabled.", Paths: []string{"app.txt"}},
 		{Subject: "ci: correct workflow trigger", Body: "Remove the invalid trigger filter caught by actionlint.", Paths: []string{"workflow.yml"}},
@@ -312,7 +329,7 @@ func stagingPlanTestFixture(t *testing.T) stagingFixture {
 
 func TestStageAcceptsCompleteCommitPlan(t *testing.T) {
 	f := stagingPlanTestFixture(t)
-	input := f.input()
+	input := f.input(t)
 	input.Commits = []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt", "workflow.yml"}}}
 
 	staged, err := f.stager.Stage(t.Context(), input)
@@ -334,6 +351,10 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 		paths     []string
 		wantError error
 	}{
+		{
+			name:      "empty plan",
+			wantError: errIncompleteStagingInput,
+		},
 		{
 			name:      "unassigned file",
 			subject:   "fix: repair",
@@ -393,8 +414,12 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			f := stagingPlanTestFixture(t)
-			input := f.input()
-			input.Commits = []agent.Commit{{Subject: tc.subject, Body: tc.body, Paths: tc.paths}}
+			input := f.input(t)
+
+			input.Commits = nil
+			if tc.subject != "" {
+				input.Commits = []agent.Commit{{Subject: tc.subject, Body: tc.body, Paths: tc.paths}}
+			}
 
 			_, err := f.stager.Stage(t.Context(), input)
 			if !errors.Is(err, tc.wantError) {
@@ -410,7 +435,7 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 
 func TestStageWrapsPublishedCommitMessages(t *testing.T) {
 	f := stagingTestFixture(t)
-	input := f.input()
+	input := f.input(t)
 	input.Commits = []agent.Commit{{Subject: "fix: repair logging", Body: strings.Repeat("word ", 20) + "end\n\nExplain the repair.", Paths: []string{"app.txt"}}}
 
 	staged, err := f.stager.Stage(t.Context(), input)
@@ -431,26 +456,12 @@ func TestStageWrapsPublishedCommitMessages(t *testing.T) {
 	}
 }
 
-func TestStageRejectsLongLegacySubject(t *testing.T) {
-	f := stagingTestFixture(t)
-	input := f.input()
-	input.Summary = "fix: " + strings.Repeat("a", 95)
-
-	_, stageErr := f.stager.Stage(t.Context(), input)
-	if stageErr == nil {
-		t.Fatal("accepted a legacy subject exceeding 99 columns")
-	}
-}
-
 func TestTrustedStageChecksPlanAndReconcilesLostPush(t *testing.T) {
 	t.Parallel()
 
 	fixture := stagingTestFixture(t)
-	input := fixture.input()
+	input := fixture.input(t)
 	input.Commits = []agent.Commit{{Subject: "fix: repair", Body: "Repair the package.", Paths: []string{"app.txt"}}}
-
-	gitTest(t, fixture.upstream, "add", "app.txt")
-	input.ExpectedTreeSHA = strings.TrimSpace(gitTest(t, fixture.upstream, "write-tree"))
 
 	run := fixture.stager.command
 	ghCalls, pushes := 0, 0

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -29,7 +28,7 @@ type Dependencies struct {
 
 // PullRequestSubmitter opens or reuses an exact approved staging commit's PR.
 type PullRequestSubmitter interface {
-	Submit(context.Context, remediation.SubmitInput) (string, error)
+	Submit(context.Context, SubmitInput) (string, error)
 }
 
 // Request is the trusted decision workflow's binding for one apply run.

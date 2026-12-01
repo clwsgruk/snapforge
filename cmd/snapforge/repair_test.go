@@ -12,6 +12,7 @@ import (
 	"hegel.dev/go/hegel"
 
 	"github.com/clwsgruk/snapforge/internal/features/remediation"
+	"github.com/clwsgruk/snapforge/internal/features/validation"
 	"github.com/clwsgruk/snapforge/internal/harness"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
@@ -333,7 +334,7 @@ func TestThirdRejectionEnvelopeHasNoStagingCandidate(t *testing.T) {
 			Iteration: iteration + 1, Status: "rejected", StartedAt: now.Add(-time.Minute), CompletedAt: now.Add(-time.Minute),
 			Agent:       operation.RepairAgentStats{Model: "openrouter/example", InputTokens: 32, RunnerSeconds: 1},
 			PatchDigest: "sha256:" + strings.Repeat("a", 64),
-			Validators:  []remediation.RepairValidatorStats{{ValidatorID: "github-workflow", Status: "failed"}},
+			Validators:  []validation.ValidatorStats{{ValidatorID: "github-workflow", Status: "failed"}},
 		})
 	}
 

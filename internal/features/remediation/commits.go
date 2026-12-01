@@ -82,10 +82,6 @@ func (s GitHubStager) commitChanges(ctx context.Context, workspace string, input
 
 		return err
 	}
-	// Retain compatibility with results from agents using the original contract.
-	if len(input.Commits) == 0 {
-		return commit(input.Summary, "")
-	}
 
 	changed, err := s.run(ctx, workspace, "git", "diff", "--cached", "--name-only", "--no-renames", "-z")
 	if err != nil {

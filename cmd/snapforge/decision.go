@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/clwsgruk/snapforge/internal/features/decision"
+	"github.com/clwsgruk/snapforge/internal/features/apply"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/spf13/cobra"
 )
@@ -40,7 +40,7 @@ func runDecision(ctx context.Context, dependencies workerDependencies, options o
 		return err
 	}
 
-	envelope, err := decision.Evaluate(dashboard, options.decisionRequest(dependencies.now))
+	envelope, err := apply.Evaluate(dashboard, options.decisionRequest(dependencies.now))
 	if err != nil {
 		return fmt.Errorf("evaluate operator decision: %w", err)
 	}

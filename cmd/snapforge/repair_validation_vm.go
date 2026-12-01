@@ -31,7 +31,6 @@ const (
 var (
 	validatorTemplateName = regexp.MustCompile(`^snapforge-validator-[a-z0-9-]{1,30}$`)
 	errValidationGuest    = errors.New("isolated validation guest is unavailable")
-	errGuestReport        = errors.New("isolated validation guest returned invalid evidence")
 )
 
 type lxdParityRunner struct{ template string }
@@ -117,28 +116,28 @@ func (r lxdParityRunner) Validate(ctx context.Context, input validation.Input) (
 func validateTreeAndPatch(ctx context.Context, input validation.Input) (string, error) {
 	head, err := runRepairGit(ctx, input.Workspace, "rev-parse", "HEAD")
 	if err != nil || strings.TrimSpace(head) != input.BaseSHA {
-		return "", errGuestReport
+		return "", validation.ErrInvalidGuestReport
 	}
 
 	if _, err := runRepairGit(ctx, input.Workspace, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--"); err != nil {
-		return "", errGuestReport
+		return "", validation.ErrInvalidGuestReport
 	}
 
 	output, err := runRepairGit(ctx, input.Workspace, "write-tree")
 
 	tree := strings.TrimSpace(output)
 	if err != nil || !repairCommandBaseSHA.MatchString(tree) || input.TreeSHA != "" && input.TreeSHA != tree {
-		return "", errGuestReport
+		return "", validation.ErrInvalidGuestReport
 	}
 
 	if (input.PatchPath == "") != (input.PatchDigest == "") {
-		return "", errGuestReport
+		return "", validation.ErrInvalidGuestReport
 	}
 
 	if input.PatchPath != "" {
 		digest, err := digestWorkerFile(input.PatchPath)
 		if err != nil || digest != input.PatchDigest {
-			return "", errGuestReport
+			return "", validation.ErrInvalidGuestReport
 		}
 	}
 
@@ -216,7 +215,7 @@ func receiveValidationGuest(ctx context.Context, instance string, input validati
 		return nil, fmt.Errorf("read guest validation report: %w", err)
 	}
 
-	report, err := decodeGuestReport(data, input)
+	report, err := validation.DecodeGuestReport(data, input)
 	if err != nil {
 		return nil, err
 	}
@@ -237,29 +236,8 @@ func receiveValidationGuest(ctx context.Context, instance string, input validati
 
 		return []validation.Result{{ValidatorID: "github-workflow", Status: "unavailable"}}, errValidationGuest
 	default:
-		return nil, errGuestReport
+		return nil, validation.ErrInvalidGuestReport
 	}
-}
-
-func decodeGuestReport(data []byte, input validation.Input) (validationCommandReport, error) {
-	var report validationCommandReport
-	if err := json.Unmarshal(data, &report); err != nil || report.SchemaVersion != "snapforge-validation-report-v1" ||
-		report.BaseSHA != input.BaseSHA || report.TreeSHA != input.TreeSHA || report.PatchDigest != input.PatchDigest {
-		return validationCommandReport{}, errGuestReport
-	}
-
-	required := operation.RequiredRepairValidators()
-	if len(report.Evidence) > len(required) || report.Outcome == "validated" && len(report.Evidence) != len(required) {
-		return validationCommandReport{}, errGuestReport
-	}
-
-	for index, result := range report.Evidence {
-		if result.ValidatorID != required[index] || len(result.Commands) > 64 || report.Outcome == "validated" && result.Status != "passed" {
-			return validationCommandReport{}, errGuestReport
-		}
-	}
-
-	return report, nil
 }
 
 func receiveGuestLogs(ctx context.Context, instance, output string, results []validation.Result) error {
@@ -271,7 +249,7 @@ func receiveGuestLogs(ctx context.Context, instance, output string, results []va
 		for commandIndex := range results[validatorIndex].Commands {
 			command := &results[validatorIndex].Commands[commandIndex]
 			if filepath.Dir(command.LogPath) != guestLogs || filepath.Clean(command.LogPath) != command.LogPath {
-				return errGuestReport
+				return validation.ErrInvalidGuestReport
 			}
 
 			data, err := runValidationGuest(ctx, instance, "/usr/bin/head", "-c", "1048576", "--", command.LogPath)
@@ -324,7 +302,7 @@ func lxdOutput(ctx context.Context, arguments ...string) ([]byte, error) {
 	_, readErr := io.Copy(&output, io.LimitReader(stream, guestReadMax+1))
 	if output.Len() > guestReadMax {
 		_ = command.Process.Kill() // Stop the transport before waiting on an over-limit stream.
-		readErr = errGuestReport
+		readErr = validation.ErrInvalidGuestReport
 	}
 
 	if err := errors.Join(readErr, command.Wait()); err != nil {

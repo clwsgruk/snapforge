@@ -135,6 +135,27 @@ func TestExecuteRerunsOnlyBoundFirstAttempt(t *testing.T) {
 	}
 }
 
+func TestRerunRecognizesLaterAttemptOnlyAtBoundHead(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		head string
+		want operation.Outcome
+	}{
+		{name: "same head", head: strings.Repeat("a", 40), want: operation.OutcomeAlreadyApplied},
+		{name: "changed head", head: strings.Repeat("b", 40), want: operation.OutcomePolicyRefused},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dashboard, request := applyFixture(operation.ActionRerun)
+			target := &fakeTarget{runAttempt: 2, headSHA: tc.head, status: "in_progress"}
+
+			envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+			if err != nil || envelope.Outcome != tc.want || len(target.calls) != 1 || target.calls[0].method != "GET" {
+				t.Fatalf("rerun outcome = %s, want %s, calls = %+v, error = %v", envelope.Outcome, tc.want, target.calls, err)
+			}
+		})
+	}
+}
+
 func TestExecuteCancelRechecksHeadBeforeWriting(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionCancel)
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("b", 40), status: "in_progress"}

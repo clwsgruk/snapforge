@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -42,7 +41,7 @@ func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, reques
 
 	body := fmt.Sprintf("Snapforge proposal %s for finding %s.", action.ProposalID, action.FindingID)
 
-	prURL, err := submitter.Submit(ctx, remediation.SubmitInput{
+	prURL, err := submitter.Submit(ctx, SubmitInput{
 		Repository: action.Repository, StagingRepository: review.StagingRepository, Branch: review.StagingBranch,
 		StagingCommitSHA: review.StagingCommitSHA, BaseSHA: review.BaseSHA, Title: title, Body: body,
 	})

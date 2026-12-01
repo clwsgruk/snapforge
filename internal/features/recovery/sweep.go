@@ -1,3 +1,4 @@
+// Package recovery records missing outcomes from controller workflow runs.
 package recovery
 
 import (

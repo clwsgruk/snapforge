@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/features/notification"
-	"github.com/clwsgruk/snapforge/internal/features/remediation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -17,7 +15,7 @@ import (
 var errUnobservedEffect = errors.New("effect still awaits reconciliation")
 
 type pullRequestFinder interface {
-	FindApprovedPullRequest(context.Context, remediation.SubmitInput) (string, error)
+	FindApprovedPullRequest(context.Context, SubmitInput) (string, error)
 }
 
 func reconcileEffect(ctx context.Context, dependencies Dependencies, request Request, action snapshot.PendingAction, reservedAt time.Time) (operation.Envelope, error) {
@@ -58,7 +56,7 @@ func reconcilePullRequest(ctx context.Context, submitter PullRequestSubmitter, a
 
 	review := action.Review
 
-	url, err := finder.FindApprovedPullRequest(ctx, remediation.SubmitInput{
+	url, err := finder.FindApprovedPullRequest(ctx, SubmitInput{
 		Repository: action.Repository, StagingRepository: review.StagingRepository, Branch: review.StagingBranch,
 		StagingCommitSHA: review.StagingCommitSHA, BaseSHA: review.BaseSHA,
 	})
@@ -84,15 +82,9 @@ func reconcileRun(ctx context.Context, github GitHub, verb operation.Action, act
 	}
 
 	run := *action.Effect.Run
-	path := fmt.Sprintf("repos/%s/actions/runs/%d", run.Repository, run.ID)
 
-	var current struct {
-		Attempt    int    `json:"run_attempt"`
-		HeadSHA    string `json:"head_sha"`
-		Status     string `json:"status"`
-		Conclusion string `json:"conclusion"`
-	}
-	if err := github.Get(ctx, path, &current); err != nil {
+	current, err := readTargetRun(ctx, github, run)
+	if err != nil {
 		return nil, err
 	}
 
@@ -119,12 +111,12 @@ func reconcileComment(ctx context.Context, github GitHub, action snapshot.Pendin
 		return nil, nil
 	}
 
-	notifier, err := notification.New(github, "clwsgruk")
+	notifier, err := newNotifier(github, "clwsgruk")
 	if err != nil {
 		return nil, err
 	}
 
-	observed, err := notifier.ObservedFYI(ctx, notification.Candidate{
+	observed, err := notifier.observedFYI(ctx, notificationCandidate{
 		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind,
 	}, reservedAt)
 	if err != nil || !observed {

@@ -73,31 +73,13 @@ type RepairResult struct {
 
 // RepairAttempt records one agent invocation without cost data or host paths.
 type RepairAttempt struct {
-	Iteration   int                        `json:"iteration"`
-	Status      string                     `json:"status"`
-	StartedAt   time.Time                  `json:"started_at"`
-	CompletedAt time.Time                  `json:"completed_at"`
-	Agent       operation.RepairAgentStats `json:"agent"`
-	PatchDigest string                     `json:"patch_digest,omitempty"`
-	Validators  []RepairValidatorStats     `json:"validators,omitempty"`
-}
-
-// RepairValidatorStats is the dashboard-safe subset of validator evidence.
-// Detailed redacted logs are included only in a validated candidate bundle.
-type RepairValidatorStats struct {
-	ValidatorID              string               `json:"validator_id"`
-	Status                   string               `json:"status"`
-	Diagnostic               string               `json:"diagnostic,omitempty"`
-	Architecture             string               `json:"architecture"`
-	Commands                 []RepairCommandStats `json:"commands"`
-	UnvalidatedArchitectures []string             `json:"unvalidated_architectures"`
-}
-
-// RepairCommandStats records command outcome without exposing a runner path.
-type RepairCommandStats struct {
-	Name       string `json:"name"`
-	ExitCode   int    `json:"exit_code"`
-	DurationMS int64  `json:"duration_ms"`
+	Iteration   int                         `json:"iteration"`
+	Status      string                      `json:"status"`
+	StartedAt   time.Time                   `json:"started_at"`
+	CompletedAt time.Time                   `json:"completed_at"`
+	Agent       operation.RepairAgentStats  `json:"agent"`
+	PatchDigest string                      `json:"patch_digest,omitempty"`
+	Validators  []validation.ValidatorStats `json:"validators,omitempty"`
 }
 
 // RepairStats is uploaded as public evidence for every accounted repair run.
@@ -265,7 +247,7 @@ func (l RepairLoop) Run(ctx context.Context, request RepairRequest) (RepairResul
 		removeCandidateWorktree(workspace)
 
 		attempt.CompletedAt = l.Now().UTC()
-		attempt.Validators = ValidatorStats(results)
+		attempt.Validators = validation.PublicStats(results)
 		attempts = append(attempts, attempt)
 
 		switch {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/clwsgruk/snapforge/internal/features/recovery"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -16,24 +15,34 @@ func rerun(ctx context.Context, github GitHub, request Request, action snapshot.
 
 	run := *action.Effect.Run
 
-	rerunResult, err := recovery.New(github).RerunFailedJobs(ctx, recovery.RerunInput{
-		Repository: run.Repository, RunID: run.ID, RunAttempt: run.Attempt, HeadSHA: action.Effect.HeadSHA,
-	})
-	if err != nil {
-		if recovery.IsPolicyError(err) {
-			return result(request, operation.OutcomePolicyRefused, "policy refused: live rerun attempt or head guard failed", false), nil
-		}
-
-		return operation.Envelope{}, fmt.Errorf("apply guarded rerun: %w", err)
+	if run.Repository == "" || run.ID <= 0 {
+		return result(request, operation.OutcomePolicyRefused, "policy refused: live rerun attempt or head guard failed", false), nil
 	}
 
-	if !rerunResult.Requested {
-		if rerunResult.CurrentAttempt <= run.Attempt {
-			return result(request, operation.OutcomePolicyRefused, "policy refused: live run is not eligible for rerun", false), nil
-		}
+	current, err := readTargetRun(ctx, github, run)
+	if err != nil {
+		return operation.Envelope{}, fmt.Errorf("apply guarded rerun: revalidate workflow run: %w", err)
+	}
 
+	if current.HeadSHA != action.Effect.HeadSHA {
+		return result(request, operation.OutcomePolicyRefused, "policy refused: live rerun attempt or head guard failed", false), nil
+	}
+
+	if current.Attempt > run.Attempt {
 		return withReceipt(request, operation.OutcomeAlreadyApplied, "rerun was already requested; GitHub exposes a later attempt",
 			runReceipt(operation.EffectRerun, run)), nil
+	}
+
+	if current.Attempt == run.Attempt && current.Status == "completed" && current.Conclusion == "cancelled" {
+		return result(request, operation.OutcomePolicyRefused, "policy refused: live run is not eligible for rerun", false), nil
+	}
+
+	if current.Attempt != run.Attempt || current.Status != "completed" || current.Conclusion != "failure" {
+		return result(request, operation.OutcomePolicyRefused, "policy refused: live rerun attempt or head guard failed", false), nil
+	}
+
+	if err := github.Do(ctx, "POST", targetRunPath(run)+"/rerun-failed-jobs", nil); err != nil {
+		return operation.Envelope{}, fmt.Errorf("apply guarded rerun: request failed-job rerun: %w", err)
 	}
 
 	return withReceipt(request, operation.OutcomeCompleted, "rerun requested for the bound first attempt",
@@ -46,15 +55,9 @@ func cancel(ctx context.Context, github GitHub, request Request, action snapshot
 	}
 
 	run := *action.Effect.Run
-	path := fmt.Sprintf("repos/%s/actions/runs/%d", run.Repository, run.ID)
 
-	var current struct {
-		Attempt    int    `json:"run_attempt"`
-		HeadSHA    string `json:"head_sha"`
-		Status     string `json:"status"`
-		Conclusion string `json:"conclusion"`
-	}
-	if err := github.Get(ctx, path, &current); err != nil {
+	current, err := readTargetRun(ctx, github, run)
+	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("revalidate cancellation target: %w", err)
 	}
 
@@ -75,7 +78,7 @@ func cancel(ctx context.Context, github GitHub, request Request, action snapshot
 		return result(request, operation.OutcomePolicyRefused, "policy refused: live run is not cancellable", false), nil
 	}
 
-	if err := github.Do(ctx, "POST", path+"/cancel", nil); err != nil {
+	if err := github.Do(ctx, "POST", targetRunPath(run)+"/cancel", nil); err != nil {
 		return operation.Envelope{}, fmt.Errorf("cancel bound workflow run: %w", err)
 	}
 
@@ -89,4 +92,23 @@ func runReceipt(effect string, run snapshot.TargetRun) operation.EffectReceipt {
 		URL:       fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt),
 		TargetRun: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt},
 	}
+}
+
+type targetRunState struct {
+	Attempt    int    `json:"run_attempt"`
+	HeadSHA    string `json:"head_sha"`
+	Status     string `json:"status"`
+	Conclusion string `json:"conclusion"`
+}
+
+func targetRunPath(run snapshot.TargetRun) string {
+	return fmt.Sprintf("repos/%s/actions/runs/%d", run.Repository, run.ID)
+}
+
+func readTargetRun(ctx context.Context, github GitHub, run snapshot.TargetRun) (targetRunState, error) {
+	var current targetRunState
+
+	err := github.Get(ctx, targetRunPath(run), &current)
+
+	return current, err
 }

@@ -10,22 +10,20 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/github"
 )
 
 var (
-	errInvalidCommitSubject   = errors.New("commit subject must be a single line of at most 99 columns")
 	errMissingForkOwner       = errors.New("staging fork owner is required")
-	errIncompleteStagingInput = errors.New("staging workspace, patch, and base SHA are required")
+	errIncompleteStagingInput = errors.New("staging workspace, patch, base SHA, validated tree, and commit plan are required")
 	errNoRepositoryChanges    = errors.New("agent remediation produced no repository changes")
 	errInvalidStagingRef      = errors.New("unexpected staging branch reference")
 	errWrongStagingFork       = errors.New("staging repository is not a fork of the target")
 	errStagingTreeMismatch    = errors.New("staging branch does not match validated tree and base")
 	errStagingPlanMismatch    = errors.New("staging branch does not match commit plan")
 	errChangedTargetBranch    = errors.New("target default branch changed after remediation approval was prepared")
-	errChangedStagingBranch   = errors.New("staging branch changed after remediation approval was prepared")
 	errInvalidRepository      = errors.New("repository must be owner/name")
 )
 
@@ -34,7 +32,6 @@ type StageInput struct {
 	Repository      string
 	PatchPath       string
 	FindingID       string
-	Summary         string
 	Commits         []agent.Commit
 	BaseSHA         string
 	ExpectedTreeSHA string
@@ -48,34 +45,19 @@ type StageResult struct {
 	CommitSHA  string
 }
 
-// SubmitInput identifies an already-approved, immutable staging commit.
-type SubmitInput struct {
-	Repository        string
-	StagingRepository string
-	Branch            string
-	StagingCommitSHA  string
-	BaseSHA           string
-	Title             string
-	Body              string
-}
-
-// Stager owns authenticated GitHub staging and submission; agent containers never receive these credentials.
-type Stager interface {
-	Stage(context.Context, StageInput) (StageResult, error)
-	CurrentBase(context.Context, string) (branch, sha string, err error)
-	Submit(context.Context, SubmitInput) (string, error)
-}
-
-// GitHubStager uses the authenticated gh and git clients in the harness process.
+// GitHubStager uses the authenticated gh and git clients in the trusted staging job.
 type GitHubStager struct {
 	Owner         string
 	WorkspaceRoot string
-	BeforeSubmit  func(context.Context) error
 	command       func(context.Context, string, string, ...string) (string, error)
 }
 
 // Stage commits local changes and pushes them to an owner-specific fork without creating a PR.
 func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult, error) {
+	if s.WorkspaceRoot == "" || input.PatchPath == "" || input.BaseSHA == "" || input.ExpectedTreeSHA == "" || len(input.Commits) == 0 {
+		return StageResult{}, errIncompleteStagingInput
+	}
+
 	// Normalize before deriving branch identity, so retries bind the messages
 	// that will actually be committed rather than the agent's original wrapping.
 	input.Commits = append([]agent.Commit(nil), input.Commits...)
@@ -88,10 +70,6 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		input.Commits[i].Body = body
 	}
 
-	if len(input.Commits) == 0 && (utf8.RuneCountInString(input.Summary) > commitMessageWidth || strings.ContainsAny(input.Summary, "\r\n\t")) {
-		return StageResult{}, errInvalidCommitSubject
-	}
-
 	name, err := repositoryName(input.Repository)
 	if err != nil {
 		return StageResult{}, err
@@ -99,10 +77,6 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 
 	if strings.TrimSpace(s.Owner) == "" {
 		return StageResult{}, errMissingForkOwner
-	}
-
-	if s.WorkspaceRoot == "" || input.PatchPath == "" || input.BaseSHA == "" {
-		return StageResult{}, errIncompleteStagingInput
 	}
 
 	mkdirAllErr := os.MkdirAll(s.WorkspaceRoot, 0o750)
@@ -131,7 +105,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	}
 
 	tree = strings.TrimSpace(tree)
-	if input.ExpectedTreeSHA != "" && input.ExpectedTreeSHA != tree {
+	if input.ExpectedTreeSHA != tree {
 		return StageResult{}, errStagingTreeMismatch
 	}
 
@@ -140,10 +114,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		return StageResult{}, fmt.Errorf("encode commit plan: %w", err)
 	}
 
-	identityInput := input.Repository + "\x00" + input.BaseSHA + "\x00" + tree
-	if len(input.Commits) > 0 {
-		identityInput += "\x00" + string(plan)
-	}
+	identityInput := input.Repository + "\x00" + input.BaseSHA + "\x00" + tree + "\x00" + string(plan)
 
 	identity := sha256.Sum256([]byte(identityInput))
 	branch := "maintenance/" + safeBranch(input.FindingID) + fmt.Sprintf("-%x", identity[:8])
@@ -181,15 +152,13 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		}
 	}
 
-	if input.ExpectedTreeSHA != "" {
-		_, baseSHA, err := s.CurrentBase(ctx, input.Repository)
-		if err != nil {
-			return StageResult{}, err
-		}
+	_, baseSHA, err := s.currentBase(ctx, input.Repository)
+	if err != nil {
+		return StageResult{}, err
+	}
 
-		if baseSHA != input.BaseSHA {
-			return StageResult{}, errChangedTargetBranch
-		}
+	if baseSHA != input.BaseSHA {
+		return StageResult{}, errChangedTargetBranch
 	}
 
 	if input.BeforeWrite != nil {
@@ -202,15 +171,13 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		return StageResult{}, err
 	}
 
-	if input.ExpectedTreeSHA != "" {
-		parent, err := s.run(ctx, "", "gh", "api", "repos/"+fork, "--jq", ".parent.full_name")
-		if err != nil {
-			return StageResult{}, fmt.Errorf("verify target fork's parent: %w", err)
-		}
+	parent, err := s.run(ctx, "", "gh", "api", "repos/"+fork, "--jq", ".parent.full_name")
+	if err != nil {
+		return StageResult{}, fmt.Errorf("verify target fork's parent: %w", err)
+	}
 
-		if strings.TrimSpace(parent) != input.Repository {
-			return StageResult{}, errWrongStagingFork
-		}
+	if strings.TrimSpace(parent) != input.Repository {
+		return StageResult{}, errWrongStagingFork
 	}
 
 	remote := "https://github.com/" + fork + ".git"
@@ -243,10 +210,6 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
 	_, pushErr := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
 	if pushErr != nil {
-		if input.ExpectedTreeSHA == "" {
-			return StageResult{}, pushErr
-		}
-
 		recovered, exists, inspectErr := s.existingStagingCommit(ctx, workspace, input.BaseSHA, branch, tree)
 		if inspectErr != nil || !exists {
 			return StageResult{}, errors.Join(pushErr, inspectErr)
@@ -266,117 +229,12 @@ func (s GitHubStager) run(ctx context.Context, directory, name string, arguments
 	return outputIn(ctx, directory, name, arguments...)
 }
 
-// CurrentBase returns the target repository's current default branch and commit.
-func (s GitHubStager) CurrentBase(ctx context.Context, repository string) (string, string, error) {
-	branch, err := s.run(ctx, "", "gh", "repo", "view", repository, "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name")
-	if err != nil {
-		return "", "", err
-	}
+func (s GitHubStager) currentBase(ctx context.Context, repository string) (string, string, error) {
+	cli := github.RepositoryCLI{Run: func(ctx context.Context, arguments ...string) (string, error) {
+		return s.run(ctx, "", "gh", arguments...)
+	}}
 
-	branch = strings.TrimSpace(branch)
-	sha, err := s.run(ctx, "", "gh", "api", "repos/"+repository+"/git/ref/heads/"+branch, "--jq", ".object.sha")
-
-	return branch, strings.TrimSpace(sha), err
-}
-
-// Submit creates a ready-for-review pull request for an approved staging commit.
-func (s GitHubStager) Submit(ctx context.Context, input SubmitInput) (string, error) {
-	branch, sha, err := s.CurrentBase(ctx, input.Repository)
-	if err != nil {
-		return "", err
-	}
-
-	if sha != input.BaseSHA {
-		return "", errChangedTargetBranch
-	}
-
-	stagingSHA, err := s.run(ctx, "", "gh", "api", "repos/"+input.StagingRepository+"/git/ref/heads/"+input.Branch, "--jq", ".object.sha")
-	if err != nil {
-		return "", err
-	}
-
-	if strings.TrimSpace(stagingSHA) != input.StagingCommitSHA {
-		return "", errChangedStagingBranch
-	}
-
-	owner, _, _ := strings.Cut(input.StagingRepository, "/")
-
-	existing, err := s.findApprovedPullRequest(ctx, input, branch, owner)
-	if err != nil || existing != "" {
-		return existing, err
-	}
-
-	if s.BeforeSubmit != nil {
-		if err := s.BeforeSubmit(ctx); err != nil {
-			return "", err
-		}
-	}
-
-	url, err := s.run(ctx, "", "gh", "pr", "create", "--repo", input.Repository, "--base", branch,
-		"--head", owner+":"+input.Branch, "--title", input.Title, "--body", input.Body)
-	if err == nil {
-		return strings.TrimSpace(url), nil
-	}
-
-	// A failed response may follow a successful creation. Reconcile by the
-	// immutable fork commit before returning an uncertain result.
-	existing, lookupErr := s.findApprovedPullRequest(ctx, input, branch, owner)
-	if lookupErr == nil && existing != "" {
-		return existing, nil
-	}
-
-	return "", errors.Join(err, lookupErr)
-}
-
-// FindApprovedPullRequest looks up a PR by its exact fork commit and target
-// branch. It performs no mutation and can reconcile an uncertain submission.
-func (s GitHubStager) FindApprovedPullRequest(ctx context.Context, input SubmitInput) (string, error) {
-	branch, _, err := s.CurrentBase(ctx, input.Repository)
-	if err != nil {
-		return "", err
-	}
-
-	owner, _, _ := strings.Cut(input.StagingRepository, "/")
-
-	return s.findApprovedPullRequest(ctx, input, branch, owner)
-}
-
-func (s GitHubStager) findApprovedPullRequest(ctx context.Context, input SubmitInput, branch, owner string) (string, error) {
-	response, err := s.run(ctx, "", "gh", "api", "repos/"+input.Repository+"/pulls",
-		"--method", "GET", "--paginate", "--slurp",
-		"-f", "state=all", "-f", "head="+owner+":"+input.Branch, "-f", "base="+branch)
-	if err != nil {
-		return "", err
-	}
-
-	type pullRef struct {
-		Ref  string `json:"ref"`
-		SHA  string `json:"sha"`
-		Repo struct {
-			FullName string `json:"full_name"`
-		} `json:"repo"`
-	}
-
-	var pages [][]struct {
-		URL  string  `json:"html_url"`
-		Head pullRef `json:"head"`
-		Base pullRef `json:"base"`
-	}
-	if err := json.Unmarshal([]byte(response), &pages); err != nil {
-		return "", fmt.Errorf("decode pull request lookup: %w", err)
-	}
-
-	for _, page := range pages {
-		for _, pull := range page {
-			if strings.EqualFold(pull.Head.Repo.FullName, input.StagingRepository) && pull.Head.Ref == input.Branch &&
-				pull.Head.SHA == input.StagingCommitSHA && strings.EqualFold(pull.Base.Repo.FullName, input.Repository) &&
-				pull.Base.Ref == branch && pull.URL != "" {
-				return pull.URL, nil
-			}
-		}
-	}
-
-	return "", nil
+	return cli.DefaultHead(ctx, repository)
 }
 
 func repositoryName(repository string) (string, error) {

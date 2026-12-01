@@ -11,16 +11,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type validationCommandReport struct {
-	SchemaVersion string                             `json:"schema_version"`
-	BaseSHA       string                             `json:"base_sha"`
-	TreeSHA       string                             `json:"tree_sha,omitempty"`
-	PatchDigest   string                             `json:"patch_digest,omitempty"`
-	Outcome       string                             `json:"outcome"`
-	Validators    []remediation.RepairValidatorStats `json:"validators"`
-	Evidence      []validation.Result                `json:"evidence,omitempty"`
-}
-
 func newValidateCommand() *cobra.Command {
 	return newCandidateValidationCommand("repository")
 }
@@ -77,10 +67,10 @@ func newCandidateValidationCommand(repositoryFlag string) *cobra.Command {
 				input.TreeSHA = actual
 			}
 
-			report := validationCommandReport{
-				SchemaVersion: "snapforge-validation-report-v1", BaseSHA: baseSHA,
+			report := validation.Report{
+				SchemaVersion: validation.ReportSchemaVersion, BaseSHA: baseSHA,
 				TreeSHA: input.TreeSHA, PatchDigest: input.PatchDigest,
-				Validators: []remediation.RepairValidatorStats{},
+				Validators: []validation.ValidatorStats{},
 			}
 
 			preflightErr := registry.Preflight(command.Context(), operation.RequiredRepairValidators())
@@ -97,7 +87,7 @@ func newCandidateValidationCommand(repositoryFlag string) *cobra.Command {
 				}
 			}
 
-			report.Validators = remediation.ValidatorStats(results)
+			report.Validators = validation.PublicStats(results)
 			if privateLogs {
 				report.Evidence = results
 			}
@@ -141,7 +131,7 @@ func validationCommandOutcome(err error) (string, error) {
 	}
 }
 
-func writeValidationCommandReport(path string, report validationCommandReport) error {
+func writeValidationCommandReport(path string, report validation.Report) error {
 	data, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
 		return err

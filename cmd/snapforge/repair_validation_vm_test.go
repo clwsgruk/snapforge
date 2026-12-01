@@ -14,7 +14,7 @@ func TestGuestReportBindsBaseTreeAndPatch(t *testing.T) {
 		sha := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true))
 		patch := "sha256:" + hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{64}`, true))
 		input := validation.Input{BaseSHA: sha, TreeSHA: sha, PatchDigest: patch}
-		report := validationCommandReport{
+		report := validation.Report{
 			SchemaVersion: "snapforge-validation-report-v1", BaseSHA: sha, TreeSHA: sha, PatchDigest: patch, Outcome: "validator-unavailable",
 		}
 
@@ -23,7 +23,7 @@ func TestGuestReportBindsBaseTreeAndPatch(t *testing.T) {
 			ht.Fatalf("encode guest evidence: %v", err)
 		}
 
-		if _, err := decodeGuestReport(data, input); err != nil {
+		if _, err := validation.DecodeGuestReport(data, input); err != nil {
 			ht.Fatalf("verify exact guest evidence: %v", err)
 		}
 
@@ -36,7 +36,7 @@ func TestGuestReportBindsBaseTreeAndPatch(t *testing.T) {
 			input.PatchDigest += "0"
 		}
 
-		if _, err := decodeGuestReport(data, input); err == nil {
+		if _, err := validation.DecodeGuestReport(data, input); err == nil {
 			ht.Fatal("guest report was accepted for a different candidate")
 		}
 	}, hegel.WithTestCases(30))

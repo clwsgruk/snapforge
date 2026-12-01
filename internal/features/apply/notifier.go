@@ -1,5 +1,4 @@
-// Package notification delivers dashboard work and deduplicated GitHub FYI comments.
-package notification
+package apply
 
 import (
 	"context"
@@ -17,14 +16,8 @@ var (
 
 const commentCooldown = 24 * time.Hour
 
-// GitHub provides reads and writes for participation-aware FYI comments.
-type GitHub interface {
-	Get(context.Context, string, any) error
-	Do(context.Context, string, string, any) error
-}
-
-// Candidate identifies a newly observed issue or pull request.
-type Candidate struct {
+// notificationCandidate identifies a newly observed issue or pull request.
+type notificationCandidate struct {
 	Repository string
 	Number     int
 	Kind       string
@@ -32,27 +25,27 @@ type Candidate struct {
 	RequireOpen bool
 }
 
-// Notifier adds a one-time FYI after the cooldown when observable participation is absent.
-type Notifier struct {
+// notifier adds a one-time FYI after the cooldown when observable participation is absent.
+type notifier struct {
 	github GitHub
 	login  string
 	now    func() time.Time
 }
 
-// New returns a GitHub notifier for login, ignoring surrounding whitespace, case,
+// newNotifier returns a GitHub notifier for login, ignoring surrounding whitespace, case,
 // and one optional leading @. Callers provide a valid GitHub username.
-func New(github GitHub, login string) (*Notifier, error) {
+func newNotifier(github GitHub, login string) (*notifier, error) {
 	login = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(login), "@"))
 
 	if github == nil || login == "" {
 		return nil, errMissingNotificationDependencies
 	}
 
-	return &Notifier{github: github, login: login, now: time.Now}, nil
+	return &notifier{github: github, login: login, now: time.Now}, nil
 }
 
-// Notify comments when the candidate is old enough and the target user has no observable participation.
-func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error) {
+// postFYI comments when the candidate is old enough and the target user has no observable participation.
+func (n *notifier) postFYI(ctx context.Context, candidate notificationCandidate) (bool, error) {
 	if candidate.Repository == "" || candidate.Number <= 0 || candidate.Kind != "issue" && candidate.Kind != "pull-request" {
 		return false, errInvalidNotificationCandidate
 	}
@@ -158,7 +151,7 @@ func (n *Notifier) Notify(ctx context.Context, candidate Candidate) (bool, error
 	return true, nil
 }
 
-func (n *Notifier) stillOpen(ctx context.Context, candidate Candidate, issueEndpoint string) (bool, error) {
+func (n *notifier) stillOpen(ctx context.Context, candidate notificationCandidate, issueEndpoint string) (bool, error) {
 	endpoint := issueEndpoint
 	if candidate.Kind == "pull-request" {
 		endpoint = fmt.Sprintf("repos/%s/pulls/%d", candidate.Repository, candidate.Number)
@@ -185,9 +178,9 @@ func (n *Notifier) stillOpen(ctx context.Context, candidate Candidate, issueEndp
 	return target.PullRequest == nil, nil
 }
 
-// ObservedFYI verifies the exact comment body, author and time on a candidate
+// observedFYI verifies the exact comment body, author and time on a candidate
 // after an uncertain submission. It only reads the target.
-func (n *Notifier) ObservedFYI(ctx context.Context, candidate Candidate, after time.Time) (bool, error) {
+func (n *notifier) observedFYI(ctx context.Context, candidate notificationCandidate, after time.Time) (bool, error) {
 	endpoint := fmt.Sprintf("repos/%s/issues/%d/comments", candidate.Repository, candidate.Number)
 
 	return n.scanParticipation(ctx, endpoint, func(path string) (int, bool, error) {
@@ -207,7 +200,7 @@ func (n *Notifier) ObservedFYI(ctx context.Context, candidate Candidate, after t
 }
 
 // scanParticipation fails closed if bounded pagination cannot prove absence.
-func (n *Notifier) scanParticipation(ctx context.Context, endpoint string, read func(string) (int, bool, error)) (bool, error) {
+func (n *notifier) scanParticipation(ctx context.Context, endpoint string, read func(string) (int, bool, error)) (bool, error) {
 	const maxPages = 100
 	for page := 1; page <= maxPages; page++ {
 		errErr := ctx.Err()
