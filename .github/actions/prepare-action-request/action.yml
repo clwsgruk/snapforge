@@ -1,6 +1,9 @@
 name: Prepare a Snapforge action request
 description: Write the job-local operator request for execution and normalization
 
+# Historical decision and apply runs check out gha before invoking this path.
+# Keep the composite compatible with the worker pins used by those runs.
+
 runs:
   using: composite
   steps:

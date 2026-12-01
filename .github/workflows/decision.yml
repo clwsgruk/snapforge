@@ -109,22 +109,9 @@ jobs:
     outputs:
       outcome: ${{ steps.normalize.outputs.outcome }}
       event-id: ${{ steps.normalize.outputs.event-id }}
+      producer-attempt: ${{ steps.normalize.outputs.producer-attempt }}
     permissions:
       contents: read
-    env:
-      SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
-      SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
-      SNAPFORGE_ACTION: ${{ inputs.action }}
-      SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
-      SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
-      SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
-      SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
-      SNAPFORGE_ACTOR: ${{ inputs.actor }}
-      SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
-      SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
-      SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
-      SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
-      SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
     steps:
       - name: Check out the trusted worker source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,7 +125,21 @@ jobs:
 
       - name: Prepare the bound action request
         id: request
-        uses: ./.github/actions/prepare-action-request
+        env:
+          SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
+          SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
+          SNAPFORGE_ACTION: ${{ inputs.action }}
+          SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
+          SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
+          SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
+          SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
+          SNAPFORGE_ACTOR: ${{ inputs.actor }}
+          SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
+          SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
+          SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
+          SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
+          SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
+        run: snapforge action prepare --kind decision --output "$RUNNER_TEMP/snapforge/action-request.json"
 
       - name: Evaluate the bound decision
         id: work
@@ -170,6 +171,8 @@ jobs:
 
       - name: Summarize the decision
         if: always()
+        env:
+          SNAPFORGE_REQUEST_ID: ${{ steps.normalize.outputs.request_id }}
         run: |
           {
             echo "### Operator decision"
@@ -188,12 +191,15 @@ jobs:
     secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
-      producer_run_attempt: ${{ github.run_attempt }}
+      producer_run_attempt: ${{ needs.decision.outputs.producer-attempt }}
       producer_event_id: ${{ needs.decision.outputs.event-id }}
 
   plan-apply:
     needs: [decision, publish]
-    if: needs.publish.result == 'success' && needs.decision.outputs.outcome == 'approved'
+    if: >-
+      needs.publish.result == 'success' && needs.decision.outputs.event-id != '' &&
+      needs.publish.outputs.confirmed-event-id == needs.decision.outputs.event-id &&
+      needs.decision.outputs.outcome == 'approved'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -201,22 +207,40 @@ jobs:
     outputs:
       due: ${{ steps.reservation.outputs.due }}
     steps:
-      - name: Check the published effect reservation
+      - name: Check out the trusted worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gha
+          persist-credentials: false
+
+      - name: Install the pinned release worker
+        uses: ./.github/actions/setup-worker
+
+      - name: Prepare the bound decision request
+        env:
+          SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
+          SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
+          SNAPFORGE_ACTION: ${{ inputs.action }}
+          SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
+          SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
+          SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
+          SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
+          SNAPFORGE_ACTOR: ${{ inputs.actor }}
+          SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
+          SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
+          SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
+          SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
+          SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
+        run: snapforge action prepare --kind decision --output "$RUNNER_TEMP/snapforge/action-request.json"
+
+      - name: Plan the published operator effect
         id: reservation
         env:
-          GH_TOKEN: ${{ github.token }}
-          OPERATION_ID: ${{ inputs.apply_operation_id }}
-          REQUEST_ID: ${{ inputs.request_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+          APPLY_OPERATION_ID: ${{ inputs.apply_operation_id }}
         run: |
-          [[ "$OPERATION_ID" =~ ^op-apply-[a-zA-Z0-9][a-zA-Z0-9._:-]{0,118}$ ]]
-          record=$(gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/operations/$OPERATION_ID.json?ref=data")
-          jq -e --arg id "$OPERATION_ID" --arg request "$REQUEST_ID" '
-            .operation | .id == $id and .request_id == $request and .kind == "apply"
-          ' <<< "$record" >/dev/null
-          due=$(jq -r '.operation | .status == "pending" or
-            (.outcome | . == "outcome-unknown" or . == "cancelled" or . == "interrupted" or . == "timed-out")' <<< "$record")
-          echo "due=$due" >> "$GITHUB_OUTPUT"
+          snapforge action plan-apply \
+            --request "$RUNNER_TEMP/snapforge/action-request.json" --operation-id "$APPLY_OPERATION_ID"
 
   apply:
     needs: plan-apply
@@ -243,7 +267,8 @@ jobs:
     needs: [decision, publish]
     if: >-
       github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]' &&
-      needs.publish.result == 'success' &&
+      needs.publish.result == 'success' && needs.decision.outputs.event-id != '' &&
+      needs.publish.outputs.confirmed-event-id == needs.decision.outputs.event-id &&
       (needs.decision.outputs.outcome == 'revision-requested' || needs.decision.outputs.outcome == 'retry-requested')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -251,78 +276,38 @@ jobs:
       actions: write
       contents: read
     steps:
-      - name: Dispatch the bound repair
+      - name: Check out the trusted worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gha
+          persist-credentials: false
+
+      - name: Install the pinned release worker
+        uses: ./.github/actions/setup-worker
+
+      - name: Prepare the bound decision request
         env:
-          GH_TOKEN: ${{ github.token }}
+          SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
+          SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
+          SNAPFORGE_ACTION: ${{ inputs.action }}
+          SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
+          SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
+          SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
+          SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
+          SNAPFORGE_ACTOR: ${{ inputs.actor }}
+          SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
+          SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
+          SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
+          SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
+          SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
+        run: snapforge action prepare --kind decision --output "$RUNNER_TEMP/snapforge/action-request.json"
+
+      - name: Dispatch the reserved operator repair
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
           REPAIR_OPERATION_ID: ${{ inputs.repair_operation_id }}
-          REQUEST_ID: ${{ inputs.request_id }}
-          REPOSITORY: ${{ inputs.repository }}
-          FINDING_ID: ${{ inputs.finding_id }}
-          FINDING_SUMMARY: ${{ inputs.finding_summary }}
-          CLASSIFICATION_SUMMARY: ${{ inputs.classification_summary }}
-          CLASSIFICATION_EVIDENCE: ${{ inputs.classification_evidence_json }}
-          ITERATION: ${{ inputs.repair_iteration }}
-          PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
-          RETRY_OF: ${{ inputs.retry_of }}
-          CONTEXT_REF: ${{ inputs.context_ref }}
-          GUIDANCE: ${{ inputs.guidance }}
+          REPAIR_ITERATION: ${{ inputs.repair_iteration }}
         run: |
-          if [ -z "$PARENT_OPERATION_ID" ]; then PARENT_OPERATION_ID="-"; fi
-          if [ -z "$RETRY_OF" ]; then RETRY_OF="-"; fi
-          [[ "$REPAIR_OPERATION_ID" =~ ^op-repair-(revision|retry)-[a-zA-Z0-9][a-zA-Z0-9._:-]*$ ]]
-          [[ ${#REPAIR_OPERATION_ID} -le 128 ]]
-          record=$(gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/operations/$REPAIR_OPERATION_ID.json?ref=data")
-          jq -e --arg id "$REPAIR_OPERATION_ID" --arg request "$REQUEST_ID" \
-            --arg repo "$REPOSITORY" --arg finding "$FINDING_ID" \
-            --arg parent "$PARENT_OPERATION_ID" --arg retry "$RETRY_OF" '
-              .operation | .id == $id and .request_id == $request and .kind == "repair" and
-              .subject.repository == $repo and .subject.finding_id == $finding and
-              (.lineage.parent_operation_id // "-") == $parent and (.lineage.retry_of // "-") == $retry
-            ' <<< "$record" >/dev/null
-          if ! jq -e '.operation | .status == "pending" and (.phases | length) == 0' <<< "$record" >/dev/null; then
-            exit 0
-          fi
-          jq -e --arg iteration "$ITERATION" '.operation.budget.used_iterations | tostring == $iteration' <<< "$record" >/dev/null
-          created=$(jq -r '.operation.created_at | sub("[.][0-9]+Z$"; "Z")' <<< "$record")
-          title="snapforge:repair:op=$REPAIR_OPERATION_ID;repo=$REPOSITORY;finding=$FINDING_ID;parent=$PARENT_OPERATION_ID;retry=$RETRY_OF;iteration=$ITERATION;request=$REQUEST_ID"
-          runs=$(gh api --method GET --paginate --slurp \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/repair.yml/runs" \
-            -f branch=gha -f event=workflow_dispatch -f "created=>=$created" -f per_page=100)
-          if jq -e --arg repo "$GITHUB_REPOSITORY" --arg title "$title" '
-            any(.[].workflow_runs[]; .display_title == $title and .actor.login == "github-actions[bot]" and
-              .head_repository.full_name == $repo and .head_branch == "gha")
-          ' <<< "$runs" >/dev/null; then
-            exit 0
-          fi
-          jq -e 'type == "array" and length > 0 and all(.[]; (.total_count | type) == "number" and .total_count < 1000 and (.workflow_runs | type) == "array")' <<< "$runs" >/dev/null
-          jq -n \
-            --arg operation_id "$REPAIR_OPERATION_ID" \
-            --arg request_id "$REQUEST_ID" \
-            --arg repository "$REPOSITORY" \
-            --arg finding_id "$FINDING_ID" \
-            --arg finding_summary "$FINDING_SUMMARY" \
-            --arg classification_summary "$CLASSIFICATION_SUMMARY" \
-            --arg classification_evidence_json "$CLASSIFICATION_EVIDENCE" \
-            --arg iteration "$ITERATION" \
-            --arg parent_operation_id "$PARENT_OPERATION_ID" \
-            --arg retry_of "$RETRY_OF" \
-            --arg context_ref "$CONTEXT_REF" \
-            --arg guidance "$GUIDANCE" \
-            '{ref: "gha", inputs: {
-              operation_id: $operation_id,
-              request_id: $request_id,
-              repository: $repository,
-              finding_id: $finding_id,
-              finding_summary: $finding_summary,
-              classification_summary: $classification_summary,
-              classification_evidence_json: $classification_evidence_json,
-              iteration: $iteration,
-              parent_operation_id: $parent_operation_id,
-              retry_of: $retry_of,
-              context_ref: $context_ref,
-              guidance: $guidance
-            }}' > "$RUNNER_TEMP/repair-dispatch.json"
-          gh api --method POST \
-            "repos/${GITHUB_REPOSITORY}/actions/workflows/repair.yml/dispatches" \
-            --input "$RUNNER_TEMP/repair-dispatch.json"
+          snapforge dispatch --kind operator-repair \
+            --request "$RUNNER_TEMP/snapforge/action-request.json" --operation-id "$REPAIR_OPERATION_ID" \
+            --used-iterations "$REPAIR_ITERATION"

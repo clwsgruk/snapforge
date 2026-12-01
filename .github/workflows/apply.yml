@@ -55,21 +55,9 @@ jobs:
     timeout-minutes: 20
     outputs:
       event-id: ${{ steps.normalize.outputs.event-id }}
+      producer-attempt: ${{ steps.normalize.outputs.producer-attempt }}
     permissions:
       contents: read
-    env:
-      SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
-      SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
-      SNAPFORGE_ACTION: ${{ inputs.action }}
-      SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
-      SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
-      SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
-      SNAPFORGE_ACTOR: ${{ inputs.actor }}
-      SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
-      SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
-      SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
-      SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
-      SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
     steps:
       - name: Check out the trusted worker source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,7 +71,20 @@ jobs:
 
       - name: Prepare the bound action request
         id: request
-        uses: ./.github/actions/prepare-action-request
+        env:
+          SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
+          SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
+          SNAPFORGE_ACTION: ${{ inputs.action }}
+          SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
+          SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
+          SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
+          SNAPFORGE_ACTOR: ${{ inputs.actor }}
+          SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
+          SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
+          SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
+          SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
+          SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
+        run: snapforge action prepare --kind apply --output "$RUNNER_TEMP/snapforge/action-request.json"
 
       - name: Apply the guarded target effect
         id: work
@@ -117,6 +118,7 @@ jobs:
         if: always()
         env:
           APPLY_OUTCOME: ${{ steps.normalize.outputs.outcome }}
+          SNAPFORGE_REQUEST_ID: ${{ steps.normalize.outputs.request_id }}
         run: |
           {
             echo "### Guarded apply"
@@ -135,5 +137,5 @@ jobs:
     secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
-      producer_run_attempt: ${{ github.run_attempt }}
+      producer_run_attempt: ${{ needs.apply.outputs.producer-attempt }}
       producer_event_id: ${{ needs.apply.outputs.event-id }}

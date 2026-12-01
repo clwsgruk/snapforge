@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
     outputs:
       discovered: ${{ steps.discovery.outputs.discovered }}
@@ -47,34 +48,31 @@ jobs:
         id: release-worker
         uses: ./.github/actions/setup-worker
 
-      - name: Download earlier discovery on retry
+      - name: Download earlier discovery artifacts
+        id: prior-discovery
         if: github.run_attempt > 1
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: monitor-${{ github.run_id }}-attempt-*-discovery
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.run_id }}
           path: ${{ runner.temp }}/snapforge/original-discovery
           merge-multiple: false
 
-      - name: Discover inventory
+      - name: Discover or reuse the inventory
         id: discovery
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          original_manifest=()
-          for ((attempt = GITHUB_RUN_ATTEMPT - 1; attempt >= 1; attempt--)); do
-            candidate="$RUNNER_TEMP/snapforge/original-discovery/monitor-$GITHUB_RUN_ID-attempt-${attempt}-discovery/manifest.json"
-            if [ -f "$candidate" ]; then
-              original_manifest=(--run-attempt "$attempt" --manifest-input "$candidate")
-              break
-            fi
-          done
-          # No earlier manifest means no batch can exist, so discovery is safe.
-          # discover refuses to refetch when an existing manifest is unreadable or invalid.
-          snapforge scan discover --work-dir "$RUNNER_TEMP/snapforge" "${original_manifest[@]}"
+          PRIOR_DOWNLOAD_OUTCOME: ${{ steps.prior-discovery.outcome }}
+        run: >-
+          snapforge scan discover --work-dir "$RUNNER_TEMP/snapforge"
+          --prior-discovery-dir "$RUNNER_TEMP/snapforge/original-discovery"
+          --prior-download-outcome "$PRIOR_DOWNLOAD_OUTCOME"
 
       - name: Retain immutable discovery
-        if: always()
+        if: steps.discovery.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: monitor-${{ github.run_id }}-attempt-${{ github.run_attempt }}-discovery
@@ -153,21 +151,11 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Summarize batch
-        if: always()
-        run: |
-          {
-            echo "### Scan batch ${{ matrix.batch_id }}"
-            echo
-            echo "Worker outcome: \`${{ steps.work.outcome }}\`."
-            echo "Redacted result: run-scoped batch envelope artifact."
-            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          } >> "$GITHUB_STEP_SUMMARY"
-
   reconcile:
     needs: [discover, scan]
     outputs:
-      event-id: ${{ steps.coverage.outputs.event-id }}
+      event-id: ${{ steps.coverage-upload.outcome == 'success' && steps.coverage.outputs.event-id || '' }}
+      run-attempt: ${{ steps.coverage.outputs.run-attempt }}
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -184,6 +172,7 @@ jobs:
         uses: ./.github/actions/setup-worker
 
       - name: Download original discovery
+        if: ${{ !cancelled() && needs.discover.outputs.manifest-attempt != '' }}
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -214,6 +203,7 @@ jobs:
           retention-days: 60
 
       - name: Upload coverage event envelope
+        id: coverage-upload
         if: always() && steps.coverage.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -221,16 +211,6 @@ jobs:
           path: ${{ runner.temp }}/snapforge/reconcile/envelope.json
           if-no-files-found: error
           retention-days: 60
-
-      - name: Summarize coverage
-        if: always()
-        run: |
-          {
-            echo "### Scan reconcile"
-            echo
-            echo "Scan coverage is retained as a run-scoped artifact."
-            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     needs: reconcile
@@ -241,7 +221,7 @@ jobs:
     secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
-      producer_run_attempt: ${{ github.run_attempt }}
+      producer_run_attempt: ${{ needs.reconcile.outputs.run-attempt }}
       producer_event_id: ${{ needs.reconcile.outputs.event-id }}
 
   route-repairs:
@@ -251,6 +231,7 @@ jobs:
       github.ref == 'refs/heads/gha' &&
       needs.publish.result == 'success' &&
       needs.reconcile.outputs.event-id != '' &&
+      needs.publish.outputs.confirmed-event-id == needs.reconcile.outputs.event-id &&
       vars.SNAPFORGE_REPAIR_AGENT_DIGEST != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -287,7 +268,8 @@ jobs:
       github.repository == 'clwsgruk/snapforge' &&
       github.ref == 'refs/heads/gha' &&
       needs.publish.result == 'success' &&
-      needs.reconcile.outputs.event-id != ''
+      needs.reconcile.outputs.event-id != '' &&
+      needs.publish.outputs.confirmed-event-id == needs.reconcile.outputs.event-id
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -306,4 +288,5 @@ jobs:
       - name: Route publisher-confirmed automatic effects
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: snapforge dispatch --kind automatic-effect
+          SOURCE_RUN_ATTEMPT: ${{ needs.reconcile.outputs.run-attempt }}
+        run: snapforge dispatch --kind automatic-effect --source-run-attempt "$SOURCE_RUN_ATTEMPT"

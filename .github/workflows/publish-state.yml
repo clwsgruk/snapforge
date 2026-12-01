@@ -23,6 +23,10 @@ on:
         required: false
         type: string
         default: ""
+    outputs:
+      confirmed-event-id:
+        description: Exact accepted event confirmed by the publisher
+        value: ${{ jobs.publish.outputs.confirmed-event-id }}
   workflow_dispatch:
     inputs:
       bootstrap:
@@ -54,6 +58,8 @@ jobs:
     runs-on: ubuntu-26.04
     environment: data-publisher
     timeout-minutes: 30
+    outputs:
+      confirmed-event-id: ${{ steps.confirm.outputs.confirmed-event-id }}
     steps:
       - name: Check out the trusted worker source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,21 +91,16 @@ jobs:
           snapforge state publish --application-version "$APP_VERSION"
 
       - name: Confirm the producer event
+        id: confirm
         if: inputs.producer_event_id != ''
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
           EVENT_ID: ${{ inputs.producer_event_id }}
           PRODUCER_RUN_ID: ${{ inputs.producer_run_id }}
           PRODUCER_RUN_ATTEMPT: ${{ inputs.producer_run_attempt }}
-        run: |
-          [[ "$EVENT_ID" =~ ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$ ]]
-          gh api \
-            -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/audit/index/$EVENT_ID.json?ref=data" |
-            jq -e --arg event "$EVENT_ID" --arg id "$PRODUCER_RUN_ID" --arg attempt "$PRODUCER_RUN_ATTEMPT" '
-              .accepted and .event_id == $event and
-              (.entry.run.run_id | tostring) == $id and (.entry.run.run_attempt | tostring) == $attempt
-            ' > /dev/null
+        run: >-
+          snapforge state confirm --event-id "$EVENT_ID"
+          --producer-run-id "$PRODUCER_RUN_ID" --producer-run-attempt "$PRODUCER_RUN_ATTEMPT"
 
       - name: Bootstrap the data-only root
         if: "${{ inputs.bootstrap }}"

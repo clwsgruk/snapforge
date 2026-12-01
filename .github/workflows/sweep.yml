@@ -63,17 +63,6 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Summarize recovery
-        if: always()
-        run: |
-          {
-            echo "### Failure recovery"
-            echo
-            echo "Recovered envelopes: ${{ steps.work.outputs.count }}"
-            echo "Data head inspected: ${{ steps.work.outputs.data-sha }}"
-            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          } >> "$GITHUB_STEP_SUMMARY"
-
   upload:
     needs: recover
     if: always() && needs.recover.outputs.count != '' && needs.recover.outputs.count != '0'

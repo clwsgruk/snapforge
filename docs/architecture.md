@@ -260,11 +260,11 @@ Data writes, publisher-authored commit verification and one-time bootstrap.
 | --- | --- | --- |
 | `monitor.yml` | `scan discover`, `scan collect`, `scan normalize`, `scan reconcile`, `dispatch` | `scan`, `triage`, and the dispatched capability |
 | `classify.yml` | `classify`, `dispatch` | `scan`, `triage`, `agent` |
-| `repair.yml` | `repair admit`, `repair run`, `repair normalize`, `repair stage` | `repair`, `agent`, `validation` |
-| `decision.yml`, `apply.yml`, `auto-apply.yml` | `action` | `action` |
+| `repair.yml` | `repair prepare`, `repair admit`, `repair run`, `repair normalize`, `repair finalize`, `repair stage` | `repair`, `agent`, `validation` |
+| `decision.yml`, `apply.yml`, `auto-apply.yml` | `action`, `dispatch` | `action`, `repair` |
 | `sweep.yml` | `recover` | `sweep` |
 | `measure.yml` | `state measure` | `databranch` |
-| `publish-state.yml` | `state publish`, `state bootstrap` | `ledger` |
+| `publish-state.yml` | `state publish`, `state confirm`, `state bootstrap` | `ledger`, `databranch` |
 
 ## Go conventions
 

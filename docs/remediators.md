@@ -129,6 +129,8 @@ and worker failures stay distinct from candidate rejections.
 
 ### Worker entrypoints
 
+`snapforge repair prepare` writes the private dispatch request and sets the
+absolute repair deadline from the start of runner setup.
 `snapforge repair run --request repair-request.json` consumes strict
 `snapforge-repair-request-v1` JSON. The admission step binds operation and run
 identity, iteration, lineage and operator request to the signed data snapshot.
@@ -143,6 +145,11 @@ envelope output. `snapforge repair normalize` needs only the request, raw
 envelope, candidate path and Actions step outcome; it requires no provider or
 agent image and turns missing, malformed, mismatched or unbound output into
 `worker-error`.
+
+After Actions uploads the evidence, `snapforge repair finalize` binds the
+artifact IDs to the normalized envelope. A missing required upload records a
+retryable worker error. The staging job takes the exact candidate and
+validation envelope from the accepted validation event.
 
 `snapforge repair validate --workspace ... --target-repository owner/name --base-sha ...` runs
 the same ordered parity registry without invoking an agent. Its

@@ -65,14 +65,15 @@ func TestAutomaticEffectsCredentialIsolation(t *testing.T) {
 
 	if !strings.Contains(publisher.With["producer_event_id"], "needs.admission.outputs.event-id") ||
 		!strings.Contains(consumer.If, "needs.publish-admission.result == 'success'") ||
+		!strings.Contains(consumer.If, "needs.publish-admission.outputs.confirmed-event-id == needs.admission.outputs.event-id") ||
 		!strings.Contains(consumer.If, "needs.admission.outputs.event-id != ''") {
 		t.Error("automatic write job must require confirmation of the admission event")
 	}
 
 	if !strings.Contains(publisher.With["producer_run_attempt"], "needs.admission.outputs.run-attempt") ||
 		!strings.Contains(automatic.Jobs["publish-outcome"].With["producer_run_attempt"], "needs.apply.outputs.run-attempt") ||
-		!strings.Contains(admission.Outputs["run-attempt"], "steps.worker.outputs.run-attempt || github.run_attempt") ||
-		!strings.Contains(consumer.Outputs["run-attempt"], "steps.apply.outputs.run-attempt || steps.reconcile.outputs.run-attempt || github.run_attempt") {
+		!strings.Contains(admission.Outputs["run-attempt"], "steps.worker.outputs.run-attempt") ||
+		!strings.Contains(consumer.Outputs["run-attempt"], "steps.apply.outputs.run-attempt || steps.reconcile.outputs.run-attempt") {
 		t.Error("publisher attempt must follow the job that produced the event")
 	}
 

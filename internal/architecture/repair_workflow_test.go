@@ -25,6 +25,7 @@ type repairWorkflow struct {
 		Needs       any               `yaml:"needs"`
 		If          string            `yaml:"if"`
 		With        map[string]any    `yaml:"with"`
+		Outputs     map[string]string `yaml:"outputs"`
 		Steps       []struct {
 			ID   string         `yaml:"id"`
 			Name string         `yaml:"name"`
@@ -37,8 +38,9 @@ type repairWorkflow struct {
 	} `yaml:"jobs"`
 }
 
-func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
-	t.Parallel()
+func readRepairWorkflow(t *testing.T) (repairWorkflow, []byte) {
+	t.Helper()
+
 	path := filepath.Join(filepath.Dir(internalRoot(t)), ".github", "workflows", "repair.yml")
 
 	data, err := os.ReadFile(path)
@@ -50,6 +52,14 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		t.Fatalf("parse repair workflow: %v", err)
 	}
+
+	return workflow, data
+}
+
+func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
+	t.Parallel()
+
+	workflow, data := readRepairWorkflow(t)
 
 	if len(workflow.Permissions) != 0 || strings.Contains(string(data), "id-token") {
 		t.Error("repair workflow grants ambient or OIDC permissions")
@@ -71,6 +81,8 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 	if stage.Environment != "target-writes" || !slices.Equal(dependencies, []any{"repair", "publish"}) ||
 		!strings.Contains(stage.If, "needs.publish.result == 'success'") ||
 		!strings.Contains(stage.If, "needs.repair.outputs.validated == 'true'") ||
+		!strings.Contains(stage.If, "needs.publish.outputs.confirmed-event-id == needs.repair.outputs.event-id") ||
+		workflow.Jobs["publish"].With["producer_run_attempt"] != "${{ needs.repair.outputs.run-attempt }}" ||
 		workflow.Jobs["publish"].With["producer_event_id"] != "${{ needs.repair.outputs.event-id }}" {
 		t.Error("staging must follow exact validation publication in the isolated target environment")
 	}
@@ -100,6 +112,7 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 
 	publishStage := workflow.Jobs["publish-staging"]
 	if targetSteps != 1 || !stageFailure || !strings.Contains(publishStage.If, "always()") ||
+		publishStage.With["producer_run_attempt"] != "${{ needs.stage.outputs.run-attempt }}" ||
 		publishStage.With["producer_event_id"] != "${{ needs.stage.outputs.event-id }}" {
 		t.Error("staging must isolate target credentials and confirm the stage result")
 	}
@@ -172,5 +185,56 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 	if !strings.HasPrefix(workflow.RunName, prefix) ||
 		!strings.HasSuffix(workflow.RunName, ";parent=${{ inputs.parent_operation_id }};retry=${{ inputs.retry_of }};iteration=${{ inputs.iteration }};request=${{ inputs.request_id }}") {
 		t.Errorf("repair run-name does not use the data-branch grammar: %s", workflow.RunName)
+	}
+}
+
+func TestRepairWorkflowUsesWorkerPhases(t *testing.T) {
+	t.Parallel()
+
+	workflow, data := readRepairWorkflow(t)
+	if strings.Contains(string(data), "jq ") {
+		t.Error("repair workflow must hand request encoding and envelope manipulation to the worker")
+	}
+
+	repair := workflow.Jobs["repair"]
+	if repair.Outputs["candidate-artifact"] != "${{ steps.finalize.outputs.candidate-artifact }}" ||
+		repair.Outputs["run-attempt"] != "${{ steps.finalize.outputs.run-attempt }}" ||
+		workflow.Jobs["stage"].Outputs["run-attempt"] != "${{ steps.stage.outputs.run-attempt }}" {
+		t.Error("downstream jobs need finalized artifact metadata and the attempt that emitted each envelope")
+	}
+
+	phases := []string{
+		"date --utc",
+		"snapforge repair prepare",
+		"snapforge repair admit",
+		"Prepare the pinned agent sandbox",
+		"Set up LXD",
+		"Prepare the isolated native validator template",
+		"workflow-provider.sh required",
+		"snapforge repair run",
+		"snapforge repair normalize",
+		"Upload redacted attempt statistics",
+		"Upload the validated candidate",
+		"snapforge repair finalize",
+		"Upload the operation envelope",
+	}
+	next := 0
+
+	for _, step := range repair.Steps {
+		if next < len(phases) && (step.Name == phases[next] || strings.Contains(step.Run, phases[next])) {
+			next++
+		}
+
+		if step.ID == "work" && step.If != "steps.provider.outcome == 'success'" {
+			t.Error("repair may run without a verified provider gateway")
+		}
+
+		if step.ID == "normalize" && step.Env["STEP_OUTCOME"] != "${{ steps.work.outcome == 'skipped' && steps.provider.outcome || steps.work.outcome }}" {
+			t.Error("repair normalization must receive the provider outcome when the worker is skipped")
+		}
+	}
+
+	if next < len(phases) {
+		t.Errorf("repair workflow omits or misorders phase %q", phases[next])
 	}
 }

@@ -38,6 +38,7 @@ jobs:
       packages: read
     outputs:
       event-id: ${{ steps.upload.outcome == 'success' && steps.work.outputs.event-id || '' }}
+      run-attempt: ${{ steps.work.outputs.run-attempt }}
     steps:
       - name: Validate controller dispatch and create private work directories
         env:
@@ -79,7 +80,7 @@ jobs:
           SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
         run: bash internal/agent/workflow-provider.sh optional "$AGENT_IMAGE" "$CLASSIFY_ROOT/private"
 
-      - name: Run read-only classification
+      - name: Classify the reserved failed attempt
         id: work
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -90,21 +91,12 @@ jobs:
           OPERATION_ID: ${{ inputs.operation_id }}
           REPOSITORY: ${{ inputs.repository }}
           FINDING_ID: ${{ inputs.finding_id }}
-        run: |
-          fallback=()
-          if [[ "$SANDBOX_OUTCOME" != success || "$PROVIDER_OUTCOME" != success ]]; then
-            fallback=(--runner-unavailable)
-          elif [[ "$PROVIDER_STATUS" == provider-unavailable ]]; then
-            fallback=(--provider-unavailable)
-          elif [[ "$PROVIDER_STATUS" != ready ]]; then
-            fallback=(--runner-unavailable)
-          fi
-          snapforge classify \
-            --operation-id "$OPERATION_ID" --target-repository "$REPOSITORY" --finding-id "$FINDING_ID" \
-            --workspace-root="$CLASSIFY_ROOT/work" --private-output-root="$CLASSIFY_ROOT/private" \
-            --output="$CLASSIFY_ROOT/public/envelope.json" "${fallback[@]}"
-          event_id=$(jq -er '.event_id | select(test("^evt-classify-[0-9]+-[0-9]+$"))' "$CLASSIFY_ROOT/public/envelope.json")
-          echo "event-id=$event_id" >> "$GITHUB_OUTPUT"
+        run: >-
+          snapforge classify
+          --operation-id "$OPERATION_ID" --target-repository "$REPOSITORY" --finding-id "$FINDING_ID"
+          --workspace-root "$CLASSIFY_ROOT/work" --private-output-root "$CLASSIFY_ROOT/private"
+          --output "$CLASSIFY_ROOT/public/envelope.json" --sandbox-outcome "$SANDBOX_OUTCOME"
+          --provider-outcome "$PROVIDER_OUTCOME" --provider-status "$PROVIDER_STATUS"
 
       - name: Upload only the typed classification envelope
         id: upload
@@ -136,12 +128,14 @@ jobs:
     secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
-      producer_run_attempt: ${{ github.run_attempt }}
+      producer_run_attempt: ${{ needs.classify.outputs.run-attempt }}
       producer_event_id: ${{ needs.classify.outputs.event-id }}
 
   route-classified:
-    needs: publish
-    if: needs.publish.result == 'success'
+    needs: [classify, publish]
+    if: >-
+      !cancelled() && needs.publish.result == 'success' && needs.classify.outputs.event-id != '' &&
+      needs.publish.outputs.confirmed-event-id == needs.classify.outputs.event-id
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -168,4 +162,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CLASSIFICATION_OPERATION_ID: ${{ inputs.operation_id }}
-        run: snapforge dispatch --kind automatic-effect --classification-operation-id "$CLASSIFICATION_OPERATION_ID"
+          SOURCE_RUN_ATTEMPT: ${{ needs.classify.outputs.run-attempt }}
+        run: >-
+          snapforge dispatch --kind automatic-effect --classification-operation-id "$CLASSIFICATION_OPERATION_ID"
+          --source-run-attempt "$SOURCE_RUN_ATTEMPT"

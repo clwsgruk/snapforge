@@ -10,7 +10,11 @@ import (
 )
 
 type publisherWorkflow struct {
-	On          map[string]any    `yaml:"on"`
+	On map[string]struct {
+		Outputs map[string]struct {
+			Value string `yaml:"value"`
+		} `yaml:"outputs"`
+	} `yaml:"on"`
 	Permissions map[string]string `yaml:"permissions"`
 	Concurrency struct {
 		Group            string `yaml:"group"`
@@ -18,9 +22,12 @@ type publisherWorkflow struct {
 		CancelInProgress bool   `yaml:"cancel-in-progress"`
 	} `yaml:"concurrency"`
 	Jobs map[string]struct {
-		RunsOn      string `yaml:"runs-on"`
-		Environment string `yaml:"environment"`
+		RunsOn      string            `yaml:"runs-on"`
+		Environment string            `yaml:"environment"`
+		Outputs     map[string]string `yaml:"outputs"`
 		Steps       []struct {
+			ID   string            `yaml:"id"`
+			If   string            `yaml:"if"`
 			Uses string            `yaml:"uses"`
 			Run  string            `yaml:"run"`
 			With map[string]any    `yaml:"with"`
@@ -49,6 +56,10 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 		}
 	}
 
+	if output := workflow.On["workflow_call"].Outputs["confirmed-event-id"]; output.Value != "${{ jobs.publish.outputs.confirmed-event-id }}" {
+		t.Errorf("publisher workflow confirmation output = %q", output.Value)
+	}
+
 	if workflow.Concurrency.Group != "snapforge-data-writer" || workflow.Concurrency.Queue != "max" || workflow.Concurrency.CancelInProgress {
 		t.Errorf("publisher concurrency = %+v", workflow.Concurrency)
 	}
@@ -62,13 +73,17 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 	}
 
 	pinnedAppToken := regexp.MustCompile(`^actions/create-github-app-token@[0-9a-f]{40}$`)
-	stateCommand := regexp.MustCompile(`snapforge state (publish|bootstrap)(?: |$)`)
+	stateCommand := regexp.MustCompile(`snapforge state (publish|confirm|bootstrap)(?: |$)`)
 	stateInvocations := make(map[string]int)
 	foundToken := false
 
 	for name, job := range workflow.Jobs {
 		if job.RunsOn != "ubuntu-26.04" || job.Environment != "data-publisher" {
 			t.Errorf("job %s runs on %q in environment %q", name, job.RunsOn, job.Environment)
+		}
+
+		if job.Outputs["confirmed-event-id"] != "${{ steps.confirm.outputs.confirmed-event-id }}" {
+			t.Errorf("publisher job outputs = %v, want the exact confirmation output", job.Outputs)
 		}
 
 		for _, step := range job.Steps {
@@ -85,7 +100,7 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 			token, hasToken := step.Env["SNAPFORGE_PUBLISHER_TOKEN"]
 			if len(invocation) == 0 {
 				if hasToken {
-					t.Error("publisher token is available outside snapforge state publish or bootstrap")
+					t.Error("publisher token is available outside a publisher state command")
 				}
 
 				continue
@@ -96,6 +111,10 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 			if token != "${{ steps.app-token.outputs.token }}" {
 				t.Errorf("state %s must use the pinned publisher App token", invocation[1])
 			}
+
+			if invocation[1] == "confirm" && (step.ID != "confirm" || step.If != "inputs.producer_event_id != ''") {
+				t.Error("producer confirmation must run only for a requested event")
+			}
 		}
 	}
 
@@ -103,7 +122,7 @@ func TestPublisherWorkflowSecurityContract(t *testing.T) {
 		t.Error("publisher App token action is absent or not pinned by full SHA")
 	}
 
-	for _, verb := range []string{"publish", "bootstrap"} {
+	for _, verb := range []string{"publish", "confirm", "bootstrap"} {
 		if stateInvocations[verb] != 1 {
 			t.Errorf("snapforge state %s invocations = %d, want 1", verb, stateInvocations[verb])
 		}

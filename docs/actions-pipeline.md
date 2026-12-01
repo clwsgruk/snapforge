@@ -13,19 +13,26 @@ dashboard renders the projection at that exact commit.
 | `ci.yml` | Check source and Actions dependency pins, then publish the dashboard's `latest` image on pushes to `gha` after the dashboard checks pass. |
 | `monitor.yml` | Fetch inventory once, run parallel repository batches, and reconcile coverage against the immutable manifest. |
 | `classify.yml` | Classify an inconclusive failed attempt using the isolated read-only OpenCode profile, then publish the typed verdict. |
-| `decision.yml` | Verify the operator App and bind an operator request to fresh published intent. |
-| `apply.yml` | Revalidate the reserved effect against GitHub and record a receipt. |
+| `decision.yml` | Bind and publish an operator decision, then check the reserved effect or dispatch the reserved repair. |
+| `apply.yml` | Revalidate or reconcile the reserved effect against GitHub and publish a receipt. |
 | `auto-apply.yml` | Admit a rerun or FYI from a published scan reservation, then apply or reconcile it and publish the result. |
-| `repair.yml` | Run an isolated, digest-pinned repair agent and validate the exact patch. |
+| `repair.yml` | Admit a reserved repair, run the isolated agent and validators, publish the validated evidence, then stage its exact tree. |
 | `sweep.yml` | Reconcile unfinished operations against Actions run attempts and record outcomes for missing worker results. |
 | `measure.yml` | Measure data-branch growth and snapshot fetch time weekly. |
-| `publish-state.yml` | Drain retained envelopes and atomically publish records and projection. |
+| `publish-state.yml` | Drain retained envelopes, atomically publish records and projection, and confirm the caller's event when supplied. |
 | `release.yml` | Package the worker and dashboard binaries and publish the dashboard and repair-agent images. |
 
 The monitor is scheduled hourly at minute 17 UTC, best effort. Retries reuse
 the original inventory manifest. An incomplete repository retains its previous
 findings until a complete observation can resolve them. The dashboard polls
 every minute and flags overdue scans after two hours without a completed scan.
+
+Actions jobs and named steps follow the worker's command phases. The worker
+validates requests, decides eligibility, and emits typed outcomes. GitHub
+Actions schedules matrices, transfers artifacts, and scopes credentials.
+Repair and classification share runner setup, with independent provider
+gateway startup steps. Worker log groups describe iterations and validation
+inside a phase.
 
 ## Decisions and recovery
 
@@ -45,6 +52,9 @@ and staging commit.
 The publisher rereads the data head before committing. A concurrent writer
 must use the resulting head, and an ambiguous response is reconciled by looking
 up receipts. Operation identity and event digest keep retries idempotent.
+When a follow-up requires a specific event, `snapforge state confirm` checks
+its accepted audit receipt at a verified data commit. The receipt must match
+the repository, run ID, and attempt that produced the envelope.
 The sweep inspects incomplete operations and lets a retained worker outcome
 take precedence over inferred recovery.
 
@@ -75,6 +85,10 @@ against the version and hash in `.github/worker-release.json`. Updating the
 lock advances the installed worker. Set `SNAPFORGE_REPAIR_AGENT_DIGEST` to the
 verified agent image digest from the same release manifest to enable
 classification and repair routing.
+
+Publish the compatible binary from successful push CI before switching a
+workflow invocation to a new worker phase. Verify the release checksum and
+advance the worker lock with the workflow cutover.
 
 ## Records and health
 

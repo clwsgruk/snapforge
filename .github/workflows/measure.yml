@@ -55,22 +55,6 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Summarize branch measurement
-        if: always()
-        run: |
-          {
-            echo "### Data-branch measurement"
-            echo
-            echo "Data head: ${{ steps.work.outputs.data-sha }}"
-            echo "Current tree bytes: ${{ steps.work.outputs.tree-bytes }}"
-            echo "dashboard.json bytes: ${{ steps.work.outputs.dashboard-bytes }}"
-            echo "Reachable history bytes: ${{ steps.work.outputs.reachable-history-bytes }}"
-            echo "Weekly growth bytes: ${{ steps.work.outputs.weekly-growth-bytes }}"
-            echo "Snapshot over 5 MiB: ${{ steps.work.outputs.snapshot-over-limit }}"
-            echo "Reachable history over 250 MiB: ${{ steps.work.outputs.history-over-limit }}"
-            echo "Thresholds are flags only; compaction and rotation were not run."
-          } >> "$GITHUB_STEP_SUMMARY"
-
   publish:
     needs: measure
     if: always()
