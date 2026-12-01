@@ -83,7 +83,7 @@ func (j BatchJob) Normalize(inputs BatchNormalization, now func() time.Time) err
 }
 
 func (j BatchJob) writeEnvelope(envelope operation.Envelope) error {
-	encoded, err := EncodeEnvelope(envelope)
+	encoded, err := operation.Encode(envelope)
 	if err != nil {
 		return err
 	}

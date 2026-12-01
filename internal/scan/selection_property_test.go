@@ -25,7 +25,7 @@ func TestOperatorBatchRequestSurvivesNormalizationAndReconcile(t *testing.T) {
 			artifact := prepared.Envelope
 			artifact.RequestID = requestID
 
-			raw, err := EncodeEnvelope(artifact)
+			raw, err := operation.Encode(artifact)
 			if err != nil {
 				ht.Fatalf("encode operator batch: %v", err)
 			}

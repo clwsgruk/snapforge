@@ -21,12 +21,13 @@ const internalImport = "github.com/clwsgruk/snapforge/internal/"
 // These packages define records, storage, or data reads that must remain
 // independent of workflow workers and browser composition.
 var independentDependencies = map[string][]string{
-	"databranch":  {"operation", "snapshot"},
-	"github":      {},
-	"ledger":      {"github", "observation", "operation", "snapshot"},
-	"observation": {},
-	"operation":   {"observation"},
-	"snapshot":    {"observation", "operation"},
+	"databranch":    {"operation", "snapshot"},
+	"github":        {},
+	"ledger":        {"github", "observation", "operation", "snapshot"},
+	"observation":   {},
+	"operation":     {"observation"},
+	"snapshot":      {"observation", "operation"},
+	"workerprocess": {"operation"},
 }
 
 func TestPackageStructure(t *testing.T) {

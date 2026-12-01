@@ -24,6 +24,7 @@ internal/
   sweep/                   controller run recovery
   triage/                  classification rules and match resolution
   validation/              validator suites and reports
+  workerprocess/           Actions environment and worker artifact I/O adapter
 frontend/src/
   app/                     shell, routing and shared polling
   components/              shared shell and presentation components
@@ -270,11 +271,19 @@ Data writes, publisher-authored commit verification and one-time bootstrap.
 - Follow the Google Go style guide: lowercase package/file names, consistent short
   receivers, documented exports and contextual errors. Explain ignored errors inline.
 - Avoid redundant names: `github.Client`, not `github.GitHubClient`.
-- Keep `main.go` to process entry; command families are sibling files.
+- Keep process entry and root registration in `main.go`. In the worker, each
+  first-level command family has one sibling production file for its phases
+  and compatibility entry points. Commands bind flags and wire dependencies.
+  Owning capabilities implement the operations. The dashboard composes its
+  runtime from `cmd/snapforge-dashboard/main.go`.
+- `workerprocess` is a process-boundary exception to capability ownership.
+  It shares Actions run and output environment resolution and bounded worker
+  artifact I/O. Its only internal dependency is `operation` for run identity.
 - Use keyed non-trivial struct literals and named inputs for long parameter lists.
 - Production files are at most 500 lines; split by responsibility within the package.
-  Tests have no enforced line limit; organize them around readable cases and
-  lifecycle stories.
+  Keep new and substantially refactored files under 750 lines and functions
+  under 75 lines, including tests. Keep control flow at most two levels deep
+  in each function, counting the function body as level zero.
 
 ## Frontend conventions
 

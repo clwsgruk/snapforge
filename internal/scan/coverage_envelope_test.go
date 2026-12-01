@@ -42,7 +42,7 @@ func TestCoverageEnvelopeReferencesExactDigestAndMarksMissing(t *testing.T) {
 		t.Fatalf("missing batch can authorize a result: %#v", missing)
 	}
 
-	encoded, err := EncodeEnvelope(envelope)
+	encoded, err := operation.Encode(envelope)
 	if err != nil {
 		t.Fatalf("encode coverage envelope: %v", err)
 	}

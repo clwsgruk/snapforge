@@ -22,6 +22,13 @@ var (
 
 type gitAPIFactory func(ledger.GitAPIOptions) (*ledger.GitAPI, error)
 
+func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *cobra.Command {
+	command := newCommandGroup("state", "Publish or measure data-branch state")
+	command.AddCommand(newStatePublishCommand(factory), newStateBootstrapCommand(factory), newMeasureCommand(dependencies))
+
+	return command
+}
+
 func newPublishCommand(factory gitAPIFactory) *cobra.Command {
 	return newPublisherCommand(factory, "publish", "Commit unacknowledged envelopes to the data branch", false, true)
 }
@@ -116,7 +123,7 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 			})
 
 			envelope := databranch.MeasurementEnvelope(run, result, measureErr, nonNilNow(dependencies.now)())
-			if err := writeCommandEnvelope(outputPath, envelope); err != nil {
+			if err := workerprocess.WriteEnvelope(outputPath, envelope); err != nil {
 				return err
 			}
 

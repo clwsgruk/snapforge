@@ -78,7 +78,7 @@ func (j CoverageJob) failure(occurredAt time.Time, err error) (Reconciliation, o
 }
 
 func (j CoverageJob) writeOutputs(coverage Coverage, envelope operation.Envelope) error {
-	envelopeData, err := EncodeEnvelope(envelope)
+	envelopeData, err := operation.Encode(envelope)
 	if err != nil {
 		return err
 	}

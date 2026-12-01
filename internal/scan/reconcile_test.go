@@ -200,7 +200,7 @@ func TestLoadBatchArtifactsIgnoresMalformedEnvelope(t *testing.T) {
 	manifest := twoBatchManifest(t)
 	artifact := archivedArtifact(t, manifest, "batch-0001", 1)
 
-	envelopeData, err := EncodeEnvelope(artifact)
+	envelopeData, err := operation.Encode(artifact)
 	if err != nil {
 		t.Fatalf("encode envelope: %v", err)
 	}

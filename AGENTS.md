@@ -35,6 +35,12 @@ package for a capability with a distinct contract and concrete consumers.
 Follow the [Snapforge CLI conventions](docs/cli-guidelines.md) when editing
 commands, workflow invocations or runtime launchers. Check command help,
 machine-readable outputs and release compatibility as part of the change.
+Keep each worker command family in one production file under `cmd/snapforge`
+and put implementation in its owning capability. New and substantially
+refactored files stay under 750 lines, functions under 75 lines, and control
+flow at most two levels deep within each function. The function body is level
+zero. Apply stricter limits where present, including the 500-line production
+Go cap.
 
 ## Development workflow
 

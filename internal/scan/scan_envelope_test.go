@@ -47,7 +47,7 @@ func TestBatchEnvelopeAndDetailNormalizeRoundTrip(t *testing.T) {
 		t.Fatalf("build batch envelope: %v", err)
 	}
 
-	envelopeData, err := EncodeEnvelope(prepared.Envelope)
+	envelopeData, err := operation.Encode(prepared.Envelope)
 	if err != nil {
 		t.Fatalf("encode batch envelope: %v", err)
 	}
@@ -169,7 +169,7 @@ func TestNormalizeBatchEnvelopeRejectsDetailDigestTampering(t *testing.T) {
 		t.Fatalf("build batch envelope: %v", err)
 	}
 
-	envelopeData, err := EncodeEnvelope(prepared.Envelope)
+	envelopeData, err := operation.Encode(prepared.Envelope)
 	if err != nil {
 		t.Fatalf("encode batch envelope: %v", err)
 	}

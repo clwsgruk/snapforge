@@ -306,11 +306,3 @@ func scanWorkPath(command *cobra.Command, workDir, flag, explicitPath, relativeP
 
 	return filepath.Join(workDir, filepath.FromSlash(relativePath))
 }
-
-func nonNilNow(now func() time.Time) func() time.Time {
-	if now == nil {
-		return time.Now
-	}
-
-	return now
-}

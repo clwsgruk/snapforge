@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/sweep"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
@@ -52,12 +51,12 @@ func newRecoveryCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 			summary := sweep.Summary(recorder, result, sweepErr, now())
 
 			for _, event := range result.Events {
-				if err := writeCommandEnvelope(filepath.Join(outputDirectory, event.EventID, "envelope.json"), event); err != nil {
+				if err := workerprocess.WriteEnvelope(filepath.Join(outputDirectory, event.EventID, "envelope.json"), event); err != nil {
 					return err
 				}
 			}
 
-			if err := writeCommandEnvelope(summaryOutput, summary); err != nil {
+			if err := workerprocess.WriteEnvelope(summaryOutput, summary); err != nil {
 				return err
 			}
 
@@ -115,17 +114,4 @@ func sweepOutputs(result sweep.Result, summary operation.Envelope) map[string]st
 		"count": strconv.Itoa(len(result.Events)), "matrix": string(encoded),
 		"summary-event-id": summary.EventID, "data-sha": result.DashboardSHA,
 	}
-}
-
-func writeCommandEnvelope(path string, envelope operation.Envelope) error {
-	data, err := scan.EncodeEnvelope(envelope)
-	if err != nil {
-		return err
-	}
-
-	if err := workerprocess.WriteFile(path, data); err != nil {
-		return fmt.Errorf("write %s envelope: %w", envelope.EventID, err)
-	}
-
-	return nil
 }
