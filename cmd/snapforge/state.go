@@ -92,6 +92,7 @@ func confirmProducer(ctx context.Context, dependencies workerDependencies, recei
 	defer cancel()
 
 	reader := databranch.Reader{Repository: receipt.Repository}
+
 	sha, err := reader.ResolveTrusted(ctx, client)
 	if err != nil {
 		return fmt.Errorf("resolve trusted data revision for producer confirmation: %w", err)

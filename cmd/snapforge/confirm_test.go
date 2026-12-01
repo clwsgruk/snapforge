@@ -37,6 +37,7 @@ func (pf *producerFixture) Get(_ context.Context, path string, response any) err
 	switch path {
 	case "repos/" + producerRepository + "/git/ref/heads/data":
 		pf.refReads++
+
 		sha := producerSHA
 		if pf.refReads > 1 {
 			sha = strings.Repeat("a", 40)
@@ -68,6 +69,7 @@ func (pf *producerFixture) Get(_ context.Context, path string, response any) err
 
 func (pf *producerFixture) RawContents(_ context.Context, repo, path, ref string) ([]byte, error) {
 	pf.t.Helper()
+
 	if !pf.wantRead || repo != producerRepository || path != "audit/index/"+producerEvent+".json" || ref != producerSHA {
 		pf.t.Fatalf("unexpected audit read at %s/%s ref %s", repo, path, ref)
 	}
@@ -112,6 +114,7 @@ func checkProducerReceipt(t *testing.T, edit func(*ledger.AuditRecord), readErr 
 	t.Setenv("SNAPFORGE_PUBLISHER_TOKEN", "app-token")
 	output := filepath.Join(t.TempDir(), "github-output")
 	t.Setenv("GITHUB_OUTPUT", output)
+
 	record := ledger.AuditRecord{
 		SchemaVersion: ledger.RecordSchemaVersion, EventID: producerEvent, Accepted: true,
 		PayloadDigest: "sha256:" + strings.Repeat("a", 64),
@@ -144,6 +147,7 @@ func checkProducerReceipt(t *testing.T, edit func(*ledger.AuditRecord), readErr 
 	command.SetErr(io.Discard)
 
 	err = command.ExecuteContext(t.Context())
+
 	data, readOutputErr := os.ReadFile(output)
 	if outcome != "" {
 		if err == nil || !strings.Contains(err.Error(), outcome) || !errors.Is(readOutputErr, os.ErrNotExist) {
@@ -162,6 +166,7 @@ func TestStateConfirmRequiresPublisherToken(t *testing.T) {
 	t.Setenv("GITHUB_REPOSITORY", producerRepository)
 	t.Setenv("GITHUB_TOKEN", "ordinary-workflow-token")
 	t.Setenv("SNAPFORGE_PUBLISHER_TOKEN", "")
+
 	command := newRootCommandWithDependencies(workerDependencies{newGitHub: func(github.Options) (workerGitHub, error) {
 		t.Fatal("producer confirmation consulted GitHub without the publisher token")
 
