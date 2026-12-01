@@ -91,7 +91,7 @@ func TestReleaseLookupDistinguishesAbsenceFromFailure(t *testing.T) {
 		{name: "permission", apiErr: &api.HTTPError{StatusCode: http.StatusForbidden}},
 		{name: "limited", apiErr: &api.HTTPError{StatusCode: http.StatusTooManyRequests}},
 		{name: "connection error", apiErr: errTransport},
-		{name: "already published", payload: `{"id":1,"tag_name":"v1.2.3","draft":false}`, want: errReleaseExists},
+		{name: "already published", payload: `{"id":1,"tag_name":"v1.2.3","draft":false,"prerelease":false}`, want: errReleaseExists},
 		{name: "malformed record", payload: `{"id":1,"tag_name":"v1.2.3"}`, want: errResponse},
 	}
 	for _, tc := range cases {

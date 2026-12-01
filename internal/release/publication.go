@@ -4,9 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
-const releasePageSize = 100
+const (
+	releasePageSize         = 100
+	publicationReadAttempts = 4
+	publicationReadDelay    = time.Second
+)
 
 var (
 	errDraft          = errors.New("an unpublished draft exists for the release tag and needs review")
@@ -68,16 +73,33 @@ func (s Source) VerifyPublication(ctx context.Context, client Reader, directory 
 		return err
 	}
 
-	record, err := s.findRelease(ctx, client)
-	if err != nil {
-		return err
-	}
+	return waitForPublication(ctx, func() error {
+		record, err := s.findRelease(ctx, client)
+		if err != nil {
+			return err
+		}
 
-	if record == nil {
-		return errReleaseMissing
-	}
+		if record == nil {
+			return errReleaseMissing
+		}
 
-	return s.verifyPublished(ctx, client, *record, expected)
+		return s.verifyPublished(ctx, client, *record, expected)
+	})
+}
+
+func waitForPublication(ctx context.Context, confirm func() error) error {
+	for attempt := 1; ; attempt++ {
+		err := confirm()
+		if !errors.Is(err, errReleaseMissing) || attempt >= publicationReadAttempts {
+			return err
+		}
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for published release: %w", ctx.Err())
+		case <-time.After(publicationReadDelay):
+		}
+	}
 }
 
 func (s Source) verifyPublished(ctx context.Context, client Reader, record remoteRelease, expected map[string]string) error {
@@ -109,6 +131,10 @@ func (s Source) verifyPublished(ctx context.Context, client Reader, record remot
 }
 
 func (s Source) findRelease(ctx context.Context, client Reader) (*remoteRelease, error) {
+	if record, err := s.publishedRelease(ctx, client); record != nil || err != nil {
+		return record, err
+	}
+
 	// The tag endpoint only returns published releases. The publish job's
 	// write token can list drafts as well, including after an interrupted upload.
 	for page := 1; page <= 20; page++ {

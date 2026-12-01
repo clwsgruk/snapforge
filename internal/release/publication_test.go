@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 )
@@ -98,7 +99,9 @@ func TestPublicationRecoversOnlyExactCompletedRelease(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			verifyPublication(t, tc.change, tc.want)
+			synctest.Test(t, func(t *testing.T) {
+				verifyPublication(t, tc.change, tc.want)
+			})
 		})
 	}
 }
@@ -123,6 +126,8 @@ func verifyPublication(t *testing.T, change func(*map[string]any), want error) {
 
 	client := githubFixture{get: func(path string, out any) error {
 		switch path {
+		case fixtureSource.path("/releases/tags/" + fixtureSource.Tag):
+			return &api.HTTPError{StatusCode: http.StatusNotFound}
 		case fixtureSource.path("/releases?per_page=100&page=1"):
 			return copyJSON(t, out, []any{record})
 		case fixtureSource.path("/git/ref/tags/" + fixtureSource.Tag):
@@ -179,6 +184,10 @@ func TestMissingPublicationCannotBindTagAfterLookupError(t *testing.T) {
 	}
 
 	client := githubFixture{get: func(path string, out any) error {
+		if path == fixtureSource.path("/releases/tags/"+fixtureSource.Tag) {
+			return &api.HTTPError{StatusCode: http.StatusNotFound}
+		}
+
 		if path != fixtureSource.path("/releases?per_page=100&page=1") {
 			t.Fatalf("unexpected request after lookup failure %s", path)
 		}
@@ -188,5 +197,69 @@ func TestMissingPublicationCannotBindTagAfterLookupError(t *testing.T) {
 
 	if publish, err := fixtureSource.PreparePublication(t.Context(), client, root); publish || !errors.Is(err, errResponse) {
 		t.Errorf("malformed publication lookup returns publish=%v err=%v, want false, response error", publish, err)
+	}
+}
+
+func TestConfirmReleaseWaitsForExactTagReadback(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		root, _ := artifactFixture(t)
+		if err := fixtureSource.Assemble(root, dashboardImage, agentImage); err != nil {
+			t.Fatalf("assemble release fixture: %v", err)
+		}
+
+		expected, err := fixtureSource.expectedAssets(root)
+		if err != nil {
+			t.Fatalf("hash release fixture: %v", err)
+		}
+
+		var publishedReads, listReads int
+
+		client := githubFixture{get: func(path string, out any) error {
+			switch path {
+			case fixtureSource.path("/releases/tags/" + fixtureSource.Tag):
+				publishedReads++
+				if publishedReads == 1 {
+					return &api.HTTPError{StatusCode: http.StatusNotFound}
+				}
+
+				return copyJSON(t, out, publishedFixture(expected))
+			case fixtureSource.path("/releases?per_page=100&page=1"):
+				listReads++
+
+				return copyJSON(t, out, []any{})
+			case fixtureSource.path("/git/ref/tags/" + fixtureSource.Tag):
+				return copyJSON(t, out, tagFixture(fixtureSource.Revision))
+			default:
+				t.Fatalf("unexpected reconciliation request %s", path)
+
+				return nil
+			}
+		}}
+		if err := fixtureSource.VerifyPublication(t.Context(), client, root); err != nil {
+			t.Fatalf("confirm initially missing release: %v", err)
+		}
+
+		if publishedReads != 2 || listReads != 1 {
+			t.Errorf("read exact tag %d times and release list %d times, want 2 and 1", publishedReads, listReads)
+		}
+	})
+}
+
+func TestConfirmReleaseDoesNotRetryAPIOrDraftFailures(t *testing.T) {
+	t.Parallel()
+
+	for _, expected := range []error{errTransport, errDraft, errMismatch} {
+		attempts := 0
+
+		err := waitForPublication(t.Context(), func() error {
+			attempts++
+
+			return expected
+		})
+		if !errors.Is(err, expected) || attempts != 1 {
+			t.Errorf("confirmation = %v after %d attempts, want %v once", err, attempts, expected)
+		}
 	}
 }

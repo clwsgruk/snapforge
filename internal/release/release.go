@@ -68,22 +68,35 @@ func (s Source) Verify(ctx context.Context, client Reader) error {
 		return err
 	}
 
+	record, err := s.publishedRelease(ctx, client)
+	if err != nil {
+		return err
+	}
+
+	if record != nil {
+		return errReleaseExists
+	}
+
+	return nil
+}
+
+func (s Source) publishedRelease(ctx context.Context, client Reader) (*remoteRelease, error) {
 	var existing remoteRelease
 
 	err := client.Get(ctx, s.path("/releases/tags/"+s.Tag), &existing)
 	if hasStatus(err, http.StatusNotFound) {
-		return nil
+		return nil, nil
 	}
 
 	if err != nil {
-		return fmt.Errorf("read published release: %w", err)
+		return nil, fmt.Errorf("read published release: %w", err)
 	}
 
-	if existing.ID <= 0 || existing.Tag != s.Tag || existing.Draft == nil || *existing.Draft {
-		return fmt.Errorf("read published release: %w", errResponse)
+	if existing.ID <= 0 || existing.Tag != s.Tag || existing.Draft == nil || *existing.Draft || existing.Prerelease == nil {
+		return nil, fmt.Errorf("read published release: %w", errResponse)
 	}
 
-	return errReleaseExists
+	return &existing, nil
 }
 
 func (s Source) verifyCI(ctx context.Context, client Reader) error {
