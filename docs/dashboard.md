@@ -11,6 +11,9 @@ Start from [`dashboard.example.yaml`](../dashboard.example.yaml) and run:
 snapforge-dashboard --config /etc/snapforge/dashboard.yaml
 ```
 
+The server writes informational logs and errors to stderr with UTC RFC 3339
+timestamps. Pass `--quiet` for error-only logging.
+
 `--config` is required and unknown YAML keys fail startup. The defaults select
 `clwsgruk/snapforge`, `refs/heads/data`, `dashboard.json`, and trusted workflow
 ref `gha`. `operator` is the GitHub handle recorded for human decisions; it is

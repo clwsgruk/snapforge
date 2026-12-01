@@ -17,7 +17,10 @@ a single-purpose service and starts with `snapforge-dashboard --config PATH`.
   entry points when the workflow runs them separately.
 - Support `--help` at every level, including groups. Use the same terms as
   the dashboard and workflow documentation. Describe the object, effect,
-  required inputs and defaults in command help.
+  required inputs and defaults in command help. Document `--help` as the
+  canonical spelling. Cobra's `-h` remains an intentional compatibility
+  exception. The worker also accepts `help` followed by a complete command
+  path.
 
 ## Inputs
 
@@ -29,7 +32,10 @@ a single-purpose service and starts with `snapforge-dashboard --config PATH`.
   repository when a command can refer to both.
 - Read standard Actions run metadata from the Actions environment. Keep
   explicit run overrides for replay and respect workflow-specific
-  provenance, including the original attempt of a reused scan manifest.
+  provenance. Scan discovery treats an omitted or empty `--manifest-input`
+  as fresh discovery. A nonempty path must identify a valid manifest for the
+  same scan and must be accompanied by an explicit positive `--run-attempt`
+  identifying the original attempt.
 - Use flags for invocation-specific choices. For settings that support
   multiple sources, resolve explicit flags, documented environment variables,
   explicit configuration, then defaults. Document the inputs each command
@@ -51,3 +57,9 @@ a single-purpose service and starts with `snapforge-dashboard --config PATH`.
 - Use plain text for CI. Any interactive formatting must preserve meaning
   without color, honor `NO_COLOR`, and leave redirected output free of
   terminal escapes and progress rewrites.
+- The worker reports GitHub request counts on stderr for `scan discover` and
+  `scan collect`, including their legacy forms. Pass `--quiet` to suppress
+  these counts while keeping errors, artifacts, and GitHub step outputs.
+- The dashboard logs to stderr in plain text with UTC RFC 3339 timestamps.
+  Pass `--quiet` to keep only error-level logs, including startup failures and
+  HTTP server errors.

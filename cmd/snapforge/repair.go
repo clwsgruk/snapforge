@@ -272,7 +272,15 @@ func newStageRepairCommand() *cobra.Command {
 }
 
 func newRepairStageCommand() *cobra.Command {
-	return newCandidateStagingCommand("stage", "run-repository", true)
+	command := newCandidateStagingCommand("stage", "run-repository", true)
+	command.Long = `Stage an exactly bound, published repair candidate.
+
+Provide --validation-envelope, --validation-event-id, --candidate,
+--workspace-root and --output. The controller run flags --run-repository,
+--run-id and --run-attempt default to GITHUB_REPOSITORY, GITHUB_RUN_ID
+and GITHUB_RUN_ATTEMPT, respectively.`
+
+	return command
 }
 
 func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext bool) *cobra.Command {

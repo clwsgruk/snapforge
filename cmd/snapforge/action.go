@@ -22,6 +22,12 @@ var (
 
 func newActionCommand(dependencies workerDependencies) *cobra.Command {
 	command := newCommandGroup("action", "Decide or apply a bound dashboard action")
+	command.Long = `Decide or apply a bound dashboard action.
+
+The decide, apply, normalize-decision and normalize-apply phases require --request.
+By default the workers write envelope-raw.json under --work-dir. The normalizers
+read that raw envelope and write envelope.json under --work-dir. Their
+--github-output flag defaults to the GITHUB_OUTPUT environment variable.`
 	command.AddCommand(
 		newOperatorActionCommand(dependencies, operation.KindDecision, false),
 		newOperatorActionCommand(dependencies, operation.KindApply, false),
@@ -77,7 +83,7 @@ func newOperatorActionCommand(dependencies workerDependencies, kind operation.Ki
 		},
 	}
 	flags := command.Flags()
-	flags.StringVar(&requestPath, "request", "", "Versioned operator action request")
+	flags.StringVar(&requestPath, "request", "", "Versioned operator action request (required)")
 	flags.StringVar(&workDir, "work-dir", ".", "Directory for the raw and normalized envelopes")
 	flags.StringVar(&options.outputPath, "output", "", "Override the envelope output path")
 
@@ -85,7 +91,7 @@ func newOperatorActionCommand(dependencies workerDependencies, kind operation.Ki
 
 	if normalize {
 		flags.StringVar(&options.inputPath, "input", "", "Override the raw envelope input path")
-		flags.StringVar(&options.githubOutput, "github-output", "", "Override the Actions step output path")
+		flags.StringVar(&options.githubOutput, "github-output", "", "Actions step output path (defaults to GITHUB_OUTPUT)")
 		flags.StringVar(&options.stepOutcome, "step-outcome", "", "Observed Actions worker step outcome")
 	} else {
 		flags.StringVar(&options.controller, "controller-repository", "clwsgruk/snapforge", "Controller repository containing the data branch")

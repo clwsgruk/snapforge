@@ -55,6 +55,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 	}
 
 	root.CompletionOptions.DisableDefaultCmd = true
+	root.SetHelpCommand(newHelpCommand())
 	root.AddCommand(
 		newScanGroupCommand(dependencies),
 		newClassifyCommand(dependencies),
