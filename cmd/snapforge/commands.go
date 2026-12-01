@@ -80,6 +80,8 @@ func newCommandGroup(use, short string) *cobra.Command {
 // keepLegacyGroup accepts the previous flags on command names that now open
 // a group. Child commands define their own flags.
 func keepLegacyGroup(group, legacy *cobra.Command) *cobra.Command {
+	group.Args = legacy.Args
+
 	legacy.Flags().VisitAll(func(flag *pflag.Flag) {
 		compatibilityFlag := *flag
 		compatibilityFlag.Hidden = true

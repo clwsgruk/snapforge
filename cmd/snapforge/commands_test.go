@@ -51,6 +51,14 @@ func TestWorkerCommandGroupsHideLegacyFlagsAndAcceptLegacyInvocations(t *testing
 			if err := root.ExecuteContext(t.Context()); err == nil || !strings.Contains(err.Error(), "required flag") {
 				t.Fatalf("legacy validation error = %v, want missing required flags", err)
 			}
+
+			root = newRootCommand()
+			root.SetOut(io.Discard)
+			root.SetArgs([]string{name, "unknown"})
+
+			if err := root.ExecuteContext(t.Context()); err == nil {
+				t.Fatal("unknown subcommand succeeded")
+			}
 		})
 	}
 }
