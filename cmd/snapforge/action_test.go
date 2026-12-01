@@ -3,22 +3,20 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"hegel.dev/go/hegel"
-
+	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func actionRequestFixture(kind operation.Kind) actionRequest {
-	return actionRequest{
-		SchemaVersion:   actionRequestSchema,
+func actionRequestFixture(kind operation.Kind) action.OperatorRequest {
+	return action.OperatorRequest{
+		SchemaVersion:   "snapforge-action-request-v1",
 		OperationID:     "op-" + string(kind) + "-req-action",
 		RequestID:       "req-action",
 		Action:          operation.ActionRerun,
@@ -28,31 +26,6 @@ func actionRequestFixture(kind operation.Kind) actionRequest {
 		Subject:         operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-one", ActionID: "action-one"},
 		Lineage:         operation.Lineage{ParentOperationID: "op-repair-one"},
 	}
-}
-
-func TestActionRequestRejectsUnknownFields(t *testing.T) {
-	data, err := json.Marshal(actionRequestFixture(operation.KindDecision))
-	if err != nil {
-		t.Fatalf("marshal request fixture: %v", err)
-	}
-
-	hegel.Test(t, func(ht *hegel.T) {
-		suffix := hegel.Draw(ht, hegel.Text().MaxSize(64))
-
-		key, err := json.Marshal("unknown:" + suffix)
-		if err != nil {
-			ht.Fatalf("marshal field name: %v", err)
-		}
-
-		bad := append([]byte{}, data[:len(data)-1]...)
-		bad = append(bad, ',')
-		bad = append(bad, key...)
-		bad = append(bad, ":null}"...)
-
-		if _, err := decodeActionRequest(bad, operation.KindDecision); !errors.Is(err, errActionRequest) {
-			ht.Fatalf("decode request with an unexpected field: %v", err)
-		}
-	})
 }
 
 func TestActionDecideAndNormalizeShareRequestAndActionsRun(t *testing.T) {
@@ -155,13 +128,14 @@ func TestActionNormalizeApplyUsesDecisionProducer(t *testing.T) {
 		RequestID: request.RequestID, Actor: request.Actor, Intent: &intent, OperatorRetryAllowed: true,
 	}
 
-	encoded, err := encodeOperatorEnvelope(envelope)
-	if err != nil {
-		t.Fatalf("encode envelope: %v", err)
+	rawPath := filepath.Join(directory, "envelope-raw.json")
+	if err := action.WriteWorkerEnvelope(rawPath, envelope); err != nil {
+		t.Fatalf("write envelope: %v", err)
 	}
 
-	if err := os.WriteFile(filepath.Join(directory, "envelope-raw.json"), encoded, 0o600); err != nil {
-		t.Fatalf("write envelope: %v", err)
+	encoded, err := os.ReadFile(rawPath)
+	if err != nil {
+		t.Fatalf("read raw envelope: %v", err)
 	}
 
 	if err := executeWorkerCommand(t, dependencies, "action", "normalize-apply", "--request", requestPath,

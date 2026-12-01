@@ -58,7 +58,7 @@ func TestMeasureEnvelopeIncludesGrowthAndThresholdInputs(t *testing.T) {
 		WeeklyGrowthBytes: 50, FileCount: 1, CommitCount: 2, SnapshotFetchMilliseconds: 25,
 	}}
 
-	envelope := measureEnvelope(run, result, nil, time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
+	envelope := databranch.MeasurementEnvelope(run, result, nil, time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
 	if err := envelope.Validate(); err != nil {
 		t.Fatalf("Validate(): %v", err)
 	}

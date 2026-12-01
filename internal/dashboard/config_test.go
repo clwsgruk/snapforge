@@ -1,4 +1,4 @@
-package main
+package dashboard
 
 import (
 	"bytes"
@@ -125,7 +125,7 @@ func TestKeyFileFailuresNeverExposeKeyMaterial(t *testing.T) {
 			ht.Fatalf("remove missing-key fixture: %v", err)
 		}
 
-		_, err := loadConfig(writeConfig(missingDirectory, missingKey))
+		_, err := LoadConfig(writeConfig(missingDirectory, missingKey))
 		assertHidden(err)
 
 		unreadableDirectory := ht.TempDir()
@@ -139,7 +139,7 @@ func TestKeyFileFailuresNeverExposeKeyMaterial(t *testing.T) {
 			ht.Fatalf("write unreadable-key fixture: %v", err)
 		}
 
-		_, err = loadConfig(writeConfig(unreadableDirectory, unreadableKey))
+		_, err = LoadConfig(writeConfig(unreadableDirectory, unreadableKey))
 		assertHidden(err)
 
 		malformedDirectory := ht.TempDir()
@@ -149,7 +149,7 @@ func TestKeyFileFailuresNeverExposeKeyMaterial(t *testing.T) {
 			ht.Fatalf("write malformed key: %v", err)
 		}
 
-		cfg, err := loadConfig(writeConfig(malformedDirectory, malformedKey))
+		cfg, err := LoadConfig(writeConfig(malformedDirectory, malformedKey))
 		if err != nil {
 			ht.Fatalf("load malformed-key config: %v", err)
 		}
@@ -173,9 +173,9 @@ func TestLoadConfigTreatsMissingKeyAsConfigError(t *testing.T) {
 			ht.Fatalf("write test config: %v", err)
 		}
 
-		_, err := loadConfig(configPath)
-		if !errors.Is(err, errConfig) {
-			ht.Fatalf("loadConfig error = %v, want config error", err)
+		_, err := LoadConfig(configPath)
+		if !errors.Is(err, ErrConfig) {
+			ht.Fatalf("LoadConfig error = %v, want config error", err)
 		}
 	})
 }

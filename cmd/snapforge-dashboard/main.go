@@ -8,6 +8,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/clwsgruk/snapforge/internal/dashboard"
+	"github.com/spf13/cobra"
 )
 
 func main() {
@@ -29,4 +32,27 @@ func commandExitCode() int {
 	}
 
 	return 0
+}
+
+func newRootCommand() *cobra.Command {
+	var configPath string
+
+	root := &cobra.Command{
+		Use:           "snapforge-dashboard",
+		Short:         "Serve the local Snapforge dashboard",
+		SilenceErrors: true,
+		SilenceUsage:  true,
+		Args:          cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			cfg, err := dashboard.LoadConfig(configPath)
+			if err != nil {
+				return err
+			}
+
+			return dashboard.Run(command.Context(), cfg)
+		},
+	}
+	root.Flags().StringVar(&configPath, "config", "", "YAML configuration file (required)")
+
+	return root
 }

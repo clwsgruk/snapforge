@@ -1,4 +1,4 @@
-package main
+package dashboard
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/dashboard"
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
 )
@@ -25,18 +24,19 @@ type runtimeOptions struct {
 	ready  chan<- struct{}
 }
 
-func run(ctx context.Context, cfg config) error {
+// Run verifies the configured operator App and serves the dashboard until cancellation.
+func Run(ctx context.Context, cfg Config) error {
 	auth, err := gh.NewAppAuth(gh.AppOptions{
 		AppID: cfg.GitHubAppID, InstallationID: cfg.GitHubAppInstallationID, Repository: cfg.Repository, PrivateKey: cfg.appKey,
 	})
 	if err != nil {
-		return fmt.Errorf("%w: %w", errConfig, err)
+		return fmt.Errorf("%w: %w", ErrConfig, err)
 	}
 
 	return runWithAuth(ctx, cfg, auth, runtimeOptions{})
 }
 
-func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options runtimeOptions) error {
+func runWithAuth(ctx context.Context, cfg Config, auth operatorAuth, options runtimeOptions) error {
 	if err := auth.Verify(ctx); err != nil {
 		return fmt.Errorf("snapforge-dashboard startup verification: %w", err)
 	}
@@ -46,9 +46,9 @@ func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options run
 		logger = slog.Default()
 	}
 
-	source := dashboard.NewSource(dashboard.ClientProviderFunc(func(ctx context.Context) (databranch.Client, error) {
+	source := NewSource(ClientProviderFunc(func(ctx context.Context) (databranch.Client, error) {
 		return auth.Client(ctx)
-	}), dashboard.SourceOptions{Repository: cfg.Repository, StateRef: cfg.StateRef, SnapshotPath: cfg.SnapshotPath})
+	}), SourceOptions{Repository: cfg.Repository, StateRef: cfg.StateRef, SnapshotPath: cfg.SnapshotPath})
 
 	if _, err := source.Current(ctx); err != nil {
 		// A verified service still starts without its first snapshot so the UI can
@@ -56,14 +56,18 @@ func runWithAuth(ctx context.Context, cfg config, auth operatorAuth, options run
 		logger.Warn("initial data-branch snapshot fetch failed", "error", err)
 	}
 
-	dispatcher := dashboard.NewDispatcher(dashboard.DispatchClientProviderFunc(func(ctx context.Context) (dashboard.DispatchClient, error) {
+	dispatcher := NewDispatcher(DispatchClientProviderFunc(func(ctx context.Context) (DispatchClient, error) {
 		return auth.Client(ctx)
-	}), dashboard.DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator})
-	handler := dashboard.MustNewBranchHandler(dashboard.BranchHandlerOptions{
+	}), DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator})
+	handler := MustNewBranchHandler(BranchHandlerOptions{
 		Reader: source, Dispatcher: dispatcher, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
 	})
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute}
 
+	return serve(ctx, cfg, server, logger, options)
+}
+
+func serve(ctx context.Context, cfg Config, server *http.Server, logger *slog.Logger, options runtimeOptions) error {
 	listen := options.listen
 	if listen == nil {
 		listen = net.Listen

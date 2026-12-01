@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/dashboard"
 )
 
 func TestDashboardRequiresConfig(t *testing.T) {
@@ -14,7 +16,7 @@ func TestDashboardRequiresConfig(t *testing.T) {
 	command.SetOut(io.Discard)
 
 	err := command.Execute()
-	if !errors.Is(err, errConfig) {
+	if !errors.Is(err, dashboard.ErrConfig) {
 		t.Fatalf("snapforge-dashboard error = %v, want config error", err)
 	}
 }

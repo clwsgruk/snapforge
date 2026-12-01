@@ -1,4 +1,4 @@
-package main
+package action
 
 import (
 	"strings"
@@ -62,7 +62,7 @@ func TestClassifierRerunRoutesThroughTheBoundMonitor(t *testing.T) {
 			d.Operations[0].ClassificationResult.Disposition = observation.NonTransient
 		}
 
-		run, scoped, ok := classificationEffectRoute(d, op.ID, worker)
+		run, scoped, ok := ClassificationEffectRoute(d, op.ID, worker)
 		if variant != 0 {
 			if ok {
 				ht.Fatal("stale, unbound or unauthoritative verdict can dispatch a rerun")
