@@ -17,11 +17,11 @@ const (
 )
 
 // LoadBatchArtifacts reads typed batch envelopes from an artifact directory
-// tree. Detail JSON is attached only when its redacted schema, coverage and
-// digest evidence all match. Malformed envelopes become missing coverage.
-func LoadBatchArtifacts(directory string) ([]BatchArtifact, error) {
+// tree. Malformed envelopes become missing coverage. Batch workers validate
+// and bind their detail artifacts before publishing; fan-in only reads envelopes.
+func LoadBatchArtifacts(directory string) ([]operation.Envelope, error) {
 	root := os.DirFS(directory)
-	artifacts := []BatchArtifact{}
+	artifacts := []operation.Envelope{}
 	files, total := 0, 0
 
 	err := fs.WalkDir(root, ".", func(path string, entry fs.DirEntry, walkErr error) error {
@@ -54,26 +54,7 @@ func LoadBatchArtifacts(directory string) ([]BatchArtifact, error) {
 			return nil
 		}
 
-		artifact := BatchArtifact{Envelope: envelope}
-		detailPath := strings.TrimSuffix(path, "envelope.json") + "batch-detail.json"
-
-		detail, detailErr := readBatchArtifactFile(root, detailPath, MaxBatchBytes)
-		if detailErr == nil {
-			total += len(detail)
-
-			if validateDetailArtifact(envelope, envelope.ScanBatch.ExpectedRepositories, detail) == nil {
-				result, decodeErr := DecodeBatchResult(detail)
-				if decodeErr == nil {
-					artifact.Detail = &result
-				}
-			}
-		}
-
-		if total > maxBatchArtifactBytes {
-			return fmt.Errorf("%w: batch artifacts exceed the aggregate size limit", ErrInvalidBatch)
-		}
-
-		artifacts = append(artifacts, artifact)
+		artifacts = append(artifacts, envelope)
 
 		return nil
 	})

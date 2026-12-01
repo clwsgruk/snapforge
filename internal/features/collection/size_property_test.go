@@ -1,6 +1,7 @@
 package collection
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,16 +12,21 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func TestBatchEnvelopeSizeFittingMatchesOracle(t *testing.T) {
+func TestBatchEnvelopeBoundsSerializedRepository(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		_, result := assessedEnvelopeInput(t)
 		workflows := []any{}
+		wantComplete := hegel.Draw(ht, hegel.Booleans())
+		count := hegel.Draw(ht, hegel.Integers(1, 5))
+		if !wantComplete {
+			count = hegel.Draw(ht, hegel.Integers(26, 35))
+		}
 
-		for index := range hegel.Draw(ht, hegel.Integers(0, 180)) {
-			nameLength := hegel.Draw(ht, hegel.SampledFrom([]int{0, 10, 100, 500, 1000, 2000}))
+		// Each name alone is 1,000 bytes before JSON keys or other fields.
+		for index := range count {
 			workflows = append(workflows, map[string]any{
 				"repo": "snapcrafters/example", "id": index + 1000,
-				"name": strings.Repeat("x", nameLength) + strconv.Itoa(index),
+				"name": strings.Repeat("x", 1000) + strconv.Itoa(index),
 				"path": ".github/workflows/release.yml", "state": "active",
 				"html_url": "https://github.com/snapcrafters/example/actions/workflows/release.yml",
 			})
@@ -35,35 +41,26 @@ func TestBatchEnvelopeSizeFittingMatchesOracle(t *testing.T) {
 
 		result.Repositories[0].Observation = redacted
 
-		projected, err := projectBatchRepository(result.Repositories[0], false)
-		if err != nil {
-			ht.Fatalf("project generated repository: %v", err)
-		}
-
-		wantComplete := repositoryScanSize(projected) <= operation.MaxRepositoryScanBytes
-
 		prepared, err := BuildBatchEnvelope(result, envelopeTestRun(), time.Now())
 		if err != nil {
 			ht.Fatalf("fit generated batch: %v", err)
 		}
 
 		section := prepared.Envelope.ScanBatch
-		if err := section.Validate(); err != nil {
-			ht.Fatalf("validate fitted batch: %v", err)
+		repository := section.Repositories[0]
+
+		batchJSON, err := json.Marshal(section)
+		if err != nil || len(batchJSON) > operation.MaxScanBatchBytes {
+			ht.Fatalf("serialized batch size = %d, err = %v", len(batchJSON), err)
 		}
 
-		if batchSectionSize(*section) > operation.MaxScanBatchBytes {
-			ht.Fatal("fitted batch exceeds its section cap")
+		repositoryJSON, err := json.Marshal(repository)
+		if err != nil || len(repositoryJSON) > operation.MaxRepositoryScanBytes {
+			ht.Fatalf("serialized repository size = %d, err = %v", len(repositoryJSON), err)
 		}
 
-		for _, repository := range section.Repositories {
-			if repositoryScanSize(repository) > operation.MaxRepositoryScanBytes {
-				ht.Fatal("fitted repository exceeds its cap")
-			}
-		}
-
-		if section.Repositories[0].Complete != wantComplete {
-			ht.Fatalf("repository complete = %t, want %t for projected size %d", section.Repositories[0].Complete, wantComplete, repositoryScanSize(projected))
+		if repository.Complete != wantComplete {
+			ht.Fatalf("repository complete = %t, want %t for %d workflows", repository.Complete, wantComplete, count)
 		}
 
 		if !section.Repositories[0].Complete && section.Repositories[0].Reason == "" {

@@ -204,7 +204,7 @@ jobs:
         run: |
           snapforge scan reconcile --work-dir "$RUNNER_TEMP/snapforge" --request-id "$SNAPFORGE_REQUEST_ID"
 
-      - name: Retain coverage and due work
+      - name: Retain scan coverage
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -228,7 +228,7 @@ jobs:
           {
             echo "### Scan reconcile"
             echo
-            echo "Coverage and redacted due-work routes are retained as run-scoped artifacts."
+            echo "Scan coverage is retained as a run-scoped artifact."
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"
 

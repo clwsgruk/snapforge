@@ -49,24 +49,23 @@ type ReconcileRequest struct {
 	InventorySource string
 	Manifest        *Manifest
 	Failure         *DiscoveryFailure
-	Artifacts       []BatchArtifact
+	Artifacts       []operation.Envelope
 	Run             operation.Run
 	RequestID       string
 }
 
-// Reconciliation contains coverage, a recoverable due-work sidecar and summary diagnostics.
+// Reconciliation contains fan-in coverage and summary diagnostics.
 type Reconciliation struct {
 	Coverage               ScanCoverage
 	Status                 CoverageStatus
 	Reason                 string
-	Routes                 RouteFile
 	MissingRepositories    []string
 	IncompleteRepositories []string
 }
 
 // Reconcile compares selected batch envelopes with the immutable manifest.
-// Missing batches return no repository names; explicit incomplete repositories
-// return coverage without creating due-work routes.
+// Missing batches return no repository names. Incomplete repositories are
+// reported separately from complete results.
 func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 	if request.Manifest == nil {
 		return reconcileWithoutManifest(request)
@@ -83,9 +82,9 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 
 	selected := SelectBatchArtifacts(manifest, request.Run, request.RequestID, request.Artifacts)
 
-	byBatch := make(map[string]BatchArtifact, len(selected))
+	byBatch := make(map[string]operation.Envelope, len(selected))
 	for _, artifact := range selected {
-		byBatch[artifact.Envelope.ScanBatch.BatchID] = artifact
+		byBatch[artifact.ScanBatch.BatchID] = artifact
 	}
 
 	coverage := ScanCoverage{
@@ -104,7 +103,7 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 		}
 
 		if artifact, returned := byBatch[expected.ID]; returned {
-			section := artifact.Envelope.ScanBatch
+			section := artifact.ScanBatch
 
 			digest, err := section.Digest()
 			if err != nil {
@@ -134,18 +133,10 @@ func Reconcile(request ReconcileRequest) (Reconciliation, error) {
 		reason = fmt.Sprintf("scan coverage is incomplete: %d missing and %d incomplete repositories", len(missing), len(incomplete))
 	}
 
-	details := make([]BatchResult, 0, len(selected))
-	for _, artifact := range selected {
-		if artifact.Detail != nil {
-			details = append(details, *artifact.Detail)
-		}
-	}
-
 	return Reconciliation{
 		Coverage:               coverage,
 		Status:                 status,
 		Reason:                 reason,
-		Routes:                 BuildRoutes(manifest.ScanID, details),
 		MissingRepositories:    missing,
 		IncompleteRepositories: incomplete,
 	}, nil
@@ -187,41 +178,38 @@ func reconcileWithoutManifest(request ReconcileRequest) (Reconciliation, error) 
 		Coverage: coverage,
 		Status:   status,
 		Reason:   reason,
-		Routes:   RouteFile{SchemaVersion: RouteSchemaVersion, ScanID: scanID, Routes: []WorkRoute{}},
 	}, nil
 }
 
 // SelectBatchArtifacts chooses the latest valid attempt for each expected batch.
 // Every accepted envelope belongs to the same monitor run and operation. Conflicting
 // sections for one batch and attempt make that batch missing.
-func SelectBatchArtifacts(manifest Manifest, run operation.Run, requestID string, candidates []BatchArtifact) []BatchArtifact {
-	selected := make([]BatchArtifact, 0, len(manifest.Batches))
+func SelectBatchArtifacts(manifest Manifest, run operation.Run, requestID string, candidates []operation.Envelope) []operation.Envelope {
+	selected := make([]operation.Envelope, 0, len(manifest.Batches))
 
 	for _, expected := range manifest.Batches {
 		var (
-			best         *BatchArtifact
+			best         *operation.Envelope
 			bestEncoding []byte
 			conflict     bool
 		)
 
 		for index := range candidates {
-			candidateValue := candidates[index]
-			candidate := &candidateValue
+			candidate := &candidates[index]
 
-			section := candidate.Envelope.ScanBatch
-			if section == nil || section.BatchID != expected.ID || candidate.Envelope.Run == nil {
+			section := candidate.ScanBatch
+			if section == nil || section.BatchID != expected.ID || candidate.Run == nil {
 				continue
 			}
 
-			if candidate.Envelope.Run.Repository != run.Repository || candidate.Envelope.Run.Workflow != run.Workflow ||
-				candidate.Envelope.Run.ID != run.ID || section.RunAttempt > run.Attempt {
+			if candidate.Run.Repository != run.Repository || candidate.Run.Workflow != run.Workflow ||
+				candidate.Run.ID != run.ID || section.RunAttempt > run.Attempt {
 				continue
 			}
 
-			if candidate.Envelope.Validate() != nil || validateRunningBatchEnvelope(manifest, expected.ID, *candidate.Envelope.Run, requestID, candidate.Envelope) != nil ||
+			if candidate.Validate() != nil || validateRunningBatchEnvelope(manifest, expected.ID, *candidate.Run, requestID, *candidate) != nil ||
 				section.ScanID != manifest.ScanID || section.InventoryDigest != manifest.Inventory.Digest ||
-				section.RunAttempt != candidate.Envelope.Run.Attempt || !slices.Equal(section.ExpectedRepositories, expected.Repositories) ||
-				section.Validate() != nil {
+				!slices.Equal(section.ExpectedRepositories, expected.Repositories) {
 				continue
 			}
 
@@ -230,20 +218,12 @@ func SelectBatchArtifacts(manifest Manifest, run operation.Run, requestID string
 				continue
 			}
 
-			if candidate.Detail != nil {
-				detail, err := candidate.Detail.Encode()
-				if err != nil || validateDetailArtifact(candidate.Envelope, expected.Repositories, detail) != nil {
-					candidate.Detail = nil
-				}
-			}
-
 			switch {
-			case best == nil || section.RunAttempt > best.Envelope.ScanBatch.RunAttempt:
-				copied := *candidate
-				best = &copied
+			case best == nil || section.RunAttempt > best.ScanBatch.RunAttempt:
+				best = candidate
 				bestEncoding = encoded
 				conflict = false
-			case section.RunAttempt == best.Envelope.ScanBatch.RunAttempt && !bytes.Equal(encoded, bestEncoding):
+			case section.RunAttempt == best.ScanBatch.RunAttempt && !bytes.Equal(encoded, bestEncoding):
 				conflict = true
 			}
 		}

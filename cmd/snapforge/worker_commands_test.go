@@ -379,7 +379,7 @@ func TestScanCommandsReadActionsContextAndShareJobPaths(t *testing.T) {
 	}
 }
 
-func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
+func TestReconcileCommandWritesCoverage(t *testing.T) {
 	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-100", FetchedAt: time.Now()},
 		collection.DefaultTokenatorRepository, collection.DefaultTokenatorPath,
 		[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
@@ -401,12 +401,11 @@ func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
 
 	coveragePath := filepath.Join(directory, "coverage.json")
 	envelopePath := filepath.Join(directory, "envelope.json")
-	routesPath := filepath.Join(directory, "routes.json")
 
 	err = executeWorkerCommand(t, testWorkerDependencies(nil, nil), "reconcile", "--scan-id=scan-100",
 		"--run-id=100", "--run-repository=clwsgruk/snapforge", "--request-id=req-scan", "--manifest="+manifestPath, "--discovery-failure="+filepath.Join(directory, "missing-failure.json"),
 		"--results="+filepath.Join(directory, "missing-results"), "--coverage-output="+coveragePath,
-		"--envelope-output="+envelopePath, "--routes-output="+routesPath)
+		"--envelope-output="+envelopePath)
 	if err != nil {
 		t.Fatalf("reconcile command: %v", err)
 	}
@@ -434,15 +433,6 @@ func TestReconcileCommandWritesCoverageAndRoutes(t *testing.T) {
 	if err != nil || envelope.Outcome != operation.OutcomeScanIncomplete || envelope.Scan == nil || len(envelope.Scan.Batches) != 1 ||
 		len(envelope.Scan.Batches[0].ReturnedRepositories) != 0 || envelope.RequestID != "req-scan" {
 		t.Fatalf("unexpected coverage envelope: %#v, %v", envelope, err)
-	}
-
-	routesData, err := os.ReadFile(routesPath)
-	if err != nil {
-		t.Fatalf("read routes: %v", err)
-	}
-
-	if _, err := collection.DecodeRoutes(routesData); err != nil {
-		t.Fatalf("decode routes: %v", err)
 	}
 }
 
@@ -482,12 +472,11 @@ func TestReconcileCommandWritesWorkerErrorOnInternalFailure(t *testing.T) {
 
 			envelopePath := filepath.Join(directory, "envelope.json")
 			coveragePath := filepath.Join(directory, "coverage.json")
-			routesPath := filepath.Join(directory, "routes.json")
 
 			err = executeWorkerCommand(t, dependencies, "reconcile", "--scan-id=scan-100", "--run-id=100", "--run-repository=clwsgruk/snapforge",
 				"--manifest="+manifestPath, "--discovery-failure="+filepath.Join(directory, "missing-failure.json"),
 				"--results="+filepath.Join(directory, "missing-results"), "--coverage-output="+coveragePath,
-				"--envelope-output="+envelopePath, "--routes-output="+routesPath)
+				"--envelope-output="+envelopePath)
 			if err != nil {
 				t.Fatalf("reconcile internal failure escaped normalization: %v", err)
 			}
@@ -500,15 +489,6 @@ func TestReconcileCommandWritesWorkerErrorOnInternalFailure(t *testing.T) {
 			envelope, err := operation.Decode(data)
 			if err != nil || envelope.Outcome != operation.OutcomeWorkerError || envelope.Status != operation.StatusFailed || envelope.Scan != nil {
 				t.Fatalf("unexpected normalized failure envelope: %#v, %v", envelope, err)
-			}
-
-			routesData, err := os.ReadFile(routesPath)
-			if err != nil {
-				t.Fatalf("read fallback routes: %v", err)
-			}
-
-			if _, err := collection.DecodeRoutes(routesData); err != nil {
-				t.Fatalf("decode fallback routes: %v", err)
 			}
 		})
 	}

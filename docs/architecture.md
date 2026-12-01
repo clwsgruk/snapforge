@@ -150,8 +150,7 @@ The GitHub Actions pipeline shares the following contracts.
   batch and emits only inventory and expected/returned/complete coverage, with
   the accepted attempt and section digest. Missing batches leave those bindings
   absent and, with incomplete repositories, cannot resolve prior findings.
-  Reconcile retains a redacted due-work sidecar for diagnosis. The publisher
-  records automatic repair reservations from verified complete repository
+  The publisher records automatic repair reservations from verified complete repository
   results. After exact coverage publication, the monitor routes eligible
   reservations from the trusted dashboard snapshot.
 

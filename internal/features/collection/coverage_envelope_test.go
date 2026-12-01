@@ -13,7 +13,7 @@ func TestCoverageEnvelopeReferencesExactDigestAndMarksMissing(t *testing.T) {
 	artifact := archivedArtifact(t, manifest, "batch-0001", 1)
 	run := reconcileTestRun(1)
 
-	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []BatchArtifact{artifact}, Run: run})
+	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []operation.Envelope{artifact}, Run: run})
 	if err != nil {
 		t.Fatalf("reconcile accepted artifact: %v", err)
 	}
@@ -27,7 +27,7 @@ func TestCoverageEnvelopeReferencesExactDigestAndMarksMissing(t *testing.T) {
 		t.Fatalf("missing batch placeholder is absent from coverage: %#v", envelope.Scan)
 	}
 
-	wantDigest, err := artifact.Envelope.ScanBatch.Digest()
+	wantDigest, err := artifact.ScanBatch.Digest()
 	if err != nil {
 		t.Fatalf("digest accepted section: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestCoverageEnvelopeReferencesExactDigestAndMarksMissing(t *testing.T) {
 
 func TestCoverageEnvelopeCompletesAndUsesFreshAttemptEvent(t *testing.T) {
 	manifest := twoBatchManifest(t)
-	artifacts := []BatchArtifact{
+	artifacts := []operation.Envelope{
 		archivedArtifact(t, manifest, "batch-0001", 1),
 		archivedArtifact(t, manifest, "batch-0002", 1),
 	}
@@ -96,7 +96,7 @@ func TestReconcileRejectsBatchAttemptFromFuture(t *testing.T) {
 	manifest := twoBatchManifest(t)
 	future := archivedArtifact(t, manifest, "batch-0001", 3)
 
-	selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), "", []BatchArtifact{future})
+	selected := SelectBatchArtifacts(manifest, reconcileTestRun(2), "", []operation.Envelope{future})
 	if len(selected) != 0 {
 		t.Fatal("batch attempt later than reconcile was accepted")
 	}
@@ -107,9 +107,9 @@ func TestBatchEventsShareOperationButHaveBatchSpecificEventIDs(t *testing.T) {
 	first := archivedArtifact(t, manifest, "batch-0001", 1)
 	second := archivedArtifact(t, manifest, "batch-0002", 1)
 
-	if first.Envelope.OperationID != "op-"+manifest.ScanID || second.Envelope.OperationID != "op-"+manifest.ScanID ||
-		first.Envelope.EventID == second.Envelope.EventID || first.Envelope.Status != operation.StatusRunning ||
-		second.Envelope.Outcome != "" {
+	if first.OperationID != "op-"+manifest.ScanID || second.OperationID != "op-"+manifest.ScanID ||
+		first.EventID == second.EventID || first.Status != operation.StatusRunning ||
+		second.Outcome != "" {
 		t.Fatal("batch events do not share non-terminal scan identity correctly")
 	}
 }

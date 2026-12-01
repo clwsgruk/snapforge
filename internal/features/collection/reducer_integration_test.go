@@ -18,7 +18,7 @@ func TestMissingBatchPreservesPreviousFindingThroughLedger(t *testing.T) {
 	returned := archivedArtifact(t, manifest, "batch-0001", 1)
 	run := reconcileTestRun(1)
 
-	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []BatchArtifact{returned}, Run: run})
+	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []operation.Envelope{returned}, Run: run})
 	if err != nil {
 		t.Fatalf("reconcile missing batch: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestMissingBatchPreservesPreviousFindingThroughLedger(t *testing.T) {
 	dashboard.Coverage = []snapshot.RepositoryCoverage{{Repository: "snapcrafters/beta", CollectedAt: previousTime, ScanID: "scan-old"}}
 	base := ledger.NewState(ledger.Head{CommitSHA: "base", TreeSHA: "tree"}, dashboard)
 
-	change, err := ledger.Apply(base, []operation.Envelope{returned.Envelope, coverage}, ledger.Options{
+	change, err := ledger.Apply(base, []operation.Envelope{returned, coverage}, ledger.Options{
 		ApplicationVersion: "test",
 		Now:                func() time.Time { return time.Date(2026, 11, 30, 14, 0, 0, 0, time.UTC) },
 	})
@@ -87,14 +87,14 @@ func TestOlderScanDoesNotReplaceNewerResult(t *testing.T) {
 	base := ledger.NewState(ledger.Head{CommitSHA: "base", TreeSHA: "tree"}, ledger.EmptyDashboard("test", olderTime.Add(-time.Hour)))
 	options := ledger.Options{ApplicationVersion: "test", Now: func() time.Time { return newerTime.Add(time.Hour) }}
 
-	newerChange, err := ledger.Apply(base, []operation.Envelope{newerArtifact.Envelope, newerCoverage}, options)
+	newerChange, err := ledger.Apply(base, []operation.Envelope{newerArtifact, newerCoverage}, options)
 	if err != nil {
 		t.Fatalf("apply newer scan: %v", err)
 	}
 
 	afterNewer := ledger.NewState(base.Head, newerChange.Dashboard)
 
-	olderChange, err := ledger.Apply(afterNewer, []operation.Envelope{olderArtifact.Envelope, olderCoverage}, options)
+	olderChange, err := ledger.Apply(afterNewer, []operation.Envelope{olderArtifact, olderCoverage}, options)
 	if err != nil {
 		t.Fatalf("apply older scan after newer: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestOlderScanDoesNotReplaceNewerResult(t *testing.T) {
 	}
 }
 
-func artifactAtTime(t *testing.T, run operation.Run, collectedAt time.Time) (Manifest, BatchArtifact) {
+func artifactAtTime(t *testing.T, run operation.Run, collectedAt time.Time) (Manifest, operation.Envelope) {
 	t.Helper()
 
 	manifest, err := NewManifest(DiscoverRequest{ScanID: operation.ScanIDForRun(run.ID), FetchedAt: collectedAt.Add(-time.Minute)},
@@ -128,15 +128,15 @@ func artifactAtTime(t *testing.T, run operation.Run, collectedAt time.Time) (Man
 		t.Fatalf("build timestamp artifact: %v", err)
 	}
 
-	return manifest, BatchArtifact{Envelope: prepared.Envelope, Detail: &prepared.Result}
+	return manifest, prepared.Envelope
 }
 
-func coverageAtTime(t *testing.T, manifest Manifest, artifact BatchArtifact, collectedAt time.Time) operation.Envelope {
+func coverageAtTime(t *testing.T, manifest Manifest, artifact operation.Envelope, collectedAt time.Time) operation.Envelope {
 	t.Helper()
 
-	run := *artifact.Envelope.Run
+	run := *artifact.Run
 
-	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []BatchArtifact{artifact}, Run: run})
+	reconciliation, err := Reconcile(ReconcileRequest{Manifest: &manifest, Artifacts: []operation.Envelope{artifact}, Run: run})
 	if err != nil {
 		t.Fatalf("reconcile timestamp artifact: %v", err)
 	}

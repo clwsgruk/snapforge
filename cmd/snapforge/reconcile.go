@@ -22,7 +22,6 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 		inventorySource string
 		coverageOutput  string
 		envelopeOutput  string
-		routesOutput    string
 		requestID       string
 		workDir         string
 		githubOutput    string
@@ -54,7 +53,6 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 			resultsPath := scanWorkPath(command, workDir, resultsFlag, resultsPath, "results")
 			envelopeOutput := scanWorkPath(command, workDir, envelopeFlag, envelopeOutput, "reconcile/envelope.json")
 			coverageOutput := scanWorkPath(command, workDir, "coverage-output", coverageOutput, "reconcile/coverage.json")
-			routesOutput := scanWorkPath(command, workDir, "routes-output", routesOutput, "reconcile/routes.json")
 			manifest := readReconcileManifest(manifestPath)
 			failure := readReconcileFailure(failurePath)
 
@@ -88,7 +86,6 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 						ExpectedRepositories: []string{},
 						Batches:              []collection.CoverageBatch{},
 					},
-					Routes: collection.RouteFile{SchemaVersion: collection.RouteSchemaVersion, ScanID: scanID, Routes: []collection.WorkRoute{}},
 				}
 				envelope = operation.FailureRecord(operation.Expected{
 					OperationID: "op-" + scanID,
@@ -120,15 +117,6 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 				return err
 			}
 
-			routes, err := reconciliation.Routes.Encode()
-			if err != nil {
-				return err
-			}
-
-			if err := writeWorkerFile(routesOutput, routes); err != nil {
-				return err
-			}
-
 			if legacy {
 				return nil
 			}
@@ -144,7 +132,6 @@ func newCoverageCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 	command.Flags().StringVar(&inventorySource, "inventory-source", defaultInventorySource(), "Default-branch Tokenator URL")
 	command.Flags().StringVar(&coverageOutput, "coverage-output", "coverage.json", "Small scan coverage output")
 	command.Flags().StringVar(&envelopeOutput, envelopeFlag, "envelope.json", "Terminal scan coverage envelope")
-	command.Flags().StringVar(&routesOutput, "routes-output", "routes.json", "Recoverable due-work routing output")
 	command.Flags().StringVar(&requestID, "request-id", "", "Stable dashboard scan request identity")
 	actions = bindRunFlags(command, "monitor.yml", "", 1)
 

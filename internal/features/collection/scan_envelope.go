@@ -28,13 +28,6 @@ const (
 type PreparedBatch struct {
 	Envelope operation.Envelope
 	Detail   []byte
-	Result   BatchResult
-}
-
-// BatchArtifact is one verified envelope/detail pair loaded during fan-in.
-type BatchArtifact struct {
-	Envelope operation.Envelope
-	Detail   *BatchResult
 }
 
 // BuildBatchEnvelope projects a collected batch to the typed contract, marks
@@ -127,7 +120,7 @@ func BuildBatchEnvelopeWithClassification(result BatchResult, run operation.Run,
 		return PreparedBatch{}, fmt.Errorf("validate batch envelope: %w", err)
 	}
 
-	return PreparedBatch{Envelope: envelope, Detail: detail, Result: result}, nil
+	return PreparedBatch{Envelope: envelope, Detail: detail}, nil
 }
 
 // NormalizeBatchEnvelope validates worker output against independently known
@@ -220,19 +213,10 @@ func workerErrorBatchEnvelope(manifest Manifest, batch Batch, run operation.Run,
 
 func validateBatchArtifact(manifest Manifest, expected Batch, envelope operation.Envelope, detailData []byte) error {
 	section := envelope.ScanBatch
-	if section == nil || section.ScanID != manifest.ScanID || section.InventoryDigest != manifest.Inventory.Digest ||
+	if section == nil || envelope.Run == nil || section.ScanID != manifest.ScanID || section.InventoryDigest != manifest.Inventory.Digest ||
 		section.BatchID != expected.ID || section.RunAttempt != envelope.Run.Attempt ||
 		!slices.Equal(section.ExpectedRepositories, expected.Repositories) {
 		return fmt.Errorf("%w: scan_batch does not match its manifest", ErrInvalidBatch)
-	}
-
-	return validateDetailArtifact(envelope, expected.Repositories, detailData)
-}
-
-func validateDetailArtifact(envelope operation.Envelope, expectedRepositories []string, detailData []byte) error {
-	section := envelope.ScanBatch
-	if section == nil || envelope.Run == nil {
-		return fmt.Errorf("%w: detail has no batch section or run", ErrInvalidBatch)
 	}
 
 	result, err := DecodeBatchResult(detailData)
@@ -241,7 +225,7 @@ func validateDetailArtifact(envelope operation.Envelope, expectedRepositories []
 	}
 
 	if result.ScanID != section.ScanID || result.BatchID != section.BatchID || result.RunAttempt != section.RunAttempt ||
-		result.InventoryDigest != section.InventoryDigest || !result.matchesRepositories(expectedRepositories) {
+		result.InventoryDigest != section.InventoryDigest || !result.matchesRepositories(expected.Repositories) {
 		return fmt.Errorf("%w: detail does not match scan_batch", ErrInvalidBatch)
 	}
 
