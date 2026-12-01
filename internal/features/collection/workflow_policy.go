@@ -1,9 +1,10 @@
 package collection
 
 import (
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"slices"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var standardWorkflowPaths = map[string]string{

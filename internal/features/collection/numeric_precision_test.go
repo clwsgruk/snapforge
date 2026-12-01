@@ -1,8 +1,9 @@
 package collection
 
 import (
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestCollectionTypedProjectionPreservesNumericIdentity(t *testing.T) {

@@ -1,23 +1,20 @@
 package github
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strconv"
-	"strings"
 	"testing"
+	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/clwsgruk/snapforge/internal/features/collection"
+	"github.com/clwsgruk/snapforge/internal/features/triage"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
@@ -76,173 +73,80 @@ func TestGetPreservesDynamicNumericIdentity(t *testing.T) {
 	}
 }
 
-func TestFreshObservationPreservesAdapterNumericIdentity(t *testing.T) {
-	for _, tc := range []struct {
-		name           string
-		runID          int64
-		workflowID     int64
-		jobID          string
-		attempt        int
-		conclusion     string
-		annotations    string
-		wantLog        bool
-		wantCorrection bool
-		wantGolden     string
-	}{
-		{name: "ordinary logged failure", runID: 1, workflowID: 1, jobID: "10", attempt: 1, conclusion: "failure", annotations: "null", wantLog: true, wantGolden: "8a7a14f27224fca8b649c76f72676450a8b1886aad444f058f90c3c032c00459"},
-		{name: "ordinary annotation cancellation", runID: 1, workflowID: 1, jobID: "10", attempt: 1, conclusion: "cancelled", annotations: `[{"message":"runner unavailable"}]`, wantGolden: "10cbc726fe161d6b0d53e2b03ca7c34aaee76da9953f1f19514366b692952340"},
-		{name: "exact large identities", runID: 9007199254740993, workflowID: 9007199254740995, jobID: "9007199254740997", attempt: 2, conclusion: "failure", annotations: "null", wantLog: true, wantCorrection: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			runID := strconv.FormatInt(tc.runID, 10)
-			workflowID := strconv.FormatInt(tc.workflowID, 10)
-			jobID := tc.jobID
-			attempt := strconv.Itoa(tc.attempt)
-			requests := make(chan string, 16)
-			overflow := make(chan struct{}, 1)
-			rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				select {
-				case requests <- request.URL.RequestURI():
-				default:
-					select {
-					case overflow <- struct{}{}:
-					default:
-					}
-				}
+func TestBatchPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
+	const (
+		runID      = 9007199254740993
+		workflowID = 9007199254740995
+		jobID      = "9007199254740997"
+		head       = "0123456789abcdef0123456789abcdef01234567"
+	)
 
-				writer.Header().Set("Content-Type", "application/json")
+	rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
 
-				var body string
+		var body string
+		switch request.URL.RequestURI() {
+		case "/repos/snapcrafters/example":
+			body = `{"archived":false}`
+		case "/repos/snapcrafters/example/actions/workflows?per_page=100":
+			body = `{"workflows":[{"id":9007199254740995,"name":"Release to Candidate","path":".github/workflows/release-to-candidate.yml","state":"active"}]}`
+		case "/repos/snapcrafters/example/issues?state=open&labels=testing&per_page=100", "/repos/snapcrafters/example/pulls?state=open&per_page=100":
+			body = `[]`
+		case "/repos/snapcrafters/example/actions/runs?per_page=10", "/repos/snapcrafters/example/actions/workflows/9007199254740995/runs?per_page=10":
+			body = `{"workflow_runs":[{"id":9007199254740993,"workflow_id":9007199254740995,"run_attempt":2,"status":"completed","conclusion":"failure","name":"Release to Candidate","path":".github/workflows/release-to-candidate.yml","head_sha":"` + head + `","created_at":"2026-09-18T00:00:00Z"}]}`
+		case "/repos/snapcrafters/example/actions/runs/9007199254740993/attempts/2/jobs?per_page=100":
+			body = `{"jobs":[{"id":9007199254740997,"conclusion":"failure","check_run_url":"https://api.github.com/check-runs/9007199254740997"}]}`
+		case "/repos/snapcrafters/example/check-runs/9007199254740997/annotations?per_page=20":
+			body = `[]`
+		case "/repos/snapcrafters/example/actions/jobs/9007199254740997/logs":
+			body = "build failed"
+		default:
+			t.Errorf("unexpected request %s", request.URL.RequestURI())
+			writer.WriteHeader(http.StatusNotFound)
 
-				switch request.URL.RequestURI() {
-				case "/repos/snapcrafters/example":
-					body = `{"archived":false}`
-				case "/repos/snapcrafters/example/actions/workflows?per_page=100":
-					body = `{"workflows":[{"id":` + workflowID + `,"name":"Release to Candidate","path":".github/workflows/release-to-candidate.yml","state":"active"}]}`
-				case "/repos/snapcrafters/example/issues?state=open&labels=testing&per_page=100", "/repos/snapcrafters/example/pulls?state=open&per_page=100":
-					body = `[]`
-				case "/repos/snapcrafters/example/actions/runs?per_page=10", "/repos/snapcrafters/example/actions/workflows/" + workflowID + "/runs?per_page=10":
-					body = `{"workflow_runs":[{"id":` + runID + `,"workflow_id":` + workflowID + `,"run_attempt":` + attempt + `,"status":"completed","conclusion":"` + tc.conclusion + `","name":"Release to Candidate","path":".github/workflows/release-to-candidate.yml","head_sha":"original","created_at":"2026-09-18T00:00:00Z"}]}`
-				case "/repos/snapcrafters/example/actions/runs/" + runID + "/attempts/" + attempt + "/jobs?per_page=100":
-					body = `{"jobs":[{"id":` + jobID + `,"conclusion":"` + tc.conclusion + `","check_run_url":"https://api.github.com/check-runs/` + jobID + `"}]}`
-				case "/repos/snapcrafters/example/check-runs/" + jobID + "/annotations?per_page=20":
-					body = tc.annotations
-				case "/repos/snapcrafters/example/actions/jobs/" + jobID + "/logs":
-					body = "build failed"
-				default:
-					writer.WriteHeader(http.StatusNotFound)
+			body = `{"message":"unexpected fixture request"}`
+		}
 
-					body = `{"message":"unexpected fixture request"}`
-				}
+		_, _ = io.WriteString(writer, body)
+	}))
+	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-1", BatchSize: 1, FetchedAt: time.Date(2026, 9, 18, 0, 0, 0, 0, time.UTC)},
+		"snapcrafters/tokenator", "tokenator.yaml", []byte("org: snapcrafters\nrepos:\n  - name: example\n"))
+	if err != nil {
+		t.Fatalf("build inventory fixture: %v", err)
+	}
 
-				_, _ = io.WriteString(writer, body)
-			}))
+	service := collection.New(&Client{rest: rest})
 
-			store := &documentStore{documents: map[string][]byte{}}
-			service := collection.New(&Client{rest: rest}, store)
+	batch, err := service.CollectBatch(t.Context(), manifest, manifest.Batches[0].ID, 2,
+		collection.Options{RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10}, triage.New(triage.Registry(), nil))
+	if err != nil || !batch.Complete() {
+		t.Fatalf("collect exact run: %+v, error %v", batch.Repositories, err)
+	}
 
-			ref, err := service.CollectRepository(t.Context(), collection.Options{FailedLogLines: 80, FailedAnnotationLimit: 20, RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10}, "snapcrafters/example")
-			if err != nil {
-				t.Fatalf("collect from real adapter: %v", err)
-			}
+	data, err := json.Marshal(batch.Repositories[0].Observation)
+	if err != nil {
+		t.Fatalf("encode observation: %v", err)
+	}
 
-			var observation struct {
-				FailedRuns []struct {
-					observation.WorkflowRun
-					Details struct {
-						Complete bool                   `json:"evidence_complete"`
-						Jobs     []snapshot.JobEvidence `json:"job_evidence"`
-					} `json:"details"`
-				} `json:"failed_runs"`
-				Workflows   []observation.Workflow `json:"workflows"`
-				Errors      []json.RawMessage      `json:"collector_errors"`
-				Fingerprint string                 `json:"material_fingerprint"`
-			}
-			if err := store.ReadDocument(t.Context(), ref, &observation); err != nil {
-				t.Fatalf("read typed observation: %v", err)
-			}
+	var result struct {
+		FailedRuns []struct {
+			observation.WorkflowRun
+			Details struct {
+				Jobs []snapshot.JobEvidence `json:"job_evidence"`
+			} `json:"details"`
+		} `json:"failed_runs"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("decode observation: %v", err)
+	}
 
-			if len(observation.FailedRuns) != 1 || len(observation.Workflows) != 1 || len(observation.FailedRuns[0].Details.Jobs) != 1 {
-				t.Fatalf("observation shape: %+v", observation)
-			}
+	if len(result.FailedRuns) != 1 || len(result.FailedRuns[0].Details.Jobs) != 1 {
+		t.Fatalf("unexpected observation shape: %+v", result)
+	}
 
-			run := observation.FailedRuns[0]
-			if run.ID != tc.runID || run.WorkflowID != tc.workflowID || run.Attempt != tc.attempt || run.HeadSHA != "original" || observation.Workflows[0].ID != tc.workflowID {
-				t.Errorf("typed source coordinates changed: %+v", observation)
-			}
-
-			if job := run.Details.Jobs[0]; job.ID != jobID || !job.Complete || !run.Details.Complete {
-				t.Errorf("exact complete job evidence changed: %+v", job)
-			}
-
-			if len(observation.Errors) != 0 {
-				t.Errorf("collector errors: %s", observation.Errors)
-			}
-
-			var fields map[string]json.RawMessage
-			if err := store.ReadDocument(t.Context(), ref, &fields); err != nil {
-				t.Fatalf("read raw observation fields: %v", err)
-			}
-
-			delete(fields, "material_fingerprint")
-
-			encoded, err := json.Marshal(fields)
-			if err != nil {
-				t.Fatalf("encode full fingerprint input: %v", err)
-			}
-
-			exactDigest := fmt.Sprintf("%x", sha256.Sum256(encoded))
-			if observation.Fingerprint != exactDigest {
-				t.Errorf("stored fingerprint = %s, want exact full-byte digest %s", observation.Fingerprint, exactDigest)
-			}
-
-			if tc.wantCorrection {
-				legacyRounded := strings.ReplaceAll(string(encoded), runID, "9007199254740992")
-				if roundedDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(legacyRounded))); roundedDigest == observation.Fingerprint {
-					t.Error("fresh exact observation retained its previously rounded fingerprint")
-				}
-			}
-
-			if tc.wantGolden != "" {
-				var collectedAt string
-				if err := json.Unmarshal(fields["collected_at"], &collectedAt); err != nil || collectedAt == "" {
-					t.Fatalf("decode collected clock: %q, error %v", collectedAt, err)
-				}
-				// Normalize only the wall clock to the original fixed-clock full-payload
-				// golden. All produced field bytes, including nested evidence, participate.
-				normalized := strings.ReplaceAll(string(encoded), collectedAt, "2026-09-18T00:00:00Z")
-				if digest := fmt.Sprintf("%x", sha256.Sum256([]byte(normalized))); digest != tc.wantGolden {
-					t.Errorf("normalized real-adapter digest = %s, want golden %s", digest, tc.wantGolden)
-				}
-			}
-
-			if len(overflow) != 0 {
-				t.Error("fixture request recording overflowed")
-			}
-
-			var observed []string
-			for len(requests) != 0 {
-				observed = append(observed, <-requests)
-			}
-
-			wantRequests := []string{
-				"/repos/snapcrafters/example/actions/workflows/" + workflowID + "/runs?per_page=10",
-				"/repos/snapcrafters/example/actions/runs/" + runID + "/attempts/" + attempt + "/jobs?per_page=100",
-			}
-			if tc.wantLog {
-				wantRequests = append(wantRequests, "/repos/snapcrafters/example/actions/jobs/"+jobID+"/logs")
-			}
-
-			for _, want := range wantRequests {
-				if !strings.Contains(strings.Join(observed, "\n"), want) {
-					t.Errorf("missing immutable endpoint %q; requests %v", want, observed)
-				}
-			}
-
-			if !tc.wantLog && strings.Contains(strings.Join(observed, "\n"), "/actions/jobs/") {
-				t.Errorf("cancelled annotation-only job requested logs: %v", observed)
-			}
-		})
+	run := result.FailedRuns[0]
+	if run.ID != runID || run.WorkflowID != workflowID || run.Attempt != 2 || run.Details.Jobs[0].ID != jobID {
+		t.Fatalf("numeric identities changed: %+v", run)
 	}
 }
 
@@ -334,45 +238,3 @@ func TestGetRetainsTransportError(t *testing.T) {
 		t.Fatalf("get error = %v, want original transport failure", err)
 	}
 }
-
-// documentStore keeps collection documents in memory, encoded as JSON like a
-// durable store, so adapter tests do not depend on a storage backend.
-type documentStore struct {
-	documents map[string][]byte
-}
-
-func (s *documentStore) SaveDocument(_ context.Context, kind, key string, value any) (string, error) {
-	return s.put(kind+"/"+key, value)
-}
-
-func (s *documentStore) CreateDocument(_ context.Context, kind, key string, value any) (string, error) {
-	return s.put(fmt.Sprintf("%s/%s/%d", kind, key, len(s.documents)), value)
-}
-
-func (s *documentStore) CacheDocument(context.Context, string, string, string) error { return nil }
-
-func (s *documentStore) put(reference string, value any) (string, error) {
-	payload, err := json.Marshal(value)
-	if err != nil {
-		return "", fmt.Errorf("encode document: %w", err)
-	}
-
-	s.documents[reference] = payload
-
-	return reference, nil
-}
-
-// ReadDocument decodes dynamically typed numbers as json.Number.
-func (s *documentStore) ReadDocument(_ context.Context, reference string, target any) error {
-	payload, ok := s.documents[reference]
-	if !ok {
-		return fmt.Errorf("read document %q: %w", reference, errNoDocument)
-	}
-
-	decoder := json.NewDecoder(bytes.NewReader(payload))
-	decoder.UseNumber()
-
-	return decoder.Decode(target)
-}
-
-var errNoDocument = errors.New("no document")

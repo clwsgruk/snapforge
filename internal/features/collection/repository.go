@@ -3,6 +3,7 @@ package collection
 import (
 	"context"
 	"fmt"
+
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 

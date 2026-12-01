@@ -2,10 +2,11 @@ package collection
 
 import (
 	"fmt"
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 var (

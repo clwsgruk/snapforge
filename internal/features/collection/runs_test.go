@@ -1,9 +1,10 @@
 package collection
 
 import (
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"slices"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestLatestRunsByKind(t *testing.T) {

@@ -2,8 +2,9 @@ package collection
 
 import (
 	"encoding/json"
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 func TestEmptyInventoryProjectsAsJSONArray(t *testing.T) {

@@ -3,6 +3,7 @@ package collection
 import (
 	"bytes"
 	"encoding/json"
+
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 

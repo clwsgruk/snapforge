@@ -101,11 +101,11 @@ type targetRunState struct {
 	Conclusion string `json:"conclusion"`
 }
 
-func targetRunPath(run snapshot.TargetRun) string {
+func targetRunPath(run operation.EffectTargetRun) string {
 	return fmt.Sprintf("repos/%s/actions/runs/%d", run.Repository, run.ID)
 }
 
-func readTargetRun(ctx context.Context, github GitHub, run snapshot.TargetRun) (targetRunState, error) {
+func readTargetRun(ctx context.Context, github GitHub, run operation.EffectTargetRun) (targetRunState, error) {
 	var current targetRunState
 
 	err := github.Get(ctx, targetRunPath(run), &current)

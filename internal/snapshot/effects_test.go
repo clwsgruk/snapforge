@@ -1,9 +1,10 @@
 package snapshot
 
 import (
-	"github.com/clwsgruk/snapforge/internal/operation"
 	"strings"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 
 	"hegel.dev/go/hegel"
 )
