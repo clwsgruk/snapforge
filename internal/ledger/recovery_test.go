@@ -31,7 +31,7 @@ func recoveredRepairRuns() map[int64]map[int]ActionsRun {
 	original := validRun(42, 1)
 	original.Workflow = "repair.yml"
 	original.Status, original.Conclusion = "completed", "cancelled"
-	original.DisplayTitle = "snapforge:repair:op=op-repair-42;repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=1"
+	original.DisplayTitle = "snapforge:repair:op=op-repair-42;repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=1;request=-"
 
 	recorder := validRun(99, 1)
 	recorder.Workflow = "sweep.yml"

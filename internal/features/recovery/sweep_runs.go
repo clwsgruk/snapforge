@@ -95,7 +95,12 @@ func operationIDForRun(run actionsRun) string {
 		return ""
 	}
 
-	return operation.RunNameOperationID(run.DisplayTitle, kind)
+	binding, err := operation.ParseRunName(run.DisplayTitle, kind)
+	if err != nil {
+		return ""
+	}
+
+	return binding.OperationID
 }
 
 func applyIDForDecisionRun(run actionsRun) string {

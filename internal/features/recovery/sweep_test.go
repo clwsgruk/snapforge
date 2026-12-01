@@ -138,7 +138,7 @@ func sweepOperation(status operation.Status) snapshot.Operation {
 func sweepRun(attempt int, status, conclusion string) actionsRun {
 	return actionsRun{
 		ID: 42, Attempt: attempt, Path: ".github/workflows/repair.yml", Status: status, Conclusion: conclusion,
-		DisplayTitle: "snapforge:repair:op=op-repair-42;repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=2",
+		DisplayTitle: "snapforge:repair:op=op-repair-42;repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=2;request=-",
 		CreatedAt:    sweepTestTime.Add(-time.Hour), UpdatedAt: sweepTestTime,
 	}
 }
@@ -256,7 +256,7 @@ func TestRunNameRecoveryInputValidation(t *testing.T) {
 		runID := hegel.Draw(ht, hegel.Integers[int64](1, 1<<53))
 		operationID := hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9][A-Za-z0-9._:-]{0,30}`, true))
 
-		run := actionsRun{ID: runID, Path: ".github/workflows/repair.yml", DisplayTitle: "snapforge:repair:op=" + operationID + ";repo=snapcrafters/example"}
+		run := actionsRun{ID: runID, Path: ".github/workflows/repair.yml", DisplayTitle: "snapforge:repair:op=" + operationID + ";repo=snapcrafters/example;finding=finding-1;parent=-;retry=-;iteration=2;request=-"}
 		if got := operationIDForRun(run); got != operationID {
 			ht.Fatalf("operationIDForRun() = %q, want %q", got, operationID)
 		}
@@ -430,7 +430,7 @@ func TestSweepReconcilesReservedApplyFromDecisionRun(t *testing.T) {
 
 	run := sweepRun(1, "completed", "cancelled")
 	run.Path = ".github/workflows/decision.yml"
-	run.DisplayTitle = "snapforge:decision:op=op-decision-request-one;repo=snapcrafters/example"
+	run.DisplayTitle = "snapforge:decision:op=op-decision-request-one;repo=snapcrafters/example;finding=-;proposal=-;action=-;request=request-one;parent=-;retry=-;actor=jnsgruk;intent=" + strings.Repeat("a", 43)
 	op := sweepOperation(operation.StatusPending)
 	op.ID, op.Kind, op.RequestID, op.Budget = "op-apply-request-one", operation.KindApply, "request-one", nil
 	op.Phases = []snapshot.Phase{{

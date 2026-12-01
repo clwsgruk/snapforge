@@ -82,8 +82,7 @@ func decisionRunNameFields() []runNameField {
 }
 
 // ParseRunName enforces each kind's complete field set in canonical order.
-// Optional fields use '-', with an exception for older repair attempts whose
-// titles predate the request field.
+// Optional fields use '-' when empty.
 func ParseRunName(title string, kind Kind) (RunNameBinding, error) {
 	fields := runNameFields[kind]
 
@@ -93,10 +92,6 @@ func ParseRunName(title string, kind Kind) (RunNameBinding, error) {
 	}
 
 	parts := strings.Split(strings.TrimPrefix(title, prefix), ";")
-	// Retained repair attempts can predate the final request field.
-	if kind == KindRepair && len(parts) == len(fields)-1 {
-		parts = append(parts, "request=-")
-	}
 
 	if len(parts) != len(fields) {
 		return RunNameBinding{}, fmt.Errorf("%w: run-name has %d fields, want %d", ErrInvalid, len(parts), len(fields))
@@ -147,7 +142,6 @@ func ParseRunName(title string, kind Kind) (RunNameBinding, error) {
 	return binding, nil
 }
 
-// runNamePrefix also prefixes candidate lookups before publisher verification.
 func runNamePrefix(kind Kind) string { return "snapforge:" + string(kind) + ":" }
 
 func (f runNameField) validate(value string) error {
@@ -203,20 +197,4 @@ func formatRunName(kind Kind, values map[string]string) (string, error) {
 
 func validRunNameIteration(value string) bool {
 	return len(value) == 1 && value[0] >= '0' && value[0] <= '0'+MaxRepairIterations
-}
-
-// RunNameOperationID reads the leading operation ID for run discovery. The
-// publisher independently verifies the complete title before accepting a record.
-func RunNameOperationID(title string, kind Kind) string {
-	remainder, matched := strings.CutPrefix(title, runNamePrefix(kind)+"op=")
-	if !matched {
-		return ""
-	}
-
-	id, rest, hasRepository := strings.Cut(remainder, ";")
-	if !hasRepository || !ValidIdentifier(id) || !strings.HasPrefix(rest, "repo=") {
-		return ""
-	}
-
-	return id
 }
