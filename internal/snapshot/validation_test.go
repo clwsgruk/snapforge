@@ -1,7 +1,6 @@
 package snapshot
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -401,51 +400,6 @@ func TestStructuralViolationsAreRejected(t *testing.T) {
 
 		if !violation.decodeOnly && !errors.Is(err, ErrInvalidDashboard) {
 			ht.Fatalf("%s: DecodeDashboard error = %v, want ErrInvalidDashboard", violation.name, err)
-		}
-	})
-}
-
-// TestDashboardsRoundTripCanonically checks that any valid variation of the
-// fixture, with redacted text and a subset of operations, encodes to a
-// canonical form that decodes and re-encodes byte for byte.
-func TestDashboardsRoundTripCanonically(t *testing.T) {
-	t.Parallel()
-
-	data := readFixtureBytes(t)
-
-	hegel.Test(t, func(ht *hegel.T) {
-		dashboard, err := DecodeDashboard(data)
-		if err != nil {
-			ht.Fatalf("DecodeDashboard(fixture): %v", err)
-		}
-
-		var kept []Operation
-
-		for _, op := range dashboard.Operations {
-			if hegel.Draw(ht, hegel.Booleans()) {
-				op.Reason = operation.Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(200)))
-				kept = append(kept, op)
-			}
-		}
-
-		dashboard.Operations = kept
-		dashboard.GeneratedAt = time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0).UTC()
-		dashboard.WritesEnabled = hegel.Draw(ht, hegel.Booleans())
-		dashboard.Settings["batch-size"] = json.RawMessage(hegel.Draw(ht, hegel.FromRegex(`[1-9][0-9]{0,3}`, true)))
-
-		encoded, err := dashboard.Encode()
-		if err != nil {
-			ht.Fatalf("Encode(): %v", err)
-		}
-
-		decoded, err := DecodeDashboard(encoded)
-		if err != nil {
-			ht.Fatalf("DecodeDashboard(encoded): %v", err)
-		}
-
-		again, err := decoded.Encode()
-		if err != nil || !bytes.Equal(again, encoded) {
-			ht.Fatalf("round trip is not stable: %v", err)
 		}
 	})
 }

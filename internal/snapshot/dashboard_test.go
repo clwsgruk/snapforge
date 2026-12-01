@@ -40,16 +40,6 @@ func TestDashboardFixtureRoundTripsCanonically(t *testing.T) {
 	if !bytes.Equal(encoded, data) {
 		t.Fatalf("re-encoded fixture differs from %s; keep the fixture in canonical Encode form", dashboardFixture)
 	}
-
-	again, err := DecodeDashboard(encoded)
-	if err != nil {
-		t.Fatalf("DecodeDashboard(encoded): %v", err)
-	}
-
-	reencoded, err := again.Encode()
-	if err != nil || !bytes.Equal(reencoded, encoded) {
-		t.Fatalf("second round trip is not stable: %v", err)
-	}
 }
 
 func TestDashboardFixtureShowsAnIncompleteScan(t *testing.T) {

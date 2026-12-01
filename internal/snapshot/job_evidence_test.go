@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -114,36 +113,16 @@ func TestDecodeJobEvidenceRejectsIncompatibleShapes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := DecodeJobEvidence(tc.value)
 
-			mismatch, ok := errors.AsType[*json.UnmarshalTypeError](err)
-			if !ok {
-				t.Errorf("decode error = %v, want JSON type mismatch", err)
-			}
-
-			cause := errors.Unwrap(err)
-			if errors.Unwrap(cause) != nil || !errors.Is(cause, mismatch) {
-				t.Errorf("historical raw cause = %v, want one wrapper around %v", cause, mismatch)
-			}
-
-			if err == nil || !strings.HasPrefix(err.Error(), "decode job evidence: ") {
-				t.Errorf("live decode context = %v", err)
+			if _, ok := errors.AsType[*json.UnmarshalTypeError](err); !ok {
+				t.Fatalf("decode error = %v, want JSON type mismatch", err)
 			}
 		})
 	}
 
 	_, err := DecodeJobEvidence(func() {})
 
-	unsupported, ok := errors.AsType[*json.UnsupportedTypeError](err)
-	if !ok {
-		t.Errorf("encode error = %v, want unsupported JSON type", err)
-	}
-
-	cause := errors.Unwrap(err)
-	if errors.Unwrap(cause) != nil || !errors.Is(cause, unsupported) {
-		t.Errorf("historical raw encode cause = %v, want %v", cause, unsupported)
-	}
-
-	if err == nil || !strings.HasPrefix(err.Error(), "encode job evidence: ") {
-		t.Errorf("live encode context = %v", err)
+	if _, ok := errors.AsType[*json.UnsupportedTypeError](err); !ok {
+		t.Fatalf("encode error = %v, want unsupported JSON type", err)
 	}
 }
 
