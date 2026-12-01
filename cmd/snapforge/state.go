@@ -191,6 +191,8 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
+			_ = workerprocess.AppendGitHubSummary(measureSummary(result, envelope)) // Summary attachment is best effort.
+
 			return measureErr
 		},
 	}
@@ -228,4 +230,22 @@ func measureOutputs(result databranch.MeasureResult, envelope operation.Envelope
 		"snapshot-over-limit":     strconv.FormatBool(result.Measure.SnapshotOverThreshold()),
 		"history-over-limit":      strconv.FormatBool(result.Measure.HistoryOverThreshold()),
 	}
+}
+
+func measureSummary(result databranch.MeasureResult, envelope operation.Envelope) string {
+	const heading = "### Data-branch measurement\n\n"
+
+	if envelope.Measure == nil {
+		return fmt.Sprintf(heading+"Outcome **%s**", envelope.Outcome)
+	}
+
+	measure := *envelope.Measure
+
+	return fmt.Sprintf(heading+"Data head `%s`\n\n"+
+		"- Current tree size **%d bytes**\n"+
+		"- Dashboard snapshot size **%d bytes**. Over 5 MiB **%t**.\n"+
+		"- Reachable history size **%d bytes**. Over 250 MiB **%t**.\n"+
+		"- Weekly growth **%d bytes**.",
+		result.HeadSHA, measure.TreeBytes, measure.DashboardBytes, measure.SnapshotOverThreshold(),
+		measure.ReachableHistoryBytes, measure.HistoryOverThreshold(), measure.WeeklyGrowthBytes)
 }

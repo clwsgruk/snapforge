@@ -64,6 +64,10 @@ func newRecoveryCommand(dependencies workerDependencies, legacy bool) *cobra.Com
 				return err
 			}
 
+			_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Failure recovery\n\n"+
+				"Outcome **%s**. Recovered **%d** operation envelopes.\n\n"+
+				"Data head inspected `%s`.", summary.Outcome, len(result.Events), result.DashboardSHA)) // Summary attachment is best effort.
+
 			return sweepErr
 		},
 	}
