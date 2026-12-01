@@ -10,12 +10,12 @@ dashboard renders the projection at that exact commit.
 
 | Workflow | Work |
 | --- | --- |
-| `ci.yml` | Check source and publish the dashboard's `latest` image on pushes to `gha` after the dashboard checks pass. |
+| `ci.yml` | Check source and Actions dependency pins, then publish the dashboard's `latest` image on pushes to `gha` after the dashboard checks pass. |
 | `monitor.yml` | Fetch inventory once, run parallel repository batches, and reconcile coverage against the immutable manifest. |
 | `classify.yml` | Classify an inconclusive failed attempt using the isolated read-only OpenCode profile, then publish the typed verdict. |
 | `decision.yml` | Verify the operator App and bind an operator request to fresh published intent. |
 | `apply.yml` | Revalidate the reserved effect against GitHub and record a receipt. |
-| `auto-apply.yml` | Admit a rerun or FYI from a published scan reservation, then recheck its target and record the outcome. |
+| `auto-apply.yml` | Admit a rerun or FYI from a published scan reservation, then apply or reconcile it and publish the result. |
 | `repair.yml` | Run an isolated, digest-pinned repair agent and validate the exact patch. |
 | `sweep.yml` | Reconcile unfinished operations against Actions run attempts and record outcomes for missing worker results. |
 | `measure.yml` | Measure data-branch growth and snapshot fetch time weekly. |
@@ -48,6 +48,11 @@ up receipts. Operation identity and event digest keep retries idempotent.
 The sweep inspects incomplete operations and lets a retained worker outcome
 take precedence over inferred recovery.
 
+Automatic effects carry each envelope's producing attempt through publication.
+The apply step requires a confirmed admission for the executing attempt.
+When an authorized rerun reuses an earlier admission, the reconciliation step
+reads the existing remote result.
+
 ## Releases
 
 CI publishes `ghcr.io/clwsgruk/snapforge-dashboard:latest` after source checks,
@@ -55,6 +60,12 @@ race tests, visual tests, and action-pin checks pass on a push to `gha`.
 The publishing job rechecks the branch head before
 moving the tag, so a rerun of a superseded revision leaves it in place. CI
 and versioned releases share one queue for dashboard and agent image builds.
+
+CI runs `snapforge-ci check-action-pins` from the checkout to validate
+workflow and composite references. The release workflow builds the same tool
+from the requested revision. Its release commands check push CI and tag
+eligibility, validate both binaries and the image digests, and confirm the
+published assets.
 
 Dispatch `release.yml` from a commit on `gha` with successful push CI and
 provide a new stable version tag. The release has two Linux amd64 binaries,
