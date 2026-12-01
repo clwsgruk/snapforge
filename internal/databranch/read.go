@@ -34,8 +34,9 @@ const (
 )
 
 var (
-	errDataHead = errors.New("invalid data-branch head")
-	commitSHA   = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
+	errDataHead      = errors.New("invalid data-branch head")
+	errUntrustedHead = errors.New("untrusted data-branch head")
+	commitSHA        = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 )
 
 // Client supplies ref and commit metadata and reads raw contents pinned to a commit.
@@ -70,6 +71,26 @@ func (r Reader) Current(ctx context.Context, client Client) (Revision, error) {
 	}
 
 	return r.ReadPinned(ctx, client, sha)
+}
+
+// ResolveTrusted verifies the current data head and returns its pinned SHA.
+// Callers can read specific records at that SHA without loading dashboard.json.
+func (r Reader) ResolveTrusted(ctx context.Context, client Client) (string, error) {
+	sha, err := r.Resolve(ctx, client)
+	if err != nil {
+		return "", err
+	}
+
+	trusted, warning, err := r.verifyHead(ctx, client, sha)
+	if err != nil {
+		return "", err
+	}
+
+	if !trusted {
+		return "", fmt.Errorf("%w: %s", errUntrustedHead, warning)
+	}
+
+	return sha, nil
 }
 
 // Resolve returns the full SHA of the configured branch ref.
