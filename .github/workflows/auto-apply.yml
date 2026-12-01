@@ -31,7 +31,9 @@ jobs:
     permissions:
       contents: read
     outputs:
-      event-id: ${{ steps.worker.outputs.event-id }}
+      event-id: ${{ steps.upload.outcome == 'success' && steps.worker.outputs.event-id || '' }}
+      # The legacy worker omits this output. Job outputs retain the attempt that wrote them.
+      run-attempt: ${{ steps.worker.outputs.run-attempt || github.run_attempt }}
       mode: ${{ steps.worker.outputs.mode }}
     steps:
       - name: Check out controller source
@@ -54,6 +56,7 @@ jobs:
             --operation-id "$OPERATION_ID" --run-name "$RUN_NAME" --work-dir "$RUNNER_TEMP/admission"
 
       - name: Upload the admission envelope
+        id: upload
         if: steps.worker.outputs.mode == 'admit'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -64,29 +67,34 @@ jobs:
 
   publish-admission:
     needs: admission
-    if: needs.admission.outputs.mode == 'admit'
+    if: needs.admission.outputs.mode == 'admit' && needs.admission.outputs.event-id != ''
     permissions:
       contents: read
     uses: ./.github/workflows/publish-state.yml
     secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
-      producer_run_attempt: ${{ github.run_attempt }}
+      producer_run_attempt: ${{ needs.admission.outputs.run-attempt }}
       producer_event_id: ${{ needs.admission.outputs.event-id }}
 
   apply:
     needs: [admission, publish-admission]
     if: >-
       always() && !cancelled() && needs.admission.result == 'success' &&
+      github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha' &&
+      github.actor == 'github-actions[bot]' && github.triggering_actor == 'github-actions[bot]' &&
+      github.event.sender.id == 41898282 &&
       (needs.admission.outputs.mode == 'reconcile' ||
-       (needs.admission.outputs.mode == 'admit' && needs.publish-admission.result == 'success'))
+       (needs.admission.outputs.mode == 'admit' && needs.admission.outputs.event-id != '' &&
+        needs.admission.outputs.run-attempt != '' && needs.publish-admission.result == 'success'))
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: target-writes
     permissions:
       contents: read
     outputs:
-      event-id: ${{ steps.worker.outputs.event-id }}
+      event-id: ${{ steps.upload.outcome == 'success' && (steps.apply.outputs.event-id || steps.reconcile.outputs.event-id) || '' }}
+      run-attempt: ${{ steps.apply.outputs.run-attempt || steps.reconcile.outputs.run-attempt || github.run_attempt }}
     steps:
       - name: Check out controller source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,26 +105,35 @@ jobs:
         id: release-worker
         uses: ./.github/actions/setup-worker
 
-      - name: Perform or reconcile the automatic effect
-        id: worker
+      - name: Apply the admitted automatic effect
+        id: apply
+        if: needs.admission.outputs.mode == 'admit' && needs.admission.outputs.run-attempt == github.run_attempt
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
-          RECONCILE_ONLY: ${{ needs.admission.outputs.mode == 'reconcile' }}
           OPERATION_ID: ${{ inputs.operation_id }}
           RUN_NAME: ${{ inputs.run_name }}
-        run: |
-          phase=apply-automatic
-          if [[ "$RECONCILE_ONLY" == "true" ]]; then
-            phase=reconcile-automatic
-          fi
-          snapforge action "$phase" \
-            --operation-id "$OPERATION_ID" --run-name "$RUN_NAME" --work-dir "$RUNNER_TEMP/result"
+        run: >-
+          snapforge action apply-automatic
+          --operation-id "$OPERATION_ID" --run-name "$RUN_NAME" --work-dir "$RUNNER_TEMP/result"
+
+      - name: Reconcile the automatic effect
+        id: reconcile
+        if: needs.admission.outputs.mode == 'reconcile' || needs.admission.outputs.run-attempt != github.run_attempt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+          RUN_NAME: ${{ inputs.run_name }}
+        run: >-
+          snapforge action reconcile-automatic
+          --operation-id "$OPERATION_ID" --run-name "$RUN_NAME" --work-dir "$RUNNER_TEMP/result"
 
       - name: Upload the result envelope
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: snapforge-envelope-${{ steps.worker.outputs.event-id }}
+          name: snapforge-envelope-${{ steps.apply.outputs.event-id || steps.reconcile.outputs.event-id }}
           path: ${{ runner.temp }}/result/envelope.json
           if-no-files-found: error
           retention-days: 60
@@ -130,5 +147,5 @@ jobs:
     secrets: inherit
     with:
       producer_run_id: ${{ github.run_id }}
-      producer_run_attempt: ${{ github.run_attempt }}
+      producer_run_attempt: ${{ needs.apply.outputs.run-attempt }}
       producer_event_id: ${{ needs.apply.outputs.event-id }}

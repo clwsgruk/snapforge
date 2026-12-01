@@ -17,7 +17,10 @@ type automaticWorkflow struct {
 		Environment string            `yaml:"environment"`
 		Permissions map[string]string `yaml:"permissions"`
 		With        map[string]string `yaml:"with"`
+		Outputs     map[string]string `yaml:"outputs"`
 		Steps       []struct {
+			ID  string            `yaml:"id"`
+			If  string            `yaml:"if"`
 			Env map[string]string `yaml:"env"`
 			Run string            `yaml:"run"`
 		} `yaml:"steps"`
@@ -48,22 +51,29 @@ func TestAutomaticEffectsCredentialIsolation(t *testing.T) {
 		t.Errorf("automatic workflow triggers = %v, want only workflow_dispatch", automatic.On)
 	}
 
-	gate := automatic.Jobs["admission"].If
+	admission, consumer := automatic.Jobs["admission"], automatic.Jobs["apply"]
 	for _, condition := range []string{
 		"github.repository == 'clwsgruk/snapforge'", "github.ref == 'refs/heads/gha'",
 		"github.actor == 'github-actions[bot]'", "github.triggering_actor == 'github-actions[bot]'", "github.event.sender.id == 41898282",
 	} {
-		if !strings.Contains(gate, condition) {
-			t.Errorf("admission gate lacks %q", condition)
+		if !strings.Contains(admission.If, condition) || !strings.Contains(consumer.If, condition) {
+			t.Errorf("automatic effect admission or execution gate lacks %q", condition)
 		}
 	}
 
 	publisher := automatic.Jobs["publish-admission"]
 
-	consumer := automatic.Jobs["apply"]
 	if !strings.Contains(publisher.With["producer_event_id"], "needs.admission.outputs.event-id") ||
-		!strings.Contains(consumer.If, "needs.publish-admission.result == 'success'") {
+		!strings.Contains(consumer.If, "needs.publish-admission.result == 'success'") ||
+		!strings.Contains(consumer.If, "needs.admission.outputs.event-id != ''") {
 		t.Error("automatic write job must require confirmation of the admission event")
+	}
+
+	if !strings.Contains(publisher.With["producer_run_attempt"], "needs.admission.outputs.run-attempt") ||
+		!strings.Contains(automatic.Jobs["publish-outcome"].With["producer_run_attempt"], "needs.apply.outputs.run-attempt") ||
+		!strings.Contains(admission.Outputs["run-attempt"], "steps.worker.outputs.run-attempt || github.run_attempt") ||
+		!strings.Contains(consumer.Outputs["run-attempt"], "steps.apply.outputs.run-attempt || steps.reconcile.outputs.run-attempt || github.run_attempt") {
+		t.Error("publisher attempt must follow the job that produced the event")
 	}
 
 	var (
@@ -88,19 +98,14 @@ func TestAutomaticEffectsCredentialIsolation(t *testing.T) {
 
 			credentialSteps++
 
-			if name != "apply" ||
-				!strings.Contains(step.Run, `phase=apply-automatic`) ||
-				!strings.Contains(step.Run, `if [[ "$RECONCILE_ONLY" == "true" ]]; then`) ||
-				!strings.Contains(step.Run, `phase=reconcile-automatic`) ||
-				!strings.Contains(step.Run, `snapforge action "$phase"`) ||
-				!strings.Contains(step.Env["RECONCILE_ONLY"], "needs.admission.outputs.mode == 'reconcile'") {
+			if name != "apply" || !validAutomaticCredentialStep(step.ID, step.If, step.Run) {
 				t.Error("target credential is available outside the gated execution step")
 			}
 		}
 	}
 
-	if credentialSteps != 1 {
-		t.Errorf("automatic workflow has %d target credential steps, want one", credentialSteps)
+	if credentialSteps != 2 {
+		t.Errorf("automatic workflow has %d target credential steps, want two mutually exclusive phases", credentialSteps)
 	}
 
 	if !foundAdmission {
@@ -122,5 +127,18 @@ func TestAutomaticEffectsCredentialIsolation(t *testing.T) {
 				t.Error("automatic routing job consumes a secret")
 			}
 		}
+	}
+}
+
+func validAutomaticCredentialStep(id, condition, run string) bool {
+	switch id {
+	case "apply":
+		return strings.HasPrefix(run, "snapforge action apply-automatic ") &&
+			condition == "needs.admission.outputs.mode == 'admit' && needs.admission.outputs.run-attempt == github.run_attempt"
+	case "reconcile":
+		return strings.HasPrefix(run, "snapforge action reconcile-automatic ") &&
+			condition == "needs.admission.outputs.mode == 'reconcile' || needs.admission.outputs.run-attempt != github.run_attempt"
+	default:
+		return false
 	}
 }
