@@ -3,6 +3,8 @@ package action
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,29 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
+
+func TestAutomaticOutputUsesEnvelopeAttempt(t *testing.T) {
+	_, request := applyFixture(operation.ActionRerun)
+	request.Run.Workflow = operation.AutomaticEffectWorkflow
+	request.Run.Attempt = 3
+
+	event := result(request, operation.OutcomeSkippedNoWriteCredential, "target write credential unavailable", false)
+	output := filepath.Join(t.TempDir(), "outputs")
+	envelope := filepath.Join(t.TempDir(), "envelope.json")
+
+	if err := WriteAutomaticOutput(event, "", envelope, output); err != nil {
+		t.Fatalf("write automatic outcome: %v", err)
+	}
+
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatalf("read automatic outcome outputs: %v", err)
+	}
+
+	if !strings.Contains(string(data), "run-attempt=3\n") {
+		t.Errorf("automatic outcome outputs = %q, want producer attempt 3", data)
+	}
+}
 
 func TestAutomaticReentryReadsWithoutReissuingAnEffect(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
@@ -30,7 +55,7 @@ func TestAutomaticReentryReadsWithoutReissuingAnEffect(t *testing.T) {
 		IntentDigest: reservation.Intent.Digest(),
 	}
 	target := &fakeTarget{runAttempt: 2, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
-	run.ID++
+	run.Attempt++
 
 	envelope, err := ExecuteAutomatic(t.Context(), dashboard, binding, run, time.Now(), target, false)
 	if err != nil || envelope.Outcome != operation.OutcomeAlreadyApplied || envelope.Receipt == nil || hasWriteCall(target.calls) {
@@ -39,7 +64,7 @@ func TestAutomaticReentryReadsWithoutReissuingAnEffect(t *testing.T) {
 
 	target.runAttempt = 1
 	target.calls = nil
-	run.ID--
+	run.Attempt--
 
 	if _, err := ExecuteAutomatic(t.Context(), dashboard, binding, run, time.Now(), target, true); err == nil || hasWriteCall(target.calls) {
 		t.Fatalf("unobserved effect re-entry = %v, calls=%+v", err, target.calls)

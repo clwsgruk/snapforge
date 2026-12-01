@@ -69,11 +69,16 @@ func WriteWorkerEnvelope(path string, envelope operation.Envelope) error {
 // WriteAutomaticOutput reports admission or outcome outputs, with an envelope
 // file only when the action phase emitted an event.
 func WriteAutomaticOutput(event operation.Envelope, mode, envelopePath, githubOutput string) error {
+	outputs := map[string]string{"event-id": event.EventID, "mode": mode}
 	if event.EventID != "" {
 		if err := WriteWorkerEnvelope(envelopePath, event); err != nil {
 			return err
 		}
+
+		if event.Run != nil {
+			outputs["run-attempt"] = strconv.Itoa(event.Run.Attempt)
+		}
 	}
 
-	return workerprocess.AppendGitHubOutputs(githubOutput, map[string]string{"event-id": event.EventID, "mode": mode})
+	return workerprocess.AppendGitHubOutputs(githubOutput, outputs)
 }
