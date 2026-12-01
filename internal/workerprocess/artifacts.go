@@ -7,8 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
-	"strings"
 )
 
 var errFileTooLarge = errors.New("worker input exceeds the size limit")
@@ -88,35 +86,4 @@ func RemoveFile(path string) error {
 	}
 
 	return nil
-}
-
-// AppendGitHubOutputs appends sorted, escaped values to the Actions output file.
-func AppendGitHubOutputs(path string, values map[string]string) error {
-	if path == "" {
-		return nil
-	}
-
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-
-	sort.Strings(keys)
-
-	var output strings.Builder
-
-	for _, key := range keys {
-		value := strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(values[key])
-		output.WriteString(key + "=" + value + "\n")
-	}
-
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("open GitHub outputs: %w", err)
-	}
-
-	_, writeErr := io.WriteString(file, output.String())
-	closeErr := file.Close()
-
-	return errors.Join(writeErr, closeErr)
 }
