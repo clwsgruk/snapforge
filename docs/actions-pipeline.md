@@ -10,7 +10,7 @@ dashboard renders the projection at that exact commit.
 
 | Workflow | Work |
 | --- | --- |
-| `ci.yml` | Check source and publish the dashboard's `latest` image on successful pushes to `gha`. |
+| `ci.yml` | Check source and publish the dashboard's `latest` image on pushes to `gha` after the dashboard checks pass. |
 | `monitor.yml` | Fetch inventory once, run parallel repository batches, and reconcile coverage against the immutable manifest. |
 | `classify.yml` | Classify an inconclusive failed attempt using the isolated read-only OpenCode profile, then publish the typed verdict. |
 | `decision.yml` | Verify the operator App and bind an operator request to fresh published intent. |
@@ -50,8 +50,9 @@ take precedence over inferred recovery.
 
 ## Releases
 
-CI publishes `ghcr.io/clwsgruk/snapforge-dashboard:latest` after the checks
-pass on a push to `gha`. The publishing job rechecks the branch head before
+CI publishes `ghcr.io/clwsgruk/snapforge-dashboard:latest` after source checks,
+race tests, visual tests, and action-pin checks pass on a push to `gha`.
+The publishing job rechecks the branch head before
 moving the tag, so a rerun of a superseded revision leaves it in place. CI
 and versioned releases share one queue for dashboard and agent image builds.
 

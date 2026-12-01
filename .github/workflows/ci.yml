@@ -124,7 +124,7 @@ jobs:
   publish-dashboard:
     name: Publish dashboard latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/gha' && github.repository == 'clwsgruk/snapforge'
-    needs: [test, race, visual, agent-image, native-validation, action-pins]
+    needs: [test, race, visual, action-pins]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
