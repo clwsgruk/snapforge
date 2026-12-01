@@ -329,7 +329,7 @@ export type Dashboard = {
   pull_requests: PullRequest[];
   testing_issues: Issue[];
   config_errors: Array<{ source?: string; scope?: string; message: string; url?: string }>;
-  audit_log: AuditEntry[];
+  audit_log?: AuditEntry[];
   findings?: Finding[];
   classification_history?: ClassificationRevision[];
   action_items?: ActionItem[];
@@ -355,7 +355,7 @@ export type Dashboard = {
   writes_enabled?: boolean;
   csrf_token?: string;
   configuration: Record<string, string | number | boolean | null>;
-  monitor: {
+  monitor?: {
     running: boolean;
     last_started?: string;
     last_finished?: string;

@@ -41,8 +41,7 @@ func TestBranchHandlerServesSnapshotHealthAndReadOnlyMutations(t *testing.T) {
 		DataSHA: strings.Repeat("a", 40), Schedule: snapshot.MonitorSchedule(), ScanOverdue: true,
 		Trusted: false, TrustWarning: "Untrusted data commit; snapshot is read-only.", Stale: true,
 		FetchError: "temporary GitHub failure", MutationsEnabled: false,
-		Summary: branch.Summary{Health: "degraded"}, ActionItems: []json.RawMessage{},
-		Executions: []json.RawMessage{}, AuditLog: []json.RawMessage{},
+		Summary: branch.Summary{Health: "degraded"},
 	}
 	view.CollectedAt = "2026-11-30T11:22:31Z"
 	reader := &stubSnapshotReader{view: view}
@@ -77,6 +76,12 @@ func TestBranchHandlerServesSnapshotHealthAndReadOnlyMutations(t *testing.T) {
 	if body.CollectedAt != view.CollectedAt || body.GeneratedAt == "" || body.Schedule.Label != "hourly at :17 UTC, best effort" ||
 		!body.ScanOverdue || body.Trusted || body.TrustWarning == "" || !body.Stale || body.MutationsEnabled || body.CSRFToken == "" {
 		t.Errorf("dashboard response = %+v", body)
+	}
+
+	for _, field := range []string{"action_items", "executions", "audit_log", "monitor"} {
+		if strings.Contains(response.Body.String(), `"`+field+`":`) {
+			t.Errorf("dashboard response still publishes %s", field)
+		}
 	}
 
 	cookies := response.Result().Cookies()

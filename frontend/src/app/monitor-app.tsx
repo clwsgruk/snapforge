@@ -81,7 +81,7 @@ const MonitorApp = (): React.JSX.Element => {
                 <span>{state.error}</span>
               </div>
             )}
-            {dashboard?.monitor.last_error && (
+            {dashboard?.monitor?.last_error && (
               <div className="notification negative" role="alert">
                 <strong>Latest monitor cycle failed</strong>
                 <span>{dashboard.monitor.last_error}</span>

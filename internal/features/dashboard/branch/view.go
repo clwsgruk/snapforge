@@ -45,12 +45,6 @@ type View struct {
 	FetchError            string                        `json:"fetch_error,omitempty"`
 	MutationsEnabled      bool                          `json:"mutations_enabled"`
 	WritesEnabled         bool                          `json:"writes_enabled"`
-	// Legacy fields remain empty so the existing shell can render this read model
-	// without mistaking data-branch operations for DBOS executions.
-	ActionItems []json.RawMessage `json:"action_items"`
-	Executions  []json.RawMessage `json:"executions"`
-	AuditLog    []json.RawMessage `json:"audit_log"`
-	Monitor     MonitorStatus     `json:"monitor"`
 }
 
 // Summary contains dashboard status counts and overall health.
@@ -60,11 +54,6 @@ type Summary struct {
 	InProgressCount  int    `json:"in_progress_count"`
 	NeedsReviewCount int    `json:"needs_review_count"`
 	Health           string `json:"health"`
-}
-
-// MonitorStatus retains the existing shell field without inventing a local scheduler.
-type MonitorStatus struct {
-	Running bool `json:"running"`
 }
 
 func (s *Source) view(cached databranch.Revision) View {
@@ -181,8 +170,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
 		Operations: operations, PendingActions: list(dashboard.PendingActions), AllowedControls: controls,
 		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.Trusted, TrustWarning: cached.TrustWarning,
-		MutationsEnabled: cached.Trusted, WritesEnabled: dashboard.WritesEnabled, ActionItems: []json.RawMessage{},
-		Executions: []json.RawMessage{}, AuditLog: []json.RawMessage{}, Monitor: MonitorStatus{Running: false},
+		MutationsEnabled: cached.Trusted, WritesEnabled: dashboard.WritesEnabled,
 		Summary: Summary{
 			RepositoryCount:  max(len(observations.Repositories), len(findingRepositories)),
 			FailedCount:      max(len(observations.FailedRuns), failedFindings),

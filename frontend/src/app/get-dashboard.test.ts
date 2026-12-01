@@ -17,13 +17,9 @@ const response = {
   pull_requests: [],
   testing_issues: [],
   config_errors: [],
-  audit_log: [],
   findings: [],
   classification_history: [],
-  action_items: [],
-  executions: [],
   configuration: { "write-actions": true },
-  monitor: { running: true },
   summary: {
     repository_count: 0,
     failed_count: 0,
@@ -102,7 +98,6 @@ const realisticSnapshot = ({
     },
   ],
   configuration: {},
-  monitor: { running: false },
   summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
   schedule: { cron: "17 * * * *", label: "hourly at :17 UTC, best effort", overdue_after_seconds: 7200 },
   scan_overdue: scanOverdue,
@@ -154,12 +149,7 @@ const realisticSnapshot = ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("accepts the current dashboard response fields", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(response), { status: 200 })));
-  await expect(getDashboard()).resolves.toMatchObject({ configuration: { "write-actions": true } });
-});
-
-test("accepts realistic data-branch snapshots and preserves their health flags", () =>
+test("accepts data-branch snapshots without DBOS-era dashboard fields", () =>
   hegel.testAsync(async (tc) => {
     const repository = tc.draw(
       gs.sampledFrom(["snapcrafters/audacity", "snapcrafters/obs-studio", "snapcrafters/signal-desktop"]),
@@ -213,16 +203,21 @@ test("rejects non-boolean health fields within realistic snapshots", () =>
     await expect(getDashboard()).rejects.toThrow("Dashboard response was invalid.");
   }));
 
-test("rejects removed legacy action and classification fields", async () => {
-  const { action_items: _actionItems, classification_history: _history, ...withoutCurrentFields } = response;
+test("requires the current classification history field", async () => {
+  const { classification_history: _history, ...snapshot } = realisticSnapshot({
+    repository: "snapcrafters/audacity",
+    summary: "snapcraft pack could not find libportaudio2",
+    sha: "a".repeat(40),
+    runID: 555001,
+    attempts: 1,
+    trusted: true,
+    stale: false,
+    scanOverdue: false,
+  });
 
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ ...withoutCurrentFields, actions: [], classifications: [] }), { status: 200 }),
-      ),
+    vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...snapshot, classifications: [] }), { status: 200 })),
   );
   await expect(getDashboard()).rejects.toThrow("Dashboard response was invalid.");
 });

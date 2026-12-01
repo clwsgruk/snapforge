@@ -3,26 +3,30 @@ import type { Dashboard } from "@monitor/lib/dashboard-types";
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 const isDashboard = (value: unknown): value is Dashboard => {
-  if (!isRecord(value) || !isRecord(value.summary) || !isRecord(value.monitor)) return false;
+  if (!isRecord(value) || !isRecord(value.summary)) return false;
 
-  const branchFieldsValid =
-    value.snapshot_schema_version === undefined ||
-    (typeof value.snapshot_schema_version === "string" &&
-      typeof value.snapshot_generated_at === "string" &&
-      typeof value.data_sha === "string" &&
-      typeof value.controller_repository === "string" &&
-      isRecord(value.schedule) &&
-      typeof value.schedule.label === "string" &&
-      typeof value.scan_overdue === "boolean" &&
-      Array.isArray(value.coverage) &&
-      Array.isArray(value.operations) &&
-      Array.isArray(value.pending_actions) &&
-      typeof value.trusted === "boolean" &&
-      typeof value.stale === "boolean" &&
-      typeof value.mutations_enabled === "boolean");
+  const versionedFieldsValid =
+    value.snapshot_schema_version === undefined
+      ? isRecord(value.monitor) &&
+        Array.isArray(value.audit_log) &&
+        Array.isArray(value.action_items) &&
+        Array.isArray(value.executions)
+      : typeof value.snapshot_schema_version === "string" &&
+        typeof value.snapshot_generated_at === "string" &&
+        typeof value.data_sha === "string" &&
+        typeof value.controller_repository === "string" &&
+        isRecord(value.schedule) &&
+        typeof value.schedule.label === "string" &&
+        typeof value.scan_overdue === "boolean" &&
+        Array.isArray(value.coverage) &&
+        Array.isArray(value.operations) &&
+        Array.isArray(value.pending_actions) &&
+        typeof value.trusted === "boolean" &&
+        typeof value.stale === "boolean" &&
+        typeof value.mutations_enabled === "boolean";
 
   return (
-    branchFieldsValid &&
+    versionedFieldsValid &&
     typeof value.schema_version === "number" &&
     typeof value.application_version === "string" &&
     typeof value.collected_at === "string" &&
@@ -35,11 +39,8 @@ const isDashboard = (value: unknown): value is Dashboard => {
     Array.isArray(value.pull_requests) &&
     Array.isArray(value.testing_issues) &&
     Array.isArray(value.config_errors) &&
-    Array.isArray(value.audit_log) &&
     Array.isArray(value.findings) &&
     Array.isArray(value.classification_history) &&
-    Array.isArray(value.action_items) &&
-    Array.isArray(value.executions) &&
     isRecord(value.configuration) &&
     typeof value.summary.repository_count === "number" &&
     typeof value.summary.failed_count === "number" &&
