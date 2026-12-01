@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,13 +35,42 @@ func TestActionDecideAndNormalizeShareRequestAndActionsRun(t *testing.T) {
 	requestPath := filepath.Join(directory, "request.json")
 	stepOutput := filepath.Join(directory, "github-output")
 
-	data, err := json.Marshal(request)
-	if err != nil {
-		t.Fatalf("marshal request: %v", err)
+	for key, value := range map[string]string{
+		"SNAPFORGE_OPERATION_ID": request.OperationID, "SNAPFORGE_REQUEST_ID": request.RequestID,
+		"SNAPFORGE_ACTION": string(request.Action), "SNAPFORGE_SUBJECT_ID": request.SubjectID,
+		"SNAPFORGE_EXPECTED_BINDING": request.ExpectedBinding, "SNAPFORGE_ACTOR": request.Actor,
+		"SNAPFORGE_REPOSITORY": request.Subject.Repository, "SNAPFORGE_FINDING_ID": request.Subject.FindingID,
+		"SNAPFORGE_ACTION_ID": request.Subject.ActionID, "SNAPFORGE_PARENT_OPERATION_ID": request.Lineage.ParentOperationID,
+		"SNAPFORGE_GUIDANCE": "", "SNAPFORGE_PROPOSAL_ID": "", "SNAPFORGE_RETRY_OF": "",
+	} {
+		t.Setenv(key, value)
 	}
 
-	if err := os.WriteFile(requestPath, data, 0o600); err != nil {
-		t.Fatalf("write request: %v", err)
+	offline := testWorkerDependencies(nil, io.ErrUnexpectedEOF)
+	if err := executeWorkerCommand(t, offline, "action", "prepare", "--kind", "decision", "--output", requestPath); err != nil {
+		t.Fatalf("action prepare: %v", err)
+	}
+
+	decoded, err := action.ReadOperatorRequest(requestPath, operation.KindDecision)
+	if err != nil || decoded != request {
+		t.Fatalf("prepared request = %+v, err = %v", decoded, err)
+	}
+
+	info, err := os.Stat(requestPath)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("request mode = %v, err = %v", info, err)
+	}
+
+	t.Setenv("SNAPFORGE_REPOSITORY", "invalid repository")
+
+	err = executeWorkerCommand(t, offline, "action", "prepare", "--kind", "decision", "--output", requestPath)
+	if !errors.Is(err, action.ErrOperatorRequest) {
+		t.Fatalf("action prepare with invalid repository: %v", err)
+	}
+
+	decoded, err = action.ReadOperatorRequest(requestPath, operation.KindDecision)
+	if err != nil || decoded != request {
+		t.Fatalf("rejected preparation replaced the request: %+v, err = %v", decoded, err)
 	}
 
 	t.Setenv("GITHUB_REPOSITORY", "clwsgruk/snapforge")
@@ -75,7 +105,6 @@ func TestActionDecideAndNormalizeShareRequestAndActionsRun(t *testing.T) {
 		t.Fatalf("action decide: %v", err)
 	}
 
-	offline := testWorkerDependencies(nil, io.ErrUnexpectedEOF)
 	if err := executeWorkerCommand(t, offline, "action", "normalize-decision", "--request", requestPath,
 		"--work-dir", directory, "--step-outcome", "success"); err != nil {
 		t.Fatalf("action normalize-decision: %v", err)
@@ -94,7 +123,8 @@ func TestActionDecideAndNormalizeShareRequestAndActionsRun(t *testing.T) {
 	}
 
 	output, err := os.ReadFile(stepOutput)
-	if err != nil || !strings.Contains(string(output), "outcome=stale-binding\n") {
+	if err != nil || !strings.Contains(string(output), "outcome=stale-binding\n") ||
+		!strings.Contains(string(output), "producer-attempt=3\n") {
 		t.Fatalf("GitHub outputs = %q, err = %v", output, err)
 	}
 }

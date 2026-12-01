@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/action"
@@ -24,11 +25,14 @@ func newActionCommand(dependencies workerDependencies) *cobra.Command {
 	command := newCommandGroup("action", "Decide or apply a bound dashboard action")
 	command.Long = `Decide or apply a bound dashboard action.
 
-The decide, apply, normalize-decision and normalize-apply phases require --request.
+The prepare phase writes a private job-local request. The decide, plan-apply,
+apply, normalize-decision and normalize-apply phases require --request.
 By default the workers write envelope-raw.json under --work-dir. The normalizers
 read that raw envelope and write envelope.json under --work-dir. Their
 --github-output flag defaults to the GITHUB_OUTPUT environment variable.`
 	command.AddCommand(
+		newActionPrepareCommand(),
+		newActionPlanCommand(dependencies),
 		newOperatorActionCommand(dependencies, operation.KindDecision, false),
 		newOperatorActionCommand(dependencies, operation.KindApply, false),
 		newOperatorActionCommand(dependencies, operation.KindDecision, true),
@@ -37,6 +41,83 @@ read that raw envelope and write envelope.json under --work-dir. Their
 		newAutomaticActionCommand(dependencies, "apply-automatic", "Perform an admitted automatic effect", false, false),
 		newAutomaticActionCommand(dependencies, "reconcile-automatic", "Read existing evidence for an automatic effect", false, true),
 	)
+
+	return command
+}
+
+func newActionPrepareCommand() *cobra.Command {
+	var kind, output string
+
+	command := &cobra.Command{
+		Use: "prepare", Short: "Write a private, bound operator request", Args: cobra.NoArgs,
+		Long: `Write a private, bound operator request from workflow dispatch variables.
+
+Reads SNAPFORGE_OPERATION_ID, SNAPFORGE_REQUEST_ID, SNAPFORGE_ACTION,
+SNAPFORGE_SUBJECT_ID, SNAPFORGE_EXPECTED_BINDING, SNAPFORGE_GUIDANCE,
+SNAPFORGE_ACTOR, SNAPFORGE_REPOSITORY, SNAPFORGE_FINDING_ID,
+SNAPFORGE_PROPOSAL_ID, SNAPFORGE_ACTION_ID, SNAPFORGE_PARENT_OPERATION_ID
+and SNAPFORGE_RETRY_OF.`,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			return action.WriteOperatorRequest(output, operatorRequestFromEnvironment(), operation.Kind(kind))
+		},
+	}
+	command.Flags().StringVar(&kind, "kind", "", "Request kind (decision or apply)")
+	command.Flags().StringVar(&output, "output", "", "Private request file")
+	requireFlags(command, "kind", "output")
+
+	return command
+}
+
+func operatorRequestFromEnvironment() action.OperatorRequest {
+	return action.OperatorRequest{
+		OperationID: os.Getenv("SNAPFORGE_OPERATION_ID"), RequestID: os.Getenv("SNAPFORGE_REQUEST_ID"),
+		Action: operation.Action(os.Getenv("SNAPFORGE_ACTION")), SubjectID: os.Getenv("SNAPFORGE_SUBJECT_ID"),
+		ExpectedBinding: os.Getenv("SNAPFORGE_EXPECTED_BINDING"), Guidance: os.Getenv("SNAPFORGE_GUIDANCE"),
+		Actor: os.Getenv("SNAPFORGE_ACTOR"),
+		Subject: operation.Subject{
+			Repository: os.Getenv("SNAPFORGE_REPOSITORY"), FindingID: os.Getenv("SNAPFORGE_FINDING_ID"),
+			ProposalID: os.Getenv("SNAPFORGE_PROPOSAL_ID"), ActionID: os.Getenv("SNAPFORGE_ACTION_ID"),
+		},
+		Lineage: operation.Lineage{
+			ParentOperationID: os.Getenv("SNAPFORGE_PARENT_OPERATION_ID"), RetryOf: os.Getenv("SNAPFORGE_RETRY_OF"),
+		},
+	}
+}
+
+func newActionPlanCommand(dependencies workerDependencies) *cobra.Command {
+	var requestPath, applyID, controller, githubOutput string
+
+	command := &cobra.Command{
+		Use: "plan-apply", Short: "Check whether a published operator effect is due", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			request, err := action.ReadOperatorRequest(requestPath, operation.KindDecision)
+			if err != nil {
+				return err
+			}
+
+			client, err := dependencies.client()
+			if err != nil {
+				return err
+			}
+
+			dashboard, err := action.ReadTrustedDashboard(cmd.Context(), client, controller, "refs/heads/data")
+			if err != nil {
+				return err
+			}
+
+			due, err := action.PlanApply(dashboard, request, applyID)
+			if err != nil {
+				return err
+			}
+
+			return workerprocess.AppendGitHubOutputs(githubOutputPath(cmd, githubOutput), map[string]string{"due": strconv.FormatBool(due)})
+		},
+	}
+	command.Flags().StringVar(&requestPath, "request", "", "Versioned decision request file")
+	command.Flags().StringVar(&applyID, "operation-id", "", "Reserved apply operation identity")
+	command.Flags().StringVar(&controller, "controller-repository", "clwsgruk/snapforge", "Controller repository containing the data branch")
+	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions step output path (defaults to GITHUB_OUTPUT)")
+	requireFlags(command, "request", "operation-id")
 
 	return command
 }

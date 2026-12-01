@@ -3,6 +3,7 @@ package action
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -46,7 +47,8 @@ func NormalizeWorkerEnvelope(input NormalizationInput, now func() time.Time) err
 	}
 
 	return workerprocess.AppendGitHubOutputs(input.GitHubOutput, map[string]string{
-		"event-id": envelope.EventID, "outcome": string(envelope.Outcome), "request_id": envelope.RequestID, "action": string(request.Action),
+		"event-id": envelope.EventID, "outcome": string(envelope.Outcome), "request_id": envelope.RequestID,
+		"action": string(request.Action), "producer-attempt": strconv.Itoa(input.Run.Attempt),
 	})
 }
 

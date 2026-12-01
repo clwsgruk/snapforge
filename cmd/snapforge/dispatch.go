@@ -18,24 +18,37 @@ import (
 )
 
 var (
-	errDispatchKind       = errors.New("--kind must be repair, classification or automatic-effect")
-	errDispatchScope      = errors.New("--classification-operation-id requires --kind automatic-effect")
-	errDispatchController = errors.New("--controller-repository is available for repair and classification dispatch")
+	errDispatchKind       = errors.New("--kind must be repair, operator-repair, classification or automatic-effect")
+	errDispatchScope      = errors.New("--classification-operation-id and --source-run-attempt require --kind automatic-effect")
+	errDispatchController = errors.New("--controller-repository is available for repair, operator-repair and classification dispatch")
+	errOperatorRouteFlags = errors.New("--request, --operation-id and --used-iterations are required together for --kind operator-repair")
+	errOperatorDispatcher = errors.New("GitHub client does not support repair workflow dispatch")
+	errDispatchAttempt    = errors.New("--source-run-attempt must be positive and no greater than GITHUB_RUN_ATTEMPT")
 )
 
 func newDispatchCommand(dependencies workerDependencies) *cobra.Command {
 	var kind, controller, classificationID string
+
+	var operator operatorRepairFlags
+
+	var sourceAttempt int
 
 	command := &cobra.Command{
 		Use:   "dispatch",
 		Short: "Dispatch published reservations of one kind",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if kind != "automatic-effect" && cmd.Flags().Changed("classification-operation-id") {
+			if kind != "automatic-effect" && (cmd.Flags().Changed("classification-operation-id") || cmd.Flags().Changed("source-run-attempt")) {
 				return errDispatchScope
 			}
 
+			if err := operator.validate(cmd, kind); err != nil {
+				return err
+			}
+
 			switch kind {
+			case "operator-repair":
+				return runRouteOperatorRepair(cmd, dependencies, controller, operator)
 			case "repair":
 				return runRouteRepairs(cmd, controller)
 			case "classification":
@@ -45,18 +58,85 @@ func newDispatchCommand(dependencies workerDependencies) *cobra.Command {
 					return errDispatchController
 				}
 
-				return runRouteAutomaticEffects(cmd, dependencies, classificationID)
+				return runRouteAutomaticEffects(cmd, dependencies, classificationID, sourceAttempt)
 			default:
 				return errDispatchKind
 			}
 		},
 	}
-	command.Flags().StringVar(&kind, "kind", "", "Reservation kind (repair, classification, automatic-effect)")
-	command.Flags().StringVar(&controller, "controller-repository", os.Getenv("GITHUB_REPOSITORY"), "Controller repository for repair or classification dispatch")
+	command.Flags().StringVar(&kind, "kind", "", "Reservation kind (repair, operator-repair, classification, automatic-effect)")
+	command.Flags().StringVar(&controller, "controller-repository", os.Getenv("GITHUB_REPOSITORY"), "Controller repository for repair, operator-repair or classification dispatch")
 	command.Flags().StringVar(&classificationID, "classification-operation-id", "", "Limit automatic-effect dispatch to this published classifier result")
+	command.Flags().IntVar(&sourceAttempt, "source-run-attempt", 0, "Published producer attempt for automatic-effect (defaults to GITHUB_RUN_ATTEMPT)")
+	command.Flags().StringVar(&operator.request, "request", "", "Versioned decision request file for operator-repair")
+	command.Flags().StringVar(&operator.operationID, "operation-id", "", "Reserved operator repair operation identity")
+	command.Flags().IntVar(&operator.usedIterations, "used-iterations", -1, "Already used iterations in the operator repair reservation")
 	requireFlags(command, "kind")
 
 	return command
+}
+
+type operatorRepairFlags struct {
+	request        string
+	operationID    string
+	usedIterations int
+}
+
+func (f operatorRepairFlags) validate(cmd *cobra.Command, kind string) error {
+	usedIterations := cmd.Flags().Changed("used-iterations")
+	if kind == "operator-repair" && (f.request == "" || f.operationID == "" || !usedIterations) {
+		return errOperatorRouteFlags
+	}
+
+	if kind != "operator-repair" && (cmd.Flags().Changed("request") || cmd.Flags().Changed("operation-id") || usedIterations) {
+		return errOperatorRouteFlags
+	}
+
+	return nil
+}
+
+func runRouteOperatorRepair(cmd *cobra.Command, dependencies workerDependencies, controller string, flags operatorRepairFlags) error {
+	if !operation.ValidRepository(controller) {
+		return errRouteController
+	}
+
+	request, err := action.ReadOperatorRequest(flags.request, operation.KindDecision)
+	if err != nil {
+		return err
+	}
+
+	client, err := dependencies.client()
+	if err != nil {
+		return err
+	}
+
+	router, ok := client.(repair.Dispatcher)
+	if !ok {
+		return errOperatorDispatcher
+	}
+
+	ctx := cmd.Context()
+
+	dashboard, err := action.ReadTrustedDashboard(ctx, client, controller, "refs/heads/data")
+	if err != nil {
+		return err
+	}
+
+	decision, err := request.PublishedDecision(dashboard)
+	if err != nil {
+		return err
+	}
+
+	outcome, err := repair.RouteOperatorRepair(ctx, router, controller, dashboard, repair.OperatorRoute{
+		Decision: decision, OperationID: flags.operationID, UsedIterations: flags.usedIterations, Guidance: request.Guidance,
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintln(cmd.OutOrStdout(), "Operator repair:", outcome)
+
+	return err
 }
 
 const repairAgentDigestSetting = "SNAPFORGE_REPAIR_AGENT_DIGEST"
@@ -192,7 +272,7 @@ func newRouteAutomaticEffectsCommand(dependencies workerDependencies) *cobra.Com
 	command := &cobra.Command{
 		Use: "route-auto-effects", Short: "Dispatch covered automatic rerun and FYI reservations", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runRouteAutomaticEffects(cmd, dependencies, classificationID)
+			return runRouteAutomaticEffects(cmd, dependencies, classificationID, 0)
 		},
 	}
 
@@ -201,13 +281,13 @@ func newRouteAutomaticEffectsCommand(dependencies workerDependencies) *cobra.Com
 	return command
 }
 
-func runRouteAutomaticEffects(cmd *cobra.Command, dependencies workerDependencies, classificationID string) error {
+func runRouteAutomaticEffects(cmd *cobra.Command, dependencies workerDependencies, classificationID string, sourceAttempt int) error {
 	workflow := "monitor.yml"
 	if classificationID != "" {
 		workflow = operation.ClassificationWorkflow
 	}
 
-	run, err := automaticRun(workflow)
+	run, err := automaticEffectSourceRun(workflow, sourceAttempt, cmd.Flags().Changed("source-run-attempt"))
 	if err != nil {
 		return err
 	}
@@ -246,4 +326,19 @@ func runRouteAutomaticEffects(cmd *cobra.Command, dependencies workerDependencie
 	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Dispatched %d automatic effect(s)\n", count)
 
 	return err
+}
+
+func automaticEffectSourceRun(workflow string, sourceAttempt int, explicit bool) (operation.Run, error) {
+	run, err := automaticRun(workflow)
+	if err != nil || !explicit {
+		return run, err
+	}
+
+	if sourceAttempt < 1 || sourceAttempt > run.Attempt {
+		return operation.Run{}, errDispatchAttempt
+	}
+
+	run.Attempt = sourceAttempt
+
+	return run, nil
 }

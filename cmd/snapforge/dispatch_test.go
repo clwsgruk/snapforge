@@ -75,3 +75,31 @@ func TestAutomaticEffectDispatchIgnoresAgentDigest(t *testing.T) {
 		t.Fatalf("automatic-effect dispatch returned %v, want %v", err, io.ErrUnexpectedEOF)
 	}
 }
+
+func TestAutomaticEffectDispatchUsesPublishedProducerAttempt(t *testing.T) {
+	t.Setenv("GITHUB_REPOSITORY", "clwsgruk/snapforge")
+	t.Setenv("GITHUB_RUN_ID", "8")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "3")
+
+	run, err := automaticEffectSourceRun("monitor.yml", 2, true)
+	if err != nil || run.Attempt != 2 || run.ID != 8 || run.Workflow != "monitor.yml" {
+		t.Fatalf("reused producer run = %+v, err = %v", run, err)
+	}
+
+	run, err = automaticEffectSourceRun("monitor.yml", 0, false)
+	if err != nil || run.Attempt != 3 {
+		t.Fatalf("current producer run = %+v, err = %v", run, err)
+	}
+
+	for _, attempt := range []int{0, 4} {
+		if _, err := automaticEffectSourceRun("monitor.yml", attempt, true); err == nil {
+			t.Errorf("source attempt %d was accepted", attempt)
+		}
+	}
+
+	err = executeWorkerCommand(t, testWorkerDependencies(nil, io.ErrUnexpectedEOF),
+		"dispatch", "--kind", "repair", "--source-run-attempt", "2")
+	if !errors.Is(err, errDispatchScope) {
+		t.Errorf("repair dispatch with a producer attempt = %v", err)
+	}
+}

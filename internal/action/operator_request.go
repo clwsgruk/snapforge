@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -45,6 +47,26 @@ func ReadOperatorRequest(path string, kind operation.Kind) (OperatorRequest, err
 	return decodeOperatorRequest(data, kind)
 }
 
+// WriteOperatorRequest validates and atomically writes the private request used
+// by execution and normalization.
+func WriteOperatorRequest(path string, request OperatorRequest, kind operation.Kind) error {
+	request.SchemaVersion = operatorRequestSchema
+	if err := request.validate(kind); err != nil {
+		return err
+	}
+
+	data, err := json.Marshal(request)
+	if err != nil {
+		return fmt.Errorf("encode action request: %w", err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("create action request directory: %w", err)
+	}
+
+	return workerprocess.WriteFile(path, append(data, '\n'))
+}
+
 func decodeOperatorRequest(data []byte, kind operation.Kind) (OperatorRequest, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
@@ -58,29 +80,41 @@ func decodeOperatorRequest(data []byte, kind operation.Kind) (OperatorRequest, e
 		return OperatorRequest{}, fmt.Errorf("%w: must contain one JSON value", ErrOperatorRequest)
 	}
 
-	if request.SchemaVersion != operatorRequestSchema {
-		return OperatorRequest{}, fmt.Errorf("%w: unsupported schema_version", ErrOperatorRequest)
-	}
-
-	id, err := operation.IDForRequest(kind, request.RequestID)
-
-	intent := operation.NewIntent(request.Action, request.SubjectID, request.ExpectedBinding, request.Guidance)
-	if err != nil || request.OperationID != id || intent.Validate(kind) != nil ||
-		!operation.IsDiagnostic(request.Guidance) || !operation.ValidOperator(request.Actor) ||
-		!operation.ValidRepository(request.Subject.Repository) {
-		return OperatorRequest{}, fmt.Errorf("%w: operation, intent, actor, or target repository", ErrOperatorRequest)
-	}
-
-	for _, value := range []string{
-		request.Subject.FindingID, request.Subject.ProposalID, request.Subject.ActionID,
-		request.Lineage.ParentOperationID, request.Lineage.RetryOf,
-	} {
-		if value != "" && !operation.ValidIdentifier(value) {
-			return OperatorRequest{}, fmt.Errorf("%w: subject or lineage identifier", ErrOperatorRequest)
-		}
+	if err := request.validate(kind); err != nil {
+		return OperatorRequest{}, err
 	}
 
 	return request, nil
+}
+
+func (r OperatorRequest) validate(kind operation.Kind) error {
+	if r.SchemaVersion != operatorRequestSchema {
+		return fmt.Errorf("%w: unsupported schema_version", ErrOperatorRequest)
+	}
+
+	id, err := operation.IDForRequest(kind, r.RequestID)
+
+	intent := r.intent()
+	if err != nil || r.OperationID != id || intent.Validate(kind) != nil ||
+		!operation.IsDiagnostic(r.Guidance) || !operation.ValidOperator(r.Actor) ||
+		!operation.ValidRepository(r.Subject.Repository) {
+		return fmt.Errorf("%w: operation, intent, actor, or target repository", ErrOperatorRequest)
+	}
+
+	for _, value := range []string{
+		r.Subject.FindingID, r.Subject.ProposalID, r.Subject.ActionID,
+		r.Lineage.ParentOperationID, r.Lineage.RetryOf,
+	} {
+		if value != "" && !operation.ValidIdentifier(value) {
+			return fmt.Errorf("%w: subject or lineage identifier", ErrOperatorRequest)
+		}
+	}
+
+	return nil
+}
+
+func (r OperatorRequest) intent() operation.Intent {
+	return operation.NewIntent(r.Action, r.SubjectID, r.ExpectedBinding, r.Guidance)
 }
 
 // ValidateOperatorRun checks the caller workflow of a grouped action command.

@@ -23,6 +23,21 @@ func TestRunNameBindingProperties(t *testing.T) {
 			ht.Fatalf("binding = %+v", binding)
 		}
 
+		parent := hegel.Draw(ht, hegel.SampledFrom([]string{"", "op-predecessor"}))
+		retry := hegel.Draw(ht, hegel.SampledFrom([]string{"", "op-retry"}))
+		request := hegel.Draw(ht, hegel.SampledFrom([]string{"", "req-operator"}))
+		binding.Lineage, binding.RequestID = Lineage{ParentOperationID: parent, RetryOf: retry}, request
+
+		formatted, err := RepairRunName(binding)
+		if err != nil {
+			ht.Fatalf("format repair run name: %v", err)
+		}
+
+		roundTrip, err := ParseRunName(formatted, KindRepair)
+		if err != nil || roundTrip != binding {
+			ht.Fatalf("repair run name parsed as %+v, want %+v, err = %v", roundTrip, binding, err)
+		}
+
 		mutation := hegel.Draw(ht, hegel.SampledFrom([]string{
 			strings.TrimSuffix(title, ";request=-"),
 			title + ";parent=op-evil",

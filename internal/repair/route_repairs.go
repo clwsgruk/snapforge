@@ -132,6 +132,7 @@ func eligibleAutomaticRepairs(dashboard snapshot.Dashboard) []automaticRepair {
 }
 
 type repairRun struct {
+	ID     int64  `json:"id"`
 	Title  string `json:"display_title"`
 	Event  string `json:"event"`
 	Branch string `json:"head_branch"`
@@ -159,10 +160,7 @@ func existingRepairRuns(ctx context.Context, client Dispatcher, repository strin
 
 	existing := make(map[string]bool, len(repairs))
 
-	query := url.Values{
-		"branch": {repairRef}, "event": {"workflow_dispatch"}, "per_page": {strconv.Itoa(repairRunPageSize)},
-		"created": {">=" + repairs[0].reservedAt.Add(-time.Minute).UTC().Truncate(time.Second).Format(time.RFC3339)},
-	}
+	query := repairRunQuery(repairs[0].reservedAt)
 	for page := 1; page <= repairRunPageLimit; page++ {
 		query.Set("page", strconv.Itoa(page))
 
@@ -170,15 +168,14 @@ func existingRepairRuns(ctx context.Context, client Dispatcher, repository strin
 			Runs []repairRun `json:"workflow_runs"`
 		}
 
-		path := fmt.Sprintf("repos/%s/actions/workflows/%s/runs?%s", repository, repairWorkflow, query.Encode())
+		path := repairRunPath(repository, query)
 		if err := client.Get(ctx, path, &response); err != nil {
 			return nil, fmt.Errorf("list existing repair runs: %w", err)
 		}
 
 		for _, run := range response.Runs {
 			id, match := wanted[run.Title]
-			if run.Event == "workflow_dispatch" && run.Branch == repairRef && run.HeadRepository.Name == repository &&
-				run.Actor.Login == operation.AutomaticRepairActor && run.Actor.ID == operation.AutomaticRepairActorID && match {
+			if match && run.matches(repository) {
 				existing[id] = true
 			}
 		}
@@ -189,4 +186,21 @@ func existingRepairRuns(ctx context.Context, client Dispatcher, repository strin
 	}
 
 	return nil, errRepairRunLimit
+}
+
+func repairRunQuery(reservedAt time.Time) url.Values {
+	return url.Values{
+		"branch": {repairRef}, "event": {"workflow_dispatch"}, "per_page": {strconv.Itoa(repairRunPageSize)},
+		"created": {">=" + reservedAt.Add(-time.Minute).UTC().Truncate(time.Second).Format(time.RFC3339)},
+	}
+}
+
+func repairRunPath(repository string, query url.Values) string {
+	return fmt.Sprintf("repos/%s/actions/workflows/%s/runs?%s", repository, repairWorkflow, query.Encode())
+}
+
+func (r repairRun) matches(repository string) bool {
+	return r.Event == "workflow_dispatch" && r.Branch == repairRef &&
+		r.HeadRepository.Name == repository && r.Actor.Login == operation.AutomaticRepairActor &&
+		r.Actor.ID == operation.AutomaticRepairActorID
 }

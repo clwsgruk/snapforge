@@ -2,6 +2,7 @@ package operation
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -145,8 +146,16 @@ func ParseRunName(title string, kind Kind) (RunNameBinding, error) {
 // AutomaticRepairRunName formats the title emitted by an initial automatic
 // repair dispatch, with no parent operation, operator request or used budget.
 func AutomaticRepairRunName(operationID string, subject Subject) (string, error) {
+	return RepairRunName(RunNameBinding{OperationID: operationID, Subject: subject})
+}
+
+// RepairRunName formats the canonical title of an automatic or operator repair.
+// Optional binding fields use the same empty marker as the workflow.
+func RepairRunName(binding RunNameBinding) (string, error) {
 	return formatRunName(KindRepair, map[string]string{
-		"op": operationID, "repo": subject.Repository, "finding": subject.FindingID, "iteration": "0",
+		"op": binding.OperationID, "repo": binding.Subject.Repository, "finding": binding.Subject.FindingID,
+		"parent": binding.Lineage.ParentOperationID, "retry": binding.Lineage.RetryOf,
+		"iteration": strconv.Itoa(binding.RepairIteration), "request": binding.RequestID,
 	})
 }
 
