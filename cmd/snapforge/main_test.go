@@ -30,3 +30,21 @@ func TestReportErrorRedactsCredentials(t *testing.T) {
 		}
 	})
 }
+
+func captureWorkerCommand(t *testing.T, args []string) (string, string, error) {
+	t.Helper()
+
+	command := newRootCommand()
+	var stdout, stderr bytes.Buffer
+
+	command.SetOut(&stdout)
+	command.SetErr(&stderr)
+	command.SetArgs(args)
+
+	err := command.ExecuteContext(t.Context())
+	if err != nil {
+		reportError(&stderr, err)
+	}
+
+	return stdout.String(), stderr.String(), err
+}

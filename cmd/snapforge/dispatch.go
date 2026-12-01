@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 
+	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -183,4 +184,66 @@ func classificationDashboard(ctx context.Context, controller string) (*github.Cl
 	}
 
 	return client, dashboard, nil
+}
+
+func newRouteAutomaticEffectsCommand(dependencies workerDependencies) *cobra.Command {
+	var classificationID string
+
+	command := &cobra.Command{
+		Use: "route-auto-effects", Short: "Dispatch covered automatic rerun and FYI reservations", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runRouteAutomaticEffects(cmd, dependencies, classificationID)
+		},
+	}
+
+	command.Flags().StringVar(&classificationID, "classification-operation-id", "", "Route the ordinary rerun of this published classifier result")
+
+	return command
+}
+
+func runRouteAutomaticEffects(cmd *cobra.Command, dependencies workerDependencies, classificationID string) error {
+	workflow := "monitor.yml"
+	if classificationID != "" {
+		workflow = operation.ClassificationWorkflow
+	}
+
+	run, err := automaticRun(workflow)
+	if err != nil {
+		return err
+	}
+
+	client, err := dependencies.client()
+	if err != nil {
+		return err
+	}
+
+	router, ok := client.(action.AutomaticDispatcher)
+	if !ok {
+		return errTargetCapability
+	}
+
+	dashboard, err := action.ReadTrustedDashboard(cmd.Context(), client, run.Repository, "refs/heads/data")
+	if err != nil {
+		return err
+	}
+
+	scanRun := run
+
+	if classificationID != "" {
+		var ok bool
+
+		scanRun, dashboard, ok = action.ClassificationEffectRoute(dashboard, classificationID, run)
+		if !ok {
+			return nil
+		}
+	}
+
+	count, err := action.RouteAutomatic(cmd.Context(), router, dashboard, scanRun, dependencies.now())
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Dispatched %d automatic effect(s)\n", count)
+
+	return err
 }

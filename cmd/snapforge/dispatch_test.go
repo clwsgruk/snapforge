@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -42,7 +41,7 @@ func TestAgentDispatchDigestFeedback(t *testing.T) {
 			t.Run("malformed", func(t *testing.T) {
 				t.Setenv(repairAgentDigestSetting, malformed)
 
-				stdout, stderr, err := dispatchCommand(t, args)
+				stdout, stderr, err := captureWorkerCommand(t, args)
 				if !errors.Is(err, errRouteAgentDigest) || stdout != "" ||
 					!strings.Contains(stderr, repairAgentDigestSetting) || !strings.Contains(stderr, "sha256:") ||
 					strings.Contains(stderr, malformed) {
@@ -56,29 +55,11 @@ func TestAgentDispatchDigestFeedback(t *testing.T) {
 func assertDispatchSkip(t *testing.T, args []string) {
 	t.Helper()
 
-	stdout, stderr, err := dispatchCommand(t, args)
+	stdout, stderr, err := captureWorkerCommand(t, args)
 	if err != nil || stdout != "" ||
 		!strings.Contains(stderr, "Skipping dispatch") || !strings.Contains(stderr, repairAgentDigestSetting) {
 		t.Fatalf("skip feedback: stdout=%q stderr=%q err=%v", stdout, stderr, err)
 	}
-}
-
-func dispatchCommand(t *testing.T, args []string) (string, string, error) {
-	t.Helper()
-
-	var stdout, stderr bytes.Buffer
-
-	root := newRootCommand()
-	root.SetArgs(args)
-	root.SetOut(&stdout)
-	root.SetErr(&stderr)
-
-	err := root.ExecuteContext(t.Context())
-	if err != nil {
-		reportError(&stderr, err)
-	}
-
-	return stdout.String(), stderr.String(), err
 }
 
 func TestAutomaticEffectDispatchIgnoresAgentDigest(t *testing.T) {
