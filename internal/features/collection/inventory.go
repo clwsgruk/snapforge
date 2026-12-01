@@ -95,15 +95,6 @@ func parseTokenatorConfig(text string) (tokenatorConfig, []string) {
 	return tokenatorConfig{Organisation: strings.TrimSpace(config.Organisation), Repositories: repositories}, problems
 }
 
-func tokenatorRepositoryNames(config tokenatorConfig) []string {
-	names := make([]string, 0, len(config.Repositories))
-	for _, repository := range config.Repositories {
-		names = append(names, repository.Name)
-	}
-
-	return names
-}
-
 func yamlErrorKind(_ error) string {
 	return "ParserError"
 }

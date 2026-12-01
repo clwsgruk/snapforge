@@ -17,9 +17,6 @@ func TestCollectedClassificationReplay(t *testing.T) {
 			const observationRef = "scan:scan-replay:batch-0001:snapcrafters/example"
 
 			observation := collectReplayObservation(t, fixture.collectionInput())
-			if fixture.Legacy {
-				removeReplayLineProvenance(observation)
-			}
 
 			findings, err := ExtractFindings("snapcrafters/example", observationRef, observation, time.Now().UTC().Truncate(time.Second))
 			if err != nil || len(findings) != 1 {
@@ -117,19 +114,6 @@ func replayJobIdentities(jobs []triage.JobResult) (matches, excluded []string) {
 	slices.Sort(excluded)
 
 	return slices.Compact(matches), excluded
-}
-
-// removeReplayLineProvenance recreates the flat excerpts used by the older
-// evidence format while exercising the same current classification rules.
-func removeReplayLineProvenance(observation map[string]any) {
-	for _, run := range objectList(observation["failed_runs"]) {
-		details, _ := run["details"].(map[string]any)
-		for _, job := range objectList(details["job_evidence"]) {
-			delete(job, "line_sources")
-			delete(job, "evidence_version")
-			delete(job, "omitted_diagnostics")
-		}
-	}
 }
 
 // replayClassifier abstains after the supplied responses have been consumed.

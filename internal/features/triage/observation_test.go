@@ -18,7 +18,7 @@ func TestAssessmentValidForMatchesBindingOracle(t *testing.T) {
 		assessedAt := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0).UTC()
 		input := AssessmentInput{
 			Finding: finding, ObservationRef: "scan:property", BaseSHA: "0123456789012345678901234567890123456789",
-			Jobs:     []JobEvidence{{ID: "42", Conclusion: "failure", Complete: true, Lines: []string{"unknown"}}},
+			Jobs:     capturedJobs([]JobEvidence{{ID: "42", Conclusion: "failure", Complete: true, Lines: []string{"unknown"}}}),
 			Complete: true, AssessedAt: assessedAt,
 		}
 
@@ -67,10 +67,10 @@ func TestAssessmentIsStableRedactedAndMarksAgentWork(t *testing.T) {
 			Finding:        harness.Finding{ID: "finding-property", Repository: "snapcrafters/example"},
 			ObservationRef: "scan:property:batch-0001:snapcrafters/example",
 			BaseSHA:        "0123456789012345678901234567890123456789",
-			Jobs: []JobEvidence{{
+			Jobs: capturedJobs([]JobEvidence{{
 				ID: "42", Name: "build", Conclusion: "failure", Complete: true,
 				Lines: []string{"build failed"}, Annotations: []string{},
-			}},
+			}}),
 			Complete:   true,
 			AssessedAt: assessedAt,
 		}

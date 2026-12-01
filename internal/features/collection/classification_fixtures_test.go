@@ -32,7 +32,6 @@ type classificationReplay struct {
 	Change       string            `json:"intentional_change,omitempty"`
 	WorkflowPath string            `json:"workflow_path,omitempty"`
 	LineLimit    int               `json:"line_limit,omitempty"`
-	Legacy       bool              `json:"legacy,omitempty"`
 	Jobs         []replayJob       `json:"jobs"`
 	Agent        []triage.Signal   `json:"agent,omitempty"`
 	Expected     replayExpectation `json:"expected"`

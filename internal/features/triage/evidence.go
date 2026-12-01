@@ -17,7 +17,7 @@ type LineSource struct {
 }
 
 // EvidenceReference links a match to its original log position or one-based
-// annotation index. Legacy excerpts use Kind="log" with an unknown position.
+// annotation index. Unpositioned diagnostic lines carry only the log kind.
 type EvidenceReference struct {
 	Kind       string
 	Line       int
@@ -77,8 +77,8 @@ func validSources(lines []string, sources []LineSource, version int) bool {
 	return true
 }
 
-// operationStart never borrows context from an unproven legacy excerpt, an
-// omitted interval, or a different operation. The bound counts original lines.
+// operationStart limits context to contiguous lines from the same operation.
+// The bound counts original log lines.
 func operationStart(input Input, index int) int {
 	if !validSources(input.Lines, input.LineSources, input.EvidenceVersion) {
 		return index

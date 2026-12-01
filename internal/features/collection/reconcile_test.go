@@ -167,7 +167,6 @@ func TestReconcilePreservesInventoryTimestamp(t *testing.T) {
 	if reconciliation.Status != CoverageComplete || !reconciliation.Coverage.Inventory.FetchedAt.Equal(manifest.Inventory.FetchedAt) {
 		t.Fatalf("inventory timestamp changed: %#v", reconciliation.Coverage)
 	}
-
 }
 
 func TestReconcileFailedInventory(t *testing.T) {

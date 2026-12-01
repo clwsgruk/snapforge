@@ -182,13 +182,12 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 				Lines:      strings.Split(test.diagnostic, "\n"),
 			}
 
-			job.EvidenceVersion, job.LineSources = EvidenceVersion, contiguousSources(job.Lines)
 			if test.annotation != "" {
 				job.Annotations = []string{test.annotation}
 				job.Conclusion = "cancelled"
 			}
 
-			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, []JobEvidence{job}, true)
+			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs([]JobEvidence{job}), true)
 			if err != nil {
 				t.Fatalf("classify deterministic failure: %v", err)
 			}
@@ -226,7 +225,7 @@ func TestSingleUnclassifiedJobUsesSingularReviewMessage(t *testing.T) {
 	}
 	input := Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}
 
-	result, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), input, []JobEvidence{job}, true)
+	result, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), input, capturedJobs([]JobEvidence{job}), true)
 	if err != nil {
 		t.Fatalf("classify unclassified job: %v", err)
 	}
@@ -264,7 +263,7 @@ func TestDependentMatrixCancellationsDoNotBlockFailedJobDecision(t *testing.T) {
 		return Signal{}, nil
 	})
 
-	result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, jobs, true)
+	result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}, capturedJobs(jobs), true)
 	if err != nil || !result.Authoritative || result.ClassifierID != "launchpad-archive-unavailable" || result.Disposition != harness.Transient {
 		t.Fatalf("result=%+v jobs=%+v err=%v", result, results, err)
 	}
@@ -366,7 +365,7 @@ func TestJobConsensusRejectsMixedIncompleteAndSuccessfulNoise(t *testing.T) {
 			})
 			input := Input{Finding: harness.Finding{Repository: "snapcrafters/example"}}
 
-			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, test.jobs, test.complete)
+			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs(test.jobs), test.complete)
 			if err != nil || result.Authoritative != test.authoritative {
 				t.Fatalf("result=%+v err=%v", result, err)
 			}

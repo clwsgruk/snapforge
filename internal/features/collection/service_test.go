@@ -96,6 +96,7 @@ func (g blockingGateway) Get(ctx context.Context, _ string, _ any) error {
 	case g.started <- struct{}{}:
 	default:
 	}
+
 	<-ctx.Done()
 
 	return ctx.Err()
@@ -114,6 +115,7 @@ func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 
 	manifest := twoBatchManifest(t)
 	classifier := triage.New(nil, nil)
+
 	go func() {
 		_, err := New(blockingGateway{started: started}).CollectBatch(ctx, manifest, "batch-0001", 1, Options{}, classifier)
 		result <- err

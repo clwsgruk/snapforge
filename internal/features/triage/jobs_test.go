@@ -2,7 +2,6 @@ package triage
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -125,7 +124,7 @@ func TestCancelledJobsRetainIndependentAnnotations(t *testing.T) {
 					})
 					input := Input{Finding: harness.Finding{Repository: "example/repo"}}
 
-					result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
+					result, results, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs(jobs), true)
 					if err != nil {
 						t.Fatalf("classify cancelled job: %v", err)
 					}
@@ -236,7 +235,7 @@ func TestJobAgentConsensus(t *testing.T) {
 			}
 			input := Input{Finding: harness.Finding{Repository: "example/repo"}}
 
-			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
+			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs(jobs), true)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("classification error = %v, want %v", err, tc.wantErr)
 			}
@@ -265,13 +264,22 @@ func TestJobAgentConsensus(t *testing.T) {
 }
 
 func TestIncompleteEvidenceNeverInvokesAgent(t *testing.T) {
+	lines := []string{"snapcraft internal error: ServerError()"}
 	for _, job := range []JobEvidence{
 		{
 			ID:                 "1",
 			Conclusion:         "failure",
 			Complete:           true,
+			EvidenceVersion:    EvidenceVersion,
 			OmittedDiagnostics: true,
-			Lines:              []string{"snapcraft internal error: ServerError()"},
+			Lines:              lines,
+			LineSources:        contiguousSources(lines),
+		},
+		{
+			ID:         "1",
+			Conclusion: "failure",
+			Complete:   true,
+			Lines:      lines,
 		},
 		{
 			ID:              "1",
@@ -301,53 +309,5 @@ func TestIncompleteEvidenceNeverInvokesAgent(t *testing.T) {
 		if err != nil || result.Authoritative || !result.ReviewRequired {
 			t.Fatalf("result=%+v err=%v", result, err)
 		}
-	}
-}
-
-func TestHistoricalSignalRecoveryDecoding(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		policy    RecoveryPolicy
-		wantKnown bool
-	}{
-		{name: "ordinary", policy: RecoveryOrdinary, wantKnown: true},
-		{name: "pages state", policy: RecoveryPagesState, wantKnown: true},
-		{name: "GitHub timeout", policy: RecoveryGitHubTimeout, wantKnown: true},
-		{name: "bad request", policy: RecoverySnapcraftBadRequest, wantKnown: true},
-		{name: "future policy", policy: "future", wantKnown: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			payload, err := json.Marshal(map[string]any{
-				"ClassifierID":  "historical",
-				"Matched":       true,
-				"Disposition":   "transient",
-				"Confidence":    1,
-				"Authoritative": true,
-				"Recovery":      tc.policy,
-				"Validation":    []string{"desktop-entry"},
-			})
-			if err != nil {
-				t.Fatalf("encode historical decision: %v", err)
-			}
-
-			var result Signal
-
-			unmarshalErr := json.Unmarshal(payload, &result)
-			if unmarshalErr != nil {
-				t.Fatalf("decode historical decision: %v", unmarshalErr)
-			}
-
-			if result.KnownRecovery() != tc.wantKnown {
-				t.Errorf("policy %q recognized = %v, want %v", tc.policy, result.KnownRecovery(), tc.wantKnown)
-			}
-
-			if !result.Requires(tc.policy) {
-				t.Errorf("legacy decision lost recovery requirement %q", tc.policy)
-			}
-
-			if !slices.Equal(result.Validation, []string{"desktop-entry"}) {
-				t.Errorf("legacy validators = %v, want [desktop-entry]", result.Validation)
-			}
-		})
 	}
 }

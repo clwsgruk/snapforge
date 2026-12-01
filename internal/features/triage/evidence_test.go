@@ -3,8 +3,6 @@ package triage
 import (
 	"strings"
 	"testing"
-
-	"github.com/clwsgruk/snapforge/internal/harness"
 )
 
 func TestTransportContextRequiresContinuousProvenance(t *testing.T) {
@@ -16,7 +14,7 @@ func TestTransportContextRequiresContinuousProvenance(t *testing.T) {
 		want         bool
 	}{
 		{
-			name:     "legacy",
+			name:     "missing provenance",
 			distance: 1,
 		},
 		{
@@ -143,7 +141,7 @@ func TestRemoteSubmissionScope(t *testing.T) {
 	}
 }
 
-func TestPagesContextAndLegacyStandaloneDiagnostics(t *testing.T) {
+func TestPagesDiagnosisRequiresDeploymentContext(t *testing.T) {
 	for _, path := range []string{".github/workflows/test-pages.yml", "docs/pages/test.yml", "pages.yml"} {
 		result, err := (pagesStateClassifier{}).Classify(t.Context(), Input{
 			WorkflowPath: path,
@@ -163,19 +161,6 @@ func TestPagesContextAndLegacyStandaloneDiagnostics(t *testing.T) {
 	})
 	if err != nil || !result.Matched {
 		t.Fatalf("deployment operation result=%+v err=%v", result, err)
-	}
-
-	job := JobEvidence{
-		ID:         "1",
-		Conclusion: "failure",
-		Complete:   true,
-		Lines:      []string{"fatal: unable to access 'https://example.org': The requested URL returned error: 503"},
-	}
-	input := Input{Finding: harness.Finding{Repository: "example/repo"}}
-
-	decision, _, err := New(Registry(), nil).ClassifyJobs(t.Context(), input, []JobEvidence{job}, true)
-	if err != nil || !decision.Authoritative {
-		t.Fatalf("legacy same-line decision=%+v err=%v", decision, err)
 	}
 }
 

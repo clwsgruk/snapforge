@@ -47,7 +47,8 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 		for index := range jobCount {
 			input.Jobs = append(input.Jobs, triage.JobEvidence{
 				ID: strconv.Itoa(index + 1), Conclusion: "failure", Complete: true,
-				Lines: []string{"an unmatched failure"},
+				Lines: []string{"an unmatched failure"}, EvidenceVersion: triage.EvidenceVersion,
+				LineSources: []triage.LineSource{{Line: 1, Segment: 1}},
 			})
 			classifier.signals = append(classifier.signals, triage.Signal{
 				Matched: true, Disposition: harness.NonTransient, Confidence: 0.95,

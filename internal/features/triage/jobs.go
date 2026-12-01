@@ -110,7 +110,7 @@ func completeJobEvidence(job JobEvidence) bool {
 		return false
 	}
 
-	return job.EvidenceVersion == 0 || validSources(job.Lines, job.LineSources, job.EvidenceVersion)
+	return validSources(job.Lines, job.LineSources, job.EvidenceVersion)
 }
 
 // classifyParticipatingJobs checks run-level eligibility before asking agents.

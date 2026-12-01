@@ -39,25 +39,9 @@ func (p RecoveryPolicy) Valid() bool {
 	}
 }
 
-// Requires includes historical decisions that predate the Constraints field.
+// Requires reports whether the decision or its constraints require the policy.
 func (s Signal) Requires(policy RecoveryPolicy) bool {
 	return s.Recovery == policy || slices.Contains(s.Constraints, policy)
-}
-
-// KnownRecovery rejects unknown stored recovery contracts without interpreting
-// them as the ordinary default. Historical empty recovery remains supported.
-func (s Signal) KnownRecovery() bool {
-	if !s.Recovery.Valid() {
-		return false
-	}
-
-	for _, policy := range s.Constraints {
-		if !policy.Valid() {
-			return false
-		}
-	}
-
-	return true
 }
 
 func appendPolicies(values []RecoveryPolicy, additions ...RecoveryPolicy) []RecoveryPolicy {

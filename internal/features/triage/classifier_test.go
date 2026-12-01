@@ -2,6 +2,7 @@ package triage
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/harness"
@@ -75,4 +76,16 @@ func contiguousSources(lines []string) []LineSource {
 	}
 
 	return sources
+}
+
+// capturedJobs attaches current, contiguous provenance to synthetic log snippets.
+// Tests for evidence gaps supply their own positions.
+func capturedJobs(jobs []JobEvidence) []JobEvidence {
+	result := slices.Clone(jobs)
+	for i := range result {
+		result[i].EvidenceVersion = EvidenceVersion
+		result[i].LineSources = contiguousSources(result[i].Lines)
+	}
+
+	return result
 }

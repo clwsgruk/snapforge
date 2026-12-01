@@ -17,6 +17,7 @@ func TestBatchEnvelopeBoundsSerializedRepository(t *testing.T) {
 		_, result := assessedEnvelopeInput(t)
 		workflows := []any{}
 		wantComplete := hegel.Draw(ht, hegel.Booleans())
+
 		count := hegel.Draw(ht, hegel.Integers(1, 5))
 		if !wantComplete {
 			count = hegel.Draw(ht, hegel.Integers(26, 35))
