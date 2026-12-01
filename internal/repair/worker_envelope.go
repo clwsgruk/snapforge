@@ -3,12 +3,10 @@ package repair
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,7 +34,7 @@ func newRepairEnvelope(request Request, result LoopResult, occurredAt time.Time)
 		}
 
 		envelope.Evidence = append(envelope.Evidence, operation.EvidenceRef{
-			Name: repairEvidenceName("repair-attempts", request.OperationID, run), Kind: "repair-attempts", Digest: statsDigest,
+			Name: repairEvidenceName(statisticsEvidenceKind, request.OperationID, run), Kind: statisticsEvidenceKind, Digest: statsDigest,
 			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: occurredAt.UTC().Add(60 * 24 * time.Hour), Redacted: true,
 		})
 	}
@@ -56,7 +54,7 @@ func newRepairEnvelope(request Request, result LoopResult, occurredAt time.Time)
 		}
 
 		envelope.Evidence = append(envelope.Evidence, operation.EvidenceRef{
-			Name: repairEvidenceName("repair-candidate", request.OperationID, run), Kind: "repair-candidate", Digest: candidateDigest,
+			Name: repairEvidenceName(candidateEvidenceKind, request.OperationID, run), Kind: candidateEvidenceKind, Digest: candidateDigest,
 			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: occurredAt.UTC().Add(60 * 24 * time.Hour), Redacted: true,
 		})
 	} else if result.Candidate != nil || result.CandidatePath != "" {
@@ -111,11 +109,7 @@ func repairAttemptSummaries(result LoopResult) []operation.RepairAttemptSummary 
 }
 
 func normalizeRepairEnvelope(raw []byte, request Request, candidatePath string, stepOutcome operation.StepOutcome, occurredAt time.Time) operation.Envelope {
-	expected := operation.Expected{
-		OperationID: request.OperationID, Kind: operation.KindRepair, Run: request.Run,
-		RepairIteration: request.RepairIteration, Subject: request.subject(), Lineage: request.Lineage,
-		RequestID: request.RequestID, StepOutcome: stepOutcome, OccurredAt: occurredAt,
-	}
+	expected := request.expected(stepOutcome, occurredAt)
 
 	envelope, err := operation.Normalize(raw, expected)
 	if err == nil && envelope.Staging != nil {
@@ -131,12 +125,8 @@ func normalizeRepairEnvelope(raw []byte, request Request, candidatePath string, 
 		}
 	}
 
-	if err == nil && envelope.Outcome != operation.OutcomeValidated {
-		if slices.ContainsFunc(envelope.Evidence, func(evidence operation.EvidenceRef) bool {
-			return evidence.Kind == "repair-candidate"
-		}) {
-			err = fmt.Errorf("%w: non-validated repair references a staging candidate", errRepairCandidateBinding)
-		}
+	if err == nil {
+		err = validateWorkerEvidence(envelope)
 	}
 
 	if err != nil {
@@ -144,6 +134,14 @@ func normalizeRepairEnvelope(raw []byte, request Request, candidatePath string, 
 	}
 
 	return envelope
+}
+
+func (r Request) expected(stepOutcome operation.StepOutcome, occurredAt time.Time) operation.Expected {
+	return operation.Expected{
+		OperationID: r.OperationID, Kind: operation.KindRepair, Run: r.Run,
+		RepairIteration: r.RepairIteration, Subject: r.subject(), Lineage: r.Lineage,
+		RequestID: r.RequestID, StepOutcome: stepOutcome, OccurredAt: occurredAt,
+	}
 }
 
 func checkCandidateAttemptSummary(envelope operation.Envelope, candidate operation.RepairCandidate) error {
@@ -205,30 +203,14 @@ func digestWorkerFile(path string) (string, error) {
 	return "sha256:" + hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-func encodeRepairEnvelope(envelope operation.Envelope) ([]byte, error) {
-	data, err := json.MarshalIndent(envelope, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-
-	return append(data, '\n'), nil
-}
-
 // NormalizeWorker writes a validated envelope or a typed worker-error envelope.
-func NormalizeWorker(request Request, inputPath, candidatePath, outputPath string, stepOutcome operation.StepOutcome, occurredAt time.Time) error {
+func NormalizeWorker(request Request, inputPath, candidatePath, outputPath, githubOutput string, stepOutcome operation.StepOutcome, occurredAt time.Time) error {
 	raw, err := workerprocess.ReadOptionalFile(inputPath, operation.MaxEnvelopeBytes)
 	if err != nil {
 		raw = nil // Missing or unreadable worker output is normalized as worker-error.
 	}
 
-	return writeWorkerEnvelope(outputPath, normalizeRepairEnvelope(raw, request, candidatePath, stepOutcome, occurredAt))
-}
+	envelope := normalizeRepairEnvelope(raw, request, candidatePath, stepOutcome, occurredAt)
 
-func writeWorkerEnvelope(path string, envelope operation.Envelope) error {
-	data, err := encodeRepairEnvelope(envelope)
-	if err != nil {
-		return err
-	}
-
-	return workerprocess.WriteFile(path, data)
+	return writeWorkerEnvelopeOutputs(outputPath, githubOutput, envelope, repairEvidenceOutputs)
 }

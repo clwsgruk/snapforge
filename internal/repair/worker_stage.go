@@ -24,7 +24,7 @@ var (
 type StagingOptions struct {
 	Run                                                              operation.Run
 	ValidationFile, ValidationID, Archive, WorkspaceRoot, OutputPath string
-	ReadToken                                                        string
+	ReadToken, GitHubOutput                                          string
 	CanWrite                                                         bool
 }
 
@@ -61,7 +61,7 @@ func StageWorker(ctx context.Context, options StagingOptions) error {
 		return nil
 	}
 
-	return writeWorkerEnvelope(options.OutputPath, staged)
+	return writeWorkerEnvelopeOutputs(options.OutputPath, options.GitHubOutput, staged, repairEnvelopeOutputs)
 }
 
 func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, options StagingOptions) (operation.Envelope, error) {

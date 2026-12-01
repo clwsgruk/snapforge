@@ -25,15 +25,18 @@ const (
 type repairCommandOptions struct {
 	run                                                      repair.WorkerOptions
 	workDir, requestPath, inputPath, stepOutcome, vmTemplate string
+	githubOutput                                             string
 	admit, normalize                                         bool
 }
 
 func newRepairGroupCommand(dependencies workerDependencies) *cobra.Command {
-	group := &cobra.Command{Use: "repair", Short: "Admit, run, validate and stage repairs", Args: cobra.NoArgs}
+	group := &cobra.Command{Use: "repair", Short: "Prepare, admit, run, validate and stage repairs", Args: cobra.NoArgs}
 	group.AddCommand(
+		newRepairPrepareCommand(dependencies),
 		newRepairPhaseCommand(dependencies, repairAdmit, "Admit a published repair reservation"),
 		newRepairPhaseCommand(dependencies, repairRun, "Run a bounded repair for an admitted finding"),
 		newRepairPhaseCommand(dependencies, repairNormalize, "Normalize the result of a repair run"),
+		newRepairFinalizeCommand(),
 		newRepairValidateCommand(),
 		newRepairStageCommand(),
 	)
@@ -79,8 +82,7 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 	}
 
 	if mode == repairNormalize || o.normalize {
-		return repair.NormalizeWorker(request, o.inputPath, o.run.CandidatePath, o.run.OutputPath,
-			operation.StepOutcome(o.stepOutcome), o.run.Now())
+		return o.normalizeResult(command, mode, request)
 	}
 
 	if mode == repairRun && !command.Flags().Changed("agent-image") {
@@ -98,6 +100,16 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 	o.run.Validators = validation.LXDRunner{Template: o.vmTemplate}
 
 	return repair.RunWorker(command.Context(), request, o.run)
+}
+
+func (o repairCommandOptions) normalizeResult(command *cobra.Command, mode repairCommandMode, request repair.Request) error {
+	githubOutput := ""
+	if mode == repairNormalize {
+		githubOutput = githubOutputPath(command, o.githubOutput)
+	}
+
+	return repair.NormalizeWorker(request, o.inputPath, o.run.CandidatePath, o.run.OutputPath, githubOutput,
+		operation.StepOutcome(o.stepOutcome), o.run.Now())
 }
 
 func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairCommandMode) {
@@ -119,6 +131,10 @@ func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairComm
 
 	if mode == repairLegacy || mode == repairRun {
 		o.bindRunFlags(command, mode, defaults)
+	}
+
+	if mode == repairNormalize {
+		flags.StringVar(&o.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	}
 
 	if mode == repairLegacy || mode == repairNormalize {
@@ -176,8 +192,8 @@ func (o *repairCommandOptions) resolvePaths(command *cobra.Command, mode repairC
 }
 
 type repairCommandPaths struct {
-	request, workspace, privateOutput, revisionPatch string
-	candidate, stats, envelope, rawEnvelope          string
+	request, workspace, privateOutput, revisionPatch    string
+	candidate, stats, envelope, rawEnvelope, normalized string
 }
 
 func repairPaths(workDir string) repairCommandPaths {
@@ -193,6 +209,7 @@ func repairPaths(workDir string) repairCommandPaths {
 		stats:         filepath.Join(publicDir, "stats.json"),
 		envelope:      filepath.Join(publicDir, "envelope.json"),
 		rawEnvelope:   filepath.Join(privateDir, "envelope-raw.json"),
+		normalized:    filepath.Join(privateDir, "envelope-normalized.json"),
 	}
 }
 
@@ -210,6 +227,110 @@ func repairPathDefault(command *cobra.Command, name, value, fallback string) str
 	}
 
 	return fallback
+}
+
+func newRepairPrepareCommand(dependencies workerDependencies) *cobra.Command {
+	options := repair.Preparation{}
+	actions := &actionsContext{values: operation.Run{Workflow: "repair.yml"}}
+
+	var workDir string
+
+	command := &cobra.Command{
+		Use:   "prepare",
+		Short: "Write the private repair request and set its deadline",
+		Long: `Write the private repair request and set its deadline.
+
+Provide --operation-id, --target-repository and --finding-id. Run coordinates
+default to the Actions environment. For a setup-inclusive budget, supply
+--started-at from the first job step.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			run, err := actions.run(cmd)
+			if err != nil {
+				return err
+			}
+
+			options.Request.Run = run
+			options.OutputPath = repairPathDefault(cmd, "output", options.OutputPath, repairPaths(workDir).request)
+			options.GitHubOutput = githubOutputPath(cmd, options.GitHubOutput)
+
+			return options.Write(nonNilNow(dependencies.now)())
+		},
+	}
+	flags := command.Flags()
+	flags.StringVar(&actions.values.Repository, "run-repository", "", "Controller repository (defaults to GITHUB_REPOSITORY)")
+	flags.Int64Var(&actions.values.ID, "run-id", 0, "Workflow run ID (defaults to GITHUB_RUN_ID)")
+	flags.IntVar(&actions.values.Attempt, "run-attempt", 0, "Workflow run attempt (defaults to GITHUB_RUN_ATTEMPT)")
+	flags.StringVar(&options.Request.OperationID, "operation-id", "", "Reserved repair operation ID")
+	flags.StringVar(&options.Request.Finding.ID, "finding-id", "", "Reserved finding ID")
+	flags.StringVar(&options.Request.Finding.Repository, "target-repository", "", "Target owner/name")
+	flags.StringVar(&options.Request.Finding.Summary, "finding-summary", "", "Redacted finding summary")
+	flags.StringVar(&options.Request.Classification.Summary, "classification-summary", "", "Redacted classification summary")
+	flags.StringVar(&options.EvidenceJSON, "classification-evidence-json", "[]", "JSON array of redacted evidence lines")
+	flags.StringVar(&options.UsedIterations, "iteration", "0", "Repair iterations already used (0, 1 or 2)")
+	flags.StringVar(&options.Request.Lineage.ParentOperationID, "parent-operation-id", "-", "Parent repair operation ID or -")
+	flags.StringVar(&options.Request.Lineage.RetryOf, "retry-of", "-", "Previous repair operation ID or -")
+	flags.StringVar(&options.Request.RequestID, "request-id", "-", "Operator request ID or -")
+	flags.StringVar(&options.Request.ContextRef, "context-ref", "", "Redacted observation reference")
+	flags.StringVar(&options.Request.Guidance, "guidance", "", "Redacted operator guidance")
+	flags.StringVar(&options.StartedAt, "started-at", "", "RFC3339 job start time (defaults to now)")
+	flags.StringVar(&options.TimeBudget, "time-budget-minutes", "300", "Setup-inclusive repair budget in minutes")
+	flags.StringVar(&options.ValidationReserve, "validation-reserve-minutes", "45", "Minutes reserved for validation")
+	flags.StringVar(&workDir, "work-dir", ".", "Parent of the repair's private inputs and public artifacts")
+	flags.StringVar(&options.OutputPath, "output", "private/repair-request.json", "Private repair request file")
+	flags.StringVar(&options.GitHubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+	requireFlags(command, "operation-id", "finding-id", "target-repository")
+
+	return command
+}
+
+func newRepairFinalizeCommand() *cobra.Command {
+	options := repair.Finalization{}
+
+	var workDir, requestPath, candidateOutcome, statsOutcome string
+
+	command := &cobra.Command{
+		Use:   "finalize",
+		Short: "Bind uploaded repair evidence and write the publishable envelope",
+		Long: `Bind uploaded repair evidence and write the publishable envelope.
+
+Direct repair normalize to private/envelope-normalized.json inside --work-dir,
+or pass that phase's output as --input. Supply successful upload outcomes and
+IDs for artifacts named by the normalized envelope. Required upload failures
+write a retryable worker-error envelope.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			paths := repairPaths(workDir)
+			options.InputPath = repairPathDefault(cmd, "input", options.InputPath, paths.normalized)
+			options.OutputPath = repairPathDefault(cmd, "output", options.OutputPath, paths.envelope)
+			options.CandidatePath = repairPathDefault(cmd, "candidate", options.CandidatePath, paths.candidate)
+			options.StatsPath = repairPathDefault(cmd, "stats", options.StatsPath, paths.stats)
+			options.GitHubOutput = githubOutputPath(cmd, options.GitHubOutput)
+			options.Candidate.Outcome = operation.StepOutcome(candidateOutcome)
+			options.Stats.Outcome = operation.StepOutcome(statsOutcome)
+
+			request, err := repair.ReadWorkerRequest(repairPathDefault(cmd, "request", requestPath, paths.request))
+			if err != nil {
+				return err
+			}
+
+			return options.Write(request)
+		},
+	}
+	flags := command.Flags()
+	flags.StringVar(&workDir, "work-dir", ".", "Parent of the repair's private inputs and public artifacts")
+	flags.StringVar(&requestPath, "request", "private/repair-request.json", "Versioned repair request")
+	flags.StringVar(&options.InputPath, "input", "private/envelope-normalized.json", "Normalized repair envelope")
+	flags.StringVar(&options.OutputPath, "output", "public/envelope.json", "Final operation envelope")
+	flags.StringVar(&options.CandidatePath, "candidate", "public/candidate.zip", "Validated candidate bundle")
+	flags.StringVar(&options.StatsPath, "stats", "public/stats.json", "Redacted attempt statistics")
+	flags.StringVar(&candidateOutcome, "candidate-upload-outcome", "", "Actions candidate upload step outcome")
+	flags.StringVar(&options.Candidate.ID, "candidate-artifact-id", "", "Actions candidate artifact ID")
+	flags.StringVar(&statsOutcome, "stats-upload-outcome", "", "Actions statistics upload step outcome")
+	flags.StringVar(&options.Stats.ID, "stats-artifact-id", "", "Actions statistics artifact ID")
+	flags.StringVar(&options.GitHubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+
+	return command
 }
 
 func newValidateCommand() *cobra.Command {
@@ -301,6 +422,10 @@ func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext b
 	flags.Int64Var(&options.Run.ID, "run-id", 0, "Executing workflow run ID")
 	flags.IntVar(&options.Run.Attempt, "run-attempt", 0, "Executing workflow run attempt")
 
+	if useActionsContext {
+		flags.StringVar(&options.GitHubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+	}
+
 	return command
 }
 
@@ -316,6 +441,7 @@ func executeRepairStage(cmd *cobra.Command, options repair.StagingOptions, repos
 		}
 
 		options.Run = run
+		options.GitHubOutput = githubOutputPath(cmd, options.GitHubOutput)
 	}
 
 	options.ReadToken = os.Getenv("GITHUB_TOKEN")

@@ -53,27 +53,35 @@ func decodeRequest(data []byte) (Request, error) {
 		return Request{}, fmt.Errorf("%w: must contain one JSON value", errInvalidRepairCommandInput)
 	}
 
-	if request.SchemaVersion != RequestSchemaVersion {
-		return Request{}, fmt.Errorf("%w: schema_version is invalid", errInvalidRepairCommandInput)
-	}
-
-	if !repairCommandIdentifier.MatchString(request.OperationID) || request.Run.Workflow != "repair.yml" ||
-		request.Run.ID <= 0 || request.Run.Attempt <= 0 || !repairCommandRepository.MatchString(request.Run.Repository) ||
-		!repairCommandIdentifier.MatchString(request.Finding.ID) || !repairCommandRepository.MatchString(request.Finding.Repository) ||
-		request.RepairIteration < 0 || request.RepairIteration >= operation.MaxRepairIterations ||
-		request.Classification.FindingID != "" && request.Classification.FindingID != request.Finding.ID ||
-		request.BaseSHA != "" && !repairCommandBaseSHA.MatchString(request.BaseSHA) ||
-		request.FailedHeadSHA != "" && !repairCommandBaseSHA.MatchString(request.FailedHeadSHA) {
-		return Request{}, fmt.Errorf("%w: identity or remaining iteration budget is invalid", errInvalidRepairCommandInput)
-	}
-
-	for _, value := range []string{request.Lineage.ParentOperationID, request.Lineage.RetryOf, request.RequestID} {
-		if value != "" && !repairCommandIdentifier.MatchString(value) {
-			return Request{}, fmt.Errorf("%w: lineage or request identity is invalid", errInvalidRepairCommandInput)
-		}
+	if err := request.validate(); err != nil {
+		return Request{}, err
 	}
 
 	return request, nil
+}
+
+func (r Request) validate() error {
+	if r.SchemaVersion != RequestSchemaVersion {
+		return fmt.Errorf("%w: schema_version is invalid", errInvalidRepairCommandInput)
+	}
+
+	if !repairCommandIdentifier.MatchString(r.OperationID) || r.Run.Workflow != "repair.yml" ||
+		r.Run.ID <= 0 || r.Run.Attempt <= 0 || !repairCommandRepository.MatchString(r.Run.Repository) ||
+		!repairCommandIdentifier.MatchString(r.Finding.ID) || !repairCommandRepository.MatchString(r.Finding.Repository) ||
+		r.RepairIteration < 0 || r.RepairIteration >= operation.MaxRepairIterations ||
+		r.Classification.FindingID != "" && r.Classification.FindingID != r.Finding.ID ||
+		r.BaseSHA != "" && !repairCommandBaseSHA.MatchString(r.BaseSHA) ||
+		r.FailedHeadSHA != "" && !repairCommandBaseSHA.MatchString(r.FailedHeadSHA) {
+		return fmt.Errorf("%w: identity or remaining iteration budget is invalid", errInvalidRepairCommandInput)
+	}
+
+	for _, value := range []string{r.Lineage.ParentOperationID, r.Lineage.RetryOf, r.RequestID} {
+		if value != "" && !repairCommandIdentifier.MatchString(value) {
+			return fmt.Errorf("%w: lineage or request identity is invalid", errInvalidRepairCommandInput)
+		}
+	}
+
+	return nil
 }
 
 func (r Request) subject() operation.Subject {

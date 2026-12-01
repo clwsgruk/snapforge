@@ -10,6 +10,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
 // ErrWorkerConfiguration reports invalid repair run options.
@@ -110,7 +111,7 @@ func writeRepairResult(request Request, result LoopResult, outputPath string, oc
 		return err
 	}
 
-	return writeWorkerEnvelope(outputPath, envelope)
+	return workerprocess.WriteEnvelope(outputPath, envelope)
 }
 
 func repairDeadline(value string, budget time.Duration, now time.Time) (time.Time, error) {
