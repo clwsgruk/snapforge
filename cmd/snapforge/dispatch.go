@@ -58,9 +58,11 @@ func newDispatchCommand(dependencies workerDependencies) *cobra.Command {
 	return command
 }
 
+const repairAgentDigestSetting = "SNAPFORGE_REPAIR_AGENT_DIGEST"
+
 var (
 	repairAgentDigest   = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	errRouteAgentDigest = errors.New("SNAPFORGE_REPAIR_AGENT_DIGEST must be a SHA-256 image digest")
+	errRouteAgentDigest = errors.New(repairAgentDigestSetting + " must use sha256: followed by 64 lowercase hexadecimal digits")
 	errRouteSnapshot    = errors.New("repair routing requires a trusted and current data snapshot")
 	errRouteController  = errors.New("repair routing requires a controller repository")
 )
@@ -79,18 +81,29 @@ func newRouteRepairsCommand() *cobra.Command {
 	return command
 }
 
-func runRouteRepairs(cmd *cobra.Command, repository string) error {
-	if !operation.ValidRepository(repository) {
-		return errRouteController
-	}
-
-	digest := os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")
+func dispatchAgentEnabled(cmd *cobra.Command) (bool, error) {
+	digest := os.Getenv(repairAgentDigestSetting)
 	if digest == "" {
-		return nil
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Skipping dispatch because "+repairAgentDigestSetting+" is unset or empty") // Skip messages are best effort.
+
+		return false, nil
 	}
 
 	if !repairAgentDigest.MatchString(digest) {
-		return errRouteAgentDigest
+		return false, errRouteAgentDigest
+	}
+
+	return true, nil
+}
+
+func runRouteRepairs(cmd *cobra.Command, repository string) error {
+	enabled, err := dispatchAgentEnabled(cmd)
+	if err != nil || !enabled {
+		return err
+	}
+
+	if !operation.ValidRepository(repository) {
+		return errRouteController
 	}
 
 	client, err := github.NewWithToken(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN")})
@@ -134,8 +147,9 @@ func newRouteClassificationsCommand() *cobra.Command {
 }
 
 func runRouteClassifications(cmd *cobra.Command, controller string) error {
-	if !repairAgentDigest.MatchString(os.Getenv("SNAPFORGE_REPAIR_AGENT_DIGEST")) {
-		return nil
+	enabled, err := dispatchAgentEnabled(cmd)
+	if err != nil || !enabled {
+		return err
 	}
 
 	client, dashboard, err := classificationDashboard(cmd.Context(), controller)
