@@ -264,3 +264,14 @@ func TestRegressionDiagnosticFindings(t *testing.T) {
 		}
 	}
 }
+
+// Publication diagnostics retain the host and path so an operator can identify
+// the failed request after user info, query values, and fragments are removed.
+func TestDiagnosticRedactsURLsAndPreservesContext(t *testing.T) {
+	input := "curl https://user:password@example.com/builds/42?token=abcdef#fragment failed"
+	want := "curl https://example.com/builds/42?redacted failed"
+
+	if got := Diagnostic(input); got != want {
+		t.Fatalf("Diagnostic() = %q, want %q", got, want)
+	}
+}

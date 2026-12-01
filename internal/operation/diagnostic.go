@@ -1,12 +1,11 @@
 package operation
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/clwsgruk/snapforge/internal/classifierstats"
 )
 
 // MaxDiagnosticRunes bounds envelope reason text.
@@ -42,6 +41,9 @@ var (
 	providerToken        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{16,}`)
 	awsAccessKey         = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)
 	hexToken             = regexp.MustCompile(`(?i)\b(token\s+)[0-9a-f]{40}\b`)
+	diagnosticCredential = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*(?:bearer\s+|basic\s+)?|(?:token|password|secret|api[_-]?key|access[_-]?key)\s*[:=]\s*)[^\s,;"']+`)
+	diagnosticURL        = regexp.MustCompile(`https?://[^\s<>"']+`)
+	githubToken          = regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,})\b`)
 	proseTokenAssignment = regexp.MustCompile(`(?i)(\btoken\s+=\s*)([^\s,;"']+)`)
 )
 
@@ -79,13 +81,13 @@ func defaultIgnorable(character rune) bool {
 		unicode.Is(unicode.Variation_Selector, character)
 }
 
-// redactClassifierStats keeps bare, spaced token assignments out of the
-// classifier's credential-assignment rule. Values are still checked separately
+// redactDiagnosticCredentials keeps bare, spaced token assignments out of the
+// general credential-assignment rule. Values are still checked separately
 // so a recognisable credential cannot hide in prose such as "token = <value>".
-func redactClassifierStats(text string) string {
+func redactDiagnosticCredentials(text string) string {
 	matches := proseTokenAssignment.FindAllStringSubmatchIndex(text, -1)
 	if len(matches) == 0 {
-		return classifierstats.Redact(text)
+		return redactDiagnosticText(text)
 	}
 
 	var redacted strings.Builder
@@ -93,15 +95,35 @@ func redactClassifierStats(text string) string {
 	previous := 0
 
 	for _, match := range matches {
-		redacted.WriteString(classifierstats.Redact(text[previous:match[0]]))
+		redacted.WriteString(redactDiagnosticText(text[previous:match[0]]))
 		redacted.WriteString(text[match[2]:match[3]])
-		redacted.WriteString(classifierstats.Redact(text[match[4]:match[5]]))
+		redacted.WriteString(redactDiagnosticText(text[match[4]:match[5]]))
 		previous = match[1]
 	}
 
-	redacted.WriteString(classifierstats.Redact(text[previous:]))
+	redacted.WriteString(redactDiagnosticText(text[previous:]))
 
 	return redacted.String()
+}
+
+func redactDiagnosticText(value string) string {
+	value = diagnosticURL.ReplaceAllStringFunc(value, func(raw string) string {
+		parsed, err := url.Parse(raw)
+		if err != nil {
+			return "[invalid URL]"
+		}
+
+		parsed.User = nil
+		if parsed.RawQuery != "" {
+			parsed.RawQuery = "redacted"
+		}
+
+		parsed.Fragment = ""
+
+		return parsed.String()
+	})
+
+	return githubToken.ReplaceAllString(diagnosticCredential.ReplaceAllString(value, "${1}[redacted]"), "[redacted]")
 }
 
 func diagnosticPass(text string) string {
@@ -129,7 +151,7 @@ func diagnosticPass(text string) string {
 	text = credentialAssignment.ReplaceAllString(text, "${1}[redacted]")
 	text = authorizationHeader.ReplaceAllString(text, "${1}[redacted]")
 	text = jsonSecret.ReplaceAllString(text, "${1}[redacted]${2}")
-	text = redactClassifierStats(text)
+	text = redactDiagnosticCredentials(text)
 	text = bearerToken.ReplaceAllString(text, "$1 [redacted]")
 	text = jsonWebToken.ReplaceAllString(text, "[redacted]")
 	text = providerToken.ReplaceAllString(text, "[redacted]")
