@@ -210,3 +210,20 @@ func TestMonitorSummaryPreservesLongTables(t *testing.T) {
 		t.Fatalf("summary preserved %d of %d bytes, err = %v", len(data), len(body), err)
 	}
 }
+
+func TestMonitorReportsWorkerFailureAfterWritingSummary(t *testing.T) {
+	t.Parallel()
+
+	receipt := ledger.MonitorPhaseReceipt{Receipt: ledger.ResultReceipt{Accepted: true, Outcome: operation.OutcomeWorkerError}}
+	report := ledger.MonitorReport{Receipts: map[string][]ledger.MonitorPhaseReceipt{"op-classify-test": {receipt}}}
+
+	var summary strings.Builder
+	if err := outputMonitorReport(&summary, report, reportOptions{}, 0); !errors.Is(err, errReportedWorkerFailure) || summary.Len() == 0 {
+		t.Fatalf("report returned %v with %d summary bytes", err, summary.Len())
+	}
+
+	report.Receipts["op-classify-test"][0].Receipt.Outcome = operation.OutcomeSkippedNoWriteCredential
+	if err := outputMonitorReport(&summary, report, reportOptions{}, 0); err != nil {
+		t.Fatalf("report treated the missing target credential as a worker error: %v", err)
+	}
+}

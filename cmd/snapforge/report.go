@@ -20,8 +20,9 @@ import (
 )
 
 var (
-	errUnverifiedReport     = errors.New("monitor report requires a verified publisher data head")
-	errMissingReportRecords = errors.New("monitor publication reported success but its durable record is missing")
+	errReportedWorkerFailure = errors.New("one or more monitor workers could not complete")
+	errUnverifiedReport      = errors.New("monitor report requires a verified publisher data head")
+	errMissingReportRecords  = errors.New("monitor publication reported success but its durable record is missing")
 )
 
 type reportOptions struct {
@@ -115,6 +116,14 @@ func outputMonitorReport(output io.Writer, report ledger.MonitorReport, options 
 
 	if options.requirePlan && report.Plan == nil {
 		return fmt.Errorf("%w: remediation plan", errMissingReportRecords)
+	}
+
+	for _, phases := range report.Receipts {
+		for _, phase := range phases {
+			if phase.Receipt.Accepted && phase.Receipt.Outcome == operation.OutcomeWorkerError {
+				return errReportedWorkerFailure
+			}
+		}
 	}
 
 	return nil

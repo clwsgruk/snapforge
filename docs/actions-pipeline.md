@@ -22,7 +22,7 @@ Open the monitor run and read its final job summary. It lists coverage by
 repository, classifications, outstanding owners, and durable outcomes. Follow
 the job link for execution details or the fork compare link to review the exact
 staged change. The report records skipped jobs, partial coverage and missing
-publications alongside successful work.
+publications alongside successful work. A published worker error fails the monitor after it writes the summary.
 
 The monitor runs hourly at minute 17 UTC on a best-effort schedule. The first
 attempt fetches Tokenator once and persists the inventory before collection.
