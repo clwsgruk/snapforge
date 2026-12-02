@@ -58,6 +58,14 @@ func AutomaticEffectCurrent(d Dashboard, action PendingAction) bool {
 
 func automaticFindingMatches(d Dashboard, finding observation.Finding, action PendingAction) bool {
 	switch operation.Action(action.Kind) {
+	case operation.ActionEnable:
+		for _, workflow := range d.Observations.DisabledWorkflows {
+			if workflow.ID == action.Effect.WorkflowID && workflow.Repository == finding.Repository &&
+				workflow.InactivityFingerprint() == finding.Fingerprint && workflow.URL != "" && workflow.URL == action.Effect.WorkflowURL &&
+				finding.Kind == observation.WorkflowInactivity {
+				return true
+			}
+		}
 	case operation.ActionRerun:
 		classification, current := currentScannedClassification(finding, d.Classifications)
 		if !current || classification.Disposition != observation.Transient || action.Effect.Run == nil || action.Effect.Run.Attempt != 1 {

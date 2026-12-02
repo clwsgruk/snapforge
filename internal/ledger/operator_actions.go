@@ -141,6 +141,10 @@ func receiptMatchesAction(receipt operation.EffectReceipt, action snapshot.Pendi
 			*receipt.TargetRun == operation.EffectTargetRun(*action.Effect.Run)
 	}
 
+	if receipt.Effect == operation.EffectEnable {
+		return action.Effect != nil && action.Effect.WorkflowID == receipt.WorkflowID && action.Effect.WorkflowURL == receipt.URL
+	}
+
 	if receipt.Effect == operation.EffectComment {
 		if action.Effect == nil || action.Effect.IssueNumber != receipt.Number {
 			return false

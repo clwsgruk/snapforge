@@ -24,6 +24,8 @@ const (
 	ActionRetry Action = "retry"
 	// ActionRerun reruns a bound failed workflow attempt.
 	ActionRerun Action = "rerun"
+	// ActionEnable re-enables a workflow disabled by GitHub for inactivity.
+	ActionEnable Action = "enable-workflow"
 	// ActionCancel cancels a bound in-progress workflow run.
 	ActionCancel Action = "cancel"
 	// ActionNotify posts a participation-guarded FYI comment.

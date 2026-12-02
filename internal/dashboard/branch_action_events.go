@@ -194,6 +194,8 @@ func actionReceipt(receipts []operation.EffectReceipt) (action, label, url strin
 		return "opened-pull-request", "View pull request", receipt.URL
 	case operation.EffectComment:
 		return "commented", "View discussion", receipt.URL
+	case operation.EffectEnable:
+		return "enabled-workflow", "View workflow", receipt.URL
 	case operation.EffectRerun:
 		return "reran-workflow", "View workflow run", receipt.URL
 	case operation.EffectCancel:

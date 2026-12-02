@@ -3,6 +3,7 @@ package operation
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -13,6 +14,7 @@ const (
 	EffectRerun       = "rerun"
 	EffectCancel      = "cancel"
 	EffectStaging     = "staging"
+	EffectEnable      = "enable-workflow"
 )
 
 // EffectTargetRun identifies a target repository's immutable workflow attempt.
@@ -29,6 +31,7 @@ type EffectReceipt struct {
 	Repository string           `json:"repository"`
 	URL        string           `json:"url,omitempty"`
 	Number     int              `json:"number,omitempty"`
+	WorkflowID int64            `json:"workflow_id,omitempty"`
 	TargetRun  *EffectTargetRun `json:"target_run,omitempty"`
 	RecordedAt time.Time        `json:"recorded_at"`
 }
@@ -59,9 +62,13 @@ func (r EffectReceipt) validate(problems *problems) {
 	problems.check(repository.MatchString(r.Repository), "receipt.repository must be owner/name")
 	problems.check(r.Number >= 0, "receipt.number cannot be negative")
 	problems.check(!r.RecordedAt.IsZero(), "receipt.recorded_at is required")
+	problems.check((r.Effect == EffectEnable) == (r.WorkflowID > 0) && r.WorkflowID >= 0, "workflow_id must identify the enabled workflow")
 	validateReceiptLink(problems, r.URL)
 
 	switch r.Effect {
+	case EffectEnable:
+		problems.check(r.TargetRun == nil && r.Number == 0 && strings.HasPrefix(r.URL, "https://github.com/"+r.Repository+"/"),
+			"enabled workflow requires its repository URL")
 	case EffectPullRequest:
 		problems.check(r.TargetRun == nil && r.Number > 0 && r.URL == fmt.Sprintf("https://github.com/%s/pull/%d", r.Repository, r.Number),
 			"pull request receipt requires its exact numbered URL")
@@ -87,6 +94,8 @@ func receiptRunURL(run *EffectTargetRun) string {
 
 func effectForAction(action Action) string {
 	switch action {
+	case ActionEnable:
+		return EffectEnable
 	case ActionApprove:
 		return EffectPullRequest
 	case ActionNotify:
@@ -103,7 +112,7 @@ func effectForAction(action Action) string {
 // ValidEffect reports whether the worker and ledger recognize the effect kind.
 func ValidEffect(effect string) bool {
 	switch effect {
-	case EffectPullRequest, EffectComment, EffectRerun, EffectCancel, EffectStaging:
+	case EffectPullRequest, EffectComment, EffectRerun, EffectCancel, EffectStaging, EffectEnable:
 		return true
 	default:
 		return false

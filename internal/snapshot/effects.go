@@ -2,6 +2,7 @@ package snapshot
 
 import (
 	"regexp"
+	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -13,6 +14,8 @@ var effectHeadSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // or pull request number and kind. The pending action's binding hash covers this
 // entire structure and is rechecked before any target credential is used.
 type EffectBinding struct {
+	WorkflowID  int64                      `json:"workflow_id,omitempty"`
+	WorkflowURL string                     `json:"workflow_url,omitempty"`
 	Run         *operation.EffectTargetRun `json:"run,omitempty"`
 	HeadSHA     string                     `json:"head_sha,omitempty"`
 	IssueNumber int                        `json:"issue_number,omitempty"`
@@ -22,6 +25,13 @@ type EffectBinding struct {
 func (b *EffectBinding) validate(p *problems, field, repository string) {
 	if b == nil {
 		return
+	}
+
+	p.check(b.WorkflowID >= 0 && (b.WorkflowID != 0) == (b.WorkflowURL != ""), "%s.workflow_id and workflow_url must be bound together", field)
+
+	if b.WorkflowID > 0 {
+		p.check(b.Run == nil && b.IssueNumber == 0 && strings.HasPrefix(b.WorkflowURL, "https://github.com/"+repository+"/") &&
+			operation.IsDiagnostic(b.WorkflowURL), "%s.workflow_url must identify the bound repository", field)
 	}
 
 	if b.Run != nil {

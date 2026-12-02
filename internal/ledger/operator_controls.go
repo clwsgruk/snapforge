@@ -33,6 +33,8 @@ func (r *reduction) projectScanActions() {
 		var candidate snapshot.PendingAction
 
 		switch {
+		case finding.Kind == observation.WorkflowInactivity && dashboard.LastScan.Run.Workflow == "monitor.yaml":
+			candidate = enableAction(dashboard, finding)
 		case finding.Kind == "failed-run" && classifications[finding.ID].Disposition == observation.Transient:
 			candidate = rerunAction(dashboard, finding)
 		case finding.Kind == "testing-issue" || finding.Kind == "pull-request":
@@ -100,6 +102,18 @@ func latestAuthoritative(classifications []observation.Classification) map[strin
 	}
 
 	return latest
+}
+
+func enableAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
+	for _, workflow := range dashboard.Observations.DisabledWorkflows {
+		if workflow.Repository == finding.Repository && workflow.URL != "" && workflow.URL == finding.SourceURL &&
+			workflow.InactivityFingerprint() == finding.Fingerprint {
+			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionEnable,
+				"Re-enable inactive workflow", finding.Summary, &snapshot.EffectBinding{WorkflowID: workflow.ID, WorkflowURL: workflow.URL}, finding.FirstSeenAt)
+		}
+	}
+
+	return snapshot.PendingAction{}
 }
 
 func rerunAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {

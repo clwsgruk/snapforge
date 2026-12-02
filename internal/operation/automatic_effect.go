@@ -36,9 +36,9 @@ func UsesAutomaticEffectNamespace(id string) bool {
 	return strings.HasPrefix(id, automaticEffectPrefix)
 }
 
-// AutomaticEffectAction permits only guarded reruns and FYI comments.
+// AutomaticEffectAction permits the target effects a monitor can perform.
 func AutomaticEffectAction(action Action) bool {
-	return action == ActionRerun || action == ActionNotify
+	return action == ActionRerun || action == ActionNotify || action == ActionEnable
 }
 
 // Validate checks the deterministic identity and the canonical title fields.

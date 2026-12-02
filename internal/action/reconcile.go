@@ -29,6 +29,13 @@ func reconcileEffect(ctx context.Context, dependencies Dependencies, request Req
 	)
 
 	switch request.Action {
+	case operation.ActionEnable:
+		current, readErr := readBoundWorkflow(ctx, dependencies.GitHub, action)
+
+		err = readErr
+		if err == nil && current.State == "active" {
+			receipt = enabledReceipt(action)
+		}
 	case operation.ActionApprove:
 		receipt, err = reconcilePullRequest(ctx, dependencies.PullRequests, action)
 	case operation.ActionCancel, operation.ActionRerun:

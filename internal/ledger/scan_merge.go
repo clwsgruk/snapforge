@@ -2,10 +2,12 @@ package ledger
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
@@ -93,7 +95,7 @@ func (r *reduction) mergeObservation(result operation.RepositoryScan) {
 	disabled := make([]observation.Workflow, 0)
 
 	for _, workflow := range observed.Workflows {
-		if workflow.State == "disabled" {
+		if workflow.State == "disabled" || strings.HasPrefix(workflow.State, "disabled_") {
 			disabled = append(disabled, workflow)
 		}
 	}
@@ -118,6 +120,13 @@ func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan
 	findings := make(map[string]observation.Finding, len(r.state.Dashboard.Findings))
 	for _, finding := range r.state.Dashboard.Findings {
 		findings[finding.ID] = finding
+	}
+
+	result.Findings = slices.Clone(result.Findings)
+	for i, incoming := range result.Findings {
+		if incoming.Kind == observation.WorkflowInactivity {
+			result.Findings[i].ID = inactivityEpisode(incoming, r.state.Dashboard.Findings)
+		}
 	}
 
 	present := make(map[string]bool, len(result.Findings))
@@ -184,6 +193,34 @@ func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan
 	}
 
 	return nil
+}
+
+// A workflow can be disabled again after a complete scan observed it active.
+// Only that observed transition starts a new actionable episode.
+func inactivityEpisode(incoming observation.Finding, previous []observation.Finding) string {
+	var resolved time.Time
+
+	for _, finding := range previous {
+		if finding.Kind != incoming.Kind || finding.Repository != incoming.Repository || finding.Fingerprint != incoming.Fingerprint {
+			continue
+		}
+
+		if finding.Status == observation.FindingOpen {
+			return finding.ID
+		}
+
+		if finding.ResolvedAt.After(resolved) {
+			resolved = finding.ResolvedAt
+		}
+	}
+
+	if resolved.IsZero() {
+		return incoming.ID
+	}
+
+	hash := sha256.Sum256([]byte(incoming.ID + ":" + resolved.UTC().Format(time.RFC3339)))
+
+	return fmt.Sprintf("finding-%x", hash[:16])
 }
 
 func (r *reduction) writeFinding(finding observation.Finding) error {

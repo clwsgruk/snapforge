@@ -59,6 +59,18 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 		findings = append(findings, newObservedFinding(repository, "pull-request", fingerprint, reference, summary, pullRequest.URL, observedAt))
 	}
 
+	for _, value := range objectList(observed["workflows"]) {
+		var workflow observation.Workflow
+		if err := convertJSON(value, &workflow); err != nil {
+			return nil, fmt.Errorf("decode workflow finding: %w", err)
+		}
+
+		if fingerprint := workflow.InactivityFingerprint(); fingerprint != "" {
+			findings = append(findings, newObservedFinding(repository, observation.WorkflowInactivity, fingerprint, reference,
+				workflow.Name+" is disabled due to inactivity", workflow.URL, observedAt))
+		}
+	}
+
 	slices.SortFunc(findings, func(left, right observation.Finding) int {
 		return strings.Compare(left.ID, right.ID)
 	})

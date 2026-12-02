@@ -78,6 +78,8 @@ func ExecuteAutomatic(ctx context.Context, d snapshot.Dashboard, binding operati
 	}
 
 	switch request.Action {
+	case operation.ActionEnable:
+		return enableWorkflow(ctx, github, request, action)
 	case operation.ActionRerun:
 		return rerun(ctx, github, request, action)
 	case operation.ActionNotify:
