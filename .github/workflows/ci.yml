@@ -193,58 +193,37 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Build the gateway worker
+        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/snapforge-agent-ci" ./cmd/snapforge
+
+      - name: Trial hosted Docker containment
+        id: docker-trial
+        continue-on-error: true
+        env:
+          SNAPFORGE_DOCKER_TRIAL_IMAGE: snapforge-agent:ci
+        run: >-
+          SNAPFORGE_DOCKER_TRIAL_WORKER="$RUNNER_TEMP/snapforge-agent-ci"
+          go test ./internal/agent -run '^TestOpenCodeDockerBoundary$' -count=1 -v
+
+      - name: Report the Docker trial result
+        env:
+          TRIAL_OUTCOME: ${{ steps.docker-trial.outcome }}
+        run: printf 'Hosted Docker containment trial **%s**.\n' "$TRIAL_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify rootless Podman containment
         env:
           SNAPFORGE_CONTAINMENT_IMAGE: snapforge-agent:ci
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y podman uidmap passt slirp4netns fuse-overlayfs
           docker save snapforge-agent:ci | podman load
           work=$(mktemp -d "$RUNNER_TEMP/snapforge-containment.XXXXXXXX")
           trap 'bash internal/agent/repair-network.sh cleanup || true; rm -rf -- "$work"' EXIT
-          CGO_ENABLED=0 go build -trimpath -o "$work/snapforge" ./cmd/snapforge
           printf 'provider-canary\n' > "$work/provider"
           chmod 0600 "$work/provider"
-          bash internal/agent/repair-network.sh prepare "$SNAPFORGE_CONTAINMENT_IMAGE" "$work"
-          bash internal/agent/repair-network.sh provider "$SNAPFORGE_CONTAINMENT_IMAGE" "$work/snapforge" "$work/provider"
+          bash internal/agent/repair-network.sh prepare "$SNAPFORGE_CONTAINMENT_IMAGE"
+          bash internal/agent/repair-network.sh provider "$SNAPFORGE_CONTAINMENT_IMAGE" "$RUNNER_TEMP/snapforge-agent-ci" "$work/provider"
           rm -f "$work/provider"
           bash internal/agent/repair-network.sh verify "$SNAPFORGE_CONTAINMENT_IMAGE"
           go test ./internal/agent -run '^TestOpenCodeRealPodmanBoundary$' -count=1
-
-  native-validation:
-    name: Isolated native build fixture
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Set up LXD
-        uses: canonical/setup-lxd@25c036d6aa7fd68c4d980887ad2c0fb122234cd0 # main, 2026-11-10
-        with:
-          bridges: sfvalid0
-
-      - name: Verify the guest build and evidence transport
-        run: |
-          work=$(mktemp -d "$RUNNER_TEMP/snapforge-native-fixture.XXXXXXXX")
-          trap 'bash internal/agent/validation-vm.sh cleanup; rm -rf -- "$work"' EXIT
-          CGO_ENABLED=0 go build -trimpath -o "$work/snapforge" ./cmd/snapforge
-          curl --fail --silent --show-error --location \
-            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
-            --output "$work/actionlint.tar.gz"
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $work/actionlint.tar.gz" \
-            | sha256sum --check --strict
-          tar -xzf "$work/actionlint.tar.gz" -C "$work" actionlint
-          bash internal/agent/validation-vm.sh prepare "$work/snapforge" "$work/actionlint"
-          bash internal/agent/validation-vm-fixture.sh "$work/snapforge"
 
   action-pins:
     name: Action pins

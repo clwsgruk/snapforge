@@ -148,7 +148,6 @@ jobs:
         uses: ./.github/actions/setup-agent-sandbox
         with:
           digest: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-          work-root: ${{ env.REPAIR_ROOT }}
           registry-token: ${{ github.token }}
 
       - name: Install the pinned workflow validator

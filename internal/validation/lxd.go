@@ -92,6 +92,10 @@ func (r LXDRunner) Validate(ctx context.Context, input Input) ([]Result, error) 
 		return nil, err
 	}
 
+	if err := waitGuestSnapcraft(ctx, instance); err != nil {
+		return nil, err
+	}
+
 	if err := copyCandidateToGuest(ctx, instance, input.Workspace); err != nil {
 		return nil, err
 	}
@@ -180,6 +184,27 @@ func waitValidationGuest(ctx context.Context, instance string) error {
 		select {
 		case <-bootContext.Done():
 			return fmt.Errorf("wait for validator guest agent: %w", bootContext.Err())
+		case <-poll.C:
+		}
+	}
+}
+
+func waitGuestSnapcraft(ctx context.Context, instance string) error {
+	ready, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+
+	poll := time.NewTicker(2 * time.Second)
+	defer poll.Stop()
+
+	// The guest agent can accept commands before snapd loads its AppArmor profiles.
+	for {
+		if _, err := runValidationGuest(ready, instance, "/snap/bin/snapcraft", "--version"); err == nil {
+			return nil
+		}
+
+		select {
+		case <-ready.Done():
+			return fmt.Errorf("wait for Snapcraft confinement in the validator guest: %w", ready.Err())
 		case <-poll.C:
 		}
 	}

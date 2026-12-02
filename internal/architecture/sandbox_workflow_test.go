@@ -81,10 +81,10 @@ func TestAgentSandboxCredentialScope(t *testing.T) {
 func TestAgentSandboxWorkflowBindings(t *testing.T) {
 	t.Parallel()
 
-	for _, item := range []struct{ job, root string }{{"repair", "REPAIR_ROOT"}, {"classify", "CLASSIFY_ROOT"}} {
-		data, err := os.ReadFile(filepath.Join(internalRoot(t), "../.github/workflows", item.job+".yml"))
+	for _, job := range []string{"repair", "classify"} {
+		data, err := os.ReadFile(filepath.Join(internalRoot(t), "../.github/workflows", job+".yml"))
 		if err != nil {
-			t.Fatalf("read %s workflow: %v", item.job, err)
+			t.Fatalf("read %s workflow: %v", job, err)
 		}
 
 		var workflow struct {
@@ -94,26 +94,26 @@ func TestAgentSandboxWorkflowBindings(t *testing.T) {
 		}
 
 		if err := yaml.Unmarshal(data, &workflow); err != nil {
-			t.Fatalf("decode %s workflow: %v", item.job, err)
+			t.Fatalf("decode %s workflow: %v", job, err)
 		}
 
 		found := false
 
-		for _, step := range workflow.Jobs[item.job].Steps {
+		for _, step := range workflow.Jobs[job].Steps {
 			if step.ID != "sandbox" {
 				continue
 			}
 
 			found = true
 
-			if step.Uses != sandboxActionPath || step.With["digest"] != "${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}" ||
-				step.With["registry-token"] != "${{ github.token }}" || step.With["work-root"] != "${{ env."+item.root+" }}" {
-				t.Errorf("%s must use the shared setup with the trusted pin and its private root", item.job)
+			if step.Uses != sandboxActionPath || len(step.With) != 2 || step.With["digest"] != "${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}" ||
+				step.With["registry-token"] != "${{ github.token }}" {
+				t.Errorf("%s must use the shared setup with the trusted pin and scoped registry credential", job)
 			}
 		}
 
 		if !found {
-			t.Errorf("%s has no shared sandbox step", item.job)
+			t.Errorf("%s has no shared sandbox step", job)
 		}
 	}
 }
@@ -182,7 +182,7 @@ func runSandboxFixture(t *testing.T, script, digest, image, wantOutput, wantTrac
 	command.Dir = filepath.Join(internalRoot(t), "..")
 
 	command.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"RELEASE_IMAGE_DIGEST="+digest, "AGENT_IMAGE="+image, "PODMAN_TRACE="+trace, "SANDBOX_ROOT="+root,
+		"RELEASE_IMAGE_DIGEST="+digest, "AGENT_IMAGE="+image, "PODMAN_TRACE="+trace,
 		"GITHUB_ACTOR=fixture", "GITHUB_OUTPUT="+output, "RUNNER_TEMP="+root)
 
 	if strings.Contains(script, "podman login") {

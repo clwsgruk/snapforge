@@ -78,7 +78,10 @@ eligibility, validate both binaries and the image digests, and confirm the
 published assets.
 
 Dispatch `release.yml` from a commit on `gha` with successful push CI and
-provide a new stable version tag. The release has two Linux amd64 binaries,
+provide a new stable version tag. Release packaging also requires the native
+repair fixture to pass on that revision. The fixture runs separately in
+Actions for changes to the repair worker, validators, and their workflows.
+The release has two Linux amd64 binaries,
 `SHA256SUMS`, and `release.json` containing the source revision, worker hash,
 and immutable image references. Workflow jobs verify the worker binary
 against the version and hash in `.github/worker-release.json`. Updating the

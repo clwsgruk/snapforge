@@ -10,35 +10,13 @@ restricted=(--pull=never --read-only --cap-drop=all --security-opt=no-new-privil
 case "$1" in
     prepare)
         image=$2
-        root=$3
+        config=$(realpath -e -- "$(dirname -- "${BASH_SOURCE[0]}")/mirrors.conf")
         podman network create --internal --subnet=10.89.250.0/24 --gateway=10.89.250.1 "$network"
         podman network create "$egress"
 
-        cat >"$root/mirrors.conf" <<'SQUID'
-http_port 10.89.250.2:3128
-visible_hostname snapforge-mirrors
-acl agent_net src 10.89.250.0/24
-acl allowed_sites dstdomain models.dev .models.dev
-acl allowed_sites dstdomain proxy.golang.org sum.golang.org storage.googleapis.com
-acl allowed_sites dstdomain registry.npmjs.org .npmjs.org
-acl allowed_sites dstdomain pypi.org files.pythonhosted.org
-acl allowed_sites dstdomain deb.debian.org security.debian.org archive.ubuntu.com security.ubuntu.com
-acl allowed_ports port 80 443
-acl ssl_ports port 443
-acl connect method CONNECT
-http_access deny connect !ssl_ports
-http_access allow agent_net allowed_sites allowed_ports
-http_access deny all
-cache deny all
-access_log none
-cache_log /dev/stderr
-pid_filename none
-coredump_dir /tmp
-SQUID
-
         podman run --detach --rm --name "$network-mirrors" "${restricted[@]}" \
             --network "$network:ip=$mirror" --network "$egress" \
-            --volume "$root/mirrors.conf:/etc/squid/snapforge.conf:ro,Z" \
+            --volume "$config:/etc/squid/snapforge.conf:ro,Z" \
             --entrypoint /usr/sbin/squid "$image" -N -f /etc/squid/snapforge.conf
         ;;
     provider)
