@@ -137,7 +137,12 @@ func bindDirectEnvelope(event operation.Envelope, h ResultHandoff, run ActionsRu
 		if event.Actor != operation.OperatorActor {
 			return operation.Envelope{}, fmt.Errorf("%w: decision requires the configured human actor", ErrArtifactBinding)
 		}
-	case PhaseClassify, PhaseEffect:
+	case PhaseEffect:
+		event.Actor = operation.AutomaticRepairActor
+		if run.Workflow == "decision.yml" {
+			event.Actor = operation.OperatorActor
+		}
+	case PhaseClassify:
 		event.Actor = operation.AutomaticRepairActor
 	default:
 		event.Actor = run.TriggeringActor

@@ -3,6 +3,8 @@ package scan
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -114,4 +116,36 @@ func newClassificationFixture(jobCount int) (triage.AssessmentInput, *stubClassi
 	}
 
 	return input, classifier
+}
+
+func TestSiblingClassifiersPublishDistinctEvents(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	job := ClassificationJob{
+		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
+		Subject: operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-failed"},
+		Output:  filepath.Join(dir, "envelope.json"), GitHubOutput: filepath.Join(dir, "outputs"),
+	}
+
+	seen := make(map[string]bool)
+
+	for _, id := range []string{"op-classify-one", "op-classify-two"} {
+		job.OperationID = id
+		if err := job.Write(nil, operation.OutcomeProviderKeyMissing, time.Now()); err != nil {
+			t.Fatalf("write classification for %s: %v", id, err)
+		}
+
+		data, err := os.ReadFile(job.Output)
+		if err != nil {
+			t.Fatalf("read classification: %v", err)
+		}
+
+		event, err := operation.Decode(data)
+		if err != nil || seen[event.EventID] {
+			t.Fatalf("duplicate or invalid classification event %q: %v", event.EventID, err)
+		}
+
+		seen[event.EventID] = true
+	}
 }

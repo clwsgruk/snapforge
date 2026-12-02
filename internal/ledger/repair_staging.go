@@ -96,6 +96,7 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 		r.state.Dashboard.WritesEnabled = false
 	case operation.OutcomeStaged:
 		proposal := event.Staging.Proposal
+
 		link := proposal.CompareURL
 		if link == "" {
 			link = "https://github.com/" + proposal.StagingRepository + "/tree/" + proposal.StagingBranch

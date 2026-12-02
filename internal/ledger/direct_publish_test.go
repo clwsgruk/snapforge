@@ -376,3 +376,17 @@ func TestDirectDecisionRejectsAProducerAttemptFromAnotherActor(t *testing.T) {
 		t.Fatalf("original operator App actor error = %v", err)
 	}
 }
+
+func TestDirectOperatorEffectKeepsHumanAttribution(t *testing.T) {
+	t.Parallel()
+
+	_, _, effect := operatorEffectFixture()
+	effect.Run.Workflow = "decision.yml"
+	run := ActionsRun{Repository: effect.Run.Repository, ID: effect.Run.ID, Attempt: effect.Run.Attempt, Workflow: effect.Run.Workflow}
+	handoff := ResultHandoff{Phase: PhaseEffect, OperationID: effect.OperationID}
+
+	bound, err := bindDirectEnvelope(effect, handoff, run)
+	if err != nil || bound.Actor != operation.OperatorActor {
+		t.Fatalf("operator effect actor = %q, error = %v", bound.Actor, err)
+	}
+}

@@ -130,6 +130,7 @@ func (o repairCommandOptions) admitClaim(command *cobra.Command) error {
 func inlineRepairRun() (operation.Run, error) {
 	repository := os.Getenv("GITHUB_REPOSITORY")
 	workflow, ok := strings.CutPrefix(os.Getenv("GITHUB_WORKFLOW_REF"), repository+"/.github/workflows/")
+
 	workflow, supported := strings.CutSuffix(workflow, "@refs/heads/gha")
 	if !ok || !supported || (workflow != operation.MonitorWorkflow && workflow != "decision.yml") {
 		return operation.Run{}, repair.ErrInvalidReservation
@@ -176,6 +177,7 @@ func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairComm
 	}
 
 	flags.StringVar(&o.requestPath, "request", requestDefault, "Versioned repair request")
+
 	if mode == repairAdmit {
 		flags.StringVar(&o.operationID, "operation-id", "", "Reserved repair operation ID from the caller")
 		flags.StringVar(&o.guidance, "guidance", "", "Guidance bound to the accepted revision decision")
@@ -463,6 +465,7 @@ coordinates default to GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT.`
 
 func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext bool) *cobra.Command {
 	options := repair.StagingOptions{Run: operation.Run{Workflow: "repair.yml"}}
+
 	var operationID, resultDir string
 
 	command := &cobra.Command{
