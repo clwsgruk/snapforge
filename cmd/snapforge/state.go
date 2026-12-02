@@ -27,7 +27,7 @@ func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *co
 	command.AddCommand(
 		newStatePublishCommand(factory), newStateConfirmCommand(dependencies),
 		newStateBootstrapCommand(factory), newMeasureCommand(dependencies),
-		newPublishResultCommand(factory), newPlanMonitorCommand(factory),
+		newPublishResultCommand(factory), newPlanMonitorCommand(factory), newStateRecoverCommand(factory),
 	)
 
 	return command
@@ -321,11 +321,21 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 			})
 
 			envelope := databranch.MeasurementEnvelope(run, result, measureErr, nonNilNow(dependencies.now)())
-			if err := workerprocess.WriteEnvelope(outputPath, envelope); err != nil {
+
+			data, err := operation.Encode(envelope)
+			if err != nil {
 				return err
 			}
 
-			if err := workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), measureOutputs(result, envelope)); err != nil {
+			if err := workerprocess.WriteFile(outputPath, data); err != nil {
+				return err
+			}
+
+			outputs := measureOutputs(result, envelope)
+			outputs["payload-digest"] = operation.PayloadDigest(data)
+
+			outputs["producer-attempt"] = strconv.Itoa(run.Attempt)
+			if err := workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), outputs); err != nil {
 				return err
 			}
 

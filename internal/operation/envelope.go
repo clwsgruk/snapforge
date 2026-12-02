@@ -57,6 +57,8 @@ type Envelope struct {
 	// Run, such as a reconcile recording pending work or a sweep recording a
 	// lost run's outcome.
 	RecordedBy *Run `json:"recorded_by,omitempty"`
+	// RecoveryPhase identifies the claim phase observed by protected maintenance.
+	RecoveryPhase string `json:"recovery_phase,omitempty"`
 	// RepairIteration is the 1-based candidate iteration for repairs and zero
 	// for other kinds or before the first repair attempt.
 	RepairIteration int     `json:"repair_iteration,omitempty"`
@@ -288,6 +290,8 @@ func (e Envelope) validateOutcome(p *problems) {
 }
 
 func (e Envelope) validateSections(p *problems) {
+	e.validateRecoveryPhase(p)
+
 	if e.IsRecovered() {
 		p.check(recoveredOutcome(e.Outcome), "sweep recorded_by requires a recovery outcome")
 		p.check(e.Scan == nil && e.ScanBatch == nil && e.ScanResult == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && e.Staging == nil && len(e.Evidence) == 0,

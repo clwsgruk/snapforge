@@ -11,6 +11,10 @@ import (
 // record it. Concurrent scans and competing decisions cannot authorize a stale
 // or already reserved action.
 func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
+	if r.direct && event.RecoveryPhase != "" {
+		return nil // Protected recovery already checked the exact durable owner and operation.
+	}
+
 	if operation.UsesAutomaticEffectNamespace(event.OperationID) || (event.Run != nil && event.Run.Workflow == operation.AutomaticEffectWorkflow) {
 		return r.checkAutomaticEffect(event)
 	}

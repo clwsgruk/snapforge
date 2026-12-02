@@ -137,7 +137,11 @@ func (r *reduction) processEvent(event operation.Envelope) (string, string, erro
 		return event.EventID, digest, nil
 	}
 
-	if record, ok := r.state.Operations[event.OperationID]; ok && record.Operation.Owner != nil && !r.direct && !event.IsRecovered() {
+	if !r.direct && event.RecoveryPhase != "" {
+		return event.EventID, digest, fmt.Errorf("%w: claimed recovery requires protected maintenance", ErrBindingConflict)
+	}
+
+	if record, ok := r.state.Operations[event.OperationID]; ok && record.Operation.Owner != nil && !r.direct {
 		return event.EventID, digest, fmt.Errorf("%w: owned operation requires direct publication", ErrBindingConflict)
 	}
 
@@ -179,6 +183,10 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 
 	if event.Staging != nil {
 		return r.applyRepairStaging(event, digest)
+	}
+
+	if event.RecoveryPhase == operation.RecoveryStage {
+		return r.applyMissingStaging(event, digest)
 	}
 
 	changed, protected, err := r.applyOperation(event, digest)

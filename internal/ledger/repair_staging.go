@@ -62,7 +62,7 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 	// failure or skip cannot suppress a lost response that later arrives.
 	if event.Outcome != operation.OutcomeStaged {
 		for _, phase := range record.Operation.Phases {
-			if phase.Step == "staging" && (phase.Run.Attempt > event.Run.Attempt ||
+			if phase.Step == "staging" && phase.Name != recoveredStagingName && (phase.Run.Attempt > event.Run.Attempt ||
 				(phase.Run.Attempt == event.Run.Attempt && !phase.CompletedAt.Before(event.OccurredAt))) {
 				return false, nil
 			}
@@ -83,7 +83,7 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 	}
 
 	index := slices.IndexFunc(record.Operation.Phases, func(prior snapshot.Phase) bool {
-		return prior.Step == phase.Step && sameRun(prior.Run, phase.Run)
+		return prior.Step == phase.Step && (sameRun(prior.Run, phase.Run) || prior.Name == recoveredStagingName)
 	})
 	if index < 0 {
 		record.Operation.Phases = append(record.Operation.Phases, phase)

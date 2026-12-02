@@ -69,8 +69,8 @@ func (p ResultPhase) permits(workflow string) bool {
 		return p == PhaseScan || p == PhaseClassify || p == PhaseRepair || p == PhaseStage || p == PhaseEffect
 	case "decision.yml":
 		return p == PhaseDecision || p == PhaseEffect || p == PhaseRepair || p == PhaseStage
-	case "maintenance.yml":
-		return p == PhaseMeasure
+	case operation.MaintenanceWorkflow:
+		return p == PhaseMeasure || p == PhaseRecovery
 	default:
 		return false
 	}

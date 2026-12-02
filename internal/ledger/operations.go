@@ -147,6 +147,10 @@ func supersedesRecovery(record OperationRecord, event operation.Envelope) bool {
 		return true
 	}
 
+	if record.Operation.Owner != nil {
+		return sameWorkflowRun(*record.TerminalRecovery, *event.Run) && record.Operation.Owner.Owns(*event.Run)
+	}
+
 	return sameWorkflowRun(*record.TerminalRecovery, *event.Run) && event.Run.Attempt >= record.TerminalRecovery.Attempt
 }
 
