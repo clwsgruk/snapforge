@@ -105,7 +105,7 @@ separately pinned OpenRouter model IDs; changing a model is a profile/image
 change, not a Go code change. There is no Z.ai routing or price recording.
 
 Only the repair job's protected `repair-agent` environment supplies
-`OPENROUTER_API_KEY`. The rootless provider gateway alone mounts the mode-0600
+`OPENROUTER_API_KEY`. The provider gateway alone mounts the mode-0600
 key file read-only and uses it for HTTPS requests to OpenRouter's models and
 chat completions endpoints. The agent uses the gateway over its internal
 network. Its workspace and private output are the only host mounts, with
@@ -170,16 +170,15 @@ outcomes independently of the detailed Actions artifacts' retention.
 
 `.github/workflows/repair.yml` uses the repository variable
 `SNAPFORGE_REPAIR_AGENT_DIGEST` to pin `ghcr.io/clwsgruk/snapforge-agent`.
-CI builds the same image and checks real rootless mounts and network isolation
-with a fixture credential. The repair job runs on `ubuntu-26.04` with a
-330-minute job cap, `contents: read`, `actions: read`, `packages: read`, no persisted checkout
-credential, and no OIDC permission. A read step confirms the signed data-head
-reservation and, for revisions, retrieves the verified predecessor patch at
-its recorded base and attempt. Only that job declares `repair-agent`. The internal agent
-network reaches the gateway and a separate forwarding proxy for explicitly
-listed package mirrors. GHCR authentication lives in a temporary host file
-deleted after the digest is pulled. Containers start from the locally verified
-image.
+CI builds and smoke-checks the same image. The repair job runs on `ubuntu-26.04`
+with a 330-minute job cap and `contents: read`, `actions: read` and `packages: read`
+permissions. A read step confirms the signed data-head reservation and, for
+revisions, retrieves the verified predecessor patch at its recorded base and
+attempt. `snapforge agent prepare` pulls the image by digest and creates a
+job-specific isolated Docker bridge and a proxy for listed package mirrors.
+`snapforge agent start-provider` starts the OpenRouter gateway.
+`snapforge agent cleanup` removes the job's containers and networks. The worker
+removes its temporary GHCR authentication configuration after pulling the image.
 
 Native validation requires hosted KVM, a local LXD daemon and a working Ubuntu
 26.04 VM agent. Each attempt clones a stopped validation VM prepared with

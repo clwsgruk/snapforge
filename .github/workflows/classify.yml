@@ -65,25 +65,28 @@ jobs:
       - name: Prepare the pinned agent sandbox
         id: sandbox
         continue-on-error: true
-        uses: ./.github/actions/setup-agent-sandbox
-        with:
-          digest: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-          registry-token: ${{ github.token }}
+        env:
+          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
+        run: >-
+          snapforge agent prepare --work-dir "$CLASSIFY_ROOT/private"
+          --purpose classify --image-digest "$AGENT_IMAGE_DIGEST"
 
       - name: Start the isolated classification provider gateway
         id: provider
         if: steps.sandbox.outcome == 'success'
         continue-on-error: true
         env:
-          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
           SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
-        run: bash internal/agent/workflow-provider.sh optional "$AGENT_IMAGE" "$CLASSIFY_ROOT/private"
+        run: snapforge agent start-provider --work-dir "$CLASSIFY_ROOT/private"
 
       - name: Classify the reserved failed attempt
         id: work
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
+          AGENT_NETWORK: ${{ steps.sandbox.outputs.network }}
+          AGENT_PROVIDER: ${{ steps.sandbox.outputs.provider-url }}
           SANDBOX_OUTCOME: ${{ steps.sandbox.outcome }}
           PROVIDER_OUTCOME: ${{ steps.provider.outcome }}
           PROVIDER_STATUS: ${{ steps.provider.outputs.status }}
@@ -94,6 +97,7 @@ jobs:
           snapforge classify
           --operation-id "$OPERATION_ID" --target-repository "$REPOSITORY" --finding-id "$FINDING_ID"
           --workspace-root "$CLASSIFY_ROOT/work" --private-output-root "$CLASSIFY_ROOT/private"
+          --agent-network "$AGENT_NETWORK" --agent-provider "$AGENT_PROVIDER"
           --output "$CLASSIFY_ROOT/public/envelope.json" --sandbox-outcome "$SANDBOX_OUTCOME"
           --provider-outcome "$PROVIDER_OUTCOME" --provider-status "$PROVIDER_STATUS"
 
@@ -106,17 +110,16 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Remove private workspace and gateway
+      - name: Remove the Docker agent sandbox
+        if: always() && steps.release-worker.outcome == 'success' && env.CLASSIFY_ROOT != ''
+        run: snapforge agent cleanup --work-dir "$CLASSIFY_ROOT/private"
+
+      - name: Remove the private classification workspace
         if: always()
         run: |
-          cleanup=0
-          if command -v podman >/dev/null && [[ -f internal/agent/repair-network.sh ]]; then
-            bash internal/agent/repair-network.sh cleanup || cleanup=$?
-          fi
           if [[ "${CLASSIFY_ROOT:-}" == /var/tmp/snapforge-classify.* ]]; then
             rm -rf -- "$CLASSIFY_ROOT"
           fi
-          exit "$cleanup"
 
   publish:
     needs: classify

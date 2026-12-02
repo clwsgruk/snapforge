@@ -115,10 +115,10 @@ The GitHub Actions pipeline shares the following contracts.
 - `internal/agent` strictly decodes `maintenance-agent-result-v1`, discarding
   provider-nominated host paths and reading model/token usage only from the
   local OpenCode event adapter. Its digest-pinned image carries a trusted system
-  profile with separate repair and triage models, OpenRouter's native provider
-  and a `{file:...}` credential reference. The rootless Podman runner passes no
-  Actions or GitHub credentials, mounts only the checkout, output and read-only
-  provider key file, and never permits a remote container connection.
+  profile with separate repair and triage models and a gateway URL. The agent
+  container receives only the checkout and private output. The provider gateway
+  receives its own read-only key mount. The trusted worker controls both through
+  the hosted runner's local Docker socket.
 - `internal/operation` also defines `snapforge-repair-candidate-v1`. A validated
   candidate binds the exact patch, Git tree, native snap, commit plan, agent
   usage and redacted parity evidence to the repair envelope and candidate ZIP

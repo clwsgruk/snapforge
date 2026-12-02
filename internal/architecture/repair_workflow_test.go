@@ -162,7 +162,7 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 				secretSteps++
 
 				if value != "${{ secrets.OPENROUTER_API_KEY }}" || step.ID != "provider" ||
-					!strings.Contains(step.Run, "workflow-provider.sh required") {
+					!strings.Contains(step.Run, "snapforge agent start-provider") {
 					t.Errorf("unexpected provider secret source in %s: %v", step.Name, value)
 				}
 			}
@@ -171,7 +171,7 @@ func TestRepairWorkflowSecurityAndHandoffContract(t *testing.T) {
 				t.Errorf("step %s exposes the admission token outside the trusted read step", step.Name)
 			}
 
-			if name == "RELEASE_REGISTRY_TOKEN" {
+			if name == "SNAPFORGE_REGISTRY_TOKEN" && (step.ID != "sandbox" || value != "${{ github.token }}") {
 				t.Errorf("step %s exposes the registry token outside the trusted pull step", step.Name)
 			}
 		}
@@ -210,7 +210,7 @@ func TestRepairWorkflowUsesWorkerPhases(t *testing.T) {
 		"Prepare the pinned agent sandbox",
 		"Set up LXD",
 		"Prepare the isolated native validator template",
-		"workflow-provider.sh required",
+		"snapforge agent start-provider",
 		"snapforge repair run",
 		"snapforge repair normalize",
 		"Upload redacted attempt statistics",
