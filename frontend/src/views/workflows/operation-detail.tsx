@@ -65,6 +65,10 @@ export const OperationDetailView = ({
   const directEvidence = operation ? artifactEvidence(operation.evidence ?? [], operation) : [];
   const stagingLabel = operation ? repairStagingLabel(operation) : undefined;
   const runLabel = operation?.owner && operation.phases.length === 0 ? "Open owning Actions run" : "Open Actions run";
+
+  const missingRunLabel =
+    operation?.status === "pending" ? "No owning Actions run was recorded." : "No Actions run linked.";
+
   const receipts = operation?.receipts ?? [];
   const Heading = expanded ? "h2" : "h3";
 
@@ -112,7 +116,7 @@ export const OperationDetailView = ({
               {operation.reason && <p className="operation-reason">{operation.reason}</p>}
               {stagingLabel && <p className="operation-reason">{stagingLabel}</p>}
               <div className="operation-run-link">
-                {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>No Actions run linked.</span>}
+                {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>{missingRunLabel}</span>}
               </div>
               <dl className="operation-facts">
                 <div>

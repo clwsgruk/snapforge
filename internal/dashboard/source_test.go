@@ -16,6 +16,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
@@ -419,5 +420,23 @@ func writeJSON(t *testing.T, writer http.ResponseWriter, value any) {
 
 	if err := json.NewEncoder(writer).Encode(value); err != nil {
 		t.Errorf("encode fake GitHub response: %v", err)
+	}
+}
+
+func TestViewCountsOnlyTraceablePendingWork(t *testing.T) {
+	source := NewSource(nil, SourceOptions{})
+	revision := databranch.Revision{Dashboard: snapshot.Dashboard{Operations: []snapshot.Operation{
+		{ID: "historical", Status: operation.StatusPending},
+		{ID: "owned", Status: operation.StatusPending, Owner: &operation.ClaimOwner{
+			Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
+			Ref: "refs/heads/gha",
+		}},
+		{ID: "queued", Status: operation.StatusPending, Phases: []snapshot.Phase{{Status: snapshot.PhaseQueued}}},
+		{ID: "completed-phase", Status: operation.StatusPending, Phases: []snapshot.Phase{{Status: snapshot.PhaseSuccess}}},
+	}}}
+
+	view := source.view(revision)
+	if view.Summary.InProgressCount != 2 || len(view.Operations) != 4 {
+		t.Fatalf("in-progress count = %d and history size = %d, want 2 and 4", view.Summary.InProgressCount, len(view.Operations))
 	}
 }

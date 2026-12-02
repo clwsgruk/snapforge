@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
@@ -92,7 +93,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		}
 
 		operations = append(operations, Operation{Operation: item, Label: item.Label()})
-		if item.Status == "running" || item.Status == "pending" {
+		if item.Status == operation.StatusRunning || item.Status == operation.StatusPending && hasActiveWork(item) {
 			activeOperations++
 		}
 	}
@@ -186,4 +187,10 @@ func (s *Source) view(cached databranch.Revision) View {
 // array non-null and preventing view-only normalisation from mutating the cache.
 func list[T any](items []T) []T {
 	return append([]T{}, items...)
+}
+
+func hasActiveWork(item snapshot.Operation) bool {
+	return item.Owner != nil || slices.ContainsFunc(item.Phases, func(phase snapshot.Phase) bool {
+		return phase.Status == snapshot.PhaseQueued || phase.Status == snapshot.PhaseInProgress
+	})
 }
