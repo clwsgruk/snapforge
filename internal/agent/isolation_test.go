@@ -170,18 +170,6 @@ func TestDockerProtectsHostBoundaries(t *testing.T) {
 	}
 }
 
-func TestDockerSuppliesCodexReasoningDefault(t *testing.T) {
-	installFakeDocker(t)
-	t.Setenv("SNAPFORGE_TEST_MODE", "codex-default")
-
-	input := boundaryRunInput(t)
-	input.Profile.Name = "codex"
-
-	if _, err := (Docker{}).Run(t.Context(), input); err != nil {
-		t.Fatalf("run Codex with read-only medium reasoning default: %v", err)
-	}
-}
-
 func TestDockerRetryPreservesSuccessfulOutput(t *testing.T) {
 	installFakeDocker(t)
 	input := boundaryRunInput(t)
@@ -259,8 +247,18 @@ func boundaryRunInput(t *testing.T) RunInput {
 	t.Helper()
 	workspace, sha := testCheckout(t)
 
+	directory := privateSandboxFixture(t)
+	if _, err := PrepareCredential(directory, "synthetic-provider-key"); err != nil {
+		t.Fatalf("prepare credential: %v", err)
+	}
+
+	profile, err := NewOpenCodeProfile(sandboxAgentRepo+"@sha256:"+strings.Repeat("a", 64), directory, time.Minute)
+	if err != nil {
+		t.Fatalf("construct agent profile: %v", err)
+	}
+
 	return RunInput{
-		Profile:   Profile{Name: "fixture", Image: "fixture@sha256:test", Command: []string{"fixture"}, Capabilities: []Purpose{Remediate}, CPUs: "1", Memory: "1g", PIDs: 32, Timeout: time.Minute},
+		Profile:   profile,
 		Task:      Task{ExecutionID: "fixture", Purpose: Remediate, Repository: "example/project", BaseSHA: sha},
 		Workspace: workspace, OutputDirectory: t.TempDir(),
 	}
@@ -350,16 +348,10 @@ func TestCreateOutputDoesNotFollowExistingSymlinks(t *testing.T) {
 func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
 	installFakeDocker(t)
 
-	directory := privateSandboxFixture(t)
-	if _, err := PrepareCredential(directory, "synthetic-provider-key"); err != nil {
-		t.Fatalf("prepare credential: %v", err)
-	}
-
 	for _, mode := range []string{"key-in-patch", "key-in-result"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("SNAPFORGE_TEST_MODE", mode)
 			input := boundaryRunInput(t)
-			input.Profile.Credentials = []CredentialMount{{Source: filepath.Join(directory, sandboxKeyFile), Target: providerKeyMount}}
 
 			result, err := (Docker{}).Run(t.Context(), input)
 			if !errors.Is(err, ErrProviderOutputCredential) || result.PatchPath != "" {

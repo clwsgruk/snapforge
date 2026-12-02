@@ -2,18 +2,21 @@ package agent
 
 import (
 	"encoding/csv"
-	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 )
 
 // containerArguments defines the container's mount, resource and environment
-// policy. Credential sources are checked before the subprocess can start.
-func containerArguments(profile Profile, purpose Purpose, workspace, outputDirectory, providerDirectory, name string) ([]string, error) {
-	arguments := []string{
+// policy. The read-only provider key is checked before Docker starts.
+func containerArguments(profile Profile, purpose Purpose, workspace, providerDirectory, name string) ([]string, error) {
+	info, err := os.Lstat(profile.credentialPath)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Geteuid() {
+		return nil, errUnsafeCredentialSource
+	}
+
+	return []string{
 		"run",
 		"--rm",
 		"--name", name,
@@ -23,52 +26,24 @@ func containerArguments(profile Profile, purpose Purpose, workspace, outputDirec
 		"--read-only",
 		"--cap-drop=all",
 		"--security-opt=no-new-privileges",
-		"--pids-limit", strconv.Itoa(profile.PIDs),
-		"--cpus", profile.CPUs,
-		"--memory", profile.Memory,
+		"--pids-limit", "512",
+		"--cpus", "4",
+		"--memory", "8g",
 		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777",
 		"--mount", dockerBind(workspace, "/workspace", purpose == Classify),
 		"--mount", dockerBind(filepath.Join(workspace, ".git"), "/workspace/.git", true),
 		"--mount", dockerBind(providerDirectory, "/output", false),
+		"--mount", dockerBind(profile.credentialPath, providerKeyMount, true),
+		"--label", agentJobLabel + "=" + agentJobIdentity(filepath.Dir(profile.credentialPath)),
+		"--env", "OPENCODE_DISABLE_MODELS_FETCH=1",
+		"--env", "GIT_CONFIG_COUNT=1",
+		"--env", "GIT_CONFIG_KEY_0=safe.directory",
+		"--env", "GIT_CONFIG_VALUE_0=/workspace",
+		"--env", "MAINTENANCE_TASK=/output/task.json",
+		"--env", "MAINTENANCE_OUTPUT=/output",
 		"--workdir", "/workspace",
-	}
-
-	if profile.Name == "codex" {
-		// Use Codex's system config layer so user config and CLI flags still override the default.
-		configPath := filepath.Join(outputDirectory, "codex-config.toml")
-		if err := os.WriteFile(configPath, []byte("model_reasoning_effort = \"medium\"\n"), 0o644); err != nil {
-			return nil, fmt.Errorf("write Codex defaults: %w", err)
-		}
-
-		arguments = append(arguments, "--mount", dockerBind(configPath, "/etc/codex/config.toml", true))
-	}
-
-	for _, credential := range profile.Credentials {
-		source, err := filepath.Abs(credential.Source)
-		if err != nil || credential.Target == "" || !filepath.IsAbs(credential.Target) {
-			return nil, errInvalidCredentialPaths
-		}
-
-		info, err := os.Lstat(source)
-		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Geteuid() {
-			return nil, errUnsafeCredentialSource
-		}
-
-		arguments = append(arguments, "--mount", dockerBind(source, credential.Target, true))
-		if credential.Target == providerKeyMount {
-			arguments = append(arguments, "--label", agentJobLabel+"="+agentJobIdentity(filepath.Dir(source)))
-		}
-	}
-
-	for key, value := range profile.Environment {
-		arguments = append(arguments, "--env", key+"="+value)
-	}
-
-	arguments = append(arguments, workspaceGitEnvironment()...)
-	arguments = append(arguments, "--env", "MAINTENANCE_TASK=/output/task.json", "--env", "MAINTENANCE_OUTPUT=/output", profile.Image)
-	arguments = append(arguments, profile.Command...)
-
-	return arguments, nil
+		profile.image, openCodeEntrypoint,
+	}, nil
 }
 
 func dockerBind(source, target string, readOnly bool) string {

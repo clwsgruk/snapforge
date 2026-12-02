@@ -16,7 +16,6 @@ esac
 workspace=
 provider=
 key_file=
-codex_config=
 metadata_readonly=false
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --mount ]; then
@@ -28,7 +27,6 @@ while [ "$#" -gt 0 ]; do
             *,dst=/workspace/.git,readonly) metadata_readonly=true ;;
             *,dst=/run/agent-credentials/openrouter,readonly) key_file=$source ;;
             *,dst=/output) provider=$source ;;
-            *,dst=/etc/codex/config.toml,readonly) codex_config=$source ;;
         esac
     fi
     shift
@@ -36,9 +34,6 @@ done
 [ "$metadata_readonly" = true ]
 [ "$(dirname "$provider")" != "$workspace" ]
 case "$SNAPFORGE_TEST_MODE" in
-    codex-default)
-        [ "$(cat "$codex_config")" = 'model_reasoning_effort = "medium"' ]
-        ;;
     interrupted) echo 'interrupted attempt output'; exit 1 ;;
     fsmonitor)
         # Target only the fixture workspace, never an inherited repository or user configuration.

@@ -79,10 +79,10 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 
 	o.run.Log = command.ErrOrStderr()
 	if !command.Flags().Changed("agent-image") {
-		o.run.Agent.Image = os.Getenv("AGENT_IMAGE")
+		o.run.AgentImage = os.Getenv("AGENT_IMAGE")
 	}
 
-	if o.run.Agent.Image == "" {
+	if o.run.AgentImage == "" {
 		return fmt.Errorf("%w: --agent-image or AGENT_IMAGE is required", repair.ErrWorkerConfiguration)
 	}
 
@@ -162,7 +162,7 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, defaults rep
 	flags.StringVar(&o.run.OutputRoot, "output-root", defaults.privateOutput, "Private agent and validator output root")
 	flags.StringVar(&o.run.StatsPath, "stats", defaults.stats, "Public per-attempt statistics output")
 
-	flags.StringVar(&o.run.Agent.Image, "agent-image", "", "Digest-pinned OpenCode agent image (defaults to AGENT_IMAGE)")
+	flags.StringVar(&o.run.AgentImage, "agent-image", "", "Digest-pinned OpenCode agent image (defaults to AGENT_IMAGE)")
 
 	flags.StringVar(&o.vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
 	flags.StringVar(&o.run.Deadline, "deadline", "", "Overall repair deadline in RFC3339, defaults to time-budget")
@@ -172,7 +172,7 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, defaults rep
 
 func (o *repairCommandOptions) resolvePaths(command *cobra.Command, mode repairCommandMode) {
 	paths := repairPaths(o.workDir)
-	o.run.Agent.CredentialDirectory = filepath.Dir(paths.request)
+	o.run.CredentialDirectory = filepath.Dir(paths.request)
 	o.requestPath = repairPathDefault(command, "request", o.requestPath, paths.request)
 	o.run.WorkspaceRoot = repairPathDefault(command, "workspace-root", o.run.WorkspaceRoot, paths.workspace)
 	o.run.OutputRoot = repairPathDefault(command, "output-root", o.run.OutputRoot, paths.privateOutput)

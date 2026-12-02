@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 )
@@ -19,14 +18,10 @@ var (
 	errNonRootUserRequired    = errors.New("agent runner requires a non-root host user and group")
 	errOverlappingDirectories = errors.New("workspace and output directories must not overlap")
 	errCheckoutBaseMismatch   = errors.New("agent checkout HEAD does not match the recorded base")
-	errInvalidCredentialPaths = errors.New("agent credential mounts require absolute source and target paths")
-	errUnsafeCredentialSource = errors.New("agent credential sources must exist, not be symlinks, and deny group/world access")
+	errUnsafeCredentialSource = errors.New("agent credential must be a runner-owned regular file with mode 0600")
 	errChangedGitMetadata     = errors.New("agent changed protected Git metadata")
 	errChangedBaseCommit      = errors.New("agent changed the recorded base commit")
-	errIncompleteProfile      = errors.New("agent profile requires a name, digest-pinned image, and command")
-	errUnsupportedPurpose     = errors.New("agent profile does not support purpose")
-	errInvalidProfileLimits   = errors.New("agent profile requires positive resource limits")
-	errSecretEnvironment      = errors.New("agent profile environment appears secret; use a read-only credential mount")
+	errUnsupportedPurpose     = errors.New("unsupported agent purpose")
 )
 
 const localDockerSocket = "unix:///var/run/docker.sock"
@@ -62,11 +57,15 @@ func (Docker) Preflight(ctx context.Context) error {
 func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 	started := time.Now()
 
-	if err := validateProfile(input.Profile, input.Task.Purpose); err != nil {
-		return Result{}, err
+	if input.Profile.image == "" {
+		return Result{}, errOpenCodeImage
 	}
 
-	runContext, cancel := context.WithTimeout(ctx, input.Profile.Timeout)
+	if input.Task.Purpose != Classify && input.Task.Purpose != Remediate {
+		return Result{}, errUnsupportedPurpose
+	}
+
+	runContext, cancel := context.WithTimeout(ctx, input.Profile.timeout)
 	defer cancel()
 
 	if err := d.Preflight(runContext); err != nil {
@@ -134,7 +133,7 @@ func runAgentContainer(ctx context.Context, input RunInput, workspace, outputDir
 	identity := sha256.Sum256([]byte(outputDirectory))
 	name := fmt.Sprintf("snapforge-agent-attempt-%x", identity[:12])
 
-	arguments, err := containerArguments(input.Profile, input.Task.Purpose, workspace, outputDirectory, providerDirectory, name)
+	arguments, err := containerArguments(input.Profile, input.Task.Purpose, workspace, providerDirectory, name)
 	if err != nil {
 		return err
 	}
@@ -247,14 +246,6 @@ func dockerEnvironment() []string {
 	return environment
 }
 
-func workspaceGitEnvironment() []string {
-	return []string{
-		"--env", "GIT_CONFIG_COUNT=1",
-		"--env", "GIT_CONFIG_KEY_0=safe.directory",
-		"--env", "GIT_CONFIG_VALUE_0=/workspace",
-	}
-}
-
 func workspaceGitCommand(ctx context.Context, workspace string, arguments ...string) *exec.Cmd {
 	arguments = append([]string{"-c", "safe.directory=" + workspace, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.attributesFile=/dev/null"}, arguments...)
 	command := exec.CommandContext(ctx, "git", arguments...)
@@ -262,29 +253,6 @@ func workspaceGitCommand(ctx context.Context, workspace string, arguments ...str
 	command.Env = GitEnvironment()
 
 	return command
-}
-
-func validateProfile(profile Profile, purpose Purpose) error {
-	if profile.Name == "" || profile.Image == "" || !strings.Contains(profile.Image, "@sha256:") || len(profile.Command) == 0 {
-		return errIncompleteProfile
-	}
-
-	if !slices.Contains(profile.Capabilities, purpose) {
-		return fmt.Errorf("%w: %s (%s)", errUnsupportedPurpose, profile.Name, purpose)
-	}
-
-	if profile.CPUs == "" || profile.Memory == "" || profile.PIDs <= 0 || profile.Timeout <= 0 {
-		return errInvalidProfileLimits
-	}
-
-	for key := range profile.Environment {
-		upper := strings.ToUpper(key)
-		if strings.Contains(upper, "TOKEN") || strings.Contains(upper, "SECRET") || strings.Contains(upper, "PASSWORD") || strings.Contains(upper, "API_KEY") {
-			return fmt.Errorf("%w: %s", errSecretEnvironment, key)
-		}
-	}
-
-	return nil
 }
 
 func directoryContains(root, path string) bool {

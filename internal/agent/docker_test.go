@@ -8,17 +8,6 @@ import (
 	"testing"
 )
 
-func TestWorkspaceGitEnvironmentTrustsOnlyMountedWorkspace(t *testing.T) {
-	environment := workspaceGitEnvironment()
-	if !slices.Contains(environment, "GIT_CONFIG_VALUE_0=/workspace") {
-		t.Fatalf("workspace Git environment = %q, want exact /workspace safe.directory", environment)
-	}
-
-	if slices.Contains(environment, "GIT_CONFIG_VALUE_0=*") {
-		t.Fatalf("workspace Git environment = %q, must not trust every directory", environment)
-	}
-}
-
 func TestWorkspaceGitCommandTrustsOnlyJobDirectory(t *testing.T) {
 	workspace := t.TempDir()
 	command := workspaceGitCommand(t.Context(), workspace, "status", "--porcelain")
@@ -49,21 +38,15 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 	t.Setenv("RUNNER_TEMP", runner)
 	t.Setenv("RUNNER_TOOL_CACHE", runner)
 
-	credential := filepath.Join(t.TempDir(), "openrouter")
-	if err := os.WriteFile(credential, []byte("provider-key"), 0o600); err != nil {
-		t.Fatalf("seed provider credential: %v", err)
-	}
-
 	input := boundaryRunInput(t)
-	input.Profile.Credentials = []CredentialMount{{Source: credential, Target: "/run/agent-credentials/test-fixture"}}
 
-	arguments, err := containerArguments(input.Profile, input.Task.Purpose, input.Workspace, input.OutputDirectory, t.TempDir(), "sandbox-test")
+	arguments, err := containerArguments(input.Profile, input.Task.Purpose, input.Workspace, t.TempDir(), "sandbox-test")
 	if err != nil {
 		t.Fatalf("construct sandbox arguments: %v", err)
 	}
 
 	joined := strings.Join(arguments, "\x00")
-	for _, forbidden := range []string{runner, "ACTIONS_RUNTIME_TOKEN", "GITHUB_TOKEN", "SNAPFORGE_OPENROUTER_SECRET", "docker.sock"} {
+	for _, forbidden := range []string{runner, "ACTIONS_RUNTIME_TOKEN", "GITHUB_TOKEN", "SNAPFORGE_OPENROUTER_SECRET", "docker.sock", "GIT_CONFIG_VALUE_0=*"} {
 		if strings.Contains(joined, forbidden) {
 			t.Fatalf("sandbox arguments expose %q: %q", forbidden, joined)
 		}
@@ -73,14 +56,28 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 		"--pull=never", "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges", dockerUser(),
 		"type=bind,src=" + input.Workspace + ",dst=/workspace",
 		"type=bind,src=" + filepath.Join(input.Workspace, ".git") + ",dst=/workspace/.git,readonly",
-		"type=bind,src=" + credential + ",dst=/run/agent-credentials/test-fixture,readonly",
+		"type=bind,src=" + input.Profile.credentialPath + ",dst=/run/agent-credentials/openrouter,readonly",
+		agentJobLabel + "=" + agentJobIdentity(filepath.Dir(input.Profile.credentialPath)),
+		"OPENCODE_DISABLE_MODELS_FETCH=1",
+		"GIT_CONFIG_VALUE_0=/workspace",
 	} {
 		if !slices.Contains(arguments, argument) {
 			t.Errorf("agent arguments omit %q", argument)
 		}
 	}
 
-	classification, err := containerArguments(input.Profile, Classify, input.Workspace, input.OutputDirectory, t.TempDir(), "classification-test")
+	for flag, want := range map[string]string{"--cpus": "4", "--memory": "8g", "--pids-limit": "512"} {
+		i := slices.Index(arguments, flag)
+		if i < 0 || i+1 >= len(arguments) || arguments[i+1] != want {
+			t.Errorf("agent arguments must include %s %s", flag, want)
+		}
+	}
+
+	if !slices.Equal(arguments[len(arguments)-2:], []string{input.Profile.image, openCodeEntrypoint}) {
+		t.Fatalf("unexpected OpenCode invocation: %q", arguments)
+	}
+
+	classification, err := containerArguments(input.Profile, Classify, input.Workspace, t.TempDir(), "classification-test")
 	if err != nil || !slices.Contains(classification, "type=bind,src="+input.Workspace+",dst=/workspace,readonly") {
 		t.Fatalf("classification requires a read-only workspace: %v (%v)", classification, err)
 	}

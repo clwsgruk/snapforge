@@ -29,9 +29,7 @@ func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 }
 
 func (o classificationRunner) newClassifier() (triage.Classifier, error) {
-	profile, err := agent.NewOpenCodeProfile(agent.OpenCodeOptions{
-		Image: os.Getenv("AGENT_IMAGE"), CredentialDirectory: o.outputRoot, Timeout: classificationTimeout,
-	})
+	profile, err := agent.NewOpenCodeProfile(os.Getenv("AGENT_IMAGE"), o.outputRoot, classificationTimeout)
 	if err != nil {
 		return nil, err
 	}

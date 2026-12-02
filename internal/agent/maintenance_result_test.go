@@ -2,7 +2,7 @@ package agent
 
 import (
 	"encoding/json"
-	"strings"
+	"errors"
 	"testing"
 
 	"hegel.dev/go/hegel"
@@ -74,39 +74,25 @@ func TestUsageRoundTrip(t *testing.T) {
 	}, hegel.WithTestCases(40))
 }
 
-func TestOpenCodeProfileMountsOnlyTheProviderKey(t *testing.T) {
-	directory := privateSandboxFixture(t)
-	hegel.Test(t, func(ht *hegel.T) {
-		image := "ghcr.io/clwsgruk/snapforge-agent@sha256:" + hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{64}`, true))
-
-		profile, err := NewOpenCodeProfile(OpenCodeOptions{
-			Image: image, CredentialDirectory: directory,
-		})
+func TestUsageModel(t *testing.T) {
+	for _, test := range []struct {
+		model   string
+		wantErr error
+	}{
+		{model: ""},
+		{model: "provider/model"},
+		{model: "  ", wantErr: errInvalidAgentUsage},
+		{model: "model\nother", wantErr: errInvalidAgentUsage},
+		{model: "model\x00", wantErr: errInvalidAgentUsage},
+		{model: "model\rother", wantErr: errInvalidAgentUsage},
+	} {
+		data, err := json.Marshal(Usage{Model: test.model})
 		if err != nil {
-			ht.Fatalf("construct OpenCode profile: %v", err)
+			t.Fatalf("marshal usage model: %v", err)
 		}
 
-		if len(profile.Credentials) != 1 || profile.Credentials[0].Target != providerKeyMount {
-			ht.Fatalf("unexpected credentials: %#v", profile.Credentials)
+		if _, err := decodeUsage(data); !errors.Is(err, test.wantErr) {
+			t.Errorf("decodeUsage(%q) error = %v, want %v", test.model, err, test.wantErr)
 		}
-
-		for key, value := range profile.Environment {
-			upper := strings.ToUpper(key)
-			if strings.Contains(upper, "TOKEN") || strings.Contains(upper, "SECRET") || strings.Contains(upper, "API_KEY") ||
-				strings.Contains(value, "sk-or-") {
-				ht.Fatalf("provider secret entered environment %s", key)
-			}
-		}
-	}, hegel.WithTestCases(40))
-}
-
-func TestOpenCodeProfileRejectsUnpinnedImages(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		digest := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{1,63}`, true))
-
-		_, err := NewOpenCodeProfile(OpenCodeOptions{Image: sandboxAgentRepo + "@sha256:" + digest})
-		if err == nil {
-			ht.Fatal("OpenCode profile accepted an incomplete image digest")
-		}
-	}, hegel.WithTestCases(40))
+	}
 }

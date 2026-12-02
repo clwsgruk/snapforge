@@ -12,6 +12,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var (
@@ -25,7 +26,7 @@ var (
 	ErrProviderUnavailable = errors.New("classification provider is unavailable")
 )
 
-// AgentClassifier delegates ambiguous findings through a provider-neutral profile.
+// AgentClassifier delegates ambiguous findings to the read-only OpenCode agent.
 type AgentClassifier struct {
 	Runner        agent.Runner
 	Profile       agent.Profile
@@ -35,8 +36,8 @@ type AgentClassifier struct {
 	PrepareWorkspace func(ctx context.Context, repository, sha, directory string) error
 }
 
-// ID returns the stable registry identity for the selected profile.
-func (a AgentClassifier) ID() string { return "agent:" + a.Profile.Name }
+// ID returns the published OpenCode classifier identity.
+func (AgentClassifier) ID() string { return operation.ClassifierAgentID }
 
 // Classify runs the agent only after deterministic classifiers abstain or return weak signals.
 func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, error) {

@@ -21,7 +21,7 @@ var ErrWorkerConfiguration = errors.New("invalid repair configuration")
 type WorkerOptions struct {
 	WorkspaceRoot, OutputRoot, OutputPath   string
 	CandidatePath, StatsPath, RevisionPatch string
-	Agent                                   agent.OpenCodeOptions
+	AgentImage, CredentialDirectory         string
 	PublicEvidenceDir                       string
 	Validators                              Validators
 	Deadline                                string
@@ -88,7 +88,7 @@ func runWorkerLoop(ctx context.Context, request Request, options WorkerOptions, 
 		return LoopResult{}, fmt.Errorf("create repair output: %w", err)
 	}
 
-	profile, err := agent.NewOpenCodeProfile(options.Agent)
+	profile, err := agent.NewOpenCodeProfile(options.AgentImage, options.CredentialDirectory, 0)
 	if err != nil {
 		return LoopResult{}, err
 	}

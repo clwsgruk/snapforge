@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"hegel.dev/go/hegel"
 )
 
 func TestTrustedOpenCodeConfiguration(t *testing.T) {
@@ -199,4 +202,38 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestOpenCodeProfile(t *testing.T) {
+	directory := privateSandboxFixture(t)
+	hegel.Test(t, func(ht *hegel.T) {
+		image := "ghcr.io/clwsgruk/snapforge-agent@sha256:" + hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{64}`, true))
+
+		timeout := time.Duration(hegel.Draw(ht, hegel.Integers[int](0, 8))) * time.Minute
+
+		profile, err := NewOpenCodeProfile(image, directory, timeout)
+		if err != nil {
+			ht.Fatalf("construct OpenCode profile: %v", err)
+		}
+
+		if timeout == 0 {
+			timeout = 45 * time.Minute
+		}
+
+		if profile.image != image || profile.credentialPath != filepath.Join(directory, sandboxKeyFile) || profile.timeout != timeout {
+			ht.Fatalf("unexpected OpenCode profile: %+v", profile)
+		}
+	}, hegel.WithTestCases(40))
+}
+
+func TestOpenCodeProfileRejectsUnpinnedImages(t *testing.T) {
+	directory := privateSandboxFixture(t)
+	hegel.Test(t, func(ht *hegel.T) {
+		digest := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{1,63}`, true))
+
+		_, err := NewOpenCodeProfile(sandboxAgentRepo+"@sha256:"+digest, directory, 0)
+		if !errors.Is(err, errOpenCodeImage) {
+			ht.Fatalf("incomplete image digest error = %v, want invalid OpenCode image", err)
+		}
+	}, hegel.WithTestCases(40))
 }

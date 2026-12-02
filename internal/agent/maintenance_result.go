@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 const (
@@ -74,7 +75,8 @@ func decodeUsage(data []byte) (Usage, error) {
 		return Usage{}, fmt.Errorf("%w: must contain one JSON value", errInvalidAgentUsage)
 	}
 
-	if usage.InputTokens < 0 || usage.OutputTokens < 0 || usage.Model != "" && ValidateModel(usage.Model) != nil {
+	invalidModel := usage.Model != "" && (strings.TrimSpace(usage.Model) == "" || strings.ContainsAny(usage.Model, "\x00\r\n"))
+	if usage.InputTokens < 0 || usage.OutputTokens < 0 || invalidModel {
 		return Usage{}, fmt.Errorf("%w: invalid model or negative token count", errInvalidAgentUsage)
 	}
 

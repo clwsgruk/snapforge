@@ -1,10 +1,7 @@
 // Package agent defines provider-neutral maintenance-agent execution contracts.
 package agent
 
-import (
-	"context"
-	"time"
-)
+import "context"
 
 // Purpose describes why an agent is being delegated work.
 type Purpose string
@@ -15,26 +12,6 @@ const (
 	// Remediate asks an agent to produce a repository patch.
 	Remediate Purpose = "remediate"
 )
-
-// CredentialMount maps one host credential into an agent container read-only.
-type CredentialMount struct {
-	Source string `mapstructure:"source"`
-	Target string `mapstructure:"target"`
-}
-
-// Profile selects an agent image, command, capabilities, and credential mounts.
-type Profile struct {
-	Name         string            `mapstructure:"name"`
-	Image        string            `mapstructure:"image"`
-	Command      []string          `mapstructure:"command"`
-	Capabilities []Purpose         `mapstructure:"capabilities"`
-	Credentials  []CredentialMount `mapstructure:"credentials"`
-	Environment  map[string]string `mapstructure:"environment"`
-	CPUs         string            `mapstructure:"cpus"`
-	Memory       string            `mapstructure:"memory"`
-	PIDs         int               `mapstructure:"pids"`
-	Timeout      time.Duration     `mapstructure:"timeout"`
-}
 
 // Task is the compact, durable input to an agent delegation.
 type Task struct {

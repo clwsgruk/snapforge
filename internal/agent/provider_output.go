@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -24,14 +23,7 @@ var ErrProviderOutputCredential = errors.New("agent output contains the OpenRout
 // and native validation. Git searches binary files before the host encodes
 // them into the candidate patch.
 func checkProviderOutput(ctx context.Context, workspace string, input RunInput, result Result) error {
-	idx := slices.IndexFunc(input.Profile.Credentials, func(mount CredentialMount) bool {
-		return mount.Target == providerKeyMount
-	})
-	if idx == -1 {
-		return nil
-	}
-
-	path := input.Profile.Credentials[idx].Source
+	path := input.Profile.credentialPath
 
 	key, err := workerprocess.ReadFile(path, 4096)
 	if err != nil || !providerKey.Match(key) {
