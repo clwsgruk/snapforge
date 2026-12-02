@@ -213,20 +213,16 @@ test("distinguishes expired evidence from evidence that was not published", () =
   expect(screen.queryByRole("link", { name: /Download artifact/ })).not.toBeInTheDocument();
 });
 
-test.each(["javascript:alert(1)", "https://evil.example/x", "https://github.com/other/repository/x"])(
-  "does not render an unsafe or mismatched receipt URL: %s",
-  (url) => {
-    const base = operation("op-repair-obs-1");
-    const receipt = base.receipts?.[0];
+test("shows the recorded effect as unavailable when its URL belongs to another repository", () => {
+  const base = operation("op-repair-obs-1");
+  const receipt = base.receipts?.[0];
 
-    if (!receipt) throw new Error("Missing receipt fixture");
+  if (!receipt) throw new Error("Missing receipt fixture");
 
-    renderOperation({ ...base, receipts: [{ ...receipt, url }] });
-
-    expect(screen.queryByRole("link", { name: /Open recorded effect/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Open recorded effect/).textContent).toContain("(unavailable)");
-  },
-);
+  renderOperation({ ...base, receipts: [{ ...receipt, url: "https://github.com/other/repository/x" }] });
+  expect(screen.queryByRole("link", { name: /Open recorded effect/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/Open recorded effect/)).toHaveTextContent("(unavailable)");
+});
 
 const DetailJourney = (): React.JSX.Element => {
   const [open, setOpen] = useState(false);

@@ -202,6 +202,9 @@ export const evidenceURL = (
 
   if (
     sources.length === 0 ||
+    !repositoryPattern.test(controllerRepository) ||
+    !positiveInteger(evidence.run_id) ||
+    !positiveInteger(evidence.run_attempt) ||
     !positiveInteger(evidence.artifact_id) ||
     !evidence.redacted ||
     expiresAt === undefined ||
@@ -209,10 +212,7 @@ export const evidenceURL = (
   )
     return undefined;
 
-  return attemptURL(controllerRepository, evidence.run_id, evidence.run_attempt)?.replace(
-    `/attempts/${evidence.run_attempt}`,
-    `/artifacts/${evidence.artifact_id}`,
-  );
+  return `https://github.com/${controllerRepository}/actions/runs/${evidence.run_id}/artifacts/${evidence.artifact_id}`;
 };
 
 export const receiptRunURL = (receipt: OperationReceipt): string | undefined =>

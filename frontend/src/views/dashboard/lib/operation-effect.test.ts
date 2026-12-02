@@ -19,7 +19,7 @@ const operation = (reason: string): SnapshotOperation => ({
 });
 
 test("prefers a typed pull request receipt", () => {
-  const typed = operation("");
+  const typed = operation("pull request opened or reused: https://github.com/snapcrafters/example/pull/11");
 
   typed.receipts = [
     {
@@ -36,9 +36,12 @@ test("prefers a typed pull request receipt", () => {
 
 test("accepts only a numeric PR URL for generated suffixes", () =>
   hegel.test((tc) => {
-    const suffix = tc.draw(gs.text({ maxSize: 40 }));
-    const base = "pull request opened or reused: https://github.com/snapcrafters/example/pull/17";
-    const expected = /^[0-9]*$/.test(suffix) ? `https://github.com/snapcrafters/example/pull/17${suffix}` : undefined;
+    const digits = tc.draw(gs.integers({ minValue: 0, maxValue: 999999 }));
+    const invalid = tc.draw(gs.sampledFrom(["/", "%2F", " ", "?", "#", "９", "x"]));
+    const trailing = tc.draw(gs.text({ maxSize: 40 }));
+    const prefix = "pull request opened or reused: ";
+    const base = "https://github.com/snapcrafters/example/pull/17";
 
-    expect(pullRequestEffectURL(operation(base + suffix))).toBe(expected);
+    expect(pullRequestEffectURL(operation(`${prefix}${base}${digits}`))).toBe(`${base}${digits}`);
+    expect(pullRequestEffectURL(operation(`${prefix}${base}${digits}${invalid}${trailing}`))).toBeUndefined();
   }));

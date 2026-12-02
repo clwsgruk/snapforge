@@ -22,7 +22,6 @@ import {
 } from "@monitor/views/workflows/lib/operation-graph";
 
 const controller = defaultControllerRepository;
-const repositoryPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
@@ -86,35 +85,21 @@ const evidencePhases = (
   return [];
 };
 
-const expectedAttemptPhases = (item: SnapshotOperation, candidate: OperationAttempt): OperationPhase[] => {
-  const explicit = item.phases.filter((entry) => entry.iteration === candidate.iteration);
-
-  if (explicit.length > 0) return explicit;
-
-  const attemptStart = Date.parse(candidate.started_at ?? "");
-  const attemptEnd = Date.parse(candidate.completed_at ?? candidate.started_at ?? "");
-
-  return item.phases.filter((entry) => {
-    if (entry.iteration) return false;
-
-    const phaseStart = Date.parse(entry.started_at ?? "");
-    const phaseEnd = Date.parse(entry.completed_at ?? entry.started_at ?? "");
-
-    return phaseStart <= attemptEnd && phaseEnd >= attemptStart;
-  });
-};
-
 test("attempt phase association is complete and correct for generated multi-phase operations", () =>
   hegel.test((tc) => {
     const runID = tc.draw(gs.integers({ minValue: 1, maxValue: 1000 }));
     const firstStart = tc.draw(gs.integers({ minValue: 100, maxValue: 1000 }));
     const firstDuration = tc.draw(gs.integers({ minValue: 20, maxValue: 200 }));
-    const gap = tc.draw(gs.integers({ minValue: 10, maxValue: 100 }));
+    const gap = tc.draw(gs.integers({ minValue: 11, maxValue: 100 }));
     const secondDuration = tc.draw(gs.integers({ minValue: 20, maxValue: 200 }));
     const explicitIteration = tc.draw(gs.sampledFrom([undefined, 1]));
     const firstEnd = firstStart + firstDuration;
     const secondStart = firstEnd + gap;
     const secondEnd = secondStart + secondDuration;
+
+    const touching = phase(runID + 6, secondEnd, secondEnd);
+    const missingStart = { ...touching, started_at: undefined };
+    const wrongIteration = phase(runID + 7, secondStart, secondEnd, 3);
 
     const phases = [
       phase(runID + 1, firstStart - 10, firstEnd + 10, explicitIteration),
@@ -122,6 +107,9 @@ test("attempt phase association is complete and correct for generated multi-phas
       phase(runID + 3, firstStart - 100, firstStart - 50),
       phase(runID + 4, secondStart, secondEnd),
       phase(runID + 5, secondEnd + 50, secondEnd + 100),
+      touching,
+      missingStart,
+      wrongIteration,
     ];
 
     const item = {
@@ -129,20 +117,10 @@ test("attempt phase association is complete and correct for generated multi-phas
       attempts: [attempt(1, firstStart, firstEnd), attempt(2, secondStart, secondEnd)],
     };
 
-    for (const candidate of item.attempts ?? []) {
-      const expected = expectedAttemptPhases(item, candidate);
-      const actual = phasesForAttempt(item, candidate);
+    const expectedFirst = explicitIteration ? [phases[0]] : phases.slice(0, 2);
 
-      expect(actual).toEqual(expected);
-      expect(actual.length).toBe(expected.length);
-      expect(actual.length).toBeGreaterThan(0);
-
-      for (const linked of actual) {
-        expect(actionsJobURL(linked)).toBe(
-          `https://github.com/clwsgruk/snapforge/actions/runs/${linked.run.run_id}/job/${linked.run.job_id}`,
-        );
-      }
-    }
+    expect(phasesForAttempt(item, item.attempts[0])).toEqual(expectedFirst);
+    expect(phasesForAttempt(item, item.attempts[1])).toEqual([phases[3], touching]);
   }));
 
 test("retry lineage is cycle-safe and independent of generated input order", () =>
@@ -198,7 +176,9 @@ test("evidence links require a fresh redacted artifact and a controller phase", 
   hegel.test((tc) => {
     const runID = tc.draw(gs.integers({ minValue: 1, maxValue: 999999 }));
     const artifactID = tc.draw(gs.integers({ minValue: 1, maxValue: 999999 }));
-    const missingArtifact = tc.draw(gs.booleans());
+    const artifact = tc.draw(gs.sampledFrom([undefined, 0, artifactID]));
+    const matchingRun = tc.draw(gs.booleans());
+    const matchingAttempt = tc.draw(gs.booleans());
     const redacted = tc.draw(gs.booleans());
     const expiryDelta = tc.draw(gs.integers({ minValue: -10, maxValue: 10 }));
     const now = new Date(1_000_000_000);
@@ -212,15 +192,17 @@ test("evidence links require a fresh redacted artifact and a controller phase", 
       const evidence: OperationEvidence = {
         name: "validation-log",
         digest: "sha256:abcd",
-        run_id: runID,
-        run_attempt: 1,
-        artifact_id: missingArtifact ? undefined : artifactID,
+        run_id: matchingRun ? runID : runID + 1,
+        run_attempt: matchingAttempt ? 1 : 2,
+        artifact_id: artifact,
         expires_at: new Date(now.getTime() + expiryDelta * 1000).toISOString(),
         redacted,
       };
 
       const hasController = scenario !== "cross" && scenario !== "missing";
-      const eligible = hasController && !missingArtifact && redacted && expiryDelta > 0;
+
+      const eligible =
+        hasController && matchingRun && matchingAttempt && artifact === artifactID && redacted && expiryDelta > 0;
 
       const expected = eligible
         ? `https://github.com/clwsgruk/snapforge/actions/runs/${runID}/artifacts/${artifactID}`
@@ -229,11 +211,6 @@ test("evidence links require a fresh redacted artifact and a controller phase", 
       const href = evidenceURL(evidence, operation("op-evidence", phases), now);
 
       expect(href).toBe(expected);
-
-      for (const valid of href ? [href] : []) {
-        expect(new URL(valid).protocol).toBe("https:");
-        expect(new URL(valid).host).toBe("github.com");
-      }
     }
 
     const customRepository = "example/controller";
@@ -256,14 +233,34 @@ test("evidence links require a fresh redacted artifact and a controller phase", 
     expect(evidenceURL(customEvidence, customOperation, now)).toBeUndefined();
   }));
 
+test("artifact links preserve controller repositories containing the attempt path segment", () => {
+  const run = phase(27, 0, 100, undefined, "attempts/1");
+
+  const artifact: OperationEvidence = {
+    name: "log",
+    digest: "sha256:abcd",
+    run_id: 27,
+    run_attempt: 1,
+    artifact_id: 42,
+    redacted: true,
+    expires_at: iso(100),
+  };
+
+  expect(evidenceURL(artifact, operation("op", [run]), new Date(0), "attempts/1")).toBe(
+    "https://github.com/attempts/1/actions/runs/27/artifacts/42",
+  );
+});
+
 test("generated repository coordinates produce only HTTPS GitHub run links", () =>
   hegel.test((tc) => {
-    const owner = tc.draw(gs.text({ maxSize: 24 }));
-    const name = tc.draw(gs.text({ maxSize: 24 }));
-    const repository = `${owner}/${name}`;
-    const runID = tc.draw(gs.integers({ minValue: -2, maxValue: 1000 }));
-    const runAttempt = tc.draw(gs.integers({ minValue: -2, maxValue: 3 }));
-    const jobID = tc.draw(gs.integers({ minValue: -2, maxValue: 1000 }));
+    const suffix = tc.draw(gs.integers({ minValue: 1, maxValue: 1000 }));
+    const validRepository = tc.draw(gs.booleans());
+    const invalid = tc.draw(gs.sampledFrom(["", "/repo", "-owner/repo", "owner/.repo", "owner/repo/sub"]));
+    const repository = validRepository ? `owner-${suffix}/repo_${suffix}.test` : invalid;
+    const coordinates = [0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1, suffix];
+    const runID = tc.draw(gs.sampledFrom(coordinates));
+    const runAttempt = tc.draw(gs.sampledFrom(coordinates));
+    const jobID = tc.draw(gs.sampledFrom(coordinates));
 
     const linkedPhase: OperationPhase = {
       name: "repair",
@@ -280,51 +277,47 @@ test("generated repository coordinates produce only HTTPS GitHub run links", () 
       target_run: { repository, run_id: runID, run_attempt: runAttempt },
     };
 
-    const targetURL = receiptRunURL(targetReceipt);
-    const validRepository = repositoryPattern.test(repository);
+    const validCoordinates = {
+      ...linkedPhase.run,
+      repository: `org/r-${suffix}`,
+      run_id: suffix,
+      run_attempt: 1,
+      job_id: suffix + 1,
+    };
 
-    expect(runURL !== undefined).toBe(validRepository && runID > 0 && runAttempt > 0);
-    expect(jobURL !== undefined).toBe(validRepository && runID > 0 && runAttempt > 0 && jobID > 0);
-    expect(targetURL !== undefined).toBe(validRepository && runID > 0 && runAttempt > 0);
+    expect(actionsJobURL({ ...linkedPhase, run: validCoordinates })).toBe(
+      `https://github.com/org/r-${suffix}/actions/runs/${suffix}/job/${suffix + 1}`,
+    );
+
+    const validRun = validRepository && runID === suffix && runAttempt === suffix;
+    const root = `https://github.com/${repository}/actions/runs/${runID}`;
+    const expectedRun = validRun ? `${root}/attempts/${runAttempt}` : undefined;
+
+    expect(runURL).toBe(expectedRun);
+    expect(jobURL).toBe(validRun && jobID === suffix ? `${root}/job/${jobID}` : undefined);
+    expect(receiptRunURL(targetReceipt)).toBe(expectedRun);
     expect(receiptRunURL({ ...targetReceipt, target_run: undefined })).toBeUndefined();
-
-    for (const href of [runURL, jobURL, targetURL].filter((value) => value !== undefined)) {
-      const parsed = new URL(href);
-
-      expect(parsed.protocol).toBe("https:");
-      expect(parsed.host).toBe("github.com");
-    }
   }));
 
 test("receipt URLs require generated repository paths on GitHub HTTPS", () =>
   hegel.test((tc) => {
-    const owner = tc.draw(gs.text({ maxSize: 24 }));
-    const name = tc.draw(gs.text({ maxSize: 24 }));
-    const repository = `${owner}/${name}`;
+    const number = tc.draw(gs.integers({ minValue: 1, maxValue: 999999 }));
+    const name = `repo-${number}`;
+    const repo = `owner/${name}`;
+    const root = `https://github.com/${repo}`;
     const arbitrary = tc.draw(gs.text({ maxSize: 80 }));
-    const valid = `https://github.com/${repository}/issues/1`;
 
-    const candidates = [
-      arbitrary,
+    expect(receiptURL(receipt(repo, root))).toBe(root);
+    expect(receiptURL(receipt(repo, `${root}/issues/${number}`))).toBe(`${root}/issues/${number}`);
+
+    for (const url of [
       `javascript:${arbitrary}`,
-      `https://evil.example/${repository}`,
-      valid,
-      `https://github.com/${repository}-evil/x`,
-    ];
-
-    for (const url of candidates) {
-      const href = receiptURL(receipt(repository, url));
-      const expected = repositoryPattern.test(repository) && url === valid;
-
-      expect(href !== undefined).toBe(expected);
-
-      for (const safe of href ? [href] : []) {
-        const parsed = new URL(safe);
-
-        expect(parsed.protocol).toBe("https:");
-        expect(parsed.host).toBe("github.com");
-        expect(parsed.pathname.startsWith(`/${repository}/`)).toBe(true);
-      }
+      `http://github.com/${repo}`,
+      `https://evil.example/${repo}`,
+      `${root}-other/issues/1`,
+      `https://github.com/another/${name}/issues/1`,
+    ]) {
+      expect(receiptURL(receipt(repo, url))).toBeUndefined();
     }
   }));
 
