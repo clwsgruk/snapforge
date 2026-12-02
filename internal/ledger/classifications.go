@@ -69,9 +69,10 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 }
 
 type classificationCandidate struct {
-	repository string
-	source     operation.ClassificationSource
-	firstSeen  time.Time
+	repository  string
+	source      operation.ClassificationSource
+	firstSeen   time.Time
+	priorClaims int
 }
 
 func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, results []scanRepositoryResult) error {
@@ -86,11 +87,18 @@ func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, r
 
 	for _, item := range results {
 		for _, source := range item.result.ClassificationSources {
-			candidates = append(candidates, classificationCandidate{repository: item.result.Repository, source: source, firstSeen: oldest[source.FindingID]})
+			candidates = append(candidates, classificationCandidate{
+				repository: item.result.Repository, source: source, firstSeen: oldest[source.FindingID],
+				priorClaims: priorClassificationClaims(d.Operations, item.result.Repository, source),
+			})
 		}
 	}
 
 	slices.SortFunc(candidates, func(a, b classificationCandidate) int {
+		if a.priorClaims != b.priorClaims {
+			return a.priorClaims - b.priorClaims
+		}
+
 		if order := a.firstSeen.Compare(b.firstSeen); order != 0 {
 			return order
 		}
@@ -106,6 +114,19 @@ func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, r
 	}
 
 	return nil
+}
+
+func priorClassificationClaims(operations []snapshot.Operation, repository string, source operation.ClassificationSource) int {
+	var count int
+
+	for _, previous := range operations {
+		if previous.Subject.Repository == repository && previous.ClassificationSource != nil &&
+			previous.ClassificationSource.SameEvidence(source) {
+			count++
+		}
+	}
+
+	return count
 }
 
 func (r *reduction) claimClassification(child *snapshot.Operation, coverage ScanCoverageAttempt) bool {
