@@ -69,7 +69,7 @@ func TestAssessmentIsStableRedactedAndMarksAgentWork(t *testing.T) {
 			BaseSHA:        "0123456789012345678901234567890123456789",
 			Jobs: capturedJobs([]JobEvidence{{
 				ID: "42", Name: "build", Conclusion: "failure", Complete: true,
-				Lines: []string{"build failed"}, Annotations: []string{},
+				Lines: []string{"build failed " + secret}, Annotations: []string{},
 			}}),
 			Complete:   true,
 			AssessedAt: assessedAt,

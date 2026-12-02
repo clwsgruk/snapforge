@@ -2,9 +2,12 @@ package scan
 
 import (
 	"encoding/json"
-	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"hegel.dev/go/hegel"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/triage"
@@ -59,23 +62,6 @@ func TestTrimmedEvidenceCannotBorrowSuccessfulOperation(t *testing.T) {
 		if err != nil || result.Authoritative {
 			t.Fatalf("limit=%d result=%+v err=%v", limit, result, err)
 		}
-	}
-}
-
-func TestExcerptRetainsBoundaryAndOverflowMetadata(t *testing.T) {
-	excerpt := extractLog("curl https://example.org\n\nconclusion=success\n##[group]Run build\nfailure", 80)
-	if len(excerpt.Sources) != 4 || excerpt.Sources[1].Line != 3 || excerpt.Sources[2].Segment <= excerpt.Sources[1].Segment {
-		t.Fatalf("excerpt=%+v", excerpt)
-	}
-
-	lines := []string{}
-
-	for i := range 100 {
-		lines = append(lines, fmt.Sprintf("source.cpp:%d:1: error: broken", i))
-	}
-
-	if excerpt := extractLog(strings.Join(lines, "\n"), 8); !excerpt.OmittedDiagnostics || len(excerpt.Lines) > 8 {
-		t.Fatalf("overflow excerpt=%+v", excerpt)
 	}
 }
 
@@ -171,33 +157,66 @@ func TestFailureExcerptExpandsForCompleteTransientEvidence(t *testing.T) {
 	}
 }
 
-func TestFailureExcerptExpansionRemainsBounded(t *testing.T) {
-	log := strings.Repeat("source.cpp:1:1: error: broken\n", 10000)
+func TestFailureExcerptExpansionPreservesDiagnosticsUpToCap(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		count := hegel.Draw(ht, hegel.SampledFrom([]int{4095, 4096, 4097, hegel.Draw(ht, hegel.Integers(1, 4200))}))
 
-	excerpt := extractFailureLog(log, 80)
-	if !excerpt.OmittedDiagnostics || len(excerpt.Lines) > 4096 {
-		t.Fatalf("overflow must remain incomplete and bounded: lines=%d omitted=%v", len(excerpt.Lines), excerpt.OmittedDiagnostics)
-	}
+		lines := make([]string, count)
+		for i := range lines {
+			lines[i] = "source.cpp:1:1: error: broken " + strconv.Itoa(i)
+		}
+
+		budget := hegel.Draw(ht, hegel.Integers(8, 128))
+
+		excerpt := extractFailureLog(strings.Join(lines, "\n"), budget)
+		if excerpt.OmittedDiagnostics != (count > 4096) || len(excerpt.Lines) > 4096 {
+			ht.Fatalf("%d diagnostics: retained %d, omitted=%v", count, len(excerpt.Lines), excerpt.OmittedDiagnostics)
+		}
+
+		if count <= 4096 && !slices.Equal(excerpt.Lines, lines) {
+			ht.Fatalf("expansion lost diagnostics within limit: %d of %d retained", len(excerpt.Lines), count)
+		}
+	})
 }
 
-func FuzzExcerptPositionsAndBounds(f *testing.F) {
-	f.Add("setup\n\n##[group]Run build\nmain.cpp:1:1: error: broken\ncleanup", uint8(8))
-	f.Fuzz(func(t *testing.T, log string, budget uint8) {
-		if len(log) > 100000 {
-			t.Skip("bounded log seed")
+func TestExcerptPreservesOriginalPositionsAndBoundaries(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		choices := []string{
+			"", "  ", "repeated", "Command errors (if any): b''", "main.cpp:1:1: error: broken",
+			"##[group]Run build", "conclusion=success", hegel.Draw(ht, hegel.FromRegex(`[^\n]{0,40}`, true)),
+		}
+		lines := hegel.Draw(ht, hegel.Lists(hegel.SampledFrom(choices)).MaxSize(64))
+		budget := hegel.Draw(ht, hegel.Integers(0, len(lines)+1))
+		excerpt := extractLog(strings.Join(lines, "\n"), budget)
+		segments := make([]int, len(lines))
+		segment, nonblank := 1, 0
+
+		for i, line := range lines {
+			if strings.Contains(strings.ToLower(line), "##[group]") {
+				segment++
+			}
+
+			segments[i] = segment
+			if strings.Contains(strings.ToLower(line), "conclusion=success") {
+				segment++
+			}
+
+			if strings.TrimSpace(line) != "" {
+				nonblank++
+			}
 		}
 
-		excerpt := extractLog(log, int(budget))
-		if len(excerpt.Lines) > int(budget) || len(excerpt.Lines) != len(excerpt.Sources) {
-			t.Fatalf("invalid excerpt bounds: %+v", excerpt)
+		if len(excerpt.Lines) != len(excerpt.Sources) || len(excerpt.Lines) > budget ||
+			(nonblank <= budget && len(excerpt.Lines) != nonblank) ||
+			(nonblank > 0 && budget > 0 && len(excerpt.Lines) == 0) {
+			ht.Fatalf("invalid excerpt size: %d nonblank, budget %d, result %+v", nonblank, budget, excerpt)
 		}
 
-		original := strings.Split(log, "\n")
 		last := 0
-
 		for i, source := range excerpt.Sources {
-			if source.Line <= last || source.Line > len(original) || original[source.Line-1] != excerpt.Lines[i] {
-				t.Fatalf("invalid original position: %+v", source)
+			if source.Line <= last || source.Line > len(lines) || lines[source.Line-1] != excerpt.Lines[i] ||
+				strings.TrimSpace(excerpt.Lines[i]) == "" || source.Segment != segments[source.Line-1] {
+				ht.Fatalf("invalid position for %q: %+v in %q", excerpt.Lines[i], source, lines)
 			}
 
 			last = source.Line

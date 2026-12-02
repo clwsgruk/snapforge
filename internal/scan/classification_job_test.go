@@ -42,15 +42,17 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 		input, classifier := newClassificationFixture(jobCount)
 		finding := input.Finding
 
+		index := hegel.Draw(ht, hegel.Integers(0, jobCount-1))
+
 		switch variant {
 		case 1:
-			classifier.signals[0].Disposition = observation.Transient
+			classifier.signals[index].Disposition = observation.Transient
 		case 2:
-			classifier.signals[0].Confidence = 0.7
+			classifier.signals[index].Confidence = 0.7
 		case 3:
-			input.Jobs[0].OmittedDiagnostics = true
+			input.Jobs[index].OmittedDiagnostics = true
 		case 4:
-			input.Jobs[0].Conclusion = "cancelled"
+			input.Jobs[index].Conclusion = "cancelled"
 		case 5:
 			classifier.err = triage.ErrProviderRefusal
 		case 6:

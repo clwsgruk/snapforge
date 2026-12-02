@@ -1,86 +1,77 @@
 package triage
 
 import (
+	"slices"
 	"strings"
 	"testing"
+
+	"hegel.dev/go/hegel"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
-func TestTransportContextRequiresContinuousProvenance(t *testing.T) {
-	for _, tc := range []struct {
-		name         string
-		distance     int
-		version      int
-		gap, segment bool
-		want         bool
-	}{
-		{
-			name:     "missing provenance",
-			distance: 1,
-		},
-		{
-			name:     "adjacent",
-			distance: 1,
-			version:  EvidenceVersion,
-			want:     true,
-		},
-		{
-			name:     "49",
-			distance: 49,
-			version:  EvidenceVersion,
-			want:     true,
-		},
-		{
-			name:     "50",
-			distance: 50,
-			version:  EvidenceVersion,
-			want:     true,
-		},
-		{
-			name:     "51",
-			distance: 51,
-			version:  EvidenceVersion,
-		},
-		{
-			name:     "gap",
-			distance: 2,
-			version:  EvidenceVersion,
-			gap:      true,
-		},
-		{
-			name:     "segment",
-			distance: 2,
-			version:  EvidenceVersion,
-			segment:  true,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			lines := []string{"curl -fsSL https://example.org"}
+func TestContextRequiresContinuousProvenance(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		kind := hegel.Draw(ht, hegel.SampledFrom([]string{"external-transport", "git-fetch-eof"}))
 
-			for len(lines) < tc.distance {
-				lines = append(lines, "neutral output")
+		minimum := 1
+		if kind == "git-fetch-eof" {
+			minimum = 2
+		}
+
+		distance := hegel.Draw(ht, hegel.SampledFrom([]int{minimum, 49, 50, 51, hegel.Draw(ht, hegel.Integers(minimum, 64))}))
+
+		lines := make([]string, distance+1)
+		for i := range lines {
+			lines[i] = "neutral output"
+		}
+
+		lines[0], lines[distance] = "curl -fsSL https://example.org", "curl: (22) The requested URL returned error: 504"
+		if kind == "git-fetch-eof" {
+			lines[0], lines[distance-1], lines[distance] = "Cloning into 'example'...", "fatal: early EOF", "fatal: fetch-pack: invalid index-pack output"
+		}
+
+		input := Input{
+			Finding: observation.Finding{Repository: "example/repo"},
+			Lines:   lines, LineSources: contiguousSources(lines), EvidenceVersion: EvidenceVersion,
+		}
+
+		start := hegel.Draw(ht, hegel.Integers(0, 65535))
+		for i := range input.LineSources {
+			input.LineSources[i].Line += start
+		}
+
+		cut := hegel.Draw(ht, hegel.Integers(1, max(1, distance-2)))
+
+		interruption := hegel.Draw(ht, hegel.SampledFrom([]string{"continuous", "gap", "new segment", "success", "annotation", "reordered", "unknown version"}))
+		switch interruption {
+		case "gap":
+			gap := hegel.Draw(ht, hegel.Integers(1, 65535))
+			for i := cut; i <= distance; i++ {
+				input.LineSources[i].Line += gap
 			}
-
-			lines = append(lines, "curl: (22) The requested URL returned error: 504")
-
-			sources := contiguousSources(lines)
-			if tc.gap {
-				sources[len(sources)-1].Line += 100
+		case "new segment":
+			for i := cut; i <= distance; i++ {
+				input.LineSources[i].Segment++
 			}
+		case "success":
+			input.Lines[cut] = "conclusion=success"
+		case "annotation":
+			input.Annotations = []string{input.Lines[0]}
+			input.Lines[0] = "neutral output"
+		case "reordered":
+			lines[0], lines[distance] = lines[distance], lines[0]
+		case "unknown version":
+			input.EvidenceVersion = hegel.Draw(ht, hegel.SampledFrom([]int{0, 2}))
+		}
 
-			if tc.segment {
-				sources[len(sources)-1].Segment++
-			}
+		_, matches, err := New(Registry(), nil).Classify(t.Context(), input)
 
-			result, err := (transportClassifier{}).Classify(t.Context(), Input{
-				Lines:           lines,
-				LineSources:     sources,
-				EvidenceVersion: tc.version,
-			})
-			if err != nil || result.Matched != tc.want {
-				t.Fatalf("result=%+v err=%v", result, err)
-			}
-		})
-	}
+		matched := slices.ContainsFunc(matches, func(m Match) bool { return m.ClassifierID == kind })
+		if err != nil || matched != (distance <= 50 && interruption == "continuous") {
+			ht.Fatalf("%s distance %d, %s: matches=%+v, err=%v", kind, distance, interruption, matches, err)
+		}
+	})
 }
 
 func TestRemoteSubmissionScope(t *testing.T) {
@@ -186,30 +177,43 @@ func TestAgentEvidenceLabelsGapsAndAnnotations(t *testing.T) {
 	}
 }
 
-func FuzzTransportCannotCrossGap(f *testing.F) {
-	f.Add(uint16(1), uint16(2))
-	f.Fuzz(func(t *testing.T, start, gap uint16) {
-		input := Input{
-			Lines: []string{
-				"curl -f https://example.org",
-				"curl: (22) The requested URL returned error: 504",
-			},
-			EvidenceVersion: EvidenceVersion,
-			LineSources: []LineSource{
-				{
-					Line:    int(start) + 1,
-					Segment: 1,
-				},
-				{
-					Line:    int(start) + int(gap) + 3,
-					Segment: 1,
-				},
-			},
+func TestMatchEvidenceReferencesRepeatedSourcePositions(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		const diagnostic = "snapcraft internal error: ServerError()"
+
+		before := hegel.Draw(ht, hegel.Integers(1, 100))
+		logs := hegel.Draw(ht, hegel.Lists(hegel.Booleans()).MaxSize(10))
+		annotations := hegel.Draw(ht, hegel.Lists(hegel.Booleans()).MaxSize(10))
+		input := Input{Finding: observation.Finding{Repository: "example/repo"}, EvidenceVersion: EvidenceVersion}
+
+		var want []EvidenceReference
+
+		for i, matches := range append(logs, true) {
+			text := "progress"
+			if matches {
+				text = diagnostic
+
+				want = append(want, EvidenceReference{Kind: "log", Line: before + i, Segment: 2})
+			}
+
+			input.Lines = append(input.Lines, text)
+			input.LineSources = append(input.LineSources, LineSource{Line: before + i, Segment: 2})
 		}
 
-		result, err := (transportClassifier{}).Classify(t.Context(), input)
-		if err != nil || result.Matched {
-			t.Fatalf("crossed gap: %+v err=%v", result, err)
+		for i, matches := range annotations {
+			text := "message"
+			if matches {
+				text = diagnostic
+
+				want = append(want, EvidenceReference{Kind: "annotation", Annotation: i + 1})
+			}
+
+			input.Annotations = append(input.Annotations, text)
+		}
+
+		_, matches, err := New(Registry(), nil).Classify(t.Context(), input)
+		if err != nil || len(matches) != 1 || !slices.Equal(matches[0].EvidenceReferences, want) {
+			ht.Fatalf("matches=%+v want references=%+v err=%v", matches, want, err)
 		}
 	})
 }

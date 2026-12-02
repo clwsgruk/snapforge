@@ -5,7 +5,10 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"strconv"
 	"testing"
+
+	"hegel.dev/go/hegel"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
@@ -24,59 +27,65 @@ func (fixedRule) Family() string { return "test" }
 
 func (r fixedRule) Classify(context.Context, Input) (Match, error) { return r.match, r.err }
 
-func TestResolverCombinesConstraintsIndependentlyOfRuleOrder(t *testing.T) {
-	first := Match{
-		Matched:     true,
-		Disposition: observation.NonTransient,
-		Confidence:  1,
-		Evidence:    []string{"first"},
-		Validation:  []string{"github-workflow"},
-	}
-	second := Match{
-		Matched:     true,
-		Disposition: observation.NonTransient,
-		Confidence:  .85,
-		Evidence:    []string{"second"},
-		Validation:  []string{"desktop-entry", "github-workflow"},
-	}
+func TestResolverPreservesStrongDiagnosesAcrossRuleOrder(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		confidence := float64(hegel.Draw(ht, hegel.Integers(80, 100))) / 100
+		policy := hegel.Draw(ht, hegel.SampledFrom([]RecoveryPolicy{RecoveryOrdinary, RecoveryPagesState}))
+		first := Match{
+			Matched: true, Disposition: observation.Transient, Confidence: 1,
+			Evidence: []string{"outage"}, Validation: []string{"github-workflow"},
+		}
+		second := Match{
+			Matched: true, Disposition: observation.Transient, Confidence: confidence, Recovery: policy,
+			Evidence: []string{"second", "outage"}, Validation: []string{"desktop-entry", "github-workflow"},
+		}
+		rules := []Rule{fixedRule{id: "first", match: first}, fixedRule{id: "second", match: second}}
 
-	for _, reverse := range []bool{false, true} {
-		rules := []Rule{fixedRule{
-			id:    "first",
-			match: first,
-		}, fixedRule{
-			id:    "second",
-			match: second,
-		}}
-		if reverse {
-			slices.Reverse(rules)
+		repeats := hegel.Draw(ht, hegel.Integers(0, 5))
+		for i := range repeats {
+			rules = append(rules, fixedRule{id: "duplicate-" + strconv.Itoa(i), match: first})
 		}
 
-		result, matches, err := New(rules, nil).Classify(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}})
-		if err != nil {
-			t.Fatalf("resolve agreeing rules (reverse=%v): %v", reverse, err)
+		for i := len(rules) - 1; i > 0; i-- {
+			j := hegel.Draw(ht, hegel.Integers(0, i))
+			rules[i], rules[j] = rules[j], rules[i]
 		}
 
-		if !result.Authoritative {
-			t.Errorf("agreeing diagnoses require an authoritative decision: %+v", result)
+		input := Input{Finding: observation.Finding{Repository: "example/repo"}}
+
+		result, matches, err := New(rules, classifierFunc(func(context.Context, Input) (Signal, error) {
+			ht.Fatal("strong diagnoses invoked the agent")
+
+			return Signal{}, nil
+		})).Classify(t.Context(), input)
+		if err != nil || len(matches) != len(rules) {
+			ht.Fatalf("lost recorded diagnoses: matches=%+v err=%v", matches, err)
 		}
 
-		if result.Confidence != .85 {
-			t.Errorf("consensus confidence = %v, want .85", result.Confidence)
+		for i, match := range matches {
+			if match.ClassifierID != rules[i].ID() {
+				ht.Fatalf("match %d: got %q, want %q", i, match.ClassifierID, rules[i].ID())
+			}
 		}
 
-		if len(matches) != 2 || len(result.Evidence) != 2 {
-			t.Errorf("both matches and their evidence must survive: matches=%+v evidence=%v", matches, result.Evidence)
+		evidence := slices.Clone(result.Evidence)
+		slices.Sort(evidence)
+
+		if !slices.Equal(evidence, []string{"outage", "second"}) || !slices.Equal(result.Validation, []string{"desktop-entry", "github-workflow"}) {
+			ht.Fatalf("incorrect evidence or validator union: %+v", result)
 		}
 
-		if !slices.Equal(result.Validation, []string{"desktop-entry", "github-workflow"}) {
-			t.Errorf("validators = %v, want [desktop-entry github-workflow]", result.Validation)
+		if policy == RecoveryOrdinary {
+			if !result.Authoritative || result.ReviewRequired || result.ClassifierID != rules[0].ID() ||
+				result.Disposition != observation.Transient || result.Confidence != confidence ||
+				result.Recovery != RecoveryOrdinary || !slices.Equal(result.Constraints, []RecoveryPolicy{RecoveryOrdinary}) {
+				ht.Fatalf("incorrect consensus: %+v", result)
+			}
+		} else if result.Authoritative || !result.ReviewRequired || result.Disposition != observation.Unknown ||
+			result.Recovery != RecoveryPagesState || !slices.Equal(result.Constraints, []RecoveryPolicy{RecoveryOrdinary, RecoveryPagesState}) {
+			ht.Fatalf("lost recovery conflict: %+v", result)
 		}
-
-		if result.ClassifierID != rules[0].ID() {
-			t.Fatalf("representative=%q", result.ClassifierID)
-		}
-	}
+	})
 }
 
 func TestResolverReviewAndFallbackContracts(t *testing.T) {
@@ -332,39 +341,4 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 			}
 		})
 	}
-}
-
-func FuzzRecoveryConflictOrder(f *testing.F) {
-	f.Add(true, uint8(2))
-	f.Add(false, uint8(5))
-	f.Fuzz(func(t *testing.T, reverse bool, repeats uint8) {
-		matches := []Match{
-			{
-				Matched:     true,
-				Disposition: observation.Transient,
-				Confidence:  1,
-				Recovery:    RecoveryPagesState,
-				Evidence:    []string{"state"},
-			},
-			{
-				Matched:     true,
-				Disposition: observation.Transient,
-				Confidence:  1,
-				Evidence:    []string{"outage"},
-			},
-		}
-
-		for range int(repeats % 20) {
-			matches = append(matches, matches[0])
-		}
-
-		if reverse {
-			slices.Reverse(matches)
-		}
-
-		result := resolveMatches(matches)
-		if result.Authoritative || !result.ReviewRequired || !result.Requires(RecoveryPagesState) || len(result.Evidence) != 2 {
-			t.Fatalf("lost conflict: %+v", result)
-		}
-	})
 }
