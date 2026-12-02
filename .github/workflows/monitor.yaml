@@ -105,6 +105,7 @@ jobs:
       actions: read
       contents: read
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       artifact_id: ${{ needs.scan.outputs.artifact-id }}
       payload_digest: ${{ needs.scan.outputs.payload-digest }}
@@ -127,6 +128,7 @@ jobs:
       max-parallel: 2
       matrix: ${{ fromJSON(needs.publish-scan.outputs.classifications) }}
     uses: ./.github/workflows/repair.yml
+    secrets: inherit
     with:
       operation_id: ${{ matrix.id }}
 
@@ -138,6 +140,7 @@ jobs:
       actions: read
       contents: read
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       phase: plan
 
@@ -154,6 +157,7 @@ jobs:
       max-parallel: 2
       matrix: ${{ fromJSON(needs.plan.outputs.repairs) }}
     uses: ./.github/workflows/repair.yml
+    secrets: inherit
     with:
       operation_id: ${{ matrix.id }}
 
@@ -170,6 +174,7 @@ jobs:
       max-parallel: 4
       matrix: ${{ fromJSON(needs.plan.outputs.effects) }}
     uses: ./.github/workflows/decision.yml
+    secrets: inherit
     with:
       operation_id: ${{ matrix.id }}
 

@@ -93,6 +93,7 @@ jobs:
       actions: read
       contents: read
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       artifact_id: ${{ needs.decision.outputs.artifact-id }}
       payload_digest: ${{ needs.decision.outputs.payload-digest }}
@@ -157,6 +158,7 @@ jobs:
       actions: read
       contents: read
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       artifact_id: ${{ needs.effect.outputs.artifact-id }}
       payload_digest: ${{ needs.effect.outputs.payload-digest }}
@@ -175,6 +177,7 @@ jobs:
       contents: read
       packages: read
     uses: ./.github/workflows/repair.yml
+    secrets: inherit
     with:
       operation_id: ${{ needs.publish-decision.outputs.child-id }}
       guidance: ${{ inputs.guidance }}

@@ -16,7 +16,7 @@ outside the repository.
   embedded React bundle from `internal/dashboard/dist/`.
 - Keep GitHub Actions secrets in their protected environments. The publisher
   key belongs to `data-publisher` and the provider key belongs to `repair-agent`.
-  The reusable workflows obtain credentials from their own protected environments.
+  Reusable calls inherit secrets. Keep repository-level secrets empty so each protected job receives only its environment credentials.
 - The operator controls target writes with `SNAPFORGE_TARGET_PAT` in
   `target-writes`. Apply and staging record a typed skip when it is absent.
   Keep provider and target credentials inside their owning execution boundaries.

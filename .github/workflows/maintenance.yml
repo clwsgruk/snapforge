@@ -24,12 +24,14 @@ jobs:
   recover:
     if: github.event.schedule == '7-57/15 * * * *' || inputs.task == 'recover'
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       phase: recovery
 
   replay:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'replay'
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       phase: replay
 
@@ -78,6 +80,7 @@ jobs:
     needs: measure
     if: needs.measure.outputs.artifact-id != ''
     uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
     with:
       artifact_id: ${{ needs.measure.outputs.artifact-id }}
       payload_digest: ${{ needs.measure.outputs.payload-digest }}
