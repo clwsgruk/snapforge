@@ -106,15 +106,18 @@ func TestFreeTextMustBeRedacted(t *testing.T) {
 			ht.Fatalf("derived only %d published text and link fields, want the complete contract", len(fields))
 		}
 
+		text := drawText(ht)
+		if text == "" {
+			// Receipt repositories are independently required to be non-empty.
+			text = "x"
+		}
+
+		// Apply the same generated input independently to every field.
+		want := operation.IsDiagnostic(text)
+
 		for _, field := range fields {
 			if field.link {
 				continue
-			}
-
-			text := drawText(ht)
-			if operation.IsDiagnostic(text) && text == "" {
-				// Receipt repositories are independently required to be non-empty.
-				text = "x"
 			}
 
 			original := field.value.String()
@@ -124,7 +127,7 @@ func TestFreeTextMustBeRedacted(t *testing.T) {
 
 			field.value.SetString(original)
 
-			if want := operation.IsDiagnostic(text); (err == nil) != want {
+			if (err == nil) != want {
 				ht.Fatalf("%s = %q: Validate error = %v, want accepted=%t", field.name, text, err, want)
 			}
 		}
@@ -252,6 +255,13 @@ func TestLinksAreSafe(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		dashboard := dashboardWithConfigError(ht, data)
 		link := drawLink(ht)
+
+		var brokenLinks [maxLinkViolation + 1]string
+
+		for violation := range brokenLinks {
+			brokenLinks[violation] = breakLinkAt(ht, link, violation)
+		}
+
 		checked := 0
 
 		for _, field := range publishedTextFields(&dashboard) {
@@ -267,8 +277,7 @@ func TestLinksAreSafe(t *testing.T) {
 				ht.Fatalf("%s = %q rejected: %v", field.name, link, err)
 			}
 
-			for violation := 0; violation <= maxLinkViolation; violation++ {
-				broken := breakLinkAt(ht, link, violation)
+			for violation, broken := range brokenLinks {
 				field.value.SetString(broken)
 
 				if err := dashboard.Validate(); !errors.Is(err, ErrInvalidDashboard) {

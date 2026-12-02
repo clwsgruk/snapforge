@@ -3,6 +3,7 @@ package snapshot
 import (
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
@@ -57,10 +58,13 @@ var (
 	}
 )
 
+var fieldPosition = regexp.MustCompile(`\[[0-9]+\]`)
+
 // publishedTextFields derives the checked text and link fields from their
 // contract structures. Observations are deliberately limited to ConfigErrors;
 // the remaining observation records are upstream data outside this contract's
-// current free-text checks.
+// current free-text checks. Slice entries share a validation path, so one
+// populated representative per structural field is enough.
 func publishedTextFields(dashboard *Dashboard) []publishedField {
 	var fields []publishedField
 
@@ -100,7 +104,18 @@ func publishedTextFields(dashboard *Dashboard) []publishedField {
 		collect(fmt.Sprintf("audit[%d]", index), &dashboard.Audit[index])
 	}
 
-	return fields
+	seen := make(map[string]bool)
+	unique := fields[:0]
+
+	for _, field := range fields {
+		path := fieldPosition.ReplaceAllString(field.name, "[]")
+		if !seen[path] {
+			unique = append(unique, field)
+			seen[path] = true
+		}
+	}
+
+	return unique
 }
 
 func collectPublishedFields(fields *[]publishedField, name string, value reflect.Value) {
