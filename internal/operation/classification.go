@@ -167,7 +167,7 @@ func validateClassification(event Envelope, p *problems) {
 	p.check(strings.HasPrefix(event.OperationID, "op-classify-") && event.Subject.Repository != "" &&
 		strings.HasPrefix(event.Subject.FindingID, "finding-") && event.Subject.ActionID == "" && event.Subject.ProposalID == "" &&
 		event.RequestID == "" && event.Intent == nil && event.Lineage == (Lineage{}) && !event.OperatorRetryAllowed &&
-		len(event.Evidence) == 0 && event.Run != nil && event.Run.Workflow == ClassificationWorkflow,
+		len(event.Evidence) == 0 && event.Run != nil && (event.Run.Workflow == ClassificationWorkflow || event.Run.Workflow == "monitor.yaml"),
 		"classification must run with an exact finding subject and no evidence artifacts or effect bindings")
 
 	if !event.IsRecovered() {

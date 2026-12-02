@@ -1,0 +1,277 @@
+package ledger
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
+
+const directRepo = "clwsgruk/snapforge"
+
+func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T) {
+	t.Parallel()
+
+	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
+	event, files := directScanFixture(t, 42, 1, repository, collected)
+	payload := files["envelope.json"]
+	handoff := ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID, Phase: PhaseScan, RunID: 42, RunAttempt: 1}
+	artifact := encodeDirectTestArchive(t, files)
+	fake := newFakeGit()
+	var downloads atomic.Int32
+	publisher := directTestPublisher(t, fake, func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/repos/" + directRepo + "/actions/artifacts/7":
+			writeFakeJSON(w, map[string]any{"id": 7, "workflow_run": map[string]int{"id": 42}})
+		case "/repos/" + directRepo + "/actions/artifacts/7/zip":
+			if downloads.Add(1) > 1 {
+				w.WriteHeader(http.StatusGone)
+
+				return true
+			}
+
+			_, _ = w.Write(artifact)
+		default:
+			return false
+		}
+
+		return true
+	})
+
+	fake.ambiguousOnce = true
+	receipt, err := publisher.PublishResult(t.Context(), handoff)
+	if err != nil || !receipt.Accepted || receipt.EventID != event.EventID || receipt.Outcome != operation.OutcomeCompleted || receipt.CommitSHA == "" {
+		t.Fatalf("publication = %+v, %v", receipt, err)
+	}
+
+	replay, err := publisher.PublishResult(t.Context(), handoff)
+	if err != nil || replay.CommitSHA != receipt.CommitSHA || downloads.Load() != 1 || fake.patchSuccess != 1 {
+		t.Fatalf("replayed receipt = %+v, err=%v downloads=%d commits=%d", replay, err, downloads.Load(), fake.patchSuccess)
+	}
+
+	conflict := handoff
+	conflict.ArtifactID++
+	if _, err := publisher.PublishResult(t.Context(), conflict); !errors.Is(err, ErrEventConflict) {
+		t.Fatalf("reused handoff identity error = %v, want conflicting artifact", err)
+	}
+
+	state, err := publisher.API.Load(t.Context(), Head{CommitSHA: receipt.CommitSHA}, nil)
+	if err != nil || state.Dashboard.LastScan == nil || state.Dashboard.LastScan.CompleteRepositories != 1 {
+		t.Fatalf("load direct scan coverage: last=%+v err=%v", state.Dashboard.LastScan, err)
+	}
+
+	ref := event.ScanResult.Repositories[0]
+	path := directScanPath(event.ScanResult.ID) + "/attempt-1/" + ref.Path()
+	stored, err := publisher.API.fileAtPath(t.Context(), path, receipt.CommitSHA)
+	if err != nil || operation.PayloadDigest(stored) != ref.Digest {
+		t.Fatalf("stored repository record digest=%s err=%v", operation.PayloadDigest(stored), err)
+	}
+}
+
+func TestDirectResultRejectsSwappedOperationPhaseAndAttempt(t *testing.T) {
+	t.Parallel()
+
+	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
+	event, files := directScanFixture(t, 42, 1, repository, collected)
+	run := ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+	handoff := ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
+		Phase: PhaseScan, RunID: 42, RunAttempt: 1}
+	archive := encodeDirectTestArchive(t, files)
+
+	for _, tc := range []struct {
+		name string
+		edit func(*ResultHandoff, *ActionsRun)
+	}{
+		{"sibling operation", func(h *ResultHandoff, _ *ActionsRun) { h.OperationID = "op-sibling" }},
+		{"sibling phase", func(h *ResultHandoff, _ *ActionsRun) { h.Phase = PhaseClassify }},
+		{"different producing attempt", func(_ *ResultHandoff, r *ActionsRun) { r.Attempt++ }},
+		{"different digest", func(h *ResultHandoff, _ *ActionsRun) { h.PayloadDigest = operation.PayloadDigest([]byte("other")) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handoff, run := handoff, run
+			tc.edit(&handoff, &run)
+			if _, err := readDirectArchive(archive, handoff, run); !errors.Is(err, ErrArtifactBinding) {
+				t.Fatalf("readDirectArchive() error = %v", err)
+			}
+		})
+	}
+
+	files["unexpected.txt"] = nil
+	if _, err := readDirectArchive(encodeDirectTestArchive(t, files), handoff, run); !errors.Is(err, errArtifactShape) {
+		t.Fatalf("unexpected member error = %v", err)
+	}
+}
+
+func TestMonitorPlanDoesNotReassignExistingRepair(t *testing.T) {
+	t.Parallel()
+
+	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
+	fake := newFakeGit()
+	publisher := directTestPublisher(t, fake, nil)
+
+	for _, runID := range []int64{42, 43} {
+		observedAt := collected.Add(time.Duration(runID-42) * time.Second)
+		event, files := directScanFixture(t, runID, 1, repository, observedAt)
+		handoff := ResultHandoff{ArtifactID: runID, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
+			Phase: PhaseScan, RunID: runID, RunAttempt: 1}
+		run := ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1}
+		archive, err := readDirectArchive(encodeDirectTestArchive(t, files), handoff, run)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		head, err := publisher.API.currentHead(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := publisher.commitDirectResult(t.Context(), head, handoff, archive); err != nil {
+			t.Fatal(err)
+		}
+
+		plan, err := publisher.PlanMonitor(t.Context(), runID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if len(plan.Repairs.Include) != int(43-runID) || plan.AlreadyOwned != int(runID-42) {
+			t.Errorf("plan for %d = %+v", runID, plan)
+		}
+	}
+}
+
+func directScanFixture(t *testing.T, runID int64, attempt int, repository string, collected time.Time) (operation.Envelope, map[string][]byte) {
+	t.Helper()
+
+	finding := observation.Finding{
+		ID: "finding-source-defect", Repository: repository, Kind: "failed-run", Status: observation.FindingOpen,
+		FirstSeenAt: collected, LastSeenAt: collected, ObservationRef: "scan:fixture",
+	}
+	observationRef := fmt.Sprintf("scan-%d", runID)
+	batch, _ := testScanEvents(runID, repository, collected, []observation.Finding{finding})
+	repositoryResult := batch.ScanBatch.Repositories[0]
+	repositoryResult.Classifications = []observation.Classification{{
+		ID: "classification-" + observationRef, FindingID: finding.ID, Repository: repository,
+		CreatedAt: collected, Authoritative: true, ClassifierID: "test-policy", Disposition: observation.NonTransient,
+	}}
+
+	ref, data, err := operation.EncodeScanRepository(repositoryResult, collected)
+	if err != nil {
+		t.Fatalf("encode repository file: %v", err)
+	}
+
+	run := operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: runID, Attempt: attempt}
+	event := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: fmt.Sprintf("evt-scan-%d-%d", runID, attempt),
+		OperationID: "op-" + observationRef, Kind: operation.KindScan, Run: &run, OccurredAt: collected,
+		Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted,
+		ScanResult: &operation.ScanResult{
+			ID: observationRef, ExpectedRepositories: []string{repository}, Repositories: []operation.ScanRepositoryRef{ref},
+			Inventory: operation.ScanInventory{FetchedAt: collected.Add(-time.Second),
+				Source: "https://github.com/snapcrafters", Digest: operation.PayloadDigest([]byte(repository))},
+		},
+	}
+
+	payload, err := operation.Encode(event)
+	if err != nil {
+		t.Fatalf("encode scan envelope: %v", err)
+	}
+
+	return event, map[string][]byte{"envelope.json": payload, ref.Path(): data}
+}
+
+func encodeDirectTestArchive(t *testing.T, files map[string][]byte) []byte {
+	t.Helper()
+
+	var archive bytes.Buffer
+	zipper := zip.NewWriter(&archive)
+	for path, data := range files {
+		member, err := zipper.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := member.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := zipper.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return archive.Bytes()
+}
+
+func directTestPublisher(t *testing.T, fake *fakeGit, override func(http.ResponseWriter, *http.Request) bool) Publisher {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if override != nil && override(w, r) {
+			return
+		}
+
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/repos/"+directRepo+"/actions/runs/"):
+			var runID int64
+			var attempt int
+			_, _ = fmt.Sscanf(r.URL.Path, "/repos/"+directRepo+"/actions/runs/%d/attempts/%d", &runID, &attempt)
+			writeFakeJSON(w, map[string]any{
+				"id": runID, "run_attempt": attempt, "path": ".github/workflows/" + operation.MonitorWorkflow,
+				"event": "schedule", "head_branch": "gha", "head_sha": strings.Repeat("a", 40),
+				"head_repository":  map[string]string{"full_name": directRepo},
+				"actor":            map[string]any{"login": "actor", "id": 3},
+				"triggering_actor": map[string]any{"login": "actor", "id": 3},
+			})
+		case strings.HasPrefix(r.URL.Path, "/repos/"+directRepo+"/compare/"):
+			writeFakeJSON(w, map[string]string{"status": "identical"})
+		case r.URL.Path == "/repos/"+directRepo+"/commits":
+			fake.directTestRecordCommit(w, r)
+		default:
+			fake.ServeHTTP(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	api, err := NewGitAPI(GitAPIOptions{Repository: directRepo, Token: "fixture-token", BaseURL: server.URL, HTTPClient: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	publisher := Publisher{API: api, Options: testOptions(), RetryDelay: time.Nanosecond, VerifyHead: func(context.Context, string) error { return nil }}
+	if _, err := publisher.Bootstrap(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	return publisher
+}
+
+func (f *fakeGit) directTestRecordCommit(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	path := r.URL.Query().Get("path")
+	commit := f.commits[r.URL.Query().Get("sha")]
+	for len(commit.parents) > 0 {
+		parent := f.commits[commit.parents[0]]
+		if f.trees[parent.tree][path] == "" {
+			writeFakeJSON(w, []map[string]string{{"sha": commit.sha}})
+
+			return
+		}
+
+		commit = parent
+	}
+
+	writeFakeJSON(w, []string{})
+}

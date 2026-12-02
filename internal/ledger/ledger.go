@@ -27,6 +27,7 @@ type Head struct {
 type Record struct {
 	Path    string
 	Content []byte
+	Binary  bool
 }
 
 // Change is the content of one publisher commit: the changed records, the

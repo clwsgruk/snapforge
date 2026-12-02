@@ -21,6 +21,7 @@ var errArtifactTooLarge = errors.New("envelope artifact exceeds the size limit")
 type ActionsRun struct {
 	Repository        string
 	Workflow          string
+	Path              string
 	ID                int64
 	Attempt           int
 	LatestAttempt     int
@@ -74,7 +75,7 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 	}
 
 	run := ActionsRun{
-		Repository: a.repository, Workflow: workflowBase(response.Path), ID: response.ID,
+		Repository: a.repository, Workflow: workflowBase(response.Path), Path: response.Path, ID: response.ID,
 		Attempt: response.RunAttempt, LatestAttempt: response.RunAttempt,
 		Event: response.Event, HeadRepository: response.HeadRepository.FullName,
 		HeadBranch: response.HeadBranch, HeadSHA: response.HeadSHA,
@@ -134,11 +135,15 @@ func (a *GitAPI) verifyRunCached(ctx context.Context, run ActionsRun, compared m
 		}
 	}
 
-	if run.HeadSHA == "" {
+	return a.verifyReachableHead(ctx, run.HeadSHA, compared)
+}
+
+func (a *GitAPI) verifyReachableHead(ctx context.Context, sha string, compared map[string]bool) error {
+	if sha == "" {
 		return fmt.Errorf("%w: run has no head SHA", ErrArtifactBinding)
 	}
 
-	if compared[run.HeadSHA] {
+	if compared[sha] {
 		return nil
 	}
 
@@ -146,7 +151,7 @@ func (a *GitAPI) verifyRunCached(ctx context.Context, run ActionsRun, compared m
 		Status string `json:"status"`
 	}
 
-	path := a.repoPath("/compare/gha...") + url.PathEscape(run.HeadSHA) + "?per_page=1"
+	path := a.repoPath("/compare/gha...") + url.PathEscape(sha) + "?per_page=1"
 	if err := a.do(ctx, http.MethodGet, path, nil, &comparison); err != nil {
 		return err
 	}
@@ -156,7 +161,7 @@ func (a *GitAPI) verifyRunCached(ctx context.Context, run ActionsRun, compared m
 	}
 
 	if compared != nil {
-		compared[run.HeadSHA] = true
+		compared[sha] = true
 	}
 
 	return nil
@@ -217,6 +222,10 @@ func (a *GitAPI) listArtifacts(ctx context.Context, page int) ([]actionsArtifact
 }
 
 func (a *GitAPI) downloadArtifact(ctx context.Context, artifactID int64) ([]byte, error) {
+	return a.downloadBoundedArtifact(ctx, artifactID, maxEnvelopeArtifactBytes)
+}
+
+func (a *GitAPI) downloadBoundedArtifact(ctx context.Context, artifactID int64, limit int64) ([]byte, error) {
 	path := fmt.Sprintf("%s%d/zip", a.repoPath("/actions/artifacts/"), artifactID)
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, a.baseURL+path, nil)
@@ -241,12 +250,12 @@ func (a *GitAPI) downloadArtifact(ctx context.Context, artifactID int64) ([]byte
 		return nil, &APIError{Method: http.MethodGet, Path: path, StatusCode: response.StatusCode}
 	}
 
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxEnvelopeArtifactBytes+1))
+	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, err
 	}
 
-	if len(data) > maxEnvelopeArtifactBytes {
+	if int64(len(data)) > limit {
 		return nil, fmt.Errorf("%w: %d bytes", errArtifactTooLarge, maxEnvelopeArtifactBytes)
 	}
 

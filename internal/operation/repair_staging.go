@@ -37,7 +37,7 @@ func validateRepairStaging(event Envelope, p *problems) {
 		return
 	}
 
-	p.check(event.Kind == KindRepair && event.Run != nil && event.Run.Workflow == "repair.yml" && event.RecordedBy == nil &&
+	p.check(event.Kind == KindRepair && event.Run != nil && repairResultWorkflow(event.Run.Workflow) && event.RecordedBy == nil &&
 		event.RepairIteration > 0, "staging must report one repair workflow's validated iteration")
 	p.check(identifier.MatchString(stage.ValidationEventID) && stage.ValidationEventID != event.EventID &&
 		stage.ValidationAttempt > 0 && (event.Run == nil || stage.ValidationAttempt <= event.Run.Attempt),

@@ -27,6 +27,7 @@ func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *co
 	command.AddCommand(
 		newStatePublishCommand(factory), newStateConfirmCommand(dependencies),
 		newStateBootstrapCommand(factory), newMeasureCommand(dependencies),
+		newPublishResultCommand(factory), newPlanMonitorCommand(factory),
 	)
 
 	return command
@@ -157,6 +158,141 @@ func newPublisherCommand(factory gitAPIFactory, use, short string, bootstrap, le
 	flags.StringVar(&version, "application-version", "dev", "Publisher revision recorded in dashboard.json")
 
 	return command
+}
+
+type directPublisherFlags struct {
+	repository   string
+	apiURL       string
+	version      string
+	githubOutput string
+}
+
+func (f *directPublisherFlags) bind(command *cobra.Command) {
+	flags := command.Flags()
+	flags.StringVar(&f.repository, "controller-repository", "clwsgruk/snapforge", "Controller repository as owner/name")
+	flags.StringVar(&f.apiURL, "api-url", "https://api.github.com", "GitHub REST API base URL")
+	flags.StringVar(&f.version, "application-version", "dev", "Publisher revision recorded in dashboard.json")
+	flags.StringVar(&f.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+}
+
+func (f directPublisherFlags) publisher(factory gitAPIFactory) (*ledger.Publisher, error) {
+	token := os.Getenv("SNAPFORGE_PUBLISHER_TOKEN")
+	if token == "" {
+		return nil, errPublisherToken
+	}
+
+	api, err := factory(ledger.GitAPIOptions{Repository: f.repository, BaseURL: f.apiURL, Token: token})
+	if err != nil {
+		return nil, err
+	}
+
+	reader := databranch.Reader{Repository: f.repository}
+
+	return &ledger.Publisher{
+		API: api, Options: ledger.Options{ApplicationVersion: f.version},
+		VerifyHead: func(ctx context.Context, sha string) error {
+			return reader.VerifyCommit(ctx, api, sha)
+		},
+	}, nil
+}
+
+func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
+	var (
+		options directPublisherFlags
+		handoff ledger.ResultHandoff
+		phase   string
+	)
+
+	command := &cobra.Command{
+		Use:   "publish-result",
+		Short: "Verify and commit one trusted Actions result and return its durable receipt",
+		Args:  cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			publisher, err := options.publisher(factory)
+			if err != nil {
+				return err
+			}
+
+			handoff.Phase = ledger.ResultPhase(phase)
+			receipt, err := publisher.PublishResult(command.Context(), handoff)
+			if err != nil {
+				return err
+			}
+
+			outputs := map[string]string{
+				"confirmed-event-id": receipt.EventID, "accepted-outcome": string(receipt.Outcome),
+				"commit-sha": receipt.CommitSHA, "child-id": receipt.ChildID,
+				"accepted": strconv.FormatBool(receipt.Accepted),
+			}
+
+			return writePublicationOutputs(command, options.githubOutput, receipt, outputs, map[string]ledger.Matrix{"classifications": receipt.Classifications})
+		},
+	}
+	options.bind(command)
+	flags := command.Flags()
+	flags.Int64Var(&handoff.ArtifactID, "artifact-id", 0, "Exact artifact ID from the producer job upload")
+	flags.StringVar(&handoff.PayloadDigest, "payload-digest", "", "Exact SHA-256 of envelope.json with sha256: prefix")
+	flags.StringVar(&handoff.OperationID, "operation-id", "", "Expected operation ID from the trusted caller")
+	flags.StringVar(&phase, "phase", "", "Expected result phase (scan, classify, repair, stage, effect, decision, measure)")
+	flags.Int64Var(&handoff.RunID, "producer-run-id", 0, "Outer GitHub Actions run ID")
+	flags.IntVar(&handoff.RunAttempt, "producer-run-attempt", 0, "Attempt of the job that uploaded the artifact")
+	requireFlags(command, "artifact-id", "payload-digest", "operation-id", "phase", "producer-run-id", "producer-run-attempt")
+
+	return command
+}
+
+func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
+	var (
+		options directPublisherFlags
+		runID   int64
+		attempt int
+	)
+	command := &cobra.Command{
+		Use:   "plan-monitor",
+		Short: "Admit bounded monitor repair and effect claims at the current data head",
+		Args:  cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			publisher, err := options.publisher(factory)
+			if err != nil {
+				return err
+			}
+
+			plan, err := publisher.PlanMonitor(command.Context(), runID, attempt)
+			if err != nil {
+				return err
+			}
+
+			outputs := map[string]string{
+				"commit-sha": plan.CommitSHA, "already-owned": strconv.Itoa(plan.AlreadyOwned),
+				"deferred": strconv.Itoa(plan.Deferred), "missing-verdict": strconv.Itoa(plan.MissingVerdict),
+			}
+
+			return writePublicationOutputs(command, options.githubOutput, plan, outputs, map[string]ledger.Matrix{"repairs": plan.Repairs, "effects": plan.Effects})
+		},
+	}
+	options.bind(command)
+	command.Flags().Int64Var(&runID, "producer-run-id", 0, "Outer monitor Actions run ID")
+	command.Flags().IntVar(&attempt, "producer-run-attempt", 0, "Current monitor Actions run attempt")
+	requireFlags(command, "producer-run-id", "producer-run-attempt")
+
+	return command
+}
+
+func writePublicationOutputs(command *cobra.Command, path string, payload any, outputs map[string]string, matrices map[string]ledger.Matrix) error {
+	for key, matrix := range matrices {
+		encoded, err := json.Marshal(matrix)
+		if err != nil {
+			return err
+		}
+
+		outputs[key] = string(encoded)
+	}
+
+	if err := workerprocess.AppendGitHubOutputs(githubOutputPath(command, path), outputs); err != nil {
+		return err
+	}
+
+	return json.NewEncoder(command.OutOrStdout()).Encode(payload)
 }
 
 func newMeasureCommand(dependencies workerDependencies) *cobra.Command {

@@ -28,7 +28,10 @@ type Operation struct {
 	Phases               []Phase                         `json:"phases"`
 	Attempts             []Attempt                       `json:"attempts,omitempty"`
 	Receipts             []operation.EffectReceipt       `json:"receipts,omitempty"`
+	PublicEvidence       []PublicEvidence                `json:"public_evidence,omitempty"`
 	Evidence             []operation.EvidenceRef         `json:"evidence,omitempty"`
+	RepairObservation    *RepairObservation              `json:"repair_observation,omitempty"`
+	Owner                *operation.ClaimOwner           `json:"owner,omitempty"`
 	ClassificationSource *operation.ClassificationSource `json:"classification_source,omitempty"`
 	ClassificationResult *operation.ClassificationResult `json:"classification_result,omitempty"`
 }
@@ -196,4 +199,39 @@ func (o Operation) ApplyNeedsReconciliation() bool {
 	default:
 		return false
 	}
+}
+
+// PublicEvidence associates a verified file with the immutable publishing event.
+// Member is the relative name inside that event's evidence directory.
+type PublicEvidence struct {
+	EventID string                      `json:"event_id"`
+	Member  string                      `json:"member"`
+	Ref     operation.PublicEvidenceRef `json:"ref"`
+}
+
+// RepairObservation records the exact finding and classification used to admit a repair.
+type RepairObservation struct {
+	ObservationRef   string    `json:"observation_ref"`
+	ObservedAt       time.Time `json:"observed_at"`
+	ClassificationID string    `json:"classification_id"`
+}
+
+// Validate checks that member is a safe canonical path under the event's evidence directory.
+func (e PublicEvidence) Validate() error {
+	if e.Ref.Validate() != nil || !operation.ValidIdentifier(e.EventID) {
+		return fmt.Errorf("invalid public evidence binding")
+	}
+
+	switch e.Ref.Kind {
+	case operation.PublicEvidencePatch:
+		if e.Member == operation.RepairCandidatePatchPath && e.Ref.Name == e.Member {
+			return nil
+		}
+	case operation.PublicEvidenceLog:
+		if e.Member == e.Ref.MemberPath() || e.Member == "evidence/"+e.Ref.Name {
+			return nil
+		}
+	}
+
+	return fmt.Errorf("unexpected public evidence member")
 }

@@ -55,6 +55,10 @@ func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operati
 		return err
 	}
 
+	if r.direct {
+		return nil
+	}
+
 	return r.reserveScannedRepairs(coverage, result)
 }
 

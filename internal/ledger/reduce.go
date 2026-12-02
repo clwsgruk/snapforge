@@ -39,6 +39,8 @@ type reduction struct {
 	changes map[string]Record
 	options Options
 	now     time.Time
+	direct  bool
+	claims  []WorkItem
 }
 
 // Apply reduces events against an in-memory coherent branch state. It performs
@@ -95,6 +97,10 @@ func Apply(base State, events []operation.Envelope, options Options) (Change, er
 		acknowledged = append(acknowledged, acknowledgedID)
 	}
 
+	return r.finish(acknowledged)
+}
+
+func (r *reduction) finish(acknowledged []string) (Change, error) {
 	if len(r.changes) == 0 {
 		return Change{Dashboard: r.state.Dashboard, Acknowledged: acknowledged, Cursor: r.state.Cursor}, nil
 	}
@@ -129,6 +135,10 @@ func (r *reduction) processEvent(event operation.Envelope) (string, string, erro
 		}
 
 		return event.EventID, digest, nil
+	}
+
+	if record, ok := r.state.Operations[event.OperationID]; ok && record.Operation.Owner != nil && !r.direct && !event.IsRecovered() {
+		return event.EventID, digest, fmt.Errorf("%w: owned operation requires direct publication", ErrBindingConflict)
 	}
 
 	if err := event.Validate(); err != nil {
@@ -225,12 +235,10 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 			r.projectClassification(event.Subject.Repository, *event.Classification)
 			r.projectScanActions()
 
-			if err := r.reserveClassifiedRepair(event.Subject.Repository, *event.Classification); err != nil {
-				return false, err
-			}
-
-			if err := r.reserveCurrentEffects(event.Subject); err != nil {
-				return false, err
+			if !r.direct {
+				if err := r.reserveLegacyClassifiedWork(event); err != nil {
+					return false, err
+				}
 			}
 		}
 
@@ -353,3 +361,11 @@ func compareString(left, right string) int {
 }
 
 var _ Reducer = BranchReducer{}
+
+func (r *reduction) reserveLegacyClassifiedWork(event operation.Envelope) error {
+	if err := r.reserveClassifiedRepair(event.Subject.Repository, *event.Classification); err != nil {
+		return err
+	}
+
+	return r.reserveCurrentEffects(event.Subject)
+}

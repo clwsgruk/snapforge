@@ -81,16 +81,25 @@ func (r Reader) ResolveTrusted(ctx context.Context, client Client) (string, erro
 		return "", err
 	}
 
+	return sha, r.VerifyCommit(ctx, client, sha)
+}
+
+// VerifyCommit checks the publisher identity and GitHub signature of a pinned commit.
+func (r Reader) VerifyCommit(ctx context.Context, client Client, sha string) error {
+	if !commitSHA.MatchString(sha) {
+		return fmt.Errorf("%w: expected a full commit SHA", errDataHead)
+	}
+
 	trusted, warning, err := r.verifyHead(ctx, client, sha)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if !trusted {
-		return "", fmt.Errorf("%w: %s", errUntrustedHead, warning)
+		return fmt.Errorf("%w: %s", errUntrustedHead, warning)
 	}
 
-	return sha, nil
+	return nil
 }
 
 // Resolve returns the full SHA of the configured branch ref.

@@ -35,26 +35,7 @@ func (r *reduction) reserveCurrentEffects(subject operation.Subject) error {
 			continue
 		}
 
-		id, request := operation.AutomaticEffectIDs(action.Repository, action.FindingID)
-		if _, exists := r.state.Operations[id]; exists {
-			continue
-		}
-
-		intent := operation.NewIntent(verb, action.ID, action.BindingHash, "")
-		child := snapshot.Operation{
-			ID: id, Kind: operation.KindApply, Status: operation.StatusPending, RequestID: request, Intent: &intent,
-			Subject: operation.Subject{Repository: action.Repository, FindingID: action.FindingID, ActionID: action.ID},
-			Lineage: operation.Lineage{ParentOperationID: scan.OperationID}, CreatedAt: r.now, UpdatedAt: r.now,
-			Phases: []snapshot.Phase{},
-		}
-		record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
-		r.state.Operations[id] = record
-		r.storeOperationProjection(child)
-
-		action.State, action.RequestID, action.OperationID, action.SubmittedAt = snapshot.ActionSubmitted, request, scan.OperationID, r.now
-		dashboard.PendingActions[index] = action
-
-		if err := putRecord(r.changes, operationPath(id), record); err != nil {
+		if _, err := r.reserveEffect(index, scan, nil); err != nil {
 			return err
 		}
 	}
@@ -62,8 +43,34 @@ func (r *reduction) reserveCurrentEffects(subject operation.Subject) error {
 	return nil
 }
 
+func (r *reduction) reserveEffect(index int, scan *snapshot.Scan, owner *operation.ClaimOwner) (snapshot.Operation, error) {
+	dashboard := &r.state.Dashboard
+	action := dashboard.PendingActions[index]
+	id, request := operation.AutomaticEffectIDs(action.Repository, action.FindingID)
+	if _, exists := r.state.Operations[id]; exists {
+		return snapshot.Operation{}, nil
+	}
+
+	intent := operation.NewIntent(operation.Action(action.Kind), action.ID, action.BindingHash, "")
+	child := snapshot.Operation{
+		ID: id, Kind: operation.KindApply, Status: operation.StatusPending, RequestID: request, Intent: &intent,
+		Subject: operation.Subject{Repository: action.Repository, FindingID: action.FindingID, ActionID: action.ID},
+		Lineage: operation.Lineage{ParentOperationID: scan.OperationID}, CreatedAt: r.now, UpdatedAt: r.now,
+		Phases: []snapshot.Phase{}, Owner: owner,
+	}
+
+	action.State, action.RequestID, action.OperationID, action.SubmittedAt = snapshot.ActionSubmitted, request, scan.OperationID, r.now
+	dashboard.PendingActions[index] = action
+
+	return child, r.storeClaim(child)
+}
+
 func (r *reduction) checkAutomaticEffect(event operation.Envelope) error {
 	record, found := r.state.Operations[event.OperationID]
+
+	if r.direct && found && record.Operation.Owner != nil {
+		return r.checkDirectAutomaticEffect(record, event)
+	}
 
 	reservation := record.Operation
 	if !found || reservation.Kind != operation.KindApply || event.Kind != operation.KindApply ||

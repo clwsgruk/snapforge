@@ -90,9 +90,11 @@ type Scan struct {
 	Inventory   Inventory         `json:"inventory"`
 	// ExpectedBatches and ReturnedBatches compare the manifest with the
 	// batch results that reached reconcile.
-	ExpectedBatches     int      `json:"expected_batches"`
-	ReturnedBatches     int      `json:"returned_batches"`
-	MissingRepositories []string `json:"missing_repositories,omitempty"`
+	ExpectedBatches      int      `json:"expected_batches"`
+	ReturnedBatches      int      `json:"returned_batches"`
+	MissingRepositories  []string `json:"missing_repositories,omitempty"`
+	ReturnedRepositories int      `json:"returned_repositories,omitempty"`
+	CompleteRepositories int      `json:"complete_repositories,omitempty"`
 }
 
 // ScanStatus is the coverage result of a scan.

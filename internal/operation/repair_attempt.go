@@ -36,7 +36,7 @@ func (e Envelope) validateRepairAttempts(p *problems) {
 		return
 	}
 
-	p.check(e.Kind == KindRepair && e.Run != nil && e.Run.Workflow == "repair.yml" &&
+	p.check(e.Kind == KindRepair && e.Run != nil && repairResultWorkflow(e.Run.Workflow) &&
 		e.RecordedBy == nil && e.Status.Terminal() && summarizableRepairOutcome(e.Outcome),
 		"repair_attempts requires a terminal repair worker result")
 	p.check(len(e.RepairAttempts) > 0 && len(e.RepairAttempts) <= MaxRepairIterations && len(e.RepairAttempts) <= e.RepairIteration,

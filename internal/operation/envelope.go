@@ -90,6 +90,7 @@ type Envelope struct {
 	Measure *Measure `json:"measure,omitempty"`
 	// RepairAttempts contains this repair run's finished candidate iterations.
 	RepairAttempts []RepairAttemptSummary `json:"repair_attempts,omitempty"`
+	PublicEvidence []PublicEvidenceRef    `json:"public_evidence,omitempty"`
 	// Receipt is the verified target effect of an apply operation.
 	Receipt *EffectReceipt `json:"receipt,omitempty"`
 	// Staging reports one separately executed repair staging transition.
@@ -212,6 +213,7 @@ func (e Envelope) Validate() error {
 	e.validateLinks(&p)
 	e.validateSections(&p)
 	e.validateRepairAttempts(&p)
+	e.validatePublicEvidence(&p)
 
 	if e.Intent != nil {
 		p.check(e.Intent.Validate(e.Kind) == nil, "intent does not match the operation kind or action contract")

@@ -28,8 +28,10 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 		if verdict, reuse := r.reusableClassification(result.Repository, source); reuse {
 			r.projectClassification(result.Repository, verdict)
 
-			if err := r.reserveClassifiedRepair(result.Repository, verdict); err != nil {
-				return err
+			if !r.direct {
+				if err := r.reserveClassifiedRepair(result.Repository, verdict); err != nil {
+					return err
+				}
 			}
 
 			continue
@@ -41,6 +43,15 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 			CreatedAt: coverage.OccurredAt, UpdatedAt: coverage.OccurredAt,
 			Phases: []snapshot.Phase{}, ClassificationSource: &source,
 		}
+		if r.direct {
+			if len(r.claims) >= maxClassifications {
+				continue
+			}
+
+			child.Owner = directOwner(coverage.Run)
+			r.claims = append(r.claims, WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: string(child.Kind)})
+		}
+
 		record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
 		r.state.Operations[id] = record
 		r.storeOperationProjection(child)

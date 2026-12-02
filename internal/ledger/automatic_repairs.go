@@ -33,11 +33,17 @@ func (r *reduction) reserveScannedRepairs(coverage ScanCoverageAttempt, result o
 }
 
 func (r *reduction) reserveRepair(finding observation.Finding, when time.Time) error {
+	_, err := r.reserveRepairClaim(finding, when, nil)
+
+	return err
+}
+
+func (r *reduction) reserveRepairClaim(finding observation.Finding, when time.Time, owner *operation.ClaimOwner) (snapshot.Operation, error) {
 	id := operation.AutomaticRepairID(finding.Repository, finding.ID)
 	if _, exists := r.state.Operations[id]; exists || slices.ContainsFunc(r.state.Dashboard.Operations, func(existing snapshot.Operation) bool {
 		return existing.ID == id
 	}) {
-		return nil
+		return snapshot.Operation{}, nil
 	}
 
 	child := snapshot.Operation{
@@ -45,11 +51,28 @@ func (r *reduction) reserveRepair(finding observation.Finding, when time.Time) e
 		Subject:   operation.Subject{Repository: finding.Repository, FindingID: finding.ID},
 		CreatedAt: when, UpdatedAt: when,
 		Budget: &snapshot.RepairBudget{MaxIterations: operation.MaxRepairIterations},
-		Phases: []snapshot.Phase{},
+		Phases: []snapshot.Phase{}, Owner: owner,
 	}
-	record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
-	r.state.Operations[id] = record
-	r.storeOperationProjection(child)
+	if owner != nil {
+		child.RepairObservation = currentRepairObservation(r.state.Dashboard, child.Subject)
+	}
 
-	return putRecord(r.changes, operationPath(id), record)
+	return child, r.storeClaim(child)
+}
+
+func currentRepairObservation(dashboard snapshot.Dashboard, subject operation.Subject) *snapshot.RepairObservation {
+	for _, finding := range dashboard.Findings {
+		if finding.ID != subject.FindingID || finding.Repository != subject.Repository {
+			continue
+		}
+
+		classification, ok := snapshot.CurrentSourceDefect(finding, dashboard.Classifications)
+		if ok {
+			return &snapshot.RepairObservation{
+				ObservationRef: finding.ObservationRef, ObservedAt: finding.LastSeenAt, ClassificationID: classification.ID,
+			}
+		}
+	}
+
+	return nil
 }

@@ -1,0 +1,126 @@
+package ledger
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
+
+var fullCommitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+func validCommitSHA(sha string) bool { return fullCommitSHA.MatchString(sha) }
+
+// PublishResult authenticates one trusted job handoff and commits it atomically
+// with its immutable receipt. Retrying a confirmed handoff uses the data branch
+// even when the artifact has since expired.
+func (p *Publisher) PublishResult(ctx context.Context, handoff ResultHandoff) (ResultReceipt, error) {
+	if err := handoff.validate(); err != nil {
+		return ResultReceipt{}, err
+	}
+
+	if p.API == nil || p.VerifyHead == nil {
+		return ResultReceipt{}, errPublisherAPI
+	}
+
+	var result directResult
+	for attempt := 1; attempt <= p.maxAttempts(); attempt++ {
+		head, err := p.directHead(ctx)
+		if err != nil {
+			return ResultReceipt{}, err
+		}
+
+		receipt, found, err := p.API.findResultReceipt(ctx, head, handoff)
+		if found || err != nil {
+			return receipt, err
+		}
+
+		if result.event.EventID == "" {
+			result, err = p.readDirectResult(ctx, handoff)
+			if err != nil {
+				return ResultReceipt{}, err
+			}
+		}
+
+		receipt, err = p.commitDirectResult(ctx, head, handoff, result)
+		if err != nil || receipt.CommitSHA != "" {
+			return receipt, err
+		}
+
+		if err := sleepContext(ctx, p.retryDelay(attempt)); err != nil {
+			return ResultReceipt{}, err
+		}
+	}
+
+	return ResultReceipt{}, ErrPublicationNotConfirmed
+}
+
+func (p *Publisher) directHead(ctx context.Context) (Head, error) {
+	head, err := p.API.currentHead(ctx)
+	if err != nil {
+		return Head{}, err
+	}
+
+	if err := p.VerifyHead(ctx, head.CommitSHA); err != nil {
+		return Head{}, fmt.Errorf("verify data head: %w", err)
+	}
+
+	return head, nil
+}
+
+func (p *Publisher) maxAttempts() int {
+	if p.Attempts > 0 {
+		return p.Attempts
+	}
+
+	return 8
+}
+
+func (p *Publisher) readDirectResult(ctx context.Context, handoff ResultHandoff) (directResult, error) {
+	run, err := p.API.verifyDirectRun(ctx, handoff)
+	if err != nil {
+		return directResult{}, err
+	}
+
+	data, err := p.API.directArtifact(ctx, handoff)
+	if err != nil {
+		return directResult{}, err
+	}
+
+	return readDirectArchive(data, handoff, run)
+}
+
+func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff ResultHandoff, result directResult) (ResultReceipt, error) {
+	var pinInventory bool
+	if scan := result.event.ScanResult; scan != nil {
+		var err error
+		pinInventory, err = p.API.checkDirectInventory(ctx, head, *scan)
+		if err != nil {
+			return ResultReceipt{}, err
+		}
+	}
+
+	base, err := p.API.Load(ctx, head, []operation.Envelope{result.event})
+	if err != nil {
+		return ResultReceipt{}, err
+	}
+
+	change, receipt, err := applyDirectResult(base, handoff, result, pinInventory, p.Options)
+	if err != nil {
+		return ResultReceipt{}, err
+	}
+
+	commit, err := p.commitChange(ctx, head, change)
+	if err != nil {
+		return ResultReceipt{}, err
+	}
+
+	// A lost response and a non-fast-forward race both require a fresh head
+	// lookup. Its immutable receipt distinguishes an accepted transaction.
+	if err := p.API.updateDataRef(ctx, commit); err == nil {
+		receipt.CommitSHA = commit
+	}
+
+	return receipt, nil
+}

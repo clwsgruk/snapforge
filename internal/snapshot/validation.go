@@ -187,6 +187,14 @@ func (d Dashboard) validateOperations(p *problems) {
 		p.check(!op.OperatorRetryAllowed || op.Outcome.Retryable(), "%s outcome %q cannot be retried", field, op.Outcome)
 		p.check(op.Lineage.RetryOf != op.ID, "%s cannot retry itself", field)
 		p.text(field+".reason", op.Reason)
+		if evidence := op.RepairObservation; evidence != nil {
+			p.check(op.Kind == operation.KindRepair && evidence.ObservationRef != "" && operation.IsDiagnostic(evidence.ObservationRef) &&
+				!evidence.ObservedAt.IsZero() && operation.ValidIdentifier(evidence.ClassificationID), "%s has an invalid repair observation", field)
+		}
+
+		if op.Owner != nil {
+			p.check(op.Owner.Validate() == nil, "%s has an invalid controller owner", field)
+		}
 
 		if op.Kind == operation.KindClassify {
 			source := op.ClassificationSource
@@ -228,6 +236,10 @@ func (d Dashboard) validateOperations(p *problems) {
 			for ref, evidence := range value.Evidence {
 				p.evidence(fmt.Sprintf("%s.evidence[%d]", attemptField, ref), evidence)
 			}
+		}
+
+		for _, evidence := range op.PublicEvidence {
+			p.check(evidence.Validate() == nil && op.Kind == operation.KindRepair, "%s has invalid public repair evidence", field)
 		}
 
 		for ref, evidence := range op.Evidence {

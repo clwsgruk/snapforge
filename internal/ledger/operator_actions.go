@@ -257,6 +257,13 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 		return fmt.Errorf("%w: operator child operation %s already exists", ErrBindingConflict, child.ID)
 	}
 
+	if r.direct && event.Run != nil {
+		child.Owner = directOwner(*event.Run)
+		if child.Kind == operation.KindRepair {
+			child.RepairObservation = currentRepairObservation(r.state.Dashboard, child.Subject)
+		}
+	}
+
 	record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
 	r.state.Operations[child.ID] = record
 	r.storeOperationProjection(child)

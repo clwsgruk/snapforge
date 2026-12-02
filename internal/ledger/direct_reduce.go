@@ -1,0 +1,113 @@
+package ledger
+
+import (
+	"fmt"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
+
+func applyDirectResult(base State, handoff ResultHandoff, result directResult, pinInventory bool, options Options) (Change, ResultReceipt, error) {
+	state, err := cloneState(base)
+	if err != nil {
+		return Change{}, ResultReceipt{}, err
+	}
+
+	event := result.event
+	options = options.withDefaults()
+	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true, claims: []WorkItem{}}
+
+	if err := r.verifyDirectClaim(handoff.Phase, event); err != nil {
+		return Change{}, ResultReceipt{}, err
+	}
+
+	if _, _, err := r.processEvent(event); err != nil {
+		return Change{}, ResultReceipt{}, err
+	}
+
+	if event.ScanResult != nil {
+		if err := r.applyDirectScan(event, result.repositories, pinInventory); err != nil {
+			return Change{}, ResultReceipt{}, err
+		}
+	}
+
+	audit := r.state.Events[event.EventID]
+	if audit.Entry.Action != "terminal-event-protected" {
+		if err := r.storeDirectEvidence(event, result.evidence); err != nil {
+			return Change{}, ResultReceipt{}, err
+		}
+	}
+	receipt := ResultReceipt{
+		SchemaVersion: RecordSchemaVersion, Handoff: handoff, EventID: event.EventID, Outcome: audit.Entry.Outcome,
+		Accepted: audit.Accepted && audit.Entry.Action != "terminal-event-protected", Classifications: Matrix{Include: r.claims},
+	}
+	if event.Kind == operation.KindDecision {
+		r.bindDecisionChild(event, &receipt)
+	}
+
+	if err := putRecord(r.changes, handoff.receiptPath(), receipt); err != nil {
+		return Change{}, ResultReceipt{}, err
+	}
+
+	change, err := r.finish([]string{event.EventID})
+
+	return change, receipt, err
+}
+
+func (r *reduction) verifyDirectClaim(phase ResultPhase, event operation.Envelope) error {
+	switch phase {
+	case PhaseClassify, PhaseEffect, PhaseRepair, PhaseStage:
+		record, ok := r.state.Operations[event.OperationID]
+		owner := record.Operation.Owner
+		if !ok || owner == nil || !owner.Owns(*event.Run) || checkOperationBinding(record.Operation, event) != nil {
+			return fmt.Errorf("%w: no current %s claim for this operation and run", ErrBindingConflict, phase)
+		}
+
+		if record.Operation.Intent != nil && (event.Intent == nil || *record.Operation.Intent != *event.Intent) {
+			return fmt.Errorf("%w: intent differs from the reserved operation", ErrBindingConflict)
+		}
+	}
+
+	return nil
+}
+
+func (r *reduction) bindDecisionChild(event operation.Envelope, receipt *ResultReceipt) {
+	decision := r.state.Operations[event.OperationID].Operation
+	receipt.Outcome = decision.Outcome
+	if decision.Intent == nil || !decision.Intent.Authorizes(decision.Outcome) {
+		return
+	}
+
+	var id string
+	switch decision.Outcome {
+	case operation.OutcomeApproved:
+		id, _ = operation.IDForRequest(operation.KindApply, decision.RequestID)
+	case operation.OutcomeRetryRequested, operation.OutcomeRevisionRequested:
+		id, _ = operation.RepairIDForRequest(decision.Intent.Action, decision.RequestID)
+	}
+
+	child := r.state.Operations[id].Operation
+	if child.Owner != nil && child.Owner.Owns(*event.Run) && (!child.Status.Terminal() || child.ApplyNeedsReconciliation()) {
+		receipt.ChildID = id
+	}
+}
+
+func directOwner(run operation.Run) *operation.ClaimOwner {
+	return &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}
+}
+
+func (r *reduction) checkDirectAutomaticEffect(record OperationRecord, event operation.Envelope) error {
+	reservation := record.Operation
+	if reservation.Intent == nil || !operation.AutomaticEffectAction(reservation.Intent.Action) ||
+		event.Run.Workflow != "monitor.yaml" || event.Actor != operation.AutomaticRepairActor {
+		return fmt.Errorf("%w: result does not name a monitor-owned automatic effect", ErrBindingConflict)
+	}
+
+	if event.Receipt != nil {
+		index := r.actionIndex(reservation.Intent.SubjectID)
+		if index < 0 || !receiptMatchesAction(*event.Receipt, r.state.Dashboard.PendingActions[index]) {
+			return fmt.Errorf("%w: automatic effect receipt differs from the committed action", ErrBindingConflict)
+		}
+	}
+
+	return nil
+}

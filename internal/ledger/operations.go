@@ -33,7 +33,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 			terminalAlready = false
 		}
 
-		if terminalAlready && event.Scan == nil && event.ScanBatch == nil {
+		if terminalAlready && event.Scan == nil && event.ScanBatch == nil && event.ScanResult == nil {
 			return false, true, nil
 		}
 	} else {

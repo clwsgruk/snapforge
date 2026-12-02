@@ -406,3 +406,17 @@ func isStatus(err error, statuses ...int) bool {
 
 	return slices.Contains(statuses, apiErr.StatusCode)
 }
+
+// Get reads bounded GitHub metadata for a data-branch trust check.
+func (a *GitAPI) Get(ctx context.Context, path string, target any) error {
+	return a.do(ctx, http.MethodGet, "/"+path, nil, target)
+}
+
+// RawContents reads a file at one pinned commit in the controller repository.
+func (a *GitAPI) RawContents(ctx context.Context, repository, path, sha string) ([]byte, error) {
+	if repository != a.repository {
+		return nil, errGitRepository
+	}
+
+	return a.fileAtPath(ctx, path, sha)
+}

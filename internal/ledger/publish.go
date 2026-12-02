@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -30,6 +31,8 @@ type Publisher struct {
 	Options    Options
 	Attempts   int
 	RetryDelay time.Duration
+	// VerifyHead authenticates the exact base commit on direct writes and replay.
+	VerifyHead func(context.Context, string) error
 }
 
 // Publish drains events into one atomic records+dashboard commit. A non-force
@@ -50,10 +53,7 @@ func (p *Publisher) publishWithQuarantine(ctx context.Context, events []operatio
 		return Publication{}, errPublisherAPI
 	}
 
-	attempts := p.Attempts
-	if attempts <= 0 {
-		attempts = 8
-	}
+	attempts := p.maxAttempts()
 
 	var lastErr error
 
@@ -302,7 +302,7 @@ func (a *GitAPI) createTree(ctx context.Context, base string, records []Record) 
 	}, 0, len(records))
 
 	for _, record := range records {
-		blob, err := a.createBlob(ctx, record.Content)
+		blob, err := a.createBlob(ctx, record)
 		if err != nil {
 			return "", err
 		}
@@ -328,11 +328,14 @@ func (a *GitAPI) createTree(ctx context.Context, base string, records []Record) 
 	return created.SHA, nil
 }
 
-func (a *GitAPI) createBlob(ctx context.Context, content []byte) (string, error) {
+func (a *GitAPI) createBlob(ctx context.Context, record Record) (string, error) {
 	body := struct {
 		Content  string `json:"content"`
 		Encoding string `json:"encoding"`
-	}{Content: string(content), Encoding: "utf-8"}
+	}{Content: string(record.Content), Encoding: "utf-8"}
+	if record.Binary {
+		body.Content, body.Encoding = base64.StdEncoding.EncodeToString(record.Content), "base64"
+	}
 
 	var created createdGitObject
 	if err := a.do(ctx, http.MethodPost, a.repoPath("/git/blobs"), body, &created); err != nil {
