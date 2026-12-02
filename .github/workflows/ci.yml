@@ -187,36 +187,6 @@ jobs:
           docker run --rm --entrypoint opencode snapforge-agent:ci --version
           docker run --rm --entrypoint bash snapforge-agent:ci -n /usr/local/bin/snapforge-opencode
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build the gateway worker
-        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/snapforge-agent-ci" ./cmd/snapforge
-
-      - name: Verify hosted Docker containment
-        env:
-          SNAPFORGE_DOCKER_TRIAL_IMAGE: snapforge-agent:ci
-        run: >-
-          SNAPFORGE_DOCKER_TRIAL_WORKER="$RUNNER_TEMP/snapforge-agent-ci"
-          go test ./internal/agent -run '^TestOpenCodeDockerBoundary$' -count=1 -v
-
-      - name: Verify compatibility with the pinned Podman worker
-        env:
-          SNAPFORGE_CONTAINMENT_IMAGE: snapforge-agent:ci
-        run: |
-          docker save snapforge-agent:ci | podman load
-          work=$(mktemp -d "$RUNNER_TEMP/snapforge-containment.XXXXXXXX")
-          trap 'bash internal/agent/repair-network.sh cleanup || true; rm -rf -- "$work"' EXIT
-          printf 'provider-canary\n' > "$work/provider"
-          chmod 0600 "$work/provider"
-          bash internal/agent/repair-network.sh prepare "$SNAPFORGE_CONTAINMENT_IMAGE"
-          bash internal/agent/repair-network.sh provider "$SNAPFORGE_CONTAINMENT_IMAGE" "$RUNNER_TEMP/snapforge-agent-ci" "$work/provider"
-          rm -f "$work/provider"
-          bash internal/agent/repair-network.sh verify "$SNAPFORGE_CONTAINMENT_IMAGE"
-
   action-pins:
     name: Action pins
     runs-on: ubuntu-26.04

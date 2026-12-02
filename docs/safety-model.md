@@ -121,13 +121,13 @@ out with `persist-credentials: false`, and receive no target-write credential.
 Artifact names include their run and attempt. The monitor routes automatic repair
 reservations after exact coverage publication.
 
-Repair uses the same public-artifact posture. The rootless OpenCode container
+Repair uses the same public-artifact posture. The non-root OpenCode container
 has a read-only root filesystem, no capabilities and no-new-privileges; only the
 workspace (with `.git` read-only) and its private output are mounted. An
-internal Podman network connects the editor to a trusted OpenRouter gateway and
+isolated Docker bridge connects the editor to a trusted OpenRouter gateway and
 an allowlisted package mirror proxy. The provider key is mounted read-only
-into the gateway alone. The Podman CLI receives a scrubbed environment
-and refuses Docker or remote-Podman socket configuration. Agent transcripts and
+into the gateway alone. The trusted worker uses the runner's local Docker socket
+with a scrubbed environment and keeps the socket outside the agent container. Agent transcripts and
 provider error streams stay out of artifacts; validator logs are redacted and
 bounded before their digests enter a candidate bundle. Native validators run against the exact candidate in a disposable LXD VM.
 The VM has a dedicated network and receives only the candidate source and

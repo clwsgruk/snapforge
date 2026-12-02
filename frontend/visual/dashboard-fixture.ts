@@ -265,7 +265,7 @@ Commits:
     "validation-timeout": 7200000000000,
     "validation-architecture": "amd64",
     "agent-provider": "codex-cli",
-    "agent-launcher": "rootless-podman",
+    "agent-launcher": "docker",
     "agent-network": "outbound",
     "agent-model": "configured by profile",
     "tokenator-repository": "snapcrafters/tokenator",

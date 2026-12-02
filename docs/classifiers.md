@@ -236,7 +236,8 @@ produce an authoritative diagnosis and agree with its peers before the
 agent can authorize downstream work.
 
 The `classify.yml` job uses the `repair-agent` environment's OpenRouter secret
-and the existing rootless Podman gateway. Its source checkout is pinned and
-mounted read-only. Model text and raw transcripts stay in a private runner
-directory that is removed after the job. The publisher-confirmed verdict is
+and an OpenRouter gateway on an isolated Docker network. The job mounts the
+pinned source checkout read-only and uses the image's bundled model catalog.
+Model text and raw transcripts stay in a private runner directory that the job
+removes during cleanup. The publisher-confirmed verdict is
 the only handoff to repair or ordinary failed-attempt rerun dispatch.

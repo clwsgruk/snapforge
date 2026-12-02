@@ -126,7 +126,7 @@ func checkClassificationProviderScope(t *testing.T, steps []scanWorkflowStep) {
 
 		credentialSteps++
 
-		if step.ID != "provider" || !strings.Contains(step.Run, "workflow-provider.sh optional") {
+		if step.ID != "provider" || !strings.Contains(step.Run, "snapforge agent start-provider") {
 			t.Errorf("classification provider key is available in step %q", step.ID)
 		}
 	}

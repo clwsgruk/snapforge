@@ -145,10 +145,12 @@ jobs:
 
       - name: Prepare the pinned agent sandbox
         id: sandbox
-        uses: ./.github/actions/setup-agent-sandbox
-        with:
-          digest: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
-          registry-token: ${{ github.token }}
+        env:
+          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
+        run: >-
+          snapforge agent prepare --work-dir "$REPAIR_ROOT/private"
+          --purpose remediate --image-digest "$AGENT_IMAGE_DIGEST"
 
       - name: Install the pinned workflow validator
         run: |
@@ -175,9 +177,8 @@ jobs:
         id: provider
         continue-on-error: true
         env:
-          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
           SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
-        run: bash internal/agent/workflow-provider.sh required "$AGENT_IMAGE" "$REPAIR_ROOT/private"
+        run: snapforge agent start-provider --work-dir "$REPAIR_ROOT/private"
 
       - name: Run and validate the bounded repair
         id: work
@@ -185,12 +186,15 @@ jobs:
         if: steps.provider.outcome == 'success'
         env:
           AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
+          AGENT_NETWORK: ${{ steps.sandbox.outputs.network }}
+          AGENT_PROVIDER: ${{ steps.sandbox.outputs.provider-url }}
+          AGENT_PROXY: ${{ steps.sandbox.outputs.proxy-url }}
           REPAIR_DEADLINE: ${{ steps.prepare.outputs.deadline }}
           VALIDATION_RESERVE: ${{ steps.prepare.outputs.validation-reserve }}
         run: |
           snapforge repair run --work-dir "$REPAIR_ROOT" \
-            --agent-provider=http://10.89.250.3:8081/api/v1 \
-            --agent-proxy=http://10.89.250.2:3128 \
+            --agent-network "$AGENT_NETWORK" --agent-provider "$AGENT_PROVIDER" \
+            --agent-proxy "$AGENT_PROXY" \
             --validation-vm-template=snapforge-validator-template \
             --deadline="$REPAIR_DEADLINE" \
             --validation-reserve="$VALIDATION_RESERVE"
@@ -246,10 +250,13 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Clean up sandbox and validation state
+      - name: Remove the Docker agent sandbox
+        if: always() && steps.release-worker.outcome == 'success' && env.REPAIR_ROOT != ''
+        run: snapforge agent cleanup --work-dir "$REPAIR_ROOT/private"
+
+      - name: Remove private repair and native validation state
         if: always()
         run: |
-          bash internal/agent/repair-network.sh cleanup || true
           if [[ "${REPAIR_ROOT:-}" == /var/tmp/snapforge-repair.* ]]; then
             rm -rf -- "$REPAIR_ROOT"
           fi
