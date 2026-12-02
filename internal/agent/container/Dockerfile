@@ -27,8 +27,9 @@ RUN curl --fail --silent --show-error --location \
     rm /tmp/opencode.tar.gz && \
     opencode --version
 
-COPY internal/agent/opencode.json /etc/opencode/opencode.json
-COPY internal/agent/opencode-entrypoint.sh /usr/local/bin/snapforge-opencode
+COPY opencode.json /etc/opencode/opencode.json
+COPY opencode-entrypoint.sh /usr/local/bin/snapforge-opencode
+COPY mirrors.conf /etc/squid/snapforge.conf
 RUN chmod 0755 /usr/local/bin/snapforge-opencode && \
     rm -rf /tmp/opencode && \
     install -d -m 0700 -o 1000 -g 1000 /tmp/opencode
@@ -41,5 +42,4 @@ ENV HOME=/tmp/opencode/home \
     XDG_STATE_HOME=/tmp/opencode/state \
     OPENCODE_DB=:memory:
 WORKDIR /workspace
-# Podman supplies this command explicitly; CMD also makes a bare container run useful.
 CMD ["/usr/local/bin/snapforge-opencode"]

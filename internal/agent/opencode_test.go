@@ -10,7 +10,7 @@ import (
 )
 
 func TestTrustedOpenCodeConfiguration(t *testing.T) {
-	data, err := os.ReadFile("opencode.json")
+	data, err := os.ReadFile(filepath.Join("container", "opencode.json"))
 	if err != nil {
 		t.Fatalf("read OpenCode profile: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestTrustedOpenCodeConfiguration(t *testing.T) {
 }
 
 func TestOpenCodeEntrypointSyntax(t *testing.T) {
-	command := exec.CommandContext(t.Context(), "bash", "-n", "opencode-entrypoint.sh")
+	command := exec.CommandContext(t.Context(), "bash", "-n", filepath.Join("container", "opencode-entrypoint.sh"))
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("OpenCode entrypoint syntax: %v: %s", err, output)
 	}
@@ -100,9 +100,9 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			t.Setenv("MAINTENANCE_TASK", task)
 			t.Setenv("MAINTENANCE_OUTPUT", output)
-			t.Setenv("SNAPFORGE_OPENCODE_CONFIG", "opencode.json")
+			t.Setenv("SNAPFORGE_OPENCODE_CONFIG", filepath.Join("container", "opencode.json"))
 
-			command := exec.CommandContext(t.Context(), "bash", "opencode-entrypoint.sh")
+			command := exec.CommandContext(t.Context(), "bash", filepath.Join("container", "opencode-entrypoint.sh"))
 			if combined, err := command.CombinedOutput(); err != nil {
 				t.Fatalf("run adapter: %v: %s", err, combined)
 			}

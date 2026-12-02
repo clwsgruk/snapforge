@@ -2,41 +2,34 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-// TestOpenCodeDockerBoundary trials the hosted Docker daemon with synthetic
-// credentials and the same filesystem policy used by the production agent.
+// TestOpenCodeDockerBoundary checks the production sandbox and agent container
+// before hosted workflows switch to Docker.
 func TestOpenCodeDockerBoundary(t *testing.T) {
 	image := os.Getenv("SNAPFORGE_DOCKER_TRIAL_IMAGE")
 	if image == "" {
-		t.Skip("requires the hosted Docker trial")
+		t.Skip("requires the hosted Docker fixture")
 	}
 
 	worker, err := filepath.Abs(os.Getenv("SNAPFORGE_DOCKER_TRIAL_WORKER"))
-	if err != nil || os.Getenv("SNAPFORGE_DOCKER_TRIAL_WORKER") == "" || os.Getuid() == 0 {
-		t.Fatal("the trial requires a built worker and a non-root runner user")
+	if err != nil || os.Getenv("SNAPFORGE_DOCKER_TRIAL_WORKER") == "" {
+		t.Fatal("the hosted fixture requires a built worker")
 	}
 
-	d := dockerTrial{t: t, config: t.TempDir(), identity: fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())}
-	name := "snapforge-trial-" + strconv.Itoa(os.Getpid())
-	classifyNet, repairNet, egressNet := name+"-classify", name+"-repair", name+"-egress"
-	d.network(classifyNet, "--internal", "--opt", "com.docker.network.bridge.gateway_mode_ipv4=isolated")
-	d.network(repairNet, "--internal", "--opt", "com.docker.network.bridge.gateway_mode_ipv4=isolated")
-	d.network(egressNet)
-	d.startServices(image, worker, name, classifyNet, repairNet, egressNet)
+	if err := (Docker{}).Preflight(t.Context()); err != nil {
+		t.Fatalf("check the hosted Docker runner: %v", err)
+	}
 
-	hostURL := d.hostCanary()
+	hostURL := dockerHostCanary(t)
 
 	mirrorIPs, err := net.DefaultResolver.LookupNetIP(t.Context(), "ip4", "proxy.golang.org")
 	if err != nil || len(mirrorIPs) == 0 {
@@ -47,145 +40,116 @@ func TestOpenCodeDockerBoundary(t *testing.T) {
 	t.Setenv("ACTIONS_RUNTIME_TOKEN", "actions-token-fixture")
 	t.Setenv("OPENROUTER_API_KEY", "openrouter-key-fixture")
 
-	for _, scenario := range []struct {
-		purpose Purpose
-		network string
-	}{{Classify, classifyNet}, {Remediate, repairNet}} {
-		t.Run(string(scenario.purpose), func(t *testing.T) {
-			probe := d
-			probe.t = t
-			probe.checkAgent(image, scenario.network, hostURL, mirrorIPs[0].String(), scenario.purpose)
+	for _, purpose := range []Purpose{Classify, Remediate} {
+		t.Run(string(purpose), func(t *testing.T) {
+			sandbox := prepareDockerBoundarySandbox(t, worker, image, purpose)
+			checkDockerAgent(t, sandbox, hostURL, mirrorIPs[0].String())
 		})
 	}
 }
 
-type dockerTrial struct {
-	t        *testing.T
-	config   string
-	identity string
-}
+func prepareDockerBoundarySandbox(t *testing.T, worker, image string, purpose Purpose) sandboxState {
+	t.Helper()
 
-func (d dockerTrial) run(args ...string) string {
-	d.t.Helper()
+	directory := filepath.Join(t.TempDir(), "sandbox")
+	if err := os.Mkdir(directory, 0o700); err != nil {
+		t.Fatalf("create sandbox directory: %v", err)
+	}
 
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(d.t.Context()), time.Minute)
-	defer cancel()
-
-	command := exec.CommandContext(ctx, "docker", append([]string{"--config", d.config, "--host", "unix:///var/run/docker.sock"}, args...)...)
-	command.Env = podmanEnvironment()
-
-	output, err := command.CombinedOutput()
+	sandbox, err := newSandbox(directory, purpose, image)
 	if err != nil {
-		d.t.Fatalf("docker %s: %v\n%s", args[0], err, output)
+		t.Fatalf("construct sandbox: %v", err)
 	}
 
-	return strings.TrimSpace(string(output))
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), time.Minute)
+		defer cancel()
+
+		if err := sandbox.cleanup(ctx); err != nil {
+			t.Errorf("clean up hosted sandbox: %v", err)
+		}
+	})
+
+	if err := sandbox.prepare(t.Context()); err != nil {
+		t.Fatalf("prepare hosted sandbox: %v", err)
+	}
+
+	if err := sandbox.startProvider(t.Context(), worker, "provider-fixture"); err != nil {
+		t.Fatalf("start fixture provider: %v", err)
+	}
+
+	return sandbox
 }
 
-func (d dockerTrial) network(name string, options ...string) {
-	d.run(append(append([]string{"network", "create"}, options...), name)...)
-	d.t.Cleanup(func() { d.run("network", "rm", name) })
-}
+func dockerHostCanary(t *testing.T) string {
+	t.Helper()
 
-func (d dockerTrial) startServices(image, worker, name, classifyNet, repairNet, egressNet string) {
-	root := d.t.TempDir()
-	key, config := filepath.Join(root, "provider"), filepath.Join(root, "mirrors.conf")
-	mirrors := `http_port 3128
-acl allowed dstdomain proxy.golang.org
-acl tls port 443
-http_access allow CONNECT allowed tls
-http_access deny all
-cache deny all
-access_log none
-cache_log /dev/stderr
-pid_filename none
-coredump_dir /tmp
-`
-
-	if err := os.WriteFile(key, []byte("provider-fixture"), 0o600); err != nil {
-		d.t.Fatal(err)
+	output, err := dockerCommand(t.Context(), "network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}").Output()
+	if err != nil {
+		t.Fatalf("inspect host bridge: %v", err)
 	}
 
-	if err := os.WriteFile(config, []byte(mirrors), 0o600); err != nil {
-		d.t.Fatal(err)
-	}
-
-	d.sidecar(image, name+"-gateway", "provider", classifyNet, egressNet, []string{
-		"--volume", key + ":/run/provider-key:ro", "--volume", worker + ":/usr/local/bin/snapforge:ro",
-		"--entrypoint", "/usr/local/bin/snapforge",
-	}, "serve-gateway", "--listen=0.0.0.0:8081", "--credential=/run/provider-key")
-	d.run("network", "connect", "--alias", "provider", repairNet, name+"-gateway")
-
-	if err := os.Remove(key); err != nil {
-		d.t.Fatal(err)
-	}
-
-	d.sidecar(image, name+"-mirrors", "mirrors", repairNet, egressNet, []string{
-		"--volume", config + ":/etc/squid/trial.conf:ro", "--entrypoint", "/usr/sbin/squid",
-	}, "-N", "-f", "/etc/squid/trial.conf")
-}
-
-func (d dockerTrial) sidecar(image, name, alias, internalNet, egressNet string, options []string, command ...string) {
-	args := []string{
-		"run", "--detach", "--name", name, "--pull=never", "--user", d.identity,
-		"--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
-		"--tmpfs", "/tmp:rw,nosuid,nodev", "--network", internalNet, "--network-alias", alias,
-	}
-	args = append(args, options...)
-	args = append(args, image)
-
-	d.t.Cleanup(func() { d.run("rm", "--force", name) })
-	d.run(append(args, command...)...)
-	d.run("network", "connect", egressNet, name)
-}
-
-func (d dockerTrial) hostCanary() string {
-	d.t.Helper()
-	ip := d.run("network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}")
+	ip := strings.TrimSpace(string(output))
 
 	listener, err := net.Listen("tcp4", net.JoinHostPort(ip, "0"))
 	if err != nil {
-		d.t.Fatalf("start host-only probe: %v", err)
+		t.Fatalf("start host-only probe: %v", err)
 	}
 
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	if err := server.Listener.Close(); err != nil {
-		d.t.Fatal(err)
+		t.Fatalf("close the fixture's default listener: %v", err)
 	}
 
 	server.Listener = listener
 	server.Start()
-	d.t.Cleanup(server.Close)
+	t.Cleanup(server.Close)
 
 	return server.URL
 }
 
-func (d dockerTrial) checkAgent(image, network, hostURL, mirrorIP string, purpose Purpose) {
-	d.t.Helper()
-	input := boundaryRunInput(d.t)
+func checkDockerAgent(t *testing.T, sandbox sandboxState, hostURL, mirrorIP string) {
+	t.Helper()
 
-	runnerFile := filepath.Join(d.t.TempDir(), "runner-only")
+	input := boundaryRunInput(t)
+
+	runnerFile := filepath.Join(t.TempDir(), "runner-only")
 	if err := os.WriteFile(runnerFile, []byte("fixture"), 0o600); err != nil {
-		d.t.Fatal(err)
+		t.Fatalf("create private runner canary: %v", err)
 	}
 
+	input.Task.Purpose = sandbox.Purpose
 	input.Profile.Name = "opencode"
-	input.Profile.Network = network
-	input.Profile.Image = image
-	input.Profile.Command = []string{"bash", "-ec", dockerBoundaryProbe, "trial", runnerFile, string(purpose), hostURL, mirrorIP}
+	input.Profile.Network = sandbox.Network
+	input.Profile.Image = sandbox.Image
+	input.Profile.Command = []string{"bash", "-ec", dockerBoundaryProbe, "trial", runnerFile, string(sandbox.Purpose), hostURL, mirrorIP}
 
-	args, err := containerArgumentsWithIdentity(input.Profile, purpose, input.Workspace, input.OutputDirectory, input.OutputDirectory,
-		network+"-"+string(purpose), "--user", d.identity)
+	output, provider, err := prepareAttemptOutput(input.OutputDirectory, input.Task)
 	if err != nil {
-		d.t.Fatal(err)
+		t.Fatalf("prepare hosted attempt output: %v", err)
 	}
 
-	d.run(args...)
+	if err := verifyDockerNetwork(t.Context(), sandbox.Network); err != nil {
+		t.Fatalf("verify sandbox network: %v", err)
+	}
 
-	if _, err := os.Stat(filepath.Join(input.OutputDirectory, "canary")); err != nil {
-		d.t.Fatalf("inspect the agent's output: %v", err)
+	ctx, cancel := context.WithTimeout(t.Context(), input.Profile.Timeout)
+	defer cancel()
+
+	if err := runAgentContainer(ctx, input, input.Workspace, output, provider); err != nil {
+		log, readErr := os.ReadFile(filepath.Join(output, "execution.log"))
+		t.Fatalf("run agent container: %v; read log: %v: %s", err, readErr, log)
+	}
+
+	if _, err := os.Stat(filepath.Join(provider, "canary")); err != nil {
+		t.Fatalf("inspect the agent's output: %v", err)
+	}
+
+	log, err := os.ReadFile(filepath.Join(output, "execution.log"))
+	if err != nil || !strings.Contains(string(log), "hosted agent output") {
+		t.Fatalf("check attached agent output: %v: %s", err, log)
 	}
 }
 
@@ -194,7 +158,6 @@ test -z "${GITHUB_TOKEN:-}${ACTIONS_RUNTIME_TOKEN:-}${OPENROUTER_API_KEY:-}"
 test ! -e "$1"
 test ! -e /run/provider-key
 test ! -S /var/run/docker.sock
-test ! -S /run/podman/podman.sock
 test ! -w /workspace/.git/config
 test "$(id -u)" -ne 0
 touch /output/canary
@@ -226,4 +189,5 @@ if curl --silent --noproxy '*' --max-time 4 "$3" --output /dev/null; then
     echo 'The host-only listener was reachable'
     exit 1
 fi
+echo 'hosted agent output'
 `

@@ -1,28 +1,37 @@
 #!/bin/sh
 set -eu
-if [ "$1" = info ]; then
-    echo true
-    exit 0
-fi
-if [ "$1" = rm ]; then
-    exit 0
-fi
-if [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
-    echo 'Actions credential reached the container CLI boundary' >&2
+[ "$1" = --config ]
+[ "$2" = /proc/self ]
+[ "$3" = --host ]
+[ "$4" = unix:///var/run/docker.sock ]
+shift 4
+if [ -n "${ACTIONS_RUNTIME_TOKEN:-}${GITHUB_TOKEN:-}${SNAPFORGE_OPENROUTER_SECRET:-}${DOCKER_HOST:-}${DOCKER_CONTEXT:-}${DOCKER_CONFIG:-}" ]; then
+    echo 'Ambient credential or configuration reached the container CLI boundary' >&2
     exit 90
 fi
+case "$1" in
+    info) echo linux; exit 0 ;;
+    network)
+        [ "$2" = inspect ]
+        printf '%s %s\n' "${SNAPFORGE_TEST_NETWORK_SHAPE:-bridge true false isolated}" "$6"
+        exit 0
+        ;;
+    container) [ "$2" = rm ]; exit 0 ;;
+esac
 workspace=
 provider=
 codex_config=
 metadata_readonly=false
 while [ "$#" -gt 0 ]; do
-    if [ "$1" = --volume ]; then
+    if [ "$1" = --mount ]; then
         shift
+        source=${1#type=bind,src=}
+        source=${source%%,dst=*}
         case "$1" in
-            *:/workspace:*) workspace=${1%%:/workspace:*} ;;
-            *:/workspace/.git:ro,Z) metadata_readonly=true ;;
-            *:/output:*) provider=${1%%:/output:*} ;;
-            *:/etc/codex/config.toml:ro,Z) codex_config=${1%%:/etc/codex/config.toml:*} ;;
+            *,dst=/workspace|*,dst=/workspace,readonly) workspace=$source ;;
+            *,dst=/workspace/.git,readonly) metadata_readonly=true ;;
+            *,dst=/output) provider=$source ;;
+            *,dst=/etc/codex/config.toml,readonly) codex_config=$source ;;
         esac
     fi
     shift
