@@ -25,6 +25,7 @@ type StagedProposal struct {
 	StagingBranch     string `json:"staging_branch"`
 	StagingCommitSHA  string `json:"staging_commit_sha"`
 	PRTitle           string `json:"pr_title"`
+	CompareURL        string `json:"compare_url,omitempty"`
 }
 
 var stagingBranch = regexp.MustCompile(`^maintenance/[A-Za-z0-9._-]+-[0-9a-f]{16}$`)
@@ -62,4 +63,7 @@ func validateRepairStaging(event Envelope, p *problems) {
 		"staging proposal must identify the controller-owned fork")
 	p.check(stagingBranch.MatchString(proposal.StagingBranch) && !strings.Contains(proposal.StagingBranch, ".."), "staging proposal branch is invalid")
 	p.check(validRepairCommitSubject(proposal.PRTitle), "staging proposal requires a redacted conventional PR title")
+	compare := "https://github.com/" + proposal.StagingRepository + "/compare/" + proposal.BaseSHA + "..." + proposal.StagingCommitSHA
+	p.check(proposal.CompareURL == compare || event.Run.Workflow == "repair.yml" && proposal.CompareURL == "",
+		"staging compare link must name the exact base and fork commit")
 }

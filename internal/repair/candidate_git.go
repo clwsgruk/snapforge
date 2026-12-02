@@ -10,12 +10,20 @@ import (
 	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-var errInvalidCandidateTree = errors.New("invalid candidate tree ID")
+var (
+	errInvalidCandidateTree = errors.New("invalid candidate tree ID")
+	errPrivateRepairPatch   = errors.New("candidate patch cannot be published safely")
+)
 
 func prepareCandidateTree(ctx context.Context, request LoopRequest, iteration int, result Result) (candidateInput, string, error) {
 	patch, err := readCandidatePatch(result.PatchPath)
+	if isInlineRepair(request.Run.Workflow) && (errors.Is(err, errInvalidCandidatePatch) || err == nil && !operation.PublicPatchSafe(patch)) {
+		return candidateInput{}, "", errPrivateRepairPatch
+	}
+
 	if err != nil {
 		return candidateInput{}, "", err
 	}

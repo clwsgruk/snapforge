@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -35,9 +36,15 @@ type stagedRepairFixture struct {
 func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 	t.Helper()
 
+	return buildStagedRepairWorkflowFixture(t, "repair.yml")
+}
+
+func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepairFixture {
+	t.Helper()
+
 	const repository, findingID, opID = "snapcrafters/example", "finding-one", "repair-one"
 
-	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 101, Attempt: 2}
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: workflow, ID: 101, Attempt: 2}
 	now := time.Date(2026, 11, 30, 13, 0, 0, 0, time.UTC)
 	patch := []byte("complete verified patch\n")
 	log := []byte("passed")
@@ -100,7 +107,7 @@ func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 		Evidence: []operation.EvidenceRef{
 			{
 				Kind: "repair-candidate", Name: "candidate", Digest: digestStageFixture(archive.Bytes()),
-				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: now.Add(time.Hour), Redacted: true,
+				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: now.Add(60 * 24 * time.Hour), Redacted: true,
 			},
 		},
 	}
@@ -384,5 +391,89 @@ func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
 	result, err := actions.Evaluate(dashboard, request)
 	if err != nil || result.Outcome != operation.OutcomeRejected {
 		t.Fatalf("obsolete proposal rejection=%q, err=%v", result.Outcome, err)
+	}
+}
+
+type testDurableRepairFiles map[string][]byte
+
+func (f testDurableRepairFiles) RawContents(_ context.Context, repository, path, revision string) ([]byte, error) {
+	if data, exists := f[path]; exists && repository == "clwsgruk/snapforge" && revision == "signed-data-head" {
+		return data, nil
+	}
+
+	return nil, fmt.Errorf("unavailable durable data file %s", path)
+}
+
+func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) {
+	fixture := buildStagedRepairWorkflowFixture(t, operation.MonitorWorkflow)
+	validation := fixture.validation
+	validation.Actor = fixture.audit.Entry.Actor
+	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/gha"}
+	run := *validation.Run
+	run.Attempt++
+	options := DurableStaging{Run: run, OperationID: validation.OperationID, ValidationID: validation.EventID}
+
+	fixtureArchive, err := os.ReadFile(fixture.archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(fixture.archive); err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(validation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := json.Marshal(ledger.ResultReceipt{
+		SchemaVersion: ledger.RecordSchemaVersion, Accepted: true, EventID: validation.EventID, Outcome: operation.OutcomeValidated,
+		Handoff: ledger.ResultHandoff{ArtifactID: 90, PayloadDigest: operation.PayloadDigest(payload), OperationID: validation.OperationID,
+			Phase: ledger.PhaseRepair, RunID: validation.Run.ID, RunAttempt: validation.Run.Attempt},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := testDurableRepairFiles{
+		operation.EvidencePath(validation.OperationID, validation.EventID, "envelope.json"): payload,
+		operation.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixtureArchive,
+		"publication/results/101/2/repair/" + validation.OperationID + ".json":              receipt,
+	}
+
+	if !stagingClaimOwns(fixture.record, options) {
+		t.Fatal("same-run stage retry was not recognized")
+	}
+	wrong := options
+	wrong.Run.ID++
+	if stagingClaimOwns(fixture.record, wrong) {
+		t.Fatal("another run was allowed to stage the candidate")
+	}
+
+	read, archive, err := readDurableCandidate(t.Context(), files, run.Repository, "signed-data-head", fixture.record)
+	if err != nil || !bytes.Equal(archive, fixtureArchive) || read.Run.Attempt != 2 {
+		t.Fatalf("could not read exact durable candidate: %v", err)
+	}
+	directory := t.TempDir()
+	filename := filepath.Join(directory, "published.zip")
+	if err := os.WriteFile(filename, archive, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, writable := range []bool{false, true} {
+		stager := &stagingRecorder{}
+		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, read, stageOptions{
+			attempt: run.Attempt, archive: filename, root: directory, canWrite: writable, now: fixture.now.Add(8 * 24 * time.Hour),
+		})
+		if err != nil || stage.Staging == nil || stage.Staging.ValidationAttempt != validation.Run.Attempt {
+			t.Fatalf("stage binding after upload expiry = %+v, err=%v", stage, err)
+		}
+		if !writable {
+			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 {
+				t.Fatal("missing PAT allowed a write")
+			}
+			continue
+		}
+		if stage.Outcome != operation.OutcomeStaged || len(stager.inputs) != 1 ||
+			stager.inputs[0].BaseSHA != fixture.candidate.BaseSHA || stager.inputs[0].ExpectedTreeSHA != fixture.candidate.TreeSHA ||
+			stage.Staging.Proposal.CompareURL != "https://github.com/clwsgruk/example/compare/"+fixture.candidate.BaseSHA+"..."+strings.Repeat("c", 40) {
+			t.Fatalf("staging lost validated base/tree or compare URL: %+v", stage)
+		}
 	}
 }

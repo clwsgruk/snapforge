@@ -22,6 +22,7 @@ type AdmissionBinding struct {
 	Lineage         operation.Lineage
 	RequestID       string
 	RepairIteration int
+	observation     *snapshot.RepairObservation
 }
 
 // AdmissionEvidence binds the current finding and classification. Initial
@@ -60,8 +61,12 @@ func (b AdmissionBinding) Evidence(dashboard snapshot.Dashboard) (AdmissionEvide
 		return AdmissionEvidence{}, ErrInvalidReservation
 	}
 
-	if b.RequestID == "" && (b.OperationID != operation.AutomaticRepairID(finding.Repository, finding.ID) ||
-		!hasCurrentRepairCoverage(dashboard, finding)) {
+	if b.observation != nil && (finding.ObservationRef != b.observation.ObservationRef ||
+		!finding.LastSeenAt.Equal(b.observation.ObservedAt) || classification.ID != b.observation.ClassificationID) {
+		return AdmissionEvidence{}, ErrInvalidReservation
+	}
+
+	if b.RequestID == "" && !b.currentAutomaticSource(dashboard, finding) {
 		return AdmissionEvidence{}, ErrInvalidReservation
 	}
 
@@ -81,6 +86,20 @@ func (b AdmissionBinding) Evidence(dashboard snapshot.Dashboard) (AdmissionEvide
 	}
 
 	return AdmissionEvidence{}, ErrInvalidReservation
+}
+
+func (b AdmissionBinding) currentAutomaticSource(dashboard snapshot.Dashboard, finding observation.Finding) bool {
+	if b.OperationID != operation.AutomaticRepairID(finding.Repository, finding.ID) {
+		return false
+	}
+
+	if b.observation != nil {
+		_, eligible := snapshot.CurrentSourceDefect(finding, dashboard.Classifications)
+
+		return eligible && snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
+	}
+
+	return hasCurrentRepairCoverage(dashboard, finding)
 }
 
 func hasCurrentRepairCoverage(dashboard snapshot.Dashboard, finding observation.Finding) bool {

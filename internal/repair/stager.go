@@ -201,24 +201,32 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 		return StageResult{Repository: fork, Branch: branch, CommitSHA: existingSHA}, nil
 	}
 
+	return s.publishStagingCommit(ctx, input, workspace, fork, branch, tree, strings.TrimSpace(sha))
+}
+
+func (s GitHubStager) publishStagingCommit(ctx context.Context, input StageInput, workspace, fork, branch, tree, localSHA string) (StageResult, error) {
 	if input.BeforeWrite != nil {
 		if err := input.BeforeWrite(ctx); err != nil {
 			return StageResult{}, err
 		}
 	}
 
-	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
-	_, pushErr := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
-	if pushErr != nil {
-		recovered, exists, inspectErr := s.existingStagingCommit(ctx, workspace, input.BaseSHA, branch, tree)
-		if inspectErr != nil || !exists {
-			return StageResult{}, errors.Join(pushErr, inspectErr)
-		}
-
-		return StageResult{Repository: fork, Branch: branch, CommitSHA: recovered}, nil
+	_, baseSHA, err := s.currentBase(ctx, input.Repository)
+	if err != nil {
+		return StageResult{}, err
+	}
+	if baseSHA != input.BaseSHA {
+		return StageResult{}, errChangedTargetBranch
 	}
 
-	return StageResult{Repository: fork, Branch: branch, CommitSHA: strings.TrimSpace(sha)}, nil
+	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
+	_, pushErr := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
+	recovered, exists, inspectErr := s.existingStagingCommit(ctx, workspace, input.BaseSHA, branch, tree)
+	if inspectErr != nil || !exists || pushErr == nil && recovered != localSHA {
+		return StageResult{}, errors.Join(pushErr, inspectErr, errStagingTreeMismatch)
+	}
+
+	return StageResult{Repository: fork, Branch: branch, CommitSHA: recovered}, nil
 }
 
 func (s GitHubStager) run(ctx context.Context, directory, name string, arguments ...string) (string, error) {

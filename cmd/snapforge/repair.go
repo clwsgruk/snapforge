@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -25,7 +26,7 @@ const (
 type repairCommandOptions struct {
 	run                                                      repair.WorkerOptions
 	workDir, requestPath, inputPath, stepOutcome, vmTemplate string
-	githubOutput                                             string
+	githubOutput, operationID, guidance, resultDirectory     string
 	admit, normalize                                         bool
 	setup                                                    agentSetupFlags
 }
@@ -67,6 +68,10 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 		o.resolvePaths(command, mode)
 	}
 
+	if mode == repairAdmit && o.operationID != "" {
+		return o.admitClaim(command)
+	}
+
 	request, err := repair.ReadWorkerRequest(o.requestPath)
 	if err != nil {
 		return err
@@ -87,6 +92,10 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 	}
 
 	if mode == repairRun {
+		if request.Run.Workflow != "repair.yml" {
+			o.run.PublicEvidenceDir = filepath.Join(o.workDir, "result", "public")
+		}
+
 		o.run.Log = command.ErrOrStderr()
 		if !command.Flags().Changed("agent-image") {
 			o.run.Agent.Image = os.Getenv("AGENT_IMAGE")
@@ -106,6 +115,29 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 	return repair.RunWorker(command.Context(), request, o.run)
 }
 
+func (o repairCommandOptions) admitClaim(command *cobra.Command) error {
+	run, err := inlineRepairRun()
+	if err != nil {
+		return err
+	}
+
+	revisionPatch := repairPathDefault(command, "revision-patch", o.run.RevisionPatch, repairPaths(o.workDir).revisionPatch)
+
+	return repair.AdmitClaim(command.Context(), run, o.operationID, o.guidance, o.requestPath, revisionPatch,
+		os.Getenv("SNAPFORGE_ADMISSION_TOKEN"), o.run.Now())
+}
+
+func inlineRepairRun() (operation.Run, error) {
+	repository := os.Getenv("GITHUB_REPOSITORY")
+	workflow, ok := strings.CutPrefix(os.Getenv("GITHUB_WORKFLOW_REF"), repository+"/.github/workflows/")
+	workflow, supported := strings.CutSuffix(workflow, "@refs/heads/gha")
+	if !ok || !supported || (workflow != operation.MonitorWorkflow && workflow != "decision.yml") {
+		return operation.Run{}, repair.ErrInvalidReservation
+	}
+
+	return workerprocess.ResolveRun(operation.Run{Workflow: workflow}, workerprocess.RunOverrides{})
+}
+
 func (o repairCommandOptions) normalizeResult(command *cobra.Command, mode repairCommandMode, request repair.Request) error {
 	githubOutput := ""
 	if mode == repairNormalize {
@@ -115,6 +147,13 @@ func (o repairCommandOptions) normalizeResult(command *cobra.Command, mode repai
 	outcome, err := o.setup.outcome()
 	if err != nil {
 		return err
+	}
+
+	if o.resultDirectory != "" {
+		return repair.WriteResult(request, repair.ResultFiles{
+			Directory: o.resultDirectory, RawEnvelope: o.inputPath, Candidate: o.run.CandidatePath, GitHubOutput: githubOutput,
+			StepOutcome: operation.StepOutcome(o.stepOutcome), SetupOutcome: outcome,
+		}, o.run.Now())
 	}
 
 	return repair.NormalizeWorker(request, o.inputPath, o.run.CandidatePath, o.run.OutputPath, githubOutput,
@@ -137,6 +176,10 @@ func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairComm
 	}
 
 	flags.StringVar(&o.requestPath, "request", requestDefault, "Versioned repair request")
+	if mode == repairAdmit {
+		flags.StringVar(&o.operationID, "operation-id", "", "Reserved repair operation ID from the caller")
+		flags.StringVar(&o.guidance, "guidance", "", "Guidance bound to the accepted revision decision")
+	}
 
 	if mode == repairLegacy || mode == repairRun {
 		o.bindRunFlags(command, mode, defaults)
@@ -144,6 +187,7 @@ func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairComm
 
 	if mode == repairNormalize {
 		o.setup.bind(command)
+		flags.StringVar(&o.resultDirectory, "result-dir", "", "Directory for the bounded direct publication artifact")
 		flags.StringVar(&o.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	}
 
@@ -409,19 +453,25 @@ func newRepairStageCommand() *cobra.Command {
 	command := newCandidateStagingCommand("stage", "run-repository", true)
 	command.Long = `Stage an exactly bound, published repair candidate.
 
-Provide --validation-envelope, --validation-event-id, --candidate,
---workspace-root and --output. The controller run flags --run-repository,
---run-id and --run-attempt default to GITHUB_REPOSITORY, GITHUB_RUN_ID
-and GITHUB_RUN_ATTEMPT, respectively.`
+Provide --operation-id, --validation-event-id, --workspace-root and --result-dir
+to read the committed candidate in the owning Actions run. For retained legacy
+events, provide --validation-envelope, --candidate and --output. Legacy run
+coordinates default to the Actions environment.`
 
 	return command
 }
 
 func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext bool) *cobra.Command {
 	options := repair.StagingOptions{Run: operation.Run{Workflow: "repair.yml"}}
+	var operationID, resultDir string
+
 	command := &cobra.Command{
 		Use: name, Short: "Stage an exactly bound, published repair candidate", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if operationID != "" {
+				return executeDurableRepairStage(cmd, options, operationID, resultDir)
+			}
+
 			return executeRepairStage(cmd, options, repositoryFlag, useActionsContext)
 		},
 	}
@@ -436,10 +486,26 @@ func newCandidateStagingCommand(name, repositoryFlag string, useActionsContext b
 	flags.IntVar(&options.Run.Attempt, "run-attempt", 0, "Executing workflow run attempt")
 
 	if useActionsContext {
+		flags.StringVar(&operationID, "operation-id", "", "Reserved repair operation")
+		flags.StringVar(&resultDir, "result-dir", "", "Directory for the bounded direct publication artifact")
+		command.MarkFlagsRequiredTogether("operation-id", "result-dir")
 		flags.StringVar(&options.GitHubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	}
 
 	return command
+}
+
+func executeDurableRepairStage(cmd *cobra.Command, options repair.StagingOptions, operationID, resultDir string) error {
+	run, err := inlineRepairRun()
+	if err != nil {
+		return err
+	}
+
+	return repair.StageDurable(cmd.Context(), repair.DurableStaging{
+		Run: run, OperationID: operationID, ValidationID: options.ValidationID, WorkDir: options.WorkspaceRoot, ResultDir: resultDir,
+		ReadToken: os.Getenv("GITHUB_TOKEN"), CanWrite: os.Getenv("GH_TOKEN") != "",
+		GitHubOutput: githubOutputPath(cmd, options.GitHubOutput),
+	})
 }
 
 func executeRepairStage(cmd *cobra.Command, options repair.StagingOptions, repositoryFlag string, useActionsContext bool) error {

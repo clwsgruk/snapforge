@@ -22,6 +22,7 @@ type WorkerOptions struct {
 	WorkspaceRoot, OutputRoot, OutputPath   string
 	CandidatePath, StatsPath, RevisionPatch string
 	Agent                                   agent.OpenCodeOptions
+	PublicEvidenceDir                       string
 	Validators                              Validators
 	Deadline                                string
 	TimeBudget, ValidationReserve           time.Duration
@@ -115,6 +116,7 @@ func runWorkerLoop(ctx context.Context, request Request, options WorkerOptions, 
 		WorkspaceRoot: options.WorkspaceRoot, OutputRoot: options.OutputRoot,
 		InitialPatchPath: options.RevisionPatch,
 		Deadline:         deadline, ValidationReserve: options.ValidationReserve, CandidatePath: options.CandidatePath, StatsPath: options.StatsPath,
+		PublicEvidenceDir: options.PublicEvidenceDir,
 	})
 }
 

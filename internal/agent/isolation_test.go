@@ -362,7 +362,7 @@ func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
 			input.Profile.Credentials = []CredentialMount{{Source: filepath.Join(directory, sandboxKeyFile), Target: providerKeyMount}}
 
 			result, err := (Docker{}).Run(t.Context(), input)
-			if !errors.Is(err, errProviderOutputCredential) || result.PatchPath != "" {
+			if !errors.Is(err, ErrProviderOutputCredential) || result.PatchPath != "" {
 				t.Fatalf("result=%+v error=%v, wanted rejection before validation", result, err)
 			}
 		})

@@ -19,7 +19,7 @@ func (s GitHubStager) existingStagingCommit(ctx context.Context, workspace, base
 		return "", false, nil
 	}
 
-	if len(fields) != 2 || fields[1] != "refs/heads/"+branch {
+	if len(fields) != 2 || !repairRequestGitSHA.MatchString(fields[0]) || fields[1] != "refs/heads/"+branch {
 		return "", false, errInvalidStagingRef
 	}
 

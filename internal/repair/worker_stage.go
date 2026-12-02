@@ -82,22 +82,12 @@ func stageRepairEnvelope(ctx context.Context, validation operation.Envelope, opt
 		return operation.Envelope{}, errStagingPublication
 	}
 
-	durable, err := client.RawContents(ctx, repository, "operations/"+validation.OperationID+".json", revision.SHA)
-	if err != nil {
-		return operation.Envelope{}, fmt.Errorf("read durable repair operation: %w", err)
-	}
-
-	record, err := ledger.DecodeOperationRecord(durable)
+	record, err := readRepairRecord(ctx, client, repository, revision.SHA, validation.OperationID)
 	if err != nil {
 		return operation.Envelope{}, err
 	}
 
-	data, err := client.RawContents(ctx, repository, "audit/index/"+validation.EventID+".json", revision.SHA)
-	if err != nil {
-		return operation.Envelope{}, fmt.Errorf("read durable validation audit: %w", err)
-	}
-
-	audit, err := ledger.DecodeAuditRecord(data)
+	audit, err := readRepairAudit(ctx, client, repository, revision.SHA, validation.EventID)
 	if err != nil {
 		return operation.Envelope{}, err
 	}
@@ -203,6 +193,9 @@ func stagePublishedRepair(ctx context.Context, stager Stager, record ledger.Oper
 
 		stage.Outcome, stage.Status, stage.Reason = outcome, outcome.Status(), reason
 		stage.Staging.Proposal = result
+		if result != nil && isInlineRepair(run.Workflow) {
+			result.CompareURL = "https://github.com/" + result.StagingRepository + "/compare/" + result.BaseSHA + "..." + result.StagingCommitSHA
+		}
 	}
 
 	stage.EventID = repairEventID(stage, stage.Staging.CandidateDigest)

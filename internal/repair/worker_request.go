@@ -65,7 +65,7 @@ func (r Request) validate() error {
 		return fmt.Errorf("%w: schema_version is invalid", errInvalidRepairCommandInput)
 	}
 
-	if !repairCommandIdentifier.MatchString(r.OperationID) || r.Run.Workflow != "repair.yml" ||
+	if !repairCommandIdentifier.MatchString(r.OperationID) || !validRepairWorkerWorkflow(r.Run.Workflow) ||
 		r.Run.ID <= 0 || r.Run.Attempt <= 0 || !repairCommandRepository.MatchString(r.Run.Repository) ||
 		!repairCommandIdentifier.MatchString(r.Finding.ID) || !repairCommandRepository.MatchString(r.Finding.Repository) ||
 		r.RepairIteration < 0 || r.RepairIteration >= operation.MaxRepairIterations ||
@@ -82,6 +82,14 @@ func (r Request) validate() error {
 	}
 
 	return nil
+}
+
+func validRepairWorkerWorkflow(workflow string) bool {
+	return workflow == "repair.yml" || isInlineRepair(workflow)
+}
+
+func isInlineRepair(workflow string) bool {
+	return workflow == operation.MonitorWorkflow || workflow == "decision.yml"
 }
 
 func (r Request) subject() operation.Subject {

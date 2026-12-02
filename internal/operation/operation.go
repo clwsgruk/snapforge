@@ -81,6 +81,8 @@ const (
 	OutcomeValidated Outcome = "validated"
 	// OutcomeStaged identifies a validated candidate pushed to its bound fork.
 	OutcomeStaged Outcome = "staged"
+	// OutcomeRepairEvidenceWithheld stops staging when the exact candidate cannot be published safely.
+	OutcomeRepairEvidenceWithheld Outcome = "repair-evidence-withheld"
 	// OutcomeNoPatch means the agent returned no change for the attempt.
 	OutcomeNoPatch Outcome = "no-patch"
 	// OutcomeValidationExhausted means the final allowed candidate was rejected.
@@ -145,6 +147,7 @@ var outcomeRules = map[Outcome]outcomeRule{
 	OutcomeInventoryUnavailable:     {status: StatusFailed, retryable: true, kinds: []Kind{KindScan}},
 	OutcomeStaged:                   {status: StatusSucceeded, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeValidated:                {status: StatusSucceeded, attempted: true, kinds: []Kind{KindRepair}},
+	OutcomeRepairEvidenceWithheld:   {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeNoPatch:                  {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeValidationExhausted:      {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeTimeBudgetExhausted:      {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair}},

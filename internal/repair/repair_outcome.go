@@ -26,7 +26,7 @@ func validateRepairRequest(request LoopRequest) error {
 	switch {
 	case !repairRequestIdentifier.MatchString(request.OperationID):
 		return fmt.Errorf("%w: operation ID is invalid", errInvalidRepairLoopRequest)
-	case request.Run.Workflow != "repair.yml" || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
+	case !validRepairWorkerWorkflow(request.Run.Workflow) || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
 		!repairRequestRepository.MatchString(request.Run.Repository):
 		return fmt.Errorf("%w: run binding is invalid", errInvalidRepairLoopRequest)
 	case request.StartingIteration < 0 || request.StartingIteration >= operation.MaxRepairIterations:

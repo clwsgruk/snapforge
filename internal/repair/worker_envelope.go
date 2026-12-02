@@ -27,7 +27,7 @@ func newRepairEnvelope(request Request, result LoopResult, occurredAt time.Time)
 		Evidence: []operation.EvidenceRef{}, RepairAttempts: repairAttemptSummaries(result),
 	}
 
-	if result.StatsPath != "" {
+	if result.StatsPath != "" && !isInlineRepair(run.Workflow) {
 		statsDigest, err := digestWorkerFile(result.StatsPath)
 		if err != nil {
 			return operation.Envelope{}, fmt.Errorf("hash repair statistics: %w", err)
@@ -205,8 +205,17 @@ func digestWorkerFile(path string) (string, error) {
 
 // NormalizeWorker writes a validated worker result or a typed failure envelope.
 func NormalizeWorker(request Request, inputPath, candidatePath, outputPath, githubOutput string, stepOutcome operation.StepOutcome, setupOutcome operation.Outcome, occurredAt time.Time) error {
+	envelope, err := normalizedWorkerResult(request, inputPath, candidatePath, stepOutcome, setupOutcome, occurredAt)
+	if err != nil {
+		return err
+	}
+
+	return writeWorkerEnvelopeOutputs(outputPath, githubOutput, envelope, repairEvidenceOutputs)
+}
+
+func normalizedWorkerResult(request Request, inputPath, candidatePath string, stepOutcome operation.StepOutcome, setupOutcome operation.Outcome, occurredAt time.Time) (operation.Envelope, error) {
 	if stepOutcome == operation.StepSkipped && (setupOutcome == operation.OutcomeAgentImagePullFailed || setupOutcome == operation.OutcomeProviderKeyMissing) {
-		return writeRepairSetupFailure(request, outputPath, githubOutput, setupOutcome, occurredAt)
+		return repairSetupFailure(request, setupOutcome, occurredAt)
 	}
 
 	raw, err := workerprocess.ReadOptionalFile(inputPath, operation.MaxEnvelopeBytes)
@@ -214,23 +223,16 @@ func NormalizeWorker(request Request, inputPath, candidatePath, outputPath, gith
 		raw = nil // Missing or unreadable worker output is normalized as worker-error.
 	}
 
-	envelope := normalizeRepairEnvelope(raw, request, candidatePath, stepOutcome, occurredAt)
-
-	return writeWorkerEnvelopeOutputs(outputPath, githubOutput, envelope, repairEvidenceOutputs)
+	return normalizeRepairEnvelope(raw, request, candidatePath, stepOutcome, occurredAt), nil
 }
 
-func writeRepairSetupFailure(request Request, outputPath, githubOutput string, outcome operation.Outcome, occurredAt time.Time) error {
+func repairSetupFailure(request Request, outcome operation.Outcome, occurredAt time.Time) (operation.Envelope, error) {
 	reason := "The pinned agent image could not be pulled."
 	if outcome == operation.OutcomeProviderKeyMissing {
 		reason = "The repair-agent environment did not supply an OpenRouter key."
 	}
 
-	envelope, err := newRepairEnvelope(request, LoopResult{
+	return newRepairEnvelope(request, LoopResult{
 		Outcome: outcome, Reason: reason, RepairIteration: request.RepairIteration,
 	}, occurredAt)
-	if err != nil {
-		return err
-	}
-
-	return writeWorkerEnvelopeOutputs(outputPath, githubOutput, envelope, repairEvidenceOutputs)
 }

@@ -151,6 +151,7 @@ type ModelUsage struct {
 
 var outcomeLabels = map[operation.Outcome]string{
 	operation.OutcomeValidated:                "Validated",
+	operation.OutcomeRepairEvidenceWithheld:   "Repair evidence withheld",
 	operation.OutcomeNoPatch:                  "No patch",
 	operation.OutcomeValidationExhausted:      "Validation failed",
 	operation.OutcomeTimeBudgetExhausted:      "Time budget exhausted",

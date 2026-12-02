@@ -57,6 +57,7 @@ type LoopRequest struct {
 	ValidationReserve time.Duration
 	CandidatePath     string
 	StatsPath         string
+	PublicEvidenceDir string
 }
 
 // LoopResult is a typed domain outcome, not a staging instruction. Only
@@ -171,6 +172,16 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 		cancelAgent()
 
+		if evidenceErr := writeRoundActivity(request.PublicEvidenceDir, iteration, agentResult, err); evidenceErr != nil {
+			return LoopResult{}, evidenceErr
+		}
+
+		if errors.Is(err, agent.ErrProviderOutputCredential) && isInlineRepair(request.Run.Workflow) {
+			attempts = append(attempts, Attempt{Iteration: iteration, Status: "withheld", StartedAt: startedAt})
+
+			return l.complete(request, operation.OutcomeRepairEvidenceWithheld, iteration, "Agent output contained the private provider key", attempts)
+		}
+
 		if err != nil {
 			if agentExpired || deadlineExceeded(runContext, request.Deadline) {
 				finishedAt := l.Now().UTC()
@@ -229,6 +240,14 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 		}
 
 		candidate, workspace, err := prepareCandidateTree(runContext, request, iteration, agentResult)
+		if errors.Is(err, errPrivateRepairPatch) {
+			attempt.Status = "withheld"
+			attempts = append(attempts, attempt)
+
+			return l.complete(request, operation.OutcomeRepairEvidenceWithheld, iteration,
+				"The exact candidate patch could not be published safely", attempts)
+		}
+
 		if err != nil {
 			if deadlineExceeded(runContext, request.Deadline) {
 				attempt.Status = "unvalidated"
@@ -254,6 +273,10 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 		stopValidationPhase()
 		removeCandidateWorktree(workspace)
 
+		if err := writeRoundValidation(request.PublicEvidenceDir, iteration, results, validationErr); err != nil {
+			return LoopResult{}, err
+		}
+
 		attempt.CompletedAt = l.Now().UTC()
 		attempt.Validators = validation.PublicStats(results)
 		attempts = append(attempts, attempt)
@@ -278,6 +301,10 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 			return result, err
 		case isValidationRejection(validationErr):
 			attempts[len(attempts)-1].Status = "rejected"
+			if err := writeRejectedPatch(request.PublicEvidenceDir, iteration, candidate.Patch); err != nil {
+				return LoopResult{}, err
+			}
+
 			diagnostics = validationFeedback(results)
 			previousPatch = agentResult.PatchPath
 

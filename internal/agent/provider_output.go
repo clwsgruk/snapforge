@@ -17,7 +17,8 @@ import (
 
 var errUnreadableProviderKey = errors.New("could not verify agent output against the private OpenRouter credential")
 
-var errProviderOutputCredential = errors.New("agent output contains the OpenRouter credential")
+// ErrProviderOutputCredential indicates that an agent candidate included the job key.
+var ErrProviderOutputCredential = errors.New("agent output contains the OpenRouter credential")
 
 // checkProviderOutput keeps the job key out of publishable metadata, source,
 // and native validation. Git searches binary files before the host encodes
@@ -43,7 +44,7 @@ func checkProviderOutput(ctx context.Context, workspace string, input RunInput, 
 	}
 
 	if bytes.Contains(data, key) || strings.Contains(result.Model, string(key)) {
-		return errProviderOutputCredential
+		return ErrProviderOutputCredential
 	}
 
 	if input.Task.Purpose == Remediate {
@@ -62,7 +63,7 @@ func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []
 	}
 
 	if bytes.Contains(files, key) {
-		return errProviderOutputCredential
+		return ErrProviderOutputCredential
 	}
 
 	// Git grep skips symlinks. Candidate patches contain their target text.
@@ -74,7 +75,7 @@ func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []
 
 	err = scan.Run()
 	if err == nil {
-		return errProviderOutputCredential
+		return ErrProviderOutputCredential
 	}
 
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
@@ -94,7 +95,7 @@ func checkSymlinkTargets(workspace string, files, key []byte) error {
 	for path := range bytes.SplitSeq(bytes.TrimSuffix(files, []byte{0}), []byte{0}) {
 		target, err := root.Readlink(filepath.FromSlash(string(path)))
 		if err == nil && strings.Contains(target, string(key)) {
-			return errProviderOutputCredential
+			return ErrProviderOutputCredential
 		}
 	}
 

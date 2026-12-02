@@ -97,7 +97,7 @@ func (a RepairAttemptSummary) validate(p *problems, field string) {
 			"%s requires a model, patch and a passed parity suite", field)
 	case RepairAttemptRejected:
 		p.check(hasRejection && a.PatchDigest != "", "%s requires a patch and a rejecting validator", field)
-	case RepairAttemptOutcome(OutcomeNoPatch), RepairAttemptOutcome(OutcomeProviderUnavailable), RepairAttemptOutcome(OutcomeProviderRefusal):
+	case RepairAttemptOutcome(OutcomeNoPatch), RepairAttemptOutcome(OutcomeRepairEvidenceWithheld), RepairAttemptOutcome(OutcomeProviderUnavailable), RepairAttemptOutcome(OutcomeProviderRefusal):
 		p.check(a.PatchDigest == "" && len(a.Validators) == 0, "%s cannot report a candidate or validator outcome", field)
 	}
 }
@@ -105,7 +105,7 @@ func (a RepairAttemptSummary) validate(p *problems, field string) {
 func summarizableRepairOutcome(outcome Outcome) bool {
 	switch outcome {
 	case OutcomeValidated, OutcomeNoPatch, OutcomeValidationExhausted, OutcomeTimeBudgetExhausted,
-		OutcomeValidatorUnavailable, OutcomeProviderUnavailable, OutcomeProviderRefusal:
+		OutcomeValidatorUnavailable, OutcomeProviderUnavailable, OutcomeProviderRefusal, OutcomeRepairEvidenceWithheld:
 		return true
 	default:
 		return false

@@ -15,6 +15,7 @@ const kindTitles: Record<SnapshotOperation["kind"], string> = {
 
 const outcomeLabels: Record<string, string> = {
   validated: "Validated",
+  "repair-evidence-withheld": "Repair evidence withheld",
   "no-patch": "No patch",
   "validation-exhausted": "Validation failed",
   "time-budget-exhausted": "Time budget exhausted",
