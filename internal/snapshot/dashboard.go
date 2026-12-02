@@ -290,18 +290,3 @@ func (d Dashboard) Encode() ([]byte, error) {
 
 	return append(data, '\n'), nil
 }
-
-// EvidenceRefs returns every evidence reference held by operations and their
-// attempts, in snapshot order.
-func (d Dashboard) EvidenceRefs() []operation.EvidenceRef {
-	var refs []operation.EvidenceRef
-
-	for _, op := range d.Operations {
-		refs = append(refs, op.Evidence...)
-		for _, attempt := range op.Attempts {
-			refs = append(refs, attempt.Evidence...)
-		}
-	}
-
-	return refs
-}

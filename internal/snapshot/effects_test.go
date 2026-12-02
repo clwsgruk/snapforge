@@ -5,39 +5,35 @@ import (
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
-
-	"hegel.dev/go/hegel"
 )
 
 func TestEffectBindingRejectsInvalidTargets(t *testing.T) {
-	_, base := readDashboardFixture(t)
+	_, dashboard := readDashboardFixture(t)
 
-	hegel.Test(t, func(ht *hegel.T) {
-		dashboard := base
-		dashboard.PendingActions = append([]PendingAction{}, base.PendingActions...)
-		action := dashboard.PendingActions[0]
+	action := &dashboard.PendingActions[0]
+	for _, tc := range []struct {
+		name   string
+		mutate func(*EffectBinding)
+	}{
+		{"different repository", func(b *EffectBinding) { b.Run.Repository = "other/repository" }},
+		{"zero attempt", func(b *EffectBinding) { b.Run.Attempt = 0 }},
+		{"malformed head", func(b *EffectBinding) { b.HeadSHA = "not-a-sha" }},
+		{"unknown issue kind", func(b *EffectBinding) { b.IssueKind = "unknown" }},
+		{"missing issue number", func(b *EffectBinding) { b.IssueNumber = 0 }},
+	} {
 		action.Effect = &EffectBinding{
 			Run: &operation.EffectTargetRun{Repository: action.Repository, ID: 42, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 			IssueNumber: 7, IssueKind: "issue",
 		}
-		dashboard.PendingActions[0] = action
-		mutation := hegel.Draw(ht, hegel.Integers(0, 4))
 
-		switch mutation {
-		case 0:
-			action.Effect.Run.Repository = "other/repository"
-		case 1:
-			action.Effect.Run.Attempt = 0
-		case 2:
-			action.Effect.HeadSHA = "not-a-sha"
-		case 3:
-			action.Effect.IssueKind = "unknown"
-		case 4:
-			action.Effect.IssueNumber = 0
+		if err := dashboard.Validate(); err != nil {
+			t.Fatalf("valid effect binding was rejected: %v", err)
 		}
+
+		tc.mutate(action.Effect)
 
 		if err := dashboard.Validate(); err == nil {
-			ht.Fatalf("effect binding mutation %d was accepted", mutation)
+			t.Errorf("%s: invalid effect binding was accepted", tc.name)
 		}
-	})
+	}
 }

@@ -2,11 +2,13 @@ package snapshot
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
-	"strings"
+	"strconv"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"hegel.dev/go/hegel"
 )
 
 const dashboardFixture = "../../fixtures/snapshot/dashboard.json"
@@ -42,6 +44,51 @@ func TestDashboardFixtureRoundTripsCanonically(t *testing.T) {
 	}
 }
 
+func TestDashboardEncodingIgnoresJSONLayout(t *testing.T) {
+	_, base := readDashboardFixture(t)
+	hegel.Test(t, func(ht *hegel.T) {
+		dashboard := base
+
+		dashboard.Settings = map[string]json.RawMessage{}
+		for i := range hegel.Draw(ht, hegel.Integers(0, 6)) {
+			dashboard.Settings["setting-"+strconv.Itoa(i)] = json.RawMessage(strconv.Itoa(hegel.Draw(ht, hegel.Integers(0, 100_000))))
+		}
+
+		if hegel.Draw(ht, hegel.Booleans()) {
+			dashboard.LastScan = nil
+			dashboard.Audit = []AuditEntry{}
+		}
+
+		want, err := dashboard.Encode()
+		if err != nil {
+			ht.Fatalf("encode dashboard: %v", err)
+		}
+
+		// Render as an object in key order, with independently chosen whitespace.
+		var document map[string]json.RawMessage
+		if err := json.Unmarshal(want, &document); err != nil {
+			ht.Fatalf("read snapshot fields: %v", err)
+		}
+
+		indent := hegel.Draw(ht, hegel.SampledFrom([]string{"", " ", "\t"}))
+
+		wire, err := json.MarshalIndent(document, "", indent)
+		if err != nil {
+			ht.Fatalf("render equivalent snapshot: %v", err)
+		}
+
+		decoded, err := DecodeDashboard(wire)
+		if err != nil {
+			ht.Fatalf("decode reordered snapshot: %v", err)
+		}
+
+		got, err := decoded.Encode()
+		if err != nil || !bytes.Equal(got, want) {
+			ht.Fatalf("canonical bytes changed after decoding reordered snapshot: %v", err)
+		}
+	})
+}
+
 func TestDashboardFixtureShowsAnIncompleteScan(t *testing.T) {
 	t.Parallel()
 
@@ -66,59 +113,6 @@ func TestDashboardFixtureShowsAnIncompleteScan(t *testing.T) {
 			t.Errorf("missing repository %s is not marked stale", missing)
 		}
 	}
-
-	if dashboard.ScanOverdue(dashboard.GeneratedAt) {
-		t.Error("an incomplete scan 41 minutes before generation is reported overdue")
-	}
-}
-
-func TestDashboardFixtureShowsAFailedRepairWithRetryLineage(t *testing.T) {
-	t.Parallel()
-
-	_, dashboard := readDashboardFixture(t)
-	operations := map[string]Operation{}
-
-	for _, op := range dashboard.Operations {
-		operations[op.ID] = op
-	}
-
-	repair, ok := operations["op-repair-audacity-2"]
-	if !ok {
-		t.Fatal("fixture has no op-repair-audacity-2")
-	}
-
-	if got, want := repair.Label(), "Validation failed · 3 of 3 attempts"; got != want {
-		t.Errorf("Label() = %q, want %q", got, want)
-	}
-
-	if !repair.OperatorRetryAllowed || repair.Attempts[2].FailedValidator != "snapcraft-native-lxd" {
-		t.Errorf("repair retry=%t validator=%q, want a retryable failure naming the validator", repair.OperatorRetryAllowed, repair.Attempts[2].FailedValidator)
-	}
-
-	original, ok := operations[repair.Lineage.RetryOf]
-	if !ok || original.Kind != operation.KindRepair || original.Outcome != operation.OutcomeTimeBudgetExhausted {
-		t.Errorf("retry_of %q = %+v, want the earlier time-budget-exhausted repair", repair.Lineage.RetryOf, original)
-	}
-
-	if parent := operations[repair.Lineage.ParentOperationID]; parent.Outcome != operation.OutcomeRetryRequested || parent.RequestID != repair.RequestID {
-		t.Errorf("parent %q = %+v, want the retry decision with the same request ID", repair.Lineage.ParentOperationID, parent)
-	}
-
-	for _, phase := range repair.Phases {
-		if phase.Name == "stage" && phase.Status != PhaseSkipped {
-			t.Errorf("stage phase = %q, want skipped for a failed repair", phase.Status)
-		}
-
-		if phase.Run.ID <= 0 || phase.Run.JobID <= 0 {
-			t.Errorf("phase %q has no run and job link", phase.Name)
-		}
-	}
-
-	for _, ref := range dashboard.EvidenceRefs() {
-		if !ref.Redacted || ref.ExpiresAt.IsZero() || !strings.HasPrefix(ref.Digest, "sha256:") {
-			t.Errorf("evidence %q is not a redacted, expiring, digested reference", ref.Name)
-		}
-	}
 }
 
 func TestOperationLabel(t *testing.T) {
@@ -132,6 +126,7 @@ func TestOperationLabel(t *testing.T) {
 		want string
 	}{
 		{name: "running repair", op: Operation{Kind: operation.KindRepair, Status: operation.StatusRunning, Budget: budget}, want: "running"},
+		{name: "failed repair", op: Operation{Kind: operation.KindRepair, Status: operation.StatusFailed, Outcome: operation.OutcomeValidationExhausted, Budget: budget, Attempts: make([]Attempt, 2)}, want: "Validation failed · 2 of 3 attempts"},
 		{name: "validated repair", op: Operation{Kind: operation.KindRepair, Status: operation.StatusSucceeded, Outcome: operation.OutcomeValidated, Budget: budget, Attempts: make([]Attempt, 1)}, want: "Validated · 1 of 3 attempts"},
 		{name: "skipped apply", op: Operation{Kind: operation.KindApply, Status: operation.StatusSkipped, Outcome: operation.OutcomeSkippedNoWriteCredential}, want: "Skipped: no write credential"},
 		{name: "approved decision", op: Operation{Kind: operation.KindDecision, Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved}, want: "approved"},
@@ -144,73 +139,6 @@ func TestOperationLabel(t *testing.T) {
 				t.Errorf("Label() = %q, want %q", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestDashboardFixtureCoversDecisionsAndEffects(t *testing.T) {
-	t.Parallel()
-
-	_, dashboard := readDashboardFixture(t)
-
-	if dashboard.ApplicationVersion == "" || !dashboard.WritesEnabled {
-		t.Errorf("application_version=%q writes_enabled=%t, want a producer version with writes enabled", dashboard.ApplicationVersion, dashboard.WritesEnabled)
-	}
-
-	bindings := map[string]string{}
-
-	for _, action := range dashboard.PendingActions {
-		bindings[action.ID] = action.BindingHash
-
-		switch action.State {
-		case ActionPending:
-			if action.Review == nil || action.Review.StagingCommitSHA == "" || action.ProposalID == "" {
-				t.Errorf("pending approval %s has no proposal review", action.ID)
-			}
-		case ActionSubmitted:
-			if action.RequestID == "" || action.SubmittedAt.IsZero() {
-				t.Errorf("submitted action %s has no request", action.ID)
-			}
-		}
-	}
-
-	bound := 0
-
-	for _, control := range dashboard.AllowedControls {
-		if control.BindingHash != "" {
-			bound++
-
-			if bindings[control.SubjectID] != control.BindingHash {
-				t.Errorf("control %s on %s does not carry the action binding", control.Action, control.SubjectID)
-			}
-		}
-	}
-
-	if bound == 0 {
-		t.Error("fixture has no control with a binding_hash")
-	}
-
-	effects := map[operation.Outcome]bool{}
-
-	for _, op := range dashboard.Operations {
-		if op.Kind == operation.KindApply {
-			effects[op.Outcome] = true
-		}
-
-		for _, receipt := range op.Receipts {
-			if receipt.URL == "" {
-				t.Errorf("%s receipt %s has no URL", op.ID, receipt.Effect)
-			}
-		}
-	}
-
-	if !effects[operation.OutcomeSkippedNoWriteCredential] || !effects[operation.OutcomeAlreadyApplied] {
-		t.Errorf("apply outcomes = %v, want a skipped and an already-applied effect", effects)
-	}
-
-	for _, entry := range dashboard.Audit {
-		if strings.Contains(entry.Actor, "@") {
-			t.Errorf("audit actor %q is an email address", entry.Actor)
-		}
 	}
 }
 

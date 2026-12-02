@@ -457,29 +457,29 @@ func TestScanOverdue(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		var completed time.Time
-		if hegel.Draw(ht, hegel.Booleans()) {
-			completed = time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0).UTC()
+		completed := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0).UTC()
+		incomplete := completed.Add(time.Duration(hegel.Draw(ht, hegel.Integers[int64](1, 200_000))) * time.Second)
+
+		dashboard := Dashboard{LastScan: &Scan{Status: ScanIncomplete, CompletedAt: incomplete}}
+		if !dashboard.ScanOverdue(incomplete) {
+			ht.Fatal("incomplete coverage hid the absence of a recorded completion")
 		}
 
-		windowSeconds := hegel.Draw(ht, hegel.Integers[int64](-10, 100_000))
+		dashboard.LastCompletedScanAt = completed
+		for _, seconds := range []int64{0, hegel.Draw(ht, hegel.Integers[int64](1, 100_000))} {
+			dashboard.Schedule.OverdueAfterSeconds = seconds
 
-		window := time.Duration(windowSeconds) * time.Second
-		if window <= 0 {
-			window = ScanOverdueAfter
-		}
+			window := time.Duration(seconds) * time.Second
+			if seconds == 0 {
+				window = 2 * time.Hour
+			}
 
-		elapsed := time.Duration(hegel.Draw(ht, hegel.Integers[int64](-36_000, 36_000))) * time.Second
-		if hegel.Draw(ht, hegel.Booleans()) {
-			// Probe the boundary, where an inclusive comparison would differ.
-			elapsed = window + time.Duration(hegel.Draw(ht, hegel.Integers[int64](-1, 1)))*time.Second
-		}
-
-		now := completed.Add(elapsed)
-
-		dashboard := Dashboard{Schedule: Schedule{OverdueAfterSeconds: windowSeconds}, LastCompletedScanAt: completed}
-		if got, want := dashboard.ScanOverdue(now), completed.IsZero() || elapsed > window; got != want {
-			ht.Fatalf("ScanOverdue(completed=%s, elapsed=%s, window=%s) = %t, want %t", completed, elapsed, window, got, want)
+			for _, offset := range []time.Duration{-time.Nanosecond, 0, time.Nanosecond} {
+				now := completed.Add(window + offset)
+				if got, want := dashboard.ScanOverdue(now), offset > 0; got != want {
+					ht.Fatalf("ScanOverdue(completed=%s, window=%s, offset=%s) = %t, want %t", completed, window, offset, got, want)
+				}
+			}
 		}
 	})
 }
