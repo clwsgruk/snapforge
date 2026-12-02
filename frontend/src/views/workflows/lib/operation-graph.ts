@@ -180,7 +180,9 @@ export const latestActionsRunURL = (operation: SnapshotOperation): string | unde
     return phase.run.run_id >= selected.run.run_id ? phase : selected;
   }, undefined);
 
-  return latest ? actionsRunURL(latest.run) : undefined;
+  const run = latest?.run ?? operation.owner?.run;
+
+  return run ? actionsRunURL(run) : undefined;
 };
 
 export const evidenceURL = (

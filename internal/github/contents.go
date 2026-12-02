@@ -31,6 +31,15 @@ var (
 // GitHub error responses are returned as *api.HTTPError, so a missing file can
 // be identified by its 404 status.
 func (c *Client) RawContents(ctx context.Context, repository, path, ref string) ([]byte, error) {
+	return c.RawContentsBounded(ctx, repository, path, ref, RawContentsLimit)
+}
+
+// RawContentsBounded stops reading once a caller's trusted byte limit is exceeded.
+func (c *Client) RawContentsBounded(ctx context.Context, repository, path, ref string, limit int64) ([]byte, error) {
+	if limit < 0 || limit > RawContentsLimit {
+		return nil, errInvalidContentsRequest
+	}
+
 	if c.http == nil {
 		return nil, errRawContentsUnavailable
 	}
@@ -40,10 +49,10 @@ func (c *Client) RawContents(ctx context.Context, repository, path, ref string) 
 		return nil, err
 	}
 
-	return c.rawContents(ctx, endpoint)
+	return c.rawContents(ctx, endpoint, limit)
 }
 
-func (c *Client) rawContents(ctx context.Context, endpoint string) ([]byte, error) {
+func (c *Client) rawContents(ctx context.Context, endpoint string, limit int64) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build GitHub contents request: %w", err)
@@ -62,12 +71,16 @@ func (c *Client) rawContents(ctx context.Context, endpoint string) ([]byte, erro
 		return nil, api.HandleHTTPError(response)
 	}
 
-	contents, err := io.ReadAll(io.LimitReader(response.Body, RawContentsLimit+1))
+	if response.ContentLength > limit {
+		return nil, errRawContentsTooLarge
+	}
+
+	contents, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, fmt.Errorf("read GitHub contents: %w", err)
 	}
 
-	if len(contents) > RawContentsLimit {
+	if int64(len(contents)) > limit {
 		return nil, errRawContentsTooLarge
 	}
 

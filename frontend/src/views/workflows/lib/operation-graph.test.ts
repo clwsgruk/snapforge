@@ -14,6 +14,7 @@ import {
   actionsJobURL,
   actionsRunURL,
   evidenceURL,
+  latestActionsRunURL,
   phasesForAttempt,
   receiptRunURL,
   receiptURL,
@@ -326,3 +327,22 @@ test("receipt URLs require generated repository paths on GitHub HTTPS", () =>
       }
     }
   }));
+
+test("links a pending operation to its reserved run", () => {
+  const pending: SnapshotOperation = {
+    id: "op-repair-pending",
+    kind: "repair",
+    label: "Pending",
+    status: "pending",
+    created_at: iso(0),
+    updated_at: iso(0),
+    operator_retry_allowed: false,
+    phases: [],
+    owner: {
+      ref: "refs/heads/gha",
+      run: { repository: controller, workflow: "monitor.yaml", run_id: 42, run_attempt: 2 },
+    },
+  };
+
+  expect(latestActionsRunURL(pending)).toBe(`https://github.com/${controller}/actions/runs/42/attempts/2`);
+});

@@ -13,7 +13,9 @@ export const ReceiptList = ({ receipts }: { receipts: OperationReceipt[] }): Rea
         </div>
         <div className="operation-receipt-list__links">
           <OperationLink url={receiptURL(receipt)}>
-            Open recorded effect
+            {receipt.effect === "staging" && receipt.url?.includes("/compare/")
+              ? "View staged diff"
+              : "Open recorded effect"}
             <span className="monitor-visually-hidden"> for {receipt.repository}</span>
           </OperationLink>
           <OperationLink url={receiptRunURL(receipt)}>

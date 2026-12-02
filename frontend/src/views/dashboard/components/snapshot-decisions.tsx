@@ -289,7 +289,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                 </label>
               )}
               <div className="action-card__controls">
-                {child && action.request_id && resumeAction && (
+                {child && action.request_id && resumeAction && resumeAction !== "enable-workflow" && (
                   <Button
                     importance="secondary"
                     disabled={

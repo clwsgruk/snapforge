@@ -2,7 +2,7 @@ import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationAttempt, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { phasesForAttempt } from "@monitor/views/workflows/lib/operation-graph";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
-import { EvidenceList } from "@monitor/views/workflows/operation-evidence";
+import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
 import { PhaseList } from "@monitor/views/workflows/operation-phases";
 
 const attemptTone = (attempt: OperationAttempt): "success" | "error" | "warning" | "information" => {
@@ -35,7 +35,7 @@ const AttemptDetail = ({
   controllerRepository?: string;
 }): React.JSX.Element => {
   const phases = phasesForAttempt(operation, attempt);
-  const evidence = attempt.evidence ?? [];
+  const evidence = artifactEvidence(attempt.evidence ?? [], operation);
 
   return (
     <details className="operation-attempt" open={latest}>

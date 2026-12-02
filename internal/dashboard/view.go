@@ -84,6 +84,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		item.Attempts = list(item.Attempts)
 		item.Receipts = list(item.Receipts)
 		item.Evidence = list(item.Evidence)
+		item.PublicEvidence = list(item.PublicEvidence)
 
 		for index := range item.Attempts {
 			item.Attempts[index].Validations = list(item.Attempts[index].Validations)
@@ -91,7 +92,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		}
 
 		operations = append(operations, Operation{Operation: item, Label: item.Label()})
-		if item.Status == "running" || item.Status == "queued" || item.Status == "retrying" {
+		if item.Status == "running" || item.Status == "pending" {
 			activeOperations++
 		}
 	}

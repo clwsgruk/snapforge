@@ -55,6 +55,20 @@ export const operationLabel = (operation: SnapshotOperation): string => {
   return `${label} · ${operation.attempts?.length ?? 0} of ${operation.budget.max_iterations} attempts`;
 };
 
+export const repairStagingLabel = (operation: SnapshotOperation): string | undefined => {
+  if (operation.kind !== "repair" || operation.outcome !== "validated") return undefined;
+
+  if (operation.receipts?.some((receipt) => receipt.effect === "staging")) return "Staged for operator review";
+
+  const stage = operation.phases.filter((phase) => phase.step === "staging").at(-1);
+
+  if (stage?.status === "failure") return "Staging failed";
+
+  if (stage?.status === "skipped") return "Staging skipped because the target write credential is absent";
+
+  return operation.owner ? "Awaiting staging" : undefined;
+};
+
 export const operationScope = (operation: SnapshotOperation): string =>
   operation.subject?.repository ? repositoryName(operation.subject.repository) : "Controller repository";
 

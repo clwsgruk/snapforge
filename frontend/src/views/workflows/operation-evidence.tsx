@@ -3,6 +3,14 @@ import { evidenceURL } from "@monitor/views/workflows/lib/operation-graph";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 import { OperationLink } from "@monitor/views/workflows/operation-link";
 
+export const artifactEvidence = (evidence: OperationEvidence[], operation: SnapshotOperation): OperationEvidence[] => {
+  const hasPublishedPatch = operation.public_evidence?.some((file) => file.ref.kind === "patch");
+
+  return evidence.filter(
+    (item) => item.kind !== "repair-candidate" || item.artifact_id !== undefined || !hasPublishedPatch,
+  );
+};
+
 export const EvidenceList = ({
   evidence,
   operation,

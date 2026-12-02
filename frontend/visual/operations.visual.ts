@@ -133,3 +133,47 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`read the durable patch and staged comparison at ${width}px`, async ({ page }) => {
+    const patch = "diff --git a/README.md b/README.md\n+<script>example()</script>\n+" + "long line".repeat(45);
+    const compare = "https://github.com/clwsgruk/audacity/compare/abc123...def456";
+
+    const repair: SnapshotOperation = {
+      ...exhausted,
+      id: "op-durable-repair",
+      status: "succeeded",
+      outcome: "validated",
+      label: "Validated",
+      reason: "All validators passed",
+      receipts: [
+        { effect: "staging", repository: "clwsgruk/audacity", url: compare, recorded_at: "2026-11-30T12:00:00Z" },
+      ],
+      public_evidence: [
+        {
+          event_id: "evt-validated",
+          member: "candidate.patch",
+          ref: { kind: "patch", name: "candidate.patch", iteration: 3, size: patch.length, digest: "sha256:fixture" },
+        },
+      ],
+    };
+
+    await page.route("**/api/v1/dashboard", (route) =>
+      route.fulfill({ json: { ...operationDashboard, operations: [repair] } }),
+    );
+    await page.route("**/api/v1/evidence/**", (route) => route.fulfill({ body: patch, contentType: "text/plain" }));
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/workflows/operations/op-durable-repair");
+
+    const detail = page.getByRole("region", { name: "Repair operation" });
+
+    await expect(detail.getByText("Staged for operator review")).toBeVisible();
+    await expect(detail.getByRole("link", { name: /View staged diff/ })).toHaveAttribute("href", compare);
+    await detail.getByText(/Round 3 · Patch/).click();
+    await expect(detail.locator(".operation-public-evidence pre")).toContainText("<script>example()</script>");
+    await expect(detail.locator(".operation-public-evidence script")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `test-results/durable-repair-${width}.png`, animations: "disabled" });
+  });
+}

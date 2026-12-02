@@ -242,6 +242,12 @@ export type BranchMeasurement = {
   history_over_limit: boolean;
 };
 
+export type PublicEvidence = {
+  event_id: string;
+  member: string;
+  ref: { kind: "log" | "patch"; name: string; iteration: number; size: number; digest: string };
+};
+
 export type SnapshotOperation = {
   id: string;
   kind: "scan" | "classify" | "repair" | "decision" | "apply" | "sweep" | "measure";
@@ -252,12 +258,14 @@ export type SnapshotOperation = {
   subject?: { repository?: string; finding_id?: string; proposal_id?: string; action_id?: string };
   lineage?: { parent_operation_id?: string; retry_of?: string };
   request_id?: string;
-  intent?: { action: OperatorControlAction; subject_id: string; expected_binding?: string };
+  intent?: { action: OperatorControlAction | "enable-workflow"; subject_id: string; expected_binding?: string };
   created_at: string;
   updated_at: string;
   completed_at?: string;
   operator_retry_allowed: boolean;
   budget?: { max_iterations: number; used_iterations: number };
+  public_evidence?: PublicEvidence[];
+  owner?: { ref: string; run: OperationRun };
   phases: OperationPhase[];
   attempts?: OperationAttempt[];
   receipts?: OperationReceipt[];

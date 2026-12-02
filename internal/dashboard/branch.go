@@ -19,6 +19,7 @@ type SnapshotReader interface {
 
 // BranchHandlerOptions configures the data-branch dashboard and operator dispatch.
 type BranchHandlerOptions struct {
+	Evidence     func(context.Context, string, string) ([]byte, error)
 	Reader       SnapshotReader
 	Dispatcher   ActionDispatcher
 	AllowedHosts []string
@@ -28,6 +29,7 @@ type BranchHandlerOptions struct {
 
 // BranchHandler serves the embedded UI and snapshot read endpoints without DBOS.
 type BranchHandler struct {
+	evidence   func(context.Context, string, string) ([]byte, error)
 	reader     SnapshotReader
 	dispatcher ActionDispatcher
 	logger     *slog.Logger
@@ -53,10 +55,11 @@ func newBranchHandler(options BranchHandlerOptions, assets fs.FS) http.Handler {
 	}
 
 	h := &BranchHandler{
-		reader: options.Reader, dispatcher: options.Dispatcher, logger: logger, publicURL: options.PublicURL,
+		reader: options.Reader, evidence: options.Evidence, dispatcher: options.Dispatcher, logger: logger, publicURL: options.PublicURL,
 		assetFS: assets, assets: http.FileServer(http.FS(assets)),
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/evidence/{operation}/{digest}", h.readEvidence)
 	mux.HandleFunc("GET /api/v1/health", h.health)
 	mux.HandleFunc("GET /api/v1/dashboard", h.currentDashboard)
 	mux.HandleFunc("GET /api/v1/action-events", h.actionEvents)

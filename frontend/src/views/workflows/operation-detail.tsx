@@ -12,13 +12,15 @@ import {
   operationScope,
   operationTitle,
   operationTone,
+  repairStagingLabel,
 } from "@monitor/views/workflows/lib/operation-presentation";
-import { EvidenceList } from "@monitor/views/workflows/operation-evidence";
+import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
 import { OperationLineage } from "@monitor/views/workflows/operation-lineage";
 import { OperationLink } from "@monitor/views/workflows/operation-link";
 import { PhaseList } from "@monitor/views/workflows/operation-phases";
 import { ReceiptList } from "@monitor/views/workflows/operation-receipts";
 import { RepairAttempts } from "@monitor/views/workflows/repair-attempts";
+import { RepairEvidence } from "@monitor/views/workflows/repair-evidence";
 import "@monitor/views/workflows/operation-detail.css";
 
 type OperationDetailViewProps = {
@@ -59,7 +61,10 @@ export const OperationDetailView = ({
   }, [expanded, selectedID]);
 
   const runURL = operation ? latestActionsRunURL(operation) : undefined;
-  const directEvidence = operation?.evidence ?? [];
+  const durableEvidence = operation?.public_evidence ?? [];
+  const directEvidence = operation ? artifactEvidence(operation.evidence ?? [], operation) : [];
+  const stagingLabel = operation ? repairStagingLabel(operation) : undefined;
+  const runLabel = operation?.owner && operation.phases.length === 0 ? "Open owning Actions run" : "Open Actions run";
   const receipts = operation?.receipts ?? [];
   const Heading = expanded ? "h2" : "h3";
 
@@ -105,12 +110,9 @@ export const OperationDetailView = ({
                 <strong>{operationLabel(operation)}</strong>
               </div>
               {operation.reason && <p className="operation-reason">{operation.reason}</p>}
+              {stagingLabel && <p className="operation-reason">{stagingLabel}</p>}
               <div className="operation-run-link">
-                {runURL ? (
-                  <OperationLink url={runURL}>Open Actions run</OperationLink>
-                ) : (
-                  <span>No Actions run linked.</span>
-                )}
+                {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>No Actions run linked.</span>}
               </div>
               <dl className="operation-facts">
                 <div>
@@ -171,6 +173,7 @@ export const OperationDetailView = ({
                   <p>No Actions phases recorded.</p>
                 )}
               </section>
+              {durableEvidence.length > 0 && <RepairEvidence operation={operation} />}
               {directEvidence.length > 0 && (
                 <section className="operation-evidence" aria-labelledby="operation-evidence-heading">
                   <h3 id="operation-evidence-heading">Operation evidence</h3>

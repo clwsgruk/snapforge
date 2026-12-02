@@ -61,7 +61,7 @@ func runWithAuth(ctx context.Context, cfg Config, auth operatorAuth, options run
 		return auth.Client(ctx)
 	}), DispatcherOptions{Repository: cfg.Repository, Ref: cfg.WorkflowRef, Actor: cfg.Operator})
 	handler := MustNewBranchHandler(BranchHandlerOptions{
-		Reader: source, Dispatcher: dispatcher, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
+		Reader: source, Evidence: source.Evidence, Dispatcher: dispatcher, AllowedHosts: cfg.AllowedHosts, PublicURL: cfg.PublicURL, Logger: logger,
 	})
 	server := &http.Server{
 		Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute,
