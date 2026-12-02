@@ -70,6 +70,9 @@ layer when it can detect a different failure. See the
 - Use Conventional Commits with `feat`, `fix`, `refactor`, `perf`, `test`,
   `docs`, `build`, `ci`, `chore`, `revert`, or `style`. Keep commits atomic,
   fold in related fixups, commit unsigned, and push once source checks pass.
+- Keep `gha` history linear. Rebase team branches onto the latest `origin/gha`
+  and integrate with `git merge --ff-only`. If the remote advances, rebase and
+  verify the combined revision before pushing.
 - Run release packaging from a successful push CI revision on `gha`. The
   release includes checksummed Linux binaries for `snapforge` and
   `snapforge-dashboard`, plus dashboard and agent images published to GHCR.
