@@ -50,7 +50,7 @@ jobs:
         id: pull
         continue-on-error: true
         env:
-          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
+          AGENT_IMAGE_DIGEST: ${{ steps.release-worker.outputs.agent-digest }}
           SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
         run: >-
           snapforge agent pull --work-dir "$CLASSIFY_ROOT/private"
@@ -163,7 +163,7 @@ jobs:
         id: pull
         continue-on-error: true
         env:
-          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
+          AGENT_IMAGE_DIGEST: ${{ steps.release-worker.outputs.agent-digest }}
           SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
         run: >-
           snapforge agent pull --work-dir "$REPAIR_ROOT/private"

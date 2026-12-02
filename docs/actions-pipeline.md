@@ -70,8 +70,5 @@ a new stable version tag. The release contains the Linux amd64 worker and
 dashboard binaries, `SHA256SUMS` and `release.json`. The manifest identifies the
 source revision, worker hash and immutable dashboard and agent images.
 
-Verify the worker checksum and update `.github/worker-release.json` when
-activating a release. Set `SNAPFORGE_DIRECT_AGENT_DIGEST` to the agent image
-digest from the corresponding manifest. Keep the prior worker and image pair
-available for rollback. See [the safety model](safety-model.md) for environment
+Verify the binary checksum and image digest against `release.json`. Update the worker tag, revision, `sha256` and `agent_digest` together in `.github/worker-release.json`. Reruns read the pair pinned by their original revision. See [the safety model](safety-model.md) for environment
 and credential ownership.

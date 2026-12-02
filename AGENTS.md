@@ -64,7 +64,7 @@ specific past findings.
 - Run release packaging from a successful push CI revision on `gha`. The
   release includes checksummed Linux binaries for `snapforge` and
   `snapforge-dashboard`, plus dashboard and agent images published to GHCR.
-- Pin the trusted worker tag, source revision, and binary SHA-256 in
+- Pin the trusted worker tag, source revision, binary SHA-256 and agent image digest in
   `.github/worker-release.json`. Workflow jobs verify the downloaded bytes
   before use. The repair job accepts the controller image only at its configured
   digest. Record the release tag, source revision, image digests, and checks in

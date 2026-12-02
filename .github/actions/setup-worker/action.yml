@@ -7,6 +7,10 @@ outputs:
     description: Source commit used to build the installed worker
     value: ${{ steps.install.outputs.revision }}
 
+  agent-digest:
+    description: Agent image digest selected by this workflow revision
+    value: ${{ steps.install.outputs.agent-digest }}
+
 runs:
   using: composite
   steps:
@@ -18,6 +22,7 @@ runs:
         tag=$(jq -er '.tag | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$lock")
         digest=$(jq -er '.sha256 | select(test("^[0-9a-f]{64}$"))' "$lock")
         revision=$(jq -er '.revision | select(test("^[0-9a-f]{40}$"))' "$lock")
+        agent_digest=$(jq -er '(.agent_digest // "") | select(. == "" or test("^sha256:[0-9a-f]{64}$"))' "$lock")
         directory=$(mktemp -d "$RUNNER_TEMP/snapforge-worker.XXXXXX")
         binary="$directory/snapforge"
         curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
@@ -26,4 +31,7 @@ runs:
         printf '%s  %s\n' "$digest" "$binary" | sha256sum --check --status --strict
         chmod 0755 "$binary"
         echo "$directory" >> "$GITHUB_PATH"
-        echo "revision=$revision" >> "$GITHUB_OUTPUT"
+        {
+          echo "revision=$revision"
+          echo "agent-digest=$agent_digest"
+        } >> "$GITHUB_OUTPUT"

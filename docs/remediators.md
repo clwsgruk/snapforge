@@ -42,8 +42,7 @@ commit before opening or reusing the PR.
 
 ## Runner prerequisites
 
-Use the released agent image's full SHA-256 digest in
-`SNAPFORGE_DIRECT_AGENT_DIGEST`. The image pins OpenCode and uses separate repair
+The trusted worker lock pins the agent image by SHA-256 in `agent_digest`. The image pins OpenCode and uses separate repair
 and triage models. The `repair-agent` environment supplies the OpenRouter key.
 One non-root Docker container uses a read-only key file, read-only root and
 `.git`, and direct outbound HTTPS. Repair tools can read public CI documentation

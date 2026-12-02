@@ -1,5 +1,6 @@
 {
   "tag": "v0.5.0",
   "revision": "4470f3905832706aaa379b4f99f78dcb8e9093b0",
-  "sha256": "994ab34a3ded1ef4ed4bdad310f1cb9b1d770ba8e7fe92aadba0aeeb99c00e8c"
+  "sha256": "994ab34a3ded1ef4ed4bdad310f1cb9b1d770ba8e7fe92aadba0aeeb99c00e8c",
+  "agent_digest": "sha256:69ac5617a5d5a19d7c7336d375b28d18afcbf6a8da4433a85727480dc663438d"
 }
