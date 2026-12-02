@@ -1,11 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +19,7 @@ import (
 func testRepairCommandRequest() repair.Request {
 	return repair.Request{
 		SchemaVersion: repair.RequestSchemaVersion, OperationID: "op-repair-test",
-		Run:            operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1},
+		Run:            operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
 		Finding:        observation.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Build failed"},
 		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source defect"},
 		BaseSHA:        "0123456789abcdef0123456789abcdef01234567", FailedHeadSHA: "fedcba9876543210fedcba9876543210fedcba98",
@@ -49,8 +47,8 @@ func TestRepairNormalizeAccountsForMalformedWorkerOutput(t *testing.T) {
 			ht.Fatalf("write malformed worker output: %v", err)
 		}
 
-		err = executeWorkerCommand(t, testWorkerDependencies(nil, nil), "repair", "--normalize",
-			"--request="+requestPath, "--input="+inputPath, "--output="+outputPath, "--step-outcome=failure")
+		err = executeWorkerCommand(t, testWorkerDependencies(nil, nil), "repair", "normalize",
+			"--request="+requestPath, "--input="+inputPath, "--result-dir="+directory, "--step-outcome=failure")
 		if err != nil {
 			ht.Fatalf("normalize malformed repair: %v", err)
 		}
@@ -97,13 +95,20 @@ func TestRepairCommandPhasesShareWorkDirectory(t *testing.T) {
 		t.Fatalf("read private result: %v", err)
 	}
 
-	if err := executeWorkerCommand(t, dependencies, "repair", "normalize", "--work-dir", workDir, "--step-outcome", "success"); err != nil {
+	outputs := filepath.Join(workDir, "outputs")
+	if err := executeWorkerCommand(t, dependencies, "repair", "normalize", "--work-dir", workDir,
+		"--github-output", outputs, "--step-outcome", "success"); err != nil {
 		t.Fatalf("normalize exhausted-budget result: %v", err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(workDir, "public", "envelope.json"))
+	data, err := os.ReadFile(filepath.Join(workDir, "result", "envelope.json"))
 	if err != nil {
 		t.Fatalf("read public envelope: %v", err)
+	}
+
+	handoff, err := os.ReadFile(outputs)
+	if err != nil || !strings.Contains(string(handoff), "payload-digest="+operation.PayloadDigest(data)+"\n") {
+		t.Fatalf("unexpected repair handoff %q, error=%v", handoff, err)
 	}
 
 	envelope, err := operation.Decode(data)
@@ -134,7 +139,7 @@ func TestRepairEndsBeforeCheckoutWithoutTimeForValidation(t *testing.T) {
 	dependencies := testWorkerDependencies(nil, nil)
 	dependencies.now = func() time.Time { return now }
 
-	err = executeWorkerCommand(t, dependencies, "repair", "--request="+requestPath, "--output="+outputPath,
+	err = executeWorkerCommand(t, dependencies, "repair", "run", "--request="+requestPath, "--output="+outputPath,
 		"--workspace-root="+directory, "--agent-image=unused",
 		"--deadline="+now.Add(5*time.Minute).UTC().Format(time.RFC3339), "--validation-reserve=45m")
 	if err != nil {
@@ -149,81 +154,6 @@ func TestRepairEndsBeforeCheckoutWithoutTimeForValidation(t *testing.T) {
 	envelope, err := operation.Decode(data)
 	if err != nil || envelope.Outcome != operation.OutcomeTimeBudgetExhausted || envelope.EligibleForStaging() {
 		t.Fatalf("repair did not stop before checkout: %#v, %v", envelope, err)
-	}
-}
-
-func TestPrepareRepairKeepsSetupWithinDeadline(t *testing.T) {
-	workDir := t.TempDir()
-	draft := testRepairCommandRequest()
-	dependencies := testWorkerDependencies(nil, nil)
-	dependencies.now = func() time.Time { return time.Date(2026, 12, 1, 12, 30, 0, 0, time.UTC) }
-	outputPath := filepath.Join(workDir, "outputs")
-
-	t.Setenv("GITHUB_OUTPUT", outputPath)
-	t.Setenv("GITHUB_RUN_ID", "42")
-	t.Setenv("GITHUB_RUN_ATTEMPT", "3")
-	t.Setenv("GITHUB_REPOSITORY", draft.Run.Repository)
-
-	err := executeWorkerCommand(t, dependencies, "repair", "prepare",
-		"--operation-id", draft.OperationID, "--target-repository", draft.Finding.Repository,
-		"--finding-id", draft.Finding.ID, "--classification-evidence-json", `["failed step"]`,
-		"--started-at", "2026-12-01T12:00:00Z", "--time-budget-minutes", "60",
-		"--validation-reserve-minutes", "30", "--work-dir", workDir)
-	if err != nil {
-		t.Fatalf("prepare repair from workflow dispatch: %v", err)
-	}
-
-	request, err := repair.ReadWorkerRequest(filepath.Join(workDir, "private", "repair-request.json"))
-	if err != nil || request.Run.Attempt != 3 || request.OperationID != draft.OperationID ||
-		request.RequestID != "" || request.Lineage != (operation.Lineage{}) ||
-		!slices.Equal(request.Classification.Evidence, []string{"failed step"}) {
-		t.Fatalf("unexpected repair request %#v: %v", request, err)
-	}
-
-	outputs, err := os.ReadFile(outputPath)
-	if err != nil || string(outputs) != "deadline=2026-12-01T13:00:00Z\nvalidation-reserve=30m0s\n" {
-		t.Fatalf("unexpected repair preparation outputs %q: %v", outputs, err)
-	}
-}
-
-func TestRepairNormalizeAndFinalizePublishWorkerOutcome(t *testing.T) {
-	workDir := t.TempDir()
-	paths := repairPaths(workDir)
-
-	raw, err := json.Marshal(testRepairCommandRequest())
-	if err != nil {
-		t.Fatalf("encode repair request: %v", err)
-	}
-
-	if err := workerprocess.WriteFile(paths.request, raw); err != nil {
-		t.Fatalf("write repair request: %v", err)
-	}
-
-	normalizedOutputs := filepath.Join(workDir, "normalize-outputs")
-	if err := executeWorkerCommand(t, testWorkerDependencies(nil, nil), "repair", "normalize",
-		"--work-dir", workDir, "--step-outcome", "failure", "--output", paths.normalized, "--github-output", normalizedOutputs); err != nil {
-		t.Fatalf("normalize repair result: %v", err)
-	}
-
-	finalizedOutputs := filepath.Join(workDir, "finalize-outputs")
-	if err := executeWorkerCommand(t, testWorkerDependencies(nil, nil), "repair", "finalize",
-		"--work-dir", workDir, "--github-output", finalizedOutputs); err != nil {
-		t.Fatalf("finalize repair result: %v", err)
-	}
-
-	normalized, err := os.ReadFile(paths.normalized)
-	if err != nil {
-		t.Fatalf("read normalized envelope: %v", err)
-	}
-
-	finalized, err := os.ReadFile(paths.envelope)
-	if err != nil || !bytes.Equal(normalized, finalized) {
-		t.Fatalf("finalization changed an envelope without evidence: %v", err)
-	}
-
-	outputs, err := os.ReadFile(finalizedOutputs)
-	if err != nil || !strings.Contains(string(outputs), "outcome=worker-error\nrun-attempt=1\n") {
-		t.Fatalf("unexpected finalized outputs %q: %v", outputs, err)
 	}
 }
 
@@ -255,7 +185,7 @@ func TestRepairNormalizeReportsImagePullAndKeyFailures(t *testing.T) {
 				t.Fatalf("normalize failed setup: %v", err)
 			}
 
-			data, err = os.ReadFile(filepath.Join(workDir, "public", "envelope.json"))
+			data, err = os.ReadFile(filepath.Join(workDir, "result", "envelope.json"))
 			if err != nil {
 				t.Fatalf("read envelope: %v", err)
 			}

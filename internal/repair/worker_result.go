@@ -2,6 +2,7 @@ package repair
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,13 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
+
+const (
+	candidateEvidenceKind  = "repair-candidate"
+	statisticsEvidenceKind = "repair-attempts"
+)
+
+var errRepairEvidence = errors.New("invalid repair evidence")
 
 // ResultFiles identifies the trusted files used to publish one repair result.
 type ResultFiles struct {
@@ -157,4 +165,33 @@ func writeResultEnvelope(directory, githubOutput string, envelope operation.Enve
 	outputs["payload-digest"] = operation.PayloadDigest(data)
 
 	return workerprocess.AppendGitHubOutputs(githubOutput, outputs)
+}
+
+func validateWorkerEvidence(envelope operation.Envelope) error {
+	found := make(map[string]bool, len(envelope.Evidence))
+	for _, evidence := range envelope.Evidence {
+		if evidence.Kind != candidateEvidenceKind && evidence.Kind != statisticsEvidenceKind {
+			return fmt.Errorf("%w: unexpected evidence kind", errRepairEvidence)
+		}
+
+		if found[evidence.Kind] || evidence.Name != repairEvidenceName(evidence.Kind, envelope.OperationID, *envelope.Run) ||
+			evidence.RunID != envelope.Run.ID || evidence.RunAttempt != envelope.Run.Attempt || evidence.ArtifactID != 0 {
+			return fmt.Errorf("%w: duplicate or mismatched %s reference", errRepairEvidence, evidence.Kind)
+		}
+
+		found[evidence.Kind] = true
+	}
+
+	if found[candidateEvidenceKind] != (envelope.Outcome == operation.OutcomeValidated) {
+		return fmt.Errorf("%w: candidate reference must match validation outcome", errRepairEvidence)
+	}
+
+	return nil
+}
+
+func repairEnvelopeOutputs(envelope operation.Envelope) map[string]string {
+	return map[string]string{
+		"event-id": envelope.EventID, "outcome": string(envelope.Outcome),
+		"run-attempt": strconv.Itoa(envelope.Run.Attempt),
+	}
 }

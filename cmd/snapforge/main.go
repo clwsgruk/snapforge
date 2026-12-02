@@ -14,7 +14,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 )
 
 func main() {
@@ -61,25 +60,10 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		newClassifyCommand(dependencies),
 		newRepairGroupCommand(dependencies),
 		newActionCommand(dependencies),
-		newDispatchCommand(dependencies),
 		newStateCommand(dependencies, factory),
-		newRecoverCommand(dependencies),
 		newAgentCommand(),
 		newVersionCommand(),
 	)
-
-	legacyCommands := []*cobra.Command{
-		newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies),
-		newApplyCommand(dependencies), newValidateCommand(),
-		newPublishCommand(factory), newRouteRepairsCommand(), newStageRepairCommand(),
-		newRouteAutomaticEffectsCommand(dependencies), newAutomaticApplyCommand(dependencies),
-		newRouteClassificationsCommand(),
-	}
-
-	for _, legacy := range legacyCommands {
-		legacy.Hidden = true
-		root.AddCommand(legacy)
-	}
 
 	return root
 }
@@ -91,43 +75,6 @@ func newCommandGroup(use, short string) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  showCommandHelp,
 	}
-}
-
-// keepLegacyGroup accepts the previous flags on command names that now open
-// a group. Child commands define their own flags.
-func keepLegacyGroup(group, legacy *cobra.Command) *cobra.Command {
-	group.Args = legacy.Args
-
-	legacy.Flags().VisitAll(func(flag *pflag.Flag) {
-		compatibilityFlag := *flag
-		compatibilityFlag.Hidden = true
-		compatibilityFlag.Annotations = nil
-		group.Flags().AddFlag(&compatibilityFlag)
-	})
-
-	group.RunE = func(command *cobra.Command, args []string) error {
-		if command.Flags().NFlag() == 0 {
-			return command.Help()
-		}
-
-		command.Flags().Visit(func(flag *pflag.Flag) {
-			if legacyFlag := legacy.Flags().Lookup(flag.Name); legacyFlag != nil {
-				legacyFlag.Changed = true
-			}
-		})
-
-		if err := legacy.ValidateRequiredFlags(); err != nil {
-			return err
-		}
-
-		if err := legacy.ValidateFlagGroups(); err != nil {
-			return err
-		}
-
-		return legacy.RunE(command, args)
-	}
-
-	return group
 }
 
 type actionsContext struct {

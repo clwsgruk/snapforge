@@ -3,11 +3,8 @@ package repair
 import (
 	"archive/zip"
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -16,6 +13,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
 var errInvalidCandidateArchive = errors.New("invalid candidate archive")
@@ -118,123 +116,16 @@ func verifyCandidateArchive(filename string, want operation.RepairCandidate) err
 	return nil
 }
 
-const (
-	maxCandidateZIPBytes   = 20 << 20
-	maxCandidatePatchBytes = 16 << 20
-	maxCandidateLogBytes   = 4*operation.MaxDiagnosticRunes + 1
-	maxCandidateMembers    = 2 + 4*64 // Manifest, patch and at most 64 logs per validator.
-)
-
 func readCandidateArchive(filename string) (operation.RepairCandidate, []byte, string, error) {
-	fail := func(err error) (operation.RepairCandidate, []byte, string, error) {
+	data, err := workerprocess.ReadFile(filename, operation.MaxRepairCandidateZIPBytes)
+	if err != nil {
+		return operation.RepairCandidate{}, nil, "", fmt.Errorf("read candidate archive: %w", err)
+	}
+
+	bundle, err := operation.DecodeCandidateArchive(data)
+	if err != nil {
 		return operation.RepairCandidate{}, nil, "", err
 	}
 
-	data, err := readCandidateFile(filename, maxCandidateZIPBytes)
-	if err != nil {
-		return fail(err)
-	}
-
-	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return fail(err)
-	}
-
-	if len(archive.File) < 2 || len(archive.File) > maxCandidateMembers {
-		return fail(fmt.Errorf("%w: unexpected member count", errInvalidCandidateArchive))
-	}
-
-	members := make(map[string][]byte, len(archive.File))
-	for _, member := range archive.File {
-		_, duplicate := members[member.Name]
-		if duplicate || !safeCandidateMember(member.Name) || !member.Mode().IsRegular() {
-			return fail(fmt.Errorf("%w: unsafe or duplicate ZIP member", errInvalidCandidateArchive))
-		}
-
-		contents, err := readCandidateMember(member)
-		if err != nil {
-			return fail(err)
-		}
-
-		members[member.Name] = contents
-	}
-
-	manifest, err := operation.DecodeRepairCandidate(members[operation.RepairCandidateManifestPath])
-	if err != nil {
-		return fail(err)
-	}
-
-	patch := members[operation.RepairCandidatePatchPath]
-	if len(patch) == 0 || digestBytes(patch) != manifest.PatchDigest {
-		return fail(fmt.Errorf("%w: patch digest mismatch", errInvalidCandidateArchive))
-	}
-
-	expectedMembers := 2
-
-	for _, validator := range manifest.Validators {
-		for _, command := range validator.Commands {
-			expectedMembers++
-
-			log, exists := members[command.LogPath]
-			if !exists || digestBytes(log) != command.LogDigest || !operation.IsDiagnostic(strings.TrimSuffix(string(log), "\n")) {
-				return fail(fmt.Errorf("%w: invalid evidence for %s", errInvalidCandidateArchive, command.LogPath))
-			}
-		}
-	}
-
-	if len(members) != expectedMembers {
-		return fail(fmt.Errorf("%w: unexpected members", errInvalidCandidateArchive))
-	}
-
-	return manifest, patch, digestBytes(data), nil
-}
-
-func readCandidateMember(member *zip.File) ([]byte, error) {
-	limit := maxCandidateLogBytes
-
-	switch member.Name {
-	case operation.RepairCandidatePatchPath:
-		limit = maxCandidatePatchBytes
-	case operation.RepairCandidateManifestPath:
-		limit = operation.MaxRepairCandidateBytes
-	}
-
-	if member.UncompressedSize64 > uint64(limit) {
-		return nil, fmt.Errorf("%w: oversized ZIP member", errInvalidCandidateArchive)
-	}
-
-	reader, err := member.Open()
-	if err != nil {
-		return nil, err
-	}
-
-	return readBoundedCandidate(reader, limit)
-}
-
-func readCandidateFile(filename string, limit int) ([]byte, error) {
-	file, err := os.Open(filename)
-	if err != nil {
-		return nil, err
-	}
-
-	return readBoundedCandidate(file, limit)
-}
-
-func readBoundedCandidate(reader io.ReadCloser, limit int) ([]byte, error) {
-	data, readErr := io.ReadAll(io.LimitReader(reader, int64(limit)+1))
-	if err := errors.Join(readErr, reader.Close()); err != nil {
-		return nil, err
-	}
-
-	if len(data) > limit {
-		return nil, fmt.Errorf("%w: contents exceed the size limit", errInvalidCandidateArchive)
-	}
-
-	return data, nil
-}
-
-func digestBytes(data []byte) string {
-	digest := sha256.Sum256(data)
-
-	return "sha256:" + hex.EncodeToString(digest[:])
+	return bundle.Manifest, bundle.Members[operation.RepairCandidatePatchPath], operation.PayloadDigest(data), nil
 }

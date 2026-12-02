@@ -172,14 +172,14 @@ func readCandidatePatch(path string) ([]byte, error) {
 		return nil, err
 	}
 
-	data, readErr := io.ReadAll(io.LimitReader(file, maxCandidatePatchBytes+1))
+	data, readErr := io.ReadAll(io.LimitReader(file, operation.MaxPublicPatchBytes+1))
 
 	closeErr := file.Close()
 	if err := errors.Join(readErr, closeErr); err != nil {
 		return nil, err
 	}
 
-	if len(data) == 0 || len(data) > maxCandidatePatchBytes {
+	if len(data) == 0 || len(data) > operation.MaxPublicPatchBytes {
 		return nil, fmt.Errorf("%w: empty or exceeds 16 MiB", errInvalidCandidatePatch)
 	}
 

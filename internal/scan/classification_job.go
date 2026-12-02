@@ -2,7 +2,6 @@ package scan
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -27,34 +26,17 @@ type ClassificationJob struct {
 	GitHubOutput string
 }
 
-// ValidateDispatch rejects incomplete or invalid reservation coordinates.
-func (j ClassificationJob) ValidateDispatch() error {
-	if !operation.ValidIdentifier(j.OperationID) || !operation.ValidRepository(j.Subject.Repository) ||
-		!operation.ValidIdentifier(j.Subject.FindingID) {
-		return ErrClassificationDispatch
-	}
-
-	return nil
-}
-
 // Write reports a classification outcome as a public worker envelope.
 func (j ClassificationJob) Write(classification *operation.ClassificationResult, outcome operation.Outcome, occurredAt time.Time) error {
 	event := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, Kind: operation.KindClassify, OperationID: j.OperationID,
-		EventID: fmt.Sprintf("evt-classify-%d-%d", j.Run.ID, j.Run.Attempt),
+		EventID: operation.RequestEventID(operation.KindClassify, j.OperationID, j.Run),
 		Run:     &j.Run, OccurredAt: occurredAt.UTC(), Subject: j.Subject,
 		Status: outcome.Status(), Outcome: outcome, Reason: operation.ClassificationReason(outcome),
 		Classification: classification,
 	}
-	if j.Run.Workflow == operation.MonitorWorkflow {
-		event.EventID = operation.RequestEventID(operation.KindClassify, j.OperationID, j.Run)
-	}
 
-	if err := event.Validate(); err != nil {
-		return ErrClassificationDispatch
-	}
-
-	data, err := json.Marshal(event)
+	data, err := operation.Encode(event)
 	if err != nil {
 		return err
 	}
@@ -66,12 +48,9 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 	// The summary is best effort. Publication depends on the envelope and outputs.
 	_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Read-only classification\n\nOutcome: %s\n", event.Outcome))
 
-	outputs := map[string]string{"event-id": event.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt)}
-	if j.Run.Workflow == operation.MonitorWorkflow {
-		outputs["payload-digest"] = operation.PayloadDigest(data)
-	}
-
-	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, outputs)
+	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, map[string]string{
+		"event-id": event.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt), "payload-digest": operation.PayloadDigest(data),
+	})
 }
 
 // ClassifyReserved checks the live failed attempt against a published reservation

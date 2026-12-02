@@ -29,6 +29,26 @@ type CandidateBundle struct {
 // DecodeCandidateBundle verifies the exact archive, patch and bounded redacted
 // logs. The envelope identifies the accepted operation and validation attempt.
 func DecodeCandidateBundle(data []byte, event Envelope) (CandidateBundle, error) {
+	bundle, err := DecodeCandidateArchive(data)
+	if err != nil {
+		return CandidateBundle{}, err
+	}
+
+	if err := bundle.Manifest.ValidateForEnvelope(event, PayloadDigest(data)); err != nil {
+		return CandidateBundle{}, err
+	}
+
+	if !PublicPatchSafe(bundle.Members[RepairCandidatePatchPath]) {
+		return CandidateBundle{}, fmt.Errorf("%w: candidate patch contains unsafe bytes", ErrInvalid)
+	}
+
+	return bundle, nil
+}
+
+// DecodeCandidateArchive verifies the archive member shapes, manifest, exact
+// patch and redacted logs. A caller staging or revising old evidence still
+// verifies the full archive digest against its accepted validation envelope.
+func DecodeCandidateArchive(data []byte) (CandidateBundle, error) {
 	if len(data) == 0 || len(data) > MaxRepairCandidateZIPBytes {
 		return CandidateBundle{}, fmt.Errorf("%w: oversized or empty candidate archive", ErrInvalid)
 	}
@@ -48,13 +68,9 @@ func DecodeCandidateBundle(data []byte, event Envelope) (CandidateBundle, error)
 		return CandidateBundle{}, err
 	}
 
-	if err := manifest.ValidateForEnvelope(event, PayloadDigest(data)); err != nil {
-		return CandidateBundle{}, err
-	}
-
 	patch := members[RepairCandidatePatchPath]
-	if !PublicPatchSafe(patch) || PayloadDigest(patch) != manifest.PatchDigest {
-		return CandidateBundle{}, fmt.Errorf("%w: candidate patch has an invalid digest or unsafe bytes", ErrInvalid)
+	if len(patch) == 0 || PayloadDigest(patch) != manifest.PatchDigest {
+		return CandidateBundle{}, fmt.Errorf("%w: candidate patch has an invalid digest", ErrInvalid)
 	}
 
 	if err := checkCandidateBundleLogs(manifest, members); err != nil {

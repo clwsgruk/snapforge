@@ -25,13 +25,3 @@ func KindForProducerWorkflow(workflow string) (Kind, bool) {
 
 	return "", false
 }
-
-// LookupWorkflow identifies where to discover a run for an operation when no
-// run ID is recorded. Reusable apply jobs run within the decision workflow.
-func LookupWorkflow(kind Kind) string {
-	if kind == KindApply {
-		return producerWorkflows[KindDecision]
-	}
-
-	return producerWorkflows[kind]
-}

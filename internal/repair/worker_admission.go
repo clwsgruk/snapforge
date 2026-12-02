@@ -22,30 +22,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
-// AdmitWorker verifies the reservation and replaces the private request with admitted evidence.
-func AdmitWorker(ctx context.Context, request Request, requestPath, revisionPatch, token string, now time.Time) error {
-	if request.BaseSHA != "" || request.FailedHeadSHA != "" || request.WorkflowPath != "" {
-		return ErrInvalidReservation
-	}
-
-	client, err := github.NewWithToken(github.Options{AuthToken: token})
-	if err != nil {
-		return err
-	}
-
-	revision, err := readAdmittedRevision(ctx, client, request.Run.Repository)
-	if err != nil {
-		return err
-	}
-
-	binding := AdmissionBinding{
-		OperationID: request.OperationID, Subject: request.subject(), Lineage: request.Lineage,
-		RequestID: request.RequestID, RepairIteration: request.RepairIteration,
-	}
-
-	return writeAdmittedRepair(ctx, client, revision, binding, request, requestPath, revisionPatch, token, now)
-}
-
 // AdmitClaim builds a private request from the signed data branch for the
 // current monitor or decision run. Dispatch inputs supply only the ID and
 // optional guidance already authenticated by the committed decision.

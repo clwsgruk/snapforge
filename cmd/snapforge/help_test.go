@@ -47,12 +47,12 @@ func TestHelpRejectsUnknownOrTrailingPathWithoutEchoingIt(t *testing.T) {
 }
 
 func TestHelpDocumentsActionArtifactsAndStagingInputs(t *testing.T) {
-	action, _, err := captureWorkerCommand(t, []string{"action", "--help"})
+	action, _, err := captureWorkerCommand(t, []string{"action", "execute", "--help"})
 	if err != nil {
 		t.Fatalf("action help: %v", err)
 	}
 
-	for _, text := range []string{"--request", "--work-dir", "envelope-raw.json", "envelope.json", "GITHUB_OUTPUT"} {
+	for _, text := range []string{"--operation-id", "--work-dir", "GITHUB_OUTPUT"} {
 		if !strings.Contains(action, text) {
 			t.Errorf("action help is missing %s", text)
 		}
@@ -64,8 +64,7 @@ func TestHelpDocumentsActionArtifactsAndStagingInputs(t *testing.T) {
 	}
 
 	for _, text := range []string{
-		"--validation-envelope", "--validation-event-id", "--candidate", "--workspace-root", "--output",
-		"GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT",
+		"--operation-id", "--validation-event-id", "--workspace-root", "--result-dir", "GITHUB_OUTPUT",
 	} {
 		if !strings.Contains(stage, text) {
 			t.Errorf("repair stage help is missing %s", text)

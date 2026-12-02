@@ -19,7 +19,7 @@ func TestMeasureCommandPublishesWorkerErrorWhenMeasurementFails(t *testing.T) {
 	outputPath := filepath.Join(directory, "envelope.json")
 	outputsPath := filepath.Join(directory, "github-output")
 
-	err := executeWorkerCommand(t, testWorkerDependencies(nil, io.ErrUnexpectedEOF), "measure", "--run-id=43", "--run-repository=clwsgruk/snapforge",
+	err := executeWorkerCommand(t, testWorkerDependencies(nil, io.ErrUnexpectedEOF), "state", "measure", "--run-id=43", "--run-repository=clwsgruk/snapforge",
 		"--output="+outputPath, "--github-output="+outputsPath)
 	if err == nil {
 		t.Fatal("measure hid the collection failure")

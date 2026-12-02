@@ -13,6 +13,9 @@ import (
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
+// OperatorWorkflow produces the operator decision and its effect result.
+const OperatorWorkflow = "decision.yml"
+
 // DecisionInput is the operator App's complete dispatch intent. Target
 // coordinates are recovered from the verified data head.
 type DecisionInput struct {
@@ -174,6 +177,19 @@ func executeMonitorClaim(ctx context.Context, dashboard snapshot.Dashboard, rese
 	return executeAutomaticEffect(ctx, dependencies.GitHub, request, action)
 }
 
+func executeAutomaticEffect(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+	switch request.Action {
+	case operation.ActionEnable:
+		return enableWorkflow(ctx, github, request, action)
+	case operation.ActionRerun:
+		return rerun(ctx, github, request, action)
+	case operation.ActionNotify:
+		return notify(ctx, github, request, action)
+	default:
+		return operation.Envelope{}, errInvalidRequest
+	}
+}
+
 func refusedWriteResult(request Request, event operation.Envelope, err error) (operation.Envelope, error) {
 	switch {
 	case errors.Is(err, ErrApprovalNoLongerCurrent):
@@ -203,6 +219,10 @@ func recheckEffectClaim(ctx context.Context, id string, run operation.Run,
 	}
 
 	if run.Workflow == OperatorWorkflow {
+		if request.Action == operation.ActionApprove {
+			return RecheckApprovalForWrite(dashboard, request, request.OccurredAt)
+		}
+
 		_, outcome, _ := authorize(dashboard, request, false)
 		if outcome == operation.OutcomeExpired {
 			return ErrApprovalExpired

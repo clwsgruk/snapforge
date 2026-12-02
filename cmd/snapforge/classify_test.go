@@ -1,12 +1,19 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type classifySetupTest struct {
@@ -38,14 +45,14 @@ func testClassifySetupOutcome(t *testing.T, test classifySetupTest) {
 	t.Setenv("GITHUB_RUN_ATTEMPT", "1")
 
 	root := t.TempDir()
-	output := filepath.Join(root, "envelope.json")
+	output := filepath.Join(root, "public", "envelope.json")
 	outputs := filepath.Join(root, "github-output")
 	t.Setenv("GITHUB_OUTPUT", outputs)
 
-	err := executeWorkerCommand(t, testWorkerDependencies(nil, nil), "classify",
-		"--operation-id", "op-classify-0123456789abcdef0123456789abcdef", "--target-repository", "snapcrafters/example",
-		"--finding-id", "finding-example", "--workspace-root", root, "--private-output-root", root,
-		"--output", output, "--agent-image-outcome", test.imagePull,
+	client, claim := classificationWorkerFixture(t)
+
+	err := executeWorkerCommand(t, testWorkerDependencies(client, nil), "classify", "claimed",
+		"--operation-id", claim.ID, "--work-dir", root, "--agent-image-outcome", test.imagePull,
 		"--agent-credential-outcome", test.credential, "--agent-credential-status", test.credentialStatus)
 	if test.outcome == "" {
 		if err == nil {
@@ -69,12 +76,78 @@ func testClassifySetupOutcome(t *testing.T, test classifySetupTest) {
 	}
 
 	envelope, err := operation.Decode(data)
-	if err != nil || envelope.Outcome != test.outcome || envelope.EventID != "evt-classify-42-1" || envelope.Run.Attempt != 1 {
+	if err != nil || envelope.Outcome != test.outcome || envelope.EventID != operation.RequestEventID(operation.KindClassify, claim.ID, claim.Owner.Run) || envelope.Run.Attempt != 1 {
 		t.Fatalf("envelope = %+v, want %s, error = %v", envelope, test.outcome, err)
 	}
 
 	coordinates, err := os.ReadFile(outputs)
-	if err != nil || !strings.Contains(string(coordinates), "event-id=evt-classify-42-1\nrun-attempt=1\n") {
+	if err != nil || !strings.Contains(string(coordinates), "event-id="+envelope.EventID+"\n") ||
+		!strings.Contains(string(coordinates), "payload-digest="+operation.PayloadDigest(data)+"\n") {
 		t.Fatalf("GitHub outputs = %q, %v", coordinates, err)
 	}
+}
+
+const classificationFixtureSHA = "0123456789abcdef0123456789abcdef01234567"
+
+var errClassificationFixture = errors.New("unexpected classification fixture request")
+
+type classificationFixtureClient struct {
+	workerGitHub
+	encoded []byte
+}
+
+func (c classificationFixtureClient) Get(_ context.Context, path string, response any) error {
+	switch path {
+	case "repos/clwsgruk/snapforge/git/ref/heads/data":
+		return json.Unmarshal([]byte(`{"object":{"type":"commit","sha":"`+classificationFixtureSHA+`"}}`), response)
+	case "repos/clwsgruk/snapforge/commits/" + classificationFixtureSHA:
+		return json.Unmarshal([]byte(`{
+			"sha":"`+classificationFixtureSHA+`",
+			"commit":{
+				"author":{"email":"363120791+snapforge-publisher[bot]@users.noreply.github.com"},
+				"committer":{"email":"noreply@github.com"},
+				"verification":{"verified":true}
+			},
+			"author":{"id":363120791,"login":"snapforge-publisher[bot]","type":"Bot"},
+			"committer":{"id":19864447,"login":"web-flow","type":"User"}
+		}`), response)
+	default:
+		return fmt.Errorf("%w: %q", errClassificationFixture, path)
+	}
+}
+
+func (c classificationFixtureClient) RawContents(_ context.Context, repository, path, ref string) ([]byte, error) {
+	if repository != "clwsgruk/snapforge" || path != "dashboard.json" || ref != classificationFixtureSHA {
+		return nil, fmt.Errorf("%w: %s/%s at %s", errClassificationFixture, repository, path, ref)
+	}
+
+	return c.encoded, nil
+}
+
+func classificationWorkerFixture(t *testing.T) (classificationFixtureClient, snapshot.Operation) {
+	t.Helper()
+
+	now := time.Unix(1_800_000_000, 0).UTC()
+	subject := operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-example"}
+	source := &operation.ClassificationSource{
+		FindingID: subject.FindingID, ObservationRef: "scan:fixture", ObservedAt: now,
+		AssessmentID: "classification-fixture", PolicyRevision: operation.ClassificationPolicyRevision,
+		RunID: 52, RunAttempt: 1, HeadSHA: strings.Repeat("a", 40), WorkflowPath: ".github/workflows/release.yml",
+		EvidenceDigest: operation.PayloadDigest([]byte("fixture")),
+	}
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+	claim := snapshot.Operation{
+		ID: source.ClassificationID(subject.Repository), Subject: subject, Kind: operation.KindClassify, Status: operation.StatusPending,
+		ClassificationSource: source, CreatedAt: now, UpdatedAt: now, Phases: []snapshot.Phase{},
+		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
+	}
+	dashboard := ledger.EmptyDashboard("test", now)
+	dashboard.Operations = []snapshot.Operation{claim}
+
+	encoded, err := dashboard.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return classificationFixtureClient{encoded: encoded}, claim
 }

@@ -25,7 +25,7 @@ const (
 
 var (
 	// ErrNoDataBranch reports that publication requires the one-time data root.
-	ErrNoDataBranch = errors.New("refs/heads/data does not exist; run snapforge publish --bootstrap")
+	ErrNoDataBranch = errors.New("refs/heads/data does not exist; run snapforge state bootstrap")
 	// ErrBranchExists protects the independent bootstrap root from replacement.
 	ErrBranchExists = errors.New("refs/heads/data already exists")
 	// ErrPublicationNotConfirmed reports exhausted retries without durable receipts.

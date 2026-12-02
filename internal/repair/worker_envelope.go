@@ -203,16 +203,6 @@ func digestWorkerFile(path string) (string, error) {
 	return "sha256:" + hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-// NormalizeWorker writes a validated worker result or a typed failure envelope.
-func NormalizeWorker(request Request, inputPath, candidatePath, outputPath, githubOutput string, stepOutcome operation.StepOutcome, setupOutcome operation.Outcome, occurredAt time.Time) error {
-	envelope, err := normalizedWorkerResult(request, inputPath, candidatePath, stepOutcome, setupOutcome, occurredAt)
-	if err != nil {
-		return err
-	}
-
-	return writeWorkerEnvelopeOutputs(outputPath, githubOutput, envelope, repairEvidenceOutputs)
-}
-
 func normalizedWorkerResult(request Request, inputPath, candidatePath string, stepOutcome operation.StepOutcome, setupOutcome operation.Outcome, occurredAt time.Time) (operation.Envelope, error) {
 	if stepOutcome == operation.StepSkipped && (setupOutcome == operation.OutcomeAgentImagePullFailed || setupOutcome == operation.OutcomeProviderKeyMissing) {
 		return repairSetupFailure(request, setupOutcome, occurredAt)

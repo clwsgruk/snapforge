@@ -21,7 +21,7 @@ func TestPublishUsesOnlyExplicitPublisherToken(t *testing.T) {
 
 		return nil, errTestFactory
 	})
-	command.SetArgs([]string{"publish", "--bootstrap", "--repository", "owner/controller", "--api-url", "https://api.example.test"})
+	command.SetArgs([]string{"state", "bootstrap", "--controller-repository", "owner/controller", "--api-url", "https://api.example.test"})
 	command.SetOut(io.Discard)
 	command.SetErr(io.Discard)
 
@@ -44,7 +44,7 @@ func TestPublishRejectsMissingOrNonAppToken(t *testing.T) {
 
 		return nil, errTestFactory
 	})
-	command.SetArgs([]string{"publish"})
+	command.SetArgs([]string{"state", "publish"})
 	command.SetOut(io.Discard)
 	command.SetErr(io.Discard)
 

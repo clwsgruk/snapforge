@@ -2,7 +2,6 @@ package repair
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,27 +23,6 @@ func workerRequestFixture() Request {
 		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source defect"},
 		BaseSHA:        "0123456789abcdef0123456789abcdef01234567", FailedHeadSHA: "fedcba9876543210fedcba9876543210fedcba98",
 	}
-}
-
-func TestRepairAdmissionRejectsDispatchedSourceOverride(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		request := workerRequestFixture()
-		request.BaseSHA, request.FailedHeadSHA = "", ""
-
-		sha := hegel.Draw(ht, hegel.FromRegex(`[a-f0-9]{40}`, true))
-		switch hegel.Draw(ht, hegel.Integers[int](0, 2)) {
-		case 0:
-			request.BaseSHA = sha
-		case 1:
-			request.FailedHeadSHA = sha
-		case 2:
-			request.WorkflowPath = ".github/workflows/different.yml"
-		}
-
-		if err := AdmitWorker(t.Context(), request, "", "", "", time.Now()); !errors.Is(err, ErrInvalidReservation) {
-			ht.Fatalf("dispatched source override was not refused before GitHub access: %v", err)
-		}
-	}, hegel.WithTestCases(20))
 }
 
 func TestRepairArtifactIdentityIncludesTheActionsAttempt(t *testing.T) {

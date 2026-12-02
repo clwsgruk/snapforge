@@ -25,7 +25,7 @@ type gitAPIFactory func(ledger.GitAPIOptions) (*ledger.GitAPI, error)
 func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *cobra.Command {
 	command := newCommandGroup("state", "Publish or measure data-branch state")
 	command.AddCommand(
-		newStatePublishCommand(factory), newStateConfirmCommand(dependencies),
+		newStatePublishCommand(factory),
 		newStateBootstrapCommand(factory), newMeasureCommand(dependencies),
 		newPublishResultCommand(factory), newPlanMonitorCommand(factory), newStateRecoverCommand(factory),
 	)
@@ -35,76 +35,15 @@ func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *co
 	return command
 }
 
-func newPublishCommand(factory gitAPIFactory) *cobra.Command {
-	return newPublisherCommand(factory, "publish", "Commit unacknowledged envelopes to the data branch", false, true)
-}
-
 func newStatePublishCommand(factory gitAPIFactory) *cobra.Command {
-	return newPublisherCommand(factory, "publish", "Commit unacknowledged envelopes to the data branch", false, false)
+	return newPublisherCommand(factory, "publish", "Commit unacknowledged envelopes to the data branch", false)
 }
 
 func newStateBootstrapCommand(factory gitAPIFactory) *cobra.Command {
-	return newPublisherCommand(factory, "bootstrap", "Create the initial data branch", true, false)
+	return newPublisherCommand(factory, "bootstrap", "Create the initial data branch", true)
 }
 
-func newStateConfirmCommand(dependencies workerDependencies) *cobra.Command {
-	var (
-		receipt      ledger.ProducerReceipt
-		githubOutput string
-	)
-
-	command := &cobra.Command{
-		Use:   "confirm",
-		Short: "Confirm one accepted producer event on the verified data branch",
-		Args:  cobra.NoArgs,
-		RunE: func(command *cobra.Command, _ []string) error {
-			if err := confirmProducer(command.Context(), dependencies, receipt); err != nil {
-				return err
-			}
-
-			return workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput),
-				map[string]string{"confirmed-event-id": receipt.EventID})
-		},
-	}
-	command.Flags().StringVar(&receipt.EventID, "event-id", "", "Accepted producer event ID to confirm")
-	command.Flags().StringVar(&receipt.Repository, "controller-repository", os.Getenv("GITHUB_REPOSITORY"), "Controller repository (defaults to GITHUB_REPOSITORY)")
-	command.Flags().Int64Var(&receipt.RunID, "producer-run-id", 0, "Actions run ID that produced the event")
-	command.Flags().IntVar(&receipt.RunAttempt, "producer-run-attempt", 0, "Actions run attempt that produced the event")
-	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions confirmation output file (defaults to GITHUB_OUTPUT)")
-	requireFlags(command, "event-id", "producer-run-id", "producer-run-attempt")
-
-	return command
-}
-
-func confirmProducer(ctx context.Context, dependencies workerDependencies, receipt ledger.ProducerReceipt) error {
-	if err := receipt.Validate(); err != nil {
-		return err
-	}
-
-	token := os.Getenv("SNAPFORGE_PUBLISHER_TOKEN")
-	if token == "" {
-		return errPublisherToken
-	}
-
-	client, err := dependencies.clientWithToken(token)
-	if err != nil {
-		return err
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, databranch.ReadTimeout)
-	defer cancel()
-
-	reader := databranch.Reader{Repository: receipt.Repository}
-
-	sha, err := reader.ResolveTrusted(ctx, client)
-	if err != nil {
-		return fmt.Errorf("resolve trusted data revision for producer confirmation: %w", err)
-	}
-
-	return receipt.Confirm(ctx, client, sha)
-}
-
-func newPublisherCommand(factory gitAPIFactory, use, short string, bootstrap, legacy bool) *cobra.Command {
+func newPublisherCommand(factory gitAPIFactory, use, short string, bootstrap bool) *cobra.Command {
 	var repository, apiURL, version string
 
 	command := &cobra.Command{
@@ -148,14 +87,7 @@ func newPublisherCommand(factory gitAPIFactory, use, short string, bootstrap, le
 	}
 	flags := command.Flags()
 
-	repositoryFlag := "controller-repository"
-	if legacy {
-		repositoryFlag = "repository"
-
-		flags.BoolVar(&bootstrap, "bootstrap", false, "Create the independent data-only root commit")
-	}
-
-	flags.StringVar(&repository, repositoryFlag, "clwsgruk/snapforge", "Controller repository as owner/name")
+	flags.StringVar(&repository, "controller-repository", "clwsgruk/snapforge", "Controller repository as owner/name")
 	flags.StringVar(&apiURL, "api-url", "https://api.github.com", "GitHub REST API base URL")
 	flags.StringVar(&version, "application-version", "dev", "Publisher revision recorded in dashboard.json")
 

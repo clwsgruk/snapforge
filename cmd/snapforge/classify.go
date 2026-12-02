@@ -16,111 +16,18 @@ import (
 
 const classificationTimeout = 8 * time.Minute
 
-type classificationFlags struct {
-	job                                scan.ClassificationJob
-	legacyController, legacyRepository string
-	workspaceRoot, outputRoot          string
-	githubOutput                       string
-	setup                              agentSetupFlags
+type classificationRunner struct {
+	workspaceRoot, outputRoot string
 }
 
 func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
-	var options classificationFlags
+	command := newCommandGroup("classify", "Classify a verified failed attempt with a read-only agent")
+	command.AddCommand(newClaimedClassificationCommand(dependencies))
 
-	cmd := &cobra.Command{
-		Use: "classify", Short: "Classify a verified failed attempt with a read-only agent", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return options.run(cmd, dependencies)
-		},
-	}
-	options.bind(cmd)
-	cmd.AddCommand(newClaimedClassificationCommand(dependencies))
-
-	return cmd
+	return command
 }
 
-func (o *classificationFlags) bind(cmd *cobra.Command) {
-	o.setup.bind(cmd)
-	flags := cmd.Flags()
-	flags.StringVar(&o.job.OperationID, "operation-id", "", "Published classification operation ID")
-	flags.StringVar(&o.job.Subject.Repository, "target-repository", "", "Target repository")
-	flags.StringVar(&o.job.Subject.FindingID, "finding-id", "", "Reserved finding ID")
-	flags.StringVar(&o.job.Run.Repository, "run-repository", "", "Actions run repository (defaults to GITHUB_REPOSITORY)")
-	flags.Int64Var(&o.job.Run.ID, "run-id", 0, "Actions run ID (defaults to GITHUB_RUN_ID)")
-	flags.IntVar(&o.job.Run.Attempt, "run-attempt", 0, "Actions run attempt (defaults to GITHUB_RUN_ATTEMPT)")
-	flags.StringVar(&o.workspaceRoot, "workspace-root", "", "Private checkout root")
-	flags.StringVar(&o.outputRoot, "private-output-root", "", "Private agent output root")
-	flags.StringVar(&o.job.Output, "output", "", "Public envelope path")
-	flags.StringVar(&o.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
-	flags.StringVar(&o.legacyController, "controller", "", "Legacy controller repository flag")
-	flags.StringVar(&o.legacyRepository, "repository", "", "Legacy target repository flag")
-
-	for _, name := range []string{"controller", "repository"} {
-		if err := flags.MarkHidden(name); err != nil {
-			panic(err)
-		}
-	}
-
-	cmd.MarkFlagsMutuallyExclusive("controller", "run-repository")
-	cmd.MarkFlagsMutuallyExclusive("repository", "target-repository")
-	cmd.MarkFlagsOneRequired("repository", "target-repository")
-	requireFlags(cmd, "operation-id", "finding-id", "workspace-root", "private-output-root", "output")
-}
-
-func (o classificationFlags) run(cmd *cobra.Command, dependencies workerDependencies) error {
-	flags := cmd.Flags()
-	if flags.Changed("repository") {
-		o.job.Subject.Repository = o.legacyRepository
-	}
-
-	if flags.Changed("controller") {
-		o.job.Run.Repository = o.legacyController
-	}
-
-	o.job.Run.Workflow = operation.ClassificationWorkflow
-
-	run, err := workerprocess.ResolveRun(o.job.Run, workerprocess.RunOverrides{
-		Repository: flags.Changed("run-repository") || flags.Changed("controller"),
-		ID:         flags.Changed("run-id"),
-		Attempt:    flags.Changed("run-attempt"),
-	})
-	if err != nil {
-		return err
-	}
-
-	o.job.Run = run
-	o.job.GitHubOutput = githubOutputPath(cmd, o.githubOutput)
-
-	if err := o.job.ValidateDispatch(); err != nil {
-		return err
-	}
-
-	outcome, err := o.setup.outcome()
-	if err != nil {
-		return err
-	}
-
-	var classification *operation.ClassificationResult
-	if outcome == "" {
-		classification, outcome = o.classify(cmd.Context())
-	}
-
-	return o.job.Write(classification, outcome, dependencies.now())
-}
-
-func (o classificationFlags) classify(ctx context.Context) (*operation.ClassificationResult, operation.Outcome) {
-	ctx, cancel := context.WithTimeout(ctx, classificationTimeout)
-	defer cancel()
-
-	client, dashboard, err := classificationDashboard(ctx, o.job.Run.Repository)
-	if err != nil {
-		return nil, operation.OutcomeWorkerError
-	}
-
-	return scan.New(client).ClassifyReserved(ctx, dashboard, o.job.OperationID, o.job.Subject, o.newClassifier)
-}
-
-func (o classificationFlags) newClassifier() (triage.Classifier, error) {
+func (o classificationRunner) newClassifier() (triage.Classifier, error) {
 	profile, err := agent.NewOpenCodeProfile(agent.OpenCodeOptions{
 		Image: os.Getenv("AGENT_IMAGE"), CredentialDirectory: o.outputRoot, Timeout: classificationTimeout,
 	})
@@ -176,7 +83,7 @@ func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Com
 					OperationID: id, Run: run, Subject: claim.Subject,
 					Output: filepath.Join(directory, "public", "envelope.json"), GitHubOutput: os.Getenv("GITHUB_OUTPUT"),
 				}
-				runner := classificationFlags{workspaceRoot: filepath.Join(directory, "work"), outputRoot: filepath.Join(directory, "private")}
+				runner := classificationRunner{workspaceRoot: filepath.Join(directory, "work"), outputRoot: filepath.Join(directory, "private")}
 
 				outcome, err := setup.outcome()
 				if err != nil {

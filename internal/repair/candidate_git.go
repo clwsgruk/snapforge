@@ -49,7 +49,7 @@ func prepareCandidateTree(ctx context.Context, request LoopRequest, iteration in
 
 	return candidateInput{
 		Request: request, Iteration: iteration, Agent: result, TreeSHA: tree, Changed: changed,
-		Patch: patch, PatchDigest: digestBytes(patch),
+		Patch: patch, PatchDigest: operation.PayloadDigest(patch),
 	}, workspace, nil
 }
 

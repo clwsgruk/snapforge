@@ -244,7 +244,7 @@ func TestRepairFeedbackProducesBoundCorrectedBinaryCandidate(t *testing.T) {
 		t.Fatalf("decode emitted candidate: %v", err)
 	}
 
-	if digestBytes(patchData) != candidate.PatchDigest || !strings.Contains(string(patchData), "candidate-2") ||
+	if operation.PayloadDigest(patchData) != candidate.PatchDigest || !strings.Contains(string(patchData), "candidate-2") ||
 		!strings.Contains(string(patchData), "GIT binary patch") {
 		t.Fatal("candidate patch is not the corrected binary-capable patch")
 	}
@@ -267,7 +267,7 @@ func TestRepairFeedbackProducesBoundCorrectedBinaryCandidate(t *testing.T) {
 	for _, validator := range candidate.Validators {
 		for _, command := range validator.Commands {
 			log := readCandidateTestMember(t, result.CandidatePath, command.LogPath)
-			if digestBytes(log) != command.LogDigest {
+			if operation.PayloadDigest(log) != command.LogDigest {
 				t.Fatalf("evidence %s is not bound to its archived bytes", command.LogPath)
 			}
 		}
