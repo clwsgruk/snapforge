@@ -1,0 +1,85 @@
+package ledger
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/snapshot"
+)
+
+func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
+	event, files := directScanFixture(t, 42, 1, "snapcrafters/repository", testPublishTime.Add(-time.Minute))
+	run := *event.Run
+	run.Attempt = 3
+	owner := directOwner(*event.Run)
+	item := snapshot.Operation{
+		ID: "op-report-repair", Kind: operation.KindRepair, Owner: owner,
+		Subject: operation.Subject{Repository: "snapcrafters/repository", FindingID: "finding-source-defect"},
+		Outcome: operation.OutcomeValidated, Status: operation.StatusSucceeded,
+		Phases: []snapshot.Phase{
+			{Run: *event.Run, Status: snapshot.PhaseSuccess},
+			{Run: operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: 2}, Step: "staging", Status: snapshot.PhaseSkipped},
+		},
+	}
+	elsewhere := item
+	elsewhere.ID = "op-other"
+	elsewhere.Owner = directOwner(operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: 43, Attempt: 1})
+	data := map[string][]byte{}
+
+	prefix := directScanPath(event.ScanResult.ID) + "/attempt-1/"
+	for path, bytes := range files {
+		data[prefix+path] = bytes
+	}
+
+	put := func(path string, value any) {
+		t.Helper()
+
+		bytes, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		data[path] = bytes
+	}
+
+	scan := ResultHandoff{
+		RunID: 42, RunAttempt: 1, Phase: PhaseScan, OperationID: event.OperationID,
+		ArtifactID: 10, PayloadDigest: operation.PayloadDigest(files["envelope.json"]),
+	}
+	put(scan.receiptPath(), ResultReceipt{SchemaVersion: RecordSchemaVersion, Handoff: scan, EventID: event.EventID, Accepted: true, Outcome: event.Outcome})
+	put("publication/monitor/42.json", MonitorPlan{
+		SchemaVersion: RecordSchemaVersion, Owner: *owner, Deferred: 2,
+		Repairs: Matrix{Include: []WorkItem{{ID: item.ID, Repository: item.Subject.Repository, Route: "repair"}}},
+	})
+
+	stage := scan
+	stage.RunAttempt, stage.Phase, stage.OperationID = 2, PhaseStage, item.ID
+	put(stage.receiptPath(), ResultReceipt{SchemaVersion: RecordSchemaVersion, Handoff: stage, Accepted: true, Outcome: operation.OutcomeSkippedNoWriteCredential})
+
+	dashboard := snapshot.Dashboard{Operations: []snapshot.Operation{elsewhere, item}}
+
+	var reads []string
+
+	report, err := ReadMonitorReport(run, 1, strings.Repeat("a", 40), dashboard, func(path string) ([]byte, error) {
+		reads = append(reads, path)
+
+		return data[path], nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if report.Scan.Run.Attempt != 1 || report.Plan.Deferred != 2 || report.FindingCount != 1 ||
+		len(report.Operations) != 1 || report.Operations[0].ID != item.ID || len(report.Receipts[item.ID]) != 1 ||
+		report.Receipts[item.ID][0].Receipt.Outcome != operation.OutcomeSkippedNoWriteCredential {
+		t.Fatalf("report = %+v", report)
+	}
+
+	if slices.ContainsFunc(reads, func(path string) bool { return strings.Contains(path, elsewhere.ID) }) {
+		t.Fatalf("read unrelated record: %v", reads)
+	}
+}

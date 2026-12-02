@@ -30,6 +30,8 @@ func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *co
 		newPublishResultCommand(factory), newPlanMonitorCommand(factory), newStateRecoverCommand(factory),
 	)
 
+	command.AddCommand(newMonitorReportCommand(dependencies))
+
 	return command
 }
 
