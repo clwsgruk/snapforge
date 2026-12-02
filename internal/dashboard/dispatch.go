@@ -368,7 +368,8 @@ func directWorkflowEnabled(view View) bool {
 		workflow == operation.MonitorWorkflow
 }
 
-// rerunDecision re-enters the durable owner of an unresolved direct claim.
+// rerunDecision re-enters only failed jobs of the durable owner so successful
+// producers retain their original handoff to an interrupted publisher.
 func (d *Dispatcher) rerunDecision(ctx context.Context, client DispatchClient, view View, request DispatchRequest) error {
 	var id string
 	if request.Action == operation.ActionRetry || request.Action == operation.ActionRevise {
@@ -387,7 +388,7 @@ func (d *Dispatcher) rerunDecision(ctx context.Context, client DispatchClient, v
 	for _, child := range view.Operations {
 		if child.ID == id && child.Owner != nil && child.Owner.Validate() == nil &&
 			child.Owner.Run.Repository == d.repository && child.Owner.Run.Workflow == "decision.yml" {
-			path := fmt.Sprintf("repos/%s/actions/runs/%d/rerun", d.repository, child.Owner.Run.ID)
+			path := fmt.Sprintf("repos/%s/actions/runs/%d/rerun-failed-jobs", d.repository, child.Owner.Run.ID)
 
 			return api.Do(ctx, http.MethodPost, path, nil)
 		}

@@ -167,6 +167,31 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 		t.Fatal("unrelated run was allowed to use the claim")
 	}
 
+	rerun := run
+
+	rerun.Attempt++
+	if _, _, err := claimedRepairRequest(dashboard, rerun, id, ""); err == nil {
+		t.Fatal("later run attempt was allowed to repeat agent work")
+	}
+
+	retry := dashboard.Operations[0]
+	retry.RequestID = "req-explicit-retry"
+
+	retry.ID, err = operation.RepairIDForRequest(operation.ActionRetry, retry.RequestID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	retry.Lineage.RetryOf = id
+	retry.Owner = &operation.ClaimOwner{Run: operation.Run{
+		Repository: run.Repository, Workflow: "decision.yml", ID: 22, Attempt: 1,
+	}, Ref: "refs/heads/gha"}
+
+	dashboard.Operations = append(dashboard.Operations, retry)
+	if admitted, _, err := claimedRepairRequest(dashboard, retry.Owner.Run, retry.ID, ""); err != nil || admitted.Lineage.RetryOf != id {
+		t.Fatalf("fresh explicit retry was not admitted: %+v, %v", admitted, err)
+	}
+
 	dashboard.Classifications[0].ID = "classification-replaced"
 	if _, err := binding.Evidence(dashboard); err == nil {
 		t.Fatal("replacement classification was accepted")

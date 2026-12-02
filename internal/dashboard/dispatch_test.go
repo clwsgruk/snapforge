@@ -237,7 +237,7 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	}
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
-	if err != nil || len(client.calls) != 1 || len(client.reruns) != 1 || client.reruns[0] != "repos/clwsgruk/snapforge/actions/runs/18/rerun" {
+	if err != nil || len(client.calls) != 1 || len(client.reruns) != 1 || client.reruns[0] != "repos/clwsgruk/snapforge/actions/runs/18/rerun-failed-jobs" {
 		t.Fatalf("decision replay = %v, dispatches = %v, reruns = %v", err, client.calls, client.reruns)
 	}
 

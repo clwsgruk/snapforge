@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	errChangedTargetBranch  = errors.New("target default branch changed after remediation approval was prepared")
-	errChangedStagingBranch = errors.New("staging branch changed after remediation approval was prepared")
+	errChangedTargetBranch   = errors.New("target default branch changed after remediation approval was prepared")
+	errUnverifiedPullRequest = errors.New("GitHub did not confirm the approved pull request base and head")
+	errChangedStagingBranch  = errors.New("staging branch changed after remediation approval was prepared")
 )
 
 // GitHubPullRequests submits or reconciles approved proposals with the authenticated gh CLI.
@@ -34,6 +35,50 @@ type SubmitInput struct {
 
 // Submit creates a ready-for-review pull request for an approved staging commit.
 func (s GitHubPullRequests) Submit(ctx context.Context, input SubmitInput) (string, error) {
+	branch, err := s.approvedBranch(ctx, input)
+	if err != nil {
+		return "", err
+	}
+
+	owner, _, _ := strings.Cut(input.StagingRepository, "/")
+
+	existing, err := s.findApprovedPullRequest(ctx, input, branch, owner)
+	if err != nil || existing != "" {
+		return existing, err
+	}
+
+	if s.BeforeSubmit != nil {
+		if err := s.BeforeSubmit(ctx); err != nil {
+			return "", err
+		}
+	}
+
+	latestBranch, err := s.approvedBranch(ctx, input)
+	if err != nil {
+		return "", err
+	}
+
+	if latestBranch != branch {
+		return "", errChangedTargetBranch
+	}
+
+	response, err := s.cli.Command(ctx, "api", "repos/"+input.Repository+"/pulls", "--method", "POST",
+		"-f", "base="+branch, "-f", "head="+owner+":"+input.Branch, "-f", "title="+input.Title, "-f", "body="+input.Body)
+	if err == nil {
+		return verifyCreatedPullRequest(response, input, branch)
+	}
+
+	// A failed response may follow a successful creation. Reconcile by the
+	// immutable fork commit before returning an uncertain result.
+	existing, lookupErr := s.findApprovedPullRequest(ctx, input, branch, owner)
+	if lookupErr == nil && existing != "" {
+		return existing, nil
+	}
+
+	return "", errors.Join(err, lookupErr)
+}
+
+func (s GitHubPullRequests) approvedBranch(ctx context.Context, input SubmitInput) (string, error) {
 	branch, sha, err := s.cli.DefaultHead(ctx, input.Repository)
 	if err != nil {
 		return "", err
@@ -52,33 +97,36 @@ func (s GitHubPullRequests) Submit(ctx context.Context, input SubmitInput) (stri
 		return "", errChangedStagingBranch
 	}
 
-	owner, _, _ := strings.Cut(input.StagingRepository, "/")
+	return branch, nil
+}
 
-	existing, err := s.findApprovedPullRequest(ctx, input, branch, owner)
-	if err != nil || existing != "" {
-		return existing, err
+type pullRef struct {
+	Ref  string `json:"ref"`
+	SHA  string `json:"sha"`
+	Repo struct {
+		FullName string `json:"full_name"`
+	} `json:"repo"`
+}
+
+type approvedPullRequest struct {
+	URL  string  `json:"html_url"`
+	Head pullRef `json:"head"`
+	Base pullRef `json:"base"`
+}
+
+func (pull approvedPullRequest) matches(input SubmitInput, branch string) bool {
+	return strings.EqualFold(pull.Head.Repo.FullName, input.StagingRepository) && pull.Head.Ref == input.Branch &&
+		pull.Head.SHA == input.StagingCommitSHA && strings.EqualFold(pull.Base.Repo.FullName, input.Repository) &&
+		pull.Base.Ref == branch && pull.Base.SHA == input.BaseSHA && pull.URL != ""
+}
+
+func verifyCreatedPullRequest(data string, input SubmitInput, branch string) (string, error) {
+	var pull approvedPullRequest
+	if err := json.Unmarshal([]byte(data), &pull); err != nil || !pull.matches(input, branch) {
+		return "", errUnverifiedPullRequest
 	}
 
-	if s.BeforeSubmit != nil {
-		if err := s.BeforeSubmit(ctx); err != nil {
-			return "", err
-		}
-	}
-
-	url, err := s.cli.Command(ctx, "pr", "create", "--repo", input.Repository, "--base", branch,
-		"--head", owner+":"+input.Branch, "--title", input.Title, "--body", input.Body)
-	if err == nil {
-		return strings.TrimSpace(url), nil
-	}
-
-	// A failed response may follow a successful creation. Reconcile by the
-	// immutable fork commit before returning an uncertain result.
-	existing, lookupErr := s.findApprovedPullRequest(ctx, input, branch, owner)
-	if lookupErr == nil && existing != "" {
-		return existing, nil
-	}
-
-	return "", errors.Join(err, lookupErr)
+	return pull.URL, nil
 }
 
 // FindApprovedPullRequest looks up a PR by its exact fork commit and target
@@ -102,28 +150,14 @@ func (s GitHubPullRequests) findApprovedPullRequest(ctx context.Context, input S
 		return "", err
 	}
 
-	type pullRef struct {
-		Ref  string `json:"ref"`
-		SHA  string `json:"sha"`
-		Repo struct {
-			FullName string `json:"full_name"`
-		} `json:"repo"`
-	}
-
-	var pages [][]struct {
-		URL  string  `json:"html_url"`
-		Head pullRef `json:"head"`
-		Base pullRef `json:"base"`
-	}
+	var pages [][]approvedPullRequest
 	if err := json.Unmarshal([]byte(response), &pages); err != nil {
 		return "", fmt.Errorf("decode pull request lookup: %w", err)
 	}
 
 	for _, page := range pages {
 		for _, pull := range page {
-			if strings.EqualFold(pull.Head.Repo.FullName, input.StagingRepository) && pull.Head.Ref == input.Branch &&
-				pull.Head.SHA == input.StagingCommitSHA && strings.EqualFold(pull.Base.Repo.FullName, input.Repository) &&
-				pull.Base.Ref == branch && pull.URL != "" {
+			if pull.matches(input, branch) {
 				return pull.URL, nil
 			}
 		}

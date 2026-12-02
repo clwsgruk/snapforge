@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/github"
@@ -41,7 +42,13 @@ func (p *publicationSpy) run(_ context.Context, arguments ...string) (string, er
 }
 
 func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
-	const existing = `[[{"html_url":"https://github.com/upstream/project/pull/1","head":{"ref":"repair/finding","sha":"staging-sha","repo":{"full_name":"operator/project"}},"base":{"ref":"main","repo":{"full_name":"upstream/project"}}}]]`
+	const (
+		created  = `{"html_url":"https://github.com/upstream/project/pull/1","head":{"ref":"repair/finding","sha":"staging-sha","repo":{"full_name":"operator/project"}},"base":{"ref":"main","sha":"base-sha","repo":{"full_name":"upstream/project"}}}`
+		existing = "[[" + created + "]]"
+	)
+
+	fresh := []publicationResponse{{output: "main"}, {output: "base-sha"}, {output: "staging-sha"}, {output: "[[]]"}}
+	recheck := []publicationResponse{{output: "main"}, {output: "base-sha"}, {output: "staging-sha"}}
 
 	tests := []struct {
 		name       string
@@ -51,16 +58,27 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 		wantCreate bool
 	}{
 		{
-			name: "create approved pull request",
-			responses: []publicationResponse{
-				{output: " main \n"},
-				{output: " base-sha \n"},
-				{output: " staging-sha \n"},
-				{output: "[[]]"},
-				{output: " https://github.com/upstream/project/pull/1 \n"},
-			},
+			name:       "create approved pull request",
+			responses:  slices.Concat(fresh, recheck, []publicationResponse{{output: created}}),
 			wantURL:    "https://github.com/upstream/project/pull/1",
 			wantCreate: true,
+		},
+		{
+			name:       "reject a returned head different from the authenticated approval",
+			responses:  slices.Concat(fresh, recheck, []publicationResponse{{output: strings.Replace(created, "staging-sha", "other-sha", 1)}}),
+			wantError:  errUnverifiedPullRequest,
+			wantCreate: true,
+		},
+		{
+			name:       "reject a returned base different from the authenticated approval",
+			responses:  slices.Concat(fresh, recheck, []publicationResponse{{output: strings.Replace(created, "base-sha", "other-sha", 1)}}),
+			wantError:  errUnverifiedPullRequest,
+			wantCreate: true,
+		},
+		{
+			name:      "fork moved while refreshing the approval",
+			responses: slices.Concat(fresh, []publicationResponse{{output: "main"}, {output: "base-sha"}, {output: "changed-head"}}),
+			wantError: errChangedStagingBranch,
 		},
 		{
 			name: "reuse existing pull request without mutation",
@@ -108,29 +126,24 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 			wantError: errRemoteUnavailable,
 		},
 		{
-			name: "creation failure is preserved",
-			responses: []publicationResponse{
-				{output: "main"},
-				{output: "base-sha"},
-				{output: "staging-sha"},
-				{output: "[[]]"},
-				{err: errRemoteUnavailable},
-				{output: "[[]]"},
-			},
+			name:       "creation failure is preserved",
+			responses:  slices.Concat(fresh, recheck, []publicationResponse{{err: errRemoteUnavailable}, {output: "[[]]"}}),
 			wantError:  errRemoteUnavailable,
 			wantCreate: true,
 		},
 		{
-			name: "lost creation response reconciles the exact remote commit",
-			responses: []publicationResponse{
-				{output: "main"},
-				{output: "base-sha"},
-				{output: "staging-sha"},
-				{output: "[[]]"},
-				{err: errRemoteUnavailable},
-				{output: existing},
-			},
+			name:       "lost creation response reconciles the exact remote commit",
+			responses:  slices.Concat(fresh, recheck, []publicationResponse{{err: errRemoteUnavailable}, {output: existing}}),
 			wantURL:    "https://github.com/upstream/project/pull/1",
+			wantCreate: true,
+		},
+		{
+			name: "lost response with a different base remains unresolved",
+			responses: slices.Concat(fresh, recheck, []publicationResponse{
+				{err: errRemoteUnavailable},
+				{output: strings.Replace(existing, "base-sha", "other-base", 1)},
+			}),
+			wantError:  errRemoteUnavailable,
 			wantCreate: true,
 		},
 	}
@@ -159,7 +172,10 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 				{"api", "repos/upstream/project/git/ref/heads/main", "--jq", ".object.sha"},
 				{"api", "repos/operator/project/git/ref/heads/repair/finding", "--jq", ".object.sha"},
 				lookup,
-				{"pr", "create", "--repo", "upstream/project", "--base", "main", "--head", "operator:repair/finding", "--title", "fix: repair", "--body", "Approved description."},
+				{"repo", "view", "upstream/project", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"},
+				{"api", "repos/upstream/project/git/ref/heads/main", "--jq", ".object.sha"},
+				{"api", "repos/operator/project/git/ref/heads/repair/finding", "--jq", ".object.sha"},
+				{"api", "repos/upstream/project/pulls", "--method", "POST", "-f", "base=main", "-f", "head=operator:repair/finding", "-f", "title=fix: repair", "-f", "body=Approved description."},
 				lookup,
 			}
 
@@ -174,7 +190,7 @@ func TestSubmitCommandsBindApprovedIdentities(t *testing.T) {
 					t.Errorf("command[%d] arguments = %q, want %q", i, call.arguments, commands[i])
 				}
 
-				if len(call.arguments) >= 2 && call.arguments[0] == "pr" && call.arguments[1] == "create" {
+				if slices.Contains(call.arguments, "POST") {
 					creates++
 				}
 			}
