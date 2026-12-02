@@ -1,0 +1,46 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"os/exec"
+)
+
+type stageFailure struct {
+	stage string
+	cause error
+}
+
+func (e *stageFailure) Error() string { return "agent failed at " + e.stage }
+func (e *stageFailure) Unwrap() error { return e.cause }
+
+// FailureStage returns a fixed stage safe for public diagnostics, or an
+// empty string when the error did not originate at a labeled agent boundary.
+func FailureStage(err error) string {
+	if failure, ok := errors.AsType[*stageFailure](err); ok {
+		return failure.stage
+	}
+
+	return ""
+}
+
+func containerFailure(ctx context.Context, err error) string {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return "agent-deadline"
+	}
+
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		switch exit.ExitCode() {
+		case 64:
+			return "agent-task-contract"
+		case 66:
+			return "agent-key-mount"
+		case 67:
+			return "agent-classification-answer"
+		case 70:
+			return "agent-opencode"
+		}
+	}
+
+	return "agent-container"
+}

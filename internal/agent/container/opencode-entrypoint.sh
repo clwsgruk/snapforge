@@ -51,18 +51,18 @@ PROMPT="$({
         printf '%s\n' \
             'Classify only the supplied failed job using its redacted evidence and read-only source checkout. Do not change the checkout, search the web, or fetch external evidence.' \
             'Return status completed, a brief summary, evidence grounded in the supplied job, a disposition of transient, non-transient, blocked or unknown, and confidence between 0 and 1.' \
-            'Use unknown if the evidence does not establish a cause. Omit commit, patch and verification fields.'
+            'Use unknown if the evidence does not establish a cause. Omit commit, patch and verification fields.' \
+            'Return one maintenance-agent-result-v1 JSON object as your final text without markdown. Do not write a file or include credentials.'
     else
         printf '%s\n' \
             'Use public HTTPS to read upstream CI documentation and public Git history when needed. Keep research focused on the failed build or CI configuration identified in the task.' \
             'When /output/previous.patch exists, it is the complete preceding candidate; revise it rather than producing an incremental patch.' \
             'When /output/diagnostics.txt exists, it contains the failed parity validator diagnostics for that preceding candidate; correct every reported failure.' \
             'For repairs, the host derives the binary patch. Return summary, verification, pr_title and an ordered commits plan with complete path coverage.' \
-            'For no source change, return status no-change. Otherwise return status completed.'
+            'For no source change, return status no-change. Otherwise return status completed.' \
+            'Write exactly one /output/result.json object using maintenance-agent-result-v1 fields. Keep transcripts and credentials out of result.json.'
     fi
-    printf '%s\n' \
-        'Write exactly one /output/result.json object using maintenance-agent-result-v1 fields. Do not write provider transcripts or credentials into result.json.' \
-        'TASK JSON:'
+    printf '%s\n' 'TASK JSON:'
     cat "$TASK"
 })"
 
@@ -108,4 +108,20 @@ if [ -n "$RESULT_STATUS" ]; then
     jq -n --arg status "$RESULT_STATUS" \
         '{status: $status, summary: "The model provider did not produce a candidate."}' \
         >"$OUTPUT/result.json"
+fi
+
+if [ "$PURPOSE" = classify ] && [ -z "$RESULT_STATUS" ]; then
+    # Classification allows source reads. The trusted adapter writes the final
+    # answer so the classifier needs no file-edit permission.
+    if ! jq -Renc '
+        reduce (inputs | fromjson? | select(.type == "text") | .part
+            | select((.messageID | type) == "string" and (.text | type) == "string")) as $part (
+            {id: null, text: ""};
+            if .id == $part.messageID then .text += $part.text
+            else {id: $part.messageID, text: $part.text}
+            end
+        ) | .text | select(length <= 65536) | fromjson | select(type == "object")
+    ' "$OUTPUT/transcript.jsonl" >"$OUTPUT/result.json" 2>/dev/null; then
+        exit 67
+    fi
 fi

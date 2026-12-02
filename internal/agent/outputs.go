@@ -50,29 +50,32 @@ func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
 func providerResult(directory string) (Result, error) {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return Result{}, fmt.Errorf("open provider output: %w", err)
+		return Result{}, &stageFailure{stage: "agent-output-directory", cause: err}
 	}
 	defer func() { _ = root.Close() }() // The bounded result is copied before return.
 
 	data, err := readRegular(root, "result.json", 1<<20)
+	if errors.Is(err, os.ErrNotExist) {
+		return Result{}, &stageFailure{stage: "agent-result-missing", cause: err}
+	}
 	if err != nil {
-		return Result{}, fmt.Errorf("read agent result: %w", err)
+		return Result{}, &stageFailure{stage: "agent-result-read", cause: err}
 	}
 
 	result, err := decodeMaintenanceResult(data)
 	if err != nil {
-		return Result{}, fmt.Errorf("decode agent result: %w", err)
+		return Result{}, &stageFailure{stage: "agent-result-contract", cause: err}
 	}
 
 	usageData, err := readRegular(root, "usage.json", 16<<10)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return Result{}, fmt.Errorf("read agent usage: %w", err)
+		return Result{}, &stageFailure{stage: "agent-usage-read", cause: err}
 	}
 
 	if err == nil {
 		usage, decodeErr := decodeUsage(usageData)
 		if decodeErr != nil {
-			return Result{}, decodeErr
+			return Result{}, &stageFailure{stage: "agent-usage-contract", cause: decodeErr}
 		}
 
 		result.Model, result.InputTokens, result.OutputTokens = usage.Model, usage.InputTokens, usage.OutputTokens

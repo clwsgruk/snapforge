@@ -155,7 +155,7 @@ func runAgentContainer(ctx context.Context, input RunInput, workspace, outputDir
 	}
 
 	if runErr != nil {
-		runErr = fmt.Errorf("run agent container: %w", runErr)
+		runErr = &stageFailure{stage: containerFailure(ctx, runErr), cause: runErr}
 	}
 
 	return errors.Join(runErr, closeErr, removeAgentContainer(ctx, name))
@@ -192,8 +192,7 @@ func collectAgentOutput(ctx context.Context, input RunInput, workspace, outputDi
 
 	result, err := providerResult(providerDirectory)
 	if err != nil {
-		// Decode diagnostics can contain provider-controlled strings.
-		return Result{}, errInvalidMaintenanceResult
+		return Result{}, err
 	}
 
 	if err := checkProviderOutput(ctx, workspace, input, result); err != nil {

@@ -16,6 +16,8 @@ import (
 
 var (
 	errMissingClassifierRunner = errors.New("agent classifier runner is required")
+	errClassifierCheckout      = errors.New("classification checkout setup failed")
+	errClassifierOutput        = errors.New("classification output setup failed")
 	errInvalidAgentDisposition = errors.New("agent returned an invalid classification disposition")
 	// ErrProviderRefusal marks a typed provider refusal for agent classification.
 	ErrProviderRefusal = errors.New("classification provider refused the task")
@@ -56,11 +58,11 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 
 	if a.PrepareWorkspace != nil {
 		if err := a.PrepareWorkspace(ctx, input.Finding.Repository, input.BaseSHA, workspace); err != nil {
-			return Signal{}, fmt.Errorf("prepare classification workspace: %w", err)
+			return Signal{}, errors.Join(errClassifierCheckout, err)
 		}
 
 		if err := os.MkdirAll(output, 0o700); err != nil {
-			return Signal{}, fmt.Errorf("prepare classification output: %w", err)
+			return Signal{}, errors.Join(errClassifierOutput, err)
 		}
 	}
 
@@ -109,4 +111,18 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 		Summary:      result.Summary,
 		Evidence:     result.Evidence,
 	}, nil
+}
+
+// ClassifierFailureStage returns only fixed diagnostic labels.
+func ClassifierFailureStage(err error) string {
+	switch {
+	case errors.Is(err, errClassifierCheckout):
+		return "agent-checkout"
+	case errors.Is(err, errClassifierOutput):
+		return "agent-output-setup"
+	case errors.Is(err, errInvalidAgentDisposition):
+		return "agent-disposition"
+	default:
+		return agent.FailureStage(err)
+	}
 }

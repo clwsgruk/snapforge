@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,7 +61,8 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		providerErr string
 		wantModel   string
 		wantStatus  string
-		wantFailure bool
+		purpose     Purpose
+		wantExit    int
 	}{
 		{
 			name: "pinned CLI step events",
@@ -76,13 +78,30 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		},
 		{name: "provider refusal on stderr", providerErr: "provider refused the request", wantStatus: ResultProviderRefusal},
 		{name: "pinned CLI provider authentication failure", event: `{"type":"error","error":{"type":"provider.auth","message":"Invalid credentials","status":401}}`, wantStatus: ResultProviderUnavailable},
-		{name: "local worker error", providerErr: "unexpected local exception", wantFailure: true},
+		{name: "local worker error", providerErr: "unexpected local exception", wantExit: 70},
+		{
+			name: "read-only classifier returns final JSON without writing a file", purpose: Classify,
+			event: `{"type":"text","part":{"messageID":"tool-message","text":"Checking logs"}}
+{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\""}}
+{"type":"text","part":{"messageID":"final","text":",\"disposition\":\"unknown\",\"confidence\":0.2}"}}
+{"type":"step_finish","part":{"id":"final","tokens":{"input":17,"output":14}}}`,
+			wantStatus: ResultCompleted, wantModel: "openrouter/openai/gpt-6.1-sol",
+		},
+		{
+			name: "non-JSON classifier answer stays private", purpose: Classify,
+			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}`, wantExit: 67,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			output := t.TempDir()
 
+			purpose := test.purpose
+			if purpose == "" {
+				purpose = Remediate
+			}
+
 			task := filepath.Join(output, "task.json")
-			if err := os.WriteFile(task, []byte(`{"purpose":"remediate","output_contract":"maintenance-agent-result-v1"}`), 0o600); err != nil {
+			if err := os.WriteFile(task, []byte(`{"purpose":"`+string(purpose)+`","output_contract":"maintenance-agent-result-v1"}`), 0o600); err != nil {
 				t.Fatalf("write task: %v", err)
 			}
 
@@ -115,9 +134,10 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			command := exec.CommandContext(t.Context(), "bash", filepath.Join("container", "opencode-entrypoint.sh"))
 
 			combined, err := command.CombinedOutput()
-			if test.wantFailure {
-				if err == nil || !strings.Contains(string(combined), "OpenCode did not finish the maintenance task") {
-					t.Fatalf("adapter did not report a local worker error: %v: %s", err, combined)
+			if test.wantExit != 0 {
+				exit, ok := errors.AsType[*exec.ExitError](err)
+				if !ok || exit.ExitCode() != test.wantExit || strings.Contains(string(combined), "sensitive fixture text") {
+					t.Fatalf("adapter failed to account for the error privately: %v: %s", err, combined)
 				}
 
 				return
