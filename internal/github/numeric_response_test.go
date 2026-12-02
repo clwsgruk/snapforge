@@ -8,14 +8,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
-	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	collection "github.com/clwsgruk/snapforge/internal/scan"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
-	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
 type numericLocalTransport struct {
@@ -73,13 +74,15 @@ func TestGetPreservesDynamicNumericIdentity(t *testing.T) {
 	}
 }
 
-func TestBatchPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
+func TestScanPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 	const (
 		runID      = 9007199254740993
 		workflowID = 9007199254740995
 		jobID      = "9007199254740997"
 		head       = "0123456789abcdef0123456789abcdef01234567"
 	)
+
+	var exactJobLog atomic.Bool
 
 	rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -93,13 +96,15 @@ func TestBatchPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 			body = `{"workflows":[{"id":9007199254740995,"name":"Release to Candidate","path":".github/workflows/release-to-candidate.yml","state":"active"}]}`
 		case "/repos/snapcrafters/example/issues?state=open&labels=testing&per_page=100", "/repos/snapcrafters/example/pulls?state=open&per_page=100":
 			body = `[]`
-		case "/repos/snapcrafters/example/actions/runs?per_page=10", "/repos/snapcrafters/example/actions/workflows/9007199254740995/runs?per_page=10":
+		case "/repos/snapcrafters/example/actions/runs?per_page=20", "/repos/snapcrafters/example/actions/workflows/9007199254740995/runs?per_page=10":
 			body = `{"workflow_runs":[{"id":9007199254740993,"workflow_id":9007199254740995,"run_attempt":2,"status":"completed","conclusion":"failure","name":"Release to Candidate","path":".github/workflows/release-to-candidate.yml","head_sha":"` + head + `","created_at":"2026-09-18T00:00:00Z"}]}`
 		case "/repos/snapcrafters/example/actions/runs/9007199254740993/attempts/2/jobs?per_page=100":
 			body = `{"jobs":[{"id":9007199254740997,"conclusion":"failure","check_run_url":"https://api.github.com/check-runs/9007199254740997"}]}`
 		case "/repos/snapcrafters/example/check-runs/9007199254740997/annotations?per_page=20":
 			body = `[]`
-		case "/repos/snapcrafters/example/actions/jobs/9007199254740997/logs":
+		case "/repos/snapcrafters/example/actions/jobs/" + jobID + "/logs":
+			exactJobLog.Store(true)
+
 			body = "build failed"
 		default:
 			t.Errorf("unexpected request %s", request.URL.RequestURI())
@@ -111,45 +116,57 @@ func TestBatchPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 		_, _ = io.WriteString(writer, body)
 	}))
 
-	manifest, err := collection.NewManifest(collection.DiscoverRequest{ScanID: "scan-1", BatchSize: 1, FetchedAt: time.Date(2026, 9, 18, 0, 0, 0, 0, time.UTC)},
-		"snapcrafters/tokenator", "tokenator.yaml", []byte("org: snapcrafters\nrepos:\n  - name: example\n"))
+	dir := t.TempDir()
+	inventory, output := filepath.Join(dir, "inventory.json"), filepath.Join(dir, "result")
+	now := func() time.Time { return time.Date(2026, 9, 18, 0, 0, 0, 0, time.UTC) }
+
+	request := collection.DiscoverRequest{ScanID: "scan-1"}
+	if err := collection.PinInventory(t.Context(), request, 1, "", inventory, func() (collection.InventoryReader, error) {
+		return numericInventory("org: snapcrafters\nrepos:\n  - name: example\n"), nil
+	}, now); err != nil {
+		t.Fatalf("pin inventory fixture: %v", err)
+	}
+
+	job := collection.ObserveJob{
+		Run:       operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 1, Attempt: 1},
+		Inventory: inventory, OutputDir: output, PinOutcome: operation.StepSuccess,
+	}
+	if err := job.RunJob(t.Context(), func() (collection.Gateway, error) { return &Client{rest: rest}, nil }, now); err != nil {
+		t.Fatalf("collect exact run: %v", err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(output, "envelope.json"))
 	if err != nil {
-		t.Fatalf("build inventory fixture: %v", err)
+		t.Fatal(err)
 	}
 
-	service := collection.New(&Client{rest: rest})
-
-	batch, err := service.CollectBatch(t.Context(), manifest, manifest.Batches[0].ID, 2,
-		collection.Options{RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10}, triage.New(triage.Registry(), nil))
-	if err != nil || !batch.Complete() {
-		t.Fatalf("collect exact run: %+v, error %v", batch.Repositories, err)
+	event, err := operation.Decode(data)
+	if err != nil || event.Outcome != operation.OutcomeCompleted || event.ScanResult == nil || len(event.ScanResult.Repositories) != 1 {
+		t.Fatalf("unexpected scan coverage: %+v, error %v", event, err)
 	}
 
-	data, err := json.Marshal(batch.Repositories[0].Observation)
+	ref := event.ScanResult.Repositories[0]
+
+	data, err = os.ReadFile(filepath.Join(output, ref.Path()))
 	if err != nil {
-		t.Fatalf("encode observation: %v", err)
+		t.Fatal(err)
 	}
 
-	var result struct {
-		FailedRuns []struct {
-			observation.WorkflowRun
-			Details struct {
-				Jobs []snapshot.JobEvidence `json:"job_evidence"`
-			} `json:"details"`
-		} `json:"failed_runs"`
-	}
-	if err := json.Unmarshal(data, &result); err != nil {
-		t.Fatalf("decode observation: %v", err)
+	result, err := operation.DecodeScanRepository(data, ref)
+	if err != nil || result.Observation == nil || len(result.Observation.FailedRuns) != 1 {
+		t.Fatalf("unexpected observation: %+v, error %v", result, err)
 	}
 
-	if len(result.FailedRuns) != 1 || len(result.FailedRuns[0].Details.Jobs) != 1 {
-		t.Fatalf("unexpected observation shape: %+v", result)
+	run := result.Observation.FailedRuns[0]
+	if run.ID != runID || run.WorkflowID != workflowID || run.Attempt != 2 || !exactJobLog.Load() {
+		t.Fatalf("numeric identities changed: run=%+v, exact job log read=%t", run, exactJobLog.Load())
 	}
+}
 
-	run := result.FailedRuns[0]
-	if run.ID != runID || run.WorkflowID != workflowID || run.Attempt != 2 || run.Details.Jobs[0].ID != jobID {
-		t.Fatalf("numeric identities changed: %+v", run)
-	}
+type numericInventory string
+
+func (i numericInventory) RawContents(context.Context, string, string, string) ([]byte, error) {
+	return []byte(i), nil
 }
 
 func TestGetDecodesResponse(t *testing.T) {
