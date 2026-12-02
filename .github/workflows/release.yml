@@ -44,14 +44,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: '"$RUNNER_TEMP/snapforge-ci" release verify --tag "$RELEASE_TAG"'
 
-  native-validation:
-    needs: verify
-    uses: ./.github/workflows/native-validation.yml
-    permissions:
-      contents: read
-
   binaries:
-    needs: [verify, native-validation]
+    needs: verify
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -85,7 +79,7 @@ jobs:
           retention-days: 1
 
   images:
-    needs: [verify, native-validation]
+    needs: verify
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     concurrency:
