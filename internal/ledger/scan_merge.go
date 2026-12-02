@@ -51,12 +51,12 @@ func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operati
 		}
 	}
 
-	if err := r.reserveScannedClassifications(coverage, result); err != nil {
-		return err
-	}
-
 	if r.direct {
 		return nil
+	}
+
+	if err := r.reserveScannedClassifications(coverage, result); err != nil {
+		return err
 	}
 
 	return r.reserveScannedRepairs(coverage, result)

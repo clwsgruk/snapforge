@@ -9,7 +9,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + 1<<20
+const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
 
 type directResult struct {
 	event        operation.Envelope
@@ -61,6 +61,7 @@ func readDirectArchive(data []byte, h ResultHandoff, run ActionsRun) (directResu
 	}
 
 	delete(files, "envelope.json")
+
 	if h.Phase == PhaseRepair {
 		evidence, err := readDirectEvidence(event, files)
 
@@ -83,6 +84,7 @@ func readDirectMember(file *zip.File, limit int64) ([]byte, error) {
 	}
 
 	content, readErr := io.ReadAll(io.LimitReader(reader, limit+1))
+
 	closeErr := reader.Close()
 	if readErr != nil || closeErr != nil || int64(len(content)) > limit {
 		return nil, fmt.Errorf("%w: invalid member content", errArtifactShape)

@@ -3,6 +3,8 @@ package ledger
 import (
 	"fmt"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -25,6 +27,19 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 			continue
 		}
 
+		child := snapshot.Operation{
+			ID: id, Kind: operation.KindClassify, Status: operation.StatusPending,
+			Subject:   operation.Subject{Repository: result.Repository, FindingID: source.FindingID},
+			CreatedAt: coverage.OccurredAt, UpdatedAt: coverage.OccurredAt,
+			Phases: []snapshot.Phase{}, ClassificationSource: &source,
+		}
+
+		if r.direct {
+			if _, current := snapshot.CurrentClassificationSource(r.state.Dashboard, child); !current {
+				continue
+			}
+		}
+
 		if verdict, reuse := r.reusableClassification(result.Repository, source); reuse {
 			r.projectClassification(result.Repository, verdict)
 
@@ -37,19 +52,8 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 			continue
 		}
 
-		child := snapshot.Operation{
-			ID: id, Kind: operation.KindClassify, Status: operation.StatusPending,
-			Subject:   operation.Subject{Repository: result.Repository, FindingID: source.FindingID},
-			CreatedAt: coverage.OccurredAt, UpdatedAt: coverage.OccurredAt,
-			Phases: []snapshot.Phase{}, ClassificationSource: &source,
-		}
-		if r.direct {
-			if len(r.claims) >= maxClassifications {
-				continue
-			}
-
-			child.Owner = directOwner(coverage.Run)
-			r.claims = append(r.claims, WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: string(child.Kind)})
+		if r.direct && !r.claimClassification(&child, coverage) {
+			continue
 		}
 
 		record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
@@ -62,6 +66,74 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 	}
 
 	return nil
+}
+
+type classificationCandidate struct {
+	repository string
+	source     operation.ClassificationSource
+	firstSeen  time.Time
+}
+
+func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, results []scanRepositoryResult) error {
+	d := r.state.Dashboard
+
+	oldest := make(map[string]time.Time)
+	for _, finding := range d.Findings {
+		oldest[finding.ID] = finding.FirstSeenAt
+	}
+
+	var candidates []classificationCandidate
+
+	for _, item := range results {
+		for _, source := range item.result.ClassificationSources {
+			candidates = append(candidates, classificationCandidate{repository: item.result.Repository, source: source, firstSeen: oldest[source.FindingID]})
+		}
+	}
+
+	slices.SortFunc(candidates, func(a, b classificationCandidate) int {
+		if order := a.firstSeen.Compare(b.firstSeen); order != 0 {
+			return order
+		}
+
+		return strings.Compare(a.source.FindingID, b.source.FindingID)
+	})
+
+	for _, candidate := range candidates {
+		result := operation.RepositoryScan{Repository: candidate.repository, ClassificationSources: []operation.ClassificationSource{candidate.source}}
+		if err := r.reserveScannedClassifications(coverage, result); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (r *reduction) claimClassification(child *snapshot.Operation, coverage ScanCoverageAttempt) bool {
+	var owned int
+
+	for _, previous := range r.state.Dashboard.Operations {
+		if previous.Kind != operation.KindClassify {
+			continue
+		}
+
+		if previous.Owner != nil && previous.Owner.Owns(coverage.Run) {
+			owned++
+		}
+
+		if !previous.Status.Terminal() && previous.Subject.Repository == child.Subject.Repository &&
+			previous.ClassificationSource != nil && previous.ClassificationSource.SameEvidence(*child.ClassificationSource) {
+			return false
+		}
+	}
+
+	if owned >= maxClassifications {
+		return false
+	}
+
+	child.Owner = directOwner(coverage.Run)
+	r.claims = append(r.claims, WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: string(child.Kind)})
+
+	return true
 }
 
 // Repeated hourly observations of the exact same failed attempt and evidence

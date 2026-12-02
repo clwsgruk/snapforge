@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -216,15 +217,17 @@ type RepairObservation struct {
 	ClassificationID string    `json:"classification_id"`
 }
 
+var errPublicEvidence = errors.New("invalid public evidence binding")
+
 // Validate checks that member is a safe canonical path under the event's evidence directory.
 func (e PublicEvidence) Validate() error {
 	if e.Ref.Validate() != nil || !operation.ValidIdentifier(e.EventID) {
-		return fmt.Errorf("invalid public evidence binding")
+		return errPublicEvidence
 	}
 
 	switch e.Ref.Kind {
 	case operation.PublicEvidencePatch:
-		if e.Member == operation.RepairCandidatePatchPath && e.Ref.Name == e.Member {
+		if e.Member == e.Ref.MemberPath() || (e.Member == operation.RepairCandidatePatchPath && e.Ref.Name == e.Member) {
 			return nil
 		}
 	case operation.PublicEvidenceLog:
@@ -233,5 +236,5 @@ func (e PublicEvidence) Validate() error {
 		}
 	}
 
-	return fmt.Errorf("unexpected public evidence member")
+	return errPublicEvidence
 }

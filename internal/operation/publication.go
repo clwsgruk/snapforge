@@ -49,6 +49,8 @@ const (
 	MaxPublicEvidenceLogBytes = 4*MaxDiagnosticRunes + 1
 	// MaxPublicEvidenceFiles bounds supplemental logs in one repair result.
 	MaxPublicEvidenceFiles = 256
+	// MaxSupplementalPatchBytes bounds a durable patch from one rejected round.
+	MaxSupplementalPatchBytes = 2 << 20
 )
 
 var publicEvidenceName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,127}$`)
@@ -100,10 +102,26 @@ func (e Envelope) validatePublicEvidence(p *problems) {
 	p.check(e.Kind == KindRepair && e.Run != nil && repairResultWorkflow(e.Run.Workflow) && e.Staging == nil &&
 		e.Status.Terminal() && len(e.PublicEvidence) <= MaxPublicEvidenceFiles, "public evidence requires one terminal repair")
 	seen := make(map[string]bool, len(e.PublicEvidence))
+	patches := make(map[int]bool, MaxRepairIterations)
 
 	for _, ref := range e.PublicEvidence {
-		p.check(ref.Validate() == nil && ref.Kind == PublicEvidenceLog && ref.Iteration <= e.RepairIteration && !seen[ref.Name],
+		p.check(ref.Validate() == nil && ref.Iteration <= e.RepairIteration && !seen[ref.Name],
 			"invalid or duplicate repair evidence member")
 		seen[ref.Name] = true
+
+		if ref.Kind == PublicEvidencePatch {
+			p.check(ref.Size <= MaxSupplementalPatchBytes && !patches[ref.Iteration] && e.rejectedPatchBound(ref), "supplemental patch must match a rejected round")
+			patches[ref.Iteration] = true
+		}
 	}
+}
+
+func (e Envelope) rejectedPatchBound(ref PublicEvidenceRef) bool {
+	for _, round := range e.RepairAttempts {
+		if round.Iteration == ref.Iteration && round.Outcome == RepairAttemptRejected && round.PatchDigest == ref.Digest {
+			return true
+		}
+	}
+
+	return false
 }

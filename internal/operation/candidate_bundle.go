@@ -69,6 +69,7 @@ func readCandidateBundleMembers(files []*zip.File) (map[string][]byte, error) {
 	for _, member := range files {
 		_, seen := members[member.Name]
 		limit := MaxPublicEvidenceLogBytes
+
 		switch {
 		case member.Name == RepairCandidateManifestPath:
 			limit = MaxRepairCandidateBytes
@@ -88,6 +89,7 @@ func readCandidateBundleMembers(files []*zip.File) (map[string][]byte, error) {
 		}
 
 		body, readErr := io.ReadAll(io.LimitReader(reader, int64(limit)+1))
+
 		closeErr := reader.Close()
 		if readErr != nil || closeErr != nil || len(body) > limit {
 			return nil, fmt.Errorf("%w: cannot read candidate member", ErrInvalid)

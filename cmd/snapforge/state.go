@@ -214,6 +214,7 @@ func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
 			}
 
 			handoff.Phase = ledger.ResultPhase(phase)
+
 			receipt, err := publisher.PublishResult(command.Context(), handoff)
 			if err != nil {
 				return err
@@ -247,6 +248,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 		runID   int64
 		attempt int
 	)
+
 	command := &cobra.Command{
 		Use:   "plan-monitor",
 		Short: "Admit bounded monitor repair and effect claims at the current data head",

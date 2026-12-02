@@ -46,6 +46,7 @@ func (r *reduction) reserveCurrentEffects(subject operation.Subject) error {
 func (r *reduction) reserveEffect(index int, scan *snapshot.Scan, owner *operation.ClaimOwner) (snapshot.Operation, error) {
 	dashboard := &r.state.Dashboard
 	action := dashboard.PendingActions[index]
+
 	id, request := operation.AutomaticEffectIDs(action.Repository, action.FindingID)
 	if _, exists := r.state.Operations[id]; exists {
 		return snapshot.Operation{}, nil

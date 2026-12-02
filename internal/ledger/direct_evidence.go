@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"archive/zip"
+	"context"
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -18,13 +19,10 @@ func readDirectEvidence(event operation.Envelope, files map[string]*zip.File) (d
 
 	for _, ref := range event.PublicEvidence {
 		member := ref.MemberPath()
-		data, err := readDirectMember(files[member], operation.MaxPublicEvidenceLogBytes)
+
+		data, err := readSupplementalEvidence(files[member], ref)
 		if err != nil {
 			return directEvidence{}, err
-		}
-
-		if ref.Size != len(data) || ref.Digest != operation.PayloadDigest(data) || !operation.PublicLogSafe(data) {
-			return directEvidence{}, fmt.Errorf("%w: invalid public repair log", ErrArtifactBinding)
 		}
 
 		evidence.add(event, member, data, &ref)
@@ -44,6 +42,30 @@ func readDirectEvidence(event operation.Envelope, files map[string]*zip.File) (d
 	return evidence, nil
 }
 
+func readSupplementalEvidence(file *zip.File, ref operation.PublicEvidenceRef) ([]byte, error) {
+	data, err := readDirectMember(file, int64(ref.Size))
+	if err != nil {
+		return nil, err
+	}
+
+	if len(data) != ref.Size || operation.PayloadDigest(data) != ref.Digest {
+		return nil, fmt.Errorf("%w: public evidence bytes differ from the manifest", ErrArtifactBinding)
+	}
+
+	switch ref.Kind {
+	case operation.PublicEvidenceLog:
+		if operation.PublicLogSafe(data) {
+			return data, nil
+		}
+	case operation.PublicEvidencePatch:
+		if operation.PublicPatchSafe(data) {
+			return data, nil
+		}
+	}
+
+	return nil, fmt.Errorf("%w: invalid public repair evidence", ErrArtifactBinding)
+}
+
 func (e *directEvidence) readCandidate(event operation.Envelope, files map[string]*zip.File) error {
 	data, err := readDirectMember(files["candidate.zip"], operation.MaxRepairCandidateZIPBytes)
 	if err != nil {
@@ -56,6 +78,7 @@ func (e *directEvidence) readCandidate(event operation.Envelope, files map[strin
 	}
 
 	e.add(event, "candidate.zip", data, nil)
+
 	patch := bundle.Members[operation.RepairCandidatePatchPath]
 	ref := operation.PublicEvidenceRef{
 		Name: operation.RepairCandidatePatchPath, Kind: operation.PublicEvidencePatch, Iteration: event.RepairIteration,
@@ -84,6 +107,7 @@ func (e *directEvidence) addCandidateLogs(event operation.Envelope, bundle opera
 
 func (e *directEvidence) add(event operation.Envelope, member string, data []byte, ref *operation.PublicEvidenceRef) {
 	path := operation.EvidencePath(event.OperationID, event.EventID, member)
+
 	e.files = append(e.files, Record{Path: path, Content: data, Binary: member == "candidate.zip"})
 	if ref != nil {
 		e.refs = append(e.refs, snapshot.PublicEvidence{EventID: event.EventID, Member: member, Ref: *ref})
@@ -110,4 +134,27 @@ func (r *reduction) storeDirectEvidence(event operation.Envelope, evidence direc
 	}
 
 	return putRecord(r.changes, operationPath(event.OperationID), record)
+}
+
+func (a *GitAPI) verifyStagedCandidate(ctx context.Context, head Head, event operation.Envelope) error {
+	stage := event.Staging
+	path := operation.EvidencePath(event.OperationID, stage.ValidationEventID, operation.RepairCandidateManifestPath)
+
+	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
+	if err != nil {
+		return fmt.Errorf("read durable validated candidate: %w", err)
+	}
+
+	candidate, err := operation.DecodeRepairCandidate(data)
+	if err != nil {
+		return fmt.Errorf("decode durable validated candidate: %w", err)
+	}
+
+	proposal := stage.Proposal
+	if candidate.OperationID != event.OperationID || candidate.BaseSHA != proposal.BaseSHA ||
+		candidate.TreeSHA != proposal.TreeSHA || candidate.PatchDigest != proposal.PatchDigest || candidate.PRTitle != proposal.PRTitle {
+		return fmt.Errorf("%w: staged proposal differs from the validated candidate", ErrBindingConflict)
+	}
+
+	return nil
 }

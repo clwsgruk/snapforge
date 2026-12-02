@@ -28,7 +28,9 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 	handoff := ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID, Phase: PhaseScan, RunID: 42, RunAttempt: 1}
 	artifact := encodeDirectTestArchive(t, files)
 	fake := newFakeGit()
+
 	var downloads atomic.Int32
+
 	publisher := directTestPublisher(t, fake, func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Path {
 		case "/repos/" + directRepo + "/actions/artifacts/7":
@@ -49,6 +51,7 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 	})
 
 	fake.ambiguousOnce = true
+
 	receipt, err := publisher.PublishResult(t.Context(), handoff)
 	if err != nil || !receipt.Accepted || receipt.EventID != event.EventID || receipt.Outcome != operation.OutcomeCompleted || receipt.CommitSHA == "" {
 		t.Fatalf("publication = %+v, %v", receipt, err)
@@ -60,6 +63,7 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 	}
 
 	conflict := handoff
+
 	conflict.ArtifactID++
 	if _, err := publisher.PublishResult(t.Context(), conflict); !errors.Is(err, ErrEventConflict) {
 		t.Fatalf("reused handoff identity error = %v, want conflicting artifact", err)
@@ -72,6 +76,7 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 
 	ref := event.ScanResult.Repositories[0]
 	path := directScanPath(event.ScanResult.ID) + "/attempt-1/" + ref.Path()
+
 	stored, err := publisher.API.fileAtPath(t.Context(), path, receipt.CommitSHA)
 	if err != nil || operation.PayloadDigest(stored) != ref.Digest {
 		t.Fatalf("stored repository record digest=%s err=%v", operation.PayloadDigest(stored), err)
@@ -84,8 +89,10 @@ func TestDirectResultRejectsSwappedOperationPhaseAndAttempt(t *testing.T) {
 	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
 	event, files := directScanFixture(t, 42, 1, repository, collected)
 	run := ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
-	handoff := ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
-		Phase: PhaseScan, RunID: 42, RunAttempt: 1}
+	handoff := ResultHandoff{
+		ArtifactID: 7, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
+		Phase: PhaseScan, RunID: 42, RunAttempt: 1,
+	}
 	archive := encodeDirectTestArchive(t, files)
 
 	for _, tc := range []struct {
@@ -100,6 +107,7 @@ func TestDirectResultRejectsSwappedOperationPhaseAndAttempt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			handoff, run := handoff, run
 			tc.edit(&handoff, &run)
+
 			if _, err := readDirectArchive(archive, handoff, run); !errors.Is(err, ErrArtifactBinding) {
 				t.Fatalf("readDirectArchive() error = %v", err)
 			}
@@ -122,9 +130,12 @@ func TestMonitorPlanDoesNotReassignExistingRepair(t *testing.T) {
 	for _, runID := range []int64{42, 43} {
 		observedAt := collected.Add(time.Duration(runID-42) * time.Second)
 		event, files := directScanFixture(t, runID, 1, repository, observedAt)
-		handoff := ResultHandoff{ArtifactID: runID, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
-			Phase: PhaseScan, RunID: runID, RunAttempt: 1}
+		handoff := ResultHandoff{
+			ArtifactID: runID, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
+			Phase: PhaseScan, RunID: runID, RunAttempt: 1,
+		}
 		run := ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1}
+
 		archive, err := readDirectArchive(encodeDirectTestArchive(t, files), handoff, run)
 		if err != nil {
 			t.Fatal(err)
@@ -139,6 +150,12 @@ func TestMonitorPlanDoesNotReassignExistingRepair(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		if runID == 42 {
+			raceDirectPlans(t, &publisher, fake, runID)
+
+			continue
+		}
+
 		plan, err := publisher.PlanMonitor(t.Context(), runID, 1)
 		if err != nil {
 			t.Fatal(err)
@@ -147,6 +164,45 @@ func TestMonitorPlanDoesNotReassignExistingRepair(t *testing.T) {
 		if len(plan.Repairs.Include) != int(43-runID) || plan.AlreadyOwned != int(runID-42) {
 			t.Errorf("plan for %d = %+v", runID, plan)
 		}
+	}
+}
+
+func raceDirectPlans(t *testing.T, publisher *Publisher, fake *fakeGit, runID int64) {
+	t.Helper()
+
+	arrived := make(chan struct{}, 2)
+	release := make(chan struct{})
+	fake.beforePatch = func() {
+		arrived <- struct{}{}
+
+		<-release
+	}
+
+	type result struct {
+		plan MonitorPlan
+		err  error
+	}
+
+	results := make(chan result, 2)
+
+	for range 2 {
+		go func() {
+			plan, err := publisher.PlanMonitor(t.Context(), runID, 1)
+			results <- result{plan: plan, err: err}
+		}()
+	}
+
+	<-arrived
+	<-arrived
+	close(release)
+
+	first, second := <-results, <-results
+	fake.beforePatch = nil
+
+	if first.err != nil || second.err != nil || first.plan.CommitSHA != second.plan.CommitSHA ||
+		len(first.plan.Repairs.Include) != 1 || len(second.plan.Repairs.Include) != 1 ||
+		first.plan.Repairs.Include[0] != second.plan.Repairs.Include[0] {
+		t.Fatalf("competing plans did not return one claim: %+v %+v", first, second)
 	}
 }
 
@@ -177,8 +233,10 @@ func directScanFixture(t *testing.T, runID int64, attempt int, repository string
 		Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted,
 		ScanResult: &operation.ScanResult{
 			ID: observationRef, ExpectedRepositories: []string{repository}, Repositories: []operation.ScanRepositoryRef{ref},
-			Inventory: operation.ScanInventory{FetchedAt: collected.Add(-time.Second),
-				Source: "https://github.com/snapcrafters", Digest: operation.PayloadDigest([]byte(repository))},
+			Inventory: operation.ScanInventory{
+				FetchedAt: collected.Add(-time.Second),
+				Source:    "https://github.com/snapcrafters", Digest: operation.PayloadDigest([]byte(repository)),
+			},
 		},
 	}
 
@@ -194,6 +252,7 @@ func encodeDirectTestArchive(t *testing.T, files map[string][]byte) []byte {
 	t.Helper()
 
 	var archive bytes.Buffer
+
 	zipper := zip.NewWriter(&archive)
 	for path, data := range files {
 		member, err := zipper.Create(path)
@@ -223,8 +282,11 @@ func directTestPublisher(t *testing.T, fake *fakeGit, override func(http.Respons
 
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/repos/"+directRepo+"/actions/runs/"):
-			var runID int64
-			var attempt int
+			var (
+				runID   int64
+				attempt int
+			)
+
 			_, _ = fmt.Sscanf(r.URL.Path, "/repos/"+directRepo+"/actions/runs/%d/attempts/%d", &runID, &attempt)
 			writeFakeJSON(w, map[string]any{
 				"id": runID, "run_attempt": attempt, "path": ".github/workflows/" + operation.MonitorWorkflow,
@@ -261,6 +323,7 @@ func (f *fakeGit) directTestRecordCommit(w http.ResponseWriter, r *http.Request)
 	defer f.mu.Unlock()
 
 	path := r.URL.Query().Get("path")
+
 	commit := f.commits[r.URL.Query().Get("sha")]
 	for len(commit.parents) > 0 {
 		parent := f.commits[commit.parents[0]]
@@ -274,4 +337,42 @@ func (f *fakeGit) directTestRecordCommit(w http.ResponseWriter, r *http.Request)
 	}
 
 	writeFakeJSON(w, []string{})
+}
+
+func TestDirectDecisionRejectsAProducerAttemptFromAnotherActor(t *testing.T) {
+	t.Parallel()
+
+	authorized := false
+	fake := newFakeGit()
+	publisher := directTestPublisher(t, fake, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/repos/"+directRepo+"/actions/runs/42/attempts/1" {
+			return false
+		}
+
+		bot := map[string]any{"login": operation.OperatorBot, "id": 363122711}
+
+		trigger := map[string]any{"login": "untrusted-user", "id": 3}
+		if authorized {
+			trigger = bot
+		}
+
+		writeFakeJSON(w, map[string]any{
+			"id": 42, "run_attempt": 1, "path": ".github/workflows/decision.yml", "event": "workflow_dispatch",
+			"head_branch": "gha", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
+			"actor": bot, "triggering_actor": trigger,
+		})
+
+		return true
+	})
+
+	handoff := ResultHandoff{RunID: 42, RunAttempt: 1, Phase: PhaseDecision}
+	if _, err := publisher.API.verifyDirectRun(t.Context(), handoff); !errors.Is(err, ErrArtifactBinding) {
+		t.Fatalf("untrusted triggering actor error = %v", err)
+	}
+
+	authorized = true
+
+	if _, err := publisher.API.verifyDirectRun(t.Context(), handoff); err != nil {
+		t.Fatalf("original operator App actor error = %v", err)
+	}
 }

@@ -20,6 +20,13 @@ func applyDirectResult(base State, handoff ResultHandoff, result directResult, p
 		return Change{}, ResultReceipt{}, err
 	}
 
+	if event.Kind == operation.KindDecision {
+		event, err = r.normalizeDirectDecision(event)
+		if err != nil {
+			return Change{}, ResultReceipt{}, err
+		}
+	}
+
 	if _, _, err := r.processEvent(event); err != nil {
 		return Change{}, ResultReceipt{}, err
 	}
@@ -36,6 +43,7 @@ func applyDirectResult(base State, handoff ResultHandoff, result directResult, p
 			return Change{}, ResultReceipt{}, err
 		}
 	}
+
 	receipt := ResultReceipt{
 		SchemaVersion: RecordSchemaVersion, Handoff: handoff, EventID: event.EventID, Outcome: audit.Entry.Outcome,
 		Accepted: audit.Accepted && audit.Entry.Action != "terminal-event-protected", Classifications: Matrix{Include: r.claims},
@@ -57,6 +65,7 @@ func (r *reduction) verifyDirectClaim(phase ResultPhase, event operation.Envelop
 	switch phase {
 	case PhaseClassify, PhaseEffect, PhaseRepair, PhaseStage:
 		record, ok := r.state.Operations[event.OperationID]
+
 		owner := record.Operation.Owner
 		if !ok || owner == nil || !owner.Owns(*event.Run) || checkOperationBinding(record.Operation, event) != nil {
 			return fmt.Errorf("%w: no current %s claim for this operation and run", ErrBindingConflict, phase)
@@ -72,12 +81,14 @@ func (r *reduction) verifyDirectClaim(phase ResultPhase, event operation.Envelop
 
 func (r *reduction) bindDecisionChild(event operation.Envelope, receipt *ResultReceipt) {
 	decision := r.state.Operations[event.OperationID].Operation
+
 	receipt.Outcome = decision.Outcome
 	if decision.Intent == nil || !decision.Intent.Authorizes(decision.Outcome) {
 		return
 	}
 
 	var id string
+
 	switch decision.Outcome {
 	case operation.OutcomeApproved:
 		id, _ = operation.IDForRequest(operation.KindApply, decision.RequestID)
@@ -110,4 +121,25 @@ func (r *reduction) checkDirectAutomaticEffect(record OperationRecord, event ope
 	}
 
 	return nil
+}
+
+func (r *reduction) normalizeDirectDecision(event operation.Envelope) (operation.Envelope, error) {
+	id, err := operation.IDForRequest(operation.KindDecision, event.RequestID)
+	if err != nil || id != event.OperationID || event.Intent == nil {
+		return event, fmt.Errorf("%w: decision has no independently validated request identity", ErrBindingConflict)
+	}
+
+	if existing, ok := r.state.Operations[id]; ok {
+		return event, checkOperationBinding(existing.Operation, event)
+	}
+
+	if !event.Intent.Authorizes(event.Outcome) || r.checkOperatorEvent(event) == nil {
+		return event, nil
+	}
+
+	event.Status = operation.StatusFailed
+	event.Outcome = operation.OutcomeStaleBinding
+	event.Reason = "The committed data head no longer authorizes this decision."
+
+	return event, nil
 }

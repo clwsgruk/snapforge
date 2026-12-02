@@ -21,6 +21,7 @@ func directScanPath(id string) string { return "scans/" + id + "/result" }
 
 func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, scan operation.ScanResult) (bool, error) {
 	path := directScanPath(scan.ID) + "/inventory.json"
+
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
 		return true, nil
@@ -45,6 +46,7 @@ func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, scan opera
 
 func (r *reduction) applyDirectScan(event operation.Envelope, results []scanRepositoryResult, pinInventory bool) error {
 	scan := event.ScanResult
+
 	prefix := fmt.Sprintf("%s/attempt-%d/", directScanPath(scan.ID), event.Run.Attempt)
 	if err := r.storeDirectScan(event, prefix, results, pinInventory); err != nil {
 		return err
@@ -61,6 +63,10 @@ func (r *reduction) applyDirectScan(event operation.Envelope, results []scanRepo
 		}
 	}
 
+	if err := r.reserveDirectClassifications(coverage, results); err != nil {
+		return err
+	}
+
 	r.projectScanActions()
 	r.projectOperatorControls()
 
@@ -69,6 +75,7 @@ func (r *reduction) applyDirectScan(event operation.Envelope, results []scanRepo
 
 func (r *reduction) storeDirectScan(event operation.Envelope, prefix string, results []scanRepositoryResult, pinInventory bool) error {
 	scan := event.ScanResult
+
 	pin := scanInventoryPin{Inventory: scan.Inventory, Repositories: scan.ExpectedRepositories}
 	if pinInventory {
 		if err := putRecord(r.changes, directScanPath(scan.ID)+"/inventory.json", pin); err != nil {
@@ -90,6 +97,7 @@ func (r *reduction) storeDirectScan(event operation.Envelope, prefix string, res
 
 func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 	scan := event.ScanResult
+
 	dashboard := &r.state.Dashboard
 	if current := dashboard.LastScan; current != nil && (event.OccurredAt.Before(current.CompletedAt) ||
 		(scan.Inventory.Digest != "" && scan.Inventory.FetchedAt.Before(current.StartedAt) && scan.ID != current.ID)) {
@@ -99,8 +107,10 @@ func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 	projected := &snapshot.Scan{
 		ID: scan.ID, OperationID: event.OperationID, Status: snapshot.ScanFailed, Outcome: event.Outcome,
 		Reason: event.Reason, Trigger: "workflow", Run: *event.Run, StartedAt: scan.Inventory.FetchedAt, CompletedAt: event.OccurredAt,
-		Inventory: snapshot.Inventory{Source: scan.Inventory.Source, FetchedAt: scan.Inventory.FetchedAt,
-			Digest: scan.Inventory.Digest, Repositories: len(scan.ExpectedRepositories)},
+		Inventory: snapshot.Inventory{
+			Source: scan.Inventory.Source, FetchedAt: scan.Inventory.FetchedAt,
+			Digest: scan.Inventory.Digest, Repositories: len(scan.ExpectedRepositories),
+		},
 		ReturnedRepositories: len(scan.Repositories),
 	}
 
@@ -120,12 +130,18 @@ func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 	}
 
 	dashboard.LastScan = projected
+	if dashboard.Settings == nil {
+		dashboard.Settings = make(map[string]json.RawMessage)
+	}
+
 	dashboard.Settings["monitor_workflow"] = json.RawMessage(`"monitor.yaml"`)
+
 	if projected.Status == snapshot.ScanFailed {
 		return true
 	}
 
 	r.markDirectRepositoryCoverage(scan, projected)
+
 	dashboard.LastCompletedScanAt = event.OccurredAt
 	dashboard.InventoryDigest = scan.Inventory.Digest
 	dashboard.Observations.Repositories = unionStrings(dashboard.Observations.Repositories, scan.ExpectedRepositories)

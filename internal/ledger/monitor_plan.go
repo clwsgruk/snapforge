@@ -70,6 +70,7 @@ func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run) (M
 	}
 
 	path := fmt.Sprintf("publication/monitor/%d.json", run.ID)
+
 	plan, found, err := p.API.loadMonitorPlan(ctx, head, path, base.Dashboard, run)
 	if found || err != nil {
 		return plan, false, err
@@ -138,6 +139,7 @@ func applyMonitorPlan(base State, run operation.Run, path string, options Option
 	options = options.withDefaults()
 	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true}
 	plan := MonitorPlan{SchemaVersion: RecordSchemaVersion, Owner: *directOwner(run), Repairs: Matrix{Include: []WorkItem{}}, Effects: Matrix{Include: []WorkItem{}}}
+
 	scan := state.Dashboard.LastScan
 	if scan != nil && sameWorkflowRun(scan.Run, run) && scan.Run.Attempt <= run.Attempt {
 		if err := r.reserveMonitorWork(&plan, scan); err != nil {
@@ -216,6 +218,7 @@ func (r *reduction) planRepairs(plan *MonitorPlan, scan *snapshot.Scan) error {
 
 func (r *reduction) planEffects(plan *MonitorPlan, scan *snapshot.Scan) error {
 	d := &r.state.Dashboard
+
 	indices := make([]int, len(d.PendingActions))
 	for i := range indices {
 		indices[i] = i

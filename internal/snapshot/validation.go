@@ -187,6 +187,7 @@ func (d Dashboard) validateOperations(p *problems) {
 		p.check(!op.OperatorRetryAllowed || op.Outcome.Retryable(), "%s outcome %q cannot be retried", field, op.Outcome)
 		p.check(op.Lineage.RetryOf != op.ID, "%s cannot retry itself", field)
 		p.text(field+".reason", op.Reason)
+
 		if evidence := op.RepairObservation; evidence != nil {
 			p.check(op.Kind == operation.KindRepair && evidence.ObservationRef != "" && operation.IsDiagnostic(evidence.ObservationRef) &&
 				!evidence.ObservedAt.IsZero() && operation.ValidIdentifier(evidence.ClassificationID), "%s has an invalid repair observation", field)

@@ -40,6 +40,7 @@ func (h ResultHandoff) receiptPath() string {
 
 func (a *GitAPI) findResultReceipt(ctx context.Context, head Head, handoff ResultHandoff) (ResultReceipt, bool, error) {
 	path := handoff.receiptPath()
+
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
 		return ResultReceipt{}, false, nil
@@ -67,6 +68,7 @@ func (a *GitAPI) recordCommit(ctx context.Context, head Head, path string) (stri
 	var commits []struct {
 		SHA string `json:"sha"`
 	}
+
 	query := url.Values{"sha": {head.CommitSHA}, "path": {path}, "per_page": {"1"}}
 	if err := a.do(ctx, http.MethodGet, a.repoPath("/commits?")+query.Encode(), nil, &commits); err != nil {
 		return "", err

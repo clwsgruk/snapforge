@@ -11,6 +11,7 @@ import (
 // ResultPhase names the trusted producer job's role in an outer workflow run.
 type ResultPhase string
 
+// Direct publication phases bind an artifact to the producing job role.
 const (
 	PhaseScan     ResultPhase = "scan"
 	PhaseClassify ResultPhase = "classify"
@@ -105,6 +106,7 @@ func (a *GitAPI) verifyDirectRun(ctx context.Context, h ResultHandoff) (ActionsR
 
 func (a *GitAPI) directArtifact(ctx context.Context, h ResultHandoff) ([]byte, error) {
 	var artifact actionsArtifact
+
 	path := fmt.Sprintf("%s%d", a.repoPath("/actions/artifacts/"), h.ArtifactID)
 	if err := a.do(ctx, http.MethodGet, path, nil, &artifact); err != nil {
 		return nil, err
@@ -114,7 +116,7 @@ func (a *GitAPI) directArtifact(ctx context.Context, h ResultHandoff) ([]byte, e
 		return nil, fmt.Errorf("%w: artifact is expired or does not belong to the trusted run", ErrArtifactBinding)
 	}
 
-	return a.downloadBoundedArtifact(ctx, h.ArtifactID, maxDirectArtifactBytes)
+	return a.downloadBoundedArtifact(ctx, h.ArtifactID, h.Phase.artifactLimit())
 }
 
 func bindDirectEnvelope(event operation.Envelope, h ResultHandoff, run ActionsRun) (operation.Envelope, error) {
@@ -142,4 +144,15 @@ func bindDirectEnvelope(event operation.Envelope, h ResultHandoff, run ActionsRu
 	}
 
 	return event, nil
+}
+
+func (p ResultPhase) artifactLimit() int64 {
+	switch p {
+	case PhaseScan:
+		return operation.MaxScanResultBytes + 1<<20
+	case PhaseRepair:
+		return maxDirectArtifactBytes
+	default:
+		return maxEnvelopeArtifactBytes
+	}
 }

@@ -25,6 +25,7 @@ func (p *Publisher) PublishResult(ctx context.Context, handoff ResultHandoff) (R
 	}
 
 	var result directResult
+
 	for attempt := 1; attempt <= p.maxAttempts(); attempt++ {
 		head, err := p.directHead(ctx)
 		if err != nil {
@@ -93,8 +94,16 @@ func (p *Publisher) readDirectResult(ctx context.Context, handoff ResultHandoff)
 
 func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff ResultHandoff, result directResult) (ResultReceipt, error) {
 	var pinInventory bool
+
+	if stage := result.event.Staging; stage != nil && stage.Proposal != nil {
+		if err := p.API.verifyStagedCandidate(ctx, head, result.event); err != nil {
+			return ResultReceipt{}, err
+		}
+	}
+
 	if scan := result.event.ScanResult; scan != nil {
 		var err error
+
 		pinInventory, err = p.API.checkDirectInventory(ctx, head, *scan)
 		if err != nil {
 			return ResultReceipt{}, err

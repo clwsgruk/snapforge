@@ -171,7 +171,25 @@ func (f *fakeGit) createBlob(w http.ResponseWriter, r *http.Request) {
 		Content  string `json:"content"`
 		Encoding string `json:"encoding"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Encoding != "utf-8" {
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+
+		return
+	}
+
+	content := []byte(body.Content)
+	switch body.Encoding {
+	case "base64":
+		decoded, err := base64.StdEncoding.DecodeString(body.Content)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return
+		}
+
+		content = decoded
+	case "utf-8":
+	default:
 		w.WriteHeader(http.StatusBadRequest)
 
 		return
@@ -181,7 +199,7 @@ func (f *fakeGit) createBlob(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 
 	sha := f.id()
-	f.blobs[sha] = []byte(body.Content)
+	f.blobs[sha] = content
 	writeFakeJSON(w, map[string]any{"sha": sha})
 }
 
