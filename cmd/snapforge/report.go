@@ -328,6 +328,7 @@ func committedPhaseLink(report ledger.MonitorReport, phase ledger.MonitorPhaseRe
 
 	label := string(receipt.Handoff.Phase) + " receipt"
 	job := ""
+
 	if receipt.Handoff.Phase == ledger.PhaseStage {
 		label = "Staging " + string(receipt.Outcome)
 		run := report.Run
