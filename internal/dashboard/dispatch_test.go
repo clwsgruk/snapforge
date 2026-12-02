@@ -2,7 +2,10 @@ package dashboard
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
 	"sync"
 	"testing"
 	"time"
@@ -17,9 +20,10 @@ type dispatchCall struct {
 }
 
 type recordingDispatcher struct {
-	mu    sync.Mutex
-	calls []dispatchCall
-	err   error
+	mu     sync.Mutex
+	calls  []dispatchCall
+	reruns []string
+	err    error
 }
 
 func (d *recordingDispatcher) DispatchWorkflow(_ context.Context, repository, workflow, ref string, inputs map[string]string) error {
@@ -27,6 +31,19 @@ func (d *recordingDispatcher) DispatchWorkflow(_ context.Context, repository, wo
 	defer d.mu.Unlock()
 
 	d.calls = append(d.calls, dispatchCall{repository: repository, workflow: workflow, ref: ref, inputs: inputs})
+
+	return d.err
+}
+
+func (d *recordingDispatcher) Do(_ context.Context, method, path string, _ any) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if method != http.MethodPost {
+		return io.ErrUnexpectedEOF
+	}
+
+	d.reruns = append(d.reruns, path)
 
 	return d.err
 }
@@ -213,10 +230,72 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 		t.Fatalf("changed intent = %v, calls = %+v", err, client.calls)
 	}
 
+	view.Configuration = map[string]json.RawMessage{"monitor_workflow": json.RawMessage(`"monitor.yaml"`)}
+	view.Operations[1].Owner = &operation.ClaimOwner{
+		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 18, Attempt: 1},
+		Ref: "refs/heads/gha",
+	}
+
+	_, err = dispatcher.Submit(t.Context(), view, request)
+	if err != nil || len(client.calls) != 1 || len(client.reruns) != 1 || client.reruns[0] != "repos/clwsgruk/snapforge/actions/runs/18/rerun" {
+		t.Fatalf("decision replay = %v, dispatches = %v, reruns = %v", err, client.calls, client.reruns)
+	}
+
 	view.Operations[1].Status, view.Operations[1].Outcome = operation.StatusSucceeded, operation.OutcomeCompleted
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
 	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 1 {
 		t.Fatalf("completed effect = %v, calls = %+v", err, client.calls)
+	}
+}
+
+func TestDispatcherUsesCompactInputsAfterVerifiedCutover(t *testing.T) {
+	client := &recordingDispatcher{}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+	})
+	view := actionView()
+	view.Configuration = map[string]json.RawMessage{"monitor_workflow": json.RawMessage(`"monitor.yaml"`)}
+
+	request := DispatchRequest{
+		RequestID: "req-direct", Action: operation.ActionApprove, SubjectID: "action-proposal",
+		BindingHash: view.PendingActions[0].BindingHash,
+	}
+	if _, err := dispatcher.Submit(t.Context(), view, request); err != nil {
+		t.Fatal(err)
+	}
+
+	if call := client.calls[0]; call.workflow != "decision.yml" || len(call.inputs) != 6 ||
+		call.inputs["request_id"] != request.RequestID || call.inputs["subject_id"] != request.SubjectID ||
+		call.inputs["actor"] != operation.OperatorActor || call.inputs["expected_binding"] != request.BindingHash {
+		t.Fatalf("compact decision dispatch = %+v", call)
+	}
+
+	if _, err := dispatcher.Submit(t.Context(), view, DispatchRequest{RequestID: "req-monitor", Action: operation.ActionScan}); err != nil {
+		t.Fatal(err)
+	}
+
+	if call := client.calls[1]; call.workflow != operation.MonitorWorkflow {
+		t.Fatalf("monitor dispatch = %+v", call)
+	}
+}
+
+func TestDispatcherKeepsAmbiguousScanOnOriginalWorkflow(t *testing.T) {
+	client := &recordingDispatcher{err: io.ErrUnexpectedEOF}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+	})
+	view := actionView()
+
+	request := DispatchRequest{RequestID: "req-ambiguous", Action: operation.ActionScan}
+	if _, err := dispatcher.Submit(t.Context(), view, request); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("first dispatch = %v", err)
+	}
+
+	client.err = nil
+
+	view.Configuration = map[string]json.RawMessage{"monitor_workflow": json.RawMessage(`"monitor.yaml"`)}
+	if _, err := dispatcher.Submit(t.Context(), view, request); !errors.Is(err, ErrActionRefused) || len(client.calls) != 1 {
+		t.Fatalf("second dispatch = %v, calls = %+v", err, client.calls)
 	}
 }

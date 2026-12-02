@@ -142,6 +142,10 @@ func boundReservation(dashboard snapshot.Dashboard, request Request) (snapshot.O
 }
 
 func sameReservedRun(reservation snapshot.Operation, run operation.Run) bool {
+	if reservation.Owner != nil {
+		return reservation.Owner.Owns(run) && freshEffectClaim(reservation, run)
+	}
+
 	if reservation.Status != operation.StatusPending {
 		return false
 	}

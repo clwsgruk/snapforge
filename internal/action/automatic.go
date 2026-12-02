@@ -77,6 +77,10 @@ func ExecuteAutomatic(ctx context.Context, d snapshot.Dashboard, binding operati
 		return result(request, operation.OutcomeSkippedNoWriteCredential, "skipped: no write credential", false), nil
 	}
 
+	return executeAutomaticEffect(ctx, github, request, action)
+}
+
+func executeAutomaticEffect(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
 	switch request.Action {
 	case operation.ActionEnable:
 		return enableWorkflow(ctx, github, request, action)
