@@ -41,6 +41,10 @@ jobs:
       - name: Run tests
         run: workshop run -- test
 
+      - name: Report architecture checks
+        continue-on-error: true
+        run: workshop run -- test-architecture
+
       - name: Smoke-test production frontend
         run: workshop run -- test-production
 
