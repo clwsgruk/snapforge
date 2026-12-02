@@ -56,13 +56,14 @@ func TestOpenCodeEntrypointSyntax(t *testing.T) {
 
 func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 	for _, test := range []struct {
-		name        string
-		event       string
-		providerErr string
-		wantModel   string
-		wantStatus  string
-		purpose     Purpose
-		wantExit    int
+		name         string
+		event        string
+		providerErr  string
+		wantModel    string
+		wantStatus   string
+		purpose      Purpose
+		wantExit     int
+		wantEvidence string
 	}{
 		{
 			name: "pinned CLI step events",
@@ -82,10 +83,26 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		{
 			name: "read-only classifier returns final JSON without writing a file", purpose: Classify,
 			event: `{"type":"text","part":{"messageID":"tool-message","text":"Checking logs"}}
-{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\""}}
+{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[]"}}
 {"type":"text","part":{"messageID":"final","text":",\"disposition\":\"unknown\",\"confidence\":0.2}"}}
 {"type":"step_finish","part":{"id":"final","tokens":{"input":17,"output":14}}}`,
 			wantStatus: ResultCompleted, wantModel: "openrouter/openai/gpt-6.1-sol",
+		},
+		{
+			name: "classifier wraps a single evidence sentence and accepts the echoed contract", purpose: Classify,
+			event: `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"maintenance-agent-result-v1\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"one fixture line\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}
+{"type":"step_finish","part":{"id":"final","tokens":{"input":17,"output":14}}}`,
+			wantStatus: ResultCompleted, wantModel: "openrouter/openai/gpt-6.1-sol", wantEvidence: "one fixture line",
+		},
+		{
+			name: "classifier rejects a credential in a discarded task field", purpose: Classify,
+			event:    `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"synthetic-provider-key\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
+			wantExit: 67,
+		},
+		{
+			name: "classifier rejects confidence supplied as prose", purpose: Classify,
+			event:    `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":\"likely\"}"}}`,
+			wantExit: 67,
 		},
 		{
 			name: "non-JSON classifier answer stays private", purpose: Classify,
@@ -136,7 +153,8 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			combined, err := command.CombinedOutput()
 			if test.wantExit != 0 {
 				exit, ok := errors.AsType[*exec.ExitError](err)
-				if !ok || exit.ExitCode() != test.wantExit || strings.Contains(string(combined), "sensitive fixture text") {
+				if !ok || exit.ExitCode() != test.wantExit || strings.Contains(string(combined), "sensitive fixture text") ||
+					strings.Contains(string(combined), "synthetic-provider-key") {
 					t.Fatalf("adapter failed to account for the error privately: %v: %s", err, combined)
 				}
 
@@ -155,6 +173,11 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			result, err := decodeMaintenanceResult(resultData)
 			if err != nil || result.Status != test.wantStatus {
 				t.Fatalf("result status = %q, err=%v; want %q", result.Status, err, test.wantStatus)
+			}
+
+			if test.wantEvidence != "" && (len(result.Evidence) != 1 || result.Evidence[0] != test.wantEvidence ||
+				result.Disposition != "unknown" || result.Confidence != 0.2) {
+				t.Fatal("classifier adaptation changed a verdict or its evidence")
 			}
 
 			if test.wantStatus != ResultCompleted {

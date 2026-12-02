@@ -50,9 +50,10 @@ PROMPT="$({
     if [ "$PURPOSE" = classify ]; then
         printf '%s\n' \
             'Classify only the supplied failed job using its redacted evidence and read-only source checkout. Do not change the checkout, search the web, or fetch external evidence.' \
-            'Return status completed, a brief summary, evidence grounded in the supplied job, a disposition of transient, non-transient, blocked or unknown, and confidence between 0 and 1.' \
-            'Use unknown if the evidence does not establish a cause. Omit commit, patch and verification fields.' \
-            'Return one maintenance-agent-result-v1 JSON object as your final text without markdown. Do not write a file or include credentials.'
+            'Return one JSON object as final text. Use exactly the keys and types in this example:' \
+            '{"status":"completed","summary":"Short explanation","evidence":["One specific observation from the supplied job"],"disposition":"unknown","confidence":0.2}' \
+            'Use a string summary and an array of evidence strings. Disposition must be transient, non-transient, blocked, or unknown. Confidence must be a JSON number between 0 and 1.' \
+            'Use unknown when the supplied evidence does not establish a cause. Do not echo task fields or add markdown, files, or credentials.'
     else
         printf '%s\n' \
             'Use public HTTPS to read upstream CI documentation and public Git history when needed. Keep research focused on the failed build or CI configuration identified in the task.' \
@@ -120,7 +121,18 @@ if [ "$PURPOSE" = classify ] && [ -z "$RESULT_STATUS" ]; then
             if .id == $part.messageID then .text += $part.text
             else {id: $part.messageID, text: $part.text}
             end
-        ) | .text | select(length <= 65536) | fromjson | select(type == "object")
+        ) | .text | select(length <= 65536)
+        | select(contains(env.OPENROUTER_API_KEY) | not)
+        | fromjson | select(type == "object")
+        | select(tostring | contains(env.OPENROUTER_API_KEY) | not)
+        | if .output_contract == "maintenance-agent-result-v1" then del(.output_contract) else . end
+        | if (.evidence | type) == "string" then .evidence = [.evidence] else . end
+        | select((keys - ["confidence", "disposition", "evidence", "status", "summary"]) == [])
+        | select((has("status") | not) or .status == "completed")
+        | select((has("summary") | not) or (.summary | type) == "string")
+        | select((has("evidence") | not) or ((.evidence | type) == "array" and all(.evidence[]; type == "string")))
+        | select(.disposition | IN("transient", "non-transient", "blocked", "unknown"))
+        | select((.confidence | type) == "number" and .confidence >= 0 and .confidence <= 1)
     ' "$OUTPUT/transcript.jsonl" >"$OUTPUT/result.json" 2>/dev/null; then
         exit 67
     fi
