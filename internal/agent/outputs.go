@@ -58,6 +58,7 @@ func providerResult(directory string) (Result, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return Result{}, &stageFailure{stage: "agent-result-missing", cause: err}
 	}
+
 	if err != nil {
 		return Result{}, &stageFailure{stage: "agent-result-read", cause: err}
 	}

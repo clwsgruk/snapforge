@@ -96,9 +96,10 @@ func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Com
 					stage   string
 				)
 
-				if outcome == "" {
+				switch outcome {
+				case "":
 					verdict, outcome, stage = scan.New(client).ClassifyReserved(ctx, state, id, claim.Subject, runner.newClassifier)
-				} else if outcome == operation.OutcomeWorkerError {
+				case operation.OutcomeWorkerError:
 					stage = "agent-setup"
 				}
 
