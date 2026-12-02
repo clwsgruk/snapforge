@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
-	"hegel.dev/go/hegel"
 )
 
 const guestSpreadFixture = `backends:
@@ -42,10 +41,9 @@ func writeGuestSpreadFixture(t *testing.T, config, task string) string {
 }
 
 func TestGuestSpreadHostPolicyStopsBeforeSnapcraft(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
+	for _, hostDirective := range []string{"repack", "reroot", "include", "allocate", "discard", "task-host-marker", "extension"} {
 		config, task := guestSpreadFixture, "summary: Guest fixture\nexecute: true\n"
 
-		hostDirective := hegel.Draw(ht, hegel.SampledFrom([]string{"repack", "reroot", "include", "allocate", "discard", "task-host-marker", "extension"}))
 		switch hostDirective {
 		case "extension":
 		case "task-host-marker":
@@ -57,7 +55,7 @@ func TestGuestSpreadHostPolicyStopsBeforeSnapcraft(t *testing.T) {
 		workspace := writeGuestSpreadFixture(t, config, task)
 		if hostDirective == "extension" {
 			if err := os.WriteFile(filepath.Join(workspace, "spread", ".extension"), nil, 0o600); err != nil {
-				ht.Fatalf("write candidate extension marker: %v", err)
+				t.Fatalf("write candidate extension marker: %v", err)
 			}
 		}
 
@@ -67,9 +65,9 @@ func TestGuestSpreadHostPolicyStopsBeforeSnapcraft(t *testing.T) {
 			Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64",
 		})
 		if !IsUnavailable(err) || result.Status != "unavailable" || len(runner.commands) != 0 {
-			ht.Fatalf("host directive %q reached native commands: result=%+v err=%v", hostDirective, result, err)
+			t.Fatalf("host directive %q reached native commands: result=%+v err=%v", hostDirective, result, err)
 		}
-	}, hegel.WithTestCases(30))
+	}
 }
 
 type nestedSpreadFixtureRunner struct {
@@ -138,8 +136,7 @@ func TestGuestSpreadRunsAuditedSuiteAgainstThePackedSnap(t *testing.T) {
 }
 
 func TestGuestSpreadRefusesExcludesThatRemoveThePackedSnap(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		pattern := hegel.Draw(ht, hegel.SampledFrom([]string{"*.snap", guestSpreadArtifact, "./" + guestSpreadArtifact, "*"}))
+	for _, pattern := range []string{"*.snap", guestSpreadArtifact, "./" + guestSpreadArtifact, "*"} {
 		workspace := writeGuestSpreadFixture(t, guestSpreadFixture+"exclude: ['"+pattern+"']\n", "summary: Guest fixture\nexecute: true\n")
 		runner := &spreadDiscoveryRunner{}
 
@@ -147,7 +144,7 @@ func TestGuestSpreadRefusesExcludesThatRemoveThePackedSnap(t *testing.T) {
 			Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64",
 		})
 		if !IsUnavailable(err) || !strings.Contains(result.Diagnostic, "removes the validated snap") || len(runner.commands) != 0 {
-			ht.Fatalf("exclude pattern %q did not refuse native execution: result=%+v err=%v", pattern, result, err)
+			t.Fatalf("exclude pattern %q did not refuse native execution: result=%+v err=%v", pattern, result, err)
 		}
-	}, hegel.WithTestCases(20))
+	}
 }

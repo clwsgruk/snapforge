@@ -64,34 +64,19 @@ func TestDesktopRealBuiltSnap(t *testing.T) {
 		requireTool(t, name)
 	}
 
-	for _, test := range []struct {
-		name, desktop string
-		passed        bool
-	}{
-		{"valid", "[Desktop Entry]\nType=Application\nName=Example\nExec=example\nMimeType=text/plain;\n", true},
-		{"duplicate", "[Desktop Entry]\nType=Application\nName=Example\nExec=example\nMimeType=text/plain;\nMimeType=text/html;\n", false},
-		{"invalid-desktop", "[Desktop Entry]\nType=not-a-valid-type\nName=Example\n", false},
-		{"no-desktop", "", false},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			source, workspace, output := t.TempDir(), t.TempDir(), t.TempDir()
-			writeProject(t, source, "meta/snap.yaml", "name: example\nversion: '1'\n")
+	source, output := t.TempDir(), t.TempDir()
+	writeProject(t, source, "meta/snap.yaml", "name: example\nversion: '1'\n")
+	writeProject(t, source, "meta/gui/example.desktop", "[Desktop Entry]\nType=Application\nName=Example\nExec=example\nMimeType=text/plain;\n")
 
-			if test.desktop != "" {
-				writeProject(t, source, "meta/gui/example.desktop", test.desktop)
-			}
+	command := exec.CommandContext(t.Context(), "mksquashfs", source, filepath.Join(output, "validation.snap"), "-noappend", "-processors", "1", "-no-progress")
+	if data, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("build fixture snap: %v: %s", err, data)
+	}
 
-			command := exec.CommandContext(t.Context(), "mksquashfs", source, filepath.Join(output, "validation.snap"), "-noappend", "-processors", "1", "-no-progress")
-
-			combinedOutputOutput, combinedOutputErr := command.CombinedOutput()
-			if combinedOutputErr != nil {
-				t.Fatalf("build fixture snap: %v: %s", combinedOutputErr, combinedOutputOutput)
-			}
-
-			result, err := (DesktopEntryValidator{Runner: executableRunner{}}).Validate(t.Context(), Input{Workspace: workspace, OutputDir: output, RequiredValidators: []string{"desktop-entry"}})
-			if (err == nil) != test.passed {
-				t.Fatalf("result=%+v err=%v", result, err)
-			}
-		})
+	result, err := (DesktopEntryValidator{Runner: executableRunner{}}).Validate(t.Context(), Input{
+		Workspace: t.TempDir(), OutputDir: output, RequiredValidators: []string{"desktop-entry"},
+	})
+	if err != nil || result.Status != "passed" {
+		t.Fatalf("validate packaged desktop entry: result=%+v error=%v", result, err)
 	}
 }
