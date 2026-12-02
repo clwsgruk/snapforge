@@ -116,7 +116,7 @@ jobs:
         env:
           BATCH_ID: ${{ matrix.batch_id }}
           GITHUB_TOKEN: ${{ github.token }}
-          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
         run: |
           snapforge scan collect --work-dir "$RUNNER_TEMP/snapforge" \
             --batch-id "$BATCH_ID" --request-id "$SNAPFORGE_REQUEST_ID"
@@ -232,7 +232,7 @@ jobs:
       needs.publish.result == 'success' &&
       needs.reconcile.outputs.event-id != '' &&
       needs.publish.outputs.confirmed-event-id == needs.reconcile.outputs.event-id &&
-      vars.SNAPFORGE_REPAIR_AGENT_DIGEST != ''
+      vars.SNAPFORGE_DIRECT_AGENT_DIGEST != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -251,7 +251,7 @@ jobs:
       - name: Dispatch published repair reservations
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
         run: |
           snapforge dispatch --kind repair
 
@@ -259,7 +259,7 @@ jobs:
         if: ${{ !cancelled() && steps.release-worker.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
         run: snapforge dispatch --kind classification
 
   route-auto-effects:

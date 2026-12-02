@@ -104,13 +104,13 @@ the OpenCode release archive's SHA-256 and installs the trusted system profile
 separately pinned OpenRouter model IDs; changing a model is a profile/image
 change, not a Go code change. There is no Z.ai routing or price recording.
 
-Only the repair job's protected `repair-agent` environment supplies
-`OPENROUTER_API_KEY`. The provider gateway alone mounts the mode-0600
-key file read-only and uses it for HTTPS requests to OpenRouter's models and
-chat completions endpoints. The agent uses the gateway over its internal
-network. Its workspace and private output are the only host mounts, with
-`.git` read-only. It has no provider key, Actions tokens, runner directories,
-tool caches or container sockets.
+The protected `repair-agent` environment supplies `OPENROUTER_API_KEY`. The job
+writes a private mode-0600 key file for the non-root agent UID and mounts it
+read-only. The entrypoint exports the key inside the container. OpenCode and the
+tools it runs can access the key and use ordinary outbound networking. Repairs can
+read public CI documentation and Git history. The checkout, private output and
+key file are the only host mounts. Git metadata stays read-only. Actions tokens,
+runner directories, tool caches and container sockets stay on the host.
 
 OpenCode writes its raw JSON transcript and provider error output only to the
 private attempt directory. They are not uploaded. Public candidate bundles
@@ -139,12 +139,12 @@ repairs and retries resolve default-branch HEAD once and carry the failed
 workflow head and path separately. Revisions use the verified predecessor
 candidate's base, failed head and workflow path. Flags identify the clean
 workspace root, private output root,
-digest-pinned agent image, provider gateway URL, restricted network/proxy, deadline or
+digest-pinned agent image, deadline or
 300-minute Go budget, validation reserve, candidate ZIP, statistics JSON and
 envelope output. `snapforge repair normalize` needs only the request, raw
-envelope, candidate path and Actions step outcome; it requires no provider or
-agent image and turns missing, malformed, mismatched or unbound output into
-`worker-error`.
+envelope, candidate path and Actions step outcomes. It records an image pull
+failure or missing OpenRouter key as a typed setup outcome. Missing, malformed,
+mismatched or unbound worker output becomes `worker-error`.
 
 After Actions uploads the evidence, `snapforge repair finalize` binds the
 artifact IDs to the normalized envelope. A missing required upload records a
@@ -169,16 +169,14 @@ after a later candidate passes. The data branch retains monthly model usage and
 outcomes independently of the detailed Actions artifacts' retention.
 
 `.github/workflows/repair.yml` uses the repository variable
-`SNAPFORGE_REPAIR_AGENT_DIGEST` to pin `ghcr.io/clwsgruk/snapforge-agent`.
+`SNAPFORGE_DIRECT_AGENT_DIGEST` to pin `ghcr.io/clwsgruk/snapforge-agent`.
 CI builds and smoke-checks the same image. The repair job runs on `ubuntu-26.04`
 with a 330-minute job cap and `contents: read`, `actions: read` and `packages: read`
 permissions. A read step confirms the signed data-head reservation and, for
 revisions, retrieves the verified predecessor patch at its recorded base and
-attempt. `snapforge agent prepare` pulls the image by digest and creates a
-job-specific isolated Docker bridge and a proxy for listed package mirrors.
-`snapforge agent start-provider` starts the OpenRouter gateway.
-`snapforge agent cleanup` removes the job's containers and networks. The worker
-removes its temporary GHCR authentication configuration after pulling the image.
+attempt. `snapforge agent pull` pulls the image by digest using temporary GHCR
+authentication. `snapforge agent credential` writes the private job key.
+`snapforge agent cleanup` removes any remaining agent container and the key file.
 
 Native validation requires hosted KVM, a local LXD daemon and a working Ubuntu
 26.04 VM agent. Each attempt clones a stopped validation VM prepared with
@@ -186,7 +184,7 @@ Snapcraft, its inner LXD provider and the fixed tools. The candidate is streamed
 into the guest. It has independently generated Git metadata and pinned tags
 and ancestry for `version: git`. The guest receives no host paths or job
 tokens. Its dedicated network reaches public build dependencies and blocks
-connections to the runner and the private provider network. The controller
+connections to the runner and private networks. The controller
 receives the typed report and bounded redacted logs, checks the Git tree and
 complete patch digest against the candidate, then deletes the guest. An
 unavailable VM stops the repair without invoking validators on the runner.

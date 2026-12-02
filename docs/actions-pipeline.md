@@ -30,8 +30,8 @@ every minute and flags overdue scans after two hours without a completed scan.
 Actions jobs and named steps follow the worker's command phases. The worker
 validates requests, decides eligibility, and emits typed outcomes. GitHub
 Actions schedules matrices, transfers artifacts, and scopes credentials.
-Repair and classification share runner setup, with independent provider
-gateway startup steps. Worker log groups describe iterations and validation
+Repair and classification share the image pull and private OpenRouter key
+setup. Worker log groups describe iterations and validation
 inside a phase.
 
 ## Decisions and recovery
@@ -85,7 +85,7 @@ The release has two Linux amd64 binaries,
 `SHA256SUMS`, and `release.json` containing the source revision, worker hash,
 and immutable image references. Workflow jobs verify the worker binary
 against the version and hash in `.github/worker-release.json`. Updating the
-lock advances the installed worker. Set `SNAPFORGE_REPAIR_AGENT_DIGEST` to the
+lock advances the installed worker. Set `SNAPFORGE_DIRECT_AGENT_DIGEST` to the
 verified agent image digest from the same release manifest to enable
 classification and repair routing.
 

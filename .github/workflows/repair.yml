@@ -143,16 +143,26 @@ jobs:
         run: |
           snapforge repair admit --work-dir "$REPAIR_ROOT"
 
-      - name: Prepare the pinned agent sandbox
-        id: sandbox
+      - name: Pull the pinned agent image
+        id: pull
+        continue-on-error: true
         env:
-          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
           SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
         run: >-
-          snapforge agent prepare --work-dir "$REPAIR_ROOT/private"
-          --purpose remediate --image-digest "$AGENT_IMAGE_DIGEST"
+          snapforge agent pull --work-dir "$REPAIR_ROOT/private"
+          --image-digest "$AGENT_IMAGE_DIGEST"
+
+      - name: Prepare the private OpenRouter key
+        id: credential
+        if: steps.pull.outcome == 'success'
+        continue-on-error: true
+        env:
+          SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
+        run: snapforge agent credential --work-dir "$REPAIR_ROOT/private"
 
       - name: Install the pinned workflow validator
+        if: steps.credential.outputs.status == 'ready'
         run: |
           archive=$(mktemp "$RUNNER_TEMP/snapforge-actionlint.XXXXXXXX")
           trap 'rm -f -- "$archive"' EXIT
@@ -164,37 +174,28 @@ jobs:
           sudo tar -xzf "$archive" -C /usr/local/bin actionlint
 
       - name: Set up LXD
+        id: lxd
+        if: steps.credential.outputs.status == 'ready'
         uses: canonical/setup-lxd@25c036d6aa7fd68c4d980887ad2c0fb122234cd0 # main, 2026-11-10
         with:
           bridges: sfvalid0
 
       - name: Prepare the isolated native validator template
+        if: steps.credential.outputs.status == 'ready'
         timeout-minutes: 25
         run: |
           bash internal/agent/validation-vm.sh prepare "$(command -v snapforge)" /usr/local/bin/actionlint
 
-      - name: Start the isolated repair provider gateway
-        id: provider
-        continue-on-error: true
-        env:
-          SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
-        run: snapforge agent start-provider --work-dir "$REPAIR_ROOT/private"
-
       - name: Run and validate the bounded repair
         id: work
         continue-on-error: true
-        if: steps.provider.outcome == 'success'
+        if: steps.credential.outputs.status == 'ready'
         env:
-          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
-          AGENT_NETWORK: ${{ steps.sandbox.outputs.network }}
-          AGENT_PROVIDER: ${{ steps.sandbox.outputs.provider-url }}
-          AGENT_PROXY: ${{ steps.sandbox.outputs.proxy-url }}
+          AGENT_IMAGE: ${{ steps.pull.outputs.image }}
           REPAIR_DEADLINE: ${{ steps.prepare.outputs.deadline }}
           VALIDATION_RESERVE: ${{ steps.prepare.outputs.validation-reserve }}
         run: |
           snapforge repair run --work-dir "$REPAIR_ROOT" \
-            --agent-network "$AGENT_NETWORK" --agent-provider "$AGENT_PROVIDER" \
-            --agent-proxy "$AGENT_PROXY" \
             --validation-vm-template=snapforge-validator-template \
             --deadline="$REPAIR_DEADLINE" \
             --validation-reserve="$VALIDATION_RESERVE"
@@ -203,9 +204,14 @@ jobs:
         id: normalize
         if: always() && steps.admission.outcome == 'success'
         env:
-          STEP_OUTCOME: ${{ steps.work.outcome == 'skipped' && steps.provider.outcome || steps.work.outcome }}
+          STEP_OUTCOME: ${{ steps.work.outcome }}
+          IMAGE_OUTCOME: ${{ steps.pull.outcome }}
+          CREDENTIAL_OUTCOME: ${{ steps.credential.outcome }}
+          CREDENTIAL_STATUS: ${{ steps.credential.outputs.status }}
         run: |
           snapforge repair normalize --work-dir "$REPAIR_ROOT" --step-outcome "$STEP_OUTCOME" \
+            --agent-image-outcome "$IMAGE_OUTCOME" --agent-credential-outcome "$CREDENTIAL_OUTCOME" \
+            --agent-credential-status "$CREDENTIAL_STATUS" \
             --output "$REPAIR_ROOT/private/envelope-normalized.json"
 
       - name: Upload redacted attempt statistics
@@ -250,17 +256,21 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Remove the Docker agent sandbox
+      - name: Remove the agent container and key
         if: always() && steps.release-worker.outcome == 'success' && env.REPAIR_ROOT != ''
         run: snapforge agent cleanup --work-dir "$REPAIR_ROOT/private"
 
       - name: Remove private repair and native validation state
         if: always()
+        env:
+          LXD_OUTCOME: ${{ steps.lxd.outcome }}
         run: |
           if [[ "${REPAIR_ROOT:-}" == /var/tmp/snapforge-repair.* ]]; then
             rm -rf -- "$REPAIR_ROOT"
           fi
-          bash internal/agent/validation-vm.sh cleanup
+          if [[ -n "$LXD_OUTCOME" && "$LXD_OUTCOME" != skipped ]]; then
+            bash internal/agent/validation-vm.sh cleanup
+          fi
 
   publish:
     needs: repair

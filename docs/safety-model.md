@@ -121,14 +121,14 @@ out with `persist-credentials: false`, and receive no target-write credential.
 Artifact names include their run and attempt. The monitor routes automatic repair
 reservations after exact coverage publication.
 
-Repair uses the same public-artifact posture. The non-root OpenCode container
-has a read-only root filesystem, no capabilities and no-new-privileges; only the
-workspace (with `.git` read-only) and its private output are mounted. An
-isolated Docker bridge connects the editor to a trusted OpenRouter gateway and
-an allowlisted package mirror proxy. The provider key is mounted read-only
-into the gateway alone. The trusted worker uses the runner's local Docker socket
-with a scrubbed environment and keeps the socket outside the agent container. Agent transcripts and
-provider error streams stay out of artifacts; validator logs are redacted and
-bounded before their digests enter a candidate bundle. Native validators run against the exact candidate in a disposable LXD VM.
+Repair uses a non-root OpenCode container with a read-only root filesystem,
+read-only `.git`, dropped capabilities and no-new-privileges. It has ordinary
+outbound networking and calls OpenRouter directly. Its tools can access the key
+loaded from the mode-0600 read-only mount. The runner's Docker socket and other
+job credentials stay on the host. Agent transcripts and provider errors stay
+private. Before validation, the host rejects results and candidate files
+containing the job key, including binary files. Public validator logs are
+redacted and bounded before their digests enter a candidate bundle. Native
+validators run against the exact candidate in a disposable LXD VM.
 The VM has a dedicated network and receives only the candidate source and
 trusted validator tools. Snapcraft builds use LXD within that VM.

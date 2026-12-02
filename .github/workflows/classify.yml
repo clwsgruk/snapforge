@@ -62,34 +62,32 @@ jobs:
         id: release-worker
         uses: ./.github/actions/setup-worker
 
-      - name: Prepare the pinned agent sandbox
-        id: sandbox
+      - name: Pull the pinned agent image
+        id: pull
         continue-on-error: true
         env:
-          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
           SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
         run: >-
-          snapforge agent prepare --work-dir "$CLASSIFY_ROOT/private"
-          --purpose classify --image-digest "$AGENT_IMAGE_DIGEST"
+          snapforge agent pull --work-dir "$CLASSIFY_ROOT/private"
+          --image-digest "$AGENT_IMAGE_DIGEST"
 
-      - name: Start the isolated classification provider gateway
-        id: provider
-        if: steps.sandbox.outcome == 'success'
+      - name: Prepare the private OpenRouter key
+        id: credential
+        if: steps.pull.outcome == 'success'
         continue-on-error: true
         env:
           SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
-        run: snapforge agent start-provider --work-dir "$CLASSIFY_ROOT/private"
+        run: snapforge agent credential --work-dir "$CLASSIFY_ROOT/private"
 
       - name: Classify the reserved failed attempt
         id: work
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          AGENT_IMAGE: ${{ steps.sandbox.outputs.image }}
-          AGENT_NETWORK: ${{ steps.sandbox.outputs.network }}
-          AGENT_PROVIDER: ${{ steps.sandbox.outputs.provider-url }}
-          SANDBOX_OUTCOME: ${{ steps.sandbox.outcome }}
-          PROVIDER_OUTCOME: ${{ steps.provider.outcome }}
-          PROVIDER_STATUS: ${{ steps.provider.outputs.status }}
+          AGENT_IMAGE: ${{ steps.pull.outputs.image }}
+          IMAGE_OUTCOME: ${{ steps.pull.outcome }}
+          CREDENTIAL_OUTCOME: ${{ steps.credential.outcome }}
+          CREDENTIAL_STATUS: ${{ steps.credential.outputs.status }}
           OPERATION_ID: ${{ inputs.operation_id }}
           REPOSITORY: ${{ inputs.repository }}
           FINDING_ID: ${{ inputs.finding_id }}
@@ -97,9 +95,8 @@ jobs:
           snapforge classify
           --operation-id "$OPERATION_ID" --target-repository "$REPOSITORY" --finding-id "$FINDING_ID"
           --workspace-root "$CLASSIFY_ROOT/work" --private-output-root "$CLASSIFY_ROOT/private"
-          --agent-network "$AGENT_NETWORK" --agent-provider "$AGENT_PROVIDER"
-          --output "$CLASSIFY_ROOT/public/envelope.json" --sandbox-outcome "$SANDBOX_OUTCOME"
-          --provider-outcome "$PROVIDER_OUTCOME" --provider-status "$PROVIDER_STATUS"
+          --output "$CLASSIFY_ROOT/public/envelope.json" --agent-image-outcome "$IMAGE_OUTCOME"
+          --agent-credential-outcome "$CREDENTIAL_OUTCOME" --agent-credential-status "$CREDENTIAL_STATUS"
 
       - name: Upload only the typed classification envelope
         id: upload
@@ -110,7 +107,7 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Remove the Docker agent sandbox
+      - name: Remove the agent container and key
         if: always() && steps.release-worker.outcome == 'success' && env.CLASSIFY_ROOT != ''
         run: snapforge agent cleanup --work-dir "$CLASSIFY_ROOT/private"
 
@@ -156,7 +153,7 @@ jobs:
       - name: Route publisher-confirmed repairs
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_REPAIR_AGENT_DIGEST }}
+          SNAPFORGE_REPAIR_AGENT_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
         run: snapforge dispatch --kind repair
 
       - name: Route publisher-confirmed automatic effects

@@ -226,7 +226,7 @@ Success on identical evidence for the same failed attempt and policy is reused
 during later scans.
 
 The monitor enables classifier reservations when
-`SNAPFORGE_REPAIR_AGENT_DIGEST` is a full SHA-256 image digest. Set it to the
+`SNAPFORGE_DIRECT_AGENT_DIGEST` is a full SHA-256 image digest. Set it to the
 released agent image that supports classification alongside the worker
 release. The classifier re-fetches the reserved attempt's evidence with
 Actions read access, compares the redacted digest, re-runs deterministic
@@ -235,9 +235,11 @@ participating failed jobs are inconclusive, each job must independently
 produce an authoritative diagnosis and agree with its peers before the
 agent can authorize downstream work.
 
-The `classify.yml` job uses the `repair-agent` environment's OpenRouter secret
-and an OpenRouter gateway on an isolated Docker network. The job mounts the
-pinned source checkout read-only and uses the image's bundled model catalog.
+The `classify.yml` job uses the `repair-agent` environment's key to call OpenRouter
+directly. It mounts the pinned source checkout read-only, uses the image's bundled
+model catalog and disables shell and web tools in the triage profile. Image pull
+failure, missing key, provider refusal, provider outage and worker failure have
+distinct outcomes.
 Model text and raw transcripts stay in a private runner directory that the job
 removes during cleanup. The publisher-confirmed verdict is
 the only handoff to repair or ordinary failed-attempt rerun dispatch.
