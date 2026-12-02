@@ -115,11 +115,8 @@ jobs:
       - name: Build the dashboard image
         run: docker build --target dashboard --tag snapforge-dashboard:ci .
 
-      - name: Check the image contents
-        run: |
-          container=$(docker create snapforge-dashboard:ci)
-          docker cp "$container:/etc/snapforge/dashboard.yaml" - | tar -tv
-          docker rm "$container"
+      - name: Run the packaged dashboard
+        run: bash .github/scripts/check-dashboard-image.sh snapforge-dashboard:ci
 
   publish-dashboard:
     name: Publish dashboard latest
@@ -147,11 +144,8 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
 
-      - name: Check the image contents
-        run: |
-          container=$(docker create "$IMAGE")
-          docker cp "$container:/etc/snapforge/dashboard.yaml" - | tar -tv
-          docker rm "$container"
+      - name: Run the packaged dashboard
+        run: bash .github/scripts/check-dashboard-image.sh "$IMAGE"
 
       - name: Publish latest for the current gha revision
         env:

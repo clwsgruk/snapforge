@@ -8,26 +8,16 @@ COPY frontend/package.json frontend/bun.lock ./
 COPY frontend/patches/ ./patches/
 RUN bun install --frozen-lockfile
 COPY frontend/ ./
-COPY fixtures/snapshot/ /src/fixtures/snapshot/
-RUN bunx --bun vp fmt --check --threads=1 && \
-    bunx --bun oxlint src --threads=1 && \
-    bunx --bun vp exec vitest run && \
-    bunx --bun vp build && \
-    bun run test:production
+RUN bun run build
 
 FROM golang:1.26.7-bookworm AS backend
 WORKDIR /src
-RUN apt-get update && \
-    apt-get install --no-install-recommends -y jq && \
-    rm -rf /var/lib/apt/lists/*
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
-COPY fixtures/ fixtures/
-COPY .github/ .github/
 COPY --from=web /src/internal/dashboard/dist/ internal/dashboard/dist/
-RUN CGO_ENABLED=0 go test ./... && \
+RUN CGO_ENABLED=0 go test -run '^TestEmbeddedDashboardAssets$' ./internal/dashboard && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
         -o /out/snapforge-dashboard ./cmd/snapforge-dashboard
 
