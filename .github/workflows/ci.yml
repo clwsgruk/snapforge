@@ -214,14 +214,12 @@ jobs:
         env:
           SNAPFORGE_CONTAINMENT_IMAGE: snapforge-agent:ci
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y podman uidmap passt slirp4netns fuse-overlayfs
           docker save snapforge-agent:ci | podman load
           work=$(mktemp -d "$RUNNER_TEMP/snapforge-containment.XXXXXXXX")
           trap 'bash internal/agent/repair-network.sh cleanup || true; rm -rf -- "$work"' EXIT
           printf 'provider-canary\n' > "$work/provider"
           chmod 0600 "$work/provider"
-          bash internal/agent/repair-network.sh prepare "$SNAPFORGE_CONTAINMENT_IMAGE" "$work"
+          bash internal/agent/repair-network.sh prepare "$SNAPFORGE_CONTAINMENT_IMAGE"
           bash internal/agent/repair-network.sh provider "$SNAPFORGE_CONTAINMENT_IMAGE" "$RUNNER_TEMP/snapforge-agent-ci" "$work/provider"
           rm -f "$work/provider"
           bash internal/agent/repair-network.sh verify "$SNAPFORGE_CONTAINMENT_IMAGE"

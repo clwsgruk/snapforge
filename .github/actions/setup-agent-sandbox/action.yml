@@ -1,12 +1,9 @@
 name: Set up the Snapforge agent sandbox
-description: Install rootless Podman tools, pull the pinned agent image and prepare its internal network
+description: Pull the pinned agent image and prepare its internal network with the hosted runner's rootless Podman
 
 inputs:
   digest:
     description: Published SHA-256 digest of the Snapforge agent image
-    required: true
-  work-root:
-    description: Private job directory for the mirror proxy configuration
     required: true
   registry-token:
     description: Scoped GHCR read credential
@@ -32,11 +29,9 @@ runs:
         fi
         echo "image=ghcr.io/clwsgruk/snapforge-agent@$RELEASE_IMAGE_DIGEST" >> "$GITHUB_OUTPUT"
 
-    - name: Install rootless sandbox tools
+    - name: Check the runner's rootless Podman
       shell: bash
-      run: |
-        sudo apt-get update
-        sudo apt-get install --no-install-recommends -y fuse-overlayfs passt podman slirp4netns uidmap
+      run: test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
 
     - name: Pull the pinned agent image
       shell: bash
@@ -59,9 +54,8 @@ runs:
       shell: bash
       env:
         AGENT_IMAGE: ${{ steps.pin.outputs.image }}
-        SANDBOX_ROOT: ${{ inputs.work-root }}
       run: |
-        if ! bash internal/agent/repair-network.sh prepare "$AGENT_IMAGE" "$SANDBOX_ROOT"; then
+        if ! bash internal/agent/repair-network.sh prepare "$AGENT_IMAGE"; then
           # Job cleanup retries any resources that could not be removed here.
           bash internal/agent/repair-network.sh cleanup || true
           exit 1
