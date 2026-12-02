@@ -1,7 +1,10 @@
 package ledger
 
 import (
+	"cmp"
+	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -25,6 +28,7 @@ type MonitorReport struct {
 	Operations   []snapshot.Operation
 	Proposals    []snapshot.PendingAction
 	Receipts     map[string][]MonitorPhaseReceipt
+	jobLinks     map[int]map[string]int64
 }
 
 // MonitorPhaseReceipt names a phase outcome at its exact durable record path.
@@ -81,25 +85,14 @@ func (r *MonitorReport) readScan(attempt int, read func(string) ([]byte, error))
 	scanID := operation.ScanIDForRun(r.Run.ID)
 	want := ResultHandoff{Phase: PhaseScan, OperationID: "op-" + scanID, RunID: r.Run.ID, RunAttempt: attempt}
 
-	data, err := read(want.receiptPath())
-	if err != nil || data == nil {
+	receipt, err := readMonitorReceipt(want, read)
+	if err != nil || receipt == nil {
 		return err
-	}
-
-	var receipt ResultReceipt
-	if err := decodeRecord(data, &receipt); err != nil {
-		return err
-	}
-
-	bound := receipt.Handoff
-	if receipt.SchemaVersion != RecordSchemaVersion || bound.validate() != nil || bound.Phase != want.Phase ||
-		bound.OperationID != want.OperationID || bound.RunID != want.RunID || bound.RunAttempt != want.RunAttempt {
-		return fmt.Errorf("%w: invalid archived scan receipt", ErrBindingConflict)
 	}
 
 	prefix := fmt.Sprintf("%s/attempt-%d/", directScanPath(scanID), attempt)
 
-	data, err = read(prefix + "envelope.json")
+	data, err := read(prefix + "envelope.json")
 	if err != nil {
 		return err
 	}
@@ -210,33 +203,38 @@ func (r *MonitorReport) readPhaseReceipts(read func(string) ([]byte, error)) err
 	r.Receipts = make(map[string][]MonitorPhaseReceipt)
 	for _, item := range r.Operations {
 		for _, want := range r.phaseHandoffs(item) {
-			path := want.receiptPath()
-
-			data, err := read(path)
+			receipt, err := readMonitorReceipt(want, read)
 			if err != nil {
 				return err
 			}
 
-			if data == nil {
-				continue
+			if receipt != nil {
+				r.Receipts[item.ID] = append(r.Receipts[item.ID], MonitorPhaseReceipt{Receipt: *receipt, Path: want.receiptPath()})
 			}
-
-			var receipt ResultReceipt
-			if err := decodeRecord(data, &receipt); err != nil {
-				return err
-			}
-
-			if receipt.SchemaVersion != RecordSchemaVersion || receipt.Handoff.validate() != nil ||
-				receipt.Handoff.RunID != want.RunID || receipt.Handoff.RunAttempt != want.RunAttempt ||
-				receipt.Handoff.OperationID != want.OperationID || receipt.Handoff.Phase != want.Phase {
-				return fmt.Errorf("%w: unexpected committed receipt for %s", ErrBindingConflict, item.ID)
-			}
-
-			r.Receipts[item.ID] = append(r.Receipts[item.ID], MonitorPhaseReceipt{Receipt: receipt, Path: path})
 		}
 	}
 
 	return nil
+}
+
+func readMonitorReceipt(want ResultHandoff, read func(string) ([]byte, error)) (*ResultReceipt, error) {
+	data, err := read(want.receiptPath())
+	if err != nil || data == nil {
+		return nil, err
+	}
+
+	var receipt ResultReceipt
+	if err := decodeRecord(data, &receipt); err != nil {
+		return nil, err
+	}
+
+	bound := receipt.Handoff
+	if receipt.SchemaVersion != RecordSchemaVersion || bound.validate() != nil || bound.Phase != want.Phase ||
+		bound.OperationID != want.OperationID || bound.RunID != want.RunID || bound.RunAttempt != want.RunAttempt {
+		return nil, fmt.Errorf("%w: invalid archived receipt for %s", ErrBindingConflict, want.OperationID)
+	}
+
+	return &receipt, nil
 }
 
 func (r *MonitorReport) phaseHandoffs(item snapshot.Operation) []ResultHandoff {
@@ -266,4 +264,70 @@ func (r *MonitorReport) phaseHandoffs(item snapshot.Operation) []ResultHandoff {
 	}
 
 	return result
+}
+
+// ReadJobLinks fills links from exact attempt job metadata. Signed operation
+// outcomes remain available when Actions job metadata is missing or ambiguous.
+func (r *MonitorReport) ReadJobLinks(ctx context.Context, github claimReader) int {
+	attempts := map[int]bool{r.Run.Attempt: true}
+	if r.Scan != nil {
+		attempts[r.Scan.Run.Attempt] = true
+	}
+
+	for _, item := range r.Operations {
+		attempts[item.Owner.Run.Attempt] = true
+		for _, phase := range item.Phases {
+			if item.Owner.Owns(phase.Run) && phase.Run.Attempt <= r.Run.Attempt {
+				attempts[phase.Run.Attempt] = true
+			}
+		}
+	}
+
+	const maxJobLinkAttempts = 8
+
+	keys := slices.SortedFunc(maps.Keys(attempts), func(a, b int) int { return cmp.Compare(b, a) })
+	issues := max(0, len(keys)-maxJobLinkAttempts)
+	r.jobLinks = make(map[int]map[string]int64)
+
+	endpoint := fmt.Sprintf("repos/%s/actions/runs/%d", r.Run.Repository, r.Run.ID)
+	for _, attempt := range keys[:min(len(keys), maxJobLinkAttempts)] {
+		jobs, err := ownedJobs(ctx, github, endpoint, actionsRunResponse{ID: r.Run.ID, RunAttempt: attempt})
+		if err != nil {
+			issues++
+
+			continue
+		}
+
+		r.jobLinks[attempt] = uniqueJobIDs(jobs)
+	}
+
+	return issues
+}
+
+func uniqueJobIDs(jobs []actionsJob) map[string]int64 {
+	links := make(map[string]int64, len(jobs))
+	for _, job := range jobs {
+		parts := strings.Split(job.Name, " / ")
+
+		label := strings.ToLower(parts[len(parts)-1])
+		if _, duplicate := links[label]; duplicate {
+			links[label] = 0
+
+			continue
+		}
+
+		links[label] = job.ID
+	}
+
+	return links
+}
+
+// LinkedJob returns the same run with an exact job ID when the known label
+// occurs once in an inspected attempt.
+func (r MonitorReport) LinkedJob(run operation.Run, label string) operation.Run {
+	if run.JobID == 0 && sameWorkflowRun(run, r.Run) {
+		run.JobID = r.jobLinks[run.Attempt][strings.ToLower(label)]
+	}
+
+	return run
 }

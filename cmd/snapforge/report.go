@@ -16,18 +16,24 @@ import (
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
-	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
-var errUnverifiedReport = errors.New("monitor report requires a verified publisher data head")
+var (
+	errUnverifiedReport     = errors.New("monitor report requires a verified publisher data head")
+	errMissingReportRecords = errors.New("monitor publication reported success but its durable record is missing")
+)
+
+type reportOptions struct {
+	scanAttempt              int
+	dashboardURL             string
+	requireScan, requirePlan bool
+}
 
 func newMonitorReportCommand(dependencies workerDependencies) *cobra.Command {
-	var (
-		actions      *actionsContext
-		scanAttempt  int
-		dashboardURL string
-	)
+	var actions *actionsContext
+
+	var options reportOptions
 
 	command := &cobra.Command{
 		Use: "report-monitor", Short: "Read and report the committed outcomes for one monitor run", Args: cobra.NoArgs,
@@ -37,17 +43,20 @@ func newMonitorReportCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			return runMonitorReport(command, dependencies, run, scanAttempt, dashboardURL)
+			return runMonitorReport(command, dependencies, run, options)
 		},
 	}
 	actions = bindRunFlags(command, operation.MonitorWorkflow, "", 1)
-	command.Flags().IntVar(&scanAttempt, "scan-attempt", 0, "Producing scan attempt; zero indicates no scan handoff")
-	command.Flags().StringVar(&dashboardURL, "dashboard-url", os.Getenv("SNAPFORGE_DASHBOARD_URL"), "Dashboard base URL for operation evidence links")
+	command.Flags().IntVar(&options.scanAttempt, "scan-attempt", 0, "Producing scan attempt; zero indicates no scan handoff")
+	command.Flags().StringVar(&options.dashboardURL, "dashboard-url", os.Getenv("SNAPFORGE_DASHBOARD_URL"), "Dashboard base URL for operation evidence links")
+
+	command.Flags().BoolVar(&options.requireScan, "require-scan", false, "Fail if the successful scan publication has no durable receipt")
+	command.Flags().BoolVar(&options.requirePlan, "require-plan", false, "Fail if successful planning has no durable plan")
 
 	return command
 }
 
-func runMonitorReport(command *cobra.Command, dependencies workerDependencies, run operation.Run, scanAttempt int, dashboardURL string) error {
+func runMonitorReport(command *cobra.Command, dependencies workerDependencies, run operation.Run, options reportOptions) error {
 	ctx, cancel := context.WithTimeout(command.Context(), 8*time.Minute)
 	defer cancel()
 
@@ -67,7 +76,7 @@ func runMonitorReport(command *cobra.Command, dependencies workerDependencies, r
 		return errUnverifiedReport
 	}
 
-	report, err := ledger.ReadMonitorReport(run, scanAttempt, revision.SHA, revision.Dashboard, func(path string) ([]byte, error) {
+	report, err := ledger.ReadMonitorReport(run, options.scanAttempt, revision.SHA, revision.Dashboard, func(path string) ([]byte, error) {
 		data, err := client.RawContents(ctx, run.Repository, path, revision.SHA)
 		if failure, ok := errors.AsType[*api.HTTPError](err); ok && failure.StatusCode == http.StatusNotFound {
 			return nil, nil
@@ -79,27 +88,74 @@ func runMonitorReport(command *cobra.Command, dependencies workerDependencies, r
 		return err
 	}
 
-	var summary strings.Builder
-	writeMonitorReport(&summary, report, dashboardURL)
+	jobLookupIssues := report.ReadJobLinks(ctx, client)
 
-	if _, err := io.WriteString(command.OutOrStdout(), summary.String()); err != nil {
+	return outputMonitorReport(command.OutOrStdout(), report, options, jobLookupIssues)
+}
+
+func outputMonitorReport(output io.Writer, report ledger.MonitorReport, options reportOptions, jobLookupIssues int) error {
+	var summary strings.Builder
+	writeMonitorReport(&summary, report, options.dashboardURL)
+
+	if jobLookupIssues > 0 {
+		fmt.Fprintf(&summary, "Job metadata unavailable for %d attempts. The report links those operations to their run attempts.\n", jobLookupIssues)
+	}
+
+	if _, err := io.WriteString(output, summary.String()); err != nil {
 		return err
 	}
 
-	return workerprocess.AppendGitHubSummary(summary.String())
+	if err := writeMonitorSummary(summary.String()); err != nil {
+		return err
+	}
+
+	if options.requireScan && report.Scan == nil {
+		return fmt.Errorf("%w: scan receipt", errMissingReportRecords)
+	}
+
+	if options.requirePlan && report.Plan == nil {
+		return fmt.Errorf("%w: remediation plan", errMissingReportRecords)
+	}
+
+	return nil
+}
+
+// Report rows already escape published text. Keep the intentional table
+// formatting and bound the per-step attachment to the Actions summary limit.
+func writeMonitorSummary(summary string) error {
+	const limit = (1 << 20) - 96
+
+	path := os.Getenv("GITHUB_STEP_SUMMARY")
+	if path == "" {
+		return nil
+	}
+
+	if len(summary) > limit {
+		end := strings.LastIndexByte(summary[:limit], '\n')
+		summary = summary[:end+1] + "\nThe full report is available in this job's log.\n"
+	}
+
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+
+	_, err = io.WriteString(file, summary)
+
+	return errors.Join(err, file.Close())
 }
 
 func writeMonitorReport(w *strings.Builder, report ledger.MonitorReport, dashboardURL string) {
-	heading := fmt.Sprintf("### [Verified data revision](https://github.com/%s/tree/%s)\n\n", report.Run.Repository, report.DataSHA)
-	w.WriteString(heading)
-	writeScanCoverage(w, report.Scan, report.ScanAccepted)
+	fmt.Fprintf(w, "### [Verified data revision](%s)\n\n", reportDataURL(report, "tree", ""))
+	writeScanCoverage(w, report)
 	writePlanCounts(w, report.Plan)
 	writeFindingRoutes(w, report)
 	writeOperationOutcomes(w, report, dashboardURL)
 	writeStagedProposals(w, report, dashboardURL)
 }
 
-func writeScanCoverage(w *strings.Builder, event *operation.Envelope, accepted bool) {
+func writeScanCoverage(w *strings.Builder, report ledger.MonitorReport) {
+	event := report.Scan
 	if event == nil {
 		w.WriteString("### Scan coverage\n\nNo durable scan receipt was found for the specified producing attempt.\n\n")
 
@@ -121,7 +177,11 @@ func writeScanCoverage(w *strings.Builder, event *operation.Envelope, accepted b
 	fmt.Fprintf(w, "### Scan coverage\n\n**%s** in [attempt %d](%s). %d of %d repositories complete, %d returned.\n\n",
 		event.Outcome, event.Run.Attempt, monitorRunURL(*event.Run), complete, len(scan.ExpectedRepositories), len(scan.Repositories))
 
-	if !accepted {
+	if collect := report.LinkedJob(*event.Run, "Scan pinned inventory"); collect.JobID > 0 {
+		fmt.Fprintf(w, "[Collector job](%s)\n\n", monitorRunURL(collect))
+	}
+
+	if !report.ScanAccepted {
 		w.WriteString("The audit archived this attempt as a protected terminal replay.\n\n")
 	}
 
@@ -175,8 +235,8 @@ func writeFindingRoutes(w *strings.Builder, report ledger.MonitorReport) {
 	fmt.Fprintf(w, "### Findings and routes\n\n%d findings from complete repository observations.\n\n", report.FindingCount)
 
 	if report.FindingCount > len(report.Findings) {
-		fmt.Fprintf(w, "Showing %d findings. [Read the archived observations](https://github.com/%s/tree/%s/scans/%s/result/attempt-%d).\n\n",
-			len(report.Findings), report.Run.Repository, report.DataSHA, report.Scan.ScanResult.ID, report.Scan.Run.Attempt)
+		path := fmt.Sprintf("/scans/%s/result/attempt-%d", report.Scan.ScanResult.ID, report.Scan.Run.Attempt)
+		fmt.Fprintf(w, "Showing %d findings. [Read the archived observations](%s).\n\n", len(report.Findings), reportDataURL(report, "tree", path))
 	}
 
 	if len(report.Findings) == 0 {
@@ -230,31 +290,34 @@ func writeOperationOutcomes(w *strings.Builder, report ledger.MonitorReport, das
 
 		source := item.Owner.Run
 
-		var outcomeSb214 strings.Builder
+		label := string(item.Kind)
+		if item.Kind == operation.KindApply {
+			label = "effect"
+		}
 
+		var staging bool
 		for _, phase := range item.Phases {
-			if item.Owner.Owns(phase.Run) && (phase.Run.Attempt > source.Attempt ||
+			staging = staging || phase.Step == "staging"
+			if phase.Step != "staging" && item.Owner.Owns(phase.Run) && (phase.Run.Attempt > source.Attempt ||
 				(phase.Run.Attempt == source.Attempt && phase.Run.JobID > 0)) {
 				source = phase.Run
 			}
-
-			if phase.Step == "staging" {
-				outcomeSb214.WriteString(" · Staging " + reportText(string(phase.Status)))
-			}
 		}
 
-		outcome += outcomeSb214.String()
-
-		var outcomeSb245 strings.Builder
-		for _, phase := range report.Receipts[item.ID] {
-			outcomeSb245.WriteString(committedPhaseLink(report, phase))
-		}
-
-		outcome += outcomeSb245.String()
-
-		link := monitorRunURL(source)
-		fmt.Fprintf(w, "| %s | [%s › %s](%s)%s | %s |\n",
+		link := monitorRunURL(report.LinkedJob(source, label+" ["+item.ID+"]"))
+		fmt.Fprintf(w, "| %s | [%s › %s](%s)%s | %s",
 			item.Subject.Repository, claimRoute(item), item.ID, link, reportEvidenceLink(report, item, dashboardURL), outcome)
+
+		for _, phase := range report.Receipts[item.ID] {
+			w.WriteString(committedPhaseLink(report, phase))
+			staging = staging && phase.Receipt.Handoff.Phase != ledger.PhaseStage
+		}
+
+		if staging {
+			w.WriteString(" · Staging outcome unconfirmed")
+		}
+
+		w.WriteString(" |\n")
 	}
 
 	w.WriteString("\n")
@@ -264,11 +327,19 @@ func committedPhaseLink(report ledger.MonitorReport, phase ledger.MonitorPhaseRe
 	receipt := phase.Receipt
 
 	label := string(receipt.Handoff.Phase) + " receipt"
+	job := ""
 	if receipt.Handoff.Phase == ledger.PhaseStage {
 		label = "Staging " + string(receipt.Outcome)
+		run := report.Run
+		run.Attempt = receipt.Handoff.RunAttempt
+
+		link := report.LinkedJob(run, "Stage ["+receipt.Handoff.OperationID+"]")
+		if link.JobID > 0 {
+			job = fmt.Sprintf(" ([job](%s))", monitorRunURL(link))
+		}
 	}
 
-	return fmt.Sprintf(" · [%s](https://github.com/%s/blob/%s/%s)", reportText(label), report.Run.Repository, report.DataSHA, phase.Path)
+	return fmt.Sprintf(" · [%s](%s)%s", reportText(label), reportDataURL(report, "blob", "/"+phase.Path), job)
 }
 
 func writeStagedProposals(w *strings.Builder, report ledger.MonitorReport, dashboardURL string) {
@@ -297,11 +368,15 @@ func reportEvidenceLink(report ledger.MonitorReport, item snapshot.Operation, da
 		if evidence.Ref.Kind == operation.PublicEvidencePatch {
 			path := operation.EvidencePath(item.ID, evidence.EventID, evidence.Member)
 
-			return fmt.Sprintf(" · [validated patch](https://github.com/%s/blob/%s/%s)", report.Run.Repository, report.DataSHA, path)
+			return fmt.Sprintf(" · [validated patch](%s)", reportDataURL(report, "blob", "/"+path))
 		}
 	}
 
 	return ""
+}
+
+func reportDataURL(report ledger.MonitorReport, kind, path string) string {
+	return fmt.Sprintf("https://github.com/%s/%s/%s%s", report.Run.Repository, kind, report.DataSHA, path)
 }
 
 func dashboardOperationLink(base, id string) string {

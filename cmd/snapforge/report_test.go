@@ -1,10 +1,21 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/cli/go-gh/v2/pkg/api"
 
 	"github.com/clwsgruk/snapforge/internal/ledger"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -47,5 +58,155 @@ func TestMonitorReportShowsMissingPublicationAndExactProposalLinks(t *testing.T)
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("report missing %q: %s", want, text.String())
 		}
+	}
+}
+
+func TestMonitorReportCommandRequiresClaimedPublications(t *testing.T) {
+	const repository = "clwsgruk/snapforge"
+
+	run := operation.Run{Repository: repository, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+	at := time.Date(2026, time.December, 2, 7, 0, 0, 0, time.UTC)
+	repo := "snapcrafters/example"
+
+	ref, member, err := operation.EncodeScanRepository(operation.RepositoryScan{
+		Repository: repo, Complete: true,
+		Observation: &observation.Observation{
+			SchemaVersion: 3, RepositorySource: "Tokenator", Repositories: []string{repo}, CollectedAt: at.Format(time.RFC3339),
+		},
+	}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	event := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-scan-42", OperationID: "op-scan-42",
+		Run: &run, Kind: operation.KindScan, OccurredAt: at, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted,
+		ScanResult: &operation.ScanResult{
+			ID: "scan-42", Inventory: operation.ScanInventory{
+				Source: "https://github.com/snapcrafters/tokenator", FetchedAt: at, Digest: operation.PayloadDigest([]byte("inventory")),
+			},
+			ExpectedRepositories: []string{repo}, Repositories: []operation.ScanRepositoryRef{ref},
+		},
+	}
+
+	envelope, err := operation.Encode(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dashboard, err := ledger.EmptyDashboard("fixture", at).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name, summary string
+		scan, plan    bool
+	}{
+		{"missing scan", "No durable scan receipt", false, true},
+		{"missing plan", "No durable plan", true, false},
+		{"no findings", "0 findings", true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			reader := &monitorCLIReader{files: map[string][]byte{"dashboard.json": dashboard}}
+			if test.scan {
+				reader.files["scans/scan-42/result/attempt-1/envelope.json"] = envelope
+				reader.files["scans/scan-42/result/attempt-1/"+ref.Path()] = member
+				reader.store(t, "publication/results/42/1/scan/op-scan-42.json", ledger.ResultReceipt{
+					SchemaVersion: ledger.RecordSchemaVersion, EventID: event.EventID, Accepted: true, Outcome: event.Outcome,
+					Handoff: ledger.ResultHandoff{
+						ArtifactID: 9, PayloadDigest: operation.PayloadDigest(envelope), RunID: 42, RunAttempt: 1,
+						Phase: ledger.PhaseScan, OperationID: event.OperationID,
+					},
+				})
+			}
+
+			if test.plan {
+				reader.store(t, "publication/monitor/42.json", ledger.MonitorPlan{
+					SchemaVersion: ledger.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
+				})
+			}
+
+			t.Setenv("GITHUB_STEP_SUMMARY", "")
+
+			command := newMonitorReportCommand(testWorkerDependencies(reader, nil))
+			command.SetArgs([]string{
+				"--run-id", "42", "--run-attempt", "1", "--run-repository", repository,
+				"--scan-attempt", "1", "--require-scan", "--require-plan",
+			})
+
+			var text strings.Builder
+			command.SetOut(&text)
+			command.SetErr(io.Discard)
+			command.SilenceErrors, command.SilenceUsage = true, true
+
+			err := command.ExecuteContext(t.Context())
+			if (test.scan && test.plan && err != nil) || ((!test.scan || !test.plan) && !errors.Is(err, errMissingReportRecords)) ||
+				!strings.Contains(text.String(), test.summary) {
+				t.Fatalf("CLI error = %v, report = %s", err, text.String())
+			}
+		})
+	}
+}
+
+type monitorCLIReader struct {
+	fakeWorkerGitHub
+	files map[string][]byte
+}
+
+const monitorFixtureSHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+func (*monitorCLIReader) Get(_ context.Context, path string, target any) error {
+	switch {
+	case strings.Contains(path, "/git/ref/"):
+		return json.Unmarshal([]byte(`{"object":{"type":"commit","sha":"`+monitorFixtureSHA+`"}}`), target)
+	case strings.Contains(path, "/commits/"):
+		return json.Unmarshal([]byte(`{
+			"sha":"`+monitorFixtureSHA+`","commit":{
+				"author":{"email":"363120791+snapforge-publisher[bot]@users.noreply.github.com"},
+				"committer":{"email":"noreply@github.com"},"verification":{"verified":true}
+			},"author":{"id":363120791,"login":"snapforge-publisher[bot]","type":"Bot"},
+			"committer":{"id":19864447,"login":"web-flow","type":"User"}
+		}`), target)
+	default:
+		return json.Unmarshal([]byte(`{"total_count":0,"jobs":[]}`), target)
+	}
+}
+
+func (r *monitorCLIReader) RawContents(_ context.Context, _, path, ref string) ([]byte, error) {
+	if ref != monitorFixtureSHA {
+		return nil, io.ErrUnexpectedEOF
+	}
+
+	if data := r.files[path]; data != nil {
+		return data, nil
+	}
+
+	return nil, &api.HTTPError{StatusCode: http.StatusNotFound}
+}
+
+func (r *monitorCLIReader) store(t *testing.T, path string, data any) {
+	t.Helper()
+
+	payload, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r.files[path] = payload
+}
+
+func TestMonitorSummaryPreservesLongTables(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "summary.md")
+	t.Setenv("GITHUB_STEP_SUMMARY", path)
+
+	body := strings.Repeat("| snapcrafters/example | Complete | 2026-12-02T07:12:00Z |\n", 100)
+	if err := writeMonitorSummary(body); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != body {
+		t.Fatalf("summary preserved %d of %d bytes, err = %v", len(data), len(body), err)
 	}
 }

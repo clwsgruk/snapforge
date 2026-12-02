@@ -83,3 +83,22 @@ func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
 		t.Fatalf("read unrelated record: %v", reads)
 	}
 }
+
+func TestMonitorReportLinksExactAttemptJobs(t *testing.T) {
+	run := operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+	report := MonitorReport{Run: run}
+
+	reader := &claimJobFixture{jobName: "Repair example [op-reserved] / Repair [op-reserved]"}
+	if issues := report.ReadJobLinks(t.Context(), reader); issues != 0 {
+		t.Fatalf("job lookups unavailable = %d", issues)
+	}
+
+	if got := report.LinkedJob(run, "Repair [op-reserved]"); got.JobID != 202 {
+		t.Fatalf("exact job = %+v", got)
+	}
+
+	run.Attempt++
+	if got := report.LinkedJob(run, "Repair [op-reserved]"); got.JobID != 0 {
+		t.Fatalf("job crossed attempt boundary = %+v", got)
+	}
+}
