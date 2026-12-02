@@ -27,8 +27,7 @@ COPY internal/ internal/
 COPY fixtures/ fixtures/
 COPY .github/ .github/
 COPY --from=web /src/internal/dashboard/dist/ internal/dashboard/dist/
-RUN packages=$(go list ./...) && \
-    CGO_ENABLED=0 go test $(printf '%s\n' "$packages" | grep -v '/internal/architecture$') && \
+RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
         -o /out/snapforge-dashboard ./cmd/snapforge-dashboard
 

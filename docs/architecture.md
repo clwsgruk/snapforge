@@ -82,6 +82,6 @@ deterministic fixtures. Store review captures outside Git.
 
 Colocate tests with production code. Use Hegel for parsing, redaction and
 validation and preserve named regression cases. Keep shared fixtures in
-`fixtures/` and package boundary checks in `internal/architecture/`. The
+`fixtures/`. The
 dashboard binary embeds the untracked bundle under `internal/dashboard/dist/`.
 Run the [development commands](../README.md#development) to generate and check it.

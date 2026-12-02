@@ -38,11 +38,9 @@ actions:
     bun run check
   format-go: golangci-lint fmt ./...
   test: |
-    packages=$(go list ./...)
-    go test $(echo "$packages" | grep -v '/internal/architecture$')
+    go test ./...
     cd frontend
     bun run test
-  test-architecture: go test ./internal/architecture
   test-race: |
     go version
     go env GOOS GOARCH CGO_ENABLED CC
