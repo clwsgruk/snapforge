@@ -12,5 +12,5 @@ Use `snapforge --help` and `snapforge <group> <command> --help` to see the insta
 ## Output and release compatibility
 
 - Use plain UTF-8 and ISO 8601 timestamps. Keep stdout and GitHub outputs machine-readable. Send concise redacted diagnostics to stderr. Interactive output honors `NO_COLOR` and redirected streams.
-- The scan worker reports GitHub request counts on stderr. `--quiet` suppresses counts and preserves errors. The dashboard uses UTC RFC 3339 logs and supports `--quiet` for errors only.
+- The scan worker reports GitHub request counts on stderr. The dashboard uses UTC RFC 3339 logs and supports `--quiet` for errors only.
 - Check command help, exit behavior, artifact schemas and step output names against the calling workflows and native guest. Release a compatible worker and verify its checksum before a workflow uses new syntax.

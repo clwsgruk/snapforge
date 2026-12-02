@@ -70,5 +70,7 @@ a new stable version tag. The release contains the Linux amd64 worker and
 dashboard binaries, `SHA256SUMS` and `release.json`. The manifest identifies the
 source revision, worker hash and immutable dashboard and agent images.
 
-Verify the binary checksum and image digest against `release.json`. Update the worker tag, revision, `sha256` and `agent_digest` together in `.github/worker-release.json`. Reruns read the pair pinned by their original revision. See [the safety model](safety-model.md) for environment
-and credential ownership.
+Verify the binary checksum and agent image digest against `release.json`. Update
+`tag`, `revision`, `sha256` and `agent_digest` together in
+`.github/worker-release.json`. Reruns use the pair pinned by their original
+revision. See [the safety model](safety-model.md) for credential ownership.

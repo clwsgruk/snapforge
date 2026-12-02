@@ -42,8 +42,8 @@ commit before opening or reusing the PR.
 
 ## Runner prerequisites
 
-The trusted worker lock pins the agent image by SHA-256 in `agent_digest`. The image pins OpenCode and uses separate repair
-and triage models. The `repair-agent` environment supplies the OpenRouter key.
+The worker lock pins the agent image by SHA-256. The image pins OpenCode and
+uses separate repair and triage models. The `repair-agent` environment supplies the OpenRouter key.
 One non-root Docker container uses a read-only key file, read-only root and
 `.git`, and direct outbound HTTPS. Repair tools can read public CI documentation
 and Git history. The key and other private working files are cleaned up with
@@ -89,7 +89,7 @@ private. See the [candidate format](data-branch.md#validated-repair-candidate-bu
 | --- | --- |
 | Repair evidence uploaded, publication interrupted | Rerun the failed publisher job with the original handoff. |
 | Validation accepted, staging failed | Rerun only **Stage**. The worker rechecks the current claim, candidate, base and fork. |
-| Staging skipped for missing target credential | After restoring the target credential, rerun only **Stage** while its approval window is open. |
+| Staging skipped for missing target credential | After restoring the target credential, rerun only **Stage** while the committed validation evidence remains valid. |
 | Repair cancelled or lost before durable evidence | Wait for maintenance to close the abandoned operation. Use the dashboard retry control if offered. It creates a linked repair with a fresh budget. |
 | Candidate needs changes | Use **Revise** on the review card and provide guidance. The remaining rounds are shown on the operation. |
 
