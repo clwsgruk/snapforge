@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
@@ -33,6 +34,7 @@ func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 		},
 	}
 	options.bind(cmd)
+	cmd.AddCommand(newClaimedClassificationCommand(dependencies))
 
 	return cmd
 }
@@ -130,4 +132,72 @@ func (o classificationFlags) newClassifier() (triage.Classifier, error) {
 		Runner: agent.Docker{}, Profile: profile, WorkspaceRoot: o.workspaceRoot, OutputRoot: o.outputRoot,
 		PrepareWorkspace: agent.PrepareClassificationCheckout,
 	}, nil
+}
+
+// newClaimedClassificationCommand obtains the finding and subject from the same
+// verified snapshot used for admission. Matrix inputs carry only the claim ID.
+func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Command {
+	var (
+		id, directory string
+		setup         agentSetupFlags
+	)
+
+	command := &cobra.Command{
+		Use: "claimed", Short: "Classify one finding reserved by this monitor", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			run, err := workerprocess.ResolveRun(operation.Run{Workflow: operation.MonitorWorkflow}, workerprocess.RunOverrides{})
+			if err != nil {
+				return err
+			}
+
+			client, err := dependencies.client()
+			if err != nil {
+				return err
+			}
+
+			ctx, cancel := context.WithTimeout(cmd.Context(), classificationTimeout)
+			defer cancel()
+
+			state, err := scan.ClassificationDashboard(ctx, client, run.Repository)
+			if err != nil {
+				return err
+			}
+
+			for _, claim := range state.Operations {
+				if claim.ID != id || claim.Kind != operation.KindClassify || claim.Owner == nil || !claim.Owner.Owns(run) {
+					continue
+				}
+
+				if claim.Status.Terminal() {
+					return nil
+				}
+
+				job := scan.ClassificationJob{
+					OperationID: id, Run: run, Subject: claim.Subject,
+					Output: filepath.Join(directory, "public", "envelope.json"), GitHubOutput: os.Getenv("GITHUB_OUTPUT"),
+				}
+				runner := classificationFlags{workspaceRoot: filepath.Join(directory, "work"), outputRoot: filepath.Join(directory, "private")}
+
+				outcome, err := setup.outcome()
+				if err != nil {
+					return err
+				}
+
+				var verdict *operation.ClassificationResult
+				if outcome == "" {
+					verdict, outcome = scan.New(client).ClassifyReserved(ctx, state, id, claim.Subject, runner.newClassifier)
+				}
+
+				return job.Write(verdict, outcome, dependencies.now())
+			}
+
+			return scan.ErrClassificationDispatch
+		},
+	}
+	setup.bind(command)
+	command.Flags().StringVar(&id, "operation-id", "", "Committed classification operation")
+	command.Flags().StringVar(&directory, "work-dir", "", "Private job workspace")
+	requireFlags(command, "work-dir", "operation-id")
+
+	return command
 }

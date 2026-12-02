@@ -46,6 +46,10 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 		Status: outcome.Status(), Outcome: outcome, Reason: operation.ClassificationReason(outcome),
 		Classification: classification,
 	}
+	if j.Run.Workflow == operation.MonitorWorkflow {
+		event.EventID = operation.RequestEventID(operation.KindClassify, j.OperationID, j.Run)
+	}
+
 	if err := event.Validate(); err != nil {
 		return ErrClassificationDispatch
 	}
@@ -62,9 +66,12 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 	// The summary is best effort. Publication depends on the envelope and outputs.
 	_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Read-only classification\n\nOutcome: %s\n", event.Outcome))
 
-	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, map[string]string{
-		"event-id": event.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt),
-	})
+	outputs := map[string]string{"event-id": event.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt)}
+	if j.Run.Workflow == operation.MonitorWorkflow {
+		outputs["payload-digest"] = operation.PayloadDigest(data)
+	}
+
+	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, outputs)
 }
 
 // ClassifyReserved checks the live failed attempt against a published reservation
