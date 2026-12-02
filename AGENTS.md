@@ -51,10 +51,19 @@ document packages and exported names, handle returned errors deliberately,
 prefer keyed non-trivial struct literals, and derive test contexts from
 `t.Context()`.
 
-Use [Hegel](https://hegel.dev/) property tests for parsing, decoding,
-validation, redaction, and other input handling. Use `hegel.dev/go/hegel` in Go
-and `@hegeldev/hegel` in the frontend. Keep named examples for regressions of
-specific past findings.
+Name the failure Snapforge can cause and test it at the smallest layer that
+can observe the outcome. For parsing, decoding, validation and redaction,
+use Hegel (`hegel.dev/go/hegel` or `@hegeldev/hegel`). Generate valid and
+near-valid inputs, check exact boundaries, and derive the expected result
+independently. Enumerate small fixed sets and keep named regressions for past
+bugs. Use the upstream `hegel` skill to author properties and `hegel-review` to
+review them. See the [Hegel skills](https://github.com/hegeldev/hegel-skill).
+
+Give each fixture a current consumer and only the data its contract requires.
+Retire it with that consumer. When a stronger check covers an example's input
+and outcome through the same boundary, remove the duplicate. Keep another
+layer when it can detect a different failure. See the
+[testing examples](docs/architecture.md#tests-and-generated-assets).
 
 ## Commits and releases
 

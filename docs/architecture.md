@@ -80,8 +80,20 @@ deterministic fixtures. Store review captures outside Git.
 
 ## Tests and generated assets
 
-Colocate tests with production code. Use Hegel for parsing, redaction and
-validation and preserve named regression cases. Keep shared fixtures in
-`fixtures/`. The
-dashboard binary embeds the untracked bundle under `internal/dashboard/dist/`.
+Colocate tests with the code that owns the outcome. A scan repository's
+serialized size determines whether it fits. Check completeness at the exact
+limit and verify the published digest against the bytes. A classifier
+signature needs a log excerpt. Use a full replay when, for example, the
+collector's choice of workflow path changes the verdict.
+
+Keep shared fixtures in `fixtures/`. The persisted dashboard snapshot exercises
+canonical encoding. The browser consumes the HTTP projection, which also
+carries trust, freshness and control fields. Use that shape for component
+tests. Exercise focus restoration in a browser and keep broad desktop and
+mobile captures available for design review.
+
+Source CI runs the test suites. The shipped dashboard must be able to open
+the JavaScript and CSS referenced by its embedded index and read its
+packaged config as the runtime user. The binary embeds the untracked bundle
+under `internal/dashboard/dist/`.
 Run the [development commands](../README.md#development) to generate and check it.
