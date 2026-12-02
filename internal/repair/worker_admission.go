@@ -201,10 +201,10 @@ func downloadRevisionPatch(ctx context.Context, client *github.Client, binding A
 		return durableRevisionPatch(ctx, client, binding, request, dataSHA, filename, parent, ref)
 	}
 
-	return legacyRevisionPatch(ctx, client, binding, request, filename, token, parent.TerminalEventID, ref)
+	return legacyRevisionPatch(ctx, binding, request, filename, token, parent.TerminalEventID, ref)
 }
 
-func legacyRevisionPatch(ctx context.Context, client *github.Client, binding AdmissionBinding, request *Request, filename string, token string, terminalEventID string, ref operation.EvidenceRef) error {
+func legacyRevisionPatch(ctx context.Context, binding AdmissionBinding, request *Request, filename string, token string, terminalEventID string, ref operation.EvidenceRef) error {
 	directory, err := os.MkdirTemp(filepath.Dir(filename), ".revision-source-")
 	if err != nil {
 		return err

@@ -434,14 +434,19 @@ func TestDirectRepairPublishesBoundRoundEvidenceAndExactFinalPatch(t *testing.T)
 	if err != nil || result.Outcome != operation.OutcomeValidated {
 		t.Fatalf("inline repair outcome=%s, err=%v", result.Outcome, err)
 	}
+
 	worker := Request{OperationID: request.OperationID, Run: request.Run, Finding: request.Finding}
 	now := time.Now().UTC()
+
 	raw := filepath.Join(t.TempDir(), "repair-raw.json")
 	if err := writeRepairResult(worker, result, raw, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteResult(worker, ResultFiles{RawEnvelope: raw, Candidate: result.CandidatePath, Directory: resultDir,
-		StepOutcome: operation.StepSuccess}, now); err != nil {
+
+	if err := WriteResult(worker, ResultFiles{
+		RawEnvelope: raw, Candidate: result.CandidatePath, Directory: resultDir,
+		StepOutcome: operation.StepSuccess,
+	}, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -449,22 +454,27 @@ func TestDirectRepairPublishesBoundRoundEvidenceAndExactFinalPatch(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	envelope, err := operation.Decode(data)
 	if err != nil || len(envelope.RepairAttempts) != 2 || envelope.RepairAttempts[0].Outcome != operation.RepairAttemptRejected {
 		t.Fatalf("missing rejected and validated round summaries: %+v, err=%v", envelope.RepairAttempts, err)
 	}
+
 	expected := map[string]bool{
 		"round-1-agent.log": false, "round-1-candidate.patch": false, "round-1-validator-01-command-01.log": false, "round-2-agent.log": false,
 	}
+
 	for _, ref := range envelope.PublicEvidence {
 		contents, err := os.ReadFile(filepath.Join(resultDir, ref.MemberPath()))
 		if err != nil || len(contents) != ref.Size || operation.PayloadDigest(contents) != ref.Digest {
 			t.Fatalf("evidence %s missing or differs from its binding: %v", ref.Name, err)
 		}
+
 		if _, ok := expected[ref.Name]; ok {
 			expected[ref.Name] = true
 		}
 	}
+
 	for name, exists := range expected {
 		if !exists {
 			t.Errorf("missing %s", name)
@@ -475,6 +485,7 @@ func TestDirectRepairPublishesBoundRoundEvidenceAndExactFinalPatch(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	bundle, err := operation.DecodeCandidateBundle(data, envelope)
 	if err != nil || bundle.Manifest.TreeSHA != result.Candidate.TreeSHA ||
 		operation.PayloadDigest(bundle.Members[operation.RepairCandidatePatchPath]) != result.Candidate.PatchDigest {
@@ -496,10 +507,12 @@ func (f privatePatchAgent) Remediate(ctx context.Context, input Input) (Result, 
 func TestDirectRepairWithholdsCredentialShapedPatchBeforeValidation(t *testing.T) {
 	request, runner, validators := newRepairFixture(t)
 	request.Run.Workflow = operation.MonitorWorkflow
+
 	result, err := (Loop{Agent: privatePatchAgent{runner}, Validators: validators}).Run(t.Context(), request)
 	if err != nil || result.Outcome != operation.OutcomeRepairEvidenceWithheld || result.Candidate != nil || validators.calls != 0 {
 		t.Fatalf("unsafe patch reached validation or candidate creation: %+v, calls=%d, err=%v", result, validators.calls, err)
 	}
+
 	if _, err := os.Stat(request.CandidatePath); !os.IsNotExist(err) {
 		t.Fatalf("unsafe candidate bundle exists: %v", err)
 	}

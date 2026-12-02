@@ -65,9 +65,11 @@ func collectRoundEvidence(directory string, attempts []operation.RepairAttemptSu
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	if len(entries) > operation.MaxPublicEvidenceFiles {
 		return nil, fmt.Errorf("%w: too many repair evidence files", errRepairEvidence)
 	}
@@ -95,12 +97,14 @@ func collectRoundEvidence(directory string, attempts []operation.RepairAttemptSu
 
 func roundEvidenceRef(directory string, entry os.DirEntry) (operation.PublicEvidenceRef, error) {
 	round, _, found := strings.Cut(strings.TrimPrefix(entry.Name(), "round-"), "-")
+
 	iteration, err := strconv.Atoi(round)
 	if !strings.HasPrefix(entry.Name(), "round-") || !found || err != nil || !entry.Type().IsRegular() {
 		return operation.PublicEvidenceRef{}, fmt.Errorf("%w: unexpected repair evidence file", errRepairEvidence)
 	}
 
 	kind, limit, safe := operation.PublicEvidenceLog, operation.MaxPublicEvidenceLogBytes, operation.PublicLogSafe
+
 	switch filepath.Ext(entry.Name()) {
 	case ".log":
 	case ".patch":

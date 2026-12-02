@@ -215,12 +215,14 @@ func (s GitHubStager) publishStagingCommit(ctx context.Context, input StageInput
 	if err != nil {
 		return StageResult{}, err
 	}
+
 	if baseSHA != input.BaseSHA {
 		return StageResult{}, errChangedTargetBranch
 	}
 
 	// An explicit empty lease only permits creation; a concurrent branch update fails closed.
 	_, pushErr := s.run(ctx, workspace, "git", "push", "--force-with-lease=refs/heads/"+branch+":", "maintenance-fork", "HEAD:refs/heads/"+branch)
+
 	recovered, exists, inspectErr := s.existingStagingCommit(ctx, workspace, input.BaseSHA, branch, tree)
 	if inspectErr != nil || !exists || pushErr == nil && recovered != localSHA {
 		return StageResult{}, errors.Join(pushErr, inspectErr, errStagingTreeMismatch)

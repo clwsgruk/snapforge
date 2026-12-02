@@ -58,9 +58,11 @@ func stageDurable(ctx context.Context, client *github.Client, options DurableSta
 	if err != nil {
 		return operation.Envelope{}, err
 	}
+
 	if !stagingClaimOwns(record, options) {
 		return operation.Envelope{}, errStagingPublication
 	}
+
 	if record.StagingOutcome == operation.OutcomeStaged {
 		return operation.Envelope{}, nil
 	}
@@ -81,6 +83,7 @@ func stageDurable(ctx context.Context, client *github.Client, options DurableSta
 	}
 
 	stager := GitHubStager{Owner: "clwsgruk", WorkspaceRoot: options.WorkDir}
+
 	return stagePublishedRepair(ctx, stager, record, audit, validation, stageOptions{
 		attempt: options.Run.Attempt, archive: archive, root: options.WorkDir, canWrite: options.CanWrite, now: time.Now().UTC(),
 		authorize: func(ctx context.Context, expiresAt time.Time) error {
@@ -142,6 +145,7 @@ func readRepairAudit(ctx context.Context, r contentsReader, repository, revision
 
 func readDurableCandidate(ctx context.Context, r contentsReader, repository, revision string, record ledger.OperationRecord) (operation.Envelope, []byte, error) {
 	owner := record.Operation.Owner
+
 	id, eventID := record.Operation.ID, record.TerminalEventID
 	if record.Operation.Kind != operation.KindRepair || owner == nil || !operation.ValidIdentifier(id) || !operation.ValidIdentifier(eventID) {
 		return operation.Envelope{}, nil, errStagingPublication
@@ -176,6 +180,7 @@ func readDurableCandidate(ctx context.Context, r contentsReader, repository, rev
 
 func verifyValidationReceipt(ctx context.Context, r contentsReader, repository, revision string, envelope operation.Envelope) error {
 	path := fmt.Sprintf("publication/results/%d/%d/repair/%s.json", envelope.Run.ID, envelope.Run.Attempt, envelope.OperationID)
+
 	data, err := r.RawContents(ctx, repository, path, revision)
 	if err != nil {
 		return fmt.Errorf("read validation receipt: %w", err)

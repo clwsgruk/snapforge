@@ -123,34 +123,45 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 
 func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
-	failure := observation.WorkflowRun{Repository: "snapcrafters/example", ID: 3, Attempt: 1,
-		HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", WorkflowKind: "native", Path: ".github/workflows/test.yml"}
-	finding := observation.Finding{ID: "finding-test", Repository: failure.Repository, Kind: "failed-run", Status: observation.FindingOpen,
-		SourceURL: failure.AttemptURL(), Fingerprint: "failed-run:native:" + failure.HeadSHA, ObservationRef: "scan-21", LastSeenAt: now}
-	classification := observation.Classification{ID: "classification-test", Repository: finding.Repository, FindingID: finding.ID,
-		Authoritative: true, Disposition: observation.NonTransient, CreatedAt: now}
+	failure := observation.WorkflowRun{
+		Repository: "snapcrafters/example", ID: 3, Attempt: 1,
+		HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", WorkflowKind: "native", Path: ".github/workflows/test.yml",
+	}
+	finding := observation.Finding{
+		ID: "finding-test", Repository: failure.Repository, Kind: "failed-run", Status: observation.FindingOpen,
+		SourceURL: failure.AttemptURL(), Fingerprint: "failed-run:native:" + failure.HeadSHA, ObservationRef: "scan-21", LastSeenAt: now,
+	}
+	classification := observation.Classification{
+		ID: "classification-test", Repository: finding.Repository, FindingID: finding.ID,
+		Authoritative: true, Disposition: observation.NonTransient, CreatedAt: now,
+	}
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 21, Attempt: 1}
 	id := operation.AutomaticRepairID(finding.Repository, finding.ID)
 	dashboard := snapshot.Dashboard{
-		Operations: []snapshot.Operation{{ID: id, Kind: operation.KindRepair, Status: operation.StatusPending,
+		Operations: []snapshot.Operation{{
+			ID: id, Kind: operation.KindRepair, Status: operation.StatusPending,
 			Subject:           operation.Subject{Repository: finding.Repository, FindingID: finding.ID},
 			Owner:             &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
 			Budget:            &snapshot.RepairBudget{MaxIterations: 3},
-			RepairObservation: &snapshot.RepairObservation{ObservationRef: finding.ObservationRef, ObservedAt: now, ClassificationID: classification.ID}}},
+			RepairObservation: &snapshot.RepairObservation{ObservationRef: finding.ObservationRef, ObservedAt: now, ClassificationID: classification.ID},
+		}},
 		Findings: []observation.Finding{finding}, Classifications: []observation.Classification{classification},
 		LastScan: &snapshot.Scan{ID: finding.ObservationRef, Status: snapshot.ScanComplete},
 		Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: finding.ObservationRef, CollectedAt: now}},
 	}
 	dashboard.Observations.FailedRuns = []observation.WorkflowRun{failure}
+
 	request, binding, err := claimedRepairRequest(dashboard, run, id, "")
 	if err != nil || request.Finding.ID != finding.ID || request.Finding.Repository != finding.Repository {
 		t.Fatalf("claim was not loaded from published state: %+v, %v", request, err)
 	}
+
 	if evidence, err := binding.Evidence(dashboard); err != nil || evidence.FailedHeadSHA != failure.HeadSHA {
 		t.Fatalf("published observation was not accepted: %+v, %v", evidence, err)
 	}
 
 	changed := run
+
 	changed.ID++
 	if _, _, err := claimedRepairRequest(dashboard, changed, id, ""); err == nil {
 		t.Fatal("unrelated run was allowed to use the claim")

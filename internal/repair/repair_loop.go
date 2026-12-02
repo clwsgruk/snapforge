@@ -301,6 +301,7 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 			return result, err
 		case isValidationRejection(validationErr):
 			attempts[len(attempts)-1].Status = "rejected"
+
 			if err := writeRejectedPatch(request.PublicEvidenceDir, iteration, candidate.Patch); err != nil {
 				return LoopResult{}, err
 			}

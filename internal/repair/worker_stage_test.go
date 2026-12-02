@@ -406,7 +406,7 @@ func (f testDurableRepairFiles) RawContents(_ context.Context, repository, path,
 		return data, nil
 	}
 
-	return nil, fmt.Errorf("unavailable durable data file %s", path)
+	return nil, fmt.Errorf("%s: %w", path, os.ErrNotExist)
 }
 
 func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) {
@@ -422,21 +422,27 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.Remove(fixture.archive); err != nil {
 		t.Fatal(err)
 	}
+
 	payload, err := json.Marshal(validation)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	receipt, err := json.Marshal(ledger.ResultReceipt{
 		SchemaVersion: ledger.RecordSchemaVersion, Accepted: true, EventID: validation.EventID, Outcome: operation.OutcomeValidated,
-		Handoff: ledger.ResultHandoff{ArtifactID: 90, PayloadDigest: operation.PayloadDigest(payload), OperationID: validation.OperationID,
-			Phase: ledger.PhaseRepair, RunID: validation.Run.ID, RunAttempt: validation.Run.Attempt},
+		Handoff: ledger.ResultHandoff{
+			ArtifactID: 90, PayloadDigest: operation.PayloadDigest(payload), OperationID: validation.OperationID,
+			Phase: ledger.PhaseRepair, RunID: validation.Run.ID, RunAttempt: validation.Run.Attempt,
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	files := testDurableRepairFiles{
 		operation.EvidencePath(validation.OperationID, validation.EventID, "envelope.json"): payload,
 		operation.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixtureArchive,
@@ -446,7 +452,9 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	if !stagingClaimOwns(fixture.record, options) {
 		t.Fatal("same-run stage retry was not recognized")
 	}
+
 	wrong := options
+
 	wrong.Run.ID++
 	if stagingClaimOwns(fixture.record, wrong) {
 		t.Fatal("another run was allowed to stage the candidate")
@@ -456,25 +464,32 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	if err != nil || !bytes.Equal(archive, fixtureArchive) || read.Run.Attempt != 2 {
 		t.Fatalf("could not read exact durable candidate: %v", err)
 	}
+
 	directory := t.TempDir()
+
 	filename := filepath.Join(directory, "published.zip")
 	if err := os.WriteFile(filename, archive, 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, writable := range []bool{false, true} {
 		stager := &stagingRecorder{}
+
 		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, read, stageOptions{
 			attempt: run.Attempt, archive: filename, root: directory, canWrite: writable, now: fixture.now.Add(8 * 24 * time.Hour),
 		})
 		if err != nil || stage.Staging == nil || stage.Staging.ValidationAttempt != validation.Run.Attempt {
 			t.Fatalf("stage binding after upload expiry = %+v, err=%v", stage, err)
 		}
+
 		if !writable {
 			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 {
 				t.Fatal("missing PAT allowed a write")
 			}
+
 			continue
 		}
+
 		if stage.Outcome != operation.OutcomeStaged || len(stager.inputs) != 1 ||
 			stager.inputs[0].BaseSHA != fixture.candidate.BaseSHA || stager.inputs[0].ExpectedTreeSHA != fixture.candidate.TreeSHA ||
 			stage.Staging.Proposal.CompareURL != "https://github.com/clwsgruk/example/compare/"+fixture.candidate.BaseSHA+"..."+strings.Repeat("c", 40) {
