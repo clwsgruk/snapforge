@@ -54,7 +54,7 @@ PROMPT="$({
             'Use unknown if the evidence does not establish a cause. Omit commit, patch and verification fields.'
     else
         printf '%s\n' \
-            'Use public HTTPS to read upstream CI documentation and public Git history when needed. Restrict investigation to ordinary build and CI maintenance. Do not develop exploits, reproduce attacks, or probe systems for vulnerabilities.' \
+            'Use public HTTPS to read upstream CI documentation and public Git history when needed. Keep research focused on the failed build or CI configuration identified in the task.' \
             'When /output/previous.patch exists, it is the complete preceding candidate; revise it rather than producing an incremental patch.' \
             'When /output/diagnostics.txt exists, it contains the failed parity validator diagnostics for that preceding candidate; correct every reported failure.' \
             'For repairs, the host derives the binary patch. Return summary, verification, pr_title and an ordered commits plan with complete path coverage.' \

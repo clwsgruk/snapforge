@@ -349,6 +349,7 @@ func TestCreateOutputDoesNotFollowExistingSymlinks(t *testing.T) {
 
 func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
 	installFakeDocker(t)
+
 	directory := privateSandboxFixture(t)
 	if _, err := PrepareCredential(directory, "synthetic-provider-key"); err != nil {
 		t.Fatalf("prepare credential: %v", err)
@@ -359,6 +360,7 @@ func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
 			t.Setenv("SNAPFORGE_TEST_MODE", mode)
 			input := boundaryRunInput(t)
 			input.Profile.Credentials = []CredentialMount{{Source: filepath.Join(directory, sandboxKeyFile), Target: providerKeyMount}}
+
 			result, err := (Docker{}).Run(t.Context(), input)
 			if !errors.Is(err, errProviderOutputCredential) || result.PatchPath != "" {
 				t.Fatalf("result=%+v error=%v, wanted rejection before validation", result, err)

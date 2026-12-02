@@ -101,23 +101,28 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			}
 
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
 			key := filepath.Join(t.TempDir(), "openrouter")
 			if err := os.WriteFile(key, []byte("synthetic-provider-key"), 0o600); err != nil {
 				t.Fatalf("write key: %v", err)
 			}
+
 			t.Setenv("SNAPFORGE_OPENROUTER_KEY_FILE", key)
 			t.Setenv("MAINTENANCE_TASK", task)
 			t.Setenv("MAINTENANCE_OUTPUT", output)
 			t.Setenv("SNAPFORGE_OPENCODE_CONFIG", filepath.Join("container", "opencode.json"))
 
 			command := exec.CommandContext(t.Context(), "bash", filepath.Join("container", "opencode-entrypoint.sh"))
+
 			combined, err := command.CombinedOutput()
 			if test.wantFailure {
 				if err == nil || !strings.Contains(string(combined), "OpenCode did not finish the maintenance task") {
 					t.Fatalf("adapter did not report a local worker error: %v: %s", err, combined)
 				}
+
 				return
 			}
+
 			if err != nil || strings.Contains(string(combined), "synthetic-provider-key") {
 				t.Fatalf("unexpected adapter output: %v: %s", err, combined)
 			}

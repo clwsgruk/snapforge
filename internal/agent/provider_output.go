@@ -15,6 +15,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
+var errUnreadableProviderKey = errors.New("could not verify agent output against the private OpenRouter credential")
+
 var errProviderOutputCredential = errors.New("agent output contains the OpenRouter credential")
 
 // checkProviderOutput keeps the job key out of publishable metadata, source,
@@ -29,9 +31,10 @@ func checkProviderOutput(ctx context.Context, workspace string, input RunInput, 
 	}
 
 	path := input.Profile.Credentials[idx].Source
+
 	key, err := workerprocess.ReadFile(path, 4096)
 	if err != nil || !providerKey.Match(key) {
-		return errors.New("could not verify agent output against the private OpenRouter credential")
+		return errUnreadableProviderKey
 	}
 
 	data, err := json.Marshal(result)
@@ -52,6 +55,7 @@ func checkProviderOutput(ctx context.Context, workspace string, input RunInput, 
 
 func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []byte) error {
 	paths := workspaceGitCommand(ctx, workspace, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+
 	files, err := paths.Output()
 	if err != nil {
 		return fmt.Errorf("check agent output paths: %w", err)
@@ -67,6 +71,7 @@ func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []
 	}
 
 	scan := workspaceGitCommand(ctx, workspace, "grep", "--untracked", "--text", "--quiet", "--fixed-strings", "-f", keyPath, "--")
+
 	err = scan.Run()
 	if err == nil {
 		return errProviderOutputCredential

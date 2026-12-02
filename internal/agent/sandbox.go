@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -101,7 +102,7 @@ func Cleanup(ctx context.Context, workDir string) error {
 func agentJobIdentity(directory string) string {
 	identity := sha256.Sum256([]byte(directory))
 
-	return fmt.Sprintf("%x", identity[:12])
+	return hex.EncodeToString(identity[:12])
 }
 
 func cleanupJobContainers(ctx context.Context, directory string) error {

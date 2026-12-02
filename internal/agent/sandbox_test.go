@@ -13,6 +13,7 @@ func TestAgentJobPullCredentialAndCleanup(t *testing.T) {
 	}
 
 	bin := t.TempDir()
+
 	trace := filepath.Join(bin, "trace")
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(sandboxFixtureDocker), 0o700); err != nil {
 		t.Fatalf("install Docker fixture: %v", err)
@@ -24,6 +25,7 @@ func TestAgentJobPullCredentialAndCleanup(t *testing.T) {
 
 	directory := privateSandboxFixture(t)
 	digest := "sha256:" + strings.Repeat("a", 64)
+
 	image, err := PullImage(t.Context(), directory, digest, "fixture", "fixture-token")
 	if err != nil || image != sandboxAgentRepo+"@"+digest {
 		t.Fatalf("pull image = %q, error = %v", image, err)
@@ -37,11 +39,13 @@ func TestAgentJobPullCredentialAndCleanup(t *testing.T) {
 	if ready, err := PrepareCredential(directory, ""); ready || err != nil {
 		t.Fatalf("missing credential readiness = %v, error = %v", ready, err)
 	}
+
 	if ready, err := PrepareCredential(directory, "synthetic-provider-key"); !ready || err != nil {
 		t.Fatalf("credential readiness = %v, error = %v", ready, err)
 	}
 
 	credential := filepath.Join(directory, sandboxKeyFile)
+
 	info, err := os.Stat(credential)
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("credential file mode = %v, error = %v", info, err)
@@ -50,11 +54,13 @@ func TestAgentJobPullCredentialAndCleanup(t *testing.T) {
 	if err := Cleanup(t.Context(), directory); err != nil {
 		t.Fatalf("clean up interrupted agent job: %v", err)
 	}
+
 	if _, err := os.Stat(credential); !os.IsNotExist(err) {
 		t.Fatalf("cleanup did not remove the credential: %v", err)
 	}
 
 	log, err := os.ReadFile(trace)
+
 	label := "container ls --all --quiet --filter label=" + agentJobLabel + "=" + agentJobIdentity(directory)
 	if err != nil || !strings.Contains(string(log), label+"\ncontainer rm --force fixture-container\n") {
 		t.Fatalf("cleanup did not remove the job's container: %q, %v", log, err)

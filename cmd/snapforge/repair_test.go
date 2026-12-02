@@ -239,10 +239,12 @@ func TestRepairNormalizeReportsImagePullAndKeyFailures(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			workDir := t.TempDir()
 			request := testRepairCommandRequest()
+
 			data, err := json.Marshal(request)
 			if err != nil {
 				t.Fatalf("marshal request: %v", err)
 			}
+
 			if err := workerprocess.WriteFile(filepath.Join(workDir, "private", "repair-request.json"), data); err != nil {
 				t.Fatalf("write request: %v", err)
 			}
@@ -257,6 +259,7 @@ func TestRepairNormalizeReportsImagePullAndKeyFailures(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read envelope: %v", err)
 			}
+
 			envelope, err := operation.Decode(data)
 			if err != nil || envelope.Outcome != test.outcome || envelope.RepairIteration != request.RepairIteration ||
 				!envelope.OperatorRetryAllowed || len(envelope.Evidence) != 0 {

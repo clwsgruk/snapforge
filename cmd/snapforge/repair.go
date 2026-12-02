@@ -181,9 +181,11 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, mode repairC
 	}
 
 	flags.StringVar(&o.run.Agent.Image, "agent-image", "", imageHelp)
+
 	if mode == repairLegacy {
 		flags.StringVar(&o.run.Agent.CredentialDirectory, "agent-credential-dir", "", "Private job directory containing the OpenRouter key")
 	}
+
 	flags.StringVar(&o.vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
 	flags.StringVar(&o.run.Deadline, "deadline", "", "Overall repair deadline in RFC3339, defaults to time-budget")
 	flags.DurationVar(&o.run.TimeBudget, "time-budget", 300*time.Minute, "Go repair budget below the Actions job timeout")

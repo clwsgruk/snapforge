@@ -10,6 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var errAgentSetup = errors.New("invalid agent setup outcome")
+
 func newAgentCommand() *cobra.Command {
 	command := newCommandGroup("agent", "Prepare and clean up the Actions agent")
 	command.Hidden = true
@@ -105,7 +107,7 @@ func (o agentSetupFlags) outcome() (operation.Outcome, error) {
 		return operation.OutcomeWorkerError, nil
 	case operation.StepSuccess:
 	default:
-		return "", errors.New("invalid agent image pull step outcome")
+		return "", errAgentSetup
 	}
 
 	switch operation.StepOutcome(o.credentialOutcome) {
@@ -113,7 +115,7 @@ func (o agentSetupFlags) outcome() (operation.Outcome, error) {
 		return operation.OutcomeWorkerError, nil
 	case operation.StepSuccess:
 	default:
-		return "", errors.New("invalid agent credential step outcome")
+		return "", errAgentSetup
 	}
 
 	switch o.credentialStatus {
@@ -122,6 +124,6 @@ func (o agentSetupFlags) outcome() (operation.Outcome, error) {
 	case "missing":
 		return operation.OutcomeProviderKeyMissing, nil
 	default:
-		return "", errors.New("invalid agent credential status")
+		return "", errAgentSetup
 	}
 }
