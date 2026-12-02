@@ -390,3 +390,25 @@ func TestDirectOperatorEffectKeepsHumanAttribution(t *testing.T) {
 		t.Fatalf("operator effect actor = %q, error = %v", bound.Actor, err)
 	}
 }
+
+func TestOperatorScanKeepsRequestOnMaintainerRerun(t *testing.T) {
+	t.Parallel()
+
+	event, _ := directScanFixture(t, 42, 2, "snapcrafters/example", testPublishTime)
+	event.RequestID = "req-scan"
+	run := ActionsRun{
+		Repository: event.Run.Repository, Workflow: event.Run.Workflow, ID: 42, Attempt: 2,
+		Event: "workflow_dispatch", Actor: operation.OperatorBot, ActorID: 363122711, TriggeringActor: "maintainer",
+	}
+	handoff := ResultHandoff{Phase: PhaseScan, OperationID: event.OperationID}
+
+	result, err := bindDirectEnvelope(event, handoff, run)
+	if err != nil || result.Actor != operation.OperatorActor || result.RequestID != event.RequestID {
+		t.Fatalf("operator scan rerun = %+v, %v", result, err)
+	}
+
+	run.ActorID++
+	if _, err := bindDirectEnvelope(event, handoff, run); !errors.Is(err, ErrArtifactBinding) {
+		t.Fatalf("lookalike operator scan origin = %v", err)
+	}
+}

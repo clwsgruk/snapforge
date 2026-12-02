@@ -92,8 +92,8 @@ func (a *GitAPI) verifyDirectRun(ctx context.Context, h ResultHandoff) (ActionsR
 		return ActionsRun{}, fmt.Errorf("%w: producer event %q", ErrArtifactBinding, run.Event)
 	}
 
-	if run.Workflow == "decision.yml" && (run.Actor != operation.OperatorBot || run.ActorID != 363122711 ||
-		run.TriggeringActor != operation.OperatorBot || run.TriggeringActorID != 363122711) {
+	if run.Workflow == "decision.yml" && (!operatorDispatcher(run) ||
+		run.TriggeringActor != operation.OperatorBot || run.TriggeringActorID != run.ActorID) {
 		return ActionsRun{}, fmt.Errorf("%w: decision caller must be the operator App", ErrArtifactBinding)
 	}
 
@@ -102,6 +102,11 @@ func (a *GitAPI) verifyDirectRun(ctx context.Context, h ResultHandoff) (ActionsR
 	}
 
 	return run, nil
+}
+
+// operatorDispatcher identifies the App that submitted the original request.
+func operatorDispatcher(run ActionsRun) bool {
+	return run.Event == "workflow_dispatch" && run.Actor == operation.OperatorBot && run.ActorID == 363122711
 }
 
 func (a *GitAPI) directArtifact(ctx context.Context, h ResultHandoff) ([]byte, error) {
@@ -133,6 +138,13 @@ func bindDirectEnvelope(event operation.Envelope, h ResultHandoff, run ActionsRu
 		}
 
 		event.Actor = run.TriggeringActor
+		if h.Phase == PhaseScan && event.RequestID != "" {
+			if !operatorDispatcher(run) {
+				return operation.Envelope{}, fmt.Errorf("%w: scan request identity requires an operator dispatch", ErrArtifactBinding)
+			}
+
+			event.Actor = operation.OperatorActor
+		}
 	case PhaseDecision:
 		if event.Actor != operation.OperatorActor {
 			return operation.Envelope{}, fmt.Errorf("%w: decision requires the configured human actor", ErrArtifactBinding)
