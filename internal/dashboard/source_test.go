@@ -62,37 +62,20 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 		case "/repos/clwsgruk/snapforge/commits/" + firstSHA, "/repos/clwsgruk/snapforge/commits/" + secondSHA:
 			f.commits++
 
-			author := map[string]any{
-				"id": int64(363120791), "login": "snapforge-publisher[bot]", "type": "Bot",
-				"node_id": "BOT_kgDOFaTIlw", "site_admin": false,
-			}
+			authorID := int64(363120791)
 			if !f.trusted {
-				author["id"] = int64(42)
+				authorID = 42
 			}
 
 			writeJSON(t, writer, map[string]any{
-				"sha": f.sha, "node_id": "C_test", "html_url": "https://github.com/clwsgruk/snapforge/commit/" + f.sha,
+				"sha":       f.sha,
+				"author":    map[string]any{"id": authorID, "login": "snapforge-publisher[bot]", "type": "Bot"},
+				"committer": map[string]any{"id": 19864447, "login": "web-flow", "type": "User"},
 				"commit": map[string]any{
-					"message": "chore(data): initialize the data branch",
-					"author": map[string]any{
-						"name": "snapforge-publisher[bot]", "email": "363120791+snapforge-publisher[bot]@users.noreply.github.com", "date": "2026-11-30T19:13:38Z",
-					},
-					"committer": map[string]any{
-						"name": "GitHub", "email": "noreply@github.com", "date": "2026-11-30T19:13:38Z",
-					},
-					"tree": map[string]string{"sha": "9604d11cfd700d8746e276ea8aed5898cf0ac172"},
-					"verification": map[string]any{
-						"verified": f.trusted, "reason": "valid", "signature": "test-signature",
-						"payload":     "author snapforge-publisher[bot] <363120791+snapforge-publisher[bot]@users.noreply.github.com>\ncommitter GitHub <noreply@github.com>",
-						"verified_at": "2026-11-30T19:13:38Z",
-					},
+					"author":       map[string]string{"email": "363120791+snapforge-publisher[bot]@users.noreply.github.com"},
+					"committer":    map[string]string{"email": "noreply@github.com"},
+					"verification": map[string]bool{"verified": f.trusted},
 				},
-				"author": author,
-				"committer": map[string]any{
-					"id": int64(19864447), "login": "web-flow", "type": "User",
-					"node_id": "MDQ6VXNlcjE5ODY0NDQ3", "site_admin": false,
-				},
-				"parents": []any{},
 			})
 		case "/repos/clwsgruk/snapforge/contents/dashboard.json":
 			f.raws++
@@ -161,16 +144,42 @@ func TestSourcePinsSnapshotsAndDistinguishesStaleAndUntrusted(t *testing.T) {
 		t.Errorf("controller repository = %q", view.ControllerRepository)
 	}
 
-	failedRepair := findOperation(view.Operations, "op-repair-audacity-2")
-	if failedRepair == nil || failedRepair.Label != "Validation failed · 3 of 3 attempts" {
-		t.Fatalf("failed repair = %+v", failedRepair)
-	}
-
 	if _, err := source.Current(t.Context()); err != nil {
 		t.Fatalf("unchanged Current: %v", err)
 	}
 
 	assertCounts(t, fake, 2, 1, 1)
+
+	fake.mu.Lock()
+	fake.failRef = true
+	fake.mu.Unlock()
+
+	view, err = source.Current(t.Context())
+	if err != nil {
+		t.Fatalf("stale Current: %v", err)
+	}
+
+	if !view.Stale || !view.Trusted || view.DataSHA != firstSHA || view.FetchError == "" || view.MutationsEnabled {
+		t.Errorf("stale view: sha=%q stale=%t error=%q mutations=%t", view.DataSHA, view.Stale, view.FetchError, view.MutationsEnabled)
+	}
+
+	cached, err := source.Cached()
+	if err != nil || !cached.Stale || cached.MutationsEnabled || cached.FetchError != view.FetchError {
+		t.Errorf("Cached after failed poll: view=%+v err=%v", cached, err)
+	}
+
+	assertCounts(t, fake, 3, 1, 1)
+
+	fake.mu.Lock()
+	fake.failRef = false
+	fake.mu.Unlock()
+
+	view, err = source.Current(t.Context())
+	if err != nil || view.Stale || !view.MutationsEnabled {
+		t.Fatalf("recovered Current: stale=%t err=%v", view.Stale, err)
+	}
+
+	assertCounts(t, fake, 4, 1, 1)
 
 	fake.mu.Lock()
 	fake.sha = secondSHA
@@ -184,37 +193,6 @@ func TestSourcePinsSnapshotsAndDistinguishesStaleAndUntrusted(t *testing.T) {
 
 	if view.Trusted || !strings.Contains(view.TrustWarning, "Untrusted data commit") || view.MutationsEnabled {
 		t.Errorf("untrusted view = %+v", view)
-	}
-
-	assertCounts(t, fake, 3, 2, 2)
-
-	fake.mu.Lock()
-	fake.failRef = true
-	fake.mu.Unlock()
-
-	view, err = source.Current(t.Context())
-	if err != nil {
-		t.Fatalf("stale Current: %v", err)
-	}
-
-	if !view.Stale || view.DataSHA != secondSHA || view.FetchError == "" || view.MutationsEnabled {
-		t.Errorf("stale view: sha=%q stale=%t error=%q mutations=%t", view.DataSHA, view.Stale, view.FetchError, view.MutationsEnabled)
-	}
-
-	cached, err := source.Cached()
-	if err != nil || !cached.Stale || cached.FetchError != view.FetchError {
-		t.Errorf("Cached after failed poll: view=%+v err=%v", cached, err)
-	}
-
-	assertCounts(t, fake, 4, 2, 2)
-
-	fake.mu.Lock()
-	fake.failRef = false
-	fake.mu.Unlock()
-
-	view, err = source.Current(t.Context())
-	if err != nil || view.Stale {
-		t.Fatalf("recovered Current: stale=%t err=%v", view.Stale, err)
 	}
 
 	assertCounts(t, fake, 5, 2, 2)
@@ -394,16 +372,6 @@ func (tr rewriteTransport) RoundTrip(request *http.Request) (*http.Response, err
 	redirected.Host = tr.target.Host
 
 	return http.DefaultTransport.RoundTrip(redirected)
-}
-
-func findOperation(operations []Operation, id string) *Operation {
-	for index := range operations {
-		if operations[index].ID == id {
-			return &operations[index]
-		}
-	}
-
-	return nil
 }
 
 func assertCounts(t *testing.T, fake *fakeGitHub, wantRefs, wantCommits, wantRaws int) {

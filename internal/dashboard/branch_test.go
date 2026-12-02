@@ -195,8 +195,7 @@ func TestHostAllowlistMatchesOnlyConfiguredHosts(t *testing.T) {
 	}
 	allowedHosts := []string{"dashboard.example", "localhost:8080", "127.0.0.1:8080", "[::1]:8080"}
 
-	hegel.Test(t, func(ht *hegel.T) {
-		testCase := cases[hegel.Draw(ht, hegel.Integers(0, len(cases)-1))]
+	for _, testCase := range cases {
 		called := false
 		handler := HostAllowlist(allowedHosts, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			called = true
@@ -209,9 +208,9 @@ func TestHostAllowlistMatchesOnlyConfiguredHosts(t *testing.T) {
 		handler.ServeHTTP(response, request)
 
 		if (response.Code == http.StatusOK) != testCase.allowed || called != testCase.allowed {
-			ht.Fatalf("host %q: status=%d called=%t, want allowed=%t", testCase.host, response.Code, called, testCase.allowed)
+			t.Errorf("host %q: status=%d called=%t, want allowed=%t", testCase.host, response.Code, called, testCase.allowed)
 		}
-	})
+	}
 }
 
 func TestSameOriginRejectsNonOriginURLComponents(t *testing.T) {
