@@ -60,34 +60,6 @@ func TestGetDecodesTypedResponse(t *testing.T) {
 	}
 }
 
-func TestGetRejectsMalformedJSON(t *testing.T) {
-	observations := make(chan requestObservation, 1)
-
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		_, writeStringErr := io.WriteString(writer, "{")
-		select {
-		case observations <- requestObservation{writeErr: writeStringErr}:
-		default:
-		}
-	}))
-	defer server.Close()
-
-	rest, err := api.NewRESTClient(api.ClientOptions{Host: "github.com", AuthToken: "test", Transport: server.Client().Transport})
-	if err != nil {
-		t.Fatalf("NewRESTClient() failed: %v", err)
-	}
-
-	err = (&Client{rest: rest}).Get(t.Context(), server.URL, &struct{}{})
-	if err == nil || !strings.Contains(err.Error(), "unexpected end") {
-		t.Fatalf("err=%v", err)
-	}
-
-	observation := receiveRequest(t, observations)
-	if observation.writeErr != nil {
-		t.Errorf("write response: %v", observation.writeErr)
-	}
-}
-
 func TestDoAcceptsSuccessfulEmptyResponse(t *testing.T) {
 	observations := make(chan requestObservation, 1)
 

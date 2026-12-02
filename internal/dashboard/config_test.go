@@ -77,14 +77,11 @@ func TestPublicURLValidationUsesAnExplicitOriginOracle(t *testing.T) {
 		{value: "https://dashboard.example#fragment", valid: false},
 	}
 
-	hegel.Test(t, func(ht *hegel.T) {
-		testCase := cases[hegel.Draw(ht, hegel.Integers(0, len(cases)-1))]
-
-		err := validatePublicURL(testCase.value)
-		if (err == nil) != testCase.valid {
-			ht.Fatalf("validatePublicURL(%q) error = %v, want valid=%t", testCase.value, err, testCase.valid)
+	for _, tc := range cases {
+		if err := validatePublicURL(tc.value); (err == nil) != tc.valid {
+			t.Errorf("validatePublicURL(%q) error = %v, want valid=%t", tc.value, err, tc.valid)
 		}
-	})
+	}
 }
 
 func TestKeyFileFailuresNeverExposeKeyMaterial(t *testing.T) {

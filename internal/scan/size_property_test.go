@@ -1,6 +1,10 @@
 package scan
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,51 +15,76 @@ import (
 )
 
 func TestScanBoundsSerializedRepository(t *testing.T) {
+	original := assessedRepository(t)
 	hegel.Test(t, func(ht *hegel.T) {
-		result := assessedRepository(t)
-		workflows := []any{}
-		wantComplete := hegel.Draw(ht, hegel.Booleans())
+		count := hegel.Draw(ht, hegel.Integers(25, 35))
+		distance := hegel.Draw(ht, hegel.Integers(2, 1000))
+		for _, offset := range []int{-distance, -1, 0, 1, distance} {
+			const budget = 24 << 10
+			result, projected := repositoryOfSize(ht, original, count, budget+offset)
+			wantComplete := len(projected) <= budget
+			ref, data, err := prepareScanRepository(result)
+			if err != nil || len(data) > budget {
+				ht.Fatalf("serialized repository size = %d, error = %v", len(data), err)
+			}
 
-		count := hegel.Draw(ht, hegel.Integers(1, 5))
-		if !wantComplete {
-			count = hegel.Draw(ht, hegel.Integers(26, 35))
+			if ref.Repository != result.Repository || !ref.CollectedAt.Equal(result.CollectedAt) ||
+				ref.Digest != fmt.Sprintf("sha256:%x", sha256.Sum256(data)) || ref.Complete != wantComplete {
+				ht.Fatalf("reference for %d-byte repository = %+v", len(projected), ref)
+			}
+			member, err := operation.DecodeScanRepository(data, ref)
+			if err != nil || member.Complete != wantComplete || member.Reason != ref.Reason {
+				ht.Fatalf("decode %d-byte repository: complete=%t reason=%q ref=%+v error=%v", len(projected), member.Complete, member.Reason, ref, err)
+			}
+			if wantComplete && !bytes.Equal(data, projected) {
+				ht.Fatalf("complete member did not preserve %d-byte projection", len(projected))
+			}
+			if !wantComplete && (member.Reason == "" || member.Observation != nil || len(member.Findings) != 0 ||
+				len(member.Classifications) != 0 || len(member.ClassificationSources) != 0) {
+				ht.Fatalf("overflowing repository retained data or lacks a reason: %+v", member)
+			}
 		}
+	})
+}
 
-		// Each name alone is 1,000 bytes before JSON keys or other fields.
-		for index := range count {
-			workflows = append(workflows, map[string]any{
-				"repo": "snapcrafters/example", "id": index + 1000,
-				"name": strings.Repeat("x", 1000) + strconv.Itoa(index),
-				"path": ".github/workflows/release.yml", "state": "active",
-				"html_url": "https://github.com/snapcrafters/example/actions/workflows/release.yml",
-			})
+func repositoryOfSize(ht *hegel.T, result RepositoryResult, count, size int) (RepositoryResult, []byte) {
+	workflows := make([]map[string]any, count)
+	for index := range workflows {
+		workflows[index] = map[string]any{
+			"repo": result.Repository, "id": index + 1000, "name": strconv.Itoa(index),
+			"path": ".github/workflows/release.yml", "state": "active",
+			"html_url": "https://github.com/snapcrafters/example/actions/workflows/release.yml",
 		}
+	}
 
+	project := func() []byte {
 		result.Observation["workflows"] = workflows
-
 		redacted, err := redactObservation(result.Observation)
 		if err != nil {
 			ht.Fatalf("fingerprint generated observation: %v", err)
 		}
-
 		result.Observation = redacted
-
-		ref, data, err := prepareScanRepository(result)
-		if err != nil || len(data) > operation.MaxRepositoryScanBytes {
-			ht.Fatalf("serialized repository size = %d, err = %v", len(data), err)
-		}
-
-		repository, err := operation.DecodeScanRepository(data, ref)
+		member, err := projectRepository(result)
 		if err != nil {
-			ht.Fatalf("decode bounded repository: %v", err)
+			ht.Fatalf("project generated observation: %v", err)
 		}
+		data, err := json.Marshal(member)
+		if err != nil {
+			ht.Fatalf("measure projection: %v", err)
+		}
+		return data
+	}
 
-		if repository.Complete != wantComplete {
-			ht.Fatalf("repository complete = %t, want %t for %d workflows", repository.Complete, wantComplete, count)
-		}
+	padding := size - len(project())
+	for index, workflow := range workflows {
+		n := padding / (count - index)
+		workflow["name"] = strconv.Itoa(index) + strings.Repeat("x", n)
+		padding -= n
+	}
 
-		if !repository.Complete && repository.Reason == "" {
-			ht.Fatal("overflowing repository has no incomplete reason")
-		}
-	})
+	projected := project()
+	if len(projected) != size {
+		ht.Fatalf("measured projection = %d bytes, want %d", len(projected), size)
+	}
+	return result, projected
 }
