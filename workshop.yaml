@@ -49,7 +49,7 @@ actions:
     CGO_ENABLED=1 go test -race -count=1 -timeout=15m \
       ./cmd/snapforge ./cmd/snapforge-dashboard ./internal/agent \
       ./internal/github ./internal/dashboard ./internal/ledger ./internal/databranch \
-      ./internal/action ./internal/sweep ./internal/repair ./internal/validation
+      ./internal/action ./internal/scan ./internal/repair ./internal/validation
   test-production: |
     cd frontend
     bun run test:production
