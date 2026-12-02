@@ -36,13 +36,13 @@ func TestTrustedOpenCodeConfiguration(t *testing.T) {
 	}
 
 	provider := profile.Providers["openrouter"]
-	if provider.Settings.APIKey != "snapforge-gateway" || provider.Settings.BaseURL != "{env:SNAPFORGE_OPENROUTER_URL}" {
+	if provider.Settings.APIKey != "{env:OPENROUTER_API_KEY}" || provider.Settings.BaseURL != "https://openrouter.ai/api/v1" {
 		t.Fatalf("unexpected provider configuration: %#v", provider)
 	}
 
 	text := string(data)
-	if strings.Contains(strings.ToLower(text), "z.ai") || strings.Contains(text, "{env:OPENROUTER_API_KEY}") {
-		t.Fatal("trusted profile contains retired routing or an environment credential")
+	if strings.Contains(strings.ToLower(text), "z.ai") {
+		t.Fatal("trusted profile contains retired routing")
 	}
 }
 
@@ -60,6 +60,7 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		providerErr string
 		wantModel   string
 		wantStatus  string
+		wantFailure bool
 	}{
 		{
 			name: "pinned CLI step events",
@@ -70,10 +71,12 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		},
 		{
 			name:       "structured refusal despite successful shell exit",
-			event:      `{"type":"error","error":{"name":"APIError","data":{"message":"content_policy_violation"}}}`,
+			event:      `{"type":"error","error":{"type":"provider.api","message":"content_policy_violation"}}`,
 			wantStatus: ResultProviderRefusal,
 		},
 		{name: "provider refusal on stderr", providerErr: "provider refused the request", wantStatus: ResultProviderRefusal},
+		{name: "pinned CLI provider authentication failure", event: `{"type":"error","error":{"type":"provider.auth","message":"Invalid credentials","status":401}}`, wantStatus: ResultProviderUnavailable},
+		{name: "local worker error", providerErr: "unexpected local exception", wantFailure: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			output := t.TempDir()
@@ -85,7 +88,7 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 
 			bin := t.TempDir()
 
-			script := "#!/bin/sh\n"
+			script := "#!/bin/sh\n[ \"$OPENROUTER_API_KEY\" = synthetic-provider-key ] || exit 1\n"
 			if test.providerErr != "" {
 				script += "echo '" + test.providerErr + "' >&2\nexit 1\n"
 			} else {
@@ -98,13 +101,25 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			}
 
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			key := filepath.Join(t.TempDir(), "openrouter")
+			if err := os.WriteFile(key, []byte("synthetic-provider-key"), 0o600); err != nil {
+				t.Fatalf("write key: %v", err)
+			}
+			t.Setenv("SNAPFORGE_OPENROUTER_KEY_FILE", key)
 			t.Setenv("MAINTENANCE_TASK", task)
 			t.Setenv("MAINTENANCE_OUTPUT", output)
 			t.Setenv("SNAPFORGE_OPENCODE_CONFIG", filepath.Join("container", "opencode.json"))
 
 			command := exec.CommandContext(t.Context(), "bash", filepath.Join("container", "opencode-entrypoint.sh"))
-			if combined, err := command.CombinedOutput(); err != nil {
-				t.Fatalf("run adapter: %v: %s", err, combined)
+			combined, err := command.CombinedOutput()
+			if test.wantFailure {
+				if err == nil || !strings.Contains(string(combined), "OpenCode did not finish the maintenance task") {
+					t.Fatalf("adapter did not report a local worker error: %v: %s", err, combined)
+				}
+				return
+			}
+			if err != nil || strings.Contains(string(combined), "synthetic-provider-key") {
+				t.Fatalf("unexpected adapter output: %v: %s", err, combined)
 			}
 
 			resultData, err := os.ReadFile(filepath.Join(output, "result.json"))

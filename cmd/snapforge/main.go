@@ -64,7 +64,6 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		newDispatchCommand(dependencies),
 		newStateCommand(dependencies, factory),
 		newRecoverCommand(dependencies),
-		newServeGatewayCommand(),
 		newAgentCommand(),
 		newVersionCommand(),
 	)
@@ -72,7 +71,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 	legacyCommands := []*cobra.Command{
 		newDiscoverCommand(dependencies), newReconcileCommand(dependencies),
 		newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies),
-		newApplyCommand(dependencies), newValidateCommand(), newAgentGatewayCommand(),
+		newApplyCommand(dependencies), newValidateCommand(),
 		newPublishCommand(factory), newRouteRepairsCommand(), newStageRepairCommand(),
 		newRouteAutomaticEffectsCommand(dependencies), newAutomaticApplyCommand(dependencies),
 		newRouteClassificationsCommand(),

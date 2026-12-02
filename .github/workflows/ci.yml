@@ -191,6 +191,34 @@ jobs:
           docker run --rm --entrypoint opencode snapforge-agent:ci --version
           docker run --rm --entrypoint bash snapforge-agent:ci -n /usr/local/bin/snapforge-opencode
 
+      - name: Check non-root credential mount, profiles and public egress
+        run: |
+          work_dir=$(mktemp -d)
+          trap 'rm -rf -- "$work_dir"' EXIT
+          (umask 077; printf '%s' 'snapforge-synthetic-provider-key' > "$work_dir/openrouter")
+          docker --config /proc/self --host unix:///var/run/docker.sock run --rm --pull=never \
+            --read-only --user "$(id -u):$(id -g)" --cap-drop=all --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777 \
+            --mount "type=bind,src=$work_dir/openrouter,dst=/run/agent-credentials/openrouter,readonly" \
+            --entrypoint bash snapforge-agent:ci -euc '
+              test "$(id -u)" -ne 0
+              test "$(stat -c %a /run/agent-credentials/openrouter)" = 600
+              test ! -w /run/agent-credentials/openrouter
+              test ! -S /var/run/docker.sock
+              OPENROUTER_API_KEY=$(cat /run/agent-credentials/openrouter)
+              export OPENROUTER_API_KEY OPENCODE_DISABLE_MODELS_FETCH=1
+              test "$OPENROUTER_API_KEY" = snapforge-synthetic-provider-key
+              opencode --standalone debug agents >/tmp/agents.json
+              jq -e '"'"'
+                any(.[]; .id == "repair" and .model.providerID == "openrouter") and
+                any(.[]; .id == "triage" and .model.providerID == "openrouter" and
+                  any(.permissions[]; .action == "websearch" and .effect == "deny") and
+                  any(.permissions[]; .action == "shell" and .effect == "deny"))
+              '"'"' /tmp/agents.json >/dev/null
+              curl --fail --silent --show-error --max-time 30 https://docs.github.com/robots.txt >/dev/null
+              git ls-remote --exit-code https://github.com/actions/checkout.git HEAD >/dev/null
+            '
+
   action-pins:
     name: Action pins
     runs-on: ubuntu-26.04

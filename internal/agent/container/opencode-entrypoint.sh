@@ -21,6 +21,18 @@ case "$PURPOSE" in
         ;;
 esac
 
+KEY_FILE="${SNAPFORGE_OPENROUTER_KEY_FILE:-/run/agent-credentials/openrouter}"
+if [ ! -r "$KEY_FILE" ]; then
+    echo "OpenRouter key is unreadable by the agent user" >&2
+    exit 66
+fi
+OPENROUTER_API_KEY="$(cat -- "$KEY_FILE")"
+if [ -z "$OPENROUTER_API_KEY" ]; then
+    echo "OpenRouter key file is empty" >&2
+    exit 66
+fi
+export OPENROUTER_API_KEY
+
 MODEL="$(jq -er --arg agent "$AGENT" '.agents[$agent].model | select(type == "string" and startswith("openrouter/"))' "$CONFIG")"
 
 mkdir -p \
@@ -37,11 +49,12 @@ PROMPT="$({
         'Do not run git commit, git push, or git config. Do not access ACTIONS_RUNTIME_TOKEN, GITHUB_TOKEN, runner files, container sockets, or provider credential files.'
     if [ "$PURPOSE" = classify ]; then
         printf '%s\n' \
-            'Classify only the supplied failed job using its redacted evidence and read-only source checkout. Do not change the checkout.' \
+            'Classify only the supplied failed job using its redacted evidence and read-only source checkout. Do not change the checkout, search the web, or fetch external evidence.' \
             'Return status completed, a brief summary, evidence grounded in the supplied job, a disposition of transient, non-transient, blocked or unknown, and confidence between 0 and 1.' \
             'Use unknown if the evidence does not establish a cause. Omit commit, patch and verification fields.'
     else
         printf '%s\n' \
+            'Use public HTTPS to read upstream CI documentation and public Git history when needed. Restrict investigation to ordinary build and CI maintenance. Do not develop exploits, reproduce attacks, or probe systems for vulnerabilities.' \
             'When /output/previous.patch exists, it is the complete preceding candidate; revise it rather than producing an incremental patch.' \
             'When /output/diagnostics.txt exists, it contains the failed parity validator diagnostics for that preceding candidate; correct every reported failure.' \
             'For repairs, the host derives the binary patch. Return summary, verification, pr_title and an ordered commits plan with complete path coverage.' \
@@ -79,19 +92,20 @@ jq -Rn --arg model "$MODEL" '
 ' "$OUTPUT/transcript.jsonl" >"$OUTPUT/usage.json"
 
 # OpenCode reports provider failures as error events on stdout in JSON mode.
-PROVIDER_ERRORS="$(jq -rR 'fromjson? | select(.type == "error") | .error | @json' "$OUTPUT/transcript.jsonl")"
-if [ "$STATUS" -ne 0 ] || [ -n "$PROVIDER_ERRORS" ]; then
+RESULT_STATUS=
+if grep -Eiq 'content[ _-]?(policy|filter)|safety[ _-](refusal|filter)|request (was )?refused|provider refused' \
+    "$OUTPUT/provider-error.log" <(jq -cR 'fromjson? | select(.type == "error") | .error' "$OUTPUT/transcript.jsonl"); then
+    RESULT_STATUS=provider-refusal
+elif jq -eRn 'any(inputs | fromjson? | select(.type == "error"); (.error.type // "") | startswith("provider."))' \
+    "$OUTPUT/transcript.jsonl" >/dev/null; then
     RESULT_STATUS=provider-unavailable
-    if grep -Eiq 'content[ _-]?(policy|filter)|safety[ _-](refusal|filter)|request (was )?refused|provider refused' \
-        "$OUTPUT/provider-error.log" - <<<"$PROVIDER_ERRORS"; then
-        RESULT_STATUS=provider-refusal
-    fi
+elif [ "$STATUS" -ne 0 ] || jq -eRn 'any(inputs | fromjson?; .type == "error")' "$OUTPUT/transcript.jsonl" >/dev/null; then
+    echo "OpenCode did not finish the maintenance task" >&2
+    exit 70
+fi
 
+if [ -n "$RESULT_STATUS" ]; then
     jq -n --arg status "$RESULT_STATUS" \
         '{status: $status, summary: "The model provider did not produce a candidate."}' \
         >"$OUTPUT/result.json"
 fi
-
-# Provider failures are domain results. The host still rejects a successful CLI
-# invocation that did not produce the required structured result.
-exit 0

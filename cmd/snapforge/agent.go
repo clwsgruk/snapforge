@@ -1,74 +1,67 @@
 package main
 
 import (
+	"errors"
 	"os"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
 func newAgentCommand() *cobra.Command {
-	command := newCommandGroup("agent", "Set up and clean up the isolated Actions agent")
+	command := newCommandGroup("agent", "Prepare and clean up the Actions agent")
 	command.Hidden = true
-	command.AddCommand(newAgentPrepareCommand(), newAgentStartProviderCommand(), newAgentCleanupCommand())
+	command.AddCommand(newAgentPullCommand(), newAgentCredentialCommand(), newAgentCleanupCommand())
 
 	return command
 }
 
-func newAgentPrepareCommand() *cobra.Command {
-	var workDir, purpose, digest, githubOutput string
+func newAgentPullCommand() *cobra.Command {
+	var workDir, digest, githubOutput string
 
 	command := &cobra.Command{
-		Use:   "prepare",
-		Short: "Pull the pinned agent image and prepare isolated Docker networking",
-		Args:  cobra.NoArgs,
+		Use: "pull", Short: "Pull the trusted agent image by digest", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			settings, err := agent.PrepareSandbox(cmd.Context(), workDir, agent.Purpose(purpose), digest,
-				os.Getenv("GITHUB_ACTOR"), os.Getenv("SNAPFORGE_REGISTRY_TOKEN"))
+			image, err := agent.PullImage(cmd.Context(), workDir, digest, os.Getenv("GITHUB_ACTOR"), os.Getenv("SNAPFORGE_REGISTRY_TOKEN"))
 			if err != nil {
 				return err
 			}
 
-			return workerprocess.AppendGitHubOutputs(githubOutputPath(cmd, githubOutput), map[string]string{
-				"image": settings.Image, "network": settings.Network,
-				"provider-url": settings.ProviderURL, "proxy-url": settings.ProxyURL,
-			})
+			return workerprocess.AppendGitHubOutputs(githubOutputPath(cmd, githubOutput), map[string]string{"image": image})
 		},
 	}
 	command.Long = command.Short + ". It reads GITHUB_ACTOR and SNAPFORGE_REGISTRY_TOKEN for the image pull."
-	command.Flags().StringVar(&workDir, "work-dir", "", "Private sandbox state directory")
-	command.Flags().StringVar(&purpose, "purpose", "", "Agent purpose (classify or remediate)")
+	command.Flags().StringVar(&workDir, "work-dir", "", "Private job directory")
 	command.Flags().StringVar(&digest, "image-digest", "", "Published agent image SHA-256 digest")
 	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
-	requireFlags(command, "work-dir", "purpose", "image-digest")
+	requireFlags(command, "work-dir", "image-digest")
 
 	return command
 }
 
-func newAgentStartProviderCommand() *cobra.Command {
+func newAgentCredentialCommand() *cobra.Command {
 	var workDir, githubOutput string
 
 	command := &cobra.Command{
-		Use:   "start-provider",
-		Short: "Start the provider gateway in a prepared agent sandbox",
-		Args:  cobra.NoArgs,
+		Use: "credential", Short: "Write the private OpenRouter credential mount", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			worker, err := os.Executable()
+			ready, err := agent.PrepareCredential(workDir, os.Getenv("SNAPFORGE_OPENROUTER_SECRET"))
 			if err != nil {
 				return err
 			}
 
-			status, err := agent.StartSandboxProvider(cmd.Context(), workDir, worker, os.Getenv("SNAPFORGE_OPENROUTER_SECRET"))
-			if err != nil {
-				return err
+			status := "missing"
+			if ready {
+				status = "ready"
 			}
 
 			return workerprocess.AppendGitHubOutputs(githubOutputPath(cmd, githubOutput), map[string]string{"status": status})
 		},
 	}
-	command.Long = command.Short + ". It reads the gateway credential from SNAPFORGE_OPENROUTER_SECRET."
-	command.Flags().StringVar(&workDir, "work-dir", "", "Private sandbox state directory")
+	command.Long = command.Short + ". It reads the key from SNAPFORGE_OPENROUTER_SECRET."
+	command.Flags().StringVar(&workDir, "work-dir", "", "Private job directory")
 	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	requireFlags(command, "work-dir")
 
@@ -79,41 +72,56 @@ func newAgentCleanupCommand() *cobra.Command {
 	var workDir string
 
 	command := &cobra.Command{
-		Use:   "cleanup",
-		Short: "Remove the Docker resources owned by an agent sandbox",
-		Args:  cobra.NoArgs,
+		Use: "cleanup", Short: "Remove the job's agent containers and credential", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return agent.CleanupSandbox(cmd.Context(), workDir)
+			return agent.Cleanup(cmd.Context(), workDir)
 		},
 	}
-	command.Flags().StringVar(&workDir, "work-dir", "", "Private sandbox state directory")
+	command.Flags().StringVar(&workDir, "work-dir", "", "Private job directory")
 	requireFlags(command, "work-dir")
 
 	return command
 }
 
-func newAgentGatewayCommand() *cobra.Command {
-	return newGatewayCommand("agent-gateway")
+type agentSetupFlags struct {
+	imageOutcome, credentialOutcome, credentialStatus string
 }
 
-func newServeGatewayCommand() *cobra.Command {
-	return newGatewayCommand("serve-gateway")
+func (o *agentSetupFlags) bind(cmd *cobra.Command) {
+	flags := cmd.Flags()
+	flags.StringVar(&o.imageOutcome, "agent-image-outcome", "", "Actions image pull step outcome")
+	flags.StringVar(&o.credentialOutcome, "agent-credential-outcome", "", "Actions key preparation step outcome")
+	flags.StringVar(&o.credentialStatus, "agent-credential-status", "", "OpenRouter key preparation status (ready or missing)")
+	cmd.MarkFlagsRequiredTogether("agent-image-outcome", "agent-credential-outcome", "agent-credential-status")
 }
 
-func newGatewayCommand(name string) *cobra.Command {
-	var listen, credentialPath string
-
-	command := &cobra.Command{
-		Use:   name,
-		Short: "Provide restricted OpenRouter access to the isolated agent",
-		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			return agent.ServeGateway(listen, credentialPath)
-		},
+func (o agentSetupFlags) outcome() (operation.Outcome, error) {
+	switch operation.StepOutcome(o.imageOutcome) {
+	case "":
+		return "", nil
+	case operation.StepFailure:
+		return operation.OutcomeAgentImagePullFailed, nil
+	case operation.StepCancelled, operation.StepSkipped:
+		return operation.OutcomeWorkerError, nil
+	case operation.StepSuccess:
+	default:
+		return "", errors.New("invalid agent image pull step outcome")
 	}
-	command.Flags().StringVar(&listen, "listen", "127.0.0.1:8081", "Address reachable only by the isolated agent")
-	command.Flags().StringVar(&credentialPath, "credential", "", "Private OpenRouter key file mounted in the gateway")
-	requireFlags(command, "credential")
 
-	return command
+	switch operation.StepOutcome(o.credentialOutcome) {
+	case operation.StepFailure, operation.StepCancelled, operation.StepSkipped:
+		return operation.OutcomeWorkerError, nil
+	case operation.StepSuccess:
+	default:
+		return "", errors.New("invalid agent credential step outcome")
+	}
+
+	switch o.credentialStatus {
+	case "ready":
+		return "", nil
+	case "missing":
+		return operation.OutcomeProviderKeyMissing, nil
+	default:
+		return "", errors.New("invalid agent credential status")
+	}
 }

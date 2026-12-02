@@ -16,14 +16,11 @@ import (
 const classificationTimeout = 8 * time.Minute
 
 type classificationFlags struct {
-	job                                    scan.ClassificationJob
-	legacyController, legacyRepository     string
-	workspaceRoot, outputRoot              string
-	agentNetwork, agentProvider            string
-	githubOutput                           string
-	sandboxOutcome, providerOutcome        string
-	providerStatus                         string
-	runnerUnavailable, providerUnavailable bool
+	job                                scan.ClassificationJob
+	legacyController, legacyRepository string
+	workspaceRoot, outputRoot          string
+	githubOutput                       string
+	setup                              agentSetupFlags
 }
 
 func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
@@ -41,6 +38,7 @@ func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
 }
 
 func (o *classificationFlags) bind(cmd *cobra.Command) {
+	o.setup.bind(cmd)
 	flags := cmd.Flags()
 	flags.StringVar(&o.job.OperationID, "operation-id", "", "Published classification operation ID")
 	flags.StringVar(&o.job.Subject.Repository, "target-repository", "", "Target repository")
@@ -50,15 +48,8 @@ func (o *classificationFlags) bind(cmd *cobra.Command) {
 	flags.IntVar(&o.job.Run.Attempt, "run-attempt", 0, "Actions run attempt (defaults to GITHUB_RUN_ATTEMPT)")
 	flags.StringVar(&o.workspaceRoot, "workspace-root", "", "Private checkout root")
 	flags.StringVar(&o.outputRoot, "private-output-root", "", "Private agent output root")
-	flags.StringVar(&o.agentNetwork, "agent-network", "", "Isolated Docker network for the classification agent")
-	flags.StringVar(&o.agentProvider, "agent-provider", "", "Isolated OpenRouter gateway base URL")
 	flags.StringVar(&o.job.Output, "output", "", "Public envelope path")
 	flags.StringVar(&o.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
-	flags.StringVar(&o.sandboxOutcome, "sandbox-outcome", "", "Actions sandbox installation step outcome")
-	flags.StringVar(&o.providerOutcome, "provider-outcome", "", "Actions provider gateway step outcome")
-	flags.StringVar(&o.providerStatus, "provider-status", "", "Provider gateway status (ready or provider-unavailable)")
-	flags.BoolVar(&o.runnerUnavailable, "runner-unavailable", false, "Account for sandbox setup failure without invoking the agent")
-	flags.BoolVar(&o.providerUnavailable, "provider-unavailable", false, "Account for missing provider access without invoking the agent")
 	flags.StringVar(&o.legacyController, "controller", "", "Legacy controller repository flag")
 	flags.StringVar(&o.legacyRepository, "repository", "", "Legacy target repository flag")
 
@@ -71,9 +62,6 @@ func (o *classificationFlags) bind(cmd *cobra.Command) {
 	cmd.MarkFlagsMutuallyExclusive("controller", "run-repository")
 	cmd.MarkFlagsMutuallyExclusive("repository", "target-repository")
 	cmd.MarkFlagsOneRequired("repository", "target-repository")
-	cmd.MarkFlagsRequiredTogether("sandbox-outcome", "provider-outcome", "provider-status")
-	cmd.MarkFlagsMutuallyExclusive("sandbox-outcome", "runner-unavailable")
-	cmd.MarkFlagsMutuallyExclusive("sandbox-outcome", "provider-unavailable")
 	requireFlags(cmd, "operation-id", "finding-id", "workspace-root", "private-output-root", "output")
 }
 
@@ -105,7 +93,7 @@ func (o classificationFlags) run(cmd *cobra.Command, dependencies workerDependen
 		return err
 	}
 
-	outcome, err := o.setupOutcome(cmd)
+	outcome, err := o.setup.outcome()
 	if err != nil {
 		return err
 	}
@@ -116,19 +104,6 @@ func (o classificationFlags) run(cmd *cobra.Command, dependencies workerDependen
 	}
 
 	return o.job.Write(classification, outcome, dependencies.now())
-}
-
-func (o classificationFlags) setupOutcome(cmd *cobra.Command) (operation.Outcome, error) {
-	switch {
-	case cmd.Flags().Changed("sandbox-outcome"):
-		return scan.ClassificationSetupOutcome(operation.StepOutcome(o.sandboxOutcome), operation.StepOutcome(o.providerOutcome), o.providerStatus)
-	case o.providerUnavailable:
-		return operation.OutcomeProviderUnavailable, nil
-	case o.runnerUnavailable:
-		return operation.OutcomeWorkerError, nil
-	default:
-		return "", nil
-	}
 }
 
 func (o classificationFlags) classify(ctx context.Context) (*operation.ClassificationResult, operation.Outcome) {
@@ -145,14 +120,11 @@ func (o classificationFlags) classify(ctx context.Context) (*operation.Classific
 
 func (o classificationFlags) newClassifier() (triage.Classifier, error) {
 	profile, err := agent.NewOpenCodeProfile(agent.OpenCodeOptions{
-		Image: os.Getenv("AGENT_IMAGE"), ProviderURL: o.agentProvider,
-		Network: o.agentNetwork, Timeout: classificationTimeout,
+		Image: os.Getenv("AGENT_IMAGE"), CredentialDirectory: o.outputRoot, Timeout: classificationTimeout,
 	})
 	if err != nil {
 		return nil, err
 	}
-
-	profile.Environment["OPENCODE_DISABLE_MODELS_FETCH"] = "1"
 
 	return triage.AgentClassifier{
 		Runner: agent.Docker{}, Profile: profile, WorkspaceRoot: o.workspaceRoot, OutputRoot: o.outputRoot,

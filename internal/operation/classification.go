@@ -111,6 +111,10 @@ func ClassificationReason(outcome Outcome) string {
 	switch outcome {
 	case OutcomeCompleted:
 		return "Sandboxed triage assessed the reserved failed attempt."
+	case OutcomeAgentImagePullFailed:
+		return "The pinned triage image could not be pulled."
+	case OutcomeProviderKeyMissing:
+		return "The repair-agent environment did not supply an OpenRouter key."
 	case OutcomeProviderUnavailable:
 		return "The triage model provider was unavailable."
 	case OutcomeProviderRefusal:
@@ -169,7 +173,8 @@ func validateClassification(event Envelope, p *problems) {
 	if !event.IsRecovered() {
 		p.check(event.Reason == ClassificationReason(event.Outcome), "classification requires fixed public diagnostics")
 		p.check(event.Outcome == OutcomeCompleted || event.Outcome == OutcomeStaleBinding || event.Outcome == OutcomeProviderRefusal ||
-			event.Outcome == OutcomeProviderUnavailable || event.Outcome == OutcomeWorkerError || event.Outcome == OutcomeCancelled,
+			event.Outcome == OutcomeProviderUnavailable || event.Outcome == OutcomeAgentImagePullFailed ||
+			event.Outcome == OutcomeProviderKeyMissing || event.Outcome == OutcomeWorkerError || event.Outcome == OutcomeCancelled,
 			"classification has an unsupported outcome")
 	}
 

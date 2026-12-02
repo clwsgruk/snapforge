@@ -27,6 +27,7 @@ type repairCommandOptions struct {
 	workDir, requestPath, inputPath, stepOutcome, vmTemplate string
 	githubOutput                                             string
 	admit, normalize                                         bool
+	setup                                                    agentSetupFlags
 }
 
 func newRepairGroupCommand(dependencies workerDependencies) *cobra.Command {
@@ -92,12 +93,12 @@ func (o repairCommandOptions) execute(command *cobra.Command, mode repairCommand
 		}
 	}
 
-	if o.run.Agent.Image == "" || o.run.Agent.ProviderURL == "" {
+	if o.run.Agent.Image == "" {
 		if mode == repairRun {
-			return fmt.Errorf("%w: --agent-image or AGENT_IMAGE, and --agent-provider are required", repair.ErrWorkerConfiguration)
+			return fmt.Errorf("%w: --agent-image or AGENT_IMAGE is required", repair.ErrWorkerConfiguration)
 		}
 
-		return fmt.Errorf("%w: --agent-image and --agent-provider are required", repair.ErrWorkerConfiguration)
+		return fmt.Errorf("%w: --agent-image is required", repair.ErrWorkerConfiguration)
 	}
 
 	o.run.Validators = validation.LXDRunner{Template: o.vmTemplate}
@@ -111,8 +112,13 @@ func (o repairCommandOptions) normalizeResult(command *cobra.Command, mode repai
 		githubOutput = githubOutputPath(command, o.githubOutput)
 	}
 
+	outcome, err := o.setup.outcome()
+	if err != nil {
+		return err
+	}
+
 	return repair.NormalizeWorker(request, o.inputPath, o.run.CandidatePath, o.run.OutputPath, githubOutput,
-		operation.StepOutcome(o.stepOutcome), o.run.Now())
+		operation.StepOutcome(o.stepOutcome), outcome, o.run.Now())
 }
 
 func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairCommandMode) {
@@ -137,6 +143,7 @@ func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairComm
 	}
 
 	if mode == repairNormalize {
+		o.setup.bind(command)
 		flags.StringVar(&o.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	}
 
@@ -174,9 +181,9 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, mode repairC
 	}
 
 	flags.StringVar(&o.run.Agent.Image, "agent-image", "", imageHelp)
-	flags.StringVar(&o.run.Agent.ProviderURL, "agent-provider", "", "Isolated OpenRouter gateway base URL")
-	flags.StringVar(&o.run.Agent.Network, "agent-network", "", "Isolated Docker network for the repair agent")
-	flags.StringVar(&o.run.Agent.ProxyURL, "agent-proxy", "", "Allowlisting HTTP proxy for the agent network")
+	if mode == repairLegacy {
+		flags.StringVar(&o.run.Agent.CredentialDirectory, "agent-credential-dir", "", "Private job directory containing the OpenRouter key")
+	}
 	flags.StringVar(&o.vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
 	flags.StringVar(&o.run.Deadline, "deadline", "", "Overall repair deadline in RFC3339, defaults to time-budget")
 	flags.DurationVar(&o.run.TimeBudget, "time-budget", 300*time.Minute, "Go repair budget below the Actions job timeout")
@@ -185,6 +192,7 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, mode repairC
 
 func (o *repairCommandOptions) resolvePaths(command *cobra.Command, mode repairCommandMode) {
 	paths := repairPaths(o.workDir)
+	o.run.Agent.CredentialDirectory = filepath.Dir(paths.request)
 	o.requestPath = repairPathDefault(command, "request", o.requestPath, paths.request)
 	o.run.WorkspaceRoot = repairPathDefault(command, "workspace-root", o.run.WorkspaceRoot, paths.workspace)
 	o.run.OutputRoot = repairPathDefault(command, "output-root", o.run.OutputRoot, paths.privateOutput)

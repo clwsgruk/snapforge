@@ -2,13 +2,13 @@
 
 Apply these conventions when adding or changing a command, a workflow
 invocation, or a launcher. The worker's callers include GitHub Actions,
-the provider gateway launcher and the validation guest. The dashboard is
+the agent container launcher and the validation guest. The dashboard is
 a single-purpose service and starts with `snapforge-dashboard --config PATH`.
 
 ## Commands and help
 
 - Name executable commands with verbs. Add the object when it makes the
-  effect clearer, as in `serve-gateway`.
+  effect clearer, as in `agent pull`.
 - Group commands around the object or workflow the caller recognizes.
   Allow one level of subcommands. Keep the worker's first-level help to
   ten entries including `help` and `version`.

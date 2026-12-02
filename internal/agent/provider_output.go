@@ -1,0 +1,97 @@
+package agent
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
+)
+
+var errProviderOutputCredential = errors.New("agent output contains the OpenRouter credential")
+
+// checkProviderOutput keeps the job key out of publishable metadata, source,
+// and native validation. Git searches binary files before the host encodes
+// them into the candidate patch.
+func checkProviderOutput(ctx context.Context, workspace string, input RunInput, result Result) error {
+	idx := slices.IndexFunc(input.Profile.Credentials, func(mount CredentialMount) bool {
+		return mount.Target == providerKeyMount
+	})
+	if idx == -1 {
+		return nil
+	}
+
+	path := input.Profile.Credentials[idx].Source
+	key, err := workerprocess.ReadFile(path, 4096)
+	if err != nil || !providerKey.Match(key) {
+		return errors.New("could not verify agent output against the private OpenRouter credential")
+	}
+
+	data, err := json.Marshal(result)
+	if err != nil {
+		return fmt.Errorf("verify agent result: %w", err)
+	}
+
+	if bytes.Contains(data, key) || strings.Contains(result.Model, string(key)) {
+		return errProviderOutputCredential
+	}
+
+	if input.Task.Purpose == Remediate {
+		return checkWorkspaceForKey(ctx, workspace, path, key)
+	}
+
+	return nil
+}
+
+func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []byte) error {
+	paths := workspaceGitCommand(ctx, workspace, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+	files, err := paths.Output()
+	if err != nil {
+		return fmt.Errorf("check agent output paths: %w", err)
+	}
+
+	if bytes.Contains(files, key) {
+		return errProviderOutputCredential
+	}
+
+	// Git grep skips symlinks. Candidate patches contain their target text.
+	if err := checkSymlinkTargets(workspace, files, key); err != nil {
+		return err
+	}
+
+	scan := workspaceGitCommand(ctx, workspace, "grep", "--untracked", "--text", "--quiet", "--fixed-strings", "-f", keyPath, "--")
+	err = scan.Run()
+	if err == nil {
+		return errProviderOutputCredential
+	}
+
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
+		return fmt.Errorf("check agent output files: %w", err)
+	}
+
+	return nil
+}
+
+func checkSymlinkTargets(workspace string, files, key []byte) error {
+	root, err := os.OpenRoot(workspace)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }() // A completed inspection determines the result.
+
+	for path := range bytes.SplitSeq(bytes.TrimSuffix(files, []byte{0}), []byte{0}) {
+		target, err := root.Readlink(filepath.FromSlash(string(path)))
+		if err == nil && strings.Contains(target, string(key)) {
+			return errProviderOutputCredential
+		}
+	}
+
+	return nil
+}

@@ -2,64 +2,33 @@ package agent
 
 import (
 	"errors"
-	"net/url"
-	"regexp"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
 const openCodeEntrypoint = "/usr/local/bin/snapforge-opencode"
 
-var (
-	openCodeImageDigest = regexp.MustCompile(`^[^\s@]+@sha256:[0-9a-f]{64}$`)
-	errOpenCodeImage    = errors.New("OpenCode agent image must be pinned by a full sha256 digest")
-	errOpenCodeProxy    = errors.New("OpenCode proxy must be a credential-free HTTP URL")
-	errOpenCodeProvider = errors.New("OpenCode provider gateway must be a credential-free HTTP URL ending in /api/v1")
-)
+var errOpenCodeImage = errors.New("OpenCode agent image must select the published GHCR image by SHA-256 digest")
 
-// OpenCodeOptions configures the trusted OpenCode profile without exposing any
-// provider secret. Network names an isolated Docker network, ProviderURL
-// addresses the OpenRouter gateway and ProxyURL addresses the mirror proxy.
+// OpenCodeOptions configures the trusted OpenCode image and private key directory.
 type OpenCodeOptions struct {
-	Image       string
-	ProviderURL string
-	Network     string
-	ProxyURL    string
-	Timeout     time.Duration
+	Image               string
+	CredentialDirectory string
+	Timeout             time.Duration
 }
 
-// NewOpenCodeProfile returns the repair/classification profile used on Actions.
-// Model selection lives in the image's trusted system configuration, with
-// independently pinned repair and triage model IDs.
+// NewOpenCodeProfile returns the Actions OpenCode profile. Repair and
+// classification use independently pinned models defined by the image.
 func NewOpenCodeProfile(options OpenCodeOptions) (Profile, error) {
-	if !openCodeImageDigest.MatchString(options.Image) {
+	digest, found := strings.CutPrefix(options.Image, sandboxAgentRepo+"@")
+	if !found || !sandboxDigest.MatchString(digest) {
 		return Profile{}, errOpenCodeImage
 	}
 
-	provider, valid := openCodeHTTPURL(options.ProviderURL)
-	if !valid || provider.Path != "/api/v1" {
-		return Profile{}, errOpenCodeProvider
-	}
-
-	environment := map[string]string{
-		"HOME":                     "/tmp/opencode/home",
-		"XDG_CONFIG_HOME":          "/tmp/opencode/config",
-		"XDG_DATA_HOME":            "/tmp/opencode/data",
-		"XDG_CACHE_HOME":           "/tmp/opencode/cache",
-		"XDG_STATE_HOME":           "/tmp/opencode/state",
-		"OPENCODE_DB":              ":memory:",
-		"SNAPFORGE_OPENROUTER_URL": provider.String(),
-	}
-
-	if options.ProxyURL != "" {
-		if _, valid := openCodeHTTPURL(options.ProxyURL); !valid {
-			return Profile{}, errOpenCodeProxy
-		}
-
-		for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
-			environment[key] = options.ProxyURL
-		}
-
-		environment["NO_PROXY"], environment["no_proxy"] = provider.Hostname(), provider.Hostname()
+	directory, err := sandboxDirectory(options.CredentialDirectory)
+	if err != nil {
+		return Profile{}, err
 	}
 
 	if options.Timeout <= 0 {
@@ -69,14 +38,10 @@ func NewOpenCodeProfile(options OpenCodeOptions) (Profile, error) {
 	return Profile{
 		Name: "opencode", Image: options.Image, Command: []string{openCodeEntrypoint},
 		Capabilities: []Purpose{Classify, Remediate},
-		Environment:  environment, Network: options.Network,
+		Credentials:  []CredentialMount{{Source: filepath.Join(directory, sandboxKeyFile), Target: providerKeyMount}},
+		Environment: map[string]string{
+			"OPENCODE_DISABLE_MODELS_FETCH": "1",
+		},
 		CPUs: "4", Memory: "8g", PIDs: 512, Timeout: options.Timeout,
 	}, nil
-}
-
-func openCodeHTTPURL(value string) (*url.URL, bool) {
-	parsed, err := url.Parse(value)
-
-	return parsed, err == nil && parsed.Scheme == "http" && parsed.Hostname() != "" && parsed.User == nil &&
-		parsed.RawQuery == "" && parsed.Fragment == ""
 }

@@ -14,8 +14,7 @@ RUN apt-get update && \
         git \
         jq \
         python3 \
-        python3-venv \
-        squid && \
+        python3-venv && \
     rm -rf /var/lib/apt/lists/*
 
 RUN curl --fail --silent --show-error --location \
@@ -29,8 +28,8 @@ RUN curl --fail --silent --show-error --location \
 
 COPY opencode.json /etc/opencode/opencode.json
 COPY opencode-entrypoint.sh /usr/local/bin/snapforge-opencode
-COPY mirrors.conf /etc/squid/snapforge.conf
 RUN chmod 0755 /usr/local/bin/snapforge-opencode && \
+    install -d -m 0755 /run/agent-credentials && \
     rm -rf /tmp/opencode && \
     install -d -m 0700 -o 1000 -g 1000 /tmp/opencode
 

@@ -10,20 +10,20 @@ import (
 )
 
 type classifySetupTest struct {
-	name           string
-	sandbox        string
-	provider       string
-	providerStatus string
-	outcome        operation.Outcome
+	name             string
+	imagePull        string
+	credential       string
+	credentialStatus string
+	outcome          operation.Outcome
 }
 
 func TestClassifyCommandReportsTypedSetupOutcome(t *testing.T) {
 	for _, test := range []classifySetupTest{
-		{name: "sandbox unavailable", sandbox: "failure", provider: "skipped", outcome: operation.OutcomeWorkerError},
-		{name: "provider runner unavailable", sandbox: "success", provider: "failure", outcome: operation.OutcomeWorkerError},
-		{name: "provider credential unavailable", sandbox: "success", provider: "success", providerStatus: "provider-unavailable", outcome: operation.OutcomeProviderUnavailable},
-		{name: "incomplete success", sandbox: "success", provider: "success"},
-		{name: "invalid outcome", sandbox: "unexpected", provider: "skipped"},
+		{name: "image pull failed", imagePull: "failure", credential: "skipped", outcome: operation.OutcomeAgentImagePullFailed},
+		{name: "credential runner unavailable", imagePull: "success", credential: "failure", outcome: operation.OutcomeWorkerError},
+		{name: "provider key missing", imagePull: "success", credential: "success", credentialStatus: "missing", outcome: operation.OutcomeProviderKeyMissing},
+		{name: "incomplete success", imagePull: "success", credential: "success"},
+		{name: "invalid outcome", imagePull: "unexpected", credential: "skipped"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			testClassifySetupOutcome(t, test)
@@ -45,8 +45,8 @@ func testClassifySetupOutcome(t *testing.T, test classifySetupTest) {
 	err := executeWorkerCommand(t, testWorkerDependencies(nil, nil), "classify",
 		"--operation-id", "op-classify-0123456789abcdef0123456789abcdef", "--target-repository", "snapcrafters/example",
 		"--finding-id", "finding-example", "--workspace-root", root, "--private-output-root", root,
-		"--output", output, "--sandbox-outcome", test.sandbox,
-		"--provider-outcome", test.provider, "--provider-status", test.providerStatus)
+		"--output", output, "--agent-image-outcome", test.imagePull,
+		"--agent-credential-outcome", test.credential, "--agent-credential-status", test.credentialStatus)
 	if test.outcome == "" {
 		if err == nil {
 			t.Fatal("classification accepted an invalid setup outcome")

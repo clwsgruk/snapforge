@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -88,15 +87,5 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 
 	if _, err := (Docker{}).Run(t.Context(), input); err != nil {
 		t.Fatalf("run credential isolation probe: %v", err)
-	}
-}
-
-func TestDockerRejectsUnisolatedNetworks(t *testing.T) {
-	installFakeDocker(t)
-	t.Setenv("SNAPFORGE_TEST_NETWORK_SHAPE", "bridge true false nat")
-
-	_, err := (Docker{}).Run(t.Context(), boundaryRunInput(t))
-	if !errors.Is(err, errIsolatedNetwork) {
-		t.Fatalf("Run() error = %v, want unisolated network refusal", err)
 	}
 }

@@ -18,6 +18,8 @@ const outcomeLabels: Record<string, string> = {
   "no-patch": "No patch",
   "validation-exhausted": "Validation failed",
   "time-budget-exhausted": "Time budget exhausted",
+  "agent-image-pull-failed": "Agent image pull failed",
+  "provider-key-missing": "Provider key missing",
   "provider-unavailable": "Provider unavailable",
   "provider-refusal": "Provider refused",
   "validator-unavailable": "Validator unavailable",

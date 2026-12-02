@@ -88,7 +88,7 @@ func TestRepairCommandPhasesShareWorkDirectory(t *testing.T) {
 	t.Setenv("AGENT_IMAGE", "unused")
 
 	if err := executeWorkerCommand(t, dependencies, "repair", "run", "--work-dir", workDir,
-		"--agent-provider", "http://provider/api/v1", "--time-budget", "5m"); err != nil {
+		"--time-budget", "5m"); err != nil {
 		t.Fatalf("write exhausted-budget result: %v", err)
 	}
 
@@ -135,7 +135,7 @@ func TestRepairEndsBeforeCheckoutWithoutTimeForValidation(t *testing.T) {
 	dependencies.now = func() time.Time { return now }
 
 	err = executeWorkerCommand(t, dependencies, "repair", "--request="+requestPath, "--output="+outputPath,
-		"--workspace-root="+directory, "--agent-image=unused", "--agent-provider=http://provider/api/v1",
+		"--workspace-root="+directory, "--agent-image=unused",
 		"--deadline="+now.Add(5*time.Minute).UTC().Format(time.RFC3339), "--validation-reserve=45m")
 	if err != nil {
 		t.Fatalf("wait for budget-exhaustion result: %v", err)
@@ -224,5 +224,44 @@ func TestRepairNormalizeAndFinalizePublishWorkerOutcome(t *testing.T) {
 	outputs, err := os.ReadFile(finalizedOutputs)
 	if err != nil || !strings.Contains(string(outputs), "outcome=worker-error\nrun-attempt=1\n") {
 		t.Fatalf("unexpected finalized outputs %q: %v", outputs, err)
+	}
+}
+
+func TestRepairNormalizeReportsImagePullAndKeyFailures(t *testing.T) {
+	for _, test := range []struct {
+		name, imageOutcome, keyOutcome, keyStatus string
+		outcome                                   operation.Outcome
+	}{
+		{"image pull failed", "failure", "skipped", "", operation.OutcomeAgentImagePullFailed},
+		{"provider key missing", "success", "success", "missing", operation.OutcomeProviderKeyMissing},
+		{"worker failed", "success", "success", "ready", operation.OutcomeWorkerError},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			workDir := t.TempDir()
+			request := testRepairCommandRequest()
+			data, err := json.Marshal(request)
+			if err != nil {
+				t.Fatalf("marshal request: %v", err)
+			}
+			if err := workerprocess.WriteFile(filepath.Join(workDir, "private", "repair-request.json"), data); err != nil {
+				t.Fatalf("write request: %v", err)
+			}
+
+			if err := executeWorkerCommand(t, testWorkerDependencies(nil, nil), "repair", "normalize",
+				"--work-dir", workDir, "--step-outcome", "skipped", "--agent-image-outcome", test.imageOutcome,
+				"--agent-credential-outcome", test.keyOutcome, "--agent-credential-status", test.keyStatus); err != nil {
+				t.Fatalf("normalize failed setup: %v", err)
+			}
+
+			data, err = os.ReadFile(filepath.Join(workDir, "public", "envelope.json"))
+			if err != nil {
+				t.Fatalf("read envelope: %v", err)
+			}
+			envelope, err := operation.Decode(data)
+			if err != nil || envelope.Outcome != test.outcome || envelope.RepairIteration != request.RepairIteration ||
+				!envelope.OperatorRetryAllowed || len(envelope.Evidence) != 0 {
+				t.Fatalf("setup failure envelope = %+v, error=%v", envelope, err)
+			}
+		})
 	}
 }

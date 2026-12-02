@@ -87,6 +87,10 @@ const (
 	OutcomeValidationExhausted Outcome = "validation-exhausted"
 	// OutcomeTimeBudgetExhausted means no further build and validation fits the job time limit.
 	OutcomeTimeBudgetExhausted Outcome = "time-budget-exhausted"
+	// OutcomeAgentImagePullFailed means the pinned model-agent image could not be pulled.
+	OutcomeAgentImagePullFailed Outcome = "agent-image-pull-failed"
+	// OutcomeProviderKeyMissing means the protected environment supplied no model provider credential.
+	OutcomeProviderKeyMissing Outcome = "provider-key-missing"
 	// OutcomeProviderUnavailable means the model provider could not be reached or failed.
 	OutcomeProviderUnavailable Outcome = "provider-unavailable"
 	// OutcomeProviderRefusal means the model provider refused the request.
@@ -144,6 +148,8 @@ var outcomeRules = map[Outcome]outcomeRule{
 	OutcomeNoPatch:                  {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeValidationExhausted:      {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeTimeBudgetExhausted:      {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair}},
+	OutcomeAgentImagePullFailed:     {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair, KindClassify}},
+	OutcomeProviderKeyMissing:       {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair, KindClassify}},
 	OutcomeProviderUnavailable:      {status: StatusFailed, retryable: true, kinds: []Kind{KindScan, KindRepair, KindClassify}},
 	OutcomeProviderRefusal:          {status: StatusFailed, retryable: true, kinds: []Kind{KindScan, KindRepair, KindClassify}},
 	OutcomeValidatorUnavailable:     {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair}},

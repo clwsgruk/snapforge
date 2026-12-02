@@ -18,37 +18,6 @@ import (
 // ErrClassificationDispatch identifies invalid worker dispatch coordinates.
 var ErrClassificationDispatch = errors.New("invalid classification workflow dispatch")
 
-var errClassificationSetup = errors.New("classification setup is missing a valid step outcome or provider status")
-
-// ClassificationSetupOutcome maps the recorded runner and provider setup to a
-// classification outcome. An empty outcome means setup is ready to classify.
-func ClassificationSetupOutcome(sandbox, provider operation.StepOutcome, providerStatus string) (operation.Outcome, error) {
-	switch sandbox {
-	case operation.StepFailure, operation.StepCancelled, operation.StepSkipped:
-		return operation.OutcomeWorkerError, nil
-	case operation.StepSuccess:
-	default:
-		return "", errClassificationSetup
-	}
-
-	switch provider {
-	case operation.StepFailure, operation.StepCancelled, operation.StepSkipped:
-		return operation.OutcomeWorkerError, nil
-	case operation.StepSuccess:
-	default:
-		return "", errClassificationSetup
-	}
-
-	switch providerStatus {
-	case "ready":
-		return "", nil
-	case "provider-unavailable":
-		return operation.OutcomeProviderUnavailable, nil
-	default:
-		return "", errClassificationSetup
-	}
-}
-
 // ClassificationJob binds a classification report to its reservation and Actions run.
 type ClassificationJob struct {
 	OperationID  string

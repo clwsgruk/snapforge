@@ -30,7 +30,6 @@ type Profile struct {
 	Capabilities []Purpose         `mapstructure:"capabilities"`
 	Credentials  []CredentialMount `mapstructure:"credentials"`
 	Environment  map[string]string `mapstructure:"environment"`
-	Network      string            `mapstructure:"network"`
 	CPUs         string            `mapstructure:"cpus"`
 	Memory       string            `mapstructure:"memory"`
 	PIDs         int               `mapstructure:"pids"`

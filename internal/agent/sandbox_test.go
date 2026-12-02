@@ -1,51 +1,21 @@
 package agent
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestSandboxMissingProviderCredential(t *testing.T) {
-	image := sandboxAgentRepo + "@sha256:" + strings.Repeat("a", 64)
-
-	for _, purpose := range []Purpose{Classify, Remediate} {
-		t.Run(string(purpose), func(t *testing.T) {
-			directory := privateSandboxFixture(t)
-
-			sandbox, err := newSandbox(directory, purpose, image)
-			if err != nil {
-				t.Fatalf("create sandbox fixture: %v", err)
-			}
-
-			if err := sandbox.persist(); err != nil {
-				t.Fatalf("save sandbox fixture: %v", err)
-			}
-
-			status, err := StartSandboxProvider(t.Context(), directory, "/fixture-worker", "")
-			if purpose == Classify && (status != "provider-unavailable" || err != nil) {
-				t.Fatalf("classification status = %q, error = %v", status, err)
-			}
-
-			if purpose == Remediate && (status != "" || !errors.Is(err, errSandboxProvider)) {
-				t.Fatalf("repair status = %q, error = %v", status, err)
-			}
-		})
-	}
-}
-
-func TestPrepareSandboxCleansUpAfterPartialNetworkFailure(t *testing.T) {
+func TestAgentJobPullCredentialAndCleanup(t *testing.T) {
 	if os.Geteuid() == 0 || os.Getegid() == 0 {
 		t.Skip("production Docker requires a non-root host user and group")
 	}
 
 	bin := t.TempDir()
-
 	trace := filepath.Join(bin, "trace")
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(sandboxFixtureDocker), 0o700); err != nil {
-		t.Fatalf("install sandbox Docker fixture: %v", err)
+		t.Fatalf("install Docker fixture: %v", err)
 	}
 
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -53,29 +23,50 @@ func TestPrepareSandboxCleansUpAfterPartialNetworkFailure(t *testing.T) {
 	t.Setenv("SNAPFORGE_REGISTRY_TOKEN", "fixture-token")
 
 	directory := privateSandboxFixture(t)
-
-	_, err := PrepareSandbox(t.Context(), directory, Classify, "sha256:"+strings.Repeat("a", 64), "fixture", "fixture-token")
-	if err == nil || !strings.Contains(err.Error(), "create the sidecar egress network") {
-		t.Fatalf("prepare error = %v", err)
-	}
-
-	log, err := os.ReadFile(trace)
-	if err != nil || !strings.Contains(string(log), "network rm fixture-network") {
-		t.Fatalf("sandbox did not remove the partially created network: %q, %v", log, err)
+	digest := "sha256:" + strings.Repeat("a", 64)
+	image, err := PullImage(t.Context(), directory, digest, "fixture", "fixture-token")
+	if err != nil || image != sandboxAgentRepo+"@"+digest {
+		t.Fatalf("pull image = %q, error = %v", image, err)
 	}
 
 	entries, err := os.ReadDir(directory)
 	if err != nil || len(entries) != 0 {
-		t.Fatalf("sandbox left files after failed preparation: %v, %v", entries, err)
+		t.Fatalf("pull left registry auth in the job directory: %v, %v", entries, err)
+	}
+
+	if ready, err := PrepareCredential(directory, ""); ready || err != nil {
+		t.Fatalf("missing credential readiness = %v, error = %v", ready, err)
+	}
+	if ready, err := PrepareCredential(directory, "synthetic-provider-key"); !ready || err != nil {
+		t.Fatalf("credential readiness = %v, error = %v", ready, err)
+	}
+
+	credential := filepath.Join(directory, sandboxKeyFile)
+	info, err := os.Stat(credential)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("credential file mode = %v, error = %v", info, err)
+	}
+
+	if err := Cleanup(t.Context(), directory); err != nil {
+		t.Fatalf("clean up interrupted agent job: %v", err)
+	}
+	if _, err := os.Stat(credential); !os.IsNotExist(err) {
+		t.Fatalf("cleanup did not remove the credential: %v", err)
+	}
+
+	log, err := os.ReadFile(trace)
+	label := "container ls --all --quiet --filter label=" + agentJobLabel + "=" + agentJobIdentity(directory)
+	if err != nil || !strings.Contains(string(log), label+"\ncontainer rm --force fixture-container\n") {
+		t.Fatalf("cleanup did not remove the job's container: %q, %v", log, err)
 	}
 }
 
 func privateSandboxFixture(t *testing.T) string {
 	t.Helper()
 
-	directory := filepath.Join(t.TempDir(), "sandbox")
+	directory := filepath.Join(t.TempDir(), "job")
 	if err := os.Mkdir(directory, 0o700); err != nil {
-		t.Fatalf("create private sandbox directory: %v", err)
+		t.Fatalf("create private job directory: %v", err)
 	}
 
 	return directory
@@ -95,11 +86,11 @@ case "$1" in
         test -z "${SNAPFORGE_REGISTRY_TOKEN+x}"
         grep -q Zml4dHVyZTpmaXh0dXJlLXRva2Vu "$config/config.json"
         ;;
-    network)
-        case "$*" in
-            "network create"*-egress) exit 1 ;;
-            "network ls"*) printf 'fixture-network\n' ;;
-        esac
+    container)
+        if [ "$2" = ls ]; then
+            printf 'fixture-container\n'
+        fi
         ;;
+    *) exit 1 ;;
 esac
 `

@@ -2,7 +2,7 @@ package agent
 
 import (
 	"context"
-	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,99 +18,72 @@ import (
 )
 
 const (
-	sandboxLabel     = "com.snapforge.sandbox"
-	sandboxStateFile = "agent-sandbox.json"
+	agentJobLabel    = "com.snapforge.agent-job"
 	sandboxRegistry  = "ghcr.io"
 	sandboxAgentRepo = sandboxRegistry + "/clwsgruk/snapforge-agent"
 	sandboxKeyFile   = ".agent-provider-key"
-	sandboxMirrorACL = "agent-mirror-subnet"
-	sandboxCleanup   = 30 * time.Second
+	providerKeyMount = "/run/agent-credentials/openrouter"
 )
 
 var (
-	sandboxNetworkName   = regexp.MustCompile(`^snapforge-agent-[a-z2-7]{26}$`)
-	sandboxDigest        = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	errSandboxDigest     = errors.New("agent image requires the published SHA-256 digest")
-	errSandboxState      = errors.New("invalid Docker sandbox state")
-	errSandboxRegistry   = errors.New("agent image pull requires scoped GHCR credentials")
-	errSandboxWorkDir    = errors.New("sandbox work directory must be private and owned by the runner")
-	errSandboxProvider   = errors.New("the repair provider credential is unset")
-	errSandboxWorkerPath = errors.New("the provider gateway requires an absolute worker binary path")
+	providerKey              = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	sandboxDigest            = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	errSandboxDigest         = errors.New("agent image requires the published SHA-256 digest")
+	errSandboxRegistry       = errors.New("agent image pull requires scoped GHCR credentials")
+	errSandboxWorkDir        = errors.New("agent work directory must be private and owned by the runner")
+	errSandboxCredentialBody = errors.New("OpenRouter credential must contain one token")
 )
 
-// SandboxSettings identifies the pulled agent image and its private network endpoints.
-type SandboxSettings struct {
-	Image, Network, ProviderURL, ProxyURL string
-}
-
-type sandboxState struct {
-	Image   string  `json:"image"`
-	Network string  `json:"network"`
-	Purpose Purpose `json:"purpose"`
-	workDir string
-}
-
-// PrepareSandbox pulls the trusted agent image and sets up network resources.
-// Credentials are used only for the pull and are discarded before it returns.
-func PrepareSandbox(ctx context.Context, workDir string, purpose Purpose, digest, actor, token string) (SandboxSettings, error) {
+// PullImage pulls the fixed GHCR image by digest using temporary registry auth.
+func PullImage(ctx context.Context, workDir, digest, actor, token string) (string, error) {
 	if !sandboxDigest.MatchString(digest) {
-		return SandboxSettings{}, errSandboxDigest
+		return "", errSandboxDigest
 	}
 
-	sandbox, err := newSandbox(workDir, purpose, sandboxAgentRepo+"@"+digest)
-	if err != nil {
-		return SandboxSettings{}, err
-	}
-
-	if err := (Docker{}).Preflight(ctx); err != nil {
-		return SandboxSettings{}, err
-	}
-
-	if err := sandbox.pull(ctx, actor, token); err != nil {
-		return SandboxSettings{}, err
-	}
-
-	if err := sandbox.persist(); err != nil {
-		return SandboxSettings{}, err
-	}
-
-	if err := sandbox.prepare(ctx); err != nil {
-		return SandboxSettings{}, errors.Join(err, cleanupAfterSetupFailure(ctx, sandbox))
-	}
-
-	return SandboxSettings{
-		Image: sandbox.Image, Network: sandbox.Network,
-		ProviderURL: sandbox.providerURL(), ProxyURL: sandbox.proxyURL(),
-	}, nil
-}
-
-// StartSandboxProvider launches the gateway using an isolated credential mount.
-// An absent classification credential is reported as a typed unavailable status.
-func StartSandboxProvider(ctx context.Context, workDir, worker, credential string) (string, error) {
-	sandbox, err := loadSandbox(workDir)
+	directory, err := sandboxDirectory(workDir)
 	if err != nil {
 		return "", err
 	}
 
-	if credential == "" && sandbox.Purpose == Classify {
-		return "provider-unavailable", nil
+	if err := (Docker{}).Preflight(ctx); err != nil {
+		return "", err
+	}
+
+	image := sandboxAgentRepo + "@" + digest
+	if err := pullAgentImage(ctx, directory, image, actor, token); err != nil {
+		return "", err
+	}
+
+	return image, nil
+}
+
+// PrepareCredential writes the job's OpenRouter key as a private file. Its
+// owner is the same non-root UID the Docker runner uses inside the container.
+func PrepareCredential(workDir, credential string) (bool, error) {
+	directory, err := sandboxDirectory(workDir)
+	if err != nil {
+		return false, err
 	}
 
 	if credential == "" {
-		return "", errSandboxProvider
+		return false, nil
 	}
 
-	if err := sandbox.startProvider(ctx, worker, credential); err != nil {
-		return "", errors.Join(err, cleanupAfterSetupFailure(ctx, sandbox))
+	key := strings.TrimSpace(credential)
+	if len(key) > 4096 || !providerKey.MatchString(key) {
+		return false, errSandboxCredentialBody
 	}
 
-	return "ready", nil
+	if err := createSandboxFile(filepath.Join(directory, sandboxKeyFile), key); err != nil {
+		return false, fmt.Errorf("write the private provider credential: %w", err)
+	}
+
+	return true, nil
 }
 
-// CleanupSandbox removes resources owned by the saved sandbox. An absent state
-// indicates there is nothing to remove. A failure retains state for retry.
-func CleanupSandbox(ctx context.Context, workDir string) error {
-	sandbox, err := loadSandbox(workDir)
+// Cleanup removes containers for this private job and removes the provider key.
+func Cleanup(ctx context.Context, workDir string) error {
+	directory, err := sandboxDirectory(workDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -119,26 +92,35 @@ func CleanupSandbox(ctx context.Context, workDir string) error {
 		return err
 	}
 
-	cleanup, cancel := context.WithTimeout(ctx, sandboxCleanup)
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 
-	return sandbox.cleanupAndForget(cleanup)
+	return errors.Join(cleanupJobContainers(cleanup, directory), workerprocess.RemoveFile(filepath.Join(directory, sandboxKeyFile)))
 }
 
-func newSandbox(workDir string, purpose Purpose, image string) (sandboxState, error) {
-	directory, err := sandboxDirectory(workDir)
+func agentJobIdentity(directory string) string {
+	identity := sha256.Sum256([]byte(directory))
+
+	return fmt.Sprintf("%x", identity[:12])
+}
+
+func cleanupJobContainers(ctx context.Context, directory string) error {
+	output, err := dockerCommand(ctx, "container", "ls", "--all", "--quiet", "--filter",
+		"label="+agentJobLabel+"="+agentJobIdentity(directory)).Output()
 	if err != nil {
-		return sandboxState{}, err
+		return fmt.Errorf("list job agent containers: %w", err)
 	}
 
-	if purpose != Classify && purpose != Remediate {
-		return sandboxState{}, errUnsupportedPurpose
+	ids := strings.Fields(string(output))
+	if len(ids) == 0 {
+		return nil
 	}
 
-	return sandboxState{
-		Image: image, Network: "snapforge-agent-" + strings.ToLower(rand.Text()),
-		Purpose: purpose, workDir: directory,
-	}, nil
+	if err := dockerCommand(ctx, append([]string{"container", "rm", "--force"}, ids...)...).Run(); err != nil {
+		return fmt.Errorf("remove job agent containers: %w", err)
+	}
+
+	return nil
 }
 
 func sandboxDirectory(workDir string) (string, error) {
@@ -164,65 +146,12 @@ func sandboxDirectory(workDir string) (string, error) {
 	return directory, nil
 }
 
-func loadSandbox(workDir string) (sandboxState, error) {
-	directory, err := sandboxDirectory(workDir)
-	if err != nil {
-		return sandboxState{}, err
-	}
-
-	path := filepath.Join(directory, sandboxStateFile)
-
-	info, err := os.Lstat(path)
-	if err != nil {
-		return sandboxState{}, fmt.Errorf("inspect sandbox state: %w", err)
-	}
-
-	if !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 {
-		return sandboxState{}, errSandboxState
-	}
-
-	data, err := workerprocess.ReadFile(path, 4096)
-	if err != nil {
-		return sandboxState{}, fmt.Errorf("read sandbox state: %w", err)
-	}
-
-	sandbox := sandboxState{workDir: directory}
-	if err := json.Unmarshal(data, &sandbox); err != nil || !sandboxNetworkName.MatchString(sandbox.Network) ||
-		(sandbox.Purpose != Classify && sandbox.Purpose != Remediate) || !validSandboxImage(sandbox.Image) {
-		return sandboxState{}, errSandboxState
-	}
-
-	return sandbox, nil
-}
-
-func validSandboxImage(image string) bool {
-	digest, found := strings.CutPrefix(image, sandboxAgentRepo+"@")
-
-	return found && sandboxDigest.MatchString(digest)
-}
-
-func (s sandboxState) persist() error {
-	path := filepath.Join(s.workDir, sandboxStateFile)
-
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("create sandbox state: %w", err)
-	}
-
-	writeErr := json.NewEncoder(file).Encode(s)
-	if err := errors.Join(writeErr, file.Close()); err != nil {
-		return errors.Join(fmt.Errorf("write sandbox state: %w", err), workerprocess.RemoveFile(path))
-	}
-
-	return nil
-}
-
-func (s sandboxState) pull(ctx context.Context, actor, token string) (result error) {
+func pullAgentImage(ctx context.Context, workDir, image, actor, token string) (result error) {
 	if actor == "" || token == "" || strings.ContainsAny(actor, ":\r\n\x00") {
 		return errSandboxRegistry
 	}
 
-	config, err := os.MkdirTemp(s.workDir, ".registry-*")
+	config, err := os.MkdirTemp(workDir, ".registry-*")
 	if err != nil {
 		return fmt.Errorf("create private registry configuration: %w", err)
 	}
@@ -241,7 +170,7 @@ func (s sandboxState) pull(ctx context.Context, actor, token string) (result err
 		return err
 	}
 
-	if err := dockerCommandWithConfig(ctx, config, "pull", s.Image).Run(); err != nil {
+	if err := dockerCommandWithConfig(ctx, config, "pull", image).Run(); err != nil {
 		return fmt.Errorf("pull pinned agent image: %w", err)
 	}
 
@@ -261,16 +190,6 @@ func writeSandboxAuth(path string, settings map[string]any) error {
 	return nil
 }
 
-func (s sandboxState) providerURL() string { return "http://provider:8081/api/v1" }
-
-func (s sandboxState) proxyURL() string {
-	if s.Purpose == Remediate {
-		return "http://mirrors:3128"
-	}
-
-	return ""
-}
-
 func createSandboxFile(path, text string) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -283,11 +202,4 @@ func createSandboxFile(path, text string) error {
 	}
 
 	return nil
-}
-
-func cleanupAfterSetupFailure(ctx context.Context, sandbox sandboxState) error {
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), sandboxCleanup)
-	defer cancel()
-
-	return sandbox.cleanupAndForget(cleanup)
 }

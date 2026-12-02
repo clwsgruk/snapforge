@@ -45,7 +45,6 @@ controller repository and its data branch.
 | `snapforge dispatch --kind KIND` | Dispatch published reservations of one kind. |
 | `snapforge state` | Publish, bootstrap or measure data-branch state. |
 | `snapforge recover` | Recover missing operation outcomes. |
-| `snapforge serve-gateway` | Serve the restricted provider gateway used by the agent runner. |
 | `snapforge-dashboard --config PATH [--quiet]` | Serve the embedded UI and read the verified data-branch snapshot. |
 | `GET /api/v1/dashboard` | Load findings, coverage, operations and available controls. |
 | `POST /api/v1/actions` | Dispatch an authorized operator request. |

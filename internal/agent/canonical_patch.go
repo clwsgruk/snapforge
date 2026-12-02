@@ -13,9 +13,9 @@ import (
 func canonicalPatch(ctx context.Context, workspace, baseSHA, outputDirectory string) (string, error) {
 	intent := workspaceGitCommand(ctx, workspace, "add", "--intent-to-add", "--all")
 
-	output, err := intent.CombinedOutput()
+	err := intent.Run()
 	if err != nil {
-		return "", fmt.Errorf("include new files in canonical patch: %w: %s", err, output)
+		return "", fmt.Errorf("include new files in canonical patch: %w", err)
 	}
 
 	patchPath := filepath.Join(outputDirectory, "change.patch")

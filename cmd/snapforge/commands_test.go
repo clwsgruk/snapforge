@@ -21,7 +21,7 @@ func TestWorkerRootListsSupportedCommands(t *testing.T) {
 		}
 	}
 
-	want := []string{"action", "classify", "dispatch", "help", "recover", "repair", "scan", "serve-gateway", "state", "version"}
+	want := []string{"action", "classify", "dispatch", "help", "recover", "repair", "scan", "state", "version"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("first-level commands = %v, want %v", names, want)
 	}

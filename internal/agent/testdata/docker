@@ -11,15 +11,11 @@ if [ -n "${ACTIONS_RUNTIME_TOKEN:-}${GITHUB_TOKEN:-}${SNAPFORGE_OPENROUTER_SECRE
 fi
 case "$1" in
     info) echo linux; exit 0 ;;
-    network)
-        [ "$2" = inspect ]
-        printf '%s %s\n' "${SNAPFORGE_TEST_NETWORK_SHAPE:-bridge true false isolated}" "$6"
-        exit 0
-        ;;
     container) [ "$2" = rm ]; exit 0 ;;
 esac
 workspace=
 provider=
+key_file=
 codex_config=
 metadata_readonly=false
 while [ "$#" -gt 0 ]; do
@@ -30,6 +26,7 @@ while [ "$#" -gt 0 ]; do
         case "$1" in
             *,dst=/workspace|*,dst=/workspace,readonly) workspace=$source ;;
             *,dst=/workspace/.git,readonly) metadata_readonly=true ;;
+            *,dst=/run/agent-credentials/openrouter,readonly) key_file=$source ;;
             *,dst=/output) provider=$source ;;
             *,dst=/etc/codex/config.toml,readonly) codex_config=$source ;;
         esac
@@ -51,6 +48,15 @@ case "$SNAPFORGE_TEST_MODE" in
         ;;
     head) printf 'ref: refs/heads/injected\n' > "$workspace/.git/HEAD" ;;
     index) printf 'corrupted index\n' > "$workspace/.git/index" ;;
+    key-in-patch)
+        test "$(stat -c '%a' "$key_file")" = 600
+        printf '\000' > "$workspace/new-file"
+        cat "$key_file" >> "$workspace/new-file"
+        ;;
+    key-in-result)
+        printf '{"summary":"%s"}\n' "$(cat "$key_file")" > "$provider/result.json"
+        exit 0
+        ;;
     patch) printf 'new content\n' > "$workspace/new-file" ;;
     result-symlink) ln -s "$SNAPFORGE_TEST_MARKER" "$provider/result.json"; exit 0 ;;
     output-symlinks)

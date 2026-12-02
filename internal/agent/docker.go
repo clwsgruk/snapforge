@@ -17,7 +17,6 @@ var (
 	errDockerUnavailable      = errors.New("Docker is not installed")
 	errDockerHostRequired     = errors.New("agent runner requires a local Linux Docker daemon")
 	errNonRootUserRequired    = errors.New("agent runner requires a non-root host user and group")
-	errIsolatedNetwork        = errors.New("agent runner requires an isolated IPv4-only Docker bridge")
 	errOverlappingDirectories = errors.New("workspace and output directories must not overlap")
 	errCheckoutBaseMismatch   = errors.New("agent checkout HEAD does not match the recorded base")
 	errInvalidCredentialPaths = errors.New("agent credential mounts require absolute source and target paths")
@@ -26,7 +25,7 @@ var (
 	errChangedBaseCommit      = errors.New("agent changed the recorded base commit")
 	errIncompleteProfile      = errors.New("agent profile requires a name, digest-pinned image, and command")
 	errUnsupportedPurpose     = errors.New("agent profile does not support purpose")
-	errInvalidProfileLimits   = errors.New("agent profile requires network and positive resource limits")
+	errInvalidProfileLimits   = errors.New("agent profile requires positive resource limits")
 	errSecretEnvironment      = errors.New("agent profile environment appears secret; use a read-only credential mount")
 )
 
@@ -59,25 +58,6 @@ func (Docker) Preflight(ctx context.Context) error {
 	return nil
 }
 
-// verifyDockerNetwork rejects default bridges and host-side bridge reachability
-// before a container can attach a private checkout.
-func verifyDockerNetwork(ctx context.Context, name string) error {
-	const format = `{{.Driver}} {{.Internal}} {{.EnableIPv6}} {{index .Options "com.docker.network.bridge.gateway_mode_ipv4"}} {{index .Labels "` + sandboxLabel + `"}}`
-
-	command := dockerCommand(ctx, "network", "inspect", "--format", format, "--", name)
-
-	output, err := command.Output()
-	if err != nil {
-		return fmt.Errorf("inspect agent network: %w", err)
-	}
-
-	if strings.TrimSpace(string(output)) != "bridge true false isolated "+name {
-		return errIsolatedNetwork
-	}
-
-	return nil
-}
-
 // Run executes one provider profile in a bounded, socket-free container.
 func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 	started := time.Now()
@@ -90,10 +70,6 @@ func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 	defer cancel()
 
 	if err := d.Preflight(runContext); err != nil {
-		return Result{}, err
-	}
-
-	if err := verifyDockerNetwork(runContext, input.Profile.Network); err != nil {
 		return Result{}, err
 	}
 
@@ -125,7 +101,7 @@ func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 		return Result{}, err
 	}
 
-	result, err := collectAgentOutput(runContext, input.Task, workspace, outputDirectory, providerDirectory, before)
+	result, err := collectAgentOutput(runContext, input, workspace, outputDirectory, providerDirectory, before)
 	if err != nil {
 		return Result{}, err
 	}
@@ -198,7 +174,8 @@ func removeAgentContainer(ctx context.Context, name string) error {
 	return nil
 }
 
-func collectAgentOutput(ctx context.Context, task Task, workspace, outputDirectory, providerDirectory string, before [32]byte) (Result, error) {
+func collectAgentOutput(ctx context.Context, input RunInput, workspace, outputDirectory, providerDirectory string, before [32]byte) (Result, error) {
+	task := input.Task
 	if err := ValidateRepository(ctx, workspace, task.Repository); err != nil {
 		return Result{}, err
 	}
@@ -215,6 +192,11 @@ func collectAgentOutput(ctx context.Context, task Task, workspace, outputDirecto
 
 	result, err := providerResult(providerDirectory)
 	if err != nil {
+		// Decode diagnostics can contain provider-controlled strings.
+		return Result{}, errInvalidMaintenanceResult
+	}
+
+	if err := checkProviderOutput(ctx, workspace, input, result); err != nil {
 		return Result{}, err
 	}
 
@@ -292,7 +274,7 @@ func validateProfile(profile Profile, purpose Purpose) error {
 		return fmt.Errorf("%w: %s (%s)", errUnsupportedPurpose, profile.Name, purpose)
 	}
 
-	if profile.Network == "" || profile.CPUs == "" || profile.Memory == "" || profile.PIDs <= 0 || profile.Timeout <= 0 {
+	if profile.CPUs == "" || profile.Memory == "" || profile.PIDs <= 0 || profile.Timeout <= 0 {
 		return errInvalidProfileLimits
 	}
 

@@ -260,7 +260,7 @@ func boundaryRunInput(t *testing.T) RunInput {
 	workspace, sha := testCheckout(t)
 
 	return RunInput{
-		Profile:   Profile{Name: "fixture", Image: "fixture@sha256:test", Command: []string{"fixture"}, Capabilities: []Purpose{Remediate}, Network: "fixture", CPUs: "1", Memory: "1g", PIDs: 32, Timeout: time.Minute},
+		Profile:   Profile{Name: "fixture", Image: "fixture@sha256:test", Command: []string{"fixture"}, Capabilities: []Purpose{Remediate}, CPUs: "1", Memory: "1g", PIDs: 32, Timeout: time.Minute},
 		Task:      Task{ExecutionID: "fixture", Purpose: Remediate, Repository: "example/project", BaseSHA: sha},
 		Workspace: workspace, OutputDirectory: t.TempDir(),
 	}
@@ -344,5 +344,25 @@ func TestCreateOutputDoesNotFollowExistingSymlinks(t *testing.T) {
 	data, err := os.ReadFile(outside)
 	if err != nil || string(data) != "preserve" {
 		t.Fatalf("outside file changed: %q; error=%v", data, err)
+	}
+}
+
+func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
+	installFakeDocker(t)
+	directory := privateSandboxFixture(t)
+	if _, err := PrepareCredential(directory, "synthetic-provider-key"); err != nil {
+		t.Fatalf("prepare credential: %v", err)
+	}
+
+	for _, mode := range []string{"key-in-patch", "key-in-result"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("SNAPFORGE_TEST_MODE", mode)
+			input := boundaryRunInput(t)
+			input.Profile.Credentials = []CredentialMount{{Source: filepath.Join(directory, sandboxKeyFile), Target: providerKeyMount}}
+			result, err := (Docker{}).Run(t.Context(), input)
+			if !errors.Is(err, errProviderOutputCredential) || result.PatchPath != "" {
+				t.Fatalf("result=%+v error=%v, wanted rejection before validation", result, err)
+			}
+		})
 	}
 }

@@ -150,6 +150,8 @@ var outcomeLabels = map[operation.Outcome]string{
 	operation.OutcomeNoPatch:                  "No patch",
 	operation.OutcomeValidationExhausted:      "Validation failed",
 	operation.OutcomeTimeBudgetExhausted:      "Time budget exhausted",
+	operation.OutcomeAgentImagePullFailed:     "Agent image pull failed",
+	operation.OutcomeProviderKeyMissing:       "Provider key missing",
 	operation.OutcomeProviderUnavailable:      "Provider unavailable",
 	operation.OutcomeProviderRefusal:          "Provider refused",
 	operation.OutcomeValidatorUnavailable:     "Validator unavailable",

@@ -74,18 +74,19 @@ func TestUsageRoundTrip(t *testing.T) {
 	}, hegel.WithTestCases(40))
 }
 
-func TestOpenCodeProfileUsesOnlyProviderGateway(t *testing.T) {
+func TestOpenCodeProfileMountsOnlyTheProviderKey(t *testing.T) {
+	directory := privateSandboxFixture(t)
 	hegel.Test(t, func(ht *hegel.T) {
 		image := "ghcr.io/clwsgruk/snapforge-agent@sha256:" + hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{64}`, true))
 
 		profile, err := NewOpenCodeProfile(OpenCodeOptions{
-			Image: image, ProviderURL: "http://10.0.0.2:8081/api/v1", Network: "snapforge-repair", ProxyURL: "http://10.0.0.1:3128",
+			Image: image, CredentialDirectory: directory,
 		})
 		if err != nil {
 			ht.Fatalf("construct OpenCode profile: %v", err)
 		}
 
-		if len(profile.Credentials) != 0 || profile.Environment["SNAPFORGE_OPENROUTER_URL"] != "http://10.0.0.2:8081/api/v1" {
+		if len(profile.Credentials) != 1 || profile.Credentials[0].Target != providerKeyMount {
 			ht.Fatalf("unexpected credentials: %#v", profile.Credentials)
 		}
 
@@ -103,7 +104,7 @@ func TestOpenCodeProfileRejectsUnpinnedImages(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		digest := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{1,63}`, true))
 
-		_, err := NewOpenCodeProfile(OpenCodeOptions{Image: "agent@sha256:" + digest})
+		_, err := NewOpenCodeProfile(OpenCodeOptions{Image: sandboxAgentRepo + "@sha256:" + digest})
 		if err == nil {
 			ht.Fatal("OpenCode profile accepted an incomplete image digest")
 		}

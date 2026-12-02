@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // containerArguments defines the container's mount, resource and environment
@@ -22,8 +23,6 @@ func containerArguments(profile Profile, purpose Purpose, workspace, outputDirec
 		"--read-only",
 		"--cap-drop=all",
 		"--security-opt=no-new-privileges",
-		"--network", profile.Network,
-		"--label", sandboxLabel + "=" + profile.Network,
 		"--pids-limit", strconv.Itoa(profile.PIDs),
 		"--cpus", profile.CPUs,
 		"--memory", profile.Memory,
@@ -51,11 +50,14 @@ func containerArguments(profile Profile, purpose Purpose, workspace, outputDirec
 		}
 
 		info, err := os.Lstat(source)
-		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Geteuid() {
 			return nil, errUnsafeCredentialSource
 		}
 
 		arguments = append(arguments, "--mount", dockerBind(source, credential.Target, true))
+		if credential.Target == providerKeyMount {
+			arguments = append(arguments, "--label", agentJobLabel+"="+agentJobIdentity(filepath.Dir(source)))
+		}
 	}
 
 	for key, value := range profile.Environment {
