@@ -22,7 +22,6 @@ type replayExpectation struct {
 	Matches       []string                `json:"matches"`
 	Excluded      []string                `json:"excluded"`
 	AgentCalls    int                     `json:"agent_calls"`
-	Error         string                  `json:"error,omitempty"`
 }
 
 type classificationReplay struct {
@@ -33,16 +32,7 @@ type classificationReplay struct {
 	WorkflowPath string            `json:"workflow_path,omitempty"`
 	LineLimit    int               `json:"line_limit,omitempty"`
 	Jobs         []replayJob       `json:"jobs"`
-	Agent        []triage.Signal   `json:"agent,omitempty"`
 	Expected     replayExpectation `json:"expected"`
-}
-
-func (r classificationReplay) collectionInput() replayCollection {
-	return replayCollection{
-		Jobs:         r.Jobs,
-		WorkflowPath: r.WorkflowPath,
-		LineLimit:    r.LineLimit,
-	}
 }
 
 func loadClassificationReplays(t *testing.T) []classificationReplay {
@@ -104,36 +94,9 @@ func readClassificationReplay(t *testing.T, path string) classificationReplay {
 		t.Fatalf("replay %s requires an ID, purpose, and at least one job", path)
 	}
 
-	if fixture.Expected.Classifier == "" && fixture.Expected.Error == "" {
-		t.Fatalf("replay %s needs a selected classifier or expected error", path)
+	if fixture.Expected.Classifier == "" {
+		t.Fatalf("replay %s needs a selected classifier", path)
 	}
 
 	return fixture
-}
-
-func TestClassificationReplaysCoverRegistry(t *testing.T) {
-	covered := make(map[string]bool)
-
-	for _, fixture := range loadClassificationReplays(t) {
-		for _, id := range fixture.Expected.Matches {
-			covered[id] = true
-		}
-	}
-
-	registered := make(map[string]bool)
-
-	for _, rule := range triage.Registry() {
-		if rule.ID() == "" || rule.Family() == "" {
-			t.Errorf("rule %T has an empty identity or family", rule)
-		}
-
-		if registered[rule.ID()] {
-			t.Errorf("duplicate registered rule ID %q", rule.ID())
-		}
-
-		registered[rule.ID()] = true
-		if !covered[rule.ID()] {
-			t.Errorf("registered rule %q has no replay expectation", rule.ID())
-		}
-	}
 }

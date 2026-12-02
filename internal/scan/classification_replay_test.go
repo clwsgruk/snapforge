@@ -3,7 +3,6 @@ package scan
 import (
 	"context"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +15,7 @@ func TestCollectedClassificationReplay(t *testing.T) {
 		t.Run(fixture.ID, func(t *testing.T) {
 			const observationRef = "scan:scan-replay:batch-0001:snapcrafters/example"
 
-			observation := collectReplayObservation(t, fixture.collectionInput())
+			observation := collectReplayObservation(t, fixture)
 
 			findings, err := ExtractFindings("snapcrafters/example", observationRef, observation, time.Now().UTC().Truncate(time.Second))
 			if err != nil || len(findings) != 1 {
@@ -34,7 +33,7 @@ func TestCollectedClassificationReplay(t *testing.T) {
 			}
 
 			complete, _ := details["evidence_complete"].(bool)
-			agent := &replayClassifier{outputs: fixture.Agent}
+			agent := &replayClassifier{}
 			service := triage.New(triage.Registry(), agent)
 			signal, jobs, err := service.ClassifyJobs(t.Context(), triage.Input{
 				Finding: findings[0], BaseSHA: run.HeadSHA, WorkflowPath: run.Path,
@@ -43,14 +42,6 @@ func TestCollectedClassificationReplay(t *testing.T) {
 			want := fixture.Expected
 			if agent.calls != want.AgentCalls {
 				t.Errorf("agent calls = %d, want %d", agent.calls, want.AgentCalls)
-			}
-
-			if want.Error != "" {
-				if err == nil || !strings.Contains(err.Error(), want.Error) {
-					t.Errorf("classification error = %v, want error containing %q", err, want.Error)
-				}
-
-				return
 			}
 
 			if err != nil {
@@ -116,22 +107,13 @@ func replayJobIdentities(jobs []triage.JobResult) (matches, excluded []string) {
 	return slices.Compact(matches), excluded
 }
 
-// replayClassifier abstains after the supplied responses have been consumed.
-// Every case asserts the exact call count, including cases expecting no fallback.
-type replayClassifier struct {
-	outputs []triage.Signal
-	calls   int
-}
+// replayClassifier records how often the collected evidence needs an agent.
+type replayClassifier struct{ calls int }
 
 func (*replayClassifier) ID() string { return "agent:replay" }
 
 func (r *replayClassifier) Classify(context.Context, triage.Input) (triage.Signal, error) {
-	index := r.calls
-
 	r.calls++
-	if index >= len(r.outputs) {
-		return triage.Signal{}, nil
-	}
 
-	return r.outputs[index], nil
+	return triage.Signal{}, nil
 }

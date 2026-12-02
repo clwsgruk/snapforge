@@ -84,7 +84,10 @@ and any required validators.
 ## Change a rule
 
 Choose a stable diagnosis ID and document the trust boundary, exact match scope
-and recovery contract. Add positive and near-miss cases, conflicting matches
-where relevant, and a replay with exact evidence and validators. Check whether
-the policy revision should change independently of the evidence format.
+and recovery contract. Test the signature, near misses and competing diagnoses in `internal/triage`.
+Check the selected disposition, fallback, supporting matches, recovery constraints
+and validators where they determine the decision. Add a collection replay when
+the result depends on fetching, redacting, excerpting or binding evidence to the
+right run or job. Check whether the policy revision should change independently
+of the evidence format.
 [Executable regression fixtures](../fixtures/triage/README.md)

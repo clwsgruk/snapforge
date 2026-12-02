@@ -20,6 +20,7 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 		recovery       RecoveryPolicy
 		disposition    observation.Disposition
 		wantValidation []string
+		alsoMatched    []string
 	}{
 		{
 			name:        "git500",
@@ -163,6 +164,23 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 			classifier:  "remote-build-request",
 			disposition: observation.Transient,
 		},
+		{
+			name: "codeload-download", diagnostic: "Failed to download archive https://codeload.github.com/example",
+			classifier: "codeload-download", disposition: observation.Transient,
+		},
+		{
+			name: "launchpad-git", diagnostic: "fatal: unable to access 'https://git.launchpad.net/example': The requested URL returned error: 503",
+			classifier: "launchpad-git-unavailable", disposition: observation.Transient, alsoMatched: []string{"external-transport"},
+		},
+		{
+			name: "pages-deploy-operation", diagnostic: "##[group]Run actions/deploy-pages@v4\nDeployment failed, try again later.",
+			classifier: "github-pages-state", disposition: observation.Transient, recovery: RecoveryPagesState,
+		},
+		{
+			name: "validator-union", diagnostic: "uses a deprecated version of actions/upload-artifact: v3\noption 'MimeType' already exists",
+			classifier: "retired-upload-artifact", disposition: observation.NonTransient,
+			alsoMatched: []string{"desktop-duplicate-mimetype"}, wantValidation: []string{"desktop-entry", "github-workflow"},
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
@@ -187,9 +205,20 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 				job.Conclusion = "cancelled"
 			}
 
-			result, _, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs([]JobEvidence{job}), true)
+			result, jobs, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, capturedJobs([]JobEvidence{job}), true)
 			if err != nil {
 				t.Fatalf("classify deterministic failure: %v", err)
+			}
+
+			wantMatches := append([]string{test.classifier}, test.alsoMatched...)
+			slices.Sort(wantMatches)
+
+			if len(jobs) != 1 || jobs[0].ExcludedReason != "" || !slices.Equal(matchIDs(jobs[0].Matches), wantMatches) {
+				t.Errorf("job matches = %+v, want %v", jobs, wantMatches)
+			}
+
+			if !slices.Equal(result.Constraints, []RecoveryPolicy{test.recovery}) {
+				t.Errorf("recovery constraints = %v, want [%q]", result.Constraints, test.recovery)
 			}
 
 			if !result.Authoritative {
@@ -213,6 +242,17 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 			}
 		})
 	}
+}
+
+func matchIDs(matches []Match) []string {
+	ids := make([]string, 0, len(matches))
+	for _, match := range matches {
+		ids = append(ids, match.ClassifierID)
+	}
+
+	slices.Sort(ids)
+
+	return ids
 }
 
 func TestSingleUnclassifiedJobUsesSingularReviewMessage(t *testing.T) {
@@ -273,15 +313,53 @@ func TestDependentMatrixCancellationsDoNotBlockFailedJobDecision(t *testing.T) {
 	}
 }
 
+func TestInconclusiveJobPreservesSymptomsAndRequestsDiagnosis(t *testing.T) {
+	for _, tc := range []struct {
+		name, diagnostic, weakRule string
+	}{
+		{name: "authentication", diagnostic: "Requires authentication"},
+		{name: "generic exit", diagnostic: "Process completed with exit code 1."},
+		{name: "store policy", diagnostic: "human review required due to classic confinement declaration\nreview-tools.snap-review failed"},
+		{name: "quoted request", diagnostic: "snapcraft remote-build\nunit test failed: expected message Build request failed"},
+		{name: "compiler diagnostic", diagnostic: "main.cpp:12:3: error: unknown type", weakRule: "build-diagnostic"},
+		{name: "missing artifact", diagnostic: "foo.snap does not exist", weakRule: "remote-build-artifact"},
+		{name: "remote wait", diagnostic: "timed out waiting for build", weakRule: "remote-build-artifact"},
+		{name: "Snapcraft unknown", diagnostic: "snapcraft internal error: NotFound()", weakRule: "snapcraft-internal-unknown"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			agent := classifierFunc(func(context.Context, Input) (Signal, error) {
+				calls++
+
+				return Signal{}, nil
+			})
+			jobs := capturedJobs([]JobEvidence{{ID: "1", Conclusion: "failure", Complete: true, Lines: strings.Split(tc.diagnostic, "\n")}})
+
+			result, audit, err := New(Registry(), agent).ClassifyJobs(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}}, jobs, true)
+			if err != nil || calls != 1 || result.ClassifierID != "unclassified-job" || result.Disposition != observation.Unknown ||
+				result.Authoritative || !result.ReviewRequired || result.Recovery != RecoveryOrdinary || len(result.Validation) != 0 ||
+				!slices.Equal(result.Constraints, []RecoveryPolicy{RecoveryOrdinary}) {
+				t.Fatalf("assessment=%+v calls=%d err=%v", result, calls, err)
+			}
+
+			var want []string
+			if tc.weakRule != "" {
+				want = []string{tc.weakRule}
+			}
+
+			if len(audit) != 1 || audit[0].ExcludedReason != "" || !slices.Equal(matchIDs(audit[0].Matches), want) {
+				t.Errorf("job diagnoses = %+v, want %v", audit, want)
+			}
+		})
+	}
+}
+
 func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 	for _, lines := range [][]string{
-		{"foo.snap does not exist"},
 		{"Could not find repository at path ~example/project/+git/source"},
 		{"Could not find repository at path /tmp/snapcraft-project"},
-		{"timed out waiting for build"},
 		{"main.cpp:12:3: error: unknown type", "foo.snap does not exist"},
 		{"rustup could not choose a version of rustc", "foo.snap does not exist"},
-		{"snapcraft internal error: NotFound()"},
 		{"Instance is not running"},
 		{"HTTP 503 is expected by this unit test"},
 		{"GnuTLS recv error (-110): The TLS connection was non-properly terminated."},

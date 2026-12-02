@@ -1,6 +1,8 @@
 package triage
 
 import (
+	"context"
+	"slices"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
@@ -15,7 +17,11 @@ func TestUnsupportedSnapcraftBaseClassifier(t *testing.T) {
 
 			line := "Failed to pack snap: Base 'core20' is not supported by this version of Snapcraft."
 
-			result, signals, err := New(Registry(), nil).Classify(t.Context(), Input{
+			result, signals, err := New(Registry(), classifierFunc(func(context.Context, Input) (Signal, error) {
+				t.Fatal("unsupported base invoked agent")
+
+				return Signal{}, nil
+			})).Classify(t.Context(), Input{
 				Finding: observation.Finding{ID: "finding-1", Repository: repository},
 				Lines:   []string{"build started", line},
 			})
@@ -24,7 +30,8 @@ func TestUnsupportedSnapcraftBaseClassifier(t *testing.T) {
 			}
 
 			if result.ClassifierID != "unsupported-snapcraft-base" || result.Disposition != observation.Blocked ||
-				!result.Authoritative || result.Confidence != 1 || len(signals) != 1 {
+				!result.Authoritative || result.Confidence != 1 || !slices.Equal(matchIDs(signals), []string{"unsupported-snapcraft-base"}) ||
+				result.Recovery != RecoveryOrdinary || !slices.Equal(result.Constraints, []RecoveryPolicy{RecoveryOrdinary}) || len(result.Validation) != 0 {
 				t.Fatalf("Classify(%q) = %#v, signals %#v, want authoritative blocked result", repository, result, signals)
 			}
 

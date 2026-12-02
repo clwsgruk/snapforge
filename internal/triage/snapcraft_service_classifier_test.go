@@ -37,8 +37,8 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 				t.Fatalf("classify service error: %v", err)
 			}
 
-			if len(signals) != 1 {
-				t.Fatalf("signal count = %d, want 1", len(signals))
+			if !slices.Equal(matchIDs(signals), []string{tc.wantID}) || len(result.Validation) != 0 || !slices.Equal(result.Constraints, []RecoveryPolicy{tc.wantRecovery}) {
+				t.Fatalf("unexpected matches or requirements: matches=%+v signal=%+v", signals, result)
 			}
 
 			if result.ClassifierID != tc.wantID {

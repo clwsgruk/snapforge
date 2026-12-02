@@ -175,14 +175,18 @@ func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		service *Service
+		wantErr error
 	}{
-		{name: "rule", service: New([]Rule{fixedRule{id: "failure", err: errEvaluationFailed}}, nil)},
-		{name: "agent", service: New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return Signal{}, errEvaluationFailed }))},
+		{name: "rule", service: New([]Rule{fixedRule{id: "failure", err: errEvaluationFailed}}, nil), wantErr: errEvaluationFailed},
+		{name: "agent", service: New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return Signal{}, errEvaluationFailed })), wantErr: errEvaluationFailed},
+		{name: "mismatched identity", service: New([]Rule{fixedRule{id: "rule", match: Match{Matched: true, ClassifierID: "different"}}}, nil), wantErr: errInvalidRuleIdentity},
+		{name: "nonfinite rule confidence", service: New([]Rule{fixedRule{id: "rule", match: Match{Matched: true, Disposition: observation.Transient, Confidence: math.Inf(1)}}}, nil), wantErr: errInvalidConfidence},
+		{name: "unsupported strong claim", service: New([]Rule{fixedRule{id: "rule", match: Match{Matched: true, Disposition: observation.Transient, Confidence: StrongConfidence}}}, nil), wantErr: errMissingEvidence},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, _, err := tc.service.Classify(t.Context(), input)
-			if !errors.Is(err, errEvaluationFailed) {
-				t.Errorf("error = %v, want %v", err, errEvaluationFailed)
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("error = %v, want %v", err, tc.wantErr)
 			}
 		})
 	}
@@ -270,9 +274,20 @@ func TestAgentDiagnosisValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			signal := tc.signal
 			signal.Matched = true
-			service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) { return signal, nil }))
+			calls := 0
+			service := New(nil, classifierFunc(func(context.Context, Input) (Signal, error) {
+				calls++
 
-			_, _, err := service.Classify(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}})
+				return signal, nil
+			}))
+
+			jobs := capturedJobs([]JobEvidence{{ID: "1", Conclusion: "failure", Complete: true, Lines: []string{"ambiguous"}}})
+
+			_, _, err := service.ClassifyJobs(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}}, jobs, true)
+			if calls != 1 {
+				t.Errorf("agent called %d times, want 1", calls)
+			}
+
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("error = %v, want %v", err, tc.wantErr)
 			}
@@ -285,6 +300,8 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 		name, path string
 		lines      []string
 		policies   []RecoveryPolicy
+		matches    []string
+		recovery   RecoveryPolicy
 	}{
 		{
 			name: "pages",
@@ -294,6 +311,7 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 				"Deployment failed, try again later.",
 			},
 			policies: []RecoveryPolicy{RecoveryOrdinary, RecoveryPagesState},
+			matches:  []string{"github-pages-state", "github-pages-unavailable"}, recovery: RecoveryPagesState,
 		},
 		{
 			name: "snapcraft",
@@ -302,6 +320,12 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 				"snapcraft internal error: BadRequest()",
 			},
 			policies: []RecoveryPolicy{RecoveryOrdinary, RecoverySnapcraftBadRequest},
+			matches:  []string{"snapcraft-bad-request", "snapcraft-service"},
+		},
+		{
+			name:     "compiler",
+			lines:    []string{"snapcraft internal error: ServerError()", "main.cpp:12:3: error: broken"},
+			policies: []RecoveryPolicy{RecoveryOrdinary}, matches: []string{"build-diagnostic", "snapcraft-service"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -314,7 +338,6 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 				input := Input{
 					Finding:      observation.Finding{Repository: "example/repo"},
 					WorkflowPath: tc.path,
-					Lines:        lines,
 				}
 				agent := classifierFunc(func(context.Context, Input) (Signal, error) {
 					t.Fatal("conflict invoked agent")
@@ -322,17 +345,24 @@ func TestRecoveryConflictsRetainEveryMatch(t *testing.T) {
 					return Signal{}, nil
 				})
 
-				result, matches, err := New(Registry(), agent).Classify(t.Context(), input)
+				jobs := capturedJobs([]JobEvidence{{ID: "1", Conclusion: "failure", Complete: true, Lines: lines}})
+
+				result, audit, err := New(Registry(), agent).ClassifyJobs(t.Context(), input, jobs, true)
 				if err != nil {
 					t.Fatalf("classify conflicting evidence: %v", err)
 				}
 
-				if result.Authoritative || !result.ReviewRequired {
+				if result.Authoritative || !result.ReviewRequired || result.Disposition != observation.Unknown ||
+					result.ClassifierID != "mixed-job-evidence" || result.Recovery != tc.recovery || len(result.Validation) != 0 {
 					t.Errorf("conflict must require review: %+v", result)
 				}
 
-				if len(matches) != 2 || len(result.Evidence) != 2 {
-					t.Errorf("conflict lost supporting matches: matches=%+v evidence=%v", matches, result.Evidence)
+				if len(audit) != 1 || audit[0].ExcludedReason != "" || !slices.Equal(matchIDs(audit[0].Matches), tc.matches) {
+					t.Errorf("lost contributing diagnoses: %+v, want %v", audit, tc.matches)
+				}
+
+				if !slices.Contains(result.Evidence, lines[0]) || !slices.Contains(result.Evidence, lines[1]) {
+					t.Errorf("conflict lost evidence: %v", result.Evidence)
 				}
 
 				if !slices.Equal(result.Constraints, tc.policies) {

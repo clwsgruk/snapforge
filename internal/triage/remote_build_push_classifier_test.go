@@ -2,6 +2,7 @@ package triage
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,13 +41,14 @@ func TestRemoteBuildPushFailure(t *testing.T) {
 				return
 			}
 
-			result, _, err := New(Registry(), classifierFunc(func(context.Context, Input) (Signal, error) {
+			result, matches, err := New(Registry(), classifierFunc(func(context.Context, Input) (Signal, error) {
 				t.Fatal("deterministic push failure invoked agent")
 
 				return Signal{}, nil
 			})).Classify(t.Context(), input)
 			if err != nil || result.ClassifierID != "remote-build-push" || !result.Authoritative ||
-				result.Disposition != observation.Transient || result.Recovery != RecoveryOrdinary {
+				result.Disposition != observation.Transient || result.Recovery != RecoveryOrdinary || len(result.Validation) != 0 ||
+				!slices.Equal(result.Constraints, []RecoveryPolicy{RecoveryOrdinary}) || !slices.Equal(matchIDs(matches), []string{"remote-build-push"}) {
 				t.Fatalf("result=%+v, err=%v", result, err)
 			}
 		})

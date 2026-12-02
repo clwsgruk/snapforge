@@ -53,13 +53,14 @@ func TestGitFetchEOFRequiresContinuousCloneFailure(t *testing.T) {
 				return
 			}
 
-			result, _, err := New(Registry(), classifierFunc(func(context.Context, Input) (Signal, error) {
+			result, matches, err := New(Registry(), classifierFunc(func(context.Context, Input) (Signal, error) {
 				t.Fatal("deterministic clone failure invoked agent")
 
 				return Signal{}, nil
 			})).Classify(t.Context(), input)
 			if err != nil || result.ClassifierID != "git-fetch-eof" || !result.Authoritative ||
-				result.Disposition != observation.Transient || result.Recovery != RecoveryOrdinary {
+				result.Disposition != observation.Transient || result.Recovery != RecoveryOrdinary || len(result.Validation) != 0 ||
+				!slices.Equal(result.Constraints, []RecoveryPolicy{RecoveryOrdinary}) || !slices.Equal(matchIDs(matches), []string{"git-fetch-eof"}) {
 				t.Fatalf("result=%+v, err=%v", result, err)
 			}
 		})

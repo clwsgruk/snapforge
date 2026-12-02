@@ -19,18 +19,11 @@ var (
 
 type replayJob struct {
 	ID                     string   `json:"id"`
-	Name                   string   `json:"name,omitempty"`
 	Conclusion             string   `json:"conclusion"`
 	Log                    string   `json:"log,omitempty"`
 	Annotations            []string `json:"annotations,omitempty"`
 	LogUnavailable         bool     `json:"log_unavailable,omitempty"`
 	AnnotationsUnavailable bool     `json:"annotations_unavailable,omitempty"`
-}
-
-type replayCollection struct {
-	Jobs         []replayJob
-	WorkflowPath string
-	LineLimit    int
 }
 
 type replayGateway struct {
@@ -98,7 +91,7 @@ func (g replayGateway) response(endpoint string) (any, error) {
 		for _, job := range g.jobs {
 			jobs = append(jobs, map[string]any{
 				"id":            json.Number(job.ID),
-				"name":          job.Name,
+				"name":          "build",
 				"conclusion":    job.Conclusion,
 				"check_run_url": "https://api.github.com/" + repository + "/check-runs/" + job.ID,
 			})
@@ -149,7 +142,7 @@ func (g replayGateway) JobLog(_ context.Context, _, id string) (string, error) {
 	return "", fmt.Errorf("%w %s", errUnexpectedReplayJob, id)
 }
 
-func collectReplayObservation(t *testing.T, input replayCollection) map[string]any {
+func collectReplayObservation(t *testing.T, input classificationReplay) map[string]any {
 	t.Helper()
 
 	if input.WorkflowPath == "" {

@@ -89,3 +89,14 @@ func capturedJobs(jobs []JobEvidence) []JobEvidence {
 
 	return result
 }
+
+func TestRegisteredRuleIdentities(t *testing.T) {
+	seen := make(map[string]bool)
+	for _, rule := range Registry() {
+		if rule.ID() == "" || rule.Family() == "" || seen[rule.ID()] {
+			t.Errorf("missing identity or family, or duplicate ID: %T (%q, %q)", rule, rule.ID(), rule.Family())
+		}
+
+		seen[rule.ID()] = true
+	}
+}
