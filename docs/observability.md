@@ -2,39 +2,47 @@
 
 ## Monitor and publishing runs
 
-`monitor.yml` lists discovery, repository batches and reconciliation as separate
-jobs. Each discovery or scan worker reports its authenticated GitHub REST request
-count in the job log. Compare expected and returned batches in the scan record,
-then inspect repository coverage to distinguish partial results from missing
-repositories.
+Open the monitor run summary for repository coverage, classification routes,
+claimed work, typed outcomes and links to the dashboard or staged GitHub
+compare. The scan job reports its authenticated REST request count. Read
+missing or incomplete coverage before interpreting a finding's absence.
+[Action history](action-history.md) explains how to trace one operation.
 
-`publish-state.yml` records Git Data commits, durable event receipts and the
-publication cursor. Check `publication_backlog` in the dashboard projection for
-an overdue publication or a retention gap. `sweep.yml` reconciles operations with
-missing worker outcomes against their recorded Actions attempts.
+## Recover an interrupted run
+
+1. Find the operation and its owning run in the dashboard. Check the run
+   attempt, job outcome and accepted receipt before repeating an action.
+2. If a trusted result upload exists and the publisher failed, rerun the
+   publisher job with its retained handoff. The receipt confirms whether the
+   update already committed.
+3. If no trusted result is available, check **Maintenance → recover**.
+   Recovery runs every 15 minutes and can also be dispatched manually.
+   It checks a bounded set of outstanding claims against verified run and job
+   attempts. Active work stays pending. An abandoned or ambiguous job can
+   get a provisional outcome. A subsequently accepted worker result takes
+   precedence.
+4. If a target write may already have happened, inspect the typed outcome and
+   look for the exact effect before retrying. An older retained-artifact
+   backlog uses the separate manual **replay** task. Its cursor and backlog
+   report expose pagination and retention gaps.
 
 ## Dashboard health
 
-`GET /api/v1/health` reports cached projection health, observation and generation
-times, stale cache state, publisher trust and scan-overdue state. It uses the
-dashboard cache to answer. An `initial-fetch-failed` response indicates that no
-snapshot has loaded. `stale: true` means a validated snapshot remains available
-after a refresh failure.
+`GET /api/v1/health` reports observation time, snapshot generation time,
+publisher trust, cache staleness and scan overdue state. An
+`initial-fetch-failed` result means the cache has yet to load a snapshot.
+A stale cache still serves its previous snapshot.
 
-The browser polls the dashboard API every minute. Collection runs hourly at
-minute 17 UTC, best effort. The dashboard flags an overdue scan after two hours
-without a completed collection. Observation time, publisher generation time and
-browser refresh time are independent.
-
-Each poll resolves the data ref once and fetches raw `dashboard.json` only for a
-changed SHA. Repeated raw fetches for an unchanged SHA can indicate a cache or
-schema failure.
+The browser polls `/api/v1/dashboard` every minute. Monitor collection is
+scheduled at minute 17 UTC each hour on a best-effort basis. The dashboard
+marks the scan overdue after two hours without a completed collection.
+Observation time belongs to collection and generation time belongs to the
+publisher. Repair duration does not change either.
 
 ## Growth
 
-`measure.yml` times a pinned snapshot fetch and records monthly statistics about
-tree size, packed reachable history, file and commit counts, and seven-day
-growth. The dashboard shows the latest measurement. Snapshots larger than 5 MiB
-and reachable history larger than 250 MiB raise separate review flags.
-
-See [the workflow guide](actions-pipeline.md) and [data-branch protocol](data-branch.md).
+**Maintenance → measure** runs weekly on Monday at 06:23 UTC and on demand.
+It records pinned dashboard and tree bytes, reachable history bytes, file and
+commit counts, seven-day growth and raw snapshot fetch time. The dashboard
+flags review when the snapshot exceeds 5 MiB or reachable history exceeds
+250 MiB. The flags trigger review of archiving or rotation.

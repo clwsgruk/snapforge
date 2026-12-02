@@ -1,269 +1,106 @@
-# Remediators and recovery actions
+# Repair and validation
 
-## Registered remediators
-
-The [registry](../internal/repair/registry.go) contains one remediator:
-
-| ID | Determinism | Eligibility | Output |
-| --- | --- | --- | --- |
-| `agent` / `AgentRemediator` | Non-deterministic repair; deterministic admission | Authoritative non-transient classification at confidence `>= 0.80` with required validation available | Edited checkout, summary, verification claims, log and optional patch |
-
-Selection requires exactly one match. Wiring uses the first remediation-capable
-profile, independently of classification; models are not chosen by failure type.
-No deterministic source-editing remediator exists.
+Snapforge reserves a repair for an open, authoritatively classified source defect.
+The owning monitor or operator decision calls [`repair.yml`](../.github/workflows/repair.yml)
+with the committed operation ID and revision guidance, if any. Admission checks the
+signed reservation, owner, observation, classification and decision. An initial
+repair resolves the target default-branch SHA and records the failed workflow head
+separately. A revision uses the predecessor's verified base, workflow and patch.
 
 ## Agent repair lifecycle
 
 ```mermaid
 flowchart TD
-    Input["Eligible non-transient finding"] --> Tools{"Validator/tool preflight"}
-    Tools -->|Unavailable| Block["Notice; no agent"]
-    Tools -->|Ready| Existing{"Unresolved proposal?"}
-    Existing -->|Yes| Hold["Return existing state"]
-    Existing -->|No| Base["Resolve default-branch SHA"]
-    Base --> Agent["Agent edits isolated checkout"]
-    Agent --> Patch{"Patch produced?"}
-    Patch -->|No| Done["No change required; retain log"]
-    Patch -->|Yes| Validate["Run all configured validators"]
-    Validate -->|"Rejected; attempts remain"| Feedback["Retain logs; previous patch and diagnostics to agent"]
-    Feedback --> Agent
-    Validate -->|"Worker error or three attempts exhausted"| Stop["Stop; no staging or PR"]
-    Validate -->|Pass| Stage["Commit/push fork branch; persist proposal"]
-    Stage --> Review["Human review"]
-    Review -->|Reject| Done
-    Review -->|"Revise; maximum 3 iterations"| Agent
-    Review -->|Approve| Check{"Bound commits unchanged?"}
-    Check -->|No| Stop
-    Check -->|Yes| PR["Reuse or open ready-for-review PR"]
+    Claim["Admit committed repair"] --> Agent["Run OpenCode"]
+    Agent -->|Public-safe patch| Validate["Validate exact tree"]
+    Agent -->|No patch, unavailable, or withheld| Report["Publish outcome"]
+    Validate -->|Rejected with budget remaining| Agent
+    Validate -->|Budget exhausted or validator unavailable| Report
+    Validate -->|Passed| Publish["Publish validation, patch and logs"]
+    Publish --> Stage["Stage exact tree on the fork"]
+    Stage -->|Missing credential or failed| Report
+    Stage -->|Verified fork commit| Review["Operator reviews the staged diff"]
+    Review -->|Approve| PR["Open or reuse the approved PR"]
+    Review -->|Revise| Claim
 ```
 
-Base: default-branch SHA resolved once per workflow, not necessarily the failed
-run's head. Fork owner: `clwsgruk`. Limit: three iterations; no automatic rebase/reapproval.
+Repairs have three rounds shared with revisions. A rejected candidate passes its
+complete patch and bounded validator diagnostics to the next round. The overall
+worker budget is 300 minutes from runner setup and reserves 45 minutes for
+validation. Image pull, missing OpenRouter key, provider refusal or outage,
+worker failure, missing patch, unavailable validators and time exhaustion have
+distinct outcomes.
 
-Agent input: finding/classification evidence, observation reference, base SHA and
-optional human guidance. Completed validation rejections retain their evidence and
-feed bounded failed-command log excerpts and the previous complete patch into the
-next repair. Validation and human revision requests share the three-iteration
-limit; exhausted checks report `validation-failed` without staging or a PR. Worker,
-filesystem and cancellation errors stop execution without requesting a source repair.
-An authenticated operator may retry an eligible terminal repair while the
-finding remains open. A retry links to its predecessor and receives a budget
-of three new agent and validation iterations.
-Repeated requests against one predecessor return the same successor. The first
-agent receives the previous complete patch, failed validator diagnostics and
-final command-log excerpts, plus up to 4,000 characters of operator guidance.
-It resolves the current repository base and must produce a complete new patch.
-The normal validation, staging and approval gates apply.
-Full failed-job logs and an accessible observation URL
-are not guaranteed. The runner derives the patch; the authenticated harness owns
-staging and PR submission. Agents have no GitHub credentials.
+OpenCode returns a summary, Conventional Commit PR title and an ordered commit
+plan with subject, body and exact paths. The host derives the Git patch, including
+added files. The worker requires complete path coverage and wraps commit messages
+to 99 columns before deriving the fork branch identity. Staging checks the exact
+tree, base and commit plan, reuses a matching deterministic branch, and publishes
+an immutable comparison. A stage or publish rerun uses the committed candidate.
+The later approval is a separate decision that rechecks the live base and fork
+commit before opening or reusing the PR.
 
-PR titles summarize the actual repair or the main purpose of the PR using
-`<type>(optional-scope): <imperative summary>` Conventional Commit subjects;
-failed workflow names and validator categories are not repair summaries. Agents
-return `pr_title` and an ordered `commits` plan with `subject`, `body`, and exact
-repository-relative `paths` for each logical change. Primary repairs and unrelated
-drive-by fixes, including workflow issues caught by actionlint, use separate
-commits with their own descriptions explaining what changed and why. Each changed
-file belongs to exactly one commit; changes to the same file stay together.
-Every commit message line is limited to 99 columns. The harness rejects longer
-subjects, wraps body prose at word boundaries while preserving paragraphs and
-indentation, and rejects tokens that cannot fit without splitting (such as long
-URLs). PR titles have the same 99-column subject limit. Body wrapping happens
-before deriving staging branch identity so retries bind the published messages.
-The harness validates complete path coverage, creates the commits, and verifies
-the final tree matches the validated patch before pushing. Commit plans participate
-in staging branch identity, and retries verify the complete sequence of trees and
-messages. Older outputs without these fields retain the single-commit staging and
-`fix(<repository>): <repair category>` title fallback.
+## Runner prerequisites
 
-PR descriptions start with the issue and a link to
-the original failure or issue when available, followed by the repair agent's short
-summary of the root cause and changes. Agents are instructed to reference verified
-upstream commits or source changes for dependency regressions, explain how those
-changes interact with the build configuration, and distinguish hypotheses from
-confirmed causes. A downstream version bump alone is insufficient evidence of
-the upstream cause; unavailable introducing commits should be stated explicitly
-with a verified upstream source or issue link instead. Older outputs with an empty summary fall back to the classification.
+Use the released agent image's full SHA-256 digest in
+`SNAPFORGE_DIRECT_AGENT_DIGEST`. The image pins OpenCode and uses separate repair
+and triage models. The `repair-agent` environment supplies the OpenRouter key.
+One non-root Docker container uses a read-only key file, read-only root and
+`.git`, and direct outbound HTTPS. Repair tools can read public CI documentation
+and Git history. The key and other private working files are cleaned up with
+the job. The controller, publisher and target-write credentials stay in their
+own steps or jobs. See the [runtime safety model](safety-model.md#evidence).
 
-A collapsed **Snapforge Metadata** details box contains finding, proposal and
-operation IDs, classification, patch and validation SHA-256 digests, links to the
-base and staging commits, and the operator mention where applicable. Digests
-remain plain identifiers: they are not Git commit hashes or public artifact URLs.
-
-Required validators are unioned across jobs and preserved through human decisions.
-Preflight runs at admission and each agent invocation; missing tools/capabilities
-produce `validation-unavailable`. See [validation](#validation) and [approval guards](safety-model.md#remediation-and-pull-requests).
-
-## GitHub Actions OpenCode profile
-
-The Actions repair worker uses OpenCode 2 in the digest-pinned image defined by
-[`internal/agent/container/Dockerfile`](../internal/agent/container/Dockerfile). The image verifies
-the OpenCode release archive's SHA-256 and installs the trusted system profile
-[`opencode.json`](../internal/agent/container/opencode.json). Repair and triage have
-separately pinned OpenRouter model IDs; changing a model is a profile/image
-change, not a Go code change. There is no Z.ai routing or price recording.
-
-The protected `repair-agent` environment supplies `OPENROUTER_API_KEY`. The job
-writes a private mode-0600 key file for the non-root agent UID and mounts it
-read-only. The entrypoint exports the key inside the container. OpenCode and the
-tools it runs can access the key and use ordinary outbound networking. Repairs can
-read public CI documentation and Git history. The checkout, private output and
-key file are the only host mounts. Git metadata stays read-only. Actions tokens,
-runner directories, tool caches and container sockets stay on the host.
-
-OpenCode writes its raw JSON transcript and provider error output only to the
-private attempt directory. They are not uploaded. Public candidate bundles
-contain only the derived patch, bounded redacted validator logs and the typed
-manifest. The usage adapter records model, input/output tokens, outcome and
-host-measured runner seconds, without cost fields.
-
-One repair has at most three candidate iterations, shared with operator revisions;
-an operator retry starts a linked repair with a fresh budget. Each rejected patch
-and its bounded validator diagnostics are supplied to the next attempt. A third
-rejection records `validation-exhausted`; it creates no candidate bundle and cannot
-call staging. Before every agent/build phase, Go checks the remaining deadline and
-reserves time for validation. A run that cannot fit another attempt records
-`time-budget-exhausted` and remains retryable without staging. Provider, validator
-and worker failures stay distinct from candidate rejections.
-
-### Worker entrypoints
-
-`snapforge repair prepare` writes the private dispatch request and sets the
-absolute repair deadline from the start of runner setup.
-`snapforge repair run --request repair-request.json` consumes strict
-`snapforge-repair-request-v1` JSON. The admission step binds operation and run
-identity, iteration, lineage and operator request to the signed data snapshot.
-It uses the latest classification and exact observed failed attempt. First
-repairs and retries resolve default-branch HEAD once and carry the failed
-workflow head and path separately. Revisions use the verified predecessor
-candidate's base, failed head and workflow path. Flags identify the clean
-workspace root, private output root,
-digest-pinned agent image, deadline or
-300-minute Go budget, validation reserve, candidate ZIP, statistics JSON and
-envelope output. `snapforge repair normalize` needs only the request, raw
-envelope, candidate path and Actions step outcomes. It records an image pull
-failure or missing OpenRouter key as a typed setup outcome. Missing, malformed,
-mismatched or unbound worker output becomes `worker-error`.
-
-After Actions uploads the evidence, `snapforge repair finalize` binds the
-artifact IDs to the normalized envelope. A missing required upload records a
-retryable worker error. The staging job takes the exact candidate and
-validation envelope from the accepted validation event.
-
-`snapforge repair validate --workspace ... --target-repository owner/name --base-sha ...` runs
-the same ordered parity registry without invoking an agent. Its
-`snapforge-validation-report-v1` output contains the base, typed outcome and
-redacted validator/command results without host log paths. Rejection and
-unavailability are reported outcomes rather than unexpected process failures.
-
-Every repair emits `snapforge-repair-stats-v1` with the operation, base, optional failed head, outcome,
-iteration and per-attempt model, input/output tokens, runner seconds, patch
-digest and redacted validator results. It contains no costs or provider sessions.
-A validated repair additionally emits the candidate ZIP specified in
-[data-branch](data-branch.md#validated-repair-candidate-bundles).
-
-The terminal repair envelope carries a bounded summary of the iterations
-actually run. A rejected iteration keeps its validator and redacted diagnostic
-after a later candidate passes. The data branch retains monthly model usage and
-outcomes independently of the detailed Actions artifacts' retention.
-
-`.github/workflows/repair.yml` uses the repository variable
-`SNAPFORGE_DIRECT_AGENT_DIGEST` to pin `ghcr.io/clwsgruk/snapforge-agent`.
-CI builds and smoke-checks the same image. The repair job runs on `ubuntu-26.04`
-with a 330-minute job cap and `contents: read`, `actions: read` and `packages: read`
-permissions. A read step confirms the signed data-head reservation and, for
-revisions, retrieves the verified predecessor patch at its recorded base and
-attempt. `snapforge agent pull` pulls the image by digest using temporary GHCR
-authentication. `snapforge agent credential` writes the private job key.
-`snapforge agent cleanup` removes any remaining agent container and the key file.
-
-Native validation requires hosted KVM, a local LXD daemon and a working Ubuntu
-26.04 VM agent. Each attempt clones a stopped validation VM prepared with
-Snapcraft, its inner LXD provider and the fixed tools. The candidate is streamed
-into the guest. It has independently generated Git metadata and pinned tags
-and ancestry for `version: git`. The guest receives no host paths or job
-tokens. Its dedicated network reaches public build dependencies and blocks
-connections to the runner and private networks. The controller
-receives the typed report and bounded redacted logs, checks the Git tree and
-complete patch digest against the candidate, then deletes the guest. An
-unavailable VM stops the repair without invoking validators on the runner.
-
-For `snapcraft-test.yaml` and legacy `spread.yaml`, the worker audits the
-candidate configuration and task files before packing. It runs Snapcraft's
-bundled Spread against the exact packed snap using a generated LXD backend
-and a separate copy of the suites. The VM installs signed Snap Store amd64
-revision `19607` (Snapcraft `9.2.2`) and verifies the bundled Spread executable
-checksum before use. The runner supplies a fixed archive operand and checks
-that candidate exclusions preserve the packed snap. Candidate-defined host substitutions,
-allocators, repack directives and project Spread launchers produce a
-`validator-unavailable` outcome for manual review. The native CI fixture
-checks a nested guest suite, a refused host directive, synthetic credentials,
-and a host-only file. [Canonical Spread project loader](https://github.com/canonical/spread/blob/d6447c43754c8ca0741901e9db73d5fdb4d21c93/spread/project.go)
-[Craft test backend generator](https://github.com/canonical/craft-application/blob/1ce674ca806ca18282423c76346bde2130f92fca/craft_application/services/testing.py)
-
-After normalization, the workflow uploads only redacted attempt statistics, a
-validated candidate when one exists, and the one-file operation envelope. The
-existing publisher consumes the envelope through a reusable call with
-`secrets: inherit`, so the protected data-publisher environment key is available
-only in that trusted workflow. Candidate artifact name, digest and
-iteration identify the evidence for the fresh staging job. That job runs in
-`target-writes` after the publisher confirms the validation event. It verifies
-the bundle and reproduces the Git tree and commit plan. A missing PAT records a
-staging skip. Successful staging records the exact fork commit for operator
-approval through the separately scoped apply workflow.
-
-For a staging failure, the workflow uploads and publishes the typed stage
-result before completing the run. To retry the effect, rerun the **stage** job
-in GitHub Actions or run `gh run rerun --job JOB_ID` with its job ID. GitHub
-retains the completed repair and validation job outputs and reruns the stage
-publisher as a dependent job. The same job-only rerun is available after an
-operator installs the target-write PAT following a successful no-credential
-skip. Staging rechecks the retained validation evidence, live default base and
-current finding before any target write.
-[GitHub job rerun documentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
-
-## Recovery and support operations
-
-These deterministic procedures depend on external state; they are not source remediators.
-
-| Operation | Behaviour / guard |
-| --- | --- |
-| Failed-job rerun | One guarded rerun for the failed first attempt. The worker verifies the completed conclusion, attempt and head. See [recovery policy](safety-model.md#classification-and-recovery). |
-| Pages-state constraint | Review the [deployment state](classifiers.md#pages-state-aware-recovery) before retrying. |
-| Configuration blocker | Acknowledgement-only notice for unsupported base, LXD permissions or Copilot model; no automatic configuration edit. |
-| FYI notification | Participation and cooldown checks before a comment; see [safety](safety-model.md#participation-aware-notifications). |
-| LXD device-conflict cleanup | On `The device already exists` in the first bounded validation log, run `snapcraft clean --use-lxd` and retry packing once. |
-| Fork staging / PR submission | Apply patch, commit/push and revalidate bound commits; staging alone does not create a PR. |
+Native validation needs an Ubuntu 26.04 hosted runner with KVM, LXD and a
+functional VM agent. Each build clones an isolated stopped VM template, streams
+the candidate tree and pinned Git ancestry, and returns verified results and
+bounded logs. The guest has its own network and receives no provider or target
+credentials. The production template pins Snapcraft and verifies the bundled
+Spread executable. Validator unavailability within a repair reports
+`validator-unavailable`. A failed runner setup reports a worker error. See
+the [VM launcher](../internal/agent/validation-vm.sh).
 
 ## Validation
 
-Four deterministic validators run in order. The Actions repair loop requires all four to pass on every candidate.
+All four validators must pass.
 
-| Validator | Checks | Limits |
-| --- | --- | --- |
-| [`github-workflow`](../internal/validation/workflow_validator.go) | Parse workflow YAML; reject `actions/upload-artifact@v3`; run actionlint with shellcheck/pyflakes disabled; retain the required failed workflow | Does not execute workflows, verify GitHub permissions or resolve arbitrary action SHAs. Bounded reads; escaping symlinks and YAML aliases fail closed. |
-| [`snapcraft-architecture`](../internal/validation/architecture_validator.go) | Check project `architectures` against workflow `--build-on` / `build-on` | Not a matrix build. Opaque external CI arguments with a local architecture list fail closed; removing the list or verifiable conflicting flags can pass. |
-| [`snapcraft-native-lxd`](../internal/validation/snap_build_validator.go) | `snapcraft pack --use-lxd`; run `snapcraft test` when the selected project declares `spread.yaml` | Native amd64 only; workflow-selected literal `snapcraft-project-root` when present; one device-conflict cleanup/retry |
-| [`desktop-entry`](../internal/validation/desktop_validator.go) | Extract `meta/gui/*.desktop` and `usr/share/applications/*.desktop` from the built snap; reject duplicate keys; run desktop-file-validate | At most 100 bounded regular entries. A required desktop repair must produce an entry. Does not test application launch. |
+| Validator | Checks |
+| --- | --- |
+| `github-workflow` | Parses workflows, retains the failed workflow, and runs actionlint with shellcheck and pyflakes disabled. |
+| `snapcraft-architecture` | Checks explicit project architectures against verifiable workflow build targets. |
+| `snapcraft-native-lxd` | Packs the snap on amd64 with the LXD provider and runs applicable audited Spread suites against the packed snap. |
+| `desktop-entry` | Checks bounded regular desktop entries from the built snap and requires one for desktop repairs. |
 
-Built snaps are temporary inputs to validation, including desktop extraction. The
-validation suite removes them on success or failure; only command logs and structured
-results are retained as artifacts. Snapforge does not archive built snap files.
-Desktop extraction uses a worker-created root inside the shared output reservation,
-so restoring snap directory permissions does not require ownership of API-created
-directories.
+Native validation accepts supported `snapcraft-test.yaml` and `spread.yaml`
+configurations. It validates task files and generates the isolated backend.
+Unsupported host substitutions, allocators or launchers require manual review.
+A device-conflict diagnostic allows one clean and retry. Built snaps are temporary.
+The suite covers the repaired candidate and its supported build paths. Original
+failure reproduction, other architectures and external deployment remain out of
+scope for the suite.
 
-## Limits
+The publisher keeps redacted activity and validator logs, eligible rejected-round
+patches, and the exact validated patch in durable evidence. An unsafe exact patch
+is withheld and cannot stage. Raw provider transcripts and built snaps stay
+private. See the [candidate format](data-branch.md#validated-repair-candidate-bundles).
 
-- No required reproduction of the original failure. Agent verification is a claim;
-  a passing native build is not proof of repair.
-- No architecture matrix/inference or external CI, store, Pages or version-sync
-  execution validation. Empty `UnvalidatedArchitectures` does not mean full coverage.
-- No-patch results are `no-change-required`, without structured escalation.
-- Proposals survive classification changes. Automatic proposal revalidation and
-  branch/worktree cleanup are incomplete.
+## Recovery and support operations
 
-Source: [agent](../internal/repair/agent_remediator.go),
-[staging](../internal/repair/stager.go),
-[rerun guards](../internal/action/runs.go).
+| Situation | Action |
+| --- | --- |
+| Repair evidence uploaded, publication interrupted | Rerun the failed publisher job with the original handoff. |
+| Validation accepted, staging failed | Rerun only **Stage**. The worker rechecks the current claim, candidate, base and fork. |
+| Staging skipped for missing target credential | After restoring the target credential, rerun only **Stage** while its approval window is open. |
+| Repair cancelled or lost before durable evidence | Wait for maintenance to close the abandoned operation. Use the dashboard retry control if offered. It creates a linked repair with a fresh budget. |
+| Candidate needs changes | Use **Revise** on the review card and provide guidance. The remaining rounds are shown on the operation. |
+
+In Actions, choose the individual job's rerun control. With the GitHub CLI, use
+the job's database ID from the run.
+
+```bash
+gh run view RUN_ID --repo clwsgruk/snapforge --json jobs --jq '.jobs[] | {name, databaseId}'
+gh run rerun --repo clwsgruk/snapforge --job JOB_ID
+```
+
+Only the reserving attempt can call the model. See
+[dashboard operations](dashboard.md#operations-interface) for the operator path.

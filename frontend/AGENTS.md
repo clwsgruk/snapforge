@@ -31,6 +31,8 @@ These instructions apply below `frontend/`.
   Where an upstream limitation makes either necessary, colocate and narrowly
   scope the override, and comment its reason and removal condition. Resolve
   application-owned cascade conflicts through ownership and composition.
+- Render repository patches and logs as text in a bounded scroll area. Keep the
+  fetch on demand and use the digest from the verified snapshot's reference.
 - For CSS refactors, compare deterministic visual fixtures at the affected
   desktop and mobile widths and check keyboard focus and overflow. Use the
   existing `frontend/visual/` suite; screenshot capture alone does not establish

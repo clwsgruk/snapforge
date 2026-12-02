@@ -16,7 +16,7 @@ outside the repository.
   embedded React bundle from `internal/dashboard/dist/`.
 - Keep GitHub Actions secrets in their protected environments. The publisher
   key belongs to `data-publisher` and the provider key belongs to `repair-agent`.
-  Repository-level secrets would be forwarded by reusable workflow calls.
+  The reusable workflows obtain credentials from their own protected environments.
 - The operator controls target writes with `SNAPFORGE_TARGET_PAT` in
   `target-writes`. Apply and staging record a typed skip when it is absent.
   Keep provider and target credentials inside their owning execution boundaries.
@@ -44,22 +44,7 @@ Go cap.
 
 ## Development workflow
 
-Use Canonical Workshop for development and CI. Launch it from the checkout as
-described in [README.md](README.md), then run:
-
-```bash
-workshop run -- install
-workshop run -- generate
-workshop run -- check
-workshop run -- test
-workshop run -- test-production
-workshop run -- test-visual
-```
-
-For focused frontend work, run the checks in `frontend` inside `workshop shell`.
-Run `bun run check`, `bun run test`, `bun run build`, `bun run test:production`,
-and `bun run test:visual`. Run `git diff --check` and inspect the scoped status
-before committing. Builds regenerate `internal/dashboard/dist/`.
+Use the [Workshop checks](README.md#development) for development and CI. Run the production and visual suites for dashboard changes. In a Workshop shell, use the corresponding Bun commands in `frontend/`. Builds regenerate the embedded bundle. Run `git diff --check` and inspect scoped status before committing.
 
 Go source follows the Google Go style guide. Run `workshop run -- format-go`,
 document packages and exported names, handle returned errors deliberately,

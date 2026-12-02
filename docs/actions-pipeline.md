@@ -1,104 +1,77 @@
 # GitHub Actions pipeline
 
-Snapforge observes the repositories in the Tokenator inventory, records
-classification and recovery outcomes, and validates repair candidates with
-parity validators. The controller repository's trusted workflow ref is `gha`.
-The publisher App commits redacted records to `refs/heads/data`. The local
-dashboard renders the projection at that exact commit.
+The trusted workflow ref is `gha`. Each scheduled or requested scan has one
+monitor run. The publisher App commits redacted outcomes to `refs/heads/data`.
+The dashboard loads the verified projection from that branch.
+
+## Follow a monitor run
+
+```mermaid
+flowchart LR
+    Scan["Scan pinned inventory"] -->|Coverage and assessments| Publish["Publish scan and reserve classification"]
+    Publish -->|Inconclusive cases| Classify["Classify and publish each verdict"]
+    Publish -->|Deterministic routes| Plan["Reserve eligible work"]
+    Classify -->|Accepted or missing verdicts| Plan
+    Plan -->|Repair IDs| Repair["Validate, publish and stage each repair"]
+    Plan -->|Effect IDs| Effect["Execute and publish each quick effect"]
+    Repair --> Report["Report the run"]
+    Effect --> Report
+```
+
+Open the monitor run and read its final job summary. It lists coverage by
+repository, classifications, outstanding owners, and durable outcomes. Follow
+the job link for execution details or the fork compare link to review the exact
+staged change. The report records skipped jobs, partial coverage and missing
+publications alongside successful work.
+
+The monitor runs hourly at minute 17 UTC on a best-effort schedule. The first
+attempt fetches Tokenator once and persists the inventory before collection.
+A rerun restores that inventory. If the original pin is unavailable, start a
+new monitor run for a fresh inventory. A repository needs a current, complete
+observation to authorize new work or resolve a finding that has disappeared.
+
+The publisher reserves work against the current data head. One run can claim
+up to five agent classifications, five repairs and ten quick effects.
+Deferred eligible work can be reconsidered by a later scan. Each remediation
+job publishes independently, so its result can reach the dashboard while
+sibling jobs are still running.
 
 ## Workflow roles
 
-| Workflow | Work |
+| Workflow | Entry point and responsibility |
 | --- | --- |
-| `ci.yml` | Check source and Actions dependency pins, then publish the dashboard's `latest` image on pushes to `gha` after the dashboard checks pass. |
-| `monitor.yml` | Fetch inventory once, run parallel repository batches, and reconcile coverage against the immutable manifest. |
-| `classify.yml` | Classify an inconclusive failed attempt using the isolated read-only OpenCode profile, then publish the typed verdict. |
-| `decision.yml` | Bind and publish an operator decision, then check the reserved effect or dispatch the reserved repair. |
-| `apply.yml` | Revalidate or reconcile the reserved effect against GitHub and publish a receipt. |
-| `auto-apply.yml` | Admit a rerun or FYI from a published scan reservation, then apply or reconcile it and publish the result. |
-| `repair.yml` | Admit a reserved repair, run the isolated agent and validators, publish the validated evidence, then stage its exact tree. |
-| `sweep.yml` | Reconcile unfinished operations against Actions run attempts and record outcomes for missing worker results. |
-| `measure.yml` | Measure data-branch growth and snapshot fetch time weekly. |
-| `publish-state.yml` | Drain retained envelopes, atomically publish records and projection, and confirm the caller's event when supplied. |
-| `release.yml` | Package the worker and dashboard binaries and publish the dashboard and repair-agent images. |
-
-The monitor is scheduled hourly at minute 17 UTC, best effort. Retries reuse
-the original inventory manifest. An incomplete repository retains its previous
-findings until a complete observation can resolve them. The dashboard polls
-every minute and flags overdue scans after two hours without a completed scan.
-
-Actions jobs and named steps follow the worker's command phases. The worker
-validates requests, decides eligibility, and emits typed outcomes. GitHub
-Actions schedules matrices, transfers artifacts, and scopes credentials.
-Repair and classification share the image pull and private OpenRouter key
-setup. Worker log groups describe iterations and validation
-inside a phase.
+| [`monitor.yaml`](../.github/workflows/monitor.yaml) | Scheduled, dashboard or manual scan. Collect coverage, classify, reserve work and report. |
+| [`repair.yml`](../.github/workflows/repair.yml) | Reusable classifier or repair jobs. Publish verdicts and repair evidence, then stage validated repairs. |
+| [`decision.yml`](../.github/workflows/decision.yml) | Accept authenticated operator decisions or execute a monitor's committed automatic effect. |
+| [`publish-state.yml`](../.github/workflows/publish-state.yml) | Verify and publish exact worker results, reserve monitor work, or perform protected maintenance. |
+| [`maintenance.yml`](../.github/workflows/maintenance.yml) | Reconcile every 15 minutes and measure the data branch Mondays at 06:23 UTC. Choose recovery, measurement or retained-artifact replay manually. |
+| [`ci.yml`](../.github/workflows/ci.yml) | Check source, workflow pins, images and the dashboard. |
+| [`release.yml`](../.github/workflows/release.yml) | Package checked binaries and versioned images from a successful push CI revision on `gha`. |
 
 ## Decisions and recovery
 
-The dashboard dispatches fixed workflows as the operator App and correlates
-the resulting operations by request ID. The publisher checks run provenance
-independently. A decision records the exact intent and reserves the follow-up
-operation before execution. A later receipt or typed failure shows the effect's
-outcome. The `target-writes` environment provides `SNAPFORGE_TARGET_PAT` only to
-a trusted target-write step. Without the credential, that step records a skip.
+A dashboard request starts a separate operator decision run. The publisher
+evaluates the request against the current binding and commits any authorized
+child in the same transaction. The child runs inside that decision run.
+Approval enables the guarded PR operation for the recorded staging commit.
+Rerun, enable and FYI are the monitor's automatic effects. See
+[remediators and validators](remediators.md) for repair and staging behavior.
 
-Repairs keep a link to the source finding and immutable Actions attempts.
-Validation checks the exact candidate against its pinned base. Operator
-revision consumes the remaining iteration budget, while retry creates a linked
-operation with a new budget. Proposal approval binds the recorded candidate
-and staging commit.
-
-The publisher rereads the data head before committing. A concurrent writer
-must use the resulting head, and an ambiguous response is reconciled by looking
-up receipts. Operation identity and event digest keep retries idempotent.
-When a follow-up requires a specific event, `snapforge state confirm` checks
-its accepted audit receipt at a verified data commit. The receipt must match
-the repository, run ID, and attempt that produced the envelope.
-The sweep inspects incomplete operations and lets a retained worker outcome
-take precedence over inferred recovery.
-
-Automatic effects carry each envelope's producing attempt through publication.
-The apply step requires a confirmed admission for the executing attempt.
-When an authorized rerun reuses an earlier admission, the reconciliation step
-reads the existing remote result.
+Maintenance checks the latest Actions attempt and job for unfinished claims.
+Active or queued work remains with its owner. A missing result can produce a
+provisional outcome, which later authenticated worker evidence can supersede.
+See [data branch and publication](data-branch.md) for receipt verification,
+replay and bootstrap.
 
 ## Releases
 
-CI publishes `ghcr.io/clwsgruk/snapforge-dashboard:latest` after source checks,
-race tests, visual tests, and action-pin checks pass on a push to `gha`.
-The publishing job rechecks the branch head before
-moving the tag, so a rerun of a superseded revision leaves it in place. CI
-and versioned releases share one queue for dashboard and agent image builds.
+Run `release.yml` from the `gha` revision with successful push CI and provide
+a new stable version tag. The release contains the Linux amd64 worker and
+dashboard binaries, `SHA256SUMS` and `release.json`. The manifest identifies the
+source revision, worker hash and immutable dashboard and agent images.
 
-CI runs `snapforge-ci check-action-pins` from the checkout to validate
-workflow and composite references. The release workflow builds the same tool
-from the requested revision. Its release commands check push CI and tag
-eligibility, validate both binaries and the image digests, and confirm the
-published assets.
-
-Dispatch `release.yml` from a commit on `gha` with successful push CI and
-provide a new stable version tag. Release packaging also requires the native
-repair fixture to pass on that revision. The fixture runs separately in
-Actions for changes to the repair worker, validators, and their workflows.
-The release has two Linux amd64 binaries,
-`SHA256SUMS`, and `release.json` containing the source revision, worker hash,
-and immutable image references. Workflow jobs verify the worker binary
-against the version and hash in `.github/worker-release.json`. Updating the
-lock advances the installed worker. Set `SNAPFORGE_DIRECT_AGENT_DIGEST` to the
-verified agent image digest from the same release manifest to enable
-classification and repair routing.
-
-Publish the compatible binary from successful push CI before switching a
-workflow invocation to a new worker phase. Verify the release checksum and
-advance the worker lock with the workflow cutover.
-
-## Records and health
-
-- [Data branch and publication](data-branch.md) covers envelope authorization,
-  record layout, bootstrap, retention and publisher identity.
-- [Safety model](safety-model.md) covers credentials, browser authorization
-  and target effects.
-- [Local dashboard](dashboard.md) covers snapshot polling and cached health.
-- [Remediators and validators](remediators.md) covers the repair lifecycle and
-  validation.
+Verify the worker checksum and update `.github/worker-release.json` when
+activating a release. Set `SNAPFORGE_DIRECT_AGENT_DIGEST` to the agent image
+digest from the corresponding manifest. Keep the prior worker and image pair
+available for rollback. See [the safety model](safety-model.md) for environment
+and credential ownership.

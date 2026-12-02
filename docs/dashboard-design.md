@@ -1,65 +1,30 @@
 # Dashboard design
 
-The dashboard uses Pragma components and tokens with
-[Canonical LXD](https://github.com/canonical/lxd-ui) visual styling.
+Use Pragma components and tokens with the compact Canonical application shell.
+Keep headings, links and status labels readable against the working surface.
+Use locally served Ubuntu Sans and Ubuntu Sans Mono. Show a text label with
+status colour, and keep the revision and three separate clocks in the footer.
+See [time and health semantics](dashboard.md#time-and-health-semantics).
 
-## Shell
+## Operations and review
 
-- Compact charcoal navigation rail, muted labels and separated icons.
-- Light headings, blue links, white tables with fine rules, green constructive actions.
-- Status text alongside coloured dots; locally served Ubuntu Sans and Ubuntu Sans Mono.
-- Bottom status bar: `Version: <commit>` on the left, followed by distinct
-  `Observation`, `Snapshot generated` and `Browser refresh` times.
+Keep the outcome, reason, repository and owning Actions attempt visible above
+evidence. Expand the latest repair round and keep earlier diagnostics accessible.
+Use the same data in the fly-out and expanded operation. Move keyboard focus into
+the detail and restore it on close. Expanded routes omit the index.
 
-“Observation” is the latest repository observation, “Snapshot generated” is the
-publisher's projection time, and “Browser refresh” is the latest minute-by-minute
-browser poll. None is a countdown to the next scheduled collection.
-
-## Settings
-
-The dashboard listener and operator App configuration are deployment-managed.
-The snapshot contains only redacted settings for display. See
-[dashboard configuration](dashboard.md#configuration-and-startup).
-
-## Approval review
-
-Reviews show the failed attempt, GitHub comparison pinned to base/staged commits,
-fork branch, change summary and expanded patch/log viewer. Approval creates a PR;
-it does not merge it.
-
-Metadata uses the durable proposal and immutable input/observation. Failure links
-use `/actions/runs/<id>/attempts/<attempt>`; missing attempts show as unavailable.
-Missing, invalidated or mismatched evidence disables approval, not inspection,
-revision or rejection. The backend enforces [authorization](safety-model.md#dashboard-authorization).
-
-Operation details and history come from the same snapshot poll. Keyboard-accessible
-row buttons open details, focus enters the view and returns on close. Expanded
-operation routes remove the index from the render tree; the fly-out preserves its
-opener and Escape behavior. Outcome and diagnosis text come from the typed snapshot
-fields rather than runtime error parsing.
-
-## Repair attempts and operation phases
-
-The operation fly-out opens the latest repair attempt and keeps earlier attempts
-collapsed in chronological order. Every attempt retains its own validators,
-diagnostic, candidate digest, Actions phases and evidence references. Evidence
-shows its digest, run/attempt and expiry rather than implying that an expired or
-missing artifact is available. The expanded operation exposes the same content as
-the fly-out.
-
-Retry lineage is a bounded path through `retry_of`, with the parent operation shown
-separately. It is not a parent-workflow tree. Phases link to immutable run attempts
-and specific Actions jobs. Explicit repair iterations determine attempt membership;
-an unnumbered phase is reused for an attempt only when its recorded time interval
-overlaps that attempt. Receipts and retry eligibility remain visible independently
-of whether guarded controls are wired.
+Render durable patches and logs as plain text in a bounded scroll area.
+Retained Actions artifact links continue to show their expiry. Put the exact
+staged comparison and approval together in the review journey. Show the
+submitted request ID and update the result from the published snapshot. For the
+operator walkthrough, see [dashboard operations](dashboard.md#operations-interface).
 
 ## Styling and verification
 
-Shared styles belong in `frontend/src/styles.css`; feature styles stay with views.
-The Bun patch for `@canonical/react-ds-app@0.37.0` filters navigation-only DOM
-properties and removes a React special-key read.
+Follow the [frontend rules](../frontend/AGENTS.md) for CSS ownership and Pragma
+composition. The Bun patch for `@canonical/react-ds-app@0.37.0` filters
+navigation-only DOM props and removes a React special-key read.
 
-Use the dashboard review skill's deterministic Playwright suite; inspect every
-desktop/tablet/mobile screenshot across settings, decisions, operation history,
-operation details, code and audit views. Screenshots and build assets remain untracked.
+Use the [dashboard review skill](../.agents/skills/review-dashboard-ui/SKILL.md)
+to check desktop and mobile history, review and evidence states. File captures
+outside version control.

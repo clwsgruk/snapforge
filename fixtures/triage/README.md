@@ -1,18 +1,15 @@
 # Classification regression fixtures
 
-Each JSON file is a version-1 replay case with synthetic evidence. The
-[collection replay test](../../internal/scan/classification_replay_test.go)
-collects from a fake GitHub gateway and runs the job-evidence classifier on a
-redacted observation. The test checks the selected classifier, rule matches,
-excluded jobs, agent calls, recovery constraints and required validators.
+Each version-1 JSON case supplies synthetic failed-job logs, annotations,
+acquisition errors or agent responses. The replay collects those inputs from a
+fake GitHub gateway, redacts the observation and runs the classifier. It checks
+the diagnosis, matches, excluded jobs, agent use, recovery constraints and
+validators. The registry test requires a case for each deterministic rule.
 
-Cases supply job logs, trusted annotations, acquisition failures and optional
-agent responses. `intentional_change` records a changed policy expectation. The
-loader rejects unknown fields, duplicate identities, unsupported versions and
-missing expectations. The registry test requires a replay expectation for every
-registered deterministic rule.
+When changing policy, use `intentional_change` to explain an updated expectation.
+See the [classifier guide](../../docs/classifiers.md) for evidence and review
+rules. From the checkout, run the focused collection and registry replays.
 
 ```bash
 workshop exec -- go test ./internal/scan -run 'TestCollectedClassificationReplay|TestClassificationReplaysCoverRegistry'
-workshop exec -- go test ./internal/triage ./internal/sweep
 ```

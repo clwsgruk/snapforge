@@ -1,15 +1,19 @@
 # Action history
 
-The data branch retains immutable audit entries for Snapforge operations and
-operator requests. The publisher stores an event receipt in the same commit as
-its operation update and the regenerated dashboard. Replaying an accepted event
-with its existing digest preserves that receipt.
+Open the finding's operation in the dashboard. Its owner links to the
+controller run and attempt. Phases show what ran and when. Each accepted
+result has an audit event and an immutable [data receipt](data-branch.md#records).
+The operation retains pending, skipped, failed and provisional outcomes with
+their reasons.
 
-A decision's request ID ties the operator response to the published intent and
-follow-up operation. Completed target effects include a typed receipt with the
-applicable GitHub URL. Pending, skipped and failed outcomes remain visible in the
-operation record with their reported reason and Actions attempt.
+For a repair, open the round details for validation results and public
+evidence. The exact validated patch and the staged fork compare are available
+when their corresponding phases succeed. A validated patch can remain
+available even when staging was skipped. The proposal states whether the
+repair is ready for review and whether a PR opened.
 
-Use the dashboard's operation history to trace a scan, repair, decision or
-apply step. See [data-branch records](data-branch.md) and
-[dashboard operations](dashboard.md#operations-interface).
+For a decision, use its request ID to follow the accepted intent to the
+reserved child. An effect receipt links to the affected GitHub run, workflow, issue or pull
+request, or to the staged comparison it confirmed. A retry has its own operation linked to
+the predecessor. See [recover an interrupted run](observability.md#recover-an-interrupted-run)
+when evidence or a receipt is missing.

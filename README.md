@@ -1,17 +1,10 @@
 # Snapforge
 
-Snapforge monitors the repositories in `snapcrafters/tokenator:tokenator.yaml`
-through GitHub Actions. It records findings, classifies failures, and supports
-guarded reruns and agent repairs. A local dashboard reads the publisher's
-immutable snapshot and dispatches operator requests.
-
-Start with the [documentation index](docs/index.md), the
-[Actions pipeline](docs/actions-pipeline.md) and the [safety model](docs/safety-model.md).
+Snapforge monitors the Snapcrafters repositories listed in Tokenator. One hourly GitHub Actions run scans them, classifies findings and reserves work. The dashboard shows each outcome, including the validated patch and its staged fork commit when available.
 
 ## Development
 
-Install [Canonical Workshop and LXD](https://ubuntu.com/workshop/docs/tutorial/part-1-get-started/#tut-install).
-From the checkout, launch the environment and run the same actions used in CI.
+Install [Canonical Workshop and LXD](https://ubuntu.com/workshop/docs/tutorial/part-1-get-started/#tut-install). From this checkout, run the same checks as CI.
 
 ```bash
 workshop launch
@@ -19,40 +12,15 @@ workshop run -- install
 workshop run -- generate
 workshop run -- check
 workshop run -- test
-workshop run -- test-production
-workshop run -- test-visual
 ```
 
-Workshop provides Go, Node, Bun, golangci-lint, Chromium libraries and the GitHub
-CLI. Run `workshop refresh` after SDK changes or `workshop shell` for an
-interactive shell. `workshop run -- test-race` runs the uncached Go race suite.
-The production dashboard embeds the React frontend generated under
-`internal/dashboard/dist/`.
+Frontend or dashboard changes also need `workshop run -- test-production` and `workshop run -- test-visual`. Use `workshop run -- test-race` for the worker's race checks. The generated frontend under `internal/dashboard/dist/` is embedded at build time.
 
-`workshop run -- serve /path/to/dashboard.yaml` starts the dashboard with the
-specified [local configuration](docs/dashboard.md). The defaults in
-[`dashboard.example.yaml`](dashboard.example.yaml) select the production
-controller repository and its data branch.
+## Operate
 
-## Commands and endpoints
+- [Follow a monitor run](docs/actions-pipeline.md) from repository coverage to its findings and workers.
+- [Review a patch, its validation logs and GitHub diff](docs/dashboard.md#review-or-approve-a-repair), then approve or request a revision.
+- [Recover interrupted work](docs/observability.md#recover-an-interrupted-run) or [publish a release](docs/actions-pipeline.md#releases).
+- [Start the dashboard](docs/dashboard.md#configuration-and-startup) with a copy of [dashboard.example.yaml](dashboard.example.yaml).
 
-| Command or endpoint | Purpose |
-| --- | --- |
-| `snapforge scan` | Discover Tokenator inventory, collect batches, normalize results and reconcile coverage. |
-| `snapforge classify` | Classify a reserved failed attempt. |
-| `snapforge repair` | Admit a repair, produce and validate a candidate, normalize its result and stage it. |
-| `snapforge action` | Record an operator decision or perform a guarded effect. |
-| `snapforge dispatch --kind KIND` | Dispatch published reservations of one kind. |
-| `snapforge state` | Publish, bootstrap or measure data-branch state. |
-| `snapforge recover` | Recover missing operation outcomes. |
-| `snapforge-dashboard --config PATH [--quiet]` | Serve the embedded UI and read the verified data-branch snapshot. |
-| `GET /api/v1/dashboard` | Load findings, coverage, operations and available controls. |
-| `POST /api/v1/actions` | Dispatch an authorized operator request. |
-| `GET /api/v1/health` | Report cached snapshot health and trust. |
-
-Run `snapforge --help` for command syntax and see the [CLI conventions](docs/cli-guidelines.md).
-
-The public controller repository retains only redacted records and evidence. See
-[publication and bootstrap](docs/data-branch.md) for branch ownership and
-[operator authorization](docs/safety-model.md#dashboard-authorization) for
-effect admission.
+See the [documentation index](docs/index.md) for architecture, credentials and audit records.

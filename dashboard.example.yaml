@@ -7,7 +7,6 @@ github-app-id: 5993321
 github-app-installation-id: 187507950
 github-app-key-file: /run/secrets/snapforge-operator-key
 operator: jnsgruk
-# Required for revise/retry; use the release's full digest-pinned GHCR reference.
 public-url: http://localhost:8080
 allowed-hosts:
   - localhost:8080
