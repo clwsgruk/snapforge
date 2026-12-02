@@ -3,6 +3,7 @@ package scan
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,6 +16,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/triage"
 	"hegel.dev/go/hegel"
 )
+
+var errTestPrivateWorkerDiagnostic = errors.New("synthetic private worker diagnostic")
 
 type stubClassifier struct {
 	signals []triage.Signal
@@ -35,7 +38,7 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 
 	hegel.Test(t, func(ht *hegel.T) {
 		jobCount := hegel.Draw(ht, hegel.Integers(2, 5))
-		variant := hegel.Draw(ht, hegel.Integers(0, 5))
+		variant := hegel.Draw(ht, hegel.Integers(0, 6))
 		input, classifier := newClassificationFixture(jobCount)
 		finding := input.Finding
 
@@ -50,6 +53,8 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 			input.Jobs[0].Conclusion = "cancelled"
 		case 5:
 			classifier.err = triage.ErrProviderRefusal
+		case 6:
+			classifier.err = errTestPrivateWorkerDiagnostic
 		}
 
 		source := operation.ClassificationSource{
@@ -60,7 +65,7 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 			AssessmentID:   triage.AssessmentID(finding.ID, finding.ObservationRef, "unclassified-jobs"),
 		}
 
-		verdict, outcome := classifyEvidence(t.Context(), source, input, classifier)
+		verdict, outcome, stage := classifyEvidence(t.Context(), source, input, classifier)
 		if variant == 3 || variant == 4 {
 			if verdict != nil || classifier.calls != 0 || outcome != operation.OutcomeStaleBinding {
 				ht.Fatalf("incomplete/cancelled jobs reached the agent: calls = %d, outcome = %v", classifier.calls, outcome)
@@ -72,6 +77,14 @@ func TestClassificationRequiresCompleteInconclusiveJobsAndConsensus(t *testing.T
 		if variant == 5 {
 			if verdict != nil || classifier.calls != 1 || outcome != operation.OutcomeProviderRefusal {
 				ht.Fatalf("provider refusal did not stop the job: calls = %d, outcome = %v", classifier.calls, outcome)
+			}
+
+			return
+		}
+
+		if variant == 6 {
+			if verdict != nil || outcome != operation.OutcomeWorkerError || stage != "agent-evaluation" {
+				ht.Fatalf("expected a fixed worker failure stage, got %q (%s)", stage, outcome)
 			}
 
 			return

@@ -51,9 +51,17 @@ func testClassifySetupOutcome(t *testing.T, test classifySetupTest) {
 
 	client, claim := classificationWorkerFixture(t)
 
-	err := executeWorkerCommand(t, testWorkerDependencies(client, nil), "classify", "claimed",
-		"--operation-id", claim.ID, "--work-dir", root, "--agent-image-outcome", test.imagePull,
-		"--agent-credential-outcome", test.credential, "--agent-credential-status", test.credentialStatus)
+	command := newRootCommandWithDependencies(testWorkerDependencies(client, nil))
+	command.SetArgs([]string{
+		"classify", "claimed", "--operation-id", claim.ID, "--work-dir", root,
+		"--agent-image-outcome", test.imagePull, "--agent-credential-outcome", test.credential,
+		"--agent-credential-status", test.credentialStatus,
+	})
+
+	var diagnostics strings.Builder
+	command.SetErr(&diagnostics)
+
+	err := command.ExecuteContext(t.Context())
 	if test.outcome == "" {
 		if err == nil {
 			t.Fatal("classification accepted an invalid setup outcome")
@@ -68,6 +76,11 @@ func testClassifySetupOutcome(t *testing.T, test classifySetupTest) {
 
 	if err != nil {
 		t.Fatalf("classification command: %v", err)
+	}
+
+	if test.outcome == operation.OutcomeWorkerError &&
+		diagnostics.String() != "Classification worker failed at stage agent-setup\n" {
+		t.Fatalf("setup diagnostic = %q", diagnostics.String())
 	}
 
 	data, err := os.ReadFile(output)

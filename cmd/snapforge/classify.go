@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -90,9 +91,20 @@ func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Com
 					return err
 				}
 
-				var verdict *operation.ClassificationResult
+				var (
+					verdict *operation.ClassificationResult
+					stage   string
+				)
+
 				if outcome == "" {
-					verdict, outcome = scan.New(client).ClassifyReserved(ctx, state, id, claim.Subject, runner.newClassifier)
+					verdict, outcome, stage = scan.New(client).ClassifyReserved(ctx, state, id, claim.Subject, runner.newClassifier)
+				} else if outcome == operation.OutcomeWorkerError {
+					stage = "agent-setup"
+				}
+
+				if stage != "" {
+					// The stage is a fixed public label. Publication depends on the envelope.
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Classification worker failed at stage %s\n", stage)
 				}
 
 				return job.Write(verdict, outcome, dependencies.now())

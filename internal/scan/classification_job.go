@@ -55,50 +55,51 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 
 // ClassifyReserved checks the live failed attempt against a published reservation
 // before collecting a verdict and verifies the run again before accepting it.
+// A worker error includes a fixed public stage label, with no underlying detail.
 func (s *Service) ClassifyReserved(ctx context.Context, dashboard snapshot.Dashboard, operationID string, subject operation.Subject,
 	newClassifier func() (triage.Classifier, error),
-) (*operation.ClassificationResult, operation.Outcome) {
+) (*operation.ClassificationResult, operation.Outcome, string) {
 	reservation, found := classificationReservation(dashboard, operationID, subject)
 	if !found {
-		return nil, operation.OutcomeStaleBinding
+		return nil, operation.OutcomeStaleBinding, ""
 	}
 
 	finding, current := snapshot.CurrentClassificationSource(dashboard, reservation)
 	if !current {
-		return nil, operation.OutcomeStaleBinding
+		return nil, operation.OutcomeStaleBinding, ""
 	}
 
 	source := *reservation.ClassificationSource
 
 	input, err := s.ClassificationEvidence(ctx, finding, source)
 	if errors.Is(err, ErrClassificationSourceChanged) {
-		return nil, operation.OutcomeStaleBinding
+		return nil, operation.OutcomeStaleBinding, ""
 	}
 
 	if err != nil {
-		return nil, operation.OutcomeWorkerError
+		return nil, operation.OutcomeWorkerError, "evidence-acquisition"
 	}
 
 	classifier, err := newClassifier()
 	if err != nil {
-		return nil, operation.OutcomeWorkerError
+		return nil, operation.OutcomeWorkerError, "agent-profile"
 	}
 
-	verdict, outcome := classifyEvidence(ctx, source, input, classifier)
+	verdict, outcome, stage := classifyEvidence(ctx, source, input, classifier)
 	if verdict == nil {
-		return nil, outcome
+		return nil, outcome, stage
 	}
 
 	err = s.VerifyClassificationRun(ctx, finding, source)
 	if errors.Is(err, ErrClassificationSourceChanged) {
-		return nil, operation.OutcomeStaleBinding
+		return nil, operation.OutcomeStaleBinding, ""
 	}
 
 	if err != nil {
-		return nil, operation.OutcomeWorkerError
+		return nil, operation.OutcomeWorkerError, "target-refresh"
 	}
 
-	return verdict, outcome
+	return verdict, outcome, ""
 }
 
 func classificationReservation(dashboard snapshot.Dashboard, operationID string, subject operation.Subject) (snapshot.Operation, bool) {
@@ -112,25 +113,30 @@ func classificationReservation(dashboard snapshot.Dashboard, operationID string,
 	return snapshot.Operation{}, false
 }
 
-func classifyEvidence(ctx context.Context, source operation.ClassificationSource, input triage.AssessmentInput, classifier triage.Classifier) (*operation.ClassificationResult, operation.Outcome) {
+func classifyEvidence(ctx context.Context, source operation.ClassificationSource, input triage.AssessmentInput, classifier triage.Classifier) (*operation.ClassificationResult, operation.Outcome, string) {
 	baseline, err := triage.New(triage.Registry(), nil).Assess(ctx, input)
 	if err != nil {
-		return nil, operation.OutcomeWorkerError
+		return nil, operation.OutcomeWorkerError, "deterministic-analysis"
 	}
 
 	if !baseline.AgentRequired || baseline.PolicyRevision != source.PolicyRevision ||
 		!source.MatchesAssessment(input.Finding.Repository, baseline.Classification) {
-		return nil, operation.OutcomeStaleBinding
+		return nil, operation.OutcomeStaleBinding, ""
 	}
 
 	assessment, err := triage.New(triage.Registry(), classifier).Assess(ctx, input)
 	switch {
 	case errors.Is(err, triage.ErrProviderRefusal):
-		return nil, operation.OutcomeProviderRefusal
+		return nil, operation.OutcomeProviderRefusal, ""
 	case errors.Is(err, triage.ErrProviderUnavailable):
-		return nil, operation.OutcomeProviderUnavailable
+		return nil, operation.OutcomeProviderUnavailable, ""
 	case err != nil:
-		return nil, operation.OutcomeWorkerError
+		stage := triage.ClassifierFailureStage(err)
+		if stage == "" {
+			stage = "agent-evaluation"
+		}
+
+		return nil, operation.OutcomeWorkerError, stage
 	}
 
 	result := operation.ClassificationResult{
@@ -141,8 +147,8 @@ func classifyEvidence(ctx context.Context, source operation.ClassificationSource
 	}
 
 	if result.Validate() != nil {
-		return nil, operation.OutcomeWorkerError
+		return nil, operation.OutcomeWorkerError, "verdict-validation"
 	}
 
-	return &result, operation.OutcomeCompleted
+	return &result, operation.OutcomeCompleted, ""
 }
