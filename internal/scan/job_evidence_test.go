@@ -39,7 +39,7 @@ func (g historicalGateway) JobLog(_ context.Context, repo, jobID string) (string
 }
 
 func TestJobEvidencePreservesObservationFingerprint(t *testing.T) {
-	// Golden hashes cover the complete fixed-clock redacted batch observation.
+	// Golden hashes cover the complete fixed-clock redacted repository observation.
 	for _, tc := range []struct {
 		name        string
 		conclusion  string
@@ -74,20 +74,11 @@ func TestJobEvidencePreservesObservationFingerprint(t *testing.T) {
 			service := New(gateway)
 			service.now = func() time.Time { return time.Date(2026, time.September, 18, 0, 0, 0, 0, time.UTC) }
 
-			manifest, err := NewManifest(DiscoverRequest{ScanID: "scan-1", FetchedAt: service.now()}, DefaultTokenatorRepository, DefaultTokenatorPath,
-				[]byte("org: snapcrafters\nrepos:\n  - name: example\n"))
-			if err != nil {
-				t.Fatalf("create discovery manifest: %v", err)
-			}
-
-			result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1,
+			result := service.collectRepositoryResult(t.Context(),
 				Options{FailedLogLines: 80, FailedAnnotationLimit: 20, RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10},
-				triage.New(nil, nil))
-			if err != nil {
-				t.Fatalf("collect fixed observation: %v", err)
-			}
+				triage.New(nil, nil), "snapcrafters/example", "scan:scan-1:snapcrafters/example")
 
-			observation := result.Repositories[0].Observation
+			observation := result.Observation
 			fingerprint := observation["material_fingerprint"]
 
 			if fingerprint != tc.wantDigest {

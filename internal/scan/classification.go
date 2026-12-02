@@ -93,7 +93,7 @@ func (s *Service) ClassificationEvidence(ctx context.Context, finding observatio
 
 	details := s.failedDetail(ctx, map[string]any{
 		"repo": finding.Repository, "id": source.RunID, "run_attempt": source.RunAttempt,
-	}, batchOptions(Options{}), source.ObservedAt.UTC().Format(time.RFC3339), &acquisitionErrors)
+	}, (Options{}).withDefaults(), source.ObservedAt.UTC().Format(time.RFC3339), &acquisitionErrors)
 
 	redacted, err := redactObservation(details)
 	if err != nil {

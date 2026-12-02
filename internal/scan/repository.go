@@ -3,8 +3,11 @@ package scan
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
 type repositoryFacts struct {
@@ -142,4 +145,98 @@ func (s *Service) get(ctx context.Context, path string, target any, scope, now s
 	}
 
 	return true
+}
+
+// RepositoryResult is the redacted observation and stable finding set for one
+// expected repository. Complete is false when any acquisition or decoding gap
+// makes absence unsafe; reducers must then retain previous unresolved findings.
+type RepositoryResult struct {
+	Repository     string
+	Complete       bool
+	CollectedAt    time.Time
+	ObservationRef string
+	Observation    map[string]any
+	Findings       []observation.Finding
+	Assessments    []triage.Assessment
+	Error          string
+}
+
+// collectRepositoryResult is the shared acquisition and deterministic triage path.
+func (s *Service) collectRepositoryResult(ctx context.Context, options Options, classifier *triage.Service, repository, reference string) RepositoryResult {
+	result := RepositoryResult{
+		Repository:  repository,
+		Findings:    []observation.Finding{},
+		Assessments: []triage.Assessment{},
+	}
+	name := strings.TrimPrefix(repository, "snapcrafters/")
+
+	observed, collectedAt, err := s.observeRepository(ctx, options, name)
+
+	result.CollectedAt = collectedAt.UTC().Truncate(time.Second)
+	if err != nil {
+		result.Error = "repository observation could not be completed"
+
+		return result
+	}
+
+	observed["repositories"] = []any{repository}
+
+	redacted, err := redactObservation(observed)
+	if err != nil {
+		result.Error = "repository observation could not be redacted"
+
+		return result
+	}
+
+	result.ObservationRef = reference
+	result.Observation = redacted
+
+	result.Complete = collectorErrors(redacted) == 0
+	if !result.Complete {
+		result.Error = "repository observation is incomplete"
+	}
+
+	result.Findings, err = ExtractFindings(repository, reference, redacted, result.CollectedAt)
+	if err != nil {
+		result.Complete = false
+		result.Error = "repository findings could not be decoded"
+		result.Findings = []observation.Finding{}
+
+		return result
+	}
+
+	result.Assessments, err = assessFailedRuns(ctx, classifier, result.Findings, redacted, reference, result.CollectedAt)
+	if err != nil {
+		result.Complete = false
+		result.Error = "repository findings could not be classified"
+		result.Assessments = []triage.Assessment{}
+	}
+
+	return result
+}
+
+func (options Options) withDefaults() Options {
+	if options.FailedLogLines <= 0 {
+		options.FailedLogLines = 80
+	}
+
+	if options.FailedAnnotationLimit <= 0 {
+		options.FailedAnnotationLimit = 20
+	}
+
+	if options.RunsPerRepository <= 0 {
+		options.RunsPerRepository = 20
+	}
+
+	if options.WorkflowRunsPerWorkflow <= 0 {
+		options.WorkflowRunsPerWorkflow = 10
+	}
+
+	return options
+}
+
+func collectorErrors(observation map[string]any) int {
+	errorsFound, _ := observation["collector_errors"].([]any)
+
+	return len(errorsFound)
 }

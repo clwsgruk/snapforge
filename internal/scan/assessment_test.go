@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
-type assessedBatchGateway struct{}
+type assessedRepositoryGateway struct{}
 
-func (assessedBatchGateway) Get(_ context.Context, path string, target any) error {
+func (assessedRepositoryGateway) Get(_ context.Context, path string, target any) error {
 	const repository = "snapcrafters/example"
 
 	responses := map[string]any{
@@ -47,7 +48,7 @@ func (assessedBatchGateway) Get(_ context.Context, path string, target any) erro
 	return convertJSON(response, target)
 }
 
-func (assessedBatchGateway) JobLog(_ context.Context, repository, jobID string) (string, error) {
+func (assessedRepositoryGateway) JobLog(_ context.Context, repository, jobID string) (string, error) {
 	if repository != "snapcrafters/example" || jobID != "9" {
 		return "", fmt.Errorf("%w: job log %s %s", io.ErrUnexpectedEOF, repository, jobID)
 	}
@@ -55,23 +56,19 @@ func (assessedBatchGateway) JobLog(_ context.Context, repository, jobID string) 
 	return "Cloning into 'snapcraft-example'...\nfatal: early EOF\nfatal: fetch-pack: invalid index-pack output", nil
 }
 
-func TestCollectBatchRunsDeterministicClassification(t *testing.T) {
-	manifest, err := NewManifest(DiscoverRequest{ScanID: "scan-classified", FetchedAt: time.Now()},
-		"snapcrafters/tokenator", "tokenator.yaml", []byte("org: snapcrafters\nrepos:\n  - name: example\n"))
-	if err != nil {
-		t.Fatalf("build manifest: %v", err)
-	}
+func assessedRepository(t *testing.T) RepositoryResult {
+	t.Helper()
 
-	service := New(assessedBatchGateway{})
+	service := New(assessedRepositoryGateway{})
 	service.now = func() time.Time { return time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC) }
 
-	result, err := service.CollectBatch(t.Context(), manifest, "batch-0001", 1, Options{}, triage.New(triage.Registry(), nil))
-	if err != nil {
-		t.Fatalf("collect assessed batch: %v", err)
-	}
+	return service.collectRepositoryResult(t.Context(), (Options{}).withDefaults(), triage.New(triage.Registry(), nil),
+		"snapcrafters/example", "scan:scan-1:snapcrafters/example")
+}
 
-	repository := result.Repositories[0]
-	if !result.Complete() || len(repository.Findings) != 1 || len(repository.Assessments) != 1 {
+func TestCollectRepositoryRunsDeterministicClassification(t *testing.T) {
+	repository := assessedRepository(t)
+	if !repository.Complete || len(repository.Findings) != 1 || len(repository.Assessments) != 1 {
 		t.Fatalf("unexpected assessed repository: %#v", repository)
 	}
 
@@ -81,12 +78,12 @@ func TestCollectBatchRunsDeterministicClassification(t *testing.T) {
 		t.Fatalf("unexpected deterministic assessment: %#v", assessment)
 	}
 
-	data, err := result.Encode()
+	ref, data, err := prepareScanRepository(repository)
 	if err != nil {
-		t.Fatalf("encode assessed batch: %v", err)
+		t.Fatalf("encode assessed repository: %v", err)
 	}
 
-	if _, err := DecodeBatchResult(data); err != nil {
-		t.Fatalf("decode assessed batch: %v", err)
+	if _, err := operation.DecodeScanRepository(data, ref); err != nil {
+		t.Fatalf("decode assessed repository: %v", err)
 	}
 }

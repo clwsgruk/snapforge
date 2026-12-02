@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
-	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
@@ -69,49 +68,6 @@ func findingRun(finding observation.Finding, observed map[string]any) (observati
 	}
 
 	return observation.WorkflowRun{}, nil, fmt.Errorf("%w: %s", errFindingRunAbsent, finding.ID)
-}
-
-func validAssessments(repository RepositoryResult) bool {
-	expected := make(map[string]observation.Finding)
-
-	for _, finding := range repository.Findings {
-		if finding.Kind == "failed-run" {
-			expected[finding.ID] = finding
-		}
-	}
-
-	seen := make(map[string]bool)
-
-	for _, assessment := range repository.Assessments {
-		finding, ok := expected[assessment.Classification.FindingID]
-		if !ok || seen[finding.ID] || !assessment.ValidFor(finding, repository.ObservationRef, repository.CollectedAt) {
-			return false
-		}
-
-		seen[finding.ID] = true
-	}
-
-	return !repository.Complete || len(seen) == len(expected)
-}
-
-func validFinding(repository RepositoryResult, finding observation.Finding) bool {
-	if !scanIdentifier.MatchString(finding.ID) || finding.ID != findingIdentifier(repository.Repository, finding.Fingerprint) ||
-		finding.Repository != repository.Repository || finding.ObservationRef != repository.ObservationRef ||
-		finding.Status != observation.FindingOpen || !finding.ResolvedAt.IsZero() ||
-		!operation.IsDiagnostic(finding.Kind) || !operation.IsDiagnostic(finding.Fingerprint) ||
-		!operation.IsDiagnostic(finding.Summary) || !operation.IsDiagnostic(finding.ObservationRef) ||
-		publishedURL(finding.SourceURL) != finding.SourceURL {
-		return false
-	}
-
-	switch finding.Kind {
-	case "failed-run", "testing-issue", "pull-request":
-	default:
-		return false
-	}
-
-	return utcWholeSeconds(finding.FirstSeenAt) && utcWholeSeconds(finding.LastSeenAt) &&
-		finding.FirstSeenAt.Equal(repository.CollectedAt) && finding.LastSeenAt.Equal(repository.CollectedAt)
 }
 
 func utcWholeSeconds(value time.Time) bool {

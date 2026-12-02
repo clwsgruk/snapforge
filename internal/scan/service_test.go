@@ -2,7 +2,6 @@ package scan
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -111,14 +110,12 @@ func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 	defer cancel()
 
 	started := make(chan struct{}, 1)
-	result := make(chan error, 1)
-
-	manifest := twoBatchManifest(t)
-	classifier := triage.New(nil, nil)
+	result := make(chan RepositoryResult, 1)
 
 	go func() {
-		_, err := New(blockingGateway{started: started}).CollectBatch(ctx, manifest, "batch-0001", 1, Options{}, classifier)
-		result <- err
+		service := New(blockingGateway{started: started})
+		result <- service.collectRepositoryResult(ctx, (Options{}).withDefaults(), triage.New(nil, nil),
+			"snapcrafters/example", "scan:scan-1:snapcrafters/example")
 	}()
 
 	select {
@@ -129,9 +126,9 @@ func TestCollectStopsWhenContextIsCancelled(t *testing.T) {
 	}
 
 	select {
-	case err := <-result:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("err=%v", err)
+	case observed := <-result:
+		if observed.Complete || observed.Error == "" {
+			t.Fatalf("cancelled observation = %+v", observed)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("collector did not stop after cancellation")

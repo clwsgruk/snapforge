@@ -13,8 +13,7 @@ func TestHelpResolvesCompleteCommandPaths(t *testing.T) {
 	}{
 		{name: "root"},
 		{name: "group", path: []string{"scan"}},
-		{name: "leaf", path: []string{"scan", "discover"}},
-		{name: "legacy", path: []string{"discover"}},
+		{name: "leaf", path: []string{"scan", "observe"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -38,8 +37,7 @@ func TestHelpRejectsUnknownOrTrailingPathWithoutEchoingIt(t *testing.T) {
 	for _, path := range [][]string{
 		{secret},
 		{"scan", secret},
-		{"scan", "discover", secret},
-		{"discover", secret},
+		{"scan", "observe", secret},
 	} {
 		out, stderr, err := captureWorkerCommand(t, append([]string{"help"}, path...))
 		if err == nil || out != "" || !strings.Contains(stderr, "unknown help command") || strings.Contains(stderr, secret) {

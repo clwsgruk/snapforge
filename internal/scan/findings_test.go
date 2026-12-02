@@ -13,7 +13,7 @@ import (
 
 func TestFindingIdentityIsStableAcrossObservationReferences(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		repository := "snapcrafters/" + hegel.Draw(ht, manifestRepositoryNames)
+		repository := "snapcrafters/" + hegel.Draw(ht, hegel.FromRegex(`[a-z][a-z0-9-]{0,15}`, true))
 		kind := hegel.Draw(ht, hegel.FromRegex(`[a-z][a-z0-9-]{0,20}`, true))
 		headSHA := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true))
 		runID := hegel.Draw(ht, hegel.Integers[int64](1, 1<<53))

@@ -69,7 +69,6 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 	)
 
 	legacyCommands := []*cobra.Command{
-		newDiscoverCommand(dependencies), newReconcileCommand(dependencies),
 		newSweepCommand(dependencies), newMeasureCommand(dependencies), newDecisionCommand(dependencies),
 		newApplyCommand(dependencies), newValidateCommand(),
 		newPublishCommand(factory), newRouteRepairsCommand(), newStageRepairCommand(),

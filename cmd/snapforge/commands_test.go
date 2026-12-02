@@ -28,7 +28,7 @@ func TestWorkerRootListsSupportedCommands(t *testing.T) {
 }
 
 func TestWorkerCommandGroupsHideLegacyFlagsAndAcceptLegacyInvocations(t *testing.T) {
-	for _, name := range []string{"scan", "repair"} {
+	for _, name := range []string{"repair"} {
 		t.Run(name, func(t *testing.T) {
 			root := newRootCommand()
 

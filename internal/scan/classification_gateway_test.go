@@ -158,9 +158,9 @@ func collectReplayObservation(t *testing.T, input replayCollection) map[string]a
 
 	collector := New(replayGateway{jobs: input.Jobs, path: input.WorkflowPath})
 
-	observation, _, err := collector.observeRepository(t.Context(), batchOptions(Options{
+	observation, _, err := collector.observeRepository(t.Context(), (Options{
 		FailedLogLines: input.LineLimit,
-	}), "example")
+	}).withDefaults(), "example")
 	if err != nil {
 		t.Fatalf("collect replay: %v", err)
 	}

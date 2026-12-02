@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -45,7 +47,7 @@ func (j ObserveJob) RunJob(ctx context.Context, open func() (Gateway, error), no
 	}
 
 	result := operation.ScanResult{
-		ID:                   scanOperationID(j.Run),
+		ID:                   operation.ScanIDForRun(j.Run.ID),
 		Inventory:            operation.ScanInventory{Source: DefaultInventorySource},
 		ExpectedRepositories: []string{},
 		Repositories:         []operation.ScanRepositoryRef{},
@@ -83,7 +85,7 @@ func (j ObserveJob) loadPin(scanID string) (PinnedInventory, error) {
 		return PinnedInventory{}, errPinUnavailable
 	}
 
-	data, err := workerprocess.ReadFile(j.Inventory, MaxManifestBytes)
+	data, err := workerprocess.ReadFile(j.Inventory, maxPinnedInventoryBytes)
 	if err != nil {
 		return PinnedInventory{}, errPinUnreadable
 	}
@@ -95,7 +97,7 @@ func (j ObserveJob) collect(ctx context.Context, client Gateway, result *operati
 	gateway := &scanReadBudget{Gateway: client, remaining: maxScanReads}
 	service := &Service{github: gateway, now: now}
 	classifier := triage.New(triage.Registry(), nil)
-	options := batchOptions(Options{})
+	options := (Options{}).withDefaults()
 
 	for _, name := range result.ExpectedRepositories {
 		if ctx.Err() != nil || gateway.remaining == 0 {
@@ -134,7 +136,7 @@ func (j ObserveJob) collect(ctx context.Context, client Gateway, result *operati
 }
 
 func prepareScanRepository(item RepositoryResult) (operation.ScanRepositoryRef, []byte, error) {
-	projected, err := projectBatchRepository(item, true)
+	projected, err := projectRepository(item)
 	if err == nil {
 		ref, content, encodeErr := operation.EncodeScanRepository(projected, item.CollectedAt)
 		if encodeErr == nil {
@@ -144,11 +146,11 @@ func prepareScanRepository(item RepositoryResult) (operation.ScanRepositoryRef, 
 
 	markRepositoryIncomplete(&item, "repository result exceeded publication limits or could not be validated")
 
-	return operation.EncodeScanRepository(incompleteBatchRepository(item), item.CollectedAt)
+	return operation.EncodeScanRepository(incompleteRepository(item), item.CollectedAt)
 }
 
 func (j ObserveJob) writeResult(result operation.ScanResult, outcome operation.Outcome, reason string, now time.Time) error {
-	opID := scanEnvelopeOperationID(result.ID)
+	opID := "op-" + result.ID
 	envelope := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: scanEventID(opID, j.Run), OperationID: opID,
 		Kind: operation.KindScan, Run: &j.Run, RequestID: j.RequestID, Status: outcome.Status(), Outcome: outcome,
@@ -204,4 +206,12 @@ func (s *scanReadBudget) JobLog(ctx context.Context, repository, id string) (str
 	}
 
 	return s.Gateway.JobLog(ctx, repository, id)
+}
+
+func scanEventID(operationID string, run operation.Run) string {
+	hash := sha256.Sum256([]byte(strings.Join([]string{
+		operationID, run.Repository, run.Workflow, strconv.FormatInt(run.ID, 10), strconv.Itoa(run.Attempt),
+	}, "\x00")))
+
+	return fmt.Sprintf("evt-%x", hash[:16])
 }

@@ -1,20 +1,18 @@
 package scan
 
 import (
-	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"hegel.dev/go/hegel"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func TestBatchEnvelopeBoundsSerializedRepository(t *testing.T) {
+func TestScanBoundsSerializedRepository(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		_, result := assessedEnvelopeInput(t)
+		result := assessedRepository(t)
 		workflows := []any{}
 		wantComplete := hegel.Draw(ht, hegel.Booleans())
 
@@ -33,38 +31,30 @@ func TestBatchEnvelopeBoundsSerializedRepository(t *testing.T) {
 			})
 		}
 
-		result.Repositories[0].Observation["workflows"] = workflows
+		result.Observation["workflows"] = workflows
 
-		redacted, err := redactObservation(result.Repositories[0].Observation)
+		redacted, err := redactObservation(result.Observation)
 		if err != nil {
 			ht.Fatalf("fingerprint generated observation: %v", err)
 		}
 
-		result.Repositories[0].Observation = redacted
+		result.Observation = redacted
 
-		prepared, err := BuildBatchEnvelope(result, envelopeTestRun(), time.Now())
+		ref, data, err := prepareScanRepository(result)
+		if err != nil || len(data) > operation.MaxRepositoryScanBytes {
+			ht.Fatalf("serialized repository size = %d, err = %v", len(data), err)
+		}
+
+		repository, err := operation.DecodeScanRepository(data, ref)
 		if err != nil {
-			ht.Fatalf("fit generated batch: %v", err)
-		}
-
-		section := prepared.Envelope.ScanBatch
-		repository := section.Repositories[0]
-
-		batchJSON, err := json.Marshal(section)
-		if err != nil || len(batchJSON) > operation.MaxScanBatchBytes {
-			ht.Fatalf("serialized batch size = %d, err = %v", len(batchJSON), err)
-		}
-
-		repositoryJSON, err := json.Marshal(repository)
-		if err != nil || len(repositoryJSON) > operation.MaxRepositoryScanBytes {
-			ht.Fatalf("serialized repository size = %d, err = %v", len(repositoryJSON), err)
+			ht.Fatalf("decode bounded repository: %v", err)
 		}
 
 		if repository.Complete != wantComplete {
 			ht.Fatalf("repository complete = %t, want %t for %d workflows", repository.Complete, wantComplete, count)
 		}
 
-		if !section.Repositories[0].Complete && section.Repositories[0].Reason == "" {
+		if !repository.Complete && repository.Reason == "" {
 			ht.Fatal("overflowing repository has no incomplete reason")
 		}
 	})
