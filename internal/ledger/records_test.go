@@ -53,7 +53,7 @@ func TestAuditRecordDecodingRejectsMalformedInput(t *testing.T) {
 		case 2:
 			malformed = append(append([]byte{}, record.Content...), []byte(" {}")...)
 		case 3:
-			malformed = hegel.Draw(ht, hegel.Binary(0, 512))
+			malformed = append([]byte{0}, hegel.Draw(ht, hegel.Binary(0, 512))...)
 		}
 
 		if _, err := DecodeAuditRecord(malformed); !errors.Is(err, ErrInvalidRecord) {
@@ -65,33 +65,31 @@ func TestAuditRecordDecodingRejectsMalformedInput(t *testing.T) {
 func TestEventDigestSurvivesJSONFormatting(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		batch, _ := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
+	batch, _ := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
 
-		encoded, err := json.MarshalIndent(batch, "", "  ")
-		if err != nil {
-			ht.Fatalf("marshal envelope: %v", err)
-		}
+	encoded, err := json.MarshalIndent(batch, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal envelope: %v", err)
+	}
 
-		decoded, err := operation.Decode(append(encoded, '\n'))
-		if err != nil {
-			ht.Fatalf("Decode(): %v", err)
-		}
+	decoded, err := operation.Decode(append(encoded, '\n'))
+	if err != nil {
+		t.Fatalf("Decode(): %v", err)
+	}
 
-		first, err := EventDigest(batch)
-		if err != nil {
-			ht.Fatalf("EventDigest(): %v", err)
-		}
+	first, err := EventDigest(batch)
+	if err != nil {
+		t.Fatalf("EventDigest(): %v", err)
+	}
 
-		second, err := EventDigest(decoded)
-		if err != nil {
-			ht.Fatalf("EventDigest() after round trip: %v", err)
-		}
+	second, err := EventDigest(decoded)
+	if err != nil {
+		t.Fatalf("EventDigest() after round trip: %v", err)
+	}
 
-		if first != second {
-			ht.Fatalf("digest changed across formatting: %q then %q", first, second)
-		}
-	})
+	if first != second {
+		t.Fatalf("digest changed across formatting: %q then %q", first, second)
+	}
 }
 
 func TestMeasurementIsRecordedInMonthlyStats(t *testing.T) {
@@ -140,49 +138,47 @@ func TestMeasurementIsRecordedInMonthlyStats(t *testing.T) {
 func TestMeasurementProjectionDoesNotRegressOrCrossTerminalProtection(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 42, Attempt: 1}
-		measure := operation.Measure{TreeBytes: 100, DashboardBytes: 50, ReachableHistoryBytes: 500, WeeklyGrowthBytes: 25, FileCount: 2, CommitCount: 3}
-		event := operation.Envelope{
-			SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-new", OperationID: "op-measure-42", Kind: operation.KindMeasure,
-			Run: &run, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, OccurredAt: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), Measure: &measure,
-		}
-		state, _ := applyChange(ht, testBase(), event)
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 42, Attempt: 1}
+	measure := operation.Measure{TreeBytes: 100, DashboardBytes: 50, ReachableHistoryBytes: 500, WeeklyGrowthBytes: 25, FileCount: 2, CommitCount: 3}
+	event := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-new", OperationID: "op-measure-42", Kind: operation.KindMeasure,
+		Run: &run, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, OccurredAt: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), Measure: &measure,
+	}
+	state, _ := applyChange(t, testBase(), event)
 
-		olderMeasure := operation.Measure{TreeBytes: 1, DashboardBytes: 1, ReachableHistoryBytes: 2, FileCount: 1, CommitCount: 1}
-		olderRun := operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: 41, Attempt: 1}
-		older := operation.Envelope{
-			SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-old", OperationID: "op-measure-41", Kind: operation.KindMeasure,
-			Run: &olderRun, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, OccurredAt: event.OccurredAt.Add(-7 * 24 * time.Hour), Measure: &olderMeasure,
-		}
+	olderMeasure := operation.Measure{TreeBytes: 1, DashboardBytes: 1, ReachableHistoryBytes: 2, FileCount: 1, CommitCount: 1}
+	olderRun := operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: 41, Attempt: 1}
+	older := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-old", OperationID: "op-measure-41", Kind: operation.KindMeasure,
+		Run: &olderRun, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, OccurredAt: event.OccurredAt.Add(-7 * 24 * time.Hour), Measure: &olderMeasure,
+	}
 
-		state, olderChange := applyChange(ht, state, older)
-		if olderChange.Dashboard.LatestMeasurement.Measure != measure {
-			ht.Fatal("older stats record replaced the latest dashboard measurement")
-		}
+	state, olderChange := applyChange(t, state, older)
+	if olderChange.Dashboard.LatestMeasurement.Measure != measure {
+		t.Fatal("older stats record replaced the latest dashboard measurement")
+	}
 
-		if recordAt(olderChange.Records, "stats/").Path == "" {
-			ht.Fatal("older measurement was not retained in permanent stats")
-		}
+	if recordAt(olderChange.Records, "stats/").Path == "" {
+		t.Fatal("older measurement was not retained in permanent stats")
+	}
 
-		lateMeasure := operation.Measure{TreeBytes: 999, DashboardBytes: 999, ReachableHistoryBytes: 999}
-		late := event
-		laterAttempt := run
-		laterAttempt.Attempt = 2
-		late.Run = &laterAttempt
-		late.EventID = "evt-measure-late"
-		late.OccurredAt = event.OccurredAt.Add(time.Hour)
-		late.Measure = &lateMeasure
+	lateMeasure := operation.Measure{TreeBytes: 999, DashboardBytes: 999, ReachableHistoryBytes: 999}
+	late := event
+	laterAttempt := run
+	laterAttempt.Attempt = 2
+	late.Run = &laterAttempt
+	late.EventID = "evt-measure-late"
+	late.OccurredAt = event.OccurredAt.Add(time.Hour)
+	late.Measure = &lateMeasure
 
-		_, lateChange := applyChange(ht, state, late)
-		if lateChange.Dashboard.LatestMeasurement.Measure != measure {
-			ht.Fatal("a second terminal event replaced the committed measurement")
-		}
+	_, lateChange := applyChange(t, state, late)
+	if lateChange.Dashboard.LatestMeasurement.Measure != measure {
+		t.Fatal("a second terminal event replaced the committed measurement")
+	}
 
-		if recordAt(lateChange.Records, "stats/").Path != "" {
-			ht.Fatal("a terminal-protected duplicate created a second stats record")
-		}
-	})
+	if recordAt(lateChange.Records, "stats/").Path != "" {
+		t.Fatal("a terminal-protected duplicate created a second stats record")
+	}
 }
 
 func TestSuccessfulMeasurementRetryReplacesFailedAttempt(t *testing.T) {

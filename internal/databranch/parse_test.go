@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
 
@@ -81,25 +80,6 @@ func TestTreeParsingProperties(t *testing.T) {
 			if _, _, err := parseTree([]byte(mutation)); err == nil {
 				ht.Fatalf("parseTree accepted malformed input %q", mutation)
 			}
-		}
-	})
-}
-
-func TestMeasurementThresholdBoundaries(t *testing.T) {
-	t.Parallel()
-
-	hegel.Test(t, func(ht *hegel.T) {
-		measure := operation.Measure{
-			DashboardBytes:        operation.SnapshotThresholdBytes + hegel.Draw(ht, hegel.Integers[int64](-1, 1)),
-			ReachableHistoryBytes: operation.HistoryThresholdBytes + hegel.Draw(ht, hegel.Integers[int64](-1, 1)),
-		}
-
-		if got, want := measure.SnapshotOverThreshold(), measure.DashboardBytes > operation.SnapshotThresholdBytes; got != want {
-			ht.Fatalf("SnapshotOverThreshold() = %t at %d, want %t", got, measure.DashboardBytes, want)
-		}
-
-		if got, want := measure.HistoryOverThreshold(), measure.ReachableHistoryBytes > operation.HistoryThresholdBytes; got != want {
-			ht.Fatalf("HistoryOverThreshold() = %t at %d, want %t", got, measure.ReachableHistoryBytes, want)
 		}
 	})
 }

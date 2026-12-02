@@ -176,7 +176,7 @@ func TestProtectedRecoveryReplaysAcceptedRefUpdate(t *testing.T) {
 		Phase: PhaseScan, RunID: 42, RunAttempt: 1,
 	}
 
-	archive, err := readDirectArchive(encodeDirectTestArchive(t, files), handoff, ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1})
+	archive, err := readDirectArchive(encodeTestArchive(t, files), handoff, ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

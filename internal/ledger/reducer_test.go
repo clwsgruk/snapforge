@@ -100,7 +100,7 @@ func testScanEvents(runID int64, repository string, collectedAt time.Time, findi
 	return batchEvent, coverageEvent
 }
 
-func applyChange(ht *hegel.T, base State, events ...operation.Envelope) (State, Change) {
+func applyChange(ht testing.TB, base State, events ...operation.Envelope) (State, Change) {
 	change, err := Apply(base, events, testOptions())
 	if err != nil {
 		ht.Fatalf("Apply(): %v", err)
@@ -109,7 +109,7 @@ func applyChange(ht *hegel.T, base State, events ...operation.Envelope) (State, 
 	return advanceState(ht, base, change), change
 }
 
-func advanceState(ht *hegel.T, base State, change Change) State {
+func advanceState(ht testing.TB, base State, change Change) State {
 	state := NewState(base.Head, change.Dashboard)
 	state.Operations = maps.Clone(base.Operations)
 	state.Scans = maps.Clone(base.Scans)
@@ -351,99 +351,93 @@ func TestCoverageBindingMutationsAreRejected(t *testing.T) {
 func TestFindingRepositoryCollisionIsRejected(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		base := testBase()
-		base.Dashboard.Findings = []observation.Finding{{ID: "finding-shared", Repository: "snapcrafters/first", Status: observation.FindingOpen}}
-		finding := observation.Finding{ID: "finding-shared", Repository: "snapcrafters/second", Summary: "collision", Status: observation.FindingOpen}
-		batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []observation.Finding{finding})
+	base := testBase()
+	base.Dashboard.Findings = []observation.Finding{{ID: "finding-shared", Repository: "snapcrafters/first", Status: observation.FindingOpen}}
+	finding := observation.Finding{ID: "finding-shared", Repository: "snapcrafters/second", Summary: "collision", Status: observation.FindingOpen}
+	batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []observation.Finding{finding})
 
-		change, err := Apply(base, []operation.Envelope{batch, coverage}, testOptions())
-		if err != nil {
-			ht.Fatalf("finding collision stopped publication: %v", err)
-		}
+	change, err := Apply(base, []operation.Envelope{batch, coverage}, testOptions())
+	if err != nil {
+		t.Fatalf("finding collision stopped publication: %v", err)
+	}
 
-		if len(change.Dashboard.Quarantined) != 1 || change.Dashboard.Quarantined[0].Reason == "" {
-			ht.Fatalf("finding collision was not quarantined with a reason: %+v", change.Dashboard.Quarantined)
-		}
-	})
+	if len(change.Dashboard.Quarantined) != 1 || change.Dashboard.Quarantined[0].Reason == "" {
+		t.Fatalf("finding collision was not quarantined with a reason: %+v", change.Dashboard.Quarantined)
+	}
 }
 
 func TestBatchesApplyIndependentlyAndExpire(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		collectedAt := time.Unix(1_700_000_000, 0).UTC()
-		first, coverage := testScanEvents(42, "snapcrafters/first", collectedAt, nil)
-		second, secondCoverage := testScanEvents(42, "snapcrafters/second", collectedAt, nil)
-		second.EventID = "evt-batch-42-1-second"
-		second.ScanBatch.BatchID = "batch-2"
-		secondReference := secondCoverage.Scan.Batches[0]
-		secondReference.ID = "batch-2"
+	collectedAt := time.Unix(1_700_000_000, 0).UTC()
+	first, coverage := testScanEvents(42, "snapcrafters/first", collectedAt, nil)
+	second, secondCoverage := testScanEvents(42, "snapcrafters/second", collectedAt, nil)
+	second.EventID = "evt-batch-42-1-second"
+	second.ScanBatch.BatchID = "batch-2"
+	secondReference := secondCoverage.Scan.Batches[0]
+	secondReference.ID = "batch-2"
 
-		secondDigest, err := second.ScanBatch.Digest()
-		if err != nil {
-			ht.Fatalf("digest second batch: %v", err)
-		}
+	secondDigest, err := second.ScanBatch.Digest()
+	if err != nil {
+		t.Fatalf("digest second batch: %v", err)
+	}
 
-		secondReference.ResultDigest = secondDigest
+	secondReference.ResultDigest = secondDigest
 
-		coverage.Scan.ExpectedRepositories = append(coverage.Scan.ExpectedRepositories, "snapcrafters/second")
-		coverage.Scan.Batches = append(coverage.Scan.Batches, secondReference)
+	coverage.Scan.ExpectedRepositories = append(coverage.Scan.ExpectedRepositories, "snapcrafters/second")
+	coverage.Scan.Batches = append(coverage.Scan.Batches, secondReference)
 
-		state, _ := applyChange(ht, testBase(), first, coverage)
-		if len(state.Dashboard.Observations.FailedRuns) != 1 || state.Dashboard.Observations.FailedRuns[0].Repository != "snapcrafters/first" {
-			ht.Fatalf("present batch did not apply independently: %+v", state.Dashboard.Observations.FailedRuns)
-		}
+	state, _ := applyChange(t, testBase(), first, coverage)
+	if len(state.Dashboard.Observations.FailedRuns) != 1 || state.Dashboard.Observations.FailedRuns[0].Repository != "snapcrafters/first" {
+		t.Fatalf("present batch did not apply independently: %+v", state.Dashboard.Observations.FailedRuns)
+	}
 
-		if !strings.Contains(state.Dashboard.LastScan.Reason, "awaiting batch: batch-2") {
-			ht.Fatalf("missing second batch has no awaiting indicator: %+v", state.Dashboard.LastScan)
-		}
+	if !strings.Contains(state.Dashboard.LastScan.Reason, "awaiting batch: batch-2") {
+		t.Fatalf("missing second batch has no awaiting indicator: %+v", state.Dashboard.LastScan)
+	}
 
-		expiredOptions := testOptions()
-		expiredOptions.Now = func() time.Time { return coverage.OccurredAt.Add(BatchRetention) }
+	expiredOptions := testOptions()
+	expiredOptions.Now = func() time.Time { return coverage.OccurredAt.Add(BatchRetention) }
 
-		expired, err := Apply(testBase(), []operation.Envelope{coverage}, expiredOptions)
-		if err != nil {
-			ht.Fatalf("Apply() at retention deadline: %v", err)
-		}
+	expired, err := Apply(testBase(), []operation.Envelope{coverage}, expiredOptions)
+	if err != nil {
+		t.Fatalf("Apply() at retention deadline: %v", err)
+	}
 
-		if !strings.Contains(expired.Dashboard.LastScan.Reason, "within 60 days") || !slices.Contains(expired.Dashboard.LastScan.MissingRepositories, "snapcrafters/second") {
-			ht.Fatalf("expired batch was not treated as not returned: %+v", expired.Dashboard.LastScan)
-		}
-	})
+	if !strings.Contains(expired.Dashboard.LastScan.Reason, "within 60 days") || !slices.Contains(expired.Dashboard.LastScan.MissingRepositories, "snapcrafters/second") {
+		t.Fatalf("expired batch was not treated as not returned: %+v", expired.Dashboard.LastScan)
+	}
 }
 
 func TestClassificationRepositoryCollisionIsRejected(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		base := testBase()
-		base.Dashboard.Classifications = []observation.Classification{{
-			ID: "classification-shared", FindingID: "finding-first", Repository: "snapcrafters/first", Summary: "first",
-		}}
-		finding := observation.Finding{ID: "finding-second", Repository: "snapcrafters/second", Summary: "second", Status: observation.FindingOpen}
-		classification := observation.Classification{
-			ID: "classification-shared", FindingID: finding.ID, Repository: "snapcrafters/second", Summary: "collision", Confidence: 0.5,
-		}
-		batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []observation.Finding{finding})
-		batch.ScanBatch.Repositories[0].Classifications = []observation.Classification{classification}
+	base := testBase()
+	base.Dashboard.Classifications = []observation.Classification{{
+		ID: "classification-shared", FindingID: "finding-first", Repository: "snapcrafters/first", Summary: "first",
+	}}
+	finding := observation.Finding{ID: "finding-second", Repository: "snapcrafters/second", Summary: "second", Status: observation.FindingOpen}
+	classification := observation.Classification{
+		ID: "classification-shared", FindingID: finding.ID, Repository: "snapcrafters/second", Summary: "collision", Confidence: 0.5,
+	}
+	batch, coverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_000, 0).UTC(), []observation.Finding{finding})
+	batch.ScanBatch.Repositories[0].Classifications = []observation.Classification{classification}
 
-		digest, err := batch.ScanBatch.Digest()
-		if err != nil {
-			ht.Fatalf("digest batch: %v", err)
-		}
+	digest, err := batch.ScanBatch.Digest()
+	if err != nil {
+		t.Fatalf("digest batch: %v", err)
+	}
 
-		coverage.Scan.Batches[0].ResultDigest = digest
+	coverage.Scan.Batches[0].ResultDigest = digest
 
-		change, err := Apply(base, []operation.Envelope{batch, coverage}, testOptions())
-		if err != nil {
-			ht.Fatalf("classification collision stopped publication: %v", err)
-		}
+	change, err := Apply(base, []operation.Envelope{batch, coverage}, testOptions())
+	if err != nil {
+		t.Fatalf("classification collision stopped publication: %v", err)
+	}
 
-		if len(change.Dashboard.Quarantined) != 1 || change.Dashboard.Quarantined[0].Reason == "" {
-			ht.Fatalf("classification collision was not quarantined with a reason: %+v", change.Dashboard.Quarantined)
-		}
-	})
+	if len(change.Dashboard.Quarantined) != 1 || change.Dashboard.Quarantined[0].Reason == "" {
+		t.Fatalf("classification collision was not quarantined with a reason: %+v", change.Dashboard.Quarantined)
+	}
 }
 
 func TestForgeryCannotHideValidEventInEitherOrder(t *testing.T) {
@@ -475,46 +469,42 @@ func TestForgeryCannotHideValidEventInEitherOrder(t *testing.T) {
 func TestAuditActorUsesServerVerifiedEventField(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		batch, _ := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
-		batch.Actor = "jnsgruk"
+	batch, _ := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
+	batch.Actor = "jnsgruk"
 
-		state, _ := applyChange(ht, testBase(), batch)
-		if got := state.Events[batch.EventID].Entry.Actor; got != "jnsgruk" {
-			ht.Fatalf("audit actor = %q, want server-verified jnsgruk", got)
-		}
-	})
+	state, _ := applyChange(t, testBase(), batch)
+	if got := state.Events[batch.EventID].Entry.Actor; got != "jnsgruk" {
+		t.Fatalf("audit actor = %q, want server-verified jnsgruk", got)
+	}
 }
 
 func TestGenericFailureCannotReplaceTerminalEvent(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1}
-		success := operation.Envelope{
-			SchemaVersion: operation.SchemaVersion, EventID: "evt-repair-success", OperationID: "op-repair", Kind: operation.KindRepair,
-			Run: &run, RepairIteration: 1, Status: operation.StatusSucceeded, Outcome: operation.OutcomeValidated,
-			OccurredAt: time.Unix(1_700_000_000, 0).UTC(),
-			Evidence: []operation.EvidenceRef{{
-				Name: "patch", Digest: "sha256:" + strings.Repeat("a", 64), RunID: 42, RunAttempt: 1,
-				ExpiresAt: time.Unix(1_800_000_000, 0).UTC(), Redacted: true,
-			}},
-		}
-		failure := success
-		failure.EventID = "evt-late-failure"
-		failure.Status = operation.StatusFailed
-		failure.Outcome = operation.OutcomeWorkerError
-		failure.OperatorRetryAllowed = true
-		failure.OccurredAt = success.OccurredAt.Add(time.Minute)
-		failure.Evidence = nil
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1}
+	success := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-repair-success", OperationID: "op-repair", Kind: operation.KindRepair,
+		Run: &run, RepairIteration: 1, Status: operation.StatusSucceeded, Outcome: operation.OutcomeValidated,
+		OccurredAt: time.Unix(1_700_000_000, 0).UTC(),
+		Evidence: []operation.EvidenceRef{{
+			Name: "patch", Digest: "sha256:" + strings.Repeat("a", 64), RunID: 42, RunAttempt: 1,
+			ExpiresAt: time.Unix(1_800_000_000, 0).UTC(), Redacted: true,
+		}},
+	}
+	failure := success
+	failure.EventID = "evt-late-failure"
+	failure.Status = operation.StatusFailed
+	failure.Outcome = operation.OutcomeWorkerError
+	failure.OperatorRetryAllowed = true
+	failure.OccurredAt = success.OccurredAt.Add(time.Minute)
+	failure.Evidence = nil
 
-		state, _ := applyChange(ht, testBase(), success, failure)
-		if state.Dashboard.Operations[0].Status != operation.StatusSucceeded || state.Dashboard.Operations[0].Outcome != operation.OutcomeValidated {
-			ht.Fatalf("late failure replaced terminal event: %+v", state.Dashboard.Operations[0])
-		}
+	state, _ := applyChange(t, testBase(), success, failure)
+	if state.Dashboard.Operations[0].Status != operation.StatusSucceeded || state.Dashboard.Operations[0].Outcome != operation.OutcomeValidated {
+		t.Fatalf("late failure replaced terminal event: %+v", state.Dashboard.Operations[0])
+	}
 
-		if receipt := state.Events[failure.EventID]; !receipt.Accepted || receipt.Entry.Action != "terminal-event-protected" {
-			ht.Fatal("late generic failure was not recorded as a protected, deduplicated no-op")
-		}
-	})
+	if receipt := state.Events[failure.EventID]; !receipt.Accepted || receipt.Entry.Action != "terminal-event-protected" {
+		t.Fatal("late generic failure was not recorded as a protected, deduplicated no-op")
+	}
 }

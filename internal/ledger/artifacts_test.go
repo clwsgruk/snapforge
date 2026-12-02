@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -126,18 +127,20 @@ func validRun(id int64, attempt int) ActionsRun {
 	}
 }
 
-func artifactZIP(envelope []byte) []byte {
+func artifactZIP(envelopes ...[]byte) []byte {
 	var buffer bytes.Buffer
 
 	writer := zip.NewWriter(&buffer)
 
-	member, err := writer.Create("envelope.json")
-	if err != nil {
-		panic(err)
-	}
+	for _, envelope := range envelopes {
+		member, err := writer.Create("envelope.json")
+		if err != nil {
+			panic(err)
+		}
 
-	if _, err := member.Write(envelope); err != nil {
-		panic(err)
+		if _, err := member.Write(envelope); err != nil {
+			panic(err)
+		}
 	}
 
 	if err := writer.Close(); err != nil {
@@ -422,15 +425,31 @@ func TestArtifactQuarantineIsRedactedAndAudited(t *testing.T) {
 	})
 }
 
-func TestZIPInputHandling(t *testing.T) {
+func TestArtifactZIPEnvelopeMember(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		data := hegel.Draw(ht, hegel.Binary(0, 512))
-		if _, err := readArtifactZIP(data); err == nil {
-			ht.Fatalf("readArtifactZIP(%q) unexpectedly succeeded", data)
+		body := hegel.Draw(ht, hegel.Binary(0, 512))
+		extra := hegel.Draw(ht, hegel.FromRegex(`[a-z]{1,12}\.txt`, true))
+		files := map[string][]byte{"envelope.json": body}
+
+		members, err := readArtifactZIP(encodeTestArchive(ht, files))
+		if err != nil || len(members) != 1 || !bytes.Equal(members["envelope.json"], body) {
+			ht.Fatalf("envelope member differs from the archived bytes: %v", err)
+		}
+
+		files[extra] = body
+		if _, err := readArtifactZIP(encodeTestArchive(ht, files)); !errors.Is(err, errArtifactShape) {
+			ht.Fatalf("expected an artifact shape error for extra member %q, got %v", extra, err)
 		}
 	})
+}
+
+func TestArtifactZIPRejectsDuplicateEnvelope(t *testing.T) {
+	archive := artifactZIP([]byte("first"), []byte("second"))
+	if _, err := readArtifactZIP(archive); !errors.Is(err, errArtifactShape) {
+		t.Fatalf("duplicate envelope members: got %v, want an artifact shape error", err)
+	}
 }
 
 func TestCursorOnlyPublicationIsDurable(t *testing.T) {

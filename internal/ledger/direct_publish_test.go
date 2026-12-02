@@ -26,7 +26,7 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 	event, files := directScanFixture(t, 42, 1, repository, collected)
 	payload := files["envelope.json"]
 	handoff := ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID, Phase: PhaseScan, RunID: 42, RunAttempt: 1}
-	artifact := encodeDirectTestArchive(t, files)
+	artifact := encodeTestArchive(t, files)
 	fake := newFakeGit()
 
 	var downloads atomic.Int32
@@ -93,7 +93,7 @@ func TestDirectResultRejectsSwappedOperationPhaseAndAttempt(t *testing.T) {
 		ArtifactID: 7, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
 		Phase: PhaseScan, RunID: 42, RunAttempt: 1,
 	}
-	archive := encodeDirectTestArchive(t, files)
+	archive := encodeTestArchive(t, files)
 
 	for _, tc := range []struct {
 		name string
@@ -115,7 +115,7 @@ func TestDirectResultRejectsSwappedOperationPhaseAndAttempt(t *testing.T) {
 	}
 
 	files["unexpected.txt"] = nil
-	if _, err := readDirectArchive(encodeDirectTestArchive(t, files), handoff, run); !errors.Is(err, errArtifactShape) {
+	if _, err := readDirectArchive(encodeTestArchive(t, files), handoff, run); !errors.Is(err, errArtifactShape) {
 		t.Fatalf("unexpected member error = %v", err)
 	}
 }
@@ -136,7 +136,7 @@ func TestMonitorPlanDoesNotReassignExistingRepair(t *testing.T) {
 		}
 		run := ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1}
 
-		archive, err := readDirectArchive(encodeDirectTestArchive(t, files), handoff, run)
+		archive, err := readDirectArchive(encodeTestArchive(t, files), handoff, run)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -248,7 +248,7 @@ func directScanFixture(t *testing.T, runID int64, attempt int, repository string
 	return event, map[string][]byte{"envelope.json": payload, ref.Path(): data}
 }
 
-func encodeDirectTestArchive(t *testing.T, files map[string][]byte) []byte {
+func encodeTestArchive(t testing.TB, files map[string][]byte) []byte {
 	t.Helper()
 
 	var archive bytes.Buffer

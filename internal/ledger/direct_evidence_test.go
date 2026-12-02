@@ -53,7 +53,7 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 
 	origin := ActionsRun{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
 
-	result, err := readDirectArchive(encodeDirectTestArchive(t, files), handoff, origin)
+	result, err := readDirectArchive(encodeTestArchive(t, files), handoff, origin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func directRepairFixture(t *testing.T, run operation.Run, id string, subject ope
 	}
 
 	members[operation.RepairCandidateManifestPath] = encoded
-	archive := encodeDirectTestArchive(t, members)
+	archive := encodeTestArchive(t, members)
 	event := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-direct-repair", OperationID: id, Kind: operation.KindRepair, Run: &run,
 		Subject: subject, RepairIteration: 1, OccurredAt: testPublishTime.Add(time.Minute), Status: operation.StatusSucceeded, Outcome: operation.OutcomeValidated,
@@ -178,7 +178,7 @@ func TestDirectRejectedPatchIsBoundAndSecretFree(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			archive := encodeDirectTestArchive(t, map[string][]byte{"envelope.json": payload, ref.MemberPath(): test.patch})
+			archive := encodeTestArchive(t, map[string][]byte{"envelope.json": payload, ref.MemberPath(): test.patch})
 			handoff := ResultHandoff{
 				ArtifactID: 1, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID,
 				Phase: PhaseRepair, RunID: run.ID, RunAttempt: run.Attempt,
