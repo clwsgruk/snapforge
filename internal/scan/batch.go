@@ -90,66 +90,77 @@ func (s *Service) CollectBatch(ctx context.Context, manifest Manifest, batchID s
 			return BatchResult{}, err
 		}
 
-		repositoryResult := RepositoryResult{
-			Repository:  repository,
-			Findings:    []observation.Finding{},
-			Assessments: []triage.Assessment{},
-		}
-		name := strings.TrimPrefix(repository, "snapcrafters/")
+		reference := observationReference(manifest, batch.ID, repository)
 
-		observation, collectedAt, observeErr := s.observeRepository(ctx, options, name)
+		item := s.collectRepositoryResult(ctx, options, classifier, repository, reference)
 		if err := ctx.Err(); err != nil {
 			return BatchResult{}, err
 		}
 
-		if observeErr != nil {
-			repositoryResult.Error = "repository observation could not be completed"
-			result.Repositories = append(result.Repositories, repositoryResult)
-
-			continue
+		if item.Observation == nil {
+			item.CollectedAt = time.Time{}
 		}
 
-		observation["repositories"] = []any{repository}
-
-		redacted, redactErr := redactObservation(observation)
-		if redactErr != nil {
-			repositoryResult.Error = "repository observation could not be redacted"
-			result.Repositories = append(result.Repositories, repositoryResult)
-
-			continue
-		}
-
-		observedAt := collectedAt.UTC().Truncate(time.Second)
-
-		repositoryResult.CollectedAt = observedAt
-		repositoryResult.ObservationRef = observationReference(manifest, batch.ID, repository)
-		repositoryResult.Observation = redacted
-
-		repositoryResult.Complete = collectorErrors(redacted) == 0
-		if !repositoryResult.Complete {
-			repositoryResult.Error = "repository observation is incomplete"
-		}
-
-		findings, findingErr := ExtractFindings(repository, repositoryResult.ObservationRef, redacted, observedAt)
-		if findingErr != nil {
-			repositoryResult.Complete = false
-			repositoryResult.Error = "repository findings could not be decoded"
-		} else {
-			repositoryResult.Findings = findings
-
-			repositoryResult.Assessments, findingErr = assessFailedRuns(ctx, classifier, findings, redacted, repositoryResult.ObservationRef, observedAt)
-			if findingErr != nil {
-				repositoryResult.Complete = false
-				repositoryResult.Error = "repository findings could not be classified"
-			}
-		}
-
-		result.Repositories = append(result.Repositories, repositoryResult)
+		result.Repositories = append(result.Repositories, item)
 	}
 
 	result.CompletedAt = s.now().UTC().Truncate(time.Second)
 
 	return result, nil
+}
+
+// collectRepositoryResult is the shared acquisition and deterministic triage path.
+func (s *Service) collectRepositoryResult(ctx context.Context, options Options, classifier *triage.Service, repository, reference string) RepositoryResult {
+	result := RepositoryResult{
+		Repository:  repository,
+		Findings:    []observation.Finding{},
+		Assessments: []triage.Assessment{},
+	}
+	name := strings.TrimPrefix(repository, "snapcrafters/")
+
+	observed, collectedAt, err := s.observeRepository(ctx, options, name)
+
+	result.CollectedAt = collectedAt.UTC().Truncate(time.Second)
+	if err != nil {
+		result.Error = "repository observation could not be completed"
+
+		return result
+	}
+
+	observed["repositories"] = []any{repository}
+
+	redacted, err := redactObservation(observed)
+	if err != nil {
+		result.Error = "repository observation could not be redacted"
+
+		return result
+	}
+
+	result.ObservationRef = reference
+	result.Observation = redacted
+
+	result.Complete = collectorErrors(redacted) == 0
+	if !result.Complete {
+		result.Error = "repository observation is incomplete"
+	}
+
+	result.Findings, err = ExtractFindings(repository, reference, redacted, result.CollectedAt)
+	if err != nil {
+		result.Complete = false
+		result.Error = "repository findings could not be decoded"
+		result.Findings = []observation.Finding{}
+
+		return result
+	}
+
+	result.Assessments, err = assessFailedRuns(ctx, classifier, result.Findings, redacted, reference, result.CollectedAt)
+	if err != nil {
+		result.Complete = false
+		result.Error = "repository findings could not be classified"
+		result.Assessments = []triage.Assessment{}
+	}
+
+	return result
 }
 
 func batchOptions(options Options) Options {

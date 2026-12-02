@@ -20,9 +20,10 @@ func newScanCommand(dependencies workerDependencies) *cobra.Command {
 func newScanGroupCommand(dependencies workerDependencies) *cobra.Command {
 	group := &cobra.Command{
 		Use:   "scan",
-		Short: "Discover inventory, collect batches and reconcile coverage",
+		Short: "Pin inventory and collect repository observations",
 	}
-	group.AddCommand(newDiscoverCommand(dependencies), newScanModeCommand(dependencies, "collect"),
+	group.AddCommand(newScanPinCommand(dependencies), newScanObserveCommand(dependencies),
+		newDiscoverCommand(dependencies), newScanModeCommand(dependencies, "collect"),
 		newScanModeCommand(dependencies, "normalize"), newCoverageCommand(dependencies, false))
 
 	return keepLegacyGroup(group, newScanCommand(dependencies))
@@ -361,4 +362,91 @@ func scanWorkPath(command *cobra.Command, workDir, flag, explicitPath, relativeP
 	}
 
 	return filepath.Join(workDir, filepath.FromSlash(relativePath))
+}
+
+func newScanPinCommand(dependencies workerDependencies) *cobra.Command {
+	var (
+		request        scan.DiscoverRequest
+		actions        *actionsContext
+		workDir, input string
+	)
+
+	command := &cobra.Command{
+		Use:   "pin",
+		Short: "Write the immutable Tokenator inventory for this monitor run",
+		Args:  cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			run, err := actions.run(command)
+			if err != nil {
+				return err
+			}
+
+			request.ScanID = operation.ScanIDForRun(run.ID)
+
+			usage := scan.RequestUsage{ResponseBytes: 8 << 20}
+			defer usage.Report(command.ErrOrStderr())
+
+			open := func() (scan.InventoryReader, error) {
+				return dependencies.withTransport(&usage).client()
+			}
+
+			return scan.PinInventory(command.Context(), request, run.Attempt, input,
+				filepath.Join(workDir, "discovery", "inventory.json"), open, nonNilNow(dependencies.now))
+		},
+	}
+	flags := command.Flags()
+	flags.StringVar(&workDir, "work-dir", "", "Job directory for the discovery artifact")
+	flags.StringVar(&input, "inventory-input", "", "Original immutable inventory artifact for a monitor rerun")
+	flags.StringVar(&request.TokenatorRepository, "tokenator-repository", scan.DefaultTokenatorRepository, "Tokenator source repository")
+	flags.StringVar(&request.TokenatorPath, "tokenator-path", scan.DefaultTokenatorPath, "Tokenator file on the default branch")
+
+	actions = bindRunFlags(command, operation.MonitorWorkflow, "", 1)
+	requireFlags(command, "work-dir")
+
+	return command
+}
+
+func newScanObserveCommand(dependencies workerDependencies) *cobra.Command {
+	var (
+		job                 scan.ObserveJob
+		actions             *actionsContext
+		workDir, pinOutcome string
+	)
+
+	command := &cobra.Command{
+		Use:   "observe",
+		Short: "Collect and classify the pinned inventory in one scan result",
+		Args:  cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			run, err := actions.run(command)
+			if err != nil {
+				return err
+			}
+
+			job.Run = run
+			job.PinOutcome = operation.StepOutcome(pinOutcome)
+			job.Inventory = filepath.Join(workDir, "discovery", "inventory.json")
+			job.OutputDir = filepath.Join(workDir, "scan")
+			job.GitHubOutput = githubOutputPath(command, job.GitHubOutput)
+
+			usage := scan.RequestUsage{ResponseBytes: 8 << 20}
+			defer usage.Report(command.ErrOrStderr())
+
+			open := func() (scan.Gateway, error) {
+				return dependencies.withTransport(&usage).client()
+			}
+
+			return job.RunJob(command.Context(), open, nonNilNow(dependencies.now))
+		},
+	}
+	flags := command.Flags()
+	flags.StringVar(&workDir, "work-dir", "", "Job directory for discovery and scan artifacts")
+	flags.StringVar(&pinOutcome, "pin-outcome", "", "Outcome of the immutable inventory upload or restore step")
+	flags.StringVar(&job.RequestID, "request-id", "", "Stable dashboard scan request identity")
+	flags.StringVar(&job.GitHubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+
+	actions = bindRunFlags(command, operation.MonitorWorkflow, "", 1)
+	requireFlags(command, "work-dir", "pin-outcome")
+
+	return command
 }

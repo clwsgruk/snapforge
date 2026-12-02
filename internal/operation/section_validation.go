@@ -297,42 +297,46 @@ func validateDiagnosticStrings(p *problems, field string, value reflect.Value) {
 
 func validateScanBatchLinks(p *problems, batch ScanBatchResult) {
 	for resultIndex, result := range batch.Repositories {
-		for findingIndex, finding := range result.Findings {
-			p.check(publishedScanLink(finding.SourceURL), "scan_batch.repositories[%d].findings[%d].source_url is not an allowed GitHub link", resultIndex, findingIndex)
-		}
+		validateRepositoryScanLinks(p, fmt.Sprintf("scan_batch.repositories[%d]", resultIndex), result)
+	}
+}
 
-		if result.Observation == nil {
-			continue
-		}
+func validateRepositoryScanLinks(p *problems, field string, result RepositoryScan) {
+	for findingIndex, finding := range result.Findings {
+		p.check(publishedScanLink(finding.SourceURL), "%s.findings[%d].source_url is not an allowed GitHub link", field, findingIndex)
+	}
 
-		value := *result.Observation
-		for index, item := range value.Workflows {
-			p.check(publishedScanLink(item.URL), "scan workflow[%d] URL is not an allowed GitHub link", index)
-		}
+	if result.Observation == nil {
+		return
+	}
 
-		for index, item := range value.WorkflowFilenameDrift {
-			p.check(publishedScanLink(item.URL), "scan workflow drift[%d] URL is not an allowed GitHub link", index)
-		}
+	value := *result.Observation
+	for index, item := range value.Workflows {
+		p.check(publishedScanLink(item.URL), "scan workflow[%d] URL is not an allowed GitHub link", index)
+	}
 
-		for index, item := range value.FailedRuns {
-			p.check(publishedScanLink(item.URL), "scan failed run[%d] URL is not an allowed GitHub link", index)
-		}
+	for index, item := range value.WorkflowFilenameDrift {
+		p.check(publishedScanLink(item.URL), "scan workflow drift[%d] URL is not an allowed GitHub link", index)
+	}
 
-		for index, item := range value.InProgressRuns {
-			p.check(publishedScanLink(item.URL), "scan active run[%d] URL is not an allowed GitHub link", index)
-		}
+	for index, item := range value.FailedRuns {
+		p.check(publishedScanLink(item.URL), "scan failed run[%d] URL is not an allowed GitHub link", index)
+	}
 
-		for index, item := range value.PullRequests {
-			p.check(publishedScanLink(item.URL), "scan pull request[%d] URL is not an allowed GitHub link", index)
-		}
+	for index, item := range value.InProgressRuns {
+		p.check(publishedScanLink(item.URL), "scan active run[%d] URL is not an allowed GitHub link", index)
+	}
 
-		for index, item := range value.TestingIssues {
-			p.check(publishedScanLink(item.URL), "scan testing issue[%d] URL is not an allowed GitHub link", index)
-		}
+	for index, item := range value.PullRequests {
+		p.check(publishedScanLink(item.URL), "scan pull request[%d] URL is not an allowed GitHub link", index)
+	}
 
-		for index, item := range value.ConfigErrors {
-			p.check(publishedScanLink(item.URL), "scan config error[%d] URL is not an allowed GitHub link", index)
-		}
+	for index, item := range value.TestingIssues {
+		p.check(publishedScanLink(item.URL), "scan testing issue[%d] URL is not an allowed GitHub link", index)
+	}
+
+	for index, item := range value.ConfigErrors {
+		p.check(publishedScanLink(item.URL), "scan config error[%d] URL is not an allowed GitHub link", index)
 	}
 }
 

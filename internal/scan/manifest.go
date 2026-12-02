@@ -89,6 +89,15 @@ type DiscoverRequest struct {
 // manifest. Any parse problem rejects the whole inventory rather than silently
 // omitting repositories and allowing their old findings to resolve.
 func Discover(ctx context.Context, reader InventoryReader, request DiscoverRequest) (Manifest, error) {
+	repository, path, contents, err := fetchInventory(ctx, reader, request)
+	if err != nil {
+		return Manifest{}, err
+	}
+
+	return NewManifest(request, repository, path, contents)
+}
+
+func fetchInventory(ctx context.Context, reader InventoryReader, request DiscoverRequest) (string, string, []byte, error) {
 	repository := request.TokenatorRepository
 	if repository == "" {
 		repository = DefaultTokenatorRepository
@@ -100,19 +109,19 @@ func Discover(ctx context.Context, reader InventoryReader, request DiscoverReque
 	}
 
 	if !contentsRepositoryName(repository) || !inventoryPath.MatchString(path) {
-		return Manifest{}, fmt.Errorf("%w: invalid source coordinates", ErrInvalidInventory)
+		return "", "", nil, fmt.Errorf("%w: invalid source coordinates", ErrInvalidInventory)
 	}
 
 	contents, err := reader.RawContents(ctx, repository, path, "HEAD")
 	if err != nil {
-		return Manifest{}, fmt.Errorf("fetch Tokenator inventory: %w", err)
+		return "", "", nil, fmt.Errorf("fetch Tokenator inventory: %w", err)
 	}
 
 	if len(contents) == 0 || len(contents) > MaxInventoryBytes {
-		return Manifest{}, fmt.Errorf("%w: content exceeds the supported size", ErrInvalidInventory)
+		return "", "", nil, fmt.Errorf("%w: content exceeds the supported size", ErrInvalidInventory)
 	}
 
-	return NewManifest(request, repository, path, contents)
+	return repository, path, contents, nil
 }
 
 // NewManifest parses already-fetched inventory bytes and partitions them. It is
@@ -127,14 +136,9 @@ func NewManifest(request DiscoverRequest, repository, path string, contents []by
 		return Manifest{}, fmt.Errorf("%w: invalid discovery request", ErrInvalidManifest)
 	}
 
-	config, problems := parseTokenatorConfig(string(contents))
-	if len(problems) != 0 || config.Organisation != "snapcrafters" || len(config.Repositories) == 0 {
-		return Manifest{}, fmt.Errorf("%w: %d configuration problems", ErrInvalidInventory, len(problems))
-	}
-
-	repositories := make([]string, 0, len(config.Repositories))
-	for _, repository := range config.Repositories {
-		repositories = append(repositories, config.Organisation+"/"+repository.Name)
+	repositories, err := inventoryRepositories(contents)
+	if err != nil {
+		return Manifest{}, err
 	}
 
 	if len(repositories) > MaxRepositories || (len(repositories)+batchSize-1)/batchSize > MaxBatches {
@@ -150,18 +154,11 @@ func NewManifest(request DiscoverRequest, repository, path string, contents []by
 		})
 	}
 
-	digest := sha256.Sum256(contents)
 	manifest := Manifest{
 		SchemaVersion: ManifestSchemaVersion,
 		ScanID:        request.ScanID,
-		Inventory: InventorySource{
-			Repository: repository,
-			Path:       path,
-			URL:        inventorySourceURL(repository, path),
-			FetchedAt:  request.FetchedAt.UTC().Truncate(time.Second),
-			Digest:     "sha256:" + hex.EncodeToString(digest[:]),
-		},
-		Batches: batches,
+		Inventory:     inventorySource(repository, path, request.FetchedAt, contents),
+		Batches:       batches,
 	}
 
 	if err := manifest.Validate(); err != nil {
@@ -169,6 +166,32 @@ func NewManifest(request DiscoverRequest, repository, path string, contents []by
 	}
 
 	return manifest, nil
+}
+
+func inventoryRepositories(contents []byte) ([]string, error) {
+	config, problems := parseTokenatorConfig(string(contents))
+	if len(problems) != 0 || config.Organisation != "snapcrafters" || len(config.Repositories) == 0 {
+		return nil, fmt.Errorf("%w: %d configuration problems", ErrInvalidInventory, len(problems))
+	}
+
+	repositories := make([]string, 0, len(config.Repositories))
+	for _, repository := range config.Repositories {
+		repositories = append(repositories, config.Organisation+"/"+repository.Name)
+	}
+
+	return repositories, nil
+}
+
+func inventorySource(repository, path string, fetchedAt time.Time, contents []byte) InventorySource {
+	digest := sha256.Sum256(contents)
+
+	return InventorySource{
+		Repository: repository,
+		Path:       path,
+		URL:        inventorySourceURL(repository, path),
+		FetchedAt:  fetchedAt.UTC().Truncate(time.Second),
+		Digest:     "sha256:" + hex.EncodeToString(digest[:]),
+	}
 }
 
 // Batch returns a defensive copy of the identified batch.

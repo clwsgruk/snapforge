@@ -38,6 +38,10 @@ func (s *Service) collectRepository(ctx context.Context, name string, options Op
 	issues := []map[string]any{}
 	s.get(ctx, "repos/"+repo+"/issues?state=open&labels=testing&per_page=100", &issues, repo+" issues", now, errorsFound)
 
+	if len(issues) >= 100 {
+		*errorsFound = append(*errorsFound, collectorError(now, repo+" issues", "GitHub testing issue page is full", "testing issue inventory may be incomplete"))
+	}
+
 	issues = withoutPullRequests(issues)
 	for _, item := range issues {
 		item["repo"] = repo

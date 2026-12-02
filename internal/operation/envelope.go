@@ -82,6 +82,8 @@ type Envelope struct {
 	Scan *Scan `json:"scan,omitempty"`
 	// ScanBatch is one batch job's typed repository result.
 	ScanBatch *ScanBatchResult `json:"scan_batch,omitempty"`
+	// ScanResult binds coverage and repository files from one monitor job.
+	ScanResult *ScanResult `json:"scan_result,omitempty"`
 	// Classification reports the typed, exact-source result of agent triage.
 	Classification *ClassificationResult `json:"classification,omitempty"`
 	// Measure contains weekly branch measurements for a measure operation.
@@ -286,13 +288,15 @@ func (e Envelope) validateOutcome(p *problems) {
 func (e Envelope) validateSections(p *problems) {
 	if e.IsRecovered() {
 		p.check(recoveredOutcome(e.Outcome), "sweep recorded_by requires a recovery outcome")
-		p.check(e.Scan == nil && e.ScanBatch == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && e.Staging == nil && len(e.Evidence) == 0,
+		p.check(e.Scan == nil && e.ScanBatch == nil && e.ScanResult == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && e.Staging == nil && len(e.Evidence) == 0,
 			"a sweep-recorded recovery cannot include result sections or evidence")
 	}
 
 	if e.Kind == KindScan {
 		p.check(e.RecordedBy == nil || e.IsRecovered(), "scan recorded_by is allowed only for a sweep's section-free recovered outcome")
-		p.check(e.Run != nil && e.Run.Workflow == "monitor.yml", "scan envelopes must run in monitor.yml")
+		p.check(e.Run != nil && (e.Run.Workflow == "monitor.yml" || e.Run.Workflow == MonitorWorkflow), "scan envelopes must run in a monitor workflow")
+		p.check(e.Run == nil || e.Run.Workflow != MonitorWorkflow || (e.Scan == nil && e.ScanBatch == nil),
+			"monitor.yaml cannot report legacy scan sections")
 	}
 
 	p.check(e.Scan == nil || e.Kind == KindScan, "scan section applies only to scan operations")
@@ -324,9 +328,13 @@ func (e Envelope) validateSections(p *problems) {
 		}
 	}
 
+	if e.ScanResult != nil {
+		e.ScanResult.validate(e, p)
+	}
+
 	scanResult := e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete || e.Outcome == OutcomeInventoryUnavailable
-	p.check(e.Kind != KindScan || !scanResult || e.Scan != nil || e.ScanBatch != nil, "scan outcome %q requires a scan or scan_batch section", e.Outcome)
-	p.check(e.Kind != KindScan || e.Outcome != OutcomeInventoryUnavailable || e.Scan != nil, "inventory-unavailable requires a coverage-only scan section")
+	p.check(e.Kind != KindScan || !scanResult || e.Scan != nil || e.ScanBatch != nil || e.ScanResult != nil, "scan outcome %q requires a scan result section", e.Outcome)
+	p.check(e.Kind != KindScan || e.Outcome != OutcomeInventoryUnavailable || e.Scan != nil || e.ScanResult != nil, "inventory-unavailable requires a scan coverage section")
 
 	if e.Kind == KindScan && e.Scan != nil && (e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete) {
 		p.check(e.Scan.Inventory.Digest != "" && !e.Scan.Inventory.FetchedAt.IsZero(),
