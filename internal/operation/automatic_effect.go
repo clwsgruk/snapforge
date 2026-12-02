@@ -5,9 +5,13 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"time"
 )
 
 const (
+	// FYICooldown is the minimum age of an issue or pull request before an automatic notice.
+	FYICooldown = 24 * time.Hour
+
 	// AutomaticEffectWorkflow is the Actions-bot-only target effect workflow.
 	AutomaticEffectWorkflow = "auto-apply.yml"
 	automaticEffectPrefix   = "op-auto-apply-"

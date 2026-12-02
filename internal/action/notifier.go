@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var (
@@ -13,8 +15,6 @@ var (
 	errInvalidNotificationCandidate    = errors.New("notification candidate is invalid")
 	errParticipationPageLimit          = errors.New("participation exceeds the 100-page safety limit")
 )
-
-const commentCooldown = 24 * time.Hour
 
 // notificationCandidate identifies a newly observed issue or pull request.
 type notificationCandidate struct {
@@ -58,7 +58,7 @@ func (n *notifier) postFYI(ctx context.Context, candidate notificationCandidate)
 		return false, fmt.Errorf("read notification candidate: %w", getErr)
 	}
 
-	if item.CreatedAt.IsZero() || n.now().Before(item.CreatedAt.Add(commentCooldown)) {
+	if item.CreatedAt.IsZero() || n.now().Before(item.CreatedAt.Add(operation.FYICooldown)) {
 		return false, nil
 	}
 

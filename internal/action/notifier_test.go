@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var (
@@ -89,18 +91,18 @@ func TestNotifyCooldown(t *testing.T) {
 		},
 		{
 			name:      "one second before cooldown",
-			createdAt: now.Add(-commentCooldown + time.Second),
+			createdAt: now.Add(-operation.FYICooldown + time.Second),
 			wantGets:  []string{endpoint},
 		},
 		{
 			name:        "exact cooldown boundary",
-			createdAt:   now.Add(-commentCooldown),
+			createdAt:   now.Add(-operation.FYICooldown),
 			wantWritten: true,
 			wantGets:    []string{endpoint, endpoint + "/comments?per_page=100"},
 		},
 		{
 			name:        "older candidate",
-			createdAt:   now.Add(-2 * commentCooldown),
+			createdAt:   now.Add(-2 * operation.FYICooldown),
 			wantWritten: true,
 			wantGets:    []string{endpoint, endpoint + "/comments?per_page=100"},
 		},
@@ -395,7 +397,7 @@ func TestAutomaticFYIChecksLiveTargetBeforePosting(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			github := &fakeGitHub{responses: map[string]string{
-				issue:                            fmt.Sprintf(`{"created_at":%q,"state":%q}`, now.Add(-commentCooldown).Format(time.RFC3339), test.state),
+				issue:                            fmt.Sprintf(`{"created_at":%q,"state":%q}`, now.Add(-operation.FYICooldown).Format(time.RFC3339), test.state),
 				issue + "/comments?per_page=100": "[]",
 				pull + "/requested_reviewers":    "{}",
 				pull + "/reviews?per_page=100":   "[]",

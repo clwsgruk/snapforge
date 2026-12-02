@@ -62,6 +62,7 @@ type PullRequest struct {
 	HeadSHA    string `json:"headRefOid,omitempty"`
 	Draft      bool   `json:"isDraft,omitempty"`
 	UpdatedAt  string `json:"updatedAt,omitempty"`
+	CreatedAt  string `json:"createdAt,omitempty"`
 }
 
 // ConfigError describes a Tokenator inventory configuration problem.

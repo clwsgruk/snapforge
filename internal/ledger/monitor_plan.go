@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -246,7 +247,7 @@ func (r *reduction) planEffects(plan *MonitorPlan, scan *snapshot.Scan) error {
 			continue
 		}
 
-		if action.State != snapshot.ActionPending {
+		if action.State != snapshot.ActionPending || !noticeDue(*d, action, r.now) {
 			continue
 		}
 
@@ -273,4 +274,33 @@ func (r *reduction) storeClaim(child snapshot.Operation) error {
 	r.storeOperationProjection(child)
 
 	return putRecord(r.changes, operationPath(child.ID), record)
+}
+
+func noticeDue(d snapshot.Dashboard, action snapshot.PendingAction, now time.Time) bool {
+	if action.Kind != string(operation.ActionNotify) {
+		return true
+	}
+
+	if action.Effect == nil {
+		return false
+	}
+
+	switch action.Effect.IssueKind {
+	case "issue":
+		return slices.ContainsFunc(d.Observations.TestingIssues, func(issue observation.Issue) bool {
+			return issue.Repository == action.Repository && issue.Number == action.Effect.IssueNumber && oldEnoughForNotice(issue.CreatedAt, now)
+		})
+	case "pull-request":
+		return slices.ContainsFunc(d.Observations.PullRequests, func(pr observation.PullRequest) bool {
+			return pr.Repository == action.Repository && pr.Number == action.Effect.IssueNumber && oldEnoughForNotice(pr.CreatedAt, now)
+		})
+	default:
+		return false
+	}
+}
+
+func oldEnoughForNotice(createdAt string, now time.Time) bool {
+	created, err := time.Parse(time.RFC3339, createdAt)
+
+	return err == nil && !now.Before(created.Add(operation.FYICooldown))
 }
