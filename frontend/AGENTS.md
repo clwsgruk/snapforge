@@ -37,3 +37,10 @@ These instructions apply below `frontend/`.
   desktop and mobile widths and check keyboard focus and overflow. Use the
   existing `frontend/visual/` suite; screenshot capture alone does not establish
   visual equivalence. Keep review captures and reports out of git.
+
+## Testing
+
+- Name the Snapforge behavior a check protects and exercise it at the lowest layer where it can fail. Keep a browser case for keyboard focus, responsive overflow and representative operator submissions. Use component tests for view state and the Go handler for trust decisions.
+- Use a small current HTTP fixture for client tests. Add only the fields each scenario reads. Retire exclusive fixtures and mocks when their routes go away.
+- Use Hegel for parsing, validation and link handling. Generate valid inputs and realistic boundary mutations with independent expected results. Keep named examples for known regressions and behaviors the property misses. Use the upstream Hegel authoring and review guidance when changing properties.
+- Run `bun run test:visual` for the default browser journeys, `bun run test:design` for the desktop, tablet and mobile captures, and `bun run test:production` after a build to verify shipped assets. Inspect captures when changing layout.
