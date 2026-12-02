@@ -1,18 +1,9 @@
 name: Decision
-run-name: ${{ inputs.run_name }}
+run-name: "${{ inputs.action }} ${{ inputs.subject_id }} · ${{ inputs.request_id }}"
 
 on:
   workflow_dispatch:
     inputs:
-      run_name:
-        required: true
-        type: string
-      operation_id:
-        required: true
-        type: string
-      apply_operation_id:
-        required: true
-        type: string
       request_id:
         required: true
         type: string
@@ -22,292 +13,168 @@ on:
       subject_id:
         required: true
         type: string
-      action_id:
-        required: false
-        type: string
-        default: ""
       expected_binding:
         required: false
         type: string
-        default: ""
       actor:
         required: true
         type: string
-      repository:
-        required: true
-        type: string
-      finding_id:
-        required: false
-        type: string
-        default: ""
-      proposal_id:
-        required: false
-        type: string
-        default: ""
-      parent_operation_id:
-        required: false
-        type: string
-        default: ""
-      retry_of:
-        required: false
-        type: string
-        default: ""
       guidance:
         required: false
         type: string
-        default: ""
-      repair_operation_id:
-        required: false
+  workflow_call:
+    inputs:
+      operation_id:
+        required: true
         type: string
-        default: ""
-      repair_iteration:
-        required: false
-        type: string
-        default: "0"
-      finding_summary:
-        required: false
-        type: string
-        default: ""
-      classification_summary:
-        required: false
-        type: string
-        default: ""
-      classification_evidence_json:
-        required: false
-        type: string
-        default: "[]"
-      base_sha:
-        required: false
-        type: string
-        default: ""
-      context_ref:
-        required: false
-        type: string
-        default: ""
 
 permissions: {}
 
-concurrency:
-  group: snapforge-operator-target-${{ inputs.repository }}
-  queue: max
-  cancel-in-progress: false
-
 jobs:
   reject-unauthorized:
-    if: github.actor != 'snapforge-operator[bot]' || github.triggering_actor != 'snapforge-operator[bot]'
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/gha' &&
+      (github.actor != 'snapforge-operator[bot]' || github.triggering_actor != 'snapforge-operator[bot]')
     runs-on: ubuntu-26.04
     steps:
-      - name: Reject a non-operator dispatcher
+      - name: Require an authenticated operator App dispatch
         run: |
-          echo "decision.yml must be dispatched by snapforge-operator[bot]" >&2
+          echo "The decision requires snapforge-operator[bot] as dispatcher and triggering actor" >&2
           exit 1
 
   decision:
-    if: github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]'
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/gha' &&
+      github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]'
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    outputs:
-      outcome: ${{ steps.normalize.outputs.outcome }}
-      event-id: ${{ steps.normalize.outputs.event-id }}
-      producer-attempt: ${{ steps.normalize.outputs.producer-attempt }}
+    timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      payload-digest: ${{ steps.evaluate.outputs.payload-digest }}
+      producer-attempt: ${{ steps.evaluate.outputs.producer-attempt }}
     steps:
       - name: Check out the trusted worker source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: gha
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Install the pinned release worker
-        id: release-worker
         uses: ./.github/actions/setup-worker
 
-      - name: Prepare the bound action request
-        id: request
+      - name: Evaluate the operator decision
+        id: evaluate
         env:
-          SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
+          GITHUB_TOKEN: ${{ github.token }}
           SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
           SNAPFORGE_ACTION: ${{ inputs.action }}
           SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
-          SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
           SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
-          SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
           SNAPFORGE_ACTOR: ${{ inputs.actor }}
-          SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
-          SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
-          SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
-          SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
-          SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
-        run: snapforge action prepare --kind decision --output "$RUNNER_TEMP/snapforge/action-request.json"
+          SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
+        run: snapforge action evaluate --work-dir "$RUNNER_TEMP/snapforge"
 
-      - name: Evaluate the bound decision
-        id: work
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          snapforge action decide \
-            --request "$RUNNER_TEMP/snapforge/action-request.json" --work-dir "$RUNNER_TEMP/snapforge"
-
-      - name: Normalize the decision result
-        id: normalize
-        if: always() && steps.release-worker.outcome == 'success' && steps.request.outcome == 'success'
-        env:
-          STEP_OUTCOME: ${{ steps.work.outcome }}
-        run: |
-          snapforge action normalize-decision \
-            --request "$RUNNER_TEMP/snapforge/action-request.json" --work-dir "$RUNNER_TEMP/snapforge" \
-            --step-outcome "$STEP_OUTCOME"
-
-      - name: Upload the decision envelope
-        if: always() && steps.normalize.outcome == 'success'
+      - name: Upload the decision result
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: snapforge-envelope-${{ steps.normalize.outputs.event-id }}
+          name: snapforge-result-${{ steps.evaluate.outputs.event-id }}
           path: ${{ runner.temp }}/snapforge/envelope.json
           if-no-files-found: error
           retention-days: 60
 
-      - name: Summarize the decision
-        if: always()
-        env:
-          SNAPFORGE_REQUEST_ID: ${{ steps.normalize.outputs.request_id }}
-        run: |
-          {
-            echo "### Operator decision"
-            echo
-            echo "Request: \`$SNAPFORGE_REQUEST_ID\`"
-            echo "Outcome: \`${{ steps.normalize.outputs.outcome }}\`"
-            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  publish:
+  publish-decision:
     needs: decision
-    if: always() && github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]'
     permissions:
+      actions: read
       contents: read
     uses: ./.github/workflows/publish-state.yml
-    secrets: inherit
     with:
-      producer_run_id: ${{ github.run_id }}
+      artifact_id: ${{ needs.decision.outputs.artifact-id }}
+      payload_digest: ${{ needs.decision.outputs.payload-digest }}
+      operation_id: ${{ format('op-decision-{0}', inputs.request_id) }}
+      phase: decision
       producer_run_attempt: ${{ needs.decision.outputs.producer-attempt }}
-      producer_event_id: ${{ needs.decision.outputs.event-id }}
 
-  plan-apply:
-    needs: [decision, publish]
+  effect:
+    name: "Effect [${{ inputs.operation_id || needs.publish-decision.outputs.child-id }}]"
+    needs: publish-decision
     if: >-
-      needs.publish.result == 'success' && needs.decision.outputs.event-id != '' &&
-      needs.publish.outputs.confirmed-event-id == needs.decision.outputs.event-id &&
-      needs.decision.outputs.outcome == 'approved'
+      !cancelled() && (
+        (github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/monitor.yaml@refs/heads/gha' &&
+         inputs.operation_id != '') ||
+        (needs.publish-decision.outputs.accepted-outcome == 'approved' &&
+         needs.publish-decision.outputs.child-id != '')
+      )
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    environment: target-writes
+    timeout-minutes: 10
+    concurrency:
+      group: snapforge-effect-${{ inputs.operation_id || needs.publish-decision.outputs.child-id }}
+      cancel-in-progress: false
     permissions:
       contents: read
     outputs:
-      due: ${{ steps.reservation.outputs.due }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      payload-digest: ${{ steps.execute.outputs.payload-digest }}
+      producer-attempt: ${{ steps.execute.outputs.producer-attempt }}
     steps:
       - name: Check out the trusted worker source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: gha
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Install the pinned release worker
         uses: ./.github/actions/setup-worker
 
-      - name: Prepare the bound decision request
-        env:
-          SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
-          SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
-          SNAPFORGE_ACTION: ${{ inputs.action }}
-          SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
-          SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
-          SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
-          SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
-          SNAPFORGE_ACTOR: ${{ inputs.actor }}
-          SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
-          SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
-          SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
-          SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
-          SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
-        run: snapforge action prepare --kind decision --output "$RUNNER_TEMP/snapforge/action-request.json"
-
-      - name: Plan the published operator effect
-        id: reservation
+      - name: Execute or reconcile the reserved effect
+        id: execute
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          APPLY_OPERATION_ID: ${{ inputs.apply_operation_id }}
-        run: |
-          snapforge action plan-apply \
-            --request "$RUNNER_TEMP/snapforge/action-request.json" --operation-id "$APPLY_OPERATION_ID"
+          GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+          SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+          EFFECT_ID: ${{ inputs.operation_id || needs.publish-decision.outputs.child-id }}
+        run: snapforge action execute --operation-id "$EFFECT_ID" --work-dir "$RUNNER_TEMP/snapforge"
 
-  apply:
-    needs: plan-apply
-    if: needs.plan-apply.outputs.due == 'true'
+      - name: Upload the effect result
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-result-${{ steps.execute.outputs.event-id }}
+          path: ${{ runner.temp }}/snapforge/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+  publish-effect:
+    needs: [publish-decision, effect]
+    if: "!cancelled() && needs.effect.result == 'success'"
     permissions:
+      actions: read
       contents: read
-    uses: ./.github/workflows/apply.yml
-    secrets: inherit
+    uses: ./.github/workflows/publish-state.yml
     with:
-      operation_id: ${{ inputs.apply_operation_id }}
-      request_id: ${{ inputs.request_id }}
-      action: ${{ inputs.action }}
-      subject_id: ${{ inputs.subject_id }}
-      action_id: ${{ inputs.action_id }}
-      expected_binding: ${{ inputs.expected_binding }}
-      actor: ${{ inputs.actor }}
-      repository: ${{ inputs.repository }}
-      finding_id: ${{ inputs.finding_id }}
-      proposal_id: ${{ inputs.proposal_id }}
-      parent_operation_id: ${{ inputs.parent_operation_id }}
-      retry_of: ${{ inputs.retry_of }}
+      artifact_id: ${{ needs.effect.outputs.artifact-id }}
+      payload_digest: ${{ needs.effect.outputs.payload-digest }}
+      operation_id: ${{ inputs.operation_id || needs.publish-decision.outputs.child-id }}
+      phase: effect
+      producer_run_attempt: ${{ needs.effect.outputs.producer-attempt }}
 
-  route-repair:
-    needs: [decision, publish]
+  repair:
+    needs: publish-decision
     if: >-
-      github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]' &&
-      needs.publish.result == 'success' && needs.decision.outputs.event-id != '' &&
-      needs.publish.outputs.confirmed-event-id == needs.decision.outputs.event-id &&
-      (needs.decision.outputs.outcome == 'revision-requested' || needs.decision.outputs.outcome == 'retry-requested')
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
+      needs.publish-decision.outputs.child-id != '' &&
+      (needs.publish-decision.outputs.accepted-outcome == 'revision-requested' ||
+       needs.publish-decision.outputs.accepted-outcome == 'retry-requested')
     permissions:
-      actions: write
+      actions: read
       contents: read
-    steps:
-      - name: Check out the trusted worker source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: gha
-          persist-credentials: false
-
-      - name: Install the pinned release worker
-        uses: ./.github/actions/setup-worker
-
-      - name: Prepare the bound decision request
-        env:
-          SNAPFORGE_OPERATION_ID: ${{ inputs.operation_id }}
-          SNAPFORGE_REQUEST_ID: ${{ inputs.request_id }}
-          SNAPFORGE_ACTION: ${{ inputs.action }}
-          SNAPFORGE_SUBJECT_ID: ${{ inputs.subject_id }}
-          SNAPFORGE_ACTION_ID: ${{ inputs.action_id }}
-          SNAPFORGE_EXPECTED_BINDING: ${{ inputs.expected_binding }}
-          SNAPFORGE_GUIDANCE: ${{ inputs.guidance }}
-          SNAPFORGE_ACTOR: ${{ inputs.actor }}
-          SNAPFORGE_REPOSITORY: ${{ inputs.repository }}
-          SNAPFORGE_FINDING_ID: ${{ inputs.finding_id }}
-          SNAPFORGE_PROPOSAL_ID: ${{ inputs.proposal_id }}
-          SNAPFORGE_PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
-          SNAPFORGE_RETRY_OF: ${{ inputs.retry_of }}
-        run: snapforge action prepare --kind decision --output "$RUNNER_TEMP/snapforge/action-request.json"
-
-      - name: Dispatch the reserved operator repair
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          REPAIR_OPERATION_ID: ${{ inputs.repair_operation_id }}
-          REPAIR_ITERATION: ${{ inputs.repair_iteration }}
-        run: |
-          snapforge dispatch --kind operator-repair \
-            --request "$RUNNER_TEMP/snapforge/action-request.json" --operation-id "$REPAIR_OPERATION_ID" \
-            --used-iterations "$REPAIR_ITERATION"
+      packages: read
+    uses: ./.github/workflows/repair.yml
+    with:
+      operation_id: ${{ needs.publish-decision.outputs.child-id }}
+      guidance: ${{ inputs.guidance }}

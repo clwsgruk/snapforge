@@ -1,79 +1,122 @@
 name: Repair
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       operation_id:
-        description: Repair operation ID
+        description: Committed repair or classification operation ID
         required: true
-        type: string
-      repository:
-        description: Target owner/name
-        required: true
-        type: string
-      finding_id:
-        description: Stable finding ID
-        required: true
-        type: string
-      finding_summary:
-        description: Redacted finding summary
-        required: true
-        type: string
-      classification_summary:
-        description: Redacted source-defect summary
-        required: true
-        type: string
-      classification_evidence_json:
-        description: JSON array of redacted evidence lines
-        default: '[]'
-        type: string
-      iteration:
-        description: Iterations already used by this repair (0, 1 or 2)
-        default: '0'
-        type: string
-      parent_operation_id:
-        description: Parent operation ID or -
-        default: '-'
-        type: string
-      retry_of:
-        description: Previous repair operation ID or -
-        default: '-'
-        type: string
-      request_id:
-        description: Published operator request ID or -
-        default: '-'
-        type: string
-
-      context_ref:
-        description: Redacted observation reference
-        default: ''
         type: string
       guidance:
-        description: Redacted operator guidance
-        default: ''
-        type: string
-      time_budget_minutes:
-        description: Go repair budget, below the 330-minute job timeout
-        default: '300'
-        type: string
-      validation_reserve_minutes:
-        description: Time reserved for another build and validation
-        default: '45'
+        description: Guidance bound to the accepted revision decision
+        default: ""
         type: string
 
 permissions: {}
 
-concurrency:
-  group: snapforge-repair-${{ inputs.operation_id }}
-  cancel-in-progress: false
-
-run-name: snapforge:repair:op=${{ inputs.operation_id }};repo=${{ inputs.repository }};finding=${{ inputs.finding_id }};parent=${{ inputs.parent_operation_id }};retry=${{ inputs.retry_of }};iteration=${{ inputs.iteration }};request=${{ inputs.request_id }}
-
 jobs:
+  classify:
+    name: "Classify [${{ inputs.operation_id }}]"
+    if: >-
+      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/monitor.yaml@refs/heads/gha' &&
+      startsWith(inputs.operation_id, 'op-classify-')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: repair-agent
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.work.outputs.payload-digest }}
+      attempt: ${{ steps.work.outputs.run-attempt }}
+    steps:
+      - name: Create the private classification workspace
+        run: |
+          root=$(mktemp -d /var/tmp/snapforge-classify.XXXXXXXX)
+          install -d -m 0700 "$root/private" "$root/work" "$root/public"
+          echo "CLASSIFY_ROOT=$root" >> "$GITHUB_ENV"
+
+      - name: Check out the trusted worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned release worker
+        id: release-worker
+        uses: ./.github/actions/setup-worker
+
+      - name: Pull the pinned agent image
+        id: pull
+        continue-on-error: true
+        env:
+          AGENT_IMAGE_DIGEST: ${{ vars.SNAPFORGE_DIRECT_AGENT_DIGEST }}
+          SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
+        run: >-
+          snapforge agent pull --work-dir "$CLASSIFY_ROOT/private"
+          --image-digest "$AGENT_IMAGE_DIGEST"
+
+      - name: Prepare the private OpenRouter key
+        id: credential
+        if: steps.pull.outcome == 'success'
+        continue-on-error: true
+        env:
+          SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
+        run: snapforge agent credential --work-dir "$CLASSIFY_ROOT/private"
+
+      - name: Classify the reserved failed attempt
+        id: work
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AGENT_IMAGE: ${{ steps.pull.outputs.image }}
+          IMAGE_OUTCOME: ${{ steps.pull.outcome }}
+          CREDENTIAL_OUTCOME: ${{ steps.credential.outcome }}
+          CREDENTIAL_STATUS: ${{ steps.credential.outputs.status }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+        run: >-
+          snapforge classify claimed --operation-id "$OPERATION_ID" --work-dir "$CLASSIFY_ROOT"
+          --agent-image-outcome "$IMAGE_OUTCOME"
+          --agent-credential-outcome "$CREDENTIAL_OUTCOME" --agent-credential-status "$CREDENTIAL_STATUS"
+
+      - name: Upload the classification result
+        if: steps.work.outputs.event-id != ''
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-result-${{ steps.work.outputs.event-id }}
+          path: ${{ env.CLASSIFY_ROOT }}/public/envelope.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove the agent container and key
+        if: always() && steps.release-worker.outcome == 'success' && env.CLASSIFY_ROOT != ''
+        run: snapforge agent cleanup --work-dir "$CLASSIFY_ROOT/private"
+
+      - name: Remove the private classification workspace
+        if: always()
+        run: |
+          if [[ "${CLASSIFY_ROOT:-}" == /var/tmp/snapforge-classify.* ]]; then
+            rm -rf -- "$CLASSIFY_ROOT"
+          fi
+
+  publish-classification:
+    needs: classify
+    if: always() && needs.classify.outputs.artifact-id != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    with:
+      phase: classify
+      operation_id: ${{ inputs.operation_id }}
+      artifact_id: ${{ needs.classify.outputs.artifact-id }}
+      payload_digest: ${{ needs.classify.outputs.digest }}
+      producer_run_attempt: ${{ needs.classify.outputs.attempt }}
+
   repair:
+    name: "Repair [${{ inputs.operation_id }}]"
     if: >-
       github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha' &&
-      (inputs.request_id != '-' || github.actor == 'github-actions[bot]' && github.event.sender.id == 41898282)
+      !startsWith(inputs.operation_id, 'op-classify-')
     runs-on: ubuntu-26.04
     timeout-minutes: 330
     environment: repair-agent
@@ -82,13 +125,9 @@ jobs:
       actions: read
       packages: read
     outputs:
-      event-id: ${{ steps.finalize.outputs.event-id }}
-      run-attempt: ${{ steps.finalize.outputs.run-attempt }}
-      validated: ${{ steps.finalize.outputs.validated }}
-      candidate-artifact: ${{ steps.finalize.outputs.candidate-artifact }}
-      candidate-digest: ${{ steps.finalize.outputs.candidate-digest }}
-      candidate-iteration: ${{ steps.finalize.outputs.candidate-iteration }}
-      stats-artifact: ${{ steps.finalize.outputs.stats-artifact }}
+      artifact-id: ${{ steps.upload.outcome == 'success' && steps.upload.outputs.artifact-id || steps.fallback-upload.outputs.artifact-id }}
+      payload-digest: ${{ steps.upload.outcome == 'success' && steps.result.outputs.payload-digest || steps.fallback-result.outputs.payload-digest }}
+      run-attempt: ${{ steps.upload.outcome == 'success' && steps.result.outputs.run-attempt || steps.fallback-result.outputs.run-attempt }}
     steps:
       - name: Start the repair clock and create private directories
         run: |
@@ -109,39 +148,15 @@ jobs:
         id: release-worker
         uses: ./.github/actions/setup-worker
 
-      - name: Prepare the repair request and deadline
-        id: prepare
-        env:
-          OPERATION_ID: ${{ inputs.operation_id }}
-          REPOSITORY: ${{ inputs.repository }}
-          FINDING_ID: ${{ inputs.finding_id }}
-          FINDING_SUMMARY: ${{ inputs.finding_summary }}
-          CLASSIFICATION_SUMMARY: ${{ inputs.classification_summary }}
-          CLASSIFICATION_EVIDENCE: ${{ inputs.classification_evidence_json }}
-          ITERATION: ${{ inputs.iteration }}
-          PARENT_OPERATION_ID: ${{ inputs.parent_operation_id }}
-          RETRY_OF: ${{ inputs.retry_of }}
-          REQUEST_ID: ${{ inputs.request_id }}
-          CONTEXT_REF: ${{ inputs.context_ref }}
-          GUIDANCE: ${{ inputs.guidance }}
-          TIME_BUDGET: ${{ inputs.time_budget_minutes }}
-          VALIDATION_RESERVE: ${{ inputs.validation_reserve_minutes }}
-        run: |
-          snapforge repair prepare --work-dir "$REPAIR_ROOT" \
-            --operation-id "$OPERATION_ID" --target-repository "$REPOSITORY" --finding-id "$FINDING_ID" \
-            --finding-summary "$FINDING_SUMMARY" --classification-summary "$CLASSIFICATION_SUMMARY" \
-            --classification-evidence-json "$CLASSIFICATION_EVIDENCE" --iteration "$ITERATION" \
-            --parent-operation-id "$PARENT_OPERATION_ID" --retry-of "$RETRY_OF" --request-id "$REQUEST_ID" \
-            --context-ref "$CONTEXT_REF" --guidance "$GUIDANCE" --started-at "$REPAIR_STARTED_AT" \
-            --time-budget-minutes "$TIME_BUDGET" --validation-reserve-minutes "$VALIDATION_RESERVE"
-
-      - name: Admit the published repair and retrieve its predecessor
+      - name: Admit the committed repair and load any predecessor
         id: admission
         timeout-minutes: 5
         env:
           SNAPFORGE_ADMISSION_TOKEN: ${{ github.token }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+          GUIDANCE: ${{ inputs.guidance }}
         run: |
-          snapforge repair admit --work-dir "$REPAIR_ROOT"
+          snapforge repair admit --work-dir "$REPAIR_ROOT" --operation-id "$OPERATION_ID" --guidance "$GUIDANCE"
 
       - name: Pull the pinned agent image
         id: pull
@@ -192,17 +207,15 @@ jobs:
         if: steps.credential.outputs.status == 'ready'
         env:
           AGENT_IMAGE: ${{ steps.pull.outputs.image }}
-          REPAIR_DEADLINE: ${{ steps.prepare.outputs.deadline }}
-          VALIDATION_RESERVE: ${{ steps.prepare.outputs.validation-reserve }}
         run: |
           snapforge repair run --work-dir "$REPAIR_ROOT" \
             --validation-vm-template=snapforge-validator-template \
-            --deadline="$REPAIR_DEADLINE" \
-            --validation-reserve="$VALIDATION_RESERVE"
+            --deadline="$(date --utc --date="$REPAIR_STARTED_AT + 300 minutes" +%Y-%m-%dT%H:%M:%SZ)"
 
-      - name: Normalize the repair result
-        id: normalize
+      - name: Package the redacted repair result
+        id: result
         if: always() && steps.admission.outcome == 'success'
+        continue-on-error: true
         env:
           STEP_OUTCOME: ${{ steps.work.outcome }}
           IMAGE_OUTCOME: ${{ steps.pull.outcome }}
@@ -211,50 +224,35 @@ jobs:
         run: |
           snapforge repair normalize --work-dir "$REPAIR_ROOT" --step-outcome "$STEP_OUTCOME" \
             --agent-image-outcome "$IMAGE_OUTCOME" --agent-credential-outcome "$CREDENTIAL_OUTCOME" \
-            --agent-credential-status "$CREDENTIAL_STATUS" \
-            --output "$REPAIR_ROOT/private/envelope-normalized.json"
+            --agent-credential-status "$CREDENTIAL_STATUS" --result-dir "$REPAIR_ROOT/result"
 
-      - name: Upload redacted attempt statistics
-        id: stats_upload
-        if: always() && steps.normalize.outputs.stats-artifact != ''
+      - name: Upload the bound repair result
+        id: upload
+        if: always() && steps.result.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ steps.normalize.outputs.stats-artifact }}
-          path: ${{ env.REPAIR_ROOT }}/public/stats.json
+          name: snapforge-result-repair-${{ github.run_attempt }}-${{ inputs.operation_id }}
+          path: ${{ env.REPAIR_ROOT }}/result/
           if-no-files-found: error
-          retention-days: 60
+          retention-days: 7
 
-      - name: Upload the validated candidate
-        id: candidate_upload
-        if: always() && steps.normalize.outputs.validated == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ${{ steps.normalize.outputs.candidate-artifact }}
-          path: ${{ env.REPAIR_ROOT }}/public/candidate.zip
-          if-no-files-found: error
-          retention-days: 60
-
-      - name: Finalize the repair envelope with uploaded evidence
-        id: finalize
-        if: always() && steps.normalize.outcome == 'success'
-        env:
-          STATS_UPLOAD: ${{ steps.stats_upload.outcome }}
-          STATS_ARTIFACT_ID: ${{ steps.stats_upload.outputs.artifact-id }}
-          CANDIDATE_UPLOAD: ${{ steps.candidate_upload.outcome }}
-          CANDIDATE_ARTIFACT_ID: ${{ steps.candidate_upload.outputs.artifact-id }}
+      - name: Record an unavailable repair result
+        id: fallback-result
+        if: always() && steps.admission.outcome == 'success' && steps.upload.outcome != 'success'
         run: |
-          snapforge repair finalize --work-dir "$REPAIR_ROOT" \
-            --candidate-upload-outcome "$CANDIDATE_UPLOAD" --candidate-artifact-id "$CANDIDATE_ARTIFACT_ID" \
-            --stats-upload-outcome "$STATS_UPLOAD" --stats-artifact-id "$STATS_ARTIFACT_ID"
+          snapforge repair normalize --work-dir "$REPAIR_ROOT" --step-outcome failure \
+            --input "$REPAIR_ROOT/private/unavailable.json" --result-dir "$REPAIR_ROOT/fallback"
 
-      - name: Upload the operation envelope
-        if: always() && steps.finalize.outcome == 'success'
+      - name: Upload the repair setup or publication failure
+        id: fallback-upload
+        if: always() && steps.fallback-result.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: snapforge-envelope-${{ steps.finalize.outputs.event-id }}
-          path: ${{ env.REPAIR_ROOT }}/public/envelope.json
+          name: snapforge-result-repair-fallback-${{ github.run_attempt }}-${{ inputs.operation_id }}
+          path: ${{ env.REPAIR_ROOT }}/fallback/
           if-no-files-found: error
-          retention-days: 60
+          retention-days: 7
 
       - name: Remove the agent container and key
         if: always() && steps.release-worker.outcome == 'success' && env.REPAIR_ROOT != ''
@@ -273,29 +271,34 @@ jobs:
           fi
 
   publish:
+    name: Publish repair ${{ inputs.operation_id }}
     needs: repair
-    if: always() && needs.repair.outputs.event-id != ''
+    if: always() && needs.repair.outputs.artifact-id != ''
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/publish-state.yml
-    secrets: inherit
     with:
-      producer_run_id: ${{ github.run_id }}
+      artifact_id: ${{ needs.repair.outputs.artifact-id }}
+      payload_digest: ${{ needs.repair.outputs.payload-digest }}
+      operation_id: ${{ inputs.operation_id }}
+      phase: repair
       producer_run_attempt: ${{ needs.repair.outputs.run-attempt }}
-      producer_event_id: ${{ needs.repair.outputs.event-id }}
 
   stage:
-    needs: [repair, publish]
+    name: "Stage [${{ inputs.operation_id }}]"
+    needs: publish
     if: >-
-      needs.publish.result == 'success' && needs.repair.outputs.validated == 'true' &&
-      needs.repair.outputs.event-id != '' && needs.publish.outputs.confirmed-event-id == needs.repair.outputs.event-id
+      needs.publish.outputs.accepted == 'true' &&
+      needs.publish.outputs.accepted-outcome == 'validated'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: target-writes
     permissions:
       contents: read
     outputs:
-      event-id: ${{ steps.stage.outputs.event-id }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      payload-digest: ${{ steps.stage.outputs.payload-digest }}
       run-attempt: ${{ steps.stage.outputs.run-attempt }}
     steps:
       - name: Check out trusted staging worker source
@@ -304,59 +307,57 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned release worker
-        id: release-worker
         uses: ./.github/actions/setup-worker
 
-      - name: Download the exact validation envelope
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: snapforge-envelope-${{ needs.repair.outputs.event-id }}
-          path: ${{ runner.temp }}/snapforge-stage-validation
-
-      - name: Download the validated candidate
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: ${{ needs.repair.outputs.candidate-artifact }}
-          path: ${{ runner.temp }}/snapforge-stage-candidate
-
-      - name: Verify the published validation and stage its exact tree
+      - name: Verify the committed validation and stage the exact tree
         id: stage
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
-          VALIDATION_EVENT_ID: ${{ needs.repair.outputs.event-id }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+          VALIDATION_EVENT_ID: ${{ needs.publish.outputs.confirmed-event-id }}
         run: |
+          root=$(mktemp -d "$RUNNER_TEMP/snapforge-stage.XXXXXXXX")
+          install -d -m 0700 "$root/private" "$root/result"
+          echo "STAGE_ROOT=$root" >> "$GITHUB_ENV"
           if [[ -n "$GH_TOKEN" ]]; then
             gh auth setup-git
           fi
-          snapforge repair stage \
-            --validation-event-id "$VALIDATION_EVENT_ID" \
-            --validation-envelope "$RUNNER_TEMP/snapforge-stage-validation/envelope.json" \
-            --candidate "$RUNNER_TEMP/snapforge-stage-candidate/candidate.zip" \
-            --workspace-root "$RUNNER_TEMP/snapforge-stage-work" \
-            --output "$RUNNER_TEMP/snapforge-stage-output/envelope.json"
+          snapforge repair stage --operation-id "$OPERATION_ID" --validation-event-id "$VALIDATION_EVENT_ID" \
+            --workspace-root "$root/private" --result-dir "$root/result"
 
       - name: Upload the bound stage result
+        id: upload
         if: steps.stage.outputs.event-id != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: snapforge-envelope-${{ steps.stage.outputs.event-id }}
-          path: ${{ runner.temp }}/snapforge-stage-output/envelope.json
+          name: snapforge-result-stage-${{ github.run_attempt }}-${{ inputs.operation_id }}
+          path: ${{ env.STAGE_ROOT }}/result/envelope.json
           if-no-files-found: error
-          retention-days: 60
+          retention-days: 7
+
+      - name: Remove the staging workspace
+        if: always() && env.STAGE_ROOT != ''
+        run: |
+          if [[ "$STAGE_ROOT" == "$RUNNER_TEMP"/snapforge-stage.* ]]; then
+            rm -rf -- "$STAGE_ROOT"
+          fi
 
       - name: Mark the staging job failed for rerun
         if: steps.stage.outputs.outcome == 'worker-error'
         run: exit 1
 
-  publish-staging:
+  publish-stage:
+    name: Publish staging ${{ inputs.operation_id }}
     needs: stage
-    if: always() && needs.stage.outputs.event-id != ''
+    if: always() && needs.stage.outputs.artifact-id != ''
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/publish-state.yml
-    secrets: inherit
     with:
-      producer_run_id: ${{ github.run_id }}
+      artifact_id: ${{ needs.stage.outputs.artifact-id }}
+      payload_digest: ${{ needs.stage.outputs.payload-digest }}
+      operation_id: ${{ inputs.operation_id }}
+      phase: stage
       producer_run_attempt: ${{ needs.stage.outputs.run-attempt }}
-      producer_event_id: ${{ needs.stage.outputs.event-id }}

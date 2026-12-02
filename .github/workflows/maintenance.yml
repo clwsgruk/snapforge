@@ -1,0 +1,86 @@
+name: Maintenance
+
+on:
+  schedule:
+    - cron: '7-57/15 * * * *'
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Maintenance task
+        type: choice
+        options:
+          - recover
+          - measure
+          - replay
+        default: recover
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  recover:
+    if: github.event.schedule == '7-57/15 * * * *' || inputs.task == 'recover'
+    uses: ./.github/workflows/publish-state.yml
+    with:
+      phase: recovery
+
+  replay:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'replay'
+    uses: ./.github/workflows/publish-state.yml
+    with:
+      phase: replay
+
+  measure:
+    if: github.event.schedule == '23 6 * * 1' || inputs.task == 'measure'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    concurrency:
+      group: snapforge-measure
+      cancel-in-progress: false
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      payload-digest: ${{ steps.measure.outputs.payload-digest }}
+      producer-attempt: ${{ steps.measure.outputs.producer-attempt }}
+    steps:
+      - name: Check out the trusted worker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install the pinned release worker
+        uses: ./.github/actions/setup-worker
+
+      - name: Measure reachable data history
+        id: measure
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          snapforge state measure
+          --workflow maintenance.yml
+          --work-dir "$RUNNER_TEMP"
+          --output "$RUNNER_TEMP/measurement/envelope.json"
+
+      - name: Upload the measurement result
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: snapforge-result-${{ steps.measure.outputs.event-id }}
+          path: ${{ runner.temp }}/measurement/envelope.json
+          if-no-files-found: error
+          retention-days: 60
+
+  publish-measurement:
+    needs: measure
+    if: needs.measure.outputs.artifact-id != ''
+    uses: ./.github/workflows/publish-state.yml
+    with:
+      artifact_id: ${{ needs.measure.outputs.artifact-id }}
+      payload_digest: ${{ needs.measure.outputs.payload-digest }}
+      operation_id: op-measure-${{ github.run_id }}
+      phase: measure
+      producer_run_attempt: ${{ needs.measure.outputs.producer-attempt }}

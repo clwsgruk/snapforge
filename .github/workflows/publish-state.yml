@@ -3,51 +3,51 @@ name: Publish state
 on:
   workflow_call:
     inputs:
-      bootstrap:
-        description: Create the independent data root; fails if data already exists
-        required: false
-        type: boolean
-        default: false
-      producer_run_id:
-        description: Optional calling run metadata; every run is drained regardless
-        required: false
+      phase:
+        description: Result type, monitor plan, recovery, or retained-artifact replay
+        required: true
         type: string
-        default: ""
+      operation_id:
+        description: Expected operation from the trusted caller
+        type: string
+      artifact_id:
+        description: Exact uploaded Actions artifact
+        type: string
+      payload_digest:
+        description: SHA-256 of the producer's envelope
+        type: string
       producer_run_attempt:
-        description: Optional calling attempt metadata; every run is drained regardless
-        required: false
+        description: Attempt that uploaded the result
         type: string
-        default: ""
-      producer_event_id:
-        description: Optional event this caller must see committed before continuing
-        required: false
-        type: string
-        default: ""
     outputs:
+      classifications:
+        value: ${{ jobs.publish.outputs.classifications }}
+      effects:
+        value: ${{ jobs.publish.outputs.effects }}
+      repairs:
+        value: ${{ jobs.publish.outputs.repairs }}
+      accepted:
+        value: ${{ jobs.publish.outputs.accepted }}
+      accepted-outcome:
+        value: ${{ jobs.publish.outputs.accepted-outcome }}
       confirmed-event-id:
-        description: Exact accepted event confirmed by the publisher
         value: ${{ jobs.publish.outputs.confirmed-event-id }}
+      child-id:
+        value: ${{ jobs.publish.outputs.child-id }}
   workflow_dispatch:
     inputs:
-      bootstrap:
-        description: Create the independent data root; fails if data already exists
+      phase:
+        description: Data branch operation
         required: true
-        type: boolean
-        default: false
-      producer_run_id:
-        description: Optional calling run metadata; every run is drained regardless
-        required: false
-        type: string
-        default: ""
-      producer_run_attempt:
-        description: Optional calling attempt metadata; every run is drained regardless
-        required: false
-        type: string
-        default: ""
+        type: choice
+        options:
+          - replay
+          - bootstrap
 
 permissions:
   contents: read
 
+# Hold the writer slot only for a publication. Scans, agents and target writes run independently.
 concurrency:
   group: snapforge-data-writer
   queue: max
@@ -55,24 +55,30 @@ concurrency:
 
 jobs:
   publish:
+    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha'
     runs-on: ubuntu-26.04
-    environment: data-publisher
     timeout-minutes: 30
+    environment: data-publisher
     outputs:
-      confirmed-event-id: ${{ steps.confirm.outputs.confirmed-event-id }}
+      classifications: ${{ steps.commit.outputs.classifications }}
+      effects: ${{ steps.commit.outputs.effects }}
+      repairs: ${{ steps.commit.outputs.repairs }}
+      accepted: ${{ steps.commit.outputs.accepted }}
+      accepted-outcome: ${{ steps.commit.outputs.accepted-outcome }}
+      confirmed-event-id: ${{ steps.commit.outputs.confirmed-event-id }}
+      child-id: ${{ steps.commit.outputs.child-id }}
     steps:
-      - name: Check out the trusted worker source
+      - name: Check out the calling revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: gha
           persist-credentials: false
 
-      - name: Install the pinned release worker
-        id: release-worker
+      - name: Install the pinned worker
+        id: worker
         uses: ./.github/actions/setup-worker
 
-      - name: Mint the publisher App installation token
-        id: app-token
+      - name: Mint the publisher App token
+        id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.SNAPFORGE_PUBLISHER_CLIENT_ID }}
@@ -82,30 +88,30 @@ jobs:
           permission-contents: write
           permission-actions: read
 
-      - name: Drain all retained envelopes
-        if: "${{ !inputs.bootstrap }}"
+      - name: Commit and confirm
+        id: commit
         env:
-          SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_VERSION: ${{ steps.release-worker.outputs.revision }}
-        run: >-
-          snapforge state publish --application-version "$APP_VERSION"
-
-      - name: Confirm the producer event
-        id: confirm
-        if: inputs.producer_event_id != ''
-        env:
-          SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
-          EVENT_ID: ${{ inputs.producer_event_id }}
-          PRODUCER_RUN_ID: ${{ inputs.producer_run_id }}
-          PRODUCER_RUN_ATTEMPT: ${{ inputs.producer_run_attempt }}
-        run: >-
-          snapforge state confirm --event-id "$EVENT_ID"
-          --producer-run-id "$PRODUCER_RUN_ID" --producer-run-attempt "$PRODUCER_RUN_ATTEMPT"
-
-      - name: Bootstrap the data-only root
-        if: "${{ inputs.bootstrap }}"
-        env:
-          SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_VERSION: ${{ steps.release-worker.outputs.revision }}
-        run: >-
-          snapforge state bootstrap --application-version "$APP_VERSION"
+          SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app.outputs.token }}
+          REVISION: ${{ steps.worker.outputs.revision }}
+          PHASE: ${{ inputs.phase }}
+          OPERATION: ${{ inputs.operation_id }}
+          ARTIFACT: ${{ inputs.artifact_id }}
+          DIGEST: ${{ inputs.payload_digest }}
+          ATTEMPT: ${{ inputs.producer_run_attempt }}
+        run: |
+          case "$PHASE" in
+            plan)
+              snapforge state plan-monitor --application-version "$REVISION" \
+                --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$GITHUB_RUN_ATTEMPT" ;;
+            recovery)
+              snapforge state recover --application-version "$REVISION" ;;
+            replay)
+              snapforge state publish --application-version "$REVISION" ;;
+            bootstrap)
+              [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/publish-state.yml@refs/heads/gha" ]]
+              snapforge state bootstrap --application-version "$REVISION" ;;
+            *)
+              snapforge state publish-result --application-version "$REVISION" --phase "$PHASE" \
+                --operation-id "$OPERATION" --artifact-id "$ARTIFACT" --payload-digest "$DIGEST" \
+                --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$ATTEMPT" ;;
+          esac
