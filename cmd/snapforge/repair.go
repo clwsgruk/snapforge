@@ -456,7 +456,7 @@ func newRepairStageCommand() *cobra.Command {
 Provide --operation-id, --validation-event-id, --workspace-root and --result-dir
 to read the committed candidate in the owning Actions run. For retained legacy
 events, provide --validation-envelope, --candidate and --output. Legacy run
-coordinates default to the Actions environment.`
+coordinates default to GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT.`
 
 	return command
 }

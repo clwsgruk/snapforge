@@ -99,6 +99,11 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		t.Fatalf("write candidate ZIP fixture: %v", err)
 	}
 
+	expiresAt := now.Add(time.Hour)
+	if isInlineRepair(workflow) {
+		expiresAt = now.Add(60 * 24 * time.Hour)
+	}
+
 	validation := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-validation", OperationID: opID,
 		Kind: operation.KindRepair, Run: &run, RepairIteration: 1, Status: operation.StatusSucceeded,
@@ -107,7 +112,7 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		Evidence: []operation.EvidenceRef{
 			{
 				Kind: "repair-candidate", Name: "candidate", Digest: digestStageFixture(archive.Bytes()),
-				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: now.Add(60 * 24 * time.Hour), Redacted: true,
+				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: expiresAt, Redacted: true,
 			},
 		},
 	}
