@@ -34,31 +34,31 @@ func testCheckout(t *testing.T) (string, string) {
 	return workspace, strings.TrimSpace(string(sha))
 }
 
-func installFakePodman(t *testing.T) {
+func installFakeDocker(t *testing.T) {
 	t.Helper()
 
 	if os.Geteuid() == 0 {
-		t.Skip("Podman production preflight intentionally rejects root")
+		t.Skip("Docker production preflight intentionally rejects root")
 	}
 
-	program, err := os.ReadFile("testdata/podman")
+	program, err := os.ReadFile("testdata/docker")
 	if err != nil {
-		t.Fatalf("read fake Podman: %v", err)
+		t.Fatalf("read fake Docker: %v", err)
 	}
 
 	bin := t.TempDir()
 
-	writeFileErr := os.WriteFile(filepath.Join(bin, "podman"), program, 0o755)
+	writeFileErr := os.WriteFile(filepath.Join(bin, "docker"), program, 0o755)
 	if writeFileErr != nil {
-		t.Fatalf("install fake Podman: %v", writeFileErr)
+		t.Fatalf("install fake Docker: %v", writeFileErr)
 	}
 
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("DOCKER_HOST", "")
 }
 
-func TestPodmanProtectsHostBoundaries(t *testing.T) {
-	installFakePodman(t)
+func TestDockerProtectsHostBoundaries(t *testing.T) {
+	installFakeDocker(t)
 
 	for _, test := range []struct {
 		name         string
@@ -87,7 +87,7 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 			t.Setenv("SNAPFORGE_TEST_MODE", test.name)
 			t.Setenv("SNAPFORGE_TEST_MARKER", marker)
 
-			result, err := (Podman{}).Run(t.Context(), input)
+			result, err := (Docker{}).Run(t.Context(), input)
 
 			if test.wantAnyError && err == nil {
 				t.Fatal("Run() accepted unsafe provider result symlink")
@@ -170,29 +170,29 @@ func TestPodmanProtectsHostBoundaries(t *testing.T) {
 	}
 }
 
-func TestPodmanSuppliesCodexReasoningDefault(t *testing.T) {
-	installFakePodman(t)
+func TestDockerSuppliesCodexReasoningDefault(t *testing.T) {
+	installFakeDocker(t)
 	t.Setenv("SNAPFORGE_TEST_MODE", "codex-default")
 
 	input := boundaryRunInput(t)
 	input.Profile.Name = "codex"
 
-	if _, err := (Podman{}).Run(t.Context(), input); err != nil {
+	if _, err := (Docker{}).Run(t.Context(), input); err != nil {
 		t.Fatalf("run Codex with read-only medium reasoning default: %v", err)
 	}
 }
 
-func TestPodmanRetryPreservesSuccessfulOutput(t *testing.T) {
-	installFakePodman(t)
+func TestDockerRetryPreservesSuccessfulOutput(t *testing.T) {
+	installFakeDocker(t)
 	input := boundaryRunInput(t)
 	t.Setenv("SNAPFORGE_TEST_MODE", "no-change")
 
-	first, err := (Podman{}).Run(t.Context(), input)
+	first, err := (Docker{}).Run(t.Context(), input)
 	if err != nil {
 		t.Fatalf("first attempt: %v", err)
 	}
 
-	second, err := (Podman{}).Run(t.Context(), input)
+	second, err := (Docker{}).Run(t.Context(), input)
 	if err != nil {
 		t.Fatalf("retry: %v", err)
 	}
@@ -211,19 +211,19 @@ func TestPodmanRetryPreservesSuccessfulOutput(t *testing.T) {
 	}
 }
 
-func TestPodmanRetryPreservesInterruptedOutput(t *testing.T) {
-	installFakePodman(t)
+func TestDockerRetryPreservesInterruptedOutput(t *testing.T) {
+	installFakeDocker(t)
 	input := boundaryRunInput(t)
 	t.Setenv("SNAPFORGE_TEST_MODE", "interrupted")
 
-	_, err := (Podman{}).Run(t.Context(), input)
+	_, err := (Docker{}).Run(t.Context(), input)
 	if err == nil {
 		t.Fatal("interrupted attempt succeeded")
 	}
 
 	t.Setenv("SNAPFORGE_TEST_MODE", "no-change")
 
-	_, err = (Podman{}).Run(t.Context(), input)
+	_, err = (Docker{}).Run(t.Context(), input)
 	if err != nil {
 		t.Fatalf("retry after interrupted output: %v", err)
 	}

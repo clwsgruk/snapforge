@@ -175,7 +175,7 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, mode repairC
 
 	flags.StringVar(&o.run.Agent.Image, "agent-image", "", imageHelp)
 	flags.StringVar(&o.run.Agent.ProviderURL, "agent-provider", "", "Isolated OpenRouter gateway base URL")
-	flags.StringVar(&o.run.Agent.Network, "agent-network", "snapforge-repair", "Restricted rootless Podman network")
+	flags.StringVar(&o.run.Agent.Network, "agent-network", "", "Isolated Docker network for the repair agent")
 	flags.StringVar(&o.run.Agent.ProxyURL, "agent-proxy", "", "Allowlisting HTTP proxy for the agent network")
 	flags.StringVar(&o.vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
 	flags.StringVar(&o.run.Deadline, "deadline", "", "Overall repair deadline in RFC3339, defaults to time-budget")

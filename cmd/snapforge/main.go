@@ -65,6 +65,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		newStateCommand(dependencies, factory),
 		newRecoverCommand(dependencies),
 		newServeGatewayCommand(),
+		newAgentCommand(),
 		newVersionCommand(),
 	)
 

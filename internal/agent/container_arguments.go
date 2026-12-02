@@ -1,40 +1,36 @@
 package agent
 
 import (
+	"encoding/csv"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // containerArguments defines the container's mount, resource and environment
 // policy. Credential sources are checked before the subprocess can start.
 func containerArguments(profile Profile, purpose Purpose, workspace, outputDirectory, providerDirectory, name string) ([]string, error) {
-	// Map the image's UID/GID 1000 to the runner on private mounts.
-	return containerArgumentsWithIdentity(profile, purpose, workspace, outputDirectory, providerDirectory, name, "--userns=keep-id:uid=1000,gid=1000")
-}
-
-func containerArgumentsWithIdentity(profile Profile, purpose Purpose, workspace, outputDirectory, providerDirectory, name string, identity ...string) ([]string, error) {
-	workspaceMode := "rw"
-	if purpose == Classify {
-		workspaceMode = "ro"
-	}
-
 	arguments := []string{
 		"run",
 		"--rm",
 		"--name", name,
+		"--user", dockerUser(),
+		"--pull=never",
+		"--log-driver=none", // Capture attached output only in the private attempt log.
 		"--read-only",
 		"--cap-drop=all",
 		"--security-opt=no-new-privileges",
 		"--network", profile.Network,
+		"--label", sandboxLabel + "=" + profile.Network,
 		"--pids-limit", strconv.Itoa(profile.PIDs),
 		"--cpus", profile.CPUs,
 		"--memory", profile.Memory,
 		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777",
-		"--volume", workspace + ":/workspace:" + workspaceMode + ",Z",
-		"--volume", filepath.Join(workspace, ".git") + ":/workspace/.git:ro,Z",
-		"--volume", providerDirectory + ":/output:rw,Z",
+		"--mount", dockerBind(workspace, "/workspace", purpose == Classify),
+		"--mount", dockerBind(filepath.Join(workspace, ".git"), "/workspace/.git", true),
+		"--mount", dockerBind(providerDirectory, "/output", false),
 		"--workdir", "/workspace",
 	}
 
@@ -45,12 +41,7 @@ func containerArgumentsWithIdentity(profile Profile, purpose Purpose, workspace,
 			return nil, fmt.Errorf("write Codex defaults: %w", err)
 		}
 
-		arguments = append(arguments, "--volume", configPath+":/etc/codex/config.toml:ro,Z")
-	}
-
-	if profile.Name == "opencode" {
-		arguments = append(arguments, "--pull=never")
-		arguments = append(arguments, identity...)
+		arguments = append(arguments, "--mount", dockerBind(configPath, "/etc/codex/config.toml", true))
 	}
 
 	for _, credential := range profile.Credentials {
@@ -60,11 +51,11 @@ func containerArgumentsWithIdentity(profile Profile, purpose Purpose, workspace,
 		}
 
 		info, err := os.Lstat(source)
-		if err != nil || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
 			return nil, errUnsafeCredentialSource
 		}
 
-		arguments = append(arguments, "--volume", source+":"+credential.Target+":ro,Z")
+		arguments = append(arguments, "--mount", dockerBind(source, credential.Target, true))
 	}
 
 	for key, value := range profile.Environment {
@@ -76,4 +67,21 @@ func containerArgumentsWithIdentity(profile Profile, purpose Purpose, workspace,
 	arguments = append(arguments, profile.Command...)
 
 	return arguments, nil
+}
+
+func dockerBind(source, target string, readOnly bool) string {
+	fields := []string{"type=bind", "src=" + source, "dst=" + target}
+	if readOnly {
+		fields = append(fields, "readonly")
+	}
+
+	var argument strings.Builder
+
+	writer := csv.NewWriter(&argument)
+
+	// A strings.Builder accepts every write.
+	_ = writer.Write(fields)
+	writer.Flush()
+
+	return strings.TrimSuffix(argument.String(), "\n")
 }

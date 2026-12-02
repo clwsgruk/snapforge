@@ -19,6 +19,7 @@ type classificationFlags struct {
 	job                                    scan.ClassificationJob
 	legacyController, legacyRepository     string
 	workspaceRoot, outputRoot              string
+	agentNetwork, agentProvider            string
 	githubOutput                           string
 	sandboxOutcome, providerOutcome        string
 	providerStatus                         string
@@ -49,6 +50,8 @@ func (o *classificationFlags) bind(cmd *cobra.Command) {
 	flags.IntVar(&o.job.Run.Attempt, "run-attempt", 0, "Actions run attempt (defaults to GITHUB_RUN_ATTEMPT)")
 	flags.StringVar(&o.workspaceRoot, "workspace-root", "", "Private checkout root")
 	flags.StringVar(&o.outputRoot, "private-output-root", "", "Private agent output root")
+	flags.StringVar(&o.agentNetwork, "agent-network", "", "Isolated Docker network for the classification agent")
+	flags.StringVar(&o.agentProvider, "agent-provider", "", "Isolated OpenRouter gateway base URL")
 	flags.StringVar(&o.job.Output, "output", "", "Public envelope path")
 	flags.StringVar(&o.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 	flags.StringVar(&o.sandboxOutcome, "sandbox-outcome", "", "Actions sandbox installation step outcome")
@@ -142,15 +145,17 @@ func (o classificationFlags) classify(ctx context.Context) (*operation.Classific
 
 func (o classificationFlags) newClassifier() (triage.Classifier, error) {
 	profile, err := agent.NewOpenCodeProfile(agent.OpenCodeOptions{
-		Image: os.Getenv("AGENT_IMAGE"), ProviderURL: "http://10.89.250.3:8081/api/v1",
-		Network: "snapforge-repair", ProxyURL: "http://10.89.250.2:3128", Timeout: classificationTimeout,
+		Image: os.Getenv("AGENT_IMAGE"), ProviderURL: o.agentProvider,
+		Network: o.agentNetwork, Timeout: classificationTimeout,
 	})
 	if err != nil {
 		return nil, err
 	}
 
+	profile.Environment["OPENCODE_DISABLE_MODELS_FETCH"] = "1"
+
 	return triage.AgentClassifier{
-		Runner: agent.Podman{}, Profile: profile, WorkspaceRoot: o.workspaceRoot, OutputRoot: o.outputRoot,
+		Runner: agent.Docker{}, Profile: profile, WorkspaceRoot: o.workspaceRoot, OutputRoot: o.outputRoot,
 		PrepareWorkspace: agent.PrepareClassificationCheckout,
 	}, nil
 }

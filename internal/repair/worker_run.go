@@ -93,7 +93,7 @@ func runWorkerLoop(ctx context.Context, request Request, options WorkerOptions, 
 	}
 
 	runner := AgentRemediator{
-		Runner: agent.Podman{}, Profile: profile, WorkspaceRoot: options.WorkspaceRoot, OutputRoot: options.OutputRoot,
+		Runner: agent.Docker{}, Profile: profile, WorkspaceRoot: options.WorkspaceRoot, OutputRoot: options.OutputRoot,
 	}
 	loop := Loop{
 		Agent: runner, Validators: options.Validators, Now: options.Now,

@@ -30,14 +30,18 @@ func TestWorkspaceGitCommandTrustsOnlyJobDirectory(t *testing.T) {
 	}
 }
 
-func TestPodmanDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
-	installFakePodman(t)
+func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
+	installFakeDocker(t)
 	t.Setenv("SNAPFORGE_TEST_MODE", "no-change")
 	t.Setenv("ACTIONS_RUNTIME_TOKEN", "runtime-token-that-must-not-cross")
 	t.Setenv("GITHUB_TOKEN", "github-token-that-must-not-cross")
+	t.Setenv("SNAPFORGE_OPENROUTER_SECRET", "provider-secret-that-must-not-cross")
+	t.Setenv("DOCKER_HOST", "tcp://example.invalid:2376")
+	t.Setenv("DOCKER_CONTEXT", "remote")
+	t.Setenv("DOCKER_CONFIG", "/untrusted/client-config")
 
 	runner := t.TempDir()
-	for _, name := range []string{"runner-worker", "docker.sock", "podman.sock"} {
+	for _, name := range []string{"runner-worker", "docker.sock"} {
 		if err := os.WriteFile(filepath.Join(runner, name), []byte("secret runner state"), 0o600); err != nil {
 			t.Fatalf("seed runner file: %v", err)
 		}
@@ -60,23 +64,39 @@ func TestPodmanDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 	}
 
 	joined := strings.Join(arguments, "\x00")
-	for _, forbidden := range []string{runner, "ACTIONS_RUNTIME_TOKEN", "GITHUB_TOKEN", "docker.sock", "podman.sock"} {
+	for _, forbidden := range []string{runner, "ACTIONS_RUNTIME_TOKEN", "GITHUB_TOKEN", "SNAPFORGE_OPENROUTER_SECRET", "docker.sock"} {
 		if strings.Contains(joined, forbidden) {
 			t.Fatalf("sandbox arguments expose %q: %q", forbidden, joined)
 		}
 	}
 
-	if _, err := (Podman{}).Run(t.Context(), input); err != nil {
+	for _, argument := range []string{
+		"--pull=never", "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges", dockerUser(),
+		"type=bind,src=" + input.Workspace + ",dst=/workspace",
+		"type=bind,src=" + filepath.Join(input.Workspace, ".git") + ",dst=/workspace/.git,readonly",
+		"type=bind,src=" + credential + ",dst=/run/agent-credentials/test-fixture,readonly",
+	} {
+		if !slices.Contains(arguments, argument) {
+			t.Errorf("agent arguments omit %q", argument)
+		}
+	}
+
+	classification, err := containerArguments(input.Profile, Classify, input.Workspace, input.OutputDirectory, t.TempDir(), "classification-test")
+	if err != nil || !slices.Contains(classification, "type=bind,src="+input.Workspace+",dst=/workspace,readonly") {
+		t.Fatalf("classification requires a read-only workspace: %v (%v)", classification, err)
+	}
+
+	if _, err := (Docker{}).Run(t.Context(), input); err != nil {
 		t.Fatalf("run credential isolation probe: %v", err)
 	}
 }
 
-func TestPodmanRejectsRemoteContainerConnections(t *testing.T) {
-	installFakePodman(t)
-	t.Setenv("CONTAINER_HOST", "unix:///run/podman/podman.sock")
+func TestDockerRejectsUnisolatedNetworks(t *testing.T) {
+	installFakeDocker(t)
+	t.Setenv("SNAPFORGE_TEST_NETWORK_SHAPE", "bridge true false nat")
 
-	_, err := (Podman{}).Run(t.Context(), boundaryRunInput(t))
-	if !errors.Is(err, errRemotePodmanConfigured) {
-		t.Fatalf("Run() error = %v, want remote connection refusal", err)
+	_, err := (Docker{}).Run(t.Context(), boundaryRunInput(t))
+	if !errors.Is(err, errIsolatedNetwork) {
+		t.Fatalf("Run() error = %v, want unisolated network refusal", err)
 	}
 }

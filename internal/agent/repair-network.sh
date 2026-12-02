@@ -10,7 +10,12 @@ restricted=(--pull=never --read-only --cap-drop=all --security-opt=no-new-privil
 case "$1" in
     prepare)
         image=$2
-        config=$(realpath -e -- "$(dirname -- "${BASH_SOURCE[0]}")/mirrors.conf")
+        config=$(mktemp)
+        trap 'rm -f -- "$config"' EXIT
+        # The pinned worker still uses the original fixed Podman addresses.
+        sed -e 's/^http_port .*/http_port 10.89.250.2:3128/' \
+            -e 's|^acl agent_net src .*|acl agent_net src 10.89.250.0/24|' \
+            "$(dirname -- "${BASH_SOURCE[0]}")/container/mirrors.conf" > "$config"
         podman network create --internal --subnet=10.89.250.0/24 --gateway=10.89.250.1 "$network"
         podman network create "$egress"
 

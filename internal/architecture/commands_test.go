@@ -13,8 +13,8 @@ func TestCommandSourceLayout(t *testing.T) {
 	commands := filepath.Join(filepath.Dir(internalRoot(t)), "cmd")
 	expected := map[string][]string{
 		"snapforge": {
-			"action.go", "classify.go", "dispatch.go", "help.go", "main.go", "recover.go",
-			"repair.go", "scan.go", "serve_gateway.go", "state.go", "version.go",
+			"action.go", "agent.go", "classify.go", "dispatch.go", "help.go", "main.go",
+			"recover.go", "repair.go", "scan.go", "state.go", "version.go",
 		},
 		"snapforge-dashboard": {"main.go"},
 	}

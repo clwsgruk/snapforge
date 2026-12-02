@@ -98,9 +98,9 @@ produce `validation-unavailable`. See [validation](#validation) and [approval gu
 ## GitHub Actions OpenCode profile
 
 The Actions repair worker uses OpenCode 2 in the digest-pinned image defined by
-[`internal/agent/Dockerfile`](../internal/agent/Dockerfile). The image verifies
+[`internal/agent/container/Dockerfile`](../internal/agent/container/Dockerfile). The image verifies
 the OpenCode release archive's SHA-256 and installs the trusted system profile
-[`opencode.json`](../internal/agent/opencode.json). Repair and triage have
+[`opencode.json`](../internal/agent/container/opencode.json). Repair and triage have
 separately pinned OpenRouter model IDs; changing a model is a profile/image
 change, not a Go code change. There is no Z.ai routing or price recording.
 

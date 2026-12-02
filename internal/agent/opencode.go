@@ -17,7 +17,7 @@ var (
 )
 
 // OpenCodeOptions configures the trusted OpenCode profile without exposing any
-// provider secret. Network names a rootless internal Podman network, ProviderURL
+// provider secret. Network names an isolated Docker network, ProviderURL
 // addresses the OpenRouter gateway and ProxyURL addresses the mirror proxy.
 type OpenCodeOptions struct {
 	Image       string

@@ -73,7 +73,7 @@ func ValidateCPUs(value string) error {
 	return nil
 }
 
-// ValidateMemory accepts bounded Podman memory sizes, with a minimum of 6 MiB.
+// ValidateMemory accepts bounded container memory sizes, with a minimum of 6 MiB.
 func ValidateMemory(value string) error {
 	parts := memorySize.FindStringSubmatch(value)
 	if parts == nil {

@@ -180,7 +180,7 @@ jobs:
           persist-credentials: false
 
       - name: Build the digest-pinned OpenCode image
-        run: docker build --file internal/agent/Dockerfile --tag snapforge-agent:ci .
+        run: docker build --tag snapforge-agent:ci internal/agent/container
 
       - name: Check the OpenCode and adapter versions
         run: |
@@ -196,21 +196,14 @@ jobs:
       - name: Build the gateway worker
         run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/snapforge-agent-ci" ./cmd/snapforge
 
-      - name: Trial hosted Docker containment
-        id: docker-trial
-        continue-on-error: true
+      - name: Verify hosted Docker containment
         env:
           SNAPFORGE_DOCKER_TRIAL_IMAGE: snapforge-agent:ci
         run: >-
           SNAPFORGE_DOCKER_TRIAL_WORKER="$RUNNER_TEMP/snapforge-agent-ci"
           go test ./internal/agent -run '^TestOpenCodeDockerBoundary$' -count=1 -v
 
-      - name: Report the Docker trial result
-        env:
-          TRIAL_OUTCOME: ${{ steps.docker-trial.outcome }}
-        run: printf 'Hosted Docker containment trial **%s**.\n' "$TRIAL_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify rootless Podman containment
+      - name: Verify compatibility with the pinned Podman worker
         env:
           SNAPFORGE_CONTAINMENT_IMAGE: snapforge-agent:ci
         run: |
@@ -223,7 +216,6 @@ jobs:
           bash internal/agent/repair-network.sh provider "$SNAPFORGE_CONTAINMENT_IMAGE" "$RUNNER_TEMP/snapforge-agent-ci" "$work/provider"
           rm -f "$work/provider"
           bash internal/agent/repair-network.sh verify "$SNAPFORGE_CONTAINMENT_IMAGE"
-          go test ./internal/agent -run '^TestOpenCodeRealPodmanBoundary$' -count=1
 
   action-pins:
     name: Action pins
