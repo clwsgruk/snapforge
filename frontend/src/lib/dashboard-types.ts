@@ -46,21 +46,6 @@ export type Issue = {
   updatedAt?: string;
 };
 
-export type AuditEntry = {
-  id: number;
-  recorded_at: string;
-  repo: string;
-  action: string;
-  mode: string;
-  status: string;
-  dedupe_key?: string;
-  url?: string;
-  issue_number?: string;
-  pr_number?: string;
-  error_code?: string;
-  reason?: string;
-};
-
 export type Finding = {
   id: string;
   repository: string;
@@ -84,55 +69,6 @@ export type ClassificationRevision = {
   evidence: string[];
   authoritative: boolean;
   created_at: string;
-};
-
-export type ActionItem = {
-  id: string;
-  kind: string;
-  repository: string;
-  finding_id?: string;
-  execution_id?: string;
-  proposal_id?: string;
-  title: string;
-  summary: string;
-  state: "pending" | "approved" | "rejected" | "revision-requested" | "acknowledged" | "invalidated";
-  binding_hash: string;
-  nonce: string;
-  created_at: string;
-  expires_at?: string;
-};
-
-export type ApprovalReview = {
-  summary: string;
-  failure_url?: string;
-  compare_url: string;
-  branch_url: string;
-  base_commit_url: string;
-  staged_commit_url: string;
-  base_sha: string;
-  staging_commit_sha: string;
-  staging_repository: string;
-  staging_branch: string;
-};
-
-export type Execution = {
-  id: string;
-  parent_id?: string;
-  kind: string;
-  repository: string;
-  finding_id?: string;
-  retry_of?: string;
-  status: "queued" | "running" | "retrying" | "succeeded" | "failed" | "cancelled" | "unknown";
-  attempts: number;
-  created_at: string;
-  updated_at: string;
-  started_at?: string;
-  completed_at?: string;
-  error?: string;
-  queue?: string;
-  schedule_name?: string;
-  outcome?: string;
-  disposition?: string;
 };
 
 export type ActionEvent = {
@@ -337,39 +273,27 @@ export type Dashboard = {
   pull_requests: PullRequest[];
   testing_issues: Issue[];
   config_errors: Array<{ source?: string; scope?: string; message: string; url?: string }>;
-  audit_log?: AuditEntry[];
-  findings?: Finding[];
-  classification_history?: ClassificationRevision[];
-  action_items?: ActionItem[];
-  action_source_urls?: Record<string, string>;
-  approval_reviews?: Record<string, ApprovalReview>;
-  executions?: Execution[];
-  snapshot_schema_version?: string;
-  snapshot_generated_at?: string;
-  data_sha?: string;
-  controller_repository?: string;
-  schedule?: SnapshotSchedule;
-  scan_overdue?: boolean;
+  findings: Finding[];
+  classification_history: ClassificationRevision[];
+  snapshot_schema_version: "snapforge-dashboard-v1";
+  snapshot_generated_at: string;
+  data_sha: string;
+  controller_repository: string;
+  schedule: SnapshotSchedule;
+  scan_overdue: boolean;
   latest_measurement?: BranchMeasurement;
-  coverage?: RepositoryCoverage[];
-  operations?: SnapshotOperation[];
-  pending_actions?: PendingSnapshotAction[];
-  allowed_controls?: SnapshotControl[];
-  trusted?: boolean;
+  coverage: RepositoryCoverage[];
+  operations: SnapshotOperation[];
+  pending_actions: PendingSnapshotAction[];
+  allowed_controls: SnapshotControl[];
+  trusted: boolean;
   trust_warning?: string;
-  stale?: boolean;
+  stale: boolean;
   fetch_error?: string;
-  mutations_enabled?: boolean;
-  writes_enabled?: boolean;
+  mutations_enabled: boolean;
+  writes_enabled: boolean;
   csrf_token?: string;
-  configuration: Record<string, string | number | boolean | null>;
-  monitor?: {
-    running: boolean;
-    last_started?: string;
-    last_finished?: string;
-    last_error?: string;
-    last_cycle?: string;
-  };
+  configuration: Record<string, unknown>;
   summary: {
     repository_count: number;
     failed_count: number;

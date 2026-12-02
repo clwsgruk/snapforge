@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { emptyDashboard } from "@monitor/test-dashboard";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const fixture: { operations: SnapshotOperation[] } = JSON.parse(
@@ -11,28 +12,7 @@ const fixture: { operations: SnapshotOperation[] } = JSON.parse(
 );
 
 const dashboard: Dashboard = {
-  schema_version: 3,
-  application_version: "1234567890abcdef",
-  collected_at: "2026-11-30T12:05:00Z",
-  repository_source: "snapcrafters/tokenator:tokenator.yaml",
-  repositories: [],
-  failed_runs: [],
-  in_progress_runs: [],
-  disabled_workflows: [],
-  workflow_filename_drift: [],
-  pull_requests: [],
-  testing_issues: [],
-  config_errors: [],
-  audit_log: [],
-  configuration: {},
-  monitor: { running: false },
-  summary: {
-    repository_count: 0,
-    failed_count: 0,
-    in_progress_count: 0,
-    needs_review_count: 0,
-    health: "healthy",
-  },
+  ...emptyDashboard,
   operations: fixture.operations,
 };
 

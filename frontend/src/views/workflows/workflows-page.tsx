@@ -110,7 +110,7 @@ const WorkflowsPage = ({
               to inspect its outcome, lineage, repair attempts and Actions phases.
             </p>
           </div>
-          {dashboard?.snapshot_schema_version && <CollectionStatus dashboard={dashboard} onChanged={onChanged} />}
+          {dashboard && <CollectionStatus dashboard={dashboard} onChanged={onChanged} />}
           <Tabs
             aria-label="Filter Snapforge operations by status"
             className="workflow-tabs"

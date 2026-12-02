@@ -1,32 +1,27 @@
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isDashboard = (value: unknown): value is Dashboard => {
   if (!isRecord(value) || !isRecord(value.summary)) return false;
 
-  const versionedFieldsValid =
-    value.snapshot_schema_version === undefined
-      ? isRecord(value.monitor) &&
-        Array.isArray(value.audit_log) &&
-        Array.isArray(value.action_items) &&
-        Array.isArray(value.executions)
-      : typeof value.snapshot_schema_version === "string" &&
-        typeof value.snapshot_generated_at === "string" &&
-        typeof value.data_sha === "string" &&
-        typeof value.controller_repository === "string" &&
-        isRecord(value.schedule) &&
-        typeof value.schedule.label === "string" &&
-        typeof value.scan_overdue === "boolean" &&
-        Array.isArray(value.coverage) &&
-        Array.isArray(value.operations) &&
-        Array.isArray(value.pending_actions) &&
-        typeof value.trusted === "boolean" &&
-        typeof value.stale === "boolean" &&
-        typeof value.mutations_enabled === "boolean";
-
   return (
-    versionedFieldsValid &&
+    value.snapshot_schema_version === "snapforge-dashboard-v1" &&
+    typeof value.snapshot_generated_at === "string" &&
+    typeof value.data_sha === "string" &&
+    typeof value.controller_repository === "string" &&
+    isRecord(value.schedule) &&
+    typeof value.schedule.label === "string" &&
+    typeof value.scan_overdue === "boolean" &&
+    Array.isArray(value.coverage) &&
+    Array.isArray(value.operations) &&
+    Array.isArray(value.pending_actions) &&
+    typeof value.trusted === "boolean" &&
+    typeof value.stale === "boolean" &&
+    typeof value.mutations_enabled === "boolean" &&
+    typeof value.writes_enabled === "boolean" &&
+    Array.isArray(value.allowed_controls) &&
     typeof value.schema_version === "number" &&
     typeof value.application_version === "string" &&
     typeof value.collected_at === "string" &&

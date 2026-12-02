@@ -1,64 +1,7 @@
-.action-queue,
 .attention-panel {
   grid-column: 1 / -1;
 }
 
-.action-stack {
-  display: grid;
-  gap: var(--dimension-200);
-  margin-block-start: var(--dimension-200);
-}
-.action-card {
-  background: var(--color-background);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-warning);
-}
-.action-card__header {
-  align-items: start;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  display: flex;
-  font: inherit;
-  gap: var(--dimension-200);
-  inline-size: 100%;
-  justify-content: space-between;
-  padding: var(--dimension-250);
-  text-align: start;
-}
-.action-card__header:hover {
-  background: var(--color-background-hover);
-}
-.action-card__header:focus-visible {
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
-  outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
-}
-.action-card__header-end {
-  align-items: center;
-  display: flex;
-  gap: var(--dimension-150);
-}
-.action-card__indicator {
-  font-size: var(--dimension-size-fontSize-300);
-  font-weight: var(--typography-weight-medium);
-  line-height: 1;
-  min-inline-size: var(--dimension-500);
-  text-align: center;
-}
-.action-card__body {
-  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  padding: 0 var(--dimension-250) var(--dimension-250);
-}
-.action-card h3 {
-  font-size: var(--dimension-size-fontSize-400);
-  margin: var(--dimension-050) 0 0;
-}
-.action-card__summary {
-  font-size: var(--dimension-size-fontSize-350);
-  margin: var(--dimension-150) 0 var(--dimension-100);
-  max-inline-size: 60rem;
-}
 .action-card__meta {
   align-items: center;
   color: var(--color-text-muted);
@@ -74,19 +17,6 @@
   gap: var(--dimension-050);
   margin-block-start: var(--dimension-200);
   max-inline-size: 52rem;
-}
-.approval-evidence {
-  border-block: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  margin-block-start: var(--dimension-200);
-  padding-block: var(--dimension-150);
-}
-.approval-evidence h4 {
-  margin: 0 0 var(--dimension-100);
-}
-.approval-evidence__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--dimension-100) var(--dimension-250);
 }
 .approval-evidence__details {
   display: flex;
@@ -104,50 +34,6 @@
 .approval-evidence__details dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.action-card__summary {
-  overflow-wrap: anywhere;
-}
-.approval-prompt {
-  display: grid;
-  gap: var(--dimension-150);
-  margin-block: var(--dimension-150) var(--dimension-100);
-  max-inline-size: 75ch;
-  overflow-wrap: anywhere;
-}
-.approval-prompt h4 {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-  font-weight: var(--typography-weight-medium);
-  margin: 0 0 var(--dimension-050);
-}
-.approval-prompt__title,
-.approval-prompt__prose p {
-  margin: 0;
-}
-.approval-prompt__title {
-  font-weight: var(--typography-weight-medium);
-}
-.approval-prompt__prose p + p {
-  margin-block-start: var(--dimension-100);
-}
-.approval-prompt__commits {
-  display: grid;
-  gap: var(--dimension-100);
-  margin: 0;
-  padding-inline-start: var(--dimension-250);
-}
-.approval-prompt__commits .approval-prompt__prose,
-.approval-prompt__commits details {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-}
-.approval-prompt__commits details {
-  margin-block-start: var(--dimension-050);
-}
-.approval-prompt__commits ul {
-  margin: var(--dimension-050) 0;
-  padding-inline-start: var(--dimension-200);
 }
 .guidance-field small {
   color: var(--color-text-muted);
@@ -369,21 +255,6 @@
   .section-heading {
     align-items: start;
     flex-direction: column;
-  }
-  .action-card {
-    padding: 0;
-  }
-  .action-card__header {
-    flex-direction: column;
-    gap: var(--dimension-100);
-    padding: var(--dimension-150);
-  }
-  .action-card__header-end {
-    inline-size: 100%;
-    justify-content: space-between;
-  }
-  .action-card__body {
-    padding: 0 var(--dimension-150) var(--dimension-150);
   }
   .action-card__controls .ds.button {
     inline-size: 100%;

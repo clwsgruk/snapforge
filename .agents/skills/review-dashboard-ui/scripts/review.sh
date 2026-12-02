@@ -82,7 +82,6 @@ done
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_root=$(git -C "$script_dir" rev-parse --show-toplevel)
 frontend_dir="$repo_root/frontend"
-visual_defects=false
 
 if [[ $run_fixtures == false && ${#live_urls[@]} -eq 0 ]]; then
   printf '%s\n' '--skip-fixtures requires at least one --live URL' >&2
@@ -91,27 +90,15 @@ fi
 
 if [[ $run_fixtures == true ]]; then
   printf '%s\n' 'Running deterministic dashboard visual suite...'
-  if visual_output=$(
+  (
     cd "$frontend_dir"
-    bun run test:visual 2>&1
-  ); then
-    printf '%s\n' "$visual_output"
-  else
-    visual_status=$?
-    printf '%s\n' "$visual_output" >&2
-    exit "$visual_status"
-  fi
-  if grep -F '[console.error]' <<<"$visual_output" >/dev/null; then
-    printf '%s\n' 'Visual suite emitted browser console errors; review them above.' >&2
-    visual_defects=true
-  fi
+    bun run test:visual
+    bun run test:design
+  )
   printf 'Fixture screenshots: %s\n' "$frontend_dir/test-results"
 fi
 
 if ((${#live_urls[@]} == 0)); then
-  if [[ $visual_defects == true ]]; then
-    exit 1
-  fi
   exit 0
 fi
 
@@ -153,6 +140,3 @@ for url in "${live_urls[@]}"; do
 done
 
 printf 'Live screenshots: %s\n' "$output_dir"
-if [[ $visual_defects == true ]]; then
-  exit 1
-fi

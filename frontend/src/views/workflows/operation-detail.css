@@ -19,6 +19,7 @@
 }
 .operation-detail--expanded {
   animation: none;
+  grid-template-columns: minmax(0, 1fr);
   block-size: auto;
   border-inline-start: 0;
   box-shadow: none;

@@ -5,7 +5,6 @@ import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader } from "@monitor/components/page-header";
 import { StatusBar } from "@monitor/components/status-bar";
-import AnalyticsPage from "@monitor/views/analytics/analytics-page";
 import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
@@ -44,7 +43,7 @@ const MonitorApp = (): React.JSX.Element => {
   let page: React.JSX.Element;
 
   if (location.pathname.startsWith("/analytics") && dashboard) {
-    page = dashboard.snapshot_schema_version ? <SnapshotAnalytics dashboard={dashboard} /> : <AnalyticsPage />;
+    page = <SnapshotAnalytics dashboard={dashboard} />;
   } else if (location.pathname.startsWith("/audit-log")) {
     page = <AuditLogPage dashboard={dashboard} />;
   } else if (location.pathname.startsWith("/workflows")) {
@@ -59,11 +58,7 @@ const MonitorApp = (): React.JSX.Element => {
       navigation={
         <Navigation
           currentUrl={location.pathname}
-          failedCount={
-            dashboard?.operations?.filter((item) => item.status === "failed").length ??
-            dashboard?.executions?.filter((item) => item.status === "failed").length ??
-            0
-          }
+          failedCount={dashboard?.operations.filter((item) => item.status === "failed").length ?? 0}
           reviewCount={dashboard?.summary.needs_review_count ?? 0}
         />
       }
@@ -79,12 +74,6 @@ const MonitorApp = (): React.JSX.Element => {
               <div className="notification negative" role="alert">
                 <strong>{dashboard ? "Monitor data refresh failed" : "Initial snapshot fetch failed"}</strong>
                 <span>{state.error}</span>
-              </div>
-            )}
-            {dashboard?.monitor?.last_error && (
-              <div className="notification negative" role="alert">
-                <strong>Latest monitor cycle failed</strong>
-                <span>{dashboard.monitor.last_error}</span>
               </div>
             )}
             {state.loading && !dashboard ? (

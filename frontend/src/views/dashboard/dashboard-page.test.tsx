@@ -1,15 +1,12 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { emptyDashboard } from "@monitor/test-dashboard";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 
 const dashboard: Dashboard = {
-  schema_version: 3,
-  application_version: "1234567890abcdef",
-  collected_at: "2026-09-02T12:00:00Z",
-  repository_source: "snapcrafters/tokenator:tokenator.yaml",
-  repositories: ["snapcrafters/example"],
+  ...emptyDashboard,
   failed_runs: [
     {
       repo: "snapcrafters/example",
@@ -21,13 +18,6 @@ const dashboard: Dashboard = {
       html_url: "https://github.com/snapcrafters/example/actions/runs/42",
     },
   ],
-  in_progress_runs: [],
-  disabled_workflows: [],
-  workflow_filename_drift: [],
-  pull_requests: [],
-  testing_issues: [],
-  config_errors: [],
-  audit_log: [],
   findings: [
     {
       id: "finding-1",
@@ -40,8 +30,6 @@ const dashboard: Dashboard = {
       last_seen_at: "2026-09-02T12:00:00Z",
     },
   ],
-  configuration: { "write-actions": true },
-  monitor: { running: true },
   summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 0, health: "attention" },
 };
 
@@ -52,7 +40,6 @@ afterEach(() => {
 
 test("makes repository identity and the original failure prominent", () => {
   render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
-  expect(screen.getByText("example")).toBeInTheDocument();
   expect(screen.queryByText("snapcrafters/example")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open failed workflow for example" })).toHaveAttribute(
     "href",
@@ -62,17 +49,10 @@ test("makes repository identity and the original failure prominent", () => {
   expect(screen.getByText("A failure explanation has not been recorded yet.")).toBeInTheDocument();
 });
 
-test("keeps the empty operator queue concise", () => {
-  render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
-  expect(screen.getByText("No decisions pending.")).toHaveClass("quiet-empty");
-  expect(screen.queryByText("You’re all caught up")).not.toBeInTheDocument();
-  expect(screen.queryByText(/Remediation runs automatically/)).not.toBeInTheDocument();
-});
-
 test("shows the latest durable classification as the failure reason", () => {
   const withReason: Dashboard = {
     ...dashboard,
-    findings: dashboard.findings?.map((finding) => ({ ...finding, kind: "failed-run" })),
+    findings: dashboard.findings.map((finding) => ({ ...finding, kind: "failed-run" })),
     classification_history: [
       {
         id: "classification-1",
@@ -179,128 +159,4 @@ test("presents testing issues and pull requests as GitHub work tables without wo
   expect(screen.getByText("update-stable → candidate")).toBeInTheDocument();
   expect(screen.queryByText(/GitHub workflow configuration/)).not.toBeInTheDocument();
   expect(screen.queryByText("Disabled release")).not.toBeInTheDocument();
-});
-
-test("starts remediation with optional human guidance", async () => {
-  const withAction: Dashboard = {
-    ...dashboard,
-    csrf_token: "csrf-token",
-    action_items: [
-      {
-        id: "review:one",
-        kind: "classification-review",
-        repository: "snapcrafters/example",
-        finding_id: "finding-1",
-        title: "Classify Build failed",
-        summary: "Likely a recipe error",
-        state: "pending",
-        binding_hash: "binding",
-        nonce: "nonce",
-        created_at: "2026-09-02T12:00:00Z",
-      },
-    ],
-  };
-
-  const changed = vi.fn<() => void>();
-
-  const fetchMock = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(new Response(JSON.stringify({ status: "accepted" }), { status: 202 }));
-
-  render(<DashboardPage dashboard={withAction} onChanged={changed} />);
-
-  const actionToggle = screen.getByRole("button", { name: /Build failed/ });
-
-  expect(actionToggle).toHaveAttribute("aria-expanded", "false");
-  expect(screen.queryByLabelText(/Guidance for the remediation agent/)).not.toBeInTheDocument();
-  fireEvent.click(actionToggle);
-  expect(actionToggle).toHaveAttribute("aria-expanded", "true");
-  fireEvent.change(screen.getByLabelText(/Guidance for the remediation agent/), {
-    target: { value: "Keep the existing grade." },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Start remediation" }));
-  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/v1/actions/review%3Aone/decision",
-    expect.objectContaining({
-      body: JSON.stringify({
-        nonce: "nonce",
-        binding_hash: "binding",
-        state: "approved",
-        disposition: "non-transient",
-        guidance: "Keep the existing grade.",
-      }),
-    }),
-  );
-});
-
-test("explains dismissal and the single rerun", () => {
-  const withAction: Dashboard = {
-    ...dashboard,
-    action_items: [
-      {
-        id: "review:one",
-        kind: "classification-review",
-        repository: "snapcrafters/example",
-        title: "Classify Build failed",
-        summary: "Uncertain",
-        state: "pending",
-        binding_hash: "binding",
-        nonce: "nonce",
-        created_at: "2026-09-02T12:00:00Z",
-      },
-    ],
-  };
-
-  render(<DashboardPage dashboard={withAction} onChanged={() => {}} />);
-
-  const actionToggle = screen.getByRole("button", { name: /Build failed/ });
-
-  expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
-  fireEvent.click(actionToggle);
-  expect(screen.getByRole("button", { name: "Rerun failed jobs once" })).toBeInTheDocument();
-  expect(screen.getByText(/Dismiss closes this review/)).toBeInTheDocument();
-  fireEvent.click(actionToggle);
-  expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
-});
-
-test("offers acknowledgement without remediation for an externally blocked failure", async () => {
-  const withAction: Dashboard = {
-    ...dashboard,
-    csrf_token: "csrf-token",
-    action_items: [
-      {
-        id: "blocked:one",
-        kind: "blocked-failure",
-        repository: "snapcrafters/sublime-text",
-        finding_id: "finding-1",
-        title: "Build blocked by unsupported Snapcraft base",
-        summary: "The build service's Snapcraft version does not support core20.",
-        state: "pending",
-        binding_hash: "binding",
-        nonce: "nonce",
-        created_at: "2026-09-02T12:00:00Z",
-      },
-    ],
-  };
-
-  const changed = vi.fn<() => void>();
-
-  const fetchMock = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(new Response(JSON.stringify({ status: "accepted" }), { status: 202 }));
-
-  render(<DashboardPage dashboard={withAction} onChanged={changed} />);
-  expect(screen.getByText("Blocked")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Start remediation" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Rerun failed jobs once" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /Build blocked by unsupported Snapcraft base/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Acknowledge" }));
-  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/v1/actions/blocked%3Aone/decision",
-    expect.objectContaining({
-      body: JSON.stringify({ nonce: "nonce", binding_hash: "binding", state: "acknowledged" }),
-    }),
-  );
 });

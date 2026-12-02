@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { emptyDashboard } from "@monitor/test-dashboard";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 
 const actionPage = {
@@ -32,22 +33,7 @@ const actionPage = {
 };
 
 const dashboard: Dashboard = {
-  schema_version: 3,
-  application_version: "test",
-  collected_at: "2026-09-04T12:00:00Z",
-  repository_source: "snapcrafters/tokenator:tokenator.yaml",
-  repositories: ["snapcrafters/example"],
-  failed_runs: [],
-  in_progress_runs: [],
-  disabled_workflows: [],
-  workflow_filename_drift: [],
-  pull_requests: [],
-  testing_issues: [],
-  config_errors: [],
-  audit_log: [],
-  configuration: {},
-  monitor: { running: false },
-  summary: { repository_count: 1, failed_count: 0, in_progress_count: 0, needs_review_count: 0, health: "healthy" },
+  ...emptyDashboard,
   operations: [
     {
       id: "remediate:finding-1",

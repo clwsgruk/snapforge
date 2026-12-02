@@ -1,0 +1,95 @@
+import { expect } from "@playwright/test";
+
+import { test } from "./browser";
+import { dashboard } from "./dashboard-fixture";
+
+const requestID = (body: unknown): string => {
+  if (!body || typeof body !== "object" || !("request_id" in body) || typeof body.request_id !== "string")
+    throw new Error("Missing submitted request ID");
+
+  return body.request_id;
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-30T12:05:00Z"));
+  await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
+});
+
+test("the dashboard and repository failure table fit a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Open failed workflow for audacity" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const table = page.getByRole("region", { name: "Failed GitHub workflows" }).getByRole("table");
+
+  expect(
+    await table.evaluate((node) => {
+      const bounds = node.getBoundingClientRect();
+
+      return bounds.left >= 0 && bounds.right <= window.innerWidth && node.scrollWidth <= node.clientWidth;
+    }),
+  ).toBe(true);
+});
+
+test("keyboard opens an operation and returns focus to its trigger", async ({ page }) => {
+  await page.goto("/workflows");
+
+  const opener = page.getByRole("button", { name: "Open details for Repair operation op-repair-audacity-2" });
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+
+  const detail = page.getByRole("dialog", { name: "Repair operation" });
+
+  await expect(detail.getByRole("heading", { name: "Repair operation" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("approves the selected proposal and displays its submitted request", async ({ page }) => {
+  const subject = dashboard.pending_actions.find((item) => item.id === "action-approve-obs");
+
+  if (!subject) throw new Error("Missing proposal in the snapshot fixture");
+
+  await page.route("**/api/v1/actions", (route) => {
+    const request_id = requestID(route.request().postDataJSON());
+
+    return route.fulfill({
+      status: 202,
+      json: {
+        request_id,
+        action: "approve",
+        subject_id: subject.id,
+        state: "submitted",
+        submitted_at: "2026-11-30T12:06:00Z",
+      },
+    });
+  });
+  await page.goto("/");
+
+  const request = page.waitForRequest(
+    (item) => item.method() === "POST" && new URL(item.url()).pathname === "/api/v1/actions",
+  );
+
+  await page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: subject.title }) })
+    .getByRole("button", { name: "Approve and open PR" })
+    .click();
+
+  const submitted: unknown = (await request).postDataJSON();
+
+  expect(submitted).toMatchObject({
+    action: "approve",
+    subject_id: subject.id,
+    expected_binding: subject.binding_hash,
+    request_id: expect.stringMatching(/^req-/),
+  });
+
+  const id = requestID(submitted);
+
+  await expect(page.getByRole("status").filter({ hasText: id })).toContainText(`Submitted · approve · ${id}`);
+});

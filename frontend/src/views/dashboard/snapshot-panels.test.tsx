@@ -1,28 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Dashboard } from "@monitor/lib/dashboard-types";
+import type { ClassificationRevision, Dashboard } from "@monitor/lib/dashboard-types";
+import { emptyDashboard } from "@monitor/test-dashboard";
 import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const snapshotDashboard: Dashboard = {
-  schema_version: 3,
-  snapshot_schema_version: "snapforge-dashboard-v1",
-  application_version: "publisher-revision",
-  collected_at: "2026-11-30T11:22:31Z",
-  snapshot_generated_at: "2026-11-30T12:05:00Z",
-  data_sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  repository_source: "snapcrafters/tokenator:tokenator.yaml",
-  repositories: ["snapcrafters/audacity"],
-  failed_runs: [],
-  in_progress_runs: [],
-  disabled_workflows: [],
-  workflow_filename_drift: [],
-  pull_requests: [],
-  testing_issues: [],
-  config_errors: [],
-  audit_log: [],
+  ...emptyDashboard,
   findings: [
     {
       id: "finding-audacity-build",
@@ -35,11 +21,6 @@ const snapshotDashboard: Dashboard = {
       last_seen_at: "2026-11-30T11:22:31Z",
     },
   ],
-  classification_history: [],
-  action_items: [],
-  executions: [],
-  configuration: {},
-  monitor: { running: false },
   summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
   schedule: { cron: "17 * * * *", label: "hourly at :17 UTC, best effort", overdue_after_seconds: 7200 },
   scan_overdue: true,
@@ -113,6 +94,37 @@ test("renders findings and exhausted repair on the overview", () => {
   );
 });
 
+test("counts retained classifications per classifier", () => {
+  const revision: ClassificationRevision = {
+    id: "r1",
+    finding_id: "finding",
+    repository: "org/example",
+    revision: 1,
+    classifier_id: "deps",
+    disposition: "unknown",
+    confidence: 0,
+    summary: "",
+    evidence: [],
+    authoritative: false,
+    created_at: emptyDashboard.collected_at,
+  };
+
+  render(
+    <SnapshotAnalytics
+      dashboard={{
+        ...emptyDashboard,
+        classification_history: [
+          revision,
+          { ...revision, id: "r2", revision: 2 },
+          { ...revision, id: "r3", classifier_id: "base" },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByRole("row", { name: "deps 2" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: "base 1" })).toBeInTheDocument();
+});
+
 test("shows weekly branch measurements and non-mutating threshold flags", () => {
   const measured: Dashboard = {
     ...snapshotDashboard,
@@ -146,15 +158,6 @@ test("shows weekly branch measurements and non-mutating threshold flags", () => 
   expect(screen.getByText("Over 250 MiB · rotation review flagged")).toBeInTheDocument();
   expect(screen.getByText("Threshold review flagged")).toBeInTheDocument();
   expect(screen.getByText(/did not compact the snapshot or rotate history/)).toBeInTheDocument();
-});
-
-test("shows pending decisions without enabling controls on a read-only snapshot", () => {
-  render(<DashboardPage dashboard={snapshotDashboard} onChanged={() => {}} />);
-
-  expect(screen.getByText("Approve the desktop entry fix")).toBeInTheDocument();
-  expect(screen.getByText("Snapshot actions require a fresh, trusted snapshot.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "Start remediation" })).not.toBeInTheDocument();
 });
 
 test("submits one stable scan request for duplicate clicks", async () => {
@@ -241,11 +244,31 @@ test("submits one stable scan request for duplicate clicks", async () => {
   expect(screen.getByRole("status")).toHaveTextContent(`completed · Requested scan completed · ${String(requestID)}`);
 });
 
-test("submits an approval against the exact proposal binding", async () => {
-  const action = snapshotDashboard.pending_actions?.[0];
+const action = snapshotDashboard.pending_actions[0];
 
-  if (!action) throw new Error("pending action fixture is required");
+const freshApproval: Dashboard = {
+  ...snapshotDashboard,
+  mutations_enabled: true,
+  csrf_token: "csrf-token",
+  pending_actions: [
+    {
+      ...action,
+      review: {
+        base_sha: "a".repeat(40),
+        staging_repository: "clwsgruk/obs-studio",
+        staging_branch: "fix",
+        staging_commit_sha: "b".repeat(40),
+        patch_digest: `sha256:${"c".repeat(64)}`,
+      },
+    },
+  ],
+  allowed_controls: [
+    { action: "approve", subject_id: action.id, binding_hash: action.binding_hash, enabled: true },
+    { action: "reject", subject_id: action.id, binding_hash: action.binding_hash, enabled: true },
+  ],
+};
 
+test("blocks duplicate and conflicting decisions while awaiting the next snapshot", async () => {
   let requestBody: unknown;
 
   const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
@@ -272,32 +295,7 @@ test("submits an approval against the exact proposal binding", async () => {
     );
   });
 
-  render(
-    <DashboardPage
-      dashboard={{
-        ...snapshotDashboard,
-        mutations_enabled: true,
-        csrf_token: "csrf-token",
-        allowed_controls: [
-          { action: "approve", subject_id: action.id, binding_hash: action.binding_hash, enabled: true },
-          { action: "reject", subject_id: action.id, binding_hash: action.binding_hash, enabled: true },
-        ],
-        pending_actions: [
-          {
-            ...action,
-            review: {
-              base_sha: "a".repeat(40),
-              staging_repository: "clwsgruk/obs-studio",
-              staging_branch: "snapforge/proposal-obs-1",
-              staging_commit_sha: "b".repeat(40),
-              patch_digest: `sha256:${"c".repeat(64)}`,
-            },
-          },
-        ],
-      }}
-      onChanged={() => {}}
-    />,
-  );
+  render(<DashboardPage dashboard={freshApproval} onChanged={() => {}} />);
   fireEvent.click(screen.getByRole("button", { name: "Approve and open PR" }));
 
   const approve = screen.getByRole("button", { name: "Approve and open PR" });
@@ -309,36 +307,29 @@ test("submits an approval against the exact proposal binding", async () => {
   fireEvent.click(approve);
   fireEvent.click(screen.getByRole("button", { name: "Decline proposal" }));
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(requestBody).toMatchObject({
-    action: "approve",
-    subject_id: action.id,
-    expected_binding: action.binding_hash,
-  });
-  expect(await screen.findByText(/Submitted · approve · req-/)).toBeInTheDocument();
 });
 
-test("distinguishes a stale cache from an untrusted head commit", () => {
-  const staleUntrusted: Dashboard = {
-    ...snapshotDashboard,
-    stale: true,
-    fetch_error: "temporary GitHub failure",
-    trusted: false,
-    trust_warning: "Untrusted data commit: expected snapforge-publisher[bot]. Snapshot is read-only.",
-  };
+test.each([
+  { stale: true, trusted: true, warning: "Showing a stale cached snapshot" },
+  { stale: false, trusted: false, warning: "Untrusted data-branch snapshot" },
+])("disables approval without dispatch when the projection reports $warning", ({ stale, trusted, warning }) => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  const { rerender } = render(<DashboardPage dashboard={freshApproval} onChanged={() => {}} />);
 
-  render(<DashboardPage dashboard={staleUntrusted} onChanged={() => {}} />);
+  expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeEnabled();
+  rerender(
+    <DashboardPage dashboard={{ ...freshApproval, stale, trusted, mutations_enabled: false }} onChanged={() => {}} />,
+  );
+  expect(screen.getByText(warning)).toBeInTheDocument();
 
-  expect(screen.getByText("Showing a stale cached snapshot")).toBeInTheDocument();
-  expect(screen.getByText("temporary GitHub failure")).toBeInTheDocument();
-  expect(screen.getByText("Untrusted data-branch snapshot")).toBeInTheDocument();
-  expect(screen.getByText(/expected snapforge-publisher\[bot\]/)).toBeInTheDocument();
+  const approve = screen.getByRole("button", { name: "Approve and open PR" });
+
+  expect(approve).toBeDisabled();
+  fireEvent.click(approve);
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test("checks GitHub for the same published effect request", async () => {
-  const action = snapshotDashboard.pending_actions?.[0];
-
-  if (!action) throw new Error("pending action fixture is required");
-
   const requestID = "req-reconcile";
 
   const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(

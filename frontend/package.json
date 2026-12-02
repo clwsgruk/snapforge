@@ -8,7 +8,8 @@
     "build": "vp build",
     "check": "vp check",
     "test": "vitest run",
-    "test:visual": "node node_modules/@playwright/test/cli.js test",
+    "test:visual": "node node_modules/@playwright/test/cli.js test --grep-invert @design",
+    "test:design": "node node_modules/@playwright/test/cli.js test --grep @design",
     "test:production": "bun scripts/smoke-production.ts"
   },
   "dependencies": {

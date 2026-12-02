@@ -1,27 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { emptyDashboard } from "@monitor/test-dashboard";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
-
-const fixture: Dashboard = {
-  schema_version: 3,
-  application_version: "test",
-  collected_at: "2026-09-05T00:00:00Z",
-  repository_source: "test",
-  repositories: [],
-  failed_runs: [],
-  in_progress_runs: [],
-  disabled_workflows: [],
-  workflow_filename_drift: [],
-  pull_requests: [],
-  testing_issues: [],
-  config_errors: [],
-  audit_log: [],
-  configuration: {},
-  monitor: { running: false },
-  summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
-};
 
 const url = "https://github.com/snapcrafters/example/actions/runs/1/attempts/1";
 
@@ -38,7 +19,7 @@ test.each([
         variant="failed"
         runs={[{ id: 1, repo: "snapcrafters/example", name: "Build", role: "update", html_url: url }]}
         dashboard={{
-          ...fixture,
+          ...emptyDashboard,
           findings: [
             {
               id: "finding",
