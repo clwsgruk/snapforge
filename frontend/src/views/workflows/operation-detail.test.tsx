@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -43,6 +43,9 @@ afterEach(() => {
 });
 
 test("shows exhausted validation, retry lineage, per-attempt jobs and evidence from the fixture", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-30T12:05:00Z"));
+
   const exhausted = operation("op-repair-audacity-2");
 
   renderOperation(exhausted);
@@ -201,13 +204,15 @@ test("distinguishes expired evidence from evidence that was not published", () =
     ...base,
     attempts: [],
     evidence: [
-      { ...source, name: "expired-evidence", expires_at: "2026-11-01T00:00:00Z", redacted: true },
+      { ...source, name: "expiring-evidence", expires_at: "2026-11-30T12:05:01Z", redacted: true },
       { ...source, name: "unredacted-evidence", expires_at: "2027-01-01T00:00:00Z", redacted: false },
     ],
   };
 
   renderOperation(selected);
 
+  expect(screen.getByRole("link", { name: /Download artifact/ })).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(1000));
   expect(screen.getByText("Expired", { exact: true })).toBeInTheDocument();
   expect(screen.getByText("Not published", { exact: true })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /Download artifact/ })).not.toBeInTheDocument();

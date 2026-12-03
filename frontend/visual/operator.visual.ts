@@ -33,6 +33,24 @@ test("the dashboard and repository failure table fit a narrow viewport", async (
   ).toBe(true);
 });
 
+test("the narrow navigation rail keeps its links accessible when collapsed", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const analytics = navigation.getByRole("link", { name: "Analytics" });
+  const expand = page.getByRole("button", { name: "Expand navigation" });
+
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await analytics.focus();
+  await page.keyboard.press("Enter");
+  await expect(analytics).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/analytics$/);
+  await expand.click();
+  await expect(page.getByRole("button", { name: "Collapse navigation" })).toHaveAttribute("aria-expanded", "true");
+  await expect(navigation.locator("[parenturl], [depth]")).toHaveCount(0);
+});
+
 test("keyboard opens an operation and returns focus to its trigger", async ({ page }) => {
   await page.goto("/workflows");
 

@@ -22,8 +22,7 @@ operator walkthrough, see [dashboard operations](dashboard.md#operations-interfa
 ## Styling and verification
 
 Follow the [frontend rules](../frontend/AGENTS.md) for CSS ownership and Pragma
-composition. The Bun patch for `@canonical/react-ds-app@0.37.0` filters
-navigation-only DOM props and removes a React special-key read.
+composition.
 
 Use the [dashboard review skill](../.agents/skills/review-dashboard-ui/SKILL.md)
 to check desktop and mobile history, review and evidence states. File captures

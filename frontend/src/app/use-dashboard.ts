@@ -79,7 +79,7 @@ export const useDashboard = (): DashboardState => {
     loading,
     refreshing,
     lastRefreshedAt,
-    refresh: () => {
+    refresh: (): void => {
       if (!refreshing) void load();
     },
   };

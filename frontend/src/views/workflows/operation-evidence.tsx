@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import type { OperationEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { evidenceURL } from "@monitor/views/workflows/lib/operation-graph";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
@@ -20,7 +22,23 @@ export const EvidenceList = ({
   operation: SnapshotOperation;
   controllerRepository?: string;
 }): React.JSX.Element => {
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect((): (() => void) | undefined => {
+    const nextExpiry = evidence.reduce((next, item) => {
+      const time = Date.parse(item.expires_at);
+
+      return time > now.getTime() ? Math.min(next, time) : next;
+    }, Infinity);
+
+    if (!Number.isFinite(nextExpiry)) return undefined;
+
+    // Browser timers accept at most a signed 32-bit delay.
+    const delay = Math.min(nextExpiry - Date.now(), 2_147_483_647);
+    const timer = window.setTimeout(() => setNow(new Date()), delay);
+
+    return (): void => window.clearTimeout(timer);
+  }, [evidence, now]);
 
   return (
     <ul className="operation-evidence-list">

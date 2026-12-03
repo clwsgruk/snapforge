@@ -1,5 +1,5 @@
 import "@monitor/components/navigation.css";
-import { SideNavigation, type NavItem } from "@canonical/react-ds-app";
+import { SideNavigation, type NavRoot } from "@canonical/react-ds-app";
 import { Badge } from "@canonical/react-ds-global";
 
 import { AppLink } from "@monitor/app/router";
@@ -24,13 +24,11 @@ const activeNavigationURL = (currentUrl: string): string => {
 export const Navigation = ({ failedCount, reviewCount, currentUrl }: NavigationProps): React.JSX.Element => {
   const activeUrl = activeNavigationURL(currentUrl);
 
-  const root: NavItem = {
+  const root: NavRoot = {
     key: "monitor-navigation",
-    label: "Monitor sections",
     items: [
       {
         key: "primary",
-        label: "Operations",
         items: [
           {
             url: "/",

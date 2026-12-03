@@ -1,105 +1,107 @@
-/* Pragma 0.37 provides structural navigation styles but no props for rail
- * widths, group-heading visibility, or a footer collapse control. Keep these
- * overrides local until those presentation APIs are available upstream. */
-.ds.side-navigation.monitor-navigation {
+/* Pragma uses a fullscreen menu below 620px. Keep Snapforge's icon rail
+ * and bottom toggle until SideNavigation offers that layout as a variant. */
+.monitor-navigation {
+  --sidenav-rail-inline-size: 13.5rem;
+  --sidenav-rail-inline-size-collapsed: 4rem;
+  --sidenav-logo-block-size: 1.875rem;
+  --sidenav-inset-inline: var(--dimension-200);
+  --sidenav-icon-column-inline-size: var(--dimension-250);
+  --sidenav-row-background: transparent;
+  --sidenav-row-background-hover: color-mix(in srgb, currentColor 8%, transparent);
+  --sidenav-row-background-active: color-mix(in srgb, currentColor 13%, transparent);
+  --color-icon: currentColor;
+
   background: var(--monitor-navigation-background);
+  color: color-mix(in srgb, var(--color-text-contrasted) 75%, transparent);
   block-size: 100%;
-  box-sizing: border-box;
-  color: var(--color-text-contrasted);
+  inline-size: var(--sidenav-rail-inline-size);
   gap: 0;
-  inline-size: 13.5rem;
   overflow: hidden;
-  padding-block-end: 3rem;
+  padding: 0 0 2.5rem;
   position: relative;
-  transition: inline-size 150ms ease-out;
 }
 .monitor-navigation .side-navigation-header,
-.monitor-navigation .side-navigation-item > .row {
+.monitor-navigation .brand-container {
   align-items: center;
-  color: color-mix(in srgb, var(--color-text-contrasted) 75%, transparent);
-  padding-inline: var(--dimension-200);
+  padding: 0;
 }
 .monitor-navigation .side-navigation-header {
   block-size: 3.5rem;
+  flex-direction: row;
+  padding-inline: var(--sidenav-inset-inline);
+}
+.monitor-navigation .brand-container {
   gap: var(--dimension-100);
-  grid-template-columns: var(--sidenav-start) 1fr;
 }
-.monitor-navigation .side-navigation-item > .row {
-  block-size: 2.25rem;
-  font-size: var(--dimension-size-fontSize-250);
-  column-gap: var(--dimension-200);
-}
-.monitor-navigation .side-navigation-item .label {
-  font-size: var(--dimension-size-fontSize-300);
-  font-weight: var(--typography-weight-regular);
-}
-.monitor-navigation .side-navigation-header .title {
-  align-self: center;
+.monitor-navigation .title {
+  color: inherit;
   font-size: var(--dimension-size-fontSize-500);
   font-weight: var(--typography-weight-regular);
-  margin-inline-start: var(--dimension-100);
+  margin: 0;
 }
-.monitor-navigation .nav-tree > .group > .header {
-  display: none;
+.monitor-navigation .side-navigation-item {
+  height: 2.25rem;
 }
-.monitor-navigation > .footer {
-  border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
-  padding-block: var(--dimension-050) var(--dimension-100);
+.monitor-navigation .side-navigation-item > .row {
+  color: inherit;
+  font-size: var(--dimension-size-fontSize-300);
 }
-.monitor-navigation .side-navigation-item:hover > .row {
-  background: color-mix(in srgb, currentColor 8%, transparent);
-}
-.monitor-navigation .side-navigation-item[data-active="true"] > .row {
-  background: color-mix(in srgb, currentColor 13%, transparent);
+.monitor-navigation .side-navigation-item[data-active] > .row {
   box-shadow: inset var(--dimension-050) 0 currentColor;
 }
+.monitor-navigation .tooltip-area:has(.collapse-toggle) {
+  display: grid;
+  inset-block-end: 0;
+  inset-inline: 0;
+  position: absolute;
+}
 .monitor-navigation .collapse-toggle {
-  align-items: center;
-  background: transparent;
-  border: 0;
   border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 0;
   block-size: 2.5rem;
-  bottom: 0;
   color: var(--color-text-contrasted);
-  box-sizing: border-box;
-  display: flex;
   inline-size: 100%;
   justify-content: flex-end;
-  padding-inline: var(--dimension-100);
-  padding-block: 0;
-  position: absolute;
-  right: 0;
+  padding: 0 var(--dimension-100);
 }
-.ds.side-navigation.monitor-navigation.collapsed {
-  --sidenav-row-columns: 1fr;
-  inline-size: 4rem;
+.monitor-navigation .collapse-toggle svg {
+  display: block;
 }
-.monitor-navigation.collapsed .side-navigation-header .brand {
-  justify-content: center;
-}
-.monitor-navigation.collapsed .side-navigation-header > .ds.collapse-toggle {
-  justify-self: center;
-}
-.monitor-navigation.collapsed .side-navigation-header .title,
-.monitor-navigation.collapsed .side-navigation-item .label,
-.monitor-navigation.collapsed .side-navigation-item .end {
+.monitor-navigation .collapse-toggle span {
   display: none;
 }
-.monitor-navigation.collapsed .side-navigation-header,
-.monitor-navigation.collapsed .side-navigation-item > .row {
-  gap: 0;
-  grid-template-columns: 1fr;
-  padding-inline: 0;
+.monitor-navigation[data-expanded="false"] {
+  inline-size: var(--sidenav-rail-inline-size-collapsed);
+  justify-content: flex-start;
 }
-.monitor-navigation.collapsed .collapse-toggle {
+.monitor-navigation[data-expanded="false"] .side-navigation-content {
+  display: flex;
+}
+.monitor-navigation[data-expanded="false"] .side-navigation-header,
+.monitor-navigation[data-expanded="false"] .collapse-toggle {
+  align-items: center;
   justify-content: center;
-  padding-inline: 0;
+}
+.monitor-navigation[data-expanded="false"] .side-navigation-item > .row {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.monitor-navigation[data-expanded="false"] .title,
+.monitor-navigation[data-expanded="false"] .end {
+  display: none;
+}
+/* Keep the link names available to assistive technology in the icon rail. */
+.monitor-navigation[data-expanded="false"] .side-navigation-item .label {
+  position: absolute;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
 }
 .snapforge-tag {
-  block-size: 1.875rem;
+  block-size: var(--sidenav-logo-block-size);
   display: block;
-  inline-size: 1.25rem;
+  inline-size: var(--sidenav-logo-inline-size);
 }
 .monitor-navigation .ds.badge {
   font-size: var(--dimension-size-fontSize-200);

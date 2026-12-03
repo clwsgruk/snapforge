@@ -1,4 +1,7 @@
 @import "@canonical/styles/fonts";
+/* Pragma's font entry point serves Ubuntu Sans only. */
+@import "@fontsource-variable/ubuntu-sans-mono";
+@import "@fontsource-variable/ubuntu-sans-mono/wght-italic.css";
 /* The shared native table defaults follow feature styles, preserving the
  * established cascade. Responsive composition belongs to TableSurface. */
 @import "./components/table-base.css";
@@ -58,18 +61,6 @@ body {
   --application-layout-gap: 0;
   min-block-size: 100%;
 }
-.skip-link {
-  background: var(--color-background-contrasted);
-  color: var(--color-text-contrasted);
-  inset-block-start: 0;
-  inset-inline-start: -100vw;
-  padding: var(--dimension-100) var(--dimension-200);
-  position: fixed;
-  z-index: 10;
-}
-.skip-link:focus {
-  inset-inline-start: 0;
-}
 .main-panel {
   background: var(--color-background);
   display: grid;
@@ -87,17 +78,16 @@ body {
 .app-content > .ds.content-layout {
   --grid-row-gap: var(--dimension-400);
 }
-/* Pragma 0.37 seats app buttons on a 32px baseline. Preserve the shell
- * control height and centered labels until an equivalent density API exists. */
+/* Preserve centered labels and the dashboard's 36px controls until Pragma
+ * offers this height in its app density settings. */
 .monitor-application .ds.button {
   align-items: center;
   justify-content: center;
-  font-weight: var(--typography-weight-regular);
   min-block-size: 2.25rem;
 }
 .monitor-application pre,
 .monitor-application code {
-  font-family: var(--typography-fontFamily-monospace);
+  font-family: "Ubuntu Sans Mono Variable", var(--typography-fontFamily-monospace);
   font-size: var(--dimension-size-fontSize-300);
 }
 .notification,

@@ -63,9 +63,6 @@ const MonitorApp = (): React.JSX.Element => {
         />
       }
     >
-      <a className="skip-link" href="#main-content">
-        Skip to main content
-      </a>
       <main className="main-panel" id="main-content">
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
         <div className="app-content">

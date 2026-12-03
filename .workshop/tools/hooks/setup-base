@@ -1,18 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 
-bun_version=1.4.0
+bun_version=1.4.5
 lint_version=2.13.2
 arch=$(dpkg --print-architecture)
 case "$arch" in
   amd64)
     bun_arch=x64
-    bun_sha=2d03fb5fb83ac8b567aca0a281b2ce1a1a19d488f56c2968d88c3f25e92fe452
+    bun_sha=94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb
     lint_sha=2277d43b98ec0054280f2ac26b53268bae97682444678a59a657dd565da021d6
     ;;
   arm64)
     bun_arch=aarch64
-    bun_sha=4b1a332ee861983eb93bcfe6f770fff94e3e31b2c388bdaea3c8ed35e58eed0e
+    bun_sha=18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84
     lint_sha=a2a4e0065aa41be71f7c5ac90f271b61751331e5d04314e62afe4027855f0893
     ;;
   *) printf 'Unsupported Snapforge Workshop architecture: %s\n' "$arch" >&2; exit 1 ;;

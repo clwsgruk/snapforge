@@ -1,9 +1,8 @@
+import "@canonical/styles";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import MonitorApp from "@monitor/app/monitor-app";
-import "@canonical/styles";
-
 import "@monitor/styles.css";
 
 const root = document.getElementById("root");

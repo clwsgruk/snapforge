@@ -2,10 +2,9 @@
 
 ARG UBUNTU_RELEASE=24.04
 
-FROM oven/bun:1.4.0-debian AS web
+FROM oven/bun:1.4.5-debian AS web
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/bun.lock ./
-COPY frontend/patches/ ./patches/
 RUN bun install --frozen-lockfile
 COPY frontend/ ./
 RUN bun run build

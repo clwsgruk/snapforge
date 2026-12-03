@@ -13,34 +13,32 @@
     "test:production": "bun scripts/smoke-production.ts"
   },
   "dependencies": {
-    "@canonical/react-ds-app": "0.37.0",
-    "@canonical/react-ds-global": "0.37.0",
-    "@canonical/styles": "0.37.0",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "@canonical/ds-assets": "0.48.0",
+    "@canonical/react-ds-app": "0.48.0",
+    "@canonical/react-ds-global": "0.48.0",
+    "@canonical/styles": "0.48.0",
+    "@fontsource-variable/ubuntu-sans-mono": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@hegeldev/hegel": "0.6.2",
-    "@playwright/test": "1.55.0",
-    "@stylistic/eslint-plugin": "5.10.0",
-    "@testing-library/jest-dom": "7.0.1",
+    "@hegeldev/hegel": "0.6.3",
+    "@playwright/test": "1.65.2",
+    "@stylistic/eslint-plugin": "6.0.1",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
-    "@types/react": "19.2.18",
-    "@types/react-dom": "19.2.5",
-    "@vitejs/plugin-react": "6.1.1",
-    "happy-dom": "20.13.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "happy-dom": "21.0.4",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
     "vite-plugin-static-copy": "4.1.1",
-    "vite-plus": "0.3.0",
-    "vitest": "4.1.11"
+    "vite-plus": "1.9.0",
+    "vitest": "5.1.2"
   },
   "overrides": {
-    "nanoid": "3.3.18",
-    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.0",
-    "vitest": "4.1.11"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vitest": "5.1.2"
   },
-  "packageManager": "bun@1.4.0",
-  "patchedDependencies": {
-    "@canonical/react-ds-app@0.37.0": "patches/@canonical%2Freact-ds-app@0.37.0.patch"
-  }
+  "packageManager": "bun@1.4.5"
 }
