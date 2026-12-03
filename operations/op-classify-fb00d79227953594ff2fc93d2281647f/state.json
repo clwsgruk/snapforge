@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-fb00d79227953594ff2fc93d2281647f",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/terraform",
+      "finding_id": "finding-0cfc0d01e535884a19a36528f153e827"
+    },
+    "created_at": "2026-12-03T17:59:09Z",
+    "updated_at": "2026-12-03T17:59:09Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47168029595,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/gha"
+    },
+    "classification_source": {
+      "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+      "observation_ref": "scan:scan-47168029595:snapcrafters/terraform",
+      "observed_at": "2026-12-03T17:58:48Z",
+      "assessment_id": "classification-c5e2b9d1c161795d5b939af4e247d3c5",
+      "policy_revision": "triage-v16",
+      "run_id": 47103876148,
+      "run_attempt": 1,
+      "head_sha": "68df9c0639f4623b1cc1c3f037a5cbe58b3d0069",
+      "workflow_path": ".github/workflows/release-to-candidate.yml",
+      "evidence_digest": "sha256:2d91c29a06429206b0959f40f03c53d377fce7d97117b1513da300235656b89f"
+    }
+  },
+  "events": []
+}

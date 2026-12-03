@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 15757577606,
+    "payload_digest": "sha256:488dd4b2f44c12eddd8049a2970dcba89758c5745bf608090a517dc3d9b0223e",
+    "operation_id": "op-scan-47168029595",
+    "phase": "scan",
+    "run_id": 47168029595,
+    "run_attempt": 1
+  },
+  "event_id": "evt-ef84e8719fc239ca24389909d7254b36",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-3bb95a602d06c0980eaabad157a6a3a5",
+        "repository": "snapcrafters/flightgear",
+        "route": "classify"
+      },
+      {
+        "id": "op-classify-9ed4097d6a53b570ce9d9eeb14f02385",
+        "repository": "snapcrafters/mattermost-desktop",
+        "route": "classify"
+      },
+      {
+        "id": "op-classify-2bb94d8dd0915bf8c6bd6a27aaa18ec1",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "classify"
+      },
+      {
+        "id": "op-classify-fb00d79227953594ff2fc93d2281647f",
+        "repository": "snapcrafters/terraform",
+        "route": "classify"
+      }
+    ]
+  }
+}
