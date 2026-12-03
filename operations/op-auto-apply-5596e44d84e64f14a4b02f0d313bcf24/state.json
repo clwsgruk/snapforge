@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/codespell",
+      "finding_id": "finding-288847e7783de478df953351b02d1293",
+      "action_id": "action-scan-a59bfb1ddfa279bb4201811966dceb39"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47147546297"
+    },
+    "request_id": "req-auto-5596e44d84e64f14a4b02f0d313bcf24",
+    "intent": {
+      "action": "enable-workflow",
+      "subject_id": "action-scan-a59bfb1ddfa279bb4201811966dceb39",
+      "expected_binding": "sha256:a59bfb1ddfa279bb4201811966dceb391bb5f5e1d09fb6ffe42c26b1794a4f0b"
+    },
+    "created_at": "2026-12-03T16:15:49.83834261Z",
+    "updated_at": "2026-12-03T16:15:49.83834261Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47147546297,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/gha"
+    }
+  },
+  "events": []
+}
