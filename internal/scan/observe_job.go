@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/triage"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -53,12 +54,12 @@ func (j ObserveJob) RunJob(ctx context.Context, open func() (Gateway, error), no
 		Repositories:         []operation.ScanRepositoryRef{},
 	}
 
-	pin, err := j.loadPin(result.ID)
+	pin, err := j.loadPin()
 	if err != nil {
 		return j.writeResult(result, operation.OutcomeInventoryUnavailable, err.Error(), now())
 	}
 
-	result.Inventory = operation.ScanInventory{Source: pin.Inventory.URL, Digest: pin.Inventory.Digest, FetchedAt: pin.Inventory.FetchedAt}
+	result.Inventory = pin.Inventory
 	result.ExpectedRepositories = pin.Repositories
 
 	client, err := open()
@@ -80,17 +81,22 @@ func (j ObserveJob) RunJob(ctx context.Context, open func() (Gateway, error), no
 	return j.writeResult(result, operation.OutcomeScanIncomplete, "one or more repository observations are missing or incomplete", now())
 }
 
-func (j ObserveJob) loadPin(scanID string) (PinnedInventory, error) {
+func (j ObserveJob) loadPin() (databranch.ScanInventoryPin, error) {
 	if j.PinOutcome != operation.StepSuccess {
-		return PinnedInventory{}, errPinUnavailable
+		return databranch.ScanInventoryPin{}, errPinUnavailable
 	}
 
-	data, err := workerprocess.ReadFile(j.Inventory, maxPinnedInventoryBytes)
+	data, err := workerprocess.ReadFile(j.Inventory, databranch.MaxScanInventoryBytes)
 	if err != nil {
-		return PinnedInventory{}, errPinUnreadable
+		return databranch.ScanInventoryPin{}, errPinUnreadable
 	}
 
-	return decodePinnedInventory(data, scanID)
+	pin, err := databranch.DecodeScanInventory(data, j.Run.ID)
+	if err != nil {
+		return databranch.ScanInventoryPin{}, errPinUnreadable
+	}
+
+	return pin, nil
 }
 
 func (j ObserveJob) collect(ctx context.Context, client Gateway, result *operation.ScanResult, now func() time.Time) error {

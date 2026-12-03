@@ -1,17 +1,16 @@
 package scan
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/cli/go-gh/v2/pkg/api"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
@@ -23,9 +22,6 @@ const (
 	DefaultTokenatorPath = "tokenator.yaml"
 	// DefaultInventorySource is the canonical inventory URL.
 	DefaultInventorySource = "https://github.com/" + DefaultTokenatorRepository + "/blob/HEAD/" + DefaultTokenatorPath
-	pinSchema              = "snapforge-scan-inventory-v1"
-	// maxPinnedInventoryBytes bounds a decoded inventory artifact.
-	maxPinnedInventoryBytes = 128 << 10
 	// maxInventoryBytes bounds the upstream Tokenator configuration.
 	maxInventoryBytes = 4 << 20
 )
@@ -33,27 +29,13 @@ const (
 // ErrInvalidInventory reports an inventory that cannot provide complete coverage.
 var ErrInvalidInventory = errors.New("invalid Tokenator inventory")
 
+// ErrInventoryNotPublished means the verified data revision has no pin for this run.
+var ErrInventoryNotPublished = fmt.Errorf("%w: no signed inventory for this run", ErrInvalidInventory)
+
 var inventoryPath = regexp.MustCompile(`^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$`)
 
-// PinnedInventory contains the immutable, flat repository list for one scan.
-type PinnedInventory struct {
-	SchemaVersion string          `json:"schema_version"`
-	ScanID        string          `json:"scan_id"`
-	Inventory     InventorySource `json:"inventory"`
-	Repositories  []string        `json:"repositories"`
-}
-
-// PinInventory fetches and writes a discovery artifact for an initial attempt,
-// or verifies and copies the workflow's immutable download on a rerun.
-func PinInventory(ctx context.Context, request DiscoverRequest, attempt int, input, output string, open func() (InventoryReader, error), now func() time.Time) error {
-	if attempt > 1 {
-		return reusePinnedInventory(request.ScanID, input, output)
-	}
-
-	if attempt != 1 || input != "" {
-		return fmt.Errorf("%w: unexpected inventory source for initial attempt", ErrInvalidInventory)
-	}
-
+// PinInventory discovers and writes the original inventory on the first attempt.
+func PinInventory(ctx context.Context, request DiscoverRequest, output string, open func() (InventoryReader, error), now func() time.Time) error {
 	client, err := open()
 	if err != nil {
 		return fmt.Errorf("%w: could not open Tokenator inventory client", ErrInvalidInventory)
@@ -69,80 +51,56 @@ func PinInventory(ctx context.Context, request DiscoverRequest, attempt int, inp
 		return err
 	}
 
-	pin := PinnedInventory{
-		SchemaVersion: pinSchema, ScanID: request.ScanID,
-		Inventory: inventorySource(repository, path, now(), contents), Repositories: names,
-	}
-	if err := pin.validate(request.ScanID); err != nil {
-		return err
+	pin := databranch.ScanInventoryPin{
+		RunID: request.RunID, Inventory: inventorySource(repository, path, now(), contents), Repositories: names,
 	}
 
-	data, err := json.Marshal(pin)
-	if err != nil {
-		return fmt.Errorf("encode pinned inventory: %w", err)
-	}
-
-	return workerprocess.WriteFile(output, data)
+	return writePin(output, pin)
 }
 
-func reusePinnedInventory(scanID, input, output string) error {
-	data, err := workerprocess.ReadFile(input, maxPinnedInventoryBytes)
+// RestoreInventory reads the original inventory at a verified data revision.
+// Only an absent pin at that revision permits the first attempt's Actions upload.
+func RestoreInventory(ctx context.Context, run operation.Run, input, output string, client databranch.Client) error {
+	reader := databranch.Reader{Repository: run.Repository}
+
+	sha, err := reader.ResolveTrusted(ctx, client)
+	if err != nil {
+		return fmt.Errorf("%w: verify original inventory revision: %w", ErrInvalidInventory, err)
+	}
+
+	pin, err := reader.ScanInventoryAt(ctx, client, sha, run.ID)
+	if err == nil {
+		return writePin(output, pin)
+	}
+
+	if failure, ok := errors.AsType[*api.HTTPError](err); !ok || failure.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("%w: read original signed inventory: %w", ErrInvalidInventory, err)
+	}
+
+	if input == "" {
+		return ErrInventoryNotPublished
+	}
+
+	data, err := workerprocess.ReadFile(input, databranch.MaxScanInventoryBytes)
 	if err != nil {
 		return fmt.Errorf("%w: could not read the original immutable inventory. Start a fresh scan", ErrInvalidInventory)
 	}
 
-	if _, err := decodePinnedInventory(data, scanID); err != nil {
-		return err
+	pin, err = databranch.DecodeScanInventory(data, run.ID)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidInventory, err)
+	}
+
+	return writePin(output, pin)
+}
+
+func writePin(output string, pin databranch.ScanInventoryPin) error {
+	data, err := pin.Encode()
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidInventory, err)
 	}
 
 	return workerprocess.WriteFile(output, data)
-}
-
-func decodePinnedInventory(data []byte, scanID string) (PinnedInventory, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-
-	var pin PinnedInventory
-	if err := decoder.Decode(&pin); err != nil {
-		return PinnedInventory{}, fmt.Errorf("%w: malformed pinned inventory", ErrInvalidInventory)
-	}
-
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return PinnedInventory{}, fmt.Errorf("%w: pinned inventory must contain one JSON value", ErrInvalidInventory)
-	}
-
-	return pin, pin.validate(scanID)
-}
-
-func (p PinnedInventory) validate(scanID string) error {
-	if p.SchemaVersion != pinSchema || p.ScanID != scanID || !operation.ValidIdentifier(p.ScanID) ||
-		!contentsRepositoryName(p.Inventory.Repository) || !inventoryPath.MatchString(p.Inventory.Path) ||
-		p.Inventory.URL != inventorySourceURL(p.Inventory.Repository, p.Inventory.Path) ||
-		!utcWholeSeconds(p.Inventory.FetchedAt) || !operation.ValidPayloadDigest(p.Inventory.Digest) ||
-		len(p.Repositories) == 0 || len(p.Repositories) > operation.MaxScanRepositories || !slices.IsSorted(p.Repositories) {
-		return fmt.Errorf("%w: pinned inventory identity, source or repository list", ErrInvalidInventory)
-	}
-
-	seen := make(map[string]bool, len(p.Repositories))
-	for _, name := range p.Repositories {
-		lower := strings.ToLower(name)
-		if !operation.ValidScanRepository(name) || seen[lower] {
-			return fmt.Errorf("%w: invalid or duplicate pinned repository", ErrInvalidInventory)
-		}
-
-		seen[lower] = true
-	}
-
-	return nil
-}
-
-// InventorySource identifies the immutable Tokenator inventory used for this scan.
-type InventorySource struct {
-	Repository string    `json:"repository"`
-	Path       string    `json:"path"`
-	URL        string    `json:"url"`
-	FetchedAt  time.Time `json:"fetched_at"`
-	Digest     string    `json:"digest"`
 }
 
 // InventoryReader fetches a file from a GitHub repository at a ref.
@@ -152,7 +110,7 @@ type InventoryReader interface {
 
 // DiscoverRequest configures one pinned Tokenator inventory fetch.
 type DiscoverRequest struct {
-	ScanID              string
+	RunID               int64
 	TokenatorRepository string
 	TokenatorPath       string
 }
@@ -198,13 +156,10 @@ func inventoryRepositories(contents []byte) ([]string, error) {
 	return repositories, nil
 }
 
-func inventorySource(repository, path string, fetchedAt time.Time, contents []byte) InventorySource {
-	return InventorySource{
-		Repository: repository,
-		Path:       path,
-		URL:        inventorySourceURL(repository, path),
-		FetchedAt:  fetchedAt.UTC().Truncate(time.Second),
-		Digest:     operation.PayloadDigest(contents),
+func inventorySource(repository, path string, fetchedAt time.Time, contents []byte) operation.ScanInventory {
+	return operation.ScanInventory{
+		Source: inventorySourceURL(repository, path), FetchedAt: fetchedAt.UTC().Truncate(time.Second),
+		Digest: operation.PayloadDigest(contents),
 	}
 }
 

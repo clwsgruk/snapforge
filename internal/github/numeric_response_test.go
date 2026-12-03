@@ -120,8 +120,8 @@ func TestScanPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 	inventory, output := filepath.Join(dir, "inventory.json"), filepath.Join(dir, "result")
 	now := func() time.Time { return time.Date(2026, 9, 18, 0, 0, 0, 0, time.UTC) }
 
-	request := collection.DiscoverRequest{ScanID: "scan-1"}
-	if err := collection.PinInventory(t.Context(), request, 1, "", inventory, func() (collection.InventoryReader, error) {
+	request := collection.DiscoverRequest{RunID: 1}
+	if err := collection.PinInventory(t.Context(), request, inventory, func() (collection.InventoryReader, error) {
 		return numericInventory("org: snapcrafters\nrepos:\n  - name: example\n"), nil
 	}, now); err != nil {
 		t.Fatalf("pin inventory fixture: %v", err)

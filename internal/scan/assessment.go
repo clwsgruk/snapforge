@@ -70,10 +70,6 @@ func findingRun(finding observation.Finding, observed map[string]any) (observati
 	return observation.WorkflowRun{}, nil, fmt.Errorf("%w: %s", errFindingRunAbsent, finding.ID)
 }
 
-func utcWholeSeconds(value time.Time) bool {
-	return !value.IsZero() && value.Location() == time.UTC && value.Nanosecond() == 0
-}
-
 func assessmentJobs(jobs []databranch.JobEvidence) []triage.JobEvidence {
 	if jobs == nil {
 		return nil

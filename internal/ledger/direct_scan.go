@@ -34,8 +34,8 @@ func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, runID int6
 		return false, err
 	}
 
-	var pin databranch.ScanInventoryPin
-	if err := databranch.DecodeRecord(data, &pin); err != nil {
+	pin, err := databranch.DecodeScanInventory(data, runID)
+	if err != nil {
 		return false, fmt.Errorf("decode pinned scan inventory: %w", err)
 	}
 
@@ -79,10 +79,15 @@ func (r *reduction) applyDirectScan(result directResult, pinInventory bool) erro
 func (r *reduction) storeDirectScan(result directResult, pinInventory bool) error {
 	run, scan := result.event.Run, result.event.ScanResult
 	if pinInventory {
-		pin := databranch.ScanInventoryPin{Inventory: scan.Inventory, Repositories: scan.ExpectedRepositories}
-		if err := putRecord(r.changes, databranch.ScanInventoryPath(run.ID), pin); err != nil {
+		pin := databranch.ScanInventoryPin{RunID: run.ID, Inventory: scan.Inventory, Repositories: scan.ExpectedRepositories}
+
+		data, err := pin.Encode()
+		if err != nil {
 			return err
 		}
+
+		path := databranch.ScanInventoryPath(run.ID)
+		r.changes[path] = Record{Path: path, Content: data}
 	}
 
 	manifest := databranch.ScanEnvelopePath(run.ID, run.Attempt)

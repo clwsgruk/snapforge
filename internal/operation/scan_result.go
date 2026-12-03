@@ -57,7 +57,7 @@ func (s ScanResult) validate(e Envelope, p *problems) {
 	p.check(e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete || e.Outcome == OutcomeInventoryUnavailable,
 		"scan_result requires a terminal coverage outcome")
 	p.check((e.Outcome == OutcomeCompleted) == s.CoverageComplete(), "scan_result completeness does not match outcome")
-	p.check(s.Inventory.Source != "" && publishedScanLink(s.Inventory.Source), "scan_result inventory source must be a credential-free GitHub HTTPS URL")
+	p.check(ValidScanInventorySource(s.Inventory.Source), "scan_result inventory source must be a credential-free GitHub HTTPS URL")
 	p.check(s.ExpectedRepositories != nil && s.Repositories != nil, "scan_result repository lists must be arrays")
 	p.check(len(s.ExpectedRepositories) <= MaxScanRepositories && len(s.Repositories) <= len(s.ExpectedRepositories), "scan_result exceeds repository limit")
 
@@ -90,6 +90,11 @@ func (s ScanResult) validate(e Envelope, p *problems) {
 	}
 
 	validateDiagnosticStrings(p, "scan_result", reflect.ValueOf(s))
+}
+
+// ValidScanInventorySource reports whether a pin identifies a public GitHub source.
+func ValidScanInventorySource(source string) bool {
+	return source != "" && publishedScanLink(source)
 }
 
 // ValidScanRepository reports whether the name identifies a repository in the

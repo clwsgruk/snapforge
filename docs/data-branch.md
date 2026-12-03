@@ -34,9 +34,12 @@ visible in the same publisher commit.
 ## Scan coverage and claims
 
 The first scan attempt saves the Tokenator inventory before collecting
-observations. A rerun restores that inventory. Changed inventory under the same
-scan ID conflicts. If the original inventory cannot be restored, the run
-reports unavailable coverage. Start a fresh scan for changed inventory.
+observations. The publisher saves the same inventory shape at
+`runs/<run-id>/inventory.json`. A rerun verifies the signed data head and
+restores the pin at that commit. If the pin is absent, the monitor restores
+the original immutable Actions inventory upload for this run. A failed trust
+check, an invalid pin, or an unavailable original upload produces unavailable
+coverage. Start a fresh run to discover changes in Tokenator.
 
 The scan manifest identifies each returned repository with collection time,
 completeness and a reason for any gap. A newer complete observation may

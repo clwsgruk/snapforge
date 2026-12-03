@@ -39,9 +39,8 @@ jobs:
         id: setup
         uses: ./.github/actions/setup-worker
 
-      - name: Pin the initial Tokenator inventory
+      - name: Pin the initial Tokenator inventory or restore the signed run inventory
         id: pin
-        if: github.run_attempt == 1
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -49,7 +48,7 @@ jobs:
 
       - name: Persist the immutable inventory
         id: persist
-        if: steps.pin.outcome == 'success'
+        if: github.run_attempt == 1 && steps.pin.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -58,9 +57,9 @@ jobs:
           if-no-files-found: error
           retention-days: 60
 
-      - name: Download the original inventory on a rerun
+      - name: Download the original Actions inventory if the signed pin is absent
         id: download
-        if: github.run_attempt > 1
+        if: github.run_attempt > 1 && steps.pin.outputs.inventory-missing == 'true'
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -74,6 +73,8 @@ jobs:
         id: restore
         if: steps.download.outcome == 'success'
         continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: >-
           snapforge scan pin --work-dir "$RUNNER_TEMP/snapforge"
           --inventory-input "$RUNNER_TEMP/original-inventory/inventory.json"
@@ -83,7 +84,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PIN_OUTCOME: ${{ github.run_attempt == 1 && steps.persist.outcome || steps.restore.outcome }}
+          PIN_OUTCOME: ${{ github.run_attempt == 1 && steps.persist.outcome || steps.pin.outcome == 'success' && 'success' || steps.restore.outcome }}
           REQUEST_ID: ${{ github.actor == 'snapforge-operator[bot]' && inputs.actor == 'jnsgruk' && inputs.request_id || '' }}
         run: >-
           snapforge scan observe --work-dir "$RUNNER_TEMP/snapforge"

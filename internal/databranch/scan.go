@@ -10,12 +10,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// ScanInventoryPin binds every attempt of a run to its original inventory.
-type ScanInventoryPin struct {
-	Inventory    operation.ScanInventory `json:"inventory"`
-	Repositories []string                `json:"repositories"`
-}
-
 // ScanInventoryPath locates the run's immutable inventory binding.
 func ScanInventoryPath(runID int64) string {
 	return fmt.Sprintf("runs/%d/inventory.json", runID)

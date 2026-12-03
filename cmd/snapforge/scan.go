@@ -1,10 +1,13 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"path/filepath"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/scan"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -32,22 +35,43 @@ func newScanPinCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			request.ScanID = operation.ScanIDForRun(run.ID)
+			request.RunID = run.ID
 
 			usage := scan.RequestUsage{ResponseBytes: 8 << 20}
 			defer usage.Report(command.ErrOrStderr())
+
+			output := filepath.Join(workDir, "discovery", "inventory.json")
+
+			if run.Attempt > 1 {
+				client, err := dependencies.withTransport(&usage).client()
+				if err != nil {
+					return fmt.Errorf("%w: open inventory client: %w", scan.ErrInvalidInventory, err)
+				}
+
+				err = scan.RestoreInventory(command.Context(), run, input, output, client)
+				if errors.Is(err, scan.ErrInventoryNotPublished) {
+					missing := map[string]string{"inventory-missing": "true"}
+
+					return errors.Join(err, workerprocess.AppendGitHubOutputs(workerprocess.OutputPath("", false), missing))
+				}
+
+				return err
+			}
+
+			if input != "" {
+				return fmt.Errorf("%w: unexpected inventory input on the initial attempt", scan.ErrInvalidInventory)
+			}
 
 			open := func() (scan.InventoryReader, error) {
 				return dependencies.withTransport(&usage).client()
 			}
 
-			return scan.PinInventory(command.Context(), request, run.Attempt, input,
-				filepath.Join(workDir, "discovery", "inventory.json"), open, nonNilNow(dependencies.now))
+			return scan.PinInventory(command.Context(), request, output, open, nonNilNow(dependencies.now))
 		},
 	}
 	flags := command.Flags()
 	flags.StringVar(&workDir, "work-dir", "", "Job directory for the discovery artifact")
-	flags.StringVar(&input, "inventory-input", "", "Original immutable inventory artifact for a monitor rerun")
+	flags.StringVar(&input, "inventory-input", "", "Original Actions inventory to use if the signed run inventory is absent")
 	flags.StringVar(&request.TokenatorRepository, "tokenator-repository", scan.DefaultTokenatorRepository, "Tokenator source repository")
 	flags.StringVar(&request.TokenatorPath, "tokenator-path", scan.DefaultTokenatorPath, "Tokenator file on the default branch")
 

@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 func TestClientOpenFailurePreservesPinnedInventory(t *testing.T) {
 	now := func() time.Time { return time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC) }
-	pin := PinnedInventory{
-		SchemaVersion: pinSchema, ScanID: "scan-42", Repositories: []string{"snapcrafters/a", "snapcrafters/b"},
+	pin := databranch.ScanInventoryPin{
+		RunID: 42, Repositories: []string{"snapcrafters/a", "snapcrafters/b"},
 		Inventory: inventorySource(DefaultTokenatorRepository, DefaultTokenatorPath, now(), []byte("pinned inventory")),
 	}
 

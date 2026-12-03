@@ -108,7 +108,8 @@ func TestSingleJobScanReusesPinAndKeepsCompleteSiblings(t *testing.T) {
 	client.inventory = "org: snapcrafters\nrepos:\n  - name: changed\n"
 	client.failFirst = false
 
-	runScanCommand(t, dependencies, "pin", "--work-dir", retry, "--inventory-input", filepath.Join(original, "discovery", "inventory.json"))
+	restore := testWorkerDependencies(&monitorCLIReader{}, nil)
+	runScanCommand(t, restore, "pin", "--work-dir", retry, "--inventory-input", filepath.Join(original, "discovery", "inventory.json"))
 
 	second, _ := observeTestScan(t, dependencies, retry, "success")
 	if second.Outcome != operation.OutcomeCompleted || second.EventID == first.EventID || second.OperationID != first.OperationID ||
@@ -118,7 +119,7 @@ func TestSingleJobScanReusesPinAndKeepsCompleteSiblings(t *testing.T) {
 	}
 }
 
-func TestSingleJobScanMissingPinNeedsNoGitHubAccess(t *testing.T) {
+func TestSingleJobScanReportsUnavailableWhenPinClientFails(t *testing.T) {
 	dependencies := testWorkerDependencies(nil, io.ErrUnexpectedEOF)
 
 	t.Setenv("GITHUB_REPOSITORY", "clwsgruk/snapforge")
