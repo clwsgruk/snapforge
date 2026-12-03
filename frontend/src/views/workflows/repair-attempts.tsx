@@ -1,5 +1,5 @@
 import { StatusIndicator } from "@monitor/components/status-indicator";
-import type { OperationAttempt, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type { OperationAttempt, OperationValidation, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { phasesForAttempt } from "@monitor/views/workflows/lib/operation-graph";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
@@ -15,7 +15,7 @@ const attemptTone = (attempt: OperationAttempt): "success" | "error" | "warning"
   return "information";
 };
 
-const validationTone = (status: string): "success" | "error" | "information" => {
+const validationTone = (status: OperationValidation["status"]): "success" | "error" | "information" => {
   if (status === "passed") return "success";
 
   if (status === "failed") return "error";

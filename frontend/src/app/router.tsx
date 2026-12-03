@@ -2,6 +2,8 @@ import { useEffect, useState, type AriaAttributes, type MouseEvent, type ReactNo
 
 import { withRevision } from "@monitor/app/revision-url";
 
+type RouteLocation = Pick<Location, "pathname" | "search">;
+
 type AppLinkProps = {
   href?: string;
   className?: string;
@@ -9,7 +11,7 @@ type AppLinkProps = {
   "aria-current"?: AriaAttributes["aria-current"];
 };
 
-const readLocation = (): { pathname: string; search: string } => ({
+const readLocation = (): RouteLocation => ({
   pathname: window.location.pathname,
   search: window.location.search,
 });
@@ -29,7 +31,9 @@ export const navigate = (path: string): void => {
 
 export const AppLink = ({ href = "/", children, ...props }: AppLinkProps): React.JSX.Element => {
   const follow = (event: MouseEvent<HTMLAnchorElement>): void => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+
+    if (event.button !== 0 || modified) return;
 
     const destination = new URL(href, window.location.href);
 
@@ -46,7 +50,7 @@ export const AppLink = ({ href = "/", children, ...props }: AppLinkProps): React
   );
 };
 
-export const useLocation = (): { pathname: string; search: string } => {
+export const useLocation = (): RouteLocation => {
   const [location, setLocation] = useState(readLocation);
 
   useEffect(() => {

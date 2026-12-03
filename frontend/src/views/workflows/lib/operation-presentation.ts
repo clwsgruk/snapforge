@@ -1,4 +1,4 @@
-import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type { OperationPhase, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { repositoryName } from "@monitor/lib/repository";
 
 export type Tone = "success" | "error" | "warning" | "information";
@@ -12,26 +12,26 @@ const kindTitles: Record<SnapshotOperation["kind"], string> = {
   measure: "Measure",
 };
 
-const outcomeLabels: Record<string, string> = {
-  validated: "Validated",
-  "repair-evidence-withheld": "Repair evidence withheld",
-  "no-patch": "No patch",
-  "validation-exhausted": "Validation failed",
-  "time-budget-exhausted": "Time budget exhausted",
-  "agent-image-pull-failed": "Agent image pull failed",
-  "provider-key-missing": "Provider key missing",
-  "provider-unavailable": "Provider unavailable",
-  "provider-refusal": "Provider refused",
-  "validator-unavailable": "Validator unavailable",
-  "skipped-no-write-credential": "Skipped: no write credential",
-  "worker-error": "Worker error",
-  "timed-out": "Timed out",
-  interrupted: "Interrupted",
-  cancelled: "Cancelled",
-  "outcome-unknown": "Outcome unknown",
-  "scan-incomplete": "Scan incomplete",
-  "inventory-unavailable": "Inventory unavailable",
-};
+const outcomeLabels = new Map([
+  ["validated", "Validated"],
+  ["repair-evidence-withheld", "Repair evidence withheld"],
+  ["no-patch", "No patch"],
+  ["validation-exhausted", "Validation failed"],
+  ["time-budget-exhausted", "Time budget exhausted"],
+  ["agent-image-pull-failed", "Agent image pull failed"],
+  ["provider-key-missing", "Provider key missing"],
+  ["provider-unavailable", "Provider unavailable"],
+  ["provider-refusal", "Provider refused"],
+  ["validator-unavailable", "Validator unavailable"],
+  ["skipped-no-write-credential", "Skipped: no write credential"],
+  ["worker-error", "Worker error"],
+  ["timed-out", "Timed out"],
+  ["interrupted", "Interrupted"],
+  ["cancelled", "Cancelled"],
+  ["outcome-unknown", "Outcome unknown"],
+  ["scan-incomplete", "Scan incomplete"],
+  ["inventory-unavailable", "Inventory unavailable"],
+]);
 
 export const humanize = (value: string): string => {
   const words = value.replaceAll(/[._-]+/g, " ").trim();
@@ -62,12 +62,14 @@ export const operationLabel = (operation: SnapshotOperation): string => {
 
   const label =
     operation.label ||
-    (operation.outcome ? outcomeLabels[operation.outcome] : undefined) ||
+    (operation.outcome ? outcomeLabels.get(operation.outcome) : undefined) ||
     humanize(operation.outcome ?? operation.status);
 
   const terminal = ["succeeded", "failed", "skipped", "cancelled", "unknown"].includes(operation.status);
 
-  if (operation.label || operation.kind !== "repair" || !operation.budget || !terminal) return label;
+  if (operation.label || operation.kind !== "repair") return label;
+
+  if (!operation.budget || !terminal) return label;
 
   return `${label} · ${operation.attempts?.length ?? 0} of ${operation.budget.max_iterations} attempts`;
 };
@@ -99,7 +101,7 @@ export const operationTone = (operation: SnapshotOperation): Tone => {
   return "information";
 };
 
-export const phaseTone = (status: string): Tone => {
+export const phaseTone = (status: OperationPhase["status"]): Tone => {
   if (status === "failure") return "error";
 
   if (status === "success") return "success";

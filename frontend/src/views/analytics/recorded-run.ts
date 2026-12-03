@@ -13,8 +13,9 @@ export const recordedRun = (repository: string, url?: string): { url: string; la
 
   const [, owner, name, id, attempt] = match;
 
-  if (repository !== `${owner}/${name}` || name === "." || name === ".." || !positiveInteger(Number(id)))
-    return undefined;
+  if (repository !== `${owner}/${name}` || name === "." || name === "..") return undefined;
+
+  if (!positiveInteger(Number(id))) return undefined;
 
   if (attempt && !positiveInteger(Number(attempt))) return undefined;
 

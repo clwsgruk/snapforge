@@ -21,13 +21,13 @@ const snapshot: StoredScenario = JSON.parse(
 );
 
 // The publisher stores the operation records. The Go HTTP projection adds their display labels.
-const operationLabels: Record<string, string> = {
-  "op-scan-20261130T1117Z": "Scan incomplete",
-  "op-repair-audacity-1": "Time budget exhausted · 2 of 3 attempts",
-  "op-repair-audacity-2": "Validation failed · 3 of 3 attempts",
-  "op-repair-obs-1": "Validated · 1 of 3 attempts",
-  "op-apply-rerun-signal": "Skipped: no write credential",
-};
+const operationLabels = new Map([
+  ["op-scan-20261130T1117Z", "Scan incomplete"],
+  ["op-repair-audacity-1", "Time budget exhausted · 2 of 3 attempts"],
+  ["op-repair-audacity-2", "Validation failed · 3 of 3 attempts"],
+  ["op-repair-obs-1", "Validated · 1 of 3 attempts"],
+  ["op-apply-rerun-signal", "Skipped: no write credential"],
+]);
 
 const inactiveWorkflow = {
   id: 123,
@@ -75,7 +75,7 @@ export const dashboard: Dashboard = {
   coverage: snapshot.coverage,
   operations: snapshot.operations.map((item) => ({
     ...item,
-    label: operationLabels[item.id] ?? item.outcome ?? item.status,
+    label: operationLabels.get(item.id) ?? item.outcome ?? item.status,
   })),
   pending_actions: [...snapshot.pending_actions, enableAction],
   allowed_controls: [

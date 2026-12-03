@@ -2,13 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 type ResourceState<T> = { key: string | null; data: T | null; error: string | null };
 
+type PolledResource<T> = Pick<ResourceState<T>, "data" | "error"> & { loading: boolean; refresh: () => void };
+
 // Serial polling shared by run history, action history and execution details.
 // Invalidating a request aborts it and ignores late results, even if a transport ignores abort.
 export const usePolledResource = <T>(
   key: string | null,
   read: (signal: AbortSignal) => Promise<T>,
   fallback: string,
-): { data: T | null; error: string | null; loading: boolean; refresh: () => void } => {
+): PolledResource<T> => {
   const [state, setState] = useState<ResourceState<T>>({ key: null, data: null, error: null });
   const [revision, setRevision] = useState(0);
   const refresh = useCallback((): void => setRevision((value) => value + 1), []);

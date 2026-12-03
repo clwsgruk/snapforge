@@ -3,14 +3,14 @@ import { ApplicationLayout, ContentLayout } from "@canonical/react-ds-app";
 import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
-import { PageHeader } from "@monitor/components/page-header";
+import { PageHeader, type PageHeading } from "@monitor/components/page-header";
 import { StatusBar } from "@monitor/components/status-bar";
 import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
-const pageTitle = (pathname: string): { title: string; summary: string } => {
+const pageTitle = (pathname: string): PageHeading => {
   if (pathname.startsWith("/analytics")) {
     return { title: "Analytics", summary: "Review classifier activity and data-branch growth" };
   }

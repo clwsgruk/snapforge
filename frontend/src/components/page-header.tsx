@@ -1,10 +1,11 @@
 import "@monitor/components/page-header.css";
 
-type PageHeaderProps = {
+export type PageHeading = {
   title: string;
   summary: string;
-  refreshing: boolean;
 };
+
+type PageHeaderProps = PageHeading & { refreshing: boolean };
 
 export const PageHeader = ({ title, summary, refreshing }: PageHeaderProps): React.JSX.Element => (
   <header className="app-header">

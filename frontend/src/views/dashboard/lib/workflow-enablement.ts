@@ -56,7 +56,7 @@ export const disabledWorkflowStatus = (
         Boolean(receipt.url) &&
         receipt.repository === action.repository &&
         receipt.workflow_id === action.effect?.workflow_id &&
-        receipt.url === action.effect?.workflow_url,
+        receipt.url === action.effect.workflow_url,
     );
 
     if (!confirmation) return "Unconfirmed";
@@ -77,11 +77,13 @@ export const disabledWorkflowStatus = (
   if (result && (result.status === "skipped" || result.outcome === "expired" || result.outcome === "stale-binding"))
     return `No · ${result.label}`;
 
-  if (result && result.status !== "pending" && result.status !== "running" && result.outcome !== "approved")
-    return `Unconfirmed · ${result.label}`;
+  const inFlight = result?.status === "pending" || result?.status === "running";
 
-  if (result || submittedID || action.state === "approved" || action.state === "submitted")
-    return "Pending confirmation";
+  if (result && !inFlight && result.outcome !== "approved") return `Unconfirmed · ${result.label}`;
+
+  const awaitingConfirmation = action.state === "approved" || action.state === "submitted";
+
+  if (result || submittedID || awaitingConfirmation) return "Pending confirmation";
 
   return "Unconfirmed";
 };

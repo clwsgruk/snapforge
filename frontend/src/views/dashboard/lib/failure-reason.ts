@@ -23,6 +23,7 @@ const conclusionReason = (run: WorkflowRun): string => {
       return "GitHub Actions could not start the workflow.";
     case "action_required":
       return "GitHub Actions requires operator intervention.";
+    case undefined:
     default:
       return `GitHub Actions reported a failure in ${run.name}. Open the run to inspect its jobs.`;
   }

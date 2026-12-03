@@ -125,7 +125,7 @@ export type OperationPhase = {
   name: string;
   job: string;
   step?: string;
-  status: string;
+  status: "queued" | "in_progress" | "success" | "failure" | "cancelled" | "skipped";
   run: OperationRun;
   iteration?: number;
   started_at?: string;
@@ -143,13 +143,15 @@ export type OperationEvidence = {
   redacted: boolean;
 };
 
+export type OperationValidation = { name: string; status: string };
+
 export type OperationAttempt = {
   iteration: number;
   status: string;
   failed_validator?: string;
   diagnostic?: string;
   patch_digest?: string;
-  validations?: Array<{ name: string; status: string }>;
+  validations?: OperationValidation[];
   usage?: { model?: string; input_tokens: number; output_tokens: number; runner_seconds: number };
   started_at?: string;
   completed_at?: string;

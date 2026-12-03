@@ -13,18 +13,18 @@ import { getActionEvents, type ActionEventFilters } from "@monitor/views/audit-l
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import "@monitor/views/audit-log/audit-log.css";
 
-const actionLabels: Record<string, string> = {
-  commented: "Commented",
-  "reran-workflow": "Reran workflow",
-  "pushed-branch": "Pushed branch",
-  "opened-pull-request": "Opened pull request",
-  "requested-rerun": "Requested rerun",
-  "cancelled-run": "Cancelled run",
-  "approved-remediation": "Approved remediation",
-  "rejected-remediation": "Rejected remediation",
-  "requested-revision": "Requested revision",
-  "acknowledged-finding": "Acknowledged finding",
-};
+const actionLabels = new Map([
+  ["commented", "Commented"],
+  ["reran-workflow", "Reran workflow"],
+  ["pushed-branch", "Pushed branch"],
+  ["opened-pull-request", "Opened pull request"],
+  ["requested-rerun", "Requested rerun"],
+  ["cancelled-run", "Cancelled run"],
+  ["approved-remediation", "Approved remediation"],
+  ["rejected-remediation", "Rejected remediation"],
+  ["requested-revision", "Requested revision"],
+  ["acknowledged-finding", "Acknowledged finding"],
+]);
 
 const positivePage = (value: string | null): number => {
   const parsed = Number(value);
@@ -68,7 +68,7 @@ const auditURL = (filters: ActionEventFilters, page: number, operationID?: strin
 };
 
 const actionLabel = (action: string): string =>
-  actionLabels[action] ?? action.replaceAll("-", " ").replace(/^./, (value) => value.toUpperCase());
+  actionLabels.get(action) ?? action.replaceAll("-", " ").replace(/^./, (value) => value.toUpperCase());
 
 const shortSHA = (sha: string | undefined): string => (sha ? sha.slice(0, 12) : "");
 

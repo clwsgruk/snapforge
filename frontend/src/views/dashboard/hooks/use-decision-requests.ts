@@ -12,7 +12,7 @@ type Submission = { requestID: string; action: OperatorControlAction; previousID
 type RequestOptions = { guidance?: string; resume?: string };
 export type DecisionRequests = {
   busy: ReadonlySet<string>;
-  submissions: Record<string, Submission>;
+  submissions: Partial<Record<string, Submission>>;
   error: { subjectID: string; message: string } | null;
   send: (verb: OperatorControlAction, subjectID: string, binding: string, options?: RequestOptions) => Promise<void>;
 };
@@ -49,7 +49,7 @@ export const useDecisionRequests = (dashboard: Dashboard, onChanged: () => void)
   const [error, setError] = useState<DecisionRequests["error"]>(null);
 
   // A later published decision for this card supersedes this browser's submission.
-  const submissions = Object.fromEntries(
+  const submissions: DecisionRequests["submissions"] = Object.fromEntries(
     Object.entries(submitted).filter(([id, entry]) => {
       const currentID = dashboard.pending_actions.find((item) => item.id === id)?.request_id;
 

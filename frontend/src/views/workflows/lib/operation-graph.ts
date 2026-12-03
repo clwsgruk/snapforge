@@ -6,7 +6,7 @@ import type {
   OperationRun,
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
-import { attemptURL, positiveInteger, repositoryPattern } from "@monitor/lib/github-run";
+import { attemptURL, positiveInteger, repositoryPattern, runURL } from "@monitor/lib/github-run";
 import { defaultControllerRepository } from "@monitor/lib/repository";
 
 export type OperationView = "all" | "in-flight" | "failed" | "completed" | "cancelled" | "unknown";
@@ -67,7 +67,7 @@ export const retryLineage = (selectedID: string, operations: SnapshotOperation[]
 
   let descendant = selected;
 
-  while (true) {
+  for (;;) {
     const next = operations
       .filter((operation) => operation.lineage?.retry_of === descendant.id && !visited.has(operation.id))
       .reduce<SnapshotOperation | undefined>(
@@ -119,15 +119,11 @@ export const actionsRunURL = (run: OperationRun): string | undefined =>
 export const actionsJobURL = (phase: OperationPhase): string | undefined => {
   const { run } = phase;
 
-  if (
-    !repositoryPattern.test(run.repository) ||
-    !positiveInteger(run.run_id) ||
-    !positiveInteger(run.run_attempt) ||
-    !positiveInteger(run.job_id)
-  )
-    return undefined;
+  const base = runURL(run.repository, run.run_id);
 
-  return `https://github.com/${run.repository}/actions/runs/${run.run_id}/job/${run.job_id}`;
+  if (!base || !positiveInteger(run.run_attempt) || !positiveInteger(run.job_id)) return undefined;
+
+  return `${base}/job/${run.job_id}`;
 };
 
 export const operationExternalURL = (value: string | undefined): string | undefined => {
@@ -136,7 +132,9 @@ export const operationExternalURL = (value: string | undefined): string | undefi
   try {
     const url = new URL(value);
 
-    if (url.protocol !== "https:" || url.host !== "github.com" || url.username || url.password) return undefined;
+    const github = url.protocol === "https:" && url.host === "github.com";
+
+    if (!github || url.username || url.password) return undefined;
 
     const query = new URLSearchParams();
 
@@ -181,28 +179,24 @@ export const evidenceURL = (
   now: Date = new Date(),
   controllerRepository = defaultControllerRepository,
 ): string | undefined => {
-  const sources = operation.phases.filter(
+  const hasSource = operation.phases.some(
     (phase) =>
       phase.run.repository === controllerRepository &&
       phase.run.run_id === evidence.run_id &&
       phase.run.run_attempt === evidence.run_attempt,
   );
 
+  if (!hasSource || !evidence.redacted) return undefined;
+
+  const base = runURL(controllerRepository, evidence.run_id);
+
+  if (!base || !positiveInteger(evidence.run_attempt) || !positiveInteger(evidence.artifact_id)) return undefined;
+
   const expiresAt = timestamp(evidence.expires_at);
 
-  if (
-    sources.length === 0 ||
-    !repositoryPattern.test(controllerRepository) ||
-    !positiveInteger(evidence.run_id) ||
-    !positiveInteger(evidence.run_attempt) ||
-    !positiveInteger(evidence.artifact_id) ||
-    !evidence.redacted ||
-    expiresAt === undefined ||
-    expiresAt <= now.getTime()
-  )
-    return undefined;
+  if (expiresAt === undefined || expiresAt <= now.getTime()) return undefined;
 
-  return `https://github.com/${controllerRepository}/actions/runs/${evidence.run_id}/artifacts/${evidence.artifact_id}`;
+  return `${base}/artifacts/${evidence.artifact_id}`;
 };
 
 export const receiptRunURL = (receipt: OperationReceipt): string | undefined =>

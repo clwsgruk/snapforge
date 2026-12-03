@@ -18,23 +18,22 @@ const isUnresolvedChild = (item: SnapshotOperation): boolean => {
   return !item.outcome || ["outcome-unknown", "timed-out", "interrupted", "cancelled"].includes(item.outcome);
 };
 
-const decisionQueue = (
-  dashboard: Dashboard,
-  submissions: DecisionRequests["submissions"],
-): {
+type DecisionQueue = {
   actions: Dashboard["pending_actions"];
   unresolved: Map<string | undefined, SnapshotOperation>;
   retryOperations: SnapshotOperation[];
   pendingRetries: Map<string | undefined, string | undefined>;
-} => {
-  const controls = dashboard.allowed_controls ?? [];
-  const operations = dashboard.operations ?? [];
+};
+
+const decisionQueue = (dashboard: Dashboard, submissions: DecisionRequests["submissions"]): DecisionQueue => {
+  const controls = dashboard.allowed_controls;
+  const operations = dashboard.operations;
 
   const unresolved = new Map(
     operations.filter((item) => item.request_id && isUnresolvedChild(item)).map((item) => [item.request_id, item]),
   );
 
-  const actions = (dashboard.pending_actions ?? []).filter(
+  const actions = dashboard.pending_actions.filter(
     (action) =>
       action.state === "pending" ||
       action.state === "submitted" ||

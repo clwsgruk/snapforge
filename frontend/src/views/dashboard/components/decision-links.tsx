@@ -5,12 +5,12 @@ import { ExternalLink } from "@monitor/views/dashboard/components/external-link"
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 import { operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
 
-const sourceLabel = (kind: string, issueKind?: string): string => {
-  switch (kind) {
+const sourceLabel = (action: PendingSnapshotAction): string => {
+  switch (action.kind) {
     case "enable-workflow":
       return "View workflow on GitHub";
     case "notify":
-      return issueKind === "pull-request" ? "View pull request on GitHub" : "View issue on GitHub";
+      return action.effect?.issue_kind === "pull-request" ? "View pull request on GitHub" : "View issue on GitHub";
     case "cancel":
       return "View running workflow on GitHub";
     default:
@@ -62,7 +62,7 @@ export const DecisionLinks = ({
 
   return (
     <div className="action-card__meta">
-      {sourceURL && <ExternalLink url={sourceURL} label={sourceLabel(action.kind, action.effect?.issue_kind)} />}
+      {sourceURL && <ExternalLink url={sourceURL} label={sourceLabel(action)} />}
       {apply && (
         <AppLink className="app-link" href={dashboardDetailURL(action.id, apply.id)}>
           {action.kind === "enable-workflow" ? "View re-enable attempt" : "View action result"}

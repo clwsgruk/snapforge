@@ -9,14 +9,14 @@ import { ExternalLink } from "@monitor/views/dashboard/components/external-link"
 import { outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
 
-const decisionLabels: Record<string, string> = {
-  "proposal-approval": "PR approval",
-  "classification-review": "Triage",
-  "enable-workflow": "Enable workflow",
-  rerun: "Rerun",
-  cancel: "Cancel run",
-  notify: "Notification",
-};
+const decisionLabels = new Map([
+  ["proposal-approval", "PR approval"],
+  ["classification-review", "Triage"],
+  ["enable-workflow", "Enable workflow"],
+  ["rerun", "Rerun"],
+  ["cancel", "Cancel run"],
+  ["notify", "Notification"],
+]);
 
 const ProposalCommits = ({ action }: { action: PendingSnapshotAction }): React.JSX.Element | null => {
   if (!action.review) return null;
@@ -77,7 +77,7 @@ export const PendingActionCard = ({
       id={action.id}
       repository={action.repository}
       title={action.title}
-      label={decisionLabels[action.kind] ?? action.kind.replaceAll("-", " ")}
+      label={decisionLabels.get(action.kind) ?? action.kind.replaceAll("-", " ")}
       expanded={expanded}
       onToggle={onToggle}
     >

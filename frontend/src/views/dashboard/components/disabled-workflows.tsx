@@ -1,4 +1,4 @@
-import type { Dashboard } from "@monitor/lib/dashboard-types";
+import type { Dashboard, Workflow } from "@monitor/lib/dashboard-types";
 import { repositoryName } from "@monitor/lib/repository";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import type { DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
@@ -6,7 +6,7 @@ import { disabledWorkflowStatus, workflowEnableAction } from "@monitor/views/das
 
 import { DashboardTable, DashboardTableRow } from "./dashboard-table";
 
-const stateLabel = (state: string): string => {
+const stateLabel = (state: Workflow["state"]): string => {
   if (state === "disabled_inactivity") return "Disabled due to inactivity";
 
   if (state === "disabled_manually") return "Disabled manually";
