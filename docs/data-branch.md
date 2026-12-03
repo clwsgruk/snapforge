@@ -61,6 +61,12 @@ those candidates against live target runs, comments, fork branches and PRs.
 Clear the variable and start another monitor to admit work. Rerunning the
 held plan preserves its original decision.
 
+If an upstream PR already covers a specific failure, set the repository
+variable `SNAPFORGE_DEFER_REPAIR_FOR_PR` to `<automatic-repair-id>=<PR-URL>`.
+The planner records that deferral while a complete scan of the same repository
+observes the PR open. Other findings and quick effects continue normally. Once
+the PR closes, a fresh scan can admit the repair if the finding still qualifies.
+
 ## Trusted result handoff
 
 One trusted producer uploads a bounded result. Its job dependency passes the

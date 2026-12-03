@@ -176,6 +176,13 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 			continue
 		}
 
+		if r.options.DeferredRepair.ObservedOpen(id, finding.Repository, d.Observations.PullRequests) {
+			plan.DeferredRepair = r.options.DeferredRepair
+			plan.Deferred++
+
+			continue
+		}
+
 		if len(plan.Repairs.Include) >= maxRepairs {
 			plan.Deferred++
 

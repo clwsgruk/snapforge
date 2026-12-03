@@ -100,6 +100,7 @@ type MonitorPlan struct {
 	Repairs        Matrix               `json:"repairs"`
 	Effects        Matrix               `json:"effects"`
 	Held           *Matrix              `json:"held,omitempty"`
+	DeferredRepair *DeferredRepair      `json:"deferred_repair,omitempty"`
 	AlreadyOwned   int                  `json:"already_owned"`
 	Deferred       int                  `json:"deferred"`
 	MissingVerdict int                  `json:"missing_verdict"`
@@ -189,6 +190,10 @@ func (p MonitorPlan) validWork() bool {
 				return false
 			}
 		}
+	}
+
+	if d := p.DeferredRepair; d != nil && (!d.valid() || p.Deferred < 1 || ids[d.OperationID]) {
+		return false
 	}
 
 	return repairCount <= MaxRepairs && effectCount <= MaxEffects

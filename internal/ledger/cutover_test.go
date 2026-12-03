@@ -3,11 +3,13 @@ package ledger
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -95,5 +97,69 @@ func TestHeldPlanPreviewsRepairWithoutClaim(t *testing.T) {
 	replayed, err := publisher.PlanMonitor(t.Context(), run.ID, run.Attempt)
 	if err != nil || replayed.CommitSHA != plan.CommitSHA || replayed.Held == nil || len(replayed.Repairs.Include) != 0 {
 		t.Fatalf("replayed preview: %+v, %v", replayed, err)
+	}
+}
+
+func TestPlanDefersOnlyRepairCoveredByObservedOpenPullRequest(t *testing.T) {
+	t.Parallel()
+
+	const repository = "snapcrafters/example"
+
+	publisher := directTestPublisher(t, newFakeGit(), nil)
+	scan, files := directScanFixture(t, 42, 1, repository, testPublishTime)
+
+	receipt, err := publishScanFixture(t, &publisher, scan, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	base, err := publisher.API.Load(t.Context(), Head{CommitSHA: receipt.CommitSHA}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	finding := base.Dashboard.Findings[0]
+	id := operation.AutomaticRepairID(repository, finding.ID)
+	pull := observation.PullRequest{Repository: repository, Number: 63, URL: "https://github.com/snapcrafters/example/pull/63"}
+
+	setting, err := databranch.ParseDeferredRepair(id + "=" + pull.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	other := finding
+	other.ID += "-other"
+	base.Dashboard.Findings = append(base.Dashboard.Findings, other)
+	classification := base.Dashboard.Classifications[0]
+	classification.ID += "-other"
+	classification.FindingID = other.ID
+	base.Dashboard.Classifications = append(base.Dashboard.Classifications, classification)
+
+	for _, open := range []bool{true, false} {
+		base.Dashboard.Observations.PullRequests = nil
+		if open {
+			base.Dashboard.Observations.PullRequests = []observation.PullRequest{pull}
+		}
+
+		change, plan, err := applyMonitorPlan(base, *scan.Run, databranch.MonitorPlanPath(scan.Run.ID), Options{DeferredRepair: setting})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		hasClaim := func(want string) bool {
+			return slices.ContainsFunc(change.Dashboard.Operations, func(op databranch.Operation) bool { return op.ID == want && op.Owner != nil })
+		}
+		if hasClaim(id) == open || !hasClaim(operation.AutomaticRepairID(repository, other.ID)) || (plan.DeferredRepair != nil) != open {
+			t.Fatalf("open=%v: unexpected claims in %+v", open, plan)
+		}
+
+		encoded, err := databranch.EncodeRecord(plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := databranch.DecodeMonitorPlan(encoded, *scan.Run); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

@@ -14,7 +14,8 @@ import (
 type Options struct {
 	ApplicationVersion string
 	// HoldAdmission records a monitor plan without reserving repairs or effects.
-	HoldAdmission bool
+	HoldAdmission  bool
+	DeferredRepair *databranch.DeferredRepair
 	// OperatorActor is the server-verified handle used for human decisions.
 	OperatorActor string
 	Now           func() time.Time

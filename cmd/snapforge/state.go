@@ -166,6 +166,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 		runID         int64
 		attempt       int
 		holdAdmission bool
+		deferRepair   string
 	)
 
 	command := &cobra.Command{
@@ -179,6 +180,11 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 			}
 
 			publisher.Options.HoldAdmission = holdAdmission
+
+			publisher.Options.DeferredRepair, err = databranch.ParseDeferredRepair(deferRepair)
+			if err != nil {
+				return err
+			}
 
 			plan, err := publisher.PlanMonitor(command.Context(), runID, attempt)
 			if err != nil {
@@ -194,6 +200,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 		},
 	}
 	options.bind(command)
+	command.Flags().StringVar(&deferRepair, "defer-repair-for-pr", "", "Defer exactly one automatic repair while its upstream PR is observed open (operation-id=PR-URL)")
 	command.Flags().BoolVar(&holdAdmission, "hold-admission", false, "Publish candidate work without reserving repairs or effects")
 	command.Flags().Int64Var(&runID, "producer-run-id", 0, "Outer monitor Actions run ID")
 	command.Flags().IntVar(&attempt, "producer-run-attempt", 0, "Current monitor Actions run attempt")

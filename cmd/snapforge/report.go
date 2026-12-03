@@ -231,6 +231,10 @@ func writePlanCounts(w *strings.Builder, plan *databranch.MonitorPlan) {
 		return
 	}
 
+	if d := plan.DeferredRepair; d != nil {
+		fmt.Fprintf(w, "Automatic repair %s is deferred while [the upstream pull request](%s) is open.\n\n", reportText(d.OperationID), d.PullRequest)
+	}
+
 	if plan.Held != nil {
 		w.WriteString("### Remediation plan\n\nAdmission held. The following candidates remain unreserved.\n\n")
 

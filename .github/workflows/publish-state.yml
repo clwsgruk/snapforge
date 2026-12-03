@@ -94,6 +94,7 @@ jobs:
           SNAPFORGE_PUBLISHER_TOKEN: ${{ steps.app.outputs.token }}
           REVISION: ${{ steps.worker.outputs.revision }}
           HOLD_ADMISSION: ${{ vars.SNAPFORGE_HOLD_ADMISSION == 'true' }}
+          DEFER_REPAIR_FOR_PR: ${{ vars.SNAPFORGE_DEFER_REPAIR_FOR_PR }}
           PHASE: ${{ inputs.phase }}
           OPERATION: ${{ inputs.operation_id }}
           ARTIFACT: ${{ inputs.artifact_id }}
@@ -102,7 +103,7 @@ jobs:
         run: |
           case "$PHASE" in
             plan)
-              snapforge state plan-monitor --application-version "$REVISION" --hold-admission="$HOLD_ADMISSION" \
+              snapforge state plan-monitor --application-version "$REVISION" --defer-repair-for-pr "$DEFER_REPAIR_FOR_PR" --hold-admission="$HOLD_ADMISSION" \
                 --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$GITHUB_RUN_ATTEMPT" ;;
             recovery)
               snapforge state recover --application-version "$REVISION" ;;
