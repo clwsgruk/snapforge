@@ -18,7 +18,7 @@ import (
 
 type classifySetupTest struct {
 	name             string
-	imagePull        string
+	imageBuild       string
 	credential       string
 	credentialStatus string
 	outcome          operation.Outcome
@@ -26,11 +26,11 @@ type classifySetupTest struct {
 
 func TestClassifyCommandReportsTypedSetupOutcome(t *testing.T) {
 	for _, test := range []classifySetupTest{
-		{name: "image pull failed", imagePull: "failure", credential: "skipped", outcome: operation.OutcomeAgentImagePullFailed},
-		{name: "credential runner unavailable", imagePull: "success", credential: "failure", outcome: operation.OutcomeWorkerError},
-		{name: "provider key missing", imagePull: "success", credential: "success", credentialStatus: "missing", outcome: operation.OutcomeProviderKeyMissing},
-		{name: "incomplete success", imagePull: "success", credential: "success"},
-		{name: "invalid outcome", imagePull: "unexpected", credential: "skipped"},
+		{name: "image build failed", imageBuild: "failure", credential: "skipped", outcome: operation.OutcomeWorkerError},
+		{name: "credential runner unavailable", imageBuild: "success", credential: "failure", outcome: operation.OutcomeWorkerError},
+		{name: "provider key missing", imageBuild: "success", credential: "success", credentialStatus: "missing", outcome: operation.OutcomeProviderKeyMissing},
+		{name: "incomplete success", imageBuild: "success", credential: "success"},
+		{name: "invalid outcome", imageBuild: "unexpected", credential: "skipped"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			testClassifySetupOutcome(t, test)
@@ -54,7 +54,7 @@ func testClassifySetupOutcome(t *testing.T, test classifySetupTest) {
 	command := newRootCommandWithDependencies(testWorkerDependencies(client, nil))
 	command.SetArgs([]string{
 		"classify", "claimed", "--operation-id", claim.ID, "--work-dir", root,
-		"--agent-image-outcome", test.imagePull, "--agent-credential-outcome", test.credential,
+		"--agent-image-outcome", test.imageBuild, "--agent-credential-outcome", test.credential,
 		"--agent-credential-status", test.credentialStatus,
 	})
 

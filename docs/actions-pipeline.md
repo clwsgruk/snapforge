@@ -45,8 +45,7 @@ sibling jobs are still running.
 | [`decision.yml`](../.github/workflows/decision.yml) | Accept authenticated operator decisions or execute a monitor's committed automatic effect. |
 | [`publish-state.yml`](../.github/workflows/publish-state.yml) | Verify and publish exact worker results, reserve monitor work, or perform protected maintenance. |
 | [`maintenance.yml`](../.github/workflows/maintenance.yml) | Reconcile every 15 minutes and measure the data branch Mondays at 06:23 UTC. Choose recovery, measurement or retained-artifact replay manually. |
-| [`ci.yml`](../.github/workflows/ci.yml) | Check source, workflow pins, images and the dashboard. |
-| [`release.yml`](../.github/workflows/release.yml) | Package checked binaries and versioned images from a successful push CI revision on `gha`. |
+| [`ci.yml`](../.github/workflows/ci.yml) | Check source, agent and dashboard images, and publish the tested dashboard image from `gha`. |
 
 ## Decisions and recovery
 
@@ -63,14 +62,16 @@ provisional outcome, which later authenticated worker evidence can supersede.
 See [data branch and publication](data-branch.md) for receipt verification,
 replay and bootstrap.
 
-## Releases
+## Worker revisions
 
-Run `release.yml` from the `gha` revision with successful push CI and provide
-a new stable version tag. The release contains the Linux amd64 worker and
-dashboard binaries, `SHA256SUMS` and `release.json`. The manifest identifies the
-source revision, worker hash and immutable dashboard and agent images.
+A push to `gha` makes the new source available to operational workflows
+immediately. Each run builds `snapforge` from its event commit. Classifier and
+repair jobs build the OpenCode image from the same checkout and run it by its
+local image ID. A rerun uses its original source revision. Start a fresh run to
+use a fix that's just reached `gha`.
 
-Verify the binary checksum and agent image digest against `release.json`. Update
-`tag`, `revision`, `sha256` and `agent_digest` together in
-`.github/worker-release.json`. Reruns use the pair pinned by their original
-revision. See [the safety model](safety-model.md) for credential ownership.
+Compare the run's commit with `snapforge version` in worker setup and with
+`application_version` in the snapshot that the run published. For a bad source
+change, revert it on `gha`, reconcile any outstanding claims and start a new
+run. Dashboard image publication and operator-host deployment have separate
+checks. See [dashboard startup](dashboard.md#configuration-and-startup).

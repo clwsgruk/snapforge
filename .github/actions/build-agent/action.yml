@@ -1,0 +1,21 @@
+name: Build the OpenCode agent image
+description: Build the controller's agent image on the job's Docker daemon
+
+outputs:
+  image:
+    description: Full local Docker image ID
+    value: ${{ steps.build.outputs.image }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build the local agent image
+      id: build
+      shell: bash
+      run: |
+        tag="snapforge-agent:$GITHUB_SHA"
+        docker build --platform linux/amd64 --tag "$tag" internal/agent/container
+        image=$(docker image inspect --format '{{.Id}}' "$tag")
+        [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+        echo "image=$image" >> "$GITHUB_OUTPUT"
+        printf 'Agent image `%s` built from `%s`.\n' "$image" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

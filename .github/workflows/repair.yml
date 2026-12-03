@@ -25,7 +25,6 @@ jobs:
     environment: repair-agent
     permissions:
       contents: read
-      packages: read
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
       digest: ${{ steps.work.outputs.payload-digest }}
@@ -40,25 +39,21 @@ jobs:
       - name: Check out the trusted worker source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Install the pinned release worker
-        id: release-worker
+      - name: Build the Snapforge worker
+        id: worker
         uses: ./.github/actions/setup-worker
 
-      - name: Pull the pinned agent image
-        id: pull
+      - name: Build the OpenCode agent image
+        id: agent
         continue-on-error: true
-        env:
-          AGENT_IMAGE_DIGEST: ${{ steps.release-worker.outputs.agent-digest }}
-          SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
-        run: >-
-          snapforge agent pull --work-dir "$CLASSIFY_ROOT/private"
-          --image-digest "$AGENT_IMAGE_DIGEST"
+        uses: ./.github/actions/build-agent
 
       - name: Prepare the private OpenRouter key
         id: credential
-        if: steps.pull.outcome == 'success'
+        if: steps.agent.outcome == 'success'
         continue-on-error: true
         env:
           SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
@@ -68,8 +63,8 @@ jobs:
         id: work
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          AGENT_IMAGE: ${{ steps.pull.outputs.image }}
-          IMAGE_OUTCOME: ${{ steps.pull.outcome }}
+          AGENT_IMAGE: ${{ steps.agent.outputs.image }}
+          IMAGE_OUTCOME: ${{ steps.agent.outcome }}
           CREDENTIAL_OUTCOME: ${{ steps.credential.outcome }}
           CREDENTIAL_STATUS: ${{ steps.credential.outputs.status }}
           OPERATION_ID: ${{ inputs.operation_id }}
@@ -89,7 +84,7 @@ jobs:
           retention-days: 7
 
       - name: Remove the agent container and key
-        if: always() && steps.release-worker.outcome == 'success' && env.CLASSIFY_ROOT != ''
+        if: always() && steps.worker.outcome == 'success' && env.CLASSIFY_ROOT != ''
         run: snapforge agent cleanup --work-dir "$CLASSIFY_ROOT/private"
 
       - name: Remove the private classification workspace
@@ -124,7 +119,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      packages: read
     outputs:
       artifact-id: ${{ steps.upload.outcome == 'success' && steps.upload.outputs.artifact-id || steps.fallback-upload.outputs.artifact-id }}
       payload-digest: ${{ steps.upload.outcome == 'success' && steps.result.outputs.payload-digest || steps.fallback-result.outputs.payload-digest }}
@@ -143,10 +137,11 @@ jobs:
       - name: Check out controller source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Install the pinned release worker
-        id: release-worker
+      - name: Build the Snapforge worker
+        id: worker
         uses: ./.github/actions/setup-worker
 
       - name: Admit the committed repair and load any predecessor
@@ -159,19 +154,14 @@ jobs:
         run: |
           snapforge repair admit --work-dir "$REPAIR_ROOT" --operation-id "$OPERATION_ID" --guidance "$GUIDANCE"
 
-      - name: Pull the pinned agent image
-        id: pull
+      - name: Build the OpenCode agent image
+        id: agent
         continue-on-error: true
-        env:
-          AGENT_IMAGE_DIGEST: ${{ steps.release-worker.outputs.agent-digest }}
-          SNAPFORGE_REGISTRY_TOKEN: ${{ github.token }}
-        run: >-
-          snapforge agent pull --work-dir "$REPAIR_ROOT/private"
-          --image-digest "$AGENT_IMAGE_DIGEST"
+        uses: ./.github/actions/build-agent
 
       - name: Prepare the private OpenRouter key
         id: credential
-        if: steps.pull.outcome == 'success'
+        if: steps.agent.outcome == 'success'
         continue-on-error: true
         env:
           SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
@@ -207,7 +197,7 @@ jobs:
         continue-on-error: true
         if: steps.credential.outputs.status == 'ready'
         env:
-          AGENT_IMAGE: ${{ steps.pull.outputs.image }}
+          AGENT_IMAGE: ${{ steps.agent.outputs.image }}
         run: |
           snapforge repair run --work-dir "$REPAIR_ROOT" \
             --validation-vm-template=snapforge-validator-template \
@@ -219,7 +209,7 @@ jobs:
         continue-on-error: true
         env:
           STEP_OUTCOME: ${{ steps.work.outcome }}
-          IMAGE_OUTCOME: ${{ steps.pull.outcome }}
+          IMAGE_OUTCOME: ${{ steps.agent.outcome }}
           CREDENTIAL_OUTCOME: ${{ steps.credential.outcome }}
           CREDENTIAL_STATUS: ${{ steps.credential.outputs.status }}
         run: |
@@ -256,7 +246,7 @@ jobs:
           retention-days: 7
 
       - name: Remove the agent container and key
-        if: always() && steps.release-worker.outcome == 'success' && env.REPAIR_ROOT != ''
+        if: always() && steps.worker.outcome == 'success' && env.REPAIR_ROOT != ''
         run: snapforge agent cleanup --work-dir "$REPAIR_ROOT/private"
 
       - name: Remove private repair and native validation state
@@ -306,9 +296,10 @@ jobs:
       - name: Check out trusted staging worker source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Install the pinned release worker
+      - name: Build the Snapforge worker
         uses: ./.github/actions/setup-worker
 
       - name: Verify the committed validation and stage the exact tree

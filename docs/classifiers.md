@@ -65,8 +65,8 @@ evidence digest. The classifier reads that exact attempt, checks the digest,
 reruns deterministic analysis and rechecks the live run after the model call.
 The publisher checks freshness again before accepting the verdict.
 
-The classifier uses the read-only OpenCode profile, the pinned agent image and
-the `repair-agent` environment's OpenRouter key. Public output contains a typed
+The classifier uses the read-only OpenCode profile in the image built from the
+controller checkout and the `repair-agent` environment's OpenRouter key. Public output contains a typed
 verdict and confidence. Raw transcripts and provider sessions stay in the
 private job directory. Image and provider failures are recorded as typed
 outcomes. Deterministic routes remain available. Equivalent evidence for the

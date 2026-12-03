@@ -53,7 +53,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Install the pinned release worker
+      - name: Build the Snapforge worker
         uses: ./.github/actions/setup-worker
 
       - name: Measure reachable data history

@@ -27,9 +27,9 @@ flowchart TD
 Repairs have three rounds shared with revisions. A rejected candidate passes its
 complete patch and bounded validator diagnostics to the next round. The overall
 worker budget is 300 minutes from runner setup and reserves 45 minutes for
-validation. Image pull, missing OpenRouter key, provider refusal or outage,
-worker failure, missing patch, unavailable validators and time exhaustion have
-distinct outcomes.
+validation. A failed agent image build records a worker error. Missing OpenRouter
+credentials, provider refusal or outage, missing patches, unavailable validators
+and time exhaustion have distinct outcomes.
 
 OpenCode returns a summary, Conventional Commit PR title and an ordered commit
 plan with subject, body and exact paths. The host derives the Git patch, including
@@ -42,8 +42,9 @@ commit before opening or reusing the PR.
 
 ## Runner prerequisites
 
-The worker lock pins the agent image by SHA-256. The image pins OpenCode and
-uses separate repair and triage models. The `repair-agent` environment supplies the OpenRouter key.
+The job builds the OpenCode image from the run’s controller checkout and
+starts it using its local image ID. The image pins OpenCode and uses separate
+repair and triage models. The `repair-agent` environment supplies the OpenRouter key.
 One non-root Docker container uses a read-only key file, read-only root and
 `.git`, and direct outbound HTTPS. Repair tools can read public CI documentation
 and Git history. The key and other private working files are cleaned up with

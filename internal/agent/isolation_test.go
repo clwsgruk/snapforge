@@ -252,7 +252,7 @@ func boundaryRunInput(t *testing.T) RunInput {
 		t.Fatalf("prepare credential: %v", err)
 	}
 
-	profile, err := NewOpenCodeProfile(sandboxAgentRepo+"@sha256:"+strings.Repeat("a", 64), directory, time.Minute)
+	profile, err := NewOpenCodeProfile("sha256:"+strings.Repeat("a", 64), directory, time.Minute)
 	if err != nil {
 		t.Fatalf("construct agent profile: %v", err)
 	}

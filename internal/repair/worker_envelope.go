@@ -204,7 +204,7 @@ func digestWorkerFile(path string) (string, error) {
 }
 
 func normalizedWorkerResult(request Request, inputPath, candidatePath string, stepOutcome operation.StepOutcome, setupOutcome operation.Outcome, occurredAt time.Time) (operation.Envelope, error) {
-	if stepOutcome == operation.StepSkipped && (setupOutcome == operation.OutcomeAgentImagePullFailed || setupOutcome == operation.OutcomeProviderKeyMissing) {
+	if stepOutcome == operation.StepSkipped && (setupOutcome == operation.OutcomeWorkerError || setupOutcome == operation.OutcomeProviderKeyMissing) {
 		return repairSetupFailure(request, setupOutcome, occurredAt)
 	}
 
@@ -217,7 +217,7 @@ func normalizedWorkerResult(request Request, inputPath, candidatePath string, st
 }
 
 func repairSetupFailure(request Request, outcome operation.Outcome, occurredAt time.Time) (operation.Envelope, error) {
-	reason := "The pinned agent image could not be pulled."
+	reason := "The repair agent setup did not complete."
 	if outcome == operation.OutcomeProviderKeyMissing {
 		reason = "The repair-agent environment did not supply an OpenRouter key."
 	}

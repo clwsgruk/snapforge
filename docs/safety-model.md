@@ -69,7 +69,9 @@ redacts nested diagnostics. Repair publication verifies the exact patch and
 bounded redacted log members. Raw transcripts and provider sessions stay
 private. A missing or refused result cannot claim success.
 
-The digest-pinned OpenCode container runs as non-root with a read-only root
+The classifier and repair jobs build the OpenCode image from the controller’s
+event commit before preparing the provider key. The worker launches that local
+image by ID with `--pull=never`. It runs as non-root with a read-only root
 filesystem, read-only `.git`, no capabilities and no-new-privileges. The
 worker mounts a private mode-0600 OpenRouter key file read-only. The agent and
 its tools can access that key and ordinary outbound HTTPS. The controller,

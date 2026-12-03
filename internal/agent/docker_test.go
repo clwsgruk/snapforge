@@ -78,8 +78,13 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 	}
 
 	classification, err := containerArguments(input.Profile, Classify, input.Workspace, t.TempDir(), "classification-test")
-	if err != nil || !slices.Contains(classification, "type=bind,src="+input.Workspace+",dst=/workspace,readonly") {
-		t.Fatalf("classification requires a read-only workspace: %v (%v)", classification, err)
+	if err != nil {
+		t.Fatalf("construct classification arguments: %v", err)
+	}
+
+	if !slices.Contains(classification, "type=bind,src="+input.Workspace+",dst=/workspace,readonly") ||
+		!slices.Contains(classification, "--pull=never") || !slices.Equal(classification[len(classification)-2:], []string{input.Profile.image, openCodeEntrypoint}) {
+		t.Fatalf("unexpected classification workspace or local image invocation: %q", classification)
 	}
 
 	if _, err := (Docker{}).Run(t.Context(), input); err != nil {

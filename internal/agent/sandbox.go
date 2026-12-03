@@ -3,9 +3,7 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -20,43 +18,15 @@ import (
 
 const (
 	agentJobLabel    = "com.snapforge.agent-job"
-	sandboxRegistry  = "ghcr.io"
-	sandboxAgentRepo = sandboxRegistry + "/clwsgruk/snapforge-agent"
 	sandboxKeyFile   = ".agent-provider-key"
 	providerKeyMount = "/run/agent-credentials/openrouter"
 )
 
 var (
 	providerKey              = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-	sandboxDigest            = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	errSandboxDigest         = errors.New("agent image requires the published SHA-256 digest")
-	errSandboxRegistry       = errors.New("agent image pull requires scoped GHCR credentials")
 	errSandboxWorkDir        = errors.New("agent work directory must be private and owned by the runner")
 	errSandboxCredentialBody = errors.New("OpenRouter credential must contain one token")
 )
-
-// PullImage pulls the fixed GHCR image by digest using temporary registry auth.
-func PullImage(ctx context.Context, workDir, digest, actor, token string) (string, error) {
-	if !sandboxDigest.MatchString(digest) {
-		return "", errSandboxDigest
-	}
-
-	directory, err := sandboxDirectory(workDir)
-	if err != nil {
-		return "", err
-	}
-
-	if err := (Docker{}).Preflight(ctx); err != nil {
-		return "", err
-	}
-
-	image := sandboxAgentRepo + "@" + digest
-	if err := pullAgentImage(ctx, directory, image, actor, token); err != nil {
-		return "", err
-	}
-
-	return image, nil
-}
 
 // PrepareCredential writes the job's OpenRouter key as a private file. Its
 // owner is the same non-root UID the Docker runner uses inside the container.
@@ -145,50 +115,6 @@ func sandboxDirectory(workDir string) (string, error) {
 	}
 
 	return directory, nil
-}
-
-func pullAgentImage(ctx context.Context, workDir, image, actor, token string) (result error) {
-	if actor == "" || token == "" || strings.ContainsAny(actor, ":\r\n\x00") {
-		return errSandboxRegistry
-	}
-
-	config, err := os.MkdirTemp(workDir, ".registry-*")
-	if err != nil {
-		return fmt.Errorf("create private registry configuration: %w", err)
-	}
-
-	// Only config.json is written in this private directory.
-	defer func() {
-		result = errors.Join(result, workerprocess.RemoveFile(filepath.Join(config, "config.json")), os.Remove(config))
-	}()
-
-	// Writing a temporary auth file avoids Docker login's autodiscovery of host
-	// credential helpers and keeps the token out of command arguments.
-	auth := base64.StdEncoding.EncodeToString([]byte(actor + ":" + token))
-	settings := map[string]any{"auths": map[string]any{sandboxRegistry: map[string]string{"auth": auth}}}
-
-	if err := writeSandboxAuth(filepath.Join(config, "config.json"), settings); err != nil {
-		return err
-	}
-
-	if err := dockerCommandWithConfig(ctx, config, "pull", image).Run(); err != nil {
-		return fmt.Errorf("pull pinned agent image: %w", err)
-	}
-
-	return nil
-}
-
-func writeSandboxAuth(path string, settings map[string]any) error {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("create registry auth file: %w", err)
-	}
-
-	if err := errors.Join(json.NewEncoder(file).Encode(settings), file.Close()); err != nil {
-		return fmt.Errorf("write registry auth file: %w", err)
-	}
-
-	return nil
 }
 
 func createSandboxFile(path, text string) error {

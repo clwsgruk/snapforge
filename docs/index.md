@@ -3,7 +3,7 @@
 | Task | Guide |
 | --- | --- |
 | Set up the checkout and run CI locally | [Development](../README.md#development) |
-| Follow a monitor or publish a release | [Actions pipeline](actions-pipeline.md) |
+| Follow a monitor or verify the worker revision | [Actions pipeline](actions-pipeline.md) |
 | Explain a classification or trace its evidence | [Classification rules](classifiers.md) · [Classifier evidence](classifier-analytics.md) |
 | Understand repair rounds and staged commits | [Repair](remediators.md) |
 | Run the dashboard and review, revise or retry a repair | [Dashboard](dashboard.md) |

@@ -15,30 +15,7 @@ var errAgentSetup = errors.New("invalid agent setup outcome")
 func newAgentCommand() *cobra.Command {
 	command := newCommandGroup("agent", "Prepare and clean up the Actions agent")
 	command.Hidden = true
-	command.AddCommand(newAgentPullCommand(), newAgentCredentialCommand(), newAgentCleanupCommand())
-
-	return command
-}
-
-func newAgentPullCommand() *cobra.Command {
-	var workDir, digest, githubOutput string
-
-	command := &cobra.Command{
-		Use: "pull", Short: "Pull the trusted agent image by digest", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			image, err := agent.PullImage(cmd.Context(), workDir, digest, os.Getenv("GITHUB_ACTOR"), os.Getenv("SNAPFORGE_REGISTRY_TOKEN"))
-			if err != nil {
-				return err
-			}
-
-			return workerprocess.AppendGitHubOutputs(githubOutputPath(cmd, githubOutput), map[string]string{"image": image})
-		},
-	}
-	command.Long = command.Short + ". It reads GITHUB_ACTOR and SNAPFORGE_REGISTRY_TOKEN for the image pull."
-	command.Flags().StringVar(&workDir, "work-dir", "", "Private job directory")
-	command.Flags().StringVar(&digest, "image-digest", "", "Published agent image SHA-256 digest")
-	command.Flags().StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
-	requireFlags(command, "work-dir", "image-digest")
+	command.AddCommand(newAgentCredentialCommand(), newAgentCleanupCommand())
 
 	return command
 }
@@ -91,7 +68,7 @@ type agentSetupFlags struct {
 
 func (o *agentSetupFlags) bind(cmd *cobra.Command) {
 	flags := cmd.Flags()
-	flags.StringVar(&o.imageOutcome, "agent-image-outcome", "", "Actions image pull step outcome")
+	flags.StringVar(&o.imageOutcome, "agent-image-outcome", "", "Actions agent image build step outcome")
 	flags.StringVar(&o.credentialOutcome, "agent-credential-outcome", "", "Actions key preparation step outcome")
 	flags.StringVar(&o.credentialStatus, "agent-credential-status", "", "OpenRouter key preparation status (ready or missing)")
 	cmd.MarkFlagsRequiredTogether("agent-image-outcome", "agent-credential-outcome", "agent-credential-status")
@@ -101,9 +78,7 @@ func (o agentSetupFlags) outcome() (operation.Outcome, error) {
 	switch operation.StepOutcome(o.imageOutcome) {
 	case "":
 		return "", nil
-	case operation.StepFailure:
-		return operation.OutcomeAgentImagePullFailed, nil
-	case operation.StepCancelled, operation.StepSkipped:
+	case operation.StepFailure, operation.StepCancelled, operation.StepSkipped:
 		return operation.OutcomeWorkerError, nil
 	case operation.StepSuccess:
 	default:

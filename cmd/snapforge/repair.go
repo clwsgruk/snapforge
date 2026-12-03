@@ -162,7 +162,7 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, defaults rep
 	flags.StringVar(&o.run.OutputRoot, "output-root", defaults.privateOutput, "Private agent and validator output root")
 	flags.StringVar(&o.run.StatsPath, "stats", defaults.stats, "Public per-attempt statistics output")
 
-	flags.StringVar(&o.run.AgentImage, "agent-image", "", "Digest-pinned OpenCode agent image (defaults to AGENT_IMAGE)")
+	flags.StringVar(&o.run.AgentImage, "agent-image", "", "Full local Docker image ID of the source-built OpenCode agent (defaults to AGENT_IMAGE)")
 
 	flags.StringVar(&o.vmTemplate, "validation-vm-template", "", "Stopped trusted LXD VM template for native parity validation")
 	flags.StringVar(&o.run.Deadline, "deadline", "", "Overall repair deadline in RFC3339, defaults to time-budget")

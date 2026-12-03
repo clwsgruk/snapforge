@@ -63,7 +63,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Install the pinned release worker
+      - name: Build the Snapforge worker
         uses: ./.github/actions/setup-worker
 
       - name: Evaluate the operator decision
@@ -130,7 +130,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Install the pinned release worker
+      - name: Build the Snapforge worker
         uses: ./.github/actions/setup-worker
 
       - name: Execute or reconcile the reserved effect
@@ -175,7 +175,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      packages: read
     uses: ./.github/workflows/repair.yml
     secrets: inherit
     with:

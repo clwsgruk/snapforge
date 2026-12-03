@@ -11,7 +11,6 @@ evidence and receipts.
 | --- | --- |
 | `cmd/snapforge` | Actions worker commands and dependency wiring |
 | `cmd/snapforge-dashboard` | Dashboard server entry point |
-| `cmd/snapforge-ci` | Workflow pin and release tooling |
 | `internal/scan`, `internal/triage`, `internal/observation` | Inventory, observations, finding identities and classification policy |
 | `internal/operation`, `internal/snapshot` | Worker contracts and published dashboard schema |
 | `internal/ledger`, `internal/databranch` | Reduce and reserve work, publish receipts, verify and measure data |
@@ -36,7 +35,7 @@ run graph and [safety model](safety-model.md) for those boundaries.
 | `decision.yml` | `action evaluate`, `action execute` |
 | `publish-state.yml` | `state publish-result`, `state plan-monitor`, `state recover`, explicit `state publish` replay and `state bootstrap` |
 | `maintenance.yml` | Protected recovery, explicit replay, `state measure` and measurement publication |
-| `ci.yml`, `release.yml` | Source checks and packaging from a verified push revision |
+| `ci.yml` | Run source and image checks and publish the tested dashboard image from `gha` |
 
 `operation.Envelope` defines event, operation and producing run identities,
 subject, lineage, outcome and typed evidence. Each outcome fixes the

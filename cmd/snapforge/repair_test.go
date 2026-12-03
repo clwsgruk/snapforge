@@ -157,14 +157,14 @@ func TestRepairEndsBeforeCheckoutWithoutTimeForValidation(t *testing.T) {
 	}
 }
 
-func TestRepairNormalizeReportsImagePullAndKeyFailures(t *testing.T) {
+func TestRepairNormalizeReportsImageBuildAndKeyFailures(t *testing.T) {
 	for _, test := range []struct {
-		name, imageOutcome, keyOutcome, keyStatus string
-		outcome                                   operation.Outcome
+		name, imageOutcome, keyOutcome, keyStatus, reason string
+		outcome                                           operation.Outcome
 	}{
-		{"image pull failed", "failure", "skipped", "", operation.OutcomeAgentImagePullFailed},
-		{"provider key missing", "success", "success", "missing", operation.OutcomeProviderKeyMissing},
-		{"worker failed", "success", "success", "ready", operation.OutcomeWorkerError},
+		{"image build failed", "failure", "skipped", "", "The repair agent setup did not complete.", operation.OutcomeWorkerError},
+		{"provider key missing", "success", "success", "missing", "The repair-agent environment did not supply an OpenRouter key.", operation.OutcomeProviderKeyMissing},
+		{"worker failed", "success", "success", "ready", "", operation.OutcomeWorkerError},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			workDir := t.TempDir()
@@ -194,6 +194,10 @@ func TestRepairNormalizeReportsImagePullAndKeyFailures(t *testing.T) {
 			if err != nil || envelope.Outcome != test.outcome || envelope.RepairIteration != request.RepairIteration ||
 				!envelope.OperatorRetryAllowed || len(envelope.Evidence) != 0 {
 				t.Fatalf("setup failure envelope = %+v, error=%v", envelope, err)
+			}
+
+			if test.reason != "" && envelope.Reason != test.reason {
+				t.Errorf("setup diagnostic = %q, want %q", envelope.Reason, test.reason)
 			}
 		})
 	}

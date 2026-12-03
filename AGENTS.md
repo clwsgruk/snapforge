@@ -34,7 +34,7 @@ package for a capability with a distinct contract and concrete consumers.
 
 Follow the [Snapforge CLI conventions](docs/cli-guidelines.md) when editing
 commands, workflow invocations or runtime launchers. Check command help,
-machine-readable outputs and release compatibility as part of the change.
+machine-readable outputs and compatibility with workflow callers as part of the change.
 Keep each worker command family in one production file under `cmd/snapforge`
 and put implementation in its owning capability. New and substantially
 refactored files stay under 750 lines, functions under 75 lines, and control
@@ -67,7 +67,7 @@ and outcome through the same boundary, remove the duplicate. Keep another
 layer when it can detect a different failure. See the
 [testing examples](docs/architecture.md#tests-and-generated-assets).
 
-## Commits and releases
+## Commits and deployment
 
 - Use Conventional Commits with `feat`, `fix`, `refactor`, `perf`, `test`,
   `docs`, `build`, `ci`, `chore`, `revert`, or `style`. Keep commits atomic,
@@ -75,14 +75,12 @@ layer when it can detect a different failure. See the
 - Keep `gha` history linear. Rebase team branches onto the latest `origin/gha`
   and integrate with `git merge --ff-only`. If the remote advances, rebase and
   verify the combined revision before pushing.
-- Run release packaging from a successful push CI revision on `gha`. The
-  release includes checksummed Linux binaries for `snapforge` and
-  `snapforge-dashboard`, plus dashboard and agent images published to GHCR.
-- Pin the trusted worker tag, source revision, binary SHA-256 and agent image digest in
-  `.github/worker-release.json`. Workflow jobs verify the downloaded bytes
-  before use. The repair job accepts the controller image only at its configured
-  digest. Record the release tag, source revision, image digests, and checks in
-  the handoff.
+- Build each worker from the `gha` commit that started the run. Include the
+  full commit SHA in `snapforge version` and the publisher's
+  `application_version`. Land worker CLI and workflow changes together.
+- Build the agent image from that same controller checkout in the classifier
+  and repair jobs. Launch the local image by its full ID. Push CI publishes
+  the tested dashboard as `ghcr.io/clwsgruk/snapforge-dashboard:latest`.
 - Report source push, workflow publication, and operator-host deployment as
   separate completion checks. Verify a deployed dashboard’s health and served
   bundle at the operator host.

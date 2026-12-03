@@ -5,21 +5,35 @@ operator actions through the operator App.
 
 ## Configuration and startup
 
-To build the dashboard image locally, run this from the repository root so the
-build can include the Go server and its embedded frontend.
+Push CI publishes the tested dashboard image for the current `gha` head.
+Pull it on the operator host and check the image's source revision.
 
 ```bash
-docker build --file frontend/Dockerfile --target dashboard --tag snapforge-dashboard .
+image=ghcr.io/clwsgruk/snapforge-dashboard:latest
+docker pull "$image"
+docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image"
 ```
 
-Copy [`dashboard.example.yaml`](../frontend/dashboard.example.yaml) and supply the
-operator App's RSA private key at the configured path. The container defaults
-to port 8080, configuration at `/etc/snapforge/dashboard.yaml`, and the key at
-`/run/secrets/snapforge-operator-key`.
+For a local build, check out the intended revision and run
+`docker build --file frontend/Dockerfile --target dashboard --tag snapforge-dashboard .`
+from the repository root. Use `image=snapforge-dashboard` in the command below.
+
+Copy [`dashboard.example.yaml`](../frontend/dashboard.example.yaml) to
+`/etc/snapforge/dashboard.yaml` on the host. Store the operator App's RSA
+private key at `/etc/snapforge/operator-key` and grant the container's UID 1000
+read access. Start the container with a loopback listener and read-only mounts.
 
 ```bash
-snapforge-dashboard --config /etc/snapforge/dashboard.yaml
+docker run --detach --name snapforge-dashboard --publish 127.0.0.1:8080:8080 \
+  --mount type=bind,src=/etc/snapforge/dashboard.yaml,dst=/etc/snapforge/dashboard.yaml,readonly \
+  --mount type=bind,src=/etc/snapforge/operator-key,dst=/run/secrets/snapforge-operator-key,readonly \
+  "$image"
 ```
+
+On the host, open the dashboard at the configured public URL. Check
+`/api/v1/health`, then verify the JavaScript and CSS requested by the served
+index load successfully. The standalone server accepts
+`snapforge-dashboard --config /etc/snapforge/dashboard.yaml`.
 
 Use `--quiet` for error-only logs. The default repository is `clwsgruk/snapforge`
 with `refs/heads/data`, `dashboard.json` and workflow ref `gha`. The binary

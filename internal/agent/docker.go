@@ -212,11 +212,7 @@ func collectAgentOutput(ctx context.Context, input RunInput, workspace, outputDi
 
 func dockerCommand(ctx context.Context, arguments ...string) *exec.Cmd {
 	// A Linux procfs directory cannot contain user-supplied client configuration.
-	return dockerCommandWithConfig(ctx, "/proc/self", arguments...)
-}
-
-func dockerCommandWithConfig(ctx context.Context, config string, arguments ...string) *exec.Cmd {
-	arguments = append([]string{"--config", config, "--host", localDockerSocket}, arguments...)
+	arguments = append([]string{"--config", "/proc/self", "--host", localDockerSocket}, arguments...)
 	command := exec.CommandContext(ctx, "docker", arguments...)
 	command.Env = dockerEnvironment()
 

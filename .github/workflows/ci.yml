@@ -121,7 +121,7 @@ jobs:
   publish-dashboard:
     name: Publish dashboard latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/gha' && github.repository == 'clwsgruk/snapforge'
-    needs: [test, race, visual, action-pins]
+    needs: [test, race, visual]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -173,24 +173,36 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the digest-pinned OpenCode image
-        run: docker build --tag snapforge-agent:ci internal/agent/container
+      - name: Build the worker from source
+        uses: ./.github/actions/setup-worker
+
+      - name: Build the OpenCode agent image
+        id: agent
+        uses: ./.github/actions/build-agent
 
       - name: Check the OpenCode and adapter versions
+        env:
+          IMAGE: ${{ steps.agent.outputs.image }}
         run: |
-          docker run --rm --entrypoint opencode snapforge-agent:ci --version
-          docker run --rm --entrypoint bash snapforge-agent:ci -n /usr/local/bin/snapforge-opencode
+          docker run --rm --pull=never --entrypoint opencode "$IMAGE" --version
+          docker run --rm --pull=never --entrypoint bash "$IMAGE" -n /usr/local/bin/snapforge-opencode
 
       - name: Check non-root credential mount, profiles and public egress
+        env:
+          IMAGE: ${{ steps.agent.outputs.image }}
         run: |
           work_dir=$(mktemp -d)
           trap 'rm -rf -- "$work_dir"' EXIT
-          (umask 077; printf '%s' 'snapforge-synthetic-provider-key' > "$work_dir/openrouter")
+          snapforge agent credential --work-dir "$work_dir" --github-output "$work_dir/missing"
+          test "$(cat "$work_dir/missing")" = status=missing
+          SNAPFORGE_OPENROUTER_SECRET=snapforge-synthetic-provider-key \
+            snapforge agent credential --work-dir "$work_dir" --github-output "$work_dir/ready"
+          test "$(cat "$work_dir/ready")" = status=ready
           docker --config /proc/self --host unix:///var/run/docker.sock run --rm --pull=never \
             --read-only --user "$(id -u):$(id -g)" --cap-drop=all --security-opt=no-new-privileges \
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777 \
-            --mount "type=bind,src=$work_dir/openrouter,dst=/run/agent-credentials/openrouter,readonly" \
-            --entrypoint bash snapforge-agent:ci -euc '
+            --mount "type=bind,src=$work_dir/.agent-provider-key,dst=/run/agent-credentials/openrouter,readonly" \
+            --entrypoint bash "$IMAGE" -euc '
               test "$(id -u)" -ne 0
               test "$(stat -c %a /run/agent-credentials/openrouter)" = 600
               test ! -w /run/agent-credentials/openrouter
@@ -208,24 +220,5 @@ jobs:
               curl --fail --silent --show-error --max-time 30 https://docs.github.com/robots.txt >/dev/null
               git ls-remote --exit-code https://github.com/actions/checkout.git HEAD >/dev/null
             '
-
-  action-pins:
-    name: Action pins
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Verify workflow and composite dependency pins
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./cmd/snapforge-ci check-action-pins
+          snapforge agent cleanup --work-dir "$work_dir"
+          test ! -e "$work_dir/.agent-provider-key"

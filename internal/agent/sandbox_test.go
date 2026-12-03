@@ -7,11 +7,7 @@ import (
 	"testing"
 )
 
-func TestAgentJobPullCredentialAndCleanup(t *testing.T) {
-	if os.Geteuid() == 0 || os.Getegid() == 0 {
-		t.Skip("production Docker requires a non-root host user and group")
-	}
-
+func TestAgentJobCredentialAndCleanup(t *testing.T) {
 	bin := t.TempDir()
 
 	trace := filepath.Join(bin, "trace")
@@ -21,21 +17,8 @@ func TestAgentJobPullCredentialAndCleanup(t *testing.T) {
 
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("SNAPFORGE_TEST_SANDBOX_TRACE", trace)
-	t.Setenv("SNAPFORGE_REGISTRY_TOKEN", "fixture-token")
 
 	directory := privateSandboxFixture(t)
-	digest := "sha256:" + strings.Repeat("a", 64)
-
-	image, err := PullImage(t.Context(), directory, digest, "fixture", "fixture-token")
-	if err != nil || image != sandboxAgentRepo+"@"+digest {
-		t.Fatalf("pull image = %q, error = %v", image, err)
-	}
-
-	entries, err := os.ReadDir(directory)
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("pull left registry auth in the job directory: %v, %v", entries, err)
-	}
-
 	if ready, err := PrepareCredential(directory, ""); ready || err != nil {
 		t.Fatalf("missing credential readiness = %v, error = %v", ready, err)
 	}
@@ -80,23 +63,14 @@ func privateSandboxFixture(t *testing.T) string {
 
 const sandboxFixtureDocker = `#!/bin/sh
 set -eu
-config="$2"
+test "$2" = /proc/self
 test "$1" = --config
 test "$3" = --host
 test "$4" = unix:///var/run/docker.sock
 shift 4
 printf '%s\n' "$*" >> "$SNAPFORGE_TEST_SANDBOX_TRACE"
-case "$1" in
-    info) printf 'linux\n' ;;
-    pull)
-        test -z "${SNAPFORGE_REGISTRY_TOKEN+x}"
-        grep -q Zml4dHVyZTpmaXh0dXJlLXRva2Vu "$config/config.json"
-        ;;
-    container)
-        if [ "$2" = ls ]; then
-            printf 'fixture-container\n'
-        fi
-        ;;
-    *) exit 1 ;;
-esac
+test "$1" = container
+if [ "$2" = ls ]; then
+    printf 'fixture-container\n'
+fi
 `
