@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-516350a69e1bde21796313c33e28ebdf",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "GitHub confirms the workflow is active",
     "subject": {
       "repository": "snapcrafters/pogo",
       "finding_id": "finding-32449d67de048a8c86e7ff15dbf28de2",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:3efc852c7867ecd46f77b975a13565da0b86e26fdb6116a400d7f047b973a913"
     },
     "created_at": "2026-12-03T18:07:53.214056341Z",
-    "updated_at": "2026-12-03T18:07:53.214056341Z",
+    "updated_at": "2026-12-03T18:08:36.762945318Z",
+    "completed_at": "2026-12-03T18:08:36.762945318Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47168029595,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T18:08:36.762945318Z",
+        "completed_at": "2026-12-03T18:08:36.762945318Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "enable-workflow",
+        "repository": "snapcrafters/pogo",
+        "url": "https://github.com/snapcrafters/pogo/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+        "workflow_id": 292863408,
+        "recorded_at": "2026-12-03T18:08:36.762945318Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-4fc7174f876cc5b43b6edf60f9a97872",
+      "payload_digest": "sha256:8cdf742624d3d423fa7860d5f09b2e39a0c1371e103b15520cd3c657b4383ea2",
+      "occurred_at": "2026-12-03T18:08:36.762945318Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-4fc7174f876cc5b43b6edf60f9a97872"
 }

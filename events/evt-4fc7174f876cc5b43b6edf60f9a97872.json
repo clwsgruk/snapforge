@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-4fc7174f876cc5b43b6edf60f9a97872",
+  "payload_digest": "sha256:8cdf742624d3d423fa7860d5f09b2e39a0c1371e103b15520cd3c657b4383ea2",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-4fc7174f876cc5b43b6edf60f9a97872",
+    "recorded_at": "2026-12-03T18:09:14.128503771Z",
+    "operation_id": "op-auto-apply-516350a69e1bde21796313c33e28ebdf",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/pogo",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-516350a69e1bde21796313c33e28ebdf",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47168029595,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+    "reason": "GitHub confirms the workflow is active"
+  }
+}
