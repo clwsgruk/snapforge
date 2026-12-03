@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import { EmptyTableRow } from "@monitor/components/empty-state";
@@ -88,18 +88,6 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
     readHistory,
     "Action history could not be loaded.",
   );
-
-  useEffect(() => {
-    if (!selectedID || expanded) return (): void => {};
-
-    const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") navigate(auditURL(filters, page));
-    };
-
-    window.addEventListener("keydown", closeOnEscape);
-
-    return (): void => window.removeEventListener("keydown", closeOnEscape);
-  }, [expanded, filters, page, selectedID]);
 
   const closeDetail = useCallback((): void => navigate(auditURL(filters, page)), [filters, page]);
   const selectOperation = (id: string): void => navigate(auditURL(filters, page, id));

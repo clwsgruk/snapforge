@@ -57,7 +57,8 @@ Keep headings, links and status labels readable. Pair status colour with text. S
 and the three distinct clocks in the footer. Put the outcome, reason, repository and owning
 Actions attempt above the evidence. Expand the latest repair round and keep earlier diagnostics
 accessible. Use the same data in the fly-out and expanded operation. Omit the index on expanded
-routes. Move keyboard focus into the detail and restore it on close.
+routes. Open linked operations in a fly-out first and offer full screen within the detail.
+Move keyboard focus into the detail and restore it on close.
 [Time and health semantics](../../docs/dashboard.md#time-and-health-semantics)
 
 ## §5 - Repair evidence and approval

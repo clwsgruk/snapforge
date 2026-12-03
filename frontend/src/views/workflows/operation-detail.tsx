@@ -60,6 +60,16 @@ export const OperationDetailView = ({
     }
   }, [expanded, selectedID]);
 
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (!expanded && event.key === "Escape") onClose();
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+
+    return (): void => window.removeEventListener("keydown", closeOnEscape);
+  }, [expanded, onClose]);
+
   const runURL = operation ? latestActionsRunURL(operation) : undefined;
   const durableEvidence = operation?.public_evidence ?? [];
   const directEvidence = operation ? artifactEvidence(operation.evidence ?? [], operation) : [];
@@ -93,7 +103,7 @@ export const OperationDetailView = ({
               </AppLink>
             ) : (
               <AppLink className="detail-mode-link" href={operationHref(selectedID, true)}>
-                Expand operation
+                Open full screen
               </AppLink>
             )}
             <DetailPanelClose label={expanded ? `Back to ${indexLabel}` : "Close operation details"} onClick={onClose}>
@@ -146,12 +156,7 @@ export const OperationDetailView = ({
                   </div>
                 )}
               </dl>
-              <OperationLineage
-                expanded={expanded}
-                operation={operation}
-                operationHref={operationHref}
-                operations={operations}
-              />
+              <OperationLineage operation={operation} operationHref={operationHref} operations={operations} />
               <div
                 className={`operation-retry${
                   operation.operator_retry_allowed ? " operation-retry--allowed" : " operation-retry--unavailable"

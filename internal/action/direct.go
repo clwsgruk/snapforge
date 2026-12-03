@@ -174,10 +174,10 @@ func executeMonitorClaim(ctx context.Context, dashboard snapshot.Dashboard, rese
 		return result(request, operation.OutcomeSkippedNoWriteCredential, "skipped: no write credential", false), nil
 	}
 
-	return executeAutomaticEffect(ctx, dependencies.GitHub, request, action)
+	return executeWorkflowEffect(ctx, dependencies.GitHub, request, action)
 }
 
-func executeAutomaticEffect(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+func executeWorkflowEffect(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
 	switch request.Action {
 	case operation.ActionEnable:
 		return enableWorkflow(ctx, github, request, action)

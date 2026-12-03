@@ -15,9 +15,12 @@ const readLocation = (): { pathname: string; search: string } => ({
 export const navigate = (href: string): void => {
   if (`${window.location.pathname}${window.location.search}` === href) return;
 
+  const previousPath = window.location.pathname;
+
   window.history.pushState(null, "", href);
   window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo({ top: 0 });
+
+  if (previousPath !== window.location.pathname) window.scrollTo({ top: 0 });
 };
 
 export const AppLink = ({ href = "/", children, ...props }: AppLinkProps): React.JSX.Element => {

@@ -87,12 +87,10 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 	switch request.Action {
 	case operation.ActionApprove:
 		return openPullRequest(ctx, dependencies.PullRequests, request, action)
-	case operation.ActionRerun:
-		return rerun(ctx, dependencies.GitHub, request, action)
 	case operation.ActionCancel:
 		return cancel(ctx, dependencies.GitHub, request, action)
-	case operation.ActionNotify:
-		return notify(ctx, dependencies.GitHub, request, action)
+	case operation.ActionEnable, operation.ActionRerun, operation.ActionNotify:
+		return executeWorkflowEffect(ctx, dependencies.GitHub, request, action)
 	default:
 		return operation.Envelope{}, fmt.Errorf("%w: action %s has no apply handler", errInvalidRequest, request.Action)
 	}
@@ -200,6 +198,10 @@ func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (s
 
 		if action.BindingHash != request.ExpectedBinding || subject != request.Subject || lineage != request.Lineage {
 			return action, operation.OutcomeStaleBinding, "stale binding: pending action changed before apply"
+		}
+
+		if request.Action == operation.ActionEnable && (action.Kind != string(request.Action) || (!reconcile && !snapshot.AutomaticEffectCurrent(dashboard, action))) {
+			return action, operation.OutcomeStaleBinding, "the latest observation no longer identifies the bound inactive workflow"
 		}
 
 		if !reconcile && request.Action == operation.ActionApprove &&

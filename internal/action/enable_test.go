@@ -38,10 +38,26 @@ func (f *workflowTarget) Do(_ context.Context, method, path string, _ any) error
 	return nil
 }
 
-func TestEnableOnlyForCurrentInactivity(t *testing.T) {
+func enableFixture() (snapshot.Dashboard, Request, observation.Workflow) {
 	url := "https://github.com/snapcrafters/example/blob/main/.github/workflows/check.yml"
-	action := snapshot.PendingAction{Repository: "snapcrafters/example", Effect: &snapshot.EffectBinding{WorkflowID: 123, WorkflowURL: url}}
-	_, request := applyFixture(operation.ActionEnable)
+	d, request := applyFixture(operation.ActionEnable)
+	repo := request.Subject.Repository
+	workflow := observation.Workflow{Repository: repo, ID: 123, State: "disabled_inactivity", URL: url}
+	d.PendingActions[0].Kind = string(operation.ActionEnable)
+	d.PendingActions[0].Effect = &snapshot.EffectBinding{WorkflowID: workflow.ID, WorkflowURL: url}
+	d.Observations.DisabledWorkflows = []observation.Workflow{workflow}
+	d.LastScan = &snapshot.Scan{ID: "scan-one", Status: snapshot.ScanComplete}
+	d.Coverage = []snapshot.RepositoryCoverage{{Repository: repo, ScanID: d.LastScan.ID, CollectedAt: request.OccurredAt}}
+	d.Findings = []observation.Finding{{
+		ID: request.Subject.FindingID, Kind: observation.WorkflowInactivity, Status: observation.FindingOpen, Repository: repo,
+		SourceURL: url, Fingerprint: workflow.InactivityFingerprint(), LastSeenAt: request.OccurredAt,
+	}}
+
+	return d, request, workflow
+}
+
+func TestEnableOnlyForCurrentInactivity(t *testing.T) {
+	d, request, workflow := enableFixture()
 
 	for _, test := range []struct {
 		state   string
@@ -55,9 +71,10 @@ func TestEnableOnlyForCurrentInactivity(t *testing.T) {
 		{"active", []string{"GET"}, operation.OutcomeAlreadyApplied},
 	} {
 		t.Run(test.state, func(t *testing.T) {
-			target := &workflowTarget{current: observation.Workflow{ID: 123, State: test.state, URL: url}}
+			target := &workflowTarget{current: workflow}
+			target.current.State = test.state
 
-			event, err := enableWorkflow(t.Context(), target, request, action)
+			event, err := Execute(t.Context(), d, request, Dependencies{GitHub: target})
 			if err != nil || event.Outcome != test.outcome || !slices.Equal(target.methods, test.methods) {
 				t.Fatalf("outcome %s, calls %v, err %v", event.Outcome, target.methods, err)
 			}
@@ -66,16 +83,52 @@ func TestEnableOnlyForCurrentInactivity(t *testing.T) {
 				return
 			}
 
-			if event.Receipt == nil || event.Receipt.WorkflowID != 123 || event.Receipt.URL != url || event.Receipt.Validate() != nil {
+			if event.Receipt == nil || event.Receipt.WorkflowID != 123 || event.Receipt.URL != workflow.URL || event.Receipt.Validate() != nil {
 				t.Fatalf("receipt = %+v", event.Receipt)
 			}
 
 			target.methods = nil
 
-			confirmed, err := reconcileEffect(t.Context(), Dependencies{GitHub: target}, request, action, request.OccurredAt)
+			confirmed, err := reconcileEffect(t.Context(), Dependencies{GitHub: target}, request, d.PendingActions[0], request.OccurredAt)
 			if err != nil || confirmed.Outcome != operation.OutcomeAlreadyApplied || !slices.Equal(target.methods, []string{"GET"}) {
 				t.Fatalf("recovery outcome %s, calls %v, err %v", confirmed.Outcome, target.methods, err)
 			}
 		})
+	}
+}
+
+func TestEnableRejectsStaleObservationBeforeTargetRead(t *testing.T) {
+	d, request, workflow := enableFixture()
+	d.Coverage[0].Stale = true
+	target := &workflowTarget{current: workflow}
+
+	event, err := Execute(t.Context(), d, request, Dependencies{GitHub: target})
+	if err != nil || event.Outcome != operation.OutcomeStaleBinding || len(target.methods) != 0 {
+		t.Fatalf("stale approval outcome %s, calls %v, err %v", event.Outcome, target.methods, err)
+	}
+}
+
+func TestOperatorCanRequestEnableAfterAutomaticSkip(t *testing.T) {
+	d, request, _ := enableFixture()
+	d.PendingActions[0].State = snapshot.ActionPending
+	d.PendingActions[0].RequestID = "req-auto-skipped"
+	d.Operations = nil
+	run := request.Run
+	run.Workflow = OperatorWorkflow
+	input := DecisionInput{
+		RequestID: request.RequestID, Action: operation.ActionEnable, SubjectID: request.SubjectID,
+		ExpectedBinding: request.ExpectedBinding, Actor: request.Actor,
+	}
+
+	decision, err := EvaluateDispatch(d, input, run, request.OccurredAt)
+	if err != nil || decision.Outcome != operation.OutcomeApproved || !decision.Intent.Authorizes(decision.Outcome) {
+		t.Fatalf("manual re-enable decision outcome %s, err %v", decision.Outcome, err)
+	}
+
+	d.AllowedControls = nil
+
+	decision, err = EvaluateDispatch(d, input, run, request.OccurredAt)
+	if err != nil || decision.Outcome != operation.OutcomeStaleBinding {
+		t.Fatalf("decision without control outcome %s, err %v", decision.Outcome, err)
 	}
 }

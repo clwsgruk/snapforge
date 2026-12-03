@@ -65,6 +65,7 @@ const snapshotDashboard: Dashboard = {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
 });
 

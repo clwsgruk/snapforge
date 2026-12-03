@@ -6,12 +6,10 @@ import { operationLabel, operationTitle } from "@monitor/views/workflows/lib/ope
 export const OperationLineage = ({
   operation,
   operations,
-  expanded,
   operationHref,
 }: {
   operation: SnapshotOperation;
   operations: SnapshotOperation[];
-  expanded: boolean;
   operationHref: (id: string, expanded: boolean) => string;
 }): React.JSX.Element | null => {
   const chain = retryLineage(operation.id, operations);
@@ -27,7 +25,7 @@ export const OperationLineage = ({
         <p>
           Started by{" "}
           {parent ? (
-            <AppLink href={operationHref(parent.id, expanded)}>
+            <AppLink href={operationHref(parent.id, false)}>
               {operationTitle(parent)} · {parent.id}
             </AppLink>
           ) : (
@@ -47,7 +45,7 @@ export const OperationLineage = ({
                   {operationTitle(item)} · {operationLabel(item)}
                 </strong>
               ) : (
-                <AppLink href={operationHref(item.id, expanded)}>
+                <AppLink href={operationHref(item.id, false)}>
                   {operationTitle(item)} · {operationLabel(item)}
                 </AppLink>
               )}

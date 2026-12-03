@@ -1,4 +1,6 @@
-export type OperatorAction = "scan-now" | "approve" | "reject" | "revise" | "retry" | "rerun" | "cancel" | "notify";
+import type { OperatorControlAction } from "@monitor/lib/dashboard-types";
+
+export type OperatorAction = OperatorControlAction;
 
 export type ActionSubmission = {
   request_id: string;

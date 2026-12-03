@@ -173,6 +173,8 @@ func reasonFor(action operation.Action) string {
 		return "operator requested a linked repair retry"
 	case operation.ActionRerun:
 		return "operator approved the bound workflow rerun"
+	case operation.ActionEnable:
+		return "operator approved re-enabling the inactive workflow"
 	case operation.ActionCancel:
 		return "operator approved cancellation of the bound workflow run"
 	case operation.ActionNotify:

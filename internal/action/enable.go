@@ -24,7 +24,7 @@ func enableWorkflow(ctx context.Context, github GitHub, request Request, action 
 			return operation.Envelope{}, fmt.Errorf("enable inactive workflow: %w", err)
 		}
 	default:
-		return result(request, operation.OutcomePolicyRefused, "workflow is ineligible for automatic enable", false), nil
+		return result(request, operation.OutcomePolicyRefused, "GitHub did not disable this workflow for inactivity", false), nil
 	}
 
 	current, err = readBoundWorkflow(ctx, github, action)

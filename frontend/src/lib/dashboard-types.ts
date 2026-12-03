@@ -17,6 +17,7 @@ export type WorkflowRun = {
 };
 
 export type Workflow = {
+  id?: number;
   repo: string;
   name: string;
   path: string;
@@ -155,6 +156,7 @@ export type OperationAttempt = {
 };
 
 export type OperationReceipt = {
+  workflow_id?: number;
   effect: string;
   repository: string;
   url?: string;
@@ -194,7 +196,7 @@ export type SnapshotOperation = {
   subject?: { repository?: string; finding_id?: string; proposal_id?: string; action_id?: string };
   lineage?: { parent_operation_id?: string; retry_of?: string };
   request_id?: string;
-  intent?: { action: OperatorControlAction | "enable-workflow"; subject_id: string; expected_binding?: string };
+  intent?: { action: OperatorControlAction; subject_id: string; expected_binding?: string };
   created_at: string;
   updated_at: string;
   completed_at?: string;
@@ -235,6 +237,8 @@ export type PendingSnapshotAction = {
   evidence_stale?: boolean;
   review?: SnapshotProposalReview;
   effect?: {
+    workflow_id?: number;
+    workflow_url?: string;
     run?: { repository: string; run_id: number; run_attempt: number };
     head_sha?: string;
     issue_number?: number;
@@ -257,6 +261,7 @@ export type OperatorControlAction =
   | "revise"
   | "retry"
   | "rerun"
+  | "enable-workflow"
   | "cancel"
   | "notify";
 

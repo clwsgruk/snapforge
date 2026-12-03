@@ -44,13 +44,12 @@ func ValidIntentDigest(value string) bool { return intentDigestPattern.MatchStri
 
 // Validate checks the input contract and legal verb for this operation kind.
 func (i Intent) Validate(kind Kind) error {
-	automaticEnable := kind == KindApply && i.Action == ActionEnable
-	if (!DecisionAction(i.Action) && !automaticEnable) || !ValidIdentifier(i.SubjectID) ||
+	if !DecisionAction(i.Action) || !ValidIdentifier(i.SubjectID) ||
 		(i.ExpectedBinding == "" && i.Action != ActionRetry) ||
 		(i.ExpectedBinding != "" && !ValidIdentifier(i.ExpectedBinding)) ||
 		(i.Action == ActionRevise && !digest.MatchString(i.GuidanceDigest)) ||
 		(i.Action != ActionRevise && i.GuidanceDigest != "") ||
-		(kind != KindDecision && (kind != KindApply || (!ApplyAction(i.Action) && !automaticEnable))) {
+		(kind != KindDecision && (kind != KindApply || !ApplyAction(i.Action))) {
 		return fmt.Errorf("%w: invalid operator intent", ErrInvalid)
 	}
 

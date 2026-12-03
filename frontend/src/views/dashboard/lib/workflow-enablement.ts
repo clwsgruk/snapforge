@@ -1,0 +1,76 @@
+import type { Dashboard, PendingSnapshotAction, Workflow } from "@monitor/lib/dashboard-types";
+import { positiveInteger } from "@monitor/lib/github-run";
+
+export const workflowEnableAction = (dashboard: Dashboard, workflow: Workflow): PendingSnapshotAction | undefined => {
+  if (workflow.state !== "disabled_inactivity" || !positiveInteger(workflow.id) || !workflow.html_url) return undefined;
+
+  return dashboard.pending_actions.find(
+    (action) =>
+      action.kind === "enable-workflow" &&
+      action.repository === workflow.repo &&
+      action.effect?.workflow_id === workflow.id &&
+      action.effect?.workflow_url === workflow.html_url &&
+      dashboard.findings.some(
+        (finding) =>
+          finding.id === action.finding_id &&
+          finding.repository === workflow.repo &&
+          finding.kind === "workflow-inactivity" &&
+          finding.status === "open" &&
+          finding.source_url === workflow.html_url,
+      ),
+  );
+};
+
+export const enablementStatus = (
+  dashboard: Dashboard,
+  action?: PendingSnapshotAction,
+  submittedID?: string,
+): string => {
+  if (!action) return "No recorded re-enable";
+
+  const requestID = submittedID ?? action.request_id;
+
+  if (!requestID) return "No";
+
+  const matching = dashboard.operations.filter(
+    (op) =>
+      op.request_id === requestID &&
+      op.subject?.repository === action.repository &&
+      op.subject.finding_id === action.finding_id &&
+      op.subject.action_id === action.id &&
+      op.intent?.action === "enable-workflow" &&
+      op.intent.subject_id === action.id &&
+      op.intent.expected_binding === action.binding_hash,
+  );
+
+  const apply = matching.find((op) => op.kind === "apply");
+
+  if (apply?.status === "succeeded" && (apply.outcome === "completed" || apply.outcome === "already-applied")) {
+    const confirmed = apply.receipts?.some(
+      (receipt) =>
+        receipt.effect === "enable-workflow" &&
+        positiveInteger(receipt.workflow_id) &&
+        Boolean(receipt.url) &&
+        receipt.repository === action.repository &&
+        receipt.workflow_id === action.effect?.workflow_id &&
+        receipt.url === action.effect?.workflow_url,
+    );
+
+    return confirmed ? "Yes · confirmed by GitHub" : "Unconfirmed";
+  }
+
+  if (apply?.outcome === "skipped-no-write-credential") return "No · skipped (no write credential)";
+
+  const result = apply ?? matching.find((op) => op.kind === "decision");
+
+  if (result && (result.status === "skipped" || result.outcome === "expired" || result.outcome === "stale-binding"))
+    return `No · ${result.label}`;
+
+  if (result && result.status !== "pending" && result.status !== "running" && result.outcome !== "approved")
+    return `Unconfirmed · ${result.label}`;
+
+  if (result || submittedID || action.state === "approved" || action.state === "submitted")
+    return "Pending confirmation";
+
+  return "Unconfirmed";
+};

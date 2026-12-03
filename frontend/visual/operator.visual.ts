@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./browser";
-import { dashboard } from "./dashboard-fixture";
+import { dashboard, enableAction } from "./dashboard-fixture";
 
 const requestID = (body: unknown): string => {
   if (!body || typeof body !== "object" || !("request_id" in body) || typeof body.request_id !== "string")
@@ -115,4 +115,78 @@ test("approves the selected proposal and displays its submitted request", async 
   const id = requestID(submitted);
 
   await expect(page.getByRole("status").filter({ hasText: id })).toContainText(`Submitted · approve · ${id}`);
+});
+
+test("opens a decision in a fly-out, expands it, and returns to the same draft", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Approve the desktop entry fix/ }).click();
+
+  const guidance = page.getByRole("textbox", { name: "Revision guidance" });
+
+  await guidance.fill("Keep the upstream icon name.");
+
+  const opener = page.getByRole("link", { name: "Review repair proposal" });
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+
+  const detail = page.getByRole("dialog", { name: "Repair operation" });
+
+  await expect(detail.getByRole("heading", { name: "Repair operation" })).toBeFocused();
+  await detail.getByRole("link", { name: "Open full screen" }).click();
+
+  const full = page.getByRole("region", { name: "Repair operation" });
+
+  await expect(page.getByRole("heading", { name: "Pending decisions" })).toBeHidden();
+  await full.getByRole("link", { name: "Collapse to fly-out" }).click();
+  await expect(detail).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await expect(guidance).toHaveValue("Keep the upstream icon name.");
+});
+
+test("shares one re-enable request between the last dashboard table and its decision card", async ({ page }) => {
+  let posts = 0;
+
+  await page.route("**/api/v1/actions", (route) => {
+    const body: unknown = route.request().postDataJSON();
+
+    expect(body).toMatchObject({
+      action: "enable-workflow",
+      subject_id: enableAction.id,
+      expected_binding: enableAction.binding_hash,
+    });
+    posts++;
+
+    return route.fulfill({
+      status: 202,
+      json: {
+        request_id: requestID(body),
+        action: "enable-workflow",
+        subject_id: enableAction.id,
+        state: "submitted",
+        submitted_at: dashboard.collected_at,
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2 }).last()).toHaveText("Disabled workflows");
+
+  const table = page.getByRole("table", { name: "Disabled workflows" });
+
+  await expect(table.getByRole("columnheader", { name: "Re-enabled?" })).toBeVisible();
+  await page.getByRole("button", { name: /Re-enable inactive workflow/ }).click();
+
+  const card = page.getByRole("region", { name: "Pending decisions" });
+
+  await expect(card.getByRole("link", { name: "View workflow on GitHub" })).toHaveAttribute(
+    "href",
+    enableAction.effect?.workflow_url ?? "",
+  );
+  await expect(card.getByRole("link", { name: "View scan details" })).toBeVisible();
+  await table.getByRole("button", { name: "Re-enable workflow" }).click();
+  await expect(table.getByText("Pending confirmation")).toBeVisible();
+  await expect(table.getByRole("button", { name: "Re-enable workflow" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Re-enable workflow" })).toBeDisabled();
+  expect(posts).toBe(1);
 });

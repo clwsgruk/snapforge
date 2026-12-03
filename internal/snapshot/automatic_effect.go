@@ -60,9 +60,9 @@ func automaticFindingMatches(d Dashboard, finding observation.Finding, action Pe
 	switch operation.Action(action.Kind) {
 	case operation.ActionEnable:
 		for _, workflow := range d.Observations.DisabledWorkflows {
-			if workflow.ID == action.Effect.WorkflowID && workflow.Repository == finding.Repository &&
+			if finding.Fingerprint != "" && workflow.ID == action.Effect.WorkflowID && workflow.Repository == finding.Repository &&
 				workflow.InactivityFingerprint() == finding.Fingerprint && workflow.URL != "" && workflow.URL == action.Effect.WorkflowURL &&
-				finding.Kind == observation.WorkflowInactivity {
+				finding.Kind == observation.WorkflowInactivity && finding.SourceURL == workflow.URL {
 				return true
 			}
 		}

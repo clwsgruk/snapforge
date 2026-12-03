@@ -1,5 +1,5 @@
 import { Tabs } from "@canonical/react-ds-global";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
@@ -73,18 +73,6 @@ const WorkflowsPage = ({
       asExpanded ? `/workflows/operations/${encodeURIComponent(id)}?view=${view}` : historyURL(view, id),
     [view],
   );
-
-  useEffect(() => {
-    if (!selectedID || expanded) return (): void => {};
-
-    const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") closeDetail();
-    };
-
-    window.addEventListener("keydown", closeOnEscape);
-
-    return (): void => window.removeEventListener("keydown", closeOnEscape);
-  }, [closeDetail, expanded, selectedID]);
 
   const tabs = {
     key: "operation-views",

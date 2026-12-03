@@ -106,7 +106,7 @@ func latestAuthoritative(classifications []observation.Classification) map[strin
 
 func enableAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
 	for _, workflow := range dashboard.Observations.DisabledWorkflows {
-		if workflow.Repository == finding.Repository && workflow.URL != "" && workflow.URL == finding.SourceURL &&
+		if finding.Fingerprint != "" && workflow.Repository == finding.Repository && workflow.URL != "" && workflow.URL == finding.SourceURL &&
 			workflow.InactivityFingerprint() == finding.Fingerprint {
 			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionEnable,
 				"Re-enable inactive workflow", finding.Summary, &snapshot.EffectBinding{WorkflowID: workflow.ID, WorkflowURL: workflow.URL}, finding.FirstSeenAt)
@@ -196,7 +196,7 @@ func (r *reduction) projectOperatorControls() {
 			}
 		}
 
-		for _, verb := range pendingVerbs(action, parent) {
+		for _, verb := range pendingVerbs(dashboard, action, parent) {
 			if verb != operation.ActionReject && expiredAction(action, r.now) {
 				continue
 			}
@@ -230,7 +230,7 @@ func (r *reduction) projectOperatorControls() {
 	dashboard.AllowedControls = controls
 }
 
-func pendingVerbs(action snapshot.PendingAction, parent snapshot.Operation) []operation.Action {
+func pendingVerbs(dashboard *snapshot.Dashboard, action snapshot.PendingAction, parent snapshot.Operation) []operation.Action {
 	switch action.Kind {
 	case "proposal-approval":
 		if action.Review == nil || action.ProposalID == "" {
@@ -242,6 +242,10 @@ func pendingVerbs(action snapshot.PendingAction, parent snapshot.Operation) []op
 		}
 
 		return []operation.Action{operation.ActionApprove, operation.ActionReject}
+	case string(operation.ActionEnable):
+		if snapshot.AutomaticEffectCurrent(*dashboard, action) {
+			return []operation.Action{operation.ActionEnable}
+		}
 	case string(operation.ActionRerun), string(operation.ActionCancel), string(operation.ActionNotify):
 		if action.Effect != nil {
 			return []operation.Action{operation.Action(action.Kind)}

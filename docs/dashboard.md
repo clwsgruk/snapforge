@@ -60,9 +60,22 @@ link their run attempt and job when coordinates are available. **Audit log** sho
 published decisions and effects. **Analytics** shows classifier activity and
 the latest data-branch measurement.
 
+### Re-enable a disabled workflow
+
+The **Disabled workflows** table at the bottom of the dashboard lists workflows from the
+latest observation. **Re-enabled?** shows the outcome for that period of inactivity.
+A request stays pending until its result is published. **Yes** requires a matching
+GitHub confirmation. A skipped attempt shows its reason.
+
+Use **Re-enable workflow** in the table or its pending decision card. The control
+applies to workflows GitHub disabled for inactivity. It requires a fresh verified
+snapshot and a current control for that workflow. The worker needs
+`SNAPFORGE_TARGET_PAT` in the `target-writes` environment to perform the write.
+
 ### Review or approve a repair
 
-1. In a dashboard proposal card, follow **Review patch and logs** to the operation.
+1. In a dashboard proposal card, choose **Review repair proposal** to open the operation fly-out.
+   Choose **Open full screen** for a wider view, or close the fly-out to return to the card.
    Expand the candidate round to see its validator results and diagnostics.
 2. Open **Repair patches and logs** to read the committed evidence. Follow **View
    staged diff** to compare the exact base and fork commit. The operation records

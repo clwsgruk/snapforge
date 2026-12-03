@@ -34,7 +34,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
 
       await detail.getByText("Attempt 1", { exact: true }).click();
       await expect(detail.getByText("Stage package not found: libportaudio2", { exact: true })).toBeVisible();
-      await detail.getByRole("link", { name: "Expand operation" }).click();
+      await detail.getByRole("link", { name: "Open full screen" }).click();
 
       const expanded = page.getByRole("region", { name: "Repair operation" });
 

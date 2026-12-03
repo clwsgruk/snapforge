@@ -1,3 +1,23 @@
+.dashboard-overview:not([hidden]) {
+  display: contents;
+}
+.workflow-enablement {
+  display: grid;
+  gap: var(--dimension-100);
+  justify-items: start;
+}
+.workflow-enablement__mobile-label {
+  display: none;
+}
+@media (max-width: 36rem) {
+  .workflow-enablement__mobile-label {
+    display: inline;
+  }
+}
+.dashboard-operation {
+  display: contents;
+}
+.dashboard-operation > .operation-detail-layer--expanded,
 .attention-panel {
   grid-column: 1 / -1;
 }

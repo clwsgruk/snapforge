@@ -52,7 +52,7 @@ func ValidOperator(actor string) bool {
 // ValidAction reports whether action is one of the fixed dashboard controls.
 func ValidAction(action Action) bool {
 	switch action {
-	case ActionScan, ActionApprove, ActionReject, ActionRevise, ActionRetry, ActionRerun, ActionCancel, ActionNotify:
+	case ActionScan, ActionApprove, ActionReject, ActionRevise, ActionRetry, ActionRerun, ActionEnable, ActionCancel, ActionNotify:
 		return true
 	default:
 		return false
@@ -67,7 +67,7 @@ func DecisionAction(action Action) bool { return ValidAction(action) && action !
 // that must run in apply.yml after the decision is durable.
 func ApplyAction(action Action) bool {
 	switch action {
-	case ActionApprove, ActionRerun, ActionCancel, ActionNotify:
+	case ActionApprove, ActionRerun, ActionEnable, ActionCancel, ActionNotify:
 		return true
 	default:
 		return false
