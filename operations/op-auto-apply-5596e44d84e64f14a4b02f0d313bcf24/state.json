@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "GitHub confirms the workflow is active",
     "subject": {
       "repository": "snapcrafters/codespell",
       "finding_id": "finding-288847e7783de478df953351b02d1293",
@@ -19,7 +21,8 @@
       "expected_binding": "sha256:a59bfb1ddfa279bb4201811966dceb391bb5f5e1d09fb6ffe42c26b1794a4f0b"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T17:01:52.127896496Z",
+    "updated_at": "2026-12-03T17:02:38.218064766Z",
+    "completed_at": "2026-12-03T17:02:38.218064766Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -35,6 +38,28 @@
         },
         "started_at": "2026-12-03T16:29:36Z",
         "completed_at": "2026-12-03T16:29:36Z"
+      },
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47156625638,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T17:02:38.218064766Z",
+        "completed_at": "2026-12-03T17:02:38.218064766Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "enable-workflow",
+        "repository": "snapcrafters/codespell",
+        "url": "https://github.com/snapcrafters/codespell/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+        "workflow_id": 292864560,
+        "recorded_at": "2026-12-03T17:02:38.218064766Z"
       }
     ],
     "owner": {
@@ -54,6 +79,14 @@
       "occurred_at": "2026-12-03T16:29:36Z",
       "status": "unknown",
       "outcome": "outcome-unknown"
+    },
+    {
+      "event_id": "evt-4b896fa0161e88c84dabc196021aa608",
+      "payload_digest": "sha256:202b7d01c427e157367d942481b14972e5b8d40808a9e669d088b39c7b2307e7",
+      "occurred_at": "2026-12-03T17:02:38.218064766Z",
+      "status": "succeeded",
+      "outcome": "completed"
     }
-  ]
+  ],
+  "terminal_event_id": "evt-4b896fa0161e88c84dabc196021aa608"
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T17:03:13.56856534Z",
+  "generated_at": "2026-12-03T17:03:59.181515578Z",
   "application_version": "88da82e8c79921b7816a0d79fd0fe3d186f598ac",
   "schedule": {
     "cron": "17 * * * *",
@@ -1565,7 +1565,9 @@
     {
       "id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "GitHub confirms the workflow is active",
       "subject": {
         "repository": "snapcrafters/codespell",
         "finding_id": "finding-288847e7783de478df953351b02d1293",
@@ -1581,7 +1583,8 @@
         "expected_binding": "sha256:a59bfb1ddfa279bb4201811966dceb391bb5f5e1d09fb6ffe42c26b1794a4f0b"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T17:01:52.127896496Z",
+      "updated_at": "2026-12-03T17:02:38.218064766Z",
+      "completed_at": "2026-12-03T17:02:38.218064766Z",
       "operator_retry_allowed": false,
       "phases": [
         {
@@ -1597,6 +1600,28 @@
           },
           "started_at": "2026-12-03T16:29:36Z",
           "completed_at": "2026-12-03T16:29:36Z"
+        },
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47156625638,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T17:02:38.218064766Z",
+          "completed_at": "2026-12-03T17:02:38.218064766Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "enable-workflow",
+          "repository": "snapcrafters/codespell",
+          "url": "https://github.com/snapcrafters/codespell/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+          "workflow_id": 292864560,
+          "recorded_at": "2026-12-03T17:02:38.218064766Z"
         }
       ],
       "owner": {
@@ -2160,7 +2185,7 @@
       "operation_id": "op-scan-47150097848",
       "title": "Re-enable inactive workflow",
       "summary": "Update is disabled due to inactivity",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-5596e44d84e64f14a4b02f0d313bcf24",
       "submitted_at": "2026-12-03T16:28:54.387819381Z",
       "binding_hash": "sha256:a59bfb1ddfa279bb4201811966dceb391bb5f5e1d09fb6ffe42c26b1794a4f0b",
@@ -2604,6 +2629,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
       "reason": "rerun requested for the bound first attempt"
+    },
+    {
+      "event_id": "evt-4b896fa0161e88c84dabc196021aa608",
+      "recorded_at": "2026-12-03T17:03:59.181515578Z",
+      "operation_id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/codespell",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-5596e44d84e64f14a4b02f0d313bcf24",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47156625638,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+      "reason": "GitHub confirms the workflow is active"
     }
   ]
 }
