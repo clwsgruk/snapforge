@@ -3,9 +3,7 @@
   "operation": {
     "id": "op-auto-apply-808e4388d9364ac389451fb32f5206e2",
     "kind": "apply",
-    "status": "unknown",
-    "outcome": "outcome-unknown",
-    "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144413303106",
+    "status": "pending",
     "subject": {
       "repository": "snapcrafters/nano",
       "finding_id": "finding-451bf47bdb3de160253ce1b83c1fbf26",
@@ -21,8 +19,7 @@
       "expected_binding": "sha256:cdb0510be4808ab2bad6bcfc43218d43c5916c3565cd09997cf003401aec2fe6"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T16:30:48Z",
-    "completed_at": "2026-12-03T16:30:48Z",
+    "updated_at": "2026-12-03T17:01:52.127896496Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -44,7 +41,7 @@
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
-        "run_id": 47150097848,
+        "run_id": 47156625638,
         "run_attempt": 1
       },
       "ref": "refs/heads/gha"
@@ -58,13 +55,5 @@
       "status": "unknown",
       "outcome": "outcome-unknown"
     }
-  ],
-  "terminal_event_id": "evt-recovered-1c41f765edecf88e79f262a1bb5a05e0-effect",
-  "terminal_recovery": {
-    "repository": "clwsgruk/snapforge",
-    "workflow": "monitor.yaml",
-    "run_id": 47150097848,
-    "run_attempt": 1,
-    "job_id": 144413303106
-  }
+  ]
 }

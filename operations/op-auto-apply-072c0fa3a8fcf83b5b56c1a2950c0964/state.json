@@ -3,9 +3,7 @@
   "operation": {
     "id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
     "kind": "apply",
-    "status": "unknown",
-    "outcome": "outcome-unknown",
-    "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412935058",
+    "status": "pending",
     "subject": {
       "repository": "snapcrafters/luanti",
       "finding_id": "finding-ac34670555ed2f38b9da10a207eed811",
@@ -21,8 +19,7 @@
       "expected_binding": "sha256:ef51665e5036eada12680c1414e4b02e773cb36b9624641d564d4321d63cd8d6"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T16:30:22Z",
-    "completed_at": "2026-12-03T16:30:22Z",
+    "updated_at": "2026-12-03T17:01:52.127896496Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -44,7 +41,7 @@
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
-        "run_id": 47150097848,
+        "run_id": 47156625638,
         "run_attempt": 1
       },
       "ref": "refs/heads/gha"
@@ -58,13 +55,5 @@
       "status": "unknown",
       "outcome": "outcome-unknown"
     }
-  ],
-  "terminal_event_id": "evt-recovered-74cef7c3e0f803bf652d4e0317786097-effect",
-  "terminal_recovery": {
-    "repository": "clwsgruk/snapforge",
-    "workflow": "monitor.yaml",
-    "run_id": 47150097848,
-    "run_attempt": 1,
-    "job_id": 144412935058
-  }
+  ]
 }

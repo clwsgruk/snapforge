@@ -3,9 +3,7 @@
   "operation": {
     "id": "op-auto-apply-32b7d98e847206f934048ef799e1fbdf",
     "kind": "apply",
-    "status": "unknown",
-    "outcome": "outcome-unknown",
-    "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144413405512",
+    "status": "pending",
     "subject": {
       "repository": "snapcrafters/opentyrian",
       "finding_id": "finding-b42c3829e48d15c7debae86ad20a77e0",
@@ -21,8 +19,7 @@
       "expected_binding": "sha256:2a9a749ef1f4f37f00328d961939ff90ae35b1900c5f256a9360257360ae9c9b"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T16:30:54Z",
-    "completed_at": "2026-12-03T16:30:54Z",
+    "updated_at": "2026-12-03T17:01:52.127896496Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -44,7 +41,7 @@
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
-        "run_id": 47150097848,
+        "run_id": 47156625638,
         "run_attempt": 1
       },
       "ref": "refs/heads/gha"
@@ -58,13 +55,5 @@
       "status": "unknown",
       "outcome": "outcome-unknown"
     }
-  ],
-  "terminal_event_id": "evt-recovered-20f74d3910ca60d9dcf56d0f3bdfc5e2-effect",
-  "terminal_recovery": {
-    "repository": "clwsgruk/snapforge",
-    "workflow": "monitor.yaml",
-    "run_id": 47150097848,
-    "run_attempt": 1,
-    "job_id": 144413405512
-  }
+  ]
 }

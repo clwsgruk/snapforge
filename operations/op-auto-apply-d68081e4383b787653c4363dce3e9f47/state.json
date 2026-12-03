@@ -3,9 +3,7 @@
   "operation": {
     "id": "op-auto-apply-d68081e4383b787653c4363dce3e9f47",
     "kind": "apply",
-    "status": "unknown",
-    "outcome": "outcome-unknown",
-    "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477845",
+    "status": "pending",
     "subject": {
       "repository": "snapcrafters/ffmpeg-2404-sdk",
       "finding_id": "finding-6014c93055030a88e830d56291aab2ea",
@@ -21,8 +19,7 @@
       "expected_binding": "sha256:53dfc9d27264862a7dc106e7cd95e2ce8afeada81c2bbf4b5621e97df56513cb"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T16:29:41Z",
-    "completed_at": "2026-12-03T16:29:41Z",
+    "updated_at": "2026-12-03T17:01:52.127896496Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -44,7 +41,7 @@
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
-        "run_id": 47150097848,
+        "run_id": 47156625638,
         "run_attempt": 1
       },
       "ref": "refs/heads/gha"
@@ -58,13 +55,5 @@
       "status": "unknown",
       "outcome": "outcome-unknown"
     }
-  ],
-  "terminal_event_id": "evt-recovered-6ae576eeea6f6d23b67ddce1bef86430-effect",
-  "terminal_recovery": {
-    "repository": "clwsgruk/snapforge",
-    "workflow": "monitor.yaml",
-    "run_id": 47150097848,
-    "run_attempt": 1,
-    "job_id": 144412477845
-  }
+  ]
 }
