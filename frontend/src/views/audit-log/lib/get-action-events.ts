@@ -1,16 +1,15 @@
 import { withRevision } from "@monitor/app/revision-url";
 import type { ActionEventPage } from "@monitor/lib/dashboard-types";
+import { isBoolean, isJsonObject, isNumber, type JsonValue } from "@monitor/lib/json";
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
-
-const isActionEventPage = (value: unknown): value is ActionEventPage =>
-  isRecord(value) &&
+const isActionEventPage = (value: JsonValue): value is ActionEventPage =>
+  isJsonObject(value) &&
   Array.isArray(value.events) &&
-  typeof value.page === "number" &&
-  typeof value.page_size === "number" &&
-  typeof value.has_previous === "boolean" &&
-  typeof value.has_next === "boolean" &&
-  isRecord(value.facets) &&
+  isNumber(value.page) &&
+  isNumber(value.page_size) &&
+  isBoolean(value.has_previous) &&
+  isBoolean(value.has_next) &&
+  isJsonObject(value.facets) &&
   Array.isArray(value.facets.repositories) &&
   Array.isArray(value.facets.actions) &&
   Array.isArray(value.facets.actors);
@@ -44,7 +43,7 @@ export const getActionEvents = async (
 
   if (!response.ok) throw new Error(`Action history request failed with HTTP ${response.status}.`);
 
-  const body: unknown = await response.json();
+  const body: JsonValue = await response.json();
 
   if (!isActionEventPage(body)) throw new Error("Action history response was invalid.");
 

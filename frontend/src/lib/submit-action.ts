@@ -1,11 +1,10 @@
 import { withRevision } from "@monitor/app/revision-url";
 import type { OperatorControlAction } from "@monitor/lib/dashboard-types";
-
-export type OperatorAction = OperatorControlAction;
+import { isJsonObject, isString, responseError, type JsonValue } from "@monitor/lib/json";
 
 export type ActionSubmission = {
   request_id: string;
-  action: OperatorAction;
+  action: OperatorControlAction;
   subject_id?: string;
   state: "submitted";
   submitted_at: string;
@@ -13,7 +12,7 @@ export type ActionSubmission = {
 
 export type ActionRequest = {
   request_id: string;
-  action: OperatorAction;
+  action: OperatorControlAction;
   subject_id?: string;
   expected_binding?: string;
   guidance?: string;
@@ -30,38 +29,30 @@ export const submitAction = async (request: ActionRequest, csrfToken: string): P
     body: JSON.stringify(request),
   });
 
-  const body: unknown = await response.json().catch(() => null);
+  const body: JsonValue = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const message =
-      typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
-        ? body.error
-        : `Action failed with HTTP ${response.status}.`;
-
-    throw new Error(message);
+    throw new Error(responseError(body, `Action failed with HTTP ${response.status}.`));
   }
+
+  if (!isJsonObject(body) || body.request_id !== request.request_id || body.action !== request.action)
+    throw new Error("Action submission response was invalid.");
 
   if (
-    typeof body !== "object" ||
-    body === null ||
-    !("request_id" in body) ||
-    body.request_id !== request.request_id ||
-    !("action" in body) ||
-    body.action !== request.action ||
-    !("state" in body) ||
     body.state !== "submitted" ||
-    !("submitted_at" in body) ||
-    typeof body.submitted_at !== "string" ||
-    ("subject_id" in body && body.subject_id !== undefined && typeof body.subject_id !== "string")
-  ) {
+    !isString(body.submitted_at) ||
+    (body.subject_id !== undefined && !isString(body.subject_id))
+  )
     throw new Error("Action submission response was invalid.");
-  }
 
-  return {
+  const submission: ActionSubmission = {
     request_id: request.request_id,
     action: request.action,
     state: "submitted",
     submitted_at: body.submitted_at,
-    ...("subject_id" in body && typeof body.subject_id === "string" ? { subject_id: body.subject_id } : {}),
   };
+
+  if (body.subject_id !== undefined) submission.subject_id = body.subject_id;
+
+  return submission;
 };

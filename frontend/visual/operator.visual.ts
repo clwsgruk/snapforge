@@ -1,11 +1,12 @@
 import { expect } from "@playwright/test";
 
+import { isJsonObject, isString, type JsonValue } from "@monitor/lib/json";
+
 import { test } from "./browser";
 import { dashboard, enableAction } from "./dashboard-fixture";
 
-const requestID = (body: unknown): string => {
-  if (!body || typeof body !== "object" || !("request_id" in body) || typeof body.request_id !== "string")
-    throw new Error("Missing submitted request ID");
+const requestID = (body: JsonValue): string => {
+  if (!isJsonObject(body) || !isString(body.request_id)) throw new Error("Missing submitted request ID");
 
   return body.request_id;
 };
@@ -239,7 +240,7 @@ test("approves the selected proposal and displays its submitted request", async 
   await expect(proposal).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Approve and open PR" }).click();
 
-  const submitted: unknown = (await request).postDataJSON();
+  const submitted: JsonValue = (await request).postDataJSON();
 
   expect(submitted).toMatchObject({
     action: "approve",
@@ -288,7 +289,7 @@ test("requests re-enablement from the decision card and shows its status in the 
   let submitted = "";
 
   await page.route("**/api/v1/actions", (route) => {
-    const body: unknown = route.request().postDataJSON();
+    const body: JsonValue = route.request().postDataJSON();
 
     expect(body).toMatchObject({
       action: "enable-workflow",

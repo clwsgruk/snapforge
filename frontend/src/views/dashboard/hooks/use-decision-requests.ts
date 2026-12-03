@@ -6,15 +6,15 @@ import type {
   SnapshotControl,
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
-import { newActionRequestID, submitAction, type OperatorAction } from "@monitor/lib/submit-action";
+import { newActionRequestID, submitAction, type ActionRequest } from "@monitor/lib/submit-action";
 
-type Submission = { requestID: string; action: OperatorAction; previousID?: string };
+type Submission = { requestID: string; action: OperatorControlAction; previousID?: string };
 type RequestOptions = { guidance?: string; resume?: string };
 export type DecisionRequests = {
   busy: ReadonlySet<string>;
   submissions: Record<string, Submission>;
   error: { subjectID: string; message: string } | null;
-  send: (verb: OperatorAction, subjectID: string, binding: string, options?: RequestOptions) => Promise<void>;
+  send: (verb: OperatorControlAction, subjectID: string, binding: string, options?: RequestOptions) => Promise<void>;
 };
 
 export const controlFor = (
@@ -79,17 +79,18 @@ export const useDecisionRequests = (dashboard: Dashboard, onChanged: () => void)
     setError(null);
 
     try {
-      await submitAction(
-        {
-          request_id: requestID,
-          action: verb,
-          subject_id: subjectID,
-          expected_binding: binding,
-          ...(options.resume ? { reconcile: true } : {}),
-          ...(verb === "revise" && options.guidance?.trim() ? { guidance: options.guidance.trim() } : {}),
-        },
-        dashboard.csrf_token,
-      );
+      const request: ActionRequest = {
+        request_id: requestID,
+        action: verb,
+        subject_id: subjectID,
+        expected_binding: binding,
+      };
+
+      if (options.resume) request.reconcile = true;
+
+      if (verb === "revise" && options.guidance?.trim()) request.guidance = options.guidance.trim();
+
+      await submitAction(request, dashboard.csrf_token);
 
       if (!options.resume) {
         const previousID = dashboard.pending_actions.find((item) => item.id === subjectID)?.request_id;

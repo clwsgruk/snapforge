@@ -3,11 +3,12 @@ import * as gs from "@hegeldev/hegel/generators";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { getDashboard } from "@monitor/app/get-dashboard";
+import type { JsonValue } from "@monitor/lib/json";
 import { emptyDashboard } from "@monitor/test-dashboard";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const respond = (payload: unknown): void => {
+const respond = (payload: JsonValue): void => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(payload)));
 };
 
@@ -46,7 +47,7 @@ test("rejects non-boolean snapshot flags", () =>
     const field = tc.draw(gs.sampledFrom(["scan_overdue", "stale", "trusted", "mutations_enabled", "writes_enabled"]));
 
     const invalid = tc.draw(
-      gs.oneOf<unknown>(gs.integers(), gs.text({ maxSize: 25 }), gs.sampledFrom<unknown>([null, [], {}])),
+      gs.oneOf<JsonValue>(gs.integers(), gs.text({ maxSize: 25 }), gs.sampledFrom<JsonValue>([null, [], {}])),
     );
 
     respond({ ...emptyDashboard, [field]: invalid });

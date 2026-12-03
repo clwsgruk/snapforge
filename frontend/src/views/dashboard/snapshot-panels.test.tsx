@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { isJsonObject, type JsonValue } from "@monitor/lib/json";
 import { emptyDashboard } from "@monitor/test-dashboard";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 
@@ -102,29 +103,20 @@ const freshApproval: Dashboard = {
 };
 
 test("blocks duplicate and conflicting decisions while awaiting the next snapshot", async () => {
-  let requestBody: unknown;
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+    const body: JsonValue = await new Response(init?.body).json();
 
-  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
-    if (typeof init?.body !== "string") throw new Error("missing JSON request body");
+    if (!isJsonObject(body)) throw new Error("Missing decision request");
 
-    requestBody = JSON.parse(init.body);
-
-    const requestID =
-      typeof requestBody === "object" && requestBody !== null && "request_id" in requestBody
-        ? requestBody.request_id
-        : undefined;
-
-    return Promise.resolve(
-      new Response(
-        JSON.stringify({
-          request_id: requestID,
-          action: "approve",
-          subject_id: action.id,
-          state: "submitted",
-          submitted_at: "2026-11-30T12:06:00Z",
-        }),
-        { status: 202 },
-      ),
+    return Response.json(
+      {
+        request_id: body.request_id,
+        action: "approve",
+        subject_id: action.id,
+        state: "submitted",
+        submitted_at: "2026-11-30T12:06:00Z",
+      },
+      { status: 202 },
     );
   });
 
