@@ -26,7 +26,7 @@ func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *co
 	command := newCommandGroup("state", "Publish or measure data-branch state")
 	command.AddCommand(
 		newStateBootstrapCommand(factory), newMeasureCommand(dependencies),
-		newPublishResultCommand(factory), newPlanMonitorCommand(factory), newStateRecoverCommand(factory),
+		newPublishResultCommand(factory), newPlanMonitorCommand(factory), newFinishMonitorCommand(factory), newStateRecoverCommand(factory),
 	)
 
 	command.AddCommand(newMonitorReportCommand(dependencies))
@@ -207,6 +207,45 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 	requireFlags(command, "producer-run-id", "producer-run-attempt")
 
 	return command
+}
+
+func newFinishMonitorCommand(factory gitAPIFactory) *cobra.Command {
+	var (
+		options directPublisherFlags
+		actions *actionsContext
+	)
+
+	cmd := &cobra.Command{
+		Use: "finish-monitor", Short: "Publish the end of remediation for the calling monitor attempt", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			run, err := actions.run(cmd)
+			if err != nil {
+				return err
+			}
+
+			if run.Workflow != operation.MonitorWorkflow || run.Repository != options.repository {
+				return fmt.Errorf("%w: completion requires the controller monitor workflow", operation.ErrInvalid)
+			}
+
+			publisher, err := options.publisher(factory)
+			if err != nil {
+				return err
+			}
+
+			sha, err := publisher.FinishMonitor(cmd.Context(), run.ID, run.Attempt)
+			if err != nil {
+				return err
+			}
+
+			output := map[string]string{"commit-sha": sha}
+
+			return writePublicationOutputs(cmd, options.githubOutput, output, output, nil)
+		},
+	}
+	options.bind(cmd)
+	actions = bindRunFlags(cmd, operation.MonitorWorkflow, "", 1)
+
+	return cmd
 }
 
 func writePublicationOutputs(command *cobra.Command, path string, payload any, outputs map[string]string, matrices map[string]databranch.Matrix) error {

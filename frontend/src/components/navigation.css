@@ -111,9 +111,3 @@
   display: block;
   inline-size: var(--sidenav-logo-inline-size);
 }
-.monitor-navigation .ds.badge {
-  font-size: var(--dimension-size-fontSize-200);
-  line-height: 1rem;
-  min-inline-size: 1.25rem;
-  padding-inline: var(--dimension-050);
-}

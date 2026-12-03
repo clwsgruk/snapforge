@@ -60,6 +60,15 @@ published decisions and effects. **Analytics** shows classifier activity and
 the latest data-branch measurement. To start a scan manually, run the **Monitor**
 workflow from GitHub Actions.
 
+### Pending decisions during a monitor run
+
+Use **Operations** to follow a monitor while it scans and applies remediations.
+**Pending decisions** shows new actions from that run after its remediation jobs
+finish. For example, an automatic rerun stays in Operations, while a staged
+repair that needs approval appears in the queue. Earlier decisions and your
+submitted requests remain accessible. If cancellation interrupts publication,
+maintenance releases eligible decisions after confirming the run has ended.
+
 ### Review an FYI
 
 Pending decisions shows an FYI only after the monitor checks the conversation for

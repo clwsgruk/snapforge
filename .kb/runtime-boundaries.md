@@ -15,6 +15,8 @@ the dashboard snapshot. Its ruleset gives `snapforge-publisher` exclusive write 
 the trusted producer, artifact, digest and current claim before accepting a result. Commit its
 receipt, audit entry and projection together against the observed head. Bind new work to the
 original Actions run creation time and the signed checkpoint’s initialization time.
+Publish monitor candidates for automatic work immediately. Withhold new operator controls
+until the owning monitor finishes and re-evaluate them against the current signed head.
 [Trusted result handoff](../docs/data-branch.md#trusted-result-handoff) ·
 [Atomic publication](../docs/data-branch.md#atomic-git-data-api-writes)
 

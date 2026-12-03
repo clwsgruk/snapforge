@@ -218,34 +218,40 @@ test("checks GitHub for the same published effect request", async () => {
   );
 });
 
-test("an invalidated FYI with an unfinished automatic operation stays out of Pending decisions", () => {
-  const notice = {
-    ...action,
-    kind: "notify",
-    title: "Notify the operator",
-    state: "invalidated" as const,
-    request_id: "req-auto-previous",
-  };
+test.each(["pending", "submitted", "invalidated"] as const)(
+  "a %s automatic FYI without an operator control stays out of Pending decisions",
+  (state) => {
+    const notice = {
+      ...action,
+      kind: "notify",
+      title: "Notify the operator",
+      state,
+      request_id: state === "pending" ? undefined : "req-auto-previous",
+    };
 
-  const dashboard: Dashboard = {
-    ...emptyDashboard,
-    pending_actions: [notice],
-    operations: [
-      {
-        id: "op-auto-apply-previous",
-        kind: "apply",
-        status: "pending",
-        label: "Pending",
-        request_id: notice.request_id,
-        intent: { action: "notify", subject_id: notice.id, expected_binding: notice.binding_hash },
-        created_at: "",
-        updated_at: "",
-        phases: [],
-        operator_retry_allowed: false,
-      },
-    ],
-  };
+    const dashboard: Dashboard = {
+      ...emptyDashboard,
+      pending_actions: [notice],
+      operations:
+        state === "pending"
+          ? []
+          : [
+              {
+                id: "op-auto-apply-previous",
+                kind: "apply",
+                status: "pending",
+                label: "Pending",
+                request_id: notice.request_id,
+                intent: { action: "notify", subject_id: notice.id, expected_binding: notice.binding_hash },
+                created_at: "",
+                updated_at: "",
+                phases: [],
+                operator_retry_allowed: false,
+              },
+            ],
+    };
 
-  render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
-  expect(screen.getByText("No decisions pending.")).toBeVisible();
-});
+    render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
+    expect(screen.getByText("No decisions pending.")).toBeVisible();
+  },
+);

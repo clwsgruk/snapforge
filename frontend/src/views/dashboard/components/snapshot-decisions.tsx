@@ -33,10 +33,18 @@ const decisionQueue = (dashboard: Dashboard, submissions: DecisionRequests["subm
     operations.filter((item) => item.request_id && isUnresolvedChild(item)).map((item) => [item.request_id, item]),
   );
 
+  const offeredBindings = new Map(controls.map((control) => [control.subject_id, control.binding_hash]));
+
+  const automaticRequests = new Set(
+    operations
+      .filter((item) => item.kind === "apply" && item.id.startsWith("op-auto-apply-"))
+      .map((item) => item.request_id),
+  );
+
   const actions = dashboard.pending_actions.filter(
     (action) =>
-      action.state === "pending" ||
-      action.state === "submitted" ||
+      (action.state === "pending" && offeredBindings.get(action.id) === action.binding_hash) ||
+      (action.state === "submitted" && !automaticRequests.has(action.request_id)) ||
       action.state === "approved" ||
       unresolved.has(action.request_id) ||
       Boolean(submissions[action.id]),

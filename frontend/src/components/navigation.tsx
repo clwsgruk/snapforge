@@ -1,17 +1,7 @@
 import "@monitor/components/navigation.css";
 import { SideNavigation, type NavRoot } from "@canonical/react-ds-app";
-import { Badge } from "@canonical/react-ds-global";
 
 import { AppLink } from "@monitor/app/router";
-
-type NavigationProps = {
-  failedCount: number;
-  reviewCount: number;
-  currentUrl: string;
-};
-
-const countBadge = (value: number, criticality?: "error" | "warning"): React.ReactNode =>
-  value > 0 ? <Badge criticality={criticality} value={value} /> : undefined;
 
 const activeNavigationURL = (currentUrl: string): string => {
   if (currentUrl.startsWith("/workflows")) return "/workflows";
@@ -21,7 +11,7 @@ const activeNavigationURL = (currentUrl: string): string => {
   return currentUrl;
 };
 
-export const Navigation = ({ failedCount, reviewCount, currentUrl }: NavigationProps): React.JSX.Element => {
+export const Navigation = ({ currentUrl }: { currentUrl: string }): React.JSX.Element => {
   const activeUrl = activeNavigationURL(currentUrl);
 
   const root: NavRoot = {
@@ -30,13 +20,8 @@ export const Navigation = ({ failedCount, reviewCount, currentUrl }: NavigationP
       {
         key: "primary",
         items: [
-          {
-            url: "/",
-            label: "Dashboard",
-            icon: "home",
-            slot: countBadge(reviewCount, "warning"),
-          },
-          { url: "/workflows", label: "Operations", icon: "status", slot: countBadge(failedCount, "error") },
+          { url: "/", label: "Dashboard", icon: "home" },
+          { url: "/workflows", label: "Operations", icon: "status" },
           { url: "/audit-log", label: "Audit log", icon: "clipboard-list" },
           { url: "/analytics", label: "Analytics", icon: "statistics" },
         ],

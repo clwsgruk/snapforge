@@ -65,16 +65,7 @@ const DashboardRevision = ({
   }
 
   return (
-    <ApplicationLayout
-      className="monitor-application app"
-      navigation={
-        <Navigation
-          currentUrl={pathname}
-          failedCount={dashboard?.operations.filter((item) => item.status === "failed").length ?? 0}
-          reviewCount={dashboard?.summary.needs_review_count ?? 0}
-        />
-      }
-    >
+    <ApplicationLayout className="monitor-application app" navigation={<Navigation currentUrl={pathname} />}>
       <main className="main-panel" id="main-content">
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
         <div className="app-content">

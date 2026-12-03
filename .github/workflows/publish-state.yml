@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       phase:
-        description: Result type, monitor plan, or recovery
+        description: Result type, monitor plan, completion, or recovery
         required: true
         type: string
       operation_id:
@@ -105,6 +105,8 @@ jobs:
             plan)
               snapforge state plan-monitor --application-version "$REVISION" --defer-repair-for-pr "$DEFER_REPAIR_FOR_PR" --hold-admission="$HOLD_ADMISSION" \
                 --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$GITHUB_RUN_ATTEMPT" ;;
+            finish)
+              snapforge state finish-monitor --application-version "$REVISION" ;;
             recovery)
               snapforge state recover --application-version "$REVISION" ;;
             bootstrap)

@@ -118,6 +118,7 @@ func (r *reduction) projectStagedProposal(event operation.Envelope, evidence ope
 		}
 	}
 
+	r.deferReview(*event.Run, action.ID)
 	r.state.Dashboard.PendingActions = append(r.state.Dashboard.PendingActions, action)
 	slices.SortFunc(r.state.Dashboard.PendingActions, func(left, right databranch.PendingAction) int {
 		return strings.Compare(left.ID, right.ID)

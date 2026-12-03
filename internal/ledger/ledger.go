@@ -38,10 +38,11 @@ func (c Change) Empty() bool { return len(c.Records) == 0 }
 // dashboard and only operation, scan and audit records relevant to the input
 // events; immutable records not in these maps remain in the base Git tree.
 type State struct {
-	Head       Head
-	Dashboard  databranch.Dashboard
-	Operations map[string]databranch.OperationRecord
-	Events     map[string]databranch.AuditRecord
+	Head           Head
+	Dashboard      databranch.Dashboard
+	ActiveMonitors map[int64]databranch.MonitorReviews
+	Operations     map[string]databranch.OperationRecord
+	Events         map[string]databranch.AuditRecord
 }
 
 // NewState returns a mutable reduction base around dashboard with non-nil indexes.

@@ -14,12 +14,13 @@ import (
 const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
 
 type directResult struct {
-	createdAt    time.Time
-	event        operation.Envelope
-	repositories []operation.RepositoryScan
-	scanEnvelope []byte
-	observations []byte
-	evidence     directEvidence
+	monitorCompleted bool
+	createdAt        time.Time
+	event            operation.Envelope
+	repositories     []operation.RepositoryScan
+	scanEnvelope     []byte
+	observations     []byte
+	evidence         directEvidence
 }
 
 func readDirectArchive(data []byte, h databranch.ResultHandoff, run ActionsRun) (directResult, error) {

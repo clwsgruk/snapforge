@@ -106,6 +106,14 @@ func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff d
 		return databranch.ResultReceipt{}, err
 	}
 
+	run := result.event.Run
+	if run.Workflow == operation.MonitorWorkflow && base.ActiveMonitors[run.ID].Attempt < run.Attempt {
+		result.monitorCompleted, err = p.API.monitorCompleted(ctx, head, *run)
+		if err != nil {
+			return databranch.ResultReceipt{}, err
+		}
+	}
+
 	change, receipt, err := applyDirectResult(base, handoff, result, pinInventory, p.Options)
 	if err != nil {
 		return databranch.ResultReceipt{}, err

@@ -44,6 +44,7 @@ func (r *reduction) projectScanActions() {
 		}
 	}
 
+	offered := dashboard.OfferedBindings()
 	for index, action := range dashboard.PendingActions {
 		if !strings.HasPrefix(action.ID, scanActionPrefix) {
 			continue
@@ -52,6 +53,10 @@ func (r *reduction) projectScanActions() {
 		if _, observed := candidates[action.ID]; observed {
 			if r.canRestoreScanAction(action) {
 				dashboard.PendingActions[index].State = databranch.ActionPending
+
+				r.deferScanReview(action.ID)
+			} else if action.State == databranch.ActionPending && offered[action.ID] != action.BindingHash {
+				r.deferScanReview(action.ID)
 			}
 
 			delete(candidates, action.ID)
@@ -67,6 +72,7 @@ func (r *reduction) projectScanActions() {
 	}
 
 	for _, action := range candidates {
+		r.deferScanReview(action.ID)
 		dashboard.PendingActions = append(dashboard.PendingActions, action)
 	}
 
@@ -223,7 +229,7 @@ func (r *reduction) projectOperatorControls() {
 	slices.SortFunc(controls, func(left, right databranch.Control) int {
 		return strings.Compare(left.SubjectID+"\x00"+left.Action, right.SubjectID+"\x00"+right.Action)
 	})
-	dashboard.AllowedControls = controls
+	dashboard.AllowedControls = r.availableReviewControls(controls)
 }
 
 func pendingVerbs(dashboard *databranch.Dashboard, action databranch.PendingAction, parent databranch.Operation) []operation.Action {

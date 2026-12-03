@@ -284,3 +284,18 @@ func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
 		t.Fatalf("second dispatch = %v, calls = %+v", err, client.calls)
 	}
 }
+
+func TestDispatcherRefusesDeferredMonitorAction(t *testing.T) {
+	client := &recordingDispatcher{}
+	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+	})
+	view := actionView()
+	view.AllowedControls = nil
+	action := view.PendingActions[0]
+
+	_, err := dispatcher.Submit(t.Context(), view, DispatchRequest{RequestID: "req-early", Action: operation.ActionApprove, SubjectID: action.ID, BindingHash: action.BindingHash})
+	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 0 {
+		t.Fatalf("deferred action dispatched: %v, calls %v", err, client.calls)
+	}
+}

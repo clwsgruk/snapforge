@@ -206,6 +206,9 @@ func (r *reduction) projectOperatorEvent(event operation.Envelope) {
 		action.State = databranch.ActionInvalidated
 	case operation.OutcomeSkippedNoWriteCredential:
 		action.State = databranch.ActionPending
+		if event.Run != nil {
+			r.deferReview(*event.Run, action.ID)
+		}
 	}
 }
 

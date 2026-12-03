@@ -38,14 +38,26 @@ func (o Options) withDefaults() Options {
 }
 
 type reduction struct {
-	state   State
-	changes map[string]Record
-	options Options
-	now     time.Time
-	claims  []databranch.WorkItem
+	state           State
+	changes         map[string]Record
+	options         Options
+	now             time.Time
+	claims          []databranch.WorkItem
+	producer        operation.Run
+	monitorsChanged bool
 }
 
 func (r *reduction) finish() (Change, error) {
+	if r.monitorsChanged {
+		if err := putRecord(r.changes, databranch.ActiveMonitorsPath, r.state.ActiveMonitors); err != nil {
+			return Change{}, err
+		}
+
+		if len(r.changes[databranch.ActiveMonitorsPath].Content) > databranch.MaxRecordBytes {
+			return Change{}, fmt.Errorf("%w: active monitor index exceeds %d bytes", databranch.ErrInvalidRecord, databranch.MaxRecordBytes)
+		}
+	}
+
 	if len(r.changes) == 0 {
 		return Change{Dashboard: r.state.Dashboard}, nil
 	}
@@ -155,6 +167,10 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 	}
 
 	if changed {
+		if event.Kind == operation.KindRepair && event.OperatorRetryAllowed && event.Run != nil {
+			r.deferReview(*event.Run, event.OperationID)
+		}
+
 		r.projectOperatorEvent(event)
 
 		if err := r.reserveOperatorChild(event); err != nil {
@@ -222,6 +238,13 @@ func cloneState(base State) (State, error) {
 	}
 
 	state := NewState(base.Head, dashboard)
+
+	state.ActiveMonitors = maps.Clone(base.ActiveMonitors)
+	for id, reviews := range state.ActiveMonitors {
+		reviews.Subjects = slices.Clone(reviews.Subjects)
+		state.ActiveMonitors[id] = reviews
+	}
+
 	state.Operations = maps.Clone(base.Operations)
 	state.Events = maps.Clone(base.Events)
 

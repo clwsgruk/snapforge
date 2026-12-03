@@ -248,3 +248,15 @@ jobs:
           check_matrix repair "$REPAIRS" "$REPAIR_RESULT" || status=1
           check_matrix effect "$EFFECTS" "$EFFECT_RESULT" || status=1
           exit "$status"
+
+  finish:
+    name: Publish remaining operator decisions
+    needs: report
+    if: ${{ always() && github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha' }}
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/publish-state.yml
+    secrets: inherit
+    with:
+      phase: finish

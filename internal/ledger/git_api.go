@@ -161,7 +161,7 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 
 	state := NewState(head, dashboard)
 
-	paths := make(map[string]bool)
+	paths := map[string]bool{databranch.ActiveMonitorsPath: true}
 	for _, event := range events {
 		paths[databranch.OperationPath(event.OperationID)] = true
 		paths[databranch.EventPath(event.EventID)] = true
@@ -187,6 +187,13 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 
 func loadRecord(state *State, path string, data []byte) error {
 	switch {
+	case path == databranch.ActiveMonitorsPath:
+		active, err := databranch.DecodeActiveMonitors(data)
+		if err != nil {
+			return err
+		}
+
+		state.ActiveMonitors = active
 	case strings.HasPrefix(path, "operations/"):
 		record, err := databranch.DecodeOperationRecord(data)
 		if err != nil {

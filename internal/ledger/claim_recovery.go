@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -34,9 +35,11 @@ func (p *Publisher) RecoverClaims(ctx context.Context, runID int64, attempt int)
 
 	path := databranch.RecoveryPath(runID, attempt)
 
-	return atVerifiedHead(ctx, p, func(head Head) (databranch.RecoveryReceipt, bool, error) {
+	receipt, err := atVerifiedHead(ctx, p, func(head Head) (databranch.RecoveryReceipt, bool, error) {
 		return p.recoverClaimsAtHead(ctx, head, recorder, path, verified.CreatedAt)
 	})
+
+	return receipt, errors.Join(err, p.recoverMonitorCompletions(ctx, recorder, verified.CreatedAt))
 }
 
 func (p *Publisher) recoverClaimsAtHead(ctx context.Context, head Head, recorder operation.Run, path string, createdAt time.Time) (databranch.RecoveryReceipt, bool, error) {
@@ -89,26 +92,17 @@ func (p *Publisher) recoverClaimsAtHead(ctx context.Context, head Head, recorder
 func (a *GitAPI) recheckClaimRuns(ctx context.Context, events []operation.Envelope) (bool, error) {
 	seen := make(map[int64]bool)
 
+	var runs []operation.Run
+
 	for _, event := range events {
 		run := *event.Run
-		if seen[run.ID] {
-			continue
-		}
-
-		seen[run.ID] = true
-
-		latest, err := a.workflowRun(ctx, run.ID, 0)
-		if err != nil {
-			return false, err
-		}
-
-		if latest.ID != run.ID || latest.Attempt != run.Attempt || latest.Status != "completed" ||
-			latest.Path != ".github/workflows/"+run.Workflow || latest.HeadRepository != run.Repository || latest.HeadBranch != "gha" {
-			return false, nil
+		if !seen[run.ID] {
+			runs = append(runs, run)
+			seen[run.ID] = true
 		}
 	}
 
-	return true, nil
+	return a.stillCompleted(ctx, runs)
 }
 
 func (a *GitAPI) recoveryReceipt(ctx context.Context, head Head, path string, recorder operation.Run) (databranch.RecoveryReceipt, bool, error) {

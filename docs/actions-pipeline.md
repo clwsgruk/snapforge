@@ -16,6 +16,7 @@ flowchart LR
     Plan -->|Effect IDs| Effect["Execute and publish each quick effect"]
     Repair --> Report["Report the run"]
     Effect --> Report
+    Report --> Finish["Publish remaining operator decisions"]
 ```
 
 Open the monitor run and read its final job summary. It lists coverage by
@@ -34,7 +35,9 @@ The publisher reserves work against the current data head. One run can claim
 up to five agent classifications, five repairs and ten quick effects.
 Deferred eligible work can be reconsidered by a later scan. Each remediation
 job publishes independently, so its result can reach the dashboard while
-sibling jobs are still running.
+sibling jobs are still running. The final publisher job releases new operator
+controls after the report. Maintenance can publish a missed completion after
+verifying the latest attempt has ended.
 
 ## Workflow roles
 

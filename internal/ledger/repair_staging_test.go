@@ -68,6 +68,15 @@ func TestDirectStageBindsApprovalToValidatedCandidate(t *testing.T) {
 			t.Fatalf("incorrect candidate approval: %+v", action)
 		}
 
+		if len(change.Dashboard.AllowedControls) != 1 || change.Dashboard.AllowedControls[0].Action != string(operation.ActionScan) {
+			t.Fatalf("published approval before remediation settled: %+v", change.Dashboard.AllowedControls)
+		}
+
+		change, err = finishMonitorReviews(advanceState(t, state, change), run, []operation.Run{run}, testOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+
 		var verbs []string
 
 		for _, control := range change.Dashboard.AllowedControls {

@@ -185,6 +185,20 @@ type Control struct {
 	Reason      string `json:"reason,omitempty"`
 }
 
+// OfferedBindings returns the current operator decision bindings, excluding controls
+// such as scan-now that have no subject.
+func (d Dashboard) OfferedBindings() map[string]string {
+	bindings := make(map[string]string)
+
+	for _, control := range d.AllowedControls {
+		if control.Enabled && control.SubjectID != "" {
+			bindings[control.SubjectID] = control.BindingHash
+		}
+	}
+
+	return bindings
+}
+
 // AuditEntry summarizes one immutable audit record on the data branch.
 // Actor is a GitHub-style handle: the configured operator handle for human
 // decisions, or the GitHub actor such as github-actions[bot]. It is never an

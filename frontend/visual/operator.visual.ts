@@ -16,6 +16,15 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
 });
 
+test("the sidebar shows plain links when there are decisions and failed operations", async ({ page }) => {
+  await page.goto("/");
+
+  const navigation = page.locator(".monitor-navigation");
+
+  await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toHaveText("Dashboard");
+  await expect(navigation.getByRole("link", { name: "Operations", exact: true })).toHaveText("Operations");
+});
+
 test("all five overview tables align their columns and status indicators", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) =>
     route.fulfill({

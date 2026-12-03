@@ -15,6 +15,9 @@ when the producing job runs on a later attempt.
 | Path | Contents |
 | --- | --- |
 | `dashboard.json` | Current checkpoint of coverage, findings, classifications, operations, decisions and controls |
+| `runs/active-monitors.json` | Outstanding monitor attempts and the decision subjects each holds until remediation finishes |
+| `runs/<run>/attempts/<n>/completion.json` | Immutable completion of remediation, with the monitor or maintenance attempt that confirmed it |
+| `runs/<run>/completion.json` | Latest completed attempt for this run, including retries |
 | `runs/<run>/inventory.json` | Immutable binding to the run's first available inventory |
 | `runs/<run>/plan.json` | Repair and effect reservations, or the candidates held for inspection |
 | `runs/<run>/attempts/<n>/scan/envelope.json` | Exact producer bytes, including the repository coverage and digests |

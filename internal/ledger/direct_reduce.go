@@ -18,6 +18,11 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 	options = options.withDefaults()
 	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), claims: []databranch.WorkItem{}}
 
+	r.producer = *event.Run
+	if r.producer.Workflow == operation.MonitorWorkflow && !result.monitorCompleted {
+		r.startMonitor(r.producer)
+	}
+
 	if err := r.verifyDirectClaim(handoff.Phase, event); err != nil {
 		return Change{}, databranch.ResultReceipt{}, err
 	}

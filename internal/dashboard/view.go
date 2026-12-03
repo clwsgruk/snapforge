@@ -109,10 +109,11 @@ func (s *Source) view(cached databranch.Revision) View {
 	actions := slices.DeleteFunc(list(dashboard.PendingActions), func(item databranch.PendingAction) bool {
 		return item.Kind == string(operation.ActionCancel) && item.State == databranch.ActionPending
 	})
+	offered := dashboard.OfferedBindings()
 	pendingReviews := 0
 
 	for _, item := range actions {
-		if item.State == databranch.ActionPending {
+		if binding, ok := offered[item.ID]; ok && binding == item.BindingHash && item.State == databranch.ActionPending {
 			pendingReviews++
 		}
 	}
