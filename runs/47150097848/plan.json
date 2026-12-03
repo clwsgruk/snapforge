@@ -1,0 +1,76 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47150097848,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/gha"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-609da2ac187df767739dad42815244d7",
+        "repository": "snapcrafters/axel",
+        "route": "enable-workflow"
+      },
+      {
+        "id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
+        "repository": "snapcrafters/codespell",
+        "route": "enable-workflow"
+      },
+      {
+        "id": "op-auto-apply-0a2198e11a4a99447d4277782843dc97",
+        "repository": "snapcrafters/cumulonimbus",
+        "route": "enable-workflow"
+      },
+      {
+        "id": "op-auto-apply-d68081e4383b787653c4363dce3e9f47",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-25a02b7f197e04bde13c2e486ebae532",
+        "repository": "snapcrafters/get-iplayer",
+        "route": "enable-workflow"
+      },
+      {
+        "id": "op-auto-apply-25229f4753c2ffe9559171f26819bd03",
+        "repository": "snapcrafters/jenkins",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-260dda77c8b1b4f17dbe8162db54906a",
+        "repository": "snapcrafters/luanti",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
+        "repository": "snapcrafters/luanti",
+        "route": "enable-workflow"
+      },
+      {
+        "id": "op-auto-apply-808e4388d9364ac389451fb32f5206e2",
+        "repository": "snapcrafters/nano",
+        "route": "enable-workflow"
+      },
+      {
+        "id": "op-auto-apply-32b7d98e847206f934048ef799e1fbdf",
+        "repository": "snapcrafters/opentyrian",
+        "route": "enable-workflow"
+      }
+    ]
+  },
+  "deferred_repair": {
+    "operation_id": "op-repair-auto-68506c2a8fd79466a4599eccc8728afe",
+    "pull_request": "https://github.com/snapcrafters/webkitgtk-sdk/pull/63"
+  },
+  "already_owned": 0,
+  "deferred": 3,
+  "missing_verdict": 0
+}

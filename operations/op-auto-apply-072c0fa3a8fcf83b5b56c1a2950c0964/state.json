@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/luanti",
+      "finding_id": "finding-ac34670555ed2f38b9da10a207eed811",
+      "action_id": "action-scan-ef51665e5036eada12680c1414e4b02e"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47150097848"
+    },
+    "request_id": "req-auto-072c0fa3a8fcf83b5b56c1a2950c0964",
+    "intent": {
+      "action": "enable-workflow",
+      "subject_id": "action-scan-ef51665e5036eada12680c1414e4b02e",
+      "expected_binding": "sha256:ef51665e5036eada12680c1414e4b02e773cb36b9624641d564d4321d63cd8d6"
+    },
+    "created_at": "2026-12-03T16:28:54.387819381Z",
+    "updated_at": "2026-12-03T16:28:54.387819381Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/gha"
+    }
+  },
+  "events": []
+}
