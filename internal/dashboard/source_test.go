@@ -432,3 +432,75 @@ func TestViewOmitsCancellationSuggestionsInOlderSnapshots(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoricalDashboardDoesNotAuthorizeActionsOrReplaceHead(t *testing.T) {
+	fixture, err := os.ReadFile("../../fixtures/snapshot/dashboard.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fake := &fakeGitHub{sha: secondSHA, trusted: true, fixture: fixture}
+
+	server := httptest.NewServer(fake.handler(t))
+	defer server.Close()
+
+	source := NewSource(staticClient(t, server.URL), SourceOptions{Repository: "clwsgruk/snapforge"})
+	if _, err := source.Current(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// Only the historical commit and its pinned contents should be requested now.
+	fake.mu.Lock()
+	fake.sha, fake.failRef = firstSHA, true
+	fake.mu.Unlock()
+
+	handler := MustNewBranchHandler(BranchHandlerOptions{Reader: source, AllowedHosts: []string{"example.com"}})
+	url := "/api/v1/dashboard?revision=" + firstSHA
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+
+	var view struct {
+		View
+		CSRFToken string `json:"csrf_token"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+
+	if w.Code != http.StatusOK || view.DataSHA != firstSHA || !view.Trusted || view.MutationsEnabled || view.CSRFToken != "" {
+		t.Fatalf("historical projection: %+v (status %d)", view, w.Code)
+	}
+
+	for _, ctrl := range view.AllowedControls {
+		if ctrl.Enabled {
+			t.Fatalf("historical control enabled: %+v", ctrl)
+		}
+	}
+
+	cached, err := source.Cached()
+	if err != nil || cached.DataSHA != secondSHA {
+		t.Fatalf("current cache changed: %s %v", cached.DataSHA, err)
+	}
+
+	if refs, _, _ := fake.counts(); refs != 1 {
+		t.Fatalf("historical request resolved current ref: %d", refs)
+	}
+
+	post := httptest.NewRecorder()
+	handler.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/api/v1/actions?revision="+firstSHA, nil))
+
+	if post.Code != http.StatusForbidden {
+		t.Errorf("historical action response = %d", post.Code)
+	}
+
+	fake.mu.Lock()
+	fake.trusted = false
+	fake.mu.Unlock()
+
+	if _, err := source.Historical(t.Context(), firstSHA); err == nil {
+		t.Fatal("untrusted historical revision served")
+	}
+
+	if _, err := source.Historical(t.Context(), "refs/heads/data"); err == nil {
+		t.Fatal("mutable revision served")
+	}
+}

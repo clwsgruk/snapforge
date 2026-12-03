@@ -27,6 +27,8 @@ func (r *stubSnapshotReader) Current(context.Context) (View, error) {
 	return r.view, r.err
 }
 
+func (r *stubSnapshotReader) Historical(context.Context, string) (View, error) { return r.view, r.err }
+
 func (r *stubSnapshotReader) Cached() (View, error) {
 	r.cachedCalls++
 

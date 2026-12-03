@@ -234,3 +234,24 @@ test("requests re-enablement from the decision card and shows its status in the 
   await expect(card.getByRole("button", { name: "Re-enable workflow" })).toBeDisabled();
   expect(posts).toBe(1);
 });
+
+test("a report link keeps the verified historical revision through navigation", async ({ page }) => {
+  const revision = "b".repeat(40);
+  const path = "/workflows/operations/op-repair-audacity-2";
+
+  await page.route(`**/api/v1/dashboard?revision=${revision}`, (route) =>
+    route.fulfill({ json: { ...dashboard, data_sha: revision, mutations_enabled: false, csrf_token: undefined } }),
+  );
+  await page.goto(`${path}?revision=${revision}`);
+
+  const detail = page.getByRole("region", { name: "Repair operation" });
+
+  await expect(detail).toBeVisible();
+  await expect(page.getByText(revision.slice(0, 12))).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open current dashboard" })).toHaveAttribute("href", path);
+  await detail.getByRole("link", { name: "Collapse to fly-out" }).click();
+  await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp("revision=" + revision));
+  await page.getByRole("navigation").getByRole("link", { name: "Analytics" }).click();
+  await expect(page).toHaveURL(`/analytics?revision=${revision}`);
+});

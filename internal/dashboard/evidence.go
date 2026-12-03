@@ -15,22 +15,26 @@ var (
 	errEvidenceChanged = errors.New("repair evidence differs from its published digest or size")
 )
 
-// Evidence reads one public file by its operation and digest. Only the cached
-// publisher-verified snapshot supplies the repository path and commit SHA.
-func (s *Source) Evidence(ctx context.Context, id, digest string) ([]byte, error) {
+// Evidence verifies one public file at the displayed dashboard revision.
+func (s *Source) Evidence(ctx context.Context, id, digest, sha string) ([]byte, error) {
 	if !operation.ValidIdentifier(id) || !operation.ValidPayloadDigest(digest) {
 		return nil, errEvidenceMissing
-	}
-
-	sha, ref, err := s.evidenceAt(id, digest)
-	if err != nil {
-		return nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, databranch.ReadTimeout)
 	defer cancel()
 
 	client, err := s.clients.Client(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	revision, err := s.pinned(ctx, client, sha)
+	if err != nil {
+		return nil, err
+	}
+
+	ref, err := evidenceAt(revision.Dashboard, id, digest)
 	if err != nil {
 		return nil, err
 	}
@@ -54,27 +58,20 @@ func (s *Source) Evidence(ctx context.Context, id, digest string) ([]byte, error
 	return data, nil
 }
 
-func (s *Source) evidenceAt(id, digest string) (string, databranch.PublicEvidence, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.cached == nil || !s.cached.Trusted {
-		return "", databranch.PublicEvidence{}, errEvidenceMissing
-	}
-
-	for _, op := range s.cached.Dashboard.Operations {
+func evidenceAt(dashboard databranch.Dashboard, id, digest string) (databranch.PublicEvidence, error) {
+	for _, op := range dashboard.Operations {
 		if op.ID != id || op.Kind != operation.KindRepair {
 			continue
 		}
 
 		for _, file := range op.PublicEvidence {
 			if file.Ref.Digest == digest && file.Validate() == nil {
-				return s.cached.SHA, file, nil
+				return file, nil
 			}
 		}
 	}
 
-	return "", databranch.PublicEvidence{}, errEvidenceMissing
+	return databranch.PublicEvidence{}, errEvidenceMissing
 }
 
 func (h *BranchHandler) readEvidence(writer http.ResponseWriter, request *http.Request) {
@@ -84,7 +81,7 @@ func (h *BranchHandler) readEvidence(writer http.ResponseWriter, request *http.R
 		return
 	}
 
-	data, err := h.evidence(request.Context(), request.PathValue("operation"), request.PathValue("digest"))
+	data, err := h.evidence(request.Context(), request.PathValue("operation"), request.PathValue("digest"), request.URL.Query().Get("revision"))
 	if errors.Is(err, errEvidenceMissing) {
 		http.NotFound(writer, request)
 

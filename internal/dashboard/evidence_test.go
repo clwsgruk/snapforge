@@ -48,7 +48,7 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 	}}
 
 	handler := newBranchHandler(BranchHandlerOptions{Evidence: source.Evidence, AllowedHosts: []string{"example.com"}}, fstest.MapFS{})
-	url := "/api/v1/evidence/" + id + "/" + digest
+	url := "/api/v1/evidence/" + id + "/" + digest + "?revision=" + firstSHA
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, url, nil))
 
@@ -61,19 +61,19 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 	changed[1] = 'X'
 	body.Store(&changed)
 
-	if _, err := source.Evidence(t.Context(), id, digest); !errors.Is(err, errEvidenceChanged) {
+	if _, err := source.Evidence(t.Context(), id, digest, firstSHA); !errors.Is(err, errEvidenceChanged) {
 		t.Fatalf("same-sized changed evidence returned %v", err)
 	}
 
 	oversized := append(append([]byte{}, changed...), 'X')
 	body.Store(&oversized)
 
-	if _, err := source.Evidence(t.Context(), id, digest); err == nil {
+	if _, err := source.Evidence(t.Context(), id, digest, firstSHA); err == nil {
 		t.Fatal("oversized evidence was accepted")
 	}
 
 	source.cached.Dashboard.Operations[0].PublicEvidence[0].Member = "public/../round-1-agent.log"
-	if _, err := source.Evidence(t.Context(), id, digest); !errors.Is(err, errEvidenceMissing) {
+	if _, err := source.Evidence(t.Context(), id, digest, firstSHA); !errors.Is(err, errEvidenceMissing) {
 		t.Fatalf("unbound path returned %v", err)
 	}
 

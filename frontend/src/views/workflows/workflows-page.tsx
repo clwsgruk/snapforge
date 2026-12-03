@@ -116,6 +116,7 @@ const WorkflowsPage = ({
       )}
       {selectedID && (
         <OperationDetailView
+          revision={dashboard?.data_sha}
           controllerRepository={dashboard?.controller_repository}
           expanded={expanded}
           operation={selectedOperation}

@@ -14,7 +14,7 @@ export type DashboardState = {
   refresh: () => void;
 };
 
-export const useDashboard = (): DashboardState => {
+export const useDashboard = (revision: string | null = null): DashboardState => {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,33 +22,36 @@ export const useDashboard = (): DashboardState => {
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
   const generation = useRef(0);
 
-  const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
-    const request = ++generation.current;
+  const load = useCallback(
+    async (signal?: AbortSignal): Promise<void> => {
+      const request = ++generation.current;
 
-    setRefreshing(true);
+      setRefreshing(true);
 
-    try {
-      const next = await getDashboard(signal);
+      try {
+        const next = await getDashboard(signal, revision);
 
-      if (request !== generation.current) return;
+        if (request !== generation.current) return;
 
-      setDashboard(next);
-      setError(null);
-      setLastRefreshedAt(Date.now());
-    } catch (caught) {
-      if (caught instanceof DOMException && caught.name === "AbortError") return;
+        setDashboard(next);
+        setError(null);
+        setLastRefreshedAt(Date.now());
+      } catch (caught) {
+        if (caught instanceof DOMException && caught.name === "AbortError") return;
 
-      if (request !== generation.current) return;
+        if (request !== generation.current) return;
 
-      setError(caught instanceof Error ? caught.message : "Dashboard data could not be loaded.");
-      setLastRefreshedAt(Date.now());
-    } finally {
-      if (request === generation.current) {
-        setLoading(false);
-        setRefreshing(false);
+        setError(caught instanceof Error ? caught.message : "Dashboard data could not be loaded.");
+        setLastRefreshedAt(Date.now());
+      } finally {
+        if (request === generation.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
-    }
-  }, []);
+    },
+    [revision],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,7 +60,7 @@ export const useDashboard = (): DashboardState => {
 
     const poll = (): void => {
       void load(controller.signal).finally(() => {
-        if (!active) return;
+        if (!active || revision !== null) return;
 
         timer = window.setTimeout(poll, POLL_INTERVAL);
       });
@@ -71,7 +74,7 @@ export const useDashboard = (): DashboardState => {
 
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [load]);
+  }, [load, revision]);
 
   return {
     dashboard,

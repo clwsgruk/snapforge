@@ -1,5 +1,7 @@
 import { useEffect, useState, type AriaAttributes, type MouseEvent, type ReactNode } from "react";
 
+import { withRevision } from "@monitor/app/revision-url";
+
 type AppLinkProps = {
   href?: string;
   className?: string;
@@ -12,7 +14,9 @@ const readLocation = (): { pathname: string; search: string } => ({
   search: window.location.search,
 });
 
-export const navigate = (href: string): void => {
+export const navigate = (path: string): void => {
+  const href = withRevision(path);
+
   if (`${window.location.pathname}${window.location.search}` === href) return;
 
   const previousPath = window.location.pathname;
@@ -36,7 +40,7 @@ export const AppLink = ({ href = "/", children, ...props }: AppLinkProps): React
   };
 
   return (
-    <a href={href} className={props.className} aria-current={props["aria-current"]} onClick={follow}>
+    <a href={withRevision(href)} className={props.className} aria-current={props["aria-current"]} onClick={follow}>
       {children}
     </a>
   );

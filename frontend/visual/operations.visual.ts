@@ -132,8 +132,9 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       await page.route("**/api/v1/dashboard", (route) =>
         route.fulfill({ json: { ...dashboard, operations: [repair] } }),
       );
-      await page.route(`**/api/v1/evidence/${encodeURIComponent(repair.id)}/${encodeURIComponent(digest)}`, (route) =>
-        route.fulfill({ body: bytes, contentType: "text/plain" }),
+      await page.route(
+        `**/api/v1/evidence/${encodeURIComponent(repair.id)}/${encodeURIComponent(digest)}?revision=${dashboard.data_sha}`,
+        (route) => route.fulfill({ body: bytes, contentType: "text/plain" }),
       );
       await page.setViewportSize({ width, height: 1000 });
       await page.goto("/");

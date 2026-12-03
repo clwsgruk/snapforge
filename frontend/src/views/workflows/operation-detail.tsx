@@ -33,6 +33,7 @@ type OperationDetailViewProps = {
   onClose: () => void;
   indexLabel?: string;
   controllerRepository?: string;
+  revision?: string;
 };
 
 export const OperationDetailView = ({
@@ -44,6 +45,7 @@ export const OperationDetailView = ({
   onClose,
   indexLabel = "operation history",
   controllerRepository,
+  revision,
 }: OperationDetailViewProps): React.JSX.Element => {
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -136,7 +138,7 @@ export const OperationDetailView = ({
               <div className="operation-run-link">
                 {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>{missingRunLabel}</span>}
               </div>
-              {durableEvidence.length > 0 && <RepairEvidence operation={operation} />}
+              {durableEvidence.length > 0 && revision && <RepairEvidence operation={operation} revision={revision} />}
               <dl className="operation-facts">
                 <div>
                   <dt>Operation ID</dt>

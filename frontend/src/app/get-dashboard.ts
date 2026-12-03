@@ -1,3 +1,4 @@
+import { withRevision } from "@monitor/app/revision-url";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -45,8 +46,8 @@ const isDashboard = (value: unknown): value is Dashboard => {
   );
 };
 
-export const getDashboard = async (signal?: AbortSignal): Promise<Dashboard> => {
-  const response = await fetch("/api/v1/dashboard", {
+export const getDashboard = async (signal?: AbortSignal, revision: string | null = null): Promise<Dashboard> => {
+  const response = await fetch(withRevision("/api/v1/dashboard", revision), {
     headers: { Accept: "application/json" },
     signal,
   });

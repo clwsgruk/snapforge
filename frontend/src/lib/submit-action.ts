@@ -1,3 +1,4 @@
+import { withRevision } from "@monitor/app/revision-url";
 import type { OperatorControlAction } from "@monitor/lib/dashboard-types";
 
 export type OperatorAction = OperatorControlAction;
@@ -22,7 +23,7 @@ export type ActionRequest = {
 export const newActionRequestID = (): string => `req-${globalThis.crypto.randomUUID()}`;
 
 export const submitAction = async (request: ActionRequest, csrfToken: string): Promise<ActionSubmission> => {
-  const response = await fetch("/api/v1/actions", {
+  const response = await fetch(withRevision("/api/v1/actions"), {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },

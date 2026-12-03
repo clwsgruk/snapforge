@@ -98,6 +98,7 @@ const DashboardOverview = ({
       {selectedID && (
         <div className="dashboard-operation">
           <OperationDetailView
+            revision={dashboard.data_sha}
             controllerRepository={dashboard.controller_repository}
             expanded={expanded}
             indexLabel="dashboard"

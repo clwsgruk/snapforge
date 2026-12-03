@@ -51,7 +51,7 @@ func (h *BranchHandler) actionEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view, err := h.reader.Current(r.Context())
+	view, err := h.requestedView(r)
 	if err != nil {
 		writeBranchJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Action history snapshot is unavailable."})
 

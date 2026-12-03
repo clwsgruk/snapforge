@@ -144,3 +144,50 @@ func (s *Source) refresh(ctx context.Context) (View, error) {
 
 	return s.view(revision), nil
 }
+
+// Historical reads a publisher-verified dashboard at sha without replacing the current head.
+func (s *Source) Historical(ctx context.Context, sha string) (View, error) {
+	ctx, cancel := context.WithTimeout(ctx, databranch.ReadTimeout)
+	defer cancel()
+
+	client, err := s.clients.Client(ctx)
+	if err != nil {
+		return View{}, err
+	}
+
+	revision, err := s.pinned(ctx, client, sha)
+	if err != nil {
+		return View{}, err
+	}
+
+	view := s.view(revision)
+
+	view.MutationsEnabled = false
+	for index := range view.AllowedControls {
+		view.AllowedControls[index].Enabled = false
+		view.AllowedControls[index].Reason = "Historical revisions are read-only"
+	}
+
+	return view, nil
+}
+
+func (s *Source) pinned(ctx context.Context, client databranch.Client, sha string) (databranch.Revision, error) {
+	s.mu.Lock()
+	cached := s.cached
+	s.mu.Unlock()
+
+	if cached != nil && cached.SHA == sha && cached.Trusted {
+		return *cached, nil
+	}
+
+	if err := s.reader.VerifyCommit(ctx, client, sha); err != nil {
+		return databranch.Revision{}, err
+	}
+
+	dashboard, err := s.reader.LoadPinned(ctx, client, sha)
+	if err != nil {
+		return databranch.Revision{}, err
+	}
+
+	return databranch.Revision{SHA: sha, Dashboard: dashboard, Trusted: true}, nil
+}

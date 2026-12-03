@@ -1,8 +1,17 @@
 import { useState } from "react";
 
+import { withRevision } from "@monitor/app/revision-url";
 import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
 
-const EvidenceFile = ({ item, operation }: { item: PublicEvidence; operation: string }): React.JSX.Element => {
+const EvidenceFile = ({
+  item,
+  operation,
+  revision,
+}: {
+  item: PublicEvidence;
+  operation: string;
+  revision: string;
+}): React.JSX.Element => {
   const [content, setContent] = useState<string>();
   const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
   const { ref } = item;
@@ -14,7 +23,7 @@ const EvidenceFile = ({ item, operation }: { item: PublicEvidence; operation: st
 
     try {
       const response = await fetch(
-        `/api/v1/evidence/${encodeURIComponent(operation)}/${encodeURIComponent(ref.digest)}`,
+        withRevision(`/api/v1/evidence/${encodeURIComponent(operation)}/${encodeURIComponent(ref.digest)}`, revision),
       );
 
       if (!response.ok) throw new Error("Evidence unavailable");
@@ -44,11 +53,22 @@ const EvidenceFile = ({ item, operation }: { item: PublicEvidence; operation: st
   );
 };
 
-export const RepairEvidence = ({ operation }: { operation: SnapshotOperation }): React.JSX.Element => (
+export const RepairEvidence = ({
+  operation,
+  revision,
+}: {
+  operation: SnapshotOperation;
+  revision: string;
+}): React.JSX.Element => (
   <section className="operation-public-evidence" aria-label="Repair patches and logs">
     <h3>Repair patches and logs</h3>
     {operation.public_evidence?.map((file) => (
-      <EvidenceFile key={`${file.event_id}/${file.member}`} item={file} operation={operation.id} />
+      <EvidenceFile
+        key={`${revision}/${file.event_id}/${file.member}`}
+        revision={revision}
+        item={file}
+        operation={operation.id}
+      />
     ))}
   </section>
 );

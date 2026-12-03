@@ -1,3 +1,4 @@
+import { withRevision } from "@monitor/app/revision-url";
 import type { ActionEventPage } from "@monitor/lib/dashboard-types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -39,7 +40,7 @@ export const getActionEvents = async (
 
   if (filters.to) query.set("to", `${filters.to}T23:59:59.999999999Z`);
 
-  const response = await fetch(`/api/v1/action-events?${query}`, { signal });
+  const response = await fetch(withRevision(`/api/v1/action-events?${query}`), { signal });
 
   if (!response.ok) throw new Error(`Action history request failed with HTTP ${response.status}.`);
 

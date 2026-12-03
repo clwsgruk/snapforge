@@ -33,7 +33,7 @@ test("fetches durable evidence only when opened and treats markup as text", asyn
 
   vi.stubGlobal("fetch", fetchEvidence);
 
-  const { container } = render(<RepairEvidence operation={operation} />);
+  const { container } = render(<RepairEvidence operation={operation} revision={"a".repeat(40)} />);
   const details = container.querySelector("details");
 
   expect(details).not.toBeNull();
@@ -45,6 +45,8 @@ test("fetches durable evidence only when opened and treats markup as text", asyn
   fireEvent(details, new Event("toggle"));
   await screen.findByText(text);
 
-  expect(fetchEvidence).toHaveBeenCalledWith("/api/v1/evidence/op-repair-test/sha256%3Aexample");
+  expect(fetchEvidence).toHaveBeenCalledWith(
+    `/api/v1/evidence/op-repair-test/sha256%3Aexample?revision=${"a".repeat(40)}`,
+  );
   expect(container.querySelector("script")).toBeNull();
 });

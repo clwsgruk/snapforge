@@ -36,17 +36,29 @@ const pageTitle = (pathname: string): { title: string; summary: string } => {
 
 const MonitorApp = (): React.JSX.Element => {
   const location = useLocation();
-  const state = useDashboard();
+  const revision = new URLSearchParams(location.search).get("revision");
+
+  return <DashboardRevision key={revision ?? "live"} pathname={location.pathname} revision={revision} />;
+};
+
+const DashboardRevision = ({
+  pathname,
+  revision,
+}: {
+  pathname: string;
+  revision: string | null;
+}): React.JSX.Element => {
+  const state = useDashboard(revision);
   const dashboard = state.dashboard;
-  const title = pageTitle(location.pathname);
+  const title = pageTitle(pathname);
 
   let page: React.JSX.Element;
 
-  if (location.pathname.startsWith("/analytics") && dashboard) {
+  if (pathname.startsWith("/analytics") && dashboard) {
     page = <SnapshotAnalytics dashboard={dashboard} />;
-  } else if (location.pathname.startsWith("/audit-log")) {
+  } else if (pathname.startsWith("/audit-log")) {
     page = <AuditLogPage dashboard={dashboard} />;
-  } else if (location.pathname.startsWith("/workflows")) {
+  } else if (pathname.startsWith("/workflows")) {
     page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
   } else {
     page = <DashboardPage dashboard={dashboard} onChanged={state.refresh} />;
@@ -57,7 +69,7 @@ const MonitorApp = (): React.JSX.Element => {
       className="monitor-application app"
       navigation={
         <Navigation
-          currentUrl={location.pathname}
+          currentUrl={pathname}
           failedCount={dashboard?.operations.filter((item) => item.status === "failed").length ?? 0}
           reviewCount={dashboard?.summary.needs_review_count ?? 0}
         />
@@ -67,6 +79,12 @@ const MonitorApp = (): React.JSX.Element => {
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
         <div className="app-content">
           <ContentLayout>
+            {revision !== null && (
+              <p role="status">
+                Historical revision <code>{revision.slice(0, 12)}</code> · Read-only ·{" "}
+                <a href={pathname}>Open current dashboard</a>
+              </p>
+            )}
             {state.error && (
               <div className="notification negative" role="alert">
                 <strong>{dashboard ? "Monitor data refresh failed" : "Initial snapshot fetch failed"}</strong>
@@ -76,7 +94,7 @@ const MonitorApp = (): React.JSX.Element => {
             {state.loading && !dashboard ? (
               <div className="loading-state" role="status">
                 <span className="loading-indicator" aria-hidden="true" />
-                <span>Loading the latest monitor snapshot</span>
+                <span>Loading the monitor snapshot</span>
               </div>
             ) : (
               page

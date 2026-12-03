@@ -16,6 +16,12 @@ type ActionDispatcher interface {
 }
 
 func (h *BranchHandler) submitAction(writer http.ResponseWriter, request *http.Request) {
+	if request.URL.Query().Has("revision") {
+		writeBranchJSON(writer, http.StatusForbidden, map[string]string{"error": "Historical snapshots are read-only."})
+
+		return
+	}
+
 	if !ValidMutationRequest(request) {
 		writeBranchJSON(writer, http.StatusForbidden, map[string]string{"error": "Dashboard request verification failed."})
 

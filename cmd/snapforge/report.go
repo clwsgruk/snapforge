@@ -371,14 +371,14 @@ func writeStagedProposals(w *strings.Builder, report ledger.MonitorReport, dashb
 		review := item.Review
 		compare := fmt.Sprintf("https://github.com/%s/compare/%s...%s", review.StagingRepository, review.BaseSHA, review.StagingCommitSHA)
 		fmt.Fprintf(w, "- %s · %s · [exact fork compare](%s)%s\n",
-			item.Repository, reportText(string(item.State)), compare, dashboardOperationLink(dashboardURL, item.OperationID))
+			item.Repository, reportText(string(item.State)), compare, dashboardOperationLink(dashboardURL, item.OperationID, report.DataSHA))
 	}
 
 	w.WriteString("\n")
 }
 
 func reportEvidenceLink(report ledger.MonitorReport, item databranch.Operation, dashboardURL string) string {
-	if link := dashboardOperationLink(dashboardURL, item.ID); link != "" {
+	if link := dashboardOperationLink(dashboardURL, item.ID, report.DataSHA); link != "" {
 		return link
 	}
 
@@ -397,14 +397,17 @@ func reportDataURL(report ledger.MonitorReport, kind, path string) string {
 	return fmt.Sprintf("https://github.com/%s/%s/%s%s", report.Run.Repository, kind, report.DataSHA, path)
 }
 
-func dashboardOperationLink(base, id string) string {
+func dashboardOperationLink(base, id, sha string) string {
 	target, err := url.Parse(base)
 	if err != nil || target.Host == "" || target.User != nil || (target.Scheme != "https" && target.Scheme != "http") ||
 		target.RawQuery != "" || target.Fragment != "" || !operation.ValidIdentifier(id) {
 		return ""
 	}
 
-	return fmt.Sprintf(" · [dashboard evidence](<%s>)", target.JoinPath("workflows", "operations", id))
+	target = target.JoinPath("workflows", "operations", id)
+	target.RawQuery = url.Values{"revision": {sha}}.Encode()
+
+	return fmt.Sprintf(" · [dashboard evidence](<%s>)", target)
 }
 
 func claimRoute(item databranch.Operation) string {

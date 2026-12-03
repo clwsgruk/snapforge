@@ -53,7 +53,7 @@ func TestMonitorReportShowsMissingPublicationAndExactProposalLinks(t *testing.T)
 		"No durable scan receipt",
 		"https://github.com/clwsgruk/snapforge/actions/runs/42/job/250",
 		"https://github.com/clwsgruk/example/compare/" + baseSHA + "..." + forkSHA,
-		"https://dashboard.example/workflows/operations/op-repair",
+		"https://dashboard.example/workflows/operations/op-repair?revision=" + strings.Repeat("a", 40),
 		"Staging skipped-no-write-credential",
 		"validated &#124; patch",
 	} {
@@ -99,6 +99,7 @@ func TestMonitorReportCommandRequiresClaimedPublications(t *testing.T) {
 
 			if test.plan {
 				reader.store(t, "runs/42/plan.json", databranch.MonitorPlan{
+					Effects: databranch.Matrix{Include: []databranch.WorkItem{}}, Repairs: databranch.Matrix{Include: []databranch.WorkItem{}},
 					SchemaVersion: databranch.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
 				})
 			}

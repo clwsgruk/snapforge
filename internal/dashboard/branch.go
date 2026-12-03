@@ -14,12 +14,13 @@ import (
 // SnapshotReader polls the data branch and reads its current cache without I/O.
 type SnapshotReader interface {
 	Current(context.Context) (View, error)
+	Historical(context.Context, string) (View, error)
 	Cached() (View, error)
 }
 
 // BranchHandlerOptions configures the data-branch dashboard and operator dispatch.
 type BranchHandlerOptions struct {
-	Evidence     func(context.Context, string, string) ([]byte, error)
+	Evidence     func(context.Context, string, string, string) ([]byte, error)
 	Reader       SnapshotReader
 	Dispatcher   ActionDispatcher
 	AllowedHosts []string
@@ -29,7 +30,7 @@ type BranchHandlerOptions struct {
 
 // BranchHandler serves the embedded UI and snapshot read endpoints without DBOS.
 type BranchHandler struct {
-	evidence   func(context.Context, string, string) ([]byte, error)
+	evidence   func(context.Context, string, string, string) ([]byte, error)
 	reader     SnapshotReader
 	dispatcher ActionDispatcher
 	logger     *slog.Logger
@@ -74,7 +75,7 @@ func newBranchHandler(options BranchHandlerOptions, assets fs.FS) http.Handler {
 }
 
 func (h *BranchHandler) currentDashboard(writer http.ResponseWriter, request *http.Request) {
-	view, err := h.reader.Current(request.Context())
+	view, err := h.requestedView(request)
 
 	writer.Header().Set("Cache-Control", "no-store")
 
@@ -90,6 +91,12 @@ func (h *BranchHandler) currentDashboard(writer http.ResponseWriter, request *ht
 	if err != nil {
 		h.logger.Error("load data-branch dashboard failed", "error", err)
 		writeBranchJSON(writer, http.StatusInternalServerError, map[string]string{"error": "Dashboard data could not be loaded."})
+
+		return
+	}
+
+	if request.URL.Query().Has("revision") {
+		writeBranchJSON(writer, http.StatusOK, view)
 
 		return
 	}
@@ -175,4 +182,13 @@ func writeBranchJSON(writer http.ResponseWriter, status int, value any) {
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.WriteHeader(status)
 	_ = json.NewEncoder(writer).Encode(value) // Encoding failures cannot change a committed response status.
+}
+
+func (h *BranchHandler) requestedView(request *http.Request) (View, error) {
+	query := request.URL.Query()
+	if query.Has("revision") {
+		return h.reader.Historical(request.Context(), query.Get("revision"))
+	}
+
+	return h.reader.Current(request.Context())
 }

@@ -16,7 +16,7 @@ test("accepts the current dashboard projection", async () => {
   await expect(getDashboard()).resolves.toEqual(emptyDashboard);
 });
 
-test.each([undefined, "snapforge-dashboard-v2"])(
+test.each([undefined, "snapforge-dashboard-v1"])(
   "rejects snapshot marker %s even when all legacy fields are present",
   async (version) => {
     respond({
