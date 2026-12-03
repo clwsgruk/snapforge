@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/validation"
@@ -112,7 +110,7 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 	attempts := []Attempt{}
 	if !l.validationFits(request) {
-		return l.complete(operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
+		return completeLoop(operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
 			"remaining time cannot fit another build and validation", attempts), nil
 	}
 
@@ -121,190 +119,55 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 	if err := l.Validators.Preflight(runContext, operation.RequiredRepairValidators()); err != nil {
 		if deadlineExceeded(runContext, request.Deadline) {
-			return l.complete(operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
+			return completeLoop(operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
 				"validator preflight reached the repair time budget", attempts), nil
 		}
 
-		return l.complete(operation.OutcomeValidatorUnavailable, request.StartingIteration,
+		return completeLoop(operation.OutcomeValidatorUnavailable, request.StartingIteration,
 			"required parity validation is unavailable", attempts), nil
 	}
 
-	var (
-		previousPatch = request.InitialPatchPath
-		diagnostics   []string
-	)
+	return l.runAttempts(runContext, request)
+}
+
+func (l Loop) runAttempts(ctx context.Context, request LoopRequest) (LoopResult, error) {
+	attempts := []Attempt{}
+	input := Input{
+		ExecutionID:       request.OperationID,
+		Finding:           request.Finding,
+		Classification:    request.Classification,
+		BaseSHA:           request.BaseSHA,
+		FailedHeadSHA:     request.FailedHeadSHA,
+		ContextRef:        request.ContextRef,
+		Guidance:          request.Guidance,
+		PreviousPatchPath: request.InitialPatchPath,
+	}
 
 	for iteration := request.StartingIteration + 1; iteration <= operation.MaxRepairIterations; iteration++ {
 		if !l.validationFits(request) {
-			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration-1,
+			return completeLoop(operation.OutcomeTimeBudgetExhausted, iteration-1,
 				"remaining time cannot fit another build and validation", attempts), nil
 		}
 
-		startedAt := l.Now().UTC()
-		agentDeadline := request.Deadline.Add(-request.ValidationReserve)
-		agentContext, cancelAgent := context.WithDeadline(runContext, agentDeadline)
-		stopAgentPhase := l.startPhase("Run repair agent", iteration)
-		agentResult, err := l.Agent.Remediate(agentContext, Input{
-			ExecutionID: request.OperationID, Finding: request.Finding, Classification: request.Classification,
-			BaseSHA: request.BaseSHA, FailedHeadSHA: request.FailedHeadSHA, ContextRef: request.ContextRef, Guidance: request.Guidance,
-			PreviousPatchPath: previousPatch, ValidatorDiagnostics: diagnostics,
-		})
-
-		stopAgentPhase()
-
-		agentExpired := errors.Is(agentContext.Err(), context.DeadlineExceeded)
-
-		cancelAgent()
-
-		if evidenceErr := writeRoundActivity(request.PublicEvidenceDir, iteration, agentResult, err); evidenceErr != nil {
-			return LoopResult{}, evidenceErr
-		}
-
-		if errors.Is(err, agent.ErrProviderOutputCredential) {
-			attempts = append(attempts, Attempt{Iteration: iteration, Status: "withheld", StartedAt: startedAt})
-
-			return l.complete(operation.OutcomeRepairEvidenceWithheld, iteration, "Agent output contained the private provider key", attempts), nil
-		}
-
+		round, err := l.runIteration(ctx, request, input, iteration)
 		if err != nil {
-			if agentExpired || deadlineExceeded(runContext, request.Deadline) {
-				finishedAt := l.Now().UTC()
-				attempts = append(attempts, Attempt{
-					Iteration: iteration, Status: "unvalidated", StartedAt: startedAt, CompletedAt: finishedAt,
-					Agent: operation.RepairAgentStats{RunnerSeconds: max(int64(finishedAt.Sub(startedAt)/time.Second), 0)},
-				})
-
-				return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
-					"agent invocation reached the repair time budget", attempts), nil
-			}
-
-			return LoopResult{}, fmt.Errorf("invoke repair agent: %w", err)
-		}
-
-		attempt := Attempt{
-			Iteration: iteration, Status: "agent-completed", StartedAt: startedAt,
-			Agent: operation.RepairAgentStats{
-				Model: operation.Diagnostic(agentResult.Model), InputTokens: agentResult.InputTokens,
-				OutputTokens: agentResult.OutputTokens, RunnerSeconds: agentResult.RunnerSeconds,
-			},
-		}
-
-		if agentExpired || deadlineExceeded(runContext, request.Deadline) {
-			attempt.Status = "unvalidated"
-			attempts = append(attempts, attempt)
-
-			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
-				"agent invocation reached the repair time budget", attempts), nil
-		}
-
-		switch agentResult.Status {
-		case agent.ResultProviderRefusal:
-			attempts = append(attempts, attempt)
-
-			return l.complete(operation.OutcomeProviderRefusal, iteration, "model provider refused the repair", attempts), nil
-		case agent.ResultProviderUnavailable:
-			attempts = append(attempts, attempt)
-
-			return l.complete(operation.OutcomeProviderUnavailable, iteration, "model provider is unavailable", attempts), nil
-		}
-
-		if agentResult.PatchPath == "" || agentResult.Status == agent.ResultNoChange {
-			attempt.Status = "no-patch"
-			attempts = append(attempts, attempt)
-
-			return l.complete(operation.OutcomeNoPatch, iteration, "agent produced no repository patch", attempts), nil
-		}
-
-		if !l.validationFits(request) {
-			attempt.Status = "unvalidated"
-			attempts = append(attempts, attempt)
-
-			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
-				"remaining time cannot validate the candidate", attempts), nil
-		}
-
-		candidate, workspace, err := prepareCandidateTree(runContext, request, iteration, agentResult)
-		if errors.Is(err, errPrivateRepairPatch) {
-			attempt.Status = "withheld"
-			attempts = append(attempts, attempt)
-
-			return l.complete(operation.OutcomeRepairEvidenceWithheld, iteration,
-				"The exact candidate patch could not be published safely", attempts), nil
-		}
-
-		if err != nil {
-			if deadlineExceeded(runContext, request.Deadline) {
-				attempt.Status = "unvalidated"
-				attempts = append(attempts, attempt)
-
-				return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
-					"materializing the candidate reached the repair time budget", attempts), nil
-			}
-
-			return LoopResult{}, fmt.Errorf("prepare exact candidate tree: %w", err)
-		}
-
-		attempt.PatchDigest = candidate.PatchDigest
-		validationOutput := filepath.Join(agentResult.OutputDirectory, fmt.Sprintf("validation-%d", iteration))
-		stopValidationPhase := l.startPhase("Validate candidate", iteration)
-		results, validationErr := l.Validators.Validate(runContext, validation.Input{
-			ExecutionID: fmt.Sprintf("%s-attempt-%d", request.OperationID, iteration), Repository: request.Finding.Repository,
-			Workspace: workspace, BaseSHA: request.BaseSHA, OutputDir: validationOutput,
-			TreeSHA: candidate.TreeSHA, PatchDigest: candidate.PatchDigest, PatchPath: filepath.Join(filepath.Dir(workspace), "candidate.patch"),
-			Architecture: "amd64", RequiredValidators: operation.RequiredRepairValidators(), WorkflowPath: request.WorkflowPath,
-		})
-
-		stopValidationPhase()
-		removeCandidateWorktree(workspace)
-
-		if err := writeRoundValidation(request.PublicEvidenceDir, iteration, results, validationErr); err != nil {
 			return LoopResult{}, err
 		}
 
-		attempt.CompletedAt = l.Now().UTC()
-		attempt.Validators = validation.PublicStats(results)
-		attempts = append(attempts, attempt)
+		attempts = append(attempts, round.attempt)
+		if round.retryPatch != "" {
+			input.PreviousPatchPath = round.retryPatch
+			input.ValidatorDiagnostics = round.diagnostics
 
-		switch {
-		case deadlineExceeded(runContext, request.Deadline):
-			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
-				"candidate validation reached the repair time budget", attempts), nil
-		case validationErr == nil:
-			candidate.Results = results
-
-			manifest, err := createRepairCandidate(candidate)
-			if err != nil {
-				return LoopResult{}, fmt.Errorf("bind validated candidate: %w", err)
-			}
-
-			attempts[len(attempts)-1].Status = "passed"
-			result := l.complete(operation.OutcomeValidated, iteration,
-				fmt.Sprintf("all parity validators passed for iteration %d", iteration), attempts)
-			result.Candidate, result.CandidatePath = &manifest, request.CandidatePath
-
-			return result, nil
-		case isValidationRejection(validationErr):
-			attempts[len(attempts)-1].Status = "rejected"
-
-			if err := writeRejectedPatch(request.PublicEvidenceDir, iteration, candidate.Patch); err != nil {
-				return LoopResult{}, err
-			}
-
-			diagnostics = validationFeedback(results)
-			previousPatch = agentResult.PatchPath
-
-			if iteration == operation.MaxRepairIterations {
-				return l.complete(operation.OutcomeValidationExhausted, iteration,
-					validationFailureReason(results), attempts), nil
-			}
-		case isValidationUnavailable(validationErr, results):
-			attempts[len(attempts)-1].Status = "unavailable"
-
-			return l.complete(operation.OutcomeValidatorUnavailable, iteration,
-				"required parity validation became unavailable", attempts), nil
-		default:
-			return LoopResult{}, fmt.Errorf("validate repair candidate: %w", validationErr)
+			continue
 		}
+
+		result := completeLoop(round.outcome, iteration, round.reason, attempts)
+		if round.candidate != nil {
+			result.Candidate, result.CandidatePath = round.candidate, request.CandidatePath
+		}
+
+		return result, nil
 	}
 
 	return LoopResult{}, errRepairBudgetOutcome
@@ -327,13 +190,7 @@ func (l Loop) validationFits(request LoopRequest) bool {
 	return remaining > request.ValidationReserve
 }
 
-func (l Loop) complete(outcome operation.Outcome, iteration int, reason string, attempts []Attempt) LoopResult {
-	for index := range attempts {
-		if attempts[index].CompletedAt.IsZero() {
-			attempts[index].CompletedAt = l.Now().UTC()
-		}
-	}
-
+func completeLoop(outcome operation.Outcome, iteration int, reason string, attempts []Attempt) LoopResult {
 	return LoopResult{
 		Outcome: outcome, RepairIteration: iteration, Reason: operation.Diagnostic(reason),
 		Attempts: attempts,

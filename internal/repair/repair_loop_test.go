@@ -503,3 +503,59 @@ func TestDirectRepairWithholdsCredentialShapedPatchBeforeValidation(t *testing.T
 		t.Fatalf("unsafe candidate bundle exists: %v", err)
 	}
 }
+
+type terminalRepairAgent struct {
+	status string
+	err    error
+}
+
+func (a terminalRepairAgent) Remediate(context.Context, Input) (Result, error) {
+	return Result{Status: a.status, InputTokens: 7}, a.err
+}
+
+func TestTerminalAgentOutcomesRecordOneAttempt(t *testing.T) {
+	request, _, _ := newRepairFixture(t)
+
+	for _, tc := range []struct {
+		name        string
+		agent       terminalRepairAgent
+		outcome     operation.Outcome
+		status      string
+		inputTokens int64
+	}{
+		{
+			name: "provider refusal", agent: terminalRepairAgent{status: agent.ResultProviderRefusal},
+			outcome: operation.OutcomeProviderRefusal, status: "agent-completed", inputTokens: 7,
+		},
+		{
+			name: "provider unavailable", agent: terminalRepairAgent{status: agent.ResultProviderUnavailable},
+			outcome: operation.OutcomeProviderUnavailable, status: "agent-completed", inputTokens: 7,
+		},
+		{
+			name: "no patch", agent: terminalRepairAgent{status: agent.ResultNoChange},
+			outcome: operation.OutcomeNoPatch, status: "no-patch", inputTokens: 7,
+		},
+		{
+			name: "withheld output", agent: terminalRepairAgent{err: agent.ErrProviderOutputCredential},
+			outcome: operation.OutcomeRepairEvidenceWithheld, status: "withheld",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			validators := &fakeRepairValidators{}
+
+			result, err := (Loop{Agent: tc.agent, Validators: validators}).Run(t.Context(), request)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if result.Outcome != tc.outcome || len(result.Attempts) != 1 || validators.calls != 0 {
+				t.Fatalf("outcome=%s, attempts=%d, validator calls=%d", result.Outcome, len(result.Attempts), validators.calls)
+			}
+
+			attempt := result.Attempts[0]
+			if attempt.Status != tc.status || attempt.Agent.InputTokens != tc.inputTokens || attempt.CompletedAt.IsZero() {
+				t.Fatalf("unexpected attempt record: %+v", attempt)
+			}
+		})
+	}
+}
