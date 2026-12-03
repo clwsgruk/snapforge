@@ -8,6 +8,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
@@ -21,7 +22,11 @@ var (
 
 func newActionCommand(dependencies workerDependencies) *cobra.Command {
 	command := newCommandGroup("action", "Decide or apply a bound dashboard action")
-	command.AddCommand(newDirectActionCommand(dependencies, false), newDirectActionCommand(dependencies, true))
+	command.AddCommand(
+		newDirectActionCommand(dependencies, "evaluate", "Evaluate the authenticated operator dispatch"),
+		newDirectActionCommand(dependencies, "credential-scope", "Report the credential scope of an owned target effect"),
+		newDirectActionCommand(dependencies, "execute", "Perform or reconcile one committed target effect"),
+	)
 
 	return command
 }
@@ -35,32 +40,30 @@ func resolveActionRun(workflow string) (operation.Run, error) {
 	return run, nil
 }
 
-func newDirectActionCommand(dependencies workerDependencies, effect bool) *cobra.Command {
+func newDirectActionCommand(dependencies workerDependencies, use, short string) *cobra.Command {
 	var id, workDir, githubOutput string
-
-	use, short := "evaluate", "Evaluate the authenticated operator dispatch"
-	if effect {
-		use, short = "execute", "Perform or reconcile one committed target effect"
-	}
 
 	command := &cobra.Command{
 		Use: use, Short: short, Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			run, err := directActionRun(effect)
+			run, err := directActionRun(use != "evaluate")
 			if err != nil {
 				return err
 			}
 
 			output := filepath.Join(workDir, "envelope.json")
 
-			return runDirectAction(command.Context(), dependencies, run, effect, id, output, githubOutputPath(command, githubOutput))
+			return runDirectAction(command.Context(), dependencies, run, use, id, output, githubOutputPath(command, githubOutput))
 		},
 	}
 	flags := command.Flags()
-	flags.StringVar(&workDir, "work-dir", ".", "Directory for the terminal envelope")
+	if use != "credential-scope" {
+		flags.StringVar(&workDir, "work-dir", ".", "Directory for the terminal envelope")
+	}
+
 	flags.StringVar(&githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 
-	if effect {
+	if use != "evaluate" {
 		flags.StringVar(&id, "operation-id", "", "Committed effect operation ID")
 		requireFlags(command, "operation-id")
 	}
@@ -90,7 +93,7 @@ func directActionRun(effect bool) (operation.Run, error) {
 	return operation.Run{}, errDirectActionRun
 }
 
-func runDirectAction(ctx context.Context, dependencies workerDependencies, run operation.Run, effect bool,
+func runDirectAction(ctx context.Context, dependencies workerDependencies, run operation.Run, use string,
 	id, output, githubOutput string,
 ) error {
 	client, err := dependencies.client()
@@ -109,7 +112,7 @@ func runDirectAction(ctx context.Context, dependencies workerDependencies, run o
 
 	now := nonNilNow(dependencies.now)
 
-	if !effect {
+	if use == "evaluate" {
 		input := action.DecisionInput{
 			RequestID: os.Getenv("SNAPFORGE_REQUEST_ID"), Action: operation.Action(os.Getenv("SNAPFORGE_ACTION")),
 			SubjectID: os.Getenv("SNAPFORGE_SUBJECT_ID"), ExpectedBinding: os.Getenv("SNAPFORGE_EXPECTED_BINDING"),
@@ -124,7 +127,16 @@ func runDirectAction(ctx context.Context, dependencies workerDependencies, run o
 		return action.WriteClaimResult(event, output, githubOutput)
 	}
 
-	target, err := actionTarget(dependencies)
+	scope, err := action.ClaimCredentialScope(dashboard, id, run, now())
+	if err != nil {
+		return err
+	}
+
+	if use == "credential-scope" {
+		return workerprocess.AppendGitHubOutputs(githubOutput, map[string]string{"scope": string(scope)})
+	}
+
+	target, err := actionTarget(dependencies, scope)
 	if err != nil {
 		return err
 	}
@@ -137,21 +149,39 @@ func runDirectAction(ctx context.Context, dependencies workerDependencies, run o
 	return action.WriteClaimResult(event, output, githubOutput)
 }
 
-func actionTarget(dependencies workerDependencies) (action.GitHub, error) {
-	token := os.Getenv("SNAPFORGE_TARGET_PAT")
+func actionTarget(dependencies workerDependencies, scope action.CredentialScope) (action.ClaimTarget, error) {
+	var (
+		result action.ClaimTarget
+		token  string
+	)
+
+	switch scope {
+	case action.WorkflowCredential:
+		token = os.Getenv("SNAPFORGE_WORKFLOW_PAT")
+	case action.ContributionCredential:
+		token = os.Getenv("SNAPFORGE_CONTRIBUTION_PAT")
+	default:
+		return result, errTargetCapability
+	}
+
 	if token == "" {
-		return nil, nil
+		return result, nil
 	}
 
 	targetClient, err := dependencies.clientWithToken(token)
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 
 	target, ok := targetClient.(action.GitHub)
 	if !ok {
-		return nil, errTargetCapability
+		return result, errTargetCapability
 	}
 
-	return target, nil
+	result.GitHub = target
+	if scope == action.ContributionCredential {
+		result.PullRequestCLI = github.RepositoryCLI{AuthToken: token}
+	}
+
+	return result, nil
 }

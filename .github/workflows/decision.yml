@@ -133,12 +133,19 @@ jobs:
       - name: Build the Snapforge worker
         uses: ./.github/actions/setup-worker
 
+      - name: Read the credential scope of the signed reservation
+        id: credential
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EFFECT_ID: ${{ inputs.operation_id || needs.publish-decision.outputs.child-id }}
+        run: snapforge action credential-scope --operation-id "$EFFECT_ID"
+
       - name: Execute or reconcile the reserved effect
         id: execute
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
-          SNAPFORGE_TARGET_PAT: ${{ secrets.SNAPFORGE_TARGET_PAT }}
+          SNAPFORGE_CONTRIBUTION_PAT: ${{ steps.credential.outputs.scope == 'contribution' && secrets.SNAPFORGE_CONTRIBUTION_PAT || '' }}
+          SNAPFORGE_WORKFLOW_PAT: ${{ steps.credential.outputs.scope == 'workflow' && secrets.SNAPFORGE_WORKFLOW_PAT || '' }}
           EFFECT_ID: ${{ inputs.operation_id || needs.publish-decision.outputs.child-id }}
         run: snapforge action execute --operation-id "$EFFECT_ID" --work-dir "$RUNNER_TEMP/snapforge"
 

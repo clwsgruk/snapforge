@@ -9,9 +9,10 @@ import (
 )
 
 // RepositoryCLI runs authenticated gh commands. Callers choose the credential
-// environment before invoking it.
+// environment before invoking it or bind AuthToken for a scoped command.
 type RepositoryCLI struct {
-	Run func(context.Context, ...string) (string, error)
+	AuthToken string
+	Run       func(context.Context, ...string) (string, error)
 }
 
 // Command runs gh with the supplied arguments.
@@ -21,7 +22,7 @@ func (c RepositoryCLI) Command(ctx context.Context, arguments ...string) (string
 	}
 
 	command := exec.CommandContext(ctx, "gh", arguments...)
-	command.Env = CommandEnvironment(os.Environ())
+	command.Env = c.environment(os.Environ())
 
 	data, err := command.CombinedOutput()
 	if err != nil {
@@ -66,15 +67,33 @@ var repositoryVariables = map[string]bool{
 	"GIT_NAMESPACE":                    true,
 }
 
-// CommandEnvironment removes Git variables that redirect repository operations.
+// CommandEnvironment removes Git repository overrides and private token
+// variables. Staging commands use their workflow's explicitly mapped GH_TOKEN.
 func CommandEnvironment(environment []string) []string {
+	return (RepositoryCLI{}).environment(environment)
+}
+
+func (c RepositoryCLI) environment(environment []string) []string {
 	result := make([]string, 0, len(environment))
 
 	for _, value := range environment {
 		name, _, _ := strings.Cut(value, "=")
+		switch name {
+		case "SNAPFORGE_TARGET_PAT", "SNAPFORGE_CONTRIBUTION_PAT", "SNAPFORGE_WORKFLOW_PAT":
+			continue
+		case "GITHUB_TOKEN", "GH_TOKEN":
+			if c.AuthToken != "" {
+				continue
+			}
+		}
+
 		if !repositoryVariables[name] {
 			result = append(result, value)
 		}
+	}
+
+	if c.AuthToken != "" {
+		result = append(result, "GH_TOKEN="+c.AuthToken)
 	}
 
 	return result

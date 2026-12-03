@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
@@ -69,9 +70,43 @@ func decisionTarget(dashboard databranch.Dashboard, request DecisionRequest) (op
 	return operation.Subject{}, operation.Lineage{}
 }
 
+// CredentialScope identifies the target credential required by a validated effect.
+type CredentialScope string
+
+const (
+	// WorkflowCredential authorizes enabling, rerunning or cancelling a target workflow.
+	WorkflowCredential CredentialScope = "workflow"
+	// ContributionCredential authorizes FYI comments and approved pull requests.
+	ContributionCredential CredentialScope = "contribution"
+)
+
+// ClaimCredentialScope uses the same owner and intent checks as execution.
+// Callers must supply a verified dashboard and trusted producing run.
+func ClaimCredentialScope(dashboard databranch.Dashboard, id string, run operation.Run, now time.Time) (CredentialScope, error) {
+	_, request, err := effectClaim(dashboard, id, run, now)
+	if err != nil {
+		return "", err
+	}
+
+	switch request.Action {
+	case operation.ActionEnable, operation.ActionRerun, operation.ActionCancel:
+		return WorkflowCredential, nil
+	case operation.ActionNotify, operation.ActionApprove:
+		return ContributionCredential, nil
+	default:
+		return "", fmt.Errorf("%w: unsupported credential scope for %s", errInvalidRequest, request.Action)
+	}
+}
+
+// ClaimTarget supplies the scoped target API and the contribution CLI used for approved PRs.
+type ClaimTarget struct {
+	GitHub         GitHub
+	PullRequestCLI github.RepositoryCLI
+}
+
 // ExecuteClaim performs a committed effect for its owning workflow. A later
 // attempt can reconcile live evidence of a write by the original attempt.
-func ExecuteClaim(ctx context.Context, dashboard databranch.Dashboard, id string, run operation.Run, target GitHub,
+func ExecuteClaim(ctx context.Context, dashboard databranch.Dashboard, id string, run operation.Run, target ClaimTarget,
 	refresh func(context.Context) (databranch.Dashboard, error), now func() time.Time,
 ) (operation.Envelope, error) {
 	reservation, request, err := effectClaim(dashboard, id, run, now())
@@ -86,13 +121,17 @@ func ExecuteClaim(ctx context.Context, dashboard databranch.Dashboard, id string
 		return event, nil
 	}
 
-	dependencies := Dependencies{GitHub: target}
-	if target != nil {
+	dependencies := Dependencies{}
+
+	if target.GitHub != nil {
 		check := func(ctx context.Context) error {
 			return recheckEffectClaim(ctx, id, run, refresh, now)
 		}
-		dependencies.GitHub = guardedEffectGitHub{GitHub: target, beforeWrite: check}
-		dependencies.PullRequests = GitHubPullRequests{BeforeSubmit: check}
+
+		dependencies.GitHub = guardedEffectGitHub{GitHub: target.GitHub, beforeWrite: check}
+		if request.Action == operation.ActionApprove && target.PullRequestCLI.AuthToken != "" {
+			dependencies.PullRequests = GitHubPullRequests{BeforeSubmit: check, cli: target.PullRequestCLI}
+		}
 	}
 
 	if run.Workflow == OperatorWorkflow {

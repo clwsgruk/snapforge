@@ -45,10 +45,8 @@ type Dashboard struct {
 	// ApplicationVersion is the revision of the publisher that generated the projection.
 	ApplicationVersion string   `json:"application_version"`
 	Schedule           Schedule `json:"schedule"`
-	// WritesEnabled reports whether the target-write credential (the clwsgruk
-	// PAT secret) was present for the latest effect job. While it is false,
-	// every target effect records skipped-no-write-credential. It replaces
-	// the legacy write-actions setting.
+	// WritesEnabled reflects the most recent recorded target credential outcome.
+	// Each effect's receipt identifies the result for its own credential.
 	WritesEnabled bool `json:"writes_enabled"`
 	// LastScan is the most recent scan operation, whatever its status.
 	LastScan *Scan `json:"last_scan,omitempty"`
