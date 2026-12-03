@@ -37,6 +37,9 @@ func (s *Service) observeRepository(ctx context.Context, options Options, name s
 			run, _ := value.(map[string]any)
 			run["details"] = s.failedDetail(ctx, run, options, collectedAt, &errorsFound)
 		}
+
+		s.observeFYI(ctx, fullName, "issue", facts.issues, capturedAt)
+		s.observeFYI(ctx, fullName, "pull-request", facts.pullRequests, capturedAt)
 	}
 
 	observation["collector_errors"] = errorsFound

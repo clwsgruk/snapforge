@@ -27,10 +27,13 @@ re-reads the exact bound run immediately before its POST. See [classifiers](clas
 
 ## Participation-aware notifications
 
-An automatic FYI waits until the observed issue or pull request is at least
-24 hours old. The effect rechecks its live age and open state. It checks
-`clwsgruk` authorship, assignment, mentions, comments and reviews before
-posting. Existing participation closes the effect.
+The monitor proposes an FYI for an open testing issue or pull request once it is
+24 hours old and GitHub confirms that neither the operator (`jnsgruk`) nor the
+notification account (`clwsgruk`) has participated. The check covers authorship,
+assignments, mentions, conversation comments, requested and submitted reviews,
+and inline review comments. Items with unavailable conversation history stay out
+of the FYI queue. The worker repeats the check before posting the existing
+`FYI @clwsgruk` comment.
 
 ## Remediation and pull requests
 

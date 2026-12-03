@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/notification"
 )
 
 func TestNewNormalizesLogin(t *testing.T) {
@@ -27,12 +29,12 @@ func TestNewNormalizesLogin(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			notifier, err := newNotifier(tc.github, tc.login)
 			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("newNotifier error = %v, want %v", err, tc.wantErr)
+				t.Fatalf("New error = %v, want %v", err, tc.wantErr)
 			}
 
 			if tc.wantErr != nil {
 				if notifier != nil {
-					t.Error("newNotifier returned a notifier with an invalid dependency")
+					t.Error("New returned a notifier with an invalid dependency")
 				}
 
 				return
@@ -40,39 +42,6 @@ func TestNewNormalizesLogin(t *testing.T) {
 
 			if notifier.login != tc.wantLogin {
 				t.Errorf("stored login = %q, want %q", notifier.login, tc.wantLogin)
-			}
-		})
-	}
-}
-
-func TestMentionsMatchesWholeLogin(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		body  string
-		login string
-		want  bool
-	}{
-		{name: "exact", body: "@jnsgruk", login: "jnsgruk", want: true},
-		{name: "mixed case", body: "cc @JNSGRUK", login: "JnSgRuK", want: true},
-		{name: "punctuation", body: "(@jnsgruk), please review.", login: "jnsgruk", want: true},
-		{name: "sentence end", body: "Ask @jnsgruk.", login: "jnsgruk", want: true},
-		{name: "hyphenated login", body: "@jnsgruk-other", login: "jnsgruk"},
-		{name: "alphanumeric suffix", body: "@jnsgruk2", login: "jnsgruk"},
-		{name: "underscore suffix", body: "@jnsgruk_other", login: "jnsgruk"},
-		{name: "unrelated user", body: "@someone-else", login: "jnsgruk"},
-		{name: "empty body", login: "jnsgruk"},
-		{name: "empty login", body: "@someone"},
-		{name: "embedded email", body: "contact someone@jnsgruk.example", login: "jnsgruk"},
-		{name: "email local punctuation", body: "contact someone.@jnsgruk.example", login: "jnsgruk"},
-		{name: "repeated at sign", body: "@@jnsgruk", login: "jnsgruk"},
-		{name: "trailing at sign", body: "@jnsgruk@", login: "jnsgruk"},
-		{name: "later exact mention", body: "@jnsgruk-other, then @jnsgruk", login: "jnsgruk", want: true},
-		{name: "hyphenated exact login", body: "cc @some-user!", login: "some-user", want: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got := mentions(tc.body, tc.login)
-			if got != tc.want {
-				t.Errorf("mentions(%q, %q) = %v, want %v", tc.body, tc.login, got, tc.want)
 			}
 		})
 	}
@@ -122,12 +91,12 @@ func TestNotifyUsesNormalizedLoginAndWholeMentions(t *testing.T) {
 
 			notifier, err := newNotifier(github, " \t@JNSGRUK \n")
 			if err != nil {
-				t.Fatalf("newNotifier: %v", err)
+				t.Fatalf("New: %v", err)
 			}
 
 			notifier.now = func() time.Time { return time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC) }
 
-			written, err := notifier.postFYI(t.Context(), notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
+			written, err := notifier.postFYI(t.Context(), notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
 			if err != nil {
 				t.Fatalf("postFYI: %v", err)
 			}

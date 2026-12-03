@@ -60,6 +60,12 @@ link their run attempt and job when coordinates are available. **Audit log** sho
 published decisions and effects. **Analytics** shows classifier activity and
 the latest data-branch measurement.
 
+### Review an FYI
+
+Pending decisions shows an FYI only after the monitor checks the conversation for
+operator participation. Issues and pull requests you have already engaged with
+still appear in their respective dashboard tables.
+
 ### Re-enable a disabled workflow
 
 The **Disabled workflows** table at the bottom of the dashboard lists workflows from the

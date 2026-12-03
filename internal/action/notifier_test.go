@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/notification"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -62,7 +64,7 @@ func newTestNotifier(t *testing.T, github *fakeGitHub, now time.Time) *notifier 
 
 	notifier, err := newNotifier(github, "jnsgruk")
 	if err != nil {
-		t.Fatalf("newNotifier() error = %v", err)
+		t.Fatalf("New() error = %v", err)
 	}
 
 	notifier.now = func() time.Time { return now }
@@ -109,7 +111,7 @@ func TestNotifyCooldown(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			item := participationItem{CreatedAt: test.createdAt, User: user{Login: "someone-else"}}
+			item := map[string]any{"created_at": test.createdAt, "user": map[string]any{"login": "someone-else"}}
 
 			data, err := json.Marshal(item)
 			if err != nil {
@@ -118,7 +120,7 @@ func TestNotifyCooldown(t *testing.T) {
 
 			github := &fakeGitHub{responses: map[string]string{endpoint: string(data), endpoint + "/comments?per_page=100": "[]"}}
 
-			written, err := newTestNotifier(t, github, now).postFYI(t.Context(), notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
+			written, err := newTestNotifier(t, github, now).postFYI(t.Context(), notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
 			if err != nil {
 				t.Fatalf("postFYI error = %v", err)
 			}
@@ -243,7 +245,7 @@ func TestNotifySkipsExistingParticipation(t *testing.T) {
 				github.responses["repos/snapcrafters/example/pulls/42/reviews?per_page=100"] = test.reviews
 			}
 
-			written, err := newTestNotifier(t, github, now).postFYI(t.Context(), notificationCandidate{
+			written, err := newTestNotifier(t, github, now).postFYI(t.Context(), notification.Candidate{
 				Repository: "snapcrafters/example", Number: 42, Kind: test.kind,
 			})
 			if err != nil {
@@ -274,7 +276,7 @@ func TestNotifyOperationOutcomes(t *testing.T) {
 
 	tests := []struct {
 		name             string
-		candidate        notificationCandidate
+		candidate        notification.Candidate
 		failGet          string
 		postErr, wantErr error
 		wantWritten      bool
@@ -283,42 +285,42 @@ func TestNotifyOperationOutcomes(t *testing.T) {
 	}{
 		{
 			name:        "nonparticipating pull request",
-			candidate:   notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			candidate:   notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
 			wantWritten: true,
-			wantGets:    []string{issue, comments, reviewers, reviews},
+			wantGets:    []string{issue, comments, reviewers, reviews, "repos/snapcrafters/example/pulls/42/comments?per_page=100"},
 			wantPosts:   1,
 		},
 		{
 			name:      "candidate read failure",
-			candidate: notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			candidate: notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
 			failGet:   issue,
 			wantErr:   unavailable,
 			wantGets:  []string{issue},
 		},
 		{
 			name:      "comment read failure",
-			candidate: notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			candidate: notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
 			failGet:   comments,
 			wantErr:   unavailable,
 			wantGets:  []string{issue, comments},
 		},
 		{
 			name:      "reviewer read failure",
-			candidate: notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			candidate: notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
 			failGet:   reviewers,
 			wantErr:   unavailable,
 			wantGets:  []string{issue, comments, reviewers},
 		},
 		{
 			name:      "review read failure",
-			candidate: notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
+			candidate: notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"},
 			failGet:   reviews,
 			wantErr:   unavailable,
 			wantGets:  []string{issue, comments, reviewers, reviews},
 		},
 		{
 			name:      "comment write failure",
-			candidate: notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"},
+			candidate: notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"},
 			postErr:   unavailable,
 			wantErr:   unavailable,
 			wantGets:  []string{issue, comments},
@@ -326,23 +328,23 @@ func TestNotifyOperationOutcomes(t *testing.T) {
 		},
 		{
 			name:      "missing repository",
-			candidate: notificationCandidate{Number: 42, Kind: "issue"},
-			wantErr:   errInvalidNotificationCandidate,
+			candidate: notification.Candidate{Number: 42, Kind: "issue"},
+			wantErr:   notification.ErrInvalidCandidate,
 		},
 		{
 			name:      "missing number",
-			candidate: notificationCandidate{Repository: "snapcrafters/example", Kind: "issue"},
-			wantErr:   errInvalidNotificationCandidate,
+			candidate: notification.Candidate{Repository: "snapcrafters/example", Kind: "issue"},
+			wantErr:   notification.ErrInvalidCandidate,
 		},
 		{
 			name:      "unknown kind",
-			candidate: notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "discussion"},
-			wantErr:   errInvalidNotificationCandidate,
+			candidate: notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "discussion"},
+			wantErr:   notification.ErrInvalidCandidate,
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			github := &fakeGitHub{responses: map[string]string{issue: `{"created_at":"2026-09-01T00:00:00Z","user":{"login":"other"}}`, comments: "[]", reviewers: `{"users":[]}`, reviews: "[]"}, getErrors: map[string]error{test.failGet: unavailable}, postErr: test.postErr}
+			github := &fakeGitHub{responses: map[string]string{issue: `{"created_at":"2026-09-01T00:00:00Z","user":{"login":"other"}}`, comments: "[]", reviewers: `{"users":[]}`, reviews: "[]", "repos/snapcrafters/example/pulls/42/comments?per_page=100": "[]"}, getErrors: map[string]error{test.failGet: unavailable}, postErr: test.postErr}
 
 			written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).postFYI(t.Context(), test.candidate)
 			if !errors.Is(err, test.wantErr) {
@@ -401,6 +403,7 @@ func TestAutomaticFYIChecksLiveTargetBeforePosting(t *testing.T) {
 				issue + "/comments?per_page=100": "[]",
 				pull + "/requested_reviewers":    "{}",
 				pull + "/reviews?per_page=100":   "[]",
+				pull + "/comments?per_page=100":  "[]",
 				pull:                             test.pullResponse,
 			}}
 			lastGET := issue
@@ -416,7 +419,7 @@ func TestAutomaticFYIChecksLiveTargetBeforePosting(t *testing.T) {
 				expectedErr = errNotificationGateway
 			}
 
-			written, err := newTestNotifier(t, github, now).postFYI(t.Context(), notificationCandidate{
+			written, err := newTestNotifier(t, github, now).postFYI(t.Context(), notification.Candidate{
 				Repository: "snapcrafters/example", Number: 42, Kind: test.kind, RequireOpen: true,
 			})
 			if !errors.Is(err, expectedErr) || written != test.wantWritten || (len(github.posts) == 1) != test.wantWritten ||

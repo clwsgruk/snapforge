@@ -14,7 +14,8 @@ type SnapshotDecisionsProps = { dashboard: Dashboard; requests: DecisionRequests
 const isUnresolvedChild = (item: SnapshotOperation): boolean => {
   if (item.kind === "repair") return item.status === "pending" && item.phases.length === 0;
 
-  if (item.kind !== "apply" || !item.intent) return false;
+  // Only the operator's own apply reservation can be resumed from a decision card.
+  if (item.kind !== "apply" || !item.intent || item.id !== `op-apply-${item.request_id}`) return false;
 
   return !item.outcome || ["outcome-unknown", "timed-out", "interrupted", "cancelled"].includes(item.outcome);
 };

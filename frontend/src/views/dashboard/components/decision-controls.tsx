@@ -85,28 +85,25 @@ export const DecisionControls = ({
 
   return (
     <div className="action-card__controls">
-      {child &&
-        action.request_id &&
-        resumeAction &&
-        (child.kind !== "apply" || child.id === `op-apply-${action.request_id}`) && (
-          <Button
-            importance="secondary"
-            disabled={
-              !dashboard.mutations_enabled ||
-              !dashboard.csrf_token ||
-              busy.has(action.id) ||
-              (resumeAction === "revise" && !guidance.trim())
-            }
-            onClick={() =>
-              void send(resumeAction, action.id, action.binding_hash, {
-                resume: action.request_id,
-                guidance,
-              })
-            }
-          >
-            {child.kind === "apply" ? "Check GitHub for the effect" : "Resume repair dispatch"}
-          </Button>
-        )}
+      {child && action.request_id && resumeAction && (
+        <Button
+          importance="secondary"
+          disabled={
+            !dashboard.mutations_enabled ||
+            !dashboard.csrf_token ||
+            busy.has(action.id) ||
+            (resumeAction === "revise" && !guidance.trim())
+          }
+          onClick={() =>
+            void send(resumeAction, action.id, action.binding_hash, {
+              resume: action.request_id,
+              guidance,
+            })
+          }
+        >
+          {child.kind === "apply" ? "Check GitHub for the effect" : "Resume repair dispatch"}
+        </Button>
+      )}
       {action.kind === "enable-workflow" && (
         <EnableWorkflowButton action={action} dashboard={dashboard} requests={requests} />
       )}

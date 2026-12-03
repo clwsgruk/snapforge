@@ -59,6 +59,10 @@ func (r *reduction) projectScanActions() {
 		}
 
 		if _, observed := candidates[action.ID]; observed {
+			if r.canRestoreFYI(action) {
+				dashboard.PendingActions[index].State = snapshot.ActionPending
+			}
+
 			delete(candidates, action.ID)
 
 			continue
@@ -75,6 +79,26 @@ func (r *reduction) projectScanActions() {
 	}
 
 	slices.SortFunc(dashboard.PendingActions, func(left, right snapshot.PendingAction) int { return strings.Compare(left.ID, right.ID) })
+}
+
+// A temporary gap in participation data can hide an otherwise pending FYI.
+// Only restore it when an earlier request is known to have made no write.
+func (r *reduction) canRestoreFYI(action snapshot.PendingAction) bool {
+	if action.Kind != string(operation.ActionNotify) || action.State != snapshot.ActionInvalidated {
+		return false
+	}
+
+	if action.RequestID == "" {
+		return true
+	}
+
+	for _, op := range r.state.Dashboard.Operations {
+		if op.Kind == operation.KindApply && op.RequestID == action.RequestID && op.Subject.ActionID == action.ID {
+			return op.Outcome == operation.OutcomeSkippedNoWriteCredential || op.Outcome == operation.OutcomeStaleBinding || op.Outcome == operation.OutcomeExpired
+		}
+	}
+
+	return false
 }
 
 func latestAuthoritative(classifications []observation.Classification) map[string]observation.Classification {
@@ -133,15 +157,19 @@ func rerunAction(dashboard *snapshot.Dashboard, finding observation.Finding) sna
 }
 
 func notifyAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
+	if !snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding) {
+		return snapshot.PendingAction{}
+	}
+
 	for _, issue := range dashboard.Observations.TestingIssues {
-		if issue.Repository == finding.Repository && issue.URL != "" && issue.URL == finding.SourceURL && issue.Number > 0 {
+		if finding.Kind == "testing-issue" && issue.FYIEligible && issue.Repository == finding.Repository && issue.URL != "" && issue.URL == finding.SourceURL && issue.Number > 0 {
 			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionNotify,
 				"Notify the operator", finding.Summary, &snapshot.EffectBinding{IssueNumber: issue.Number, IssueKind: "issue"}, finding.FirstSeenAt)
 		}
 	}
 
 	for _, pull := range dashboard.Observations.PullRequests {
-		if pull.Repository == finding.Repository && pull.URL != "" && pull.URL == finding.SourceURL && pull.Number > 0 {
+		if finding.Kind == "pull-request" && pull.FYIEligible && pull.Repository == finding.Repository && pull.URL != "" && pull.URL == finding.SourceURL && pull.Number > 0 {
 			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionNotify,
 				"Notify the operator", finding.Summary, &snapshot.EffectBinding{IssueNumber: pull.Number, IssueKind: "pull-request"}, finding.FirstSeenAt)
 		}
@@ -242,11 +270,11 @@ func pendingVerbs(dashboard *snapshot.Dashboard, action snapshot.PendingAction, 
 		}
 
 		return []operation.Action{operation.ActionApprove, operation.ActionReject}
-	case string(operation.ActionEnable):
+	case string(operation.ActionEnable), string(operation.ActionNotify):
 		if snapshot.AutomaticEffectCurrent(*dashboard, action) {
-			return []operation.Action{operation.ActionEnable}
+			return []operation.Action{operation.Action(action.Kind)}
 		}
-	case string(operation.ActionRerun), string(operation.ActionCancel), string(operation.ActionNotify):
+	case string(operation.ActionRerun), string(operation.ActionCancel):
 		if action.Effect != nil {
 			return []operation.Action{operation.Action(action.Kind)}
 		}

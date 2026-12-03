@@ -43,26 +43,30 @@ type Workflow struct {
 
 // Issue describes an open testing issue.
 type Issue struct {
-	Repository string `json:"repo"`
-	Number     int    `json:"number"`
-	Title      string `json:"title"`
-	URL        string `json:"url"`
-	CreatedAt  string `json:"createdAt,omitempty"`
-	UpdatedAt  string `json:"updatedAt,omitempty"`
+	// FYIEligible records a successful scan-time cooldown and participation check.
+	FYIEligible bool   `json:"fyi_eligible,omitempty"`
+	Repository  string `json:"repo"`
+	Number      int    `json:"number"`
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	CreatedAt   string `json:"createdAt,omitempty"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
 }
 
 // PullRequest describes an open pull request relevant to monitoring.
 type PullRequest struct {
-	Repository string `json:"repo"`
-	Number     int    `json:"number"`
-	Title      string `json:"title"`
-	URL        string `json:"url"`
-	Base       string `json:"baseRefName,omitempty"`
-	Head       string `json:"headRefName,omitempty"`
-	HeadSHA    string `json:"headRefOid,omitempty"`
-	Draft      bool   `json:"isDraft,omitempty"`
-	UpdatedAt  string `json:"updatedAt,omitempty"`
-	CreatedAt  string `json:"createdAt,omitempty"`
+	// FYIEligible records a successful scan-time cooldown and participation check.
+	FYIEligible bool   `json:"fyi_eligible,omitempty"`
+	Repository  string `json:"repo"`
+	Number      int    `json:"number"`
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Base        string `json:"baseRefName,omitempty"`
+	Head        string `json:"headRefName,omitempty"`
+	HeadSHA     string `json:"headRefOid,omitempty"`
+	Draft       bool   `json:"isDraft,omitempty"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
+	CreatedAt   string `json:"createdAt,omitempty"`
 }
 
 // ConfigError describes a Tokenator inventory configuration problem.

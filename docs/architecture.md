@@ -15,6 +15,7 @@ evidence and receipts.
 | `internal/operation`, `internal/snapshot` | Worker contracts and published dashboard schema |
 | `internal/ledger`, `internal/databranch` | Reduce and reserve work, publish receipts, verify and measure data |
 | `internal/action`, `internal/repair` | Evaluate operator intent, execute guarded effects, repair and stage |
+| `internal/notification` | Shared FYI participation checks for scan and apply |
 | `internal/agent`, `internal/validation` | OpenCode runtime and parity validators |
 | `internal/dashboard`, `internal/github` | Dashboard API and cache, operator dispatch, GitHub authentication and transport |
 | `internal/workerprocess` | Actions environment, bounded file I/O and job outputs |

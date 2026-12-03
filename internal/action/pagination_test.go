@@ -1,13 +1,14 @@
 package action
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/notification"
 )
 
 func TestParticipationOnLaterPagesPreventsNotification(t *testing.T) {
@@ -47,9 +48,9 @@ func TestParticipationOnLaterPagesPreventsNotification(t *testing.T) {
 		},
 	}
 
-	rows := make([]participationComment, 100)
+	rows := make([]map[string]any, 100)
 	for i := range rows {
-		rows[i].User.Login = "other"
+		rows[i] = map[string]any{"user": map[string]any{"login": "other"}}
 	}
 
 	data, err := json.Marshal(rows)
@@ -66,7 +67,7 @@ func TestParticipationOnLaterPagesPreventsNotification(t *testing.T) {
 				github.responses[test.endpoint+"?per_page=100&page=2"] = test.secondPage
 			}
 
-			written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).postFYI(t.Context(), notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"})
+			written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).postFYI(t.Context(), notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "pull-request"})
 			if !errors.Is(err, test.wantErr) {
 				t.Errorf("postFYI error = %v, want %v", err, test.wantErr)
 			}
@@ -90,9 +91,9 @@ func TestPaginationBoundFailsClosed(t *testing.T) {
 	issue := "repos/snapcrafters/example/issues/42"
 	endpoint := issue + "/comments"
 
-	rows := make([]participationComment, 100)
+	rows := make([]map[string]any, 100)
 	for i := range rows {
-		rows[i].User.Login = "other"
+		rows[i] = map[string]any{"user": map[string]any{"login": "other"}}
 	}
 
 	data, err := json.Marshal(rows)
@@ -113,9 +114,9 @@ func TestPaginationBoundFailsClosed(t *testing.T) {
 		wantGets = append(wantGets, path)
 	}
 
-	written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).postFYI(t.Context(), notificationCandidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
-	if !errors.Is(err, errParticipationPageLimit) {
-		t.Errorf("postFYI error = %v, want %v", err, errParticipationPageLimit)
+	written, err := newTestNotifier(t, github, time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)).postFYI(t.Context(), notification.Candidate{Repository: "snapcrafters/example", Number: 42, Kind: "issue"})
+	if !errors.Is(err, notification.ErrPageLimit) {
+		t.Errorf("postFYI error = %v, want %v", err, notification.ErrPageLimit)
 	}
 
 	if written {
@@ -128,92 +129,5 @@ func TestPaginationBoundFailsClosed(t *testing.T) {
 
 	if !slices.Equal(github.gets, wantGets) {
 		t.Errorf("GETs = %v, want %v", github.gets, wantGets)
-	}
-}
-
-type participationPage struct {
-	count   int
-	matched bool
-	err     error
-}
-
-func TestParticipationScan(t *testing.T) {
-	tests := []struct {
-		name        string
-		pages       []participationPage
-		canceled    bool
-		wantMatched bool
-		wantErr     error
-		wantPaths   []string
-	}{
-		{
-			name:      "short first page",
-			pages:     []participationPage{{count: 99}},
-			wantPaths: []string{"comments?per_page=100"},
-		},
-		{
-			name:      "full then empty",
-			pages:     []participationPage{{count: 100}, {}},
-			wantPaths: []string{"comments?per_page=100", "comments?per_page=100&page=2"},
-		},
-		{
-			name:        "first page match",
-			pages:       []participationPage{{count: 100, matched: true}},
-			wantMatched: true,
-			wantPaths:   []string{"comments?per_page=100"},
-		},
-		{
-			name:        "later match",
-			pages:       []participationPage{{count: 100}, {count: 1, matched: true}},
-			wantMatched: true,
-			wantPaths:   []string{"comments?per_page=100", "comments?per_page=100&page=2"},
-		},
-		{
-			name:      "read failure",
-			pages:     []participationPage{{err: errUnexpectedGitHubGET}},
-			wantErr:   errUnexpectedGitHubGET,
-			wantPaths: []string{"comments?per_page=100"},
-		},
-		{
-			name:     "canceled before read",
-			canceled: true,
-			wantErr:  context.Canceled,
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-
-			if test.canceled {
-				cancel()
-			}
-
-			var paths []string
-
-			matched, err := (&notifier{}).scanParticipation(ctx, "comments", func(path string) (int, bool, error) {
-				index := len(paths)
-				paths = append(paths, path)
-
-				if index >= len(test.pages) {
-					return 0, false, errUnexpectedGitHubGET
-				}
-
-				page := test.pages[index]
-
-				return page.count, page.matched, page.err
-			})
-			if matched != test.wantMatched {
-				t.Errorf("matched = %t, want %t", matched, test.wantMatched)
-			}
-
-			if !errors.Is(err, test.wantErr) {
-				t.Errorf("scan error = %v, want %v", err, test.wantErr)
-			}
-
-			if !slices.Equal(paths, test.wantPaths) {
-				t.Errorf("paths = %v, want %v", paths, test.wantPaths)
-			}
-		})
 	}
 }

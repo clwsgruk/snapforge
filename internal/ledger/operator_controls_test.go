@@ -42,3 +42,78 @@ func TestPublishReenableControlForCurrentInactivity(t *testing.T) {
 		t.Fatal("stale observation retained re-enable control")
 	}
 }
+
+func TestNotifyQueueFollowsCurrentParticipationAndPreservesSettledActions(t *testing.T) {
+	r := reduction{state: testBase(), now: testPublishTime}
+	d := &r.state.Dashboard
+	repo := "snapcrafters/example"
+	issue := observation.Issue{Repository: repo, Number: 42, URL: "https://github.com/" + repo + "/issues/42", FYIEligible: true}
+	d.LastScan = &snapshot.Scan{ID: "scan-one", OperationID: "op-scan-one", Status: snapshot.ScanComplete}
+	d.Coverage = []snapshot.RepositoryCoverage{{Repository: repo, ScanID: d.LastScan.ID, CollectedAt: r.now}}
+	d.Observations.TestingIssues = []observation.Issue{issue}
+	d.Findings = []observation.Finding{{ID: "finding-issue", Kind: "testing-issue", Repository: repo, SourceURL: issue.URL, Status: observation.FindingOpen, LastSeenAt: r.now}}
+	r.projectScanActions()
+
+	if len(d.PendingActions) != 1 {
+		t.Fatalf("eligible issue queue = %+v", d.PendingActions)
+	}
+
+	action := d.PendingActions[0]
+	control := snapshot.Control{Action: string(operation.ActionNotify), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true}
+
+	for _, step := range []struct {
+		eligible, stale bool
+		want            snapshot.ActionState
+	}{
+		{eligible: true, want: snapshot.ActionPending},
+		{want: snapshot.ActionInvalidated},
+		{eligible: true, stale: true, want: snapshot.ActionInvalidated},
+		{eligible: true, want: snapshot.ActionPending},
+	} {
+		d.Observations.TestingIssues[0].FYIEligible = step.eligible
+		d.Coverage[0].Stale = step.stale
+
+		r.projectScanActions()
+		r.projectOperatorControls()
+
+		if len(d.PendingActions) != 1 || d.PendingActions[0].State != step.want || slices.Contains(d.AllowedControls, control) != (step.want == snapshot.ActionPending) ||
+			snapshot.AutomaticEffectCurrent(*d, action) != (step.want == snapshot.ActionPending) {
+			t.Fatalf("eligibility %+v: actions %+v, controls %+v", step, d.PendingActions, d.AllowedControls)
+		}
+	}
+
+	d.PendingActions[0].State = snapshot.ActionAcknowledged
+
+	r.projectScanActions()
+	r.projectOperatorControls()
+
+	if d.PendingActions[0].State != snapshot.ActionAcknowledged || slices.Contains(d.AllowedControls, control) {
+		t.Fatal("already handled FYI became pending again")
+	}
+}
+
+func TestRestorePreviouslyRequestedFYIOnlyAfterConfirmedSkip(t *testing.T) {
+	r := reduction{state: testBase()}
+	action := snapshot.PendingAction{ID: "notice", Kind: string(operation.ActionNotify), State: snapshot.ActionInvalidated, RequestID: "request"}
+
+	for _, test := range []struct {
+		request string
+		outcome operation.Outcome
+		want    bool
+	}{
+		{"request", operation.OutcomeSkippedNoWriteCredential, true},
+		{"request", operation.OutcomeStaleBinding, true},
+		{"request", operation.OutcomeExpired, true},
+		{"request", operation.OutcomeCompleted, false},
+		{"request", operation.OutcomeUnknown, false},
+		{"unrelated", operation.OutcomeSkippedNoWriteCredential, false},
+	} {
+		r.state.Dashboard.Operations = []snapshot.Operation{{
+			Kind: operation.KindApply, Subject: operation.Subject{ActionID: action.ID},
+			RequestID: test.request, Outcome: test.outcome,
+		}}
+		if got := r.canRestoreFYI(action); got != test.want {
+			t.Errorf("restore after %s on %s = %t, want %t", test.outcome, test.request, got, test.want)
+		}
+	}
+}

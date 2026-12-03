@@ -86,7 +86,7 @@ func automaticFindingMatches(d Dashboard, finding observation.Finding, action Pe
 
 		if action.Effect.IssueKind == "issue" && finding.Kind == "testing-issue" {
 			for _, item := range d.Observations.TestingIssues {
-				if item.Repository == action.Repository && item.Number == action.Effect.IssueNumber && item.URL == finding.SourceURL && item.URL != "" {
+				if item.FYIEligible && item.Repository == action.Repository && item.Number == action.Effect.IssueNumber && item.URL == finding.SourceURL && item.URL != "" {
 					return true
 				}
 			}
@@ -94,7 +94,7 @@ func automaticFindingMatches(d Dashboard, finding observation.Finding, action Pe
 
 		if action.Effect.IssueKind == "pull-request" && finding.Kind == "pull-request" {
 			for _, item := range d.Observations.PullRequests {
-				if item.Repository == action.Repository && item.Number == action.Effect.IssueNumber && item.URL == finding.SourceURL && item.URL != "" {
+				if item.FYIEligible && item.Repository == action.Repository && item.Number == action.Effect.IssueNumber && item.URL == finding.SourceURL && item.URL != "" {
 					return true
 				}
 			}

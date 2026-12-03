@@ -26,7 +26,7 @@ func (f *notificationTarget) Get(_ context.Context, path string, target any) err
 		value = f.comments
 	} else {
 		value = map[string]any{
-			"created_at": f.createdAt, "user": map[string]any{"login": "another-user"},
+			"created_at": f.createdAt, "state": "open", "user": map[string]any{"login": "another-user"},
 			"body": "Testing issue", "assignees": []any{},
 		}
 	}
@@ -52,20 +52,20 @@ func notifyFixture() (snapshot.Dashboard, Request) {
 	return dashboard, request
 }
 
-func TestExecuteNotifySkipsExistingClwsgrukComment(t *testing.T) {
-	dashboard, request := notifyFixture()
-	target := &notificationTarget{
-		createdAt: time.Now().Add(-48 * time.Hour),
-		comments:  []map[string]any{{"user": map[string]any{"login": "clwsgruk"}, "body": "Earlier FYI"}},
-	}
+func TestExecuteNotifySkipsAnOperatorReplyAfterTheScan(t *testing.T) {
+	for _, login := range []string{operation.OperatorActor, "clwsgruk"} {
+		t.Run(login, func(t *testing.T) {
+			dashboard, request := notifyFixture()
+			target := &notificationTarget{
+				createdAt: time.Now().Add(-48 * time.Hour),
+				comments:  []map[string]any{{"user": map[string]any{"login": login}, "body": "Already investigating."}},
+			}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
-	if err != nil {
-		t.Fatalf("Execute(): %v", err)
-	}
-
-	if envelope.Outcome != operation.OutcomePolicyRefused || hasWriteCall(target.calls) {
-		t.Fatalf("existing-comment outcome = %s, calls = %+v", envelope.Outcome, target.calls)
+			event, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+			if err != nil || event.Outcome != operation.OutcomePolicyRefused || hasWriteCall(target.calls) {
+				t.Fatalf("existing reply outcome %s, calls %+v, err %v", event.Outcome, target.calls, err)
+			}
+		})
 	}
 }
 

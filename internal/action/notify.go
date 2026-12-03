@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/notification"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -14,27 +15,20 @@ func notify(ctx context.Context, github GitHub, request Request, action snapshot
 		return result(request, operation.OutcomePolicyRefused, "policy refused: FYI requires a bound issue or pull request", false), nil
 	}
 
-	notifier, err := newNotifier(github, "clwsgruk")
+	notifier, err := newNotifier(github, notification.Login)
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("create FYI notifier: %w", err)
 	}
 
-	automatic := operation.UsesAutomaticEffectNamespace(request.OperationID)
-
-	posted, err := notifier.postFYI(ctx, notificationCandidate{
-		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind, RequireOpen: automatic,
+	posted, err := notifier.postFYI(ctx, notification.Candidate{
+		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind, RequireOpen: true,
 	})
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("apply guarded FYI: %w", err)
 	}
 
 	if !posted {
-		reason := "policy refused: FYI cooldown or clwsgruk participation guard already applies"
-		if automatic {
-			reason = "policy refused: live FYI eligibility, cooldown or clwsgruk participation check did not pass"
-		}
-
-		return result(request, operation.OutcomePolicyRefused, reason, false), nil
+		return result(request, operation.OutcomePolicyRefused, "FYI skipped after checking the open conversation, cooldown and operator participation", false), nil
 	}
 
 	return withReceipt(request, operation.OutcomeCompleted, "FYI comment posted after cooldown and participation checks", commentReceipt(action)), nil

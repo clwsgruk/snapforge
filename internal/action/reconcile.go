@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/notification"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -118,12 +119,7 @@ func reconcileComment(ctx context.Context, github GitHub, action snapshot.Pendin
 		return nil, nil
 	}
 
-	notifier, err := newNotifier(github, "clwsgruk")
-	if err != nil {
-		return nil, err
-	}
-
-	observed, err := notifier.observedFYI(ctx, notificationCandidate{
+	observed, err := notification.ObservedFYI(ctx, github, notification.Candidate{
 		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind,
 	}, reservedAt)
 	if err != nil || !observed {
