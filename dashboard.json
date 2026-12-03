@@ -1,0 +1,32 @@
+{
+  "schema_version": "snapforge-dashboard-v2",
+  "initialized_at": "2026-12-03T15:50:46.890747484Z",
+  "generated_at": "2026-12-03T15:50:46.890747484Z",
+  "application_version": "c55268c003d70d068ea5387a034068803259e947",
+  "schedule": {
+    "cron": "17 * * * *",
+    "label": "hourly at :17 UTC, best effort",
+    "overdue_after_seconds": 7200
+  },
+  "writes_enabled": false,
+  "observations": {
+    "schema_version": 3,
+    "collected_at": "",
+    "repository_source": "snapcrafters/tokenator:tokenator.yaml",
+    "repositories": [],
+    "failed_runs": [],
+    "in_progress_runs": [],
+    "disabled_workflows": [],
+    "workflow_filename_drift": [],
+    "pull_requests": [],
+    "testing_issues": [],
+    "config_errors": []
+  },
+  "coverage": [],
+  "findings": [],
+  "classification_history": [],
+  "operations": [],
+  "pending_actions": [],
+  "allowed_controls": [],
+  "audit": []
+}
