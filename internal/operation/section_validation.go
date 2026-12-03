@@ -52,7 +52,7 @@ func (r RepositoryScan) validate(p *problems, field string, findingIDs, classifi
 		validateScanObservation(p, field+".observation", r.Repository, *r.Observation)
 	}
 
-	localFindings := make(map[string]bool)
+	localFindings := make(map[string]observation.Finding)
 
 	for index, finding := range r.Findings {
 		validID := identifier.MatchString(finding.ID) && strings.HasPrefix(finding.ID, "finding-")
@@ -61,12 +61,15 @@ func (r RepositoryScan) validate(p *problems, field string, findingIDs, classifi
 		p.check(utf8.RuneCountInString(finding.Summary) <= MaxRecordSummaryRunes,
 			"%s.findings[%d].summary exceeds %d runes", field, index, MaxRecordSummaryRunes)
 		findingIDs[finding.ID] = true
-		localFindings[finding.ID] = true
+		localFindings[finding.ID] = finding
 	}
 
 	for index, classification := range r.Classifications {
+		finding, found := localFindings[classification.FindingID]
+		p.check(classification.SourceURL == "" || classification.SourceURL == finding.SourceURL,
+			"%s.classifications[%d] source URL differs from its finding", field, index)
 		p.check(identifier.MatchString(classification.ID) && strings.HasPrefix(classification.ID, "classification-") &&
-			identifier.MatchString(classification.FindingID) && localFindings[classification.FindingID] &&
+			identifier.MatchString(classification.FindingID) && found &&
 			classification.Repository == r.Repository && !classificationIDs[classification.ID],
 			"%s.classifications[%d] has an unsafe, unprefixed, duplicate, dangling or misbound identity", field, index)
 		p.check(utf8.RuneCountInString(classification.Summary) <= MaxRecordSummaryRunes,

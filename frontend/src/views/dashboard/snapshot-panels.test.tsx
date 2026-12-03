@@ -1,9 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { ClassificationRevision, Dashboard } from "@monitor/lib/dashboard-types";
+import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
-import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 
 const snapshotDashboard: Dashboard = {
@@ -76,73 +75,6 @@ test("renders the exhausted repair on the overview", () => {
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
   );
-});
-
-test("counts retained classifications per classifier", () => {
-  const revision: ClassificationRevision = {
-    id: "r1",
-    finding_id: "finding",
-    repository: "org/example",
-    revision: 1,
-    classifier_id: "deps",
-    disposition: "unknown",
-    confidence: 0,
-    summary: "",
-    evidence: [],
-    authoritative: false,
-    created_at: emptyDashboard.collected_at,
-  };
-
-  render(
-    <SnapshotAnalytics
-      dashboard={{
-        ...emptyDashboard,
-        classification_history: [
-          revision,
-          { ...revision, id: "r2", revision: 2 },
-          { ...revision, id: "r3", classifier_id: "base" },
-        ],
-      }}
-    />,
-  );
-  expect(screen.getByRole("row", { name: "deps 2" })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: "base 1" })).toBeInTheDocument();
-});
-
-test("shows weekly branch measurements and non-mutating threshold flags", () => {
-  const measured: Dashboard = {
-    ...snapshotDashboard,
-    latest_measurement: {
-      measured_at: "2026-11-30T12:04:00Z",
-      measure: {
-        head_sha: "a".repeat(40),
-        tree_bytes: 4 * 1024 * 1024,
-        dashboard_bytes: 6 * 1024 * 1024,
-        reachable_history_bytes: 260 * 1024 * 1024,
-        weekly_growth_bytes: 2 * 1024 * 1024,
-        file_count: 1234,
-        commit_count: 5678,
-        snapshot_fetch_ms: 187,
-      },
-      snapshot_over_limit: true,
-      history_over_limit: true,
-    },
-  };
-
-  render(<SnapshotAnalytics dashboard={measured} />);
-
-  expect(screen.getByRole("heading", { name: "Data-branch growth" })).toBeInTheDocument();
-  expect(screen.getByText("4.00 MiB")).toBeInTheDocument();
-  expect(screen.getByText("6.00 MiB")).toBeInTheDocument();
-  expect(screen.getByText("260 MiB")).toBeInTheDocument();
-  expect(screen.getByText("+2.00 MiB")).toBeInTheDocument();
-  expect(screen.getByText("1,234")).toBeInTheDocument();
-  expect(screen.getByText("5,678")).toBeInTheDocument();
-  expect(screen.getByText("187 ms")).toBeInTheDocument();
-  expect(screen.getByText("Over 5 MiB · archive planning flagged")).toBeInTheDocument();
-  expect(screen.getByText("Over 250 MiB · rotation review flagged")).toBeInTheDocument();
-  expect(screen.getByText("Threshold review flagged")).toBeInTheDocument();
-  expect(screen.getByText(/did not compact the snapshot or rotate history/)).toBeInTheDocument();
 });
 
 const action = snapshotDashboard.pending_actions[0];

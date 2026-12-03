@@ -1,0 +1,222 @@
+.analytics-dashboard {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--dimension-400);
+  container-type: inline-size;
+}
+.analytics-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dimension-250);
+}
+.analytics-panel {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--dimension-250);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+}
+.analytics-dashboard h2,
+.analytics-dashboard h3,
+.analytics-panel p,
+.analytics-jobs p {
+  margin: 0;
+}
+.analytics-dashboard h2 {
+  font-size: var(--dimension-size-fontSize-500);
+  font-weight: var(--typography-weight-regular);
+  line-height: 1.3;
+}
+.analytics-metric {
+  display: flex;
+  gap: var(--dimension-100);
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding-block: var(--dimension-150) var(--dimension-250);
+}
+.analytics-metric strong {
+  font-size: 2.25rem;
+  font-weight: var(--typography-weight-regular);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.analytics-metric span,
+.analytics-asof,
+.analytics-chart-label,
+.analytics-table td,
+.analytics-empty,
+.analytics-filter-note,
+.analytics-measure-details,
+.analytics-jobs {
+  font-size: var(--dimension-size-fontSize-300);
+}
+.analytics-metric span,
+.analytics-asof,
+.analytics-empty,
+.analytics-filter-note,
+.analytics-measure-details dt,
+.analytics-table td small,
+.analytics-table td > span {
+  color: var(--color-text-muted);
+}
+.analytics-chart {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding-block-start: var(--dimension-200);
+}
+.analytics-chart h3 {
+  font-size: var(--dimension-size-fontSize-300);
+  font-weight: var(--typography-weight-medium);
+  margin-block-end: var(--dimension-150);
+}
+.analytics-chart-label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--dimension-100);
+  justify-content: space-between;
+}
+.analytics-chart-label strong,
+.analytics-table td strong,
+.analytics-jobs strong {
+  font-weight: var(--typography-weight-medium);
+}
+.analytics-chart-label span:first-child {
+  overflow-wrap: anywhere;
+}
+.analytics-chart-label span:last-child {
+  text-align: end;
+}
+.analytics-track {
+  display: block;
+  height: var(--dimension-100);
+  background: var(--color-border-muted);
+  margin-block-start: var(--dimension-100);
+}
+.analytics-track i {
+  display: block;
+  height: 100%;
+  background: var(--color-foreground-primary-information);
+}
+.analytics-capacity + .analytics-capacity {
+  margin-block-start: var(--dimension-150);
+}
+.analytics-capacity--flagged i {
+  background: var(--color-foreground-primary-warning);
+}
+.analytics-capacity small {
+  display: block;
+  margin-block-start: var(--dimension-050);
+}
+.analytics-ranks {
+  display: grid;
+  gap: var(--dimension-050);
+}
+.analytics-rank {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: var(--dimension-100);
+  margin-inline: calc(-1 * var(--dimension-100));
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.analytics-rank:hover,
+.analytics-rank[aria-pressed="true"] {
+  background: var(--color-background-hover);
+}
+.analytics-rank .analytics-chart-label span {
+  color: var(--color-foreground-primary-information);
+  text-align: start;
+}
+.analytics-rank[aria-pressed="true"] .analytics-chart-label span {
+  font-weight: var(--typography-weight-medium);
+  text-decoration: underline;
+}
+.analytics-rank:focus-visible,
+.analytics-measure-details summary:focus-visible {
+  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
+}
+.analytics-measure-details {
+  margin-block-start: var(--dimension-200);
+}
+.analytics-measure-details summary {
+  cursor: pointer;
+}
+.analytics-measure-details dl {
+  display: grid;
+  gap: var(--dimension-100);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.analytics-measure-details dd {
+  margin: 0;
+}
+.analytics-panel .analytics-asof {
+  margin-block-start: auto;
+  padding-block-start: var(--dimension-200);
+}
+.analytics-panel .analytics-empty {
+  margin-block-start: var(--dimension-150);
+}
+.analytics-results-heading,
+.analytics-jobs li {
+  display: flex;
+  gap: var(--dimension-100);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.analytics-results-heading,
+.analytics-filter-note {
+  margin: 0 0 var(--dimension-150);
+}
+.analytics-table {
+  table-layout: fixed;
+}
+.analytics-table th:first-child {
+  inline-size: 31%;
+}
+.analytics-table th:last-child {
+  inline-size: 22%;
+}
+.analytics-table td {
+  overflow-wrap: anywhere;
+}
+.analytics-table td > * {
+  display: block;
+}
+.analytics-table td > * + * {
+  margin-block-start: var(--dimension-025);
+}
+.analytics-table td > a {
+  width: fit-content;
+}
+.analytics-more {
+  margin-block-start: var(--dimension-150);
+}
+.analytics-jobs {
+  list-style: none;
+  padding: 0;
+  margin: var(--dimension-150) 0 0;
+}
+.analytics-jobs li {
+  border-block-start: 1px solid var(--color-border-muted);
+  padding-block: var(--dimension-150);
+}
+.analytics-jobs li > div {
+  display: grid;
+  gap: var(--dimension-050);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 44rem) {
+  .analytics-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.analytics-job-count {
+  width: fit-content;
+  margin-block-start: var(--dimension-100);
+  font-size: var(--dimension-size-fontSize-300);
+}

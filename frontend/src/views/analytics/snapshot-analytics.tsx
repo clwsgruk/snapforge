@@ -1,53 +1,84 @@
-import { TableSurface } from "@monitor/components/table-surface";
-import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { useState } from "react";
+
+import { AppLink } from "@monitor/app/router";
+import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { actionsJobURL, actionsRunURL, latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
+import { OperationLink } from "@monitor/views/workflows/operation-link";
 
 import { BranchMeasurementPanel } from "./branch-measurement";
+import { ClassifiedFailures } from "./classified-failures";
+import { ClassifierActivity } from "./classifier-activity";
+import "./analytics.css";
+
+const FailedClassifierJobs = ({ jobs }: { jobs: SnapshotOperation[] }): React.JSX.Element => (
+  <section className="analytics-results" id="failed-classifier-jobs" aria-labelledby="classifier-jobs-heading">
+    <h2 id="classifier-jobs-heading">Failed classifier jobs</h2>
+    <ul className="analytics-jobs">
+      {jobs.map((job) => {
+        const phase = job.phases.find((item) => item.name === "classify" && item.status === "failure");
+
+        const jobURL = phase && actionsJobURL(phase);
+
+        const url =
+          jobURL ??
+          (phase && actionsRunURL(phase.run)) ??
+          (job.owner && actionsRunURL(job.owner.run)) ??
+          latestActionsRunURL(job);
+
+        const repository = job.subject?.repository ?? job.id;
+
+        return (
+          <li key={job.id}>
+            <div>
+              <strong>{repository}</strong>
+              <p>{job.reason || job.label}</p>
+            </div>
+            <div>
+              {url && (
+                <OperationLink url={url}>
+                  Open classifier {jobURL ? "job" : "run"}
+                  <span className="monitor-visually-hidden"> for {repository}</span>
+                </OperationLink>
+              )}
+              <AppLink
+                className="app-link"
+                href={`/workflows?${new URLSearchParams({ view: "failed", operation: job.id })}`}
+              >
+                Operation details<span className="monitor-visually-hidden"> for {repository}</span>
+              </AppLink>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+);
 
 export const SnapshotAnalytics = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Element => {
-  const counts = new Map<string, number>();
+  const [filter, setFilter] = useState<string | null>(null);
+  const records = dashboard.classification_history;
+  const selected = records.some((record) => record.classifier_id === filter) ? filter : null;
 
-  for (const assessment of dashboard.classification_history ?? []) {
-    counts.set(assessment.classifier_id, (counts.get(assessment.classifier_id) ?? 0) + 1);
-  }
+  const failedJobs = dashboard.operations.filter((op) => op.kind === "classify" && op.status === "failed");
 
-  const classifiers = [...counts];
+  failedJobs.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || a.id.localeCompare(b.id));
 
   return (
-    <>
-      {dashboard.latest_measurement ? (
+    <div className="analytics-dashboard">
+      <div className="analytics-overview">
         <BranchMeasurementPanel measurement={dashboard.latest_measurement} />
-      ) : (
-        <section className="attention-panel" aria-labelledby="branch-growth-heading">
-          <h2 id="branch-growth-heading">Data-branch growth</h2>
-          <p>No weekly measurement has been published yet.</p>
-        </section>
+        <ClassifierActivity records={records} selected={selected} onSelect={setFilter} failedJobs={failedJobs.length} />
+      </div>
+      {records.length > 0 && (
+        <ClassifiedFailures
+          key={selected}
+          records={records}
+          findings={dashboard.findings}
+          selected={selected}
+          clear={() => setFilter(null)}
+        />
       )}
-      <section className="attention-panel" aria-labelledby="snapshot-classifiers-heading">
-        <h2 id="snapshot-classifiers-heading">Classifier activity</h2>
-        <p>Counts reflect the classification records retained in the current snapshot.</p>
-        {classifiers.length > 0 ? (
-          <TableSurface>
-            <table className="monitor-table">
-              <thead>
-                <tr>
-                  <th scope="col">Classifier</th>
-                  <th scope="col">Recorded classifications</th>
-                </tr>
-              </thead>
-              <tbody>
-                {classifiers.map(([classifier, count]) => (
-                  <tr key={classifier}>
-                    <td>{classifier}</td>
-                    <td>{count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableSurface>
-        ) : (
-          <p>No classifications have been recorded in this snapshot.</p>
-        )}
-      </section>
-    </>
+      {failedJobs.length > 0 && <FailedClassifierJobs jobs={failedJobs} />}
+    </div>
   );
 };

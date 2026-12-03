@@ -63,6 +63,7 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 		FindingID:     input.Finding.ID,
 		Repository:    input.Finding.Repository,
 		ClassifierID:  signal.ClassifierID,
+		SourceURL:     input.Finding.SourceURL,
 		Disposition:   signal.Disposition,
 		Confidence:    signal.Confidence,
 		Summary:       signal.Summary,
@@ -100,6 +101,7 @@ func (a Assessment) ValidFor(finding observation.Finding, observationRef string,
 	classification := a.Classification
 	if finding.ID == "" || finding.Repository == "" || classification.FindingID != finding.ID ||
 		classification.Repository != finding.Repository || classification.ID != AssessmentID(finding.ID, observationRef, classification.ClassifierID) ||
+		(classification.SourceURL != "" && classification.SourceURL != finding.SourceURL) ||
 		classification.ClassifierID == "" || !operation.IsDiagnostic(classification.ClassifierID) ||
 		!operation.IsDiagnostic(classification.Summary) || classification.Evidence == nil ||
 		!classification.CreatedAt.Equal(assessedAt.UTC().Truncate(time.Second)) || a.PolicyRevision != PolicyRevision ||

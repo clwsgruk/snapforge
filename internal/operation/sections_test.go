@@ -201,7 +201,7 @@ func TestUntrustedRepositoryMemberRejectsUnsafeOrMisboundContent(t *testing.T) {
 			ht.Fatalf("valid repository member: %v", err)
 		}
 
-		variant := hegel.Draw(ht, hegel.Integers(0, 6))
+		variant := hegel.Draw(ht, hegel.Integers(0, 7))
 		switch variant {
 		case 0:
 			result.Observation.FailedRuns[0].Repository = "snapcrafters/other"
@@ -218,6 +218,8 @@ func TestUntrustedRepositoryMemberRejectsUnsafeOrMisboundContent(t *testing.T) {
 			result.Findings[0].FirstSeenAt = when.Add(-time.Second)
 		case 6:
 			result.Observation.Workflows[0].Name = strings.Repeat("x", MaxRepositoryScanBytes)
+		case 7:
+			result.Classifications[0].SourceURL = result.Findings[0].SourceURL + "/attempts/99"
 		}
 
 		data, err := json.Marshal(result)

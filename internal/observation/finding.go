@@ -53,6 +53,7 @@ type Classification struct {
 	Repository    string      `json:"repository"`
 	Revision      int         `json:"revision"`
 	ClassifierID  string      `json:"classifier_id"`
+	SourceURL     string      `json:"source_url,omitempty"` // Failed workflow observed by this revision.
 	Disposition   Disposition `json:"disposition"`
 	Confidence    float64     `json:"confidence"`
 	Summary       string      `json:"summary"`

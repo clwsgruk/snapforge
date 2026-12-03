@@ -121,6 +121,10 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 		}
 
 		latest := databranch.LatestClassification(state.Dashboard.Classifications, repo, finding.ID)
+		if variant == 0 && latest.SourceURL != finding.SourceURL {
+			ht.Fatalf("agent assessment source = %q, want %q", latest.SourceURL, finding.SourceURL)
+		}
+
 		if (latest.ClassifierID == operation.ClassifierAgentID) != (variant == 0) {
 			ht.Fatalf("unexpected disposition projection for variant %d: %+v", variant, latest)
 		}

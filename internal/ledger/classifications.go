@@ -224,6 +224,7 @@ func (r *reduction) projectClassification(repo string, verdict operation.Classif
 	history[index] = observation.Classification{
 		ID:        operation.AssessmentID(source.FindingID, source.ObservationRef, source.PolicyRevision, operation.ClassifierAgentID),
 		FindingID: source.FindingID, Repository: repo, ClassifierID: operation.ClassifierAgentID,
+		SourceURL:   (observation.WorkflowRun{Repository: repo, ID: source.RunID, Attempt: source.RunAttempt}).AttemptURL(),
 		Disposition: verdict.Disposition, Confidence: verdict.Confidence, CreatedAt: source.ObservedAt,
 		Authoritative: verdict.Disposition != observation.Unknown, Summary: classificationSummary(verdict.Disposition),
 		Evidence: []string{},

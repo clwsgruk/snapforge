@@ -1,7 +1,6 @@
-import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { BranchMeasurement } from "@monitor/lib/dashboard-types";
 
-import "./branch-measurement.css";
+import { AnalyticsTime } from "./analytics-time";
 
 const formatBytes = (bytes: number): string => {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -21,69 +20,94 @@ const formatBytes = (bytes: number): string => {
   return `${value.toFixed(digits)} ${units[unit]}`;
 };
 
-const formatCount = (value: number): string => new Intl.NumberFormat("en-US").format(value);
-
-export const BranchMeasurementPanel = ({ measurement }: { measurement: BranchMeasurement }): React.JSX.Element => {
-  const { measure } = measurement;
-  const flagged = measurement.snapshot_over_limit || measurement.history_over_limit;
+const Capacity = ({
+  label,
+  bytes,
+  limitMiB,
+  warning,
+}: {
+  label: string;
+  bytes: number;
+  limitMiB: number;
+  warning?: string;
+}): React.JSX.Element => {
+  const percent = (100 * bytes) / (limitMiB * 1024 ** 2);
 
   return (
-    <section className="attention-panel branch-measurement" aria-labelledby="branch-measurement-heading">
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">Weekly measurement</span>
-          <h2 id="branch-measurement-heading">Data-branch growth</h2>
-        </div>
-        <StatusIndicator
-          tone={flagged ? "warning" : "success"}
-          label={flagged ? "Threshold review flagged" : "Below growth thresholds"}
+    <div className={warning ? "analytics-capacity analytics-capacity--flagged" : "analytics-capacity"}>
+      <div className="analytics-chart-label">
+        <span>{label}</span>
+        <span>
+          <strong>{formatBytes(bytes)}</strong> / {limitMiB} MiB
+        </span>
+      </div>
+      <div className="analytics-track" aria-hidden="true">
+        <i style={{ width: `${Math.min(percent, 100)}%` }} />
+      </div>
+      {warning && <small>{warning}</small>}
+    </div>
+  );
+};
+
+export const BranchMeasurementPanel = ({ measurement }: { measurement?: BranchMeasurement }): React.JSX.Element => (
+  <section className="analytics-panel" aria-labelledby="branch-measurement-heading">
+    <h2 id="branch-measurement-heading">Data-branch growth</h2>
+    {measurement ? (
+      <Growth measurement={measurement} />
+    ) : (
+      <p className="analytics-empty">No weekly measurement has been published yet.</p>
+    )}
+  </section>
+);
+
+const Growth = ({ measurement }: { measurement: BranchMeasurement }): React.JSX.Element => {
+  const { measure } = measurement;
+
+  return (
+    <>
+      <div className="analytics-metric">
+        <strong>+{formatBytes(measure.weekly_growth_bytes)}</strong>
+        <span>history growth in 7 days</span>
+      </div>
+      <div className="analytics-chart">
+        <h3>Storage against review thresholds</h3>
+        <Capacity
+          label="Dashboard snapshot"
+          bytes={measure.dashboard_bytes}
+          limitMiB={5}
+          warning={measurement.snapshot_over_limit ? "Archive review flagged" : undefined}
+        />
+        <Capacity
+          label="Reachable history"
+          bytes={measure.reachable_history_bytes}
+          limitMiB={250}
+          warning={measurement.history_over_limit ? "Rotation review flagged" : undefined}
         />
       </div>
-      <dl className="snapshot-facts branch-measurement__facts">
-        <div>
-          <dt>Current tree</dt>
-          <dd>{formatBytes(measure.tree_bytes)}</dd>
-        </div>
-        <div>
-          <dt>dashboard.json</dt>
-          <dd>
-            {formatBytes(measure.dashboard_bytes)}
-            {measurement.snapshot_over_limit && <small>Over 5 MiB · archive planning flagged</small>}
-          </dd>
-        </div>
-        <div>
-          <dt>Reachable history</dt>
-          <dd>
-            {formatBytes(measure.reachable_history_bytes)}
-            {measurement.history_over_limit && <small>Over 250 MiB · rotation review flagged</small>}
-          </dd>
-        </div>
-        <div>
-          <dt>Weekly growth</dt>
-          <dd>+{formatBytes(measure.weekly_growth_bytes)}</dd>
-        </div>
-        <div>
-          <dt>Files</dt>
-          <dd>{formatCount(measure.file_count)}</dd>
-        </div>
-        <div>
-          <dt>Commits</dt>
-          <dd>{formatCount(measure.commit_count)}</dd>
-        </div>
-        <div>
-          <dt>Snapshot fetch</dt>
-          <dd>{formatCount(measure.snapshot_fetch_ms)} ms</dd>
-        </div>
-        <div>
-          <dt>Measured at</dt>
-          <dd>
-            <time dateTime={measurement.measured_at}>{measurement.measured_at}</time>
-          </dd>
-        </div>
-      </dl>
-      <p className="control-help">
-        Thresholds raise flags only. This measurement did not compact the snapshot or rotate history.
+      <details className="analytics-measure-details">
+        <summary>Measurement details</summary>
+        <dl>
+          <div>
+            <dt>Current tree</dt>
+            <dd>{formatBytes(measure.tree_bytes)}</dd>
+          </div>
+          <div>
+            <dt>Files</dt>
+            <dd>{measure.file_count.toLocaleString("en-US")}</dd>
+          </div>
+          <div>
+            <dt>Commits</dt>
+            <dd>{measure.commit_count.toLocaleString("en-US")}</dd>
+          </div>
+          <div>
+            <dt>Snapshot fetch</dt>
+            <dd>{measure.snapshot_fetch_ms.toLocaleString("en-US")} ms</dd>
+          </div>
+        </dl>
+      </details>
+      <p className="analytics-asof">
+        Measured <AnalyticsTime value={measurement.measured_at} />
       </p>
-    </section>
+    </>
   );
 };

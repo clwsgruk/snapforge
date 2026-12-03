@@ -1,0 +1,132 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import type { ClassificationRevision, Dashboard } from "@monitor/lib/dashboard-types";
+import { emptyDashboard } from "@monitor/test-dashboard";
+
+import { SnapshotAnalytics } from "./snapshot-analytics";
+
+afterEach(cleanup);
+
+test("counts retained classifications per classifier", () => {
+  const revision: ClassificationRevision = {
+    id: "r1",
+    finding_id: "finding",
+    repository: "org/example",
+    revision: 1,
+    classifier_id: "deps",
+    disposition: "unknown",
+    confidence: 0,
+    summary: "",
+    evidence: [],
+    authoritative: false,
+    created_at: emptyDashboard.collected_at,
+  };
+
+  render(
+    <SnapshotAnalytics
+      dashboard={{
+        ...emptyDashboard,
+        classification_history: [
+          revision,
+          { ...revision, id: "r2", revision: 2 },
+          { ...revision, id: "r3", classifier_id: "base" },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Filter failures by deps, 2 assessments" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Filter failures by base, 1 assessment" })).toBeInTheDocument();
+});
+
+test("shows weekly branch measurements and non-mutating threshold flags", () => {
+  const measured: Dashboard = {
+    ...emptyDashboard,
+    latest_measurement: {
+      measured_at: "2026-11-30T12:04:00Z",
+      measure: {
+        head_sha: "a".repeat(40),
+        tree_bytes: 4 * 1024 * 1024,
+        dashboard_bytes: 6 * 1024 * 1024,
+        reachable_history_bytes: 260 * 1024 * 1024,
+        weekly_growth_bytes: 2 * 1024 * 1024,
+        file_count: 1234,
+        commit_count: 5678,
+        snapshot_fetch_ms: 187,
+      },
+      snapshot_over_limit: true,
+      history_over_limit: true,
+    },
+  };
+
+  render(<SnapshotAnalytics dashboard={measured} />);
+
+  expect(screen.getByRole("heading", { name: "Data-branch growth" })).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Measurement details"));
+  expect(screen.getByText("4.00 MiB")).toBeInTheDocument();
+  expect(screen.getByText("6.00 MiB")).toBeInTheDocument();
+  expect(screen.getByText("260 MiB")).toBeInTheDocument();
+  expect(screen.getByText("+2.00 MiB")).toBeInTheDocument();
+  expect(screen.getByText("1,234")).toBeInTheDocument();
+  expect(screen.getByText("5,678")).toBeInTheDocument();
+  expect(screen.getByText("187 ms")).toBeInTheDocument();
+  expect(screen.getByText("Archive review flagged")).toBeInTheDocument();
+  expect(screen.getByText("Rotation review flagged")).toBeInTheDocument();
+});
+
+test("labels older finding links and keeps assessments whose source is unavailable", () => {
+  const repository = "example/project";
+
+  const record: ClassificationRevision = {
+    id: "c1",
+    repository,
+    finding_id: "f1",
+    classifier_id: "deps",
+    revision: 1,
+    created_at: "2026-11-28T09:04:00Z",
+    disposition: "transient",
+    confidence: 1,
+    summary: "The release timed out.",
+    evidence: [],
+    authoritative: true,
+  };
+
+  const source = `https://github.com/${repository}/actions/runs/42/attempts/2`;
+  const old = `https://github.com/${repository}/actions/runs/42/attempts/1`;
+
+  render(
+    <SnapshotAnalytics
+      dashboard={{
+        ...emptyDashboard,
+        findings: [
+          {
+            id: "f1",
+            repository,
+            kind: "failed-run",
+            status: "resolved",
+            source_url: source,
+            first_seen_at: record.created_at,
+            last_seen_at: "2026-11-29T09:04:00Z",
+            summary: "",
+          },
+        ],
+        classification_history: [
+          record,
+          { ...record, id: "c2", source_url: old },
+          { ...record, id: "c3", repository: "other/project" },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByRole("link", { name: /attempt 2 for example/ })).toHaveAttribute("href", source);
+  expect(screen.getByRole("link", { name: /attempt 1 for example/ })).toHaveAttribute("href", old);
+  expect(screen.getAllByText("Latest run for this finding")).toHaveLength(1);
+  expect(screen.getByText("Run link unavailable")).toBeVisible();
+});
+
+test("shows independent empty states without a measurement or any classifier records", () => {
+  render(<SnapshotAnalytics dashboard={emptyDashboard} />);
+  expect(screen.getByText("No weekly measurement has been published yet.")).toBeVisible();
+  expect(screen.getByText("No classifications have been recorded in this snapshot.")).toBeVisible();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});

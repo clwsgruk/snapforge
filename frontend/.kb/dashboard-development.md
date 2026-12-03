@@ -57,6 +57,10 @@ The dashboard API projects rerun requests and recorded comment times from succes
 receipts in the verified revision. Keep requested reruns distinct from observed attempts.
 Match comments to the exact issue or pull request. [Operator guide](../../docs/dashboard.md#follow-a-workflow-rerun)
 
+Analytics counts retained assessments per classifier. Prefer the assessment’s recorded target run.
+Label a legacy finding’s latest observed run when it comes from a later observation. Link failed
+classifier jobs to their controller runs. [Classifier evidence](../../docs/classifier-analytics.md)
+
 ## §4 - Operation details and navigation
 
 Keep headings, links and status labels readable. Pair status colour with text. The footer shows

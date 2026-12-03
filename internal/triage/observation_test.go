@@ -3,6 +3,7 @@ package triage
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ func TestAssessmentValidForMatchesBindingOracle(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		finding := observation.Finding{ID: "finding-property", Repository: "snapcrafters/example"}
 		assessedAt := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_900_000_000)), 0).UTC()
+		finding.SourceURL = fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/2", finding.Repository, hegel.Draw(ht, hegel.Integers[int64](1, 1<<52)))
 		input := AssessmentInput{
 			Finding: finding, ObservationRef: "scan:property", BaseSHA: "0123456789012345678901234567890123456789",
 			Jobs:     capturedJobs([]JobEvidence{{ID: "42", Conclusion: "failure", Complete: true, Lines: []string{"unknown"}}}),
@@ -27,7 +29,11 @@ func TestAssessmentValidForMatchesBindingOracle(t *testing.T) {
 			ht.Fatalf("assess baseline: %v", err)
 		}
 
-		mutation := hegel.Draw(ht, hegel.Integers(0, 5))
+		if assessment.Classification.SourceURL != finding.SourceURL {
+			ht.Fatal("assessment did not retain its failed workflow")
+		}
+
+		mutation := hegel.Draw(ht, hegel.Integers(0, 7))
 		switch mutation {
 		case 1:
 			finding.ID = "finding-other"
@@ -39,11 +45,15 @@ func TestAssessmentValidForMatchesBindingOracle(t *testing.T) {
 			assessedAt = assessedAt.Add(time.Second)
 		case 5:
 			assessment.Classification.Confidence = math.NaN()
+		case 6:
+			finding.SourceURL += "3"
+		case 7:
+			assessment.Classification.SourceURL = "" // Previously published assessment.
 		}
 
 		valid := assessment.ValidFor(finding, input.ObservationRef, assessedAt)
-		if valid != (mutation == 0) {
-			ht.Fatalf("ValidFor() = %t after mutation %d, want %t", valid, mutation, mutation == 0)
+		if valid != (mutation == 0 || mutation == 7) {
+			ht.Fatalf("ValidFor() = %t after mutation %d, want %t", valid, mutation, mutation == 0 || mutation == 7)
 		}
 	})
 }

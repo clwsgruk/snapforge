@@ -237,6 +237,7 @@ func (d Dashboard) validateRecords(p *problems) {
 
 	for index, classification := range d.Classifications {
 		p.text(fmt.Sprintf("classification_history[%d].summary", index), classification.Summary)
+		p.link(fmt.Sprintf("classification_history[%d].source_url", index), classification.SourceURL)
 
 		for _, evidence := range classification.Evidence {
 			p.text(fmt.Sprintf("classification_history[%d].evidence", index), evidence)

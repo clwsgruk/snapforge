@@ -1,33 +1,17 @@
 import { expect } from "@playwright/test";
 
-import type { BranchMeasurement } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
 
+import { analyticsDashboard } from "./analytics-fixture";
 import { test } from "./browser";
 import { actionEventPage, dashboard } from "./dashboard-fixture";
-
-const measurement: BranchMeasurement = {
-  measured_at: "2026-11-30T12:04:00Z",
-  measure: {
-    head_sha: "a".repeat(40),
-    tree_bytes: 4 * 1024 ** 2,
-    dashboard_bytes: 6 * 1024 ** 2,
-    reachable_history_bytes: 260 * 1024 ** 2,
-    weekly_growth_bytes: 2 * 1024 ** 2,
-    file_count: 1234,
-    commit_count: 5678,
-    snapshot_fetch_ms: 187,
-  },
-  snapshot_over_limit: true,
-  history_over_limit: true,
-};
 
 for (const width of [1440, 864, 768, 390]) {
   test(`current dashboard pages at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
     await page.clock.setFixedTime(new Date("2026-11-30T12:05:00Z"));
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.route("**/api/v1/dashboard", (route) =>
-      route.fulfill({ json: { ...dashboard, latest_measurement: measurement } }),
+      route.fulfill({ json: new URL(page.url()).pathname === "/analytics" ? analyticsDashboard : dashboard }),
     );
     await page.route("**/api/v1/action-events?**", (route) => route.fulfill({ json: actionEventPage }));
 
@@ -38,7 +22,7 @@ for (const width of [1440, 864, 768, 390]) {
         "/workflows",
         page.getByRole("button", { name: /Open details for Repair operation op-repair-obs-1/ }),
       ],
-      ["analytics", "/analytics", page.getByText("snapcraft-missing-stage-package", { exact: true })],
+      ["analytics", "/analytics", page.getByRole("table", { name: "Classified failures" })],
       ["audit", "/audit-log", page.getByRole("row", { name: "Open run for Repair" })],
     ] as const) {
       await page.goto(path);
@@ -49,6 +33,15 @@ for (const width of [1440, 864, 768, 390]) {
         animations: "disabled",
         fullPage: true,
       });
+
+      if (name === "analytics") {
+        const failures = page.getByRole("region", { name: "Classified failures" });
+
+        await failures.screenshot({
+          path: testInfo.outputPath(`classified-failures-${width}.png`),
+          animations: "disabled",
+        });
+      }
 
       if (name === "dashboard") {
         const repair = page

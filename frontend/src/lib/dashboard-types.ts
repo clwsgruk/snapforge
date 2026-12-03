@@ -64,6 +64,7 @@ export type ClassificationRevision = {
   repository: string;
   revision: number;
   classifier_id: string;
+  source_url?: string;
   disposition: "transient" | "non-transient" | "blocked" | "unknown";
   confidence: number;
   summary: string;
