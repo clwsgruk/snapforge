@@ -120,9 +120,10 @@ func TestPlanDefersOnlyRepairCoveredByObservedOpenPullRequest(t *testing.T) {
 
 	finding := base.Dashboard.Findings[0]
 	id := operation.AutomaticRepairID(repository, finding.ID)
-	pull := observation.PullRequest{Repository: repository, Number: 63, URL: "https://github.com/snapcrafters/example/pull/63"}
+	// The open-PR list identifies the PR even when its optional display URL is absent.
+	pull := observation.PullRequest{Repository: repository, Number: 63}
 
-	setting, err := databranch.ParseDeferredRepair(id + "=" + pull.URL)
+	setting, err := databranch.ParseDeferredRepair(id + "=https://github.com/snapcrafters/example/pull/63")
 	if err != nil {
 		t.Fatal(err)
 	}

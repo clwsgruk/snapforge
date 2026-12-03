@@ -48,6 +48,6 @@ func (d *DeferredRepair) ObservedOpen(id, repository string, pulls []observation
 	}
 
 	return slices.ContainsFunc(pulls, func(pr observation.PullRequest) bool {
-		return pr.Repository == repository && pr.URL == d.PullRequest && pr.URL == "https://github.com/"+repository+"/pull/"+strconv.Itoa(pr.Number)
+		return pr.Repository == repository && d.PullRequest == "https://github.com/"+repository+"/pull/"+strconv.Itoa(pr.Number)
 	})
 }
