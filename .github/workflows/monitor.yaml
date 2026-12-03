@@ -147,7 +147,9 @@ jobs:
   repair:
     name: Repair ${{ matrix.repository }} [${{ matrix.id }}]
     needs: plan
-    if: needs.plan.outputs.repairs != '' && fromJSON(needs.plan.outputs.repairs).include[0].id != null
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.repairs != '' && fromJSON(needs.plan.outputs.repairs).include[0].id != null
     permissions:
       actions: read
       contents: read
@@ -163,7 +165,9 @@ jobs:
   effect:
     name: ${{ matrix.route }} ${{ matrix.repository }} [${{ matrix.id }}]
     needs: plan
-    if: needs.plan.outputs.effects != '' && fromJSON(needs.plan.outputs.effects).include[0].id != null
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.effects != '' && fromJSON(needs.plan.outputs.effects).include[0].id != null
     permissions:
       actions: read
       contents: read
@@ -220,3 +224,27 @@ jobs:
         run: >-
           snapforge state report-monitor --scan-attempt "${SCAN_ATTEMPT:-0}"
           --require-scan="$REQUIRE_SCAN" --require-plan="$REQUIRE_PLAN"
+
+      - name: Confirm planned repair and effect jobs succeeded
+        if: ${{ !cancelled() && needs.plan.result == 'success' }}
+        env:
+          REPAIRS: ${{ needs.plan.outputs.repairs }}
+          EFFECTS: ${{ needs.plan.outputs.effects }}
+          REPAIR_RESULT: ${{ needs.repair.result }}
+          EFFECT_RESULT: ${{ needs.effect.result }}
+        run: |
+          check_matrix() {
+            local name=$1 matrix=$2 result=$3 count
+            if ! count=$(jq -er '.include | arrays | length' <<< "$matrix") || [[ -z "$count" ]]; then
+              echo "The planner did not return a valid $name matrix." | tee -a "$GITHUB_STEP_SUMMARY"
+              return 1
+            fi
+            if (( count > 0 )) && [[ "$result" != success ]]; then
+              echo "The planner reserved $count $name jobs. GitHub reported $result." | tee -a "$GITHUB_STEP_SUMMARY"
+              return 1
+            fi
+          }
+          status=0
+          check_matrix repair "$REPAIRS" "$REPAIR_RESULT" || status=1
+          check_matrix effect "$EFFECTS" "$EFFECT_RESULT" || status=1
+          exit "$status"
