@@ -3,15 +3,32 @@
   "operation": {
     "id": "op-classify-9ed4097d6a53b570ce9d9eeb14f02385",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/mattermost-desktop",
       "finding_id": "finding-07f2ffc9bebc28721f74aacba2a1c570"
     },
     "created_at": "2026-12-03T17:59:09Z",
-    "updated_at": "2026-12-03T17:59:09Z",
+    "updated_at": "2026-12-03T18:02:02.508665317Z",
+    "completed_at": "2026-12-03T18:02:02.508665317Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47168029595,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T18:02:02.508665317Z",
+        "completed_at": "2026-12-03T18:02:02.508665317Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +49,32 @@
       "head_sha": "3576432aa8ad733a70ee056300a1a771481881b7",
       "workflow_path": ".github/workflows/release-to-candidate.yml",
       "evidence_digest": "sha256:f551fd0d8a4f7e4d7f521c7483c4b540c787d6eb637adaa2ef6a50bcd07abcf6"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-07f2ffc9bebc28721f74aacba2a1c570",
+        "observation_ref": "scan:scan-47168029595:snapcrafters/mattermost-desktop",
+        "observed_at": "2026-12-03T17:57:53Z",
+        "assessment_id": "classification-29e28167a5a54b12e524f22d51e8ba5c",
+        "policy_revision": "triage-v16",
+        "run_id": 47103595621,
+        "run_attempt": 1,
+        "head_sha": "3576432aa8ad733a70ee056300a1a771481881b7",
+        "workflow_path": ".github/workflows/release-to-candidate.yml",
+        "evidence_digest": "sha256:f551fd0d8a4f7e4d7f521c7483c4b540c787d6eb637adaa2ef6a50bcd07abcf6"
+      },
+      "disposition": "transient",
+      "confidence": 0.97
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-be8bfd4d84a41b117cfd55c2c5dfde93",
+      "payload_digest": "sha256:0db7b765f91acd3ae01e3c03407718b8ea56850068b38a04a20510e0570e9d39",
+      "occurred_at": "2026-12-03T18:02:02.508665317Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-be8bfd4d84a41b117cfd55c2c5dfde93"
 }
