@@ -103,8 +103,14 @@ jobs:
         run: |
           case "$PHASE" in
             plan)
+              set -o pipefail
               snapforge state plan-monitor --application-version "$REVISION" --defer-repair-for-pr "$DEFER_REPAIR_FOR_PR" --hold-admission="$HOLD_ADMISSION" \
-                --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$GITHUB_RUN_ATTEMPT" ;;
+                --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$GITHUB_RUN_ATTEMPT" | tee "$RUNNER_TEMP/reviewed-plan.json"
+              # This cutover run may resume only the ten effects reviewed against live targets.
+              actual=$(jq -cS '[.repairs.include,.effects.include | sort_by(.id)]' "$RUNNER_TEMP/reviewed-plan.json" | sha256sum)
+              [[ "${actual%% *}" == fa5d6e105358ef8934c9332275d007f96000c5c3cd0b756e59b7d1877b0a9e41 ]]
+              jq -e '.deferred_repair.operation_id == "op-repair-auto-68506c2a8fd79466a4599eccc8728afe" and
+                .deferred_repair.pull_request == "https://github.com/snapcrafters/webkitgtk-sdk/pull/63"' "$RUNNER_TEMP/reviewed-plan.json" >/dev/null ;;
             recovery)
               snapforge state recover --application-version "$REVISION" ;;
             bootstrap)
