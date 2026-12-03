@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-e5f92c1c14729b0f0a932a65e15e699d",
+  "payload_digest": "sha256:2a7dfd1a1b409416900609e14c5b5ef629a1406ed161e09d322a6c1e4676d21b",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-e5f92c1c14729b0f0a932a65e15e699d",
+    "recorded_at": "2026-12-03T17:09:16.317996802Z",
+    "operation_id": "op-auto-apply-808e4388d9364ac389451fb32f5206e2",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/nano",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-808e4388d9364ac389451fb32f5206e2",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47156625638,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+    "reason": "GitHub confirms the workflow is active"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T17:08:28.978344154Z",
+  "generated_at": "2026-12-03T17:09:16.317996802Z",
   "application_version": "88da82e8c79921b7816a0d79fd0fe3d186f598ac",
   "schedule": {
     "cron": "17 * * * *",
@@ -1838,7 +1838,9 @@
     {
       "id": "op-auto-apply-808e4388d9364ac389451fb32f5206e2",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "GitHub confirms the workflow is active",
       "subject": {
         "repository": "snapcrafters/nano",
         "finding_id": "finding-451bf47bdb3de160253ce1b83c1fbf26",
@@ -1854,7 +1856,8 @@
         "expected_binding": "sha256:cdb0510be4808ab2bad6bcfc43218d43c5916c3565cd09997cf003401aec2fe6"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T17:01:52.127896496Z",
+      "updated_at": "2026-12-03T17:06:58.096219187Z",
+      "completed_at": "2026-12-03T17:06:58.096219187Z",
       "operator_retry_allowed": false,
       "phases": [
         {
@@ -1870,6 +1873,28 @@
           },
           "started_at": "2026-12-03T16:30:48Z",
           "completed_at": "2026-12-03T16:30:48Z"
+        },
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47156625638,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T17:06:58.096219187Z",
+          "completed_at": "2026-12-03T17:06:58.096219187Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "enable-workflow",
+          "repository": "snapcrafters/nano",
+          "url": "https://github.com/snapcrafters/nano/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+          "workflow_id": 283569517,
+          "recorded_at": "2026-12-03T17:06:58.096219187Z"
         }
       ],
       "owner": {
@@ -2381,7 +2406,7 @@
       "operation_id": "op-scan-47150097848",
       "title": "Re-enable inactive workflow",
       "summary": "Sync version with upstream is disabled due to inactivity",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-808e4388d9364ac389451fb32f5206e2",
       "submitted_at": "2026-12-03T16:28:54.387819381Z",
       "binding_hash": "sha256:cdb0510be4808ab2bad6bcfc43218d43c5916c3565cd09997cf003401aec2fe6",
@@ -2915,6 +2940,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-072c0fa3a8fcf83b5b56c1a2950c0964",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47156625638,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+      "reason": "GitHub confirms the workflow is active"
+    },
+    {
+      "event_id": "evt-e5f92c1c14729b0f0a932a65e15e699d",
+      "recorded_at": "2026-12-03T17:09:16.317996802Z",
+      "operation_id": "op-auto-apply-808e4388d9364ac389451fb32f5206e2",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/nano",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-808e4388d9364ac389451fb32f5206e2",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
