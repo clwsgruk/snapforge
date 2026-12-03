@@ -108,30 +108,26 @@ func TestExecuteRejectsStaleApprovalWithZeroTargetCalls(t *testing.T) {
 	}
 }
 
-func TestExecuteRerunsOnlyBoundFirstAttempt(t *testing.T) {
+func TestExecuteRerunsOnlyTheBoundFailedAttempt(t *testing.T) {
+	for _, attempt := range []int{1, 2, 37} {
+		dashboard, request := applyFixture(operation.ActionRerun)
+		dashboard.PendingActions[0].Effect.Run.Attempt = attempt
+		target := &fakeTarget{runAttempt: attempt, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
+
+		envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+		if err != nil || envelope.Outcome != operation.OutcomeCompleted || envelope.Receipt == nil || envelope.Receipt.Validate() != nil ||
+			envelope.Receipt.TargetRun.Attempt != attempt || len(target.calls) != 2 || target.calls[1] != (targetCall{"POST", "repos/snapcrafters/example/actions/runs/99/rerun-failed-jobs"}) {
+			t.Fatalf("bound attempt %d: outcome %s, calls %+v, err %v", attempt, envelope.Outcome, target.calls, err)
+		}
+	}
+
 	dashboard, request := applyFixture(operation.ActionRerun)
+	dashboard.PendingActions[0].Effect.Run.Attempt = 2
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
 	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
-	if err != nil {
-		t.Fatalf("Execute(): %v", err)
-	}
-
-	if envelope.Outcome != operation.OutcomeCompleted || len(target.calls) != 2 || target.calls[1].method != "POST" ||
-		!strings.HasSuffix(target.calls[1].path, "/rerun-failed-jobs") {
-		t.Fatalf("rerun outcome = %s, calls = %+v", envelope.Outcome, target.calls)
-	}
-
-	dashboard.PendingActions[0].Effect.Run.Attempt = 2
-	target.calls = nil
-
-	envelope, err = Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
-	if err != nil {
-		t.Fatalf("second-attempt Execute(): %v", err)
-	}
-
-	if envelope.Outcome != operation.OutcomePolicyRefused || len(target.calls) != 0 {
-		t.Fatalf("second-attempt outcome = %s, calls = %+v", envelope.Outcome, target.calls)
+	if err != nil || envelope.Outcome != operation.OutcomePolicyRefused || hasWriteCall(target.calls) {
+		t.Fatalf("earlier live attempt: outcome %s, calls %+v, err %v", envelope.Outcome, target.calls, err)
 	}
 }
 
@@ -209,18 +205,19 @@ func TestReenteringApplyOnlyConfirmsObservedRunEffects(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
 	dashboard.Operations[1].Status, dashboard.Operations[1].Outcome = operation.StatusUnknown, operation.OutcomeUnknown
 	request.Run.ID++
-	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
+	dashboard.PendingActions[0].Effect.Run.Attempt = 2
+	target := &fakeTarget{runAttempt: 2, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
 	_, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
 	if !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
 		t.Fatalf("uncertain effect response = %v, calls = %+v", err, target.calls)
 	}
 
-	target.runAttempt = 2
+	target.runAttempt = 3
 
 	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
 	if err != nil || envelope.Outcome != operation.OutcomeAlreadyApplied || envelope.Receipt == nil ||
-		envelope.Receipt.TargetRun.Attempt != 1 || hasWriteCall(target.calls) {
+		envelope.Receipt.TargetRun.Attempt != 2 || hasWriteCall(target.calls) {
 		t.Fatalf("confirmed effect = %+v, calls = %+v, error = %v", envelope, target.calls, err)
 	}
 

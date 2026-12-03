@@ -138,7 +138,7 @@ func TestRestorePreviouslyRequestedFYIOnlyAfterConfirmedSkip(t *testing.T) {
 			Kind: operation.KindApply, Subject: operation.Subject{ActionID: action.ID},
 			RequestID: test.request, Outcome: test.outcome,
 		}}
-		if got := r.canRestoreFYI(action); got != test.want {
+		if got := r.canRestoreScanAction(action); got != test.want {
 			t.Errorf("restore after %s on %s = %t, want %t", test.outcome, test.request, got, test.want)
 		}
 	}

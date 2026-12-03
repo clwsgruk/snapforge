@@ -101,7 +101,7 @@ func reconcileRun(ctx context.Context, github GitHub, verb operation.Action, act
 	}
 
 	switch {
-	case verb == operation.ActionRerun && run.Attempt == 1 && current.Attempt > run.Attempt:
+	case verb == operation.ActionRerun && run.Attempt > 0 && current.Attempt > run.Attempt:
 		receipt := runReceipt(operation.EffectRerun, run)
 
 		return &receipt, nil

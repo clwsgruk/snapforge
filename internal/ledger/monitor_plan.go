@@ -223,8 +223,8 @@ func (r *reduction) planEffects(plan *databranch.MonitorPlan, scan *databranch.S
 			continue
 		}
 
-		id, _ := operation.AutomaticEffectIDs(action.Repository, action.FindingID)
-		if _, exists := r.state.Operations[id]; exists {
+		child := r.effectClaim(action, scan.OperationID, &plan.Owner)
+		if _, exists := r.state.Operations[child.ID]; exists {
 			plan.AlreadyOwned++
 
 			continue
@@ -240,11 +240,12 @@ func (r *reduction) planEffects(plan *databranch.MonitorPlan, scan *databranch.S
 			continue
 		}
 
-		child, err := r.reserveEffect(index, scan, &plan.Owner)
-		if err != nil {
+		if err := r.storeClaim(child); err != nil {
 			return err
 		}
 
+		action.State, action.RequestID, action.OperationID, action.SubmittedAt = databranch.ActionSubmitted, child.RequestID, scan.OperationID, r.now
+		d.PendingActions[index] = action
 		plan.Effects.Include = append(plan.Effects.Include, databranch.WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: action.Kind})
 	}
 

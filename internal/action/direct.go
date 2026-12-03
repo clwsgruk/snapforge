@@ -173,7 +173,7 @@ func effectClaim(dashboard databranch.Dashboard, id string, run operation.Run, n
 			return databranch.Operation{}, Request{}, err
 		}
 	case operation.MonitorWorkflow:
-		expectedID, requestID := operation.AutomaticEffectIDs(item.Subject.Repository, item.Subject.FindingID)
+		expectedID, requestID := item.Subject.AutomaticEffectIDs(request.Action, item.RequestID)
 		if item.ID != expectedID || item.RequestID != requestID || !operation.AutomaticEffectAction(request.Action) ||
 			item.Intent.SubjectID != item.Subject.ActionID || item.Intent.GuidanceDigest != "" {
 			return databranch.Operation{}, Request{}, errInvalidRequest

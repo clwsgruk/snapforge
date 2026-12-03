@@ -1,6 +1,8 @@
 package ledger
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -8,6 +10,67 @@ import (
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
+
+func TestMonitorReassessesEveryFailedAttempt(t *testing.T) {
+	r := reduction{state: testBase(), changes: map[string]Record{}, now: testPublishTime}
+	d := &r.state.Dashboard
+	repo := "snapcrafters/example"
+	finding := observation.Finding{ID: "finding-failure", Kind: "failed-run", Repository: repo, Status: observation.FindingOpen, FirstSeenAt: r.now}
+	run := observation.WorkflowRun{Repository: repo, ID: 42, HeadSHA: strings.Repeat("a", 40)}
+
+	// All scans see the same finding (workflow and commit), even when a new
+	// run starts at attempt 1 or the latest evidence changes disposition.
+	for i, step := range []struct {
+		runID       int64
+		attempt     int
+		disposition observation.Disposition
+		reruns      int
+		repairs     int
+		owned       int
+	}{
+		{42, 1, observation.Transient, 1, 0, 0},
+		{42, 1, observation.Transient, 0, 0, 1},
+		{42, 2, observation.Transient, 1, 0, 0},
+		{42, 2, observation.Transient, 0, 0, 1},
+		{43, 1, observation.Transient, 1, 0, 0},
+		{43, 2, observation.Blocked, 0, 0, 0},
+		{43, 3, observation.NonTransient, 0, 1, 0},
+	} {
+		r.now = r.now.Add(time.Minute)
+		run.ID, run.Attempt = step.runID, step.attempt
+		scanID := fmt.Sprintf("scan-%d", i+1)
+		d.LastScan = &databranch.Scan{
+			ID: scanID, OperationID: "op-" + scanID, Status: databranch.ScanComplete,
+			Run: operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: int64(i + 1), Attempt: 1},
+		}
+		d.Coverage = []databranch.RepositoryCoverage{{Repository: repo, ScanID: scanID, CollectedAt: r.now}}
+		finding.SourceURL, finding.LastSeenAt, finding.ObservationRef = run.AttemptURL(), r.now, scanID
+		d.Findings, d.Observations.FailedRuns = []observation.Finding{finding}, []observation.WorkflowRun{run}
+		d.Classifications = append(d.Classifications, observation.Classification{
+			ID:        "classification-" + scanID,
+			FindingID: finding.ID, Repository: repo, SourceURL: run.AttemptURL(), CreatedAt: r.now, Authoritative: true, Disposition: step.disposition,
+		})
+		r.projectScanActions()
+
+		plan := databranch.MonitorPlan{Owner: *directOwner(d.LastScan.Run)}
+		if err := r.reserveMonitorWork(&plan, d.LastScan); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(plan.Effects.Include) != step.reruns || len(plan.Repairs.Include) != step.repairs || plan.AlreadyOwned != step.owned {
+			t.Fatalf("scan %d, target %d/%d (%s): plan %+v", i+1, run.ID, run.Attempt, step.disposition, plan)
+		}
+
+		for _, item := range plan.Effects.Include {
+			claim := r.state.Operations[item.ID].Operation
+
+			action, ok := databranch.AutomaticEffectFor(*d, claim, false)
+			if !ok || action.Effect.Run.ID != run.ID || action.Effect.Run.Attempt != run.Attempt {
+				t.Fatalf("scan %d reserved the wrong target: %+v", i+1, action)
+			}
+		}
+	}
+}
 
 func TestMonitorPlanLeavesYoungNoticesAvailableForLaterScans(t *testing.T) {
 	t.Parallel()

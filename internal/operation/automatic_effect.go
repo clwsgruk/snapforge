@@ -14,9 +14,20 @@ const (
 	automaticEffectPrefix = "op-auto-apply-"
 )
 
-// AutomaticEffectIDs gives one stable automatic effect per repository finding.
-func AutomaticEffectIDs(repository, finding string) (operationID, requestID string) {
-	hash := sha256.Sum256([]byte(repository + "\x00" + finding))
+// AutomaticEffectIDs deduplicates reruns by their exact target action and other
+// effects by finding. Previously reserved reruns keep their persisted request ID.
+func (s Subject) AutomaticEffectIDs(action Action, reservedRequest string) (operationID, requestID string) {
+	id, request := automaticIDs(s.Repository, s.FindingID)
+	if action == ActionRerun && reservedRequest != request {
+		// The scan action ID binds the finding, target run, attempt and head.
+		return automaticIDs(s.Repository, s.ActionID)
+	}
+
+	return id, request
+}
+
+func automaticIDs(repository, key string) (operationID, requestID string) {
+	hash := sha256.Sum256([]byte(repository + "\x00" + key))
 	id := hex.EncodeToString(hash[:16])
 
 	return automaticEffectPrefix + id, "req-auto-" + id

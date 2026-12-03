@@ -9,9 +9,9 @@ rechecks the reservation, binding and live target. See [Configure target GitHub
 credentials](target-credentials.md) for the environment, identities, permissions
 and renewal procedure.
 
-Automatic monitor claims authorize a first-attempt failed-job rerun, an
+Automatic monitor claims authorize a failed-job rerun, an
 inactivity-disabled workflow enable, or a guarded FYI. The worker checks the
-original failed attempt and head or the exact workflow ID and current disable
+exact failed attempt and head or the exact workflow ID and current disable
 reason. An active workflow satisfies an enable request. Approval, cancellation
 and PR submission require an authenticated operator decision.
 

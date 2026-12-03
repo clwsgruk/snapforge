@@ -79,7 +79,7 @@ func (r EffectReceipt) validate(problems *problems) {
 			"comment receipt requires its exact numbered issue or pull request URL")
 	case EffectRerun, EffectCancel:
 		validRun := r.TargetRun != nil && r.TargetRun.Repository == r.Repository &&
-			r.TargetRun.ID > 0 && r.TargetRun.Attempt > 0 && (r.Effect != EffectRerun || r.TargetRun.Attempt == 1)
+			r.TargetRun.ID > 0 && r.TargetRun.Attempt > 0
 		problems.check(validRun && r.Number == 0 && r.URL == receiptRunURL(r.TargetRun), "run receipt requires its exact attempt URL")
 	}
 }

@@ -1,8 +1,6 @@
 package databranch
 
 import (
-	"fmt"
-
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -16,7 +14,7 @@ func AutomaticEffectFor(d Dashboard, reservation Operation, reconcile bool) (Pen
 		return PendingAction{}, false
 	}
 
-	id, requestID := operation.AutomaticEffectIDs(reservation.Subject.Repository, reservation.Subject.FindingID)
+	id, requestID := reservation.Subject.AutomaticEffectIDs(intent.Action, reservation.RequestID)
 	if id != reservation.ID || requestID != reservation.RequestID {
 		return PendingAction{}, false
 	}
@@ -67,15 +65,14 @@ func automaticFindingMatches(d Dashboard, finding observation.Finding, action Pe
 			}
 		}
 	case operation.ActionRerun:
-		classification, current := currentScannedClassification(finding, d.Classifications)
-		if !current || classification.Disposition != observation.Transient || action.Effect.Run == nil || action.Effect.Run.Attempt != 1 {
+		if !CurrentTransientFailure(finding, d.Classifications) || action.Effect.Run == nil || action.Effect.Run.Attempt < 1 {
 			return false
 		}
 
 		run := action.Effect.Run
 		for _, observed := range d.Observations.FailedRuns {
 			if observed.Repository == run.Repository && observed.ID == run.ID && observed.Attempt == run.Attempt &&
-				observed.HeadSHA == action.Effect.HeadSHA && finding.SourceURL == fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt) {
+				observed.HeadSHA == action.Effect.HeadSHA && finding.SourceURL == observed.AttemptURL() {
 				return true
 			}
 		}

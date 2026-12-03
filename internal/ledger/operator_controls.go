@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -23,7 +22,6 @@ func (r *reduction) projectScanActions() {
 	}
 
 	candidates := make(map[string]databranch.PendingAction)
-	classifications := latestAuthoritative(dashboard.Classifications)
 
 	for _, finding := range dashboard.Findings {
 		if finding.Status != observation.FindingOpen {
@@ -35,7 +33,7 @@ func (r *reduction) projectScanActions() {
 		switch {
 		case finding.Kind == observation.WorkflowInactivity && dashboard.LastScan.Run.Workflow == "monitor.yaml":
 			candidate = enableAction(dashboard, finding)
-		case finding.Kind == "failed-run" && classifications[finding.ID].Disposition == observation.Transient:
+		case finding.Kind == "failed-run" && databranch.CurrentTransientFailure(finding, dashboard.Classifications):
 			candidate = rerunAction(dashboard, finding)
 		case finding.Kind == "testing-issue" || finding.Kind == "pull-request":
 			candidate = notifyAction(dashboard, finding)
@@ -52,7 +50,7 @@ func (r *reduction) projectScanActions() {
 		}
 
 		if _, observed := candidates[action.ID]; observed {
-			if r.canRestoreFYI(action) {
+			if r.canRestoreScanAction(action) {
 				dashboard.PendingActions[index].State = databranch.ActionPending
 			}
 
@@ -75,11 +73,15 @@ func (r *reduction) projectScanActions() {
 	slices.SortFunc(dashboard.PendingActions, func(left, right databranch.PendingAction) int { return strings.Compare(left.ID, right.ID) })
 }
 
-// A temporary gap in participation data can hide an otherwise pending FYI.
-// Only restore it when an earlier request is known to have made no write.
-func (r *reduction) canRestoreFYI(action databranch.PendingAction) bool {
-	if action.Kind != string(operation.ActionNotify) || action.State != databranch.ActionInvalidated {
+// A temporary evidence gap can invalidate an unclaimed rerun or FYI. Restore
+// a previously requested FYI only after a confirmed skip.
+func (r *reduction) canRestoreScanAction(action databranch.PendingAction) bool {
+	if action.State != databranch.ActionInvalidated {
 		return false
+	}
+
+	if action.Kind != string(operation.ActionNotify) {
+		return action.Kind == string(operation.ActionRerun) && action.RequestID == ""
 	}
 
 	if action.RequestID == "" {
@@ -93,33 +95,6 @@ func (r *reduction) canRestoreFYI(action databranch.PendingAction) bool {
 	}
 
 	return false
-}
-
-func latestAuthoritative(classifications []observation.Classification) map[string]observation.Classification {
-	latest := make(map[string]observation.Classification)
-	withAgent := make(map[string]bool)
-
-	for _, item := range classifications {
-		if item.ClassifierID == operation.ClassifierAgentID {
-			withAgent[item.FindingID] = true
-		}
-	}
-
-	for _, item := range classifications {
-		previous := latest[item.FindingID]
-		if item.Revision > previous.Revision || previous.ID == "" ||
-			(withAgent[item.FindingID] && item.Revision == previous.Revision && item.CreatedAt.After(previous.CreatedAt)) {
-			latest[item.FindingID] = item
-		}
-	}
-
-	for id, item := range latest {
-		if !item.Authoritative {
-			delete(latest, id)
-		}
-	}
-
-	return latest
 }
 
 func enableAction(dashboard *databranch.Dashboard, finding observation.Finding) databranch.PendingAction {
@@ -136,8 +111,7 @@ func enableAction(dashboard *databranch.Dashboard, finding observation.Finding) 
 
 func rerunAction(dashboard *databranch.Dashboard, finding observation.Finding) databranch.PendingAction {
 	for _, run := range dashboard.Observations.FailedRuns {
-		if run.Repository != finding.Repository || run.Attempt != 1 ||
-			finding.SourceURL != fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt) {
+		if run.Repository != finding.Repository || run.AttemptURL() != finding.SourceURL {
 			continue
 		}
 
@@ -264,12 +238,8 @@ func pendingVerbs(dashboard *databranch.Dashboard, action databranch.PendingActi
 		}
 
 		return []operation.Action{operation.ActionApprove, operation.ActionReject}
-	case string(operation.ActionEnable), string(operation.ActionNotify):
+	case string(operation.ActionEnable), string(operation.ActionNotify), string(operation.ActionRerun):
 		if databranch.AutomaticEffectCurrent(*dashboard, action) {
-			return []operation.Action{operation.Action(action.Kind)}
-		}
-	case string(operation.ActionRerun):
-		if action.Effect != nil {
 			return []operation.Action{operation.Action(action.Kind)}
 		}
 	}

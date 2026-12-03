@@ -75,7 +75,7 @@ func TestCredentialScopeRequiresMatchingClaimOwnerAndIntent(t *testing.T) {
 
 			run.Workflow = operation.MonitorWorkflow
 			claim.Owner.Run = run
-			claim.ID, claim.RequestID = operation.AutomaticEffectIDs(claim.Subject.Repository, claim.Subject.FindingID)
+			claim.ID, claim.RequestID = claim.Subject.AutomaticEffectIDs(tc.verb, "")
 
 			got, err = ClaimCredentialScope(d, claim.ID, run, request.OccurredAt)
 			if (err == nil) != tc.automatic || tc.automatic && got != tc.want {

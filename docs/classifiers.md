@@ -15,6 +15,11 @@ IDs and the current policy revision is part of each agent reservation.
 | `blocked` | Review of an external dependency, runner setting or integration configuration. |
 | `unknown` | Review, or agent classification if the complete evidence is inconclusive across all participating jobs. |
 
+Each newly failed target attempt gets a fresh assessment. A transient verdict
+can authorize one rerun of the failed jobs on that attempt, even after earlier
+retries. Scanning the same attempt again reuses its claim. If a later attempt
+reveals a source defect, the monitor reserves a repair.
+
 `ClassifyJobs` evaluates every deterministic rule for each participating job.
 Strong matches must agree on disposition and recovery contract. Agreement keeps
 all supporting evidence and required validators and uses the minimum confidence.

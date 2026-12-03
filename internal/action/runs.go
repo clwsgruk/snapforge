@@ -9,8 +9,8 @@ import (
 )
 
 func rerun(ctx context.Context, github GitHub, request Request, action databranch.PendingAction) (operation.Envelope, error) {
-	if action.Effect == nil || action.Effect.Run == nil || action.Effect.Run.Attempt != 1 || action.Effect.HeadSHA == "" {
-		return result(request, operation.OutcomePolicyRefused, "policy refused: rerun requires the original failed attempt and head", false), nil
+	if action.Effect == nil || action.Effect.Run == nil || action.Effect.Run.Attempt < 1 || action.Effect.HeadSHA == "" {
+		return result(request, operation.OutcomePolicyRefused, "policy refused: rerun requires a bound failed attempt and head", false), nil
 	}
 
 	run := *action.Effect.Run
@@ -45,7 +45,7 @@ func rerun(ctx context.Context, github GitHub, request Request, action databranc
 		return operation.Envelope{}, fmt.Errorf("apply guarded rerun: request failed-job rerun: %w", err)
 	}
 
-	return withReceipt(request, operation.OutcomeCompleted, "rerun requested for the bound first attempt",
+	return withReceipt(request, operation.OutcomeCompleted, fmt.Sprintf("rerun requested for failed attempt %d", run.Attempt),
 		runReceipt(operation.EffectRerun, run)), nil
 }
 
