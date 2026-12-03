@@ -52,12 +52,12 @@ func Evaluate(dashboard databranch.Dashboard, request DecisionRequest) (operatio
 
 func validateDecision(request DecisionRequest) error {
 	operationID, err := operation.IDForRequest(operation.KindDecision, request.RequestID)
-	if err != nil || request.OperationID != operationID || request.intent().Validate(operation.KindDecision) != nil ||
-		!operation.ValidOperator(request.Actor) || request.Run.Workflow != "decision.yml" || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
-		request.OccurredAt.IsZero() || !operation.ValidIdentifier(request.SubjectID) ||
-		request.ExpectedBinding != "" && !operation.ValidIdentifier(request.ExpectedBinding) ||
-		!operation.IsDiagnostic(request.Guidance) || request.Action == operation.ActionRevise && request.Guidance == "" ||
-		request.Action != operation.ActionRevise && request.Guidance != "" {
+	validOperation := err == nil && request.OperationID == operationID
+	validRun := request.Run.Workflow == "decision.yml" && request.Run.ID > 0 &&
+		request.Run.Attempt > 0 && !request.OccurredAt.IsZero()
+
+	if !validOperation || !validRun || !operation.ValidOperator(request.Actor) ||
+		!operation.IsDiagnostic(request.Guidance) || request.intent().Validate(operation.KindDecision) != nil {
 		return fmt.Errorf("%w: operation, action, actor, run, or binding", errInvalidDecision)
 	}
 
