@@ -22,7 +22,7 @@ const measurement: BranchMeasurement = {
 };
 
 for (const width of [1440, 864, 768, 390]) {
-  test(`current dashboard pages at ${width}px`, { tag: "@design" }, async ({ page }) => {
+  test(`current dashboard pages at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
     await page.clock.setFixedTime(new Date("2026-11-30T12:05:00Z"));
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.route("**/api/v1/dashboard", (route) =>
@@ -43,12 +43,16 @@ for (const width of [1440, 864, 768, 390]) {
       await page.goto(path);
       await expect(ready).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({ path: `test-results/${name}-${width}.png`, animations: "disabled", fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+        animations: "disabled",
+        fullPage: true,
+      });
     }
 
     await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: emptyDashboard }));
     await page.goto("/");
     await expect(page.getByText("No decisions pending.")).toBeVisible();
-    await page.screenshot({ path: `test-results/quiet-${width}.png`, animations: "disabled", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath(`quiet-${width}.png`), animations: "disabled", fullPage: true });
   });
 }

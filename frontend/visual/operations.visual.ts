@@ -17,7 +17,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
   });
 
   for (const width of [1440, 864, 768, 390]) {
-    test(`review repair lineage, attempts and Actions evidence at ${width}px`, async ({ page }) => {
+    test(`review repair lineage, attempts and Actions evidence at ${width}px`, async ({ page }, testInfo) => {
       await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
       await page.setViewportSize({ width, height: 1000 });
       await page.goto("/workflows?view=failed&operation=op-repair-audacity-2");
@@ -27,7 +27,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       await expect(detail).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({
-        path: `test-results/operations-exhausted-flyout-${width}.png`,
+        path: testInfo.outputPath(`operations-exhausted-flyout-${width}.png`),
         fullPage: false,
         animations: "disabled",
       });
@@ -43,7 +43,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       await expect(page).toHaveURL(/\/workflows\/operations\/op-repair-audacity-2\?view=failed$/);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({
-        path: `test-results/operations-exhausted-expanded-${width}.png`,
+        path: testInfo.outputPath(`operations-exhausted-expanded-${width}.png`),
         fullPage: false,
         animations: "disabled",
       });
@@ -51,7 +51,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
   }
 
   for (const width of [1440, 390]) {
-    test(`show unknown and reconciliation operations with run links at ${width}px`, async ({ page }) => {
+    test(`show unknown and reconciliation operations with run links at ${width}px`, async ({ page }, testInfo) => {
       const unknown: SnapshotOperation = {
         ...exhausted,
         id: "op-unknown",
@@ -88,7 +88,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       );
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({
-        path: `test-results/operations-unknown-${width}.png`,
+        path: testInfo.outputPath(`operations-unknown-${width}.png`),
         fullPage: false,
         animations: "disabled",
       });
@@ -104,7 +104,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
   }
 
   for (const width of [1440, 390]) {
-    test(`read the durable patch and staged comparison at ${width}px`, async ({ page }) => {
+    test(`read the durable patch and staged comparison at ${width}px`, async ({ page }, testInfo) => {
       const patch = "diff --git a/README.md b/README.md\n+<script>example()</script>\n+" + "long line".repeat(45);
       const bytes = Buffer.from(patch, "utf8");
       const digest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -159,7 +159,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       ).toBe(true);
       await patchText.scrollIntoViewIfNeeded();
       await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({ path: `test-results/durable-repair-${width}.png`, animations: "disabled" });
+      await page.screenshot({ path: testInfo.outputPath(`durable-repair-${width}.png`), animations: "disabled" });
     });
   }
 });
