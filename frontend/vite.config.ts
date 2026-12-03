@@ -1,4 +1,5 @@
 import react from "@vitejs/plugin-react";
+import deslop, { recommendedRules } from "ai-deslop";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { defineConfig } from "vite-plus";
 
@@ -29,12 +30,15 @@ export default defineConfig({
   },
   lint: {
     plugins: ["oxc", "typescript", "import", "unicorn", "react", "vitest"],
-    jsPlugins: ["@stylistic/eslint-plugin"],
+    jsPlugins: ["@stylistic/eslint-plugin", "ai-deslop"],
     categories: {
       correctness: "error",
       suspicious: "error",
     },
     rules: {
+      ...Object.fromEntries(Object.keys(deslop.rules).map((name) => [`deslop/${name}`, "error"] as const)),
+      ...recommendedRules,
+      "deslop/canonical-class-names": "off",
       "@stylistic/padding-line-between-statements": [
         "error",
         { blankLine: "always", prev: "*", next: ["const", "let", "var"] },
@@ -75,7 +79,6 @@ export default defineConfig({
       "typescript/restrict-template-expressions": "error",
       "typescript/no-unnecessary-template-expression": "error",
       "typescript/no-redundant-type-constituents": "error",
-      "typescript/no-floating-promises": "off",
       "typescript/unbound-method": "off",
       "unicorn/prefer-node-protocol": "error",
       "import/no-unassigned-import": "off",
@@ -84,6 +87,18 @@ export default defineConfig({
       "unicorn/prefer-add-event-listener": "off",
       "react/react-in-jsx-scope": "off",
     },
+    overrides: [
+      {
+        files: ["**/*.tailwind.{js,jsx,ts,tsx}"],
+        rules: {
+          "deslop/canonical-class-names": ["error", { cssPath: "./node_modules/tailwindcss/index.css" }],
+        },
+      },
+      {
+        files: ["src/lib/json.ts"],
+        rules: { "deslop/no-runtime-typeof": ["error", { allowInTypeGuards: true }] },
+      },
+    ],
     options: {
       typeAware: true,
       typeCheck: true,

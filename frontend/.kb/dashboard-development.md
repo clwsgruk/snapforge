@@ -18,6 +18,11 @@ parent directories. Avoid barrel files for shortening import paths.
 
 Aim for 500 lines per source file and stay within the configured oxlint limits. `vp check` must
 pass without warnings. The Vite config owns the Prism-derived oxfmt and oxlint settings.
+It enables the rules exported by `ai-deslop` and keeps the recommended preset's native rules
+and options. Files named `*.tailwind.{js,jsx,ts,tsx}` opt in to class-name linting with the
+default Tailwind theme. Pragma components use plain CSS. Runtime `typeof` checks belong in
+the type guards in `src/lib/json.ts`. When upgrading Vite+, align the `@oxlint/plugins`
+override with its Oxlint version.
 [Lint configuration](../vite.config.ts) ·
 [Repository structural limits](../../.kb/contributor-workflow.md)
 
