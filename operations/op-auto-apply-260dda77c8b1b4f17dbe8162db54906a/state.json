@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-260dda77c8b1b4f17dbe8162db54906a",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/luanti",
       "finding_id": "finding-8e3ed71dc9caeecb3789b65e19a966ac",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:622a71e83dfd149a82d1976bee725f6911a67066d43a576165575aa0527f4a43"
     },
     "created_at": "2026-12-03T21:07:12.768984695Z",
-    "updated_at": "2026-12-03T21:07:12.768984695Z",
+    "updated_at": "2026-12-03T21:07:57.425776343Z",
+    "completed_at": "2026-12-03T21:07:57.425776343Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47202423630,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T21:07:57.425776343Z",
+        "completed_at": "2026-12-03T21:07:57.425776343Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/luanti",
+        "url": "https://github.com/snapcrafters/luanti/issues/67",
+        "number": 67,
+        "recorded_at": "2026-12-03T21:07:57.425776343Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-0d94f4859e04c505336e856253107415",
+      "payload_digest": "sha256:43125f252eec3307ea7388660167e9ffe57f92130ee3bc50bd24a18d170960ca",
+      "occurred_at": "2026-12-03T21:07:57.425776343Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-0d94f4859e04c505336e856253107415"
 }
