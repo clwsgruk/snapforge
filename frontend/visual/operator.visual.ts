@@ -72,6 +72,43 @@ test("keyboard opens an operation and returns focus to its trigger", async ({ pa
   await expect(opener).toBeFocused();
 });
 
+test("a pending repair links to its owning workflow before any phases are published", async ({ page }) => {
+  const pending = {
+    id: "op-queued-repair",
+    kind: "repair",
+    label: "Pending",
+    status: "pending",
+    created_at: dashboard.collected_at,
+    updated_at: dashboard.collected_at,
+    operator_retry_allowed: false,
+    subject: { repository: "snapcrafters/webkitgtk-sdk" },
+    phases: [],
+    owner: {
+      ref: "refs/heads/gha",
+      run: { repository: "clwsgruk/snapforge", workflow: "monitor.yaml", run_id: 17009, run_attempt: 2 },
+    },
+  };
+
+  await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: { ...dashboard, operations: [pending] } }));
+  await page.goto("/");
+
+  const card = page.getByRole("region", { name: "Repair status" });
+  const run = "https://github.com/clwsgruk/snapforge/actions/runs/17009/attempts/2";
+
+  await expect(card.getByRole("link", { name: /Open repair workflow run/ })).toHaveAttribute("href", run);
+
+  const opener = card.getByRole("link", { name: "View repair details" });
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+
+  const flyout = page.getByRole("dialog", { name: "Repair operation" });
+
+  await expect(flyout.getByRole("link", { name: /Open owning Actions run/ })).toHaveAttribute("href", run);
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
 test("approves the selected proposal and displays its submitted request", async ({ page }) => {
   const subject = dashboard.pending_actions.find((item) => item.id === "action-approve-obs");
 

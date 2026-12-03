@@ -73,7 +73,7 @@ const DashboardOverview = ({
   const expanded = Boolean(selectedID && params.get("display") === "full");
   const requests = useDecisionRequests(dashboard, onChanged);
   const close = useCallback((): void => navigate(dashboardDetailURL(cardID)), [cardID]);
-  const operationHref = (id: string, full: boolean): string => dashboardDetailURL(cardID, id, full);
+  const operationHref = (id: string, full = false): string => dashboardDetailURL(cardID, id, full);
 
   return (
     <>
@@ -91,7 +91,7 @@ const DashboardOverview = ({
           </div>
         )}
         <SnapshotDecisions dashboard={dashboard} requests={requests} expanded={cardID} />
-        <RepairStatus operations={dashboard.operations} />
+        <RepairStatus operations={dashboard.operations} operationHref={operationHref} />
         <GitHubActivity dashboard={dashboard} />
         <DisabledWorkflows dashboard={dashboard} submissions={requests.submissions} />
       </div>

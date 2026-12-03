@@ -136,7 +136,16 @@ test.describe("operation design captures", { tag: "@design" }, () => {
         route.fulfill({ body: bytes, contentType: "text/plain" }),
       );
       await page.setViewportSize({ width, height: 1000 });
-      await page.goto("/workflows/operations/op-durable-repair");
+      await page.goto("/");
+      await page
+        .getByRole("region", { name: "Repair status" })
+        .getByRole("link", { name: "View repair evidence" })
+        .click();
+
+      const flyout = page.getByRole("dialog", { name: "Repair operation" });
+
+      await expect(flyout.getByRole("heading", { name: "Repair patches and logs" })).toBeVisible();
+      await flyout.getByRole("link", { name: "Open full screen" }).click();
 
       const detail = page.getByRole("region", { name: "Repair operation" });
 

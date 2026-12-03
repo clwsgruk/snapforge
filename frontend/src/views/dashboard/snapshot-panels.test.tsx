@@ -76,7 +76,8 @@ test("renders the exhausted repair on the overview", () => {
   expect(screen.queryByRole("heading", { name: "Data-branch growth" })).not.toBeInTheDocument();
   expect(screen.getByText("Validation failed · 3 of 3 attempts")).toBeInTheDocument();
   expect(screen.getAllByText("Failed validator: snapcraft-native-lxd")).toHaveLength(3);
-  expect(screen.getByRole("link", { name: "Open Actions run" })).toHaveAttribute(
+  expect(screen.getByText("No logs or patch were published for this repair.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Open repair workflow run/ })).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
   );

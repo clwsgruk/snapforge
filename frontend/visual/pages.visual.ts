@@ -50,6 +50,14 @@ for (const width of [1440, 864, 768, 390]) {
       });
 
       if (name === "dashboard") {
+        const repair = page
+          .getByRole("region", { name: "Repair status" })
+          .getByRole("article")
+          .filter({ hasText: "obs-studio" });
+
+        await repair.evaluate((card) => card.scrollIntoView({ block: "center" }));
+        await repair.screenshot({ path: testInfo.outputPath(`repair-card-${width}.png`), animations: "disabled" });
+
         for (const heading of ["Failed GitHub workflows", "Disabled workflows"]) {
           const section = page.getByRole("region", { name: heading });
 

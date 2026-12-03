@@ -80,6 +80,12 @@ snapshot and a current control for that workflow. The worker needs
 
 ### Review or approve a repair
 
+In **Repair status**, **Open repair workflow run** takes you to the owning GitHub
+Actions attempt, including while the repair is pending. **View repair details**
+opens the operation in a fly-out. When evidence is published, the link reads
+**View repair evidence** and the fly-out includes the available agent logs,
+validator output and patches.
+
 1. In a dashboard proposal card, choose **Review repair proposal** to open the operation fly-out.
    Choose **Open full screen** for a wider view, or close the fly-out to return to the card.
    Expand the candidate round to see its validator results and diagnostics.

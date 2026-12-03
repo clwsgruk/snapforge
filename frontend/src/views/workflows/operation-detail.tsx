@@ -128,6 +128,7 @@ export const OperationDetailView = ({
               <div className="operation-run-link">
                 {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>{missingRunLabel}</span>}
               </div>
+              {durableEvidence.length > 0 && <RepairEvidence operation={operation} />}
               <dl className="operation-facts">
                 <div>
                   <dt>Operation ID</dt>
@@ -182,7 +183,6 @@ export const OperationDetailView = ({
                   <p>No Actions phases recorded.</p>
                 )}
               </section>
-              {durableEvidence.length > 0 && <RepairEvidence operation={operation} />}
               {directEvidence.length > 0 && (
                 <section className="operation-evidence" aria-labelledby="operation-evidence-heading">
                   <h3 id="operation-evidence-heading">Operation evidence</h3>

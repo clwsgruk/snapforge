@@ -224,7 +224,7 @@
   overflow-wrap: anywhere;
 }
 .snapshot-action-list small,
-.repair-status-card__meta {
+.repair-status-card__meta time {
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-250);
 }
@@ -237,7 +237,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--dimension-150);
+}
+.repair-status-card__heading {
   justify-content: space-between;
+}
+.repair-status-card__meta {
+  align-items: baseline;
+}
+.repair-status-card__meta time {
+  margin-inline-start: auto;
 }
 .repair-attempts {
   display: grid;
