@@ -76,7 +76,8 @@ When GitHub accepts a rerun, the dashboard moves the original failed attempt
 to **GitHub workflow activity** and labels it **Rerun requested**. The link opens
 the current GitHub run. A later scan of that repository supplies the observed
 status. A failed next attempt appears under **Failed GitHub workflows** again.
-Skipped or refused reruns leave the failure visible.
+Operation history keeps **Rerun requested** as the outcome of the successful request,
+including after the next attempt finishes. Skipped or refused reruns leave the failure visible.
 
 ### Re-enable a disabled workflow
 

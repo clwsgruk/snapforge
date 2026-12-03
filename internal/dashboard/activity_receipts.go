@@ -11,10 +11,11 @@ import (
 
 type receiptTimes struct {
 	reruns, comments map[string]time.Time
+	rerunOperations  map[string]bool
 }
 
 func activityReceipts(revision databranch.Revision) receiptTimes {
-	times := receiptTimes{reruns: make(map[string]time.Time), comments: make(map[string]time.Time)}
+	times := receiptTimes{reruns: make(map[string]time.Time), comments: make(map[string]time.Time), rerunOperations: make(map[string]bool)}
 	if !revision.Trusted {
 		return times
 	}
@@ -58,11 +59,15 @@ func (times receiptTimes) record(op databranch.Operation, receipt operation.Effe
 		return
 	}
 
-	if op.Intent != nil && op.Intent.Action != action {
+	if (op.Intent != nil && op.Intent.Action != action) || receipt.Validate() != nil {
 		return
 	}
 
-	if receipt.Validate() == nil && receipt.RecordedAt.After(target[receipt.URL]) {
+	if action == operation.ActionRerun {
+		times.rerunOperations[op.ID] = true
+	}
+
+	if receipt.RecordedAt.After(target[receipt.URL]) {
 		target[receipt.URL] = receipt.RecordedAt
 	}
 }

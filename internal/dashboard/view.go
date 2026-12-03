@@ -93,7 +93,12 @@ func (s *Source) view(cached databranch.Revision) View {
 			item.Attempts[index].Evidence = list(item.Attempts[index].Evidence)
 		}
 
-		operations = append(operations, Operation{Operation: item, Label: item.Label()})
+		label := item.Label()
+		if receipts.rerunOperations[item.ID] {
+			label = "Rerun requested"
+		}
+
+		operations = append(operations, Operation{Operation: item, Label: label})
 		if item.Status == operation.StatusRunning || item.Status == operation.StatusPending && hasActiveWork(item) {
 			activeOperations++
 		}

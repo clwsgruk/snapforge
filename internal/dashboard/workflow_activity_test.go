@@ -106,3 +106,30 @@ func TestObservedActiveAttemptSupersedesRequestedRerun(t *testing.T) {
 		t.Fatalf("requested = %+v, active = %+v, summary = %+v", view.RequestedReruns, view.InProgressRuns, view.Summary)
 	}
 }
+
+func TestOperationHistoryShowsConfirmedRerunRequests(t *testing.T) {
+	for _, outcome := range []operation.Outcome{operation.OutcomeCompleted, operation.OutcomeAlreadyApplied} {
+		rev := rerunRevision()
+		op := &rev.Dashboard.Operations[0]
+		op.ID, op.Outcome = "op-rerun", outcome
+		// The history outlives the activity row when a later scan sees the result.
+		rev.Dashboard.Observations.FailedRuns = nil
+		source := NewSource(nil, SourceOptions{})
+
+		if got := source.view(rev).Operations[0].Label; got != "Rerun requested" {
+			t.Errorf("confirmed %s rerun label = %q", outcome, got)
+		}
+
+		rev.Trusted = false
+		if got := source.view(rev).Operations[0].Label; got == "Rerun requested" {
+			t.Error("untrusted receipt confirmed a rerun")
+		}
+
+		rev.Trusted = true
+		op.Receipts = nil
+
+		if got := source.view(rev).Operations[0].Label; got == "Rerun requested" {
+			t.Error("a rerun intent without a receipt confirmed a rerun")
+		}
+	}
+}
