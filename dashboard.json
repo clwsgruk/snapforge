@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T18:10:45.834482551Z",
+  "generated_at": "2026-12-03T18:11:32.110468747Z",
   "application_version": "1ac3f793c29086afdb6adaf1feebef2e1f4b8890",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -2360,7 +2360,9 @@
     {
       "id": "op-auto-apply-c7a4a3aed718b18ed1a4c3839110917a",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "GitHub confirms the workflow is active",
       "subject": {
         "repository": "snapcrafters/simplenote",
         "finding_id": "finding-392c4a6d5d98db96d5ca33d0366884f8",
@@ -2376,9 +2378,33 @@
         "expected_binding": "sha256:17b28ff72279e6207db43e55037d92c3aa542ffbbbbd3708ad8f35601f7f5092"
       },
       "created_at": "2026-12-03T18:07:53.214056341Z",
-      "updated_at": "2026-12-03T18:07:53.214056341Z",
+      "updated_at": "2026-12-03T18:08:42.883187094Z",
+      "completed_at": "2026-12-03T18:08:42.883187094Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47168029595,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T18:08:42.883187094Z",
+          "completed_at": "2026-12-03T18:08:42.883187094Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "enable-workflow",
+          "repository": "snapcrafters/simplenote",
+          "url": "https://github.com/snapcrafters/simplenote/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+          "workflow_id": 79253605,
+          "recorded_at": "2026-12-03T18:08:42.883187094Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -3051,7 +3077,7 @@
       "operation_id": "op-scan-47168029595",
       "title": "Re-enable inactive workflow",
       "summary": "Update is disabled due to inactivity",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-c7a4a3aed718b18ed1a4c3839110917a",
       "submitted_at": "2026-12-03T18:07:53.214056341Z",
       "binding_hash": "sha256:17b28ff72279e6207db43e55037d92c3aa542ffbbbbd3708ad8f35601f7f5092",
@@ -4067,6 +4093,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
       "reason": "rerun was already requested; GitHub exposes a later attempt"
+    },
+    {
+      "event_id": "evt-bee7917c0015735a1907d5f81a4b37d9",
+      "recorded_at": "2026-12-03T18:11:32.110468747Z",
+      "operation_id": "op-auto-apply-c7a4a3aed718b18ed1a4c3839110917a",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/simplenote",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-c7a4a3aed718b18ed1a4c3839110917a",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47168029595,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+      "reason": "GitHub confirms the workflow is active"
     }
   ]
 }

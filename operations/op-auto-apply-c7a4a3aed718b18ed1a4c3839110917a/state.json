@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-c7a4a3aed718b18ed1a4c3839110917a",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "GitHub confirms the workflow is active",
     "subject": {
       "repository": "snapcrafters/simplenote",
       "finding_id": "finding-392c4a6d5d98db96d5ca33d0366884f8",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:17b28ff72279e6207db43e55037d92c3aa542ffbbbbd3708ad8f35601f7f5092"
     },
     "created_at": "2026-12-03T18:07:53.214056341Z",
-    "updated_at": "2026-12-03T18:07:53.214056341Z",
+    "updated_at": "2026-12-03T18:08:42.883187094Z",
+    "completed_at": "2026-12-03T18:08:42.883187094Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47168029595,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T18:08:42.883187094Z",
+        "completed_at": "2026-12-03T18:08:42.883187094Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "enable-workflow",
+        "repository": "snapcrafters/simplenote",
+        "url": "https://github.com/snapcrafters/simplenote/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+        "workflow_id": 79253605,
+        "recorded_at": "2026-12-03T18:08:42.883187094Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-bee7917c0015735a1907d5f81a4b37d9",
+      "payload_digest": "sha256:22843e582d89cdb6bbf96948583a2865411fc02f6047996f4645beeba1313cc1",
+      "occurred_at": "2026-12-03T18:08:42.883187094Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-bee7917c0015735a1907d5f81a4b37d9"
 }

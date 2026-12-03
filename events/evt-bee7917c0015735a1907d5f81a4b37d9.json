@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-bee7917c0015735a1907d5f81a4b37d9",
+  "payload_digest": "sha256:22843e582d89cdb6bbf96948583a2865411fc02f6047996f4645beeba1313cc1",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-bee7917c0015735a1907d5f81a4b37d9",
+    "recorded_at": "2026-12-03T18:11:32.110468747Z",
+    "operation_id": "op-auto-apply-c7a4a3aed718b18ed1a4c3839110917a",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/simplenote",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-c7a4a3aed718b18ed1a4c3839110917a",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47168029595,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+    "reason": "GitHub confirms the workflow is active"
+  }
+}
