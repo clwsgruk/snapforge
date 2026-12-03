@@ -42,7 +42,6 @@ on:
         type: choice
         options:
           - bootstrap
-          - release-luanti-67
 
 permissions:
   contents: read
@@ -103,35 +102,6 @@ jobs:
           ATTEMPT: ${{ inputs.producer_run_attempt }}
         run: |
           case "$PHASE" in
-            release-luanti-67)
-              set -euo pipefail
-              [[ "$GITHUB_WORKFLOW_REF" == "clwsgruk/snapforge/.github/workflows/publish-state.yml@refs/heads/gha" ]]
-              [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 ]]
-              [[ "$GITHUB_ACTOR" == clwsgruk && "$GITHUB_TRIGGERING_ACTOR" == clwsgruk ]]
-              export GH_TOKEN="$SNAPFORGE_PUBLISHER_TOKEN"
-              api="repos/$GITHUB_REPOSITORY"
-              head=5eb9277a6cfa02db76cf0a1433d4cc2ea52f9f69
-              tree=d75a821f5e531b12dac309653a8a3d6f567c49d6
-              op=op-auto-apply-260dda77c8b1b4f17dbe8162db54906a
-              action=action-scan-622a71e83dfd149a82d1976bee725f69
-              [[ "$(gh api "$api/git/ref/heads/data" --jq .object.sha)" == "$head" ]]
-              gh api "$api/commits/$head" | jq -e --arg tree "$tree" '
-                .commit.verification.verified and .author.id == 363120791 and .committer.id == 19864447 and .commit.tree.sha == $tree' >/dev/null
-              gh api "$api/contents/dashboard.json?ref=$head" --jq .content | base64 -d | jq --arg op "$op" --arg action "$action" '
-                del(.operations[] | select(.id == $op)) | del(.pending_actions[] | select(.id == $action))' > dashboard.json
-              [[ "$(git hash-object dashboard.json)" == 110154a50f0ecc888d143dff2b374515ea2cab90 ]]
-              jq -n --rawfile dashboard dashboard.json --arg tree "$tree" --arg path "operations/$op/state.json" '{
-                base_tree:$tree,tree:[{path:"dashboard.json",mode:"100644",type:"blob",content:$dashboard},
-                                     {path:$path,mode:"100644",type:"blob",sha:null}]}' > tree.json
-              updated=$(gh api --method POST "$api/git/trees" --input tree.json --jq .sha)
-              [[ "$updated" == d010f47ac6bb3e12b45a7946430181029cf6d94b ]]
-              jq -n --arg head "$head" --arg tree "$updated" '{
-                parents:[$head],tree:$tree,message:"chore(data): release the previous FYI claim for snapcrafters/luanti#67"}' > commit.json
-              next=$(gh api --method POST "$api/git/commits" --input commit.json --jq .sha)
-              gh api "$api/commits/$next" | jq -e --arg head "$head" --arg tree "$updated" '
-                .commit.verification.verified and .author.id == 363120791 and .committer.id == 19864447
-                and [.parents[].sha] == [$head] and .commit.tree.sha == $tree' >/dev/null
-              gh api --method PATCH "$api/git/refs/heads/data" -f sha="$next" -F force=false --jq .object.sha ;;
             plan)
               snapforge state plan-monitor --application-version "$REVISION" --defer-repair-for-pr "$DEFER_REPAIR_FOR_PR" --hold-admission="$HOLD_ADMISSION" \
                 --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$GITHUB_RUN_ATTEMPT" ;;
