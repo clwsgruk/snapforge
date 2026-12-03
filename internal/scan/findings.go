@@ -15,6 +15,33 @@ import (
 // repository observation. IDs match the legacy reducer, while timestamps and
 // observation references are supplied by the stateless scan boundary.
 func ExtractFindings(repository, reference string, observed map[string]any, observedAt time.Time) ([]observation.Finding, error) {
+	findings, err := decodeFindings(repository, observed)
+	if err != nil {
+		return nil, err
+	}
+
+	observedAt = observedAt.UTC().Truncate(time.Second)
+
+	for i := range findings {
+		finding := &findings[i]
+		finding.ID = findingIdentifier(repository, finding.Fingerprint)
+		finding.Repository = repository
+		finding.Status = observation.FindingOpen
+		finding.ObservationRef = reference
+		finding.FirstSeenAt = observedAt
+		finding.LastSeenAt = observedAt
+		finding.Summary = redactedDiagnostic(finding.Summary)
+		finding.SourceURL = publishedURL(finding.SourceURL)
+	}
+
+	slices.SortFunc(findings, func(left, right observation.Finding) int {
+		return strings.Compare(left.ID, right.ID)
+	})
+
+	return findings, nil
+}
+
+func decodeFindings(repository string, observed map[string]any) ([]observation.Finding, error) {
 	findings := make([]observation.Finding, 0)
 
 	for _, value := range objectList(observed["failed_runs"]) {
@@ -24,9 +51,12 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 		}
 
 		run.Repository = repository
-		fingerprint := "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA
-		summary := observedFailureSummary(run.Name, value["details"])
-		findings = append(findings, newObservedFinding(repository, "failed-run", fingerprint, reference, summary, run.AttemptURL(), observedAt))
+		findings = append(findings, observation.Finding{
+			Kind:        "failed-run",
+			Fingerprint: "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA,
+			Summary:     observedFailureSummary(run.Name, value["details"]),
+			SourceURL:   run.AttemptURL(),
+		})
 	}
 
 	for _, value := range objectList(observed["testing_issues"]) {
@@ -40,8 +70,12 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 			summary = fmt.Sprintf("Testing issue #%d", issue.Number)
 		}
 
-		fingerprint := fmt.Sprintf("testing-issue:%d", issue.Number)
-		findings = append(findings, newObservedFinding(repository, "testing-issue", fingerprint, reference, summary, issue.URL, observedAt))
+		findings = append(findings, observation.Finding{
+			Kind:        "testing-issue",
+			Fingerprint: fmt.Sprintf("testing-issue:%d", issue.Number),
+			Summary:     summary,
+			SourceURL:   issue.URL,
+		})
 	}
 
 	for _, value := range objectList(observed["open_pull_requests"]) {
@@ -55,8 +89,12 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 			summary = fmt.Sprintf("Pull request #%d", pullRequest.Number)
 		}
 
-		fingerprint := fmt.Sprintf("pull-request:%d", pullRequest.Number)
-		findings = append(findings, newObservedFinding(repository, "pull-request", fingerprint, reference, summary, pullRequest.URL, observedAt))
+		findings = append(findings, observation.Finding{
+			Kind:        "pull-request",
+			Fingerprint: fmt.Sprintf("pull-request:%d", pullRequest.Number),
+			Summary:     summary,
+			SourceURL:   pullRequest.URL,
+		})
 	}
 
 	for _, value := range objectList(observed["workflows"]) {
@@ -66,14 +104,14 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 		}
 
 		if fingerprint := workflow.InactivityFingerprint(); fingerprint != "" {
-			findings = append(findings, newObservedFinding(repository, observation.WorkflowInactivity, fingerprint, reference,
-				workflow.Name+" is disabled due to inactivity", workflow.URL, observedAt))
+			findings = append(findings, observation.Finding{
+				Kind:        observation.WorkflowInactivity,
+				Fingerprint: fingerprint,
+				Summary:     workflow.Name + " is disabled due to inactivity",
+				SourceURL:   workflow.URL,
+			})
 		}
 	}
-
-	slices.SortFunc(findings, func(left, right observation.Finding) int {
-		return strings.Compare(left.ID, right.ID)
-	})
 
 	return findings, nil
 }
@@ -127,23 +165,6 @@ func failureAnnotation(details map[string]any) string {
 	}
 
 	return ""
-}
-
-func newObservedFinding(repository, kind, fingerprint, reference, summary, sourceURL string, observedAt time.Time) observation.Finding {
-	observedAt = observedAt.UTC().Truncate(time.Second)
-
-	return observation.Finding{
-		ID:             findingIdentifier(repository, fingerprint),
-		Repository:     repository,
-		Kind:           kind,
-		Fingerprint:    fingerprint,
-		Status:         observation.FindingOpen,
-		Summary:        redactedDiagnostic(summary),
-		SourceURL:      publishedURL(sourceURL),
-		ObservationRef: reference,
-		FirstSeenAt:    observedAt.UTC(),
-		LastSeenAt:     observedAt.UTC(),
-	}
 }
 
 func findingIdentifier(repository, fingerprint string) string {
