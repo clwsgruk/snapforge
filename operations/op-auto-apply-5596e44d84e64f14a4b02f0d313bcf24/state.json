@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
     "kind": "apply",
-    "status": "pending",
+    "status": "unknown",
+    "outcome": "outcome-unknown",
+    "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412478192",
     "subject": {
       "repository": "snapcrafters/codespell",
       "finding_id": "finding-288847e7783de478df953351b02d1293",
@@ -19,9 +21,25 @@
       "expected_binding": "sha256:a59bfb1ddfa279bb4201811966dceb391bb5f5e1d09fb6ffe42c26b1794a4f0b"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T16:28:54.387819381Z",
+    "updated_at": "2026-12-03T16:29:36Z",
+    "completed_at": "2026-12-03T16:29:36Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47150097848,
+          "run_attempt": 1,
+          "job_id": 144412478192
+        },
+        "started_at": "2026-12-03T16:29:36Z",
+        "completed_at": "2026-12-03T16:29:36Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +50,21 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-recovered-795691649ff818bfd4e5fb2735abaaff-effect",
+      "payload_digest": "sha256:d1038d2ab8831395428c7db31e17cd98570631719f2b2bc27e3fc555c84d9299",
+      "occurred_at": "2026-12-03T16:29:36Z",
+      "status": "unknown",
+      "outcome": "outcome-unknown"
+    }
+  ],
+  "terminal_event_id": "evt-recovered-795691649ff818bfd4e5fb2735abaaff-effect",
+  "terminal_recovery": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 47150097848,
+    "run_attempt": 1,
+    "job_id": 144412478192
+  }
 }

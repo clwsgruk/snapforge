@@ -1,8 +1,8 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T16:28:54.387819381Z",
-  "application_version": "beb9b9479231836e1b276503123b20454372f16d",
+  "generated_at": "2026-12-03T16:32:50.085940772Z",
+  "application_version": "85b0f62a0dc16a3410b7b08f4d04c8c66bdda743",
   "schedule": {
     "cron": "17 * * * *",
     "label": "hourly at :17 UTC, best effort",
@@ -1195,7 +1195,9 @@
     {
       "id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412935058",
       "subject": {
         "repository": "snapcrafters/luanti",
         "finding_id": "finding-ac34670555ed2f38b9da10a207eed811",
@@ -1211,9 +1213,25 @@
         "expected_binding": "sha256:ef51665e5036eada12680c1414e4b02e773cb36b9624641d564d4321d63cd8d6"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:30:22Z",
+      "completed_at": "2026-12-03T16:30:22Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412935058
+          },
+          "started_at": "2026-12-03T16:30:22Z",
+          "completed_at": "2026-12-03T16:30:22Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1227,7 +1245,9 @@
     {
       "id": "op-auto-apply-0a2198e11a4a99447d4277782843dc97",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477872",
       "subject": {
         "repository": "snapcrafters/cumulonimbus",
         "finding_id": "finding-587e4be931446cd5d918bf00a832d3dc",
@@ -1243,9 +1263,25 @@
         "expected_binding": "sha256:2c22f095899ddefba002d38b313bc3832690dda33a6d6ac9dc6d039ccdf2a019"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:29:42Z",
+      "completed_at": "2026-12-03T16:29:42Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412477872
+          },
+          "started_at": "2026-12-03T16:29:42Z",
+          "completed_at": "2026-12-03T16:29:42Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1259,7 +1295,9 @@
     {
       "id": "op-auto-apply-25229f4753c2ffe9559171f26819bd03",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412923373",
       "subject": {
         "repository": "snapcrafters/jenkins",
         "finding_id": "finding-387e1af1a235f9bcdf9d60d67b7c6fa8",
@@ -1275,9 +1313,25 @@
         "expected_binding": "sha256:b0a88db3428a47d447821329b785a1a68559eb074b039a58def6faf943ef3ef2"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:30:19Z",
+      "completed_at": "2026-12-03T16:30:19Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412923373
+          },
+          "started_at": "2026-12-03T16:30:19Z",
+          "completed_at": "2026-12-03T16:30:19Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1291,7 +1345,9 @@
     {
       "id": "op-auto-apply-25a02b7f197e04bde13c2e486ebae532",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412863870",
       "subject": {
         "repository": "snapcrafters/get-iplayer",
         "finding_id": "finding-e538d2bf931fd8fde725b470755eac25",
@@ -1307,9 +1363,25 @@
         "expected_binding": "sha256:09c410989a4e40aabe0f975e236f4f0228b145f6fbe3fbd574aba058d9b909d7"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:30:13Z",
+      "completed_at": "2026-12-03T16:30:13Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412863870
+          },
+          "started_at": "2026-12-03T16:30:13Z",
+          "completed_at": "2026-12-03T16:30:13Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1323,7 +1395,9 @@
     {
       "id": "op-auto-apply-260dda77c8b1b4f17dbe8162db54906a",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412928590",
       "subject": {
         "repository": "snapcrafters/luanti",
         "finding_id": "finding-8e3ed71dc9caeecb3789b65e19a966ac",
@@ -1339,9 +1413,25 @@
         "expected_binding": "sha256:622a71e83dfd149a82d1976bee725f6911a67066d43a576165575aa0527f4a43"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:30:29Z",
+      "completed_at": "2026-12-03T16:30:29Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412928590
+          },
+          "started_at": "2026-12-03T16:30:29Z",
+          "completed_at": "2026-12-03T16:30:29Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1355,7 +1445,9 @@
     {
       "id": "op-auto-apply-32b7d98e847206f934048ef799e1fbdf",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144413405512",
       "subject": {
         "repository": "snapcrafters/opentyrian",
         "finding_id": "finding-b42c3829e48d15c7debae86ad20a77e0",
@@ -1371,9 +1463,25 @@
         "expected_binding": "sha256:2a9a749ef1f4f37f00328d961939ff90ae35b1900c5f256a9360257360ae9c9b"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:30:54Z",
+      "completed_at": "2026-12-03T16:30:54Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144413405512
+          },
+          "started_at": "2026-12-03T16:30:54Z",
+          "completed_at": "2026-12-03T16:30:54Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1387,7 +1495,9 @@
     {
       "id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412478192",
       "subject": {
         "repository": "snapcrafters/codespell",
         "finding_id": "finding-288847e7783de478df953351b02d1293",
@@ -1403,9 +1513,25 @@
         "expected_binding": "sha256:a59bfb1ddfa279bb4201811966dceb391bb5f5e1d09fb6ffe42c26b1794a4f0b"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:29:36Z",
+      "completed_at": "2026-12-03T16:29:36Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412478192
+          },
+          "started_at": "2026-12-03T16:29:36Z",
+          "completed_at": "2026-12-03T16:29:36Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1419,7 +1545,9 @@
     {
       "id": "op-auto-apply-609da2ac187df767739dad42815244d7",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477893",
       "subject": {
         "repository": "snapcrafters/axel",
         "finding_id": "finding-85a7a4cc6161132028fde804262f4b35",
@@ -1435,9 +1563,25 @@
         "expected_binding": "sha256:02aa811495777154ccad15bcacf64b8406dffa2318e357ad50708dd14952c3ff"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:29:42Z",
+      "completed_at": "2026-12-03T16:29:42Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412477893
+          },
+          "started_at": "2026-12-03T16:29:42Z",
+          "completed_at": "2026-12-03T16:29:42Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1451,7 +1595,9 @@
     {
       "id": "op-auto-apply-808e4388d9364ac389451fb32f5206e2",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144413303106",
       "subject": {
         "repository": "snapcrafters/nano",
         "finding_id": "finding-451bf47bdb3de160253ce1b83c1fbf26",
@@ -1467,9 +1613,25 @@
         "expected_binding": "sha256:cdb0510be4808ab2bad6bcfc43218d43c5916c3565cd09997cf003401aec2fe6"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:30:48Z",
+      "completed_at": "2026-12-03T16:30:48Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144413303106
+          },
+          "started_at": "2026-12-03T16:30:48Z",
+          "completed_at": "2026-12-03T16:30:48Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -1483,7 +1645,9 @@
     {
       "id": "op-auto-apply-d68081e4383b787653c4363dce3e9f47",
       "kind": "apply",
-      "status": "pending",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477845",
       "subject": {
         "repository": "snapcrafters/ffmpeg-2404-sdk",
         "finding_id": "finding-6014c93055030a88e830d56291aab2ea",
@@ -1499,9 +1663,25 @@
         "expected_binding": "sha256:53dfc9d27264862a7dc106e7cd95e2ce8afeada81c2bbf4b5621e97df56513cb"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T16:28:54.387819381Z",
+      "updated_at": "2026-12-03T16:29:41Z",
+      "completed_at": "2026-12-03T16:29:41Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47150097848,
+            "run_attempt": 1,
+            "job_id": 144412477845
+          },
+          "started_at": "2026-12-03T16:29:41Z",
+          "completed_at": "2026-12-03T16:29:41Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -2021,6 +2201,216 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1"
+    },
+    {
+      "event_id": "evt-recovered-1c41f765edecf88e79f262a1bb5a05e0-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-808e4388d9364ac389451fb32f5206e2",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/nano",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-808e4388d9364ac389451fb32f5206e2",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144413303106
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144413303106"
+    },
+    {
+      "event_id": "evt-recovered-20f74d3910ca60d9dcf56d0f3bdfc5e2-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-32b7d98e847206f934048ef799e1fbdf",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/opentyrian",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-32b7d98e847206f934048ef799e1fbdf",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144413405512
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144413405512"
+    },
+    {
+      "event_id": "evt-recovered-2b79d88d7a465669966e4ead7f3fe9df-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-260dda77c8b1b4f17dbe8162db54906a",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/luanti",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-260dda77c8b1b4f17dbe8162db54906a",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412928590
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412928590"
+    },
+    {
+      "event_id": "evt-recovered-5e7e8a249596c69076c49baa836731e6-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-0a2198e11a4a99447d4277782843dc97",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/cumulonimbus",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-0a2198e11a4a99447d4277782843dc97",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412477872
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477872"
+    },
+    {
+      "event_id": "evt-recovered-6ae576eeea6f6d23b67ddce1bef86430-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-d68081e4383b787653c4363dce3e9f47",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/ffmpeg-2404-sdk",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-d68081e4383b787653c4363dce3e9f47",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412477845
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477845"
+    },
+    {
+      "event_id": "evt-recovered-74cef7c3e0f803bf652d4e0317786097-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/luanti",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-072c0fa3a8fcf83b5b56c1a2950c0964",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412935058
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412935058"
+    },
+    {
+      "event_id": "evt-recovered-795691649ff818bfd4e5fb2735abaaff-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-5596e44d84e64f14a4b02f0d313bcf24",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/codespell",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-5596e44d84e64f14a4b02f0d313bcf24",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412478192
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412478192"
+    },
+    {
+      "event_id": "evt-recovered-a93abe5fb584c8d43e7c1de41d6a36d0-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-25a02b7f197e04bde13c2e486ebae532",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/get-iplayer",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-25a02b7f197e04bde13c2e486ebae532",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412863870
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412863870"
+    },
+    {
+      "event_id": "evt-recovered-dd6e053ff8e4d0f8b210562d33ba5291-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-609da2ac187df767739dad42815244d7",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/axel",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-609da2ac187df767739dad42815244d7",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412477893
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477893"
+    },
+    {
+      "event_id": "evt-recovered-ee7ae446f820fe3983ce347e3bed8b54-effect",
+      "recorded_at": "2026-12-03T16:32:50.085940772Z",
+      "operation_id": "op-auto-apply-25229f4753c2ffe9559171f26819bd03",
+      "kind": "apply",
+      "action": "apply.unknown",
+      "repository": "snapcrafters/jenkins",
+      "actor": "github-actions[bot]",
+      "status": "unknown",
+      "outcome": "outcome-unknown",
+      "request_id": "req-auto-25229f4753c2ffe9559171f26819bd03",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47150097848,
+        "run_attempt": 1,
+        "job_id": 144412923373
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+      "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412923373"
     }
   ]
 }

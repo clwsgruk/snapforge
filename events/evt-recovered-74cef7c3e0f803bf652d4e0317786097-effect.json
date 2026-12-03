@@ -1,0 +1,27 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-recovered-74cef7c3e0f803bf652d4e0317786097-effect",
+  "payload_digest": "sha256:4d6ac50896f0aee08b69667de81977eafd2b676735ff7baaf17be2201f7cce09",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-recovered-74cef7c3e0f803bf652d4e0317786097-effect",
+    "recorded_at": "2026-12-03T16:32:50.085940772Z",
+    "operation_id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
+    "kind": "apply",
+    "action": "apply.unknown",
+    "repository": "snapcrafters/luanti",
+    "actor": "github-actions[bot]",
+    "status": "unknown",
+    "outcome": "outcome-unknown",
+    "request_id": "req-auto-072c0fa3a8fcf83b5b56c1a2950c0964",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47150097848,
+      "run_attempt": 1,
+      "job_id": 144412935058
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47150097848/attempts/1",
+    "reason": "Outcome unknown: target effect may have occurred but no receipt was published; run https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412935058"
+  }
+}

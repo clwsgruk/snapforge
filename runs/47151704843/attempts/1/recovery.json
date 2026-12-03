@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "recorder": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "maintenance.yml",
+    "run_id": 47151704843,
+    "run_attempt": 1
+  },
+  "inspected_head": "a49aa3a12fd8f2c39cbacc0a06b2eea32f2dd42d",
+  "outstanding": 10,
+  "awaiting": 0,
+  "lookup_issues": 0,
+  "event_ids": [
+    "evt-recovered-74cef7c3e0f803bf652d4e0317786097-effect",
+    "evt-recovered-5e7e8a249596c69076c49baa836731e6-effect",
+    "evt-recovered-ee7ae446f820fe3983ce347e3bed8b54-effect",
+    "evt-recovered-a93abe5fb584c8d43e7c1de41d6a36d0-effect",
+    "evt-recovered-2b79d88d7a465669966e4ead7f3fe9df-effect",
+    "evt-recovered-20f74d3910ca60d9dcf56d0f3bdfc5e2-effect",
+    "evt-recovered-795691649ff818bfd4e5fb2735abaaff-effect",
+    "evt-recovered-dd6e053ff8e4d0f8b210562d33ba5291-effect",
+    "evt-recovered-1c41f765edecf88e79f262a1bb5a05e0-effect",
+    "evt-recovered-6ae576eeea6f6d23b67ddce1bef86430-effect"
+  ]
+}
