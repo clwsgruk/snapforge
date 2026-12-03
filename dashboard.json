@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T18:03:22.966950764Z",
+  "generated_at": "2026-12-03T18:05:31.605805557Z",
   "application_version": "1ac3f793c29086afdb6adaf1feebef2e1f4b8890",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -1370,21 +1370,16 @@
       "created_at": "2026-12-03T17:58:24Z"
     },
     {
-      "id": "classification-4bae07383cddb88df6807baa0bcc883b",
+      "id": "classification-169959cc1c12356228025ab78e7cfbf7",
       "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
       "repository": "snapcrafters/signal-desktop",
       "revision": 0,
-      "classifier_id": "unclassified-job",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
-      "evidence": [
-        "Job 144239518826 (🚢 Release to latest/candidate (arm64)): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/signal-desktop/actions/runs/47102455765/job/144239518826",
-        "[log line 1, operation 1] 2026-12-03T12:07:19.8077039Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-03T12:07:19.8103488Z ##[group]Runner Image Provisioner"
-      ],
-      "authoritative": false,
+      "classifier_id": "agent:opencode",
+      "disposition": "transient",
+      "confidence": 0.95,
+      "summary": "Sandboxed triage identified a transient failure.",
+      "evidence": [],
+      "authoritative": true,
       "created_at": "2026-12-03T17:58:32Z"
     },
     {
@@ -2168,15 +2163,32 @@
     {
       "id": "op-classify-2bb94d8dd0915bf8c6bd6a27aaa18ec1",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/signal-desktop",
         "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9"
       },
       "created_at": "2026-12-03T17:59:09Z",
-      "updated_at": "2026-12-03T17:59:09Z",
+      "updated_at": "2026-12-03T18:04:52.600994014Z",
+      "completed_at": "2026-12-03T18:04:52.600994014Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47168029595,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T18:04:52.600994014Z",
+          "completed_at": "2026-12-03T18:04:52.600994014Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -2197,6 +2209,22 @@
         "head_sha": "6bb8ec82bfcc68e06152c53ca4e2f606e881822a",
         "workflow_path": ".github/workflows/release-to-candidate.yml",
         "evidence_digest": "sha256:ffc802ba2c963ddc799a11d7e8ac7720bff1b1f624a98611968c921baffc5b87"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
+          "observation_ref": "scan:scan-47168029595:snapcrafters/signal-desktop",
+          "observed_at": "2026-12-03T17:58:32Z",
+          "assessment_id": "classification-4bae07383cddb88df6807baa0bcc883b",
+          "policy_revision": "triage-v16",
+          "run_id": 47102455765,
+          "run_attempt": 1,
+          "head_sha": "6bb8ec82bfcc68e06152c53ca4e2f606e881822a",
+          "workflow_path": ".github/workflows/release-to-candidate.yml",
+          "evidence_digest": "sha256:ffc802ba2c963ddc799a11d7e8ac7720bff1b1f624a98611968c921baffc5b87"
+        },
+        "disposition": "transient",
+        "confidence": 0.95
       }
     },
     {
@@ -2933,6 +2961,27 @@
         "workflow_id": 292863652,
         "workflow_url": "https://github.com/snapcrafters/luanti/blob/candidate/.github/workflows/sync-version-with-upstream.yml"
       }
+    },
+    {
+      "id": "action-scan-f9177beaf202a8250d76a46286c9d16c",
+      "kind": "rerun",
+      "repository": "snapcrafters/signal-desktop",
+      "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
+      "operation_id": "op-scan-47168029595",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🚢 Release to latest/candidate” failed.",
+      "state": "pending",
+      "binding_hash": "sha256:f9177beaf202a8250d76a46286c9d16cdb61fe545186a5673528fe1274b608dc",
+      "created_at": "2026-12-03T17:58:32Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/signal-desktop",
+          "run_id": 47102455765,
+          "run_attempt": 1
+        },
+        "head_sha": "6bb8ec82bfcc68e06152c53ca4e2f606e881822a"
+      }
     }
   ],
   "allowed_controls": [
@@ -2968,6 +3017,12 @@
       "action": "rerun",
       "subject_id": "action-scan-69b02f701b17f547df24694ffa47be90",
       "binding_hash": "sha256:69b02f701b17f547df24694ffa47be901e12d57baf43ce5ce6f55a5aa435db5e",
+      "enabled": true
+    },
+    {
+      "action": "rerun",
+      "subject_id": "action-scan-f9177beaf202a8250d76a46286c9d16c",
+      "binding_hash": "sha256:f9177beaf202a8250d76a46286c9d16cdb61fe545186a5673528fe1274b608dc",
       "enabled": true
     }
   ],
@@ -3566,6 +3621,25 @@
       "kind": "classify",
       "action": "classify.succeeded",
       "repository": "snapcrafters/flightgear",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47168029595,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
+    },
+    {
+      "event_id": "evt-c2647a0c7a125b74253b9ae27693c851",
+      "recorded_at": "2026-12-03T18:05:31.605805557Z",
+      "operation_id": "op-classify-2bb94d8dd0915bf8c6bd6a27aaa18ec1",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/signal-desktop",
       "actor": "github-actions[bot]",
       "status": "succeeded",
       "outcome": "completed",
