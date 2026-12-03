@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T17:05:30.995396308Z",
+  "generated_at": "2026-12-03T17:06:15.18095442Z",
   "application_version": "88da82e8c79921b7816a0d79fd0fe3d186f598ac",
   "schedule": {
     "cron": "17 * * * *",
@@ -1449,7 +1449,9 @@
     {
       "id": "op-auto-apply-25a02b7f197e04bde13c2e486ebae532",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "GitHub confirms the workflow is active",
       "subject": {
         "repository": "snapcrafters/get-iplayer",
         "finding_id": "finding-e538d2bf931fd8fde725b470755eac25",
@@ -1465,7 +1467,8 @@
         "expected_binding": "sha256:09c410989a4e40aabe0f975e236f4f0228b145f6fbe3fbd574aba058d9b909d7"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T17:01:52.127896496Z",
+      "updated_at": "2026-12-03T17:04:00.289657798Z",
+      "completed_at": "2026-12-03T17:04:00.289657798Z",
       "operator_retry_allowed": false,
       "phases": [
         {
@@ -1481,6 +1484,28 @@
           },
           "started_at": "2026-12-03T16:30:13Z",
           "completed_at": "2026-12-03T16:30:13Z"
+        },
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47156625638,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T17:04:00.289657798Z",
+          "completed_at": "2026-12-03T17:04:00.289657798Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "enable-workflow",
+          "repository": "snapcrafters/get-iplayer",
+          "url": "https://github.com/snapcrafters/get-iplayer/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+          "workflow_id": 86150960,
+          "recorded_at": "2026-12-03T17:04:00.289657798Z"
         }
       ],
       "owner": {
@@ -2102,7 +2127,7 @@
       "operation_id": "op-scan-47150097848",
       "title": "Re-enable inactive workflow",
       "summary": "Update is disabled due to inactivity",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-25a02b7f197e04bde13c2e486ebae532",
       "submitted_at": "2026-12-03T16:28:54.387819381Z",
       "binding_hash": "sha256:09c410989a4e40aabe0f975e236f4f0228b145f6fbe3fbd574aba058d9b909d7",
@@ -2731,6 +2756,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-609da2ac187df767739dad42815244d7",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47156625638,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+      "reason": "GitHub confirms the workflow is active"
+    },
+    {
+      "event_id": "evt-dcc3f4f9ed7797a8fae77a8c7f1d060d",
+      "recorded_at": "2026-12-03T17:06:15.18095442Z",
+      "operation_id": "op-auto-apply-25a02b7f197e04bde13c2e486ebae532",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/get-iplayer",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-25a02b7f197e04bde13c2e486ebae532",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",

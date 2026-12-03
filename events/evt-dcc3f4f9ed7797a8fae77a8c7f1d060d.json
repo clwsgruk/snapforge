@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-dcc3f4f9ed7797a8fae77a8c7f1d060d",
+  "payload_digest": "sha256:41043d8ecec71ce0c88e47e0c16a26e5ccc3461be46394b7474399128c14d17b",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-dcc3f4f9ed7797a8fae77a8c7f1d060d",
+    "recorded_at": "2026-12-03T17:06:15.18095442Z",
+    "operation_id": "op-auto-apply-25a02b7f197e04bde13c2e486ebae532",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/get-iplayer",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-25a02b7f197e04bde13c2e486ebae532",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47156625638,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+    "reason": "GitHub confirms the workflow is active"
+  }
+}

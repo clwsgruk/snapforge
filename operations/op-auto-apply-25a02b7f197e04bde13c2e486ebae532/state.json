@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-25a02b7f197e04bde13c2e486ebae532",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "GitHub confirms the workflow is active",
     "subject": {
       "repository": "snapcrafters/get-iplayer",
       "finding_id": "finding-e538d2bf931fd8fde725b470755eac25",
@@ -19,7 +21,8 @@
       "expected_binding": "sha256:09c410989a4e40aabe0f975e236f4f0228b145f6fbe3fbd574aba058d9b909d7"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T17:01:52.127896496Z",
+    "updated_at": "2026-12-03T17:04:00.289657798Z",
+    "completed_at": "2026-12-03T17:04:00.289657798Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -35,6 +38,28 @@
         },
         "started_at": "2026-12-03T16:30:13Z",
         "completed_at": "2026-12-03T16:30:13Z"
+      },
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47156625638,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T17:04:00.289657798Z",
+        "completed_at": "2026-12-03T17:04:00.289657798Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "enable-workflow",
+        "repository": "snapcrafters/get-iplayer",
+        "url": "https://github.com/snapcrafters/get-iplayer/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+        "workflow_id": 86150960,
+        "recorded_at": "2026-12-03T17:04:00.289657798Z"
       }
     ],
     "owner": {
@@ -54,6 +79,14 @@
       "occurred_at": "2026-12-03T16:30:13Z",
       "status": "unknown",
       "outcome": "outcome-unknown"
+    },
+    {
+      "event_id": "evt-dcc3f4f9ed7797a8fae77a8c7f1d060d",
+      "payload_digest": "sha256:41043d8ecec71ce0c88e47e0c16a26e5ccc3461be46394b7474399128c14d17b",
+      "occurred_at": "2026-12-03T17:04:00.289657798Z",
+      "status": "succeeded",
+      "outcome": "completed"
     }
-  ]
+  ],
+  "terminal_event_id": "evt-dcc3f4f9ed7797a8fae77a8c7f1d060d"
 }
