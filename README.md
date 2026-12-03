@@ -1,6 +1,6 @@
 # Snapforge
 
-Snapforge monitors the Snapcrafters repositories listed in Tokenator. One hourly GitHub Actions run scans them, classifies findings and reserves work. The dashboard shows each outcome, including the validated patch and its staged fork commit when available.
+Snapforge monitors the Snapcrafters repositories listed in Tokenator. Every two hours, a GitHub Actions run scans them, classifies findings and reserves work. The dashboard shows each outcome, including the validated patch and its staged fork commit when available.
 
 ## Development
 

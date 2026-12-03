@@ -10,7 +10,11 @@ export const emptyDashboard: Dashboard = {
   data_sha: "a".repeat(40),
   controller_repository: "clwsgruk/snapforge",
   repository_source: "snapcrafters/tokenator:tokenator.yaml",
-  schedule: { cron: "17 * * * *", label: "hourly at :17 UTC, best effort", overdue_after_seconds: 7200 },
+  schedule: {
+    cron: "17 */2 * * *",
+    label: "Every two hours from 00:17 UTC, best effort",
+    overdue_after_seconds: 14400,
+  },
   scan_overdue: false,
   repositories: [],
   failed_runs: [],

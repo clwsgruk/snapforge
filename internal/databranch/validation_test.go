@@ -399,7 +399,7 @@ func TestRegressionEmptyObjectIsInvalidDashboard(t *testing.T) {
 
 // TestScanOverdue checks the overdue rule for any completion time, poll time
 // and configured window: overdue when no scan completed or the last one is
-// older than the window, which defaults to two hours when unset.
+// older than the window, which defaults to four hours when unset.
 func TestScanOverdue(t *testing.T) {
 	t.Parallel()
 
@@ -418,7 +418,7 @@ func TestScanOverdue(t *testing.T) {
 
 			window := time.Duration(seconds) * time.Second
 			if seconds == 0 {
-				window = 2 * time.Hour
+				window = 4 * time.Hour
 			}
 
 			for _, offset := range []time.Duration{-time.Nanosecond, 0, time.Nanosecond} {

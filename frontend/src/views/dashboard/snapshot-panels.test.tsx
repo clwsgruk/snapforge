@@ -10,7 +10,6 @@ import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 const snapshotDashboard: Dashboard = {
   ...emptyDashboard,
   summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
-  schedule: { cron: "17 * * * *", label: "hourly at :17 UTC, best effort", overdue_after_seconds: 7200 },
   scan_overdue: true,
   coverage: [{ repository: "snapcrafters/obs-studio", collected_at: "2026-11-30T10:21:58Z", stale: true }],
   pending_actions: [
@@ -171,7 +170,7 @@ test("submits one stable scan request for duplicate clicks", async () => {
     />,
   );
 
-  expect(screen.getByText("hourly at :17 UTC, best effort")).toBeInTheDocument();
+  expect(screen.getByText(snapshotDashboard.schedule.label)).toBeInTheDocument();
   expect(screen.getByText("Scan overdue")).toBeInTheDocument();
   expect(screen.getByText("2026-11-30T11:22:31Z")).toBeInTheDocument();
   expect(screen.getByText("2026-11-30T12:05:00Z")).toBeInTheDocument();

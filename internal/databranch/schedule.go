@@ -2,9 +2,8 @@ package databranch
 
 import "time"
 
-// ScanOverdueAfter is how long the dashboard waits for a completed scan before
-// flagging the best-effort schedule as overdue.
-const ScanOverdueAfter = 2 * time.Hour
+// ScanOverdueAfter allows two scheduled intervals for a scan to complete.
+const ScanOverdueAfter = 4 * time.Hour
 
 // Schedule describes the monitor workflow's GitHub Actions schedule. GitHub
 // may delay or drop scheduled runs, so the dashboard shows Label and an
@@ -18,8 +17,8 @@ type Schedule struct {
 // MonitorSchedule returns the descriptor for monitor.yaml.
 func MonitorSchedule() Schedule {
 	return Schedule{
-		Cron:                "17 * * * *",
-		Label:               "hourly at :17 UTC, best effort",
+		Cron:                "17 */2 * * *",
+		Label:               "Every two hours from 00:17 UTC, best effort",
 		OverdueAfterSeconds: int64(ScanOverdueAfter / time.Second),
 	}
 }

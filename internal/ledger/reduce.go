@@ -53,6 +53,7 @@ func (r *reduction) finish() (Change, error) {
 	r.normalizeDashboard()
 	r.state.Dashboard.GeneratedAt = r.now
 	r.state.Dashboard.ApplicationVersion = r.options.ApplicationVersion
+	r.state.Dashboard.Schedule = databranch.MonitorSchedule()
 
 	if err := r.state.Dashboard.Validate(); err != nil {
 		return Change{}, fmt.Errorf("validate regenerated dashboard: %w", err)

@@ -117,7 +117,7 @@ func TestSourcePinsSnapshotsAndDistinguishesStaleAndUntrusted(t *testing.T) {
 	server := httptest.NewServer(fake.handler(t))
 	defer server.Close()
 
-	now := time.Date(2026, time.November, 30, 14, 30, 0, 0, time.UTC)
+	now := time.Date(2026, time.November, 30, 15, 30, 0, 0, time.UTC)
 	source := NewSource(staticClient(t, server.URL), SourceOptions{
 		Repository: "clwsgruk/snapforge", StateRef: "refs/heads/data", SnapshotPath: "dashboard.json", Now: func() time.Time { return now },
 	})

@@ -149,7 +149,7 @@ func (r *reduction) claimClassification(child *databranch.Operation, coverage sc
 	return true
 }
 
-// Repeated hourly observations of the exact same failed attempt and evidence
+// Repeated observations of the exact same failed attempt and evidence
 // can reuse a verified verdict when current deterministic rules still abstain.
 func (r *reduction) reusableClassification(repo string, source operation.ClassificationSource) (operation.ClassificationResult, bool) {
 	var latest *operation.ClassificationResult

@@ -74,7 +74,7 @@ func TestBranchHandlerServesSnapshotHealthAndReadOnlyMutations(t *testing.T) {
 		t.Fatalf("decode dashboard response: %v", err)
 	}
 
-	if body.CollectedAt != view.CollectedAt || body.GeneratedAt == "" || body.Schedule.Label != "hourly at :17 UTC, best effort" ||
+	if body.CollectedAt != view.CollectedAt || body.GeneratedAt == "" || body.Schedule != view.Schedule ||
 		!body.ScanOverdue || body.Trusted || body.TrustWarning == "" || !body.Stale || body.MutationsEnabled || body.CSRFToken == "" {
 		t.Errorf("dashboard response = %+v", body)
 	}

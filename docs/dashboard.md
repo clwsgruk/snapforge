@@ -114,8 +114,8 @@ the approval expiry. See [repair recovery](remediators.md#recovery-and-support-o
 
 ## Time and health semantics
 
-The hourly schedule runs at minute 17 UTC on a best-effort basis. The dashboard
-flags a scan as overdue after two hours without a completed scan. These timestamps
+The monitor runs at minute 17 of every even UTC hour on a best-effort basis. The dashboard
+flags a scan as overdue after four hours without a completed scan. These timestamps
 describe separate events.
 
 | Label | Event |

@@ -86,7 +86,7 @@ export const CollectionStatus = ({ dashboard, onChanged }: CollectionStatusProps
       <dl className="snapshot-facts">
         <div>
           <dt>Schedule</dt>
-          <dd>{dashboard.schedule?.label ?? "hourly at :17 UTC, best effort"}</dd>
+          <dd>{dashboard.schedule.label}</dd>
         </div>
         <div>
           <dt>Observation time</dt>

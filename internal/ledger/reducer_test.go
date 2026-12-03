@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -71,6 +72,24 @@ func testWorkerFailure() operation.Envelope {
 		OperationID: "op-worker", Kind: operation.KindRepair, Run: operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
 		OccurredAt: testPublishTime, StepOutcome: operation.StepFailure,
 	}, nil)
+}
+
+func TestPublicationRefreshesScheduleFromEarlierCheckpoint(t *testing.T) {
+	base := testBase()
+	base.Dashboard.Schedule = databranch.Schedule{
+		Cron: "17 * * * *", Label: "hourly at :17 UTC, best effort", OverdueAfterSeconds: 7200,
+	}
+	base.Dashboard.LastCompletedScanAt = testPublishTime.Add(-3 * time.Hour)
+
+	_, unchanged := applyChange(t, base)
+	if !unchanged.Empty() || unchanged.Dashboard.Schedule != base.Dashboard.Schedule || !unchanged.Dashboard.ScanOverdue(testPublishTime) {
+		t.Fatal("a no-op must preserve the previous schedule and its overdue window")
+	}
+
+	_, published := applyChange(t, base, testWorkerFailure())
+	if published.Empty() || published.Dashboard.Schedule != databranch.MonitorSchedule() || published.Dashboard.ScanOverdue(testPublishTime) {
+		t.Fatal("a new publication must advertise the current schedule and use its overdue window")
+	}
 }
 
 func TestEventConflictDoesNotReplaceOriginal(t *testing.T) {

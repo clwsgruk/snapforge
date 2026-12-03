@@ -24,7 +24,7 @@ the job link for execution details or the fork compare link to review the exact
 staged change. The report records skipped jobs, partial coverage and missing
 publications alongside successful work. A published worker error fails the monitor after it writes the summary.
 
-The monitor runs hourly at minute 17 UTC on a best-effort schedule. The first
+The monitor runs at minute 17 of every even UTC hour on a best-effort schedule. The first
 attempt fetches Tokenator once and persists the inventory before collection.
 A rerun restores that inventory. If the original pin is unavailable, start a
 new monitor run for a fresh inventory. A repository needs a current, complete

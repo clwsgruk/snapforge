@@ -4,9 +4,9 @@
   "generated_at": "2026-11-30T12:05:00Z",
   "application_version": "2026.11.30-9680a94",
   "schedule": {
-    "cron": "17 * * * *",
-    "label": "hourly at :17 UTC, best effort",
-    "overdue_after_seconds": 7200
+    "cron": "17 */2 * * *",
+    "label": "Every two hours from 00:17 UTC, best effort",
+    "overdue_after_seconds": 14400
   },
   "writes_enabled": true,
   "last_scan": {
