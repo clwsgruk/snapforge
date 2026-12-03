@@ -78,10 +78,12 @@ func drawText(ht *hegel.T) string {
 	}
 }
 
-func dashboardWithConfigError(ht *hegel.T, data []byte) Dashboard {
-	dashboard, err := DecodeDashboard(data)
+func dashboardWithConfigError(t *testing.T) Dashboard {
+	t.Helper()
+
+	dashboard, err := DecodeDashboard(readFixtureBytes(t))
 	if err != nil {
-		ht.Fatalf("DecodeDashboard(fixture): %v", err)
+		t.Fatalf("DecodeDashboard(fixture): %v", err)
 	}
 
 	dashboard.Observations.ConfigErrors = []observation.ConfigError{{
@@ -91,46 +93,37 @@ func dashboardWithConfigError(ht *hegel.T, data []byte) Dashboard {
 	return dashboard
 }
 
-// TestFreeTextMustBeRedacted checks every derived published free-text field,
-// including fields that are empty or absent from the fixture's optional lists.
+// A trial changes one field on its test's fixture and restores it before the
+// next trial, including when Hegel replays a failing case during shrinking.
+func checkPublishedField(t testing.TB, dashboard *Dashboard, field publishedField, value string, allowed bool) {
+	t.Helper()
+
+	original := field.value.String()
+
+	field.value.SetString(value)
+	defer field.value.SetString(original)
+
+	err := dashboard.Validate()
+	if allowed && err != nil || !allowed && !errors.Is(err, ErrInvalidDashboard) {
+		t.Fatalf("%s = %q: Validate error = %v, want accepted=%t", field.name, value, err, allowed)
+	}
+}
+
 func TestFreeTextMustBeRedacted(t *testing.T) {
 	t.Parallel()
-
-	data := readFixtureBytes(t)
+	dashboard := dashboardWithConfigError(t)
+	fields := slices.DeleteFunc(publishedTextFields(&dashboard), func(f publishedField) bool { return f.link })
 
 	hegel.Test(t, func(ht *hegel.T) {
-		dashboard := dashboardWithConfigError(ht, data)
-		fields := publishedTextFields(&dashboard)
-
-		if len(fields) < 33 {
-			ht.Fatalf("derived only %d published text and link fields, want the complete contract", len(fields))
-		}
+		field := hegel.Draw(ht, hegel.SampledFrom(fields))
 
 		text := drawText(ht)
 		if text == "" {
-			// Receipt repositories are independently required to be non-empty.
+			// A receipt also requires its repository field to be non-empty.
 			text = "x"
 		}
 
-		// Apply the same generated input independently to every field.
-		want := operation.IsDiagnostic(text)
-
-		for _, field := range fields {
-			if field.link {
-				continue
-			}
-
-			original := field.value.String()
-			field.value.SetString(text)
-
-			err := dashboard.Validate()
-
-			field.value.SetString(original)
-
-			if (err == nil) != want {
-				ht.Fatalf("%s = %q: Validate error = %v, want accepted=%t", field.name, text, err, want)
-			}
-		}
+		checkPublishedField(ht, &dashboard, field, text, operation.IsDiagnostic(text))
 	}, hegel.WithTestCases(20))
 }
 
@@ -164,113 +157,95 @@ func drawLink(ht *hegel.T) string {
 	return link
 }
 
-// breakLink adds credentials, an insecure scheme, an unsupported query
-// parameter or an unsafe anchor to an allowed link.
-const maxLinkViolation = 13
+// linkViolations gives each forbidden URL shape exactly one entry. Both the
+// exhaustive field matrix and generated trials use this same list.
+type linkInputs struct {
+	user, token, key, value, invalidPR, invalidAnchor, invalidFocus, foreignHost string
+	port                                                                         int
+}
 
-func breakLinkAt(ht *hegel.T, link string, violation int) string {
+func (v linkInputs) violations(link string) []string {
 	rest := strings.TrimPrefix(link, "https://")
 	base, _, _ := strings.Cut(rest, "#")
 	base, _, _ = strings.Cut(base, "?")
+	host, path, _ := strings.Cut(base, "/")
 
-	switch violation {
-	case 0:
-		return "https://" + hegel.Draw(ht, hegel.FromRegex(`[a-z-]{1,16}`, true)) + ":" + drawToken(ht) + "@" + rest
-	case 1:
-		return "http://" + rest
-	case 2:
-		key := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[a-z_]{1,16}`, true), func(v string) bool { return v != "pr" && v != "check_suite_focus" }))
-
-		return "https://" + base + "?" + key + "=" + hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{0,20}`, true))
-	case 3:
-		value := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[A-Za-z0-9_]{1,20}`, true), func(v string) bool { return strings.Trim(v, "0123456789") != "" }))
-
-		return "https://" + base + "?pr=" + value
-	case 4:
-		return "https://" + base + "#" + hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{0,8}[?#/ %][A-Za-z0-9]{0,8}`, true))
-	case 5:
-		return "https://" + base + "#" + drawToken(ht)
-	case 6:
-		return "https://" + base + "/" + drawToken(ht)
-	case 7:
-		token := drawToken(ht)
-
-		return fmt.Sprintf("https://%s/%%%02X%s", base, token[0], token[1:])
-	case 8:
-		value := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[A-Za-z0-9_]{1,20}`, true), func(v string) bool { return v != "true" }))
-
-		return "https://" + base + "?check_suite_focus=" + value
-	case 9:
-		return "https://" + base + "?"
-	case 10:
-		// URL parsing decodes this fragment. Re-encoding must not silently
-		// replace the original link with a different canonical spelling.
-		return "https://" + base + "#%73tep"
-	case 11:
-		host := hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[a-z0-9-]{1,12}(\.[a-z0-9-]{1,12}){1,2}`, true), func(host string) bool {
-			return host != "github.com" && host != "raw.githubusercontent.com"
-		}))
-		_, path, _ := strings.Cut(base, "/")
-
-		return "https://" + host + "/" + path
-	case 12:
-		host, path, _ := strings.Cut(base, "/")
-		port := hegel.Draw(ht, hegel.Integers(1, 65535))
-
-		return fmt.Sprintf("https://%s:%d/%s", host, port, path)
-	default:
-		host, path, _ := strings.Cut(base, "/")
-
-		return "https://" + host + ":/" + path
+	return []string{
+		"https://" + v.user + ":" + v.token + "@" + rest,
+		"http://" + rest,
+		"https://" + base + "?" + v.key + "=" + v.value,
+		"https://" + base + "?pr=" + v.invalidPR,
+		"https://" + base + "#" + v.invalidAnchor,
+		"https://" + base + "#" + v.token,
+		"https://" + base + "/" + v.token,
+		fmt.Sprintf("https://%s/%%%02X%s", base, v.token[0], v.token[1:]),
+		"https://" + base + "?check_suite_focus=" + v.invalidFocus,
+		"https://" + base + "?",
+		"https://" + base + "#%73tep",
+		"https://" + v.foreignHost + "/" + path,
+		fmt.Sprintf("https://%s:%d/%s", host, v.port, path),
+		"https://" + host + ":/" + path,
 	}
 }
 
-// TestLinksAreSafe checks every derived link field against every link rule:
-// allowed HTTPS links survive, while each credential, scheme, query, canonical
-// spelling or anchor violation is rejected.
+func drawLinkInputs(ht *hegel.T) linkInputs {
+	return linkInputs{
+		user:          hegel.Draw(ht, hegel.FromRegex(`[a-z-]{1,16}`, true)),
+		token:         drawToken(ht),
+		key:           hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[a-z_]{1,16}`, true), func(v string) bool { return v != "pr" && v != "check_suite_focus" })),
+		value:         hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{0,20}`, true)),
+		invalidPR:     hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[A-Za-z0-9_]{1,20}`, true), func(v string) bool { return strings.Trim(v, "0123456789") != "" })),
+		invalidAnchor: hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{0,8}[?#/ %][A-Za-z0-9]{0,8}`, true)),
+		invalidFocus:  hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[A-Za-z0-9_]{1,20}`, true), func(v string) bool { return v != "true" })),
+		foreignHost:   hegel.Draw(ht, hegel.Filter(hegel.FromRegex(`[a-z0-9-]{1,12}(\.[a-z0-9-]{1,12}){1,2}`, true), func(v string) bool { return v != "github.com" && v != "raw.githubusercontent.com" })),
+		port:          hegel.Draw(ht, hegel.Integers(1, 65535)),
+	}
+}
+
+func TestPublishedFieldsEnforceTextAndLinkRules(t *testing.T) {
+	t.Parallel()
+	dashboard := dashboardWithConfigError(t)
+
+	fields := publishedTextFields(&dashboard)
+	if len(fields) < 33 {
+		t.Fatalf("derived only %d published text and link fields", len(fields))
+	}
+
+	const allowedURL = "https://github.com/org/project?pr=42#step"
+
+	inputs := linkInputs{
+		user: "user", token: "ghp_" + strings.Repeat("a", 36), key: "tracking", value: "example",
+		invalidPR: "abc", invalidAnchor: "unsafe fragment", invalidFocus: "false", foreignHost: "example.org", port: 443,
+	}
+	broken := inputs.violations(allowedURL)
+
+	for _, field := range fields {
+		if field.link {
+			checkPublishedField(t, &dashboard, field, allowedURL, true)
+
+			for _, link := range broken {
+				checkPublishedField(t, &dashboard, field, link, false)
+			}
+		} else {
+			checkPublishedField(t, &dashboard, field, "Reviewed [redacted]", true)
+			checkPublishedField(t, &dashboard, field, "credential "+inputs.token, false)
+			checkPublishedField(t, &dashboard, field, "unexpected\x00control", false)
+		}
+	}
+}
+
 func TestLinksAreSafe(t *testing.T) {
 	t.Parallel()
-
-	data := readFixtureBytes(t)
+	dashboard := dashboardWithConfigError(t)
+	fields := slices.DeleteFunc(publishedTextFields(&dashboard), func(f publishedField) bool { return !f.link })
 
 	hegel.Test(t, func(ht *hegel.T) {
-		dashboard := dashboardWithConfigError(ht, data)
+		field := hegel.Draw(ht, hegel.SampledFrom(fields))
 		link := drawLink(ht)
+		checkPublishedField(ht, &dashboard, field, link, true)
 
-		var brokenLinks [maxLinkViolation + 1]string
-
-		for violation := range brokenLinks {
-			brokenLinks[violation] = breakLinkAt(ht, link, violation)
-		}
-
-		checked := 0
-
-		for _, field := range publishedTextFields(&dashboard) {
-			if !field.link {
-				continue
-			}
-
-			checked++
-			original := field.value.String()
-			field.value.SetString(link)
-
-			if err := dashboard.Validate(); err != nil {
-				ht.Fatalf("%s = %q rejected: %v", field.name, link, err)
-			}
-
-			for violation, broken := range brokenLinks {
-				field.value.SetString(broken)
-
-				if err := dashboard.Validate(); !errors.Is(err, ErrInvalidDashboard) {
-					ht.Fatalf("%s = %q (violation %d): Validate error = %v, want ErrInvalidDashboard", field.name, broken, violation, err)
-				}
-			}
-
-			field.value.SetString(original)
-		}
-
-		if checked == 0 {
-			ht.Fatal("derived no published link fields")
+		for _, broken := range drawLinkInputs(ht).violations(link) {
+			checkPublishedField(ht, &dashboard, field, broken, false)
 		}
 	}, hegel.WithTestCases(20))
 }
