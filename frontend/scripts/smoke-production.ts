@@ -71,7 +71,7 @@ globalThis.fetch = async (): Promise<Response> =>
 await import(new URL(`.${scriptSource}`, outputRoot).href);
 await Bun.sleep(100);
 
-const rendered = browser.document.body.textContent ?? "";
+const rendered = browser.document.body.textContent;
 
 for (const expected of ["Snapforge", "Initial snapshot fetch failed"]) {
   if (!rendered.includes(expected)) {

@@ -156,7 +156,7 @@ test.each([
 
 test("links the latest Actions run attempt and uses an expanded h2", () => {
   const base = operation("op-repair-audacity-2");
-  const first = base.phases[0];
+  const first = base.phases.at(0);
 
   if (!first) throw new Error("Missing repair phase");
 
@@ -191,7 +191,7 @@ test("links the latest Actions run attempt and uses an expanded h2", () => {
   );
 });
 
-test("distinguishes expired evidence from evidence that was not published", () => {
+test("distinguishes expired evidence from evidence that was not published", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-30T12:05:00Z"));
 
@@ -212,7 +212,7 @@ test("distinguishes expired evidence from evidence that was not published", () =
   renderOperation(selected);
 
   expect(screen.getByRole("link", { name: /Download artifact/ })).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(1000));
+  await act(() => vi.advanceTimersByTimeAsync(1000));
   expect(screen.getByText("Expired", { exact: true })).toBeInTheDocument();
   expect(screen.getByText("Not published", { exact: true })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /Download artifact/ })).not.toBeInTheDocument();

@@ -83,8 +83,11 @@ describe("AuditLogPage", () => {
     render(<AuditLogPage dashboard={dashboard} />);
     expect(await screen.findByRole("cell", { name: /Pushed branch/ })).toBeVisible();
     expect(screen.getByText("maintenance/finding-1 · 1234567890ab")).toBeVisible();
-    expect(screen.getByRole("link", { name: /View commit/ })).toHaveAttribute("target", "_blank");
-    expect(screen.getByRole("link", { name: /View commit/ })).toHaveAccessibleName("View commit (opens in a new tab)");
+
+    const commitLink = screen.getByRole("link", { name: /View commit/ });
+
+    expect(commitLink).toHaveAttribute("target", "_blank");
+    expect(commitLink).toHaveAccessibleName("View commit (opens in a new tab)");
 
     fireEvent.click(screen.getByRole("row", { name: "Open run for Pushed branch" }));
     expect(await screen.findByRole("dialog", { name: "Repair operation" })).toBeVisible();
