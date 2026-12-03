@@ -1,4 +1,0 @@
-interface:
-  display_name: "Inspect Staging Execution"
-  short_description: "Diagnose Snapforge staging workflow executions"
-  default_prompt: "Use $inspect-staging-execution to diagnose this Snapforge staging execution URL."
