@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-516350a69e1bde21796313c33e28ebdf",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/pogo",
+      "finding_id": "finding-32449d67de048a8c86e7ff15dbf28de2",
+      "action_id": "action-scan-3efc852c7867ecd46f77b975a13565da"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47168029595"
+    },
+    "request_id": "req-auto-516350a69e1bde21796313c33e28ebdf",
+    "intent": {
+      "action": "enable-workflow",
+      "subject_id": "action-scan-3efc852c7867ecd46f77b975a13565da",
+      "expected_binding": "sha256:3efc852c7867ecd46f77b975a13565da0b86e26fdb6116a400d7f047b973a913"
+    },
+    "created_at": "2026-12-03T18:07:53.214056341Z",
+    "updated_at": "2026-12-03T18:07:53.214056341Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47168029595,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/gha"
+    }
+  },
+  "events": []
+}
