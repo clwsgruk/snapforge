@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T18:09:14.128503771Z",
+  "generated_at": "2026-12-03T18:09:59.070356311Z",
   "application_version": "1ac3f793c29086afdb6adaf1feebef2e1f4b8890",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -2164,7 +2164,9 @@
     {
       "id": "op-auto-apply-732577f36a4a1e703565670ef0e83ff1",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for the bound first attempt",
       "subject": {
         "repository": "snapcrafters/mattermost-desktop",
         "finding_id": "finding-07f2ffc9bebc28721f74aacba2a1c570",
@@ -2180,9 +2182,37 @@
         "expected_binding": "sha256:3bb2f73b5d6c237d3decb621ad812decfe2cb9da479638e1aaeda37b6abfd331"
       },
       "created_at": "2026-12-03T18:07:53.214056341Z",
-      "updated_at": "2026-12-03T18:07:53.214056341Z",
+      "updated_at": "2026-12-03T18:08:37.780653979Z",
+      "completed_at": "2026-12-03T18:08:37.780653979Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47168029595,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T18:08:37.780653979Z",
+          "completed_at": "2026-12-03T18:08:37.780653979Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/mattermost-desktop",
+          "url": "https://github.com/snapcrafters/mattermost-desktop/actions/runs/47103595621/attempts/1",
+          "target_run": {
+            "repository": "snapcrafters/mattermost-desktop",
+            "run_id": 47103595621,
+            "run_attempt": 1
+          },
+          "recorded_at": "2026-12-03T18:08:37.780653979Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -3048,7 +3078,7 @@
       "operation_id": "op-scan-47168029595",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-732577f36a4a1e703565670ef0e83ff1",
       "submitted_at": "2026-12-03T18:07:53.214056341Z",
       "binding_hash": "sha256:3bb2f73b5d6c237d3decb621ad812decfe2cb9da479638e1aaeda37b6abfd331",
@@ -3967,6 +3997,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
       "reason": "GitHub confirms the workflow is active"
+    },
+    {
+      "event_id": "evt-fdb7d9d6de3e3f38ebc2358549b7837a",
+      "recorded_at": "2026-12-03T18:09:59.070356311Z",
+      "operation_id": "op-auto-apply-732577f36a4a1e703565670ef0e83ff1",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/mattermost-desktop",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-732577f36a4a1e703565670ef0e83ff1",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47168029595,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+      "reason": "rerun requested for the bound first attempt"
     }
   ]
 }

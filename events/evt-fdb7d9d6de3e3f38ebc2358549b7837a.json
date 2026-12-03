@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-fdb7d9d6de3e3f38ebc2358549b7837a",
+  "payload_digest": "sha256:dd2a53e129ce7a11f15c33efbf685cbcddb762bc4ad649a412f180ec1c3ce40f",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-fdb7d9d6de3e3f38ebc2358549b7837a",
+    "recorded_at": "2026-12-03T18:09:59.070356311Z",
+    "operation_id": "op-auto-apply-732577f36a4a1e703565670ef0e83ff1",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/mattermost-desktop",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-732577f36a4a1e703565670ef0e83ff1",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47168029595,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+    "reason": "rerun requested for the bound first attempt"
+  }
+}
