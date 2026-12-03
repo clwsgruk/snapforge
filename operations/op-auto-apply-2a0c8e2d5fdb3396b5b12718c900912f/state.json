@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-2a0c8e2d5fdb3396b5b12718c900912f",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "already-applied",
+    "reason": "rerun was already requested; GitHub exposes a later attempt",
     "subject": {
       "repository": "snapcrafters/flightgear",
       "finding_id": "finding-2fd4291830148c26380a0b98ab415a4f",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:4484c71845378bc23d23659e669b474aeb03e0565f32b45ed2fad0390c2b65fa"
     },
     "created_at": "2026-12-03T18:07:53.214056341Z",
-    "updated_at": "2026-12-03T18:07:53.214056341Z",
+    "updated_at": "2026-12-03T18:08:40.772846151Z",
+    "completed_at": "2026-12-03T18:08:40.772846151Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47168029595,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T18:08:40.772846151Z",
+        "completed_at": "2026-12-03T18:08:40.772846151Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/flightgear",
+        "url": "https://github.com/snapcrafters/flightgear/actions/runs/47167470398/attempts/1",
+        "target_run": {
+          "repository": "snapcrafters/flightgear",
+          "run_id": 47167470398,
+          "run_attempt": 1
+        },
+        "recorded_at": "2026-12-03T18:08:40.772846151Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-bb54e8ae5b6716dad5c4a8d164ffd5fb",
+      "payload_digest": "sha256:39be43b9a2553568726d006e3e2ffd948a906bd0fe357a5fe5e18fbeff847c6c",
+      "occurred_at": "2026-12-03T18:08:40.772846151Z",
+      "status": "succeeded",
+      "outcome": "already-applied"
+    }
+  ],
+  "terminal_event_id": "evt-bb54e8ae5b6716dad5c4a8d164ffd5fb"
 }
