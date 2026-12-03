@@ -16,6 +16,8 @@ func TestMentionsMatchesWholeLogin(t *testing.T) {
 		want  bool
 	}{
 		{name: "exact", body: "@jnsgruk", login: "jnsgruk", want: true},
+		{name: "team mention", body: "cc @Snapcrafters/Reviewers.", login: "snapcrafters/reviewers", want: true},
+		{name: "different team", body: "@snapcrafters/reviewers-other", login: "snapcrafters/reviewers"},
 		{name: "mixed case", body: "cc @JNSGRUK", login: "JnSgRuK", want: true},
 		{name: "punctuation", body: "(@jnsgruk), please review.", login: "jnsgruk", want: true},
 		{name: "sentence end", body: "Ask @jnsgruk.", login: "jnsgruk", want: true},

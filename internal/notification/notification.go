@@ -6,10 +6,16 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// Login is the established FYI mention and authenticated comment author used for reconciliation.
-const Login = "clwsgruk"
+const authorLogin = "clwsgruk"
+
+// FYIBody formats the mention used when posting and verifying a notification.
+func FYIBody(recipient string) string {
+	return "FYI @" + recipient
+}
 
 // Reader provides read-only access to issue and review conversations.
 type Reader interface {
@@ -25,6 +31,16 @@ type Candidate struct {
 	RequireOpen bool
 }
 
+// Recipient selects the account or team to mention on the candidate.
+func (c Candidate) Recipient() string {
+	owner, _, _ := strings.Cut(c.Repository, "/")
+	if strings.EqualFold(owner, "snapcrafters") {
+		return "snapcrafters/reviewers"
+	}
+
+	return operation.OperatorActor
+}
+
 // ObservedFYI verifies the exact comment body, author and time on a candidate
 // after an uncertain submission. It only reads the target.
 func ObservedFYI(ctx context.Context, github Reader, candidate Candidate, after time.Time) (bool, error) {
@@ -37,7 +53,7 @@ func ObservedFYI(ctx context.Context, github Reader, candidate Candidate, after 
 		}
 
 		for _, item := range comments {
-			if strings.EqualFold(item.User.Login, Login) && item.Body == "FYI @"+Login && !item.CreatedAt.IsZero() && !item.CreatedAt.Before(after.Truncate(time.Second)) {
+			if strings.EqualFold(item.User.Login, authorLogin) && item.Body == FYIBody(candidate.Recipient()) && !item.CreatedAt.IsZero() && !item.CreatedAt.Before(after.Truncate(time.Second)) {
 				return len(comments), true, nil
 			}
 		}

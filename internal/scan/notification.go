@@ -30,9 +30,11 @@ func (s *Service) observeFYI(ctx context.Context, repository, kind string, items
 			continue
 		}
 
-		eligible, err := notification.Eligible(ctx, s.github, notification.Candidate{
+		candidate := notification.Candidate{
 			Repository: repository, Number: number, Kind: kind, RequireOpen: true,
-		}, notification.Login, now)
+		}
+
+		eligible, err := notification.Eligible(ctx, s.github, candidate, candidate.Recipient(), now)
 		if err == nil && eligible {
 			item["fyi_eligible"] = true
 		}

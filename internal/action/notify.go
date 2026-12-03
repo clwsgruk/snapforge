@@ -15,14 +15,16 @@ func notify(ctx context.Context, github GitHub, request Request, action databran
 		return result(request, operation.OutcomePolicyRefused, "policy refused: FYI requires a bound issue or pull request", false), nil
 	}
 
-	notifier, err := newNotifier(github, notification.Login)
+	candidate := notification.Candidate{
+		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind, RequireOpen: true,
+	}
+
+	notifier, err := newNotifier(github, candidate.Recipient())
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("create FYI notifier: %w", err)
 	}
 
-	posted, err := notifier.postFYI(ctx, notification.Candidate{
-		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind, RequireOpen: true,
-	})
+	posted, err := notifier.postFYI(ctx, candidate)
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("apply guarded FYI: %w", err)
 	}

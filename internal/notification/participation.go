@@ -18,8 +18,8 @@ var (
 	ErrInvalidCandidate = errors.New("notification candidate is invalid")
 )
 
-// Eligible checks the cooldown and participation of the notification recipient and
-// the human operator. A read failure cannot establish eligibility.
+// Eligible checks the cooldown, prior recipient mentions and participation by
+// the operator or posting account. A read failure cannot establish eligibility.
 func Eligible(ctx context.Context, github Reader, candidate Candidate, login string, now time.Time) (bool, error) {
 	if github == nil || login == "" || candidate.Repository == "" || candidate.Number <= 0 || candidate.Kind != "issue" && candidate.Kind != "pull-request" {
 		return false, ErrInvalidCandidate
@@ -37,7 +37,7 @@ func Eligible(ctx context.Context, github Reader, candidate Candidate, login str
 		return false, nil
 	}
 
-	if item.includes(login) || item.includes(operation.OperatorActor) {
+	if item.includes(login) || item.includes(operation.OperatorActor) || item.includes(authorLogin) {
 		return false, nil
 	}
 
@@ -73,7 +73,7 @@ func commentsInclude(ctx context.Context, github Reader, endpoint, login string)
 		}
 
 		return len(comments), slices.ContainsFunc(comments, func(c participationComment) bool {
-			return c.includes(login) || c.includes(operation.OperatorActor)
+			return c.includes(login) || c.includes(operation.OperatorActor) || c.includes(authorLogin)
 		}), nil
 	})
 	if err != nil {
@@ -84,9 +84,10 @@ func commentsInclude(ctx context.Context, github Reader, endpoint, login string)
 }
 
 func reviewParticipation(ctx context.Context, github Reader, pull, login string) (bool, error) {
-	// The requested-reviewers endpoint returns all users in a single response.
+	// The requested-reviewers endpoint returns users and teams in a single response.
 	var reviewers struct {
-		Users []user `json:"users"`
+		Users []user                  `json:"users"`
+		Teams []struct{ Slug string } `json:"teams"`
 	}
 	if err := github.Get(ctx, pull+"/requested_reviewers", &reviewers); err != nil {
 		return false, fmt.Errorf("read requested reviewers: %w", err)
@@ -94,6 +95,13 @@ func reviewParticipation(ctx context.Context, github Reader, pull, login string)
 
 	if slices.ContainsFunc(reviewers.Users, func(u user) bool { return accountMatches(u.Login, login) }) {
 		return true, nil
+	}
+
+	_, team, isTeam := strings.Cut(login, "/")
+	for _, requested := range reviewers.Teams {
+		if isTeam && strings.EqualFold(team, requested.Slug) {
+			return true, nil
+		}
 	}
 
 	participated, err := commentsInclude(ctx, github, pull+"/reviews", login)
@@ -105,7 +113,7 @@ func reviewParticipation(ctx context.Context, github Reader, pull, login string)
 }
 
 func accountMatches(actor, login string) bool {
-	return strings.EqualFold(actor, login) || strings.EqualFold(actor, operation.OperatorActor)
+	return strings.EqualFold(actor, login) || strings.EqualFold(actor, operation.OperatorActor) || strings.EqualFold(actor, authorLogin)
 }
 
 func stillOpen(ctx context.Context, github Reader, candidate Candidate, issueEndpoint string) (bool, error) {

@@ -20,7 +20,7 @@ func TestObserveFYIPublishesOnlyVerifiedUnattendedThreads(t *testing.T) {
 
 	var issues, pulls []any
 
-	for i, kind := range []string{"issue", "pull-request", "pull-request", "pull-request", "issue"} {
+	for i, kind := range []string{"issue", "pull-request", "pull-request", "pull-request", "issue", "issue"} {
 		number := i + 1
 		created := now.Add(-48 * time.Hour).Format(time.RFC3339)
 		item := map[string]any{"number": number, "created_at": created, "state": "open"}
@@ -40,6 +40,8 @@ func TestObserveFYIPublishesOnlyVerifiedUnattendedThreads(t *testing.T) {
 			responses[pull+"/requested_reviewers"] = inventoryResponse{value: map[string]any{}}
 			responses[pull+"/reviews?per_page=100"] = inventoryResponse{value: []any{}}
 			responses[pull+"/comments?per_page=100"] = inventoryResponse{value: []any{map[string]any{"user": map[string]any{"login": "jnsgruk"}}}}
+		case 6:
+			comments = append(comments, map[string]any{"body": "Already flagged for @Snapcrafters/Reviewers."})
 		}
 
 		if number != 5 {
@@ -62,7 +64,7 @@ func TestObserveFYIPublishesOnlyVerifiedUnattendedThreads(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(observed.TestingIssues) != 2 || !observed.TestingIssues[0].FYIEligible || observed.TestingIssues[1].FYIEligible {
+	if len(observed.TestingIssues) != 3 || !observed.TestingIssues[0].FYIEligible || observed.TestingIssues[1].FYIEligible || observed.TestingIssues[2].FYIEligible {
 		t.Fatalf("unexpected testing issue eligibility: %+v", observed.TestingIssues)
 	}
 

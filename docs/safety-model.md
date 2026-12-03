@@ -35,8 +35,10 @@ The monitor proposes an FYI for an open testing issue or pull request once it is
 notification account (`clwsgruk`) has participated. The check covers authorship,
 assignments, mentions, conversation comments, requested and submitted reviews,
 and inline review comments. Items with unavailable conversation history stay out
-of the FYI queue. The worker repeats the check before posting the existing
-`FYI @clwsgruk` comment.
+of the FYI queue. On Snapcrafters testing issues and PRs, `clwsgruk` posts
+`FYI @snapcrafters/reviewers`. A prior team mention or an outstanding review
+request for that team suppresses the FYI. On repositories outside Snapcrafters,
+the recipient is `@jnsgruk`. The worker repeats the checks before posting.
 
 ## Remediation and pull requests
 
