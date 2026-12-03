@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-260dda77c8b1b4f17dbe8162db54906a",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/luanti",
       "finding_id": "finding-8e3ed71dc9caeecb3789b65e19a966ac",
@@ -19,7 +21,8 @@
       "expected_binding": "sha256:622a71e83dfd149a82d1976bee725f6911a67066d43a576165575aa0527f4a43"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T17:01:52.127896496Z",
+    "updated_at": "2026-12-03T17:05:25.276577998Z",
+    "completed_at": "2026-12-03T17:05:25.276577998Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -35,6 +38,28 @@
         },
         "started_at": "2026-12-03T16:30:29Z",
         "completed_at": "2026-12-03T16:30:29Z"
+      },
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47156625638,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T17:05:25.276577998Z",
+        "completed_at": "2026-12-03T17:05:25.276577998Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/luanti",
+        "url": "https://github.com/snapcrafters/luanti/issues/67",
+        "number": 67,
+        "recorded_at": "2026-12-03T17:05:25.276577998Z"
       }
     ],
     "owner": {
@@ -54,6 +79,14 @@
       "occurred_at": "2026-12-03T16:30:29Z",
       "status": "unknown",
       "outcome": "outcome-unknown"
+    },
+    {
+      "event_id": "evt-2e85e6be163ccd9dbe2d697f90093d8c",
+      "payload_digest": "sha256:30afc96ca1c393dc47e7cd909b62ceac51b3fb4832d0f01703f78cc0e60e80ff",
+      "occurred_at": "2026-12-03T17:05:25.276577998Z",
+      "status": "succeeded",
+      "outcome": "completed"
     }
-  ]
+  ],
+  "terminal_event_id": "evt-2e85e6be163ccd9dbe2d697f90093d8c"
 }
