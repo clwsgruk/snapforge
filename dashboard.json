@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T17:07:45.47935444Z",
+  "generated_at": "2026-12-03T17:08:28.978344154Z",
   "application_version": "88da82e8c79921b7816a0d79fd0fe3d186f598ac",
   "schedule": {
     "cron": "17 * * * *",
@@ -1283,7 +1283,9 @@
     {
       "id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "GitHub confirms the workflow is active",
       "subject": {
         "repository": "snapcrafters/luanti",
         "finding_id": "finding-ac34670555ed2f38b9da10a207eed811",
@@ -1299,7 +1301,8 @@
         "expected_binding": "sha256:ef51665e5036eada12680c1414e4b02e773cb36b9624641d564d4321d63cd8d6"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T17:01:52.127896496Z",
+      "updated_at": "2026-12-03T17:06:15.485457995Z",
+      "completed_at": "2026-12-03T17:06:15.485457995Z",
       "operator_retry_allowed": false,
       "phases": [
         {
@@ -1315,6 +1318,28 @@
           },
           "started_at": "2026-12-03T16:30:22Z",
           "completed_at": "2026-12-03T16:30:22Z"
+        },
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47156625638,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T17:06:15.485457995Z",
+          "completed_at": "2026-12-03T17:06:15.485457995Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "enable-workflow",
+          "repository": "snapcrafters/luanti",
+          "url": "https://github.com/snapcrafters/luanti/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+          "workflow_id": 292863652,
+          "recorded_at": "2026-12-03T17:06:15.485457995Z"
         }
       ],
       "owner": {
@@ -2375,7 +2400,7 @@
       "operation_id": "op-scan-47150097848",
       "title": "Re-enable inactive workflow",
       "summary": "Update is disabled due to inactivity",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-072c0fa3a8fcf83b5b56c1a2950c0964",
       "submitted_at": "2026-12-03T16:28:54.387819381Z",
       "binding_hash": "sha256:ef51665e5036eada12680c1414e4b02e773cb36b9624641d564d4321d63cd8d6",
@@ -2878,6 +2903,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
       "reason": "FYI comment posted after cooldown and participation checks"
+    },
+    {
+      "event_id": "evt-bb5e5cd0eded62c342fe471c831a0c44",
+      "recorded_at": "2026-12-03T17:08:28.978344154Z",
+      "operation_id": "op-auto-apply-072c0fa3a8fcf83b5b56c1a2950c0964",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/luanti",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-072c0fa3a8fcf83b5b56c1a2950c0964",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47156625638,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+      "reason": "GitHub confirms the workflow is active"
     }
   ]
 }
