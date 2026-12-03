@@ -168,6 +168,7 @@ export type OperationReceipt = {
 export type BranchMeasurement = {
   measured_at: string;
   measure: {
+    head_sha: string;
     tree_bytes: number;
     dashboard_bytes: number;
     reachable_history_bytes: number;

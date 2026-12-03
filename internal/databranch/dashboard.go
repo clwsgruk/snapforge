@@ -52,12 +52,9 @@ type Dashboard struct {
 	WritesEnabled bool `json:"writes_enabled"`
 	// LastScan is the most recent scan operation, whatever its status.
 	LastScan *Scan `json:"last_scan,omitempty"`
-	// PublicationBacklog reports unprocessed or expired evidence rather than
-	// presenting a long publication gap as a healthy, current feed.
-	PublicationBacklog *PublicationBacklog `json:"publication_backlog,omitempty"`
-	// LatestMeasurement is the newest weekly stats record projected for operators.
+	// LatestMeasurement is the newest maintenance measurement projected for operators.
 	LatestMeasurement *Measurement `json:"latest_measurement,omitempty"`
-	// LastCompletedScanAt is when a scan last finished reconcile with a
+	// LastCompletedScanAt is when a scan last published a
 	// complete or incomplete result; see ScanOverdue.
 	LastCompletedScanAt time.Time `json:"last_completed_scan_at,omitzero"`
 	InventoryDigest     string    `json:"inventory_digest,omitempty"`
@@ -70,32 +67,26 @@ type Dashboard struct {
 	Operations      []Operation                  `json:"operations"`
 	PendingActions  []PendingAction              `json:"pending_actions"`
 	AllowedControls []Control                    `json:"allowed_controls"`
-	Analytics       Analytics                    `json:"analytics"`
 	// Settings are the effective non-secret settings the workers ran with.
-	Settings    map[string]json.RawMessage `json:"settings"`
-	Quarantined []QuarantineEntry          `json:"quarantined"`
-	Audit       []AuditEntry               `json:"audit"`
+	Settings map[string]json.RawMessage `json:"settings"`
+	Audit    []AuditEntry               `json:"audit"`
 }
 
 // Scan summarizes one monitor scan.
 type Scan struct {
-	ID          string            `json:"id"`
-	OperationID string            `json:"operation_id"`
-	Status      ScanStatus        `json:"status"`
-	Outcome     operation.Outcome `json:"outcome,omitempty"`
-	Reason      string            `json:"reason,omitempty"`
-	Trigger     string            `json:"trigger"`
-	Run         operation.Run     `json:"run"`
-	StartedAt   time.Time         `json:"started_at"`
-	CompletedAt time.Time         `json:"completed_at,omitzero"`
-	Inventory   Inventory         `json:"inventory"`
-	// ExpectedBatches and ReturnedBatches compare the manifest with the
-	// batch results that reached reconcile.
-	ExpectedBatches      int      `json:"expected_batches"`
-	ReturnedBatches      int      `json:"returned_batches"`
-	MissingRepositories  []string `json:"missing_repositories,omitempty"`
-	ReturnedRepositories int      `json:"returned_repositories,omitempty"`
-	CompleteRepositories int      `json:"complete_repositories,omitempty"`
+	ID                   string            `json:"id"`
+	OperationID          string            `json:"operation_id"`
+	Status               ScanStatus        `json:"status"`
+	Outcome              operation.Outcome `json:"outcome,omitempty"`
+	Reason               string            `json:"reason,omitempty"`
+	Trigger              string            `json:"trigger"`
+	Run                  operation.Run     `json:"run"`
+	StartedAt            time.Time         `json:"started_at"`
+	CompletedAt          time.Time         `json:"completed_at,omitzero"`
+	Inventory            Inventory         `json:"inventory"`
+	MissingRepositories  []string          `json:"missing_repositories,omitempty"`
+	ReturnedRepositories int               `json:"returned_repositories,omitempty"`
+	CompleteRepositories int               `json:"complete_repositories,omitempty"`
 }
 
 // ScanStatus is the coverage result of a scan.
@@ -196,30 +187,6 @@ type Control struct {
 	BindingHash string `json:"binding_hash,omitempty"`
 	Enabled     bool   `json:"enabled"`
 	Reason      string `json:"reason,omitempty"`
-}
-
-// PublicationBacklog marks evidence that could not be processed before its
-// retention window or before the collector's page limit.
-type PublicationBacklog struct {
-	OldestUnprocessedAt time.Time `json:"oldest_unprocessed_at"`
-	LagSeconds          int64     `json:"lag_seconds"`
-	PageLimitReached    bool      `json:"page_limit_reached"`
-	RetentionGap        bool      `json:"retention_gap"`
-}
-
-// QuarantineEntry describes an artifact or event that was acknowledged without
-// being applied. Operators can repair or discard the source artifact and retry
-// under a new event ID; the original reason remains visible at this head.
-type QuarantineEntry struct {
-	ArtifactID int64  `json:"artifact_id,omitempty"`
-	EventID    string `json:"event_id"`
-	// ClaimedEventID is unverified text from an artifact name, retained only to
-	// help an operator investigate. It is never used as the audit identity.
-	ClaimedEventID string         `json:"claimed_event_id,omitempty"`
-	OperationID    string         `json:"operation_id,omitempty"`
-	Run            *operation.Run `json:"run,omitempty"`
-	Reason         string         `json:"reason"`
-	RecordedAt     time.Time      `json:"recorded_at"`
 }
 
 // AuditEntry summarizes one immutable audit record on the data branch.

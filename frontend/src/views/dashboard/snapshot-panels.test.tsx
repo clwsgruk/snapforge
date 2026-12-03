@@ -120,6 +120,7 @@ test("shows weekly branch measurements and non-mutating threshold flags", () => 
     latest_measurement: {
       measured_at: "2026-11-30T12:04:00Z",
       measure: {
+        head_sha: "a".repeat(40),
         tree_bytes: 4 * 1024 * 1024,
         dashboard_bytes: 6 * 1024 * 1024,
         reachable_history_bytes: 260 * 1024 * 1024,

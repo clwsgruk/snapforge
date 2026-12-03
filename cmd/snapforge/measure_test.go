@@ -64,7 +64,7 @@ func TestMeasureEnvelopeIncludesGrowthAndThresholdInputs(t *testing.T) {
 		t.Fatalf("Validate(): %v", err)
 	}
 
-	if envelope.Measure == nil || envelope.Measure.WeeklyGrowthBytes != 50 || !envelope.Measure.SnapshotOverThreshold() || !envelope.Measure.HistoryOverThreshold() {
+	if envelope.Measure == nil || envelope.Measure.HeadSHA != result.Measure.HeadSHA || envelope.Measure.WeeklyGrowthBytes != 50 || !envelope.Measure.SnapshotOverThreshold() || !envelope.Measure.HistoryOverThreshold() {
 		t.Fatalf("measure envelope = %+v", envelope)
 	}
 

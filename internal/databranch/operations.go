@@ -121,34 +121,6 @@ type Usage struct {
 	RunnerSeconds int64  `json:"runner_seconds"`
 }
 
-// Analytics summarizes classifier and model statistics recorded on the data branch.
-type Analytics struct {
-	Classifiers []AnalyticsGroup `json:"classifiers"`
-	Days        []AnalyticsGroup `json:"days"`
-	Models      []ModelUsage     `json:"models"`
-}
-
-// AnalyticsGroup counts classifier matches and failed jobs under one key.
-type AnalyticsGroup struct {
-	Key     string `json:"key"`
-	Matches int    `json:"matches"`
-	Jobs    int    `json:"jobs"`
-}
-
-// ModelUsage aggregates one pinned model's use for a purpose such as triage
-// or repair. Cost is deliberately not recorded.
-type ModelUsage struct {
-	Model              string                    `json:"model"`
-	Purpose            string                    `json:"purpose"`
-	Operations         int                       `json:"operations"`
-	Attempts           int                       `json:"attempts"`
-	FirstPassValidated int                       `json:"first_pass_validated"`
-	InputTokens        int64                     `json:"input_tokens"`
-	OutputTokens       int64                     `json:"output_tokens"`
-	RunnerSeconds      int64                     `json:"runner_seconds"`
-	Outcomes           map[operation.Outcome]int `json:"outcomes"`
-}
-
 var outcomeLabels = map[operation.Outcome]string{
 	operation.OutcomeValidated:                "Validated",
 	operation.OutcomeRepairEvidenceWithheld:   "Repair evidence withheld",

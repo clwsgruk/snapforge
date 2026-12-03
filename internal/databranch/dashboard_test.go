@@ -95,8 +95,8 @@ func TestDashboardFixtureShowsAnIncompleteScan(t *testing.T) {
 	_, dashboard := readDashboardFixture(t)
 
 	scan := dashboard.LastScan
-	if scan == nil || scan.Status != ScanIncomplete || scan.ReturnedBatches >= scan.ExpectedBatches {
-		t.Fatalf("last scan = %+v, want an incomplete scan with missing batches", scan)
+	if scan == nil || scan.Status != ScanIncomplete || len(scan.MissingRepositories) == 0 || scan.CompleteRepositories >= scan.Inventory.Repositories {
+		t.Fatalf("last scan = %+v, want an incomplete scan with missing repository coverage", scan)
 	}
 
 	stale := map[string]bool{}

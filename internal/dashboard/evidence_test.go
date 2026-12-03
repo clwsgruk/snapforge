@@ -1,9 +1,12 @@
 package dashboard
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
@@ -79,5 +82,30 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 
 	if reads := upstreamReads.Load(); reads != 3 {
 		t.Errorf("unexpected upstream read count: %d", reads)
+	}
+}
+
+func TestHistoricalEvidenceRejectsSignedLegacyCheckpoint(t *testing.T) {
+	fixture, err := os.ReadFile("../../fixtures/snapshot/dashboard.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	legacy := bytes.Replace(fixture, []byte(databranch.DashboardSchemaVersion), []byte("snapforge-dashboard-v1"), 1)
+	fake := &fakeGitHub{sha: firstSHA, trusted: true, fixture: legacy, failRef: true}
+
+	server := httptest.NewServer(fake.handler(t))
+	defer server.Close()
+
+	source := NewSource(staticClient(t, server.URL), SourceOptions{Repository: "clwsgruk/snapforge"})
+	source.cached = &databranch.Revision{SHA: secondSHA, Trusted: true}
+
+	_, err = source.Evidence(t.Context(), "op-repair", operation.PayloadDigest([]byte("patch")), firstSHA)
+	if err == nil || !strings.Contains(err.Error(), "schema_version") {
+		t.Fatalf("legacy revision was allowed to supply evidence references: %v", err)
+	}
+
+	if refs, commits, raws := fake.counts(); refs != 0 || commits != 1 || raws != 1 {
+		t.Fatalf("unexpected reads: refs=%d commits=%d contents=%d", refs, commits, raws)
 	}
 }

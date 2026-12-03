@@ -9,7 +9,6 @@ const kindTitles: Record<SnapshotOperation["kind"], string> = {
   repair: "Repair",
   decision: "Decision",
   apply: "Apply",
-  sweep: "Sweep",
   measure: "Measure",
 };
 

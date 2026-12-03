@@ -14,11 +14,11 @@
     "operation_id": "op-scan-20261130T1117Z",
     "status": "incomplete",
     "outcome": "scan-incomplete",
-    "reason": "batch-2 returned no result; 1 repository keeps its previous observation",
+    "reason": "The observation for snapcrafters/obs-studio was unavailable",
     "trigger": "schedule",
     "run": {
       "repository": "clwsgruk/snapforge",
-      "workflow": "monitor.yml",
+      "workflow": "monitor.yaml",
       "run_id": 17001,
       "run_attempt": 1
     },
@@ -31,11 +31,11 @@
       "digest": "sha256:0b4c4be7a7d8fec1d8e7ce52221b8917a7596ddf9a578162eb0cb309659e7673",
       "repositories": 3
     },
-    "expected_batches": 2,
-    "returned_batches": 1,
     "missing_repositories": [
       "snapcrafters/obs-studio"
-    ]
+    ],
+    "returned_repositories": 2,
+    "complete_repositories": 2
   },
   "last_completed_scan_at": "2026-11-30T11:24:05Z",
   "inventory_digest": "sha256:0b4c4be7a7d8fec1d8e7ce52221b8917a7596ddf9a578162eb0cb309659e7673",
@@ -158,67 +158,24 @@
       "kind": "scan",
       "status": "failed",
       "outcome": "scan-incomplete",
-      "reason": "batch-2 returned no result; 1 repository keeps its previous observation",
+      "reason": "The observation for snapcrafters/obs-studio was unavailable",
       "created_at": "2026-11-30T11:19:42Z",
       "updated_at": "2026-11-30T11:24:05Z",
       "completed_at": "2026-11-30T11:24:05Z",
       "operator_retry_allowed": true,
       "phases": [
         {
-          "name": "discover",
-          "job": "discover",
+          "name": "scan",
+          "job": "monitor.yaml",
           "status": "success",
           "run": {
             "repository": "clwsgruk/snapforge",
-            "workflow": "monitor.yml",
-            "run_id": 17001,
-            "run_attempt": 1,
-            "job_id": 88001
-          },
-          "started_at": "2026-11-30T11:19:42Z",
-          "completed_at": "2026-11-30T11:20:10Z"
-        },
-        {
-          "name": "scan batch-1",
-          "job": "scan (batch-1)",
-          "status": "success",
-          "run": {
-            "repository": "clwsgruk/snapforge",
-            "workflow": "monitor.yml",
-            "run_id": 17001,
-            "run_attempt": 1,
-            "job_id": 88002
-          },
-          "started_at": "2026-11-30T11:20:20Z",
-          "completed_at": "2026-11-30T11:22:31Z"
-        },
-        {
-          "name": "scan batch-2",
-          "job": "scan (batch-2)",
-          "step": "work",
-          "status": "failure",
-          "run": {
-            "repository": "clwsgruk/snapforge",
-            "workflow": "monitor.yml",
-            "run_id": 17001,
-            "run_attempt": 1,
-            "job_id": 88003
-          },
-          "started_at": "2026-11-30T11:20:20Z",
-          "completed_at": "2026-11-30T11:23:02Z"
-        },
-        {
-          "name": "reconcile",
-          "job": "reconcile",
-          "status": "success",
-          "run": {
-            "repository": "clwsgruk/snapforge",
-            "workflow": "monitor.yml",
+            "workflow": "monitor.yaml",
             "run_id": 17001,
             "run_attempt": 1,
             "job_id": 88004
           },
-          "started_at": "2026-11-30T11:23:20Z",
+          "started_at": "2026-11-30T11:19:42Z",
           "completed_at": "2026-11-30T11:24:05Z"
         }
       ]
@@ -854,47 +811,12 @@
       "reason": "Use Scan now to collect missing repositories"
     }
   ],
-  "analytics": {
-    "classifiers": [
-      {
-        "key": "snapcraft-missing-stage-package",
-        "matches": 1,
-        "jobs": 1
-      }
-    ],
-    "days": [
-      {
-        "key": "2026-11-30",
-        "matches": 1,
-        "jobs": 2
-      }
-    ],
-    "models": [
-      {
-        "model": "anthropic/claude-sonnet-4.5",
-        "purpose": "repair",
-        "operations": 3,
-        "attempts": 6,
-        "first_pass_validated": 1,
-        "input_tokens": 988000,
-        "output_tokens": 40200,
-        "runner_seconds": 20796,
-        "outcomes": {
-          "time-budget-exhausted": 1,
-          "validated": 1,
-          "validation-exhausted": 1
-        }
-      }
-    ]
-  },
   "settings": {
-    "batch-size": 10,
     "evidence-retention-days": 60,
     "max-parallel": 4,
     "repair-iterations": 3,
     "repair-timeout-minutes": 330
   },
-  "quarantined": [],
   "audit": [
     {
       "event_id": "evt-repair-obs-1-validated",
@@ -914,7 +836,7 @@
       }
     },
     {
-      "event_id": "evt-scan-1117-reconciled",
+      "event_id": "evt-scan-1117-published",
       "recorded_at": "2026-11-30T11:24:30Z",
       "operation_id": "op-scan-20261130T1117Z",
       "kind": "scan",
@@ -924,10 +846,11 @@
       "outcome": "scan-incomplete",
       "run": {
         "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yml",
+        "workflow": "monitor.yaml",
         "run_id": 17001,
         "run_attempt": 1
-      }
+      },
+      "reason": "The observation for snapcrafters/obs-studio was unavailable"
     },
     {
       "event_id": "evt-decision-retry",
