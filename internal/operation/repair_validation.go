@@ -33,7 +33,7 @@ func (c RepairCandidate) Validate() error {
 	p.check(identifier.MatchString(c.OperationID), "operation_id is invalid")
 	p.check(repository.MatchString(c.Repository), "repository must be owner/name")
 	p.check(identifier.MatchString(c.FindingID), "finding_id is invalid")
-	p.check(repairResultWorkflow(c.Run.Workflow), "run.workflow must be a repair producer")
+	p.check(RepairProducer(c.Run.Workflow), "run.workflow must be a repair producer")
 	c.Run.validate((*problems)(&p), "run")
 	p.check(c.RepairIteration >= 1 && c.RepairIteration <= MaxRepairIterations,
 		"repair_iteration must be between 1 and %d", MaxRepairIterations)

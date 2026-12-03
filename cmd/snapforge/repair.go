@@ -160,7 +160,6 @@ func (o *repairCommandOptions) bindRunFlags(command *cobra.Command, defaults rep
 	flags := command.Flags()
 	flags.StringVar(&o.run.WorkspaceRoot, "workspace-root", defaults.workspace, "Parent for the private target checkout")
 	flags.StringVar(&o.run.OutputRoot, "output-root", defaults.privateOutput, "Private agent and validator output root")
-	flags.StringVar(&o.run.StatsPath, "stats", defaults.stats, "Public per-attempt statistics output")
 
 	flags.StringVar(&o.run.AgentImage, "agent-image", "", "Full local Docker image ID of the source-built OpenCode agent (defaults to AGENT_IMAGE)")
 
@@ -177,7 +176,6 @@ func (o *repairCommandOptions) resolvePaths(command *cobra.Command, mode repairC
 	o.run.WorkspaceRoot = repairPathDefault(command, "workspace-root", o.run.WorkspaceRoot, paths.workspace)
 	o.run.OutputRoot = repairPathDefault(command, "output-root", o.run.OutputRoot, paths.privateOutput)
 	o.run.CandidatePath = repairPathDefault(command, "candidate", o.run.CandidatePath, paths.candidate)
-	o.run.StatsPath = repairPathDefault(command, "stats", o.run.StatsPath, paths.stats)
 
 	o.inputPath = repairPathDefault(command, "input", o.inputPath, paths.rawEnvelope)
 	if mode == repairRun {
@@ -191,7 +189,7 @@ func (o *repairCommandOptions) resolvePaths(command *cobra.Command, mode repairC
 
 type repairCommandPaths struct {
 	request, workspace, privateOutput, revisionPatch string
-	candidate, stats, rawEnvelope, result            string
+	candidate, rawEnvelope, result                   string
 }
 
 func repairPaths(workDir string) repairCommandPaths {
@@ -204,7 +202,6 @@ func repairPaths(workDir string) repairCommandPaths {
 		privateOutput: filepath.Join(privateDir, "output"),
 		revisionPatch: filepath.Join(privateDir, "revision.patch"),
 		candidate:     filepath.Join(publicDir, "candidate.zip"),
-		stats:         filepath.Join(publicDir, "stats.json"),
 		rawEnvelope:   filepath.Join(privateDir, "envelope-raw.json"),
 		result:        filepath.Join(workDir, "result"),
 	}

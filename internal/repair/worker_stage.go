@@ -91,7 +91,7 @@ func stagePublishedRepair(ctx context.Context, stager Stager, record databranch.
 		stage.Outcome, stage.Status, stage.Reason = outcome, outcome.Status(), reason
 
 		stage.Staging.Proposal = result
-		if result != nil && isInlineRepair(run.Workflow) {
+		if result != nil {
 			result.CompareURL = "https://github.com/" + result.StagingRepository + "/compare/" + result.BaseSHA + "..." + result.StagingCommitSHA
 		}
 	}

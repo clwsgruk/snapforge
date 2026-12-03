@@ -36,8 +36,9 @@ func PayloadDigest(data []byte) string {
 // ValidPayloadDigest reports whether value is a tagged lowercase SHA-256 digest.
 func ValidPayloadDigest(value string) bool { return digest.MatchString(value) }
 
-func repairResultWorkflow(workflow string) bool {
-	return workflow == "repair.yml" || workflow == "monitor.yaml" || workflow == "decision.yml"
+// RepairProducer reports whether a controller workflow can own repair jobs.
+func RepairProducer(workflow string) bool {
+	return workflow == MonitorWorkflow || workflow == "decision.yml"
 }
 
 const (
@@ -93,7 +94,7 @@ func (e Envelope) validatePublicEvidence(p *problems) {
 		return
 	}
 
-	p.check(e.Kind == KindRepair && e.Run != nil && repairResultWorkflow(e.Run.Workflow) && e.Staging == nil &&
+	p.check(e.Kind == KindRepair && e.Run != nil && RepairProducer(e.Run.Workflow) && e.Staging == nil &&
 		e.Status.Terminal() && len(e.PublicEvidence) <= MaxPublicEvidenceFiles, "public evidence requires one terminal repair")
 	seen := make(map[string]bool, len(e.PublicEvidence))
 	patches := make(map[int]bool, MaxRepairIterations)

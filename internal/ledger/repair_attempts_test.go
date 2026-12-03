@@ -21,7 +21,7 @@ func TestRepairAttemptUsageIsPublishedOnce(t *testing.T) {
 
 		if len(op.Attempts) != 2 || op.Attempts[0].Status != databranch.AttemptRejected || op.Attempts[1].Status != databranch.AttemptNoPatch ||
 			op.Attempts[0].FailedValidator != "github-workflow" || op.Attempts[0].Usage.InputTokens != tokens ||
-			op.Attempts[0].StartedAt != event.RepairAttempts[0].StartedAt || len(op.Attempts[0].Evidence) != 1 {
+			op.Attempts[0].StartedAt != event.RepairAttempts[0].StartedAt || len(op.Attempts[0].Evidence) != 0 {
 			ht.Fatalf("unexpected repair projection: %+v", op.Attempts)
 		}
 
@@ -44,17 +44,13 @@ func TestRepairAttemptUsageIsPublishedOnce(t *testing.T) {
 
 func repairStatsFixture(tokens int64) operation.Envelope {
 	at := time.Date(2026, time.November, 30, 23, 59, 0, 0, time.UTC)
-	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 70, Attempt: 1}
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 70, Attempt: 1}
 	patch := "sha256:" + strings.Repeat("a", 64)
 
 	return operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-repair-summary", OperationID: "op-repair-summary",
 		Kind: operation.KindRepair, Run: &run, RepairIteration: 2, Status: operation.StatusFailed, Outcome: operation.OutcomeNoPatch,
 		OccurredAt: at, Reason: "No patch", Subject: operation.Subject{Repository: "snapcrafters/project", FindingID: "finding-one"},
-		Evidence: []operation.EvidenceRef{{
-			Kind: "repair-attempts", Name: "repair-attempts-test", Digest: patch,
-			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: at.Add(time.Hour), Redacted: true,
-		}},
 		RepairAttempts: []operation.RepairAttemptSummary{
 			{
 				Iteration: 1, Outcome: operation.RepairAttemptRejected, Agent: operation.RepairAgentStats{Model: "provider/model", InputTokens: tokens},
@@ -89,7 +85,7 @@ func TestRevisionCarriesForwardEvidenceAndUsage(t *testing.T) {
 		state, _ = applyChange(ht, state, child)
 
 		op := state.Operations[child.OperationID].Operation
-		if len(op.Attempts) != 3 || op.Attempts[0].Usage.InputTokens != 17 || len(op.Attempts[0].Evidence) != 1 ||
+		if len(op.Attempts) != 3 || op.Attempts[0].Usage.InputTokens != 17 || len(op.Attempts[0].Evidence) != 0 ||
 			op.Attempts[2].Usage.InputTokens != iteration.Agent.InputTokens {
 			ht.Fatalf("revision lost established attempts: %+v", op.Attempts)
 		}

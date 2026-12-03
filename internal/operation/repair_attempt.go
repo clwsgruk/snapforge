@@ -36,7 +36,7 @@ func (e Envelope) validateRepairAttempts(p *problems) {
 		return
 	}
 
-	p.check(e.Kind == KindRepair && e.Run != nil && repairResultWorkflow(e.Run.Workflow) &&
+	p.check(e.Kind == KindRepair && e.Run != nil && RepairProducer(e.Run.Workflow) &&
 		e.RecordedBy == nil && e.Status.Terminal() && summarizableRepairOutcome(e.Outcome),
 		"repair_attempts requires a terminal repair worker result")
 	p.check(len(e.RepairAttempts) > 0 && len(e.RepairAttempts) <= MaxRepairIterations && len(e.RepairAttempts) <= e.RepairIteration,
@@ -63,10 +63,8 @@ func (e Envelope) validateRepairAttempts(p *problems) {
 	}
 
 	for _, ref := range e.Evidence {
-		if ref.Kind == "repair-attempts" || ref.Kind == "repair-candidate" {
-			p.check(e.Run != nil && ref.RunID == e.Run.ID && ref.RunAttempt == e.Run.Attempt && ref.Redacted,
-				"repair attempt evidence must be redacted and attached to this run attempt")
-		}
+		p.check(ref.Kind == "repair-candidate" && e.Outcome == OutcomeValidated && e.Run != nil && ref.RunID == e.Run.ID && ref.RunAttempt == e.Run.Attempt && ref.Redacted,
+			"repair attempt evidence must identify this validated candidate")
 	}
 }
 

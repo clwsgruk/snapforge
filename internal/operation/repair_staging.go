@@ -38,7 +38,7 @@ func validateRepairStaging(event Envelope, p *problems) {
 		return
 	}
 
-	p.check(event.Kind == KindRepair && event.Run != nil && repairResultWorkflow(event.Run.Workflow) && event.RecordedBy == nil &&
+	p.check(event.Kind == KindRepair && event.Run != nil && RepairProducer(event.Run.Workflow) && event.RecordedBy == nil &&
 		event.RepairIteration > 0, "staging must report one repair workflow's validated iteration")
 	p.check(identifier.MatchString(stage.ValidationEventID) && stage.ValidationEventID != event.EventID &&
 		stage.ValidationAttempt > 0 && (event.Run == nil || stage.ValidationAttempt <= event.Run.Attempt),
@@ -64,6 +64,6 @@ func validateRepairStaging(event Envelope, p *problems) {
 	p.check(stagingBranch.MatchString(proposal.StagingBranch) && !strings.Contains(proposal.StagingBranch, ".."), "staging proposal branch is invalid")
 	p.check(validRepairCommitSubject(proposal.PRTitle), "staging proposal requires a redacted conventional PR title")
 	compare := "https://github.com/" + proposal.StagingRepository + "/compare/" + proposal.BaseSHA + "..." + proposal.StagingCommitSHA
-	p.check(proposal.CompareURL == compare || event.Run.Workflow == "repair.yml" && proposal.CompareURL == "",
+	p.check(proposal.CompareURL == compare,
 		"staging compare link must name the exact base and fork commit")
 }

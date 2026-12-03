@@ -2,12 +2,10 @@ package repair
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"time"
 
@@ -39,7 +37,7 @@ func validateRepairRequest(request LoopRequest) error {
 	switch {
 	case !repairRequestIdentifier.MatchString(request.OperationID):
 		return fmt.Errorf("%w: operation ID is invalid", errInvalidRepairLoopRequest)
-	case !validRepairWorkerWorkflow(request.Run.Workflow) || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
+	case !operation.RepairProducer(request.Run.Workflow) || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
 		!repairRequestRepository.MatchString(request.Run.Repository):
 		return fmt.Errorf("%w: run binding is invalid", errInvalidRepairLoopRequest)
 	case request.StartingIteration < 0 || request.StartingIteration >= operation.MaxRepairIterations:
@@ -52,10 +50,8 @@ func validateRepairRequest(request LoopRequest) error {
 		return fmt.Errorf("%w: base SHA must be a lowercase Git commit ID", errInvalidRepairLoopRequest)
 	case request.FailedHeadSHA != "" && !repairRequestGitSHA.MatchString(request.FailedHeadSHA):
 		return fmt.Errorf("%w: failed head SHA must be a lowercase Git commit ID", errInvalidRepairLoopRequest)
-	case request.WorkspaceRoot == "" || request.OutputRoot == "" || request.CandidatePath == "" || request.StatsPath == "":
-		return fmt.Errorf("%w: workspace, output, candidate and statistics paths are required", errInvalidRepairLoopRequest)
-	case request.CandidatePath == request.StatsPath:
-		return fmt.Errorf("%w: candidate and statistics paths must differ", errInvalidRepairLoopRequest)
+	case request.WorkspaceRoot == "" || request.OutputRoot == "" || request.CandidatePath == "":
+		return fmt.Errorf("%w: workspace, output and candidate paths are required", errInvalidRepairLoopRequest)
 	case request.Deadline.IsZero():
 		return fmt.Errorf("%w: deadline is required", errInvalidRepairLoopRequest)
 	}
@@ -154,35 +150,4 @@ func validationFailureReason(results []validation.Result) string {
 	}
 
 	return operation.Diagnostic(reason)
-}
-
-func writeRepairStats(path string, stats Stats) error {
-	data, err := json.MarshalIndent(stats, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	data = append(data, '\n')
-
-	directory := filepath.Dir(path)
-	if err := os.MkdirAll(directory, 0o750); err != nil {
-		return err
-	}
-
-	file, err := os.CreateTemp(directory, ".repair-stats-*")
-	if err != nil {
-		return err
-	}
-
-	temporary := file.Name()
-	defer func() { _ = os.Remove(temporary) }() // Rename removes it on success; cleanup is best effort otherwise.
-
-	_, writeErr := file.Write(data)
-
-	closeErr := file.Close()
-	if err := errors.Join(writeErr, closeErr); err != nil {
-		return err
-	}
-
-	return os.Rename(temporary, path)
 }

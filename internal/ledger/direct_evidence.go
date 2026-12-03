@@ -17,6 +17,14 @@ type directEvidence struct {
 func readDirectEvidence(event operation.Envelope, files map[string]*zip.File) (directEvidence, error) {
 	var evidence directEvidence
 
+	if event.Outcome == operation.OutcomeValidated {
+		if len(event.Evidence) != 1 || event.Evidence[0].Kind != "repair-candidate" {
+			return directEvidence{}, fmt.Errorf("%w: validation must identify one candidate", ErrArtifactBinding)
+		}
+	} else if len(event.Evidence) != 0 {
+		return directEvidence{}, fmt.Errorf("%w: only a validated repair may identify a candidate", ErrArtifactBinding)
+	}
+
 	for _, ref := range event.PublicEvidence {
 		member := ref.MemberPath()
 

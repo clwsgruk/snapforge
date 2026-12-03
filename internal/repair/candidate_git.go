@@ -20,7 +20,7 @@ var (
 
 func prepareCandidateTree(ctx context.Context, request LoopRequest, iteration int, result Result) (candidateInput, string, error) {
 	patch, err := readCandidatePatch(result.PatchPath)
-	if isInlineRepair(request.Run.Workflow) && (errors.Is(err, errInvalidCandidatePatch) || err == nil && !operation.PublicPatchSafe(patch)) {
+	if errors.Is(err, errInvalidCandidatePatch) || err == nil && !operation.PublicPatchSafe(patch) {
 		return candidateInput{}, "", errPrivateRepairPatch
 	}
 

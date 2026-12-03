@@ -19,7 +19,7 @@ import (
 // current monitor or decision run. Dispatch inputs supply only the ID and
 // optional guidance already authenticated by the committed decision.
 func AdmitClaim(ctx context.Context, run operation.Run, id, guidance, requestPath, revisionPatch, token string, now time.Time) error {
-	if !operation.ValidIdentifier(id) || !isInlineRepair(run.Workflow) {
+	if !operation.ValidIdentifier(id) || !operation.RepairProducer(run.Workflow) {
 		return ErrInvalidReservation
 	}
 

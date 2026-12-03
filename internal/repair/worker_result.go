@@ -14,10 +14,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
-const (
-	candidateEvidenceKind  = "repair-candidate"
-	statisticsEvidenceKind = "repair-attempts"
-)
+const candidateEvidenceKind = "repair-candidate"
 
 var errRepairEvidence = errors.New("invalid repair evidence")
 
@@ -168,22 +165,22 @@ func writeResultEnvelope(directory, githubOutput string, envelope operation.Enve
 }
 
 func validateWorkerEvidence(envelope operation.Envelope) error {
-	found := make(map[string]bool, len(envelope.Evidence))
-	for _, evidence := range envelope.Evidence {
-		if evidence.Kind != candidateEvidenceKind && evidence.Kind != statisticsEvidenceKind {
-			return fmt.Errorf("%w: unexpected evidence kind", errRepairEvidence)
+	if envelope.Outcome != operation.OutcomeValidated {
+		if len(envelope.Evidence) != 0 {
+			return fmt.Errorf("%w: only validated repairs carry a candidate reference", errRepairEvidence)
 		}
 
-		if found[evidence.Kind] || evidence.Name != repairEvidenceName(evidence.Kind, envelope.OperationID, *envelope.Run) ||
-			evidence.RunID != envelope.Run.ID || evidence.RunAttempt != envelope.Run.Attempt || evidence.ArtifactID != 0 {
-			return fmt.Errorf("%w: duplicate or mismatched %s reference", errRepairEvidence, evidence.Kind)
-		}
-
-		found[evidence.Kind] = true
+		return nil
 	}
 
-	if found[candidateEvidenceKind] != (envelope.Outcome == operation.OutcomeValidated) {
-		return fmt.Errorf("%w: candidate reference must match validation outcome", errRepairEvidence)
+	if len(envelope.Evidence) != 1 {
+		return fmt.Errorf("%w: validated repair must carry one candidate", errRepairEvidence)
+	}
+
+	evidence := envelope.Evidence[0]
+	if evidence.Kind != candidateEvidenceKind || evidence.Name != repairEvidenceName(candidateEvidenceKind, envelope.OperationID, *envelope.Run) ||
+		evidence.RunID != envelope.Run.ID || evidence.RunAttempt != envelope.Run.Attempt || evidence.ArtifactID != 0 {
+		return fmt.Errorf("%w: candidate differs from its producer", errRepairEvidence)
 	}
 
 	return nil

@@ -19,9 +19,6 @@ var (
 )
 
 const (
-	// RepairStatsSchemaVersion identifies the public, price-free per-attempt
-	// statistics artifact emitted beside the operation envelope.
-	RepairStatsSchemaVersion = "snapforge-repair-stats-v1"
 	defaultValidationReserve = 45 * time.Minute
 )
 
@@ -56,7 +53,6 @@ type LoopRequest struct {
 	Deadline          time.Time
 	ValidationReserve time.Duration
 	CandidatePath     string
-	StatsPath         string
 	PublicEvidenceDir string
 }
 
@@ -69,7 +65,6 @@ type LoopResult struct {
 	Attempts        []Attempt
 	Candidate       *operation.RepairCandidate
 	CandidatePath   string
-	StatsPath       string
 }
 
 // Attempt records one agent invocation without cost data or host paths.
@@ -81,17 +76,6 @@ type Attempt struct {
 	Agent       operation.RepairAgentStats  `json:"agent"`
 	PatchDigest string                      `json:"patch_digest,omitempty"`
 	Validators  []validation.ValidatorStats `json:"validators,omitempty"`
-}
-
-// Stats is uploaded as public evidence for every accounted repair run.
-type Stats struct {
-	SchemaVersion   string            `json:"schema_version"`
-	OperationID     string            `json:"operation_id"`
-	BaseSHA         string            `json:"base_sha"`
-	FailedHeadSHA   string            `json:"failed_head_sha,omitempty"`
-	Outcome         operation.Outcome `json:"outcome"`
-	RepairIteration int               `json:"repair_iteration"`
-	Attempts        []Attempt         `json:"attempts"`
 }
 
 // Loop enforces the three-iteration shared repair/revision budget.
@@ -128,8 +112,8 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 	attempts := []Attempt{}
 	if !l.validationFits(request) {
-		return l.complete(request, operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
-			"remaining time cannot fit another build and validation", attempts)
+		return l.complete(operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
+			"remaining time cannot fit another build and validation", attempts), nil
 	}
 
 	runContext, cancel := context.WithDeadline(ctx, request.Deadline)
@@ -137,12 +121,12 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 	if err := l.Validators.Preflight(runContext, operation.RequiredRepairValidators()); err != nil {
 		if deadlineExceeded(runContext, request.Deadline) {
-			return l.complete(request, operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
-				"validator preflight reached the repair time budget", attempts)
+			return l.complete(operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
+				"validator preflight reached the repair time budget", attempts), nil
 		}
 
-		return l.complete(request, operation.OutcomeValidatorUnavailable, request.StartingIteration,
-			"required parity validation is unavailable", attempts)
+		return l.complete(operation.OutcomeValidatorUnavailable, request.StartingIteration,
+			"required parity validation is unavailable", attempts), nil
 	}
 
 	var (
@@ -152,8 +136,8 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 	for iteration := request.StartingIteration + 1; iteration <= operation.MaxRepairIterations; iteration++ {
 		if !l.validationFits(request) {
-			return l.complete(request, operation.OutcomeTimeBudgetExhausted, iteration-1,
-				"remaining time cannot fit another build and validation", attempts)
+			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration-1,
+				"remaining time cannot fit another build and validation", attempts), nil
 		}
 
 		startedAt := l.Now().UTC()
@@ -176,10 +160,10 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 			return LoopResult{}, evidenceErr
 		}
 
-		if errors.Is(err, agent.ErrProviderOutputCredential) && isInlineRepair(request.Run.Workflow) {
+		if errors.Is(err, agent.ErrProviderOutputCredential) {
 			attempts = append(attempts, Attempt{Iteration: iteration, Status: "withheld", StartedAt: startedAt})
 
-			return l.complete(request, operation.OutcomeRepairEvidenceWithheld, iteration, "Agent output contained the private provider key", attempts)
+			return l.complete(operation.OutcomeRepairEvidenceWithheld, iteration, "Agent output contained the private provider key", attempts), nil
 		}
 
 		if err != nil {
@@ -190,8 +174,8 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 					Agent: operation.RepairAgentStats{RunnerSeconds: max(int64(finishedAt.Sub(startedAt)/time.Second), 0)},
 				})
 
-				return l.complete(request, operation.OutcomeTimeBudgetExhausted, iteration,
-					"agent invocation reached the repair time budget", attempts)
+				return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
+					"agent invocation reached the repair time budget", attempts), nil
 			}
 
 			return LoopResult{}, fmt.Errorf("invoke repair agent: %w", err)
@@ -209,34 +193,34 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 			attempt.Status = "unvalidated"
 			attempts = append(attempts, attempt)
 
-			return l.complete(request, operation.OutcomeTimeBudgetExhausted, iteration,
-				"agent invocation reached the repair time budget", attempts)
+			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
+				"agent invocation reached the repair time budget", attempts), nil
 		}
 
 		switch agentResult.Status {
 		case agent.ResultProviderRefusal:
 			attempts = append(attempts, attempt)
 
-			return l.complete(request, operation.OutcomeProviderRefusal, iteration, "model provider refused the repair", attempts)
+			return l.complete(operation.OutcomeProviderRefusal, iteration, "model provider refused the repair", attempts), nil
 		case agent.ResultProviderUnavailable:
 			attempts = append(attempts, attempt)
 
-			return l.complete(request, operation.OutcomeProviderUnavailable, iteration, "model provider is unavailable", attempts)
+			return l.complete(operation.OutcomeProviderUnavailable, iteration, "model provider is unavailable", attempts), nil
 		}
 
 		if agentResult.PatchPath == "" || agentResult.Status == agent.ResultNoChange {
 			attempt.Status = "no-patch"
 			attempts = append(attempts, attempt)
 
-			return l.complete(request, operation.OutcomeNoPatch, iteration, "agent produced no repository patch", attempts)
+			return l.complete(operation.OutcomeNoPatch, iteration, "agent produced no repository patch", attempts), nil
 		}
 
 		if !l.validationFits(request) {
 			attempt.Status = "unvalidated"
 			attempts = append(attempts, attempt)
 
-			return l.complete(request, operation.OutcomeTimeBudgetExhausted, iteration,
-				"remaining time cannot validate the candidate", attempts)
+			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
+				"remaining time cannot validate the candidate", attempts), nil
 		}
 
 		candidate, workspace, err := prepareCandidateTree(runContext, request, iteration, agentResult)
@@ -244,8 +228,8 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 			attempt.Status = "withheld"
 			attempts = append(attempts, attempt)
 
-			return l.complete(request, operation.OutcomeRepairEvidenceWithheld, iteration,
-				"The exact candidate patch could not be published safely", attempts)
+			return l.complete(operation.OutcomeRepairEvidenceWithheld, iteration,
+				"The exact candidate patch could not be published safely", attempts), nil
 		}
 
 		if err != nil {
@@ -253,8 +237,8 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 				attempt.Status = "unvalidated"
 				attempts = append(attempts, attempt)
 
-				return l.complete(request, operation.OutcomeTimeBudgetExhausted, iteration,
-					"materializing the candidate reached the repair time budget", attempts)
+				return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
+					"materializing the candidate reached the repair time budget", attempts), nil
 			}
 
 			return LoopResult{}, fmt.Errorf("prepare exact candidate tree: %w", err)
@@ -283,8 +267,8 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 
 		switch {
 		case deadlineExceeded(runContext, request.Deadline):
-			return l.complete(request, operation.OutcomeTimeBudgetExhausted, iteration,
-				"candidate validation reached the repair time budget", attempts)
+			return l.complete(operation.OutcomeTimeBudgetExhausted, iteration,
+				"candidate validation reached the repair time budget", attempts), nil
 		case validationErr == nil:
 			candidate.Results = results
 
@@ -294,11 +278,11 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 			}
 
 			attempts[len(attempts)-1].Status = "passed"
-			result, err := l.complete(request, operation.OutcomeValidated, iteration,
+			result := l.complete(operation.OutcomeValidated, iteration,
 				fmt.Sprintf("all parity validators passed for iteration %d", iteration), attempts)
 			result.Candidate, result.CandidatePath = &manifest, request.CandidatePath
 
-			return result, err
+			return result, nil
 		case isValidationRejection(validationErr):
 			attempts[len(attempts)-1].Status = "rejected"
 
@@ -310,14 +294,14 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 			previousPatch = agentResult.PatchPath
 
 			if iteration == operation.MaxRepairIterations {
-				return l.complete(request, operation.OutcomeValidationExhausted, iteration,
-					validationFailureReason(results), attempts)
+				return l.complete(operation.OutcomeValidationExhausted, iteration,
+					validationFailureReason(results), attempts), nil
 			}
 		case isValidationUnavailable(validationErr, results):
 			attempts[len(attempts)-1].Status = "unavailable"
 
-			return l.complete(request, operation.OutcomeValidatorUnavailable, iteration,
-				"required parity validation became unavailable", attempts)
+			return l.complete(operation.OutcomeValidatorUnavailable, iteration,
+				"required parity validation became unavailable", attempts), nil
 		default:
 			return LoopResult{}, fmt.Errorf("validate repair candidate: %w", validationErr)
 		}
@@ -343,25 +327,15 @@ func (l Loop) validationFits(request LoopRequest) bool {
 	return remaining > request.ValidationReserve
 }
 
-func (l Loop) complete(request LoopRequest, outcome operation.Outcome, iteration int, reason string, attempts []Attempt) (LoopResult, error) {
+func (l Loop) complete(outcome operation.Outcome, iteration int, reason string, attempts []Attempt) LoopResult {
 	for index := range attempts {
 		if attempts[index].CompletedAt.IsZero() {
 			attempts[index].CompletedAt = l.Now().UTC()
 		}
 	}
 
-	result := LoopResult{
+	return LoopResult{
 		Outcome: outcome, RepairIteration: iteration, Reason: operation.Diagnostic(reason),
-		Attempts: attempts, StatsPath: request.StatsPath,
+		Attempts: attempts,
 	}
-
-	stats := Stats{
-		SchemaVersion: RepairStatsSchemaVersion, OperationID: request.OperationID, BaseSHA: request.BaseSHA, FailedHeadSHA: request.FailedHeadSHA,
-		Outcome: outcome, RepairIteration: iteration, Attempts: attempts,
-	}
-	if err := writeRepairStats(request.StatsPath, stats); err != nil {
-		return LoopResult{}, fmt.Errorf("write repair statistics: %w", err)
-	}
-
-	return result, nil
 }

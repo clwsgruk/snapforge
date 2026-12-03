@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,8 +19,8 @@ func drawDiagnosticText(ht *hegel.T) string {
 	return Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(120)))
 }
 
-func drawRepositoryResult(ht *hegel.T, name string, index int, collectedAt time.Time) RepositoryScan {
-	result := RepositoryScan{Repository: name, Complete: hegel.Draw(ht, hegel.Booleans())}
+func drawRepositoryResult(ht *hegel.T, name string, index int, collectedAt time.Time, complete bool) RepositoryScan {
+	result := RepositoryScan{Repository: name, Complete: complete}
 	if !result.Complete {
 		result.Reason = Diagnostic("incomplete: " + drawDiagnosticText(ht))
 
@@ -161,7 +162,7 @@ func TestRepositoryMemberBindsContentAndCoverage(t *testing.T) {
 	t.Parallel()
 	hegel.Test(t, func(ht *hegel.T) {
 		when := drawInstant(ht)
-		result := drawRepositoryResult(ht, "snapcrafters/example", 0, when)
+		result := drawRepositoryResult(ht, "snapcrafters/example", 0, when, hegel.Draw(ht, hegel.Booleans()))
 
 		ref, data, err := EncodeScanRepository(result, when)
 		if err != nil {
@@ -185,6 +186,48 @@ func TestRepositoryMemberBindsContentAndCoverage(t *testing.T) {
 			if _, err := DecodeScanRepository(data, changed); err == nil {
 				ht.Fatalf("accepted mismatched reference: %+v", changed)
 			}
+		}
+	})
+}
+
+func TestUntrustedRepositoryMemberRejectsUnsafeOrMisboundContent(t *testing.T) {
+	t.Parallel()
+	hegel.Test(t, func(ht *hegel.T) {
+		when := drawInstant(ht)
+		result := drawRepositoryResult(ht, "snapcrafters/example", 0, when, true)
+
+		ref, _, err := EncodeScanRepository(result, when)
+		if err != nil {
+			ht.Fatalf("valid repository member: %v", err)
+		}
+
+		variant := hegel.Draw(ht, hegel.Integers(0, 6))
+		switch variant {
+		case 0:
+			result.Observation.FailedRuns[0].Repository = "snapcrafters/other"
+		case 1:
+			result.Observation.CollectedAt = when.Add(time.Second).Format(time.RFC3339)
+		case 2:
+			result.Findings[0].SourceURL = "https://github.com/snapcrafters/example?token=private"
+		case 3:
+			text, _ := drawSecret(ht)
+			result.Classifications[0].Evidence = []string{text}
+		case 4:
+			result.Classifications = append(result.Classifications, result.Classifications[0])
+		case 5:
+			result.Findings[0].FirstSeenAt = when.Add(-time.Second)
+		case 6:
+			result.Observation.Workflows[0].Name = strings.Repeat("x", MaxRepositoryScanBytes)
+		}
+
+		data, err := json.Marshal(result)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		ref.Digest = PayloadDigest(data)
+		if _, err := DecodeScanRepository(data, ref); !errors.Is(err, ErrInvalid) {
+			ht.Fatalf("invalid repository case %d accepted: %v", variant, err)
 		}
 	})
 }

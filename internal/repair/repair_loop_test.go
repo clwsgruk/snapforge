@@ -3,13 +3,13 @@ package repair
 import (
 	"archive/zip"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -184,12 +184,12 @@ func newRepairFixture(t *testing.T) (LoopRequest, *fakeRepairAgent, *fakeRepairV
 	agentRunner := &fakeRepairAgent{workspace: workspace, baseSHA: base, output: output}
 	validators := &fakeRepairValidators{}
 	request := LoopRequest{
-		OperationID: "op-repair-test", Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1},
+		OperationID: "op-repair-test", Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
 		Finding:        observation.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Native build failed"},
 		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source input is incorrect"},
 		BaseSHA:        base, FailedHeadSHA: strings.Repeat("f", 40), WorkflowPath: ".github/workflows/native.yml",
 		WorkspaceRoot: t.TempDir(), OutputRoot: output, Deadline: time.Now().Add(time.Hour), ValidationReserve: time.Minute,
-		CandidatePath: filepath.Join(output, "candidate.zip"), StatsPath: filepath.Join(output, "stats.json"),
+		CandidatePath: filepath.Join(output, "candidate.zip"),
 	}
 
 	return request, agentRunner, validators
@@ -273,23 +273,9 @@ func TestRepairFeedbackProducesBoundCorrectedBinaryCandidate(t *testing.T) {
 		}
 	}
 
-	statsData, err := os.ReadFile(result.StatsPath)
-	if err != nil {
-		t.Fatalf("read repair stats: %v", err)
-	}
-
-	var stats Stats
-	if err := json.Unmarshal(statsData, &stats); err != nil {
-		t.Fatalf("decode repair stats: %v", err)
-	}
-
-	if stats.BaseSHA != request.BaseSHA || stats.FailedHeadSHA != request.FailedHeadSHA || stats.BaseSHA == stats.FailedHeadSHA {
-		t.Fatalf("base and failed head were not preserved separately: %#v", stats)
-	}
-
-	if len(stats.Attempts) != 2 || stats.Attempts[0].Status != "rejected" || stats.Attempts[1].Status != "passed" ||
-		stats.Attempts[1].Agent.RunnerSeconds != 2 || stats.Outcome != operation.OutcomeValidated {
-		t.Fatalf("unexpected attempt stats: %#v", stats)
+	if len(result.Attempts) != 2 || result.Attempts[0].Status != "rejected" || result.Attempts[1].Status != "passed" ||
+		result.Attempts[1].Agent.RunnerSeconds != 2 || result.Outcome != operation.OutcomeValidated {
+		t.Fatalf("unexpected attempt summaries: %#v", result.Attempts)
 	}
 }
 
@@ -311,10 +297,10 @@ func TestThirdRejectionHasVisibleFailureAndNoCandidate(t *testing.T) {
 		t.Fatalf("third rejection left a staging candidate: %v", err)
 	}
 
-	data, err := os.ReadFile(result.StatsPath)
-	if err != nil || !strings.Contains(string(data), `"outcome": "validation-exhausted"`) ||
-		!strings.Contains(string(data), "actionlint rejected") {
-		t.Fatalf("exhausted failure is not visible in stats: %s, %v", data, err)
+	if attempts := repairAttemptSummaries(result); len(attempts) != operation.MaxRepairIterations || !slices.ContainsFunc(attempts[len(attempts)-1].Validators, func(v operation.RepairValidatorSummary) bool {
+		return strings.Contains(v.Diagnostic, "actionlint rejected")
+	}) {
+		t.Fatalf("exhausted attempt missing its validation evidence: %+v", attempts)
 	}
 }
 

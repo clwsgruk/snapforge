@@ -2,8 +2,6 @@ package repair
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +16,7 @@ import (
 func workerRequestFixture() Request {
 	return Request{
 		SchemaVersion: RequestSchemaVersion, OperationID: "op-repair-test",
-		Run:            operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1},
+		Run:            operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
 		Finding:        observation.Finding{ID: "finding-test", Repository: "snapcrafters/example", Summary: "Build failed"},
 		Classification: observation.Classification{FindingID: "finding-test", Summary: "Source defect"},
 		BaseSHA:        "0123456789abcdef0123456789abcdef01234567", FailedHeadSHA: "fedcba9876543210fedcba9876543210fedcba98",
@@ -66,17 +64,10 @@ func TestRepairRequestRejectsUnknownFields(t *testing.T) {
 }
 
 func TestThirdRejectionEnvelopeHasNoStagingCandidate(t *testing.T) {
-	directory := t.TempDir()
-
-	statsPath := filepath.Join(directory, "stats.json")
-	if err := os.WriteFile(statsPath, []byte("{}\n"), 0o600); err != nil {
-		t.Fatalf("write repair stats: %v", err)
-	}
-
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	result := LoopResult{
 		Outcome: operation.OutcomeValidationExhausted, RepairIteration: operation.MaxRepairIterations,
-		Reason: "github-workflow rejected candidate", StatsPath: statsPath,
+		Reason: "github-workflow rejected candidate",
 	}
 
 	for iteration := range operation.MaxRepairIterations {

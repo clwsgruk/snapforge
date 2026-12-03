@@ -15,7 +15,7 @@ func TestRepairAttemptSummaryRequiresWorkerAndContiguousBoundIterations(t *testi
 		at := time.Date(2026, time.November, 30, 23, 59, 0, 0, time.UTC)
 		iteration := hegel.Draw(ht, hegel.Integers[int](1, MaxRepairIterations))
 		tokens := hegel.Draw(ht, hegel.Integers[int64](0, 100_000))
-		run := Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 73, Attempt: 1}
+		run := Run{Repository: "clwsgruk/snapforge", Workflow: MonitorWorkflow, ID: 73, Attempt: 1}
 
 		envelope := Envelope{
 			SchemaVersion: SchemaVersion, EventID: "evt-repair-summary", OperationID: "op-repair-summary",

@@ -31,7 +31,7 @@ type stagedRepairFixture struct {
 func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 	t.Helper()
 
-	return buildStagedRepairWorkflowFixture(t, "repair.yml")
+	return buildStagedRepairWorkflowFixture(t, operation.MonitorWorkflow)
 }
 
 func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepairFixture {
@@ -94,11 +94,6 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		t.Fatalf("write candidate ZIP fixture: %v", err)
 	}
 
-	expiresAt := now.Add(time.Hour)
-	if isInlineRepair(workflow) {
-		expiresAt = now.Add(60 * 24 * time.Hour)
-	}
-
 	validation := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-validation", OperationID: opID,
 		Kind: operation.KindRepair, Run: &run, RepairIteration: 1, Status: operation.StatusSucceeded,
@@ -107,7 +102,7 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		Evidence: []operation.EvidenceRef{
 			{
 				Kind: "repair-candidate", Name: "candidate", Digest: digestStageFixture(archive.Bytes()),
-				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: expiresAt, Redacted: true,
+				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: now.Add(60 * 24 * time.Hour), Redacted: true,
 			},
 		},
 	}
@@ -211,7 +206,7 @@ func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
 		case 4:
 			record.TerminalEventID = "different-accepted-event"
 		case 5:
-			now = now.Add(2 * time.Hour)
+			now = now.Add(61 * 24 * time.Hour)
 		}
 
 		stager := &stagingRecorder{}

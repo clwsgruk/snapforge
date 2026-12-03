@@ -328,3 +328,23 @@ func TestRegressionR1EvidenceCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvelopeRejectsRetiredProducerFormats(t *testing.T) {
+	t.Parallel()
+	payload, err := Encode(testEnvelope(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name string
+		data []byte
+	}{
+		{"v1 schema", bytes.Replace(payload, []byte(SchemaVersion), []byte("snapforge-operation-envelope-v1"), 1)},
+		{"scan batch", bytes.Replace(payload, []byte("{"), []byte(`{"scan_batch":{},`), 1)},
+		{"reconcile coverage", bytes.Replace(payload, []byte("{"), []byte(`{"scan":{},`), 1)},
+	} {
+		if _, err := Decode(test.data); err == nil {
+			t.Errorf("accepted retired %s", test.name)
+		}
+	}
+}

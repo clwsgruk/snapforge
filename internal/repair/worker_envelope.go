@@ -27,18 +27,6 @@ func newRepairEnvelope(request Request, result LoopResult, occurredAt time.Time)
 		Evidence: []operation.EvidenceRef{}, RepairAttempts: repairAttemptSummaries(result),
 	}
 
-	if result.StatsPath != "" && !isInlineRepair(run.Workflow) {
-		statsDigest, err := digestWorkerFile(result.StatsPath)
-		if err != nil {
-			return operation.Envelope{}, fmt.Errorf("hash repair statistics: %w", err)
-		}
-
-		envelope.Evidence = append(envelope.Evidence, operation.EvidenceRef{
-			Name: repairEvidenceName(statisticsEvidenceKind, request.OperationID, run), Kind: statisticsEvidenceKind, Digest: statsDigest,
-			RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: occurredAt.UTC().Add(60 * 24 * time.Hour), Redacted: true,
-		})
-	}
-
 	candidateDigest := ""
 
 	if result.Outcome == operation.OutcomeValidated {

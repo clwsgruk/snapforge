@@ -59,7 +59,7 @@ func projectRepairAttempt(summary operation.RepairAttemptSummary, event operatio
 	}
 
 	for _, ref := range event.Evidence {
-		if ref.Kind == "repair-attempts" || (ref.Kind == "repair-candidate" && status == databranch.AttemptValidated) {
+		if ref.Kind == "repair-candidate" && status == databranch.AttemptValidated {
 			attempt.Evidence = append(attempt.Evidence, ref)
 		}
 	}

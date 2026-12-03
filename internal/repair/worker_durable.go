@@ -24,7 +24,7 @@ type DurableStaging struct {
 // StageDurable stages an accepted candidate without relying on Actions artifact
 // availability, then reports a separate direct publication result.
 func StageDurable(ctx context.Context, options DurableStaging) error {
-	if !isInlineRepair(options.Run.Workflow) || !operation.ValidIdentifier(options.OperationID) ||
+	if !operation.RepairProducer(options.Run.Workflow) || !operation.ValidIdentifier(options.OperationID) ||
 		!operation.ValidIdentifier(options.ValidationID) || options.WorkDir == "" || options.ResultDir == "" {
 		return errStageOptions
 	}

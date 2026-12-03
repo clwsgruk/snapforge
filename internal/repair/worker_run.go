@@ -19,15 +19,15 @@ var ErrWorkerConfiguration = errors.New("invalid repair configuration")
 
 // WorkerOptions describes the repair run's paths, agent and time budget.
 type WorkerOptions struct {
-	WorkspaceRoot, OutputRoot, OutputPath   string
-	CandidatePath, StatsPath, RevisionPatch string
-	AgentImage, CredentialDirectory         string
-	PublicEvidenceDir                       string
-	Validators                              Validators
-	Deadline                                string
-	TimeBudget, ValidationReserve           time.Duration
-	Now                                     func() time.Time // Optional clock for deterministic runs.
-	Log                                     io.Writer        // Optional Actions phase logging.
+	WorkspaceRoot, OutputRoot, OutputPath string
+	CandidatePath, RevisionPatch          string
+	AgentImage, CredentialDirectory       string
+	PublicEvidenceDir                     string
+	Validators                            Validators
+	Deadline                              string
+	TimeBudget, ValidationReserve         time.Duration
+	Now                                   func() time.Time // Optional clock for deterministic runs.
+	Log                                   io.Writer        // Optional Actions phase logging.
 }
 
 // RunWorker checks out the admitted base, runs repair and writes its envelope.
@@ -133,7 +133,7 @@ func runWorkerLoop(ctx context.Context, request Request, options WorkerOptions, 
 		ContextRef: request.ContextRef, Guidance: request.Guidance, WorkflowPath: request.WorkflowPath,
 		WorkspaceRoot: options.WorkspaceRoot, OutputRoot: options.OutputRoot,
 		InitialPatchPath: options.RevisionPatch,
-		Deadline:         deadline, ValidationReserve: options.ValidationReserve, CandidatePath: options.CandidatePath, StatsPath: options.StatsPath,
+		Deadline:         deadline, ValidationReserve: options.ValidationReserve, CandidatePath: options.CandidatePath,
 		PublicEvidenceDir: options.PublicEvidenceDir,
 	})
 }

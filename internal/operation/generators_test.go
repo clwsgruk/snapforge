@@ -393,7 +393,7 @@ func split(ht *hegel.T, value string) string {
 func testEnvelope(t *testing.T) Envelope {
 	t.Helper()
 
-	run := Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 9001, Attempt: 1}
+	run := Run{Repository: "clwsgruk/snapforge", Workflow: MonitorWorkflow, ID: 9001, Attempt: 1}
 
 	return Envelope{
 		SchemaVersion: SchemaVersion, EventID: "evt-repair-7-3", OperationID: "op-repair-7", Kind: KindRepair,

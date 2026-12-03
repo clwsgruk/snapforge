@@ -10,7 +10,7 @@ import (
 )
 
 func testRepairCandidate(ht *hegel.T) RepairCandidate {
-	run := Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 90210, Attempt: 2}
+	run := Run{Repository: "clwsgruk/snapforge", Workflow: MonitorWorkflow, ID: 90210, Attempt: 2}
 	commands := func(name string) []RepairCommandEvidence {
 		return []RepairCommandEvidence{{
 			Name: name, ExitCode: 0, DurationMS: 25,

@@ -102,7 +102,7 @@ func TestEventConflictDoesNotReplaceOriginal(t *testing.T) {
 func TestGenericFailureCannotReplaceTerminalEvent(t *testing.T) {
 	t.Parallel()
 
-	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1}
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
 	success := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-repair-success", OperationID: "op-repair", Kind: operation.KindRepair,
 		Run: &run, RepairIteration: 1, Status: operation.StatusSucceeded, Outcome: operation.OutcomeValidated,
