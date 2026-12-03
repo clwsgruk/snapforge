@@ -59,7 +59,7 @@ const DashboardRevision = ({
   } else if (pathname.startsWith("/audit-log")) {
     page = <AuditLogPage dashboard={dashboard} />;
   } else if (pathname.startsWith("/workflows")) {
-    page = <WorkflowsPage dashboard={dashboard} onChanged={state.refresh} />;
+    page = <WorkflowsPage dashboard={dashboard} />;
   } else {
     page = <DashboardPage dashboard={dashboard} onChanged={state.refresh} />;
   }

@@ -25,17 +25,8 @@ export const OperationHistory = ({
   onSelect: (id: string) => void;
 }): React.JSX.Element => (
   <>
-    <div className="operation-history-heading">
-      <div>
-        <span className="eyebrow">Data-branch record</span>
-        <h2 id="workflow-list-heading">Operation history</h2>
-      </div>
-      <span className="muted">
-        {operations.length} {operations.length === 1 ? "operation" : "operations"}
-      </span>
-    </div>
-    <TableSurface className="workflow-table-shell">
-      <table className="monitor-table operation-table">
+    <TableSurface>
+      <table aria-label="Operations" className="monitor-table operation-table">
         <thead>
           <tr>
             <th>Operation</th>
@@ -95,5 +86,8 @@ export const OperationHistory = ({
         })}
       </table>
     </TableSurface>
+    <p className="operation-count muted">
+      {operations.length} {operations.length === 1 ? "operation" : "operations"}
+    </p>
   </>
 );

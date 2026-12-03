@@ -39,7 +39,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       const expanded = page.getByRole("region", { name: "Repair operation" });
 
       await expect(expanded).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Operation history" })).toHaveCount(0);
+      await expect(page.getByRole("table", { name: "Operations" })).toHaveCount(0);
       await expect(page).toHaveURL(/\/workflows\/operations\/op-repair-audacity-2\?view=failed$/);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({

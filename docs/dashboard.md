@@ -52,13 +52,13 @@ verified snapshot with the matching published control and binding. The configure
 
 ### Check scan coverage and ownership
 
-Open **Operations → Collection status** to see the latest completed scan,
-coverage and **Scan now**. Open the owning Actions attempt to see what was scanned,
+On **Operations**, select a scan and open its owning Actions attempt to see what was scanned,
 how classifications routed, and which operations were reserved or deferred. A
 pending operation links its owning run before execution starts. Recorded phases
 link their run attempt and job when coordinates are available. **Audit log** shows
 published decisions and effects. **Analytics** shows classifier activity and
-the latest data-branch measurement.
+the latest data-branch measurement. To start a scan manually, run the **Monitor**
+workflow from GitHub Actions.
 
 ### Review an FYI
 
@@ -116,13 +116,13 @@ the approval expiry. See [repair recovery](remediators.md#recovery-and-support-o
 ## Time and health semantics
 
 The monitor runs at minute 17 of every even UTC hour on a best-effort basis. The dashboard
-flags a scan as overdue after four hours without a completed scan. The live dashboard polls
-for updates every minute. **Operations → Collection status** shows the following timestamps.
+reports a scan as overdue after four hours without a completed scan. The live dashboard polls
+for updates every minute. `GET /api/v1/health` exposes the following timestamps.
 
-| Label | Event |
+| Field | Event |
 | --- | --- |
-| Observation time | Latest repository collection. |
-| Snapshot generated | Publisher built this version. |
+| `collected_at` | Latest repository collection. |
+| `snapshot_generated_at` | Publisher built this snapshot. |
 
 `GET /api/v1/dashboard` returns the current checkpoint with its data revision,
 coverage, findings, operations, trust and cache status. The server

@@ -1,17 +1,14 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { ClassificationRevision, Dashboard } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
 import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
-import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const snapshotDashboard: Dashboard = {
   ...emptyDashboard,
   summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
-  scan_overdue: true,
-  coverage: [{ repository: "snapcrafters/obs-studio", collected_at: "2026-11-30T10:21:58Z", stale: true }],
   pending_actions: [
     {
       id: "action-approve-obs",
@@ -71,7 +68,6 @@ afterEach(() => {
 test("renders the exhausted repair on the overview", () => {
   render(<DashboardPage dashboard={snapshotDashboard} onChanged={() => {}} />);
 
-  expect(screen.queryByRole("heading", { name: "Collection status" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Data-branch growth" })).not.toBeInTheDocument();
   expect(screen.getByText("Validation failed · 3 of 3 attempts")).toBeInTheDocument();
   expect(screen.getAllByText("Failed validator: snapcraft-native-lxd")).toHaveLength(3);
@@ -147,90 +143,6 @@ test("shows weekly branch measurements and non-mutating threshold flags", () => 
   expect(screen.getByText("Over 250 MiB · rotation review flagged")).toBeInTheDocument();
   expect(screen.getByText("Threshold review flagged")).toBeInTheDocument();
   expect(screen.getByText(/did not compact the snapshot or rotate history/)).toBeInTheDocument();
-});
-
-test("submits one stable scan request for duplicate clicks", async () => {
-  let requestBody: unknown;
-  let complete: ((response: Response) => void) | undefined;
-
-  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
-    if (typeof init?.body !== "string") throw new Error("missing JSON request body");
-
-    requestBody = JSON.parse(init.body);
-
-    return new Promise<Response>((resolve) => {
-      complete = resolve;
-    });
-  });
-
-  const { rerender } = render(
-    <WorkflowsPage
-      dashboard={{ ...snapshotDashboard, mutations_enabled: true, csrf_token: "csrf-token" }}
-      onChanged={() => {}}
-    />,
-  );
-
-  expect(screen.getByText(snapshotDashboard.schedule.label)).toBeInTheDocument();
-  expect(screen.getByText("Scan overdue")).toBeInTheDocument();
-  expect(screen.getByText("2026-11-30T11:22:31Z")).toBeInTheDocument();
-  expect(screen.getByText("2026-11-30T12:05:00Z")).toBeInTheDocument();
-  expect(screen.queryByText(/next collection|countdown/i)).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("button", { name: "Scan now" }));
-  fireEvent.click(screen.getByRole("button", { name: "Submitting scan…" }));
-
-  expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(requestBody).toMatchObject({ action: "scan-now" });
-
-  const requestID =
-    typeof requestBody === "object" && requestBody !== null && "request_id" in requestBody
-      ? requestBody.request_id
-      : undefined;
-
-  expect(requestID).toMatch(/^req-/);
-
-  await act(async () => {
-    complete?.(
-      new Response(
-        JSON.stringify({
-          request_id: requestID,
-          action: "scan-now",
-          state: "submitted",
-          submitted_at: "2026-11-30T12:06:00Z",
-        }),
-        { status: 202 },
-      ),
-    );
-  });
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`Scan submitted · ${String(requestID)}`));
-
-  rerender(
-    <WorkflowsPage
-      dashboard={{
-        ...snapshotDashboard,
-        mutations_enabled: true,
-        csrf_token: "csrf-token",
-        operations: [
-          ...(snapshotDashboard.operations ?? []),
-          {
-            id: "op-scan-requested",
-            kind: "scan",
-            status: "succeeded",
-            outcome: "completed",
-            label: "completed",
-            reason: "Requested scan completed",
-            request_id: String(requestID),
-            created_at: "2026-11-30T12:06:00Z",
-            updated_at: "2026-11-30T12:07:00Z",
-            operator_retry_allowed: false,
-            phases: [],
-          },
-        ],
-      }}
-      onChanged={() => {}}
-    />,
-  );
-  expect(screen.getByRole("status")).toHaveTextContent(`completed · Requested scan completed · ${String(requestID)}`);
 });
 
 const action = snapshotDashboard.pending_actions[0];

@@ -1,11 +1,11 @@
 # Dashboard design
 
 The compact Pragma shell pairs status colours with text. The footer shows the application
-version. **Operations → Collection status** shows the observation and snapshot generation
-times. See [time and health semantics](dashboard.md#time-and-health-semantics).
+version.
 
 ## Operations and review
 
+The Operations page opens with status tabs followed by the filtered table.
 Opening an operation shows its outcome, reason, repository and owning Actions
 attempt above the latest repair round. The fly-out and expanded route show the
 same evidence. Earlier rounds remain available for comparison.

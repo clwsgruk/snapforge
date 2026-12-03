@@ -28,17 +28,19 @@ test("defaults to all operations without requesting execution history", () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   vi.stubGlobal("fetch", fetchMock);
-  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
+  render(<WorkflowsPage dashboard={dashboard} />);
 
   expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("heading", { name: "Operation history" })).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: "Operations" })).toBeVisible();
+  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Scan now" })).not.toBeInTheDocument();
   expect(screen.getByText("7 operations", { exact: true })).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test("filters operations locally and opens a repair from the fixture", () => {
   window.history.replaceState(null, "", "/workflows?view=failed");
-  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
+  render(<WorkflowsPage dashboard={dashboard} />);
 
   expect(screen.getByRole("link", { name: "Failed" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByText("3 operations", { exact: true })).toBeInTheDocument();
@@ -60,11 +62,11 @@ test.each([
   "/workflows/runs/op-repair-audacity-2?view=failed",
 ])("opens the expanded operation route %s", (path) => {
   window.history.replaceState(null, "", path);
-  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
+  render(<WorkflowsPage dashboard={dashboard} />);
 
   expect(screen.getByRole("region", { name: "Repair operation" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Repair operation", level: 2 })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: "Operation history" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("table", { name: "Operations" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Collapse to fly-out" })).toHaveAttribute(
     "href",
     "/workflows?view=failed&operation=op-repair-audacity-2",
@@ -73,7 +75,7 @@ test.each([
 
 test("reports a selected operation missing from the snapshot", () => {
   window.history.replaceState(null, "", "/workflows?operation=op-removed");
-  render(<WorkflowsPage dashboard={dashboard} onChanged={() => {}} />);
+  render(<WorkflowsPage dashboard={dashboard} />);
 
   expect(screen.getByRole("alert")).toHaveTextContent("Operation op-removed is not present in this snapshot.");
 });
@@ -87,7 +89,7 @@ test.each([
   ["unknown", "No operations with an unknown outcome."],
 ])("shows a quiet table row for empty %s operations", (view, message) => {
   window.history.replaceState(null, "", `/workflows?view=${view}`);
-  render(<WorkflowsPage dashboard={{ ...dashboard, operations: [] }} onChanged={() => {}} />);
+  render(<WorkflowsPage dashboard={{ ...dashboard, operations: [] }} />);
 
   expect(screen.getByRole("cell", { name: message })).toHaveAttribute("colspan", "4");
   expect(screen.getAllByRole("columnheader")).toHaveLength(4);

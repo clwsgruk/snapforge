@@ -1,30 +1,13 @@
+.app-content:has(.workflow-tabs) {
+  padding-block-start: 0;
+}
 .workflows-page {
   grid-column: 1 / -1;
+  min-inline-size: 0;
 }
-.workflow-tabs {
-  margin-block: var(--dimension-200);
-}
-.operations-intro {
-  border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  padding-block-end: var(--dimension-250);
-}
-.operations-intro p {
-  color: var(--color-text-muted);
-  line-height: 1.45;
-  margin: var(--dimension-050) 0 0;
-  max-inline-size: 60rem;
-}
-.operation-history-heading {
-  align-items: end;
-  display: flex;
-  gap: var(--dimension-200);
-  justify-content: space-between;
-  margin-block-start: var(--dimension-250);
-}
-.operation-history-heading h2 {
-  font-size: var(--dimension-size-fontSize-500);
-  line-height: 1.2;
-  margin: var(--dimension-025) 0 0;
+.operation-count {
+  margin: var(--dimension-150) 0 0;
+  text-align: end;
 }
 .operation-table {
   margin-block-start: var(--dimension-150);
