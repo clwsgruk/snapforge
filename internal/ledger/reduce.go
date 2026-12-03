@@ -42,7 +42,7 @@ type reduction struct {
 	options Options
 	now     time.Time
 	direct  bool
-	claims  []WorkItem
+	claims  []databranch.WorkItem
 }
 
 // Apply reduces events against an in-memory coherent branch state. It performs
@@ -126,7 +126,7 @@ func (r *reduction) finish(acknowledged []string) (Change, error) {
 }
 
 func (r *reduction) processEvent(event operation.Envelope) (string, string, error) {
-	digest, err := EventDigest(event)
+	digest, err := databranch.EventDigest(event)
 	if err != nil {
 		return event.EventID, "", err
 	}
@@ -213,11 +213,11 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 	}
 
 	if !protected && event.Measure != nil && event.Kind == operation.KindMeasure && event.Outcome == operation.OutcomeCompleted {
-		record := MeasurementRecord{
-			SchemaVersion: RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest,
+		record := databranch.MeasurementRecord{
+			SchemaVersion: databranch.RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest,
 			OperationID: event.OperationID, MeasuredAt: event.OccurredAt, RecordedAt: r.now, Measure: *event.Measure,
 		}
-		if err := putRecord(r.changes, statsPath(event), record); err != nil {
+		if err := putRecord(r.changes, databranch.MeasurementPath(event.Run.ID, event.Run.Attempt), record); err != nil {
 			return false, err
 		}
 
@@ -298,7 +298,7 @@ func (r *reduction) recordAudit(event operation.Envelope, digest string, accepte
 
 	// Valid transitions, including protected no-ops, are accepted for dedupe.
 	// Only quarantined inputs have accepted:false and never enter this index.
-	record := AuditRecord{SchemaVersion: RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest, Accepted: true, Entry: entry}
+	record := databranch.AuditRecord{SchemaVersion: databranch.RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest, Accepted: true, Entry: entry}
 	r.state.Events[event.EventID] = record
 	r.state.Dashboard.Audit = append(r.state.Dashboard.Audit, entry)
 
@@ -328,7 +328,7 @@ func cloneState(base State) (State, error) {
 	state.Events = maps.Clone(base.Events)
 
 	if state.Operations == nil {
-		state.Operations = make(map[string]OperationRecord)
+		state.Operations = make(map[string]databranch.OperationRecord)
 	}
 
 	if state.Scans == nil {
@@ -340,7 +340,7 @@ func cloneState(base State) (State, error) {
 	}
 
 	if state.Events == nil {
-		state.Events = make(map[string]AuditRecord)
+		state.Events = make(map[string]databranch.AuditRecord)
 	}
 
 	for _, projected := range dashboard.Operations {
@@ -348,7 +348,7 @@ func cloneState(base State) (State, error) {
 			continue
 		}
 
-		record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: projected}
+		record := databranch.OperationRecord{SchemaVersion: databranch.RecordSchemaVersion, Operation: projected}
 		if projected.Status.Terminal() {
 			record.TerminalEventID = "recorded-terminal"
 		}

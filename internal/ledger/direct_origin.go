@@ -5,85 +5,32 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// ResultPhase names the trusted producer job's role in an outer workflow run.
-type ResultPhase string
-
-// Direct publication phases bind an artifact to the producing job role.
-const (
-	PhaseScan     ResultPhase = "scan"
-	PhaseClassify ResultPhase = "classify"
-	PhaseRepair   ResultPhase = "repair"
-	PhaseStage    ResultPhase = "stage"
-	PhaseEffect   ResultPhase = "effect"
-	PhaseDecision ResultPhase = "decision"
-	PhaseMeasure  ResultPhase = "measure"
-	// PhaseRecovery is reserved for the protected maintenance worker.
-	PhaseRecovery ResultPhase = "recovery"
-)
-
-// ResultHandoff comes from a trusted job dependency. The operation and phase
-// come from the caller's plan independently of the producer's upload outputs.
-type ResultHandoff struct {
-	ArtifactID    int64       `json:"artifact_id"`
-	PayloadDigest string      `json:"payload_digest"`
-	OperationID   string      `json:"operation_id"`
-	Phase         ResultPhase `json:"phase"`
-	RunID         int64       `json:"run_id"`
-	RunAttempt    int         `json:"run_attempt"`
-}
-
-func (h ResultHandoff) validate() error {
-	if h.ArtifactID <= 0 || h.RunID <= 0 || h.RunAttempt <= 0 || !operation.ValidIdentifier(h.OperationID) ||
-		!operation.ValidPayloadDigest(h.PayloadDigest) || h.Phase.kind() == "" {
-		return fmt.Errorf("%w: invalid trusted job handoff", ErrArtifactBinding)
-	}
-
-	return nil
-}
-
-func (p ResultPhase) kind() operation.Kind {
-	switch p {
-	case PhaseScan:
-		return operation.KindScan
-	case PhaseClassify:
-		return operation.KindClassify
-	case PhaseRepair, PhaseStage:
-		return operation.KindRepair
-	case PhaseEffect:
-		return operation.KindApply
-	case PhaseDecision:
-		return operation.KindDecision
-	case PhaseMeasure:
-		return operation.KindMeasure
-	default:
-		return ""
-	}
-}
-
-func (p ResultPhase) permits(workflow string) bool {
+func phasePermits(p databranch.ResultPhase, workflow string) bool {
 	switch workflow {
 	case operation.MonitorWorkflow:
-		return p == PhaseScan || p == PhaseClassify || p == PhaseRepair || p == PhaseStage || p == PhaseEffect
+		return p == databranch.PhaseScan || p == databranch.PhaseClassify || p == databranch.PhaseRepair || p == databranch.PhaseStage || p == databranch.PhaseEffect
 	case "decision.yml":
-		return p == PhaseDecision || p == PhaseEffect || p == PhaseRepair || p == PhaseStage
+		return p == databranch.PhaseDecision || p == databranch.PhaseEffect || p == databranch.PhaseRepair || p == databranch.PhaseStage
 	case operation.MaintenanceWorkflow:
-		return p == PhaseMeasure || p == PhaseRecovery
+		return p == databranch.PhaseMeasure || p == databranch.PhaseRecovery
 	default:
 		return false
 	}
 }
 
-func (a *GitAPI) verifyDirectRun(ctx context.Context, h ResultHandoff) (ActionsRun, error) {
+func (a *GitAPI) verifyDirectRun(ctx context.Context, h databranch.ResultHandoff) (ActionsRun, error) {
 	run, err := a.workflowRun(ctx, h.RunID, h.RunAttempt)
 	if err != nil {
 		return ActionsRun{}, err
 	}
 
 	if run.ID != h.RunID || run.Attempt != h.RunAttempt || run.Path != ".github/workflows/"+run.Workflow ||
-		!h.Phase.permits(run.Workflow) || run.HeadRepository != a.repository || run.HeadBranch != "gha" ||
+		!phasePermits(h.Phase, run.Workflow) || run.HeadRepository != a.repository || run.HeadBranch != "gha" ||
 		run.Actor == "" || run.ActorID <= 0 || run.TriggeringActor == "" || run.TriggeringActorID <= 0 {
 		return ActionsRun{}, fmt.Errorf("%w: untrusted producer workflow coordinates", ErrArtifactBinding)
 	}
@@ -122,7 +69,7 @@ func operatorDispatcher(run ActionsRun) bool {
 	return run.Event == "workflow_dispatch" && run.Actor == operation.OperatorBot && run.ActorID == 363122711
 }
 
-func (a *GitAPI) directArtifact(ctx context.Context, h ResultHandoff) ([]byte, error) {
+func (a *GitAPI) directArtifact(ctx context.Context, h databranch.ResultHandoff) ([]byte, error) {
 	var artifact actionsArtifact
 
 	path := fmt.Sprintf("%s%d", a.repoPath("/actions/artifacts/"), h.ArtifactID)
@@ -134,40 +81,40 @@ func (a *GitAPI) directArtifact(ctx context.Context, h ResultHandoff) ([]byte, e
 		return nil, fmt.Errorf("%w: artifact is expired or does not belong to the trusted run", ErrArtifactBinding)
 	}
 
-	return a.downloadBoundedArtifact(ctx, h.ArtifactID, h.Phase.artifactLimit())
+	return a.downloadBoundedArtifact(ctx, h.ArtifactID, artifactLimit(h.Phase))
 }
 
-func bindDirectEnvelope(event operation.Envelope, h ResultHandoff, run ActionsRun) (operation.Envelope, error) {
+func bindDirectEnvelope(event operation.Envelope, h databranch.ResultHandoff, run ActionsRun) (operation.Envelope, error) {
 	producer := operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
 	if event.Run == nil || !sameRun(*event.Run, producer) || event.RecordedBy != nil || event.OperationID != h.OperationID ||
-		event.Kind != h.Phase.kind() || (event.Staging != nil) != (h.Phase == PhaseStage) || !event.Status.Terminal() {
+		event.Kind != h.Phase.Kind() || (event.Staging != nil) != (h.Phase == databranch.PhaseStage) || !event.Status.Terminal() {
 		return operation.Envelope{}, fmt.Errorf("%w: result differs from the expected operation, phase or producing attempt", ErrArtifactBinding)
 	}
 
 	switch h.Phase {
-	case PhaseScan, PhaseMeasure:
+	case databranch.PhaseScan, databranch.PhaseMeasure:
 		if expected := fmt.Sprintf("op-%s-%d", event.Kind, run.ID); event.OperationID != expected {
 			return operation.Envelope{}, fmt.Errorf("%w: unstable scan or measurement operation identity", ErrArtifactBinding)
 		}
 
 		event.Actor = run.TriggeringActor
-		if h.Phase == PhaseScan && event.RequestID != "" {
+		if h.Phase == databranch.PhaseScan && event.RequestID != "" {
 			if !operatorDispatcher(run) {
 				return operation.Envelope{}, fmt.Errorf("%w: scan request identity requires an operator dispatch", ErrArtifactBinding)
 			}
 
 			event.Actor = operation.OperatorActor
 		}
-	case PhaseDecision:
+	case databranch.PhaseDecision:
 		if event.Actor != operation.OperatorActor {
 			return operation.Envelope{}, fmt.Errorf("%w: decision requires the configured human actor", ErrArtifactBinding)
 		}
-	case PhaseEffect:
+	case databranch.PhaseEffect:
 		event.Actor = operation.AutomaticRepairActor
 		if run.Workflow == "decision.yml" {
 			event.Actor = operation.OperatorActor
 		}
-	case PhaseClassify:
+	case databranch.PhaseClassify:
 		event.Actor = operation.AutomaticRepairActor
 	default:
 		event.Actor = run.TriggeringActor
@@ -176,11 +123,11 @@ func bindDirectEnvelope(event operation.Envelope, h ResultHandoff, run ActionsRu
 	return event, nil
 }
 
-func (p ResultPhase) artifactLimit() int64 {
+func artifactLimit(p databranch.ResultPhase) int64 {
 	switch p {
-	case PhaseScan:
+	case databranch.PhaseScan:
 		return operation.MaxScanResultBytes + 1<<20
-	case PhaseRepair:
+	case databranch.PhaseRepair:
 		return maxDirectArtifactBytes
 	default:
 		return maxEnvelopeArtifactBytes

@@ -5,17 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
-	"strconv"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/github"
-	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -44,7 +38,7 @@ func AdmitClaim(ctx context.Context, run operation.Run, id, guidance, requestPat
 		return err
 	}
 
-	return writeAdmittedRepair(ctx, client, revision, binding, request, requestPath, revisionPatch, token, now)
+	return writeAdmittedRepair(ctx, client, revision, binding, request, requestPath, revisionPatch, now)
 }
 
 func readAdmittedRevision(ctx context.Context, client databranch.Client, repository string) (databranch.Revision, error) {
@@ -86,7 +80,7 @@ func claimedRepairRequest(dashboard databranch.Dashboard, run operation.Run, id,
 	return request, binding, request.validate()
 }
 
-func writeAdmittedRepair(ctx context.Context, client *github.Client, revision databranch.Revision, binding AdmissionBinding, request Request, requestPath, revisionPatch, token string, now time.Time) error {
+func writeAdmittedRepair(ctx context.Context, client *github.Client, revision databranch.Revision, binding AdmissionBinding, request Request, requestPath, revisionPatch string, now time.Time) error {
 	if !binding.Pending(revision.Dashboard) {
 		return ErrInvalidReservation
 	}
@@ -104,7 +98,7 @@ func writeAdmittedRepair(ctx context.Context, client *github.Client, revision da
 	request.ContextRef = evidence.Finding.ObservationRef
 
 	if request.RepairIteration > 0 {
-		if err := downloadRevisionPatch(ctx, client, binding, &request, revision.SHA, revisionPatch, token, now); err != nil {
+		if err := downloadRevisionPatch(ctx, client, binding, &request, revision.SHA, revisionPatch, now); err != nil {
 			return err
 		}
 	} else {
@@ -138,35 +132,23 @@ func verifyRepairGuidance(ctx context.Context, client *github.Client, binding Ad
 		return ErrInvalidReservation
 	}
 
-	data, err := client.RawContents(ctx, repository, "operations/"+decisionID+".json", dataSHA)
+	decision, err := (databranch.Reader{Repository: repository}).OperationAt(ctx, client, dataSHA, decisionID)
 	if err != nil {
 		return fmt.Errorf("read published repair decision: %w", err)
-	}
-
-	var decision struct {
-		Operation databranch.Operation `json:"operation"`
-	}
-	if err := json.Unmarshal(data, &decision); err != nil {
-		return fmt.Errorf("decode published repair guidance: %w", err)
 	}
 
 	return binding.ValidateGuidance(decision.Operation, guidance)
 }
 
-func downloadRevisionPatch(ctx context.Context, client *github.Client, binding AdmissionBinding, request *Request, dataSHA, filename, token string, now time.Time) error {
+func downloadRevisionPatch(ctx context.Context, client *github.Client, binding AdmissionBinding, request *Request, dataSHA, filename string, now time.Time) error {
 	parentID := request.Lineage.ParentOperationID
 	if parentID == "" || filename == "" {
 		return ErrInvalidReservation
 	}
 
-	data, err := client.RawContents(ctx, request.Run.Repository, "operations/"+parentID+".json", dataSHA)
+	parent, err := (databranch.Reader{Repository: request.Run.Repository}).OperationAt(ctx, client, dataSHA, parentID)
 	if err != nil {
 		return fmt.Errorf("read pinned predecessor operation: %w", err)
-	}
-
-	parent, err := ledger.DecodeOperationRecord(data)
-	if err != nil {
-		return err
 	}
 
 	ref, err := binding.RevisionEvidence(parent.Operation, parent.TerminalEventID, now)
@@ -174,57 +156,5 @@ func downloadRevisionPatch(ctx context.Context, client *github.Client, binding A
 		return err
 	}
 
-	if parent.Operation.Owner != nil {
-		return durableRevisionPatch(ctx, client, binding, request, dataSHA, filename, parent, ref)
-	}
-
-	return legacyRevisionPatch(ctx, binding, request, filename, token, parent.TerminalEventID, ref)
-}
-
-func legacyRevisionPatch(ctx context.Context, binding AdmissionBinding, request *Request, filename string, token string, terminalEventID string, ref operation.EvidenceRef) error {
-	directory, err := os.MkdirTemp(filepath.Dir(filename), ".revision-source-")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.RemoveAll(directory) }() // Source archives are disposable after admission.
-
-	if err := downloadRepairArtifact(ctx, request.Run.Repository, ref.RunID, "snapforge-envelope-"+terminalEventID, directory, token); err != nil {
-		return err
-	}
-
-	data, err := workerprocess.ReadFile(filepath.Join(directory, "envelope.json"), operation.MaxEnvelopeBytes)
-	if err != nil {
-		return err
-	}
-
-	previous, err := operation.Decode(data)
-	if err != nil {
-		return err
-	}
-
-	if !binding.MatchesRevisionEnvelope(previous, request.Run.Repository, terminalEventID, ref) {
-		return ErrInvalidReservation
-	}
-
-	if err := downloadRepairArtifact(ctx, request.Run.Repository, ref.RunID, ref.Name, directory, token); err != nil {
-		return err
-	}
-
-	manifest, patch, err := VerifyRepairCandidateBundle(filepath.Join(directory, "candidate.zip"), previous)
-	if err != nil {
-		return err
-	}
-
-	return writeRevisionPatch(request, filename, manifest, patch)
-}
-
-func downloadRepairArtifact(ctx context.Context, repository string, runID int64, name, directory, token string) error {
-	command := exec.CommandContext(ctx, "gh", "run", "download", strconv.FormatInt(runID, 10), "--repo", repository, "--name", name, "--dir", directory)
-
-	command.Env = append(agent.GitEnvironment(), "GH_TOKEN="+token)
-	if err := command.Run(); err != nil {
-		return fmt.Errorf("download the bound repair artifact: %w", err)
-	}
-
-	return nil
+	return durableRevisionPatch(ctx, client, binding, request, dataSHA, filename, parent, ref)
 }

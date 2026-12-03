@@ -13,39 +13,26 @@ import (
 
 const recoveredStagingName = "Staging outcome unconfirmed"
 
-// RecoveryReceipt reports the bounded inspection and its accepted fallbacks.
-// Empty sweeps return the inspected head and make no data ref update.
-type RecoveryReceipt struct {
-	SchemaVersion string        `json:"schema_version"`
-	Recorder      operation.Run `json:"recorder"`
-	InspectedHead string        `json:"inspected_head"`
-	Outstanding   int           `json:"outstanding"`
-	Awaiting      int           `json:"awaiting"`
-	LookupIssues  int           `json:"lookup_issues"`
-	EventIDs      []string      `json:"event_ids"`
-	CommitSHA     string        `json:"commit_sha,omitempty"`
-}
-
 // RecoverClaims verifies the maintenance attempt, reads its owning jobs and
 // commits a bounded batch of provisional outcomes. Ref races repeat inspection
 // against a fresh trusted head, preserving any accepted worker result.
-func (p *Publisher) RecoverClaims(ctx context.Context, runID int64, attempt int) (RecoveryReceipt, error) {
+func (p *Publisher) RecoverClaims(ctx context.Context, runID int64, attempt int) (databranch.RecoveryReceipt, error) {
 	if p.API == nil || p.VerifyHead == nil {
-		return RecoveryReceipt{}, errPublisherAPI
+		return databranch.RecoveryReceipt{}, errPublisherAPI
 	}
 
 	if runID <= 0 || attempt <= 0 {
-		return RecoveryReceipt{}, fmt.Errorf("%w: maintenance coordinates are required", ErrArtifactBinding)
+		return databranch.RecoveryReceipt{}, fmt.Errorf("%w: maintenance coordinates are required", ErrArtifactBinding)
 	}
 
-	verified, err := p.API.verifyDirectRun(ctx, ResultHandoff{RunID: runID, RunAttempt: attempt, Phase: PhaseRecovery})
+	verified, err := p.API.verifyDirectRun(ctx, databranch.ResultHandoff{RunID: runID, RunAttempt: attempt, Phase: databranch.PhaseRecovery})
 	if err != nil {
-		return RecoveryReceipt{}, err
+		return databranch.RecoveryReceipt{}, err
 	}
 
 	recorder := operation.Run{Repository: verified.Repository, Workflow: verified.Workflow, ID: runID, Attempt: attempt}
 
-	path := fmt.Sprintf("publication/recovery/%d/%d.json", runID, attempt)
+	path := databranch.RecoveryPath(runID, attempt)
 	for try := 1; try <= p.maxAttempts(); try++ {
 		receipt, retry, err := p.recoverClaimsAtHead(ctx, recorder, path, verified.CreatedAt)
 		if err != nil || !retry {
@@ -53,17 +40,17 @@ func (p *Publisher) RecoverClaims(ctx context.Context, runID int64, attempt int)
 		}
 
 		if err := sleepContext(ctx, p.retryDelay(try)); err != nil {
-			return RecoveryReceipt{}, err
+			return databranch.RecoveryReceipt{}, err
 		}
 	}
 
-	return RecoveryReceipt{}, ErrPublicationNotConfirmed
+	return databranch.RecoveryReceipt{}, ErrPublicationNotConfirmed
 }
 
-func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.Run, path string, createdAt time.Time) (RecoveryReceipt, bool, error) {
+func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.Run, path string, createdAt time.Time) (databranch.RecoveryReceipt, bool, error) {
 	head, err := p.directHead(ctx)
 	if err != nil {
-		return RecoveryReceipt{}, false, err
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
 	receipt, found, err := p.API.recoveryReceipt(ctx, head, path, recorder)
@@ -73,16 +60,16 @@ func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.
 
 	base, err := p.loadForRun(ctx, head, createdAt, nil)
 	if err != nil {
-		return RecoveryReceipt{}, false, err
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
 	inspection, err := inspectClaims(ctx, p.API, base.Dashboard, recorder)
 	if err != nil {
-		return RecoveryReceipt{}, false, err
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
-	receipt = RecoveryReceipt{
-		SchemaVersion: RecordSchemaVersion, Recorder: recorder, InspectedHead: head.CommitSHA,
+	receipt = databranch.RecoveryReceipt{
+		SchemaVersion: databranch.RecordSchemaVersion, Recorder: recorder, InspectedHead: head.CommitSHA,
 		Outstanding: inspection.Outstanding, Awaiting: inspection.Awaiting, LookupIssues: inspection.LookupIssues, EventIDs: []string{},
 	}
 	if len(inspection.Events) == 0 {
@@ -91,12 +78,12 @@ func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.
 
 	base, err = p.API.Load(ctx, head, inspection.Events)
 	if err != nil {
-		return RecoveryReceipt{}, false, err
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
 	change, err := applyClaimRecovery(base, &receipt, inspection.Events, path, p.Options)
 	if err != nil {
-		return RecoveryReceipt{}, false, err
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
 	if len(receipt.EventIDs) == 0 {
@@ -105,16 +92,16 @@ func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.
 
 	commit, err := p.commitChange(ctx, head, change)
 	if err != nil {
-		return RecoveryReceipt{}, false, err
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
 	current, err := p.API.recheckClaimRuns(ctx, inspection.Events)
 	if err != nil || !current {
-		return RecoveryReceipt{}, !current && err == nil, err
+		return databranch.RecoveryReceipt{}, !current && err == nil, err
 	}
 
 	if err := p.API.updateDataRef(ctx, commit); err != nil {
-		return RecoveryReceipt{}, true, nil
+		return databranch.RecoveryReceipt{}, true, nil
 	}
 
 	receipt.CommitSHA = commit
@@ -149,24 +136,19 @@ func (a *GitAPI) recheckClaimRuns(ctx context.Context, events []operation.Envelo
 	return true, nil
 }
 
-func (a *GitAPI) recoveryReceipt(ctx context.Context, head Head, path string, recorder operation.Run) (RecoveryReceipt, bool, error) {
+func (a *GitAPI) recoveryReceipt(ctx context.Context, head Head, path string, recorder operation.Run) (databranch.RecoveryReceipt, bool, error) {
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
-		return RecoveryReceipt{}, false, nil
+		return databranch.RecoveryReceipt{}, false, nil
 	}
 
 	if err != nil {
-		return RecoveryReceipt{}, false, err
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
-	var receipt RecoveryReceipt
-	if err := decodeRecord(data, &receipt); err != nil {
-		return RecoveryReceipt{}, false, err
-	}
-
-	if receipt.SchemaVersion != RecordSchemaVersion || receipt.Recorder != recorder || !validCommitSHA(receipt.InspectedHead) ||
-		len(receipt.EventIDs) == 0 || len(receipt.EventIDs) > maxRecoveryEvents {
-		return RecoveryReceipt{}, false, ErrBindingConflict
+	receipt, err := databranch.DecodeRecoveryReceipt(data, recorder)
+	if err != nil {
+		return databranch.RecoveryReceipt{}, false, err
 	}
 
 	receipt.CommitSHA, err = a.recordCommit(ctx, head, path)
@@ -174,8 +156,8 @@ func (a *GitAPI) recoveryReceipt(ctx context.Context, head Head, path string, re
 	return receipt, err == nil, err
 }
 
-func applyClaimRecovery(base State, receipt *RecoveryReceipt, events []operation.Envelope, path string, options Options) (Change, error) {
-	if len(events) > maxRecoveryEvents {
+func applyClaimRecovery(base State, receipt *databranch.RecoveryReceipt, events []operation.Envelope, path string, options Options) (Change, error) {
+	if len(events) > databranch.MaxRecoveryEvents {
 		return Change{}, ErrBindingConflict
 	}
 
@@ -233,11 +215,11 @@ func (r *reduction) applyMissingStaging(event operation.Envelope, digest string)
 		Name: recoveredStagingName, Job: event.Run.Workflow, Step: "staging", Status: PhaseForEvent(event),
 		Run: *event.Run, Iteration: event.RepairIteration, CompletedAt: event.OccurredAt,
 	})
-	updated.Events = append(updated.Events, EventReference{
+	updated.Events = append(updated.Events, databranch.EventReference{
 		EventID: event.EventID, PayloadDigest: digest, OccurredAt: event.OccurredAt, Status: event.Status, Outcome: event.Outcome,
 	})
 	r.state.Operations[event.OperationID] = updated
 	r.storeOperationProjection(updated.Operation)
 
-	return true, putRecord(r.changes, operationPath(event.OperationID), updated)
+	return true, putRecord(r.changes, databranch.OperationPath(event.OperationID), updated)
 }

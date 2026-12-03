@@ -56,11 +56,11 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 			continue
 		}
 
-		record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
+		record := databranch.OperationRecord{SchemaVersion: databranch.RecordSchemaVersion, Operation: child, Events: []databranch.EventReference{}}
 		r.state.Operations[id] = record
 		r.storeOperationProjection(child)
 
-		if err := putRecord(r.changes, operationPath(id), record); err != nil {
+		if err := putRecord(r.changes, databranch.OperationPath(id), record); err != nil {
 			return err
 		}
 	}
@@ -152,7 +152,7 @@ func (r *reduction) claimClassification(child *databranch.Operation, coverage Sc
 	}
 
 	child.Owner = directOwner(coverage.Run)
-	r.claims = append(r.claims, WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: string(child.Kind)})
+	r.claims = append(r.claims, databranch.WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: string(child.Kind)})
 
 	return true
 }

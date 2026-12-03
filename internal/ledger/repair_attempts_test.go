@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -11,31 +10,19 @@ import (
 	"hegel.dev/go/hegel"
 )
 
-func TestRepairAttemptProjectionAndMonthlyStatsArePublishedOnce(t *testing.T) {
+func TestRepairAttemptUsageIsPublishedOnce(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
 		tokens := hegel.Draw(ht, hegel.Integers[int64](0, 10_000))
 		event := repairStatsFixture(tokens)
-		state, change := applyChange(ht, testBase(), event)
+		state, _ := applyChange(ht, testBase(), event)
 		op := state.Operations[event.OperationID].Operation
 
 		if len(op.Attempts) != 2 || op.Attempts[0].Status != databranch.AttemptRejected || op.Attempts[1].Status != databranch.AttemptNoPatch ||
 			op.Attempts[0].FailedValidator != "github-workflow" || op.Attempts[0].Usage.InputTokens != tokens ||
 			op.Attempts[0].StartedAt != event.RepairAttempts[0].StartedAt || len(op.Attempts[0].Evidence) != 1 {
 			ht.Fatalf("unexpected repair projection: %+v", op.Attempts)
-		}
-
-		record := recordAt(change.Records, "stats/2026/11/")
-
-		var stats RepairStatsRecord
-		if err := json.Unmarshal(record.Content, &stats); err != nil {
-			ht.Fatalf("monthly statistics: %v", err)
-		}
-
-		if stats.Run != *event.Run || len(stats.Attempts) != 2 || stats.Attempts[0].Agent.InputTokens != tokens ||
-			stats.Attempts[0].Outcome != operation.RepairAttemptRejected || strings.Contains(string(record.Content), "actionlint rejected") {
-			ht.Fatalf("unexpected monthly statistics: %s", record.Content)
 		}
 
 		_, replay := applyChange(ht, state, event)
@@ -82,7 +69,7 @@ func repairStatsFixture(tokens int64) operation.Envelope {
 	}
 }
 
-func TestRevisionCarriesForwardEvidenceWithoutCountingPredecessorUsageAgain(t *testing.T) {
+func TestRevisionCarriesForwardEvidenceAndUsage(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
@@ -99,19 +86,12 @@ func TestRevisionCarriesForwardEvidenceWithoutCountingPredecessorUsageAgain(t *t
 			Subject: parent.Subject, OccurredAt: parent.OccurredAt.Add(time.Second), Reason: parent.Reason,
 			Lineage: operation.Lineage{ParentOperationID: parent.OperationID}, RepairAttempts: []operation.RepairAttemptSummary{iteration},
 		}
-		state, change := applyChange(ht, state, child)
+		state, _ = applyChange(ht, state, child)
 
 		op := state.Operations[child.OperationID].Operation
 		if len(op.Attempts) != 3 || op.Attempts[0].Usage.InputTokens != 17 || len(op.Attempts[0].Evidence) != 1 ||
 			op.Attempts[2].Usage.InputTokens != iteration.Agent.InputTokens {
 			ht.Fatalf("revision lost established attempts: %+v", op.Attempts)
-		}
-
-		record := recordAt(change.Records, "stats/2026/11/")
-
-		var stats RepairStatsRecord
-		if err := json.Unmarshal(record.Content, &stats); err != nil || len(stats.Attempts) != 1 || stats.Attempts[0].Iteration != 3 {
-			ht.Fatalf("revision recounted predecessor stats: %s, %v", record.Content, err)
 		}
 	})
 }

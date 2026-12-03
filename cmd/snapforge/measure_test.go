@@ -53,7 +53,8 @@ func TestMeasureEnvelopeIncludesGrowthAndThresholdInputs(t *testing.T) {
 	t.Parallel()
 
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 43, Attempt: 2}
-	result := databranch.MeasureResult{HeadSHA: strings.Repeat("a", 40), Measure: operation.Measure{
+	result := databranch.MeasureResult{Measure: operation.Measure{
+		HeadSHA:   strings.Repeat("a", 40),
 		TreeBytes: 100, DashboardBytes: operation.SnapshotThresholdBytes + 1, ReachableHistoryBytes: operation.HistoryThresholdBytes + 1,
 		WeeklyGrowthBytes: 50, FileCount: 1, CommitCount: 2, SnapshotFetchMilliseconds: 25,
 	}}

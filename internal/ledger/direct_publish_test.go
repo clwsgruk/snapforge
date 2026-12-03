@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -25,7 +27,7 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
 	event, files := directScanFixture(t, 42, 1, repository, collected)
 	payload := files["envelope.json"]
-	handoff := ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID, Phase: PhaseScan, RunID: 42, RunAttempt: 1}
+	handoff := databranch.ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID, Phase: databranch.PhaseScan, RunID: 42, RunAttempt: 1}
 	artifact := encodeTestArchive(t, files)
 	fake := newFakeGit()
 
@@ -89,20 +91,22 @@ func TestDirectResultRejectsSwappedOperationPhaseAndAttempt(t *testing.T) {
 	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
 	event, files := directScanFixture(t, 42, 1, repository, collected)
 	run := ActionsRun{CreatedAt: testPublishTime, Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
-	handoff := ResultHandoff{
+	handoff := databranch.ResultHandoff{
 		ArtifactID: 7, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
-		Phase: PhaseScan, RunID: 42, RunAttempt: 1,
+		Phase: databranch.PhaseScan, RunID: 42, RunAttempt: 1,
 	}
 	archive := encodeTestArchive(t, files)
 
 	for _, tc := range []struct {
 		name string
-		edit func(*ResultHandoff, *ActionsRun)
+		edit func(*databranch.ResultHandoff, *ActionsRun)
 	}{
-		{"sibling operation", func(h *ResultHandoff, _ *ActionsRun) { h.OperationID = "op-sibling" }},
-		{"sibling phase", func(h *ResultHandoff, _ *ActionsRun) { h.Phase = PhaseClassify }},
-		{"different producing attempt", func(_ *ResultHandoff, r *ActionsRun) { r.Attempt++ }},
-		{"different digest", func(h *ResultHandoff, _ *ActionsRun) { h.PayloadDigest = operation.PayloadDigest([]byte("other")) }},
+		{"sibling operation", func(h *databranch.ResultHandoff, _ *ActionsRun) { h.OperationID = "op-sibling" }},
+		{"sibling phase", func(h *databranch.ResultHandoff, _ *ActionsRun) { h.Phase = databranch.PhaseClassify }},
+		{"different producing attempt", func(_ *databranch.ResultHandoff, r *ActionsRun) { r.Attempt++ }},
+		{"different digest", func(h *databranch.ResultHandoff, _ *ActionsRun) {
+			h.PayloadDigest = operation.PayloadDigest([]byte("other"))
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handoff, run := handoff, run
@@ -130,9 +134,9 @@ func TestMonitorPlanDoesNotReassignExistingRepair(t *testing.T) {
 	for _, runID := range []int64{42, 43} {
 		observedAt := collected.Add(time.Duration(runID-42) * time.Second)
 		event, files := directScanFixture(t, runID, 1, repository, observedAt)
-		handoff := ResultHandoff{
+		handoff := databranch.ResultHandoff{
 			ArtifactID: runID, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
-			Phase: PhaseScan, RunID: runID, RunAttempt: 1,
+			Phase: databranch.PhaseScan, RunID: runID, RunAttempt: 1,
 		}
 		run := ActionsRun{CreatedAt: testPublishTime, Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1}
 
@@ -179,7 +183,7 @@ func raceDirectPlans(t *testing.T, publisher *Publisher, fake *fakeGit, runID in
 	}
 
 	type result struct {
-		plan MonitorPlan
+		plan databranch.MonitorPlan
 		err  error
 	}
 
@@ -365,7 +369,7 @@ func TestDirectDecisionRejectsAProducerAttemptFromAnotherActor(t *testing.T) {
 		return true
 	})
 
-	handoff := ResultHandoff{RunID: 42, RunAttempt: 1, Phase: PhaseDecision}
+	handoff := databranch.ResultHandoff{RunID: 42, RunAttempt: 1, Phase: databranch.PhaseDecision}
 	if _, err := publisher.API.verifyDirectRun(t.Context(), handoff); !errors.Is(err, ErrArtifactBinding) {
 		t.Fatalf("untrusted triggering actor error = %v", err)
 	}
@@ -383,7 +387,7 @@ func TestDirectOperatorEffectKeepsHumanAttribution(t *testing.T) {
 	_, _, effect := operatorEffectFixture()
 	effect.Run.Workflow = "decision.yml"
 	run := ActionsRun{CreatedAt: testPublishTime, Repository: effect.Run.Repository, ID: effect.Run.ID, Attempt: effect.Run.Attempt, Workflow: effect.Run.Workflow}
-	handoff := ResultHandoff{Phase: PhaseEffect, OperationID: effect.OperationID}
+	handoff := databranch.ResultHandoff{Phase: databranch.PhaseEffect, OperationID: effect.OperationID}
 
 	bound, err := bindDirectEnvelope(effect, handoff, run)
 	if err != nil || bound.Actor != operation.OperatorActor {
@@ -400,7 +404,7 @@ func TestOperatorScanKeepsRequestOnMaintainerRerun(t *testing.T) {
 		Repository: event.Run.Repository, Workflow: event.Run.Workflow, ID: 42, Attempt: 2,
 		Event: "workflow_dispatch", Actor: operation.OperatorBot, ActorID: 363122711, TriggeringActor: "maintainer",
 	}
-	handoff := ResultHandoff{Phase: PhaseScan, OperationID: event.OperationID}
+	handoff := databranch.ResultHandoff{Phase: databranch.PhaseScan, OperationID: event.OperationID}
 
 	result, err := bindDirectEnvelope(event, handoff, run)
 	if err != nil || result.Actor != operation.OperatorActor || result.RequestID != event.RequestID {

@@ -523,7 +523,7 @@ func TestPublishedDashboardMatchesAuditAtHead(t *testing.T) {
 
 	entries := fake.trees[head.TreeSHA]
 
-	dashboard, err := databranch.DecodeDashboard(fake.blobs[entries[DashboardPath]])
+	dashboard, err := databranch.DecodeDashboard(fake.blobs[entries[databranch.DashboardPath]])
 	if err != nil {
 		t.Fatalf("decode committed dashboard: %v", err)
 	}

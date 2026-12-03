@@ -6,57 +6,24 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 )
 
-// WorkItem identifies one reserved operation in an Actions matrix.
-type WorkItem struct {
-	ID         string `json:"id"`
-	Repository string `json:"repository"`
-	Route      string `json:"route"`
-}
-
-// Matrix is the bounded set of jobs the publisher admitted.
-type Matrix struct {
-	Include []WorkItem `json:"include"`
-}
-
-// ResultReceipt is the durable result of publishing one trusted handoff.
-// CommitSHA is resolved from the immutable record's creation commit.
-type ResultReceipt struct {
-	SchemaVersion   string            `json:"schema_version"`
-	Handoff         ResultHandoff     `json:"handoff"`
-	EventID         string            `json:"event_id"`
-	Outcome         operation.Outcome `json:"outcome"`
-	Accepted        bool              `json:"accepted"`
-	ChildID         string            `json:"child_id,omitempty"`
-	Classifications Matrix            `json:"classifications"`
-	CommitSHA       string            `json:"commit_sha,omitempty"`
-}
-
-func (h ResultHandoff) receiptPath() string {
-	return fmt.Sprintf("publication/results/%d/%d/%s/%s.json", h.RunID, h.RunAttempt, h.Phase, h.OperationID)
-}
-
-func (a *GitAPI) findResultReceipt(ctx context.Context, head Head, handoff ResultHandoff) (ResultReceipt, bool, error) {
-	path := handoff.receiptPath()
+func (a *GitAPI) findResultReceipt(ctx context.Context, head Head, handoff databranch.ResultHandoff) (databranch.ResultReceipt, bool, error) {
+	path := handoff.ReceiptPath()
 
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
-		return ResultReceipt{}, false, nil
+		return databranch.ResultReceipt{}, false, nil
 	}
 
 	if err != nil {
-		return ResultReceipt{}, false, err
+		return databranch.ResultReceipt{}, false, err
 	}
 
-	var receipt ResultReceipt
-	if err := decodeRecord(data, &receipt); err != nil {
-		return ResultReceipt{}, false, fmt.Errorf("decode direct receipt: %w", err)
-	}
-
-	if receipt.SchemaVersion != RecordSchemaVersion || receipt.CommitSHA != "" || receipt.Handoff != handoff || !operation.ValidIdentifier(receipt.EventID) {
-		return ResultReceipt{}, false, fmt.Errorf("%w: different result bound to %s", ErrEventConflict, path)
+	receipt, err := databranch.DecodeResultReceipt(data, handoff)
+	if err != nil {
+		return databranch.ResultReceipt{}, false, fmt.Errorf("%w: %w", ErrEventConflict, err)
 	}
 
 	receipt.CommitSHA, err = a.recordCommit(ctx, head, path)

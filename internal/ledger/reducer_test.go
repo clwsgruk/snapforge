@@ -117,7 +117,7 @@ func advanceState(ht testing.TB, base State, change Change) State {
 
 	state.Events = maps.Clone(base.Events)
 	if state.Operations == nil {
-		state.Operations = make(map[string]OperationRecord)
+		state.Operations = make(map[string]databranch.OperationRecord)
 	}
 
 	if state.Scans == nil {
@@ -129,20 +129,20 @@ func advanceState(ht testing.TB, base State, change Change) State {
 	}
 
 	if state.Events == nil {
-		state.Events = make(map[string]AuditRecord)
+		state.Events = make(map[string]databranch.AuditRecord)
 	}
 
 	for _, record := range change.Records {
 		switch {
 		case strings.HasPrefix(record.Path, "operations/"):
-			decoded, err := DecodeOperationRecord(record.Content)
+			decoded, err := databranch.DecodeOperationRecord(record.Content)
 			if err != nil {
 				ht.Fatalf("decode %s: %v", record.Path, err)
 			}
 
 			state.Operations[decoded.Operation.ID] = decoded
-		case strings.HasPrefix(record.Path, "audit/"):
-			decoded, err := DecodeAuditRecord(record.Content)
+		case strings.HasPrefix(record.Path, "events/"):
+			decoded, err := databranch.DecodeAuditRecord(record.Content)
 			if err != nil {
 				ht.Fatalf("decode %s: %v", record.Path, err)
 			}

@@ -32,7 +32,7 @@ func (r *reduction) applyScan(event operation.Envelope, digest string) error {
 		Status: event.Status, Outcome: event.Outcome, Reason: event.Reason, OccurredAt: event.OccurredAt, Scan: scan,
 	}
 	record := r.state.Scans[scan.ID]
-	record.SchemaVersion = RecordSchemaVersion
+	record.SchemaVersion = databranch.RecordSchemaVersion
 	record.ScanID = scan.ID
 
 	record.InventoryDigest = scan.Inventory.Digest
@@ -102,7 +102,7 @@ func (r *reduction) applyScanBatch(event operation.Envelope, digest string) erro
 	}
 	key := scanBatchKey(batch.ScanID, batch.BatchID)
 	record := r.state.ScanBatches[key]
-	record.SchemaVersion = RecordSchemaVersion
+	record.SchemaVersion = databranch.RecordSchemaVersion
 	record.ScanID = batch.ScanID
 	record.BatchID = batch.BatchID
 
@@ -328,7 +328,7 @@ func (r *reduction) writeScanBatchIndex(scanID string) error {
 	slices.Sort(ids)
 
 	return putRecord(r.changes, scanBatchIndexPath(scanID), ScanBatchIndexRecord{
-		SchemaVersion: RecordSchemaVersion, ScanID: scanID, BatchIDs: ids,
+		SchemaVersion: databranch.RecordSchemaVersion, ScanID: scanID, BatchIDs: ids,
 	})
 }
 

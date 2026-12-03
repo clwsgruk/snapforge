@@ -224,7 +224,7 @@ func writeScanCoverage(w *strings.Builder, report ledger.MonitorReport) {
 	w.WriteString("\n")
 }
 
-func writePlanCounts(w *strings.Builder, plan *ledger.MonitorPlan) {
+func writePlanCounts(w *strings.Builder, plan *databranch.MonitorPlan) {
 	if plan == nil {
 		w.WriteString("### Remediation plan\n\nNo durable plan was found for this run.\n\n")
 
@@ -327,7 +327,7 @@ func writeOperationOutcomes(w *strings.Builder, report ledger.MonitorReport, das
 
 		for _, phase := range report.Receipts[item.ID] {
 			w.WriteString(committedPhaseLink(report, phase))
-			staging = staging && phase.Receipt.Handoff.Phase != ledger.PhaseStage
+			staging = staging && phase.Receipt.Handoff.Phase != databranch.PhaseStage
 		}
 
 		if staging {
@@ -346,7 +346,7 @@ func committedPhaseLink(report ledger.MonitorReport, phase ledger.MonitorPhaseRe
 	label := string(receipt.Handoff.Phase) + " receipt"
 	job := ""
 
-	if receipt.Handoff.Phase == ledger.PhaseStage {
+	if receipt.Handoff.Phase == databranch.PhaseStage {
 		label = "Staging " + string(receipt.Outcome)
 		run := report.Run
 		run.Attempt = receipt.Handoff.RunAttempt
@@ -384,7 +384,7 @@ func reportEvidenceLink(report ledger.MonitorReport, item databranch.Operation, 
 
 	for _, evidence := range item.PublicEvidence {
 		if evidence.Ref.Kind == operation.PublicEvidencePatch {
-			path := operation.EvidencePath(item.ID, evidence.EventID, evidence.Member)
+			path := databranch.EvidencePath(item.ID, evidence.EventID, evidence.Member)
 
 			return fmt.Sprintf(" · [validated patch](%s)", reportDataURL(report, "blob", "/"+path))
 		}

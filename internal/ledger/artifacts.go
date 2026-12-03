@@ -184,7 +184,7 @@ func (c Collector) Collect(ctx context.Context, cursor *PublicationCursor) (Coll
 	}
 
 	result.Cursor = &PublicationCursor{
-		SchemaVersion: RecordSchemaVersion, ArtifactCreatedAt: newest, CollectedAt: collectedAt,
+		SchemaVersion: databranch.RecordSchemaVersion, ArtifactCreatedAt: newest, CollectedAt: collectedAt,
 		AcknowledgedArtifacts: acknowledgedArtifacts,
 	}
 

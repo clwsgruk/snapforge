@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -25,12 +27,12 @@ func TestArtifactQuarantineDoesNotClobberValidReceipt(t *testing.T) {
 	for _, record := range change.Records {
 		switch record.Path {
 		case auditIndexPath(valid.EventID):
-			receipt, err := DecodeAuditRecord(record.Content)
+			receipt, err := databranch.DecodeAuditRecord(record.Content)
 			if err != nil || !receipt.Accepted {
 				t.Fatalf("valid receipt was overwritten: %+v, %v", receipt, err)
 			}
 		case "publication/quarantine/artifact-99.json":
-			receipt, err := DecodeAuditRecord(record.Content)
+			receipt, err := databranch.DecodeAuditRecord(record.Content)
 			if err != nil || receipt.Accepted || receipt.Entry.EventID != "artifact-99" {
 				t.Fatalf("artifact quarantine is not a separate rejected receipt: %+v, %v", receipt, err)
 			}

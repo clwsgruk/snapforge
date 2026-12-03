@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -16,13 +18,13 @@ func validCommitSHA(sha string) bool { return fullCommitSHA.MatchString(sha) }
 // PublishResult authenticates one trusted job handoff and commits it atomically
 // with its immutable receipt. Retrying a confirmed handoff uses the data branch
 // even when the artifact has since expired.
-func (p *Publisher) PublishResult(ctx context.Context, handoff ResultHandoff) (ResultReceipt, error) {
-	if err := handoff.validate(); err != nil {
-		return ResultReceipt{}, err
+func (p *Publisher) PublishResult(ctx context.Context, handoff databranch.ResultHandoff) (databranch.ResultReceipt, error) {
+	if err := handoff.Validate(); err != nil {
+		return databranch.ResultReceipt{}, fmt.Errorf("%w: %w", ErrArtifactBinding, err)
 	}
 
 	if p.API == nil || p.VerifyHead == nil {
-		return ResultReceipt{}, errPublisherAPI
+		return databranch.ResultReceipt{}, errPublisherAPI
 	}
 
 	var result directResult
@@ -30,7 +32,7 @@ func (p *Publisher) PublishResult(ctx context.Context, handoff ResultHandoff) (R
 	for attempt := 1; attempt <= p.maxAttempts(); attempt++ {
 		head, err := p.directHead(ctx)
 		if err != nil {
-			return ResultReceipt{}, err
+			return databranch.ResultReceipt{}, err
 		}
 
 		receipt, found, err := p.API.findResultReceipt(ctx, head, handoff)
@@ -41,7 +43,7 @@ func (p *Publisher) PublishResult(ctx context.Context, handoff ResultHandoff) (R
 		if result.event.EventID == "" {
 			result, err = p.readDirectResult(ctx, handoff)
 			if err != nil {
-				return ResultReceipt{}, err
+				return databranch.ResultReceipt{}, err
 			}
 		}
 
@@ -51,11 +53,11 @@ func (p *Publisher) PublishResult(ctx context.Context, handoff ResultHandoff) (R
 		}
 
 		if err := sleepContext(ctx, p.retryDelay(attempt)); err != nil {
-			return ResultReceipt{}, err
+			return databranch.ResultReceipt{}, err
 		}
 	}
 
-	return ResultReceipt{}, ErrPublicationNotConfirmed
+	return databranch.ResultReceipt{}, ErrPublicationNotConfirmed
 }
 
 func (p *Publisher) directHead(ctx context.Context) (Head, error) {
@@ -79,7 +81,7 @@ func (p *Publisher) maxAttempts() int {
 	return 8
 }
 
-func (p *Publisher) readDirectResult(ctx context.Context, handoff ResultHandoff) (directResult, error) {
+func (p *Publisher) readDirectResult(ctx context.Context, handoff databranch.ResultHandoff) (directResult, error) {
 	run, err := p.API.verifyDirectRun(ctx, handoff)
 	if err != nil {
 		return directResult{}, err
@@ -93,12 +95,12 @@ func (p *Publisher) readDirectResult(ctx context.Context, handoff ResultHandoff)
 	return readDirectArchive(data, handoff, run)
 }
 
-func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff ResultHandoff, result directResult) (ResultReceipt, error) {
+func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff databranch.ResultHandoff, result directResult) (databranch.ResultReceipt, error) {
 	var pinInventory bool
 
 	if stage := result.event.Staging; stage != nil && stage.Proposal != nil {
 		if err := p.API.verifyStagedCandidate(ctx, head, result.event); err != nil {
-			return ResultReceipt{}, err
+			return databranch.ResultReceipt{}, err
 		}
 	}
 
@@ -107,23 +109,23 @@ func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff R
 
 		pinInventory, err = p.API.checkDirectInventory(ctx, head, *scan)
 		if err != nil {
-			return ResultReceipt{}, err
+			return databranch.ResultReceipt{}, err
 		}
 	}
 
 	base, err := p.loadForRun(ctx, head, result.createdAt, []operation.Envelope{result.event})
 	if err != nil {
-		return ResultReceipt{}, err
+		return databranch.ResultReceipt{}, err
 	}
 
 	change, receipt, err := applyDirectResult(base, handoff, result, pinInventory, p.Options)
 	if err != nil {
-		return ResultReceipt{}, err
+		return databranch.ResultReceipt{}, err
 	}
 
 	commit, err := p.commitChange(ctx, head, change)
 	if err != nil {
-		return ResultReceipt{}, err
+		return databranch.ResultReceipt{}, err
 	}
 
 	// A lost response and a non-fast-forward race both require a fresh head

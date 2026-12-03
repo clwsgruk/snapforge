@@ -132,7 +132,7 @@ func TestClaimRecoveryWillNotReplaceAcceptedWorkerResult(t *testing.T) {
 	newer := *event.Run
 	newer.Attempt++
 
-	record := OperationRecord{Operation: item, TerminalRecovery: &newer}
+	record := databranch.OperationRecord{Operation: item, TerminalRecovery: &newer}
 	if !supersedesRecovery(record, late) {
 		t.Fatal("provisional recovery protected against a late worker result")
 	}
@@ -171,9 +171,9 @@ func TestProtectedRecoveryReplaysAcceptedRefUpdate(t *testing.T) {
 
 	collected := testPublishTime.Add(-time.Minute)
 	event, files := directScanFixture(t, 42, 1, "snapcrafters/repository", collected)
-	handoff := ResultHandoff{
+	handoff := databranch.ResultHandoff{
 		ArtifactID: 42, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
-		Phase: PhaseScan, RunID: 42, RunAttempt: 1,
+		Phase: databranch.PhaseScan, RunID: 42, RunAttempt: 1,
 	}
 
 	archive, err := readDirectArchive(encodeTestArchive(t, files), handoff, ActionsRun{CreatedAt: testPublishTime, Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1})

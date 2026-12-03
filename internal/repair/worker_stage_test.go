@@ -27,8 +27,8 @@ type stagedRepairFixture struct {
 	archive    string
 	candidate  operation.RepairCandidate
 	validation operation.Envelope
-	record     ledger.OperationRecord
-	audit      ledger.AuditRecord
+	record     databranch.OperationRecord
+	audit      databranch.AuditRecord
 	state      ledger.State
 	now        time.Time
 }
@@ -133,10 +133,10 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 
 	for _, item := range change.Records {
 		switch item.Path {
-		case "operations/" + validation.OperationID + ".json":
-			fixture.record, err = ledger.DecodeOperationRecord(item.Content)
-		case "audit/index/" + validation.EventID + ".json":
-			fixture.audit, err = ledger.DecodeAuditRecord(item.Content)
+		case databranch.OperationPath(validation.OperationID):
+			fixture.record, err = databranch.DecodeOperationRecord(item.Content)
+		case databranch.EventPath(validation.EventID):
+			fixture.audit, err = databranch.DecodeAuditRecord(item.Content)
 		}
 
 		if err != nil {
@@ -262,11 +262,11 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 		}
 
 		if !slices.ContainsFunc(projected.Records, func(item ledger.Record) bool {
-			if item.Path != "operations/"+fixture.validation.OperationID+".json" {
+			if item.Path != databranch.OperationPath(fixture.validation.OperationID) {
 				return false
 			}
 
-			record, err := ledger.DecodeOperationRecord(item.Content)
+			record, err := databranch.DecodeOperationRecord(item.Content)
 			if err != nil {
 				t.Fatalf("decode staged operation: %v", err)
 			}
@@ -402,7 +402,7 @@ func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
 type testDurableRepairFiles map[string][]byte
 
 func (f testDurableRepairFiles) RawContents(_ context.Context, repository, path, revision string) ([]byte, error) {
-	if data, exists := f[path]; exists && repository == "clwsgruk/snapforge" && revision == "signed-data-head" {
+	if data, exists := f[path]; exists && repository == "clwsgruk/snapforge" && revision == "0123456789abcdef0123456789abcdef01234567" {
 		return data, nil
 	}
 
@@ -432,11 +432,11 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	receipt, err := json.Marshal(ledger.ResultReceipt{
-		SchemaVersion: ledger.RecordSchemaVersion, Accepted: true, EventID: validation.EventID, Outcome: operation.OutcomeValidated,
-		Handoff: ledger.ResultHandoff{
+	receipt, err := json.Marshal(databranch.ResultReceipt{
+		SchemaVersion: databranch.RecordSchemaVersion, Accepted: true, EventID: validation.EventID, Outcome: operation.OutcomeValidated,
+		Handoff: databranch.ResultHandoff{
 			ArtifactID: 90, PayloadDigest: operation.PayloadDigest(payload), OperationID: validation.OperationID,
-			Phase: ledger.PhaseRepair, RunID: validation.Run.ID, RunAttempt: validation.Run.Attempt,
+			Phase: databranch.PhaseRepair, RunID: validation.Run.ID, RunAttempt: validation.Run.Attempt,
 		},
 	})
 	if err != nil {
@@ -444,9 +444,9 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	}
 
 	files := testDurableRepairFiles{
-		operation.EvidencePath(validation.OperationID, validation.EventID, "envelope.json"): payload,
-		operation.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixtureArchive,
-		"publication/results/101/2/repair/" + validation.OperationID + ".json":              receipt,
+		databranch.EvidencePath(validation.OperationID, validation.EventID, "envelope.json"): payload,
+		databranch.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixtureArchive,
+		"runs/101/attempts/2/results/repair/" + validation.OperationID + ".json":             receipt,
 	}
 
 	if !stagingClaimOwns(fixture.record, options) {
@@ -460,7 +460,7 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 		t.Fatal("another run was allowed to stage the candidate")
 	}
 
-	read, archive, err := readDurableCandidate(t.Context(), files, run.Repository, "signed-data-head", fixture.record)
+	read, archive, err := readDurableCandidate(t.Context(), files, run.Repository, "0123456789abcdef0123456789abcdef01234567", fixture.record)
 	if err != nil || !bytes.Equal(archive, fixtureArchive) || read.Run.Attempt != 2 {
 		t.Fatalf("could not read exact durable candidate: %v", err)
 	}

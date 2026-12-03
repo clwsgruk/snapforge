@@ -239,3 +239,10 @@ func (e PublicEvidence) Validate() error {
 
 	return errPublicEvidence
 }
+
+// MatchesEvent verifies the immutable binding between a projected operation and its transition.
+func (op Operation) MatchesEvent(event operation.Envelope) bool {
+	return op.ID == event.OperationID && op.Kind == event.Kind && op.Subject == event.Subject &&
+		op.Lineage == event.Lineage && op.RequestID == event.RequestID &&
+		(event.Intent == nil || op.Intent != nil && *op.Intent == *event.Intent)
+}

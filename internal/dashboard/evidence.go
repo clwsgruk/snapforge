@@ -42,7 +42,7 @@ func (s *Source) Evidence(ctx context.Context, id, digest string) ([]byte, error
 		return nil, errEvidenceReader
 	}
 
-	data, err := bounded.RawContentsBounded(ctx, s.reader.Repository, operation.EvidencePath(id, ref.EventID, ref.Member), sha, int64(ref.Ref.Size))
+	data, err := bounded.RawContentsBounded(ctx, s.reader.Repository, databranch.EvidencePath(id, ref.EventID, ref.Member), sha, int64(ref.Ref.Size))
 	if err != nil {
 		return nil, err
 	}

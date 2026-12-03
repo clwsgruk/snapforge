@@ -13,38 +13,10 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// RepairStagingEvidence checks that the stage names the accepted validation
-// terminal and exact candidate on the same repair operation and workflow run.
-func RepairStagingEvidence(record OperationRecord, event operation.Envelope) (operation.EvidenceRef, bool) {
-	stage, run := event.Staging, event.Run
-
-	repair := record.Operation
-	if stage == nil || run == nil || record.TerminalEventID != stage.ValidationEventID ||
-		repair.Kind != operation.KindRepair || repair.Outcome != operation.OutcomeValidated ||
-		checkOperationBinding(repair, event) != nil || repair.Budget == nil || repair.Budget.UsedIterations != event.RepairIteration {
-		return operation.EvidenceRef{}, false
-	}
-
-	if !slices.ContainsFunc(repair.Phases, func(phase databranch.Phase) bool {
-		return phase.Step != "staging" && sameWorkflowRun(phase.Run, *run) && phase.Run.Attempt == stage.ValidationAttempt
-	}) {
-		return operation.EvidenceRef{}, false
-	}
-
-	for _, evidence := range repair.Evidence {
-		if evidence.Kind == "repair-candidate" && evidence.RunID == run.ID &&
-			evidence.RunAttempt == stage.ValidationAttempt && evidence.Digest == stage.CandidateDigest {
-			return evidence, true
-		}
-	}
-
-	return operation.EvidenceRef{}, false
-}
-
 func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) (bool, error) {
 	record, exists := r.state.Operations[event.OperationID]
 
-	evidence, bound := RepairStagingEvidence(record, event)
+	evidence, bound := databranch.RepairStagingEvidence(record, event)
 	if !exists || !bound || (event.Outcome == operation.OutcomeStaged && !event.OccurredAt.Before(evidence.ExpiresAt)) {
 		return false, fmt.Errorf("%w: staging does not match a published validated candidate", ErrBindingConflict)
 	}
@@ -74,7 +46,7 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 		record.Operation.UpdatedAt = event.OccurredAt
 	}
 
-	record.Events = append(record.Events, EventReference{
+	record.Events = append(record.Events, databranch.EventReference{
 		EventID: event.EventID, PayloadDigest: digest, OccurredAt: event.OccurredAt, Status: event.Status, Outcome: event.Outcome,
 	})
 	phase := databranch.Phase{
@@ -113,7 +85,7 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 	r.storeOperationProjection(record.Operation)
 	r.projectOperatorControls()
 
-	return true, putRecord(r.changes, operationPath(event.OperationID), record)
+	return true, putRecord(r.changes, databranch.OperationPath(event.OperationID), record)
 }
 
 func (r *reduction) projectStagedProposal(event operation.Envelope, evidence operation.EvidenceRef) {

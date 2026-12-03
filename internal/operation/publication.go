@@ -67,12 +67,6 @@ type PublicEvidenceRef struct {
 // MemberPath returns the upload member path for a supplemental public log.
 func (r PublicEvidenceRef) MemberPath() string { return "public/" + r.Name }
 
-// EvidencePath locates immutable evidence in a verified data-branch revision.
-// Callers supply validated operation and event IDs and a verified member path.
-func EvidencePath(operationID, eventID, member string) string {
-	return "evidence/" + operationID + "/" + eventID + "/" + member
-}
-
 // Validate verifies a projected public evidence file and its bounded metadata.
 func (r PublicEvidenceRef) Validate() error {
 	if !publicEvidenceName.MatchString(r.Name) || !IsDiagnostic(r.Name) || r.Iteration < 1 || r.Iteration > MaxRepairIterations ||

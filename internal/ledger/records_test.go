@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -29,12 +31,12 @@ func TestAuditRecordDecodingRejectsMalformedInput(t *testing.T) {
 		batch, _ := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
 		_, change := applyChange(ht, testBase(), batch)
 
-		record := recordAt(change.Records, "audit/")
+		record := recordAt(change.Records, "events/")
 		if record.Path == "" {
 			ht.Fatal("reduction did not produce an audit record")
 		}
 
-		if _, err := DecodeAuditRecord(record.Content); err != nil {
+		if _, err := databranch.DecodeAuditRecord(record.Content); err != nil {
 			ht.Fatalf("valid audit record rejected: %v", err)
 		}
 
@@ -56,8 +58,8 @@ func TestAuditRecordDecodingRejectsMalformedInput(t *testing.T) {
 			malformed = append([]byte{0}, hegel.Draw(ht, hegel.Binary(0, 512))...)
 		}
 
-		if _, err := DecodeAuditRecord(malformed); !errors.Is(err, ErrInvalidRecord) {
-			ht.Fatalf("DecodeAuditRecord() error = %v, want ErrInvalidRecord", err)
+		if _, err := databranch.DecodeAuditRecord(malformed); !errors.Is(err, databranch.ErrInvalidRecord) {
+			ht.Fatalf("databranch.DecodeAuditRecord() error = %v, want databranch.ErrInvalidRecord", err)
 		}
 	})
 }
@@ -77,12 +79,12 @@ func TestEventDigestSurvivesJSONFormatting(t *testing.T) {
 		t.Fatalf("Decode(): %v", err)
 	}
 
-	first, err := EventDigest(batch)
+	first, err := databranch.EventDigest(batch)
 	if err != nil {
 		t.Fatalf("EventDigest(): %v", err)
 	}
 
-	second, err := EventDigest(decoded)
+	second, err := databranch.EventDigest(decoded)
 	if err != nil {
 		t.Fatalf("EventDigest() after round trip: %v", err)
 	}
@@ -92,12 +94,13 @@ func TestEventDigestSurvivesJSONFormatting(t *testing.T) {
 	}
 }
 
-func TestMeasurementIsRecordedInMonthlyStats(t *testing.T) {
+func TestMeasurementIsRecordedAtItsProducingAttempt(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
 		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 42, Attempt: 1}
 		measure := operation.Measure{
+			HeadSHA:                   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			TreeBytes:                 hegel.Draw(ht, hegel.Integers[int64](0, 1<<40)),
 			DashboardBytes:            hegel.Draw(ht, hegel.Integers[int64](0, 1<<30)),
 			ReachableHistoryBytes:     hegel.Draw(ht, hegel.Integers[int64](0, 1<<40)),
@@ -113,13 +116,13 @@ func TestMeasurementIsRecordedInMonthlyStats(t *testing.T) {
 		}
 		_, change := applyChange(ht, testBase(), event)
 
-		record := recordAt(change.Records, "stats/2026/11/")
+		record := recordAt(change.Records, "runs/42/attempts/1/measurement.json")
 		if record.Path == "" {
-			ht.Fatal("measurement did not produce a monthly stats record")
+			ht.Fatal("measurement did not produce an attempt measurement")
 		}
 
-		var decoded MeasurementRecord
-		if err := decodeRecord(record.Content, &decoded); err != nil {
+		var decoded databranch.MeasurementRecord
+		if err := databranch.DecodeRecord(record.Content, &decoded); err != nil {
 			ht.Fatalf("decode measurement: %v", err)
 		}
 
@@ -139,14 +142,14 @@ func TestMeasurementProjectionDoesNotRegressOrCrossTerminalProtection(t *testing
 	t.Parallel()
 
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 42, Attempt: 1}
-	measure := operation.Measure{TreeBytes: 100, DashboardBytes: 50, ReachableHistoryBytes: 500, WeeklyGrowthBytes: 25, FileCount: 2, CommitCount: 3}
+	measure := operation.Measure{HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", TreeBytes: 100, DashboardBytes: 50, ReachableHistoryBytes: 500, WeeklyGrowthBytes: 25, FileCount: 2, CommitCount: 3}
 	event := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-new", OperationID: "op-measure-42", Kind: operation.KindMeasure,
 		Run: &run, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, OccurredAt: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), Measure: &measure,
 	}
 	state, _ := applyChange(t, testBase(), event)
 
-	olderMeasure := operation.Measure{TreeBytes: 1, DashboardBytes: 1, ReachableHistoryBytes: 2, FileCount: 1, CommitCount: 1}
+	olderMeasure := operation.Measure{HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", TreeBytes: 1, DashboardBytes: 1, ReachableHistoryBytes: 2, FileCount: 1, CommitCount: 1}
 	olderRun := operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: 41, Attempt: 1}
 	older := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-old", OperationID: "op-measure-41", Kind: operation.KindMeasure,
@@ -158,11 +161,11 @@ func TestMeasurementProjectionDoesNotRegressOrCrossTerminalProtection(t *testing
 		t.Fatal("older stats record replaced the latest dashboard measurement")
 	}
 
-	if recordAt(olderChange.Records, "stats/").Path == "" {
+	if recordAt(olderChange.Records, "runs/41/attempts/1/measurement.json").Path == "" {
 		t.Fatal("older measurement was not retained in permanent stats")
 	}
 
-	lateMeasure := operation.Measure{TreeBytes: 999, DashboardBytes: 999, ReachableHistoryBytes: 999}
+	lateMeasure := operation.Measure{HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", TreeBytes: 999, DashboardBytes: 999, ReachableHistoryBytes: 999}
 	late := event
 	laterAttempt := run
 	laterAttempt.Attempt = 2
@@ -176,7 +179,7 @@ func TestMeasurementProjectionDoesNotRegressOrCrossTerminalProtection(t *testing
 		t.Fatal("a second terminal event replaced the committed measurement")
 	}
 
-	if recordAt(lateChange.Records, "stats/").Path != "" {
+	if recordAt(lateChange.Records, "runs/42/attempts/2/measurement.json").Path != "" {
 		t.Fatal("a terminal-protected duplicate created a second stats record")
 	}
 }
@@ -192,12 +195,12 @@ func TestSuccessfulMeasurementRetryReplacesFailedAttempt(t *testing.T) {
 		}, nil)
 
 		state, first := applyChange(ht, testBase(), failed)
-		if first.Dashboard.LatestMeasurement != nil || recordAt(first.Records, "stats/").Path != "" {
+		if first.Dashboard.LatestMeasurement != nil || recordAt(first.Records, "runs/42/attempts/1/measurement.json").Path != "" {
 			ht.Fatal("failed measurement created a stats record")
 		}
 
 		run.Attempt = hegel.Draw(ht, hegel.Integers(2, 10))
-		measure := operation.Measure{TreeBytes: 100, DashboardBytes: 50, ReachableHistoryBytes: 500, WeeklyGrowthBytes: 25, FileCount: 2, CommitCount: 3}
+		measure := operation.Measure{HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", TreeBytes: 100, DashboardBytes: 50, ReachableHistoryBytes: 500, WeeklyGrowthBytes: 25, FileCount: 2, CommitCount: 3}
 		retry := operation.Envelope{
 			SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-retry", OperationID: failed.OperationID,
 			Kind: operation.KindMeasure, Run: &run, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted,
@@ -211,7 +214,7 @@ func TestSuccessfulMeasurementRetryReplacesFailedAttempt(t *testing.T) {
 			ht.Fatalf("measurement retry did not resolve the failed operation: %+v", projected)
 		}
 
-		if latest := change.Dashboard.LatestMeasurement; latest == nil || latest.Measure != measure || recordAt(change.Records, "stats/").Path == "" {
+		if latest := change.Dashboard.LatestMeasurement; latest == nil || latest.Measure != measure || recordAt(change.Records, databranch.MeasurementPath(42, run.Attempt)).Path == "" {
 			ht.Fatalf("successful retry did not record permanent and dashboard stats: %+v", change)
 		}
 	})

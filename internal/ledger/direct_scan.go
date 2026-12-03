@@ -32,7 +32,7 @@ func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, scan opera
 	}
 
 	var pin scanInventoryPin
-	if err := decodeRecord(data, &pin); err != nil {
+	if err := databranch.DecodeRecord(data, &pin); err != nil {
 		return false, fmt.Errorf("decode pinned scan inventory: %w", err)
 	}
 

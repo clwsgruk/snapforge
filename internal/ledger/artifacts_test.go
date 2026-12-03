@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -412,9 +414,9 @@ func TestArtifactQuarantineIsRedactedAndAudited(t *testing.T) {
 
 		for _, record := range change.Records {
 			if strings.HasPrefix(record.Path, "audit/") {
-				receipt, err := DecodeAuditRecord(record.Content)
+				receipt, err := databranch.DecodeAuditRecord(record.Content)
 				if err != nil {
-					ht.Fatalf("DecodeAuditRecord(): %v", err)
+					ht.Fatalf("databranch.DecodeAuditRecord(): %v", err)
 				}
 
 				if receipt.Accepted {
@@ -461,7 +463,7 @@ func TestCursorOnlyPublicationIsDurable(t *testing.T) {
 	}
 
 	cursor := &PublicationCursor{
-		SchemaVersion: RecordSchemaVersion, ArtifactCreatedAt: time.Unix(1_700_100_000, 0).UTC(), CollectedAt: time.Unix(1_700_100_100, 0).UTC(),
+		SchemaVersion: databranch.RecordSchemaVersion, ArtifactCreatedAt: time.Unix(1_700_100_000, 0).UTC(), CollectedAt: time.Unix(1_700_100_100, 0).UTC(),
 		AcknowledgedArtifacts: []ArtifactCursorEntry{{ID: 101, CreatedAt: time.Unix(1_700_100_000, 0).UTC()}},
 	}
 	if _, err := publisher.PublishWithCursor(t.Context(), nil, cursor); err != nil {

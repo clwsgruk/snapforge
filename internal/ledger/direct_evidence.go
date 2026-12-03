@@ -106,7 +106,7 @@ func (e *directEvidence) addCandidateLogs(event operation.Envelope, bundle opera
 }
 
 func (e *directEvidence) add(event operation.Envelope, member string, data []byte, ref *operation.PublicEvidenceRef) {
-	path := operation.EvidencePath(event.OperationID, event.EventID, member)
+	path := databranch.EvidencePath(event.OperationID, event.EventID, member)
 
 	e.files = append(e.files, Record{Path: path, Content: data, Binary: member == "candidate.zip"})
 	if ref != nil {
@@ -119,7 +119,7 @@ func (r *reduction) storeDirectEvidence(event operation.Envelope, evidence direc
 		return nil
 	}
 
-	path := operation.EvidencePath(event.OperationID, event.EventID, "envelope.json")
+	path := databranch.EvidencePath(event.OperationID, event.EventID, "envelope.json")
 	if err := putRecord(r.changes, path, event); err != nil {
 		return err
 	}
@@ -133,12 +133,12 @@ func (r *reduction) storeDirectEvidence(event operation.Envelope, evidence direc
 		r.changes[file.Path] = file
 	}
 
-	return putRecord(r.changes, operationPath(event.OperationID), record)
+	return putRecord(r.changes, databranch.OperationPath(event.OperationID), record)
 }
 
 func (a *GitAPI) verifyStagedCandidate(ctx context.Context, head Head, event operation.Envelope) error {
 	stage := event.Staging
-	path := operation.EvidencePath(event.OperationID, stage.ValidationEventID, operation.RepairCandidateManifestPath)
+	path := databranch.EvidencePath(event.OperationID, stage.ValidationEventID, operation.RepairCandidateManifestPath)
 
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if err != nil {

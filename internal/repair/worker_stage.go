@@ -6,7 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/ledger"
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -24,7 +25,7 @@ type stageOptions struct {
 	authorize func(context.Context, time.Time) error
 }
 
-func stagePublishedRepair(ctx context.Context, stager Stager, record ledger.OperationRecord, audit ledger.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
+func stagePublishedRepair(ctx context.Context, stager Stager, record databranch.OperationRecord, audit databranch.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
 	if !validation.EligibleForStaging() || validation.Run.Attempt > options.attempt || audit.EventID != validation.EventID ||
 		audit.Entry.OperationID != validation.OperationID || audit.Entry.Outcome != operation.OutcomeValidated ||
 		audit.Entry.Run == nil || *audit.Entry.Run != *validation.Run || !audit.Accepted {
@@ -33,8 +34,8 @@ func stagePublishedRepair(ctx context.Context, stager Stager, record ledger.Oper
 
 	validation.Actor = audit.Entry.Actor
 
-	digest, err := ledger.EventDigest(validation)
-	if err != nil || digest != audit.PayloadDigest || !slices.ContainsFunc(record.Events, func(event ledger.EventReference) bool {
+	digest, err := databranch.EventDigest(validation)
+	if err != nil || digest != audit.PayloadDigest || !slices.ContainsFunc(record.Events, func(event databranch.EventReference) bool {
 		return event.EventID == validation.EventID && event.PayloadDigest == digest && event.Outcome == operation.OutcomeValidated
 	}) {
 		return operation.Envelope{}, errStagingPublication
@@ -61,7 +62,7 @@ func stagePublishedRepair(ctx context.Context, stager Stager, record ledger.Oper
 		stage.Staging.CandidateDigest = evidence.Digest
 	}
 
-	bound, ok := ledger.RepairStagingEvidence(record, stage)
+	bound, ok := databranch.RepairStagingEvidence(record, stage)
 	if !ok || !options.now.Before(bound.ExpiresAt) {
 		return operation.Envelope{}, errStagingPublication
 	}

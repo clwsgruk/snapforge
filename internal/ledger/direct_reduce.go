@@ -3,57 +3,59 @@ package ledger
 import (
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func applyDirectResult(base State, handoff ResultHandoff, result directResult, pinInventory bool, options Options) (Change, ResultReceipt, error) {
+func applyDirectResult(base State, handoff databranch.ResultHandoff, result directResult, pinInventory bool, options Options) (Change, databranch.ResultReceipt, error) {
 	state, err := cloneState(base)
 	if err != nil {
-		return Change{}, ResultReceipt{}, err
+		return Change{}, databranch.ResultReceipt{}, err
 	}
 
 	event := result.event
 	options = options.withDefaults()
-	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true, claims: []WorkItem{}}
+	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true, claims: []databranch.WorkItem{}}
 
 	if err := r.verifyDirectClaim(handoff.Phase, event); err != nil {
-		return Change{}, ResultReceipt{}, err
+		return Change{}, databranch.ResultReceipt{}, err
 	}
 
 	if event.Kind == operation.KindDecision {
 		event, err = r.normalizeDirectDecision(event)
 		if err != nil {
-			return Change{}, ResultReceipt{}, err
+			return Change{}, databranch.ResultReceipt{}, err
 		}
 	}
 
 	if _, _, err := r.processEvent(event); err != nil {
-		return Change{}, ResultReceipt{}, err
+		return Change{}, databranch.ResultReceipt{}, err
 	}
 
 	if event.ScanResult != nil {
 		if err := r.applyDirectScan(event, result.repositories, pinInventory); err != nil {
-			return Change{}, ResultReceipt{}, err
+			return Change{}, databranch.ResultReceipt{}, err
 		}
 	}
 
 	audit := r.state.Events[event.EventID]
 	if audit.Entry.Action != "terminal-event-protected" {
 		if err := r.storeDirectEvidence(event, result.evidence); err != nil {
-			return Change{}, ResultReceipt{}, err
+			return Change{}, databranch.ResultReceipt{}, err
 		}
 	}
 
-	receipt := ResultReceipt{
-		SchemaVersion: RecordSchemaVersion, Handoff: handoff, EventID: event.EventID, Outcome: audit.Entry.Outcome,
-		Accepted: audit.Accepted && audit.Entry.Action != "terminal-event-protected", Classifications: Matrix{Include: r.claims},
+	receipt := databranch.ResultReceipt{
+		SchemaVersion: databranch.RecordSchemaVersion, Handoff: handoff, EventID: event.EventID, Outcome: audit.Entry.Outcome,
+		Accepted: audit.Accepted && audit.Entry.Action != "terminal-event-protected", Classifications: databranch.Matrix{Include: r.claims},
 	}
 	if event.Kind == operation.KindDecision {
 		r.bindDecisionChild(event, &receipt)
 	}
 
-	if err := putRecord(r.changes, handoff.receiptPath(), receipt); err != nil {
-		return Change{}, ResultReceipt{}, err
+	if err := putRecord(r.changes, handoff.ReceiptPath(), receipt); err != nil {
+		return Change{}, databranch.ResultReceipt{}, err
 	}
 
 	change, err := r.finish([]string{event.EventID})
@@ -61,9 +63,9 @@ func applyDirectResult(base State, handoff ResultHandoff, result directResult, p
 	return change, receipt, err
 }
 
-func (r *reduction) verifyDirectClaim(phase ResultPhase, event operation.Envelope) error {
+func (r *reduction) verifyDirectClaim(phase databranch.ResultPhase, event operation.Envelope) error {
 	switch phase {
-	case PhaseClassify, PhaseEffect, PhaseRepair, PhaseStage:
+	case databranch.PhaseClassify, databranch.PhaseEffect, databranch.PhaseRepair, databranch.PhaseStage:
 		record, ok := r.state.Operations[event.OperationID]
 
 		owner := record.Operation.Owner
@@ -79,7 +81,7 @@ func (r *reduction) verifyDirectClaim(phase ResultPhase, event operation.Envelop
 	return nil
 }
 
-func (r *reduction) bindDecisionChild(event operation.Envelope, receipt *ResultReceipt) {
+func (r *reduction) bindDecisionChild(event operation.Envelope, receipt *databranch.ResultReceipt) {
 	decision := r.state.Operations[event.OperationID].Operation
 
 	receipt.Outcome = decision.Outcome
@@ -106,7 +108,7 @@ func directOwner(run operation.Run) *operation.ClaimOwner {
 	return &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}
 }
 
-func (r *reduction) checkDirectAutomaticEffect(record OperationRecord, event operation.Envelope) error {
+func (r *reduction) checkDirectAutomaticEffect(record databranch.OperationRecord, event operation.Envelope) error {
 	reservation := record.Operation
 	if reservation.Intent == nil || !operation.AutomaticEffectAction(reservation.Intent.Action) ||
 		event.Run.Workflow != "monitor.yaml" || event.Actor != operation.AutomaticRepairActor {

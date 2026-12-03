@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -44,8 +45,8 @@ func TestHeldPlanPreviewsRepairWithoutClaim(t *testing.T) {
 	publisher := directTestPublisher(t, fake, nil)
 	run := ActionsRun{CreatedAt: testPublishTime, Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
 	event, files := directScanFixture(t, run.ID, run.Attempt, "snapcrafters/example", testPublishTime)
-	handoff := ResultHandoff{
-		RunID: run.ID, RunAttempt: run.Attempt, Phase: PhaseScan, OperationID: event.OperationID,
+	handoff := databranch.ResultHandoff{
+		RunID: run.ID, RunAttempt: run.Attempt, Phase: databranch.PhaseScan, OperationID: event.OperationID,
 		ArtifactID: 7, PayloadDigest: operation.PayloadDigest(files["envelope.json"]),
 	}
 	result, err := readDirectArchive(encodeTestArchive(t, files), handoff, run)

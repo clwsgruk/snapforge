@@ -2,32 +2,12 @@ package ledger
 
 import (
 	"slices"
-	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// RepairStatsRecord retains model usage and outcomes for an accepted worker
-// result independently of the expiring Actions artifacts.
-type RepairStatsRecord struct {
-	SchemaVersion string               `json:"schema_version"`
-	EventID       string               `json:"event_id"`
-	OperationID   string               `json:"operation_id"`
-	Run           operation.Run        `json:"run"`
-	OccurredAt    time.Time            `json:"occurred_at"`
-	Attempts      []RepairAttemptStats `json:"attempts"`
-}
-
-// RepairAttemptStats contains durable usage and an identity for one iteration.
-type RepairAttemptStats struct {
-	Iteration   int                            `json:"iteration"`
-	CompletedAt time.Time                      `json:"completed_at"`
-	Outcome     operation.RepairAttemptOutcome `json:"outcome"`
-	Agent       operation.RepairAgentStats     `json:"agent"`
-}
-
-func (r *reduction) publishRepairAttempts(projected *databranch.Operation, event operation.Envelope) error {
+func (r *reduction) publishRepairAttempts(projected *databranch.Operation, event operation.Envelope) {
 	first := event.RepairAttempts[0].Iteration
 	if first > 1 && len(projected.Attempts) == 0 {
 		// A revision consumes the predecessor's iteration budget. Reuse its
@@ -44,19 +24,9 @@ func (r *reduction) publishRepairAttempts(projected *databranch.Operation, event
 
 	fillMissingAttempts(projected, event.RepairIteration, event.OccurredAt)
 
-	stats := RepairStatsRecord{
-		SchemaVersion: RecordSchemaVersion, EventID: event.EventID, OperationID: event.OperationID, Run: *event.Run,
-		OccurredAt: event.OccurredAt, Attempts: make([]RepairAttemptStats, 0, len(event.RepairAttempts)),
-	}
-
 	for _, summary := range event.RepairAttempts {
 		projected.Attempts[summary.Iteration-1] = projectRepairAttempt(summary, event)
-		stats.Attempts = append(stats.Attempts, RepairAttemptStats{
-			Iteration: summary.Iteration, CompletedAt: summary.CompletedAt, Outcome: summary.Outcome, Agent: summary.Agent,
-		})
 	}
-
-	return putRecord(r.changes, statsPath(event), stats)
 }
 
 func projectRepairAttempt(summary operation.RepairAttemptSummary, event operation.Envelope) databranch.Attempt {

@@ -40,8 +40,8 @@ func TestMonitorReportShowsMissingPublicationAndExactProposalLinks(t *testing.T)
 			Review: &databranch.ProposalReview{BaseSHA: baseSHA, StagingCommitSHA: forkSHA, StagingRepository: "clwsgruk/example"},
 		}},
 		Receipts: map[string][]ledger.MonitorPhaseReceipt{item.ID: {{
-			Path:    "publication/results/42/3/stage/op-repair.json",
-			Receipt: ledger.ResultReceipt{Handoff: ledger.ResultHandoff{Phase: ledger.PhaseStage}, Outcome: operation.OutcomeSkippedNoWriteCredential},
+			Path:    "runs/42/attempts/3/results/stage/op-repair.json",
+			Receipt: databranch.ResultReceipt{Handoff: databranch.ResultHandoff{Phase: databranch.PhaseStage}, Outcome: operation.OutcomeSkippedNoWriteCredential},
 		}}},
 	}
 
@@ -112,18 +112,18 @@ func TestMonitorReportCommandRequiresClaimedPublications(t *testing.T) {
 			if test.scan {
 				reader.files["scans/scan-42/result/attempt-1/envelope.json"] = envelope
 				reader.files["scans/scan-42/result/attempt-1/"+ref.Path()] = member
-				reader.store(t, "publication/results/42/1/scan/op-scan-42.json", ledger.ResultReceipt{
-					SchemaVersion: ledger.RecordSchemaVersion, EventID: event.EventID, Accepted: true, Outcome: event.Outcome,
-					Handoff: ledger.ResultHandoff{
+				reader.store(t, "runs/42/attempts/1/results/scan/op-scan-42.json", databranch.ResultReceipt{
+					SchemaVersion: databranch.RecordSchemaVersion, EventID: event.EventID, Accepted: true, Outcome: event.Outcome,
+					Handoff: databranch.ResultHandoff{
 						ArtifactID: 9, PayloadDigest: operation.PayloadDigest(envelope), RunID: 42, RunAttempt: 1,
-						Phase: ledger.PhaseScan, OperationID: event.OperationID,
+						Phase: databranch.PhaseScan, OperationID: event.OperationID,
 					},
 				})
 			}
 
 			if test.plan {
-				reader.store(t, "publication/monitor/42.json", ledger.MonitorPlan{
-					SchemaVersion: ledger.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
+				reader.store(t, "runs/42/plan.json", databranch.MonitorPlan{
+					SchemaVersion: databranch.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
 				})
 			}
 
@@ -214,7 +214,7 @@ func TestMonitorSummaryPreservesLongTables(t *testing.T) {
 func TestMonitorReportsWorkerFailureAfterWritingSummary(t *testing.T) {
 	t.Parallel()
 
-	receipt := ledger.MonitorPhaseReceipt{Receipt: ledger.ResultReceipt{Accepted: true, Outcome: operation.OutcomeWorkerError}}
+	receipt := ledger.MonitorPhaseReceipt{Receipt: databranch.ResultReceipt{Accepted: true, Outcome: operation.OutcomeWorkerError}}
 	report := ledger.MonitorReport{Receipts: map[string][]ledger.MonitorPhaseReceipt{"op-classify-test": {receipt}}}
 
 	var summary strings.Builder

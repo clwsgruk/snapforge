@@ -233,7 +233,7 @@ func (r *reduction) writeFinding(finding observation.Finding) error {
 		return err
 	}
 
-	return putRecord(r.changes, path, FindingRecord{SchemaVersion: RecordSchemaVersion, Finding: finding})
+	return putRecord(r.changes, path, FindingRecord{SchemaVersion: databranch.RecordSchemaVersion, Finding: finding})
 }
 
 func (r *reduction) mergeClassifications(result operation.RepositoryScan) error {

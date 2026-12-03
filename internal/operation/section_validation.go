@@ -379,6 +379,7 @@ func publishedScanLink(value string) bool {
 // numbers. Its typed shape is its redaction rule: no free-form text is allowed.
 func (m Measure) Validate() error {
 	var p problems
+	p.check(gitObjectID.MatchString(m.HeadSHA), "measure.head_sha must be a full Git SHA")
 
 	for _, field := range []struct {
 		name  string

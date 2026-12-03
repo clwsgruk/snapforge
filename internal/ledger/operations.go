@@ -37,14 +37,14 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 			return false, true, nil
 		}
 	} else {
-		record = OperationRecord{
-			SchemaVersion: RecordSchemaVersion,
+		record = databranch.OperationRecord{
+			SchemaVersion: databranch.RecordSchemaVersion,
 			Operation: databranch.Operation{
 				ID: event.OperationID, Kind: event.Kind, Subject: event.Subject, Lineage: event.Lineage,
 				RequestID: event.RequestID, Intent: event.Intent, CreatedAt: event.OccurredAt, UpdatedAt: event.OccurredAt,
 				Phases: []databranch.Phase{}, Attempts: []databranch.Attempt{}, Receipts: []operation.EffectReceipt{}, Evidence: []operation.EvidenceRef{},
 			},
-			Events: []EventReference{},
+			Events: []databranch.EventReference{},
 		}
 	}
 
@@ -90,9 +90,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 
 		projected.Budget.UsedIterations = max(projected.Budget.UsedIterations, event.RepairIteration)
 		if advance && len(event.RepairAttempts) > 0 {
-			if err := r.publishRepairAttempts(&projected, event); err != nil {
-				return false, false, err
-			}
+			r.publishRepairAttempts(&projected, event)
 		} else if advance && !event.IsRecovered() {
 			updateAttempt(&projected, event)
 		}
@@ -121,7 +119,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 		}
 	}
 
-	record.Events = append(record.Events, EventReference{
+	record.Events = append(record.Events, databranch.EventReference{
 		EventID: event.EventID, PayloadDigest: digest, OccurredAt: event.OccurredAt,
 		Status: event.Status, Outcome: event.Outcome,
 	})
@@ -129,14 +127,14 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 	r.state.Operations[event.OperationID] = record
 	r.storeOperationProjection(projected)
 
-	if err := putRecord(r.changes, operationPath(event.OperationID), record); err != nil {
+	if err := putRecord(r.changes, databranch.OperationPath(event.OperationID), record); err != nil {
 		return false, false, err
 	}
 
 	return true, false, nil
 }
 
-func supersedesRecovery(record OperationRecord, event operation.Envelope) bool {
+func supersedesRecovery(record databranch.OperationRecord, event operation.Envelope) bool {
 	if record.TerminalRecovery == nil || !event.Status.Terminal() || event.IsRecovered() || event.Run == nil {
 		return false
 	}
@@ -154,7 +152,7 @@ func supersedesRecovery(record OperationRecord, event operation.Envelope) bool {
 	return sameWorkflowRun(*record.TerminalRecovery, *event.Run) && event.Run.Attempt >= record.TerminalRecovery.Attempt
 }
 
-func completesMeasurementRetry(record OperationRecord, event operation.Envelope) bool {
+func completesMeasurementRetry(record databranch.OperationRecord, event operation.Envelope) bool {
 	if event.Kind != operation.KindMeasure || event.Measure == nil || event.Outcome != operation.OutcomeCompleted ||
 		event.Run == nil || !record.Operation.Status.Terminal() || record.Operation.Status == operation.StatusSucceeded {
 		return false
@@ -172,24 +170,22 @@ func completesMeasurementRetry(record OperationRecord, event operation.Envelope)
 }
 
 func checkOperationBinding(current databranch.Operation, event operation.Envelope) error {
-	if current.ID != event.OperationID || current.Kind != event.Kind || current.Subject != event.Subject ||
-		current.Lineage != event.Lineage || current.RequestID != event.RequestID ||
-		(event.Intent != nil && (current.Intent == nil || *current.Intent != *event.Intent)) {
+	if !current.MatchesEvent(event) {
 		return fmt.Errorf("%w: operation %s", ErrBindingConflict, event.OperationID)
 	}
 
 	return nil
 }
 
-func cloneOperationRecord(record OperationRecord) (OperationRecord, error) {
-	encoded, err := encodeRecord(record)
+func cloneOperationRecord(record databranch.OperationRecord) (databranch.OperationRecord, error) {
+	encoded, err := databranch.EncodeRecord(record)
 	if err != nil {
-		return OperationRecord{}, err
+		return databranch.OperationRecord{}, err
 	}
 
-	cloned, err := DecodeOperationRecord(encoded)
+	cloned, err := databranch.DecodeOperationRecord(encoded)
 	if err != nil {
-		return OperationRecord{}, fmt.Errorf("clone operation %s: %w", record.Operation.ID, err)
+		return databranch.OperationRecord{}, fmt.Errorf("clone operation %s: %w", record.Operation.ID, err)
 	}
 
 	return cloned, nil

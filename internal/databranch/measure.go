@@ -35,7 +35,6 @@ type MeasureRequest struct {
 
 // MeasureResult binds measurements to the exact data commit inspected throughout.
 type MeasureResult struct {
-	HeadSHA string
 	Measure operation.Measure
 }
 
@@ -118,7 +117,7 @@ func (s *Measurer) Measure(ctx context.Context, request MeasureRequest) (Measure
 		return MeasureResult{}, err
 	}
 
-	result.HeadSHA = sha
+	result.Measure.HeadSHA = sha
 	result.Measure.DashboardBytes = int64(len(data))
 	result.Measure.SnapshotFetchMilliseconds = fetchMilliseconds
 

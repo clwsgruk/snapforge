@@ -33,7 +33,7 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		upstreamReads.Add(1)
 
-		want := "/repos/" + repo + "/contents/" + operation.EvidencePath(id, evidence.EventID, "public/round-1-agent.log")
+		want := "/repos/" + repo + "/contents/" + databranch.EvidencePath(id, evidence.EventID, "public/round-1-agent.log")
 		if r.URL.Path != want || r.URL.Query().Get("ref") != firstSHA {
 			t.Errorf("unbound evidence request: %s", r.URL)
 		}

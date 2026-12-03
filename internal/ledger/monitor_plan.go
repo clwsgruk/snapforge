@@ -2,7 +2,6 @@ package ledger
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -15,34 +14,21 @@ import (
 
 const (
 	maxClassifications = 5
-	maxRepairs         = 5
-	maxEffects         = 10
+	maxRepairs         = databranch.MaxRepairs
+	maxEffects         = databranch.MaxEffects
 )
-
-// MonitorPlan is the durable admission decision for one monitor run.
-type MonitorPlan struct {
-	SchemaVersion  string               `json:"schema_version"`
-	Owner          operation.ClaimOwner `json:"owner"`
-	Repairs        Matrix               `json:"repairs"`
-	Effects        Matrix               `json:"effects"`
-	Held           *Matrix              `json:"held,omitempty"`
-	AlreadyOwned   int                  `json:"already_owned"`
-	Deferred       int                  `json:"deferred"`
-	MissingVerdict int                  `json:"missing_verdict"`
-	CommitSHA      string               `json:"commit_sha,omitempty"`
-}
 
 // PlanMonitor admits only work still eligible at the verified publication head.
 // A replay of the same run returns its plan, restricted to outstanding claims
 // still owned by that run. No plan can change an existing operation's owner.
-func (p *Publisher) PlanMonitor(ctx context.Context, runID int64, attempt int) (MonitorPlan, error) {
+func (p *Publisher) PlanMonitor(ctx context.Context, runID int64, attempt int) (databranch.MonitorPlan, error) {
 	if p.API == nil || p.VerifyHead == nil {
-		return MonitorPlan{}, errPublisherAPI
+		return databranch.MonitorPlan{}, errPublisherAPI
 	}
 
-	source, err := p.API.verifyDirectRun(ctx, ResultHandoff{RunID: runID, RunAttempt: attempt, Phase: PhaseScan})
+	source, err := p.API.verifyDirectRun(ctx, databranch.ResultHandoff{RunID: runID, RunAttempt: attempt, Phase: databranch.PhaseScan})
 	if err != nil {
-		return MonitorPlan{}, err
+		return databranch.MonitorPlan{}, err
 	}
 
 	run := operation.Run{Repository: source.Repository, Workflow: source.Workflow, ID: runID, Attempt: attempt}
@@ -53,25 +39,25 @@ func (p *Publisher) PlanMonitor(ctx context.Context, runID int64, attempt int) (
 		}
 
 		if err := sleepContext(ctx, p.retryDelay(try)); err != nil {
-			return MonitorPlan{}, err
+			return databranch.MonitorPlan{}, err
 		}
 	}
 
-	return MonitorPlan{}, ErrPublicationNotConfirmed
+	return databranch.MonitorPlan{}, ErrPublicationNotConfirmed
 }
 
-func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run, createdAt time.Time) (MonitorPlan, bool, error) {
+func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run, createdAt time.Time) (databranch.MonitorPlan, bool, error) {
 	head, err := p.directHead(ctx)
 	if err != nil {
-		return MonitorPlan{}, false, err
+		return databranch.MonitorPlan{}, false, err
 	}
 
 	base, err := p.loadForRun(ctx, head, createdAt, nil)
 	if err != nil {
-		return MonitorPlan{}, false, err
+		return databranch.MonitorPlan{}, false, err
 	}
 
-	path := fmt.Sprintf("publication/monitor/%d.json", run.ID)
+	path := databranch.MonitorPlanPath(run.ID)
 
 	plan, found, err := p.API.loadMonitorPlan(ctx, head, path, base.Dashboard, run)
 	if found || err != nil {
@@ -80,16 +66,16 @@ func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run, cr
 
 	change, plan, err := applyMonitorPlan(base, run, path, p.Options)
 	if err != nil {
-		return MonitorPlan{}, false, err
+		return databranch.MonitorPlan{}, false, err
 	}
 
 	commit, err := p.commitChange(ctx, head, change)
 	if err != nil {
-		return MonitorPlan{}, false, err
+		return databranch.MonitorPlan{}, false, err
 	}
 
 	if err := p.API.updateDataRef(ctx, commit); err != nil {
-		return MonitorPlan{}, true, nil
+		return databranch.MonitorPlan{}, true, nil
 	}
 
 	plan.CommitSHA = commit
@@ -97,23 +83,19 @@ func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run, cr
 	return plan, false, nil
 }
 
-func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, dashboard databranch.Dashboard, run operation.Run) (MonitorPlan, bool, error) {
+func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, dashboard databranch.Dashboard, run operation.Run) (databranch.MonitorPlan, bool, error) {
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
-		return MonitorPlan{}, false, nil
+		return databranch.MonitorPlan{}, false, nil
 	}
 
 	if err != nil {
-		return MonitorPlan{}, false, err
+		return databranch.MonitorPlan{}, false, err
 	}
 
-	var plan MonitorPlan
-	if err := decodeRecord(data, &plan); err != nil {
-		return MonitorPlan{}, false, err
-	}
-
-	if plan.SchemaVersion != RecordSchemaVersion || plan.Owner.Validate() != nil || !plan.Owner.Owns(run) {
-		return MonitorPlan{}, false, fmt.Errorf("%w: invalid existing monitor plan", ErrBindingConflict)
+	plan, err := databranch.DecodeMonitorPlan(data, run)
+	if err != nil {
+		return databranch.MonitorPlan{}, false, err
 	}
 
 	available := make(map[string]bool)
@@ -128,42 +110,42 @@ func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, da
 	return plan, err == nil, err
 }
 
-func keepOwnedWork(items []WorkItem, available map[string]bool) []WorkItem {
-	return slices.DeleteFunc(items, func(item WorkItem) bool { return !available[item.ID] })
+func keepOwnedWork(items []databranch.WorkItem, available map[string]bool) []databranch.WorkItem {
+	return slices.DeleteFunc(items, func(item databranch.WorkItem) bool { return !available[item.ID] })
 }
 
-func applyMonitorPlan(base State, run operation.Run, path string, options Options) (Change, MonitorPlan, error) {
+func applyMonitorPlan(base State, run operation.Run, path string, options Options) (Change, databranch.MonitorPlan, error) {
 	state, err := cloneState(base)
 	if err != nil {
-		return Change{}, MonitorPlan{}, err
+		return Change{}, databranch.MonitorPlan{}, err
 	}
 
 	options = options.withDefaults()
 	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true}
-	plan := MonitorPlan{SchemaVersion: RecordSchemaVersion, Owner: *directOwner(run), Repairs: Matrix{Include: []WorkItem{}}, Effects: Matrix{Include: []WorkItem{}}}
+	plan := databranch.MonitorPlan{SchemaVersion: databranch.RecordSchemaVersion, Owner: *directOwner(run), Repairs: databranch.Matrix{Include: []databranch.WorkItem{}}, Effects: databranch.Matrix{Include: []databranch.WorkItem{}}}
 
 	scan := state.Dashboard.LastScan
 	if scan != nil && sameWorkflowRun(scan.Run, run) && scan.Run.Attempt <= run.Attempt {
 		if err := r.reserveMonitorWork(&plan, scan); err != nil {
-			return Change{}, MonitorPlan{}, err
+			return Change{}, databranch.MonitorPlan{}, err
 		}
 	}
 
 	if options.HoldAdmission {
 		// Keep the computed candidates for inspection without persisting the
 		// cloned state's tentative operations or their dashboard projections.
-		plan.Held = &Matrix{Include: append(slices.Clone(plan.Repairs.Include), plan.Effects.Include...)}
-		plan.Repairs = Matrix{Include: []WorkItem{}}
-		plan.Effects = Matrix{Include: []WorkItem{}}
+		plan.Held = &databranch.Matrix{Include: append(slices.Clone(plan.Repairs.Include), plan.Effects.Include...)}
+		plan.Repairs = databranch.Matrix{Include: []databranch.WorkItem{}}
+		plan.Effects = databranch.Matrix{Include: []databranch.WorkItem{}}
 		r.state, err = cloneState(base)
 		if err != nil {
-			return Change{}, MonitorPlan{}, err
+			return Change{}, databranch.MonitorPlan{}, err
 		}
 		r.changes = make(map[string]Record)
 	}
 
 	if err := putRecord(r.changes, path, plan); err != nil {
-		return Change{}, MonitorPlan{}, err
+		return Change{}, databranch.MonitorPlan{}, err
 	}
 
 	change, err := r.finish(nil)
@@ -171,7 +153,7 @@ func applyMonitorPlan(base State, run operation.Run, path string, options Option
 	return change, plan, err
 }
 
-func (r *reduction) reserveMonitorWork(plan *MonitorPlan, scan *databranch.Scan) error {
+func (r *reduction) reserveMonitorWork(plan *databranch.MonitorPlan, scan *databranch.Scan) error {
 	if err := r.planRepairs(plan, scan); err != nil {
 		return err
 	}
@@ -191,7 +173,7 @@ func (r *reduction) reserveMonitorWork(plan *MonitorPlan, scan *databranch.Scan)
 	return nil
 }
 
-func (r *reduction) planRepairs(plan *MonitorPlan, scan *databranch.Scan) error {
+func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.Scan) error {
 	d := &r.state.Dashboard
 	findings := slices.Clone(d.Findings)
 	slices.SortFunc(findings, func(a, b observation.Finding) int {
@@ -225,13 +207,13 @@ func (r *reduction) planRepairs(plan *MonitorPlan, scan *databranch.Scan) error 
 			return err
 		}
 
-		plan.Repairs.Include = append(plan.Repairs.Include, WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: string(child.Kind)})
+		plan.Repairs.Include = append(plan.Repairs.Include, databranch.WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: string(child.Kind)})
 	}
 
 	return nil
 }
 
-func (r *reduction) planEffects(plan *MonitorPlan, scan *databranch.Scan) error {
+func (r *reduction) planEffects(plan *databranch.MonitorPlan, scan *databranch.Scan) error {
 	d := &r.state.Dashboard
 
 	indices := make([]int, len(d.PendingActions))
@@ -276,18 +258,18 @@ func (r *reduction) planEffects(plan *MonitorPlan, scan *databranch.Scan) error 
 			return err
 		}
 
-		plan.Effects.Include = append(plan.Effects.Include, WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: action.Kind})
+		plan.Effects.Include = append(plan.Effects.Include, databranch.WorkItem{ID: child.ID, Repository: child.Subject.Repository, Route: action.Kind})
 	}
 
 	return nil
 }
 
 func (r *reduction) storeClaim(child databranch.Operation) error {
-	record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
+	record := databranch.OperationRecord{SchemaVersion: databranch.RecordSchemaVersion, Operation: child, Events: []databranch.EventReference{}}
 	r.state.Operations[child.ID] = record
 	r.storeOperationProjection(child)
 
-	return putRecord(r.changes, operationPath(child.ID), record)
+	return putRecord(r.changes, databranch.OperationPath(child.ID), record)
 }
 
 func noticeDue(d databranch.Dashboard, action databranch.PendingAction, now time.Time) bool {

@@ -7,6 +7,8 @@ import (
 	"io"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -24,7 +26,7 @@ type scanRepositoryResult struct {
 	bytes  []byte
 }
 
-func readDirectArchive(data []byte, h ResultHandoff, run ActionsRun) (directResult, error) {
+func readDirectArchive(data []byte, h databranch.ResultHandoff, run ActionsRun) (directResult, error) {
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return directResult{}, fmt.Errorf("%w: %w", errArtifactShape, err)
@@ -64,7 +66,7 @@ func readDirectArchive(data []byte, h ResultHandoff, run ActionsRun) (directResu
 
 	delete(files, "envelope.json")
 
-	if h.Phase == PhaseRepair {
+	if h.Phase == databranch.PhaseRepair {
 		evidence, err := readDirectEvidence(event, files)
 
 		return directResult{createdAt: run.CreatedAt, event: event, evidence: evidence}, err

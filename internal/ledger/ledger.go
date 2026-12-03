@@ -49,10 +49,10 @@ func (c Change) Empty() bool { return len(c.Records) == 0 }
 type State struct {
 	Head        Head
 	Dashboard   databranch.Dashboard
-	Operations  map[string]OperationRecord
+	Operations  map[string]databranch.OperationRecord
 	Scans       map[string]ScanRecord
 	ScanBatches map[string]ScanBatchRecord
-	Events      map[string]AuditRecord
+	Events      map[string]databranch.AuditRecord
 	Cursor      *PublicationCursor
 }
 
@@ -61,10 +61,10 @@ func NewState(head Head, dashboard databranch.Dashboard) State {
 	return State{
 		Head:        head,
 		Dashboard:   dashboard,
-		Operations:  make(map[string]OperationRecord),
+		Operations:  make(map[string]databranch.OperationRecord),
 		Scans:       make(map[string]ScanRecord),
 		ScanBatches: make(map[string]ScanBatchRecord),
-		Events:      make(map[string]AuditRecord),
+		Events:      make(map[string]databranch.AuditRecord),
 	}
 }
 

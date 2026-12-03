@@ -133,7 +133,7 @@ func (f directPublisherFlags) publisher(factory gitAPIFactory) (*ledger.Publishe
 func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
 	var (
 		options directPublisherFlags
-		handoff ledger.ResultHandoff
+		handoff databranch.ResultHandoff
 		phase   string
 	)
 
@@ -147,7 +147,7 @@ func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
 				return err
 			}
 
-			handoff.Phase = ledger.ResultPhase(phase)
+			handoff.Phase = databranch.ResultPhase(phase)
 
 			receipt, err := publisher.PublishResult(command.Context(), handoff)
 			if err != nil {
@@ -160,7 +160,7 @@ func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
 				"accepted": strconv.FormatBool(receipt.Accepted),
 			}
 
-			return writePublicationOutputs(command, options.githubOutput, receipt, outputs, map[string]ledger.Matrix{"classifications": receipt.Classifications})
+			return writePublicationOutputs(command, options.githubOutput, receipt, outputs, map[string]databranch.Matrix{"classifications": receipt.Classifications})
 		},
 	}
 	options.bind(command)
@@ -205,7 +205,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 				"deferred": strconv.Itoa(plan.Deferred), "missing-verdict": strconv.Itoa(plan.MissingVerdict),
 			}
 
-			return writePublicationOutputs(command, options.githubOutput, plan, outputs, map[string]ledger.Matrix{"repairs": plan.Repairs, "effects": plan.Effects})
+			return writePublicationOutputs(command, options.githubOutput, plan, outputs, map[string]databranch.Matrix{"repairs": plan.Repairs, "effects": plan.Effects})
 		},
 	}
 	options.bind(command)
@@ -217,7 +217,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 	return command
 }
 
-func writePublicationOutputs(command *cobra.Command, path string, payload any, outputs map[string]string, matrices map[string]ledger.Matrix) error {
+func writePublicationOutputs(command *cobra.Command, path string, payload any, outputs map[string]string, matrices map[string]databranch.Matrix) error {
 	for key, matrix := range matrices {
 		encoded, err := json.Marshal(matrix)
 		if err != nil {
@@ -307,7 +307,7 @@ func measureBranch(ctx context.Context, dependencies workerDependencies, request
 
 func measureOutputs(result databranch.MeasureResult, envelope operation.Envelope) map[string]string {
 	return map[string]string{
-		"event-id": envelope.EventID, "data-sha": result.HeadSHA,
+		"event-id": envelope.EventID, "data-sha": result.Measure.HeadSHA,
 		"tree-bytes":              strconv.FormatInt(result.Measure.TreeBytes, 10),
 		"dashboard-bytes":         strconv.FormatInt(result.Measure.DashboardBytes, 10),
 		"reachable-history-bytes": strconv.FormatInt(result.Measure.ReachableHistoryBytes, 10),
@@ -331,6 +331,6 @@ func measureSummary(result databranch.MeasureResult, envelope operation.Envelope
 		"- Dashboard snapshot size **%d bytes**. Over 5 MiB **%t**.\n"+
 		"- Reachable history size **%d bytes**. Over 250 MiB **%t**.\n"+
 		"- Weekly growth **%d bytes**.",
-		result.HeadSHA, measure.TreeBytes, measure.DashboardBytes, measure.SnapshotOverThreshold(),
+		result.Measure.HeadSHA, measure.TreeBytes, measure.DashboardBytes, measure.SnapshotOverThreshold(),
 		measure.ReachableHistoryBytes, measure.HistoryOverThreshold(), measure.WeeklyGrowthBytes)
 }

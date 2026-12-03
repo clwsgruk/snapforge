@@ -83,7 +83,7 @@ func (r *reduction) recordQuarantine(input QuarantineInput, payloadDigest string
 		entry.URL = fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt)
 	}
 
-	record := AuditRecord{SchemaVersion: RecordSchemaVersion, EventID: id, PayloadDigest: payloadDigest, Accepted: false, Entry: entry}
+	record := databranch.AuditRecord{SchemaVersion: databranch.RecordSchemaVersion, EventID: id, PayloadDigest: payloadDigest, Accepted: false, Entry: entry}
 	r.state.Dashboard.Audit = append(r.state.Dashboard.Audit, entry)
 
 	claimedEventID := ""
@@ -108,7 +108,7 @@ func quarantineRecordPath(input QuarantineInput) string {
 }
 
 func putNewRecord(changes map[string]Record, path string, value any) error {
-	encoded, err := encodeRecord(value)
+	encoded, err := databranch.EncodeRecord(value)
 	if err != nil {
 		return err
 	}

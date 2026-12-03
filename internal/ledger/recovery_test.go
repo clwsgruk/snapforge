@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
+
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -295,8 +297,8 @@ func assertRetainedTerminalSupersedesRecovery(t *testing.T, runAttempt int) {
 
 	base := NewState(testBase().Head, first.Dashboard)
 	for _, record := range first.Records {
-		if record.Path == operationPath(fallback.OperationID) {
-			decoded, err := DecodeOperationRecord(record.Content)
+		if record.Path == databranch.OperationPath(fallback.OperationID) {
+			decoded, err := databranch.DecodeOperationRecord(record.Content)
 			if err != nil {
 				t.Fatalf("decode fallback operation: %v", err)
 			}

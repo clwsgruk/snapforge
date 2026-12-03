@@ -241,6 +241,7 @@ func drawBatchSummary(ht *hegel.T, attempt int, incomplete bool) ScanBatchResult
 
 func drawMeasure(ht *hegel.T) Measure {
 	return Measure{
+		HeadSHA:                   hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true)),
 		TreeBytes:                 hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
 		DashboardBytes:            hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),
 		ReachableHistoryBytes:     hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64)),

@@ -183,7 +183,7 @@ func (p *Publisher) Bootstrap(ctx context.Context) (Publication, error) {
 		return Publication{}, err
 	}
 
-	treeSHA, err := p.API.createTree(ctx, "", []Record{{Path: DashboardPath, Content: encoded}})
+	treeSHA, err := p.API.createTree(ctx, "", []Record{{Path: databranch.DashboardPath, Content: encoded}})
 	if err != nil {
 		return Publication{}, err
 	}
@@ -211,9 +211,9 @@ func (p *Publisher) commitChange(ctx context.Context, head Head, change Change) 
 		return "", err
 	}
 
-	records := append(slices.Clone(change.Records), Record{Path: DashboardPath, Content: encoded})
+	records := append(slices.Clone(change.Records), Record{Path: databranch.DashboardPath, Content: encoded})
 	if change.Cursor != nil {
-		cursorRecord, err := encodeRecord(change.Cursor)
+		cursorRecord, err := databranch.EncodeRecord(change.Cursor)
 		if err != nil {
 			return "", err
 		}
@@ -256,7 +256,7 @@ func (p *Publisher) confirm(ctx context.Context, events []operation.Envelope, cu
 			return false, Head{}, nil
 		}
 
-		digest, err := EventDigest(event)
+		digest, err := databranch.EventDigest(event)
 		if err != nil {
 			return false, Head{}, err
 		}

@@ -146,7 +146,7 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 		head = observed
 	}
 
-	dashboardData, err := a.fileAtPath(ctx, DashboardPath, head.CommitSHA)
+	dashboardData, err := a.fileAtPath(ctx, databranch.DashboardPath, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
 		return State{}, errDashboardMissing
 	}
@@ -164,7 +164,7 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 
 	paths := map[string]bool{publicationCursorPath: true}
 	for _, event := range events {
-		paths[operationPath(event.OperationID)] = true
+		paths[databranch.OperationPath(event.OperationID)] = true
 
 		paths[auditIndexPath(event.EventID)] = true
 		if event.Scan != nil {
@@ -260,18 +260,24 @@ func loadRecord(state *State, path string, data []byte) error {
 
 		state.Cursor = &record
 	case strings.HasPrefix(path, "operations/"):
-		record, err := DecodeOperationRecord(data)
+		record, err := databranch.DecodeOperationRecord(data)
 		if err != nil {
 			return err
 		}
 
+		if databranch.OperationPath(record.Operation.ID) != path {
+			return fmt.Errorf("%w: operation identity differs from %s", databranch.ErrInvalidRecord, path)
+		}
 		state.Operations[record.Operation.ID] = record
-	case strings.HasPrefix(path, "audit/"):
-		record, err := DecodeAuditRecord(data)
+	case strings.HasPrefix(path, "events/"):
+		record, err := databranch.DecodeAuditRecord(data)
 		if err != nil {
 			return err
 		}
 
+		if databranch.EventPath(record.EventID) != path {
+			return fmt.Errorf("%w: event identity differs from %s", databranch.ErrInvalidRecord, path)
+		}
 		if record.Accepted {
 			state.Events[record.EventID] = record
 		}

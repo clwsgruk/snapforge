@@ -41,8 +41,8 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 	}
 
 	event, files, manifest := directRepairFixture(t, run, id, subject)
-	handoff := ResultHandoff{
-		RunID: run.ID, RunAttempt: run.Attempt, OperationID: id, Phase: PhaseRepair, ArtifactID: 8,
+	handoff := databranch.ResultHandoff{
+		RunID: run.ID, RunAttempt: run.Attempt, OperationID: id, Phase: databranch.PhaseRepair, ArtifactID: 8,
 		PayloadDigest: operation.PayloadDigest(files["envelope.json"]),
 	}
 
@@ -63,14 +63,14 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 		t.Fatalf("validate and publish repair receipt = %+v, err=%v", receipt, err)
 	}
 
-	patchPath := operation.EvidencePath(event.OperationID, event.EventID, operation.RepairCandidatePatchPath)
+	patchPath := databranch.EvidencePath(event.OperationID, event.EventID, operation.RepairCandidatePatchPath)
 
 	patch, err := publisher.API.fileAtPath(t.Context(), patchPath, receipt.CommitSHA)
 	if err != nil || operation.PayloadDigest(patch) != manifest.PatchDigest {
 		t.Fatalf("durable patch = %q, err=%v", patch, err)
 	}
 
-	archivePath := operation.EvidencePath(event.OperationID, event.EventID, "candidate.zip")
+	archivePath := databranch.EvidencePath(event.OperationID, event.EventID, "candidate.zip")
 
 	archive, err := publisher.API.fileAtPath(t.Context(), archivePath, receipt.CommitSHA)
 	if err != nil || !bytes.Equal(archive, files["candidate.zip"]) {
@@ -179,9 +179,9 @@ func TestDirectRejectedPatchIsBoundAndSecretFree(t *testing.T) {
 			}
 
 			archive := encodeTestArchive(t, map[string][]byte{"envelope.json": payload, ref.MemberPath(): test.patch})
-			handoff := ResultHandoff{
+			handoff := databranch.ResultHandoff{
 				ArtifactID: 1, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID,
-				Phase: PhaseRepair, RunID: run.ID, RunAttempt: run.Attempt,
+				Phase: databranch.PhaseRepair, RunID: run.ID, RunAttempt: run.Attempt,
 			}
 			origin := ActionsRun{CreatedAt: testPublishTime, Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
 

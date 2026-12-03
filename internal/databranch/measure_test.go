@@ -92,9 +92,9 @@ func TestMeasureRealGitHistoryAndPinnedSnapshot(t *testing.T) {
 	}
 
 	measure := result.Measure
-	if result.HeadSHA != head || measure.TreeBytes != int64(len(second)) || measure.DashboardBytes != int64(len(second)) ||
+	if result.Measure.HeadSHA != head || measure.TreeBytes != int64(len(second)) || measure.DashboardBytes != int64(len(second)) ||
 		measure.FileCount != 1 || measure.CommitCount != 2 || measure.SnapshotFetchMilliseconds != 125 {
-		t.Fatalf("Measure() = %+v, head %s", measure, result.HeadSHA)
+		t.Fatalf("Measure() = %+v, head %s", measure, result.Measure.HeadSHA)
 	}
 
 	if measure.WeeklyGrowthBytes <= 0 || measure.ReachableHistoryBytes <= measure.WeeklyGrowthBytes {

@@ -23,7 +23,7 @@ func MeasurementEnvelope(run operation.Run, result MeasureResult, measureErr err
 		SchemaVersion: operation.SchemaVersion, EventID: fmt.Sprintf("evt-measure-%d-%d", run.ID, run.Attempt),
 		OperationID: expected.OperationID, Kind: operation.KindMeasure, Run: &run,
 		Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, OccurredAt: occurredAt,
-		Reason:  fmt.Sprintf("Measured data head %s: %d files, %d commits, %d reachable bytes", result.HeadSHA, result.Measure.FileCount, result.Measure.CommitCount, result.Measure.ReachableHistoryBytes),
+		Reason:  fmt.Sprintf("Measured data head %s: %d files, %d commits, %d reachable bytes", result.Measure.HeadSHA, result.Measure.FileCount, result.Measure.CommitCount, result.Measure.ReachableHistoryBytes),
 		Measure: &result.Measure,
 	}
 }

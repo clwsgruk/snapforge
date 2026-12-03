@@ -46,19 +46,19 @@ func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
 		data[path] = bytes
 	}
 
-	scan := ResultHandoff{
-		RunID: 42, RunAttempt: 1, Phase: PhaseScan, OperationID: event.OperationID,
+	scan := databranch.ResultHandoff{
+		RunID: 42, RunAttempt: 1, Phase: databranch.PhaseScan, OperationID: event.OperationID,
 		ArtifactID: 10, PayloadDigest: operation.PayloadDigest(files["envelope.json"]),
 	}
-	put(scan.receiptPath(), ResultReceipt{SchemaVersion: RecordSchemaVersion, Handoff: scan, EventID: event.EventID, Accepted: true, Outcome: event.Outcome})
-	put("publication/monitor/42.json", MonitorPlan{
-		SchemaVersion: RecordSchemaVersion, Owner: *owner, Deferred: 2,
-		Repairs: Matrix{Include: []WorkItem{{ID: item.ID, Repository: item.Subject.Repository, Route: "repair"}}},
+	put(scan.ReceiptPath(), databranch.ResultReceipt{SchemaVersion: databranch.RecordSchemaVersion, Handoff: scan, EventID: event.EventID, Accepted: true, Outcome: event.Outcome})
+	put("runs/42/plan.json", databranch.MonitorPlan{
+		SchemaVersion: databranch.RecordSchemaVersion, Owner: *owner, Deferred: 2,
+		Repairs: databranch.Matrix{Include: []databranch.WorkItem{{ID: item.ID, Repository: item.Subject.Repository, Route: "repair"}}},
 	})
 
 	stage := scan
-	stage.RunAttempt, stage.Phase, stage.OperationID = 2, PhaseStage, item.ID
-	put(stage.receiptPath(), ResultReceipt{SchemaVersion: RecordSchemaVersion, Handoff: stage, Accepted: true, Outcome: operation.OutcomeSkippedNoWriteCredential})
+	stage.RunAttempt, stage.Phase, stage.OperationID = 2, databranch.PhaseStage, item.ID
+	put(stage.ReceiptPath(), databranch.ResultReceipt{SchemaVersion: databranch.RecordSchemaVersion, Handoff: stage, EventID: "evt-staged", Accepted: true, Outcome: operation.OutcomeSkippedNoWriteCredential})
 
 	dashboard := databranch.Dashboard{Operations: []databranch.Operation{elsewhere, item}}
 

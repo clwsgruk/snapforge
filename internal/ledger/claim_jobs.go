@@ -12,9 +12,8 @@ import (
 )
 
 const (
-	maxOwnedChecks    = 100
-	maxJobPages       = 5
-	maxRecoveryEvents = 50
+	maxOwnedChecks = 100
+	maxJobPages    = 5
 )
 
 // claimReader reads Actions metadata for protected recovery.
@@ -51,7 +50,7 @@ func inspectClaims(ctx context.Context, github claimReader, dashboard databranch
 		}
 
 		result.Outstanding++
-		if checked >= maxOwnedChecks || len(result.Events) >= maxRecoveryEvents {
+		if checked >= maxOwnedChecks || len(result.Events) >= databranch.MaxRecoveryEvents {
 			continue
 		}
 

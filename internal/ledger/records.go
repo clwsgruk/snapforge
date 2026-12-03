@@ -1,13 +1,8 @@
 package ledger
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"regexp"
 	"slices"
 	"time"
@@ -18,19 +13,11 @@ import (
 )
 
 const (
-	// RecordSchemaVersion identifies publisher-owned record JSON.
-	RecordSchemaVersion = "snapforge-ledger-record-v1"
-	// DashboardPath is the projection regenerated in every publisher commit.
-	DashboardPath = "dashboard.json"
-	// MaxRecordBytes bounds one decoded ledger record.
-	MaxRecordBytes = 2 << 20
 	// MaxRecentAudit bounds the dashboard's audit summary, not permanent records.
 	MaxRecentAudit = 500
 )
 
 var (
-	// ErrInvalidRecord reports malformed or unsafe data-branch JSON.
-	ErrInvalidRecord = errors.New("invalid ledger record")
 	// ErrEventConflict reports reuse of an event, scan or classification ID with
 	// a different payload.
 	ErrEventConflict = errors.New("ledger event identity conflicts with its recorded payload")
@@ -69,36 +56,6 @@ func (c *PublicationCursor) Equal(other *PublicationCursor) bool {
 	return slices.EqualFunc(c.AcknowledgedArtifacts, other.AcknowledgedArtifacts, func(left, right ArtifactCursorEntry) bool {
 		return left.ID == right.ID && left.CreatedAt.Equal(right.CreatedAt)
 	})
-}
-
-// EventReference acknowledges one accepted transition in an operation record.
-type EventReference struct {
-	EventID       string            `json:"event_id"`
-	PayloadDigest string            `json:"payload_digest"`
-	OccurredAt    time.Time         `json:"occurred_at"`
-	Status        operation.Status  `json:"status"`
-	Outcome       operation.Outcome `json:"outcome,omitempty"`
-}
-
-// OperationRecord is the durable operation projection and its transition index.
-type OperationRecord struct {
-	SchemaVersion    string               `json:"schema_version"`
-	Operation        databranch.Operation `json:"operation"`
-	Events           []EventReference     `json:"events"`
-	TerminalEventID  string               `json:"terminal_event_id,omitempty"`
-	TerminalRecovery *operation.Run       `json:"terminal_recovery,omitempty"`
-	StagingOutcome   operation.Outcome    `json:"staging_outcome,omitempty"`
-}
-
-// AuditRecord is the immutable dedupe receipt and dashboard audit source for
-// one event ID. Accepted is false when terminal-event protection or an older
-// observation deliberately prevented a state transition.
-type AuditRecord struct {
-	SchemaVersion string                `json:"schema_version"`
-	EventID       string                `json:"event_id"`
-	PayloadDigest string                `json:"payload_digest"`
-	Accepted      bool                  `json:"accepted"`
-	Entry         databranch.AuditEntry `json:"entry"`
 }
 
 // ScanCoverageAttempt preserves one reconcile result. Expected inventory and
@@ -149,51 +106,12 @@ type FindingRecord struct {
 	Finding       observation.Finding `json:"finding"`
 }
 
-// MeasurementRecord is one weekly branch measurement in stats/YYYY/MM/.
-type MeasurementRecord struct {
-	SchemaVersion string            `json:"schema_version"`
-	EventID       string            `json:"event_id"`
-	PayloadDigest string            `json:"payload_digest"`
-	OperationID   string            `json:"operation_id"`
-	MeasuredAt    time.Time         `json:"measured_at"`
-	RecordedAt    time.Time         `json:"recorded_at"`
-	Measure       operation.Measure `json:"measure"`
-}
-
-// EventDigest returns the canonical SHA-256 digest used for event dedupe and
-// ambiguous-response lookup. Formatting differences in the retained artifact
-// do not change the digest of a decoded envelope.
-func EventDigest(event operation.Envelope) (string, error) {
-	if event.IsRecovered() {
-		// Separate sweeps can observe the same completed attempt. The first
-		// receipt keeps its audit actor, while replay ignores recorder metadata.
-		event.RecordedBy = nil
-		event.Actor = ""
-	}
-
-	encoded, err := json.Marshal(event)
-	if err != nil {
-		return "", fmt.Errorf("encode operation event: %w", err)
-	}
-
-	sum := sha256.Sum256(encoded)
-
-	return "sha256:" + hex.EncodeToString(sum[:]), nil
-}
-
 func auditPath(event operation.Envelope) string {
 	return fmt.Sprintf("audit/%s/%s.json", event.OccurredAt.UTC().Format("2006/01"), event.EventID)
 }
 
-func statsPath(event operation.Envelope) string {
-	return fmt.Sprintf("stats/%s/%s.json", event.OccurredAt.UTC().Format("2006/01"), event.EventID)
-}
-
-func operationPath(id string) string { return "operations/" + id + ".json" }
-func scanPath(id string) string      { return "scans/" + id + ".json" }
-func scanBatchKey(scanID, batchID string) string {
-	return scanID + "/" + batchID
-}
+func scanPath(id string) string                  { return "scans/" + id + ".json" }
+func scanBatchKey(scanID, batchID string) string { return scanID + "/" + batchID }
 
 func scanBatchPath(scanID, batchID string) string {
 	return "scans/" + scanID + "/batches/" + batchID + ".json"
@@ -201,55 +119,27 @@ func scanBatchPath(scanID, batchID string) string {
 
 func findingPath(id string) (string, error) {
 	if !recordComponent.MatchString(id) {
-		return "", fmt.Errorf("%w: finding id %q is not a safe record component", ErrInvalidRecord, id)
+		return "", fmt.Errorf("%w: finding id %q is not a safe record component", databranch.ErrInvalidRecord, id)
 	}
 
 	return "findings/" + id + ".json", nil
 }
 
-func encodeRecord(value any) ([]byte, error) {
-	encoded, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("encode ledger record: %w", err)
-	}
-
-	return append(encoded, '\n'), nil
-}
-
-func decodeRecord(data []byte, target any) error {
-	if len(data) == 0 || len(data) > MaxRecordBytes {
-		return fmt.Errorf("%w: empty or over %d bytes", ErrInvalidRecord, MaxRecordBytes)
-	}
-
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(target); err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidRecord, err)
-	}
-
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return fmt.Errorf("%w: trailing JSON value", ErrInvalidRecord)
-	}
-
-	return nil
-}
-
 // DecodePublicationCursor strictly decodes the durable collection high-water mark.
 func DecodePublicationCursor(data []byte) (PublicationCursor, error) {
 	var record PublicationCursor
-	if err := decodeRecord(data, &record); err != nil {
+	if err := databranch.DecodeRecord(data, &record); err != nil {
 		return PublicationCursor{}, err
 	}
 
-	if record.SchemaVersion != RecordSchemaVersion || record.ArtifactCreatedAt.IsZero() || record.CollectedAt.IsZero() {
-		return PublicationCursor{}, fmt.Errorf("%w: publication cursor schema or timestamps", ErrInvalidRecord)
+	if record.SchemaVersion != databranch.RecordSchemaVersion || record.ArtifactCreatedAt.IsZero() || record.CollectedAt.IsZero() {
+		return PublicationCursor{}, fmt.Errorf("%w: publication cursor schema or timestamps", databranch.ErrInvalidRecord)
 	}
 
 	seen := make(map[int64]bool)
 	for _, artifact := range record.AcknowledgedArtifacts {
 		if artifact.ID <= 0 || artifact.CreatedAt.IsZero() || seen[artifact.ID] {
-			return PublicationCursor{}, fmt.Errorf("%w: acknowledged artifact identity or timestamp", ErrInvalidRecord)
+			return PublicationCursor{}, fmt.Errorf("%w: acknowledged artifact identity or timestamp", databranch.ErrInvalidRecord)
 		}
 
 		seen[artifact.ID] = true
@@ -258,58 +148,29 @@ func DecodePublicationCursor(data []byte) (PublicationCursor, error) {
 	return record, nil
 }
 
-// DecodeOperationRecord strictly decodes one operation transition record.
-func DecodeOperationRecord(data []byte) (OperationRecord, error) {
-	var record OperationRecord
-	if err := decodeRecord(data, &record); err != nil {
-		return OperationRecord{}, err
-	}
-
-	if record.SchemaVersion != RecordSchemaVersion || record.Operation.ID == "" {
-		return OperationRecord{}, fmt.Errorf("%w: operation schema or id", ErrInvalidRecord)
-	}
-
-	return record, nil
-}
-
-// DecodeAuditRecord strictly decodes one immutable event receipt.
-func DecodeAuditRecord(data []byte) (AuditRecord, error) {
-	var record AuditRecord
-	if err := decodeRecord(data, &record); err != nil {
-		return AuditRecord{}, err
-	}
-
-	if record.SchemaVersion != RecordSchemaVersion || !recordComponent.MatchString(record.EventID) ||
-		!recordDigest.MatchString(record.PayloadDigest) || record.Entry.EventID != record.EventID {
-		return AuditRecord{}, fmt.Errorf("%w: audit identity or digest", ErrInvalidRecord)
-	}
-
-	return record, nil
-}
-
 // DecodeScanRecord strictly decodes and validates all coverage attempts.
 func DecodeScanRecord(data []byte) (ScanRecord, error) {
 	var record ScanRecord
-	if err := decodeRecord(data, &record); err != nil {
+	if err := databranch.DecodeRecord(data, &record); err != nil {
 		return ScanRecord{}, err
 	}
 
-	if record.SchemaVersion != RecordSchemaVersion || !recordComponent.MatchString(record.ScanID) ||
+	if record.SchemaVersion != databranch.RecordSchemaVersion || !recordComponent.MatchString(record.ScanID) ||
 		!recordDigest.MatchString(record.InventoryDigest) || len(record.Attempts) == 0 {
-		return ScanRecord{}, fmt.Errorf("%w: scan identity, digest or attempts", ErrInvalidRecord)
+		return ScanRecord{}, fmt.Errorf("%w: scan identity, digest or attempts", databranch.ErrInvalidRecord)
 	}
 
 	for _, attempt := range record.Attempts {
 		if attempt.OperationID == "" || attempt.Run.ID <= 0 {
-			return ScanRecord{}, fmt.Errorf("%w: coverage operation or run", ErrInvalidRecord)
+			return ScanRecord{}, fmt.Errorf("%w: coverage operation or run", databranch.ErrInvalidRecord)
 		}
 
 		if attempt.Scan.ID != record.ScanID || attempt.Scan.Inventory.Digest != record.InventoryDigest {
-			return ScanRecord{}, fmt.Errorf("%w: coverage attempt binding", ErrInvalidRecord)
+			return ScanRecord{}, fmt.Errorf("%w: coverage attempt binding", databranch.ErrInvalidRecord)
 		}
 
 		if err := attempt.Scan.Validate(); err != nil {
-			return ScanRecord{}, fmt.Errorf("%w: %w", ErrInvalidRecord, err)
+			return ScanRecord{}, fmt.Errorf("%w: %w", databranch.ErrInvalidRecord, err)
 		}
 	}
 
@@ -319,26 +180,26 @@ func DecodeScanRecord(data []byte) (ScanRecord, error) {
 // DecodeScanBatchRecord strictly decodes and validates all batch attempts.
 func DecodeScanBatchRecord(data []byte) (ScanBatchRecord, error) {
 	var record ScanBatchRecord
-	if err := decodeRecord(data, &record); err != nil {
+	if err := databranch.DecodeRecord(data, &record); err != nil {
 		return ScanBatchRecord{}, err
 	}
 
-	if record.SchemaVersion != RecordSchemaVersion || !recordComponent.MatchString(record.ScanID) ||
+	if record.SchemaVersion != databranch.RecordSchemaVersion || !recordComponent.MatchString(record.ScanID) ||
 		!recordComponent.MatchString(record.BatchID) || !recordDigest.MatchString(record.InventoryDigest) || len(record.Attempts) == 0 {
-		return ScanBatchRecord{}, fmt.Errorf("%w: batch identity, digest or attempts", ErrInvalidRecord)
+		return ScanBatchRecord{}, fmt.Errorf("%w: batch identity, digest or attempts", databranch.ErrInvalidRecord)
 	}
 
 	for _, attempt := range record.Attempts {
 		if attempt.OperationID == "" || attempt.Run.ID <= 0 {
-			return ScanBatchRecord{}, fmt.Errorf("%w: batch operation or run", ErrInvalidRecord)
+			return ScanBatchRecord{}, fmt.Errorf("%w: batch operation or run", databranch.ErrInvalidRecord)
 		}
 
 		if attempt.Result.ScanID != record.ScanID || attempt.Result.BatchID != record.BatchID || attempt.Result.InventoryDigest != record.InventoryDigest {
-			return ScanBatchRecord{}, fmt.Errorf("%w: batch attempt binding", ErrInvalidRecord)
+			return ScanBatchRecord{}, fmt.Errorf("%w: batch attempt binding", databranch.ErrInvalidRecord)
 		}
 
 		if err := attempt.Result.Validate(); err != nil {
-			return ScanBatchRecord{}, fmt.Errorf("%w: %w", ErrInvalidRecord, err)
+			return ScanBatchRecord{}, fmt.Errorf("%w: %w", databranch.ErrInvalidRecord, err)
 		}
 	}
 
@@ -346,7 +207,7 @@ func DecodeScanBatchRecord(data []byte) (ScanBatchRecord, error) {
 }
 
 func putRecord(changes map[string]Record, path string, value any) error {
-	encoded, err := encodeRecord(value)
+	encoded, err := databranch.EncodeRecord(value)
 	if err != nil {
 		return err
 	}

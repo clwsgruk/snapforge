@@ -22,7 +22,7 @@ type MonitorReport struct {
 	DataSHA      string
 	Scan         *operation.Envelope
 	ScanAccepted bool
-	Plan         *MonitorPlan
+	Plan         *databranch.MonitorPlan
 	Findings     []MonitorFinding
 	FindingCount int
 	Operations   []databranch.Operation
@@ -33,7 +33,7 @@ type MonitorReport struct {
 
 // MonitorPhaseReceipt names a phase outcome at its exact durable record path.
 type MonitorPhaseReceipt struct {
-	Receipt ResultReceipt
+	Receipt databranch.ResultReceipt
 	Path    string
 }
 
@@ -60,7 +60,7 @@ func ReadMonitorReport(run operation.Run, scanAttempt int, sha string, dashboard
 		}
 	}
 
-	planPath := fmt.Sprintf("publication/monitor/%d.json", run.ID)
+	planPath := databranch.MonitorPlanPath(run.ID)
 
 	payload, err := read(planPath)
 	if err != nil {
@@ -68,7 +68,7 @@ func ReadMonitorReport(run operation.Run, scanAttempt int, sha string, dashboard
 	}
 
 	if payload != nil {
-		plan, err := report.readPlan(payload)
+		plan, err := databranch.DecodeMonitorPlan(payload, run)
 		if err != nil {
 			return report, err
 		}
@@ -83,7 +83,7 @@ func ReadMonitorReport(run operation.Run, scanAttempt int, sha string, dashboard
 
 func (r *MonitorReport) readScan(attempt int, read func(string) ([]byte, error)) error {
 	scanID := operation.ScanIDForRun(r.Run.ID)
-	want := ResultHandoff{Phase: PhaseScan, OperationID: "op-" + scanID, RunID: r.Run.ID, RunAttempt: attempt}
+	want := databranch.ResultHandoff{Phase: databranch.PhaseScan, OperationID: "op-" + scanID, RunID: r.Run.ID, RunAttempt: attempt}
 
 	receipt, err := readMonitorReceipt(want, read)
 	if err != nil || receipt == nil {
@@ -150,20 +150,6 @@ func (r *MonitorReport) addFindings(result operation.RepositoryScan) {
 	}
 }
 
-func (r *MonitorReport) readPlan(payload []byte) (MonitorPlan, error) {
-	var plan MonitorPlan
-	if err := decodeRecord(payload, &plan); err != nil {
-		return MonitorPlan{}, err
-	}
-
-	if plan.SchemaVersion != RecordSchemaVersion || plan.Owner.Validate() != nil || !plan.Owner.Owns(r.Run) ||
-		len(plan.Repairs.Include) > maxRepairs || len(plan.Effects.Include) > maxEffects {
-		return MonitorPlan{}, fmt.Errorf("%w: invalid archived monitor plan", ErrBindingConflict)
-	}
-
-	return plan, nil
-}
-
 func (r *MonitorReport) attachOperations(dashboard databranch.Dashboard) {
 	byFinding := make(map[string][]databranch.Operation)
 	owned := make(map[string]bool)
@@ -209,7 +195,7 @@ func (r *MonitorReport) readPhaseReceipts(read func(string) ([]byte, error)) err
 			}
 
 			if receipt != nil {
-				r.Receipts[item.ID] = append(r.Receipts[item.ID], MonitorPhaseReceipt{Receipt: *receipt, Path: want.receiptPath()})
+				r.Receipts[item.ID] = append(r.Receipts[item.ID], MonitorPhaseReceipt{Receipt: *receipt, Path: want.ReceiptPath()})
 			}
 		}
 	}
@@ -217,28 +203,22 @@ func (r *MonitorReport) readPhaseReceipts(read func(string) ([]byte, error)) err
 	return nil
 }
 
-func readMonitorReceipt(want ResultHandoff, read func(string) ([]byte, error)) (*ResultReceipt, error) {
-	data, err := read(want.receiptPath())
+func readMonitorReceipt(want databranch.ResultHandoff, read func(string) ([]byte, error)) (*databranch.ResultReceipt, error) {
+	data, err := read(want.ReceiptPath())
 	if err != nil || data == nil {
 		return nil, err
 	}
 
-	var receipt ResultReceipt
-	if err := decodeRecord(data, &receipt); err != nil {
+	receipt, err := databranch.DecodeResultReceipt(data, want)
+	if err != nil {
 		return nil, err
-	}
-
-	bound := receipt.Handoff
-	if receipt.SchemaVersion != RecordSchemaVersion || bound.validate() != nil || bound.Phase != want.Phase ||
-		bound.OperationID != want.OperationID || bound.RunID != want.RunID || bound.RunAttempt != want.RunAttempt {
-		return nil, fmt.Errorf("%w: invalid archived receipt for %s", ErrBindingConflict, want.OperationID)
 	}
 
 	return &receipt, nil
 }
 
-func (r *MonitorReport) phaseHandoffs(item databranch.Operation) []ResultHandoff {
-	base := map[operation.Kind]ResultPhase{operation.KindClassify: PhaseClassify, operation.KindRepair: PhaseRepair, operation.KindApply: PhaseEffect}[item.Kind]
+func (r *MonitorReport) phaseHandoffs(item databranch.Operation) []databranch.ResultHandoff {
+	base := map[operation.Kind]databranch.ResultPhase{operation.KindClassify: databranch.PhaseClassify, operation.KindRepair: databranch.PhaseRepair, operation.KindApply: databranch.PhaseEffect}[item.Kind]
 
 	var primary, staging int
 
@@ -254,13 +234,13 @@ func (r *MonitorReport) phaseHandoffs(item databranch.Operation) []ResultHandoff
 		}
 	}
 
-	var result []ResultHandoff
+	var result []databranch.ResultHandoff
 	if primary > 0 && base != "" {
-		result = append(result, ResultHandoff{RunID: r.Run.ID, RunAttempt: primary, Phase: base, OperationID: item.ID})
+		result = append(result, databranch.ResultHandoff{RunID: r.Run.ID, RunAttempt: primary, Phase: base, OperationID: item.ID})
 	}
 
 	if staging > 0 && item.Kind == operation.KindRepair {
-		result = append(result, ResultHandoff{RunID: r.Run.ID, RunAttempt: staging, Phase: PhaseStage, OperationID: item.ID})
+		result = append(result, databranch.ResultHandoff{RunID: r.Run.ID, RunAttempt: staging, Phase: databranch.PhaseStage, OperationID: item.ID})
 	}
 
 	return result
