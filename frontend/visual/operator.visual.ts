@@ -150,7 +150,9 @@ test("opens a decision in a fly-out, expands it, and returns to the same draft",
   await expect(guidance).toHaveValue("Keep the upstream icon name.");
 });
 
-test("shares one re-enable request between the last dashboard table and its decision card", async ({ page }) => {
+test("requests re-enablement from the decision card and shows its status in the last dashboard table", async ({
+  page,
+}) => {
   let posts = 0;
 
   await page.route("**/api/v1/actions", (route) => {
@@ -189,9 +191,9 @@ test("shares one re-enable request between the last dashboard table and its deci
     enableAction.effect?.workflow_url ?? "",
   );
   await expect(card.getByRole("link", { name: "View scan details" })).toBeVisible();
-  await table.getByRole("button", { name: "Re-enable workflow" }).click();
+  await expect(table.getByRole("button")).toHaveCount(0);
+  await card.getByRole("button", { name: "Re-enable workflow" }).click();
   await expect(table.getByText("Pending confirmation")).toBeVisible();
-  await expect(table.getByRole("button", { name: "Re-enable workflow" })).toBeDisabled();
   await expect(card.getByRole("button", { name: "Re-enable workflow" })).toBeDisabled();
   expect(posts).toBe(1);
 });

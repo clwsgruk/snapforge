@@ -1,11 +1,6 @@
 .dashboard-overview:not([hidden]) {
   display: contents;
 }
-.workflow-enablement {
-  display: grid;
-  gap: var(--dimension-100);
-  justify-items: start;
-}
 .workflow-enablement__mobile-label {
   display: none;
 }

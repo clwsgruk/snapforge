@@ -93,7 +93,7 @@ const DashboardOverview = ({
         <SnapshotDecisions dashboard={dashboard} requests={requests} expanded={cardID} />
         <RepairStatus operations={dashboard.operations} />
         <GitHubActivity dashboard={dashboard} />
-        <DisabledWorkflows dashboard={dashboard} requests={requests} />
+        <DisabledWorkflows dashboard={dashboard} submissions={requests.submissions} />
       </div>
       {selectedID && (
         <div className="dashboard-operation">

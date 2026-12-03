@@ -67,7 +67,7 @@ latest observation. **Re-enabled?** shows the outcome for that period of inactiv
 A request stays pending until its result is published. **Yes** requires a matching
 GitHub confirmation. A skipped attempt shows its reason.
 
-Use **Re-enable workflow** in the table or its pending decision card. The control
+Use **Re-enable workflow** in the workflow’s card under **Pending decisions**. The control
 applies to workflows GitHub disabled for inactivity. It requires a fresh verified
 snapshot and a current control for that workflow. The worker needs
 `SNAPFORGE_TARGET_PAT` in the `target-writes` environment to perform the write.
