@@ -188,7 +188,7 @@ export type PublicEvidence = {
 
 export type SnapshotOperation = {
   id: string;
-  kind: "scan" | "classify" | "repair" | "decision" | "apply" | "sweep" | "measure";
+  kind: "scan" | "classify" | "repair" | "decision" | "apply" | "measure";
   status: string;
   outcome?: string;
   reason?: string;

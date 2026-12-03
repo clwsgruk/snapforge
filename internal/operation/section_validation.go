@@ -19,101 +19,6 @@ var (
 	scanURLQueryParameter = regexp.MustCompile(`^(?:pr=[0-9]{1,10}|check_suite_focus=true)$`)
 )
 
-// Validate checks coverage consistency, manifest binding, redaction and the
-// independent size cap of a reconcile-only scan section.
-func (s Scan) Validate() error {
-	var p problems
-
-	s.validate(&p)
-
-	return p.err()
-}
-
-func (s Scan) validate(p *problems) {
-	p.check(identifier.MatchString(s.ID), "scan.id %q is not a valid identifier", s.ID)
-	p.check(s.Inventory.Source != "", "scan.inventory.source is required")
-	p.check((s.Inventory.Digest == "") == s.Inventory.FetchedAt.IsZero(), "scan.inventory digest and fetched_at must be present together")
-	p.check(s.Inventory.Digest == "" || digest.MatchString(s.Inventory.Digest), "scan.inventory.digest must be sha256:<64 lowercase hex>")
-
-	if strings.Contains(s.Inventory.Source, "://") {
-		p.check(publishedScanLink(s.Inventory.Source), "scan.inventory.source must be a credential-free GitHub HTTPS URL")
-	}
-
-	p.check(len(s.ExpectedRepositories) <= MaxScanRepositories, "scan expected repositories exceed %d", MaxScanRepositories)
-	p.check(len(s.Batches) <= MaxScanBatches, "scan batches exceed %d", MaxScanBatches)
-
-	expected := repositorySet(p, "scan.expected_repositories", s.ExpectedRepositories)
-	batchExpected := make(map[string]bool)
-	returned := make(map[string]bool)
-	complete := make(map[string]bool)
-	batchIDs := make(map[string]bool)
-
-	for index, batch := range s.Batches {
-		field := fmt.Sprintf("scan.batches[%d]", index)
-		p.check(identifier.MatchString(batch.ID) && !batchIDs[batch.ID], "%s.id is empty, invalid or duplicated", field)
-		hasResult := len(batch.ReturnedRepositories) > 0
-		p.check(hasResult == (batch.RunAttempt > 0), "%s.run_attempt is required exactly when a result was returned", field)
-		p.check(hasResult == (batch.ResultDigest != "") && (!hasResult || digest.MatchString(batch.ResultDigest)),
-			"%s.result_digest is required exactly when a result was returned", field)
-		batchIDs[batch.ID] = true
-
-		inBatch := repositorySet(p, field+".expected_repositories", batch.ExpectedRepositories)
-		for name := range inBatch {
-			p.check(expected[name], "%s.expected_repositories contains %q outside the scan inventory", field, name)
-			p.check(!batchExpected[name], "repository %q occurs in more than one batch", name)
-			batchExpected[name] = true
-		}
-
-		batchReturned := repositorySet(p, field+".returned_repositories", batch.ReturnedRepositories)
-		for name := range batchReturned {
-			p.check(inBatch[name], "%s.returned_repositories contains unscheduled repository %q", field, name)
-			p.check(!returned[name], "repository %q was returned by more than one batch", name)
-			returned[name] = true
-		}
-
-		batchComplete := repositorySet(p, field+".complete_repositories", batch.CompleteRepositories)
-		for name := range batchComplete {
-			p.check(batchReturned[name], "%s.complete_repositories contains unreturned repository %q", field, name)
-			p.check(!complete[name], "repository %q was completed by more than one batch", name)
-			complete[name] = true
-		}
-	}
-
-	for name := range expected {
-		p.check(batchExpected[name], "expected repository %q is not assigned to a batch", name)
-	}
-
-	validateDiagnosticStrings(p, "scan", reflect.ValueOf(s))
-
-	encoded, err := json.Marshal(s)
-	p.check(err == nil && len(encoded) <= MaxScanBytes, "scan section must encode to at most %d bytes", MaxScanBytes)
-}
-
-// CoverageComplete reports whether every expected repository was both returned
-// and marked complete by reconcile. An empty inventory has complete coverage.
-func (s Scan) CoverageComplete() bool {
-	returned := make(map[string]bool)
-	complete := make(map[string]bool)
-
-	for _, batch := range s.Batches {
-		for _, name := range batch.ReturnedRepositories {
-			returned[name] = true
-		}
-
-		for _, name := range batch.CompleteRepositories {
-			complete[name] = true
-		}
-	}
-
-	for _, name := range s.ExpectedRepositories {
-		if !returned[name] || !complete[name] {
-			return false
-		}
-	}
-
-	return true
-}
-
 func repositorySet(p *problems, field string, names []string) map[string]bool {
 	set := make(map[string]bool, len(names))
 
@@ -123,48 +28,6 @@ func repositorySet(p *problems, field string, names []string) map[string]bool {
 	}
 
 	return set
-}
-
-// Validate checks one batch body. Envelope.Validate additionally binds
-// RunAttempt to the executing run.
-func (b ScanBatchResult) Validate() error {
-	var p problems
-
-	b.validate(&p)
-
-	return p.err()
-}
-
-func (b ScanBatchResult) validate(p *problems) {
-	p.check(identifier.MatchString(b.ScanID), "scan_batch.scan_id is invalid")
-	p.check(digest.MatchString(b.InventoryDigest), "scan_batch.inventory_digest must be sha256:<64 lowercase hex>")
-	p.check(b.RunAttempt > 0, "scan_batch.run_attempt must be positive")
-	p.check(identifier.MatchString(b.BatchID), "scan_batch.batch_id is invalid")
-	p.check(len(b.ExpectedRepositories) > 0 && len(b.ExpectedRepositories) <= MaxScanBatchRepositories,
-		"scan_batch expected repositories must contain between 1 and %d entries", MaxScanBatchRepositories)
-	p.check(len(b.Repositories) <= MaxScanBatchRepositories, "scan_batch repository results exceed %d", MaxScanBatchRepositories)
-
-	expected := repositorySet(p, "scan_batch.expected_repositories", b.ExpectedRepositories)
-	results := make(map[string]bool)
-	findingIDs := make(map[string]bool)
-	classificationIDs := make(map[string]bool)
-
-	for index, result := range b.Repositories {
-		field := fmt.Sprintf("scan_batch.repositories[%d]", index)
-		p.check(expected[result.Repository] && !results[result.Repository], "%s.repository is unexpected or duplicated", field)
-		results[result.Repository] = true
-		result.validate(p, field, findingIDs, classificationIDs)
-	}
-
-	for name := range expected {
-		p.check(results[name], "scan_batch expected repository %q has no result; mark it incomplete", name)
-	}
-
-	validateDiagnosticStrings(p, "scan_batch", reflect.ValueOf(b))
-	validateScanBatchLinks(p, b)
-
-	encoded, err := json.Marshal(b)
-	p.check(err == nil && len(encoded) <= MaxScanBatchBytes, "scan_batch section must encode to at most %d bytes", MaxScanBatchBytes)
 }
 
 func (r RepositoryScan) validate(p *problems, field string, findingIDs, classificationIDs map[string]bool) {
@@ -292,12 +155,6 @@ func validateDiagnosticStrings(p *problems, field string, value reflect.Value) {
 		// Numeric and boolean fields carry no free text.
 	default:
 		p.check(false, "%s has unsupported publication kind %s", field, value.Kind())
-	}
-}
-
-func validateScanBatchLinks(p *problems, batch ScanBatchResult) {
-	for resultIndex, result := range batch.Repositories {
-		validateRepositoryScanLinks(p, fmt.Sprintf("scan_batch.repositories[%d]", resultIndex), result)
 	}
 }
 

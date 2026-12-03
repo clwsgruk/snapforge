@@ -9,12 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"hegel.dev/go/hegel"
 )
 
 var (
-	allKinds         = []Kind{KindScan, KindRepair, KindDecision, KindApply, KindSweep, KindMeasure}
+	allKinds         = []Kind{KindScan, KindRepair, KindDecision, KindApply, KindMeasure}
 	terminalStatuses = []Status{StatusSucceeded, StatusFailed, StatusSkipped, StatusCancelled, StatusUnknown}
 	stepOutcomes     = []StepOutcome{StepSuccess, StepFailure, StepCancelled, StepSkipped}
 
@@ -146,56 +145,36 @@ func drawEnvelope(ht *hegel.T, terminal bool) Envelope {
 		envelope.RepairIteration = drawIteration(ht, kind, outcome)
 	}
 
-	if envelope.Status != StatusPending || hegel.Draw(ht, hegel.Booleans()) {
-		run := drawRun(ht)
-		envelope.Run = &run
-	}
+	run := drawRun(ht)
 
-	if envelope.Run == nil || hegel.Draw(ht, hegel.Booleans()) {
-		recorder := drawRun(ht)
-		envelope.RecordedBy = &recorder
-	}
-
+	envelope.Run = &run
 	if kind == KindScan {
-		if envelope.Run == nil {
-			run := drawRun(ht)
-			envelope.Run = &run
-		}
-
-		envelope.Run.Workflow = "monitor.yml"
-		envelope.RecordedBy = nil
+		run.Workflow = MonitorWorkflow
 	}
 
-	evidenceRun := drawRun(ht)
-	if envelope.Run != nil {
-		evidenceRun = *envelope.Run
-	}
+	evidenceRun := run
 
 	for range hegel.Draw(ht, hegel.Integers(0, 3)) {
 		envelope.Evidence = append(envelope.Evidence, drawEvidence(ht, evidenceRun))
 	}
 
 	if kind == KindScan && (envelope.Outcome == OutcomeCompleted || envelope.Outcome == OutcomeScanIncomplete || envelope.Outcome == OutcomeInventoryUnavailable) {
-		scan := drawScanSummary(ht)
-		scan.ID = ScanIDForRun(envelope.Run.ID)
+		scan := ScanResult{ID: ScanIDForRun(envelope.Run.ID), Inventory: ScanInventory{Source: "https://github.com/snapcrafters/tokenator"}, ExpectedRepositories: []string{}, Repositories: []ScanRepositoryRef{}}
 
-		if envelope.Outcome == OutcomeScanIncomplete {
-			const name = "snapcrafters/missing"
+		envelope.OperationID = "op-" + scan.ID
+		if envelope.Outcome == OutcomeInventoryUnavailable {
+			envelope.Reason = "inventory fetch failed"
+		} else {
+			name := "snapcrafters/example"
+			scan.Inventory.Digest, scan.Inventory.FetchedAt = hegel.Draw(ht, digests), envelope.OccurredAt
 
-			scan.ExpectedRepositories = []string{name}
-			scan.Batches = []ScanBatch{{
-				ID: "missing-batch", ExpectedRepositories: []string{name},
-				ReturnedRepositories: []string{}, CompleteRepositories: []string{},
-			}}
+			scan.ExpectedRepositories = append(scan.ExpectedRepositories, name)
+			if envelope.Outcome == OutcomeCompleted {
+				scan.Repositories = append(scan.Repositories, ScanRepositoryRef{Repository: name, Digest: hegel.Draw(ht, digests), CollectedAt: envelope.OccurredAt, Complete: true})
+			}
 		}
 
-		envelope.Scan = &scan
-	}
-
-	if kind == KindScan && envelope.Status == StatusRunning && hegel.Draw(ht, hegel.Booleans()) {
-		batch := drawBatchSummary(ht, envelope.Run.Attempt, false)
-		batch.ScanID = ScanIDForRun(envelope.Run.ID)
-		envelope.ScanBatch = &batch
+		envelope.ScanResult = &scan
 	}
 
 	if kind == KindMeasure && envelope.Outcome == OutcomeCompleted {
@@ -204,39 +183,6 @@ func drawEnvelope(ht *hegel.T, terminal bool) Envelope {
 	}
 
 	return envelope
-}
-
-func drawScanSummary(ht *hegel.T) Scan {
-	return Scan{
-		ID: hegel.Draw(ht, identifiers),
-		Inventory: ScanInventory{
-			Source:    "https://raw.githubusercontent.com/snapcrafters/tokenator/main/tokenator.yaml",
-			Digest:    hegel.Draw(ht, digests),
-			FetchedAt: drawInstant(ht),
-		},
-		ExpectedRepositories: []string{},
-		Batches:              []ScanBatch{},
-	}
-}
-
-func drawBatchSummary(ht *hegel.T, attempt int, incomplete bool) ScanBatchResult {
-	const name = "snapcrafters/repository"
-
-	result := RepositoryScan{Repository: name, Complete: !incomplete}
-	if incomplete {
-		result.Reason = "worker did not return this repository"
-	} else {
-		result.Observation = &observation.Observation{
-			SchemaVersion: 3, CollectedAt: drawInstant(ht).Format(time.RFC3339),
-			RepositorySource: "snapcrafters/tokenator:tokenator.yaml", Repositories: []string{name},
-		}
-	}
-
-	return ScanBatchResult{
-		ScanID: hegel.Draw(ht, identifiers), InventoryDigest: hegel.Draw(ht, digests),
-		RunAttempt: attempt, BatchID: hegel.Draw(ht, identifiers), ExpectedRepositories: []string{name},
-		Repositories: []RepositoryScan{result},
-	}
 }
 
 func drawMeasure(ht *hegel.T) Measure {

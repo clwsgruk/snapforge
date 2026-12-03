@@ -30,9 +30,8 @@ func TestOperatorApprovalReservesAndProjectsExactlyOneEffect(t *testing.T) {
 		duplicateDecision.RequestID = "request-duplicate"
 		duplicateDecision.OperationID, _ = operation.IDForRequest(operation.KindDecision, duplicateDecision.RequestID)
 
-		_, conflict := applyChange(ht, state, duplicateDecision)
-		if len(conflict.Dashboard.Quarantined) != 1 {
-			ht.Fatalf("competing approval got a second reservation: %+v", conflict.Dashboard.Quarantined)
+		if _, err := reduceEvents(state, duplicateDecision); err == nil {
+			ht.Fatal("accepted a competing approval")
 		}
 
 		mutatedEffect := effect
@@ -51,9 +50,8 @@ func TestOperatorApprovalReservesAndProjectsExactlyOneEffect(t *testing.T) {
 			mutatedEffect.Receipt = nil
 		}
 
-		_, refused := applyChange(ht, state, mutatedEffect)
-		if len(refused.Dashboard.Quarantined) != 1 {
-			ht.Fatalf("mutated effect was not quarantined: %+v", mutatedEffect)
+		if _, err := reduceEvents(state, mutatedEffect); err == nil {
+			ht.Fatal("accepted a mutated effect")
 		}
 
 		state, result := applyChange(ht, state, effect)
@@ -108,19 +106,19 @@ func operatorEffectFixture() (State, operation.Envelope, operation.Envelope) {
 	return state, decision, effect
 }
 
-func TestReadOnlyEffectReceiptSupersedesSweepFallback(t *testing.T) {
+func TestReadOnlyEffectReceiptSupersedesMaintenanceRecovery(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
 		state, decision, effect := operatorEffectFixture()
 		state, _ = applyChange(ht, state, decision)
 
-		sweep := operation.Run{Repository: effect.Run.Repository, Workflow: "sweep.yml", ID: 300, Attempt: 1}
+		recorder := operation.Run{Repository: effect.Run.Repository, Workflow: operation.MaintenanceWorkflow, ID: 300, Attempt: 1}
 
-		recovered, err := operation.RecoveredRecord(operation.Expected{
-			OperationID: effect.OperationID, Kind: operation.KindApply, Run: *effect.Run, RecordedBy: &sweep,
+		recovered, err := operation.RecoverClaim(operation.Expected{
+			OperationID: effect.OperationID, Kind: operation.KindApply, Run: *effect.Run, RecordedBy: &recorder,
 			Subject: effect.Subject, Lineage: effect.Lineage, RequestID: effect.RequestID, OccurredAt: testPublishTime,
-		}, operation.OutcomeUnknown, "")
+		}, operation.OutcomeUnknown, operation.RecoveryEffect, "")
 		if err != nil {
 			ht.Fatalf("construct recovery: %v", err)
 		}

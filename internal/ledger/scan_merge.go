@@ -15,7 +15,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operation.RepositoryScan) error {
+func (r *reduction) mergeRepository(coverage scanCoverage, result operation.RepositoryScan) error {
 	if !result.Complete || result.Observation == nil {
 		return nil
 	}
@@ -29,37 +29,19 @@ func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operati
 
 	entry, found := r.repositoryCoverage(result.Repository)
 
-	newer := !found || entry.CollectedAt.IsZero() || collectedAt.After(entry.CollectedAt)
 	if found && !entry.CollectedAt.IsZero() && !collectedAt.After(entry.CollectedAt) {
 		// Equal and older results change neither observations nor findings.
 		return nil
 	}
 
-	if newer {
-		r.mergeObservation(result)
-		entry = databranch.RepositoryCoverage{Repository: result.Repository, CollectedAt: collectedAt, ScanID: coverage.Scan.ID}
-		r.storeRepositoryCoverage(entry)
-	}
+	r.mergeObservation(result)
+	r.storeRepositoryCoverage(databranch.RepositoryCoverage{Repository: result.Repository, CollectedAt: collectedAt, ScanID: coverage.ID})
 
-	if err := r.mergeFindings(coverage.Scan.ID, result, collectedAt, newer, true); err != nil {
+	if err := r.mergeFindings(coverage.ID, result, collectedAt); err != nil {
 		return err
 	}
 
-	if newer {
-		if err := r.mergeClassifications(result); err != nil {
-			return err
-		}
-	}
-
-	if r.direct {
-		return nil
-	}
-
-	if err := r.reserveScannedClassifications(coverage, result); err != nil {
-		return err
-	}
-
-	return r.reserveScannedRepairs(coverage, result)
+	return r.mergeClassifications(result)
 }
 
 func (r *reduction) repositoryCoverage(name string) (databranch.RepositoryCoverage, bool) {
@@ -120,7 +102,7 @@ func replaceRepositoryItems[T any](current, additions []T, name string, reposito
 	return result
 }
 
-func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan, collectedAt time.Time, includeIncoming, resolve bool) error {
+func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan, collectedAt time.Time) error {
 	findings := make(map[string]observation.Finding, len(r.state.Dashboard.Findings))
 	for _, finding := range r.state.Dashboard.Findings {
 		findings[finding.ID] = finding
@@ -138,57 +120,44 @@ func (r *reduction) mergeFindings(scanID string, result operation.RepositoryScan
 		present[finding.ID] = true
 	}
 
-	if resolve {
-		for id, previous := range findings {
-			if previous.Repository != result.Repository || present[id] || previous.Status == observation.FindingResolved {
-				continue
-			}
-
-			previous.Status = observation.FindingResolved
-			previous.ResolvedAt = collectedAt
-
-			findings[id] = previous
-			if err := r.writeFinding(previous); err != nil {
-				return err
-			}
+	for id, previous := range findings {
+		if previous.Repository != result.Repository || present[id] || previous.Status == observation.FindingResolved {
+			continue
 		}
+
+		previous.Status = observation.FindingResolved
+		previous.ResolvedAt = collectedAt
+
+		findings[id] = previous
 	}
 
-	if includeIncoming {
-		for _, incoming := range result.Findings {
-			previous, exists := findings[incoming.ID]
-			if exists && previous.Repository != incoming.Repository {
-				return fmt.Errorf("%w: finding %s changed repository", ErrBindingConflict, incoming.ID)
-			}
-
-			if incoming.FirstSeenAt.IsZero() {
-				incoming.FirstSeenAt = collectedAt
-			}
-
-			if exists && !previous.FirstSeenAt.IsZero() {
-				incoming.FirstSeenAt = previous.FirstSeenAt
-			}
-
-			if exists && incoming.LastSeenAt.Before(previous.LastSeenAt) {
-				incoming.LastSeenAt = previous.LastSeenAt
-			} else {
-				incoming.LastSeenAt = collectedAt
-			}
-
-			if incoming.ObservationRef == "" {
-				incoming.ObservationRef = scanID
-			}
-
-			incoming.Status = observation.FindingOpen
-			incoming.ResolvedAt = time.Time{}
-			findings[incoming.ID] = incoming
-
-			if !exists || previous != incoming {
-				if err := r.writeFinding(incoming); err != nil {
-					return err
-				}
-			}
+	for _, incoming := range result.Findings {
+		previous, exists := findings[incoming.ID]
+		if exists && previous.Repository != incoming.Repository {
+			return fmt.Errorf("%w: finding %s changed repository", ErrBindingConflict, incoming.ID)
 		}
+
+		if incoming.FirstSeenAt.IsZero() {
+			incoming.FirstSeenAt = collectedAt
+		}
+
+		if exists && !previous.FirstSeenAt.IsZero() {
+			incoming.FirstSeenAt = previous.FirstSeenAt
+		}
+
+		if exists && incoming.LastSeenAt.Before(previous.LastSeenAt) {
+			incoming.LastSeenAt = previous.LastSeenAt
+		} else {
+			incoming.LastSeenAt = collectedAt
+		}
+
+		if incoming.ObservationRef == "" {
+			incoming.ObservationRef = scanID
+		}
+
+		incoming.Status = observation.FindingOpen
+		incoming.ResolvedAt = time.Time{}
+		findings[incoming.ID] = incoming
 	}
 
 	r.state.Dashboard.Findings = r.state.Dashboard.Findings[:0]
@@ -225,15 +194,6 @@ func inactivityEpisode(incoming observation.Finding, previous []observation.Find
 	hash := sha256.Sum256([]byte(incoming.ID + ":" + resolved.UTC().Format(time.RFC3339)))
 
 	return fmt.Sprintf("finding-%x", hash[:16])
-}
-
-func (r *reduction) writeFinding(finding observation.Finding) error {
-	path, err := findingPath(finding.ID)
-	if err != nil {
-		return err
-	}
-
-	return putRecord(r.changes, path, FindingRecord{SchemaVersion: databranch.RecordSchemaVersion, Finding: finding})
 }
 
 func (r *reduction) mergeClassifications(result operation.RepositoryScan) error {
@@ -288,27 +248,4 @@ func unionStrings(groups ...[]string) []string {
 	slices.Sort(result)
 
 	return result
-}
-
-func sameMonitorRun(left, right operation.Run) bool {
-	return left.Repository == right.Repository && left.Workflow == right.Workflow && left.ID == right.ID
-}
-
-func sameStringSet(left, right []string) bool {
-	if len(left) != len(right) {
-		return false
-	}
-
-	leftSet := make(map[string]bool, len(left))
-	for _, value := range left {
-		leftSet[value] = true
-	}
-
-	for _, value := range right {
-		if !leftSet[value] {
-			return false
-		}
-	}
-
-	return true
 }

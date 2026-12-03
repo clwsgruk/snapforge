@@ -16,7 +16,7 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 
 	event := result.event
 	options = options.withDefaults()
-	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true, claims: []databranch.WorkItem{}}
+	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), claims: []databranch.WorkItem{}}
 
 	if err := r.verifyDirectClaim(handoff.Phase, event); err != nil {
 		return Change{}, databranch.ResultReceipt{}, err
@@ -29,7 +29,7 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 		}
 	}
 
-	if _, _, err := r.processEvent(event); err != nil {
+	if err := r.processEvent(event); err != nil {
 		return Change{}, databranch.ResultReceipt{}, err
 	}
 
@@ -40,7 +40,7 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 	}
 
 	audit := r.state.Events[event.EventID]
-	if audit.Entry.Action != "terminal-event-protected" {
+	if audit.Accepted {
 		if err := r.storeDirectEvidence(event, result.evidence); err != nil {
 			return Change{}, databranch.ResultReceipt{}, err
 		}
@@ -48,7 +48,7 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 
 	receipt := databranch.ResultReceipt{
 		SchemaVersion: databranch.RecordSchemaVersion, Handoff: handoff, EventID: event.EventID, Outcome: audit.Entry.Outcome,
-		Accepted: audit.Accepted && audit.Entry.Action != "terminal-event-protected", Classifications: databranch.Matrix{Include: r.claims},
+		Accepted: audit.Accepted, Classifications: databranch.Matrix{Include: r.claims},
 	}
 	if event.Kind == operation.KindDecision {
 		r.bindDecisionChild(event, &receipt)
@@ -58,7 +58,7 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 		return Change{}, databranch.ResultReceipt{}, err
 	}
 
-	change, err := r.finish([]string{event.EventID})
+	change, err := r.finish()
 
 	return change, receipt, err
 }

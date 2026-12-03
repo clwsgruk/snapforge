@@ -13,7 +13,7 @@ import (
 )
 
 // SchemaVersion identifies the envelope JSON contract.
-const SchemaVersion = "snapforge-operation-envelope-v1"
+const SchemaVersion = "snapforge-operation-envelope-v2"
 
 const (
 	// MaxRepairIterations is the number of candidate iterations one repair may
@@ -50,12 +50,9 @@ type Envelope struct {
 	EventID       string `json:"event_id"`
 	OperationID   string `json:"operation_id"`
 	Kind          Kind   `json:"kind"`
-	// Run is the workflow run attempt executing the operation. It is absent
-	// only for a pending operation recorded before dispatch.
+	// Run is the workflow run attempt executing the operation.
 	Run *Run `json:"run,omitempty"`
-	// RecordedBy is the run that produced this envelope when it differs from
-	// Run, such as a reconcile recording pending work or a sweep recording a
-	// lost run's outcome.
+	// RecordedBy identifies the protected maintenance run that recovered an owned job.
 	RecordedBy *Run `json:"recorded_by,omitempty"`
 	// RecoveryPhase identifies the claim phase observed by protected maintenance.
 	RecoveryPhase string `json:"recovery_phase,omitempty"`
@@ -80,10 +77,6 @@ type Envelope struct {
 	Actor string `json:"actor,omitempty"`
 	// Intent is the API-bound operator decision or apply request.
 	Intent *Intent `json:"intent,omitempty"`
-	// Scan is reconcile's typed inventory and coverage result.
-	Scan *Scan `json:"scan,omitempty"`
-	// ScanBatch is one batch job's typed repository result.
-	ScanBatch *ScanBatchResult `json:"scan_batch,omitempty"`
 	// ScanResult binds coverage and repository files from one monitor job.
 	ScanResult *ScanResult `json:"scan_result,omitempty"`
 	// Classification reports the typed, exact-source result of agent triage.
@@ -249,17 +242,15 @@ func (p problems) err() error {
 }
 
 func (e Envelope) validateRuns(p *problems) {
-	switch {
-	case e.Run != nil:
+	if e.Run == nil {
+		p.check(false, "run is required")
+	} else {
 		e.Run.validate(p, "run")
-	case e.Status != StatusPending:
-		p.check(false, "run is required unless the operation is pending")
-	case e.RecordedBy == nil:
-		p.check(false, "a pending operation requires recorded_by")
 	}
 
 	if e.RecordedBy != nil {
 		e.RecordedBy.validate(p, "recorded_by")
+		p.check(e.IsRecovered(), "recorded_by must identify protected maintenance")
 	}
 }
 
@@ -293,40 +284,16 @@ func (e Envelope) validateSections(p *problems) {
 	e.validateRecoveryPhase(p)
 
 	if e.IsRecovered() {
-		p.check(recoveredOutcome(e.Outcome), "sweep recorded_by requires a recovery outcome")
-		p.check(e.Scan == nil && e.ScanBatch == nil && e.ScanResult == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && e.Staging == nil && len(e.Evidence) == 0,
-			"a sweep-recorded recovery cannot include result sections or evidence")
+		p.check(recoveredOutcome(e.Outcome), "maintenance recorded_by requires a recovery outcome")
+		p.check(e.ScanResult == nil && e.Classification == nil && e.PublicEvidence == nil && e.Measure == nil && e.Intent == nil && e.Receipt == nil && e.RepairAttempts == nil && e.Staging == nil && len(e.Evidence) == 0,
+			"a maintenance recovery cannot include result sections or evidence")
 	}
 
 	if e.Kind == KindScan {
-		p.check(e.RecordedBy == nil || e.IsRecovered(), "scan recorded_by is allowed only for a sweep's section-free recovered outcome")
-		p.check(e.Run != nil && (e.Run.Workflow == "monitor.yml" || e.Run.Workflow == MonitorWorkflow), "scan envelopes must run in a monitor workflow")
-		p.check(e.Run == nil || e.Run.Workflow != MonitorWorkflow || (e.Scan == nil && e.ScanBatch == nil),
-			"monitor.yaml cannot report legacy scan sections")
+		p.check(e.RecordedBy == nil && e.Run != nil && e.Run.Workflow == MonitorWorkflow, "scan envelopes must originate in the monitor workflow")
 	}
 
-	p.check(e.Scan == nil || e.Kind == KindScan, "scan section applies only to scan operations")
-	p.check(e.ScanBatch == nil || e.Kind == KindScan, "scan_batch section applies only to scan operations")
-	p.check(e.Scan == nil || e.ScanBatch == nil, "scan and scan_batch sections are mutually exclusive")
 	p.check(e.Measure == nil || e.Kind == KindMeasure, "measure section applies only to measure operations")
-
-	if e.Scan != nil {
-		e.Scan.validate(p)
-		p.check(e.Run != nil && e.Scan.ID == ScanIDForRun(e.Run.ID), "scan.id must be scan-<run_id> for the reconcile run")
-
-		if e.Run != nil {
-			for _, batch := range e.Scan.Batches {
-				p.check(batch.RunAttempt <= e.Run.Attempt, "scan batch %s run_attempt is after reconcile", batch.ID)
-			}
-		}
-	}
-
-	if e.ScanBatch != nil {
-		e.ScanBatch.validate(p)
-		p.check(e.Status == StatusRunning && e.Outcome == "", "scan_batch must be a running, non-terminal scan event")
-		p.check(e.Run != nil && e.Run.Attempt == e.ScanBatch.RunAttempt, "scan_batch.run_attempt must match the executing run")
-		p.check(e.Run != nil && e.ScanBatch.ScanID == ScanIDForRun(e.Run.ID), "scan_batch.scan_id must be scan-<run_id> for its run")
-	}
 
 	if e.Measure != nil {
 		if err := e.Measure.Validate(); err != nil {
@@ -339,21 +306,11 @@ func (e Envelope) validateSections(p *problems) {
 	}
 
 	scanResult := e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete || e.Outcome == OutcomeInventoryUnavailable
-	p.check(e.Kind != KindScan || !scanResult || e.Scan != nil || e.ScanBatch != nil || e.ScanResult != nil, "scan outcome %q requires a scan result section", e.Outcome)
-	p.check(e.Kind != KindScan || e.Outcome != OutcomeInventoryUnavailable || e.Scan != nil || e.ScanResult != nil, "inventory-unavailable requires a scan coverage section")
-
-	if e.Kind == KindScan && e.Scan != nil && (e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete) {
-		p.check(e.Scan.Inventory.Digest != "" && !e.Scan.Inventory.FetchedAt.IsZero(),
-			"scan outcome %q requires the fetched inventory digest and timestamp", e.Outcome)
-		p.check(e.Outcome != OutcomeCompleted || e.Scan.CoverageComplete(), "outcome=completed requires full repository coverage")
-		p.check(e.Outcome != OutcomeScanIncomplete || !e.Scan.CoverageComplete(), "incomplete coverage must use outcome=scan-incomplete")
-	}
-
+	p.check(e.Kind != KindScan || !scanResult || e.ScanResult != nil, "scan outcome %q requires a scan result section", e.Outcome)
 	p.check(e.Kind != KindMeasure || e.Outcome != OutcomeCompleted || e.Measure != nil, "completed measure operation requires a measure section")
 }
 
-// ScanIDForRun returns the stable scan identity shared by every batch and
-// reconcile attempt of one monitor run.
+// ScanIDForRun returns the stable scan identity shared by all attempts of one monitor run.
 func ScanIDForRun(runID int64) string {
 	return "scan-" + strconv.FormatInt(runID, 10)
 }

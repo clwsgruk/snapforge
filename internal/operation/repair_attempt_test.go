@@ -59,8 +59,8 @@ func TestRepairAttemptSummaryRequiresWorkerAndContiguousBoundIterations(t *testi
 		case 4:
 			envelope.Kind, envelope.Outcome, envelope.Status, envelope.RepairIteration = KindMeasure, OutcomeWorkerError, StatusFailed, 0
 		case 5:
-			recorder := Run{Repository: run.Repository, Workflow: "sweep.yml", ID: 77, Attempt: 1}
-			envelope.RecordedBy, envelope.Outcome, envelope.Status = &recorder, OutcomeUnknown, StatusUnknown
+			recorder := Run{Repository: run.Repository, Workflow: MaintenanceWorkflow, ID: 77, Attempt: 1}
+			envelope.RecordedBy, envelope.Outcome, envelope.Status, envelope.RecoveryPhase = &recorder, OutcomeUnknown, StatusUnknown, RecoveryRepair
 		case 6:
 			envelope.RepairAttempts = []RepairAttemptSummary{}
 		}

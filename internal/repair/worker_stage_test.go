@@ -10,15 +10,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	actions "github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/ledger"
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -29,7 +25,6 @@ type stagedRepairFixture struct {
 	validation operation.Envelope
 	record     databranch.OperationRecord
 	audit      databranch.AuditRecord
-	state      ledger.State
 	now        time.Time
 }
 
@@ -116,36 +111,27 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 			},
 		},
 	}
-	dashboard := ledger.EmptyDashboard("test", now.Add(-time.Hour))
-	dashboard.Findings = []observation.Finding{{ID: findingID, Repository: repository, Status: observation.FindingOpen}}
-	dashboard.Classifications = []observation.Classification{{
-		ID: "defect", FindingID: findingID, Repository: repository, Disposition: observation.NonTransient, Authoritative: true, Summary: "Source defect",
-	}}
-	base := ledger.NewState(ledger.Head{}, dashboard)
 
-	change, err := ledger.Apply(base, []operation.Envelope{validation}, ledger.Options{Now: func() time.Time { return now }})
+	digest, err := databranch.EventDigest(validation)
 	if err != nil {
-		t.Fatalf("publish fixture validation: %v", err)
+		t.Fatal(err)
 	}
 
-	state := ledger.NewState(ledger.Head{}, change.Dashboard)
-	fixture := stagedRepairFixture{archive: archivePath, candidate: manifest, validation: validation, state: state, now: now}
-
-	for _, item := range change.Records {
-		switch item.Path {
-		case databranch.OperationPath(validation.OperationID):
-			fixture.record, err = databranch.DecodeOperationRecord(item.Content)
-		case databranch.EventPath(validation.EventID):
-			fixture.audit, err = databranch.DecodeAuditRecord(item.Content)
-		}
-
-		if err != nil {
-			t.Fatalf("decode published fixture record: %v", err)
-		}
+	fixture := stagedRepairFixture{
+		archive: archivePath, candidate: manifest, validation: validation, now: now,
+		record: databranch.OperationRecord{
+			SchemaVersion: databranch.RecordSchemaVersion, TerminalEventID: validation.EventID,
+			Events: []databranch.EventReference{{EventID: validation.EventID, PayloadDigest: digest, Outcome: validation.Outcome, Status: validation.Status, OccurredAt: validation.OccurredAt}},
+			Operation: databranch.Operation{
+				ID: opID, Kind: validation.Kind, Subject: validation.Subject, Outcome: validation.Outcome, Status: validation.Status, Evidence: validation.Evidence,
+				Budget: &databranch.RepairBudget{MaxIterations: operation.MaxRepairIterations, UsedIterations: 1}, Phases: []databranch.Phase{{Run: run, Status: databranch.PhaseSuccess}},
+			},
+		},
+		audit: databranch.AuditRecord{
+			SchemaVersion: databranch.RecordSchemaVersion, EventID: validation.EventID, PayloadDigest: digest, Accepted: true,
+			Entry: databranch.AuditEntry{EventID: validation.EventID, OperationID: opID, Kind: validation.Kind, Status: validation.Status, Outcome: validation.Outcome, Run: &run, Actor: validation.Actor},
+		},
 	}
-
-	fixture.state.Operations[validation.OperationID] = fixture.record
-	fixture.state.Events[validation.EventID] = fixture.audit
 	fixture.validation.Actor = "" // The job artifact omits the publisher's API-derived actor.
 
 	return fixture
@@ -173,7 +159,7 @@ func (sr *stagingRecorder) Stage(ctx context.Context, input StageInput) (StageRe
 	}, nil
 }
 
-func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
+func TestTrustedStagingBindsCandidateToTheForkCommit(t *testing.T) {
 	t.Parallel()
 
 	fixture := buildStagedRepairFixture(t)
@@ -186,96 +172,21 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 			t.Fatalf("execute trusted stage: %v", err)
 		}
 
-		projected, err := ledger.Apply(fixture.state, []operation.Envelope{stage}, ledger.Options{Now: func() time.Time { return fixture.now }})
-		if err != nil {
-			t.Fatalf("publish stage: %v", err)
-		}
-
-		dashboard := projected.Dashboard
-		if len(dashboard.Operations) != 1 || len(dashboard.Quarantined) != 0 {
-			t.Fatalf("unexpected projection %+v", dashboard)
-		}
-
-		repair := dashboard.Operations[0]
-		if repair.Outcome != operation.OutcomeValidated || len(repair.Evidence) != 1 || len(repair.Attempts) != 1 ||
-			len(repair.Phases) != 2 || repair.Phases[1].Step != "staging" || stage.Staging.ValidationAttempt != 2 {
-			t.Fatalf("staging replaced the validated outcome or exact evidence: %+v", repair)
+		if stage.Staging.ValidationEventID != fixture.validation.EventID || stage.Staging.ValidationAttempt != 2 || stage.Staging.CandidateDigest != fixture.validation.Evidence[0].Digest {
+			t.Fatalf("stage lost exact accepted candidate: %+v", stage.Staging)
 		}
 
 		if !writable {
-			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 ||
-				len(dashboard.PendingActions) != 0 || len(repair.Receipts) != 0 || repair.Phases[1].Status != databranch.PhaseSkipped {
+			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 || stage.Staging.Proposal != nil {
 				t.Fatal("missing credential did not skip all target effects")
 			}
 
 			continue
 		}
 
-		if stage.Outcome != operation.OutcomeStaged || len(stager.inputs) != 1 ||
-			stager.inputs[0].ExpectedTreeSHA != fixture.candidate.TreeSHA || len(stager.inputs[0].Commits) != 1 ||
-			len(dashboard.PendingActions) != 1 || len(repair.Receipts) != 1 {
-			t.Fatalf("candidate tree, commit plan, receipt or action was lost: %+v, %+v", stager.inputs, repair)
-		}
-
-		unbound := stage
-		binding := *stage.Staging
-		binding.CandidateDigest = "sha256:" + strings.Repeat("d", 64)
-		unbound.Staging = &binding
-
-		rejected, err := ledger.Apply(fixture.state, []operation.Envelope{unbound}, ledger.Options{Now: func() time.Time { return fixture.now }})
-		if err != nil || len(rejected.Dashboard.PendingActions) != 0 || len(rejected.Dashboard.Quarantined) != 1 {
-			t.Fatalf("publisher accepted an unbound staging result: %v, actions=%v", err, rejected.Dashboard.PendingActions)
-		}
-
-		action := dashboard.PendingActions[0]
-		if action.Review.ValidationDigest != fixture.validation.Evidence[0].Digest ||
-			action.Review.PatchDigest != fixture.candidate.PatchDigest ||
-			!action.ExpiresAt.Equal(fixture.validation.Evidence[0].ExpiresAt) ||
-			action.Review.StagingCommitSHA != stage.Staging.Proposal.StagingCommitSHA {
-			t.Fatalf("approval does not bind validation, patch, fork commit and expiry: %+v", action)
-		}
-
-		for _, verb := range []operation.Action{operation.ActionApprove, operation.ActionRevise} {
-			id, err := operation.IDForRequest(operation.KindDecision, "req-stage")
-			if err != nil {
-				t.Fatalf("derive decision operation ID: %v", err)
-			}
-
-			request := actions.DecisionRequest{
-				OperationID: id, RequestID: "req-stage", Action: verb, Actor: operation.OperatorActor,
-				SubjectID: action.ID, ExpectedBinding: action.BindingHash, OccurredAt: fixture.now,
-				Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 102, Attempt: 1},
-				Subject: operation.Subject{Repository: action.Repository, FindingID: action.FindingID, ActionID: action.ID, ProposalID: action.ProposalID},
-				Lineage: operation.Lineage{ParentOperationID: action.OperationID},
-			}
-
-			want := operation.OutcomeApproved
-			if verb == operation.ActionRevise {
-				want = operation.OutcomeRevisionRequested
-				request.Guidance = "Retain the prior layout"
-			}
-
-			confirmation, err := actions.Evaluate(dashboard, request)
-			if err != nil || confirmation.Outcome != want {
-				t.Fatalf("decision %s = %s, %v", verb, confirmation.Outcome, err)
-			}
-		}
-
-		if !slices.ContainsFunc(projected.Records, func(item ledger.Record) bool {
-			if item.Path != databranch.OperationPath(fixture.validation.OperationID) {
-				return false
-			}
-
-			record, err := databranch.DecodeOperationRecord(item.Content)
-			if err != nil {
-				t.Fatalf("decode staged operation: %v", err)
-			}
-
-			replay, err := stagePublishedRepair(t.Context(), stager, record, fixture.audit, fixture.validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now})
-
-			return err == nil && replay.EventID == "" && len(stager.inputs) == 1
-		}) {
-			t.Fatal("published successful stage was executed again")
+		proposal := stage.Staging.Proposal
+		if stage.Outcome != operation.OutcomeStaged || len(stager.inputs) != 1 || stager.inputs[0].ExpectedTreeSHA != fixture.candidate.TreeSHA || len(stager.inputs[0].Commits) != 1 || proposal == nil || proposal.PatchDigest != fixture.candidate.PatchDigest || proposal.StagingCommitSHA != strings.Repeat("c", 40) {
+			t.Fatalf("candidate, patch or commit binding was lost: %+v", stage)
 		}
 	}
 }
@@ -349,53 +260,6 @@ func TestPublishedStageRechecksScopeBeforeWriting(t *testing.T) {
 	stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, options)
 	if err != nil || stage.Outcome != operation.OutcomeWorkerError || stage.Staging.Proposal != nil || checks != 2 {
 		t.Fatalf("staging recheck outcome=%s, err=%v, checks=%d", stage.Outcome, err, checks)
-	}
-}
-
-func TestObsoleteStagedProposalCanOnlyBeRejected(t *testing.T) {
-	t.Parallel()
-
-	fixture := buildStagedRepairFixture(t)
-
-	stage, err := stagePublishedRepair(t.Context(), &stagingRecorder{}, fixture.record, fixture.audit, fixture.validation,
-		stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now})
-	if err != nil {
-		t.Fatalf("stage bound fixture: %v", err)
-	}
-
-	fixture.state.Dashboard.Findings[0].Status = observation.FindingResolved
-	expired := fixture.validation.Evidence[0].ExpiresAt.Add(time.Minute)
-
-	projection, err := ledger.Apply(fixture.state, []operation.Envelope{stage}, ledger.Options{Now: func() time.Time { return expired }})
-	if err != nil || len(projection.Dashboard.PendingActions) != 1 {
-		t.Fatalf("publish obsolete stage for rejection: %v, actions=%v", err, projection.Dashboard.PendingActions)
-	}
-
-	dashboard := projection.Dashboard
-
-	action := dashboard.PendingActions[0]
-	for _, control := range dashboard.AllowedControls {
-		if control.SubjectID == action.ID && control.Action != string(operation.ActionReject) {
-			t.Fatalf("obsolete proposal exposed control %+v", control)
-		}
-	}
-
-	id, err := operation.IDForRequest(operation.KindDecision, "req-obsolete")
-	if err != nil {
-		t.Fatalf("derive rejection operation ID: %v", err)
-	}
-
-	request := actions.DecisionRequest{
-		OperationID: id, RequestID: "req-obsolete", Actor: operation.OperatorActor, Action: operation.ActionReject,
-		SubjectID: action.ID, ExpectedBinding: action.BindingHash, OccurredAt: expired,
-		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 103, Attempt: 1},
-		Subject: operation.Subject{Repository: action.Repository, FindingID: action.FindingID, ActionID: action.ID, ProposalID: action.ProposalID},
-		Lineage: operation.Lineage{ParentOperationID: action.OperationID},
-	}
-
-	result, err := actions.Evaluate(dashboard, request)
-	if err != nil || result.Outcome != operation.OutcomeRejected {
-		t.Fatalf("obsolete proposal rejection=%q, err=%v", result.Outcome, err)
 	}
 }
 

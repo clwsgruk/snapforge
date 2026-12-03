@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -103,17 +102,6 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 		call.inputs["expected_binding"] != request.BindingHash {
 		t.Errorf("dispatch = %+v", call)
 	}
-
-	wantRunName := "snapforge:decision:op=op-decision-req-duplicate;repo=snapcrafters/example;finding=finding-build;" +
-		"proposal=proposal-example;action=action-proposal;request=req-duplicate;parent=op-repair-example;retry=-;actor=jnsgruk;intent=" +
-		operation.NewIntent(request.Action, request.SubjectID, request.BindingHash, request.Guidance).Digest()
-	if call.inputs["run_name"] != wantRunName {
-		t.Errorf("run_name = %q, want %q", call.inputs["run_name"], wantRunName)
-	}
-
-	if call.inputs["apply_operation_id"] != "op-apply-req-duplicate" {
-		t.Errorf("apply child operation = %q", call.inputs["apply_operation_id"])
-	}
 }
 
 func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
@@ -146,7 +134,7 @@ func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
 		t.Fatalf("Submit() error = %v", err)
 	}
 
-	if submission.State != "submitted" || len(client.calls) != 1 || client.calls[0].workflow != "monitor.yml" {
+	if submission.State != "submitted" || len(client.calls) != 1 || client.calls[0].workflow != operation.MonitorWorkflow {
 		t.Fatalf("submission = %+v, calls = %+v", submission, client.calls)
 	}
 
@@ -218,7 +206,7 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	}
 
 	_, err := dispatcher.Submit(t.Context(), view, request)
-	if err != nil || len(client.calls) != 1 || client.calls[0].inputs["request_id"] != request.RequestID {
+	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 0 {
 		t.Fatalf("resume dispatch: %v, calls = %+v", err, client.calls)
 	}
 
@@ -226,36 +214,34 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	wrong.BindingHash = "changed"
 
 	_, err = dispatcher.Submit(t.Context(), view, wrong)
-	if !errors.Is(err, ErrRequestConflict) || len(client.calls) != 1 {
+	if !errors.Is(err, ErrRequestConflict) || len(client.calls) != 0 {
 		t.Fatalf("changed intent = %v, calls = %+v", err, client.calls)
 	}
 
-	view.Configuration = map[string]json.RawMessage{"monitor_workflow": json.RawMessage(`"monitor.yaml"`)}
 	view.Operations[1].Owner = &operation.ClaimOwner{
 		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 18, Attempt: 1},
 		Ref: "refs/heads/gha",
 	}
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
-	if err != nil || len(client.calls) != 1 || len(client.reruns) != 1 || client.reruns[0] != "repos/clwsgruk/snapforge/actions/runs/18/rerun-failed-jobs" {
+	if err != nil || len(client.calls) != 0 || len(client.reruns) != 1 || client.reruns[0] != "repos/clwsgruk/snapforge/actions/runs/18/rerun-failed-jobs" {
 		t.Fatalf("decision replay = %v, dispatches = %v, reruns = %v", err, client.calls, client.reruns)
 	}
 
 	view.Operations[1].Status, view.Operations[1].Outcome = operation.StatusSucceeded, operation.OutcomeCompleted
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
-	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 1 {
+	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 0 {
 		t.Fatalf("completed effect = %v, calls = %+v", err, client.calls)
 	}
 }
 
-func TestDispatcherUsesCompactInputsAfterVerifiedCutover(t *testing.T) {
+func TestDispatcherUsesWorkflowInputs(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
 	})
 	view := actionView()
-	view.Configuration = map[string]json.RawMessage{"monitor_workflow": json.RawMessage(`"monitor.yaml"`)}
 
 	request := DispatchRequest{
 		RequestID: "req-direct", Action: operation.ActionApprove, SubjectID: "action-proposal",
@@ -280,7 +266,7 @@ func TestDispatcherUsesCompactInputsAfterVerifiedCutover(t *testing.T) {
 	}
 }
 
-func TestDispatcherKeepsAmbiguousScanOnOriginalWorkflow(t *testing.T) {
+func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
 	client := &recordingDispatcher{err: io.ErrUnexpectedEOF}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
@@ -294,8 +280,7 @@ func TestDispatcherKeepsAmbiguousScanOnOriginalWorkflow(t *testing.T) {
 
 	client.err = nil
 
-	view.Configuration = map[string]json.RawMessage{"monitor_workflow": json.RawMessage(`"monitor.yaml"`)}
-	if _, err := dispatcher.Submit(t.Context(), view, request); !errors.Is(err, ErrActionRefused) || len(client.calls) != 1 {
+	if _, err := dispatcher.Submit(t.Context(), view, request); err != nil || len(client.calls) != 2 || client.calls[0].inputs["request_id"] != client.calls[1].inputs["request_id"] {
 		t.Fatalf("second dispatch = %v, calls = %+v", err, client.calls)
 	}
 }

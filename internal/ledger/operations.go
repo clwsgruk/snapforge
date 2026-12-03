@@ -33,7 +33,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 			terminalAlready = false
 		}
 
-		if terminalAlready && event.Scan == nil && event.ScanBatch == nil && event.ScanResult == nil {
+		if terminalAlready && event.ScanResult == nil {
 			return false, true, nil
 		}
 	} else {
@@ -51,10 +51,6 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 	projected := record.Operation
 
 	advance := replaceTerminal || projected.UpdatedAt.IsZero() || !event.OccurredAt.Before(projected.UpdatedAt)
-	if terminalAlready && event.ScanBatch != nil {
-		advance = false
-	}
-
 	if projected.CreatedAt.IsZero() || event.OccurredAt.Before(projected.CreatedAt) {
 		projected.CreatedAt = event.OccurredAt
 	}
@@ -212,16 +208,8 @@ func updatePhase(projected *databranch.Operation, event operation.Envelope) {
 	status := PhaseForEvent(event)
 	finished := completedAt(event)
 
-	step := ""
-	if event.ScanBatch != nil {
-		step = "batch:" + event.ScanBatch.BatchID
-		finished = event.OccurredAt
-	} else if event.Scan != nil {
-		step = "reconcile"
-	}
-
 	for index, phase := range projected.Phases {
-		if phase.Run.Repository == run.Repository && phase.Run.ID == run.ID && phase.Run.Attempt == run.Attempt && phase.Job == run.Workflow && phase.Step == step {
+		if phase.Run.Repository == run.Repository && phase.Run.ID == run.ID && phase.Run.Attempt == run.Attempt && phase.Job == run.Workflow && phase.Step == "" {
 			projected.Phases[index].Status = status
 
 			projected.Phases[index].CompletedAt = finished
@@ -234,25 +222,13 @@ func updatePhase(projected *databranch.Operation, event operation.Envelope) {
 	}
 
 	projected.Phases = append(projected.Phases, databranch.Phase{
-		Name: string(event.Kind), Job: run.Workflow, Step: step, Status: status, Run: run,
+		Name: string(event.Kind), Job: run.Workflow, Status: status, Run: run,
 		Iteration: event.RepairIteration, StartedAt: event.OccurredAt, CompletedAt: finished,
 	})
 }
 
 // PhaseForEvent maps an envelope's lifecycle to its Actions phase conclusion.
 func PhaseForEvent(event operation.Envelope) databranch.PhaseStatus {
-	// Batch envelopes keep the overall scan running while recording the
-	// final result of a worker that has already returned.
-	if event.ScanBatch != nil {
-		if slices.ContainsFunc(event.ScanBatch.Repositories, func(repository operation.RepositoryScan) bool {
-			return !repository.Complete
-		}) {
-			return databranch.PhaseFailure
-		}
-
-		return databranch.PhaseSuccess
-	}
-
 	switch event.Status {
 	case operation.StatusPending:
 		return databranch.PhaseQueued

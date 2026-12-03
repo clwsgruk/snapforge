@@ -41,70 +41,12 @@ type reduction struct {
 	changes map[string]Record
 	options Options
 	now     time.Time
-	direct  bool
 	claims  []databranch.WorkItem
 }
 
-// Apply reduces events against an in-memory coherent branch state. It performs
-// no I/O and returns no partial Change on error. Duplicate event IDs with the
-// same canonical digest are acknowledged without a commit; conflicting reuse
-// is rejected. New audit records and every changed projection are returned for
-// one atomic publisher commit.
-func Apply(base State, events []operation.Envelope, options Options) (Change, error) {
-	options = options.withDefaults()
-
-	state, err := cloneState(base)
-	if err != nil {
-		return Change{}, err
-	}
-
-	ordered := slices.Clone(events)
-	slices.SortStableFunc(ordered, func(left, right operation.Envelope) int {
-		if compared := left.OccurredAt.Compare(right.OccurredAt); compared != 0 {
-			return compared
-		}
-
-		return compareString(left.EventID, right.EventID)
-	})
-
-	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC()}
-	acknowledged := make([]string, 0, len(ordered))
-
-	for _, event := range ordered {
-		checkpoint, err := cloneState(r.state)
-		if err != nil {
-			return Change{}, err
-		}
-
-		changesBefore := maps.Clone(r.changes)
-
-		acknowledgedID, digest, err := r.processEvent(event)
-		if err != nil {
-			r.state = checkpoint
-			r.changes = changesBefore
-
-			input := QuarantineInput{
-				EventID: event.EventID, OperationID: event.OperationID, Kind: event.Kind,
-				Run: event.Run, Actor: event.Actor, OccurredAt: event.OccurredAt, Reason: err.Error(),
-			}
-			if quarantineErr := r.recordQuarantine(input, digest); quarantineErr != nil {
-				return Change{}, quarantineErr
-			}
-
-			acknowledged = append(acknowledged, event.EventID)
-
-			continue
-		}
-
-		acknowledged = append(acknowledged, acknowledgedID)
-	}
-
-	return r.finish(acknowledged)
-}
-
-func (r *reduction) finish(acknowledged []string) (Change, error) {
+func (r *reduction) finish() (Change, error) {
 	if len(r.changes) == 0 {
-		return Change{Dashboard: r.state.Dashboard, Acknowledged: acknowledged, Cursor: r.state.Cursor}, nil
+		return Change{Dashboard: r.state.Dashboard}, nil
 	}
 
 	r.normalizeDashboard()
@@ -122,52 +64,44 @@ func (r *reduction) finish(acknowledged []string) (Change, error) {
 
 	slices.SortFunc(records, func(left, right Record) int { return compareString(left.Path, right.Path) })
 
-	return Change{Records: records, Dashboard: r.state.Dashboard, Acknowledged: acknowledged, Cursor: r.state.Cursor}, nil
+	return Change{Records: records, Dashboard: r.state.Dashboard}, nil
 }
 
-func (r *reduction) processEvent(event operation.Envelope) (string, string, error) {
+func (r *reduction) processEvent(event operation.Envelope) error {
 	digest, err := databranch.EventDigest(event)
 	if err != nil {
-		return event.EventID, "", err
+		return err
 	}
 
 	if receipt, ok := r.state.Events[event.EventID]; ok {
 		if receipt.PayloadDigest != digest {
-			return event.EventID, digest, fmt.Errorf("%w: event %s", ErrEventConflict, event.EventID)
+			return fmt.Errorf("%w: event %s", ErrEventConflict, event.EventID)
 		}
 
-		return event.EventID, digest, nil
-	}
-
-	if !r.direct && event.RecoveryPhase != "" {
-		return event.EventID, digest, fmt.Errorf("%w: claimed recovery requires protected maintenance", ErrBindingConflict)
-	}
-
-	if record, ok := r.state.Operations[event.OperationID]; ok && record.Operation.Owner != nil && !r.direct {
-		return event.EventID, digest, fmt.Errorf("%w: owned operation requires direct publication", ErrBindingConflict)
+		return nil
 	}
 
 	if err := event.Validate(); err != nil {
-		return event.EventID, digest, fmt.Errorf("validate event %s: %w", event.EventID, err)
+		return fmt.Errorf("validate event %s: %w", event.EventID, err)
 	}
 
 	if event.Kind == operation.KindClassify {
 		event, err = r.checkClassificationEvent(event)
 		if err != nil {
-			return event.EventID, digest, err
+			return err
 		}
 	}
 
 	accepted, err := r.applyEvent(event, digest)
 	if err != nil {
-		return event.EventID, digest, fmt.Errorf("reduce event %s: %w", event.EventID, err)
+		return fmt.Errorf("reduce event %s: %w", event.EventID, err)
 	}
 
 	if err := r.recordAudit(event, digest, accepted); err != nil {
-		return event.EventID, digest, fmt.Errorf("record event %s audit: %w", event.EventID, err)
+		return fmt.Errorf("record event %s audit: %w", event.EventID, err)
 	}
 
-	return event.EventID, digest, nil
+	return nil
 }
 
 func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, error) {
@@ -194,22 +128,6 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 	changed, protected, err := r.applyOperation(event, digest)
 	if err != nil {
 		return false, err
-	}
-
-	if event.Scan != nil && (event.Outcome == operation.OutcomeCompleted || event.Outcome == operation.OutcomeScanIncomplete || event.Outcome == operation.OutcomeInventoryUnavailable) {
-		if err := r.applyScan(event, digest); err != nil {
-			return false, err
-		}
-
-		changed = true
-	}
-
-	if event.ScanBatch != nil {
-		if err := r.applyScanBatch(event, digest); err != nil {
-			return false, err
-		}
-
-		changed = true
 	}
 
 	if !protected && event.Measure != nil && event.Kind == operation.KindMeasure && event.Outcome == operation.OutcomeCompleted {
@@ -244,20 +162,6 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 		if event.Classification != nil {
 			r.projectClassification(event.Subject.Repository, *event.Classification)
 			r.projectScanActions()
-
-			if !r.direct {
-				if err := r.reserveLegacyClassifiedWork(event); err != nil {
-					return false, err
-				}
-			}
-		}
-
-		if event.Scan != nil || event.ScanBatch != nil {
-			r.projectScanActions()
-
-			if err := r.reserveScannedEffects(event); err != nil {
-				return false, err
-			}
 		}
 
 		r.projectOperatorControls()
@@ -296,13 +200,12 @@ func (r *reduction) recordAudit(event operation.Envelope, digest string, accepte
 		entry.URL = fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt)
 	}
 
-	// Valid transitions, including protected no-ops, are accepted for dedupe.
-	// Only quarantined inputs have accepted:false and never enter this index.
-	record := databranch.AuditRecord{SchemaVersion: databranch.RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest, Accepted: true, Entry: entry}
+	// Every verified event binds its identity, including protected no-ops.
+	record := databranch.AuditRecord{SchemaVersion: databranch.RecordSchemaVersion, EventID: event.EventID, PayloadDigest: digest, Accepted: accepted, Entry: entry}
 	r.state.Events[event.EventID] = record
 	r.state.Dashboard.Audit = append(r.state.Dashboard.Audit, entry)
 
-	return putAuditRecords(r.changes, event, record)
+	return putRecord(r.changes, databranch.EventPath(event.EventID), record)
 }
 
 func cloneState(base State) (State, error) {
@@ -317,26 +220,11 @@ func cloneState(base State) (State, error) {
 	}
 
 	state := NewState(base.Head, dashboard)
-	if base.Cursor != nil {
-		cursor := *base.Cursor
-		state.Cursor = &cursor
-	}
-
 	state.Operations = maps.Clone(base.Operations)
-	state.Scans = maps.Clone(base.Scans)
-	state.ScanBatches = maps.Clone(base.ScanBatches)
 	state.Events = maps.Clone(base.Events)
 
 	if state.Operations == nil {
 		state.Operations = make(map[string]databranch.OperationRecord)
-	}
-
-	if state.Scans == nil {
-		state.Scans = make(map[string]ScanRecord)
-	}
-
-	if state.ScanBatches == nil {
-		state.ScanBatches = make(map[string]ScanBatchRecord)
 	}
 
 	if state.Events == nil {
@@ -368,14 +256,4 @@ func compareString(left, right string) int {
 	default:
 		return 0
 	}
-}
-
-var _ Reducer = BranchReducer{}
-
-func (r *reduction) reserveLegacyClassifiedWork(event operation.Envelope) error {
-	if err := r.reserveClassifiedRepair(event.Subject.Repository, *event.Classification); err != nil {
-		return err
-	}
-
-	return r.reserveCurrentEffects(event.Subject)
 }

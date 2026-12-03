@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -35,39 +36,20 @@ func revisionView() View {
 	return view
 }
 
-func TestRepairInputsUsePacketFContractAndRemainingBudget(t *testing.T) {
-	dispatcher := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
-	})
-	request := DispatchRequest{
-		RequestID: "req-revise", Action: operation.ActionRevise, SubjectID: "action-proposal",
-		BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Guidance: "Preserve the existing icon path",
-	}
-
+func TestRevisionDispatchBindsOnlyThePublishedSubject(t *testing.T) {
 	view := revisionView()
+	req := DispatchRequest{RequestID: "req-revise", Action: operation.ActionRevise, SubjectID: view.PendingActions[0].ID, BindingHash: view.PendingActions[0].BindingHash}
 
-	_, inputs, _, err := dispatcher.inputs(view, request)
-	if err != nil {
-		t.Fatalf("inputs(): %v", err)
+	d := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{Actor: operation.OperatorActor})
+	if _, _, _, err := d.inputs(view, req); !errors.Is(err, ErrActionRefused) {
+		t.Fatalf("empty guidance error = %v", err)
 	}
 
-	checks := map[string]string{
-		"repair_operation_id": "op-repair-revision-req-revise", "repair_iteration": "1",
-		"finding_summary": "snapcraft pack failed", "classification_summary": "Source defect in the snap",
-		"classification_evidence_json": `["compiler exited 1"]`, "base_sha": strings.Repeat("b", 40),
-		"context_ref": "scan-current", "guidance": request.Guidance,
-	}
-	for key, want := range checks {
-		if inputs[key] != want {
-			t.Errorf("input %s = %q, want %q", key, inputs[key], want)
-		}
-	}
+	req.Guidance = "Retain the previous layout"
 
-	view.ClassificationHistory[0].Evidence = nil
-
-	_, inputs, _, err = dispatcher.inputs(view, request)
-	if err != nil || inputs["classification_evidence_json"] != "[]" {
-		t.Fatalf("nil evidence inputs = %+v, err = %v", inputs, err)
+	_, inputs, _, err := d.inputs(view, req)
+	if err != nil || len(inputs) != 6 || inputs["guidance"] != req.Guidance || inputs["expected_binding"] != req.BindingHash {
+		t.Fatalf("revision inputs = %+v, %v", inputs, err)
 	}
 }
 
@@ -90,8 +72,7 @@ func TestRetryInputsStartFreshLinkedRepair(t *testing.T) {
 		t.Fatalf("inputs(): %v", err)
 	}
 
-	if inputs["repair_operation_id"] != "op-repair-retry-req-retry" || inputs["repair_iteration"] != "0" ||
-		inputs["base_sha"] != "" || inputs["retry_of"] != "op-repair-example" {
+	if len(inputs) != 6 || inputs["action"] != "retry" || inputs["subject_id"] != "op-repair-example" {
 		t.Fatalf("retry inputs = %+v", inputs)
 	}
 }

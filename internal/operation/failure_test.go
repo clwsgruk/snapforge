@@ -136,6 +136,7 @@ func TestNormalizeRejectsNonTerminalResults(t *testing.T) {
 		expected := expectedFor(ht, envelope)
 
 		for _, status := range []Status{StatusPending, StatusRunning} {
+			envelope.ScanResult = nil
 			envelope.Status, envelope.Outcome, envelope.OperatorRetryAllowed = status, "", false
 
 			got, err := Normalize(mustEncode(ht, envelope), expected)
@@ -161,7 +162,7 @@ func TestNormalizeRejectsIterationRollback(t *testing.T) {
 		})))
 		dispatched := hegel.Draw(ht, hegel.Integers(1, MaxRepairIterations))
 		envelope.Kind, envelope.Outcome, envelope.Status = KindRepair, outcome, outcome.Status()
-		envelope.Scan, envelope.ScanBatch, envelope.Measure = nil, nil, nil
+		envelope.ScanResult, envelope.Measure = nil, nil
 		envelope.OperatorRetryAllowed, envelope.RepairIteration = false, dispatched
 
 		if err := envelope.Validate(); err != nil {

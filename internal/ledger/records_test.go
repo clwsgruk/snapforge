@@ -28,8 +28,8 @@ func TestAuditRecordDecodingRejectsMalformedInput(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		batch, _ := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
-		_, change := applyChange(ht, testBase(), batch)
+		event := testWorkerFailure()
+		_, change := applyChange(ht, testBase(), event)
 
 		record := recordAt(change.Records, "events/")
 		if record.Path == "" {
@@ -67,9 +67,9 @@ func TestAuditRecordDecodingRejectsMalformedInput(t *testing.T) {
 func TestEventDigestSurvivesJSONFormatting(t *testing.T) {
 	t.Parallel()
 
-	batch, _ := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
+	event := testWorkerFailure()
 
-	encoded, err := json.MarshalIndent(batch, "", "  ")
+	encoded, err := json.MarshalIndent(event, "", "  ")
 	if err != nil {
 		t.Fatalf("marshal envelope: %v", err)
 	}
@@ -79,14 +79,14 @@ func TestEventDigestSurvivesJSONFormatting(t *testing.T) {
 		t.Fatalf("Decode(): %v", err)
 	}
 
-	first, err := databranch.EventDigest(batch)
+	first, err := databranch.EventDigest(event)
 	if err != nil {
-		t.Fatalf("EventDigest(): %v", err)
+		t.Fatalf("databranch.EventDigest(): %v", err)
 	}
 
 	second, err := databranch.EventDigest(decoded)
 	if err != nil {
-		t.Fatalf("EventDigest() after round trip: %v", err)
+		t.Fatalf("databranch.EventDigest() after round trip: %v", err)
 	}
 
 	if first != second {
@@ -98,7 +98,7 @@ func TestMeasurementIsRecordedAtItsProducingAttempt(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 42, Attempt: 1}
+		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MaintenanceWorkflow, ID: 42, Attempt: 1}
 		measure := operation.Measure{
 			HeadSHA:                   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			TreeBytes:                 hegel.Draw(ht, hegel.Integers[int64](0, 1<<40)),
@@ -141,7 +141,7 @@ func TestMeasurementIsRecordedAtItsProducingAttempt(t *testing.T) {
 func TestMeasurementProjectionDoesNotRegressOrCrossTerminalProtection(t *testing.T) {
 	t.Parallel()
 
-	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 42, Attempt: 1}
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MaintenanceWorkflow, ID: 42, Attempt: 1}
 	measure := operation.Measure{HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", TreeBytes: 100, DashboardBytes: 50, ReachableHistoryBytes: 500, WeeklyGrowthBytes: 25, FileCount: 2, CommitCount: 3}
 	event := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-measure-new", OperationID: "op-measure-42", Kind: operation.KindMeasure,
@@ -188,7 +188,7 @@ func TestSuccessfulMeasurementRetryReplacesFailedAttempt(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: "measure.yml", ID: 42, Attempt: 1}
+		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MaintenanceWorkflow, ID: 42, Attempt: 1}
 		started := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 		failed := operation.FailureRecord(operation.Expected{
 			OperationID: "op-measure-42", Kind: operation.KindMeasure, Run: run, OccurredAt: started, StepOutcome: operation.StepFailure,

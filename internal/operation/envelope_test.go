@@ -145,7 +145,7 @@ func TestContractViolationsAreRejected(t *testing.T) {
 var envelopeFields = []string{
 	"schema_version", "event_id", "operation_id", "kind", "run", "recorded_by", "repair_iteration", "status",
 	"outcome", "reason", "occurred_at", "subject", "evidence", "operator_retry_allowed", "lineage", "request_id",
-	"actor", "scan", "scan_batch", "measure",
+	"actor", "scan_result", "measure", "classification", "intent", "public_evidence", "repair_attempts", "receipt", "staging", "recovery_phase",
 }
 
 // TestDecodeRejectsMalformedInput checks that truncated encodings, unknown
@@ -241,7 +241,7 @@ func TestInvalidCandidatesAreNeverEligibleForStaging(t *testing.T) {
 		candidate := drawEnvelope(ht, true)
 		run := drawRun(ht)
 		candidate.Kind, candidate.Run = KindRepair, &run
-		candidate.Scan, candidate.ScanBatch, candidate.Measure = nil, nil, nil
+		candidate.ScanResult, candidate.Measure = nil, nil
 		candidate.Status, candidate.Outcome = StatusSucceeded, OutcomeValidated
 		candidate.OperatorRetryAllowed = false
 		candidate.RepairIteration = hegel.Draw(ht, hegel.Integers(1, MaxRepairIterations))

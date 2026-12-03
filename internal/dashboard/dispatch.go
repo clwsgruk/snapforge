@@ -4,10 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -18,7 +16,7 @@ import (
 )
 
 var (
-	// ErrActionRefused reports a request that is not allowed by the current snapshot.
+	// ErrActionRefused reports a request that is not allowed by the current databranch.
 	ErrActionRefused = errors.New("dashboard action refused")
 	// ErrRequestConflict reports reuse of a request ID for different inputs.
 	ErrRequestConflict = errors.New("request ID was already used for another action")
@@ -72,8 +70,8 @@ type DispatcherOptions struct {
 }
 
 // Dispatcher validates and deduplicates operator workflow dispatches. Its
-// in-flight map collapses concurrent duplicate clicks; the request identity in
-// the run name supplies durable replay protection after a restart.
+// in-flight map collapses concurrent duplicate clicks. Published operations
+// retain the request identity after a restart.
 type Dispatcher struct {
 	clients    DispatchClientProvider
 	repository string
@@ -88,7 +86,6 @@ type Dispatcher struct {
 type dispatchResult struct {
 	fingerprint string
 	submission  Submission
-	workflow    string
 }
 
 // NewDispatcher constructs an operator App dispatcher.
@@ -105,7 +102,7 @@ func NewDispatcher(clients DispatchClientProvider, options DispatcherOptions) *D
 }
 
 // NewRequestID returns a cryptographically random identifier safe for the
-// operation and run-name alphabets.
+// operation identity.
 func NewRequestID() (string, error) {
 	var value [16]byte
 	if _, err := rand.Read(value[:]); err != nil {
@@ -154,18 +151,14 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 		return Submission{}, fmt.Errorf("create operator dispatch client: %w", err)
 	}
 
-	if request.Reconcile && directWorkflowEnabled(view) {
+	if request.Reconcile {
 		if err := d.rerunDecision(ctx, client, view, request); err != nil {
 			return Submission{}, err
 		}
 	} else {
-		if previous := d.handled[request.RequestID]; !request.Reconcile && previous.workflow != "" && previous.workflow != workflow {
-			return Submission{}, fmt.Errorf("%w: an earlier dispatch to %s has an unknown outcome", ErrActionRefused, previous.workflow)
-		}
-
 		if err := client.DispatchWorkflow(ctx, d.repository, workflow, d.ref, inputs); err != nil {
 			if !request.Reconcile {
-				d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint, workflow: workflow}
+				d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint}
 			}
 
 			return Submission{}, err
@@ -231,11 +224,7 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 			return "", nil, "", fmt.Errorf("%w: scan accepts only a request ID", ErrActionRefused)
 		}
 
-		if directWorkflowEnabled(view) {
-			return operation.MonitorWorkflow, map[string]string{"request_id": request.RequestID, "actor": d.actor}, "", nil
-		}
-
-		return "monitor.yml", map[string]string{"request_id": request.RequestID, "actor": d.actor}, "", nil
+		return operation.MonitorWorkflow, map[string]string{"request_id": request.RequestID, "actor": d.actor}, "", nil
 	}
 
 	target, err := dispatchTargetForRequest(view, request)
@@ -243,72 +232,26 @@ func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[str
 		return "", nil, "", err
 	}
 
-	intent := operation.NewIntent(request.Action, target.id, request.BindingHash, request.Guidance)
+	intent := operation.NewIntent(request.Action, target, request.BindingHash, request.Guidance)
 	if err := intent.Validate(operation.KindDecision); err != nil {
 		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
-	operationID, err := operation.IDForRequest(operation.KindDecision, request.RequestID)
-	if err != nil {
+	if _, err := operation.IDForRequest(operation.KindDecision, request.RequestID); err != nil {
 		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
-	if directWorkflowEnabled(view) {
-		if request.Action == operation.ActionRevise && strings.TrimSpace(request.Guidance) == "" {
-			return "", nil, "", fmt.Errorf("%w: revision guidance is required", ErrActionRefused)
-		}
-
-		return "decision.yml", map[string]string{
-			"request_id": request.RequestID, "action": string(request.Action), "subject_id": target.id,
-			"expected_binding": request.BindingHash, "actor": d.actor, "guidance": request.Guidance,
-		}, target.id, nil
+	if request.Action == operation.ActionRevise && strings.TrimSpace(request.Guidance) == "" {
+		return "", nil, "", fmt.Errorf("%w: revision guidance is required", ErrActionRefused)
 	}
 
-	subject := target.subject
-	lineage := target.lineage
-
-	runName, err := operation.DecisionRunName(operation.KindDecision, subject, lineage, request.RequestID, d.actor, intent.Digest())
-	if err != nil {
-		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
-	}
-
-	applyOperationID, err := operation.IDForRequest(operation.KindApply, request.RequestID)
-	if err != nil {
-		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
-	}
-
-	inputs := map[string]string{
-		"run_name": runName, "operation_id": operationID, "apply_operation_id": applyOperationID,
-		"request_id": request.RequestID,
-		"action":     string(request.Action), "subject_id": target.id, "action_id": subject.ActionID, "expected_binding": request.BindingHash,
-		"actor": d.actor, "repository": subject.Repository, "finding_id": subject.FindingID,
-		"proposal_id": subject.ProposalID, "parent_operation_id": lineage.ParentOperationID, "retry_of": lineage.RetryOf,
-	}
-
-	if request.Action == operation.ActionRevise || request.Action == operation.ActionRetry {
-		repair, err := d.repairInputs(view, request, target)
-		if err != nil {
-			return "", nil, "", err
-		}
-
-		maps.Copy(inputs, repair)
-	}
-
-	if request.Guidance != "" {
-		inputs["guidance"] = request.Guidance
-	}
-
-	return "decision.yml", inputs, target.id, nil
+	return "decision.yml", map[string]string{
+		"request_id": request.RequestID, "action": string(request.Action), "subject_id": target,
+		"expected_binding": request.BindingHash, "actor": d.actor, "guidance": request.Guidance,
+	}, target, nil
 }
 
-type dispatchTarget struct {
-	id      string
-	subject operation.Subject
-	lineage operation.Lineage
-	review  *databranch.ProposalReview
-}
-
-func dispatchTargetForRequest(view View, request DispatchRequest) (dispatchTarget, error) {
+func dispatchTargetForRequest(view View, request DispatchRequest) (string, error) {
 	if request.Reconcile {
 		return resumeTarget(view, request)
 	}
@@ -316,10 +259,10 @@ func dispatchTargetForRequest(view View, request DispatchRequest) (dispatchTarge
 	return boundTarget(view, request)
 }
 
-func boundTarget(view View, request DispatchRequest) (dispatchTarget, error) {
+func boundTarget(view View, request DispatchRequest) (string, error) {
 	if !operation.DecisionAction(request.Action) || !operation.ValidIdentifier(request.SubjectID) ||
 		request.BindingHash != "" && !operation.ValidIdentifier(request.BindingHash) {
-		return dispatchTarget{}, fmt.Errorf("%w: decision requires a valid action, subject, and binding", ErrActionRefused)
+		return "", fmt.Errorf("%w: decision requires a valid action, subject, and binding", ErrActionRefused)
 	}
 
 	allowed := false
@@ -334,38 +277,25 @@ func boundTarget(view View, request DispatchRequest) (dispatchTarget, error) {
 	}
 
 	if !allowed {
-		return dispatchTarget{}, fmt.Errorf("%w: action is not an allowed control at this snapshot", ErrActionRefused)
+		return "", fmt.Errorf("%w: action is not an allowed control at this snapshot", ErrActionRefused)
 	}
 
 	for _, action := range view.PendingActions {
 		if action.ID == request.SubjectID && action.BindingHash == request.BindingHash &&
 			(action.State == databranch.ActionPending || action.State == databranch.ActionSubmitted && action.RequestID == request.RequestID) {
-			return dispatchTarget{
-				id: action.ID,
-				subject: operation.Subject{
-					Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
-				},
-				lineage: operation.Lineage{ParentOperationID: action.OperationID}, review: action.Review,
-			}, nil
+			return action.ID, nil
 		}
 	}
 
 	if request.Action == operation.ActionRetry && request.BindingHash == "" {
 		for _, op := range view.Operations {
 			if op.ID == request.SubjectID && op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed {
-				return dispatchTarget{id: op.ID, subject: op.Subject, lineage: operation.Lineage{RetryOf: op.ID}}, nil
+				return op.ID, nil
 			}
 		}
 	}
 
-	return dispatchTarget{}, fmt.Errorf("%w: pending action or binding is stale", ErrActionRefused)
-}
-
-func directWorkflowEnabled(view View) bool {
-	var workflow string
-
-	return view.Trusted && json.Unmarshal(view.Configuration["monitor_workflow"], &workflow) == nil &&
-		workflow == operation.MonitorWorkflow
+	return "", fmt.Errorf("%w: pending action or binding is stale", ErrActionRefused)
 }
 
 // rerunDecision re-enters only failed jobs of the durable owner so successful

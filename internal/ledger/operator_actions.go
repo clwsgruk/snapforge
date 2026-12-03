@@ -11,12 +11,12 @@ import (
 // record it. Concurrent scans and competing decisions cannot authorize a stale
 // or already reserved action.
 func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
-	if r.direct && event.RecoveryPhase != "" {
+	if event.RecoveryPhase != "" {
 		return nil // Protected recovery already checked the exact durable owner and operation.
 	}
 
-	if operation.UsesAutomaticEffectNamespace(event.OperationID) || (event.Run != nil && event.Run.Workflow == operation.AutomaticEffectWorkflow) {
-		return r.checkAutomaticEffect(event)
+	if operation.UsesAutomaticEffectNamespace(event.OperationID) {
+		return r.checkDirectAutomaticEffect(r.state.Operations[event.OperationID], event)
 	}
 
 	if event.IsRecovered() || (event.Kind != operation.KindApply && event.Kind != operation.KindDecision) {
@@ -261,7 +261,7 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 		return fmt.Errorf("%w: operator child operation %s already exists", ErrBindingConflict, child.ID)
 	}
 
-	if r.direct && event.Run != nil {
+	if event.Run != nil {
 		child.Owner = directOwner(*event.Run)
 		if child.Kind == operation.KindRepair {
 			child.RepairObservation = currentRepairObservation(r.state.Dashboard, child.Subject)

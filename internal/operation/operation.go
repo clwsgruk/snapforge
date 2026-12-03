@@ -1,5 +1,5 @@
 // Package operation defines the operation and result envelope contract shared
-// by Snapforge workers, the data-branch ledger and the dashboard snapshot.
+// by Snapforge workers, the data-branch ledger and the dashboard databranch.
 //
 // Every worker job (scan, repair, decision, apply, sweep and measure) reports one
 // immutable Envelope. The publisher accepts only envelopes that decode and
@@ -23,8 +23,6 @@ const (
 	KindDecision Kind = "decision"
 	// KindApply performs one guarded target-repository effect.
 	KindApply Kind = "apply"
-	// KindSweep recovers unreported outcomes and replays retained envelopes.
-	KindSweep Kind = "sweep"
 	// KindMeasure records the weekly data-branch size and fetch measurements.
 	KindMeasure Kind = "measure"
 )
@@ -141,7 +139,7 @@ type outcomeRule struct {
 // whether it implies a repair attempt and the kinds that may report it. A nil
 // kinds slice permits every kind.
 var outcomeRules = map[Outcome]outcomeRule{
-	OutcomeCompleted:                {status: StatusSucceeded, kinds: []Kind{KindScan, KindClassify, KindApply, KindSweep, KindMeasure}},
+	OutcomeCompleted:                {status: StatusSucceeded, kinds: []Kind{KindScan, KindClassify, KindApply, KindMeasure}},
 	OutcomeAlreadyApplied:           {status: StatusSucceeded, kinds: []Kind{KindApply}},
 	OutcomeScanIncomplete:           {status: StatusFailed, retryable: true, kinds: []Kind{KindScan}},
 	OutcomeInventoryUnavailable:     {status: StatusFailed, retryable: true, kinds: []Kind{KindScan}},
@@ -190,7 +188,7 @@ func (o Outcome) permits(kind Kind) bool {
 
 func (k Kind) valid() bool {
 	switch k {
-	case KindScan, KindClassify, KindRepair, KindDecision, KindApply, KindSweep, KindMeasure:
+	case KindScan, KindClassify, KindRepair, KindDecision, KindApply, KindMeasure:
 		return true
 	default:
 		return false

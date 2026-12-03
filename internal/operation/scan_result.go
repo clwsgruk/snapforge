@@ -52,7 +52,7 @@ func (s ScanResult) CoverageComplete() bool {
 
 func (s ScanResult) validate(e Envelope, p *problems) {
 	p.check(e.Kind == KindScan && e.Run != nil && e.Run.Workflow == MonitorWorkflow, "scan_result requires a monitor scan")
-	p.check(e.Scan == nil && e.ScanBatch == nil && e.RecordedBy == nil, "scan_result cannot carry legacy scan sections or recorded_by")
+	p.check(e.RecordedBy == nil, "scan_result cannot carry recorded_by")
 	p.check(e.Run != nil && s.ID == ScanIDForRun(e.Run.ID) && e.OperationID == "op-"+s.ID, "scan_result does not match its run and operation ID")
 	p.check(e.Outcome == OutcomeCompleted || e.Outcome == OutcomeScanIncomplete || e.Outcome == OutcomeInventoryUnavailable,
 		"scan_result requires a terminal coverage outcome")

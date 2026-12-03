@@ -12,7 +12,6 @@ on:
         options:
           - recover
           - measure
-          - replay
         default: recover
         required: true
 
@@ -27,13 +26,6 @@ jobs:
     secrets: inherit
     with:
       phase: recovery
-
-  replay:
-    if: github.event_name == 'workflow_dispatch' && inputs.task == 'replay'
-    uses: ./.github/workflows/publish-state.yml
-    secrets: inherit
-    with:
-      phase: replay
 
   measure:
     if: github.event.schedule == '23 6 * * 1' || inputs.task == 'measure'

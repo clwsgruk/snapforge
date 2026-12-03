@@ -20,8 +20,8 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 		observed := testPublishTime.Add(-2 * time.Hour)
 		runID := hegel.Draw(ht, hegel.Integers[int64](10, 10000))
 		finding, source := classificationFixture(repo, observed, runID+3)
-		batch, coverage := testScanEvents(runID, repo, observed, []observation.Finding{finding})
-		result := &batch.ScanBatch.Repositories[0]
+		eventScan, _ := directScanFixture(t, runID, 1, repo, observed)
+		result := operation.RepositoryScan{Repository: repo, Complete: true, Findings: []observation.Finding{finding}, Observation: &observation.Observation{SchemaVersion: 3, CollectedAt: observed.Format(time.RFC3339), RepositorySource: "inventory", Repositories: []string{repo}}}
 		result.Classifications = []observation.Classification{{
 			ID: source.AssessmentID, Repository: repo, FindingID: finding.ID, CreatedAt: observed,
 			ClassifierID: "unclassified-job", Disposition: observation.Unknown, Evidence: []string{},
@@ -32,31 +32,44 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 		}}
 		result.ClassificationSources = []operation.ClassificationSource{source}
 
-		digest, err := batch.ScanBatch.Digest()
+		ref, member, err := operation.EncodeScanRepository(result, observed)
 		if err != nil {
 			ht.Fatal(err)
 		}
 
-		coverage.Scan.Batches[0].ResultDigest = digest
-		id := source.ClassificationID(repo)
+		eventScan.ScanResult.Repositories = []operation.ScanRepositoryRef{ref}
 
-		staged, _ := applyChange(ht, testBase(), batch)
-		if _, found := staged.Operations[id]; found {
-			ht.Fatal("batch without coverage reserved classification")
+		payload, err := operation.Encode(eventScan)
+		if err != nil {
+			ht.Fatal(err)
 		}
 
-		state, _ := applyChange(ht, staged, coverage)
+		archive := encodeTestArchive(ht, map[string][]byte{"envelope.json": payload, ref.Path(): member})
+		handoff := databranch.ResultHandoff{OperationID: eventScan.OperationID, Phase: databranch.PhaseScan, RunID: runID, RunAttempt: 1, ArtifactID: 42, PayloadDigest: operation.PayloadDigest(payload)}
+
+		direct, err := readDirectArchive(archive, handoff, ActionsRun{Repository: directRepo, ID: runID, Attempt: 1, Workflow: operation.MonitorWorkflow})
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		change, _, err := applyDirectResult(testBase(), handoff, direct, true, testOptions())
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		state := advanceState(ht, testBase(), change)
+		id := source.ClassificationID(repo)
 
 		reservation, found := state.Operations[id]
 		if !found {
-			ht.Fatalf("coverage did not reserve classification: %+v", state.Dashboard.Quarantined)
+			ht.Fatalf("coverage did not reserve classification %s", id)
 		}
 
 		if _, current := databranch.CurrentClassificationSource(state.Dashboard, reservation.Operation); !current {
 			ht.Fatal("verified reservation does not bind the current observation")
 		}
 
-		variant := hegel.Draw(ht, hegel.Integers(0, 6))
+		variant := hegel.Draw(ht, hegel.Integers(0, 5))
 		if variant == 1 {
 			state.Dashboard.Findings[0].LastSeenAt = observed.Add(time.Minute)
 		}
@@ -82,34 +95,17 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 
 		event := operation.Envelope{
 			SchemaVersion: operation.SchemaVersion, OperationID: id, Kind: operation.KindClassify,
-			EventID: "evt-classify-test", Run: &operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.ClassificationWorkflow, ID: runID + 1, Attempt: 1},
+			EventID: "evt-classify-test", Run: &operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1},
 			OccurredAt: observed.Add(time.Hour), Subject: reservation.Operation.Subject, Actor: actor,
 			Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, Reason: operation.ClassificationReason(operation.OutcomeCompleted),
 			Classification: verdict,
 		}
-		if variant == 6 {
-			recorder := operation.Run{Repository: event.Run.Repository, Workflow: "sweep.yml", ID: runID + 8, Attempt: 1}
-
-			recovered, err := operation.RecoveredRecord(operation.Expected{
-				OperationID: id, Kind: operation.KindClassify, Run: *event.Run, Subject: event.Subject,
-				OccurredAt: observed.Add(10 * time.Minute), RecordedBy: &recorder,
-			}, operation.OutcomeUnknown, "")
-			if err != nil {
-				ht.Fatal(err)
+		if variant == 4 || variant == 5 {
+			if _, err := reduceEvents(state, event); err == nil {
+				ht.Fatalf("accepted unbound classification for variant %d", variant)
 			}
 
-			state, _ = applyChange(ht, state, recovered)
-
-			_, latest := testScanEvents(runID+4, repo, observed.Add(20*time.Minute), nil)
-			latest.Outcome, latest.Status = operation.OutcomeScanIncomplete, operation.StatusFailed
-			entry := &latest.Scan.Batches[0]
-			entry.RunAttempt, entry.ResultDigest = 0, ""
-			entry.CompleteRepositories, entry.ReturnedRepositories = []string{}, []string{}
-
-			state, _ = applyChange(ht, state, latest)
-			if state.Dashboard.Findings[0].Status != observation.FindingOpen {
-				ht.Fatal("incomplete coverage must retain the open finding")
-			}
+			return
 		}
 
 		state, _ = applyChange(ht, state, event)
@@ -120,17 +116,8 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			want = operation.OutcomeCompleted
 		}
 
-		if variant == 4 || variant == 5 {
-			want = ""
-		}
-
 		if got.Outcome != want {
-			ht.Fatalf("classification outcome = %q, want %q: %+v", got.Outcome, want, state.Dashboard.Quarantined)
-		}
-
-		_, repaired := state.Operations[operation.AutomaticRepairID(repo, finding.ID)]
-		if repaired != (variant == 0) {
-			ht.Fatalf("classification proposed a repair for variant %d: %t", variant, repaired)
+			ht.Fatalf("classification outcome = %q, want %q", got.Outcome, want)
 		}
 
 		latest := databranch.LatestClassification(state.Dashboard.Classifications, repo, finding.ID)

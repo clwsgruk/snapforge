@@ -36,10 +36,10 @@ func RecoveryOutcome(conclusion string) Outcome {
 	}
 }
 
-// IsRecovered identifies a transition recorded by a sweep on behalf of
+// IsRecovered identifies a transition recorded by maintenance on behalf of
 // another workflow. Both attempts still require independent verification.
 func (e Envelope) IsRecovered() bool {
-	return e.Kind != KindSweep && e.RecordedBy != nil && (e.RecordedBy.Workflow == "sweep.yml" || e.RecordedBy.Workflow == MaintenanceWorkflow)
+	return e.RecordedBy != nil && e.RecordedBy.Workflow == MaintenanceWorkflow
 }
 
 func recoveredOutcome(outcome Outcome) bool {
@@ -51,27 +51,14 @@ func recoveredOutcome(outcome Outcome) bool {
 	}
 }
 
-// RecoveredRecord synthesizes a terminal outcome for an outstanding operation
-// after a sweep has inspected its original Actions attempt. The recording sweep
-// is mandatory and the original run remains in Run, so the durable audit and
-// dashboard phase link to the worker whose outcome was recovered. Event IDs are
-// deterministic for an operation, original attempt, repair budget and outcome.
-func RecoveredRecord(expected Expected, outcome Outcome, detail string) (Envelope, error) {
-	return recoveredRecord(expected, outcome, "", detail)
-}
-
 // RecoverClaim builds a provisional result from an inspected owned job.
 func RecoverClaim(expected Expected, outcome Outcome, phase, detail string) (Envelope, error) {
-	return recoveredRecord(expected, outcome, phase, detail)
-}
-
-func recoveredRecord(expected Expected, outcome Outcome, phase, detail string) (Envelope, error) {
 	if !recoveredOutcome(outcome) {
 		return Envelope{}, errInvalidRecoveredOutcome
 	}
 
-	if expected.RecordedBy == nil || (expected.RecordedBy.Workflow != "sweep.yml" && expected.RecordedBy.Workflow != MaintenanceWorkflow) {
-		return Envelope{}, fmt.Errorf("%w: recorded_by must identify a sweep", errInvalidRecoveredOutcome)
+	if expected.RecordedBy == nil || expected.RecordedBy.Workflow != MaintenanceWorkflow {
+		return Envelope{}, fmt.Errorf("%w: recorded_by must identify protected maintenance", errInvalidRecoveredOutcome)
 	}
 
 	label := map[Outcome]string{
@@ -103,10 +90,7 @@ func recoveredRecord(expected Expected, outcome Outcome, phase, detail string) (
 
 	run := expected.Run
 
-	eventID := "evt-recovered-" + strings.TrimPrefix(failureEventID(expected, outcome), "evt-")
-	if phase != "" {
-		eventID += "-" + phase
-	}
+	eventID := "evt-recovered-" + strings.TrimPrefix(failureEventID(expected, outcome), "evt-") + "-" + phase
 
 	event := Envelope{
 		SchemaVersion: SchemaVersion, EventID: eventID, OperationID: expected.OperationID, RecoveryPhase: phase,

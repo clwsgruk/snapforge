@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -12,10 +11,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
-
-	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 type fakeCommit struct {
@@ -364,201 +359,26 @@ func newFakeAPI(t *testing.T) (*GitAPI, *fakeGit, *httptest.Server) {
 	return api, fake, server
 }
 
-func TestPublisherContentionReloadsAndKeepsBothEvents(t *testing.T) {
-	api, fake, _ := newFakeAPI(t)
+func TestBootstrapOnlyCreatesAbsentDataRef(t *testing.T) {
+	api, fake, server := newFakeAPI(t)
+	defer server.Close()
 
-	publisher := Publisher{API: api, Options: testOptions(), RetryDelay: time.Nanosecond}
-	if _, err := publisher.Bootstrap(t.Context()); err != nil {
-		t.Fatalf("Bootstrap(): %v", err)
-	}
+	publisher := Publisher{API: api, Options: testOptions()}
 
-	firstBatch, firstCoverage := testScanEvents(41, "snapcrafters/first", time.Unix(1_700_000_000, 0).UTC(), nil)
-	secondBatch, secondCoverage := testScanEvents(42, "snapcrafters/second", time.Unix(1_700_000_100, 0).UTC(), nil)
-	arrived := make(chan struct{}, 4)
-	release := make(chan struct{})
-	fake.beforePatch = func() {
-		arrived <- struct{}{}
-
-		<-release
-	}
-
-	type result struct {
-		publication Publication
-		err         error
-	}
-
-	results := make(chan result, 2)
-
-	go func() {
-		publication, err := publisher.Publish(t.Context(), []operation.Envelope{firstBatch, firstCoverage})
-		results <- result{publication: publication, err: err}
-	}()
-	go func() {
-		other := Publisher{API: api, Options: testOptions(), RetryDelay: time.Nanosecond}
-
-		publication, err := other.Publish(t.Context(), []operation.Envelope{secondBatch, secondCoverage})
-		results <- result{publication: publication, err: err}
-	}()
-
-	<-arrived
-	<-arrived
-	close(release)
-
-	for range 2 {
-		result := <-results
-		if result.err != nil {
-			t.Fatalf("Publish() under contention: %v", result.err)
-		}
-
-		if result.publication.Attempts < 1 {
-			t.Fatal("publication did not report its attempts")
-		}
-	}
-
-	head, err := api.currentHead(t.Context())
+	genesis, err := publisher.Bootstrap(t.Context())
 	if err != nil {
-		t.Fatalf("currentHead(): %v", err)
+		t.Fatal(err)
 	}
 
-	events := []operation.Envelope{firstBatch, firstCoverage, secondBatch, secondCoverage}
-
-	state, err := api.Load(t.Context(), head, events)
-	if err != nil {
-		t.Fatalf("Load(): %v", err)
-	}
-
-	for _, event := range events {
-		if _, ok := state.Events[event.EventID]; !ok {
-			t.Errorf("event %s was lost during contention", event.EventID)
-		}
-	}
-
-	if fake.patchSuccess != 2 {
-		t.Fatalf("successful competing commits = %d, want 2", fake.patchSuccess)
-	}
-}
-
-func TestPublisherReplayAmbiguousResponseAndBootstrap(t *testing.T) {
-	api, fake, _ := newFakeAPI(t)
-	publisher := Publisher{API: api, Options: testOptions(), RetryDelay: time.Nanosecond}
-
-	bootstrap, err := publisher.Bootstrap(t.Context())
-	if err != nil {
-		t.Fatalf("Bootstrap(): %v", err)
-	}
-
-	root := fake.commits[bootstrap.CommitSHA]
-	if len(root.parents) != 0 || len(fake.trees[root.tree]) != 1 {
-		t.Fatalf("bootstrap is not a data-only root: %+v", root)
+	if fake.refs["refs/heads/data"] != genesis.CommitSHA {
+		t.Fatalf("data head = %s, want %s", fake.refs["refs/heads/data"], genesis.CommitSHA)
 	}
 
 	if _, err := publisher.Bootstrap(t.Context()); !errors.Is(err, ErrBranchExists) {
-		t.Fatalf("second Bootstrap() error = %v, want ErrBranchExists", err)
+		t.Fatalf("bootstrap over existing head: %v", err)
 	}
 
-	batch, coverage := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
-	events := []operation.Envelope{batch, coverage}
-
-	first, err := publisher.Publish(t.Context(), events)
-	if err != nil {
-		t.Fatalf("Publish(): %v", err)
-	}
-
-	created := len(fake.commits)
-
-	replay, err := publisher.Publish(t.Context(), events)
-	if err != nil {
-		t.Fatalf("replay Publish(): %v", err)
-	}
-
-	if replay.CommitSHA != "" || len(fake.commits) != created {
-		t.Fatalf("replay created a commit: %+v", replay)
-	}
-
-	if replay.Base.CommitSHA != first.CommitSHA {
-		t.Fatalf("replay base = %s, want %s", replay.Base.CommitSHA, first.CommitSHA)
-	}
-
-	otherBatch, otherCoverage := testScanEvents(43, "snapcrafters/other", time.Unix(1_700_000_100, 0).UTC(), nil)
-	fake.ambiguousOnce = true
-
-	ambiguous, err := publisher.Publish(t.Context(), []operation.Envelope{otherBatch, otherCoverage})
-	if err != nil {
-		t.Fatalf("ambiguous Publish(): %v", err)
-	}
-
-	if ambiguous.CommitSHA == "" || fake.patchSuccess != 2 {
-		t.Fatalf("ambiguous publication was not confirmed exactly once: %+v", ambiguous)
-	}
-
-	head, err := api.currentHead(t.Context())
-	if err != nil {
-		t.Fatalf("currentHead(): %v", err)
-	}
-
-	if head.CommitSHA != ambiguous.CommitSHA {
-		t.Fatalf("confirmed head = %s, publication = %s", head.CommitSHA, ambiguous.CommitSHA)
-	}
-}
-
-func TestPublishedDashboardMatchesAuditAtHead(t *testing.T) {
-	api, fake, _ := newFakeAPI(t)
-
-	publisher := Publisher{API: api, Options: testOptions(), RetryDelay: time.Nanosecond}
-	if _, err := publisher.Bootstrap(t.Context()); err != nil {
-		t.Fatalf("Bootstrap(): %v", err)
-	}
-
-	batch, coverage := testScanEvents(42, "snapcrafters/repository", time.Unix(1_700_000_000, 0).UTC(), nil)
-
-	events := []operation.Envelope{batch, coverage}
-	if _, err := publisher.Publish(t.Context(), events); err != nil {
-		t.Fatalf("Publish(): %v", err)
-	}
-
-	head, err := api.currentHead(t.Context())
-	if err != nil {
-		t.Fatalf("currentHead(): %v", err)
-	}
-
-	entries := fake.trees[head.TreeSHA]
-
-	dashboard, err := databranch.DecodeDashboard(fake.blobs[entries[databranch.DashboardPath]])
-	if err != nil {
-		t.Fatalf("decode committed dashboard: %v", err)
-	}
-
-	state, err := api.Load(t.Context(), head, events)
-	if err != nil {
-		t.Fatalf("Load(): %v", err)
-	}
-
-	for _, entry := range dashboard.Audit {
-		receipt, ok := state.Events[entry.EventID]
-		if !ok {
-			t.Errorf("visible audit %s has no receipt at %s", entry.EventID, head.CommitSHA)
-
-			continue
-		}
-
-		want, _ := json.Marshal(receipt.Entry)
-
-		got, _ := json.Marshal(entry)
-		if !bytes.Equal(got, want) {
-			t.Errorf("audit %s projection differs from its receipt", entry.EventID)
-		}
-
-		if entries[auditIndexPath(entry.EventID)] == "" {
-			t.Errorf("audit %s has no path-based dedupe index", entry.EventID)
-		}
-	}
-}
-
-func TestPublisherRequiresBootstrap(t *testing.T) {
-	api, _, _ := newFakeAPI(t)
-
-	publisher := Publisher{API: api, Options: testOptions()}
-	if _, err := publisher.Publish(t.Context(), nil); !errors.Is(err, ErrNoDataBranch) {
-		t.Fatalf("Publish() error = %v, want ErrNoDataBranch", err)
+	if fake.refs["refs/heads/data"] != genesis.CommitSHA {
+		t.Fatal("bootstrap replaced the existing ref")
 	}
 }

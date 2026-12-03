@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       phase:
-        description: Result type, monitor plan, recovery, or retained-artifact replay
+        description: Result type, monitor plan, or recovery
         required: true
         type: string
       operation_id:
@@ -41,7 +41,6 @@ on:
         required: true
         type: choice
         options:
-          - replay
           - bootstrap
 
 permissions:
@@ -107,8 +106,6 @@ jobs:
                 --producer-run-id "$GITHUB_RUN_ID" --producer-run-attempt "$GITHUB_RUN_ATTEMPT" ;;
             recovery)
               snapforge state recover --application-version "$REVISION" ;;
-            replay)
-              snapforge state publish --application-version "$REVISION" ;;
             bootstrap)
               [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/publish-state.yml@refs/heads/gha" ]]
               snapforge state bootstrap --application-version "$REVISION" ;;

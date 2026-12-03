@@ -4,158 +4,30 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var errPublisherAPI = errors.New("ledger publisher requires a Git Data API client")
 
-// Publication describes the confirmed branch update. CommitSHA is empty when
-// every envelope was already acknowledged and no commit was necessary.
+// Publication identifies the newly bootstrapped data branch.
 type Publication struct {
-	Base         Head
-	CommitSHA    string
-	Acknowledged []string
-	Attempts     int
+	Base      Head
+	CommitSHA string
+	Attempts  int
 }
 
 // Publisher reduces and commits through the Git Data API without a checkout.
 type Publisher struct {
 	API        *GitAPI
-	Reducer    Reducer
 	Options    Options
 	Attempts   int
 	RetryDelay time.Duration
-	// VerifyHead authenticates the exact base commit on direct writes and replay.
+	// VerifyHead authenticates the exact base commit for all updates after bootstrap.
 	VerifyHead func(context.Context, string) error
-}
-
-// Publish drains events into one atomic records+dashboard commit. A non-force
-// ref update races safely with other publishers: the loser reloads and reduces
-// the same envelopes again against the winner's head.
-func (p *Publisher) Publish(ctx context.Context, events []operation.Envelope) (Publication, error) {
-	return p.PublishWithCursor(ctx, events, nil)
-}
-
-// PublishWithCursor also persists an Actions collection high-water mark in the
-// same commit, or in a cursor-only commit when no new envelopes were found.
-func (p *Publisher) PublishWithCursor(ctx context.Context, events []operation.Envelope, cursor *PublicationCursor) (Publication, error) {
-	return p.publishWithQuarantine(ctx, events, nil, cursor, nil, false)
-}
-
-func (p *Publisher) publishWithQuarantine(ctx context.Context, events []operation.Envelope, quarantined []QuarantineInput, cursor *PublicationCursor, backlog *databranch.PublicationBacklog, drain bool) (Publication, error) {
-	if p.API == nil {
-		return Publication{}, errPublisherAPI
-	}
-
-	attempts := p.maxAttempts()
-
-	var lastErr error
-
-	for attempt := 1; attempt <= attempts; attempt++ {
-		head, err := p.API.currentHead(ctx)
-		if err != nil {
-			return Publication{}, err
-		}
-
-		reducer := p.Reducer
-		if reducer == nil {
-			reducer = BranchReducer{Loader: p.API, Options: p.Options}
-		}
-
-		change, err := reducer.Reduce(ctx, head, events)
-		if err != nil {
-			return Publication{}, err
-		}
-
-		change, err = ApplyQuarantine(change, quarantined, p.Options)
-		if err != nil {
-			return Publication{}, err
-		}
-
-		backlogChanged := drain && !publicationBacklogEqual(change.Dashboard.PublicationBacklog, backlog)
-		if drain {
-			change.Dashboard.PublicationBacklog = backlog
-		}
-
-		cursorChanged := cursor != nil && !cursor.Equal(change.Cursor)
-		if cursorChanged {
-			updated := *cursor
-			change.Cursor = &updated
-		}
-
-		if change.Empty() && !cursorChanged && !backlogChanged {
-			return Publication{Base: head, Acknowledged: change.Acknowledged, Attempts: attempt}, nil
-		}
-
-		commitSHA, err := p.commitChange(ctx, head, change)
-		if err != nil {
-			return Publication{}, err
-		}
-
-		err = p.API.updateDataRef(ctx, commitSHA)
-		if err == nil {
-			return Publication{Base: head, CommitSHA: commitSHA, Acknowledged: change.Acknowledged, Attempts: attempt}, nil
-		}
-
-		lastErr = err
-
-		confirmed, confirmedHead, confirmErr := p.confirm(ctx, events, change.Cursor)
-		if confirmErr != nil {
-			return Publication{}, confirmErr
-		}
-
-		if confirmed {
-			return Publication{Base: confirmedHead, CommitSHA: confirmedHead.CommitSHA, Acknowledged: change.Acknowledged, Attempts: attempt}, nil
-		}
-
-		if !isStatus(err, http.StatusConflict, http.StatusUnprocessableEntity) && attempt < attempts {
-			if err := sleepContext(ctx, p.retryDelay(attempt)); err != nil {
-				return Publication{}, err
-			}
-		}
-	}
-
-	return Publication{}, fmt.Errorf("%w: %w", ErrPublicationNotConfirmed, lastErr)
-}
-
-// Drain loads the durable cursor, collects every retained envelope and commits
-// the results and next cursor together.
-func (p *Publisher) Drain(ctx context.Context, collector Collector) (Publication, error) {
-	if p.API == nil {
-		return Publication{}, errPublisherAPI
-	}
-
-	head, err := p.API.currentHead(ctx)
-	if err != nil {
-		return Publication{}, err
-	}
-
-	state, err := p.API.Load(ctx, head, nil)
-	if err != nil {
-		return Publication{}, err
-	}
-
-	collected, err := collector.Collect(ctx, state.Cursor)
-	if err != nil {
-		return Publication{}, err
-	}
-
-	return p.publishWithQuarantine(ctx, collected.Events, collected.Quarantined, collected.Cursor, collected.Backlog, true)
-}
-
-func publicationBacklogEqual(left, right *databranch.PublicationBacklog) bool {
-	if left == nil || right == nil {
-		return left == right
-	}
-
-	return left.OldestUnprocessedAt.Equal(right.OldestUnprocessedAt) && left.LagSeconds == right.LagSeconds &&
-		left.PageLimitReached == right.PageLimitReached && left.RetentionGap == right.RetentionGap
 }
 
 // Bootstrap creates the independent data-only root commit with dashboard.json
@@ -212,15 +84,6 @@ func (p *Publisher) commitChange(ctx context.Context, head Head, change Change) 
 	}
 
 	records := append(slices.Clone(change.Records), Record{Path: databranch.DashboardPath, Content: encoded})
-	if change.Cursor != nil {
-		cursorRecord, err := databranch.EncodeRecord(change.Cursor)
-		if err != nil {
-			return "", err
-		}
-
-		records = append(records, Record{Path: publicationCursorPath, Content: cursorRecord})
-	}
-
 	slices.SortFunc(records, func(left, right Record) int { return compareString(left.Path, right.Path) })
 
 	treeSHA, err := p.API.createTree(ctx, head.TreeSHA, records)
@@ -229,44 +92,6 @@ func (p *Publisher) commitChange(ctx context.Context, head Head, change Change) 
 	}
 
 	return p.API.createCommit(ctx, "chore(data): publish operation envelopes", treeSHA, []string{head.CommitSHA})
-}
-
-func (p *Publisher) confirm(ctx context.Context, events []operation.Envelope, cursor *PublicationCursor) (bool, Head, error) {
-	head, err := p.API.currentHead(ctx)
-	if errors.Is(err, ErrNoDataBranch) {
-		return false, Head{}, nil
-	}
-
-	if err != nil {
-		return false, Head{}, nil // The bounded retry will look again.
-	}
-
-	state, err := p.API.Load(ctx, head, events)
-	if err != nil {
-		return false, Head{}, nil
-	}
-
-	if cursor != nil && !state.Cursor.Equal(cursor) {
-		return false, Head{}, nil
-	}
-
-	for _, event := range events {
-		receipt, ok := state.Events[event.EventID]
-		if !ok {
-			return false, Head{}, nil
-		}
-
-		digest, err := databranch.EventDigest(event)
-		if err != nil {
-			return false, Head{}, err
-		}
-
-		if receipt.PayloadDigest != digest {
-			return false, Head{}, fmt.Errorf("%w: event %s during ambiguous publication lookup", ErrEventConflict, event.EventID)
-		}
-	}
-
-	return true, head, nil
 }
 
 func (p *Publisher) retryDelay(attempt int) time.Duration {

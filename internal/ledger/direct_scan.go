@@ -6,10 +6,17 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
+
+type scanCoverage struct {
+	ID         string
+	Run        operation.Run
+	OccurredAt time.Time
+}
 
 func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, runID int64, scan operation.ScanResult) (bool, error) {
 	if scan.Inventory.Digest == "" {
@@ -52,7 +59,7 @@ func (r *reduction) applyDirectScan(result directResult, pinInventory bool) erro
 		return nil
 	}
 
-	coverage := ScanCoverageAttempt{OperationID: event.OperationID, Run: *event.Run, OccurredAt: event.OccurredAt, Scan: operation.Scan{ID: scan.ID}}
+	coverage := scanCoverage{ID: scan.ID, Run: *event.Run, OccurredAt: event.OccurredAt}
 	for _, repository := range result.repositories {
 		if err := r.mergeRepository(coverage, repository); err != nil {
 			return err

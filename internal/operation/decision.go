@@ -100,26 +100,6 @@ func RequestEventID(kind Kind, operationID string, run Run) string {
 	return "evt-" + hex.EncodeToString(sum[:16])
 }
 
-// DecisionRunName builds the canonical decision/apply display title consumed by
-// the publisher. Every optional field is present with '-' as its empty marker.
-func DecisionRunName(kind Kind, subject Subject, lineage Lineage, requestID, actor, intentDigest string) (string, error) {
-	if kind != KindDecision && kind != KindApply {
-		return "", fmt.Errorf("%w: run name kind must be decision or apply", ErrInvalid)
-	}
-
-	operationID, err := IDForRequest(kind, requestID)
-	if err != nil {
-		return "", err
-	}
-
-	return formatRunName(kind, map[string]string{
-		"op": operationID, "repo": subject.Repository, "finding": subject.FindingID,
-		"proposal": subject.ProposalID, "action": subject.ActionID, "request": requestID,
-		"parent": lineage.ParentOperationID, "retry": lineage.RetryOf, "actor": actor,
-		"intent": intentDigest,
-	})
-}
-
 // RepairIDForRequest returns the reserved child identity for a revision or retry.
 func RepairIDForRequest(action Action, requestID string) (string, error) {
 	var prefix string

@@ -48,22 +48,6 @@ func (r *reduction) normalizeDashboard() {
 		})
 	}
 
-	slices.SortFunc(dashboard.Quarantined, func(left, right databranch.QuarantineEntry) int {
-		if compared := left.RecordedAt.Compare(right.RecordedAt); compared != 0 {
-			return compared
-		}
-
-		if left.ArtifactID != right.ArtifactID {
-			return compareInt64(left.ArtifactID, right.ArtifactID)
-		}
-
-		return compareString(left.EventID, right.EventID)
-	})
-
-	if len(dashboard.Quarantined) > MaxRecentAudit {
-		dashboard.Quarantined = slices.Clone(dashboard.Quarantined[len(dashboard.Quarantined)-MaxRecentAudit:])
-	}
-
 	slices.SortFunc(dashboard.Audit, func(left, right databranch.AuditEntry) int {
 		if compared := left.RecordedAt.Compare(right.RecordedAt); compared != 0 {
 			return compared
@@ -78,10 +62,6 @@ func (r *reduction) normalizeDashboard() {
 
 	if dashboard.Settings == nil {
 		dashboard.Settings = make(map[string]json.RawMessage)
-	}
-
-	if dashboard.Quarantined == nil {
-		dashboard.Quarantined = []databranch.QuarantineEntry{}
 	}
 
 	if dashboard.Coverage == nil {

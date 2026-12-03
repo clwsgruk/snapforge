@@ -121,7 +121,7 @@ func applyMonitorPlan(base State, run operation.Run, path string, options Option
 	}
 
 	options = options.withDefaults()
-	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true}
+	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC()}
 	plan := databranch.MonitorPlan{SchemaVersion: databranch.RecordSchemaVersion, Owner: *directOwner(run), Repairs: databranch.Matrix{Include: []databranch.WorkItem{}}, Effects: databranch.Matrix{Include: []databranch.WorkItem{}}}
 
 	scan := state.Dashboard.LastScan
@@ -148,7 +148,7 @@ func applyMonitorPlan(base State, run operation.Run, path string, options Option
 		return Change{}, databranch.MonitorPlan{}, err
 	}
 
-	change, err := r.finish(nil)
+	change, err := r.finish()
 
 	return change, plan, err
 }

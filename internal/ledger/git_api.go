@@ -20,7 +20,6 @@ import (
 
 const (
 	maxGitAPIResponseBytes = 140 << 20
-	publicationCursorPath  = "publication/cursor.json"
 )
 
 var (
@@ -135,7 +134,7 @@ func (a *GitAPI) commitHead(ctx context.Context, sha string) (Head, error) {
 
 // Load reads the dashboard and only affected records by path at one commit.
 // It never requests a recursive tree, so growth in audit history cannot
-// truncate reads. It implements Loader.
+// truncate reads.
 func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelope) (State, error) {
 	if head.TreeSHA == "" {
 		observed, err := a.commitHead(ctx, head.CommitSHA)
@@ -162,88 +161,24 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 
 	state := NewState(head, dashboard)
 
-	paths := map[string]bool{publicationCursorPath: true}
+	paths := make(map[string]bool)
 	for _, event := range events {
 		paths[databranch.OperationPath(event.OperationID)] = true
-
-		paths[auditIndexPath(event.EventID)] = true
-		if event.Scan != nil {
-			paths[scanPath(event.Scan.ID)] = true
-
-			paths[scanBatchIndexPath(event.Scan.ID)] = true
-			for _, batch := range event.Scan.Batches {
-				paths[scanBatchPath(event.Scan.ID, batch.ID)] = true
-			}
-		}
-
-		if event.ScanBatch != nil {
-			paths[scanPath(event.ScanBatch.ScanID)] = true
-			paths[scanBatchIndexPath(event.ScanBatch.ScanID)] = true
-			paths[scanBatchPath(event.ScanBatch.ScanID, event.ScanBatch.BatchID)] = true
-		}
+		paths[databranch.EventPath(event.EventID)] = true
 	}
 
-	loaded := make(map[string]bool)
-
-	for len(paths) > 0 {
-		for path := range paths {
-			delete(paths, path)
-
-			if loaded[path] {
-				continue
-			}
-
-			loaded[path] = true
-
-			data, err := a.fileAtPath(ctx, path, head.CommitSHA)
-			if isStatus(err, http.StatusNotFound) {
-				continue
-			}
-
-			if err != nil {
-				return State{}, err
-			}
-
-			if err := loadRecord(&state, path, data); err != nil {
-				return State{}, fmt.Errorf("load %s: %w", path, err)
-			}
-
-			if strings.HasSuffix(path, "/batches/index.json") {
-				index, err := DecodeScanBatchIndex(data)
-				if err != nil {
-					return State{}, err
-				}
-
-				for _, id := range index.BatchIDs {
-					paths[scanBatchPath(index.ScanID, id)] = true
-				}
-			}
+	for path := range paths {
+		data, err := a.fileAtPath(ctx, path, head.CommitSHA)
+		if isStatus(err, http.StatusNotFound) {
+			continue
 		}
-	}
 
-	for _, record := range state.Scans {
-		for _, attempt := range record.Attempts {
-			for _, batch := range attempt.Scan.Batches {
-				path := scanBatchPath(record.ScanID, batch.ID)
-				if loaded[path] {
-					continue
-				}
+		if err != nil {
+			return State{}, err
+		}
 
-				loaded[path] = true
-
-				data, err := a.fileAtPath(ctx, path, head.CommitSHA)
-				if isStatus(err, http.StatusNotFound) {
-					continue
-				}
-
-				if err != nil {
-					return State{}, err
-				}
-
-				if err := loadRecord(&state, path, data); err != nil {
-					return State{}, err
-				}
-			}
+		if err := loadRecord(&state, path, data); err != nil {
+			return State{}, fmt.Errorf("load %s: %w", path, err)
 		}
 	}
 
@@ -252,13 +187,6 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 
 func loadRecord(state *State, path string, data []byte) error {
 	switch {
-	case path == publicationCursorPath:
-		record, err := DecodePublicationCursor(data)
-		if err != nil {
-			return err
-		}
-
-		state.Cursor = &record
 	case strings.HasPrefix(path, "operations/"):
 		record, err := databranch.DecodeOperationRecord(data)
 		if err != nil {
@@ -278,27 +206,7 @@ func loadRecord(state *State, path string, data []byte) error {
 		if databranch.EventPath(record.EventID) != path {
 			return fmt.Errorf("%w: event identity differs from %s", databranch.ErrInvalidRecord, path)
 		}
-		if record.Accepted {
-			state.Events[record.EventID] = record
-		}
-	case strings.HasSuffix(path, "/batches/index.json"):
-		if _, err := DecodeScanBatchIndex(data); err != nil {
-			return err
-		}
-	case strings.Contains(path, "/batches/"):
-		record, err := DecodeScanBatchRecord(data)
-		if err != nil {
-			return err
-		}
-
-		state.ScanBatches[scanBatchKey(record.ScanID, record.BatchID)] = record
-	case strings.HasPrefix(path, "scans/"):
-		record, err := DecodeScanRecord(data)
-		if err != nil {
-			return err
-		}
-
-		state.Scans[record.ScanID] = record
+		state.Events[record.EventID] = record
 	}
 
 	return nil

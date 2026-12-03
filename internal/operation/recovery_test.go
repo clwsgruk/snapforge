@@ -8,12 +8,12 @@ import (
 	"hegel.dev/go/hegel"
 )
 
-func TestRecoveredRecordProperties(t *testing.T) {
+func TestRecoverClaimProperties(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		run := Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: hegel.Draw(ht, hegel.Integers[int64](1, 1<<53)), Attempt: hegel.Draw(ht, hegel.Integers(1, 20))}
-		recorder := Run{Repository: run.Repository, Workflow: "sweep.yml", ID: run.ID + 1, Attempt: 1}
+		run := Run{Repository: "clwsgruk/snapforge", Workflow: MonitorWorkflow, ID: hegel.Draw(ht, hegel.Integers[int64](1, 1<<53)), Attempt: hegel.Draw(ht, hegel.Integers(1, 20))}
+		recorder := Run{Repository: run.Repository, Workflow: MaintenanceWorkflow, ID: run.ID + 1, Attempt: 1}
 		outcome := hegel.Draw(ht, hegel.SampledFrom([]Outcome{OutcomeCancelled, OutcomeTimedOut, OutcomeInterrupted, OutcomeUnknown}))
 		text, secret := drawSecret(ht)
 		expected := Expected{
@@ -21,9 +21,9 @@ func TestRecoveredRecordProperties(t *testing.T) {
 			Subject: Subject{Repository: "snapcrafters/example", FindingID: "finding-1"}, OccurredAt: drawInstant(ht),
 		}
 
-		event, err := RecoveredRecord(expected, outcome, hegel.Draw(ht, hegel.Text().MaxSize(50))+" "+text)
+		event, err := RecoverClaim(expected, outcome, RecoveryRepair, hegel.Draw(ht, hegel.Text().MaxSize(50))+" "+text)
 		if err != nil {
-			ht.Fatalf("RecoveredRecord(): %v", err)
+			ht.Fatalf("RecoverClaim(): %v", err)
 		}
 
 		if event.Status != outcome.Status() || event.Outcome != outcome || event.Run == nil || *event.Run != run ||
@@ -35,12 +35,12 @@ func TestRecoveredRecordProperties(t *testing.T) {
 			ht.Fatalf("recovered reason %q leaks a secret or omits the run link", event.Reason)
 		}
 
-		replayed, err := RecoveredRecord(expected, outcome, "different diagnostic detail")
+		replayed, err := RecoverClaim(expected, outcome, RecoveryRepair, "different diagnostic detail")
 		if err != nil || replayed.EventID != event.EventID {
 			ht.Fatalf("recovery event ID is not deterministic: %q then %q, %v", event.EventID, replayed.EventID, err)
 		}
 
-		if _, err := RecoveredRecord(expected, OutcomeWorkerError, ""); err == nil {
+		if _, err := RecoverClaim(expected, OutcomeWorkerError, RecoveryRepair, ""); err == nil {
 			ht.Fatal("generic worker-error was accepted as an observed recovery outcome")
 		}
 	})
@@ -54,16 +54,16 @@ func TestRecoveredEnvelopeRejectsOtherOutcomesAndPublishedSections(t *testing.T)
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		run := Run{Repository: "clwsgruk/snapforge", Workflow: "repair.yml", ID: 42, Attempt: 1}
-		recorder := Run{Repository: run.Repository, Workflow: "sweep.yml", ID: 99, Attempt: 1}
+		run := Run{Repository: "clwsgruk/snapforge", Workflow: MonitorWorkflow, ID: 42, Attempt: 1}
+		recorder := Run{Repository: run.Repository, Workflow: MaintenanceWorkflow, ID: 99, Attempt: 1}
 		expected := Expected{
 			OperationID: "op-repair-42", Kind: KindRepair, Run: run, RecordedBy: &recorder, OccurredAt: drawInstant(ht),
 			Subject: Subject{Repository: "snapcrafters/example", FindingID: "finding-1"}, RepairIteration: 3,
 		}
 
-		event, err := RecoveredRecord(expected, OutcomeUnknown, "")
+		event, err := RecoverClaim(expected, OutcomeUnknown, RecoveryRepair, "")
 		if err != nil {
-			ht.Fatalf("RecoveredRecord(): %v", err)
+			ht.Fatalf("RecoverClaim(): %v", err)
 		}
 
 		for _, outcome := range sortedOutcomes() {
@@ -80,8 +80,9 @@ func TestRecoveredEnvelopeRejectsOtherOutcomesAndPublishedSections(t *testing.T)
 		}
 
 		for _, addSection := range []func(*Envelope){
-			func(e *Envelope) { e.Scan = &Scan{} },
-			func(e *Envelope) { e.ScanBatch = &ScanBatchResult{} },
+			func(e *Envelope) { e.ScanResult = &ScanResult{} },
+			func(e *Envelope) { e.PublicEvidence = []PublicEvidenceRef{{}} },
+			func(e *Envelope) { e.Classification = &ClassificationResult{} },
 			func(e *Envelope) { e.Measure = &Measure{} },
 			func(e *Envelope) { e.Intent = &Intent{} },
 			func(e *Envelope) { e.Receipt = &EffectReceipt{} },

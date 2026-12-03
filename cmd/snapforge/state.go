@@ -25,7 +25,6 @@ type gitAPIFactory func(ledger.GitAPIOptions) (*ledger.GitAPI, error)
 func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *cobra.Command {
 	command := newCommandGroup("state", "Publish or measure data-branch state")
 	command.AddCommand(
-		newStatePublishCommand(factory),
 		newStateBootstrapCommand(factory), newMeasureCommand(dependencies),
 		newPublishResultCommand(factory), newPlanMonitorCommand(factory), newStateRecoverCommand(factory),
 	)
@@ -35,20 +34,12 @@ func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *co
 	return command
 }
 
-func newStatePublishCommand(factory gitAPIFactory) *cobra.Command {
-	return newPublisherCommand(factory, "publish", "Commit unacknowledged envelopes to the data branch", false)
-}
-
 func newStateBootstrapCommand(factory gitAPIFactory) *cobra.Command {
-	return newPublisherCommand(factory, "bootstrap", "Create the initial data branch", true)
-}
-
-func newPublisherCommand(factory gitAPIFactory, use, short string, bootstrap bool) *cobra.Command {
 	var repository, apiURL, version string
 
 	command := &cobra.Command{
-		Use:   use,
-		Short: short,
+		Use:   "bootstrap",
+		Short: "Create the initial data branch",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			token := os.Getenv("SNAPFORGE_PUBLISHER_TOKEN")
@@ -63,25 +54,18 @@ func newPublisherCommand(factory gitAPIFactory, use, short string, bootstrap boo
 
 			publisher := ledger.Publisher{API: api, Options: ledger.Options{ApplicationVersion: version}}
 
-			var publication ledger.Publication
-			if bootstrap {
-				publication, err = publisher.Bootstrap(command.Context())
-			} else {
-				publication, err = publisher.Drain(command.Context(), ledger.Collector{API: api})
-			}
-
+			publication, err := publisher.Bootstrap(command.Context())
 			if err != nil {
 				return err
 			}
 
 			return json.NewEncoder(command.OutOrStdout()).Encode(struct {
-				BaseSHA      string `json:"base_sha"`
-				CommitSHA    string `json:"commit_sha,omitempty"`
-				Acknowledged int    `json:"acknowledged"`
-				Attempts     int    `json:"attempts"`
+				BaseSHA   string `json:"base_sha"`
+				CommitSHA string `json:"commit_sha,omitempty"`
+				Attempts  int    `json:"attempts"`
 			}{
 				BaseSHA: publication.Base.CommitSHA, CommitSHA: publication.CommitSHA,
-				Acknowledged: len(publication.Acknowledged), Attempts: publication.Attempts,
+				Attempts: publication.Attempts,
 			})
 		},
 	}

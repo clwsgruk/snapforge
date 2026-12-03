@@ -7,13 +7,10 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// resumeTarget accepts only the identical durable intent. Re-entering an apply
-// under a new Actions run triggers inspection of remote facts, while re-entering
-// a repair checks for an already registered run before dispatch.
-func resumeTarget(view View, request DispatchRequest) (dispatchTarget, error) {
+func resumeTarget(view View, request DispatchRequest) (string, error) {
 	decisionID, err := operation.IDForRequest(operation.KindDecision, request.RequestID)
 	if err != nil {
-		return dispatchTarget{}, fmt.Errorf("%w: %w", ErrActionRefused, err)
+		return "", fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
 	intent := operation.NewIntent(request.Action, request.SubjectID, request.BindingHash, request.Guidance)
@@ -23,18 +20,16 @@ func resumeTarget(view View, request DispatchRequest) (dispatchTarget, error) {
 		}
 
 		if op.Intent == nil || *op.Intent != intent {
-			return dispatchTarget{}, ErrRequestConflict
+			return "", ErrRequestConflict
 		}
 
 		return resumeReservedChild(view, op, intent)
 	}
 
-	return dispatchTarget{}, fmt.Errorf("%w: no published decision matches the request", ErrActionRefused)
+	return "", fmt.Errorf("%w: no published decision matches the request", ErrActionRefused)
 }
 
-func resumeReservedChild(view View, decision Operation, intent operation.Intent) (dispatchTarget, error) {
-	target := dispatchTarget{id: intent.SubjectID, subject: decision.Subject, lineage: decision.Lineage}
-
+func resumeReservedChild(view View, decision Operation, intent operation.Intent) (string, error) {
 	var due bool
 
 	switch decision.Outcome {
@@ -62,21 +57,19 @@ func resumeReservedChild(view View, decision Operation, intent operation.Intent)
 	}
 
 	if !due {
-		return dispatchTarget{}, fmt.Errorf("%w: the published decision has no unresolved child", ErrActionRefused)
+		return "", fmt.Errorf("%w: the published decision has no unresolved child", ErrActionRefused)
 	}
 
 	if intent.Action == operation.ActionRetry {
-		return target, nil
+		return intent.SubjectID, nil
 	}
 
 	for _, item := range view.PendingActions {
 		if item.ID == intent.SubjectID && item.BindingHash == intent.ExpectedBinding && item.RequestID == decision.RequestID &&
 			(item.State == databranch.ActionApproved || item.State == databranch.ActionInvalidated || item.State == databranch.ActionRevisionRequested) {
-			target.review = item.Review
-
-			return target, nil
+			return intent.SubjectID, nil
 		}
 	}
 
-	return dispatchTarget{}, fmt.Errorf("%w: the reserved action binding is unavailable", ErrActionRefused)
+	return "", fmt.Errorf("%w: the reserved action binding is unavailable", ErrActionRefused)
 }

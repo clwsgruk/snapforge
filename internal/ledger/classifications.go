@@ -11,7 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, result operation.RepositoryScan) error {
+func (r *reduction) reserveScannedClassifications(coverage scanCoverage, result operation.RepositoryScan) error {
 	dashboard := &r.state.Dashboard
 	if current := dashboard.LastScan; current != nil && coverage.OccurredAt.Before(current.CompletedAt) {
 		return nil
@@ -34,25 +34,17 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 			Phases: []databranch.Phase{}, ClassificationSource: &source,
 		}
 
-		if r.direct {
-			if _, current := databranch.CurrentClassificationSource(r.state.Dashboard, child); !current {
-				continue
-			}
+		if _, current := databranch.CurrentClassificationSource(r.state.Dashboard, child); !current {
+			continue
 		}
 
 		if verdict, reuse := r.reusableClassification(result.Repository, source); reuse {
 			r.projectClassification(result.Repository, verdict)
 
-			if !r.direct {
-				if err := r.reserveClassifiedRepair(result.Repository, verdict); err != nil {
-					return err
-				}
-			}
-
 			continue
 		}
 
-		if r.direct && !r.claimClassification(&child, coverage) {
+		if !r.claimClassification(&child, coverage) {
 			continue
 		}
 
@@ -75,7 +67,7 @@ type classificationCandidate struct {
 	priorClaims int
 }
 
-func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, results []operation.RepositoryScan) error {
+func (r *reduction) reserveDirectClassifications(coverage scanCoverage, results []operation.RepositoryScan) error {
 	d := r.state.Dashboard
 
 	oldest := make(map[string]time.Time)
@@ -129,7 +121,7 @@ func priorClassificationClaims(operations []databranch.Operation, repository str
 	return count
 }
 
-func (r *reduction) claimClassification(child *databranch.Operation, coverage ScanCoverageAttempt) bool {
+func (r *reduction) claimClassification(child *databranch.Operation, coverage scanCoverage) bool {
 	var owned int
 
 	for _, previous := range r.state.Dashboard.Operations {
@@ -219,7 +211,7 @@ func (r *reduction) projectClassification(repo string, verdict operation.Classif
 	source := verdict.Source
 	history := r.state.Dashboard.Classifications
 
-	// The accepted scan batch retains the immutable deterministic assessment.
+	// The accepted scan retains the immutable deterministic assessment.
 	// Publish only one classification for this observation in the read model,
 	// so a newer scan can supersede the agent without a global revision bump.
 	index := slices.IndexFunc(history, func(assessment observation.Classification) bool {
@@ -249,24 +241,4 @@ func classificationSummary(disposition observation.Disposition) string {
 	default:
 		return "Sandboxed triage did not identify an actionable cause."
 	}
-}
-
-func (r *reduction) reserveClassifiedRepair(repo string, verdict operation.ClassificationResult) error {
-	if verdict.Disposition != observation.NonTransient {
-		return nil
-	}
-
-	dashboard := &r.state.Dashboard
-	for _, finding := range dashboard.Findings {
-		if finding.Repository != repo || !verdict.Source.MatchesFinding(finding) {
-			continue
-		}
-
-		if _, eligible := databranch.CurrentSourceDefect(finding, dashboard.Classifications); eligible &&
-			databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding) {
-			return r.reserveRepair(finding, r.now)
-		}
-	}
-
-	return nil
 }

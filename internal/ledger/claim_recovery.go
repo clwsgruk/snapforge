@@ -163,7 +163,7 @@ func applyClaimRecovery(base State, receipt *databranch.RecoveryReceipt, events 
 
 	options = options.withDefaults()
 
-	r := reduction{state: base, changes: make(map[string]Record), options: options, now: options.Now().UTC(), direct: true}
+	r := reduction{state: base, changes: make(map[string]Record), options: options, now: options.Now().UTC()}
 	for _, event := range events {
 		item := r.state.Operations[event.OperationID].Operation
 		if !ownedRecoveryMatches(item, event, receipt.Recorder) {
@@ -172,7 +172,7 @@ func applyClaimRecovery(base State, receipt *databranch.RecoveryReceipt, events 
 			continue
 		}
 
-		if _, _, err := r.processEvent(event); err != nil {
+		if err := r.processEvent(event); err != nil {
 			return Change{}, err
 		}
 
@@ -185,7 +185,7 @@ func applyClaimRecovery(base State, receipt *databranch.RecoveryReceipt, events 
 		}
 	}
 
-	return r.finish(receipt.EventIDs)
+	return r.finish()
 }
 
 func ownedRecoveryMatches(item databranch.Operation, event operation.Envelope, recorder operation.Run) bool {

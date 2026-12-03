@@ -10,34 +10,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// reserveScannedRepairs records an initial repair in the same tree as its
-// exact coverage and classification. A delayed older scan cannot authorize
-// new work after the latest scan has advanced.
-func (r *reduction) reserveScannedRepairs(coverage ScanCoverageAttempt, result operation.RepositoryScan) error {
-	dashboard := &r.state.Dashboard
-	if current := dashboard.LastScan; current != nil && coverage.OccurredAt.Before(current.CompletedAt) {
-		return nil
-	}
-
-	for _, finding := range result.Findings {
-		if _, ok := databranch.CurrentSourceDefect(finding, result.Classifications); !ok {
-			continue
-		}
-
-		if err := r.reserveRepair(finding, coverage.OccurredAt); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (r *reduction) reserveRepair(finding observation.Finding, when time.Time) error {
-	_, err := r.reserveRepairClaim(finding, when, nil)
-
-	return err
-}
-
 func (r *reduction) reserveRepairClaim(finding observation.Finding, when time.Time, owner *operation.ClaimOwner) (databranch.Operation, error) {
 	id := operation.AutomaticRepairID(finding.Repository, finding.ID)
 	if _, exists := r.state.Operations[id]; exists || slices.ContainsFunc(r.state.Dashboard.Operations, func(existing databranch.Operation) bool {
@@ -53,9 +25,7 @@ func (r *reduction) reserveRepairClaim(finding observation.Finding, when time.Ti
 		Budget: &databranch.RepairBudget{MaxIterations: operation.MaxRepairIterations},
 		Phases: []databranch.Phase{}, Owner: owner,
 	}
-	if owner != nil {
-		child.RepairObservation = currentRepairObservation(r.state.Dashboard, child.Subject)
-	}
+	child.RepairObservation = currentRepairObservation(r.state.Dashboard, child.Subject)
 
 	return child, r.storeClaim(child)
 }

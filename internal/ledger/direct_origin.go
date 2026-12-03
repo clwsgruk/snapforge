@@ -44,7 +44,7 @@ func (a *GitAPI) verifyDirectRun(ctx context.Context, h databranch.ResultHandoff
 		return ActionsRun{}, fmt.Errorf("%w: decision caller must be the operator App", ErrArtifactBinding)
 	}
 
-	if err := a.verifyReachableHead(ctx, run.HeadSHA, nil); err != nil {
+	if err := a.verifyReachableHead(ctx, run.HeadSHA); err != nil {
 		return ActionsRun{}, err
 	}
 

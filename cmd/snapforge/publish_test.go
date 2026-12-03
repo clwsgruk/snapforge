@@ -10,7 +10,7 @@ import (
 
 var errTestFactory = errors.New("test factory stop")
 
-func TestPublishUsesOnlyExplicitPublisherToken(t *testing.T) {
+func TestBootstrapUsesOnlyExplicitPublisherToken(t *testing.T) {
 	t.Setenv("SNAPFORGE_PUBLISHER_TOKEN", "app-installation-token")
 	t.Setenv("GITHUB_TOKEN", "ordinary-workflow-token")
 
@@ -34,7 +34,7 @@ func TestPublishUsesOnlyExplicitPublisherToken(t *testing.T) {
 	}
 }
 
-func TestPublishRejectsMissingOrNonAppToken(t *testing.T) {
+func TestBootstrapRejectsMissingOrNonAppToken(t *testing.T) {
 	t.Setenv("SNAPFORGE_PUBLISHER_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "ordinary-workflow-token")
 
@@ -44,7 +44,7 @@ func TestPublishRejectsMissingOrNonAppToken(t *testing.T) {
 
 		return nil, errTestFactory
 	})
-	command.SetArgs([]string{"state", "publish"})
+	command.SetArgs([]string{"state", "bootstrap"})
 	command.SetOut(io.Discard)
 	command.SetErr(io.Discard)
 
