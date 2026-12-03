@@ -92,11 +92,16 @@ test("approves the selected proposal and displays its submitted request", async 
     (item) => item.method() === "POST" && new URL(item.url()).pathname === "/api/v1/actions",
   );
 
-  await page
-    .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name: subject.title }) })
-    .getByRole("button", { name: "Approve and open PR" })
-    .click();
+  const proposal = page.getByRole("button", { name: new RegExp(subject.title) });
+  const otherDecision = page.getByRole("button", { name: /Review an unclassified failure/ });
+
+  await expect(proposal).toHaveAttribute("aria-expanded", "false");
+  await otherDecision.click();
+  await proposal.focus();
+  await page.keyboard.press("Enter");
+  await expect(otherDecision).toHaveAttribute("aria-expanded", "false");
+  await expect(proposal).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Approve and open PR" }).click();
 
   const submitted: unknown = (await request).postDataJSON();
 

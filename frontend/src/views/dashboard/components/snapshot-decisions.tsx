@@ -12,13 +12,22 @@ import type {
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
-import { repositoryName } from "@monitor/lib/repository";
 import { newActionRequestID, submitAction, type OperatorAction } from "@monitor/lib/submit-action";
+import { DecisionCard } from "@monitor/views/dashboard/components/decision-card";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
 
 type SnapshotDecisionsProps = { dashboard: Dashboard; onChanged: () => void };
 type Submission = { requestID: string; action: OperatorAction };
+
+const decisionLabels: Record<string, string> = {
+  "proposal-approval": "PR approval",
+  "classification-review": "Triage",
+  "enable-workflow": "Enable workflow",
+  rerun: "Rerun",
+  cancel: "Cancel run",
+  notify: "Notification",
+};
 
 const effectControls = [
   { action: "rerun", label: "Rerun failed jobs once" },
@@ -62,6 +71,12 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
   const [submissions, setSubmissions] = useState<Record<string, Submission>>({});
   const [guidance, setGuidance] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+
+  const [expanded, setExpanded] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get("action"),
+  );
+
+  const toggle = (id: string): void => setExpanded((current) => (current === id ? null : id));
   const controls = dashboard.allowed_controls ?? [];
   const operations = dashboard.operations ?? [];
 
@@ -88,10 +103,13 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
 
   const retryOperations = operations.filter(
     (operation) =>
-      controlFor(controls, "retry", operation.id) ||
-      Boolean(submissions[operation.id]) ||
-      pendingRetries.has(operation.id),
+      operation.kind === "repair" &&
+      (controlFor(controls, "retry", operation.id) ||
+        Boolean(submissions[operation.id]) ||
+        pendingRetries.has(operation.id)),
   );
+
+  const count = actions.length + retryOperations.length;
 
   const resume = async (requestID: string, verb: OperatorAction, subjectID: string, binding: string): Promise<void> => {
     if (pending.current.has(subjectID) || !dashboard.csrf_token) return;
@@ -199,7 +217,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
           <span className="eyebrow">Operator queue</span>
           <h2 id="snapshot-actions-heading">Pending decisions</h2>
         </div>
-        <StatusIndicator tone={actions.length > 0 ? "warning" : "success"} label={`${actions.length} pending`} />
+        <StatusIndicator tone={count > 0 ? "warning" : "success"} label={`${count} pending`} />
       </div>
       {!dashboard.mutations_enabled && (
         <p className="control-help">Snapshot actions require a fresh, trusted snapshot.</p>
@@ -237,9 +255,15 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
               : `Submitted · ${submission?.action ?? "decision"} · ${requestID}. Awaiting the next snapshot.`;
 
           return (
-            <article key={action.id} id={`action-${encodeURIComponent(action.id)}`}>
-              <span className="eyebrow">{repositoryName(action.repository)}</span>
-              <h3>{action.title}</h3>
+            <DecisionCard
+              key={action.id}
+              id={action.id}
+              repository={action.repository}
+              title={action.title}
+              label={decisionLabels[action.kind] ?? action.kind.replaceAll("-", " ")}
+              expanded={expanded === action.id}
+              onToggle={() => toggle(action.id)}
+            >
               <p>{action.summary}</p>
               <small>Created {relativeTime(action.created_at)}</small>
               {action.review && (
@@ -356,7 +380,7 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
                 </p>
               )}
               {effectURL && <ExternalLink url={effectURL} label="Open the resulting pull request" />}
-            </article>
+            </DecisionCard>
           );
         })}
         {retryOperations.map((operation) => {
@@ -366,9 +390,15 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
           const pendingRequest = pendingRetries.get(operation.id);
 
           return (
-            <article key={operation.id}>
-              <span className="eyebrow">{operation.subject?.repository ?? "Repair retry"}</span>
-              <h3>{operation.label}</h3>
+            <DecisionCard
+              key={operation.id}
+              id={operation.id}
+              repository={operation.subject?.repository}
+              title={operation.label}
+              label="Repair retry"
+              expanded={expanded === operation.id}
+              onToggle={() => toggle(operation.id)}
+            >
               <p>{operation.reason ?? "The recorded repair is eligible for an operator retry."}</p>
               <Button
                 importance="secondary"
@@ -400,10 +430,10 @@ export const SnapshotDecisions = ({ dashboard, onChanged }: SnapshotDecisionsPro
               <AppLink className="app-link" href={`/workflows/operations/${encodeURIComponent(operation.id)}`}>
                 Inspect the failed repair
               </AppLink>
-            </article>
+            </DecisionCard>
           );
         })}
-        {actions.length === 0 && retryOperations.length === 0 && <EmptyState>No decisions pending.</EmptyState>}
+        {count === 0 && <EmptyState>No decisions pending.</EmptyState>}
       </div>
     </section>
   );

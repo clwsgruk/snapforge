@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
@@ -23,7 +24,7 @@ type failedJobGateway struct {
 func (g *failedJobGateway) Get(_ context.Context, path string, target any) error {
 	g.paths = append(g.paths, path)
 	if path == "repos/snapcrafters/audacity/check-runs/101288812850/annotations?per_page=10" || path == "repos/snapcrafters/audacity/check-runs/101288812850/annotations?per_page=20" {
-		return json.Unmarshal([]byte(`[]`), target)
+		return json.Unmarshal([]byte(`[{"annotation_level":"warning","message":"Earlier warning"},{"annotation_level":"failure","message":"Process exited with code 4."}]`), target)
 	}
 
 	if path != "repos/snapcrafters/audacity/actions/runs/33958786670/attempts/2/jobs?per_page=100" {
@@ -32,7 +33,7 @@ func (g *failedJobGateway) Get(_ context.Context, path string, target any) error
 
 	decoder := json.NewDecoder(strings.NewReader(`{"jobs":[
 		{"id":101288813001,"name":"Release (amd64)","conclusion":"success","check_run_url":"https://api.github.com/repos/snapcrafters/audacity/check-runs/101288813001"},
-		{"id":101288812850,"name":"Release (arm64)","conclusion":"failure","html_url":"https://github.com/snapcrafters/audacity/actions/runs/33958786670/job/101288812850","check_run_url":"https://api.github.com/repos/snapcrafters/audacity/check-runs/101288812850"},
+		{"id":101288812850,"name":"Release (arm64)","conclusion":"failure","steps":[{"name":"Checkout","conclusion":"success"},{"name":"Build snap","conclusion":"failure"}],"html_url":"https://github.com/snapcrafters/audacity/actions/runs/33958786670/job/101288812850","check_run_url":"https://api.github.com/repos/snapcrafters/audacity/check-runs/101288812850"},
 		{"id":101293789363,"name":"Call for testing","conclusion":"skipped"}
 	]}`))
 	decoder.UseNumber()
@@ -60,6 +61,18 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/audacity", "id": int64(33958786670), "run_attempt": 2}, Options{FailedLogLines: 40, FailedAnnotationLimit: 10}, "now", &errorsFound)
 	if len(errorsFound) != 0 || len(gateway.logs) != 1 || gateway.logs[0] != "snapcrafters/audacity:101288812850" {
 		t.Fatalf("requests=%v, errors=%v, want only failed arm64 job", gateway.logs, errorsFound)
+	}
+
+	run := map[string]any{"name": "Release", "details": detail}
+
+	observed, err := redactObservation(map[string]any{"failed_runs": []any{run}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	findings, err := ExtractFindings("snapcrafters/audacity", "scan:release", observed, time.Unix(0, 0))
+	if err != nil || len(findings) != 1 || findings[0].Summary != "Step “Build snap” failed. Process exited with code 4." {
+		t.Fatalf("published failed step and annotation: findings=%+v err=%v", findings, err)
 	}
 
 	if len(gateway.paths) != 2 || gateway.paths[0] != "repos/snapcrafters/audacity/actions/runs/33958786670/attempts/2/jobs?per_page=100" || !strings.Contains(gateway.paths[1], "check-runs/101288812850/annotations?") {

@@ -1,6 +1,6 @@
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
-import { FindingsPanel } from "@monitor/views/dashboard/components/findings-panel";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
 import { RepairStatus } from "@monitor/views/dashboard/components/repair-status";
@@ -11,9 +11,6 @@ type DashboardPageProps = { dashboard: Dashboard | null; onChanged: () => void }
 
 const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.Element => {
   if (!dashboard) return <></>;
-
-  const failed = dashboard.failed_runs.slice(0, 8);
-  const running = dashboard.in_progress_runs.slice(0, 8);
 
   return (
     <>
@@ -30,7 +27,6 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
         </div>
       )}
       <SnapshotDecisions dashboard={dashboard} onChanged={onChanged} />
-      <FindingsPanel findings={dashboard.findings} />
       <RepairStatus operations={dashboard.operations} />
       <section className="attention-panel" aria-labelledby="running-github-heading">
         <div className="section-heading">
@@ -42,7 +38,7 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
             <ExternalLink url="https://github.com/orgs/snapcrafters/actions" label="View GitHub Actions" />
           </span>
         </div>
-        <GitHubWorkflowTable dashboard={dashboard} runs={running} variant="running" />
+        <GitHubWorkflowTable dashboard={dashboard} runs={dashboard.in_progress_runs} variant="running" />
       </section>
       <section className="attention-panel" aria-labelledby="failures-heading">
         <div className="section-heading">
@@ -51,8 +47,9 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
             <h2 id="failures-heading">Failed GitHub workflows</h2>
           </div>
         </div>
-        <GitHubWorkflowTable dashboard={dashboard} runs={failed} variant="failed" />
+        <GitHubWorkflowTable dashboard={dashboard} runs={dashboard.failed_runs} variant="failed" />
       </section>
+      <DisabledWorkflows workflows={dashboard.disabled_workflows} />
       <section className="attention-panel" aria-labelledby="testing-issues-heading">
         <div className="section-heading">
           <div>
@@ -60,7 +57,7 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
             <h2 id="testing-issues-heading">Testing issues</h2>
           </div>
         </div>
-        <GitHubItemTable items={dashboard.testing_issues.slice(0, 8)} variant="testing-issue" />
+        <GitHubItemTable items={dashboard.testing_issues} variant="testing-issue" />
       </section>
       <section className="attention-panel" aria-labelledby="pull-requests-heading">
         <div className="section-heading">
@@ -69,7 +66,7 @@ const DashboardPage = ({ dashboard, onChanged }: DashboardPageProps): React.JSX.
             <h2 id="pull-requests-heading">Open pull requests</h2>
           </div>
         </div>
-        <GitHubItemTable items={dashboard.pull_requests.slice(0, 8)} variant="pull-request" />
+        <GitHubItemTable items={dashboard.pull_requests} variant="pull-request" />
       </section>
     </>
   );

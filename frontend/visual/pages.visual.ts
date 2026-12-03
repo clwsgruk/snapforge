@@ -48,6 +48,14 @@ for (const width of [1440, 864, 768, 390]) {
         animations: "disabled",
         fullPage: true,
       });
+
+      if (name === "dashboard") {
+        for (const heading of ["Failed GitHub workflows", "Disabled workflows"]) {
+          const section = page.getByRole("region", { name: heading });
+
+          await section.screenshot({ path: testInfo.outputPath(`${heading}-${width}.png`), animations: "disabled" });
+        }
+      }
     }
 
     await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: emptyDashboard }));

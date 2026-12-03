@@ -22,9 +22,9 @@ const dashboard: Dashboard = {
     {
       id: "finding-1",
       repository: "snapcrafters/example",
-      kind: "workflow",
+      kind: "failed-run",
       status: "open",
-      summary: "Build failed",
+      summary: "The build step could not install libportaudio2.",
       source_url: "https://github.com/snapcrafters/example/actions/runs/42",
       first_seen_at: "2026-09-02T12:00:00Z",
       last_seen_at: "2026-09-02T12:00:00Z",
@@ -46,13 +46,14 @@ test("makes repository identity and the original failure prominent", () => {
     "https://github.com/snapcrafters/example/actions/runs/42",
   );
   expect(screen.getByText("Build stable snap")).toBeInTheDocument();
-  expect(screen.getByText("A failure explanation has not been recorded yet.")).toBeInTheDocument();
+  expect(screen.getByText("The build step could not install libportaudio2.")).toBeInTheDocument();
 });
 
 test("shows the latest durable classification as the failure reason", () => {
   const withReason: Dashboard = {
     ...dashboard,
-    findings: dashboard.findings.map((finding) => ({ ...finding, kind: "failed-run" })),
+    failed_runs: dashboard.failed_runs.map((run) => ({ ...run, run_attempt: 37 })),
+    findings: dashboard.findings.map((finding) => ({ ...finding, source_url: `${finding.source_url}/attempts/37` })),
     classification_history: [
       {
         id: "classification-1",
@@ -77,7 +78,7 @@ test("shows the latest durable classification as the failure reason", () => {
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open failed workflow for example" })).toHaveAttribute(
     "href",
-    "https://github.com/snapcrafters/example/actions/runs/42",
+    "https://github.com/snapcrafters/example/actions/runs/42/attempts/37",
   );
   expect(screen.queryByText("Open failed run")).not.toBeInTheDocument();
 });
@@ -111,7 +112,7 @@ test("shows running GitHub workflows separately from Snapforge runs", () => {
   expect(screen.queryByRole("link", { name: "View Snapforge runs" })).not.toBeInTheDocument();
 });
 
-test("presents testing issues and pull requests as GitHub work tables without workflow configuration", () => {
+test("shows testing issues, pull requests and disabled workflows in dedicated tables", () => {
   const withGitHubWork: Dashboard = {
     ...dashboard,
     testing_issues: [
@@ -140,7 +141,8 @@ test("presents testing issues and pull requests as GitHub work tables without wo
         name: "Disabled release",
         path: ".github/workflows/release.yml",
         role: "release-to-candidate",
-        state: "disabled",
+        state: "disabled_inactivity",
+        html_url: "https://github.com/snapcrafters/example/blob/main/.github/workflows/release.yml",
       },
     ],
   };
@@ -158,5 +160,10 @@ test("presents testing issues and pull requests as GitHub work tables without wo
   );
   expect(screen.getByText("update-stable → candidate")).toBeInTheDocument();
   expect(screen.queryByText(/GitHub workflow configuration/)).not.toBeInTheDocument();
-  expect(screen.queryByText("Disabled release")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Disabled release" })).toHaveAttribute(
+    "href",
+    "https://github.com/snapcrafters/example/blob/main/.github/workflows/release.yml",
+  );
+  expect(screen.getByText("Disabled due to inactivity")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Open findings" })).not.toBeInTheDocument();
 });

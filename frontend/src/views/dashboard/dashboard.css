@@ -2,6 +2,58 @@
   grid-column: 1 / -1;
 }
 
+.action-card {
+  background: var(--color-background);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-warning);
+}
+.action-card__header {
+  align-items: start;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: var(--dimension-200);
+  inline-size: 100%;
+  justify-content: space-between;
+  padding: var(--dimension-250);
+  text-align: start;
+}
+.action-card__header:hover {
+  background: var(--color-background-hover);
+}
+.action-card__header:focus-visible {
+  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
+  outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
+}
+.action-card__header-end {
+  align-items: center;
+  display: flex;
+  gap: var(--dimension-150);
+}
+.action-card__indicator {
+  font-size: var(--dimension-size-fontSize-300);
+  font-weight: var(--typography-weight-medium);
+  line-height: 1;
+  min-inline-size: var(--dimension-500);
+  text-align: center;
+}
+.action-card__body {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding: 0 var(--dimension-250) var(--dimension-250);
+}
+.action-card h3 {
+  font-size: var(--dimension-size-fontSize-400);
+  margin: 0;
+}
+.action-card__identity {
+  display: grid;
+  gap: var(--dimension-050);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .action-card__meta {
   align-items: center;
   color: var(--color-text-muted);
@@ -128,6 +180,7 @@
 }
 .github-workflow-table__reason {
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .github-workflow-table__metadata small {
   font-size: var(--dimension-size-fontSize-250);
@@ -142,12 +195,10 @@
   gap: var(--dimension-150);
   margin-block-start: var(--dimension-150);
 }
-.snapshot-action-list article,
 .repair-status-card {
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   padding: var(--dimension-200);
 }
-.snapshot-action-list h3,
 .repair-status-card h3 {
   font-size: var(--dimension-size-fontSize-400);
   margin: var(--dimension-050) 0;
@@ -162,20 +213,7 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-250);
 }
-.snapshot-findings-shell {
-  margin-block-start: var(--dimension-150);
-}
-.snapshot-findings {
-  table-layout: fixed;
-}
-.snapshot-findings th:first-child {
-  inline-size: 18%;
-}
-.snapshot-findings th:nth-child(3),
-.snapshot-findings th:nth-child(4) {
-  inline-size: 20%;
-}
-.snapshot-findings td {
+.disabled-workflows td {
   overflow-wrap: anywhere;
 }
 .repair-status-card__heading,
@@ -255,6 +293,18 @@
   .section-heading {
     align-items: start;
     flex-direction: column;
+  }
+  .action-card__header {
+    flex-direction: column;
+    gap: var(--dimension-100);
+    padding: var(--dimension-150);
+  }
+  .action-card__header-end {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+  .action-card__body {
+    padding: 0 var(--dimension-150) var(--dimension-150);
   }
   .action-card__controls .ds.button {
     inline-size: 100%;

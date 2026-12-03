@@ -25,7 +25,7 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 
 		run.Repository = repository
 		fingerprint := "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA
-		summary := "Workflow " + run.Name + " failed"
+		summary := observedFailureSummary(run.Name, value["details"])
 		findings = append(findings, newObservedFinding(repository, "failed-run", fingerprint, reference, summary, run.AttemptURL(), observedAt))
 	}
 
@@ -76,6 +76,57 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 	})
 
 	return findings, nil
+}
+
+// observedFailureSummary uses the already-redacted jobs from the observed attempt.
+func observedFailureSummary(workflow string, detailsValue any) string {
+	details, _ := detailsValue.(map[string]any)
+	jobs := objectList(details["failed_jobs"])
+
+	for _, job := range jobs {
+		if job["conclusion"] != "failure" {
+			continue
+		}
+
+		summary := failedStepOrJob(job)
+		// The observation pools check annotations. Attribute one to a job
+		// only when all annotations belong to that single failed job.
+		if len(jobs) == 1 {
+			summary = strings.TrimSpace(summary + " " + failureAnnotation(details))
+		}
+
+		if summary != "" {
+			return summary
+		}
+	}
+
+	return "Workflow " + workflow + " failed"
+}
+
+func failedStepOrJob(job map[string]any) string {
+	for _, step := range objectList(job["steps"]) {
+		name, _ := step["name"].(string)
+		if step["conclusion"] == "failure" && name != "" {
+			return fmt.Sprintf("Step “%s” failed.", name)
+		}
+	}
+
+	if name, _ := job["name"].(string); name != "" {
+		return fmt.Sprintf("Job “%s” failed.", name)
+	}
+
+	return ""
+}
+
+func failureAnnotation(details map[string]any) string {
+	for _, annotation := range objectList(details["annotations"]) {
+		message, _ := annotation["message"].(string)
+		if annotation["annotation_level"] == "failure" && strings.TrimSpace(message) != "" {
+			return message
+		}
+	}
+
+	return ""
 }
 
 func newObservedFinding(repository, kind, fingerprint, reference, summary, sourceURL string, observedAt time.Time) observation.Finding {

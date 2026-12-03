@@ -28,6 +28,15 @@ const operationLabels: Record<string, string> = {
 export const dashboard: Dashboard = {
   ...emptyDashboard,
   ...snapshot.observations,
+  disabled_workflows: [
+    {
+      repo: "snapcrafters/signal-desktop",
+      name: "Sync version with upstream",
+      path: ".github/workflows/sync-version.yml",
+      state: "disabled_inactivity",
+      html_url: "https://github.com/snapcrafters/signal-desktop/blob/candidate/.github/workflows/sync-version.yml",
+    },
+  ],
   findings: snapshot.findings,
   classification_history: snapshot.classification_history,
   coverage: snapshot.coverage,

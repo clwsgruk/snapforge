@@ -6,11 +6,11 @@ import type {
   OperationRun,
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
+import { attemptURL, positiveInteger, repositoryPattern } from "@monitor/lib/github-run";
 import { defaultControllerRepository } from "@monitor/lib/repository";
 
 export type OperationView = "all" | "in-flight" | "failed" | "completed" | "cancelled" | "unknown";
 
-const repositoryPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const views: OperationView[] = ["all", "in-flight", "failed", "completed", "cancelled", "unknown"];
 
 export const isOperationView = (value: string | null): value is OperationView =>
@@ -112,15 +112,6 @@ export const phasesForAttempt = (operation: SnapshotOperation, attempt: Operatio
   if (explicit.length > 0) return explicit;
 
   return operation.phases.filter((phase) => !phase.iteration && overlapsAttempt(phase, attempt));
-};
-
-const positiveInteger = (value: number | undefined): value is number =>
-  value !== undefined && Number.isSafeInteger(value) && value > 0;
-
-const attemptURL = (repository: string, runID: number, runAttempt: number): string | undefined => {
-  if (!repositoryPattern.test(repository) || !positiveInteger(runID) || !positiveInteger(runAttempt)) return undefined;
-
-  return `https://github.com/${repository}/actions/runs/${runID}/attempts/${runAttempt}`;
 };
 
 export const actionsRunURL = (run: OperationRun): string | undefined =>

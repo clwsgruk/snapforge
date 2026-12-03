@@ -9,18 +9,6 @@ import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const snapshotDashboard: Dashboard = {
   ...emptyDashboard,
-  findings: [
-    {
-      id: "finding-audacity-build",
-      repository: "snapcrafters/audacity",
-      kind: "failed-run",
-      status: "open",
-      summary: "snapcraft pack could not find libportaudio2",
-      source_url: "https://github.com/snapcrafters/audacity/actions/runs/555001/attempts/1",
-      first_seen_at: "2026-11-30T06:17:00Z",
-      last_seen_at: "2026-11-30T11:22:31Z",
-    },
-  ],
   summary: { repository_count: 1, failed_count: 1, in_progress_count: 0, needs_review_count: 1, health: "attention" },
   schedule: { cron: "17 * * * *", label: "hourly at :17 UTC, best effort", overdue_after_seconds: 7200 },
   scan_overdue: true,
@@ -80,12 +68,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("renders findings and exhausted repair on the overview", () => {
+test("renders the exhausted repair on the overview", () => {
   render(<DashboardPage dashboard={snapshotDashboard} onChanged={() => {}} />);
 
   expect(screen.queryByRole("heading", { name: "Collection status" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Data-branch growth" })).not.toBeInTheDocument();
-  expect(screen.getByText("snapcraft pack could not find libportaudio2")).toBeInTheDocument();
   expect(screen.getByText("Validation failed · 3 of 3 attempts")).toBeInTheDocument();
   expect(screen.getAllByText("Failed validator: snapcraft-native-lxd")).toHaveLength(3);
   expect(screen.getByRole("link", { name: "Open Actions run" })).toHaveAttribute(
@@ -296,6 +283,7 @@ test("blocks duplicate and conflicting decisions while awaiting the next snapsho
   });
 
   render(<DashboardPage dashboard={freshApproval} onChanged={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /Approve the desktop entry fix/ }));
   fireEvent.click(screen.getByRole("button", { name: "Approve and open PR" }));
 
   const approve = screen.getByRole("button", { name: "Approve and open PR" });
@@ -316,6 +304,7 @@ test.each([
   const fetch = vi.spyOn(globalThis, "fetch");
   const { rerender } = render(<DashboardPage dashboard={freshApproval} onChanged={() => {}} />);
 
+  fireEvent.click(screen.getByRole("button", { name: /Approve the desktop entry fix/ }));
   expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeEnabled();
   rerender(
     <DashboardPage dashboard={{ ...freshApproval, stale, trusted, mutations_enabled: false }} onChanged={() => {}} />,
@@ -372,6 +361,7 @@ test("checks GitHub for the same published effect request", async () => {
       onChanged={() => {}}
     />,
   );
+  fireEvent.click(screen.getByRole("button", { name: /Approve the desktop entry fix/ }));
   fireEvent.click(screen.getByRole("button", { name: "Check GitHub for the effect" }));
   expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
 

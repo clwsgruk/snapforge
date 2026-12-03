@@ -50,7 +50,7 @@ test.each([
         }}
       />,
     );
-    expect(screen.getByText(summary)).toBeInTheDocument();
+    expect(screen.getByText(disposition === "unknown" ? `Build failed. ${summary}` : summary)).toBeInTheDocument();
     expect(screen.queryByText("Snapcraft lost its connection to a remote service.")).not.toBeInTheDocument();
   },
 );

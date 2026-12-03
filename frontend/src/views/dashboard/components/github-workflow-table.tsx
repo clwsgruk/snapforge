@@ -1,9 +1,11 @@
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TableSurface } from "@monitor/components/table-surface";
-import type { ClassificationRevision, Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
+import type { Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { attemptURL } from "@monitor/lib/github-run";
 import { repositoryName } from "@monitor/lib/repository";
+import { failureReason } from "@monitor/views/dashboard/lib/failure-reason";
 
 const roleLabel = (role: string): string =>
   ({
@@ -17,47 +19,6 @@ type GitHubWorkflowTableProps = {
   dashboard: Dashboard;
   runs: WorkflowRun[];
   variant: "running" | "failed";
-};
-
-const firstSentence = (text: string): string => {
-  const sentence =
-    text
-      .trim()
-      .match(/^.*?[.!?](?:\s|$)/)?.[0]
-      ?.trim() ?? text.trim();
-
-  if (sentence.length <= 110) return sentence;
-
-  const shortened = sentence.slice(0, 107).replace(/\s+\S*$/, "");
-
-  return `${shortened}…`;
-};
-
-const classifiedReason = (classification: ClassificationRevision): string => {
-  return firstSentence(classification.summary);
-};
-
-const failureReason = (dashboard: Dashboard, run: WorkflowRun): string => {
-  const finding = dashboard.findings?.find(
-    (item) => item.kind === "failed-run" && item.status === "open" && item.source_url === run.html_url,
-  );
-
-  if (finding) {
-    let classification: ClassificationRevision | undefined;
-
-    for (const item of dashboard.classification_history ?? []) {
-      if (item.finding_id === finding.id && (!classification || item.revision > classification.revision)) {
-        classification = item;
-      }
-    }
-
-    if (classification) return classifiedReason(classification);
-  }
-
-  if (run.conclusion === "cancelled")
-    return "The workflow was cancelled before completing; no cause has been recorded yet.";
-
-  return "A failure explanation has not been recorded yet.";
 };
 
 const activity = (run: WorkflowRun): string =>
@@ -93,17 +54,18 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
           )}
           {runs.map((run) => {
             const repository = repositoryName(run.repo);
+            const url = (failed ? attemptURL(run.repo, run.id, run.run_attempt) : undefined) ?? run.html_url;
 
             return (
-              <tr key={`${run.repo}:${run.id}`}>
+              <tr key={`${run.repo}:${run.id}:${run.run_attempt ?? ""}`}>
                 <td data-heading="Workflow">
                   <div className="github-workflow-table__identity">
                     <strong>{repository}</strong>
                     <span className="github-workflow-table__title">
-                      {run.html_url ? (
+                      {url ? (
                         <a
                           className="app-link github-workflow-table__run-link"
-                          href={run.html_url}
+                          href={url}
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`Open ${failed ? "failed" : "running"} workflow for ${repository}`}
