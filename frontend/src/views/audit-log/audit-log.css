@@ -2,16 +2,6 @@
   grid-column: 1 / -1;
   min-inline-size: 0;
 }
-.audit-log-intro h2 {
-  font-weight: var(--typography-weight-regular);
-  font-size: var(--dimension-size-fontSize-500);
-  line-height: var(--dimension-500);
-  margin: var(--dimension-025) 0 0;
-}
-.audit-log-intro p {
-  color: var(--color-text-muted);
-  margin: var(--dimension-050) 0 0;
-}
 .audit-filters {
   --filter-field-label-weight: var(--typography-weight-medium);
   --filter-field-padding-block: 0;
@@ -19,7 +9,7 @@
   display: grid;
   gap: var(--dimension-150);
   grid-template-columns: repeat(3, minmax(10rem, 1fr)) repeat(2, minmax(9rem, 0.75fr));
-  margin-block: var(--dimension-300);
+  margin-block-end: var(--dimension-300);
 }
 .audit-table {
   min-inline-size: 48rem;

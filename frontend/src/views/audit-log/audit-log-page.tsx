@@ -101,13 +101,6 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
   return (
     <section className={`audit-log-page${expanded ? " audit-log-page--expanded" : ""}`}>
       <div className="audit-log-index">
-        <div className="audit-log-intro">
-          <div>
-            <span className="eyebrow">Completed actions</span>
-            <h2>Action history</h2>
-            <p>Successful external changes and operator decisions, tied to their Snapforge operations.</p>
-          </div>
-        </div>
         <div className="audit-filters" aria-label="Filter action history">
           <FilterField label="Repository">
             <select value={filters.repository} onChange={(event) => setFilter("repository", event.target.value)}>
