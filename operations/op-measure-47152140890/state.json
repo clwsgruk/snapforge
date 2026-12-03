@@ -1,0 +1,39 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-measure-47152140890",
+    "kind": "measure",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Measured data head 88d575593d79c36618399972d2940ee5173364ce: 50 files, 11 commits, 138532 reachable bytes",
+    "created_at": "2026-12-03T16:34:43.998323818Z",
+    "updated_at": "2026-12-03T16:34:43.998323818Z",
+    "completed_at": "2026-12-03T16:34:43.998323818Z",
+    "operator_retry_allowed": false,
+    "phases": [
+      {
+        "name": "measure",
+        "job": "maintenance.yml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "maintenance.yml",
+          "run_id": 47152140890,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T16:34:43.998323818Z",
+        "completed_at": "2026-12-03T16:34:43.998323818Z"
+      }
+    ]
+  },
+  "events": [
+    {
+      "event_id": "evt-measure-47152140890-1",
+      "payload_digest": "sha256:ef1515fb1abf013e8d2043c70c430aae858c0100ed9aa2cb6bcdf42df504c5d9",
+      "occurred_at": "2026-12-03T16:34:43.998323818Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-measure-47152140890-1"
+}
