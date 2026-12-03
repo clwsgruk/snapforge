@@ -16,6 +16,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the dashboard and repository failure table fit a narrow viewport", async ({ page }) => {
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({
+      json: { ...dashboard, snapshot_generated_at: "2026-11-30T12:05:00.123456789Z" },
+    }),
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Open failed workflow for audacity" })).toBeVisible();

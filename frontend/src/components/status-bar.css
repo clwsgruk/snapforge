@@ -19,3 +19,12 @@
   color: var(--color-text);
   font-weight: var(--typography-weight-medium);
 }
+
+@media (max-width: 36rem) {
+  .status-bar__updated {
+    white-space: normal;
+  }
+  .status-bar__updated time {
+    overflow-wrap: anywhere;
+  }
+}
