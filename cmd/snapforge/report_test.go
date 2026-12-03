@@ -1,6 +1,8 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,33 +68,7 @@ func TestMonitorReportCommandRequiresClaimedPublications(t *testing.T) {
 
 	run := operation.Run{Repository: repository, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
 	at := time.Date(2026, time.December, 2, 7, 0, 0, 0, time.UTC)
-	repo := "snapcrafters/example"
-
-	ref, member, err := operation.EncodeScanRepository(operation.RepositoryScan{
-		Repository: repo, Complete: true,
-		Observation: &observation.Observation{
-			SchemaVersion: 3, RepositorySource: "Tokenator", Repositories: []string{repo}, CollectedAt: at.Format(time.RFC3339),
-		},
-	}, at)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	event := operation.Envelope{
-		SchemaVersion: operation.SchemaVersion, EventID: "evt-scan-42", OperationID: "op-scan-42",
-		Run: &run, Kind: operation.KindScan, OccurredAt: at, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted,
-		ScanResult: &operation.ScanResult{
-			ID: "scan-42", Inventory: operation.ScanInventory{
-				Source: "https://github.com/snapcrafters/tokenator", FetchedAt: at, Digest: operation.PayloadDigest([]byte("inventory")),
-			},
-			ExpectedRepositories: []string{repo}, Repositories: []operation.ScanRepositoryRef{ref},
-		},
-	}
-
-	envelope, err := operation.Encode(event)
-	if err != nil {
-		t.Fatal(err)
-	}
+	event, envelope, bundle := monitorScanFixture(t, run, at)
 
 	dashboard, err := ledger.EmptyDashboard("fixture", at).Encode()
 	if err != nil {
@@ -110,8 +86,8 @@ func TestMonitorReportCommandRequiresClaimedPublications(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			reader := &monitorCLIReader{files: map[string][]byte{"dashboard.json": dashboard}}
 			if test.scan {
-				reader.files["scans/scan-42/result/attempt-1/envelope.json"] = envelope
-				reader.files["scans/scan-42/result/attempt-1/"+ref.Path()] = member
+				reader.files["runs/42/attempts/1/scan/envelope.json"] = envelope
+				reader.files["runs/42/attempts/1/scan/observations.zip"] = bundle
 				reader.store(t, "runs/42/attempts/1/results/scan/op-scan-42.json", databranch.ResultReceipt{
 					SchemaVersion: databranch.RecordSchemaVersion, EventID: event.EventID, Accepted: true, Outcome: event.Outcome,
 					Handoff: databranch.ResultHandoff{
@@ -147,6 +123,57 @@ func TestMonitorReportCommandRequiresClaimedPublications(t *testing.T) {
 			}
 		})
 	}
+}
+
+func monitorScanFixture(t *testing.T, run operation.Run, at time.Time) (operation.Envelope, []byte, []byte) {
+	t.Helper()
+
+	repo := "snapcrafters/example"
+
+	ref, member, err := operation.EncodeScanRepository(operation.RepositoryScan{
+		Repository: repo, Complete: true,
+		Observation: &observation.Observation{
+			SchemaVersion: 3, RepositorySource: "Tokenator", Repositories: []string{repo}, CollectedAt: at.Format(time.RFC3339),
+		},
+	}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	event := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, EventID: "evt-scan-42", OperationID: "op-scan-42",
+		Run: &run, Kind: operation.KindScan, OccurredAt: at, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted,
+		ScanResult: &operation.ScanResult{
+			ID: "scan-42", Inventory: operation.ScanInventory{
+				Source: "https://github.com/snapcrafters/tokenator", FetchedAt: at, Digest: operation.PayloadDigest([]byte("inventory")),
+			},
+			ExpectedRepositories: []string{repo}, Repositories: []operation.ScanRepositoryRef{ref},
+		},
+	}
+
+	envelope, err := operation.Encode(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var bundle bytes.Buffer
+
+	w := zip.NewWriter(&bundle)
+
+	entry, err := w.Create(ref.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := entry.Write(member); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return event, envelope, bundle.Bytes()
 }
 
 type monitorCLIReader struct {

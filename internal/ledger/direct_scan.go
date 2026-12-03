@@ -2,7 +2,6 @@ package ledger
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -12,15 +11,12 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-type scanInventoryPin struct {
-	Inventory    operation.ScanInventory `json:"inventory"`
-	Repositories []string                `json:"repositories"`
-}
+func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, runID int64, scan operation.ScanResult) (bool, error) {
+	if scan.Inventory.Digest == "" {
+		return false, nil
+	}
 
-func directScanPath(id string) string { return "scans/" + id + "/result" }
-
-func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, scan operation.ScanResult) (bool, error) {
-	path := directScanPath(scan.ID) + "/inventory.json"
+	path := databranch.ScanInventoryPath(runID)
 
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
@@ -31,24 +27,24 @@ func (a *GitAPI) checkDirectInventory(ctx context.Context, head Head, scan opera
 		return false, err
 	}
 
-	var pin scanInventoryPin
+	var pin databranch.ScanInventoryPin
 	if err := databranch.DecodeRecord(data, &pin); err != nil {
 		return false, fmt.Errorf("decode pinned scan inventory: %w", err)
 	}
 
-	if scan.Inventory.Digest != "" && (pin.Inventory.Digest != scan.Inventory.Digest || pin.Inventory.Source != scan.Inventory.Source ||
-		!pin.Inventory.FetchedAt.Equal(scan.Inventory.FetchedAt) || !slices.Equal(pin.Repositories, scan.ExpectedRepositories)) {
+	if pin.Inventory.Digest != scan.Inventory.Digest || pin.Inventory.Source != scan.Inventory.Source ||
+		!pin.Inventory.FetchedAt.Equal(scan.Inventory.FetchedAt) || !slices.Equal(pin.Repositories, scan.ExpectedRepositories) {
 		return false, fmt.Errorf("%w: scan %s inventory changed across attempts", ErrEventConflict, scan.ID)
 	}
 
 	return false, nil
 }
 
-func (r *reduction) applyDirectScan(event operation.Envelope, results []scanRepositoryResult, pinInventory bool) error {
+func (r *reduction) applyDirectScan(result directResult, pinInventory bool) error {
+	event := result.event
 	scan := event.ScanResult
 
-	prefix := fmt.Sprintf("%s/attempt-%d/", directScanPath(scan.ID), event.Run.Attempt)
-	if err := r.storeDirectScan(event, prefix, results, pinInventory); err != nil {
+	if err := r.storeDirectScan(result, pinInventory); err != nil {
 		return err
 	}
 
@@ -57,13 +53,13 @@ func (r *reduction) applyDirectScan(event operation.Envelope, results []scanRepo
 	}
 
 	coverage := ScanCoverageAttempt{OperationID: event.OperationID, Run: *event.Run, OccurredAt: event.OccurredAt, Scan: operation.Scan{ID: scan.ID}}
-	for _, repository := range results {
-		if err := r.mergeRepository(coverage, repository.result); err != nil {
+	for _, repository := range result.repositories {
+		if err := r.mergeRepository(coverage, repository); err != nil {
 			return err
 		}
 	}
 
-	if err := r.reserveDirectClassifications(coverage, results); err != nil {
+	if err := r.reserveDirectClassifications(coverage, result.repositories); err != nil {
 		return err
 	}
 
@@ -73,24 +69,19 @@ func (r *reduction) applyDirectScan(event operation.Envelope, results []scanRepo
 	return nil
 }
 
-func (r *reduction) storeDirectScan(event operation.Envelope, prefix string, results []scanRepositoryResult, pinInventory bool) error {
-	scan := event.ScanResult
-
-	pin := scanInventoryPin{Inventory: scan.Inventory, Repositories: scan.ExpectedRepositories}
+func (r *reduction) storeDirectScan(result directResult, pinInventory bool) error {
+	run, scan := result.event.Run, result.event.ScanResult
 	if pinInventory {
-		if err := putRecord(r.changes, directScanPath(scan.ID)+"/inventory.json", pin); err != nil {
+		pin := databranch.ScanInventoryPin{Inventory: scan.Inventory, Repositories: scan.ExpectedRepositories}
+		if err := putRecord(r.changes, databranch.ScanInventoryPath(run.ID), pin); err != nil {
 			return err
 		}
 	}
 
-	if err := putRecord(r.changes, prefix+"envelope.json", event); err != nil {
-		return err
-	}
-
-	for i, ref := range scan.Repositories {
-		path := prefix + ref.Path()
-		r.changes[path] = Record{Path: path, Content: results[i].bytes}
-	}
+	manifest := databranch.ScanEnvelopePath(run.ID, run.Attempt)
+	r.changes[manifest] = Record{Path: manifest, Content: result.scanEnvelope}
+	bundle := databranch.ScanObservationsPath(run.ID, run.Attempt)
+	r.changes[bundle] = Record{Path: bundle, Content: result.observations, Binary: true}
 
 	return nil
 }
@@ -130,11 +121,6 @@ func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 	}
 
 	dashboard.LastScan = projected
-	if dashboard.Settings == nil {
-		dashboard.Settings = make(map[string]json.RawMessage)
-	}
-
-	dashboard.Settings["monitor_workflow"] = json.RawMessage(`"monitor.yaml"`)
 
 	if projected.Status == databranch.ScanFailed {
 		return true

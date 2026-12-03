@@ -252,8 +252,8 @@ func writeFindingRoutes(w *strings.Builder, report ledger.MonitorReport) {
 	fmt.Fprintf(w, "### Findings and routes\n\n%d findings from complete repository observations.\n\n", report.FindingCount)
 
 	if report.FindingCount > len(report.Findings) {
-		path := fmt.Sprintf("/scans/%s/result/attempt-%d", report.Scan.ScanResult.ID, report.Scan.Run.Attempt)
-		fmt.Fprintf(w, "Showing %d findings. [Read the archived observations](%s).\n\n", len(report.Findings), reportDataURL(report, "tree", path))
+		path := "/" + databranch.ScanObservationsPath(report.Scan.Run.ID, report.Scan.Run.Attempt)
+		fmt.Fprintf(w, "Showing %d findings. [Read the archived observations](%s).\n\n", len(report.Findings), reportDataURL(report, "blob", path))
 	}
 
 	if len(report.Findings) == 0 {

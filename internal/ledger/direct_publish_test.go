@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -26,7 +25,8 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 
 	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
 	event, files := directScanFixture(t, 42, 1, repository, collected)
-	payload := files["envelope.json"]
+	payload := append([]byte("  "), files["envelope.json"]...)
+	files["envelope.json"] = payload
 	handoff := databranch.ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID, Phase: databranch.PhaseScan, RunID: 42, RunAttempt: 1}
 	artifact := encodeTestArchive(t, files)
 	fake := newFakeGit()
@@ -76,12 +76,17 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 		t.Fatalf("load direct scan coverage: last=%+v err=%v", state.Dashboard.LastScan, err)
 	}
 
-	ref := event.ScanResult.Repositories[0]
-	path := directScanPath(event.ScanResult.ID) + "/attempt-1/" + ref.Path()
+	pinned := func(path string) ([]byte, error) {
+		return publisher.API.fileAtPath(t.Context(), path, receipt.CommitSHA)
+	}
 
-	stored, err := publisher.API.fileAtPath(t.Context(), path, receipt.CommitSHA)
-	if err != nil || operation.PayloadDigest(stored) != ref.Digest {
-		t.Fatalf("stored repository record digest=%s err=%v", operation.PayloadDigest(stored), err)
+	stored, repositories, err := databranch.ReadScanAttempt(*event.Run, operation.PayloadDigest(payload), pinned)
+	if err != nil || stored.EventID != event.EventID || len(repositories) != 1 || repositories[0].Repository != repository {
+		t.Fatalf("stored scan = %s, repos = %+v, err = %v", stored.EventID, repositories, err)
+	}
+
+	if stored.Actor != event.Actor || state.Dashboard.Audit[0].Actor == event.Actor {
+		t.Fatalf("producer actor = %q, recorded actor = %q", stored.Actor, state.Dashboard.Audit[0].Actor)
 	}
 }
 
@@ -218,8 +223,14 @@ func directScanFixture(t *testing.T, runID int64, attempt int, repository string
 		FirstSeenAt: collected, LastSeenAt: collected, ObservationRef: "scan:fixture",
 	}
 	observationRef := fmt.Sprintf("scan-%d", runID)
-	batch, _ := testScanEvents(runID, repository, collected, []observation.Finding{finding})
-	repositoryResult := batch.ScanBatch.Repositories[0]
+	repositoryResult := operation.RepositoryScan{
+		Repository: repository, Complete: true, Findings: []observation.Finding{finding},
+		Observation: &observation.Observation{
+			SchemaVersion: 3, CollectedAt: collected.UTC().Format(time.RFC3339), RepositorySource: "inventory",
+			Repositories: []string{repository},
+			FailedRuns:   []observation.WorkflowRun{{Repository: repository, ID: runID + 1000, Name: observationRef, Role: "build"}},
+		},
+	}
 	repositoryResult.Classifications = []observation.Classification{{
 		ID: "classification-" + observationRef, FindingID: finding.ID, Repository: repository,
 		CreatedAt: collected, Authoritative: true, ClassifierID: "test-policy", Disposition: observation.NonTransient,

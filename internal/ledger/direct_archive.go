@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -17,13 +16,10 @@ const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.
 type directResult struct {
 	createdAt    time.Time
 	event        operation.Envelope
-	repositories []scanRepositoryResult
+	repositories []operation.RepositoryScan
+	scanEnvelope []byte
+	observations []byte
 	evidence     directEvidence
-}
-
-type scanRepositoryResult struct {
-	result operation.RepositoryScan
-	bytes  []byte
 }
 
 func readDirectArchive(data []byte, h databranch.ResultHandoff, run ActionsRun) (directResult, error) {
@@ -72,9 +68,28 @@ func readDirectArchive(data []byte, h databranch.ResultHandoff, run ActionsRun) 
 		return directResult{createdAt: run.CreatedAt, event: event, evidence: evidence}, err
 	}
 
-	repositories, err := readScanRepositories(event, files)
+	if h.Phase == databranch.PhaseScan && event.ScanResult == nil {
+		return directResult{}, fmt.Errorf("%w: scan publication requires a coverage manifest", ErrArtifactBinding)
+	}
 
-	return directResult{createdAt: run.CreatedAt, event: event, repositories: repositories}, err
+	if event.ScanResult == nil {
+		if len(files) != 0 {
+			return directResult{}, fmt.Errorf("%w: unexpected result members", errArtifactShape)
+		}
+
+		return directResult{createdAt: run.CreatedAt, event: event}, nil
+	}
+
+	if len(files) != len(event.ScanResult.Repositories) {
+		return directResult{}, fmt.Errorf("%w: repository file count differs from scan manifest", errArtifactShape)
+	}
+
+	bundle, repos, err := databranch.PackScanObservations(event.ScanResult.Repositories, files)
+	if err != nil {
+		return directResult{}, fmt.Errorf("%w: %w", ErrArtifactBinding, err)
+	}
+
+	return directResult{createdAt: run.CreatedAt, event: event, scanEnvelope: payload, observations: bundle, repositories: repos}, nil
 }
 
 func readDirectMember(file *zip.File, limit int64) ([]byte, error) {
@@ -95,43 +110,4 @@ func readDirectMember(file *zip.File, limit int64) ([]byte, error) {
 	}
 
 	return content, nil
-}
-
-func readScanRepositories(event operation.Envelope, files map[string]*zip.File) ([]scanRepositoryResult, error) {
-	if event.ScanResult == nil {
-		if len(files) != 0 {
-			return nil, fmt.Errorf("%w: unexpected result members", errArtifactShape)
-		}
-
-		return nil, nil
-	}
-
-	refs := event.ScanResult.Repositories
-	if len(refs) != len(files) {
-		return nil, fmt.Errorf("%w: repository file count differs from scan manifest", errArtifactShape)
-	}
-
-	repositories := make([]scanRepositoryResult, 0, len(refs))
-	total := 0
-
-	for _, ref := range refs {
-		data, err := readDirectMember(files[ref.Path()], operation.MaxRepositoryScanBytes)
-		if err != nil {
-			return nil, err
-		}
-
-		total += len(data)
-		if total > operation.MaxScanResultBytes-operation.MaxEnvelopeBytes {
-			return nil, fmt.Errorf("%w: oversized repository results", errArtifactShape)
-		}
-
-		result, err := operation.DecodeScanRepository(data, ref)
-		if err != nil {
-			return nil, fmt.Errorf("%w: repository %s: %w", ErrArtifactBinding, ref.Repository, err)
-		}
-
-		repositories = append(repositories, scanRepositoryResult{result: result, bytes: data})
-	}
-
-	return repositories, nil
 }

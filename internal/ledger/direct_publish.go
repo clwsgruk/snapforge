@@ -107,7 +107,7 @@ func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff d
 	if scan := result.event.ScanResult; scan != nil {
 		var err error
 
-		pinInventory, err = p.API.checkDirectInventory(ctx, head, *scan)
+		pinInventory, err = p.API.checkDirectInventory(ctx, head, handoff.RunID, *scan)
 		if err != nil {
 			return databranch.ResultReceipt{}, err
 		}

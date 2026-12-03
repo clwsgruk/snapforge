@@ -34,7 +34,7 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 	}
 
 	if event.ScanResult != nil {
-		if err := r.applyDirectScan(event, result.repositories, pinInventory); err != nil {
+		if err := r.applyDirectScan(result, pinInventory); err != nil {
 			return Change{}, databranch.ResultReceipt{}, err
 		}
 	}

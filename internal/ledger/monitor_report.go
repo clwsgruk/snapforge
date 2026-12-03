@@ -90,42 +90,23 @@ func (r *MonitorReport) readScan(attempt int, read func(string) ([]byte, error))
 		return err
 	}
 
-	prefix := fmt.Sprintf("%s/attempt-%d/", directScanPath(scanID), attempt)
+	run := r.Run
+	run.Attempt = attempt
 
-	data, err := read(prefix + "envelope.json")
+	event, repositories, err := databranch.ReadScanAttempt(run, receipt.Handoff.PayloadDigest, read)
 	if err != nil {
 		return err
 	}
 
-	event, err := operation.Decode(data)
-	if err != nil {
-		return fmt.Errorf("read archived scan envelope: %w", err)
-	}
-
-	if event.Run == nil || !sameWorkflowRun(*event.Run, r.Run) || event.Run.Attempt != attempt || event.ScanResult == nil ||
-		event.OperationID != want.OperationID || event.EventID != receipt.EventID || event.Outcome != receipt.Outcome {
+	if event.OperationID != want.OperationID || event.EventID != receipt.EventID || event.Outcome != receipt.Outcome {
 		return fmt.Errorf("%w: archived scan envelope does not match its receipt", ErrBindingConflict)
 	}
 
 	r.Scan, r.ScanAccepted = &event, receipt.Accepted
 
-	return r.readFindings(prefix, *event.ScanResult, read)
-}
-
-func (r *MonitorReport) readFindings(prefix string, scan operation.ScanResult, read func(string) ([]byte, error)) error {
-	for _, ref := range scan.Repositories {
-		if !ref.Complete {
+	for _, result := range repositories {
+		if !result.Complete {
 			continue
-		}
-
-		member, err := read(prefix + ref.Path())
-		if err != nil {
-			return err
-		}
-
-		result, err := operation.DecodeScanRepository(member, ref)
-		if err != nil {
-			return fmt.Errorf("read committed report member for %s: %w", ref.Repository, err)
 		}
 
 		r.FindingCount += len(result.Findings)

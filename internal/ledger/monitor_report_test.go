@@ -30,10 +30,9 @@ func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
 	elsewhere.Owner = directOwner(operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: 43, Attempt: 1})
 	data := map[string][]byte{}
 
-	prefix := directScanPath(event.ScanResult.ID) + "/attempt-1/"
-	for path, bytes := range files {
-		data[prefix+path] = bytes
-	}
+	ref := event.ScanResult.Repositories[0]
+	data[databranch.ScanEnvelopePath(run.ID, 1)] = files["envelope.json"]
+	data[databranch.ScanObservationsPath(run.ID, 1)] = encodeTestArchive(t, map[string][]byte{ref.Path(): files[ref.Path()]})
 
 	put := func(path string, value any) {
 		t.Helper()
@@ -100,5 +99,57 @@ func TestMonitorReportLinksExactAttemptJobs(t *testing.T) {
 	run.Attempt++
 	if got := report.LinkedJob(run, "Repair [op-reserved]"); got.JobID != 0 {
 		t.Fatalf("job crossed attempt boundary = %+v", got)
+	}
+}
+
+func TestMonitorScanReportRejectsMismatchedArchiveAndReceipt(t *testing.T) {
+	event, files := directScanFixture(t, 42, 1, "snapcrafters/repository", testPublishTime)
+	run := *event.Run
+	source := files["envelope.json"]
+	ref := event.ScanResult.Repositories[0]
+	bundle := encodeTestArchive(t, map[string][]byte{ref.Path(): files[ref.Path()]})
+	want := databranch.ResultHandoff{Phase: databranch.PhaseScan, OperationID: event.OperationID, RunID: run.ID, RunAttempt: run.Attempt}
+	want.ArtifactID, want.PayloadDigest = 7, operation.PayloadDigest(source)
+
+	for _, test := range []string{"format", "run", "attempt", "event", "outcome", "missing archive"} {
+		t.Run(test, func(t *testing.T) {
+			receipt := databranch.ResultReceipt{SchemaVersion: databranch.RecordSchemaVersion, Handoff: want, EventID: event.EventID, Accepted: true, Outcome: event.Outcome}
+			payload, archive := source, bundle
+
+			switch test {
+			case "event":
+				receipt.EventID = "evt-other"
+			case "outcome":
+				receipt.Outcome = operation.OutcomeScanIncomplete
+			case "format":
+				payload = append([]byte("\n"), payload...)
+			case "run":
+				_, other := directScanFixture(t, run.ID+1, run.Attempt, ref.Repository, testPublishTime)
+				payload = other["envelope.json"]
+				receipt.Handoff.PayloadDigest = operation.PayloadDigest(payload)
+			case "attempt":
+				_, other := directScanFixture(t, run.ID, run.Attempt+1, ref.Repository, testPublishTime)
+				payload = other["envelope.json"]
+				receipt.Handoff.PayloadDigest = operation.PayloadDigest(payload)
+			case "missing archive":
+				archive = nil
+			}
+
+			stored, err := json.Marshal(receipt)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			data := map[string][]byte{
+				want.ReceiptPath(): stored,
+				databranch.ScanEnvelopePath(run.ID, run.Attempt):     payload,
+				databranch.ScanObservationsPath(run.ID, run.Attempt): archive,
+			}
+
+			report := MonitorReport{Run: run}
+			if err := report.readScan(run.Attempt, func(path string) ([]byte, error) { return data[path], nil }); err == nil || report.Scan != nil {
+				t.Fatalf("accepted inconsistent report with %s: %+v", test, report)
+			}
+		})
 	}
 }

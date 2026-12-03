@@ -75,7 +75,7 @@ type classificationCandidate struct {
 	priorClaims int
 }
 
-func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, results []scanRepositoryResult) error {
+func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, results []operation.RepositoryScan) error {
 	d := r.state.Dashboard
 
 	oldest := make(map[string]time.Time)
@@ -86,10 +86,10 @@ func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, r
 	var candidates []classificationCandidate
 
 	for _, item := range results {
-		for _, source := range item.result.ClassificationSources {
+		for _, source := range item.ClassificationSources {
 			candidates = append(candidates, classificationCandidate{
-				repository: item.result.Repository, source: source, firstSeen: oldest[source.FindingID],
-				priorClaims: priorClassificationClaims(d.Operations, item.result.Repository, source),
+				repository: item.Repository, source: source, firstSeen: oldest[source.FindingID],
+				priorClaims: priorClassificationClaims(d.Operations, item.Repository, source),
 			})
 		}
 	}
