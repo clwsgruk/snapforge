@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-b31c98a4ff161e642a8b385807cd27bd",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for the bound first attempt",
     "subject": {
       "repository": "snapcrafters/signal-desktop",
       "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:f9177beaf202a8250d76a46286c9d16cdb61fe545186a5673528fe1274b608dc"
     },
     "created_at": "2026-12-03T18:07:53.214056341Z",
-    "updated_at": "2026-12-03T18:07:53.214056341Z",
+    "updated_at": "2026-12-03T18:09:57.771545581Z",
+    "completed_at": "2026-12-03T18:09:57.771545581Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47168029595,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T18:09:57.771545581Z",
+        "completed_at": "2026-12-03T18:09:57.771545581Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/signal-desktop",
+        "url": "https://github.com/snapcrafters/signal-desktop/actions/runs/47102455765/attempts/1",
+        "target_run": {
+          "repository": "snapcrafters/signal-desktop",
+          "run_id": 47102455765,
+          "run_attempt": 1
+        },
+        "recorded_at": "2026-12-03T18:09:57.771545581Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-af11c63d84ffc287ce69bd8fd5c0c9a2",
+      "payload_digest": "sha256:f9ad1a0505ca83495ad1a09291bb3e79d0db92060a358c9b815910dc6fae1a21",
+      "occurred_at": "2026-12-03T18:09:57.771545581Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-af11c63d84ffc287ce69bd8fd5c0c9a2"
 }
