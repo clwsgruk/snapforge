@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-609da2ac187df767739dad42815244d7",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "GitHub confirms the workflow is active",
     "subject": {
       "repository": "snapcrafters/axel",
       "finding_id": "finding-85a7a4cc6161132028fde804262f4b35",
@@ -19,7 +21,8 @@
       "expected_binding": "sha256:02aa811495777154ccad15bcacf64b8406dffa2318e357ad50708dd14952c3ff"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T17:01:52.127896496Z",
+    "updated_at": "2026-12-03T17:02:38.269543947Z",
+    "completed_at": "2026-12-03T17:02:38.269543947Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -35,6 +38,28 @@
         },
         "started_at": "2026-12-03T16:29:42Z",
         "completed_at": "2026-12-03T16:29:42Z"
+      },
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47156625638,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T17:02:38.269543947Z",
+        "completed_at": "2026-12-03T17:02:38.269543947Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "enable-workflow",
+        "repository": "snapcrafters/axel",
+        "url": "https://github.com/snapcrafters/axel/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+        "workflow_id": 292863985,
+        "recorded_at": "2026-12-03T17:02:38.269543947Z"
       }
     ],
     "owner": {
@@ -54,6 +79,14 @@
       "occurred_at": "2026-12-03T16:29:42Z",
       "status": "unknown",
       "outcome": "outcome-unknown"
+    },
+    {
+      "event_id": "evt-964fb58b9b2f2424c1f33963f71b5307",
+      "payload_digest": "sha256:e571d0079a7803c2998496856f9f804724a301acccba99f1bc79df18033e3632",
+      "occurred_at": "2026-12-03T17:02:38.269543947Z",
+      "status": "succeeded",
+      "outcome": "completed"
     }
-  ]
+  ],
+  "terminal_event_id": "evt-964fb58b9b2f2424c1f33963f71b5307"
 }
