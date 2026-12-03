@@ -108,8 +108,11 @@ func TestMonitorPlanAdmitsOnlyBoundedAndExclusiveActualOrHeldWork(t *testing.T) 
 			plan.Repairs.Include = append(plan.Repairs.Include, databranch.WorkItem{ID: fmt.Sprintf("repair-%d", i), Repository: "owner/repo", Route: "repair"})
 		}
 
+		effectRoute := hegel.Draw(ht, hegel.SampledFrom([]string{"rerun", "enable-workflow", "notify"}))
 		for i := range effects {
-			plan.Effects.Include = append(plan.Effects.Include, databranch.WorkItem{ID: fmt.Sprintf("effect-%d", i), Repository: "owner/repo", Route: string(operation.ActionNotify)})
+			plan.Effects.Include = append(plan.Effects.Include, databranch.WorkItem{
+				ID: fmt.Sprintf("effect-%d", i), Repository: "owner/repo", Route: effectRoute,
+			})
 		}
 
 		if held {
@@ -117,15 +120,37 @@ func TestMonitorPlanAdmitsOnlyBoundedAndExclusiveActualOrHeldWork(t *testing.T) 
 			plan.Repairs.Include, plan.Effects.Include = []databranch.WorkItem{}, []databranch.WorkItem{}
 		}
 
-		invalid := hegel.Draw(ht, hegel.Integers(0, 3))
-		switch invalid {
-		case 1:
+		mutation := hegel.Draw(ht, hegel.SampledFrom([]string{
+			"none", "nil effects", "nil held", "held with active work",
+			"repair in effects", "effect in repairs", "invalid held route", "duplicate ID",
+		}))
+		repair := databranch.WorkItem{ID: "extra", Repository: "owner/repo", Route: "repair"}
+		effect := databranch.WorkItem{ID: "extra", Repository: "owner/repo", Route: effectRoute}
+
+		switch mutation {
+		case "nil effects":
 			plan.Effects.Include = nil
-		case 2:
+		case "nil held":
 			plan.Held = &databranch.Matrix{Include: nil}
-		case 3:
+		case "held with active work":
 			plan.Held = &databranch.Matrix{Include: []databranch.WorkItem{}}
-			plan.Repairs.Include = []databranch.WorkItem{{ID: "mixed", Repository: "owner/repo", Route: "repair"}}
+			plan.Repairs.Include = []databranch.WorkItem{repair}
+		case "repair in effects":
+			plan.Held = nil
+			plan.Effects.Include = append(plan.Effects.Include, repair)
+		case "effect in repairs":
+			plan.Held = nil
+			plan.Repairs.Include = append(plan.Repairs.Include, effect)
+		case "invalid held route":
+			route := hegel.Draw(ht, hegel.SampledFrom([]string{"cancel", "approve", "unknown", "", " repair"}))
+			plan.Repairs.Include, plan.Effects.Include = []databranch.WorkItem{}, []databranch.WorkItem{}
+			plan.Held = &databranch.Matrix{Include: []databranch.WorkItem{
+				{ID: "extra", Repository: "owner/repo", Route: route},
+			}}
+		case "duplicate ID":
+			plan.Held = nil
+			plan.Repairs.Include = append(plan.Repairs.Include, repair)
+			plan.Effects.Include = append(plan.Effects.Include, effect)
 		}
 
 		data, err := json.Marshal(plan)
@@ -135,9 +160,9 @@ func TestMonitorPlanAdmitsOnlyBoundedAndExclusiveActualOrHeldWork(t *testing.T) 
 
 		_, err = databranch.DecodeMonitorPlan(data, run)
 
-		valid := invalid == 0 && repairs <= 5 && effects <= 10
+		valid := mutation == "none" && repairs <= 5 && effects <= 10
 		if valid != (err == nil) {
-			ht.Fatalf("plan (held %t, %d repairs, %d effects, mutation %d), error %v", held, repairs, effects, invalid, err)
+			ht.Fatalf("plan (held %t, %d repairs, %d effects, mutation %q), error %v", held, repairs, effects, mutation, err)
 		}
-	})
+	}, hegel.WithTestCases(1000))
 }

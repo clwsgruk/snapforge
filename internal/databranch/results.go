@@ -173,18 +173,26 @@ func (p MonitorPlan) validWork() bool {
 	ids := make(map[string]bool)
 	repairCount, effectCount := 0, 0
 
-	groups := [][]WorkItem{repairs, effects, held}
-	for group, items := range groups {
-		for _, item := range items {
+	groups := []struct {
+		items       []WorkItem
+		allowRepair bool
+		allowEffect bool
+	}{
+		{items: repairs, allowRepair: true},
+		{items: effects, allowEffect: true},
+		{items: held, allowRepair: true, allowEffect: true},
+	}
+	for _, group := range groups {
+		for _, item := range group.items {
 			if !operation.ValidIdentifier(item.ID) || !operation.ValidRepository(item.Repository) || ids[item.ID] {
 				return false
 			}
 
 			ids[item.ID] = true
 			switch {
-			case item.Route == string(operation.KindRepair) && group != 1:
+			case group.allowRepair && item.Route == string(operation.KindRepair):
 				repairCount++
-			case operation.AutomaticEffectAction(operation.Action(item.Route)) && group != 0:
+			case group.allowEffect && operation.AutomaticEffectAction(operation.Action(item.Route)):
 				effectCount++
 			default:
 				return false
