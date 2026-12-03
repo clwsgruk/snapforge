@@ -42,7 +42,25 @@ export const humanize = (value: string): string => {
 
 export const operationTitle = (operation: Pick<SnapshotOperation, "kind">): string => kindTitles[operation.kind];
 
+export const operationReason = (operation: SnapshotOperation): string | undefined => {
+  if (
+    operation.kind === "repair" &&
+    operation.outcome === "worker-error" &&
+    operation.reason === "worker step outcome failure: operation envelope is empty"
+  ) {
+    const noAttempts = operation.budget?.used_iterations === 0 && !operation.attempts?.length;
+
+    return noAttempts
+      ? "The worker exited before it could report a result. No repair attempts were recorded. The repair job log contains the original error."
+      : "The worker exited before it could report a result. The repair job log contains the original error.";
+  }
+
+  return operation.reason;
+};
+
 export const operationLabel = (operation: SnapshotOperation): string => {
+  if (operation.kind === "repair" && operation.outcome === "worker-error") return "Repair worker failed";
+
   const label =
     operation.label ||
     (operation.outcome ? outcomeLabels[operation.outcome] : undefined) ||

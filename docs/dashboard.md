@@ -102,7 +102,11 @@ validator output and patches.
 ### Retry or resume
 
 An eligible terminal repair offers **Retry** and starts a linked repair with a
-fresh budget. An unresolved decision can resume its owning run's failed jobs.
+fresh budget. The expanded retry card links to the original repair details and
+workflow run. When an older worker exited without recording its result, open
+the repair job's **Run and validate the bounded repair** step to read its error.
+The fly-out also retains the original recorded diagnostic.
+An unresolved decision can resume its owning run's failed jobs.
 If validation already passed, rerun only the interrupted publisher or stage job.
 Published candidate evidence stays available independently of the upload and
 the approval expiry. See [repair recovery](remediators.md#recovery-and-support-operations).

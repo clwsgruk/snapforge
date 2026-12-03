@@ -5,7 +5,7 @@ import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
-import { operationTone } from "@monitor/views/workflows/lib/operation-presentation";
+import { operationLabel, operationReason, operationTone } from "@monitor/views/workflows/lib/operation-presentation";
 import { OperationLink } from "@monitor/views/workflows/operation-link";
 
 const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string }): React.JSX.Element => {
@@ -17,17 +17,18 @@ const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string 
 
   const active = repair.status === "pending" || repair.status === "running";
   const runURL = latestActionsRunURL(repair);
+  const reason = operationReason(repair);
 
   return (
     <article className="repair-status-card">
       <div className="repair-status-card__heading">
         <div>
           <span className="eyebrow">{repositoryName(repair.subject?.repository ?? "Unknown repository")}</span>
-          <h3>{repair.label}</h3>
+          <h3>{operationLabel(repair)}</h3>
         </div>
         <StatusIndicator tone={operationTone(repair)} label={repair.status} />
       </div>
-      {repair.reason && <p>{repair.reason}</p>}
+      {reason && <p>{reason}</p>}
       {!hasEvidence && (
         <p>{active ? "Waiting for repair logs and patches." : "No logs or patch were published for this repair."}</p>
       )}

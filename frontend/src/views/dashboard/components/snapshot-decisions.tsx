@@ -1,12 +1,10 @@
-import { Button } from "@canonical/react-ds-global";
-
-import { AppLink, navigate } from "@monitor/app/router";
+import { navigate } from "@monitor/app/router";
 import { EmptyState } from "@monitor/components/empty-state";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { DecisionCard } from "@monitor/views/dashboard/components/decision-card";
 import { PendingActionCard } from "@monitor/views/dashboard/components/pending-action-card";
-import { controlFor, outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { RetryCard } from "@monitor/views/dashboard/components/retry-card";
+import { controlFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 
 type SnapshotDecisionsProps = { dashboard: Dashboard; requests: DecisionRequests; expanded: string | null };
@@ -18,71 +16,6 @@ const isUnresolvedChild = (item: SnapshotOperation): boolean => {
   if (item.kind !== "apply" || !item.intent || item.id !== `op-apply-${item.request_id}`) return false;
 
   return !item.outcome || ["outcome-unknown", "timed-out", "interrupted", "cancelled"].includes(item.outcome);
-};
-
-const RetryCard = ({
-  dashboard,
-  requests,
-  operation,
-  pendingRequest,
-  expanded,
-  onToggle,
-}: {
-  dashboard: Dashboard;
-  requests: DecisionRequests;
-  operation: SnapshotOperation;
-  pendingRequest?: string;
-  expanded: boolean;
-  onToggle: () => void;
-}): React.JSX.Element => {
-  const { submissions, busy, send } = requests;
-  const controls = dashboard.allowed_controls;
-  const submission = submissions[operation.id];
-  const outcome = outcomeFor(dashboard.operations ?? [], submission?.requestID);
-  const control = controlFor(controls, "retry", operation.id);
-
-  return (
-    <DecisionCard
-      id={operation.id}
-      repository={operation.subject?.repository}
-      title={operation.label}
-      label="Repair retry"
-      expanded={expanded}
-      onToggle={onToggle}
-    >
-      <p>{operation.reason ?? "The recorded repair is eligible for an operator retry."}</p>
-      <Button
-        importance="secondary"
-        disabled={
-          !dashboard.mutations_enabled ||
-          !dashboard.csrf_token ||
-          !control?.enabled ||
-          Boolean(submission) ||
-          busy.has(operation.id)
-        }
-        onClick={() => void send("retry", operation.id, "")}
-      >
-        Retry repair with a fresh budget
-      </Button>
-      {pendingRequest && (
-        <Button
-          importance="secondary"
-          disabled={!dashboard.mutations_enabled || !dashboard.csrf_token || busy.has(operation.id)}
-          onClick={() => void send("retry", operation.id, "", { resume: pendingRequest })}
-        >
-          Resume repair dispatch
-        </Button>
-      )}
-      {submission && (
-        <p className="control-help" role="status">
-          {outcome ? `${outcome.label} · ${outcome.request_id}` : `Submitted · retry · ${submission.requestID}`}
-        </p>
-      )}
-      <AppLink className="app-link" href={dashboardDetailURL(operation.id, operation.id)}>
-        Inspect the failed repair
-      </AppLink>
-    </DecisionCard>
-  );
 };
 
 const decisionQueue = (

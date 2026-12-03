@@ -212,16 +212,43 @@
 }
 .repair-status-card {
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  padding: var(--dimension-200);
+  display: grid;
+  gap: var(--dimension-150);
+  padding: var(--dimension-250);
 }
 .repair-status-card h3 {
   font-size: var(--dimension-size-fontSize-400);
   margin: var(--dimension-050) 0;
 }
-.snapshot-action-list p,
-.repair-status-card p {
+.snapshot-action-list p {
   margin: var(--dimension-100) 0;
   overflow-wrap: anywhere;
+}
+.repair-status-card p,
+.repair-retry > p {
+  line-height: 1.5;
+  margin: 0;
+  max-inline-size: 72ch;
+  overflow-wrap: anywhere;
+}
+.repair-retry {
+  display: grid;
+  gap: var(--dimension-200);
+  padding-block-start: var(--dimension-250);
+}
+.repair-retry__links,
+.repair-retry__actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dimension-150) var(--dimension-300);
+}
+.repair-retry__actions {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  padding-block-start: var(--dimension-200);
+}
+.repair-retry__actions .control-help {
+  margin: 0;
 }
 .snapshot-action-list small,
 .repair-status-card__meta time {
@@ -313,6 +340,14 @@
 }
 
 @media (max-width: 32rem) {
+  .repair-retry__links,
+  .repair-retry__actions {
+    align-items: start;
+    flex-direction: column;
+  }
+  .repair-retry {
+    padding-block-start: var(--dimension-150);
+  }
   .section-heading {
     align-items: start;
     flex-direction: column;

@@ -9,6 +9,7 @@ import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-grap
 import {
   humanize,
   operationLabel,
+  operationReason,
   operationScope,
   operationTitle,
   operationTone,
@@ -71,6 +72,7 @@ export const OperationDetailView = ({
   }, [expanded, onClose]);
 
   const runURL = operation ? latestActionsRunURL(operation) : undefined;
+  const reason = operation && operationReason(operation);
   const durableEvidence = operation?.public_evidence ?? [];
   const directEvidence = operation ? artifactEvidence(operation.evidence ?? [], operation) : [];
   const stagingLabel = operation ? repairStagingLabel(operation) : undefined;
@@ -123,7 +125,13 @@ export const OperationDetailView = ({
                 <StatusIndicator tone={operationTone(operation)} label={humanize(operation.status)} />
                 <strong>{operationLabel(operation)}</strong>
               </div>
-              {operation.reason && <p className="operation-reason">{operation.reason}</p>}
+              {reason && <p className="operation-reason">{reason}</p>}
+              {operation.reason && operation.reason !== reason && (
+                <details className="operation-reason">
+                  <summary>Recorded diagnostic</summary>
+                  <p>{operation.reason}</p>
+                </details>
+              )}
               {stagingLabel && <p className="operation-reason">{stagingLabel}</p>}
               <div className="operation-run-link">
                 {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>{missingRunLabel}</span>}
