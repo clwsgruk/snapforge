@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -52,7 +52,7 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			ht.Fatalf("coverage did not reserve classification: %+v", state.Dashboard.Quarantined)
 		}
 
-		if _, current := snapshot.CurrentClassificationSource(state.Dashboard, reservation.Operation); !current {
+		if _, current := databranch.CurrentClassificationSource(state.Dashboard, reservation.Operation); !current {
 			ht.Fatal("verified reservation does not bind the current observation")
 		}
 
@@ -133,7 +133,7 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			ht.Fatalf("classification proposed a repair for variant %d: %t", variant, repaired)
 		}
 
-		latest := snapshot.LatestClassification(state.Dashboard.Classifications, repo, finding.ID)
+		latest := databranch.LatestClassification(state.Dashboard.Classifications, repo, finding.ID)
 		if (latest.ClassifierID == operation.ClassifierAgentID) != (variant == 0) {
 			ht.Fatalf("unexpected disposition projection for variant %d: %+v", variant, latest)
 		}

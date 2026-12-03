@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
@@ -143,9 +143,9 @@ func TestCancelledPlatformAnnotationIsCollectedWithoutJobLog(t *testing.T) {
 	errorsFound := []any{}
 	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 3}, Options{FailedLogLines: 80}, "now", &errorsFound)
 
-	evidence, ok := detail["job_evidence"].([]snapshot.JobEvidence)
+	evidence, ok := detail["job_evidence"].([]databranch.JobEvidence)
 	if !ok {
-		t.Fatalf("job evidence has type %T, want []snapshot.JobEvidence", detail["job_evidence"])
+		t.Fatalf("job evidence has type %T, want []databranch.JobEvidence", detail["job_evidence"])
 	}
 
 	if len(evidence) != 1 || len(gateway.logs) != 0 || len(errorsFound) != 0 || detail["evidence_complete"] != true {
@@ -207,7 +207,7 @@ func TestAnnotationTruncationAndMissingLogMarkJobIncomplete(t *testing.T) {
 	errorsFound := []any{}
 	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 1}, Options{FailedLogLines: 80, FailedAnnotationLimit: 2}, "now", &errorsFound)
 
-	jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
+	jobs, ok := detail["job_evidence"].([]databranch.JobEvidence)
 	if !ok || len(jobs) != 1 {
 		t.Fatalf("job evidence has type %T and count %d, want one typed job", detail["job_evidence"], len(jobs))
 	}

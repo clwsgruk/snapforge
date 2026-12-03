@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (s *Service) failedDetail(ctx context.Context, run map[string]any, options Options, now string, errorsFound *[]any) map[string]any {
@@ -30,7 +30,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 	}
 
 	jobs, annotations, jobLogs := []map[string]any{}, []any{}, []any{}
-	evidence := []snapshot.JobEvidence{}
+	evidence := []databranch.JobEvidence{}
 	logLines := []string{}
 	invalidJobIDs := 0
 
@@ -97,7 +97,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		}
 
 		annotations = append(annotations, mapsToAny(items)...)
-		evidence = append(evidence, snapshot.JobEvidence{
+		evidence = append(evidence, databranch.JobEvidence{
 			ID:                 jobID,
 			CompletedAt:        text(job["completed_at"]),
 			Name:               text(job["name"]),

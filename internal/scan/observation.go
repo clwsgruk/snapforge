@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 )
 
 // observeRepository gathers facts and failed-job evidence for one batch member.
@@ -22,7 +22,7 @@ func (s *Service) observeRepository(ctx context.Context, options Options, name s
 
 	observation := map[string]any{
 		"schema_version": 3, "collected_at": collectedAt, "dry_run": false,
-		"repository_source": snapshot.RepositorySource, "repository": fullName,
+		"repository_source": databranch.RepositorySource, "repository": fullName,
 		"repositories": []string{}, "workflows": []any{}, "workflow_filename_drift": []any{},
 		"testing_issues": []any{}, "open_pull_requests": []any{}, "failed_runs": []any{}, "in_progress_runs": []any{},
 		"collector_errors": errorsFound,

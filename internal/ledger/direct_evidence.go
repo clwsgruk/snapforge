@@ -5,13 +5,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type directEvidence struct {
 	files []Record
-	refs  []snapshot.PublicEvidence
+	refs  []databranch.PublicEvidence
 }
 
 func readDirectEvidence(event operation.Envelope, files map[string]*zip.File) (directEvidence, error) {
@@ -110,7 +110,7 @@ func (e *directEvidence) add(event operation.Envelope, member string, data []byt
 
 	e.files = append(e.files, Record{Path: path, Content: data, Binary: member == "candidate.zip"})
 	if ref != nil {
-		e.refs = append(e.refs, snapshot.PublicEvidence{EventID: event.EventID, Member: member, Ref: *ref})
+		e.refs = append(e.refs, databranch.PublicEvidence{EventID: event.EventID, Member: member, Ref: *ref})
 	}
 }
 

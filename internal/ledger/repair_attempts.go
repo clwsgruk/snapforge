@@ -4,8 +4,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // RepairStatsRecord retains model usage and outcomes for an accepted worker
@@ -27,7 +27,7 @@ type RepairAttemptStats struct {
 	Agent       operation.RepairAgentStats     `json:"agent"`
 }
 
-func (r *reduction) publishRepairAttempts(projected *snapshot.Operation, event operation.Envelope) error {
+func (r *reduction) publishRepairAttempts(projected *databranch.Operation, event operation.Envelope) error {
 	first := event.RepairAttempts[0].Iteration
 	if first > 1 && len(projected.Attempts) == 0 {
 		// A revision consumes the predecessor's iteration budget. Reuse its
@@ -59,25 +59,25 @@ func (r *reduction) publishRepairAttempts(projected *snapshot.Operation, event o
 	return putRecord(r.changes, statsPath(event), stats)
 }
 
-func projectRepairAttempt(summary operation.RepairAttemptSummary, event operation.Envelope) snapshot.Attempt {
-	status := snapshot.AttemptError
+func projectRepairAttempt(summary operation.RepairAttemptSummary, event operation.Envelope) databranch.Attempt {
+	status := databranch.AttemptError
 
 	switch summary.Outcome {
 	case operation.RepairAttemptOutcome(operation.OutcomeValidated):
-		status = snapshot.AttemptValidated
+		status = databranch.AttemptValidated
 	case operation.RepairAttemptRejected:
-		status = snapshot.AttemptRejected
+		status = databranch.AttemptRejected
 	case operation.RepairAttemptOutcome(operation.OutcomeNoPatch):
-		status = snapshot.AttemptNoPatch
+		status = databranch.AttemptNoPatch
 	}
 
-	attempt := snapshot.Attempt{
+	attempt := databranch.Attempt{
 		Iteration: summary.Iteration, Status: status, PatchDigest: summary.PatchDigest,
-		Usage: snapshot.Usage(summary.Agent), StartedAt: summary.StartedAt, CompletedAt: summary.CompletedAt,
+		Usage: databranch.Usage(summary.Agent), StartedAt: summary.StartedAt, CompletedAt: summary.CompletedAt,
 	}
 
 	for _, check := range summary.Validators {
-		attempt.Validations = append(attempt.Validations, snapshot.Validation{Name: check.Name, Status: check.Status})
+		attempt.Validations = append(attempt.Validations, databranch.Validation{Name: check.Name, Status: check.Status})
 		if attempt.FailedValidator == "" && (check.Status == "failed" || check.Status == "unavailable") {
 			attempt.FailedValidator = check.Name
 			attempt.Diagnostic = check.Diagnostic
@@ -89,7 +89,7 @@ func projectRepairAttempt(summary operation.RepairAttemptSummary, event operatio
 	}
 
 	for _, ref := range event.Evidence {
-		if ref.Kind == "repair-attempts" || (ref.Kind == "repair-candidate" && status == snapshot.AttemptValidated) {
+		if ref.Kind == "repair-attempts" || (ref.Kind == "repair-candidate" && status == databranch.AttemptValidated) {
 			attempt.Evidence = append(attempt.Evidence, ref)
 		}
 	}

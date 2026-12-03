@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var (
@@ -31,7 +31,7 @@ type QuarantineInput struct {
 	Reason      string
 }
 
-func quarantineExists(dashboard snapshot.Dashboard, input QuarantineInput) bool {
+func quarantineExists(dashboard databranch.Dashboard, input QuarantineInput) bool {
 	id := quarantineEventID(input)
 	for _, entry := range dashboard.Quarantined {
 		if entry.EventID == id && entry.ArtifactID == input.ArtifactID {
@@ -68,7 +68,7 @@ func (r *reduction) recordQuarantine(input QuarantineInput, payloadDigest string
 		operationID = ""
 	}
 
-	entry := snapshot.AuditEntry{
+	entry := databranch.AuditEntry{
 		EventID: id, RecordedAt: r.now, OperationID: operationID, Kind: input.Kind,
 		Action: "quarantined", Actor: actor, Status: operation.StatusFailed,
 		Outcome: operation.OutcomeWorkerError, Reason: reason,
@@ -91,7 +91,7 @@ func (r *reduction) recordQuarantine(input QuarantineInput, payloadDigest string
 		claimedEventID = input.EventID
 	}
 
-	r.state.Dashboard.Quarantined = append(r.state.Dashboard.Quarantined, snapshot.QuarantineEntry{
+	r.state.Dashboard.Quarantined = append(r.state.Dashboard.Quarantined, databranch.QuarantineEntry{
 		ArtifactID: input.ArtifactID, EventID: id, ClaimedEventID: claimedEventID, OperationID: operationID,
 		Run: publicRun, Reason: reason, RecordedAt: r.now,
 	})

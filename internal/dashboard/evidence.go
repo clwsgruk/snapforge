@@ -7,7 +7,6 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var (
@@ -55,12 +54,12 @@ func (s *Source) Evidence(ctx context.Context, id, digest string) ([]byte, error
 	return data, nil
 }
 
-func (s *Source) evidenceAt(id, digest string) (string, snapshot.PublicEvidence, error) {
+func (s *Source) evidenceAt(id, digest string) (string, databranch.PublicEvidence, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if s.cached == nil || !s.cached.Trusted {
-		return "", snapshot.PublicEvidence{}, errEvidenceMissing
+		return "", databranch.PublicEvidence{}, errEvidenceMissing
 	}
 
 	for _, op := range s.cached.Dashboard.Operations {
@@ -75,7 +74,7 @@ func (s *Source) evidenceAt(id, digest string) (string, snapshot.PublicEvidence,
 		}
 	}
 
-	return "", snapshot.PublicEvidence{}, errEvidenceMissing
+	return "", databranch.PublicEvidence{}, errEvidenceMissing
 }
 
 func (h *BranchHandler) readEvidence(writer http.ResponseWriter, request *http.Request) {

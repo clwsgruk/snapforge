@@ -16,10 +16,10 @@ import (
 	"time"
 
 	actions "github.com/clwsgruk/snapforge/internal/action"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -204,7 +204,7 @@ func TestTrustedStagingProjectsOnlyMatchedApproval(t *testing.T) {
 
 		if !writable {
 			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 ||
-				len(dashboard.PendingActions) != 0 || len(repair.Receipts) != 0 || repair.Phases[1].Status != snapshot.PhaseSkipped {
+				len(dashboard.PendingActions) != 0 || len(repair.Receipts) != 0 || repair.Phases[1].Status != databranch.PhaseSkipped {
 				t.Fatal("missing credential did not skip all target effects")
 			}
 

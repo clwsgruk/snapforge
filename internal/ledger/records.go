@@ -12,9 +12,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const (
@@ -82,23 +82,23 @@ type EventReference struct {
 
 // OperationRecord is the durable operation projection and its transition index.
 type OperationRecord struct {
-	SchemaVersion    string             `json:"schema_version"`
-	Operation        snapshot.Operation `json:"operation"`
-	Events           []EventReference   `json:"events"`
-	TerminalEventID  string             `json:"terminal_event_id,omitempty"`
-	TerminalRecovery *operation.Run     `json:"terminal_recovery,omitempty"`
-	StagingOutcome   operation.Outcome  `json:"staging_outcome,omitempty"`
+	SchemaVersion    string               `json:"schema_version"`
+	Operation        databranch.Operation `json:"operation"`
+	Events           []EventReference     `json:"events"`
+	TerminalEventID  string               `json:"terminal_event_id,omitempty"`
+	TerminalRecovery *operation.Run       `json:"terminal_recovery,omitempty"`
+	StagingOutcome   operation.Outcome    `json:"staging_outcome,omitempty"`
 }
 
 // AuditRecord is the immutable dedupe receipt and dashboard audit source for
 // one event ID. Accepted is false when terminal-event protection or an older
 // observation deliberately prevented a state transition.
 type AuditRecord struct {
-	SchemaVersion string              `json:"schema_version"`
-	EventID       string              `json:"event_id"`
-	PayloadDigest string              `json:"payload_digest"`
-	Accepted      bool                `json:"accepted"`
-	Entry         snapshot.AuditEntry `json:"entry"`
+	SchemaVersion string                `json:"schema_version"`
+	EventID       string                `json:"event_id"`
+	PayloadDigest string                `json:"payload_digest"`
+	Accepted      bool                  `json:"accepted"`
+	Entry         databranch.AuditEntry `json:"entry"`
 }
 
 // ScanCoverageAttempt preserves one reconcile result. Expected inventory and

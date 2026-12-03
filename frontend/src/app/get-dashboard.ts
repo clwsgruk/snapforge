@@ -7,7 +7,7 @@ const isDashboard = (value: unknown): value is Dashboard => {
   if (!isRecord(value) || !isRecord(value.summary)) return false;
 
   return (
-    value.snapshot_schema_version === "snapforge-dashboard-v1" &&
+    value.snapshot_schema_version === "snapforge-dashboard-v2" &&
     typeof value.snapshot_generated_at === "string" &&
     typeof value.data_sha === "string" &&
     typeof value.controller_repository === "string" &&

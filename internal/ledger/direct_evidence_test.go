@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing.T) {
@@ -26,9 +26,9 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 	}
 
 	dashboard := EmptyDashboard("test", testPublishTime)
-	dashboard.Operations = []snapshot.Operation{{
+	dashboard.Operations = []databranch.Operation{{
 		ID: id, Kind: operation.KindRepair, Status: operation.StatusPending, Subject: subject,
-		CreatedAt: testPublishTime, UpdatedAt: testPublishTime, Owner: directOwner(run), Phases: []snapshot.Phase{},
+		CreatedAt: testPublishTime, UpdatedAt: testPublishTime, Owner: directOwner(run), Phases: []databranch.Phase{},
 	}}
 
 	commit, err := publisher.commitChange(t.Context(), head, Change{Dashboard: dashboard})

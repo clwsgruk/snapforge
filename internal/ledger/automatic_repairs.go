@@ -6,8 +6,8 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/observation"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // reserveScannedRepairs records an initial repair in the same tree as its
@@ -20,7 +20,7 @@ func (r *reduction) reserveScannedRepairs(coverage ScanCoverageAttempt, result o
 	}
 
 	for _, finding := range result.Findings {
-		if _, ok := snapshot.CurrentSourceDefect(finding, result.Classifications); !ok {
+		if _, ok := databranch.CurrentSourceDefect(finding, result.Classifications); !ok {
 			continue
 		}
 
@@ -38,20 +38,20 @@ func (r *reduction) reserveRepair(finding observation.Finding, when time.Time) e
 	return err
 }
 
-func (r *reduction) reserveRepairClaim(finding observation.Finding, when time.Time, owner *operation.ClaimOwner) (snapshot.Operation, error) {
+func (r *reduction) reserveRepairClaim(finding observation.Finding, when time.Time, owner *operation.ClaimOwner) (databranch.Operation, error) {
 	id := operation.AutomaticRepairID(finding.Repository, finding.ID)
-	if _, exists := r.state.Operations[id]; exists || slices.ContainsFunc(r.state.Dashboard.Operations, func(existing snapshot.Operation) bool {
+	if _, exists := r.state.Operations[id]; exists || slices.ContainsFunc(r.state.Dashboard.Operations, func(existing databranch.Operation) bool {
 		return existing.ID == id
 	}) {
-		return snapshot.Operation{}, nil
+		return databranch.Operation{}, nil
 	}
 
-	child := snapshot.Operation{
+	child := databranch.Operation{
 		ID: id, Kind: operation.KindRepair, Status: operation.StatusPending,
 		Subject:   operation.Subject{Repository: finding.Repository, FindingID: finding.ID},
 		CreatedAt: when, UpdatedAt: when,
-		Budget: &snapshot.RepairBudget{MaxIterations: operation.MaxRepairIterations},
-		Phases: []snapshot.Phase{}, Owner: owner,
+		Budget: &databranch.RepairBudget{MaxIterations: operation.MaxRepairIterations},
+		Phases: []databranch.Phase{}, Owner: owner,
 	}
 	if owner != nil {
 		child.RepairObservation = currentRepairObservation(r.state.Dashboard, child.Subject)
@@ -60,15 +60,15 @@ func (r *reduction) reserveRepairClaim(finding observation.Finding, when time.Ti
 	return child, r.storeClaim(child)
 }
 
-func currentRepairObservation(dashboard snapshot.Dashboard, subject operation.Subject) *snapshot.RepairObservation {
+func currentRepairObservation(dashboard databranch.Dashboard, subject operation.Subject) *databranch.RepairObservation {
 	for _, finding := range dashboard.Findings {
 		if finding.ID != subject.FindingID || finding.Repository != subject.Repository {
 			continue
 		}
 
-		classification, ok := snapshot.CurrentSourceDefect(finding, dashboard.Classifications)
+		classification, ok := databranch.CurrentSourceDefect(finding, dashboard.Classifications)
 		if ok {
-			return &snapshot.RepairObservation{
+			return &databranch.RepairObservation{
 				ObservationRef: finding.ObservationRef, ObservedAt: finding.LastSeenAt, ClassificationID: classification.ID,
 			}
 		}

@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const maxReportFindings = 100
@@ -25,8 +25,8 @@ type MonitorReport struct {
 	Plan         *MonitorPlan
 	Findings     []MonitorFinding
 	FindingCount int
-	Operations   []snapshot.Operation
-	Proposals    []snapshot.PendingAction
+	Operations   []databranch.Operation
+	Proposals    []databranch.PendingAction
 	Receipts     map[string][]MonitorPhaseReceipt
 	jobLinks     map[int]map[string]int64
 }
@@ -42,12 +42,12 @@ type MonitorPhaseReceipt struct {
 type MonitorFinding struct {
 	Finding         observation.Finding
 	Classifications []observation.Classification
-	Operations      []snapshot.Operation
+	Operations      []databranch.Operation
 }
 
 // ReadMonitorReport reads immutable scan and plan records at a verified data
 // head. Read must return nil bytes for an absent path and pin all reads to sha.
-func ReadMonitorReport(run operation.Run, scanAttempt int, sha string, dashboard snapshot.Dashboard, read func(string) ([]byte, error)) (MonitorReport, error) {
+func ReadMonitorReport(run operation.Run, scanAttempt int, sha string, dashboard databranch.Dashboard, read func(string) ([]byte, error)) (MonitorReport, error) {
 	if !validCommitSHA(sha) || run.Workflow != operation.MonitorWorkflow || !operation.ValidRepository(run.Repository) ||
 		run.ID <= 0 || run.Attempt <= 0 || scanAttempt < 0 || scanAttempt > run.Attempt {
 		return MonitorReport{}, fmt.Errorf("%w: invalid monitor report coordinates", ErrBindingConflict)
@@ -164,8 +164,8 @@ func (r *MonitorReport) readPlan(payload []byte) (MonitorPlan, error) {
 	return plan, nil
 }
 
-func (r *MonitorReport) attachOperations(dashboard snapshot.Dashboard) {
-	byFinding := make(map[string][]snapshot.Operation)
+func (r *MonitorReport) attachOperations(dashboard databranch.Dashboard) {
+	byFinding := make(map[string][]databranch.Operation)
 	owned := make(map[string]bool)
 
 	for _, item := range dashboard.Operations {
@@ -194,7 +194,7 @@ func (r *MonitorReport) attachOperations(dashboard snapshot.Dashboard) {
 		}
 	}
 
-	slices.SortFunc(r.Operations, func(a, b snapshot.Operation) int {
+	slices.SortFunc(r.Operations, func(a, b databranch.Operation) int {
 		return strings.Compare(a.Subject.Repository+"\x00"+a.ID, b.Subject.Repository+"\x00"+b.ID)
 	})
 }
@@ -237,13 +237,13 @@ func readMonitorReceipt(want ResultHandoff, read func(string) ([]byte, error)) (
 	return &receipt, nil
 }
 
-func (r *MonitorReport) phaseHandoffs(item snapshot.Operation) []ResultHandoff {
+func (r *MonitorReport) phaseHandoffs(item databranch.Operation) []ResultHandoff {
 	base := map[operation.Kind]ResultPhase{operation.KindClassify: PhaseClassify, operation.KindRepair: PhaseRepair, operation.KindApply: PhaseEffect}[item.Kind]
 
 	var primary, staging int
 
 	for _, phase := range item.Phases {
-		if !item.Owner.Owns(phase.Run) || phase.Status == snapshot.PhaseQueued || phase.Status == snapshot.PhaseInProgress {
+		if !item.Owner.Owns(phase.Run) || phase.Status == databranch.PhaseQueued || phase.Status == databranch.PhaseInProgress {
 			continue
 		}
 

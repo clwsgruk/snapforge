@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const recoveredStagingName = "Staging outcome unconfirmed"
@@ -205,14 +205,14 @@ func applyClaimRecovery(base State, receipt *RecoveryReceipt, events []operation
 	return r.finish(receipt.EventIDs)
 }
 
-func ownedRecoveryMatches(item snapshot.Operation, event operation.Envelope, recorder operation.Run) bool {
+func ownedRecoveryMatches(item databranch.Operation, event operation.Envelope, recorder operation.Run) bool {
 	if item.Owner == nil || event.Run == nil || event.RecordedBy == nil || *event.RecordedBy != recorder ||
 		event.RecoveryPhase == "" || !item.Owner.Owns(*event.Run) || checkOperationBinding(item, event) != nil {
 		return false
 	}
 
 	if event.RecoveryPhase == operation.RecoveryStage {
-		return item.Outcome == operation.OutcomeValidated && !slices.ContainsFunc(item.Phases, func(phase snapshot.Phase) bool {
+		return item.Outcome == operation.OutcomeValidated && !slices.ContainsFunc(item.Phases, func(phase databranch.Phase) bool {
 			return phase.Step == "staging"
 		})
 	}
@@ -228,7 +228,7 @@ func (r *reduction) applyMissingStaging(event operation.Envelope, digest string)
 		return false, err
 	}
 
-	updated.Operation.Phases = append(updated.Operation.Phases, snapshot.Phase{
+	updated.Operation.Phases = append(updated.Operation.Phases, databranch.Phase{
 		Name: recoveredStagingName, Job: event.Run.Workflow, Step: "staging", Status: PhaseForEvent(event),
 		Run: *event.Run, Iteration: event.RepairIteration, CompletedAt: event.OccurredAt,
 	})

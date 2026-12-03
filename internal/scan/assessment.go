@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
@@ -29,7 +29,7 @@ func assessFailedRuns(ctx context.Context, service *triage.Service, findingList 
 
 		complete, _ := details["evidence_complete"].(bool)
 
-		acquired, err := snapshot.DecodeJobEvidence(details["job_evidence"])
+		acquired, err := databranch.DecodeJobEvidence(details["job_evidence"])
 		if err != nil {
 			return assessments, fmt.Errorf("decode job evidence for %s: %w", finding.ID, err)
 		}
@@ -74,7 +74,7 @@ func utcWholeSeconds(value time.Time) bool {
 	return !value.IsZero() && value.Location() == time.UTC && value.Nanosecond() == 0
 }
 
-func assessmentJobs(jobs []snapshot.JobEvidence) []triage.JobEvidence {
+func assessmentJobs(jobs []databranch.JobEvidence) []triage.JobEvidence {
 	if jobs == nil {
 		return nil
 	}

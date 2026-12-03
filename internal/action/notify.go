@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/notification"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-func notify(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+func notify(ctx context.Context, github GitHub, request Request, action databranch.PendingAction) (operation.Envelope, error) {
 	if action.Effect == nil || action.Effect.IssueNumber <= 0 ||
 		(action.Effect.IssueKind != "issue" && action.Effect.IssueKind != "pull-request") {
 		return result(request, operation.OutcomePolicyRefused, "policy refused: FYI requires a bound issue or pull request", false), nil
@@ -34,7 +34,7 @@ func notify(ctx context.Context, github GitHub, request Request, action snapshot
 	return withReceipt(request, operation.OutcomeCompleted, "FYI comment posted after cooldown and participation checks", commentReceipt(action)), nil
 }
 
-func commentReceipt(action snapshot.PendingAction) operation.EffectReceipt {
+func commentReceipt(action databranch.PendingAction) operation.EffectReceipt {
 	kind := "issues"
 	if action.Effect.IssueKind == "pull-request" {
 		kind = "pull"

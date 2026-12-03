@@ -1,4 +1,4 @@
-package snapshot
+package databranch
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -103,6 +104,7 @@ func (d Dashboard) Validate() error {
 	var p problems
 
 	p.check(d.SchemaVersion == DashboardSchemaVersion, "schema_version %q is not %q", d.SchemaVersion, DashboardSchemaVersion)
+	p.check(!d.InitializedAt.IsZero() && d.InitializedAt.Location() == time.UTC, "initialized_at must be a nonzero UTC time")
 	p.check(!d.GeneratedAt.IsZero(), "generated_at is required")
 	p.check(d.ApplicationVersion != "" && identifierText(d.ApplicationVersion), "application_version is required")
 	p.check(d.Schedule.Cron != "" && d.Schedule.Label != "" && d.Schedule.OverdueAfterSeconds > 0, "schedule requires cron, label and overdue_after_seconds")

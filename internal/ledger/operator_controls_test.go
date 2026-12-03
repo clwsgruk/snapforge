@@ -5,32 +5,32 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestActiveRunsRetireUnrequestedCancellationSuggestions(t *testing.T) {
 	r := reduction{state: testBase(), now: testPublishTime}
 	d := &r.state.Dashboard
 	run := observation.WorkflowRun{Repository: "snapcrafters/example", ID: 42, Attempt: 2, HeadSHA: strings.Repeat("a", 40)}
-	d.LastScan = &snapshot.Scan{OperationID: "op-scan-one"}
+	d.LastScan = &databranch.Scan{OperationID: "op-scan-one"}
 	d.Observations.InProgressRuns = []observation.WorkflowRun{run}
 	old := scanAction(d.LastScan.OperationID, run.Repository, "", operation.ActionCancel, "Cancel workflow run", "", runEffect(run), r.now)
 	approved := old
 	approved.ID += "-approved"
-	approved.State = snapshot.ActionApproved
+	approved.State = databranch.ActionApproved
 	approved.RequestID = "operator-request"
-	d.PendingActions = []snapshot.PendingAction{old, approved}
+	d.PendingActions = []databranch.PendingAction{old, approved}
 
 	r.projectScanActions()
 	r.projectOperatorControls()
 
-	if len(d.PendingActions) != 2 || d.PendingActions[0].State != snapshot.ActionInvalidated || d.PendingActions[1].State != snapshot.ActionApproved {
+	if len(d.PendingActions) != 2 || d.PendingActions[0].State != databranch.ActionInvalidated || d.PendingActions[1].State != databranch.ActionApproved {
 		t.Fatalf("unexpected cancellation states: %+v", d.PendingActions)
 	}
 
-	if slices.ContainsFunc(d.AllowedControls, func(c snapshot.Control) bool { return c.Action == string(operation.ActionCancel) }) {
+	if slices.ContainsFunc(d.AllowedControls, func(c databranch.Control) bool { return c.Action == string(operation.ActionCancel) }) {
 		t.Fatal("active workflow still offers cancellation")
 	}
 }
@@ -46,13 +46,13 @@ func TestPublishReenableControlForCurrentInactivity(t *testing.T) {
 		ID: "finding-one", Kind: observation.WorkflowInactivity, Repository: workflow.Repository, SourceURL: workflow.URL,
 		Fingerprint: workflow.InactivityFingerprint(), Status: observation.FindingOpen, LastSeenAt: r.now,
 	}
-	dashboard.LastScan = &snapshot.Scan{ID: "scan-one", OperationID: "op-scan-one", Status: snapshot.ScanComplete}
-	dashboard.Coverage = []snapshot.RepositoryCoverage{{Repository: workflow.Repository, ScanID: dashboard.LastScan.ID, CollectedAt: r.now}}
+	dashboard.LastScan = &databranch.Scan{ID: "scan-one", OperationID: "op-scan-one", Status: databranch.ScanComplete}
+	dashboard.Coverage = []databranch.RepositoryCoverage{{Repository: workflow.Repository, ScanID: dashboard.LastScan.ID, CollectedAt: r.now}}
 	dashboard.Observations.DisabledWorkflows = []observation.Workflow{workflow}
 	dashboard.Findings = []observation.Finding{finding}
 	action := enableAction(dashboard, finding)
-	dashboard.PendingActions = []snapshot.PendingAction{action}
-	want := snapshot.Control{Action: string(operation.ActionEnable), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true}
+	dashboard.PendingActions = []databranch.PendingAction{action}
+	want := databranch.Control{Action: string(operation.ActionEnable), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true}
 
 	r.projectOperatorControls()
 
@@ -74,8 +74,8 @@ func TestNotifyQueueFollowsCurrentParticipationAndPreservesSettledActions(t *tes
 	d := &r.state.Dashboard
 	repo := "snapcrafters/example"
 	issue := observation.Issue{Repository: repo, Number: 42, URL: "https://github.com/" + repo + "/issues/42", FYIEligible: true}
-	d.LastScan = &snapshot.Scan{ID: "scan-one", OperationID: "op-scan-one", Status: snapshot.ScanComplete}
-	d.Coverage = []snapshot.RepositoryCoverage{{Repository: repo, ScanID: d.LastScan.ID, CollectedAt: r.now}}
+	d.LastScan = &databranch.Scan{ID: "scan-one", OperationID: "op-scan-one", Status: databranch.ScanComplete}
+	d.Coverage = []databranch.RepositoryCoverage{{Repository: repo, ScanID: d.LastScan.ID, CollectedAt: r.now}}
 	d.Observations.TestingIssues = []observation.Issue{issue}
 	d.Findings = []observation.Finding{{ID: "finding-issue", Kind: "testing-issue", Repository: repo, SourceURL: issue.URL, Status: observation.FindingOpen, LastSeenAt: r.now}}
 	r.projectScanActions()
@@ -85,16 +85,16 @@ func TestNotifyQueueFollowsCurrentParticipationAndPreservesSettledActions(t *tes
 	}
 
 	action := d.PendingActions[0]
-	control := snapshot.Control{Action: string(operation.ActionNotify), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true}
+	control := databranch.Control{Action: string(operation.ActionNotify), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true}
 
 	for _, step := range []struct {
 		eligible, stale bool
-		want            snapshot.ActionState
+		want            databranch.ActionState
 	}{
-		{eligible: true, want: snapshot.ActionPending},
-		{want: snapshot.ActionInvalidated},
-		{eligible: true, stale: true, want: snapshot.ActionInvalidated},
-		{eligible: true, want: snapshot.ActionPending},
+		{eligible: true, want: databranch.ActionPending},
+		{want: databranch.ActionInvalidated},
+		{eligible: true, stale: true, want: databranch.ActionInvalidated},
+		{eligible: true, want: databranch.ActionPending},
 	} {
 		d.Observations.TestingIssues[0].FYIEligible = step.eligible
 		d.Coverage[0].Stale = step.stale
@@ -102,25 +102,25 @@ func TestNotifyQueueFollowsCurrentParticipationAndPreservesSettledActions(t *tes
 		r.projectScanActions()
 		r.projectOperatorControls()
 
-		if len(d.PendingActions) != 1 || d.PendingActions[0].State != step.want || slices.Contains(d.AllowedControls, control) != (step.want == snapshot.ActionPending) ||
-			snapshot.AutomaticEffectCurrent(*d, action) != (step.want == snapshot.ActionPending) {
+		if len(d.PendingActions) != 1 || d.PendingActions[0].State != step.want || slices.Contains(d.AllowedControls, control) != (step.want == databranch.ActionPending) ||
+			databranch.AutomaticEffectCurrent(*d, action) != (step.want == databranch.ActionPending) {
 			t.Fatalf("eligibility %+v: actions %+v, controls %+v", step, d.PendingActions, d.AllowedControls)
 		}
 	}
 
-	d.PendingActions[0].State = snapshot.ActionAcknowledged
+	d.PendingActions[0].State = databranch.ActionAcknowledged
 
 	r.projectScanActions()
 	r.projectOperatorControls()
 
-	if d.PendingActions[0].State != snapshot.ActionAcknowledged || slices.Contains(d.AllowedControls, control) {
+	if d.PendingActions[0].State != databranch.ActionAcknowledged || slices.Contains(d.AllowedControls, control) {
 		t.Fatal("already handled FYI became pending again")
 	}
 }
 
 func TestRestorePreviouslyRequestedFYIOnlyAfterConfirmedSkip(t *testing.T) {
 	r := reduction{state: testBase()}
-	action := snapshot.PendingAction{ID: "notice", Kind: string(operation.ActionNotify), State: snapshot.ActionInvalidated, RequestID: "request"}
+	action := databranch.PendingAction{ID: "notice", Kind: string(operation.ActionNotify), State: databranch.ActionInvalidated, RequestID: "request"}
 
 	for _, test := range []struct {
 		request string
@@ -134,7 +134,7 @@ func TestRestorePreviouslyRequestedFYIOnlyAfterConfirmedSkip(t *testing.T) {
 		{"request", operation.OutcomeUnknown, false},
 		{"unrelated", operation.OutcomeSkippedNoWriteCredential, false},
 	} {
-		r.state.Dashboard.Operations = []snapshot.Operation{{
+		r.state.Dashboard.Operations = []databranch.Operation{{
 			Kind: operation.KindApply, Subject: operation.Subject{ActionID: action.ID},
 			RequestID: test.request, Outcome: test.outcome,
 		}}

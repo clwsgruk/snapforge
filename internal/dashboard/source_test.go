@@ -17,7 +17,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -229,7 +228,7 @@ func TestViewNormalisesEverySliceAndGatesControlsOnTrust(t *testing.T) {
 		t.Fatalf("read dashboard fixture: %v", err)
 	}
 
-	base, err := snapshot.DecodeDashboard(fixture)
+	base, err := databranch.DecodeDashboard(fixture)
 	if err != nil {
 		t.Fatalf("decode dashboard fixture: %v", err)
 	}
@@ -294,7 +293,7 @@ func TestViewNormalisesEverySliceAndGatesControlsOnTrust(t *testing.T) {
 			ht.Fatalf("encode generated dashboard: %v", err)
 		}
 
-		decoded, err := snapshot.DecodeDashboard(encoded)
+		decoded, err := databranch.DecodeDashboard(encoded)
 		if err != nil {
 			ht.Fatalf("decode generated dashboard: %v", err)
 		}
@@ -393,14 +392,14 @@ func writeJSON(t *testing.T, writer http.ResponseWriter, value any) {
 
 func TestViewCountsOnlyTraceablePendingWork(t *testing.T) {
 	source := NewSource(nil, SourceOptions{})
-	revision := databranch.Revision{Dashboard: snapshot.Dashboard{Operations: []snapshot.Operation{
+	revision := databranch.Revision{Dashboard: databranch.Dashboard{Operations: []databranch.Operation{
 		{ID: "historical", Status: operation.StatusPending},
 		{ID: "owned", Status: operation.StatusPending, Owner: &operation.ClaimOwner{
 			Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
 			Ref: "refs/heads/gha",
 		}},
-		{ID: "queued", Status: operation.StatusPending, Phases: []snapshot.Phase{{Status: snapshot.PhaseQueued}}},
-		{ID: "completed-phase", Status: operation.StatusPending, Phases: []snapshot.Phase{{Status: snapshot.PhaseSuccess}}},
+		{ID: "queued", Status: operation.StatusPending, Phases: []databranch.Phase{{Status: databranch.PhaseQueued}}},
+		{ID: "completed-phase", Status: operation.StatusPending, Phases: []databranch.Phase{{Status: databranch.PhaseSuccess}}},
 	}}}
 
 	view := source.view(revision)
@@ -411,12 +410,12 @@ func TestViewCountsOnlyTraceablePendingWork(t *testing.T) {
 
 func TestViewOmitsCancellationSuggestionsInOlderSnapshots(t *testing.T) {
 	source := NewSource(nil, SourceOptions{})
-	revision := databranch.Revision{Trusted: true, Dashboard: snapshot.Dashboard{
-		PendingActions: []snapshot.PendingAction{
-			{ID: "running", Kind: string(operation.ActionCancel), State: snapshot.ActionPending},
-			{ID: "notice", Kind: string(operation.ActionNotify), State: snapshot.ActionPending},
+	revision := databranch.Revision{Trusted: true, Dashboard: databranch.Dashboard{
+		PendingActions: []databranch.PendingAction{
+			{ID: "running", Kind: string(operation.ActionCancel), State: databranch.ActionPending},
+			{ID: "notice", Kind: string(operation.ActionNotify), State: databranch.ActionPending},
 		},
-		AllowedControls: []snapshot.Control{
+		AllowedControls: []databranch.Control{
 			{SubjectID: "running", Action: string(operation.ActionCancel), Enabled: true},
 			{SubjectID: "notice", Action: string(operation.ActionNotify), Enabled: true},
 		},

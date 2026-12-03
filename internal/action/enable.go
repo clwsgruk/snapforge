@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-func enableWorkflow(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+func enableWorkflow(ctx context.Context, github GitHub, request Request, action databranch.PendingAction) (operation.Envelope, error) {
 	current, err := readBoundWorkflow(ctx, github, action)
 	if err != nil {
 		return operation.Envelope{}, err
@@ -39,7 +39,7 @@ func enableWorkflow(ctx context.Context, github GitHub, request Request, action 
 	return withReceipt(request, operation.OutcomeCompleted, "GitHub confirms the workflow is active", *enabledReceipt(action)), nil
 }
 
-func readBoundWorkflow(ctx context.Context, github GitHub, action snapshot.PendingAction) (observation.Workflow, error) {
+func readBoundWorkflow(ctx context.Context, github GitHub, action databranch.PendingAction) (observation.Workflow, error) {
 	var workflow observation.Workflow
 	if action.Effect == nil || action.Effect.WorkflowID <= 0 || action.Effect.WorkflowURL == "" || !operation.ValidRepository(action.Repository) {
 		return workflow, errInvalidRequest
@@ -57,6 +57,6 @@ func readBoundWorkflow(ctx context.Context, github GitHub, action snapshot.Pendi
 	return workflow, nil
 }
 
-func enabledReceipt(action snapshot.PendingAction) *operation.EffectReceipt {
+func enabledReceipt(action databranch.PendingAction) *operation.EffectReceipt {
 	return &operation.EffectReceipt{Effect: operation.EffectEnable, Repository: action.Repository, WorkflowID: action.Effect.WorkflowID, URL: action.Effect.WorkflowURL}
 }

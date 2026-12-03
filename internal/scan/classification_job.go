@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/triage"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
@@ -56,7 +56,7 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 // ClassifyReserved checks the live failed attempt against a published reservation
 // before collecting a verdict and verifies the run again before accepting it.
 // A worker error includes a fixed public stage label, with no underlying detail.
-func (s *Service) ClassifyReserved(ctx context.Context, dashboard snapshot.Dashboard, operationID string, subject operation.Subject,
+func (s *Service) ClassifyReserved(ctx context.Context, dashboard databranch.Dashboard, operationID string, subject operation.Subject,
 	newClassifier func() (triage.Classifier, error),
 ) (*operation.ClassificationResult, operation.Outcome, string) {
 	reservation, found := classificationReservation(dashboard, operationID, subject)
@@ -64,7 +64,7 @@ func (s *Service) ClassifyReserved(ctx context.Context, dashboard snapshot.Dashb
 		return nil, operation.OutcomeStaleBinding, ""
 	}
 
-	finding, current := snapshot.CurrentClassificationSource(dashboard, reservation)
+	finding, current := databranch.CurrentClassificationSource(dashboard, reservation)
 	if !current {
 		return nil, operation.OutcomeStaleBinding, ""
 	}
@@ -102,7 +102,7 @@ func (s *Service) ClassifyReserved(ctx context.Context, dashboard snapshot.Dashb
 	return verdict, outcome, ""
 }
 
-func classificationReservation(dashboard snapshot.Dashboard, operationID string, subject operation.Subject) (snapshot.Operation, bool) {
+func classificationReservation(dashboard databranch.Dashboard, operationID string, subject operation.Subject) (databranch.Operation, bool) {
 	for _, item := range dashboard.Operations {
 		if item.ID == operationID && item.Subject == subject &&
 			item.Kind == operation.KindClassify && item.Status == operation.StatusPending && len(item.Phases) == 0 {
@@ -110,7 +110,7 @@ func classificationReservation(dashboard snapshot.Dashboard, operationID string,
 		}
 	}
 
-	return snapshot.Operation{}, false
+	return databranch.Operation{}, false
 }
 
 func classifyEvidence(ctx context.Context, source operation.ClassificationSource, input triage.AssessmentInput, classifier triage.Classifier) (*operation.ClassificationResult, operation.Outcome, string) {

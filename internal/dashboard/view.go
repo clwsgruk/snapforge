@@ -8,12 +8,11 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // Operation is one data-branch operation with its operator-facing status label.
 type Operation struct {
-	snapshot.Operation
+	databranch.Operation
 	Label string `json:"label"`
 }
 
@@ -21,31 +20,31 @@ type Operation struct {
 // data-branch projection and transport health. MutationsEnabled is true only
 // for a trusted, freshly verified snapshot; callers clear it for a stale cache.
 type View struct {
-	snapshot.Snapshot
-	SnapshotSchemaVersion string                        `json:"snapshot_schema_version"`
-	ApplicationVersion    string                        `json:"application_version"`
-	GeneratedAt           time.Time                     `json:"snapshot_generated_at"`
-	DataSHA               string                        `json:"data_sha"`
-	ControllerRepository  string                        `json:"controller_repository"`
-	Schedule              snapshot.Schedule             `json:"schedule"`
-	ScanOverdue           bool                          `json:"scan_overdue"`
-	LastScan              *snapshot.Scan                `json:"last_scan,omitempty"`
-	LatestMeasurement     *snapshot.Measurement         `json:"latest_measurement,omitempty"`
-	Coverage              []snapshot.RepositoryCoverage `json:"coverage"`
-	Findings              []observation.Finding         `json:"findings"`
-	ClassificationHistory []observation.Classification  `json:"classification_history"`
-	Operations            []Operation                   `json:"operations"`
-	PendingActions        []snapshot.PendingAction      `json:"pending_actions"`
-	AllowedControls       []snapshot.Control            `json:"allowed_controls"`
-	Configuration         map[string]json.RawMessage    `json:"configuration"`
-	Audit                 []snapshot.AuditEntry         `json:"audit"`
-	Summary               Summary                       `json:"summary"`
-	Trusted               bool                          `json:"trusted"`
-	TrustWarning          string                        `json:"trust_warning,omitempty"`
-	Stale                 bool                          `json:"stale"`
-	FetchError            string                        `json:"fetch_error,omitempty"`
-	MutationsEnabled      bool                          `json:"mutations_enabled"`
-	WritesEnabled         bool                          `json:"writes_enabled"`
+	databranch.Snapshot
+	SnapshotSchemaVersion string                          `json:"snapshot_schema_version"`
+	ApplicationVersion    string                          `json:"application_version"`
+	GeneratedAt           time.Time                       `json:"snapshot_generated_at"`
+	DataSHA               string                          `json:"data_sha"`
+	ControllerRepository  string                          `json:"controller_repository"`
+	Schedule              databranch.Schedule             `json:"schedule"`
+	ScanOverdue           bool                            `json:"scan_overdue"`
+	LastScan              *databranch.Scan                `json:"last_scan,omitempty"`
+	LatestMeasurement     *databranch.Measurement         `json:"latest_measurement,omitempty"`
+	Coverage              []databranch.RepositoryCoverage `json:"coverage"`
+	Findings              []observation.Finding           `json:"findings"`
+	ClassificationHistory []observation.Classification    `json:"classification_history"`
+	Operations            []Operation                     `json:"operations"`
+	PendingActions        []databranch.PendingAction      `json:"pending_actions"`
+	AllowedControls       []databranch.Control            `json:"allowed_controls"`
+	Configuration         map[string]json.RawMessage      `json:"configuration"`
+	Audit                 []databranch.AuditEntry         `json:"audit"`
+	Summary               Summary                         `json:"summary"`
+	Trusted               bool                            `json:"trusted"`
+	TrustWarning          string                          `json:"trust_warning,omitempty"`
+	Stale                 bool                            `json:"stale"`
+	FetchError            string                          `json:"fetch_error,omitempty"`
+	MutationsEnabled      bool                            `json:"mutations_enabled"`
+	WritesEnabled         bool                            `json:"writes_enabled"`
 }
 
 // Summary contains dashboard status counts and overall health.
@@ -100,13 +99,13 @@ func (s *Source) view(cached databranch.Revision) View {
 
 	// Earlier publishers suggested cancelling every active run. Keep recorded
 	// decisions accessible for reconciliation, but retire unacted-on suggestions.
-	actions := slices.DeleteFunc(list(dashboard.PendingActions), func(item snapshot.PendingAction) bool {
-		return item.Kind == string(operation.ActionCancel) && item.State == snapshot.ActionPending
+	actions := slices.DeleteFunc(list(dashboard.PendingActions), func(item databranch.PendingAction) bool {
+		return item.Kind == string(operation.ActionCancel) && item.State == databranch.ActionPending
 	})
 	pendingReviews := 0
 
 	for _, item := range actions {
-		if item.State == snapshot.ActionPending {
+		if item.State == databranch.ActionPending {
 			pendingReviews++
 		}
 	}
@@ -121,7 +120,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		}
 	}
 
-	controls := slices.DeleteFunc(list(dashboard.AllowedControls), func(control snapshot.Control) bool {
+	controls := slices.DeleteFunc(list(dashboard.AllowedControls), func(control databranch.Control) bool {
 		return control.Action == string(operation.ActionCancel)
 	})
 	scanControl := false
@@ -136,7 +135,7 @@ func (s *Source) view(cached databranch.Revision) View {
 	}
 
 	if !scanControl {
-		controls = append(controls, snapshot.Control{Action: string(operation.ActionScan), Enabled: cached.Trusted})
+		controls = append(controls, databranch.Control{Action: string(operation.ActionScan), Enabled: cached.Trusted})
 	}
 
 	classifications := list(dashboard.Classifications)
@@ -151,7 +150,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		lastScan = &scan
 	}
 
-	var latestMeasurement *snapshot.Measurement
+	var latestMeasurement *databranch.Measurement
 
 	if dashboard.LatestMeasurement != nil {
 		measurement := *dashboard.LatestMeasurement
@@ -196,8 +195,8 @@ func list[T any](items []T) []T {
 	return append([]T{}, items...)
 }
 
-func hasActiveWork(item snapshot.Operation) bool {
-	return item.Owner != nil || slices.ContainsFunc(item.Phases, func(phase snapshot.Phase) bool {
-		return phase.Status == snapshot.PhaseQueued || phase.Status == snapshot.PhaseInProgress
+func hasActiveWork(item databranch.Operation) bool {
+	return item.Owner != nil || slices.ContainsFunc(item.Phases, func(phase databranch.Phase) bool {
+		return phase.Status == databranch.PhaseQueued || phase.Status == databranch.PhaseInProgress
 	})
 }

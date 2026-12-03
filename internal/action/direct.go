@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
@@ -28,7 +28,7 @@ type DecisionInput struct {
 }
 
 // EvaluateDispatch binds and evaluates the App's compact request.
-func EvaluateDispatch(dashboard snapshot.Dashboard, input DecisionInput, run operation.Run, now time.Time) (operation.Envelope, error) {
+func EvaluateDispatch(dashboard databranch.Dashboard, input DecisionInput, run operation.Run, now time.Time) (operation.Envelope, error) {
 	if input.Action == operation.ActionRevise && strings.TrimSpace(input.Guidance) == "" {
 		return operation.Envelope{}, errInvalidDecision
 	}
@@ -47,7 +47,7 @@ func EvaluateDispatch(dashboard snapshot.Dashboard, input DecisionInput, run ope
 	return Evaluate(dashboard, request)
 }
 
-func decisionTarget(dashboard snapshot.Dashboard, request DecisionRequest) (operation.Subject, operation.Lineage) {
+func decisionTarget(dashboard databranch.Dashboard, request DecisionRequest) (operation.Subject, operation.Lineage) {
 	for _, item := range dashboard.Operations {
 		if item.ID == request.OperationID && item.Kind == operation.KindDecision {
 			return item.Subject, item.Lineage
@@ -71,8 +71,8 @@ func decisionTarget(dashboard snapshot.Dashboard, request DecisionRequest) (oper
 
 // ExecuteClaim performs a committed effect for its owning workflow. A later
 // attempt can reconcile live evidence of a write by the original attempt.
-func ExecuteClaim(ctx context.Context, dashboard snapshot.Dashboard, id string, run operation.Run, target GitHub,
-	refresh func(context.Context) (snapshot.Dashboard, error), now func() time.Time,
+func ExecuteClaim(ctx context.Context, dashboard databranch.Dashboard, id string, run operation.Run, target GitHub,
+	refresh func(context.Context) (databranch.Dashboard, error), now func() time.Time,
 ) (operation.Envelope, error) {
 	reservation, request, err := effectClaim(dashboard, id, run, now())
 	if err != nil {
@@ -106,8 +106,8 @@ func ExecuteClaim(ctx context.Context, dashboard snapshot.Dashboard, id string, 
 	return refusedWriteResult(request, event, err)
 }
 
-func effectClaim(dashboard snapshot.Dashboard, id string, run operation.Run, now time.Time) (snapshot.Operation, Request, error) {
-	var item snapshot.Operation
+func effectClaim(dashboard databranch.Dashboard, id string, run operation.Run, now time.Time) (databranch.Operation, Request, error) {
+	var item databranch.Operation
 
 	for _, candidate := range dashboard.Operations {
 		if candidate.ID == id {
@@ -118,7 +118,7 @@ func effectClaim(dashboard snapshot.Dashboard, id string, run operation.Run, now
 	}
 
 	if item.Kind != operation.KindApply || item.Owner == nil || item.Owner.Validate() != nil || !item.Owner.Owns(run) || item.Intent == nil {
-		return snapshot.Operation{}, Request{}, fmt.Errorf("%w: no committed effect owned by this workflow run", errInvalidRequest)
+		return databranch.Operation{}, Request{}, fmt.Errorf("%w: no committed effect owned by this workflow run", errInvalidRequest)
 	}
 
 	request := Request{
@@ -131,29 +131,29 @@ func effectClaim(dashboard snapshot.Dashboard, id string, run operation.Run, now
 	case OperatorWorkflow:
 		request.Actor = operation.OperatorActor
 		if err := validateRequest(request); err != nil {
-			return snapshot.Operation{}, Request{}, err
+			return databranch.Operation{}, Request{}, err
 		}
 	case operation.MonitorWorkflow:
 		expectedID, requestID := operation.AutomaticEffectIDs(item.Subject.Repository, item.Subject.FindingID)
 		if item.ID != expectedID || item.RequestID != requestID || !operation.AutomaticEffectAction(request.Action) ||
 			item.Intent.SubjectID != item.Subject.ActionID || item.Intent.GuidanceDigest != "" {
-			return snapshot.Operation{}, Request{}, errInvalidRequest
+			return databranch.Operation{}, Request{}, errInvalidRequest
 		}
 
 		request.Actor = operation.AutomaticRepairActor
 	default:
-		return snapshot.Operation{}, Request{}, errInvalidRequest
+		return databranch.Operation{}, Request{}, errInvalidRequest
 	}
 
 	return item, request, nil
 }
 
-func executeMonitorClaim(ctx context.Context, dashboard snapshot.Dashboard, reservation snapshot.Operation,
+func executeMonitorClaim(ctx context.Context, dashboard databranch.Dashboard, reservation databranch.Operation,
 	request Request, dependencies Dependencies,
 ) (operation.Envelope, error) {
 	reconcile := !freshEffectClaim(reservation, request.Run)
 
-	action, eligible := snapshot.AutomaticEffectFor(dashboard, reservation, reconcile)
+	action, eligible := databranch.AutomaticEffectFor(dashboard, reservation, reconcile)
 	if !eligible && reconcile {
 		return operation.Envelope{}, errUnobservedEffect
 	}
@@ -177,7 +177,7 @@ func executeMonitorClaim(ctx context.Context, dashboard snapshot.Dashboard, rese
 	return executeWorkflowEffect(ctx, dependencies.GitHub, request, action)
 }
 
-func executeWorkflowEffect(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+func executeWorkflowEffect(ctx context.Context, github GitHub, request Request, action databranch.PendingAction) (operation.Envelope, error) {
 	switch request.Action {
 	case operation.ActionEnable:
 		return enableWorkflow(ctx, github, request, action)
@@ -201,12 +201,12 @@ func refusedWriteResult(request Request, event operation.Envelope, err error) (o
 	}
 }
 
-func freshEffectClaim(item snapshot.Operation, run operation.Run) bool {
+func freshEffectClaim(item databranch.Operation, run operation.Run) bool {
 	return item.Owner.Run.Attempt == run.Attempt && item.Status == operation.StatusPending
 }
 
 func recheckEffectClaim(ctx context.Context, id string, run operation.Run,
-	refresh func(context.Context) (snapshot.Dashboard, error), now func() time.Time,
+	refresh func(context.Context) (databranch.Dashboard, error), now func() time.Time,
 ) error {
 	dashboard, err := refresh(ctx)
 	if err != nil {
@@ -235,7 +235,7 @@ func recheckEffectClaim(ctx context.Context, id string, run operation.Run,
 		return nil
 	}
 
-	action, eligible := snapshot.AutomaticEffectFor(dashboard, item, false)
+	action, eligible := databranch.AutomaticEffectFor(dashboard, item, false)
 	if !eligible || (!action.ExpiresAt.IsZero() && !request.OccurredAt.Before(action.ExpiresAt)) {
 		return ErrApprovalNoLongerCurrent
 	}

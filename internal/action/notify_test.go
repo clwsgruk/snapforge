@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type notificationTarget struct {
@@ -45,9 +45,9 @@ func (f *notificationTarget) Do(_ context.Context, method, path string, _ any) e
 	return nil
 }
 
-func notifyFixture() (snapshot.Dashboard, Request) {
+func notifyFixture() (databranch.Dashboard, Request) {
 	dashboard, request := applyFixture(operation.ActionNotify)
-	dashboard.PendingActions[0].Effect = &snapshot.EffectBinding{IssueNumber: 7, IssueKind: "issue"}
+	dashboard.PendingActions[0].Effect = &databranch.EffectBinding{IssueNumber: 7, IssueKind: "issue"}
 
 	return dashboard, request
 }

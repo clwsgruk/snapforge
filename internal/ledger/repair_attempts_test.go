@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -20,7 +20,7 @@ func TestRepairAttemptProjectionAndMonthlyStatsArePublishedOnce(t *testing.T) {
 		state, change := applyChange(ht, testBase(), event)
 		op := state.Operations[event.OperationID].Operation
 
-		if len(op.Attempts) != 2 || op.Attempts[0].Status != snapshot.AttemptRejected || op.Attempts[1].Status != snapshot.AttemptNoPatch ||
+		if len(op.Attempts) != 2 || op.Attempts[0].Status != databranch.AttemptRejected || op.Attempts[1].Status != databranch.AttemptNoPatch ||
 			op.Attempts[0].FailedValidator != "github-workflow" || op.Attempts[0].Usage.InputTokens != tokens ||
 			op.Attempts[0].StartedAt != event.RepairAttempts[0].StartedAt || len(op.Attempts[0].Evidence) != 1 {
 			ht.Fatalf("unexpected repair projection: %+v", op.Attempts)

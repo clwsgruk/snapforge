@@ -8,8 +8,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
@@ -17,7 +17,7 @@ func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
 
 	now := time.Date(2026, 11, 30, 20, 50, 0, 0, time.UTC)
 	view := View{
-		Audit: []snapshot.AuditEntry{
+		Audit: []databranch.AuditEntry{
 			{
 				EventID: "evt-scan", OperationID: "op-scan", RecordedAt: now.Add(-time.Minute), Action: "scan.succeeded",
 				Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, Actor: operation.OperatorActor, RequestID: "req-scan",
@@ -35,7 +35,7 @@ func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
 				Status: operation.StatusSkipped, Outcome: operation.OutcomeSkippedNoWriteCredential, Actor: "github-actions[bot]",
 			},
 		},
-		Operations: []Operation{{Operation: snapshot.Operation{
+		Operations: []Operation{{Operation: databranch.Operation{
 			ID: "op-apply", Receipts: []operation.EffectReceipt{{
 				Effect: operation.EffectPullRequest, URL: "https://github.com/snapcrafters/example/pull/12",
 			}},

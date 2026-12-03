@@ -280,7 +280,7 @@ export type Dashboard = {
   config_errors: Array<{ source?: string; scope?: string; message: string; url?: string }>;
   findings: Finding[];
   classification_history: ClassificationRevision[];
-  snapshot_schema_version: "snapforge-dashboard-v1";
+  snapshot_schema_version: "snapforge-dashboard-v2";
   snapshot_generated_at: string;
   data_sha: string;
   controller_repository: string;

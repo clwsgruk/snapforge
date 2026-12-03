@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 
 	"github.com/clwsgruk/snapforge/internal/action"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
@@ -98,7 +98,7 @@ func runDirectAction(ctx context.Context, dependencies workerDependencies, run o
 		return err
 	}
 
-	refresh := func(ctx context.Context) (snapshot.Dashboard, error) {
+	refresh := func(ctx context.Context) (databranch.Dashboard, error) {
 		return action.ReadTrustedDashboard(ctx, client, run.Repository, "refs/heads/data")
 	}
 

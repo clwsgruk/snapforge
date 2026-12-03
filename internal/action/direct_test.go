@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestExecuteClaimChecksOwnerAndReconcilesLaterAttempts(t *testing.T) {
@@ -16,7 +16,7 @@ func TestExecuteClaimChecksOwnerAndReconcilesLaterAttempts(t *testing.T) {
 	now := func() time.Time { return request.OccurredAt }
 	item := &dashboard.Operations[1]
 	item.Owner = &operation.ClaimOwner{Run: request.Run, Ref: "refs/heads/gha"}
-	refresh := func(context.Context) (snapshot.Dashboard, error) { return dashboard, nil }
+	refresh := func(context.Context) (databranch.Dashboard, error) { return dashboard, nil }
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
 	unowned := request.Run
@@ -26,7 +26,7 @@ func TestExecuteClaimChecksOwnerAndReconcilesLaterAttempts(t *testing.T) {
 		t.Fatalf("unowned execution = %v, calls = %v", err, target.calls)
 	}
 
-	stale := func(context.Context) (snapshot.Dashboard, error) { return snapshot.Dashboard{}, nil }
+	stale := func(context.Context) (databranch.Dashboard, error) { return databranch.Dashboard{}, nil }
 
 	event, err := ExecuteClaim(t.Context(), dashboard, item.ID, request.Run, target, stale, now)
 	if err != nil || event.Outcome != operation.OutcomeStaleBinding || hasWriteCall(target.calls) {

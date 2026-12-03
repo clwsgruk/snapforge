@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -34,11 +34,11 @@ func (s *lostResponseSubmitter) Submit(_ context.Context, input SubmitInput) (st
 	return s.url, nil
 }
 
-func pullRequestFixture() (snapshot.Dashboard, Request) {
+func pullRequestFixture() (databranch.Dashboard, Request) {
 	dashboard, request := applyFixture(operation.ActionApprove)
 	dashboard.PendingActions[0].ProposalID = "proposal-one"
 	dashboard.PendingActions[0].Summary = "fix(build): repair the packaged application"
-	dashboard.PendingActions[0].Review = &snapshot.ProposalReview{
+	dashboard.PendingActions[0].Review = &databranch.ProposalReview{
 		BaseSHA: strings.Repeat("a", 40), StagingRepository: "clwsgruk/example",
 		StagingBranch: "snapforge/proposal-one", StagingCommitSHA: strings.Repeat("b", 40),
 	}

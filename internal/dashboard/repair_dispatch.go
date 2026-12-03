@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (d *Dispatcher) repairInputs(view View, request DispatchRequest, target dispatchTarget) (map[string]string, error) {
@@ -31,7 +31,7 @@ func (d *Dispatcher) repairInputs(view View, request DispatchRequest, target dis
 		return nil, fmt.Errorf("%w: repair finding is not open at this snapshot", ErrActionRefused)
 	}
 
-	classification := snapshot.LatestClassification(view.ClassificationHistory, finding.Repository, finding.ID)
+	classification := databranch.LatestClassification(view.ClassificationHistory, finding.Repository, finding.ID)
 
 	if classification == nil || !classification.Authoritative || classification.Disposition != observation.NonTransient || classification.Summary == "" {
 		return nil, fmt.Errorf("%w: authoritative source-defect classification is unavailable", ErrActionRefused)

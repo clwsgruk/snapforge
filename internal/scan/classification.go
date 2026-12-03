@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
@@ -43,7 +43,7 @@ func classificationSources(result RepositoryResult) ([]operation.ClassificationS
 			return nil, err
 		}
 
-		jobs, err := snapshot.DecodeJobEvidence(details["job_evidence"])
+		jobs, err := databranch.DecodeJobEvidence(details["job_evidence"])
 		if err != nil {
 			return nil, fmt.Errorf("decode classification evidence: %w", err)
 		}
@@ -56,7 +56,7 @@ func classificationSources(result RepositoryResult) ([]operation.ClassificationS
 			EvidenceDigest: classificationEvidenceDigest(jobs),
 		}
 
-		eligibleJob := slices.ContainsFunc(jobs, func(job snapshot.JobEvidence) bool {
+		eligibleJob := slices.ContainsFunc(jobs, func(job databranch.JobEvidence) bool {
 			return job.Conclusion != "cancelled" && job.Complete && !job.OmittedDiagnostics
 		})
 		if complete && eligibleJob && source.Validate() == nil && source.MatchesFinding(finding) &&
@@ -68,9 +68,9 @@ func classificationSources(result RepositoryResult) ([]operation.ClassificationS
 	return sources, nil
 }
 
-func classificationEvidenceDigest(jobs []snapshot.JobEvidence) string {
+func classificationEvidenceDigest(jobs []databranch.JobEvidence) string {
 	ordered := slices.Clone(jobs)
-	slices.SortFunc(ordered, func(left, right snapshot.JobEvidence) int {
+	slices.SortFunc(ordered, func(left, right databranch.JobEvidence) int {
 		return strings.Compare(left.ID, right.ID)
 	})
 
@@ -100,7 +100,7 @@ func (s *Service) ClassificationEvidence(ctx context.Context, finding observatio
 		return triage.AssessmentInput{}, err
 	}
 
-	jobs, err := snapshot.DecodeJobEvidence(redacted["job_evidence"])
+	jobs, err := databranch.DecodeJobEvidence(redacted["job_evidence"])
 	if err != nil {
 		return triage.AssessmentInput{}, err
 	}

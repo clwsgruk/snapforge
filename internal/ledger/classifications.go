@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, result operation.RepositoryScan) error {
@@ -27,15 +27,15 @@ func (r *reduction) reserveScannedClassifications(coverage ScanCoverageAttempt, 
 			continue
 		}
 
-		child := snapshot.Operation{
+		child := databranch.Operation{
 			ID: id, Kind: operation.KindClassify, Status: operation.StatusPending,
 			Subject:   operation.Subject{Repository: result.Repository, FindingID: source.FindingID},
 			CreatedAt: coverage.OccurredAt, UpdatedAt: coverage.OccurredAt,
-			Phases: []snapshot.Phase{}, ClassificationSource: &source,
+			Phases: []databranch.Phase{}, ClassificationSource: &source,
 		}
 
 		if r.direct {
-			if _, current := snapshot.CurrentClassificationSource(r.state.Dashboard, child); !current {
+			if _, current := databranch.CurrentClassificationSource(r.state.Dashboard, child); !current {
 				continue
 			}
 		}
@@ -116,7 +116,7 @@ func (r *reduction) reserveDirectClassifications(coverage ScanCoverageAttempt, r
 	return nil
 }
 
-func priorClassificationClaims(operations []snapshot.Operation, repository string, source operation.ClassificationSource) int {
+func priorClassificationClaims(operations []databranch.Operation, repository string, source operation.ClassificationSource) int {
 	var count int
 
 	for _, previous := range operations {
@@ -129,7 +129,7 @@ func priorClassificationClaims(operations []snapshot.Operation, repository strin
 	return count
 }
 
-func (r *reduction) claimClassification(child *snapshot.Operation, coverage ScanCoverageAttempt) bool {
+func (r *reduction) claimClassification(child *databranch.Operation, coverage ScanCoverageAttempt) bool {
 	var owned int
 
 	for _, previous := range r.state.Dashboard.Operations {
@@ -206,7 +206,7 @@ func (r *reduction) checkClassificationEvent(event operation.Envelope) (operatio
 		return event, fmt.Errorf("%w: classifier result differs from its reservation", ErrBindingConflict)
 	}
 
-	if _, current := snapshot.CurrentClassificationSource(r.state.Dashboard, reservation); !current && (!reservation.Status.Terminal() || supersedesRecovery(record, event)) {
+	if _, current := databranch.CurrentClassificationSource(r.state.Dashboard, reservation); !current && (!reservation.Status.Terminal() || supersedesRecovery(record, event)) {
 		event.Classification = nil
 		event.Outcome, event.Status = operation.OutcomeStaleBinding, operation.StatusFailed
 		event.Reason = operation.ClassificationReason(event.Outcome)
@@ -262,8 +262,8 @@ func (r *reduction) reserveClassifiedRepair(repo string, verdict operation.Class
 			continue
 		}
 
-		if _, eligible := snapshot.CurrentSourceDefect(finding, dashboard.Classifications); eligible &&
-			snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding) {
+		if _, eligible := databranch.CurrentSourceDefect(finding, dashboard.Classifications); eligible &&
+			databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding) {
 			return r.reserveRepair(finding, r.now)
 		}
 	}

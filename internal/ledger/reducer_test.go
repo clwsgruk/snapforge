@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -31,13 +31,13 @@ func TestReturnedScanBatchFinishesItsPhase(t *testing.T) {
 
 	hegel.Test(t, func(ht *hegel.T) {
 		batch, _ := testScanEvents(42, "snapcrafters/first", testPublishTime.Add(-time.Hour), nil)
-		want := snapshot.PhaseSuccess
+		want := databranch.PhaseSuccess
 
 		if !hegel.Draw(ht, hegel.Booleans()) {
 			batch.ScanBatch.Repositories[0] = operation.RepositoryScan{
 				Repository: "snapcrafters/first", Reason: "worker-error",
 			}
-			want = snapshot.PhaseFailure
+			want = databranch.PhaseFailure
 		}
 
 		state, _ := applyChange(ht, testBase(), batch)
@@ -185,7 +185,7 @@ func TestStagedCoverageOrderingAndReplay(t *testing.T) {
 		base := testBase()
 		base.Dashboard.Observations.Repositories = []string{repository}
 		base.Dashboard.Observations.FailedRuns = []observation.WorkflowRun{{Repository: repository, ID: 99, Name: "old", Role: "build"}}
-		base.Dashboard.Coverage = []snapshot.RepositoryCoverage{{Repository: repository, CollectedAt: oldTime, ScanID: "scan-old"}}
+		base.Dashboard.Coverage = []databranch.RepositoryCoverage{{Repository: repository, CollectedAt: oldTime, ScanID: "scan-old"}}
 		base.Dashboard.Findings = []observation.Finding{{
 			ID: "finding-old", Repository: repository, Kind: "failed-run", Status: observation.FindingOpen,
 			Summary: "old failure", ObservationRef: "scan-old", FirstSeenAt: oldTime, LastSeenAt: oldTime,
@@ -205,7 +205,7 @@ func TestStagedCoverageOrderingAndReplay(t *testing.T) {
 		forward, _ = applyChange(ht, forward, coverage)
 
 		reverse, coverageChange := applyChange(ht, base, coverage)
-		if reverse.Dashboard.LastScan == nil || reverse.Dashboard.LastScan.Status != snapshot.ScanIncomplete ||
+		if reverse.Dashboard.LastScan == nil || reverse.Dashboard.LastScan.Status != databranch.ScanIncomplete ||
 			!strings.Contains(reverse.Dashboard.LastScan.Reason, "awaiting batch") {
 			ht.Fatalf("coverage without its staged batch is not awaiting: state=%+v change=%+v", reverse.Dashboard.LastScan, coverageChange.Dashboard.LastScan)
 		}
@@ -460,7 +460,7 @@ func TestForgeryCannotHideValidEventInEitherOrder(t *testing.T) {
 			ht.Fatalf("Apply(): %v", err)
 		}
 
-		if len(change.Dashboard.Quarantined) != 1 || change.Dashboard.LastScan == nil || change.Dashboard.LastScan.Status != snapshot.ScanComplete {
+		if len(change.Dashboard.Quarantined) != 1 || change.Dashboard.LastScan == nil || change.Dashboard.LastScan.Status != databranch.ScanComplete {
 			ht.Fatalf("valid event was hidden in forgedFirst=%t: %+v", forgedFirst, change.Dashboard)
 		}
 	})

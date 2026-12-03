@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type workflowTarget struct {
@@ -38,16 +38,16 @@ func (f *workflowTarget) Do(_ context.Context, method, path string, _ any) error
 	return nil
 }
 
-func enableFixture() (snapshot.Dashboard, Request, observation.Workflow) {
+func enableFixture() (databranch.Dashboard, Request, observation.Workflow) {
 	url := "https://github.com/snapcrafters/example/blob/main/.github/workflows/check.yml"
 	d, request := applyFixture(operation.ActionEnable)
 	repo := request.Subject.Repository
 	workflow := observation.Workflow{Repository: repo, ID: 123, State: "disabled_inactivity", URL: url}
 	d.PendingActions[0].Kind = string(operation.ActionEnable)
-	d.PendingActions[0].Effect = &snapshot.EffectBinding{WorkflowID: workflow.ID, WorkflowURL: url}
+	d.PendingActions[0].Effect = &databranch.EffectBinding{WorkflowID: workflow.ID, WorkflowURL: url}
 	d.Observations.DisabledWorkflows = []observation.Workflow{workflow}
-	d.LastScan = &snapshot.Scan{ID: "scan-one", Status: snapshot.ScanComplete}
-	d.Coverage = []snapshot.RepositoryCoverage{{Repository: repo, ScanID: d.LastScan.ID, CollectedAt: request.OccurredAt}}
+	d.LastScan = &databranch.Scan{ID: "scan-one", Status: databranch.ScanComplete}
+	d.Coverage = []databranch.RepositoryCoverage{{Repository: repo, ScanID: d.LastScan.ID, CollectedAt: request.OccurredAt}}
 	d.Findings = []observation.Finding{{
 		ID: request.Subject.FindingID, Kind: observation.WorkflowInactivity, Status: observation.FindingOpen, Repository: repo,
 		SourceURL: url, Fingerprint: workflow.InactivityFingerprint(), LastSeenAt: request.OccurredAt,
@@ -110,7 +110,7 @@ func TestEnableRejectsStaleObservationBeforeTargetRead(t *testing.T) {
 
 func TestOperatorCanRequestEnableAfterAutomaticSkip(t *testing.T) {
 	d, request, _ := enableFixture()
-	d.PendingActions[0].State = snapshot.ActionPending
+	d.PendingActions[0].State = databranch.ActionPending
 	d.PendingActions[0].RequestID = "req-auto-skipped"
 	d.Operations = nil
 	run := request.Run

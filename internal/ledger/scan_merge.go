@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operation.RepositoryScan) error {
@@ -37,7 +37,7 @@ func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operati
 
 	if newer {
 		r.mergeObservation(result)
-		entry = snapshot.RepositoryCoverage{Repository: result.Repository, CollectedAt: collectedAt, ScanID: coverage.Scan.ID}
+		entry = databranch.RepositoryCoverage{Repository: result.Repository, CollectedAt: collectedAt, ScanID: coverage.Scan.ID}
 		r.storeRepositoryCoverage(entry)
 	}
 
@@ -62,17 +62,17 @@ func (r *reduction) mergeRepository(coverage ScanCoverageAttempt, result operati
 	return r.reserveScannedRepairs(coverage, result)
 }
 
-func (r *reduction) repositoryCoverage(name string) (snapshot.RepositoryCoverage, bool) {
+func (r *reduction) repositoryCoverage(name string) (databranch.RepositoryCoverage, bool) {
 	for _, entry := range r.state.Dashboard.Coverage {
 		if entry.Repository == name {
 			return entry, true
 		}
 	}
 
-	return snapshot.RepositoryCoverage{}, false
+	return databranch.RepositoryCoverage{}, false
 }
 
-func (r *reduction) storeRepositoryCoverage(entry snapshot.RepositoryCoverage) {
+func (r *reduction) storeRepositoryCoverage(entry databranch.RepositoryCoverage) {
 	for index, current := range r.state.Dashboard.Coverage {
 		if current.Repository == entry.Repository {
 			r.state.Dashboard.Coverage[index] = entry

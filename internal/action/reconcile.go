@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/notification"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errUnobservedEffect = errors.New("effect still awaits reconciliation")
@@ -19,7 +19,7 @@ type pullRequestFinder interface {
 	FindApprovedPullRequest(context.Context, SubmitInput) (string, error)
 }
 
-func reconcileEffect(ctx context.Context, dependencies Dependencies, request Request, action snapshot.PendingAction, reservedAt time.Time) (operation.Envelope, error) {
+func reconcileEffect(ctx context.Context, dependencies Dependencies, request Request, action databranch.PendingAction, reservedAt time.Time) (operation.Envelope, error) {
 	if dependencies.GitHub == nil {
 		return operation.Envelope{}, fmt.Errorf("%w: target credential unavailable", errUnobservedEffect)
 	}
@@ -56,7 +56,7 @@ func reconcileEffect(ctx context.Context, dependencies Dependencies, request Req
 	return withReceipt(request, operation.OutcomeAlreadyApplied, "GitHub confirms the reserved target effect", *receipt), nil
 }
 
-func reconcilePullRequest(ctx context.Context, submitter PullRequestSubmitter, action snapshot.PendingAction) (*operation.EffectReceipt, error) {
+func reconcilePullRequest(ctx context.Context, submitter PullRequestSubmitter, action databranch.PendingAction) (*operation.EffectReceipt, error) {
 	finder, ok := submitter.(pullRequestFinder)
 	if !ok || action.Review == nil {
 		return nil, nil
@@ -84,7 +84,7 @@ func reconcilePullRequest(ctx context.Context, submitter PullRequestSubmitter, a
 	return &operation.EffectReceipt{Effect: operation.EffectPullRequest, Repository: action.Repository, URL: url, Number: number}, nil
 }
 
-func reconcileRun(ctx context.Context, github GitHub, verb operation.Action, action snapshot.PendingAction) (*operation.EffectReceipt, error) {
+func reconcileRun(ctx context.Context, github GitHub, verb operation.Action, action databranch.PendingAction) (*operation.EffectReceipt, error) {
 	if action.Effect == nil || action.Effect.Run == nil {
 		return nil, nil
 	}
@@ -114,7 +114,7 @@ func reconcileRun(ctx context.Context, github GitHub, verb operation.Action, act
 	}
 }
 
-func reconcileComment(ctx context.Context, github GitHub, action snapshot.PendingAction, reservedAt time.Time) (*operation.EffectReceipt, error) {
+func reconcileComment(ctx context.Context, github GitHub, action databranch.PendingAction, reservedAt time.Time) (*operation.EffectReceipt, error) {
 	if action.Effect == nil || action.Effect.IssueNumber <= 0 || reservedAt.IsZero() {
 		return nil, nil
 	}

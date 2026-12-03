@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type fakeCommit struct {
@@ -523,7 +523,7 @@ func TestPublishedDashboardMatchesAuditAtHead(t *testing.T) {
 
 	entries := fake.trees[head.TreeSHA]
 
-	dashboard, err := snapshot.DecodeDashboard(fake.blobs[entries[DashboardPath]])
+	dashboard, err := databranch.DecodeDashboard(fake.blobs[entries[DashboardPath]])
 	if err != nil {
 		t.Fatalf("decode committed dashboard: %v", err)
 	}

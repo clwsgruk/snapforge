@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // ErrInvalidReservation reports that a dispatch or its evidence does not match
@@ -22,7 +22,7 @@ type AdmissionBinding struct {
 	Lineage         operation.Lineage
 	RequestID       string
 	RepairIteration int
-	observation     *snapshot.RepairObservation
+	observation     *databranch.RepairObservation
 }
 
 // AdmissionEvidence binds the current finding and classification. Initial
@@ -35,8 +35,8 @@ type AdmissionEvidence struct {
 }
 
 // Pending reports whether the dashboard has the exact reservation and budget.
-func (b AdmissionBinding) Pending(dashboard snapshot.Dashboard) bool {
-	return slices.ContainsFunc(dashboard.Operations, func(item snapshot.Operation) bool {
+func (b AdmissionBinding) Pending(dashboard databranch.Dashboard) bool {
+	return slices.ContainsFunc(dashboard.Operations, func(item databranch.Operation) bool {
 		return item.ID == b.OperationID && item.Kind == operation.KindRepair && item.Status == operation.StatusPending &&
 			item.Subject == b.Subject && item.Lineage == b.Lineage && item.RequestID == b.RequestID &&
 			item.Budget != nil && item.Budget.UsedIterations == b.RepairIteration
@@ -46,7 +46,7 @@ func (b AdmissionBinding) Pending(dashboard snapshot.Dashboard) bool {
 // Evidence resolves the published finding and latest authoritative source
 // classification. Automatic repairs require current scan coverage, and initial
 // repairs require the same workflow attempt that produced the finding.
-func (b AdmissionBinding) Evidence(dashboard snapshot.Dashboard) (AdmissionEvidence, error) {
+func (b AdmissionBinding) Evidence(dashboard databranch.Dashboard) (AdmissionEvidence, error) {
 	index := slices.IndexFunc(dashboard.Findings, func(item observation.Finding) bool {
 		return item.ID == b.Subject.FindingID && item.Repository == b.Subject.Repository && item.Status == observation.FindingOpen
 	})
@@ -56,7 +56,7 @@ func (b AdmissionBinding) Evidence(dashboard snapshot.Dashboard) (AdmissionEvide
 
 	finding := dashboard.Findings[index]
 
-	classification := snapshot.LatestClassification(dashboard.Classifications, finding.Repository, finding.ID)
+	classification := databranch.LatestClassification(dashboard.Classifications, finding.Repository, finding.ID)
 	if classification == nil || !classification.Authoritative || classification.Disposition != observation.NonTransient {
 		return AdmissionEvidence{}, ErrInvalidReservation
 	}
@@ -88,32 +88,32 @@ func (b AdmissionBinding) Evidence(dashboard snapshot.Dashboard) (AdmissionEvide
 	return AdmissionEvidence{}, ErrInvalidReservation
 }
 
-func (b AdmissionBinding) currentAutomaticSource(dashboard snapshot.Dashboard, finding observation.Finding) bool {
+func (b AdmissionBinding) currentAutomaticSource(dashboard databranch.Dashboard, finding observation.Finding) bool {
 	if b.OperationID != operation.AutomaticRepairID(finding.Repository, finding.ID) {
 		return false
 	}
 
 	if b.observation != nil {
-		_, eligible := snapshot.CurrentSourceDefect(finding, dashboard.Classifications)
+		_, eligible := databranch.CurrentSourceDefect(finding, dashboard.Classifications)
 
-		return eligible && snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
+		return eligible && databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
 	}
 
 	return hasCurrentRepairCoverage(dashboard, finding)
 }
 
-func hasCurrentRepairCoverage(dashboard snapshot.Dashboard, finding observation.Finding) bool {
+func hasCurrentRepairCoverage(dashboard databranch.Dashboard, finding observation.Finding) bool {
 	parts := strings.SplitN(finding.ObservationRef, ":", 4)
 	if dashboard.LastScan == nil || len(parts) != 4 || parts[0] != "scan" || parts[1] != dashboard.LastScan.ID || parts[3] != finding.Repository {
 		return false
 	}
 
-	return snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
+	return databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
 }
 
 // ValidateGuidance verifies the dispatch guidance against the published operator
 // decision. An automatic dispatch has no decision or guidance.
-func (b AdmissionBinding) ValidateGuidance(decision snapshot.Operation, guidance string) error {
+func (b AdmissionBinding) ValidateGuidance(decision databranch.Operation, guidance string) error {
 	if b.RequestID == "" && guidance == "" {
 		return nil
 	}
@@ -139,7 +139,7 @@ func (b AdmissionBinding) ValidateGuidance(decision snapshot.Operation, guidance
 
 // RevisionEvidence returns an unexpired, valid candidate ref from the bound
 // predecessor only if it spent the same budget specified by the dispatch.
-func (b AdmissionBinding) RevisionEvidence(predecessor snapshot.Operation, terminalEventID string, now time.Time) (operation.EvidenceRef, error) {
+func (b AdmissionBinding) RevisionEvidence(predecessor databranch.Operation, terminalEventID string, now time.Time) (operation.EvidenceRef, error) {
 	if predecessor.ID != b.Lineage.ParentOperationID || predecessor.Subject != b.Subject || predecessor.Kind != operation.KindRepair ||
 		predecessor.Status != operation.StatusSucceeded || predecessor.Outcome != operation.OutcomeValidated ||
 		predecessor.Budget == nil || predecessor.Budget.UsedIterations != b.RepairIteration || !operation.ValidIdentifier(terminalEventID) {

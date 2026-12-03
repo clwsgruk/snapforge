@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var (
@@ -24,7 +24,7 @@ var (
 	prNumberPath          = regexp.MustCompile(`^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
 )
 
-func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, request Request, action databranch.PendingAction) (operation.Envelope, error) {
 	review := action.Review
 	if review == nil || review.BaseSHA == "" || review.StagingRepository == "" || review.StagingBranch == "" || review.StagingCommitSHA == "" {
 		return result(request, operation.OutcomeStaleBinding, "stale binding: exact staged proposal is unavailable", false), nil

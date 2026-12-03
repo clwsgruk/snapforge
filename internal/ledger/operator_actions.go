@@ -3,8 +3,8 @@ package ledger
 import (
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // checkOperatorEvent re-evaluates the approval against the same head that will
@@ -73,11 +73,11 @@ func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
 
 	action := dashboard.PendingActions[index]
 	if (intent.Action == operation.ActionApprove || intent.Action == operation.ActionRevise) &&
-		!snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
+		!databranch.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
 		return fmt.Errorf("%w: the current finding does not authorize approval or revision", ErrBindingConflict)
 	}
 
-	if action.State != snapshot.ActionPending || !matchesAction(action, event) ||
+	if action.State != databranch.ActionPending || !matchesAction(action, event) ||
 		(intent.Action != operation.ActionReject && expiredAction(action, r.now)) {
 		return fmt.Errorf("%w: decision matches no current pending action", ErrBindingConflict)
 	}
@@ -132,14 +132,14 @@ func (r *reduction) actionIndex(id string) int {
 	return -1
 }
 
-func matchesAction(action snapshot.PendingAction, event operation.Envelope) bool {
+func matchesAction(action databranch.PendingAction, event operation.Envelope) bool {
 	return event.Subject == (operation.Subject{
 		Repository: action.Repository, FindingID: action.FindingID, ProposalID: action.ProposalID, ActionID: action.ID,
 	}) && event.Lineage == (operation.Lineage{ParentOperationID: action.OperationID}) &&
 		event.Intent.ExpectedBinding == action.BindingHash
 }
 
-func receiptMatchesAction(receipt operation.EffectReceipt, action snapshot.PendingAction) bool {
+func receiptMatchesAction(receipt operation.EffectReceipt, action databranch.PendingAction) bool {
 	if receipt.TargetRun != nil {
 		return action.Effect != nil && action.Effect.Run != nil &&
 			*receipt.TargetRun == operation.EffectTargetRun(*action.Effect.Run)
@@ -180,11 +180,11 @@ func (r *reduction) projectOperatorEvent(event operation.Envelope) {
 	if event.Kind == operation.KindDecision {
 		switch event.Outcome {
 		case operation.OutcomeApproved:
-			action.State = snapshot.ActionApproved
+			action.State = databranch.ActionApproved
 		case operation.OutcomeRejected:
-			action.State = snapshot.ActionRejected
+			action.State = databranch.ActionRejected
 		case operation.OutcomeRevisionRequested:
-			action.State = snapshot.ActionRevisionRequested
+			action.State = databranch.ActionRevisionRequested
 		default:
 			return
 		}
@@ -201,11 +201,11 @@ func (r *reduction) projectOperatorEvent(event operation.Envelope) {
 
 	switch event.Outcome {
 	case operation.OutcomeCompleted, operation.OutcomeAlreadyApplied, operation.OutcomePolicyRefused:
-		action.State = snapshot.ActionAcknowledged
+		action.State = databranch.ActionAcknowledged
 	case operation.OutcomeStaleBinding, operation.OutcomeExpired:
-		action.State = snapshot.ActionInvalidated
+		action.State = databranch.ActionInvalidated
 	case operation.OutcomeSkippedNoWriteCredential:
-		action.State = snapshot.ActionPending
+		action.State = databranch.ActionPending
 	}
 }
 
@@ -216,9 +216,9 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 		return nil
 	}
 
-	child := snapshot.Operation{
+	child := databranch.Operation{
 		Subject: event.Subject, Lineage: event.Lineage, CreatedAt: event.OccurredAt, UpdatedAt: event.OccurredAt,
-		RequestID: event.RequestID, Status: operation.StatusPending, Phases: []snapshot.Phase{},
+		RequestID: event.RequestID, Status: operation.StatusPending, Phases: []databranch.Phase{},
 	}
 
 	var err error
@@ -230,8 +230,8 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 
 		child.Intent = event.Intent
 		if event.Run != nil {
-			child.Phases = append(child.Phases, snapshot.Phase{
-				Name: "apply", Job: event.Run.Workflow, Status: snapshot.PhaseQueued, Run: *event.Run,
+			child.Phases = append(child.Phases, databranch.Phase{
+				Name: "apply", Job: event.Run.Workflow, Status: databranch.PhaseQueued, Run: *event.Run,
 			})
 		}
 	case operation.OutcomeRevisionRequested, operation.OutcomeRetryRequested:
@@ -240,7 +240,7 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 		child.Subject.ActionID = ""
 		child.Subject.ProposalID = ""
 
-		child.Budget = &snapshot.RepairBudget{MaxIterations: operation.MaxRepairIterations}
+		child.Budget = &databranch.RepairBudget{MaxIterations: operation.MaxRepairIterations}
 		if event.Intent.Action == operation.ActionRevise {
 			parent := r.state.Operations[child.Lineage.ParentOperationID].Operation
 

@@ -18,7 +18,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
@@ -59,8 +58,8 @@ func readAdmittedRevision(ctx context.Context, client databranch.Client, reposit
 	return revision, nil
 }
 
-func claimedRepairRequest(dashboard snapshot.Dashboard, run operation.Run, id, guidance string) (Request, AdmissionBinding, error) {
-	index := slices.IndexFunc(dashboard.Operations, func(item snapshot.Operation) bool { return item.ID == id })
+func claimedRepairRequest(dashboard databranch.Dashboard, run operation.Run, id, guidance string) (Request, AdmissionBinding, error) {
+	index := slices.IndexFunc(dashboard.Operations, func(item databranch.Operation) bool { return item.ID == id })
 	if index < 0 {
 		return Request{}, AdmissionBinding{}, ErrInvalidReservation
 	}
@@ -131,7 +130,7 @@ func writeAdmittedRepair(ctx context.Context, client *github.Client, revision da
 
 func verifyRepairGuidance(ctx context.Context, client *github.Client, binding AdmissionBinding, repository, dataSHA, guidance string) error {
 	if binding.RequestID == "" {
-		return binding.ValidateGuidance(snapshot.Operation{}, guidance)
+		return binding.ValidateGuidance(databranch.Operation{}, guidance)
 	}
 
 	decisionID, err := operation.IDForRequest(operation.KindDecision, binding.RequestID)
@@ -145,7 +144,7 @@ func verifyRepairGuidance(ctx context.Context, client *github.Client, binding Ad
 	}
 
 	var decision struct {
-		Operation snapshot.Operation `json:"operation"`
+		Operation databranch.Operation `json:"operation"`
 	}
 	if err := json.Unmarshal(data, &decision); err != nil {
 		return fmt.Errorf("decode published repair guidance: %w", err)

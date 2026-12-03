@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"hegel.dev/go/hegel"
 )
 
@@ -35,9 +35,9 @@ func (r *stubSnapshotReader) Cached() (View, error) {
 
 func TestBranchHandlerServesSnapshotHealthAndReadOnlyMutations(t *testing.T) {
 	view := View{
-		Snapshot: snapshot.EmptySnapshot(), SnapshotSchemaVersion: snapshot.DashboardSchemaVersion,
+		Snapshot: databranch.EmptySnapshot(), SnapshotSchemaVersion: databranch.DashboardSchemaVersion,
 		ApplicationVersion: "test-revision", GeneratedAt: time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC),
-		DataSHA: strings.Repeat("a", 40), Schedule: snapshot.MonitorSchedule(), ScanOverdue: true,
+		DataSHA: strings.Repeat("a", 40), Schedule: databranch.MonitorSchedule(), ScanOverdue: true,
 		Trusted: false, TrustWarning: "Untrusted data commit; snapshot is read-only.", Stale: true,
 		FetchError: "temporary GitHub failure", MutationsEnabled: false,
 		Summary: Summary{Health: "degraded"},
@@ -57,15 +57,15 @@ func TestBranchHandlerServesSnapshotHealthAndReadOnlyMutations(t *testing.T) {
 	}
 
 	var body struct {
-		CollectedAt      string            `json:"collected_at"`
-		GeneratedAt      string            `json:"snapshot_generated_at"`
-		Schedule         snapshot.Schedule `json:"schedule"`
-		ScanOverdue      bool              `json:"scan_overdue"`
-		Trusted          bool              `json:"trusted"`
-		TrustWarning     string            `json:"trust_warning"`
-		Stale            bool              `json:"stale"`
-		MutationsEnabled bool              `json:"mutations_enabled"`
-		CSRFToken        string            `json:"csrf_token"`
+		CollectedAt      string              `json:"collected_at"`
+		GeneratedAt      string              `json:"snapshot_generated_at"`
+		Schedule         databranch.Schedule `json:"schedule"`
+		ScanOverdue      bool                `json:"scan_overdue"`
+		Trusted          bool                `json:"trusted"`
+		TrustWarning     string              `json:"trust_warning"`
+		Stale            bool                `json:"stale"`
+		MutationsEnabled bool                `json:"mutations_enabled"`
+		CSRFToken        string              `json:"csrf_token"`
 	}
 
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {

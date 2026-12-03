@@ -5,15 +5,15 @@ import (
 	"slices"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (r *reduction) normalizeDashboard() {
 	dashboard := &r.state.Dashboard
 	r.normalizeObservations()
 
-	slices.SortFunc(dashboard.Coverage, func(left, right snapshot.RepositoryCoverage) int {
+	slices.SortFunc(dashboard.Coverage, func(left, right databranch.RepositoryCoverage) int {
 		return compareString(left.Repository, right.Repository)
 	})
 	slices.SortFunc(dashboard.Findings, func(left, right observation.Finding) int { return compareString(left.ID, right.ID) })
@@ -24,11 +24,11 @@ func (r *reduction) normalizeDashboard() {
 
 		return compareString(left.ID, right.ID)
 	})
-	slices.SortFunc(dashboard.Operations, func(left, right snapshot.Operation) int { return compareString(left.ID, right.ID) })
+	slices.SortFunc(dashboard.Operations, func(left, right databranch.Operation) int { return compareString(left.ID, right.ID) })
 
 	for index := range dashboard.Operations {
 		phases := dashboard.Operations[index].Phases
-		slices.SortFunc(phases, func(left, right snapshot.Phase) int {
+		slices.SortFunc(phases, func(left, right databranch.Phase) int {
 			if left.Run.ID != right.Run.ID {
 				return compareInt64(left.Run.ID, right.Run.ID)
 			}
@@ -43,12 +43,12 @@ func (r *reduction) normalizeDashboard() {
 
 			return compareString(left.Step, right.Step)
 		})
-		slices.SortFunc(dashboard.Operations[index].Attempts, func(left, right snapshot.Attempt) int {
+		slices.SortFunc(dashboard.Operations[index].Attempts, func(left, right databranch.Attempt) int {
 			return left.Iteration - right.Iteration
 		})
 	}
 
-	slices.SortFunc(dashboard.Quarantined, func(left, right snapshot.QuarantineEntry) int {
+	slices.SortFunc(dashboard.Quarantined, func(left, right databranch.QuarantineEntry) int {
 		if compared := left.RecordedAt.Compare(right.RecordedAt); compared != 0 {
 			return compared
 		}
@@ -64,7 +64,7 @@ func (r *reduction) normalizeDashboard() {
 		dashboard.Quarantined = slices.Clone(dashboard.Quarantined[len(dashboard.Quarantined)-MaxRecentAudit:])
 	}
 
-	slices.SortFunc(dashboard.Audit, func(left, right snapshot.AuditEntry) int {
+	slices.SortFunc(dashboard.Audit, func(left, right databranch.AuditEntry) int {
 		if compared := left.RecordedAt.Compare(right.RecordedAt); compared != 0 {
 			return compared
 		}
@@ -81,11 +81,11 @@ func (r *reduction) normalizeDashboard() {
 	}
 
 	if dashboard.Quarantined == nil {
-		dashboard.Quarantined = []snapshot.QuarantineEntry{}
+		dashboard.Quarantined = []databranch.QuarantineEntry{}
 	}
 
 	if dashboard.Coverage == nil {
-		dashboard.Coverage = []snapshot.RepositoryCoverage{}
+		dashboard.Coverage = []databranch.RepositoryCoverage{}
 	}
 
 	if dashboard.Findings == nil {
@@ -97,15 +97,15 @@ func (r *reduction) normalizeDashboard() {
 	}
 
 	if dashboard.Operations == nil {
-		dashboard.Operations = []snapshot.Operation{}
+		dashboard.Operations = []databranch.Operation{}
 	}
 
 	if dashboard.PendingActions == nil {
-		dashboard.PendingActions = []snapshot.PendingAction{}
+		dashboard.PendingActions = []databranch.PendingAction{}
 	}
 
 	if dashboard.AllowedControls == nil {
-		dashboard.AllowedControls = []snapshot.Control{}
+		dashboard.AllowedControls = []databranch.Control{}
 	}
 }
 

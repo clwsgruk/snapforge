@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -19,7 +19,7 @@ func TestOperatorApprovalReservesAndProjectsExactlyOneEffect(t *testing.T) {
 		action := change.Dashboard.PendingActions[0]
 
 		reservation, ok := state.Operations[effect.OperationID]
-		if !ok || reservation.Operation.Status != operation.StatusPending || action.State != snapshot.ActionApproved ||
+		if !ok || reservation.Operation.Status != operation.StatusPending || action.State != databranch.ActionApproved ||
 			action.RequestID != decision.RequestID || len(change.Dashboard.AllowedControls) != 1 {
 			ht.Fatalf("approval did not reserve the exact effect: action=%+v reservation=%+v controls=%+v",
 				action, reservation, change.Dashboard.AllowedControls)
@@ -59,7 +59,7 @@ func TestOperatorApprovalReservesAndProjectsExactlyOneEffect(t *testing.T) {
 		state, result := applyChange(ht, state, effect)
 
 		op := state.Operations[effect.OperationID].Operation
-		if len(op.Receipts) != 1 || op.Receipts[0].URL != effect.Receipt.URL || result.Dashboard.PendingActions[0].State != snapshot.ActionAcknowledged {
+		if len(op.Receipts) != 1 || op.Receipts[0].URL != effect.Receipt.URL || result.Dashboard.PendingActions[0].State != databranch.ActionAcknowledged {
 			ht.Fatalf("effect receipt or resolved action missing: op=%+v actions=%+v", op, result.Dashboard.PendingActions)
 		}
 
@@ -77,15 +77,15 @@ func operatorEffectFixture() (State, operation.Envelope, operation.Envelope) {
 	)
 
 	state := testBase()
-	action := snapshot.PendingAction{
-		ID: "action-one", OperationID: "op-scan-first", Repository: repository, FindingID: "finding-one", State: snapshot.ActionPending,
+	action := databranch.PendingAction{
+		ID: "action-one", OperationID: "op-scan-first", Repository: repository, FindingID: "finding-one", State: databranch.ActionPending,
 		BindingHash: "sha256:" + strings.Repeat("a", 64), Kind: string(operation.ActionRerun),
-		Effect: &snapshot.EffectBinding{
+		Effect: &databranch.EffectBinding{
 			Run: &operation.EffectTargetRun{Repository: repository, ID: 17, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 		},
 	}
-	state.Dashboard.PendingActions = []snapshot.PendingAction{action}
-	state.Dashboard.AllowedControls = []snapshot.Control{
+	state.Dashboard.PendingActions = []databranch.PendingAction{action}
+	state.Dashboard.AllowedControls = []databranch.Control{
 		{Action: string(operation.ActionRerun), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true},
 	}
 	intent := operation.NewIntent(operation.ActionRerun, action.ID, action.BindingHash, "")
@@ -127,7 +127,7 @@ func TestReadOnlyEffectReceiptSupersedesSweepFallback(t *testing.T) {
 
 		state, fallback := applyChange(ht, state, recovered)
 
-		if fallback.Dashboard.PendingActions[0].State != snapshot.ActionApproved {
+		if fallback.Dashboard.PendingActions[0].State != databranch.ActionApproved {
 			ht.Fatalf("ambiguous effect lost the approval: %+v", fallback.Dashboard.PendingActions)
 		}
 
@@ -139,7 +139,7 @@ func TestReadOnlyEffectReceiptSupersedesSweepFallback(t *testing.T) {
 		op := state.Operations[effect.OperationID].Operation
 
 		if op.Outcome != operation.OutcomeAlreadyApplied || len(op.Receipts) != 1 ||
-			result.Dashboard.PendingActions[0].State != snapshot.ActionAcknowledged {
+			result.Dashboard.PendingActions[0].State != databranch.ActionAcknowledged {
 			ht.Fatalf("reconciliation did not publish the verified receipt: %+v", op)
 		}
 	})

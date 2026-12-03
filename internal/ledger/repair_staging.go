@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // RepairStagingEvidence checks that the stage names the accepted validation
@@ -25,7 +25,7 @@ func RepairStagingEvidence(record OperationRecord, event operation.Envelope) (op
 		return operation.EvidenceRef{}, false
 	}
 
-	if !slices.ContainsFunc(repair.Phases, func(phase snapshot.Phase) bool {
+	if !slices.ContainsFunc(repair.Phases, func(phase databranch.Phase) bool {
 		return phase.Step != "staging" && sameWorkflowRun(phase.Run, *run) && phase.Run.Attempt == stage.ValidationAttempt
 	}) {
 		return operation.EvidenceRef{}, false
@@ -77,12 +77,12 @@ func (r *reduction) applyRepairStaging(event operation.Envelope, digest string) 
 	record.Events = append(record.Events, EventReference{
 		EventID: event.EventID, PayloadDigest: digest, OccurredAt: event.OccurredAt, Status: event.Status, Outcome: event.Outcome,
 	})
-	phase := snapshot.Phase{
+	phase := databranch.Phase{
 		Name: "staging", Job: event.Run.Workflow, Step: "staging", Status: PhaseForEvent(event),
 		Run: *event.Run, Iteration: event.RepairIteration, StartedAt: event.OccurredAt, CompletedAt: event.OccurredAt,
 	}
 
-	index := slices.IndexFunc(record.Operation.Phases, func(prior snapshot.Phase) bool {
+	index := slices.IndexFunc(record.Operation.Phases, func(prior databranch.Phase) bool {
 		return prior.Step == phase.Step && (sameRun(prior.Run, phase.Run) || prior.Name == recoveredStagingName)
 	})
 	if index < 0 {
@@ -128,12 +128,12 @@ func (r *reduction) projectStagedProposal(event operation.Envelope, evidence ope
 	digest := sha256.Sum256(encoded)
 	proposalID := "proposal-" + hex.EncodeToString(digest[:16])
 
-	action := snapshot.PendingAction{
+	action := databranch.PendingAction{
 		ID: "action-" + proposalID, Kind: "proposal-approval", Repository: event.Subject.Repository,
 		FindingID: event.Subject.FindingID, OperationID: event.OperationID, ProposalID: proposalID,
-		Title: "Review staged repair", Summary: proposal.PRTitle, State: snapshot.ActionPending,
+		Title: "Review staged repair", Summary: proposal.PRTitle, State: databranch.ActionPending,
 		BindingHash: "sha256:" + hex.EncodeToString(digest[:]), CreatedAt: event.OccurredAt, ExpiresAt: evidence.ExpiresAt,
-		Review: &snapshot.ProposalReview{
+		Review: &databranch.ProposalReview{
 			BaseSHA: proposal.BaseSHA, PatchDigest: proposal.PatchDigest, ValidationDigest: evidence.Digest,
 			StagingRepository: proposal.StagingRepository, StagingBranch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA,
 		},
@@ -147,7 +147,7 @@ func (r *reduction) projectStagedProposal(event operation.Envelope, evidence ope
 	}
 
 	r.state.Dashboard.PendingActions = append(r.state.Dashboard.PendingActions, action)
-	slices.SortFunc(r.state.Dashboard.PendingActions, func(left, right snapshot.PendingAction) int {
+	slices.SortFunc(r.state.Dashboard.PendingActions, func(left, right databranch.PendingAction) int {
 		return strings.Compare(left.ID, right.ID)
 	})
 }

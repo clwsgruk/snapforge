@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (r *reduction) applyOperation(event operation.Envelope, digest string) (bool, bool, error) {
@@ -39,10 +39,10 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 	} else {
 		record = OperationRecord{
 			SchemaVersion: RecordSchemaVersion,
-			Operation: snapshot.Operation{
+			Operation: databranch.Operation{
 				ID: event.OperationID, Kind: event.Kind, Subject: event.Subject, Lineage: event.Lineage,
 				RequestID: event.RequestID, Intent: event.Intent, CreatedAt: event.OccurredAt, UpdatedAt: event.OccurredAt,
-				Phases: []snapshot.Phase{}, Attempts: []snapshot.Attempt{}, Receipts: []operation.EffectReceipt{}, Evidence: []operation.EvidenceRef{},
+				Phases: []databranch.Phase{}, Attempts: []databranch.Attempt{}, Receipts: []operation.EffectReceipt{}, Evidence: []operation.EvidenceRef{},
 			},
 			Events: []EventReference{},
 		}
@@ -85,7 +85,7 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 
 	if event.Kind == operation.KindRepair {
 		if projected.Budget == nil {
-			projected.Budget = &snapshot.RepairBudget{MaxIterations: operation.MaxRepairIterations}
+			projected.Budget = &databranch.RepairBudget{MaxIterations: operation.MaxRepairIterations}
 		}
 
 		projected.Budget.UsedIterations = max(projected.Budget.UsedIterations, event.RepairIteration)
@@ -171,7 +171,7 @@ func completesMeasurementRetry(record OperationRecord, event operation.Envelope)
 	return previousAttempt > 0 && event.Run.Attempt > previousAttempt
 }
 
-func checkOperationBinding(current snapshot.Operation, event operation.Envelope) error {
+func checkOperationBinding(current databranch.Operation, event operation.Envelope) error {
 	if current.ID != event.OperationID || current.Kind != event.Kind || current.Subject != event.Subject ||
 		current.Lineage != event.Lineage || current.RequestID != event.RequestID ||
 		(event.Intent != nil && (current.Intent == nil || *current.Intent != *event.Intent)) {
@@ -195,7 +195,7 @@ func cloneOperationRecord(record OperationRecord) (OperationRecord, error) {
 	return cloned, nil
 }
 
-func (r *reduction) storeOperationProjection(projected snapshot.Operation) {
+func (r *reduction) storeOperationProjection(projected databranch.Operation) {
 	for index, current := range r.state.Dashboard.Operations {
 		if current.ID == projected.ID {
 			r.state.Dashboard.Operations[index] = projected
@@ -207,7 +207,7 @@ func (r *reduction) storeOperationProjection(projected snapshot.Operation) {
 	r.state.Dashboard.Operations = append(r.state.Dashboard.Operations, projected)
 }
 
-func updatePhase(projected *snapshot.Operation, event operation.Envelope) {
+func updatePhase(projected *databranch.Operation, event operation.Envelope) {
 	if event.Run == nil {
 		return
 	}
@@ -237,39 +237,39 @@ func updatePhase(projected *snapshot.Operation, event operation.Envelope) {
 		}
 	}
 
-	projected.Phases = append(projected.Phases, snapshot.Phase{
+	projected.Phases = append(projected.Phases, databranch.Phase{
 		Name: string(event.Kind), Job: run.Workflow, Step: step, Status: status, Run: run,
 		Iteration: event.RepairIteration, StartedAt: event.OccurredAt, CompletedAt: finished,
 	})
 }
 
 // PhaseForEvent maps an envelope's lifecycle to its Actions phase conclusion.
-func PhaseForEvent(event operation.Envelope) snapshot.PhaseStatus {
+func PhaseForEvent(event operation.Envelope) databranch.PhaseStatus {
 	// Batch envelopes keep the overall scan running while recording the
 	// final result of a worker that has already returned.
 	if event.ScanBatch != nil {
 		if slices.ContainsFunc(event.ScanBatch.Repositories, func(repository operation.RepositoryScan) bool {
 			return !repository.Complete
 		}) {
-			return snapshot.PhaseFailure
+			return databranch.PhaseFailure
 		}
 
-		return snapshot.PhaseSuccess
+		return databranch.PhaseSuccess
 	}
 
 	switch event.Status {
 	case operation.StatusPending:
-		return snapshot.PhaseQueued
+		return databranch.PhaseQueued
 	case operation.StatusRunning:
-		return snapshot.PhaseInProgress
+		return databranch.PhaseInProgress
 	case operation.StatusSucceeded:
-		return snapshot.PhaseSuccess
+		return databranch.PhaseSuccess
 	case operation.StatusSkipped:
-		return snapshot.PhaseSkipped
+		return databranch.PhaseSkipped
 	case operation.StatusCancelled:
-		return snapshot.PhaseCancelled
+		return databranch.PhaseCancelled
 	default:
-		return snapshot.PhaseFailure
+		return databranch.PhaseFailure
 	}
 }
 
@@ -281,7 +281,7 @@ func completedAt(event operation.Envelope) time.Time {
 	return time.Time{}
 }
 
-func updateAttempt(projected *snapshot.Operation, event operation.Envelope) {
+func updateAttempt(projected *databranch.Operation, event operation.Envelope) {
 	if event.RepairIteration == 0 {
 		return
 	}
@@ -289,7 +289,7 @@ func updateAttempt(projected *snapshot.Operation, event operation.Envelope) {
 	fillMissingAttempts(projected, event.RepairIteration, event.OccurredAt)
 
 	attempt := &projected.Attempts[event.RepairIteration-1]
-	if !attempt.CompletedAt.IsZero() && attempt.Status != snapshot.AttemptRunning && attempt.Diagnostic != "attempt transition not retained" {
+	if !attempt.CompletedAt.IsZero() && attempt.Status != databranch.AttemptRunning && attempt.Diagnostic != "attempt transition not retained" {
 		return
 	}
 
@@ -300,30 +300,30 @@ func updateAttempt(projected *snapshot.Operation, event operation.Envelope) {
 	attempt.Evidence = slices.Clone(event.Evidence)
 }
 
-func fillMissingAttempts(projected *snapshot.Operation, count int, occurredAt time.Time) {
+func fillMissingAttempts(projected *databranch.Operation, count int, occurredAt time.Time) {
 	for len(projected.Attempts) < count {
 		iteration := len(projected.Attempts) + 1
-		projected.Attempts = append(projected.Attempts, snapshot.Attempt{
-			Iteration: iteration, Status: snapshot.AttemptError, Diagnostic: "attempt transition not retained",
+		projected.Attempts = append(projected.Attempts, databranch.Attempt{
+			Iteration: iteration, Status: databranch.AttemptError, Diagnostic: "attempt transition not retained",
 			StartedAt: occurredAt, CompletedAt: occurredAt,
 		})
 	}
 }
 
-func attemptStatus(event operation.Envelope) snapshot.AttemptStatus {
+func attemptStatus(event operation.Envelope) databranch.AttemptStatus {
 	if event.Status == operation.StatusRunning {
-		return snapshot.AttemptRunning
+		return databranch.AttemptRunning
 	}
 
 	switch event.Outcome {
 	case operation.OutcomeValidated:
-		return snapshot.AttemptValidated
+		return databranch.AttemptValidated
 	case operation.OutcomeNoPatch:
-		return snapshot.AttemptNoPatch
+		return databranch.AttemptNoPatch
 	case operation.OutcomeValidationExhausted:
-		return snapshot.AttemptRejected
+		return databranch.AttemptRejected
 	default:
-		return snapshot.AttemptError
+		return databranch.AttemptError
 	}
 }
 

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // BatchRetention is how long reconcile waits for a referenced staged result.
@@ -333,7 +333,7 @@ func (r *reduction) writeScanBatchIndex(scanID string) error {
 }
 
 func (r *reduction) markIncompleteCoverage(scan operation.Scan) {
-	coverage := make(map[string]snapshot.RepositoryCoverage, len(r.state.Dashboard.Coverage))
+	coverage := make(map[string]databranch.RepositoryCoverage, len(r.state.Dashboard.Coverage))
 	for _, entry := range r.state.Dashboard.Coverage {
 		coverage[entry.Repository] = entry
 	}
@@ -405,17 +405,17 @@ func (r *reduction) updateLastScan(attempt ScanCoverageAttempt, pending, expired
 	slices.Sort(pending)
 	slices.Sort(expired)
 
-	status := snapshot.ScanFailed
+	status := databranch.ScanFailed
 
 	outcome := attempt.Outcome
 	switch {
 	case len(pending) > 0 || len(expired) > 0:
-		status = snapshot.ScanIncomplete
+		status = databranch.ScanIncomplete
 		outcome = operation.OutcomeScanIncomplete
 	case attempt.Outcome == operation.OutcomeCompleted:
-		status = snapshot.ScanComplete
+		status = databranch.ScanComplete
 	case attempt.Outcome == operation.OutcomeScanIncomplete:
-		status = snapshot.ScanIncomplete
+		status = databranch.ScanIncomplete
 	}
 
 	reason := attempt.Reason
@@ -427,7 +427,7 @@ func (r *reduction) updateLastScan(attempt ScanCoverageAttempt, pending, expired
 		reason = operation.Diagnostic(reason + " batch result not returned within 60 days: " + strings.Join(expired, ", "))
 	}
 
-	inventory := snapshot.Inventory{
+	inventory := databranch.Inventory{
 		Source: scan.Inventory.Source, FetchedAt: scan.Inventory.FetchedAt,
 		Digest: scan.Inventory.Digest, Repositories: len(scan.ExpectedRepositories),
 	}
@@ -440,13 +440,13 @@ func (r *reduction) updateLastScan(attempt ScanCoverageAttempt, pending, expired
 		startedAt = attempt.OccurredAt
 	}
 
-	r.state.Dashboard.LastScan = &snapshot.Scan{
+	r.state.Dashboard.LastScan = &databranch.Scan{
 		ID: scan.ID, OperationID: attempt.OperationID, Status: status, Outcome: outcome,
 		Reason: reason, Trigger: "workflow", Run: attempt.Run, StartedAt: startedAt, CompletedAt: attempt.OccurredAt,
 		Inventory: inventory, ExpectedBatches: len(scan.Batches), ReturnedBatches: returnedBatches,
 		MissingRepositories: missing,
 	}
-	if status == snapshot.ScanComplete || status == snapshot.ScanIncomplete {
+	if status == databranch.ScanComplete || status == databranch.ScanIncomplete {
 		r.state.Dashboard.LastCompletedScanAt = attempt.OccurredAt
 	}
 

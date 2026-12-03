@@ -1,5 +1,5 @@
-// Package snapshot defines the published dashboard read model.
-package snapshot
+// Package databranch defines the published dashboard read model.
+package databranch
 
 import (
 	"errors"

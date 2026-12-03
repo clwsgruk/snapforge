@@ -9,8 +9,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const (
@@ -55,7 +53,7 @@ type Reader struct {
 // Revision carries the decoded snapshot, its pinned SHA, and publisher trust metadata.
 type Revision struct {
 	SHA          string
-	Dashboard    snapshot.Dashboard
+	Dashboard    Dashboard
 	Trusted      bool
 	TrustWarning string
 }
@@ -151,15 +149,15 @@ func (r Reader) ReadPinned(ctx context.Context, client Client, sha string) (Revi
 
 // LoadPinned decodes the snapshot at sha without verifying its publisher.
 // Consumers that authorize writes use ReadPinned or Current instead.
-func (r Reader) LoadPinned(ctx context.Context, client Client, sha string) (snapshot.Dashboard, error) {
+func (r Reader) LoadPinned(ctx context.Context, client Client, sha string) (Dashboard, error) {
 	data, err := r.FetchPinned(ctx, client, sha)
 	if err != nil {
-		return snapshot.Dashboard{}, err
+		return Dashboard{}, err
 	}
 
-	dashboard, err := snapshot.DecodeDashboard(data)
+	dashboard, err := DecodeDashboard(data)
 	if err != nil {
-		return snapshot.Dashboard{}, fmt.Errorf("validate %s at %s: %w", r.dashboardPath(), sha, err)
+		return Dashboard{}, fmt.Errorf("validate %s at %s: %w", r.dashboardPath(), sha, err)
 	}
 
 	return dashboard, nil

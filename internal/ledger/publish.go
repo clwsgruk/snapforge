@@ -9,8 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errPublisherAPI = errors.New("ledger publisher requires a Git Data API client")
@@ -48,7 +48,7 @@ func (p *Publisher) PublishWithCursor(ctx context.Context, events []operation.En
 	return p.publishWithQuarantine(ctx, events, nil, cursor, nil, false)
 }
 
-func (p *Publisher) publishWithQuarantine(ctx context.Context, events []operation.Envelope, quarantined []QuarantineInput, cursor *PublicationCursor, backlog *snapshot.PublicationBacklog, drain bool) (Publication, error) {
+func (p *Publisher) publishWithQuarantine(ctx context.Context, events []operation.Envelope, quarantined []QuarantineInput, cursor *PublicationCursor, backlog *databranch.PublicationBacklog, drain bool) (Publication, error) {
 	if p.API == nil {
 		return Publication{}, errPublisherAPI
 	}
@@ -149,7 +149,7 @@ func (p *Publisher) Drain(ctx context.Context, collector Collector) (Publication
 	return p.publishWithQuarantine(ctx, collected.Events, collected.Quarantined, collected.Cursor, collected.Backlog, true)
 }
 
-func publicationBacklogEqual(left, right *snapshot.PublicationBacklog) bool {
+func publicationBacklogEqual(left, right *databranch.PublicationBacklog) bool {
 	if left == nil || right == nil {
 		return left == right
 	}

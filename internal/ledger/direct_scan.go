@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type scanInventoryPin struct {
@@ -104,10 +104,10 @@ func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 		return false
 	}
 
-	projected := &snapshot.Scan{
-		ID: scan.ID, OperationID: event.OperationID, Status: snapshot.ScanFailed, Outcome: event.Outcome,
+	projected := &databranch.Scan{
+		ID: scan.ID, OperationID: event.OperationID, Status: databranch.ScanFailed, Outcome: event.Outcome,
 		Reason: event.Reason, Trigger: "workflow", Run: *event.Run, StartedAt: scan.Inventory.FetchedAt, CompletedAt: event.OccurredAt,
-		Inventory: snapshot.Inventory{
+		Inventory: databranch.Inventory{
 			Source: scan.Inventory.Source, FetchedAt: scan.Inventory.FetchedAt,
 			Digest: scan.Inventory.Digest, Repositories: len(scan.ExpectedRepositories),
 		},
@@ -124,9 +124,9 @@ func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 
 	switch event.Outcome {
 	case operation.OutcomeCompleted:
-		projected.Status = snapshot.ScanComplete
+		projected.Status = databranch.ScanComplete
 	case operation.OutcomeScanIncomplete:
-		projected.Status = snapshot.ScanIncomplete
+		projected.Status = databranch.ScanIncomplete
 	}
 
 	dashboard.LastScan = projected
@@ -136,7 +136,7 @@ func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 
 	dashboard.Settings["monitor_workflow"] = json.RawMessage(`"monitor.yaml"`)
 
-	if projected.Status == snapshot.ScanFailed {
+	if projected.Status == databranch.ScanFailed {
 		return true
 	}
 
@@ -150,7 +150,7 @@ func (r *reduction) projectDirectCoverage(event operation.Envelope) bool {
 	return true
 }
 
-func (r *reduction) markDirectRepositoryCoverage(scan *operation.ScanResult, projected *snapshot.Scan) {
+func (r *reduction) markDirectRepositoryCoverage(scan *operation.ScanResult, projected *databranch.Scan) {
 	returned := make(map[string]bool, len(scan.Repositories))
 	for _, ref := range scan.Repositories {
 		returned[ref.Repository] = ref.Complete

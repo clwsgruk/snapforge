@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
@@ -27,7 +27,7 @@ func TestCollectedClassificationReplay(t *testing.T) {
 				t.Fatalf("bind replay evidence to failed run: %v", err)
 			}
 
-			evidence, err := snapshot.DecodeJobEvidence(details["job_evidence"])
+			evidence, err := databranch.DecodeJobEvidence(details["job_evidence"])
 			if err != nil {
 				t.Fatalf("decode replay evidence: %v", err)
 			}

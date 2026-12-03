@@ -4,20 +4,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
 const testBinding = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-func decisionFixture() (snapshot.Dashboard, DecisionRequest) {
+func decisionFixture() (databranch.Dashboard, DecisionRequest) {
 	occurredAt := time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC)
-	action := snapshot.PendingAction{
+	action := databranch.PendingAction{
 		ID: "action-proposal", Repository: "snapcrafters/example", FindingID: "finding-build", OperationID: "op-repair-one",
-		ProposalID: "proposal-one", State: snapshot.ActionPending, BindingHash: testBinding,
-		CreatedAt: occurredAt.Add(-time.Hour), ExpiresAt: occurredAt.Add(time.Hour), Review: &snapshot.ProposalReview{},
+		ProposalID: "proposal-one", State: databranch.ActionPending, BindingHash: testBinding,
+		CreatedAt: occurredAt.Add(-time.Hour), ExpiresAt: occurredAt.Add(time.Hour), Review: &databranch.ProposalReview{},
 	}
 	request := DecisionRequest{
 		OperationID: "op-decision-req-one", RequestID: "req-one", Action: operation.ActionApprove,
@@ -29,7 +29,7 @@ func decisionFixture() (snapshot.Dashboard, DecisionRequest) {
 		Run:     operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 42, Attempt: 1}, OccurredAt: occurredAt,
 	}
 
-	return snapshot.Dashboard{
+	return databranch.Dashboard{
 		Findings: []observation.Finding{{
 			ID: action.FindingID, Repository: action.Repository, Status: observation.FindingOpen,
 		}},
@@ -37,8 +37,8 @@ func decisionFixture() (snapshot.Dashboard, DecisionRequest) {
 			FindingID: action.FindingID, Repository: action.Repository, Revision: 1, Authoritative: true,
 			Disposition: observation.NonTransient, Summary: "native source defect",
 		}},
-		PendingActions: []snapshot.PendingAction{action},
-		AllowedControls: []snapshot.Control{{
+		PendingActions: []databranch.PendingAction{action},
+		AllowedControls: []databranch.Control{{
 			Action: string(operation.ActionApprove), SubjectID: action.ID, BindingHash: testBinding, Enabled: true,
 		}},
 	}, request
@@ -52,7 +52,7 @@ func TestEvaluateReplaysOriginalOutcomeBeforeCurrentPolicy(t *testing.T) {
 		t.Fatalf("Evaluate(): %v", err)
 	}
 
-	dashboard.Operations = []snapshot.Operation{{
+	dashboard.Operations = []databranch.Operation{{
 		ID: request.OperationID, Kind: operation.KindDecision, RequestID: request.RequestID, Status: approved.Status,
 		Outcome: approved.Outcome, Reason: approved.Reason, Subject: approved.Subject, Lineage: approved.Lineage, Intent: approved.Intent,
 	}}
@@ -112,12 +112,12 @@ func TestEvaluateRevisionRequiresRemainingBudget(t *testing.T) {
 	dashboard, request := decisionFixture()
 	request.Action = operation.ActionRevise
 	request.Guidance = "Preserve the packaged icon path"
-	dashboard.AllowedControls = []snapshot.Control{{
+	dashboard.AllowedControls = []databranch.Control{{
 		Action: string(operation.ActionRevise), SubjectID: request.SubjectID, BindingHash: testBinding, Enabled: true,
 	}}
-	dashboard.Operations = []snapshot.Operation{{
+	dashboard.Operations = []databranch.Operation{{
 		ID: request.Lineage.ParentOperationID, Kind: operation.KindRepair, Status: operation.StatusSucceeded,
-		Budget: &snapshot.RepairBudget{MaxIterations: 3, UsedIterations: 3},
+		Budget: &databranch.RepairBudget{MaxIterations: 3, UsedIterations: 3},
 	}}
 
 	envelope, err := Evaluate(dashboard, request)
@@ -144,7 +144,7 @@ func TestEvaluateRevisionRequiresRemainingBudget(t *testing.T) {
 func TestEvaluateAuthorizesEligibleRepairRetry(t *testing.T) {
 	dashboard, request := decisionFixture()
 	dashboard.PendingActions = nil
-	dashboard.Operations = []snapshot.Operation{{
+	dashboard.Operations = []databranch.Operation{{
 		ID: "op-repair-old", Kind: operation.KindRepair, Status: operation.StatusFailed,
 		Outcome: operation.OutcomeValidationExhausted, OperatorRetryAllowed: true,
 		Subject: operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-build"},
@@ -156,7 +156,7 @@ func TestEvaluateAuthorizesEligibleRepairRetry(t *testing.T) {
 	request.ExpectedBinding = ""
 	request.Subject = dashboard.Operations[0].Subject
 	request.Lineage = operation.Lineage{RetryOf: "op-repair-old"}
-	dashboard.AllowedControls = []snapshot.Control{{
+	dashboard.AllowedControls = []databranch.Control{{
 		Action: string(operation.ActionRetry), SubjectID: request.SubjectID, Enabled: true,
 	}}
 
@@ -176,9 +176,9 @@ func TestNewClassificationRevokesPreviouslyOfferedRepairRevision(t *testing.T) {
 		request.Action = operation.ActionRevise
 		request.Guidance = "Keep the existing icon path"
 		dashboard.AllowedControls[0].Action = string(operation.ActionRevise)
-		dashboard.Operations = []snapshot.Operation{{
+		dashboard.Operations = []databranch.Operation{{
 			ID: request.Lineage.ParentOperationID, Kind: operation.KindRepair, Status: operation.StatusSucceeded,
-			Budget: &snapshot.RepairBudget{MaxIterations: 3, UsedIterations: 1},
+			Budget: &databranch.RepairBudget{MaxIterations: 3, UsedIterations: 1},
 		}}
 		latest := dashboard.Classifications[0]
 		latest.Revision++

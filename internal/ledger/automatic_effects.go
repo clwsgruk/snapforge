@@ -3,8 +3,8 @@ package ledger
 import (
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func (r *reduction) reserveScannedEffects(event operation.Envelope) error {
@@ -30,8 +30,8 @@ func (r *reduction) reserveCurrentEffects(subject operation.Subject) error {
 	for index, action := range dashboard.PendingActions {
 		verb := operation.Action(action.Kind)
 		if (subject.FindingID != "" && (action.FindingID != subject.FindingID || action.Repository != subject.Repository)) ||
-			!operation.AutomaticEffectAction(verb) || action.State != snapshot.ActionPending ||
-			!snapshot.AutomaticEffectCurrent(*dashboard, action) {
+			!operation.AutomaticEffectAction(verb) || action.State != databranch.ActionPending ||
+			!databranch.AutomaticEffectCurrent(*dashboard, action) {
 			continue
 		}
 
@@ -43,24 +43,24 @@ func (r *reduction) reserveCurrentEffects(subject operation.Subject) error {
 	return nil
 }
 
-func (r *reduction) reserveEffect(index int, scan *snapshot.Scan, owner *operation.ClaimOwner) (snapshot.Operation, error) {
+func (r *reduction) reserveEffect(index int, scan *databranch.Scan, owner *operation.ClaimOwner) (databranch.Operation, error) {
 	dashboard := &r.state.Dashboard
 	action := dashboard.PendingActions[index]
 
 	id, request := operation.AutomaticEffectIDs(action.Repository, action.FindingID)
 	if _, exists := r.state.Operations[id]; exists {
-		return snapshot.Operation{}, nil
+		return databranch.Operation{}, nil
 	}
 
 	intent := operation.NewIntent(operation.Action(action.Kind), action.ID, action.BindingHash, "")
-	child := snapshot.Operation{
+	child := databranch.Operation{
 		ID: id, Kind: operation.KindApply, Status: operation.StatusPending, RequestID: request, Intent: &intent,
 		Subject: operation.Subject{Repository: action.Repository, FindingID: action.FindingID, ActionID: action.ID},
 		Lineage: operation.Lineage{ParentOperationID: scan.OperationID}, CreatedAt: r.now, UpdatedAt: r.now,
-		Phases: []snapshot.Phase{}, Owner: owner,
+		Phases: []databranch.Phase{}, Owner: owner,
 	}
 
-	action.State, action.RequestID, action.OperationID, action.SubmittedAt = snapshot.ActionSubmitted, request, scan.OperationID, r.now
+	action.State, action.RequestID, action.OperationID, action.SubmittedAt = databranch.ActionSubmitted, request, scan.OperationID, r.now
 	dashboard.PendingActions[index] = action
 
 	return child, r.storeClaim(child)
@@ -95,7 +95,7 @@ func (r *reduction) checkAutomaticEffect(event operation.Envelope) error {
 
 		if sameRun(phase.Run, *event.Run) {
 			exact = true
-			admitted = admitted || phase.Status == snapshot.PhaseInProgress
+			admitted = admitted || phase.Status == databranch.PhaseInProgress
 		}
 	}
 
@@ -112,7 +112,7 @@ func (r *reduction) checkAutomaticEffect(event operation.Envelope) error {
 	}
 
 	if event.Status == operation.StatusRunning {
-		_, current := snapshot.AutomaticEffectFor(r.state.Dashboard, reservation, false)
+		_, current := databranch.AutomaticEffectFor(r.state.Dashboard, reservation, false)
 		if registered || reservation.Status != operation.StatusPending || !current {
 			return fmt.Errorf("%w: automatic effect is not eligible for admission", ErrBindingConflict)
 		}
@@ -124,7 +124,7 @@ func (r *reduction) checkAutomaticEffect(event operation.Envelope) error {
 		return fmt.Errorf("%w: automatic effect result has no matching admission", ErrBindingConflict)
 	}
 
-	action, ok := snapshot.AutomaticEffectFor(r.state.Dashboard, reservation, true)
+	action, ok := databranch.AutomaticEffectFor(r.state.Dashboard, reservation, true)
 	if !ok && !reservation.Status.Terminal() {
 		return fmt.Errorf("%w: automatic effect lost its bound action", ErrBindingConflict)
 	}

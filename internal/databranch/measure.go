@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var (
@@ -88,7 +87,7 @@ func (s *Measurer) Measure(ctx context.Context, request MeasureRequest) (Measure
 
 	fetchMilliseconds := max(s.now().Sub(fetchStarted).Milliseconds(), 0)
 
-	if _, err := snapshot.DecodeDashboard(data); err != nil {
+	if _, err := DecodeDashboard(data); err != nil {
 		return MeasureResult{}, fmt.Errorf("validate snapshot at %s: %w", sha, err)
 	}
 

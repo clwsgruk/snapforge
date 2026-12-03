@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type dispatchCall struct {
@@ -57,14 +57,14 @@ func (p staticDispatchProvider) DispatchClient(context.Context) (DispatchClient,
 func actionView() View {
 	return View{
 		Trusted: true, MutationsEnabled: true, DataSHA: "0123456789012345678901234567890123456789",
-		AllowedControls: []snapshot.Control{
+		AllowedControls: []databranch.Control{
 			{Action: "scan-now", Enabled: true},
 			{Action: "approve", SubjectID: "action-proposal", BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Enabled: true},
 		},
-		PendingActions: []snapshot.PendingAction{{
+		PendingActions: []databranch.PendingAction{{
 			ID: "action-proposal", Kind: "proposal-approval", Repository: "snapcrafters/example", FindingID: "finding-build",
 			OperationID: "op-repair-example", ProposalID: "proposal-example", Title: "Approve fix", Summary: "Validated proposal",
-			State: snapshot.ActionPending, BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			State: databranch.ActionPending, BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			CreatedAt: time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC),
 		}},
 	}
@@ -170,7 +170,7 @@ func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
 	view.AllowedControls = nil
 	view.PendingActions = nil
 	view.Operations = []Operation{{
-		Operation: snapshot.Operation{
+		Operation: databranch.Operation{
 			ID: "op-decision-req-durable", RequestID: request.RequestID, Intent: &intent,
 			Kind: operation.KindDecision, Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved,
 		},
@@ -199,17 +199,17 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 		Action: operation.ActionApprove, RequestID: "req-durable", SubjectID: item.ID,
 		BindingHash: item.BindingHash, Reconcile: true,
 	}
-	item.State, item.RequestID = snapshot.ActionApproved, request.RequestID
+	item.State, item.RequestID = databranch.ActionApproved, request.RequestID
 	intent := operation.NewIntent(request.Action, request.SubjectID, request.BindingHash, "")
 	view.AllowedControls = nil
 	view.Operations = []Operation{
-		{Operation: snapshot.Operation{
+		{Operation: databranch.Operation{
 			ID: "op-decision-req-durable", Kind: operation.KindDecision, RequestID: request.RequestID, Intent: &intent,
 			Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved,
 			Subject: operation.Subject{Repository: item.Repository, FindingID: item.FindingID, ProposalID: item.ProposalID, ActionID: item.ID},
 			Lineage: operation.Lineage{ParentOperationID: item.OperationID},
 		}},
-		{Operation: snapshot.Operation{
+		{Operation: databranch.Operation{
 			ID: "op-apply-req-durable", Kind: operation.KindApply, RequestID: request.RequestID, Intent: &intent,
 			Status: operation.StatusUnknown, Outcome: operation.OutcomeUnknown,
 			Subject: operation.Subject{Repository: item.Repository, FindingID: item.FindingID, ProposalID: item.ProposalID, ActionID: item.ID},

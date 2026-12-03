@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const applyBinding = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -46,19 +46,19 @@ func (f *fakeTarget) Do(_ context.Context, method, path string, _ any) error {
 	return nil
 }
 
-func applyFixture(action operation.Action) (snapshot.Dashboard, Request) {
+func applyFixture(action operation.Action) (databranch.Dashboard, Request) {
 	now := time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC)
 	subject := operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-one", ActionID: "action-one"}
 	lineage := operation.Lineage{ParentOperationID: "op-repair-one"}
-	pending := snapshot.PendingAction{
+	pending := databranch.PendingAction{
 		ID: "action-one", Repository: subject.Repository, FindingID: subject.FindingID, OperationID: lineage.ParentOperationID,
-		State: snapshot.ActionApproved, RequestID: "req-one", BindingHash: applyBinding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
-		Effect: &snapshot.EffectBinding{
+		State: databranch.ActionApproved, RequestID: "req-one", BindingHash: applyBinding, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
+		Effect: &databranch.EffectBinding{
 			Run: &operation.EffectTargetRun{Repository: subject.Repository, ID: 99, Attempt: 1}, HeadSHA: strings.Repeat("a", 40),
 		},
 	}
 	intent := operation.NewIntent(action, pending.ID, applyBinding, "")
-	decision := snapshot.Operation{
+	decision := databranch.Operation{
 		ID: "op-decision-req-one", Kind: operation.KindDecision, Status: operation.StatusSucceeded,
 		Outcome: operation.OutcomeApproved, Subject: subject, Lineage: lineage, RequestID: "req-one", Intent: &intent,
 	}
@@ -68,15 +68,15 @@ func applyFixture(action operation.Action) (snapshot.Dashboard, Request) {
 		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "apply.yml", ID: 43, Attempt: 1}, OccurredAt: now,
 	}
 
-	reservation := snapshot.Operation{
+	reservation := databranch.Operation{
 		ID: request.OperationID, Kind: operation.KindApply, Status: operation.StatusPending, Intent: &intent,
 		RequestID: request.RequestID, Subject: request.Subject, Lineage: request.Lineage, CreatedAt: now,
-		Phases: []snapshot.Phase{{Status: snapshot.PhaseQueued, Run: request.Run}},
+		Phases: []databranch.Phase{{Status: databranch.PhaseQueued, Run: request.Run}},
 	}
 
-	return snapshot.Dashboard{
-		PendingActions: []snapshot.PendingAction{pending}, Operations: []snapshot.Operation{decision, reservation},
-		AllowedControls: []snapshot.Control{{Action: string(action), SubjectID: pending.ID, BindingHash: applyBinding, Enabled: true}},
+	return databranch.Dashboard{
+		PendingActions: []databranch.PendingAction{pending}, Operations: []databranch.Operation{decision, reservation},
+		AllowedControls: []databranch.Control{{Action: string(action), SubjectID: pending.ID, BindingHash: applyBinding, Enabled: true}},
 	}, request
 }
 
@@ -172,7 +172,7 @@ func TestExecuteCancelRechecksHeadBeforeWriting(t *testing.T) {
 
 func TestExecuteInvalidatedReservationHasZeroTargetCalls(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
-	dashboard.PendingActions[0].State = snapshot.ActionInvalidated
+	dashboard.PendingActions[0].State = databranch.ActionInvalidated
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
 	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
@@ -188,7 +188,7 @@ func TestExecuteInvalidatedReservationHasZeroTargetCalls(t *testing.T) {
 func TestExecuteReplayReturnsOriginalOutcomeWithoutTargetCalls(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
 	intent := request.intent()
-	dashboard.Operations[1] = snapshot.Operation{
+	dashboard.Operations[1] = databranch.Operation{
 		ID: request.OperationID, Kind: operation.KindApply, Status: operation.StatusSucceeded,
 		Outcome: operation.OutcomeCompleted, Reason: "original rerun receipt", Subject: request.Subject,
 		Lineage: request.Lineage, RequestID: request.RequestID, Intent: &intent,

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const (
@@ -96,7 +96,7 @@ func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run) (M
 	return plan, false, nil
 }
 
-func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, dashboard snapshot.Dashboard, run operation.Run) (MonitorPlan, bool, error) {
+func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, dashboard databranch.Dashboard, run operation.Run) (MonitorPlan, bool, error) {
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if isStatus(err, http.StatusNotFound) {
 		return MonitorPlan{}, false, nil
@@ -157,7 +157,7 @@ func applyMonitorPlan(base State, run operation.Run, path string, options Option
 	return change, plan, err
 }
 
-func (r *reduction) reserveMonitorWork(plan *MonitorPlan, scan *snapshot.Scan) error {
+func (r *reduction) reserveMonitorWork(plan *MonitorPlan, scan *databranch.Scan) error {
 	if err := r.planRepairs(plan, scan); err != nil {
 		return err
 	}
@@ -177,7 +177,7 @@ func (r *reduction) reserveMonitorWork(plan *MonitorPlan, scan *snapshot.Scan) e
 	return nil
 }
 
-func (r *reduction) planRepairs(plan *MonitorPlan, scan *snapshot.Scan) error {
+func (r *reduction) planRepairs(plan *MonitorPlan, scan *databranch.Scan) error {
 	d := &r.state.Dashboard
 	findings := slices.Clone(d.Findings)
 	slices.SortFunc(findings, func(a, b observation.Finding) int {
@@ -189,7 +189,7 @@ func (r *reduction) planRepairs(plan *MonitorPlan, scan *snapshot.Scan) error {
 	})
 
 	for _, finding := range findings {
-		if _, eligible := snapshot.CurrentSourceDefect(finding, d.Classifications); !eligible || !snapshot.HasCurrentRepairCoverage(scan, d.Coverage, finding) {
+		if _, eligible := databranch.CurrentSourceDefect(finding, d.Classifications); !eligible || !databranch.HasCurrentRepairCoverage(scan, d.Coverage, finding) {
 			continue
 		}
 
@@ -217,7 +217,7 @@ func (r *reduction) planRepairs(plan *MonitorPlan, scan *snapshot.Scan) error {
 	return nil
 }
 
-func (r *reduction) planEffects(plan *MonitorPlan, scan *snapshot.Scan) error {
+func (r *reduction) planEffects(plan *MonitorPlan, scan *databranch.Scan) error {
 	d := &r.state.Dashboard
 
 	indices := make([]int, len(d.PendingActions))
@@ -236,7 +236,7 @@ func (r *reduction) planEffects(plan *MonitorPlan, scan *snapshot.Scan) error {
 
 	for _, index := range indices {
 		action := d.PendingActions[index]
-		if !operation.AutomaticEffectAction(operation.Action(action.Kind)) || !snapshot.AutomaticEffectCurrent(*d, action) {
+		if !operation.AutomaticEffectAction(operation.Action(action.Kind)) || !databranch.AutomaticEffectCurrent(*d, action) {
 			continue
 		}
 
@@ -247,7 +247,7 @@ func (r *reduction) planEffects(plan *MonitorPlan, scan *snapshot.Scan) error {
 			continue
 		}
 
-		if action.State != snapshot.ActionPending || !noticeDue(*d, action, r.now) {
+		if action.State != databranch.ActionPending || !noticeDue(*d, action, r.now) {
 			continue
 		}
 
@@ -268,7 +268,7 @@ func (r *reduction) planEffects(plan *MonitorPlan, scan *snapshot.Scan) error {
 	return nil
 }
 
-func (r *reduction) storeClaim(child snapshot.Operation) error {
+func (r *reduction) storeClaim(child databranch.Operation) error {
 	record := OperationRecord{SchemaVersion: RecordSchemaVersion, Operation: child, Events: []EventReference{}}
 	r.state.Operations[child.ID] = record
 	r.storeOperationProjection(child)
@@ -276,7 +276,7 @@ func (r *reduction) storeClaim(child snapshot.Operation) error {
 	return putRecord(r.changes, operationPath(child.ID), record)
 }
 
-func noticeDue(d snapshot.Dashboard, action snapshot.PendingAction, now time.Time) bool {
+func noticeDue(d databranch.Dashboard, action databranch.PendingAction, now time.Time) bool {
 	if action.Kind != string(operation.ActionNotify) {
 		return true
 	}

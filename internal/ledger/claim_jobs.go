@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const (
@@ -29,10 +29,10 @@ type claimInspection struct {
 
 // inspectClaims checks a bounded collection from a verified snapshot. Active
 // or ambiguous owning attempts cannot produce terminal fallbacks.
-func inspectClaims(ctx context.Context, github claimReader, dashboard snapshot.Dashboard, recorder operation.Run) (claimInspection, error) {
+func inspectClaims(ctx context.Context, github claimReader, dashboard databranch.Dashboard, recorder operation.Run) (claimInspection, error) {
 	result := claimInspection{}
 	claims := slices.Clone(dashboard.Operations)
-	slices.SortFunc(claims, func(a, b snapshot.Operation) int {
+	slices.SortFunc(claims, func(a, b databranch.Operation) int {
 		if order := a.CreatedAt.Compare(b.CreatedAt); order != 0 {
 			return order
 		}
@@ -88,7 +88,7 @@ func inspectClaims(ctx context.Context, github claimReader, dashboard snapshot.D
 	return result, nil
 }
 
-func claimPhase(claim snapshot.Operation) string {
+func claimPhase(claim databranch.Operation) string {
 	if claim.Kind == operation.KindRepair && claim.Outcome == operation.OutcomeValidated {
 		for _, phase := range claim.Phases {
 			if phase.Step == "staging" {
@@ -228,7 +228,7 @@ func ownedJobs(ctx context.Context, github claimReader, endpoint string, latest 
 	return nil, ErrArtifactBinding
 }
 
-func (a ownedAttempt) recover(claim snapshot.Operation, recorder operation.Run, phase string) (operation.Envelope, error) {
+func (a ownedAttempt) recover(claim databranch.Operation, recorder operation.Run, phase string) (operation.Envelope, error) {
 	if a.run.ID == 0 || a.updatedAt.IsZero() {
 		return operation.Envelope{}, nil
 	}

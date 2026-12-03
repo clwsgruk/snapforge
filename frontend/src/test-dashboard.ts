@@ -3,7 +3,7 @@ import type { Dashboard } from "@monitor/lib/dashboard-types";
 // The flattened GET /api/v1/dashboard projection from internal/dashboard/view.go.
 export const emptyDashboard: Dashboard = {
   schema_version: 3,
-  snapshot_schema_version: "snapforge-dashboard-v1",
+  snapshot_schema_version: "snapforge-dashboard-v2",
   application_version: "2026.11.30-9680a94",
   collected_at: "2026-11-30T11:22:31Z",
   snapshot_generated_at: "2026-11-30T12:05:00Z",

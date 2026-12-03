@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
@@ -117,7 +117,7 @@ func authorizeDurableStage(ctx context.Context, client *github.Client, options D
 
 	subject := record.Operation.Subject
 	if !stagingClaimOwns(record, options) || *record.Operation.Owner != *owner || record.StagingOutcome == operation.OutcomeStaged ||
-		!snapshot.CanRepair(revision.Dashboard.Findings, revision.Dashboard.Classifications, subject.Repository, subject.FindingID) ||
+		!databranch.CanRepair(revision.Dashboard.Findings, revision.Dashboard.Classifications, subject.Repository, subject.FindingID) ||
 		!time.Now().Before(expiresAt) {
 		return ErrStagingObsolete
 	}

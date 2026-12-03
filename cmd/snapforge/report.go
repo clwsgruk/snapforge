@@ -15,7 +15,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"github.com/spf13/cobra"
 )
 
@@ -369,7 +368,7 @@ func writeStagedProposals(w *strings.Builder, report ledger.MonitorReport, dashb
 	w.WriteString("\n")
 }
 
-func reportEvidenceLink(report ledger.MonitorReport, item snapshot.Operation, dashboardURL string) string {
+func reportEvidenceLink(report ledger.MonitorReport, item databranch.Operation, dashboardURL string) string {
 	if link := dashboardOperationLink(dashboardURL, item.ID); link != "" {
 		return link
 	}
@@ -399,7 +398,7 @@ func dashboardOperationLink(base, id string) string {
 	return fmt.Sprintf(" · [dashboard evidence](<%s>)", target.JoinPath("workflows", "operations", id))
 }
 
-func claimRoute(item snapshot.Operation) string {
+func claimRoute(item databranch.Operation) string {
 	if item.Intent != nil && item.Kind == operation.KindApply {
 		return reportText(string(item.Intent.Action))
 	}

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 )
 
 var errLogsExpired = errors.New("logs expired")
@@ -125,7 +125,7 @@ func TestMissingFailedJobLogDoesNotFallBackToSuccessfulJobs(t *testing.T) {
 		t.Fatalf("detail=%v, errors=%v, requests=%v", detail, errorsFound, gateway.logs)
 	}
 
-	jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
+	jobs, ok := detail["job_evidence"].([]databranch.JobEvidence)
 	if !ok || len(jobs) != 1 {
 		t.Fatalf("job evidence has type %T and count %d, want one typed job", detail["job_evidence"], len(jobs))
 	}

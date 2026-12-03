@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const (
@@ -36,7 +36,7 @@ type Collection struct {
 	Events      []operation.Envelope
 	Quarantined []QuarantineInput
 	Cursor      *PublicationCursor
-	Backlog     *snapshot.PublicationBacklog
+	Backlog     *databranch.PublicationBacklog
 }
 
 // Collector drains the global newest-first artifact feed with time overlap.
@@ -169,7 +169,7 @@ func (c Collector) Collect(ctx context.Context, cursor *PublicationCursor) (Coll
 	}
 
 	if pageLimitReached || retentionGap {
-		result.Backlog = &snapshot.PublicationBacklog{
+		result.Backlog = &databranch.PublicationBacklog{
 			OldestUnprocessedAt: oldestUnprocessed,
 			LagSeconds:          max(int64(observedAt.Sub(oldestUnprocessed).Seconds()), 0),
 			PageLimitReached:    pageLimitReached,

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const scanActionPrefix = "action-scan-"
@@ -22,7 +22,7 @@ func (r *reduction) projectScanActions() {
 		return
 	}
 
-	candidates := make(map[string]snapshot.PendingAction)
+	candidates := make(map[string]databranch.PendingAction)
 	classifications := latestAuthoritative(dashboard.Classifications)
 
 	for _, finding := range dashboard.Findings {
@@ -30,7 +30,7 @@ func (r *reduction) projectScanActions() {
 			continue
 		}
 
-		var candidate snapshot.PendingAction
+		var candidate databranch.PendingAction
 
 		switch {
 		case finding.Kind == observation.WorkflowInactivity && dashboard.LastScan.Run.Workflow == "monitor.yaml":
@@ -53,7 +53,7 @@ func (r *reduction) projectScanActions() {
 
 		if _, observed := candidates[action.ID]; observed {
 			if r.canRestoreFYI(action) {
-				dashboard.PendingActions[index].State = snapshot.ActionPending
+				dashboard.PendingActions[index].State = databranch.ActionPending
 			}
 
 			delete(candidates, action.ID)
@@ -62,9 +62,9 @@ func (r *reduction) projectScanActions() {
 		}
 
 		// A previously approved cancellation still has a worker checking its live target.
-		if action.State == snapshot.ActionPending || (action.State == snapshot.ActionApproved && action.Kind != string(operation.ActionCancel)) ||
-			(action.State == snapshot.ActionSubmitted && operation.AutomaticEffectAction(operation.Action(action.Kind))) {
-			dashboard.PendingActions[index].State = snapshot.ActionInvalidated
+		if action.State == databranch.ActionPending || (action.State == databranch.ActionApproved && action.Kind != string(operation.ActionCancel)) ||
+			(action.State == databranch.ActionSubmitted && operation.AutomaticEffectAction(operation.Action(action.Kind))) {
+			dashboard.PendingActions[index].State = databranch.ActionInvalidated
 		}
 	}
 
@@ -72,13 +72,13 @@ func (r *reduction) projectScanActions() {
 		dashboard.PendingActions = append(dashboard.PendingActions, action)
 	}
 
-	slices.SortFunc(dashboard.PendingActions, func(left, right snapshot.PendingAction) int { return strings.Compare(left.ID, right.ID) })
+	slices.SortFunc(dashboard.PendingActions, func(left, right databranch.PendingAction) int { return strings.Compare(left.ID, right.ID) })
 }
 
 // A temporary gap in participation data can hide an otherwise pending FYI.
 // Only restore it when an earlier request is known to have made no write.
-func (r *reduction) canRestoreFYI(action snapshot.PendingAction) bool {
-	if action.Kind != string(operation.ActionNotify) || action.State != snapshot.ActionInvalidated {
+func (r *reduction) canRestoreFYI(action databranch.PendingAction) bool {
+	if action.Kind != string(operation.ActionNotify) || action.State != databranch.ActionInvalidated {
 		return false
 	}
 
@@ -122,19 +122,19 @@ func latestAuthoritative(classifications []observation.Classification) map[strin
 	return latest
 }
 
-func enableAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
+func enableAction(dashboard *databranch.Dashboard, finding observation.Finding) databranch.PendingAction {
 	for _, workflow := range dashboard.Observations.DisabledWorkflows {
 		if finding.Fingerprint != "" && workflow.Repository == finding.Repository && workflow.URL != "" && workflow.URL == finding.SourceURL &&
 			workflow.InactivityFingerprint() == finding.Fingerprint {
 			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionEnable,
-				"Re-enable inactive workflow", finding.Summary, &snapshot.EffectBinding{WorkflowID: workflow.ID, WorkflowURL: workflow.URL}, finding.FirstSeenAt)
+				"Re-enable inactive workflow", finding.Summary, &databranch.EffectBinding{WorkflowID: workflow.ID, WorkflowURL: workflow.URL}, finding.FirstSeenAt)
 		}
 	}
 
-	return snapshot.PendingAction{}
+	return databranch.PendingAction{}
 }
 
-func rerunAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
+func rerunAction(dashboard *databranch.Dashboard, finding observation.Finding) databranch.PendingAction {
 	for _, run := range dashboard.Observations.FailedRuns {
 		if run.Repository != finding.Repository || run.Attempt != 1 ||
 			finding.SourceURL != fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt) {
@@ -147,32 +147,32 @@ func rerunAction(dashboard *snapshot.Dashboard, finding observation.Finding) sna
 		}
 	}
 
-	return snapshot.PendingAction{}
+	return databranch.PendingAction{}
 }
 
-func notifyAction(dashboard *snapshot.Dashboard, finding observation.Finding) snapshot.PendingAction {
-	if !snapshot.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding) {
-		return snapshot.PendingAction{}
+func notifyAction(dashboard *databranch.Dashboard, finding observation.Finding) databranch.PendingAction {
+	if !databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding) {
+		return databranch.PendingAction{}
 	}
 
 	for _, issue := range dashboard.Observations.TestingIssues {
 		if finding.Kind == "testing-issue" && issue.FYIEligible && issue.Repository == finding.Repository && issue.URL != "" && issue.URL == finding.SourceURL && issue.Number > 0 {
 			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionNotify,
-				"Notify the operator", finding.Summary, &snapshot.EffectBinding{IssueNumber: issue.Number, IssueKind: "issue"}, finding.FirstSeenAt)
+				"Notify the operator", finding.Summary, &databranch.EffectBinding{IssueNumber: issue.Number, IssueKind: "issue"}, finding.FirstSeenAt)
 		}
 	}
 
 	for _, pull := range dashboard.Observations.PullRequests {
 		if finding.Kind == "pull-request" && pull.FYIEligible && pull.Repository == finding.Repository && pull.URL != "" && pull.URL == finding.SourceURL && pull.Number > 0 {
 			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionNotify,
-				"Notify the operator", finding.Summary, &snapshot.EffectBinding{IssueNumber: pull.Number, IssueKind: "pull-request"}, finding.FirstSeenAt)
+				"Notify the operator", finding.Summary, &databranch.EffectBinding{IssueNumber: pull.Number, IssueKind: "pull-request"}, finding.FirstSeenAt)
 		}
 	}
 
-	return snapshot.PendingAction{}
+	return databranch.PendingAction{}
 }
 
-func runEffect(run observation.WorkflowRun) *snapshot.EffectBinding {
+func runEffect(run observation.WorkflowRun) *databranch.EffectBinding {
 	if !operation.ValidRepository(run.Repository) || run.ID <= 0 || run.Attempt <= 0 || len(run.HeadSHA) != 40 {
 		return nil
 	}
@@ -181,29 +181,29 @@ func runEffect(run observation.WorkflowRun) *snapshot.EffectBinding {
 		return nil
 	}
 
-	return &snapshot.EffectBinding{
+	return &databranch.EffectBinding{
 		Run: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt}, HeadSHA: run.HeadSHA,
 	}
 }
 
-func scanAction(parent, repository, finding string, action operation.Action, title, summary string, effect *snapshot.EffectBinding, createdAt time.Time) snapshot.PendingAction {
+func scanAction(parent, repository, finding string, action operation.Action, title, summary string, effect *databranch.EffectBinding, createdAt time.Time) databranch.PendingAction {
 	// EffectBinding contains only strings and integers, so it always marshals.
 	target, _ := json.Marshal(effect)
 	binding := sha256.Sum256([]byte(strings.Join([]string{repository, finding, string(action), string(target)}, "\x00")))
 
-	return snapshot.PendingAction{
+	return databranch.PendingAction{
 		ID: scanActionPrefix + hex.EncodeToString(binding[:16]), OperationID: parent, Repository: repository, FindingID: finding,
 		Kind: string(action), Title: title, Summary: operation.Diagnostic(summary), Effect: effect,
-		State: snapshot.ActionPending, BindingHash: "sha256:" + hex.EncodeToString(binding[:]), CreatedAt: createdAt,
+		State: databranch.ActionPending, BindingHash: "sha256:" + hex.EncodeToString(binding[:]), CreatedAt: createdAt,
 	}
 }
 
 func (r *reduction) projectOperatorControls() {
 	dashboard := &r.state.Dashboard
-	controls := []snapshot.Control{{Action: string(operation.ActionScan), Enabled: true}}
+	controls := []databranch.Control{{Action: string(operation.ActionScan), Enabled: true}}
 
 	for _, action := range dashboard.PendingActions {
-		if action.State != snapshot.ActionPending {
+		if action.State != databranch.ActionPending {
 			continue
 		}
 
@@ -223,11 +223,11 @@ func (r *reduction) projectOperatorControls() {
 				continue
 			}
 
-			if (verb == operation.ActionApprove || verb == operation.ActionRevise) && !snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
+			if (verb == operation.ActionApprove || verb == operation.ActionRevise) && !databranch.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
 				continue
 			}
 
-			controls = append(controls, snapshot.Control{Action: string(verb), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true})
+			controls = append(controls, databranch.Control{Action: string(verb), SubjectID: action.ID, BindingHash: action.BindingHash, Enabled: true})
 		}
 	}
 
@@ -241,18 +241,18 @@ func (r *reduction) projectOperatorControls() {
 
 	for _, op := range dashboard.Operations {
 		if op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed && !retried[op.ID] &&
-			snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, op.Subject.Repository, op.Subject.FindingID) {
-			controls = append(controls, snapshot.Control{Action: string(operation.ActionRetry), SubjectID: op.ID, Enabled: true})
+			databranch.CanRepair(dashboard.Findings, dashboard.Classifications, op.Subject.Repository, op.Subject.FindingID) {
+			controls = append(controls, databranch.Control{Action: string(operation.ActionRetry), SubjectID: op.ID, Enabled: true})
 		}
 	}
 
-	slices.SortFunc(controls, func(left, right snapshot.Control) int {
+	slices.SortFunc(controls, func(left, right databranch.Control) int {
 		return strings.Compare(left.SubjectID+"\x00"+left.Action, right.SubjectID+"\x00"+right.Action)
 	})
 	dashboard.AllowedControls = controls
 }
 
-func pendingVerbs(dashboard *snapshot.Dashboard, action snapshot.PendingAction, parent snapshot.Operation) []operation.Action {
+func pendingVerbs(dashboard *databranch.Dashboard, action databranch.PendingAction, parent databranch.Operation) []operation.Action {
 	switch action.Kind {
 	case "proposal-approval":
 		if action.Review == nil || action.ProposalID == "" {
@@ -265,7 +265,7 @@ func pendingVerbs(dashboard *snapshot.Dashboard, action snapshot.PendingAction, 
 
 		return []operation.Action{operation.ActionApprove, operation.ActionReject}
 	case string(operation.ActionEnable), string(operation.ActionNotify):
-		if snapshot.AutomaticEffectCurrent(*dashboard, action) {
+		if databranch.AutomaticEffectCurrent(*dashboard, action) {
 			return []operation.Action{operation.Action(action.Kind)}
 		}
 	case string(operation.ActionRerun):
@@ -277,6 +277,6 @@ func pendingVerbs(dashboard *snapshot.Dashboard, action snapshot.PendingAction, 
 	return nil
 }
 
-func expiredAction(action snapshot.PendingAction, now time.Time) bool {
+func expiredAction(action databranch.PendingAction, now time.Time) bool {
 	return action.EvidenceStale || (!action.ExpiresAt.IsZero() && !now.Before(action.ExpiresAt))
 }

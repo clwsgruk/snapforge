@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type classifySetupTest struct {
@@ -137,7 +137,7 @@ func (c classificationFixtureClient) RawContents(_ context.Context, repository, 
 	return c.encoded, nil
 }
 
-func classificationWorkerFixture(t *testing.T) (classificationFixtureClient, snapshot.Operation) {
+func classificationWorkerFixture(t *testing.T) (classificationFixtureClient, databranch.Operation) {
 	t.Helper()
 
 	now := time.Unix(1_800_000_000, 0).UTC()
@@ -149,13 +149,13 @@ func classificationWorkerFixture(t *testing.T) (classificationFixtureClient, sna
 		EvidenceDigest: operation.PayloadDigest([]byte("fixture")),
 	}
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
-	claim := snapshot.Operation{
+	claim := databranch.Operation{
 		ID: source.ClassificationID(subject.Repository), Subject: subject, Kind: operation.KindClassify, Status: operation.StatusPending,
-		ClassificationSource: source, CreatedAt: now, UpdatedAt: now, Phases: []snapshot.Phase{},
+		ClassificationSource: source, CreatedAt: now, UpdatedAt: now, Phases: []databranch.Phase{},
 		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
 	}
 	dashboard := ledger.EmptyDashboard("test", now)
-	dashboard.Operations = []snapshot.Operation{claim}
+	dashboard.Operations = []databranch.Operation{claim}
 
 	encoded, err := dashboard.Encode()
 	if err != nil {

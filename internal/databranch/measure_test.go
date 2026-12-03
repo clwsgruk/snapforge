@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type fakeMeasurementGitHub struct {
@@ -127,9 +125,9 @@ func TestMeasureRealGitHistoryAndPinnedSnapshot(t *testing.T) {
 func measurementDashboard(t *testing.T, generatedAt time.Time) []byte {
 	t.Helper()
 
-	dashboard := snapshot.Dashboard{
-		SchemaVersion: snapshot.DashboardSchemaVersion, GeneratedAt: generatedAt, ApplicationVersion: generatedAt.Format("2006-01-02"),
-		Schedule: snapshot.MonitorSchedule(), Observations: snapshot.EmptySnapshot(), Settings: map[string]json.RawMessage{},
+	dashboard := Dashboard{
+		SchemaVersion: DashboardSchemaVersion, InitializedAt: generatedAt.UTC(), GeneratedAt: generatedAt, ApplicationVersion: generatedAt.Format("2006-01-02"),
+		Schedule: MonitorSchedule(), Observations: EmptySnapshot(), Settings: map[string]json.RawMessage{},
 	}
 
 	data, err := dashboard.Encode()

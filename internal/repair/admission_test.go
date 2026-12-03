@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 	"hegel.dev/go/hegel"
 )
 
@@ -19,13 +19,13 @@ func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
 		binding.RequestID = "req-" + hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,30}`, true))
 		binding.RepairIteration = hegel.Draw(ht, hegel.Integers[int](0, operation.MaxRepairIterations-1))
 		binding.Lineage.ParentOperationID = "op-repair-predecessor"
-		pending := snapshot.Operation{
+		pending := databranch.Operation{
 			ID: binding.OperationID, Kind: operation.KindRepair, Status: operation.StatusPending,
 			Subject: binding.Subject, Lineage: binding.Lineage, RequestID: binding.RequestID,
-			Budget: &snapshot.RepairBudget{UsedIterations: binding.RepairIteration},
+			Budget: &databranch.RepairBudget{UsedIterations: binding.RepairIteration},
 		}
 
-		dashboard := snapshot.Dashboard{Operations: []snapshot.Operation{pending}}
+		dashboard := databranch.Dashboard{Operations: []databranch.Operation{pending}}
 		if !binding.Pending(dashboard) {
 			ht.Fatal("matching operation was not admitted")
 		}
@@ -66,10 +66,10 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 			Disposition: observation.NonTransient, CreatedAt: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC),
 		}
 		finding.LastSeenAt = previous.CreatedAt
-		dashboard := snapshot.Dashboard{
+		dashboard := databranch.Dashboard{
 			Findings: []observation.Finding{finding}, Classifications: []observation.Classification{previous},
-			LastScan: &snapshot.Scan{ID: "scan-4", Status: snapshot.ScanComplete},
-			Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
+			LastScan: &databranch.Scan{ID: "scan-4", Status: databranch.ScanComplete},
+			Coverage: []databranch.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
 		}
 
 		dashboard.Observations.FailedRuns = []observation.WorkflowRun{run}
@@ -137,17 +137,17 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	}
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 21, Attempt: 1}
 	id := operation.AutomaticRepairID(finding.Repository, finding.ID)
-	dashboard := snapshot.Dashboard{
-		Operations: []snapshot.Operation{{
+	dashboard := databranch.Dashboard{
+		Operations: []databranch.Operation{{
 			ID: id, Kind: operation.KindRepair, Status: operation.StatusPending,
 			Subject:           operation.Subject{Repository: finding.Repository, FindingID: finding.ID},
 			Owner:             &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
-			Budget:            &snapshot.RepairBudget{MaxIterations: 3},
-			RepairObservation: &snapshot.RepairObservation{ObservationRef: finding.ObservationRef, ObservedAt: now, ClassificationID: classification.ID},
+			Budget:            &databranch.RepairBudget{MaxIterations: 3},
+			RepairObservation: &databranch.RepairObservation{ObservationRef: finding.ObservationRef, ObservedAt: now, ClassificationID: classification.ID},
 		}},
 		Findings: []observation.Finding{finding}, Classifications: []observation.Classification{classification},
-		LastScan: &snapshot.Scan{ID: finding.ObservationRef, Status: snapshot.ScanComplete},
-		Coverage: []snapshot.RepositoryCoverage{{Repository: finding.Repository, ScanID: finding.ObservationRef, CollectedAt: now}},
+		LastScan: &databranch.Scan{ID: finding.ObservationRef, Status: databranch.ScanComplete},
+		Coverage: []databranch.RepositoryCoverage{{Repository: finding.Repository, ScanID: finding.ObservationRef, CollectedAt: now}},
 	}
 	dashboard.Observations.FailedRuns = []observation.WorkflowRun{failure}
 

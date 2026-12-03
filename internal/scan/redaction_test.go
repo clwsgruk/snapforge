@@ -6,7 +6,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"hegel.dev/go/hegel"
 )
 
@@ -22,7 +22,7 @@ func TestObservationRedactionRemovesCredentialsAtAnyDepth(t *testing.T) {
 			}},
 			"typed_maps":    []map[string]any{{"check_run_url": "https://api.github.com/repos/example?token=" + secret}},
 			"typed_strings": []string{"log credential " + secret},
-			"typed_jobs":    []snapshot.JobEvidence{{ID: "1", Lines: []string{"log credential " + secret}}},
+			"typed_jobs":    []databranch.JobEvidence{{ID: "1", Lines: []string{"log credential " + secret}}},
 		}
 
 		redacted, err := redactObservation(observation)

@@ -14,10 +14,10 @@ import (
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestMonitorReportShowsMissingPublicationAndExactProposalLinks(t *testing.T) {
@@ -25,7 +25,7 @@ func TestMonitorReportShowsMissingPublicationAndExactProposalLinks(t *testing.T)
 
 	run := operation.Run{Repository: repository, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 3, JobID: 250}
 	owner := &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}
-	item := snapshot.Operation{
+	item := databranch.Operation{
 		ID: "op-repair", Owner: owner, Kind: operation.KindRepair, Outcome: operation.OutcomeValidated,
 		Subject: operation.Subject{Repository: "snapcrafters/example"}, Reason: "validated | patch",
 	}
@@ -34,10 +34,10 @@ func TestMonitorReportShowsMissingPublicationAndExactProposalLinks(t *testing.T)
 	var text strings.Builder
 
 	report := ledger.MonitorReport{
-		Run: run, DataSHA: strings.Repeat("a", 40), Operations: []snapshot.Operation{item},
-		Proposals: []snapshot.PendingAction{{
-			OperationID: item.ID, Repository: item.Subject.Repository, State: snapshot.ActionPending,
-			Review: &snapshot.ProposalReview{BaseSHA: baseSHA, StagingCommitSHA: forkSHA, StagingRepository: "clwsgruk/example"},
+		Run: run, DataSHA: strings.Repeat("a", 40), Operations: []databranch.Operation{item},
+		Proposals: []databranch.PendingAction{{
+			OperationID: item.ID, Repository: item.Subject.Repository, State: databranch.ActionPending,
+			Review: &databranch.ProposalReview{BaseSHA: baseSHA, StagingCommitSHA: forkSHA, StagingRepository: "clwsgruk/example"},
 		}},
 		Receipts: map[string][]ledger.MonitorPhaseReceipt{item.ID: {{
 			Path:    "publication/results/42/3/stage/op-repair.json",

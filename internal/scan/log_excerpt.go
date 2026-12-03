@@ -4,12 +4,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 )
 
 // lineSource records original positions before excerpt selection. Segment changes
 // are computed from the full log, so omitted boundaries cannot join operations.
-type lineSource = snapshot.LogLineSource
+type lineSource = databranch.LogLineSource
 
 type logExcerpt struct {
 	Lines              []string

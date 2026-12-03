@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
@@ -16,13 +16,13 @@ func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
 	run := *event.Run
 	run.Attempt = 3
 	owner := directOwner(*event.Run)
-	item := snapshot.Operation{
+	item := databranch.Operation{
 		ID: "op-report-repair", Kind: operation.KindRepair, Owner: owner,
 		Subject: operation.Subject{Repository: "snapcrafters/repository", FindingID: "finding-source-defect"},
 		Outcome: operation.OutcomeValidated, Status: operation.StatusSucceeded,
-		Phases: []snapshot.Phase{
-			{Run: *event.Run, Status: snapshot.PhaseSuccess},
-			{Run: operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: 2}, Step: "staging", Status: snapshot.PhaseSkipped},
+		Phases: []databranch.Phase{
+			{Run: *event.Run, Status: databranch.PhaseSuccess},
+			{Run: operation.Run{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: 2}, Step: "staging", Status: databranch.PhaseSkipped},
 		},
 	}
 	elsewhere := item
@@ -60,7 +60,7 @@ func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
 	stage.RunAttempt, stage.Phase, stage.OperationID = 2, PhaseStage, item.ID
 	put(stage.receiptPath(), ResultReceipt{SchemaVersion: RecordSchemaVersion, Handoff: stage, Accepted: true, Outcome: operation.OutcomeSkippedNoWriteCredential})
 
-	dashboard := snapshot.Dashboard{Operations: []snapshot.Operation{elsewhere, item}}
+	dashboard := databranch.Dashboard{Operations: []databranch.Operation{elsewhere, item}}
 
 	var reads []string
 

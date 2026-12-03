@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errInvalidRequest = errors.New("invalid apply dispatch")
@@ -48,7 +48,7 @@ type Request struct {
 // Execute rechecks the decision and current binding before performing one
 // effect. A nil target GitHub records skipped-no-write-credential after all
 // zero-credential policy checks have passed.
-func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request, dependencies Dependencies) (operation.Envelope, error) {
+func Execute(ctx context.Context, dashboard databranch.Dashboard, request Request, dependencies Dependencies) (operation.Envelope, error) {
 	if err := validateRequest(request); err != nil {
 		return operation.Envelope{}, err
 	}
@@ -98,7 +98,7 @@ func Execute(ctx context.Context, dashboard snapshot.Dashboard, request Request,
 
 // RecheckApprovalForWrite verifies the exact reservation and latest finding
 // immediately before opening a pull request.
-func RecheckApprovalForWrite(dashboard snapshot.Dashboard, request Request, now time.Time) error {
+func RecheckApprovalForWrite(dashboard databranch.Dashboard, request Request, now time.Time) error {
 	if request.Action != operation.ActionApprove {
 		return ErrApprovalNoLongerCurrent
 	}
@@ -121,7 +121,7 @@ func RecheckApprovalForWrite(dashboard snapshot.Dashboard, request Request, now 
 	}
 }
 
-func boundReservation(dashboard snapshot.Dashboard, request Request) (snapshot.Operation, error) {
+func boundReservation(dashboard databranch.Dashboard, request Request) (databranch.Operation, error) {
 	for _, existing := range dashboard.Operations {
 		if existing.ID != request.OperationID {
 			continue
@@ -136,10 +136,10 @@ func boundReservation(dashboard snapshot.Dashboard, request Request) (snapshot.O
 		return existing, nil
 	}
 
-	return snapshot.Operation{}, fmt.Errorf("%w: no matching effect reservation", errInvalidRequest)
+	return databranch.Operation{}, fmt.Errorf("%w: no matching effect reservation", errInvalidRequest)
 }
 
-func sameReservedRun(reservation snapshot.Operation, run operation.Run) bool {
+func sameReservedRun(reservation databranch.Operation, run operation.Run) bool {
 	if reservation.Owner != nil {
 		return reservation.Owner.Owns(run) && freshEffectClaim(reservation, run)
 	}
@@ -149,7 +149,7 @@ func sameReservedRun(reservation snapshot.Operation, run operation.Run) bool {
 	}
 
 	for _, phase := range reservation.Phases {
-		if phase.Status == snapshot.PhaseQueued && phase.Run == run {
+		if phase.Status == databranch.PhaseQueued && phase.Run == run {
 			return true
 		}
 	}
@@ -168,7 +168,7 @@ func validateRequest(request Request) error {
 	return nil
 }
 
-func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (snapshot.PendingAction, operation.Outcome, string) {
+func authorize(dashboard databranch.Dashboard, request Request, reconcile bool) (databranch.PendingAction, operation.Outcome, string) {
 	decisionID, _ := operation.IDForRequest(operation.KindDecision, request.RequestID)
 	approved := false
 
@@ -183,7 +183,7 @@ func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (s
 	}
 
 	if !approved {
-		return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: no matching approved decision is recorded"
+		return databranch.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: no matching approved decision is recorded"
 	}
 
 	for _, action := range dashboard.PendingActions {
@@ -200,12 +200,12 @@ func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (s
 			return action, operation.OutcomeStaleBinding, "stale binding: pending action changed before apply"
 		}
 
-		if request.Action == operation.ActionEnable && (action.Kind != string(request.Action) || (!reconcile && !snapshot.AutomaticEffectCurrent(dashboard, action))) {
+		if request.Action == operation.ActionEnable && (action.Kind != string(request.Action) || (!reconcile && !databranch.AutomaticEffectCurrent(dashboard, action))) {
 			return action, operation.OutcomeStaleBinding, "the latest observation no longer identifies the bound inactive workflow"
 		}
 
 		if !reconcile && request.Action == operation.ActionApprove &&
-			!snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
+			!databranch.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
 			return action, operation.OutcomeStaleBinding, "stale binding: the latest classification does not authorize application of this repair"
 		}
 
@@ -213,7 +213,7 @@ func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (s
 			return action, operation.OutcomeExpired, "expired: proposal or evidence requires revalidation"
 		}
 
-		available := action.State == snapshot.ActionApproved || (reconcile && action.State == snapshot.ActionInvalidated)
+		available := action.State == databranch.ActionApproved || (reconcile && action.State == databranch.ActionInvalidated)
 		if !available || action.RequestID != request.RequestID {
 			return action, operation.OutcomeStaleBinding, "stale binding: pending action is no longer awaiting this request"
 		}
@@ -221,7 +221,7 @@ func authorize(dashboard snapshot.Dashboard, request Request, reconcile bool) (s
 		return action, "", ""
 	}
 
-	return snapshot.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: pending action is unavailable"
+	return databranch.PendingAction{}, operation.OutcomeStaleBinding, "stale binding: pending action is unavailable"
 }
 
 func (r Request) intent() operation.Intent {

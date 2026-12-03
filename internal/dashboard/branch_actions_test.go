@@ -10,8 +10,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type stubActionDispatcher struct {
@@ -34,7 +34,7 @@ func TestBranchHandlerDispatchesSameOriginAction(t *testing.T) {
 		SubmittedAt: time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC),
 	}}
 	reader := &stubSnapshotReader{view: View{
-		Snapshot: snapshot.EmptySnapshot(), Trusted: true, MutationsEnabled: true,
+		Snapshot: databranch.EmptySnapshot(), Trusted: true, MutationsEnabled: true,
 	}}
 	handler := newBranchHandler(BranchHandlerOptions{
 		Reader: reader, Dispatcher: dispatcher, AllowedHosts: []string{"dashboard.example"},
@@ -71,7 +71,7 @@ func TestBranchHandlerDispatchesSameOriginAction(t *testing.T) {
 func TestBranchHandlerRejectsActionBeforeDispatch(t *testing.T) {
 	dispatcher := &stubActionDispatcher{}
 	handler := newBranchHandler(BranchHandlerOptions{
-		Reader: &stubSnapshotReader{view: View{Snapshot: snapshot.EmptySnapshot()}}, Dispatcher: dispatcher,
+		Reader: &stubSnapshotReader{view: View{Snapshot: databranch.EmptySnapshot()}}, Dispatcher: dispatcher,
 		AllowedHosts: []string{"dashboard.example"},
 	}, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 

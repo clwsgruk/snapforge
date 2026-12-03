@@ -5,22 +5,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func revisionView() View {
 	view := actionView()
-	view.AllowedControls = append(view.AllowedControls, snapshot.Control{
+	view.AllowedControls = append(view.AllowedControls, databranch.Control{
 		Action: "revise", SubjectID: "action-proposal", BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Enabled: true,
 	})
-	view.PendingActions[0].Review = &snapshot.ProposalReview{BaseSHA: strings.Repeat("b", 40)}
+	view.PendingActions[0].Review = &databranch.ProposalReview{BaseSHA: strings.Repeat("b", 40)}
 	view.Operations = []Operation{{
-		Operation: snapshot.Operation{
+		Operation: databranch.Operation{
 			ID: "op-repair-example", Kind: operation.KindRepair, Status: operation.StatusSucceeded,
 			Subject: operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-build"},
-			Budget:  &snapshot.RepairBudget{MaxIterations: 3, UsedIterations: 1},
+			Budget:  &databranch.RepairBudget{MaxIterations: 3, UsedIterations: 1},
 		},
 	}}
 	view.Findings = []observation.Finding{{
@@ -74,7 +74,7 @@ func TestRepairInputsUsePacketFContractAndRemainingBudget(t *testing.T) {
 func TestRetryInputsStartFreshLinkedRepair(t *testing.T) {
 	view := revisionView()
 	view.PendingActions = nil
-	view.AllowedControls = []snapshot.Control{{Action: "retry", SubjectID: "op-repair-example", Enabled: true}}
+	view.AllowedControls = []databranch.Control{{Action: "retry", SubjectID: "op-repair-example", Enabled: true}}
 	view.Operations[0].Status = operation.StatusFailed
 	view.Operations[0].Outcome = operation.OutcomeValidationExhausted
 	view.Operations[0].OperatorRetryAllowed = true

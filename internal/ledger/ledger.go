@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errReducerLoader = errors.New("ledger reducer requires a state loader")
@@ -34,7 +34,7 @@ type Record struct {
 // regenerated projection and the event IDs the commit acknowledges.
 type Change struct {
 	Records      []Record
-	Dashboard    snapshot.Dashboard
+	Dashboard    databranch.Dashboard
 	Acknowledged []string
 	Cursor       *PublicationCursor
 }
@@ -48,7 +48,7 @@ func (c Change) Empty() bool { return len(c.Records) == 0 }
 // events; immutable records not in these maps remain in the base Git tree.
 type State struct {
 	Head        Head
-	Dashboard   snapshot.Dashboard
+	Dashboard   databranch.Dashboard
 	Operations  map[string]OperationRecord
 	Scans       map[string]ScanRecord
 	ScanBatches map[string]ScanBatchRecord
@@ -57,7 +57,7 @@ type State struct {
 }
 
 // NewState returns a mutable reduction base around dashboard with non-nil indexes.
-func NewState(head Head, dashboard snapshot.Dashboard) State {
+func NewState(head Head, dashboard databranch.Dashboard) State {
 	return State{
 		Head:        head,
 		Dashboard:   dashboard,
@@ -113,25 +113,26 @@ func (r BranchReducer) Reduce(ctx context.Context, head Head, events []operation
 
 // EmptyDashboard returns the valid projection used to bootstrap the data-only
 // root commit. It contains no imported SQLite or DBOS state.
-func EmptyDashboard(version string, generatedAt time.Time) snapshot.Dashboard {
+func EmptyDashboard(version string, generatedAt time.Time) databranch.Dashboard {
 	if version == "" {
 		version = "dev"
 	}
 
-	return snapshot.Dashboard{
-		SchemaVersion:      snapshot.DashboardSchemaVersion,
+	return databranch.Dashboard{
+		SchemaVersion:      databranch.DashboardSchemaVersion,
+		InitializedAt:      generatedAt.UTC(),
 		GeneratedAt:        generatedAt.UTC(),
 		ApplicationVersion: version,
-		Schedule:           snapshot.MonitorSchedule(),
-		Observations:       snapshot.EmptySnapshot(),
-		Coverage:           []snapshot.RepositoryCoverage{},
+		Schedule:           databranch.MonitorSchedule(),
+		Observations:       databranch.EmptySnapshot(),
+		Coverage:           []databranch.RepositoryCoverage{},
 		Findings:           []observation.Finding{},
 		Classifications:    []observation.Classification{},
-		Operations:         []snapshot.Operation{},
-		PendingActions:     []snapshot.PendingAction{},
-		AllowedControls:    []snapshot.Control{},
+		Operations:         []databranch.Operation{},
+		PendingActions:     []databranch.PendingAction{},
+		AllowedControls:    []databranch.Control{},
 		Settings:           make(map[string]json.RawMessage),
-		Quarantined:        []snapshot.QuarantineEntry{},
-		Audit:              []snapshot.AuditEntry{},
+		Quarantined:        []databranch.QuarantineEntry{},
+		Audit:              []databranch.AuditEntry{},
 	}
 }

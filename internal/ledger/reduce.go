@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // Options configures deterministic projection generation.
@@ -221,7 +221,7 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 
 		latest := r.state.Dashboard.LatestMeasurement
 		if latest == nil || !event.OccurredAt.Before(latest.MeasuredAt) {
-			projected := snapshot.NewMeasurement(event.OccurredAt, *event.Measure)
+			projected := databranch.NewMeasurement(event.OccurredAt, *event.Measure)
 			r.state.Dashboard.LatestMeasurement = &projected
 		}
 
@@ -283,7 +283,7 @@ func (r *reduction) recordAudit(event operation.Envelope, digest string, accepte
 		actor = "github-actions[bot]"
 	}
 
-	entry := snapshot.AuditEntry{
+	entry := databranch.AuditEntry{
 		EventID: event.EventID, RecordedAt: r.now, OperationID: event.OperationID, Kind: event.Kind,
 		Action: action, Repository: event.Subject.Repository, Actor: actor, Status: event.Status,
 		Outcome: event.Outcome, RequestID: event.RequestID, Reason: event.Reason,
@@ -309,7 +309,7 @@ func cloneState(base State) (State, error) {
 		return State{}, fmt.Errorf("validate base dashboard: %w", err)
 	}
 
-	dashboard, err := snapshot.DecodeDashboard(encoded)
+	dashboard, err := databranch.DecodeDashboard(encoded)
 	if err != nil {
 		return State{}, fmt.Errorf("clone base dashboard: %w", err)
 	}

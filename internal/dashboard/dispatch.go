@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var (
@@ -305,7 +305,7 @@ type dispatchTarget struct {
 	id      string
 	subject operation.Subject
 	lineage operation.Lineage
-	review  *snapshot.ProposalReview
+	review  *databranch.ProposalReview
 }
 
 func dispatchTargetForRequest(view View, request DispatchRequest) (dispatchTarget, error) {
@@ -339,7 +339,7 @@ func boundTarget(view View, request DispatchRequest) (dispatchTarget, error) {
 
 	for _, action := range view.PendingActions {
 		if action.ID == request.SubjectID && action.BindingHash == request.BindingHash &&
-			(action.State == snapshot.ActionPending || action.State == snapshot.ActionSubmitted && action.RequestID == request.RequestID) {
+			(action.State == databranch.ActionPending || action.State == databranch.ActionSubmitted && action.RequestID == request.RequestID) {
 			return dispatchTarget{
 				id: action.ID,
 				subject: operation.Subject{

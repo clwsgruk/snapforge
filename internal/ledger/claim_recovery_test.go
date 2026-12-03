@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 type claimJobFixture struct {
@@ -96,15 +96,15 @@ func TestRecoveredClaimDistinguishesJobAndResultEvidence(t *testing.T) {
 	}
 }
 
-func claimRecoveryFixture(kind operation.Kind) (snapshot.Dashboard, operation.Run) {
+func claimRecoveryFixture(kind operation.Kind) (databranch.Dashboard, operation.Run) {
 	run := operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
 	recorder := operation.Run{Repository: directRepo, Workflow: operation.MaintenanceWorkflow, ID: 99, Attempt: 1}
-	item := snapshot.Operation{
+	item := databranch.Operation{
 		ID: "op-reserved", Kind: kind, Status: operation.StatusPending,
 		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}, CreatedAt: testPublishTime,
 	}
 
-	return snapshot.Dashboard{Operations: []snapshot.Operation{item}}, recorder
+	return databranch.Dashboard{Operations: []databranch.Operation{item}}, recorder
 }
 
 func TestClaimRecoveryWillNotReplaceAcceptedWorkerResult(t *testing.T) {

@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 const (
@@ -155,7 +155,7 @@ func (a *GitAPI) Load(ctx context.Context, head Head, events []operation.Envelop
 		return State{}, err
 	}
 
-	dashboard, err := snapshot.DecodeDashboard(dashboardData)
+	dashboard, err := databranch.DecodeDashboard(dashboardData)
 	if err != nil {
 		return State{}, err
 	}
@@ -328,12 +328,12 @@ func (a *GitAPI) fileAtPath(ctx context.Context, path, sha string) ([]byte, erro
 		return nil, &APIError{Method: http.MethodGet, Path: requestPath, StatusCode: response.StatusCode}
 	}
 
-	data, err := io.ReadAll(io.LimitReader(response.Body, snapshot.MaxDashboardBytes+1))
+	data, err := io.ReadAll(io.LimitReader(response.Body, databranch.MaxDashboardBytes+1))
 	if err != nil {
 		return nil, err
 	}
 
-	if len(data) > snapshot.MaxDashboardBytes {
+	if len(data) > databranch.MaxDashboardBytes {
 		return nil, fmt.Errorf("%w: %s", errFileTooLarge, path)
 	}
 

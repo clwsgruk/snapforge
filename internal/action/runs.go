@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
-func rerun(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+func rerun(ctx context.Context, github GitHub, request Request, action databranch.PendingAction) (operation.Envelope, error) {
 	if action.Effect == nil || action.Effect.Run == nil || action.Effect.Run.Attempt != 1 || action.Effect.HeadSHA == "" {
 		return result(request, operation.OutcomePolicyRefused, "policy refused: rerun requires the original failed attempt and head", false), nil
 	}
@@ -49,7 +49,7 @@ func rerun(ctx context.Context, github GitHub, request Request, action snapshot.
 		runReceipt(operation.EffectRerun, run)), nil
 }
 
-func cancel(ctx context.Context, github GitHub, request Request, action snapshot.PendingAction) (operation.Envelope, error) {
+func cancel(ctx context.Context, github GitHub, request Request, action databranch.PendingAction) (operation.Envelope, error) {
 	if action.Effect == nil || action.Effect.Run == nil || action.Effect.HeadSHA == "" {
 		return result(request, operation.OutcomePolicyRefused, "policy refused: cancellation requires a bound run and head", false), nil
 	}

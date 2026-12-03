@@ -10,7 +10,6 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
@@ -21,7 +20,7 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 
 	content := []byte("<script>example()</script>")
 	digest := operation.PayloadDigest(content)
-	evidence := snapshot.PublicEvidence{
+	evidence := databranch.PublicEvidence{
 		EventID: "evt-test", Member: "public/round-1-agent.log",
 		Ref: operation.PublicEvidenceRef{Name: "round-1-agent.log", Kind: operation.PublicEvidenceLog, Iteration: 1, Size: len(content), Digest: digest},
 	}
@@ -44,8 +43,8 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 	defer server.Close()
 
 	source := NewSource(staticClient(t, server.URL), SourceOptions{Repository: repo})
-	source.cached = &databranch.Revision{SHA: firstSHA, Trusted: true, Dashboard: snapshot.Dashboard{
-		Operations: []snapshot.Operation{{ID: id, Kind: operation.KindRepair, PublicEvidence: []snapshot.PublicEvidence{evidence}}},
+	source.cached = &databranch.Revision{SHA: firstSHA, Trusted: true, Dashboard: databranch.Dashboard{
+		Operations: []databranch.Operation{{ID: id, Kind: operation.KindRepair, PublicEvidence: []databranch.PublicEvidence{evidence}}},
 	}}
 
 	handler := newBranchHandler(BranchHandlerOptions{Evidence: source.Evidence, AllowedHosts: []string{"example.com"}}, fstest.MapFS{})

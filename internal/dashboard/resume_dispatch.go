@@ -3,8 +3,8 @@ package dashboard
 import (
 	"fmt"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 // resumeTarget accepts only the identical durable intent. Re-entering an apply
@@ -71,7 +71,7 @@ func resumeReservedChild(view View, decision Operation, intent operation.Intent)
 
 	for _, item := range view.PendingActions {
 		if item.ID == intent.SubjectID && item.BindingHash == intent.ExpectedBinding && item.RequestID == decision.RequestID &&
-			(item.State == snapshot.ActionApproved || item.State == snapshot.ActionInvalidated || item.State == snapshot.ActionRevisionRequested) {
+			(item.State == databranch.ActionApproved || item.State == databranch.ActionInvalidated || item.State == databranch.ActionRevisionRequested) {
 			target.review = item.Review
 
 			return target, nil

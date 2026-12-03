@@ -1,4 +1,4 @@
-package snapshot
+package databranch
 
 import (
 	"github.com/clwsgruk/snapforge/internal/observation"

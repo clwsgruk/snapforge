@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
 
 var errInvalidDecision = errors.New("invalid decision dispatch")
@@ -29,7 +29,7 @@ type DecisionRequest struct {
 // Evaluate returns a terminal decision envelope. A replay returns the original
 // recorded outcome before consulting current bindings; a new stale or expired
 // request is rejected without authorizing any apply operation.
-func Evaluate(dashboard snapshot.Dashboard, request DecisionRequest) (operation.Envelope, error) {
+func Evaluate(dashboard databranch.Dashboard, request DecisionRequest) (operation.Envelope, error) {
 	if err := validateDecision(request); err != nil {
 		return operation.Envelope{}, err
 	}
@@ -64,9 +64,9 @@ func validateDecision(request DecisionRequest) error {
 	return nil
 }
 
-func bindDecision(dashboard snapshot.Dashboard, request DecisionRequest) (operation.Outcome, string) {
+func bindDecision(dashboard databranch.Dashboard, request DecisionRequest) (operation.Outcome, string) {
 	if (request.Action == operation.ActionRetry || request.Action == operation.ActionRevise || request.Action == operation.ActionApprove) &&
-		!snapshot.CanRepair(dashboard.Findings, dashboard.Classifications, request.Subject.Repository, request.Subject.FindingID) {
+		!databranch.CanRepair(dashboard.Findings, dashboard.Classifications, request.Subject.Repository, request.Subject.FindingID) {
 		return operation.OutcomeStaleBinding, "stale binding: the latest classification does not authorize repair"
 	}
 
@@ -93,7 +93,7 @@ func bindDecision(dashboard snapshot.Dashboard, request DecisionRequest) (operat
 			return operation.OutcomeExpired, "expired: proposal or evidence requires revalidation"
 		}
 
-		if action.State != snapshot.ActionPending && (action.State != snapshot.ActionSubmitted || action.RequestID != request.RequestID) {
+		if action.State != databranch.ActionPending && (action.State != databranch.ActionSubmitted || action.RequestID != request.RequestID) {
 			return operation.OutcomeStaleBinding, "stale binding: pending action is no longer awaiting this request"
 		}
 
@@ -120,7 +120,7 @@ func bindDecision(dashboard snapshot.Dashboard, request DecisionRequest) (operat
 	return operation.OutcomeStaleBinding, "stale binding: subject is not an eligible pending action"
 }
 
-func controlAllowed(dashboard snapshot.Dashboard, request DecisionRequest) bool {
+func controlAllowed(dashboard databranch.Dashboard, request DecisionRequest) bool {
 	for _, control := range dashboard.AllowedControls {
 		if control.Enabled && control.Action == string(request.Action) && control.SubjectID == request.SubjectID &&
 			control.BindingHash == request.ExpectedBinding {
@@ -131,7 +131,7 @@ func controlAllowed(dashboard snapshot.Dashboard, request DecisionRequest) bool 
 	return false
 }
 
-func revisionEligible(dashboard snapshot.Dashboard, operationID string) bool {
+func revisionEligible(dashboard databranch.Dashboard, operationID string) bool {
 	for _, op := range dashboard.Operations {
 		if op.ID != operationID || op.Kind != operation.KindRepair {
 			continue

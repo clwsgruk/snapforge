@@ -1,5 +1,6 @@
 {
-  "schema_version": "snapforge-dashboard-v1",
+  "schema_version": "snapforge-dashboard-v2",
+  "initialized_at": "2026-11-30T00:00:00Z",
   "generated_at": "2026-11-30T12:05:00Z",
   "application_version": "2026.11.30-9680a94",
   "schedule": {

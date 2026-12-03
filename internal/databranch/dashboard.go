@@ -1,4 +1,4 @@
-package snapshot
+package databranch
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 )
 
 // DashboardSchemaVersion identifies the dashboard.json contract on the data branch.
-const DashboardSchemaVersion = "snapforge-dashboard-v1"
+const DashboardSchemaVersion = "snapforge-dashboard-v2"
 
 // MaxDashboardBytes bounds a decoded dashboard.json. It matches the largest
 // file the GitHub Contents API serves with the raw media type.
@@ -40,6 +40,7 @@ var (
 // the browser's poll time.
 type Dashboard struct {
 	SchemaVersion string    `json:"schema_version"`
+	InitializedAt time.Time `json:"initialized_at"`
 	GeneratedAt   time.Time `json:"generated_at"`
 	// ApplicationVersion is the revision of the publisher that generated the projection.
 	ApplicationVersion string   `json:"application_version"`

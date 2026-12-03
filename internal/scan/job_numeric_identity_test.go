@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/snapshot"
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"hegel.dev/go/hegel"
 )
 
@@ -109,7 +109,7 @@ func TestFailedDetailPreservesValidJobOrderAroundInvalidIdentities(t *testing.T)
 	errorsFound := []any{}
 	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/example", "id": 1, "run_attempt": 2}, Options{FailedLogLines: 80}, "now", &errorsFound)
 
-	jobs, ok := detail["job_evidence"].([]snapshot.JobEvidence)
+	jobs, ok := detail["job_evidence"].([]databranch.JobEvidence)
 	if !ok || len(jobs) != 2 {
 		t.Fatalf("evidence shape = %T count %d, want two valid jobs", detail["job_evidence"], len(jobs))
 	}

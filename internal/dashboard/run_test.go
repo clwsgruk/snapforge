@@ -79,7 +79,7 @@ func TestDashboardServesAuthenticatedSnapshot(t *testing.T) {
 	}
 
 	if response.StatusCode != http.StatusOK || view.CollectedAt != "2026-11-30T11:22:31Z" || view.GeneratedAt != "2026-11-30T12:05:00Z" ||
-		view.SchemaVersion != "snapforge-dashboard-v1" || view.DataSHA != firstSHA || !view.Trusted {
+		view.SchemaVersion != "snapforge-dashboard-v2" || view.DataSHA != firstSHA || !view.Trusted {
 		t.Errorf("HTTP %d dashboard projection = %+v", response.StatusCode, view)
 	}
 
