@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T18:02:38.171514594Z",
+  "generated_at": "2026-12-03T18:03:22.966950764Z",
   "application_version": "1ac3f793c29086afdb6adaf1feebef2e1f4b8890",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -1314,21 +1314,16 @@
       "created_at": "2026-12-03T17:57:24Z"
     },
     {
-      "id": "classification-7a3851d3025c75b8df423ae5470610af",
+      "id": "classification-d74f2b9db6409fc53062c7f9a2cfcc60",
       "finding_id": "finding-4c9c1bb4de733962f0803259902c3ca6",
       "repository": "snapcrafters/flightgear",
       "revision": 0,
-      "classifier_id": "unclassified-job",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
-      "evidence": [
-        "Job 144247081989 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/flightgear/actions/runs/47104645959/job/144247081989",
-        "[log line 1, operation 1] 2026-12-03T12:20:33.2547599Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-03T12:20:33.2574702Z ##[group]Runner Image Provisioner"
-      ],
-      "authoritative": false,
+      "classifier_id": "agent:opencode",
+      "disposition": "blocked",
+      "confidence": 0.98,
+      "summary": "Sandboxed triage identified an external blocker.",
+      "evidence": [],
+      "authoritative": true,
       "created_at": "2026-12-03T17:57:24Z"
     },
     {
@@ -2207,15 +2202,32 @@
     {
       "id": "op-classify-3bb95a602d06c0980eaabad157a6a3a5",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/flightgear",
         "finding_id": "finding-4c9c1bb4de733962f0803259902c3ca6"
       },
       "created_at": "2026-12-03T17:59:09Z",
-      "updated_at": "2026-12-03T17:59:09Z",
+      "updated_at": "2026-12-03T18:02:01.485280119Z",
+      "completed_at": "2026-12-03T18:02:01.485280119Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47168029595,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T18:02:01.485280119Z",
+          "completed_at": "2026-12-03T18:02:01.485280119Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -2236,6 +2248,22 @@
         "head_sha": "436937276321b3e6465a3e70cfa826307bc50555",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:a1fd26da5575a85aeda80ce95b0fee38a52afe0b3ce3b3a3a5911c48a23ffa1a"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-4c9c1bb4de733962f0803259902c3ca6",
+          "observation_ref": "scan:scan-47168029595:snapcrafters/flightgear",
+          "observed_at": "2026-12-03T17:57:24Z",
+          "assessment_id": "classification-7a3851d3025c75b8df423ae5470610af",
+          "policy_revision": "triage-v16",
+          "run_id": 47104645959,
+          "run_attempt": 1,
+          "head_sha": "436937276321b3e6465a3e70cfa826307bc50555",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:a1fd26da5575a85aeda80ce95b0fee38a52afe0b3ce3b3a3a5911c48a23ffa1a"
+        },
+        "disposition": "blocked",
+        "confidence": 0.98
       }
     },
     {
@@ -3519,6 +3547,25 @@
       "kind": "classify",
       "action": "classify.succeeded",
       "repository": "snapcrafters/mattermost-desktop",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47168029595,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
+    },
+    {
+      "event_id": "evt-71f2146003c4e207f9ada044a7ca6401",
+      "recorded_at": "2026-12-03T18:03:22.966950764Z",
+      "operation_id": "op-classify-3bb95a602d06c0980eaabad157a6a3a5",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/flightgear",
       "actor": "github-actions[bot]",
       "status": "succeeded",
       "outcome": "completed",

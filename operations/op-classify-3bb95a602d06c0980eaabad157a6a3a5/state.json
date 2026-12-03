@@ -3,15 +3,32 @@
   "operation": {
     "id": "op-classify-3bb95a602d06c0980eaabad157a6a3a5",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/flightgear",
       "finding_id": "finding-4c9c1bb4de733962f0803259902c3ca6"
     },
     "created_at": "2026-12-03T17:59:09Z",
-    "updated_at": "2026-12-03T17:59:09Z",
+    "updated_at": "2026-12-03T18:02:01.485280119Z",
+    "completed_at": "2026-12-03T18:02:01.485280119Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47168029595,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-03T18:02:01.485280119Z",
+        "completed_at": "2026-12-03T18:02:01.485280119Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +49,32 @@
       "head_sha": "436937276321b3e6465a3e70cfa826307bc50555",
       "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
       "evidence_digest": "sha256:a1fd26da5575a85aeda80ce95b0fee38a52afe0b3ce3b3a3a5911c48a23ffa1a"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-4c9c1bb4de733962f0803259902c3ca6",
+        "observation_ref": "scan:scan-47168029595:snapcrafters/flightgear",
+        "observed_at": "2026-12-03T17:57:24Z",
+        "assessment_id": "classification-7a3851d3025c75b8df423ae5470610af",
+        "policy_revision": "triage-v16",
+        "run_id": 47104645959,
+        "run_attempt": 1,
+        "head_sha": "436937276321b3e6465a3e70cfa826307bc50555",
+        "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+        "evidence_digest": "sha256:a1fd26da5575a85aeda80ce95b0fee38a52afe0b3ce3b3a3a5911c48a23ffa1a"
+      },
+      "disposition": "blocked",
+      "confidence": 0.98
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-71f2146003c4e207f9ada044a7ca6401",
+      "payload_digest": "sha256:900ed053e21b41e0bcc96a5650faa3eeeddfa92a51787d7afc69c987facae358",
+      "occurred_at": "2026-12-03T18:02:01.485280119Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-71f2146003c4e207f9ada044a7ca6401"
 }
