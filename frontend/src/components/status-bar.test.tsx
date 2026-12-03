@@ -5,11 +5,12 @@ import { StatusBar } from "@monitor/components/status-bar";
 
 afterEach(cleanup);
 
-test("shows only the complete application version", () => {
-  const version = "2026.11.30-9680a94";
-
+test.each([
+  ["79c85cc3377406ceb0bceff9065a1c0276dc32d1", "79c85cc3"],
+  ["dev", "dev"],
+])("displays at most the first eight characters of %s", (version, expected) => {
   render(<StatusBar version={version} />);
-  expect(screen.getByRole("contentinfo", { name: "Application version" }).textContent).toBe(version);
+  expect(screen.getByRole("contentinfo", { name: "Application version" }).textContent).toBe(expected);
 });
 
 test("leaves the bar empty until the version is available", () => {

@@ -73,7 +73,7 @@ test("the dashboard and repository failure table fit a narrow viewport", async (
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Open failed workflow for audacity" })).toBeVisible();
   await expect(page.getByRole("contentinfo", { name: "Application version" })).toHaveText(
-    dashboard.application_version,
+    dashboard.application_version.slice(0, 8),
   );
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
