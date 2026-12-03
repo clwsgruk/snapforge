@@ -5,7 +5,7 @@ description: Review Snapforge dashboard changes with Playwright operator journey
 
 # Review dashboard UI
 
-Follow the [frontend rules](../../../frontend/AGENTS.md). From `frontend/` inside the [project Workshop](../../../README.md#development), use `TZ=UTC bun run test:visual` for operator journeys. For a layout review, run the design fixtures with Playwright Chromium installed and a fresh capture directory outside the checkout.
+Follow the [dashboard development rules](../../../frontend/.kb/dashboard-development.md). From `frontend/` inside the [project Workshop](../../../README.md#development), use `TZ=UTC bun run test:visual` for operator journeys. For a layout review, run the design fixtures with Playwright Chromium installed and a fresh capture directory outside the checkout.
 
 ```bash
 review_dir=$(mktemp -d /tmp/snapforge-ui-review.XXXXXX)

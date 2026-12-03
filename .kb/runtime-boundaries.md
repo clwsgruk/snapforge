@@ -1,0 +1,57 @@
+# Preface
+
+Use these rules when changing Actions workflows, worker effects, publication or the dashboard’s
+authority to dispatch a request.
+
+IMPORTANT: Read the `.kb/agents.md` file.
+
+
+# Laws
+
+## §1 - Publication authority
+
+Run source and workflows from `gha`. The public `data` branch holds immutable audit records and
+the dashboard snapshot. Its ruleset gives `snapforge-publisher` exclusive write access. Verify
+the trusted producer, artifact, digest and current claim before accepting a result. Commit its
+receipt, audit entry and projection together against the observed head.
+[Trusted result handoff](../docs/data-branch.md#trusted-result-handoff) ·
+[Atomic publication](../docs/data-branch.md#atomic-git-data-api-writes)
+
+## §2 - Credential ownership
+
+Keep Actions credentials in their protected environments. The publisher key belongs to
+`data-publisher`, the provider key to `repair-agent`, and `SNAPFORGE_TARGET_PAT` to
+`target-writes`. Reusable workflows inherit secrets. Keep repository-level secrets empty.
+Confine each credential to its owning job, step or private mount. The native validation guest
+receives neither provider nor target credentials.
+[Runner boundaries](../docs/remediators.md#runner-prerequisites)
+
+## §3 - Target writes
+
+Apply and staging record a typed skip when the target credential is absent. Before a write,
+recheck the committed reservation, its binding and the live target. Stage the exact validated
+tree. Opening or reusing a PR needs an authenticated approval bound to the staged commit and
+target base. Check for the exact effect before repeating an ambiguous write.
+[Target-write admission](../docs/safety-model.md#target-write-admission) ·
+[Rejected-write test](../internal/.kb/backend-development.md) ·
+[Candidate bundles](../docs/data-branch.md#validated-repair-candidate-bundles)
+
+## §4 - Operator authority
+
+Keep the `snapforge-operator` private key on the operator host. The operator App reads the
+verified snapshot and dispatches dashboard requests. Bind mutations to the allowed host, exact
+origin, CSRF checks and a fresh verified snapshot with the matching control. Stale or untrusted
+state is read-only. [Dashboard authorization](../docs/safety-model.md#dashboard-authorization)
+
+## §5 - Public evidence
+
+Redact public Actions logs, summaries, artifacts and data records. Link only to redacted
+evidence. Withhold an unsafe exact patch. Keep raw model transcripts and provider sessions
+private. [Public evidence](../docs/safety-model.md#evidence)
+
+## §6 - Revision provenance
+
+Build each worker from the `gha` commit that started its run. Report the full commit SHA in
+`snapforge version` and in the publisher’s `application_version`. Classifier and repair jobs
+build the agent image from the same controller checkout and launch the local image by its full
+ID. [Worker revisions](../docs/actions-pipeline.md#worker-revisions)

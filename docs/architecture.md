@@ -20,8 +20,7 @@ evidence and receipts.
 | `internal/workerprocess` | Actions environment, bounded file I/O and job outputs |
 | `frontend/src/views/<feature>` | React and TypeScript views, styles and view-local tests |
 
-Keep collection, classification, target effects and data publication in their
-owning capabilities. Worker commands bind flags and compose them. Rulesets,
+Worker commands bind flags and compose these capabilities. Rulesets,
 Actions environments and reusable job dependencies enforce credential and
 handoff boundaries. Read the [workflow guide](actions-pipeline.md) for the
 run graph and [safety model](safety-model.md) for those boundaries.
@@ -51,45 +50,35 @@ receipt semantics and the commit transaction.
 
 ## Ownership and dependencies
 
-- Put observation and classification policy in `scan` and `triage`. Rules
-  report matches and the triage resolver determines authority and routing.
-- Put target policy in `action` and `repair`. Workers re-read the exact claim
-  and live target before mutations.
-- Keep `ledger` independent of worker implementations. It verifies origin
-  and reduces events against the current data head.
-- Define narrow interfaces in the consuming package. Use a separately
-  imported package for a distinct capability.
+The scan collects observations and triage resolves matches into a classification
+and route. The action and repair workers check the exact claim and live target
+before acting. The ledger verifies origin and reduces events against the current
+data head independently of either worker. Changes that cross these boundaries
+also involve the [runtime trust rules](../.kb/runtime-boundaries.md).
 
 ## Go conventions
 
-Follow the [backend rules](../internal/AGENTS.md) and
-[CLI conventions](cli-guidelines.md). Use package-qualified names, keyed
-non-trivial literals and contextual errors. Keep worker command wiring in
-`cmd/snapforge` and implementation in the owning package. Production Go
-files stay under 500 lines. Keep substantially refactored functions under
-75 lines and control flow at most two levels deep.
+For package and interface ownership, Go style and tests for guarded effects,
+see [backend development](../internal/.kb/backend-development.md). Changes to
+worker commands and their callers follow the [CLI rules](../cmd/.kb/worker-cli.md).
 
 ## Frontend conventions
 
-Follow the [frontend rules](../frontend/AGENTS.md). Keep logic, components,
-styles and tests with their view. Use `@monitor/*` across parent-directory boundaries
-and use Pragma components and tokens directly. The app owns document layout,
-routing and shared polling. Compare affected desktop and mobile layouts with
-deterministic fixtures. Store review captures outside Git.
+The application owns document layout, routing and shared polling. Each view owns
+its logic, components, styles and tests. For Pragma composition, CSS ownership
+and browser verification, see [dashboard development](../frontend/.kb/dashboard-development.md).
 
 ## Tests and generated assets
 
-Colocate tests with the code that owns the outcome. A scan repository's
-serialized size determines whether it fits. Check completeness at the exact
-limit and verify the published digest against the bytes. A classifier
-signature needs a log excerpt. Use a full replay when, for example, the
-collector's choice of workflow path changes the verdict.
+A scan repository’s serialized size determines whether it fits. A test at the
+byte limit can check completeness and verify the published digest against those
+bytes. A classifier signature needs a log excerpt. A collection replay can also
+catch a workflow path that changes the verdict. [Test design](../.kb/test-design.md)
 
-Keep shared fixtures in `fixtures/`. The persisted dashboard snapshot exercises
+The [persisted dashboard fixture](../fixtures/snapshot/dashboard.json) exercises
 canonical encoding. The browser consumes the HTTP projection, which also
-carries trust, freshness and control fields. Use that shape for component
-tests. Exercise focus restoration in a browser and keep broad desktop and
-mobile captures available for design review.
+carries trust, freshness and control fields. Component tests consume that shape.
+Browser tests can observe focus restoration when the operator closes a detail.
 
 Source CI runs the test suites. The shipped dashboard must be able to open
 the JavaScript and CSS referenced by its embedded index and read its

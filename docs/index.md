@@ -10,4 +10,4 @@
 | Diagnose a delayed scan, interrupted job or growing data branch | [Operations](observability.md) |
 | Find a signed record or trace an operator decision | [Data branch](data-branch.md) · [Action history](action-history.md) |
 | Check who can read secrets or change a target | [Safety model](safety-model.md) |
-| Change the implementation | [Architecture](architecture.md) · [CLI conventions](cli-guidelines.md) · [Dashboard design](dashboard-design.md) |
+| Change the implementation | [Contributor knowledge base](../AGENTS.md) · [Architecture](architecture.md) · [CLI conventions](cli-guidelines.md) · [Dashboard design](dashboard-design.md) |

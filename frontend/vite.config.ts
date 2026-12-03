@@ -99,6 +99,8 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
   },
   fmt: {
+    // Canonical KB topics require two blank lines before top-level headings.
+    ignorePatterns: ["**/.kb/*.md"],
     printWidth: 120,
     sortImports: {
       groups: ["builtin", "external", "internal", ["parent", "sibling", "index"]],

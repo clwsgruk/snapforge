@@ -33,11 +33,10 @@ publisher trust, cache staleness and scan overdue state. An
 `initial-fetch-failed` result means the cache has yet to load a snapshot.
 A stale cache still serves its previous snapshot.
 
-The browser polls `/api/v1/dashboard` every minute. Monitor collection is
-scheduled at minute 17 UTC each hour on a best-effort basis. The dashboard
-marks the scan overdue after two hours without a completed collection.
-Observation time belongs to collection and generation time belongs to the
-publisher. Repair duration does not change either.
+Use the observation time to diagnose a delayed scan. A recent browser poll or
+snapshot publication can accompany an overdue collection. Repair duration does
+not change the collection or publication timestamp. See the [clock definitions
+and overdue threshold](dashboard.md#time-and-health-semantics).
 
 ## Growth
 

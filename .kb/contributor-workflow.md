@@ -1,0 +1,53 @@
+# Preface
+
+These rules apply across Snapforge, from the first source edit through verification on the
+operator host.
+
+IMPORTANT: Read the `.kb/agents.md` file.
+
+
+# Laws
+
+## §1 - Code ownership
+
+Organize backend code by capability under `internal/<capability>` and dashboard routes under
+`frontend/src/views/<feature>`. Share a package when it has a distinct contract and concrete
+consumers. [Architecture](../docs/architecture.md#layout)
+
+## §2 - Structural limits
+
+Keep new and substantially refactored files under 750 lines and functions under 75 lines. Limit
+control flow to two levels within each function, counting its body as level zero. Apply stricter
+language and feature limits where present.
+[Go conventions](../internal/.kb/backend-development.md) ·
+[Dashboard development](../frontend/.kb/dashboard-development.md)
+
+## §3 - Working files
+
+Keep task reports, implementation plans, proposal mockups and review captures outside the
+checkout. Keep credentials, runtime artifacts, generated assets and local worktrees out of Git.
+
+## §4 - Source checks
+
+Use the project’s Workshop commands for development and CI. Generate the embedded bundle before
+checking or testing a clean checkout. For dashboard changes, also run the production and visual
+suites. Inside a Workshop shell, run the corresponding Bun scripts from `frontend/`. Before
+committing, run `git diff --check` and inspect the status of the affected paths.
+[Development commands](../README.md#development) ·
+[Workshop actions](../.workshop/snapforge-dev.yaml)
+
+## §5 - Commits and integration
+
+Use Conventional Commits with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`,
+`chore`, `revert` or `style`. Fold related fixups into atomic, unsigned commits. Rebase team
+branches onto the latest `origin/gha` and integrate with `git merge --ff-only`. Push after
+source checks pass. If the remote advances, rebase and verify the combined revision before
+pushing.
+
+## §6 - Release verification
+
+Report source push, workflow publication and operator-host deployment separately. Push CI
+publishes the tested dashboard as `ghcr.io/clwsgruk/snapforge-dashboard:latest`. Verify a
+deployment on the operator host by checking health and loading the JavaScript and CSS referenced
+by its served index. [Worker revisions](../docs/actions-pipeline.md#worker-revisions) ·
+[Dashboard startup](../docs/dashboard.md#configuration-and-startup)

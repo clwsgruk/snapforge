@@ -1,0 +1,84 @@
+# Preface
+
+Use these rules when changing dashboard views, Pragma components, repair evidence or operator
+interactions under `frontend/`.
+
+IMPORTANT: Read the `.kb/agents.md` file.
+
+
+# Laws
+
+## §1 - Feature ownership
+
+Start each feature in `src/views/<feature>/`, with local `components/`, `hooks/` and `lib/` as
+needed. Promote code to `src/components/`, `src/hooks/` or `src/lib/` when a second feature
+consumes it. Use kebab-case filenames. Colocate `*.test.ts` and `*.test.tsx` with their source
+and keep `__tests__/` directories out of the tree. Use explicit `@monitor/*` imports across
+parent directories. Avoid barrel files for shortening import paths.
+
+Aim for 500 lines per source file and stay within the configured oxlint limits. `vp check` must
+pass without warnings. The Vite config owns the Prism-derived oxfmt and oxlint settings.
+[Lint configuration](../vite.config.ts) ·
+[Repository structural limits](../../.kb/contributor-workflow.md)
+
+## §2 - Pragma composition and assets
+
+Use Pragma (`@canonical/react-ds-*` and `@canonical/styles`) for the compact application shell,
+components and tokens. Exclude Vanilla Framework and `@canonical/react-components` classes, Sass
+imports and compatibility wrappers. Use structured APIs such as `ApplicationLayout`,
+`SideNavigation` and `Card.Header`/`Card.Content`. Use semantic HTML for surfaces Pragma does
+not provide. Before adding or upgrading a component, check the current official Pragma
+documentation and component types, using the configured MCP tooling when available.
+[Canonical Pragma](https://github.com/canonical/pragma)
+
+Import `@canonical/styles` once in `src/main.tsx`. Serve Ubuntu Sans and Ubuntu Sans Mono
+locally. Pragma `Icon` and icon-bearing props load SVGs from `/icons`. Use them only when the
+build serves the required `@canonical/ds-assets` files and production verification covers those
+requests. [Asset copy configuration](../vite.config.ts) ·
+[Production smoke test](../scripts/smoke-production.ts)
+
+## §3 - CSS ownership
+
+Colocate styles with the markup they own. Reserve `src/styles.css` for document layout, the
+application shell and intentionally shared additions. Keep feature-internal selectors local.
+Before adding CSS, check existing patterns, Pragma props, variants, composition and tokens.
+Prefer token colours and spacing. Share a coherent component when two concrete consumers need
+it.
+
+Scope custom styles under application-owned classes. Avoid global overrides of Pragma classes,
+dependencies on internal markup and `!important`. If an upstream limitation requires an internal
+selector or `!important`, colocate and narrowly scope the override, and comment its reason and
+removal condition. Resolve application-owned cascade conflicts through ownership and
+composition.
+
+## §4 - Operation details and navigation
+
+Keep headings, links and status labels readable. Pair status colour with text. Show the revision
+and the three distinct clocks in the footer. Put the outcome, reason, repository and owning
+Actions attempt above the evidence. Expand the latest repair round and keep earlier diagnostics
+accessible. Use the same data in the fly-out and expanded operation. Omit the index on expanded
+routes. Move keyboard focus into the detail and restore it on close.
+[Time and health semantics](../../docs/dashboard.md#time-and-health-semantics)
+
+## §5 - Repair evidence and approval
+
+Fetch patches and logs on demand using the digest from the verified snapshot’s reference. Render
+them as plain text in a bounded scroll area. Show expiry on retained Actions artifact links.
+Place the exact staged comparison beside approval. Show the submitted request ID and update the
+result from the published snapshot.
+[Operator review](../../docs/dashboard.md#review-or-approve-a-repair)
+
+## §6 - Tests and visual verification
+
+Test view state in components and trust decisions at the Go handler. Exercise keyboard focus,
+responsive overflow and representative operator submissions in a browser. Use the current HTTP
+projection for client fixtures, with just the fields the scenario reads. Retire exclusive
+fixtures and mocks with their routes. Apply the shared property-testing rules to parsing,
+validation and link handling. [Test design](../../.kb/test-design.md)
+
+From `frontend/`, run `bun run test:visual` for operator journeys and `bun run test:production`
+after a build for shipped assets. For layout changes, use `bun run test:design` and inspect the
+desktop, tablet and mobile captures. For CSS refactors, compare deterministic `frontend/visual/`
+fixtures at the affected widths and check keyboard focus and overflow. Keep captures outside the
+checkout. [Dashboard review skill](../../.agents/skills/review-dashboard-ui/SKILL.md) ·
+[Frontend scripts](../package.json)

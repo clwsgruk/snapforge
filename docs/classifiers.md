@@ -83,11 +83,6 @@ and any required validators.
 
 ## Change a rule
 
-Choose a stable diagnosis ID and document the trust boundary, exact match scope
-and recovery contract. Test the signature, near misses and competing diagnoses in `internal/triage`.
-Check the selected disposition, fallback, supporting matches, recovery constraints
-and validators where they determine the decision. Add a collection replay when
-the result depends on fetching, redacting, excerpting or binding evidence to the
-right run or job. Check whether the policy revision should change independently
-of the evidence format.
-[Executable regression fixtures](../fixtures/triage/README.md)
+For diagnosis IDs, recovery contracts, rule tests and collection replays, see
+[classifier changes](../internal/triage/.kb/classifier-changes.md). The
+[fixture guide](../fixtures/triage/README.md) explains how to run a replay.
