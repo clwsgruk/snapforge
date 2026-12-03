@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-32b7d98e847206f934048ef799e1fbdf",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "already-applied",
+    "reason": "GitHub confirms the reserved target effect",
     "subject": {
       "repository": "snapcrafters/opentyrian",
       "finding_id": "finding-b42c3829e48d15c7debae86ad20a77e0",
@@ -19,7 +21,8 @@
       "expected_binding": "sha256:2a9a749ef1f4f37f00328d961939ff90ae35b1900c5f256a9360257360ae9c9b"
     },
     "created_at": "2026-12-03T16:28:54.387819381Z",
-    "updated_at": "2026-12-03T17:01:52.127896496Z",
+    "updated_at": "2026-12-03T17:11:22.074199448Z",
+    "completed_at": "2026-12-03T17:11:22.074199448Z",
     "operator_retry_allowed": false,
     "phases": [
       {
@@ -35,6 +38,28 @@
         },
         "started_at": "2026-12-03T16:30:54Z",
         "completed_at": "2026-12-03T16:30:54Z"
+      },
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47156625638,
+          "run_attempt": 2
+        },
+        "started_at": "2026-12-03T17:11:22.074199448Z",
+        "completed_at": "2026-12-03T17:11:22.074199448Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "enable-workflow",
+        "repository": "snapcrafters/opentyrian",
+        "url": "https://github.com/snapcrafters/opentyrian/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+        "workflow_id": 292863472,
+        "recorded_at": "2026-12-03T17:11:22.074199448Z"
       }
     ],
     "owner": {
@@ -54,6 +79,14 @@
       "occurred_at": "2026-12-03T16:30:54Z",
       "status": "unknown",
       "outcome": "outcome-unknown"
+    },
+    {
+      "event_id": "evt-a2b534f8af4976475769e5dcb2973ea3",
+      "payload_digest": "sha256:b9db967aed34e4ab435cd2e38b2783bad3b29fff4c9c8e64ebf2ad0d445200b4",
+      "occurred_at": "2026-12-03T17:11:22.074199448Z",
+      "status": "succeeded",
+      "outcome": "already-applied"
     }
-  ]
+  ],
+  "terminal_event_id": "evt-a2b534f8af4976475769e5dcb2973ea3"
 }

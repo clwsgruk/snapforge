@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-a2b534f8af4976475769e5dcb2973ea3",
+  "payload_digest": "sha256:b9db967aed34e4ab435cd2e38b2783bad3b29fff4c9c8e64ebf2ad0d445200b4",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-a2b534f8af4976475769e5dcb2973ea3",
+    "recorded_at": "2026-12-03T17:11:58.628359516Z",
+    "operation_id": "op-auto-apply-32b7d98e847206f934048ef799e1fbdf",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/opentyrian",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "already-applied",
+    "request_id": "req-auto-32b7d98e847206f934048ef799e1fbdf",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47156625638,
+      "run_attempt": 2
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/2",
+    "reason": "GitHub confirms the reserved target effect"
+  }
+}
