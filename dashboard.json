@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T17:03:59.181515578Z",
+  "generated_at": "2026-12-03T17:04:45.597104629Z",
   "application_version": "88da82e8c79921b7816a0d79fd0fe3d186f598ac",
   "schedule": {
     "cron": "17 * * * *",
@@ -1330,7 +1330,9 @@
     {
       "id": "op-auto-apply-0a2198e11a4a99447d4277782843dc97",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "GitHub confirms the workflow is active",
       "subject": {
         "repository": "snapcrafters/cumulonimbus",
         "finding_id": "finding-587e4be931446cd5d918bf00a832d3dc",
@@ -1346,7 +1348,8 @@
         "expected_binding": "sha256:2c22f095899ddefba002d38b313bc3832690dda33a6d6ac9dc6d039ccdf2a019"
       },
       "created_at": "2026-12-03T16:28:54.387819381Z",
-      "updated_at": "2026-12-03T17:01:52.127896496Z",
+      "updated_at": "2026-12-03T17:02:38.879964354Z",
+      "completed_at": "2026-12-03T17:02:38.879964354Z",
       "operator_retry_allowed": false,
       "phases": [
         {
@@ -1362,6 +1365,28 @@
           },
           "started_at": "2026-12-03T16:29:42Z",
           "completed_at": "2026-12-03T16:29:42Z"
+        },
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47156625638,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T17:02:38.879964354Z",
+          "completed_at": "2026-12-03T17:02:38.879964354Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "enable-workflow",
+          "repository": "snapcrafters/cumulonimbus",
+          "url": "https://github.com/snapcrafters/cumulonimbus/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+          "workflow_id": 83392655,
+          "recorded_at": "2026-12-03T17:02:38.879964354Z"
         }
       ],
       "owner": {
@@ -2107,7 +2132,7 @@
       "operation_id": "op-scan-47150097848",
       "title": "Re-enable inactive workflow",
       "summary": "Update is disabled due to inactivity",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-0a2198e11a4a99447d4277782843dc97",
       "submitted_at": "2026-12-03T16:28:54.387819381Z",
       "binding_hash": "sha256:2c22f095899ddefba002d38b313bc3832690dda33a6d6ac9dc6d039ccdf2a019",
@@ -2641,6 +2666,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-5596e44d84e64f14a4b02f0d313bcf24",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47156625638,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+      "reason": "GitHub confirms the workflow is active"
+    },
+    {
+      "event_id": "evt-deacf09d23c1437a48da41c4fa50cce1",
+      "recorded_at": "2026-12-03T17:04:45.597104629Z",
+      "operation_id": "op-auto-apply-0a2198e11a4a99447d4277782843dc97",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/cumulonimbus",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-0a2198e11a4a99447d4277782843dc97",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",

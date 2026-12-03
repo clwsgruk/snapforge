@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-deacf09d23c1437a48da41c4fa50cce1",
+  "payload_digest": "sha256:ff112546c6678f274516b07cbaca9ea57858dd7ad289045a8947312a0a7c6b13",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-deacf09d23c1437a48da41c4fa50cce1",
+    "recorded_at": "2026-12-03T17:04:45.597104629Z",
+    "operation_id": "op-auto-apply-0a2198e11a4a99447d4277782843dc97",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/cumulonimbus",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-0a2198e11a4a99447d4277782843dc97",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47156625638,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1",
+    "reason": "GitHub confirms the workflow is active"
+  }
+}
