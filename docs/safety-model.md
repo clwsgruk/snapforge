@@ -2,9 +2,12 @@
 
 ## Target-write admission
 
-Configure `SNAPFORGE_TARGET_PAT` in the **target-writes** Actions environment of the controller repository, `clwsgruk/snapforge`. The jobs use it to modify the affected snap or its fork within the token's permissions. For a repair of `snapcrafters/example-snap`, staging creates or reuses `clwsgruk/example-snap` and pushes the validated branch there. Operator approval opens a PR back to `snapcrafters/example-snap`.
-
-Scanning, validation and publishing the patch to the controller's data branch work without this token. A target write with a missing credential records **skipped: no write credential**. Effects recheck the reservation, binding and live target immediately before a write.
+The protected apply job selects a workflow-management or contribution credential
+from the signed claim. Staging uses a separate credential for the personal fork. A missing
+credential records **skipped: no write credential**. Before a write, the worker
+rechecks the reservation, binding and live target. See [Configure target GitHub
+credentials](target-credentials.md) for the environment, identities, permissions
+and renewal procedure.
 
 Automatic monitor claims authorize a first-attempt failed-job rerun, an
 inactivity-disabled workflow enable, or a guarded FYI. The worker checks the

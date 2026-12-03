@@ -56,6 +56,7 @@ func newDirectActionCommand(dependencies workerDependencies, use, short string) 
 			return runDirectAction(command.Context(), dependencies, run, use, id, output, githubOutputPath(command, githubOutput))
 		},
 	}
+
 	flags := command.Flags()
 	if use != "credential-scope" {
 		flags.StringVar(&workDir, "work-dir", ".", "Directory for the terminal envelope")

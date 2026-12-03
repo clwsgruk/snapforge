@@ -33,7 +33,7 @@ run graph and [safety model](safety-model.md) for those boundaries.
 | --- | --- |
 | `monitor.yaml` | `scan pin`, `scan observe`, `state report-monitor` |
 | `repair.yml` | `classify claimed`, `repair admit`, `repair run`, `repair normalize`, `repair stage` |
-| `decision.yml` | `action evaluate`, `action execute` |
+| `decision.yml` | `action evaluate`, `action credential-scope` and `action execute` |
 | `publish-state.yml` | `state publish-result`, `state plan-monitor`, `state recover`, and `state bootstrap` |
 | `maintenance.yml` | Protected recovery, `state measure` and measurement publication |
 | `ci.yml` | Run source and image checks and publish the tested dashboard image from `gha` |

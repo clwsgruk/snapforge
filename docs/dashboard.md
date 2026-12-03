@@ -75,8 +75,8 @@ GitHub confirmation. A skipped attempt shows its reason.
 
 Use **Re-enable workflow** in the workflow’s card under **Pending decisions**. The control
 applies to workflows GitHub disabled for inactivity. It requires a fresh verified
-snapshot and a current control for that workflow. The worker needs
-`SNAPFORGE_TARGET_PAT` in the `target-writes` environment to perform the write.
+snapshot and a current control for that workflow. The worker uses the dedicated workflow-management credential.
+[Configure target GitHub credentials](target-credentials.md).
 
 ### Review or approve a repair
 

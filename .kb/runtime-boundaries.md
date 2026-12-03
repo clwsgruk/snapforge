@@ -21,10 +21,14 @@ original Actions run creation time and the signed checkpoint’s initialization 
 ## §2 - Credential ownership
 
 Keep Actions credentials in their protected environments. The publisher key belongs to
-`data-publisher`, the provider key to `repair-agent`, and `SNAPFORGE_TARGET_PAT` to
-`target-writes`. Reusable workflows inherit secrets. Keep repository-level secrets empty.
+`data-publisher` and the provider key to `repair-agent`. The `target-writes`
+environment owns `SNAPFORGE_WORKFLOW_PAT` for enable, rerun and approved cancel,
+`SNAPFORGE_CONTRIBUTION_PAT` for upstream FYIs and approved PRs, and
+`SNAPFORGE_TARGET_PAT` for personal fork staging. Select the credential by signed
+operation and expose it only to the step that uses it. Keep repository-level secrets empty.
 Confine each credential to its owning job, step or private mount. The native validation guest
 receives neither provider nor target credentials.
+[Target credential setup and verification](../docs/target-credentials.md) ·
 [Runner boundaries](../docs/remediators.md#runner-prerequisites)
 
 ## §3 - Target writes
