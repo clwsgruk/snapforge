@@ -191,6 +191,7 @@ test("requests re-enablement from the decision card and shows its status in the 
   page,
 }) => {
   let posts = 0;
+  let submitted = "";
 
   await page.route("**/api/v1/actions", (route) => {
     const body: unknown = route.request().postDataJSON();
@@ -201,11 +202,12 @@ test("requests re-enablement from the decision card and shows its status in the 
       expected_binding: enableAction.binding_hash,
     });
     posts++;
+    submitted = requestID(body);
 
     return route.fulfill({
       status: 202,
       json: {
-        request_id: requestID(body),
+        request_id: submitted,
         action: "enable-workflow",
         subject_id: enableAction.id,
         state: "submitted",
@@ -233,6 +235,54 @@ test("requests re-enablement from the decision card and shows its status in the 
   await expect(table.getByText("Pending confirmation")).toBeVisible();
   await expect(card.getByRole("button", { name: "Re-enable workflow" })).toBeDisabled();
   expect(posts).toBe(1);
+
+  const confirmedAt = new Date(Date.parse(enableAction.created_at) + 60_000).toISOString();
+
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...dashboard,
+        pending_actions: [{ ...enableAction, state: "acknowledged", request_id: submitted }],
+        allowed_controls: [],
+        operations: [
+          {
+            id: "op-apply-enable-sync",
+            kind: "apply",
+            status: "succeeded",
+            outcome: "completed",
+            label: "Completed",
+            request_id: submitted,
+            subject: {
+              repository: enableAction.repository,
+              finding_id: enableAction.finding_id,
+              action_id: enableAction.id,
+            },
+            intent: {
+              action: enableAction.kind,
+              subject_id: enableAction.id,
+              expected_binding: enableAction.binding_hash,
+            },
+            phases: [],
+            operator_retry_allowed: false,
+            created_at: enableAction.created_at,
+            updated_at: confirmedAt,
+            receipts: [
+              {
+                effect: "enable-workflow",
+                repository: enableAction.repository,
+                workflow_id: enableAction.effect?.workflow_id,
+                url: enableAction.effect?.workflow_url,
+                recorded_at: confirmedAt,
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  await expect(table.getByText("No disabled workflows.")).toBeVisible();
+  await expect(table.getByRole("link")).toHaveCount(0);
 });
 
 test("a report link keeps the verified historical revision through navigation", async ({ page }) => {

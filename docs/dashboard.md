@@ -70,8 +70,9 @@ still appear in their respective dashboard tables.
 
 The **Disabled workflows** table at the bottom of the dashboard lists workflows from the
 latest observation. **Re-enabled?** shows the outcome for that period of inactivity.
-A request stays pending until its result is published. **Yes** requires a matching
-GitHub confirmation. A skipped attempt shows its reason.
+A request stays visible while pending or skipped. The row disappears when GitHub
+confirms the workflow is active. A newer scan that observes it disabled puts it back
+in the table. The operation and its receipt remain in the run history.
 
 Use **Re-enable workflow** in the workflow’s card under **Pending decisions**. The control
 applies to workflows GitHub disabled for inactivity. It requires a fresh verified

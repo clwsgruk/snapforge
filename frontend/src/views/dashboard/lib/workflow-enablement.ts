@@ -21,11 +21,12 @@ export const workflowEnableAction = (dashboard: Dashboard, workflow: Workflow): 
   );
 };
 
-export const enablementStatus = (
+// A confirmed enable newer than the disabled observation removes the row.
+export const disabledWorkflowStatus = (
   dashboard: Dashboard,
   action?: PendingSnapshotAction,
   submittedID?: string,
-): string => {
+): string | undefined => {
   if (!action) return "No recorded re-enable";
 
   const requestID = submittedID ?? action.request_id;
@@ -46,7 +47,7 @@ export const enablementStatus = (
   const apply = matching.find((op) => op.kind === "apply");
 
   if (apply?.status === "succeeded" && (apply.outcome === "completed" || apply.outcome === "already-applied")) {
-    const confirmed = apply.receipts?.some(
+    const confirmation = apply.receipts?.find(
       (receipt) =>
         receipt.effect === "enable-workflow" &&
         positiveInteger(receipt.workflow_id) &&
@@ -56,7 +57,15 @@ export const enablementStatus = (
         receipt.url === action.effect?.workflow_url,
     );
 
-    return confirmed ? "Yes · confirmed by GitHub" : "Unconfirmed";
+    if (!confirmation) return "Unconfirmed";
+
+    const observedAt = dashboard.findings.find((finding) => finding.id === action.finding_id)?.last_seen_at;
+    const observed = Date.parse(observedAt ?? "");
+    const confirmed = Date.parse(confirmation.recorded_at);
+
+    if (!Number.isFinite(observed) || !Number.isFinite(confirmed) || observed === confirmed) return "Unconfirmed";
+
+    return confirmed > observed ? undefined : "No · observed disabled again";
   }
 
   if (apply?.outcome === "skipped-no-write-credential") return "No · skipped (no write credential)";

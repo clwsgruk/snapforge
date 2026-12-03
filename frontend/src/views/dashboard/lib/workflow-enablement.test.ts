@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Finding, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
-import { enablementStatus, workflowEnableAction } from "@monitor/views/dashboard/lib/workflow-enablement";
+import { disabledWorkflowStatus, workflowEnableAction } from "@monitor/views/dashboard/lib/workflow-enablement";
 
 const repository = "snapcrafters/example";
 const url = `https://github.com/${repository}/blob/main/.github/workflows/check.yml`;
@@ -21,7 +21,18 @@ const action: PendingSnapshotAction = {
   effect: { workflow_id: 42, workflow_url: url },
 };
 
-const receipt = { effect: "enable-workflow", repository, workflow_id: 42, url, recorded_at: "" };
+const finding: Finding = {
+  id: "finding-one",
+  repository,
+  kind: "workflow-inactivity",
+  status: "open",
+  source_url: url,
+  summary: "",
+  first_seen_at: "",
+  last_seen_at: "2026-12-03T17:00:00Z",
+};
+
+const receipt = { effect: "enable-workflow", repository, workflow_id: 42, url, recorded_at: "2026-12-03T17:04:00Z" };
 
 const apply: SnapshotOperation = {
   id: "op-apply-one",
@@ -39,14 +50,25 @@ const apply: SnapshotOperation = {
   updated_at: "",
 };
 
-test.each(["completed", "already-applied"])(
-  "reports confirmed re-enablement for %s with the exact receipt",
-  (outcome) => {
-    expect(enablementStatus({ ...emptyDashboard, operations: [{ ...apply, outcome }] }, action)).toBe(
-      "Yes · confirmed by GitHub",
-    );
-  },
-);
+test.each(["completed", "already-applied"])("hides the disabled workflow for %s with the exact receipt", (outcome) => {
+  expect(
+    disabledWorkflowStatus({ ...emptyDashboard, findings: [finding], operations: [{ ...apply, outcome }] }, action),
+  ).toBeUndefined();
+});
+
+test("a newer disabled observation takes precedence over a past enable", () => {
+  const newer = { ...finding, last_seen_at: "2026-12-03T18:00:00Z" };
+
+  expect(disabledWorkflowStatus({ ...emptyDashboard, findings: [newer], operations: [apply] }, action)).toBe(
+    "No · observed disabled again",
+  );
+});
+
+test.each(["", receipt.recorded_at])("keeps the row when the observation and receipt cannot be ordered", (lastSeen) => {
+  const dashboard = { ...emptyDashboard, findings: [{ ...finding, last_seen_at: lastSeen }], operations: [apply] };
+
+  expect(disabledWorkflowStatus(dashboard, action)).toBe("Unconfirmed");
+});
 
 test.each([
   { request_id: "req-other" },
@@ -58,7 +80,9 @@ test.each([
   { receipts: [{ ...receipt, url: url + "-other" }] },
   { receipts: [{ ...receipt, effect: "rerun" }] },
 ])("withholds confirmation for a mismatched operation or receipt %j", (change) => {
-  expect(enablementStatus({ ...emptyDashboard, operations: [{ ...apply, ...change }] }, action)).toBe("Unconfirmed");
+  expect(
+    disabledWorkflowStatus({ ...emptyDashboard, findings: [finding], operations: [{ ...apply, ...change }] }, action),
+  ).toBe("Unconfirmed");
 });
 
 test("distinguishes a published credential skip from the pending manual retry", () => {
@@ -67,8 +91,8 @@ test("distinguishes a published credential skip from the pending manual retry", 
     operations: [{ ...apply, status: "skipped", outcome: "skipped-no-write-credential", receipts: [] }],
   };
 
-  expect(enablementStatus(dashboard, action)).toBe("No · skipped (no write credential)");
-  expect(enablementStatus(dashboard, action, "req-later")).toBe("Pending confirmation");
+  expect(disabledWorkflowStatus(dashboard, action)).toBe("No · skipped (no write credential)");
+  expect(disabledWorkflowStatus(dashboard, action, "req-later")).toBe("Pending confirmation");
 });
 
 test("matches the open inactivity episode for the observed workflow", () => {
@@ -79,17 +103,6 @@ test("matches the open inactivity episode for the observed workflow", () => {
     path: ".github/workflows/check.yml",
     state: "disabled_inactivity",
     html_url: url,
-  };
-
-  const finding: Finding = {
-    id: "finding-one",
-    repository,
-    kind: "workflow-inactivity",
-    status: "open",
-    source_url: url,
-    summary: "",
-    first_seen_at: "",
-    last_seen_at: "",
   };
 
   const previous = { ...finding, id: "previous-episode", status: "resolved" as const };
