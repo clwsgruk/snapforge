@@ -98,13 +98,9 @@ export const RepairAttempts = ({
   operation: SnapshotOperation;
   controllerRepository?: string;
 }): React.JSX.Element | null => {
-  const attempts = (operation.attempts ?? []).reduce<OperationAttempt[]>((ordered, attempt) => {
-    const index = ordered.findIndex((candidate) => candidate.iteration > attempt.iteration);
+  const attempts = [...(operation.attempts ?? [])];
 
-    if (index < 0) return [...ordered, attempt];
-
-    return [...ordered.slice(0, index), attempt, ...ordered.slice(index)];
-  }, []);
+  attempts.sort((left, right) => left.iteration - right.iteration);
 
   if (attempts.length === 0) return null;
 

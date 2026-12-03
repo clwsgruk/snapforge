@@ -33,14 +33,13 @@ export const operationMatchesView = (operation: SnapshotOperation, view: Operati
 const newestFirst = (left: SnapshotOperation, right: SnapshotOperation): number =>
   right.updated_at.localeCompare(left.updated_at) || left.id.localeCompare(right.id);
 
-export const newestOperations = (operations: SnapshotOperation[]): SnapshotOperation[] =>
-  operations.reduce<SnapshotOperation[]>((ordered, operation) => {
-    const index = ordered.findIndex((candidate) => newestFirst(operation, candidate) < 0);
+export const newestOperations = (operations: SnapshotOperation[]): SnapshotOperation[] => {
+  const ordered = [...operations];
 
-    if (index < 0) return [...ordered, operation];
+  ordered.sort(newestFirst);
 
-    return [...ordered.slice(0, index), operation, ...ordered.slice(index)];
-  }, []);
+  return ordered;
+};
 
 const operationOrder = (left: SnapshotOperation, right: SnapshotOperation): number =>
   left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id);
