@@ -85,8 +85,10 @@ is withheld rather than modified.
 
 Staging reads the accepted candidate at a verified revision and verifies its
 digest and exact tree. A separate staging receipt records the fork commit and
-compare link. Evidence remains readable after Actions artifacts expire. The
-operator's approval still has a policy expiry. The dashboard evidence endpoint
+compare link. A revision restores the exact predecessor patch from the same
+records. The repair upload expires after seven days. Staging and revision
+can still use the durable candidate within its 60-day authorization window.
+Stored evidence remains readable after that window closes. The dashboard evidence endpoint
 resolves the operation and digest against its pinned snapshot and verifies
 the retrieved bytes.
 

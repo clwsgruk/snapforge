@@ -49,6 +49,7 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 	manifest := operation.RepairCandidate{
 		SchemaVersion: operation.RepairCandidateSchemaVersion, OperationID: opID, Run: run,
 		RepairIteration: 1, Repository: repository, FindingID: findingID, BaseSHA: strings.Repeat("a", 40),
+		FailedHeadSHA: strings.Repeat("d", 40), WorkflowPath: ".github/workflows/build.yml",
 		TreeSHA: strings.Repeat("b", 40), PatchDigest: digestStageFixture(patch), SnapDigest: digestStageFixture(log),
 		PRTitle: "fix: restore packaging", Summary: "Restore the package build",
 		Agent:   operation.RepairAgentStats{Model: "fixture"},
@@ -277,36 +278,7 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	run.Attempt++
 	options := DurableStaging{Run: run, OperationID: validation.OperationID, ValidationID: validation.EventID}
 
-	fixtureArchive, err := os.ReadFile(fixture.archive)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.Remove(fixture.archive); err != nil {
-		t.Fatal(err)
-	}
-
-	payload, err := json.Marshal(validation)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	receipt, err := json.Marshal(databranch.ResultReceipt{
-		SchemaVersion: databranch.RecordSchemaVersion, Accepted: true, EventID: validation.EventID, Outcome: operation.OutcomeValidated,
-		Handoff: databranch.ResultHandoff{
-			ArtifactID: 90, PayloadDigest: operation.PayloadDigest(payload), OperationID: validation.OperationID,
-			Phase: databranch.PhaseRepair, RunID: validation.Run.ID, RunAttempt: validation.Run.Attempt,
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	files := testDurableRepairFiles{
-		databranch.EvidencePath(validation.OperationID, validation.EventID, "envelope.json"): payload,
-		databranch.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixtureArchive,
-		"runs/101/attempts/2/results/repair/" + validation.OperationID + ".json":             receipt,
-	}
+	files, fixtureArchive := publishedRepairFiles(t, fixture, validation)
 
 	if !stagingClaimOwns(fixture.record, options) {
 		t.Fatal("same-run stage retry was not recognized")
@@ -354,5 +326,81 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 			stage.Staging.Proposal.CompareURL != "https://github.com/clwsgruk/example/compare/"+fixture.candidate.BaseSHA+"..."+strings.Repeat("c", 40) {
 			t.Fatalf("staging lost validated base/tree or compare URL: %+v", stage)
 		}
+	}
+}
+
+func publishedRepairFiles(t *testing.T, fixture stagedRepairFixture, validation operation.Envelope) (testDurableRepairFiles, []byte) {
+	t.Helper()
+
+	fixtureArchive, err := os.ReadFile(fixture.archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Remove(fixture.archive); err != nil {
+		t.Fatal(err)
+	}
+
+	payload, err := json.Marshal(validation)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	receipt, err := json.Marshal(databranch.ResultReceipt{
+		SchemaVersion: databranch.RecordSchemaVersion, Accepted: true, EventID: validation.EventID, Outcome: operation.OutcomeValidated,
+		Handoff: databranch.ResultHandoff{
+			ArtifactID: 90, PayloadDigest: operation.PayloadDigest(payload), OperationID: validation.OperationID,
+			Phase: databranch.PhaseRepair, RunID: validation.Run.ID, RunAttempt: validation.Run.Attempt,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	files := testDurableRepairFiles{
+		databranch.EvidencePath(validation.OperationID, validation.EventID, "envelope.json"): payload,
+		databranch.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixtureArchive,
+		"runs/101/attempts/2/results/repair/" + validation.OperationID + ".json":             receipt,
+	}
+
+	return files, fixtureArchive
+}
+
+func TestRevisionRestoresExactPredecessorPatchAfterUploadExpiry(t *testing.T) {
+	t.Parallel()
+
+	fixture := buildStagedRepairFixture(t)
+	validation := fixture.validation
+	validation.Actor = fixture.audit.Entry.Actor
+	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/gha"}
+
+	files, _ := publishedRepairFiles(t, fixture, validation)
+	binding := AdmissionBinding{
+		Subject: validation.Subject, Lineage: operation.Lineage{ParentOperationID: validation.OperationID},
+		RepairIteration: validation.RepairIteration,
+	}
+	afterRetention := fixture.now.Add(8 * 24 * time.Hour)
+
+	ref, err := binding.RevisionEvidence(fixture.record.Operation, validation.EventID, afterRetention)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request := Request{Run: operation.Run{Repository: validation.Run.Repository, ID: 102, Attempt: 1, Workflow: "decision.yml"}}
+	path := filepath.Join(t.TempDir(), "previous.patch")
+
+	const revision = "0123456789abcdef0123456789abcdef01234567"
+	if err := durableRevisionPatch(t.Context(), files, binding, &request, revision, path, fixture.record, ref); err != nil {
+		t.Fatal(err)
+	}
+
+	patch, err := os.ReadFile(path)
+	if err != nil || digestStageFixture(patch) != fixture.candidate.PatchDigest || request.BaseSHA != fixture.candidate.BaseSHA ||
+		request.FailedHeadSHA != fixture.candidate.FailedHeadSHA || request.WorkflowPath != fixture.candidate.WorkflowPath {
+		t.Fatalf("restored revision differs from validated predecessor: %+v, %v", request, err)
+	}
+
+	if _, err := binding.RevisionEvidence(fixture.record.Operation, validation.EventID, ref.ExpiresAt); !errors.Is(err, ErrInvalidReservation) {
+		t.Fatalf("expired authorization accepted: %v", err)
 	}
 }

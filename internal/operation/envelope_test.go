@@ -331,10 +331,12 @@ func TestRegressionR1EvidenceCredentials(t *testing.T) {
 
 func TestEnvelopeRejectsRetiredProducerFormats(t *testing.T) {
 	t.Parallel()
+
 	payload, err := Encode(testEnvelope(t))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, test := range []struct {
 		name string
 		data []byte
