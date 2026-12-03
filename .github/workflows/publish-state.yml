@@ -3,9 +3,6 @@ name: Publish state
 on:
   workflow_call:
     inputs:
-      resume_reviewed_targets:
-        description: Transfer the verified credential-rotation claims
-        type: boolean
       phase:
         description: Result type, monitor plan, or recovery
         required: true
@@ -90,13 +87,6 @@ jobs:
           repositories: snapforge
           permission-contents: write
           permission-actions: read
-
-      - name: Transfer the reviewed claims after the credential rotation
-        if: inputs.phase == 'plan' && inputs.resume_reviewed_targets
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          ADMIT_REVIEWED_FYI: 'true'
-        run: bash .github/reviewed-targets/publish-once.sh
 
       - name: Commit and confirm
         id: commit

@@ -16,46 +16,6 @@ on:
 permissions: {}
 
 jobs:
-  check-target-access:
-    name: Check the rotated credentials with read-only requests
-    if: github.event_name == 'workflow_dispatch' && inputs.request_id == 'resume-reviewed-targets' && github.actor == 'clwsgruk' && github.triggering_actor == 'clwsgruk' && github.ref == 'refs/heads/gha'
-    environment: target-writes
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Read the reviewed workflow targets
-        env:
-          GH_TOKEN: ${{ secrets.SNAPFORGE_WORKFLOW_PAT }}
-        run: |
-          set -euo pipefail
-          login=$(gh api user --jq .login)
-          [[ -n "$login" && "$login" != clwsgruk ]]
-          for repo in axel codespell cumulonimbus get-iplayer luanti nano opentyrian; do
-            gh api "repos/snapcrafters/$repo/actions/workflows/sync-version-with-upstream.yml" --jq .state
-          done
-          gh api repos/snapcrafters/ffmpeg-2404-sdk/actions/runs/46832630769 --jq .run_attempt
-          gh api repos/snapcrafters/jenkins/actions/runs/46834769102 --jq .run_attempt
-
-      - name: Verify the contribution identity and read the FYI target and PR base
-        env:
-          GH_TOKEN: ${{ secrets.SNAPFORGE_CONTRIBUTION_PAT }}
-        run: |
-          set -euo pipefail
-          [[ "$(gh api user --jq .login)" == clwsgruk ]]
-          gh api repos/snapcrafters/luanti/issues/67 --jq .number
-          gh api repos/snapcrafters/luanti/issues/67/comments --jq length
-          branch=$(gh api repos/snapcrafters/luanti --jq .default_branch)
-          gh api "repos/snapcrafters/luanti/git/ref/heads/$branch" --jq .object.sha
-
-      - name: Read the personal fork used for staging
-        env:
-          GH_TOKEN: ${{ secrets.SNAPFORGE_TARGET_PAT }}
-        run: |
-          set -euo pipefail
-          [[ "$(gh api user --jq .login)" == clwsgruk ]]
-          [[ "$(gh api repos/clwsgruk/webkitgtk-sdk --jq .parent.full_name)" == snapcrafters/webkitgtk-sdk ]]
-
   scan:
     name: Scan pinned inventory
     if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha'
@@ -174,10 +134,8 @@ jobs:
 
   plan:
     name: Reserve repairs and quick effects
-    needs: [publish-scan, classify, check-target-access]
-    if: >-
-      !cancelled() && needs.publish-scan.result == 'success' &&
-      (github.event.inputs.request_id != 'resume-reviewed-targets' || needs.check-target-access.result == 'success')
+    needs: [publish-scan, classify]
+    if: ${{ !cancelled() && needs.publish-scan.result == 'success' }}
     permissions:
       actions: read
       contents: read
@@ -185,7 +143,6 @@ jobs:
     secrets: inherit
     with:
       phase: plan
-      resume_reviewed_targets: ${{ needs.check-target-access.result == 'success' }}
 
   repair:
     name: Repair ${{ matrix.repository }} [${{ matrix.id }}]
