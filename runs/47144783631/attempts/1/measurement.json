@@ -1,0 +1,18 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-measure-47144783631-1",
+  "payload_digest": "sha256:977a126c471a8608ab8222d63289d596312d69d57166ae497b4936be7f7bc740",
+  "operation_id": "op-measure-47144783631",
+  "measured_at": "2026-12-03T15:57:48.30899067Z",
+  "recorded_at": "2026-12-03T15:59:21.741663767Z",
+  "measure": {
+    "head_sha": "19f569126c43eaaf05ccdc722a2896398b03523d",
+    "tree_bytes": 106012,
+    "dashboard_bytes": 55023,
+    "reachable_history_bytes": 43761,
+    "weekly_growth_bytes": 43761,
+    "file_count": 8,
+    "commit_count": 2,
+    "snapshot_fetch_ms": 157
+  }
+}
