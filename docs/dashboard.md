@@ -5,7 +5,14 @@ operator actions through the operator App.
 
 ## Configuration and startup
 
-Copy [`dashboard.example.yaml`](../dashboard.example.yaml) and supply the
+To build the dashboard image locally, run this from the repository root so the
+build can include the Go server and its embedded frontend.
+
+```bash
+docker build --file frontend/Dockerfile --target dashboard --tag snapforge-dashboard .
+```
+
+Copy [`dashboard.example.yaml`](../frontend/dashboard.example.yaml) and supply the
 operator App's RSA private key at the configured path. The container defaults
 to port 8080, configuration at `/etc/snapforge/dashboard.yaml`, and the key at
 `/run/secrets/snapforge-operator-key`.

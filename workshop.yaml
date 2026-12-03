@@ -64,6 +64,6 @@ actions:
     bun x playwright install chromium
     TZ=UTC bun run test:visual
   serve: |
-    go run ./cmd/snapforge-dashboard --config "${1:-dashboard.example.yaml}"
+    go run ./cmd/snapforge-dashboard --config "${1:-frontend/dashboard.example.yaml}"
   codex: codex --yolo "$@"
   opencode: opencode "$@"

@@ -34,7 +34,7 @@ RUN apt-get update && \
 FROM scratch AS dashboard
 COPY --from=dashboard-rootfs /rootfs /
 COPY --from=backend /out/snapforge-dashboard /usr/local/bin/snapforge-dashboard
-COPY dashboard.example.yaml /etc/snapforge/dashboard.yaml
+COPY frontend/dashboard.example.yaml /etc/snapforge/dashboard.yaml
 USER 1000:1000
 ENV HOME=/home/snapforge
 EXPOSE 8080

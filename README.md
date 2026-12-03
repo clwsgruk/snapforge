@@ -21,6 +21,6 @@ Frontend or dashboard changes also need `workshop run -- test-production` and `w
 - [Follow a monitor run](docs/actions-pipeline.md) from repository coverage to its findings and workers.
 - [Review a patch, its validation logs and GitHub diff](docs/dashboard.md#review-or-approve-a-repair), then approve or request a revision.
 - [Recover interrupted work](docs/observability.md#recover-an-interrupted-run) or [publish a release](docs/actions-pipeline.md#releases).
-- [Start the dashboard](docs/dashboard.md#configuration-and-startup) with a copy of [dashboard.example.yaml](dashboard.example.yaml).
+- [Start the dashboard](docs/dashboard.md#configuration-and-startup) with a copy of [dashboard.example.yaml](frontend/dashboard.example.yaml).
 
 See the [documentation index](docs/index.md) for architecture, credentials and audit records.
