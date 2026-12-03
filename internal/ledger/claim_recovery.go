@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -46,7 +47,7 @@ func (p *Publisher) RecoverClaims(ctx context.Context, runID int64, attempt int)
 
 	path := fmt.Sprintf("publication/recovery/%d/%d.json", runID, attempt)
 	for try := 1; try <= p.maxAttempts(); try++ {
-		receipt, retry, err := p.recoverClaimsAtHead(ctx, recorder, path)
+		receipt, retry, err := p.recoverClaimsAtHead(ctx, recorder, path, verified.CreatedAt)
 		if err != nil || !retry {
 			return receipt, err
 		}
@@ -59,7 +60,7 @@ func (p *Publisher) RecoverClaims(ctx context.Context, runID int64, attempt int)
 	return RecoveryReceipt{}, ErrPublicationNotConfirmed
 }
 
-func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.Run, path string) (RecoveryReceipt, bool, error) {
+func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.Run, path string, createdAt time.Time) (RecoveryReceipt, bool, error) {
 	head, err := p.directHead(ctx)
 	if err != nil {
 		return RecoveryReceipt{}, false, err
@@ -70,7 +71,7 @@ func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.
 		return receipt, false, err
 	}
 
-	base, err := p.API.Load(ctx, head, nil)
+	base, err := p.loadForRun(ctx, head, createdAt, nil)
 	if err != nil {
 		return RecoveryReceipt{}, false, err
 	}

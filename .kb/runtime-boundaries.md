@@ -13,7 +13,8 @@ IMPORTANT: Read the `.kb/agents.md` file.
 Run source and workflows from `gha`. The public `data` branch holds immutable audit records and
 the dashboard snapshot. Its ruleset gives `snapforge-publisher` exclusive write access. Verify
 the trusted producer, artifact, digest and current claim before accepting a result. Commit its
-receipt, audit entry and projection together against the observed head.
+receipt, audit entry and projection together against the observed head. Bind new work to the
+original Actions run creation time and the signed checkpoint’s initialization time.
 [Trusted result handoff](../docs/data-branch.md#trusted-result-handoff) ·
 [Atomic publication](../docs/data-branch.md#atomic-git-data-api-writes)
 

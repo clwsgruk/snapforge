@@ -36,6 +36,7 @@ type ActionsRun struct {
 	DisplayTitle      string
 	Status            string
 	Conclusion        string
+	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
 
@@ -57,6 +58,7 @@ type actionsRunResponse struct {
 		Login string `json:"login"`
 		ID    int64  `json:"id"`
 	} `json:"triggering_actor"`
+	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 	HeadRepository struct {
 		FullName string `json:"full_name"`
@@ -81,7 +83,7 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 		HeadBranch: response.HeadBranch, HeadSHA: response.HeadSHA,
 		Actor: response.Actor.Login, ActorID: response.Actor.ID,
 		TriggeringActor: response.TriggeringActor.Login, TriggeringActorID: response.TriggeringActor.ID,
-		DisplayTitle: response.DisplayTitle, Status: response.Status, Conclusion: response.Conclusion, UpdatedAt: response.UpdatedAt,
+		DisplayTitle: response.DisplayTitle, Status: response.Status, Conclusion: response.Conclusion, CreatedAt: response.CreatedAt, UpdatedAt: response.UpdatedAt,
 	}
 	if run.ID == 0 {
 		run.ID = runID

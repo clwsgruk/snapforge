@@ -88,7 +88,7 @@ func TestDirectResultRejectsSwappedOperationPhaseAndAttempt(t *testing.T) {
 
 	repository, collected := "snapcrafters/repository", testPublishTime.Add(-time.Minute)
 	event, files := directScanFixture(t, 42, 1, repository, collected)
-	run := ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+	run := ActionsRun{CreatedAt: testPublishTime, Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
 	handoff := ResultHandoff{
 		ArtifactID: 7, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
 		Phase: PhaseScan, RunID: 42, RunAttempt: 1,
@@ -134,7 +134,7 @@ func TestMonitorPlanDoesNotReassignExistingRepair(t *testing.T) {
 			ArtifactID: runID, PayloadDigest: operation.PayloadDigest(files["envelope.json"]), OperationID: event.OperationID,
 			Phase: PhaseScan, RunID: runID, RunAttempt: 1,
 		}
-		run := ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1}
+		run := ActionsRun{CreatedAt: testPublishTime, Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1}
 
 		archive, err := readDirectArchive(encodeTestArchive(t, files), handoff, run)
 		if err != nil {
@@ -290,7 +290,7 @@ func directTestPublisher(t *testing.T, fake *fakeGit, override func(http.Respons
 			_, _ = fmt.Sscanf(r.URL.Path, "/repos/"+directRepo+"/actions/runs/%d/attempts/%d", &runID, &attempt)
 			writeFakeJSON(w, map[string]any{
 				"id": runID, "run_attempt": attempt, "path": ".github/workflows/" + operation.MonitorWorkflow,
-				"event": "schedule", "head_branch": "gha", "head_sha": strings.Repeat("a", 40),
+				"event": "schedule", "created_at": testPublishTime, "head_branch": "gha", "head_sha": strings.Repeat("a", 40),
 				"head_repository":  map[string]string{"full_name": directRepo},
 				"actor":            map[string]any{"login": "actor", "id": 3},
 				"triggering_actor": map[string]any{"login": "actor", "id": 3},
@@ -382,7 +382,7 @@ func TestDirectOperatorEffectKeepsHumanAttribution(t *testing.T) {
 
 	_, _, effect := operatorEffectFixture()
 	effect.Run.Workflow = "decision.yml"
-	run := ActionsRun{Repository: effect.Run.Repository, ID: effect.Run.ID, Attempt: effect.Run.Attempt, Workflow: effect.Run.Workflow}
+	run := ActionsRun{CreatedAt: testPublishTime, Repository: effect.Run.Repository, ID: effect.Run.ID, Attempt: effect.Run.Attempt, Workflow: effect.Run.Workflow}
 	handoff := ResultHandoff{Phase: PhaseEffect, OperationID: effect.OperationID}
 
 	bound, err := bindDirectEnvelope(effect, handoff, run)

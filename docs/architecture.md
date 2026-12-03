@@ -12,8 +12,9 @@ evidence and receipts.
 | `cmd/snapforge` | Actions worker commands and dependency wiring |
 | `cmd/snapforge-dashboard` | Dashboard server entry point |
 | `internal/scan`, `internal/triage`, `internal/observation` | Inventory, observations, finding identities and classification policy |
-| `internal/operation`, `internal/snapshot` | Worker contracts and published dashboard schema |
-| `internal/ledger`, `internal/databranch` | Reduce and reserve work, publish receipts, verify and measure data |
+| `internal/operation` | Producer envelope, identities, outcomes and evidence contracts |
+| `internal/databranch` | Published record formats and paths, pinned reads, dashboard checkpoint, branch verification and measurement |
+| `internal/ledger` | Authenticate handoffs, reduce results, reserve work and publish atomic transactions |
 | `internal/action`, `internal/repair` | Evaluate operator intent, execute guarded effects, repair and stage |
 | `internal/notification` | Shared FYI participation checks for scan and apply |
 | `internal/agent`, `internal/validation` | OpenCode runtime and parity validators |
@@ -33,17 +34,16 @@ run graph and [safety model](safety-model.md) for those boundaries.
 | `monitor.yaml` | `scan pin`, `scan observe`, `state report-monitor` |
 | `repair.yml` | `classify claimed`, `repair admit`, `repair run`, `repair normalize`, `repair stage` |
 | `decision.yml` | `action evaluate`, `action execute` |
-| `publish-state.yml` | `state publish-result`, `state plan-monitor`, `state recover`, explicit `state publish` replay and `state bootstrap` |
-| `maintenance.yml` | Protected recovery, explicit replay, `state measure` and measurement publication |
+| `publish-state.yml` | `state publish-result`, `state plan-monitor`, `state recover`, and `state bootstrap` |
+| `maintenance.yml` | Protected recovery, `state measure` and measurement publication |
 | `ci.yml` | Run source and image checks and publish the tested dashboard image from `gha` |
 
 `operation.Envelope` defines event, operation and producing run identities,
 subject, lineage, outcome and typed evidence. Each outcome fixes the
 applicable kinds, status and retry eligibility. The publisher verifies the
-job's handoff and current claim before accepting a transition. The schema
-retains historical envelope shapes for replay.
+job's handoff and current claim before accepting a transition.
 
-`snapshot.Dashboard` is the shared read model. The publisher derives it from
+`databranch.Dashboard` is the shared read model. The publisher derives it from
 accepted records in the same commit. Workers read it through `databranch` to
 verify claims and policy before acting. The dashboard adds browser polling and
 server-side caching. See the [data protocol](data-branch.md) for storage paths,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -110,7 +111,7 @@ func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff R
 		}
 	}
 
-	base, err := p.API.Load(ctx, head, []operation.Envelope{result.event})
+	base, err := p.loadForRun(ctx, head, result.createdAt, []operation.Envelope{result.event})
 	if err != nil {
 		return ResultReceipt{}, err
 	}
@@ -132,4 +133,17 @@ func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff R
 	}
 
 	return receipt, nil
+}
+
+// loadForRun binds each new transaction to the current data history. Receipts
+// at the verified head already belong to that history and can be returned directly.
+func (p *Publisher) loadForRun(ctx context.Context, head Head, createdAt time.Time, events []operation.Envelope) (State, error) {
+	state, err := p.API.Load(ctx, head, events)
+	if err != nil {
+		return State{}, err
+	}
+	if createdAt.IsZero() || createdAt.Before(state.Dashboard.InitializedAt) {
+		return State{}, fmt.Errorf("%w: start a fresh Actions run for this data branch", ErrArtifactBinding)
+	}
+	return state, nil
 }

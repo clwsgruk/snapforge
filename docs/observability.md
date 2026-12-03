@@ -22,9 +22,8 @@ missing or incomplete coverage before interpreting a finding's absence.
    get a provisional outcome. A subsequently accepted worker result takes
    precedence.
 4. If a target write may already have happened, inspect the typed outcome and
-   look for the exact effect before retrying. An older retained-artifact
-   backlog uses the separate manual **replay** task. Its cursor and backlog
-   report expose pagination and retention gaps.
+   look for the exact effect before retrying. If the run predates the current data root, start a new monitor and review
+   the live target before admitting further work.
 
 ## Dashboard health
 

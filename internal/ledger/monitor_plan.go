@@ -25,6 +25,7 @@ type MonitorPlan struct {
 	Owner          operation.ClaimOwner `json:"owner"`
 	Repairs        Matrix               `json:"repairs"`
 	Effects        Matrix               `json:"effects"`
+	Held           *Matrix              `json:"held,omitempty"`
 	AlreadyOwned   int                  `json:"already_owned"`
 	Deferred       int                  `json:"deferred"`
 	MissingVerdict int                  `json:"missing_verdict"`
@@ -46,7 +47,7 @@ func (p *Publisher) PlanMonitor(ctx context.Context, runID int64, attempt int) (
 
 	run := operation.Run{Repository: source.Repository, Workflow: source.Workflow, ID: runID, Attempt: attempt}
 	for try := 1; try <= p.maxAttempts(); try++ {
-		plan, retry, err := p.planMonitorAtHead(ctx, run)
+		plan, retry, err := p.planMonitorAtHead(ctx, run, source.CreatedAt)
 		if !retry || err != nil {
 			return plan, err
 		}
@@ -59,13 +60,13 @@ func (p *Publisher) PlanMonitor(ctx context.Context, runID int64, attempt int) (
 	return MonitorPlan{}, ErrPublicationNotConfirmed
 }
 
-func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run) (MonitorPlan, bool, error) {
+func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run, createdAt time.Time) (MonitorPlan, bool, error) {
 	head, err := p.directHead(ctx)
 	if err != nil {
 		return MonitorPlan{}, false, err
 	}
 
-	base, err := p.API.Load(ctx, head, nil)
+	base, err := p.loadForRun(ctx, head, createdAt, nil)
 	if err != nil {
 		return MonitorPlan{}, false, err
 	}
@@ -146,6 +147,19 @@ func applyMonitorPlan(base State, run operation.Run, path string, options Option
 		if err := r.reserveMonitorWork(&plan, scan); err != nil {
 			return Change{}, MonitorPlan{}, err
 		}
+	}
+
+	if options.HoldAdmission {
+		// Keep the computed candidates for inspection without persisting the
+		// cloned state's tentative operations or their dashboard projections.
+		plan.Held = &Matrix{Include: append(slices.Clone(plan.Repairs.Include), plan.Effects.Include...)}
+		plan.Repairs = Matrix{Include: []WorkItem{}}
+		plan.Effects = Matrix{Include: []WorkItem{}}
+		r.state, err = cloneState(base)
+		if err != nil {
+			return Change{}, MonitorPlan{}, err
+		}
+		r.changes = make(map[string]Record)
 	}
 
 	if err := putRecord(r.changes, path, plan); err != nil {

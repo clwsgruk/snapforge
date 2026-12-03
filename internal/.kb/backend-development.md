@@ -12,7 +12,8 @@ IMPORTANT: Read the `.kb/agents.md` file.
 
 Put collection and classification policy in `scan` and `triage`. The triage resolver owns
 authority and routing. Put target policy in `action` and `repair`. Keep `ledger` independent of
-worker implementations. Define narrow interfaces with their consumers and keep shared contracts
+worker implementations. Put the signed checkpoint, persisted record paths and pinned readers in
+`databranch`. Keep producer envelopes in `operation`. Define narrow interfaces with their consumers and keep shared contracts
 independent of concrete adapters. [Package map](../../docs/architecture.md#layout) ·
 [Classifier changes](../triage/.kb/classifier-changes.md)
 

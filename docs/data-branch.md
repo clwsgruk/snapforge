@@ -7,23 +7,29 @@ accepted events.
 
 ## Records
 
+The data branch starts at a signed, parentless commit containing a v2
+`dashboard.json`. Its `initialized_at` identifies the start of this history.
+New publications require an Actions run created at or after that time, including
+when the producing job runs on a later attempt.
+
 | Path | Contents |
 | --- | --- |
-| `dashboard.json` | Versioned projection of observations, findings, decisions, claims and evidence |
-| `scans/<scan-id>/result/inventory.json` | Inventory binding for the stable `scan-<run_id>` |
-| `scans/<scan-id>/result/attempt-<n>/` | Coverage envelope and digest-bound repository records |
-| `findings/<id>.json` | State of a stable finding |
-| `operations/<id>.json` | Owner, lifecycle, phases, lineage, budget and result references |
-| `publication/monitor/<run-id>.json` | Repair and quick-effect plan committed for one monitor run |
-| `publication/results/<run-id>/<attempt>/<phase>/<operation-id>.json` | Immutable trusted handoff and its accepted outcome or child |
-| `audit/YYYY/MM/<event-id>.json`, `audit/index/<event-id>.json` | Immutable audit entry and its path-based lookup |
-| `evidence/<operation-id>/<event-id>/` | Bound public repair evidence |
-| `stats/YYYY/MM/<event-id>.json` | Branch measurements |
+| `dashboard.json` | Current checkpoint of coverage, findings, classifications, operations, decisions and controls |
+| `runs/<run>/inventory.json` | Immutable binding to the run's first available inventory |
+| `runs/<run>/plan.json` | Repair and effect reservations, or the candidates held for inspection |
+| `runs/<run>/attempts/<n>/scan/envelope.json` | Exact producer bytes, including the repository coverage and digests |
+| `runs/<run>/attempts/<n>/scan/observations.zip` | One bounded archive of verified repository payloads |
+| `runs/<run>/attempts/<n>/results/<phase>/<operation>.json` | Immutable handoff receipt, accepted outcome and child or classifier reservations |
+| `runs/<run>/attempts/<n>/recovery.json` | Maintenance receipt for claims that received provisional outcomes |
+| `runs/<run>/attempts/<n>/measurement.json` | Branch measurements and measured commit |
+| `operations/<operation>/state.json` | Owner, lifecycle, transition history, repair usage, lineage and terminal event |
+| `operations/<operation>/evidence/<event>/` | Public repair envelope, bound candidate bytes, patch, manifest and validator logs as available |
+| `events/<event>.json` | Publisher's immutable record of an event and its authenticated audit identity |
 
-Historical scan batches, Actions evidence references and publication cursors
-remain readable. Explicit retained-artifact replay uses the historical audit
-and batch indexes and records quarantine or retention gaps. Ordinary publication
-reads only the supplied result and affected records at a pinned revision.
+Choose a workflow run to inspect its inputs, plan and receipts. Choose an
+operation to follow its progress across attempts. Use one signed data revision
+for every lookup in a report. Each result, event and updated checkpoint becomes
+visible in the same publisher commit.
 
 ## Scan coverage and claims
 
@@ -32,7 +38,7 @@ observations. A rerun restores that inventory. Changed inventory under the same
 scan ID conflicts. If the original inventory cannot be restored, the run
 reports unavailable coverage. Start a fresh scan for changed inventory.
 
-The scan publishes independent repository records with collection time,
+The scan manifest identifies each returned repository with collection time,
 completeness and a reason for any gap. A newer complete observation may
 resolve an absent finding. Missing, incomplete and older results preserve
 existing findings. Only current complete observations authorize new work.
@@ -44,6 +50,13 @@ bound finding and its input evidence or target intent. Its owner records
 controller repository, workflow, ref, run and attempt. Another run can publish
 new observations while a claim is active. A plan replay keeps its original
 reservations and returns work still owned by that run.
+
+To inspect a baseline, set the repository variable `SNAPFORGE_HOLD_ADMISSION`
+to `true` before starting a fresh monitor. The planner publishes the eligible
+candidates in `plan.json` and returns empty repair and effect matrices. Check
+those candidates against live target runs, comments, fork branches and PRs.
+Clear the variable and start another monitor to admit work. Rerunning the
+held plan preserves its original decision.
 
 ## Trusted result handoff
 
@@ -75,14 +88,12 @@ digest and exact tree. A separate staging receipt records the fork commit and
 compare link. Evidence remains readable after Actions artifacts expire. The
 operator's approval still has a policy expiry. The dashboard evidence endpoint
 resolves the operation and digest against its pinned snapshot and verifies
-the retrieved bytes. Historical repair links can depend on retained Actions
-artifacts.
+the retrieved bytes.
 
 ## Atomic Git Data API writes
 
 For each direct publication attempt the publisher verifies the current head,
-reads affected paths
-at that SHA and rechecks the result or proposed claims. It writes the changed
+reads affected paths at that SHA and rechecks the result or proposed claims. It writes the changed
 records and dashboard to a tree based on the observed tree, creates a commit
 with the observed head as its single parent and updates the ref with
 `force:false`. A competing writer causes a fresh read and reduction. After

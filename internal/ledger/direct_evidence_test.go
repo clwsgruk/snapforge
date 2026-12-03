@@ -51,7 +51,7 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 		t.Fatal(err)
 	}
 
-	origin := ActionsRun{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
+	origin := ActionsRun{CreatedAt: testPublishTime, Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
 
 	result, err := readDirectArchive(encodeTestArchive(t, files), handoff, origin)
 	if err != nil {
@@ -183,7 +183,7 @@ func TestDirectRejectedPatchIsBoundAndSecretFree(t *testing.T) {
 				ArtifactID: 1, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID,
 				Phase: PhaseRepair, RunID: run.ID, RunAttempt: run.Attempt,
 			}
-			origin := ActionsRun{Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
+			origin := ActionsRun{CreatedAt: testPublishTime, Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
 
 			result, err := readDirectArchive(archive, handoff, origin)
 			if test.wantErr {

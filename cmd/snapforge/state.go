@@ -178,9 +178,10 @@ func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
 
 func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 	var (
-		options directPublisherFlags
-		runID   int64
-		attempt int
+		options       directPublisherFlags
+		runID         int64
+		attempt       int
+		holdAdmission bool
 	)
 
 	command := &cobra.Command{
@@ -193,6 +194,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 				return err
 			}
 
+			publisher.Options.HoldAdmission = holdAdmission
 			plan, err := publisher.PlanMonitor(command.Context(), runID, attempt)
 			if err != nil {
 				return err
@@ -207,6 +209,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 		},
 	}
 	options.bind(command)
+	command.Flags().BoolVar(&holdAdmission, "hold-admission", false, "Publish candidate work without reserving repairs or effects")
 	command.Flags().Int64Var(&runID, "producer-run-id", 0, "Outer monitor Actions run ID")
 	command.Flags().IntVar(&attempt, "producer-run-attempt", 0, "Current monitor Actions run attempt")
 	requireFlags(command, "producer-run-id", "producer-run-attempt")

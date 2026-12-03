@@ -44,7 +44,7 @@ sibling jobs are still running.
 | [`repair.yml`](../.github/workflows/repair.yml) | Reusable classifier or repair jobs. Publish verdicts and repair evidence, then stage validated repairs. |
 | [`decision.yml`](../.github/workflows/decision.yml) | Accept authenticated operator decisions or execute a monitor's committed automatic effect. |
 | [`publish-state.yml`](../.github/workflows/publish-state.yml) | Verify and publish exact worker results, reserve monitor work, or perform protected maintenance. |
-| [`maintenance.yml`](../.github/workflows/maintenance.yml) | Reconcile every 15 minutes and measure the data branch Mondays at 06:23 UTC. Choose recovery, measurement or retained-artifact replay manually. |
+| [`maintenance.yml`](../.github/workflows/maintenance.yml) | Reconcile every 15 minutes and measure the data branch Mondays at 06:23 UTC. Recovery and measurement are also available on demand. |
 | [`ci.yml`](../.github/workflows/ci.yml) | Check source, agent and dashboard images, and publish the tested dashboard image from `gha`. |
 
 ## Decisions and recovery
@@ -60,7 +60,7 @@ Maintenance checks the latest Actions attempt and job for unfinished claims.
 Active or queued work remains with its owner. A missing result can produce a
 provisional outcome, which later authenticated worker evidence can supersede.
 See [data branch and publication](data-branch.md) for receipt verification,
-replay and bootstrap.
+retry semantics and bootstrap.
 
 ## Worker revisions
 

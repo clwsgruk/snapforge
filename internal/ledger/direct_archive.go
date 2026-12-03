@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
@@ -12,6 +13,7 @@ import (
 const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
 
 type directResult struct {
+	createdAt    time.Time
 	event        operation.Envelope
 	repositories []scanRepositoryResult
 	evidence     directEvidence
@@ -65,12 +67,12 @@ func readDirectArchive(data []byte, h ResultHandoff, run ActionsRun) (directResu
 	if h.Phase == PhaseRepair {
 		evidence, err := readDirectEvidence(event, files)
 
-		return directResult{event: event, evidence: evidence}, err
+		return directResult{createdAt: run.CreatedAt, event: event, evidence: evidence}, err
 	}
 
 	repositories, err := readScanRepositories(event, files)
 
-	return directResult{event: event, repositories: repositories}, err
+	return directResult{createdAt: run.CreatedAt, event: event, repositories: repositories}, err
 }
 
 func readDirectMember(file *zip.File, limit int64) ([]byte, error) {

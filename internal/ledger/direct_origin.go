@@ -101,6 +101,19 @@ func (a *GitAPI) verifyDirectRun(ctx context.Context, h ResultHandoff) (ActionsR
 		return ActionsRun{}, err
 	}
 
+	if run.Attempt > 1 {
+		// The attempt endpoint reports the rerun's creation time. The run
+		// endpoint retains the original creation time across all attempts.
+		original, err := a.workflowRun(ctx, h.RunID, 0)
+		if err != nil {
+			return ActionsRun{}, err
+		}
+		if original.ID != run.ID || original.HeadSHA != run.HeadSHA || original.Path != run.Path {
+			return ActionsRun{}, fmt.Errorf("%w: original workflow run differs from the producing attempt", ErrArtifactBinding)
+		}
+		run.CreatedAt = original.CreatedAt
+	}
+
 	return run, nil
 }
 

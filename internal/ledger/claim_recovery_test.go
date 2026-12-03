@@ -147,7 +147,7 @@ func TestProtectedRecoveryReplaysAcceptedRefUpdate(t *testing.T) {
 		switch r.URL.Path {
 		case "/repos/" + directRepo + "/actions/runs/99/attempts/1":
 			writeFakeJSON(w, map[string]any{
-				"id": 99, "run_attempt": 1, "path": ".github/workflows/maintenance.yml", "event": "schedule",
+				"id": 99, "run_attempt": 1, "path": ".github/workflows/maintenance.yml", "event": "schedule", "created_at": testPublishTime,
 				"head_branch": "gha", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
 				"actor": map[string]any{"login": "actor", "id": 3}, "triggering_actor": map[string]any{"login": "actor", "id": 3},
 			})
@@ -176,7 +176,7 @@ func TestProtectedRecoveryReplaysAcceptedRefUpdate(t *testing.T) {
 		Phase: PhaseScan, RunID: 42, RunAttempt: 1,
 	}
 
-	archive, err := readDirectArchive(encodeTestArchive(t, files), handoff, ActionsRun{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1})
+	archive, err := readDirectArchive(encodeTestArchive(t, files), handoff, ActionsRun{CreatedAt: testPublishTime, Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
