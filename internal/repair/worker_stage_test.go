@@ -155,36 +155,87 @@ func (sr *stagingRecorder) Stage(ctx context.Context, input StageInput) (StageRe
 	}, nil
 }
 
+func (f stagedRepairFixture) stageCandidate(t *testing.T, writable bool) (operation.Envelope, []StageInput) {
+	t.Helper()
+
+	stager := &stagingRecorder{}
+	options := stageOptions{attempt: 3, archive: f.archive, root: t.TempDir(), canWrite: writable, now: f.now}
+
+	stage, err := stagePublishedRepair(t.Context(), stager, f.record, f.audit, f.validation, options)
+	if err != nil {
+		t.Fatalf("execute trusted stage: %v", err)
+	}
+
+	if stage.Staging == nil {
+		t.Fatal("missing staging details")
+	}
+
+	if got, want := stage.Staging.ValidationEventID, f.validation.EventID; got != want {
+		t.Errorf("validation event ID = %q, want %q", got, want)
+	}
+
+	if got, want := stage.Staging.ValidationAttempt, f.validation.Run.Attempt; got != want {
+		t.Errorf("validation attempt = %d, want %d", got, want)
+	}
+
+	if got, want := stage.Staging.CandidateDigest, f.validation.Evidence[0].Digest; got != want {
+		t.Errorf("candidate digest = %q, want %q", got, want)
+	}
+
+	return stage, stager.inputs
+}
+
 func TestTrustedStagingBindsCandidateToTheForkCommit(t *testing.T) {
 	t.Parallel()
 
 	fixture := buildStagedRepairFixture(t)
 
-	for _, writable := range []bool{false, true} {
-		stager := &stagingRecorder{}
-
-		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: writable, now: fixture.now})
-		if err != nil {
-			t.Fatalf("execute trusted stage: %v", err)
+	t.Run("without write credential", func(t *testing.T) {
+		stage, inputs := fixture.stageCandidate(t, false)
+		if got, want := stage.Outcome, operation.OutcomeSkippedNoWriteCredential; got != want {
+			t.Errorf("outcome = %q, want %q", got, want)
 		}
 
-		if stage.Staging.ValidationEventID != fixture.validation.EventID || stage.Staging.ValidationAttempt != 2 || stage.Staging.CandidateDigest != fixture.validation.Evidence[0].Digest {
-			t.Fatalf("stage lost exact accepted candidate: %+v", stage.Staging)
+		if got := len(inputs); got != 0 {
+			t.Errorf("stager calls = %d, want 0", got)
 		}
 
-		if !writable {
-			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 || stage.Staging.Proposal != nil {
-				t.Fatal("missing credential did not skip all target effects")
-			}
+		if got := stage.Staging.Proposal; got != nil {
+			t.Errorf("proposal = %+v, want nil", got)
+		}
+	})
 
-			continue
+	t.Run("with write credential", func(t *testing.T) {
+		stage, inputs := fixture.stageCandidate(t, true)
+		if got, want := stage.Outcome, operation.OutcomeStaged; got != want {
+			t.Errorf("outcome = %q, want %q", got, want)
+		}
+
+		if got := len(inputs); got != 1 {
+			t.Fatalf("stager calls = %d, want 1", got)
+		}
+
+		if got, want := inputs[0].ExpectedTreeSHA, fixture.candidate.TreeSHA; got != want {
+			t.Errorf("stager tree SHA = %q, want %q", got, want)
+		}
+
+		if got := len(inputs[0].Commits); got != 1 {
+			t.Errorf("stager commit count = %d, want 1", got)
 		}
 
 		proposal := stage.Staging.Proposal
-		if stage.Outcome != operation.OutcomeStaged || len(stager.inputs) != 1 || stager.inputs[0].ExpectedTreeSHA != fixture.candidate.TreeSHA || len(stager.inputs[0].Commits) != 1 || proposal == nil || proposal.PatchDigest != fixture.candidate.PatchDigest || proposal.StagingCommitSHA != strings.Repeat("c", 40) {
-			t.Fatalf("candidate, patch or commit binding was lost: %+v", stage)
+		if proposal == nil {
+			t.Fatal("missing staged proposal")
 		}
-	}
+
+		if got, want := proposal.PatchDigest, fixture.candidate.PatchDigest; got != want {
+			t.Errorf("proposal patch digest = %q, want %q", got, want)
+		}
+
+		if got, want := proposal.StagingCommitSHA, strings.Repeat("c", 40); got != want {
+			t.Errorf("proposal staging commit SHA = %q, want %q", got, want)
+		}
+	})
 }
 
 func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
