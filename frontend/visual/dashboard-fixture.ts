@@ -56,6 +56,7 @@ export const enableAction: PendingSnapshotAction = {
 export const dashboard: Dashboard = {
   ...emptyDashboard,
   ...snapshot.observations,
+  comment_recorded_at: { "https://github.com/snapcrafters/signal-desktop/issues/412": "2026-11-30T11:30:40Z" },
   disabled_workflows: [inactiveWorkflow],
   findings: [
     ...snapshot.findings,

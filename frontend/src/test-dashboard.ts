@@ -19,6 +19,8 @@ export const emptyDashboard: Dashboard = {
   repositories: [],
   failed_runs: [],
   in_progress_runs: [],
+  comment_recorded_at: {},
+  requested_reruns: [],
   disabled_workflows: [],
   workflow_filename_drift: [],
   pull_requests: [],

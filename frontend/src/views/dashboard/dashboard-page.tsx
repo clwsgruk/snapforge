@@ -19,15 +19,16 @@ const GitHubActivity = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Elem
   <>
     <section className="attention-panel" aria-labelledby="running-github-heading">
       <div className="section-heading">
-        <div>
-          <span className="eyebrow">Live GitHub activity</span>
-          <h2 id="running-github-heading">GitHub workflows currently running</h2>
-        </div>
+        <h2 id="running-github-heading">GitHub workflow activity</h2>
         <span className="section-link">
           <ExternalLink url="https://github.com/orgs/snapcrafters/actions" label="View GitHub Actions" />
         </span>
       </div>
-      <GitHubWorkflowTable dashboard={dashboard} runs={dashboard.in_progress_runs} variant="running" />
+      <GitHubWorkflowTable
+        dashboard={dashboard}
+        runs={[...dashboard.in_progress_runs, ...dashboard.requested_reruns]}
+        variant="activity"
+      />
     </section>
     <section className="attention-panel" aria-labelledby="failures-heading">
       <div className="section-heading">
@@ -45,7 +46,11 @@ const GitHubActivity = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Elem
           <h2 id="testing-issues-heading">Testing issues</h2>
         </div>
       </div>
-      <GitHubItemTable items={dashboard.testing_issues} variant="testing-issue" />
+      <GitHubItemTable
+        items={dashboard.testing_issues}
+        variant="testing-issue"
+        commentTimes={dashboard.comment_recorded_at}
+      />
     </section>
     <section className="attention-panel" aria-labelledby="pull-requests-heading">
       <div className="section-heading">
@@ -54,7 +59,11 @@ const GitHubActivity = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Elem
           <h2 id="pull-requests-heading">Open pull requests</h2>
         </div>
       </div>
-      <GitHubItemTable items={dashboard.pull_requests} variant="pull-request" />
+      <GitHubItemTable
+        items={dashboard.pull_requests}
+        variant="pull-request"
+        commentTimes={dashboard.comment_recorded_at}
+      />
     </section>
   </>
 );

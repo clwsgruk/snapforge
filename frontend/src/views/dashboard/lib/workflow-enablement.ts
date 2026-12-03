@@ -47,6 +47,8 @@ export const disabledWorkflowStatus = (
   const apply = matching.find((op) => op.kind === "apply");
 
   if (apply?.status === "succeeded" && (apply.outcome === "completed" || apply.outcome === "already-applied")) {
+    if (!dashboard.trusted) return "Unconfirmed";
+
     const confirmation = apply.receipts?.find(
       (receipt) =>
         receipt.effect === "enable-workflow" &&

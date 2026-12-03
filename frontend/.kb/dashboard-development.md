@@ -53,6 +53,9 @@ composition.
 
 Use `DashboardTable` and `DashboardTableRow` for tables on the Dashboard overview. They share
 column widths, put the status indicator in the final column and render a headerless empty state.
+The dashboard API projects rerun requests and recorded comment times from successful apply
+receipts in the verified revision. Keep requested reruns distinct from observed attempts.
+Match comments to the exact issue or pull request. [Operator guide](../../docs/dashboard.md#follow-a-workflow-rerun)
 
 ## §4 - Operation details and navigation
 

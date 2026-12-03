@@ -20,7 +20,16 @@ test("all five overview tables align their columns and status indicators", async
     route.fulfill({
       json: {
         ...dashboard,
-        in_progress_runs: [{ id: 43, repo: "org/example", name: "Build", role: "build", status: "in_progress" }],
+        requested_reruns: [
+          {
+            id: 43,
+            repo: "org/example",
+            name: "Build",
+            role: "build",
+            run_attempt: 1,
+            rerun_requested_at: dashboard.snapshot_generated_at,
+          },
+        ],
         pull_requests: [
           {
             number: 12,
@@ -36,9 +45,10 @@ test("all five overview tables align their columns and status indicators", async
   await page.goto("/");
 
   const tables = page.getByRole("table");
-  const labels = ["In progress", "Failure", "Open", "Draft", "Disabled due to inactivity"];
+  const labels = ["Rerun requested", "Failure", "Open", "Draft", "Disabled due to inactivity"];
 
   await expect(tables).toHaveCount(labels.length);
+  await expect(page.getByRole("table", { name: "Open testing issues" })).toContainText("Comment recorded 34m ago");
 
   for (const [index, label] of labels.entries()) {
     const table = tables.nth(index);

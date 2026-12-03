@@ -274,6 +274,8 @@ export type Dashboard = {
   repositories: string[];
   failed_runs: WorkflowRun[];
   in_progress_runs: WorkflowRun[];
+  comment_recorded_at: Record<string, string>;
+  requested_reruns: Array<WorkflowRun & { rerun_requested_at: string }>;
   disabled_workflows: Workflow[];
   workflow_filename_drift: Workflow[];
   pull_requests: PullRequest[];

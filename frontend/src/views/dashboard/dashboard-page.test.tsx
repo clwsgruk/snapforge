@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
@@ -44,8 +44,8 @@ test("shows a message without column headers in every empty overview section", (
   for (const message of [
     "No decisions pending.",
     "No repair operations recorded.",
-    "No GitHub workflows are currently running.",
-    "No failed GitHub workflows in the latest observation.",
+    "No active workflows or requested reruns.",
+    "No failed GitHub workflows.",
     "No open testing issues.",
     "No open pull requests.",
     "No disabled workflows.",
@@ -121,18 +121,45 @@ test("shows running GitHub workflows separately from Snapforge runs", () => {
 
   render(<DashboardPage dashboard={withRunningWorkflow} onChanged={() => {}} />);
   expect(screen.queryByText("Active Snapforge runs")).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "GitHub workflows currently running" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "GitHub workflow activity" })).toBeInTheDocument();
   expect(screen.getByText("Build candidate snap")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open running workflow for example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open workflow run for example" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/43",
   );
   expect(screen.queryByRole("link", { name: "View Snapforge runs" })).not.toBeInTheDocument();
 });
 
+test("links a requested rerun to the current run while identifying the failed attempt", () => {
+  const run = dashboard.failed_runs[0];
+
+  render(
+    <DashboardPage
+      dashboard={{
+        ...emptyDashboard,
+        requested_reruns: [
+          {
+            ...run,
+            run_attempt: 1,
+            html_url: run.html_url + "/attempts/1",
+            rerun_requested_at: dashboard.collected_at,
+          },
+        ],
+      }}
+      onChanged={() => {}}
+    />,
+  );
+
+  expect(screen.getByText("Rerun requested")).toBeVisible();
+  expect(screen.getByText(/after attempt 1/)).toBeVisible();
+  expect(screen.queryByText("Executing on GitHub Actions.")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open workflow run for example" })).toHaveAttribute("href", run.html_url);
+});
+
 test("shows testing issues, pull requests and disabled workflows in dedicated tables", () => {
   const withGitHubWork: Dashboard = {
     ...dashboard,
+    comment_recorded_at: { "https://github.com/snapcrafters/example/issues/12": dashboard.collected_at },
     testing_issues: [
       {
         repo: "snapcrafters/example",
@@ -177,6 +204,10 @@ test("shows testing issues, pull requests and disabled workflows in dedicated ta
     "https://github.com/snapcrafters/example/pull/34",
   );
   expect(screen.getByText("update-stable → candidate")).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("table", { name: "Open testing issues" })).getByText(/Comment recorded/),
+  ).toBeVisible();
+  expect(within(screen.getByRole("table", { name: "Open pull requests" })).queryByText(/Comment recorded/)).toBeNull();
   expect(screen.queryByText(/GitHub workflow configuration/)).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Disabled release" })).toHaveAttribute(
     "href",
@@ -184,4 +215,25 @@ test("shows testing issues, pull requests and disabled workflows in dedicated ta
   );
   expect(screen.getByText("Disabled due to inactivity")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Open findings" })).not.toBeInTheDocument();
+});
+
+test("shows a recorded comment on a draft PR while retaining its GitHub status", () => {
+  const url = "https://github.com/snapcrafters/example/pull/12";
+  const pull = { repo: "snapcrafters/example", number: 12, title: "Update build", url, isDraft: true };
+
+  render(
+    <DashboardPage
+      dashboard={{
+        ...emptyDashboard,
+        pull_requests: [pull],
+        comment_recorded_at: { [url]: dashboard.collected_at },
+      }}
+      onChanged={() => {}}
+    />,
+  );
+
+  const table = within(screen.getByRole("table", { name: "Open pull requests" }));
+
+  expect(table.getByText(/Comment recorded/)).toBeVisible();
+  expect(table.getByText("Draft")).toBeVisible();
 });

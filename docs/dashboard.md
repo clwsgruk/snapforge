@@ -66,6 +66,18 @@ Pending decisions shows an FYI only after the monitor checks the conversation fo
 operator participation. Issues and pull requests you have already engaged with
 still appear in their respective dashboard tables.
 
+After Snapforge posts or confirms a comment, the matching issue or pull request
+shows **Comment recorded** with the time of the latest receipt. Its open or
+draft status still comes from GitHub.
+
+### Follow a workflow rerun
+
+When GitHub accepts a rerun, the dashboard moves the original failed attempt
+to **GitHub workflow activity** and labels it **Rerun requested**. The link opens
+the current GitHub run. A later scan of that repository supplies the observed
+status. A failed next attempt appears under **Failed GitHub workflows** again.
+Skipped or refused reruns leave the failure visible.
+
 ### Re-enable a disabled workflow
 
 The **Disabled workflows** table at the bottom of the dashboard lists workflows from the

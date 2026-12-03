@@ -1,6 +1,6 @@
 import type { Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
-import { attemptURL } from "@monitor/lib/github-run";
+import { attemptURL, runURL } from "@monitor/lib/github-run";
 import { repositoryName } from "@monitor/lib/repository";
 import { failureReason } from "@monitor/views/dashboard/lib/failure-reason";
 
@@ -14,34 +14,40 @@ const roleLabel = (role: string): string =>
     "pull-request": "Pull request",
   })[role] ?? role;
 
+type ActivityRun = WorkflowRun & { rerun_requested_at?: string };
+
 type GitHubWorkflowTableProps = {
   dashboard: Dashboard;
-  runs: WorkflowRun[];
-  variant: "running" | "failed";
+  runs: ActivityRun[];
+  variant: "activity" | "failed";
 };
 
-const activity = (run: WorkflowRun): string =>
-  run.status === "queued" ? "Waiting for GitHub Actions to start the run." : "Executing on GitHub Actions.";
+const activity = (run: ActivityRun): string => {
+  if (run.rerun_requested_at) return "Awaiting the next observation from GitHub.";
+
+  return run.status === "in_progress" ? "Executing on GitHub Actions." : "Waiting for GitHub Actions to start the run.";
+};
 
 export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflowTableProps): React.JSX.Element => {
   const failed = variant === "failed";
 
   return (
     <DashboardTable
-      label={failed ? "Failed GitHub workflows" : "GitHub workflows currently running"}
+      label={failed ? "Failed GitHub workflows" : "GitHub workflow activity"}
       headings={["Workflow", failed ? "Why it failed" : "Activity", "Run"]}
-      emptyMessage={
-        failed ? "No failed GitHub workflows in the latest observation." : "No GitHub workflows are currently running."
-      }
+      emptyMessage={failed ? "No failed GitHub workflows." : "No active workflows or requested reruns."}
     >
       {runs.map((run) => {
         const repository = repositoryName(run.repo);
-        const url = (failed ? attemptURL(run.repo, run.id, run.run_attempt) : undefined) ?? run.html_url;
+        const requestedAt = run.rerun_requested_at;
+        const observedURL = (failed ? attemptURL(run.repo, run.id, run.run_attempt) : undefined) ?? run.html_url;
+        const url = requestedAt ? runURL(run.repo, run.id) : observedURL;
+        const status = failed ? (run.conclusion ?? "failed") : (run.status ?? "in progress");
 
         return (
           <DashboardTableRow
             key={`${run.repo}:${run.id}:${run.run_attempt ?? ""}`}
-            label={failed ? (run.conclusion ?? "failed") : (run.status ?? "in progress")}
+            label={requestedAt ? "Rerun requested" : status}
             tone={failed ? "error" : "information"}
           >
             <td>
@@ -54,7 +60,7 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`Open ${failed ? "failed" : "running"} workflow for ${repository}`}
+                      aria-label={`Open ${failed ? "failed workflow" : "workflow run"} for ${repository}`}
                     >
                       {run.display_title ?? run.name}
                     </a>
@@ -69,7 +75,9 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
               <div className="github-workflow-table__metadata">
                 <span>{roleLabel(run.role)}</span>
                 <small>
-                  Attempt {run.run_attempt ?? 1} · {relativeTime(run.updated_at)}
+                  {requestedAt
+                    ? `Requested ${relativeTime(requestedAt)} after attempt ${run.run_attempt ?? 1}`
+                    : `Attempt ${run.run_attempt ?? 1} · ${relativeTime(run.updated_at)}`}
                 </small>
               </div>
             </td>

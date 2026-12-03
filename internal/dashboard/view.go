@@ -20,6 +20,8 @@ type Operation struct {
 // for a trusted, freshly verified snapshot; callers clear it for a stale cache.
 type View struct {
 	databranch.Snapshot
+	CommentRecordedAt     map[string]time.Time            `json:"comment_recorded_at"`
+	RequestedReruns       []RequestedRerun                `json:"requested_reruns"`
 	SnapshotSchemaVersion string                          `json:"snapshot_schema_version"`
 	ApplicationVersion    string                          `json:"application_version"`
 	GeneratedAt           time.Time                       `json:"snapshot_generated_at"`
@@ -74,6 +76,8 @@ func (s *Source) view(cached databranch.Revision) View {
 		observations.InProgressRuns[index].PullRequests = list(observations.InProgressRuns[index].PullRequests)
 	}
 
+	receipts := activityReceipts(cached)
+	requestedReruns, rerunFindings := projectReruns(&observations, dashboard.Coverage, receipts.reruns)
 	operations := make([]Operation, 0, len(dashboard.Operations))
 	activeOperations := 0
 
@@ -113,7 +117,7 @@ func (s *Source) view(cached databranch.Revision) View {
 	findingRepositories := make(map[string]bool)
 	for _, finding := range dashboard.Findings {
 		findingRepositories[finding.Repository] = true
-		if finding.Status == observation.FindingOpen && finding.Kind == "failed-run" {
+		if finding.Status == observation.FindingOpen && finding.Kind == "failed-run" && rerunFindings[finding.SourceURL] != finding.Repository {
 			failedFindings++
 		}
 	}
@@ -165,7 +169,7 @@ func (s *Source) view(cached databranch.Revision) View {
 	}
 
 	return View{
-		Snapshot: observations, SnapshotSchemaVersion: dashboard.SchemaVersion,
+		Snapshot: observations, RequestedReruns: requestedReruns, CommentRecordedAt: receipts.comments, SnapshotSchemaVersion: dashboard.SchemaVersion,
 		ApplicationVersion: dashboard.ApplicationVersion, GeneratedAt: dashboard.GeneratedAt, DataSHA: cached.SHA,
 		ControllerRepository: s.reader.Repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
 		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
@@ -175,7 +179,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		Summary: Summary{
 			RepositoryCount:  max(len(observations.Repositories), len(findingRepositories)),
 			FailedCount:      max(len(observations.FailedRuns), failedFindings),
-			InProgressCount:  len(observations.InProgressRuns) + activeOperations,
+			InProgressCount:  len(observations.InProgressRuns) + len(requestedReruns) + activeOperations,
 			NeedsReviewCount: len(observations.ConfigErrors) + pendingReviews,
 			Health:           health,
 		},

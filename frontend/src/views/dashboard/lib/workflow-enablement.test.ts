@@ -64,6 +64,12 @@ test("a newer disabled observation takes precedence over a past enable", () => {
   );
 });
 
+test("an untrusted enable receipt keeps the disabled workflow visible", () => {
+  const dashboard = { ...emptyDashboard, trusted: false, findings: [finding], operations: [apply] };
+
+  expect(disabledWorkflowStatus(dashboard, action)).toBe("Unconfirmed");
+});
+
 test.each(["", receipt.recorded_at])("keeps the row when the observation and receipt cannot be ordered", (lastSeen) => {
   const dashboard = { ...emptyDashboard, findings: [{ ...finding, last_seen_at: lastSeen }], operations: [apply] };
 

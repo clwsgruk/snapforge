@@ -30,6 +30,8 @@ const isDashboard = (value: unknown): value is Dashboard => {
     Array.isArray(value.repositories) &&
     Array.isArray(value.failed_runs) &&
     Array.isArray(value.in_progress_runs) &&
+    isRecord(value.comment_recorded_at) &&
+    Array.isArray(value.requested_reruns) &&
     Array.isArray(value.disabled_workflows) &&
     Array.isArray(value.workflow_filename_drift) &&
     Array.isArray(value.pull_requests) &&

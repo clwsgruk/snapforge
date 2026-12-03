@@ -4,9 +4,10 @@ import { repositoryName } from "@monitor/lib/repository";
 
 import { DashboardTable, DashboardTableRow } from "./dashboard-table";
 
-type GitHubItemTableProps =
+type GitHubItemTableProps = { commentTimes: Record<string, string> } & (
   | { items: Issue[]; variant: "testing-issue" }
-  | { items: PullRequest[]; variant: "pull-request" };
+  | { items: PullRequest[]; variant: "pull-request" }
+);
 
 type TableItem = {
   repo: string;
@@ -41,6 +42,8 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
     >
       {items.map((item) => {
         const repository = repositoryName(item.repo);
+        const discussionURL = `https://github.com/${item.repo}/${issues ? "issues" : "pull"}/${item.number}`;
+        const commentAt = item.url === discussionURL ? props.commentTimes[discussionURL] : undefined;
 
         return (
           <DashboardTableRow
@@ -64,7 +67,17 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
                 </span>
               </div>
             </td>
-            <td className="github-workflow-table__reason">{item.context}</td>
+            <td className="github-workflow-table__reason">
+              {item.context}
+              {commentAt && (
+                <div>
+                  Comment recorded{" "}
+                  <time dateTime={commentAt} title={commentAt}>
+                    {relativeTime(commentAt)}
+                  </time>
+                </div>
+              )}
+            </td>
             <td>
               <div className="github-workflow-table__metadata">
                 <span>#{item.number}</span>
