@@ -408,3 +408,28 @@ func TestViewCountsOnlyTraceablePendingWork(t *testing.T) {
 		t.Fatalf("in-progress count = %d and history size = %d, want 2 and 4", view.Summary.InProgressCount, len(view.Operations))
 	}
 }
+
+func TestViewOmitsCancellationSuggestionsInOlderSnapshots(t *testing.T) {
+	source := NewSource(nil, SourceOptions{})
+	revision := databranch.Revision{Trusted: true, Dashboard: snapshot.Dashboard{
+		PendingActions: []snapshot.PendingAction{
+			{ID: "running", Kind: string(operation.ActionCancel), State: snapshot.ActionPending},
+			{ID: "notice", Kind: string(operation.ActionNotify), State: snapshot.ActionPending},
+		},
+		AllowedControls: []snapshot.Control{
+			{SubjectID: "running", Action: string(operation.ActionCancel), Enabled: true},
+			{SubjectID: "notice", Action: string(operation.ActionNotify), Enabled: true},
+		},
+	}}
+
+	view := source.view(revision)
+	if len(view.PendingActions) != 1 || view.PendingActions[0].ID != "notice" || view.Summary.NeedsReviewCount != 1 {
+		t.Fatalf("unexpected pending actions or count: %+v, %d", view.PendingActions, view.Summary.NeedsReviewCount)
+	}
+
+	for _, control := range view.AllowedControls {
+		if control.Action == string(operation.ActionCancel) {
+			t.Fatal("old snapshot still authorizes a new cancellation")
+		}
+	}
+}

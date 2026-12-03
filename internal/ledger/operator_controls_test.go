@@ -2,12 +2,38 @@ package ledger
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/snapshot"
 )
+
+func TestActiveRunsRetireUnrequestedCancellationSuggestions(t *testing.T) {
+	r := reduction{state: testBase(), now: testPublishTime}
+	d := &r.state.Dashboard
+	run := observation.WorkflowRun{Repository: "snapcrafters/example", ID: 42, Attempt: 2, HeadSHA: strings.Repeat("a", 40)}
+	d.LastScan = &snapshot.Scan{OperationID: "op-scan-one"}
+	d.Observations.InProgressRuns = []observation.WorkflowRun{run}
+	old := scanAction(d.LastScan.OperationID, run.Repository, "", operation.ActionCancel, "Cancel workflow run", "", runEffect(run), r.now)
+	approved := old
+	approved.ID += "-approved"
+	approved.State = snapshot.ActionApproved
+	approved.RequestID = "operator-request"
+	d.PendingActions = []snapshot.PendingAction{old, approved}
+
+	r.projectScanActions()
+	r.projectOperatorControls()
+
+	if len(d.PendingActions) != 2 || d.PendingActions[0].State != snapshot.ActionInvalidated || d.PendingActions[1].State != snapshot.ActionApproved {
+		t.Fatalf("unexpected cancellation states: %+v", d.PendingActions)
+	}
+
+	if slices.ContainsFunc(d.AllowedControls, func(c snapshot.Control) bool { return c.Action == string(operation.ActionCancel) }) {
+		t.Fatal("active workflow still offers cancellation")
+	}
+}
 
 func TestPublishReenableControlForCurrentInactivity(t *testing.T) {
 	r := reduction{state: testBase(), now: testPublishTime}

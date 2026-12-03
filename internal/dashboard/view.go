@@ -98,9 +98,14 @@ func (s *Source) view(cached databranch.Revision) View {
 		}
 	}
 
+	// Earlier publishers suggested cancelling every active run. Keep recorded
+	// decisions accessible for reconciliation, but retire unacted-on suggestions.
+	actions := slices.DeleteFunc(list(dashboard.PendingActions), func(item snapshot.PendingAction) bool {
+		return item.Kind == string(operation.ActionCancel) && item.State == snapshot.ActionPending
+	})
 	pendingReviews := 0
 
-	for _, item := range dashboard.PendingActions {
+	for _, item := range actions {
 		if item.State == snapshot.ActionPending {
 			pendingReviews++
 		}
@@ -116,7 +121,9 @@ func (s *Source) view(cached databranch.Revision) View {
 		}
 	}
 
-	controls := list(dashboard.AllowedControls)
+	controls := slices.DeleteFunc(list(dashboard.AllowedControls), func(control snapshot.Control) bool {
+		return control.Action == string(operation.ActionCancel)
+	})
 	scanControl := false
 
 	for index := range controls {
@@ -170,7 +177,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		ApplicationVersion: dashboard.ApplicationVersion, GeneratedAt: dashboard.GeneratedAt, DataSHA: cached.SHA,
 		ControllerRepository: s.reader.Repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
 		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
-		Operations: operations, PendingActions: list(dashboard.PendingActions), AllowedControls: controls,
+		Operations: operations, PendingActions: actions, AllowedControls: controls,
 		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.Trusted, TrustWarning: cached.TrustWarning,
 		MutationsEnabled: cached.Trusted, WritesEnabled: dashboard.WritesEnabled,
 		Summary: Summary{

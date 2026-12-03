@@ -46,13 +46,6 @@ func (r *reduction) projectScanActions() {
 		}
 	}
 
-	for _, run := range dashboard.Observations.InProgressRuns {
-		if binding := runEffect(run); binding != nil {
-			action := scanAction(dashboard.LastScan.OperationID, run.Repository, "", operation.ActionCancel, "Cancel workflow run", run.Name, binding, r.now)
-			candidates[action.ID] = action
-		}
-	}
-
 	for index, action := range dashboard.PendingActions {
 		if !strings.HasPrefix(action.ID, scanActionPrefix) {
 			continue
@@ -68,7 +61,8 @@ func (r *reduction) projectScanActions() {
 			continue
 		}
 
-		if action.State == snapshot.ActionPending || action.State == snapshot.ActionApproved ||
+		// A previously approved cancellation still has a worker checking its live target.
+		if action.State == snapshot.ActionPending || (action.State == snapshot.ActionApproved && action.Kind != string(operation.ActionCancel)) ||
 			(action.State == snapshot.ActionSubmitted && operation.AutomaticEffectAction(operation.Action(action.Kind))) {
 			dashboard.PendingActions[index].State = snapshot.ActionInvalidated
 		}
@@ -274,7 +268,7 @@ func pendingVerbs(dashboard *snapshot.Dashboard, action snapshot.PendingAction, 
 		if snapshot.AutomaticEffectCurrent(*dashboard, action) {
 			return []operation.Action{operation.Action(action.Kind)}
 		}
-	case string(operation.ActionRerun), string(operation.ActionCancel):
+	case string(operation.ActionRerun):
 		if action.Effect != nil {
 			return []operation.Action{operation.Action(action.Kind)}
 		}

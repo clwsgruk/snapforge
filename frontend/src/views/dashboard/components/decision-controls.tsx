@@ -6,7 +6,6 @@ import { controlFor, outcomeFor, type DecisionRequests } from "@monitor/views/da
 
 const effectControls = [
   { action: "rerun", label: "Rerun failed jobs once" },
-  { action: "cancel", label: "Cancel workflow run" },
   { action: "notify", label: "Post FYI comment" },
 ] as const;
 
