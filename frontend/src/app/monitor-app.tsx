@@ -101,12 +101,7 @@ const DashboardRevision = ({
             )}
           </ContentLayout>
         </div>
-        <StatusBar
-          generatedAt={dashboard?.snapshot_generated_at}
-          lastUpdatedAt={state.lastRefreshedAt}
-          observedAt={dashboard?.collected_at}
-          version={dashboard?.application_version}
-        />
+        <StatusBar version={dashboard?.application_version} />
       </main>
     </ApplicationLayout>
   );

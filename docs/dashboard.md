@@ -116,14 +116,13 @@ the approval expiry. See [repair recovery](remediators.md#recovery-and-support-o
 ## Time and health semantics
 
 The monitor runs at minute 17 of every even UTC hour on a best-effort basis. The dashboard
-flags a scan as overdue after four hours without a completed scan. These timestamps
-describe separate events.
+flags a scan as overdue after four hours without a completed scan. The live dashboard polls
+for updates every minute. **Operations → Collection status** shows the following timestamps.
 
 | Label | Event |
 | --- | --- |
-| Observation | Latest repository collection. |
+| Observation time | Latest repository collection. |
 | Snapshot generated | Publisher built this version. |
-| Browser refresh | Browser completed its latest minute poll. |
 
 `GET /api/v1/dashboard` returns the current checkpoint with its data revision,
 coverage, findings, operations, trust and cache status. The server

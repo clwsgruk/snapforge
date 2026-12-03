@@ -1,8 +1,8 @@
 # Dashboard design
 
-The compact Pragma shell pairs status colours with text. The footer identifies
-the served revision and shows when collection, publication and browser refresh
-occurred. See [time and health semantics](dashboard.md#time-and-health-semantics).
+The compact Pragma shell pairs status colours with text. The footer shows the application
+version. **Operations → Collection status** shows the observation and snapshot generation
+times. See [time and health semantics](dashboard.md#time-and-health-semantics).
 
 ## Operations and review
 

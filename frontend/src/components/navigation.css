@@ -1,14 +1,17 @@
 /* Pragma uses a fullscreen menu below 620px. Keep Snapforge's icon rail
  * and bottom toggle until SideNavigation offers that layout as a variant. */
 .monitor-navigation {
-  --sidenav-rail-inline-size: 13.5rem;
   --sidenav-rail-inline-size-collapsed: 4rem;
-  --sidenav-logo-block-size: 1.875rem;
-  --sidenav-inset-inline: var(--dimension-200);
+  --sidenav-logo-block-size: 2.25rem;
+  --sidenav-logo-inline-size: var(--dimension-300);
   --sidenav-icon-column-inline-size: var(--dimension-250);
+  --sidenav-inset-inline: calc(
+    (var(--sidenav-rail-inline-size-collapsed) - var(--sidenav-icon-column-inline-size)) / 2
+  );
+  --sidenav-icon-gap: var(--sidenav-inset-inline);
   --sidenav-row-background: transparent;
   --sidenav-row-background-hover: color-mix(in srgb, currentColor 8%, transparent);
-  --sidenav-row-background-active: color-mix(in srgb, currentColor 13%, transparent);
+  --sidenav-row-background-active: color-mix(in srgb, var(--color-text-contrasted) 8%, transparent);
   --color-icon: currentColor;
 
   background: var(--monitor-navigation-background);
@@ -17,26 +20,24 @@
   inline-size: var(--sidenav-rail-inline-size);
   gap: 0;
   overflow: hidden;
-  padding: 0 0 2.5rem;
+  padding: 0 0 4rem;
   position: relative;
 }
-.monitor-navigation .side-navigation-header,
+.monitor-navigation .side-navigation-header {
+  align-items: flex-start;
+  flex: 0 0 4rem;
+  flex-direction: row;
+  padding: 0 calc((var(--sidenav-rail-inline-size-collapsed) - var(--sidenav-logo-inline-size)) / 2);
+}
 .monitor-navigation .brand-container {
-  align-items: center;
+  align-items: flex-start;
+  gap: var(--dimension-050);
   padding: 0;
 }
-.monitor-navigation .side-navigation-header {
-  block-size: 3.5rem;
-  flex-direction: row;
-  padding-inline: var(--sidenav-inset-inline);
-}
-.monitor-navigation .brand-container {
-  gap: var(--dimension-100);
-}
 .monitor-navigation .title {
-  color: inherit;
+  color: var(--color-text-contrasted);
   font-size: var(--dimension-size-fontSize-500);
-  font-weight: var(--typography-weight-regular);
+  font-weight: var(--typography-weight-light);
   margin: 0;
 }
 .monitor-navigation .side-navigation-item {
@@ -44,29 +45,37 @@
 }
 .monitor-navigation .side-navigation-item > .row {
   color: inherit;
-  font-size: var(--dimension-size-fontSize-300);
+  font-size: var(--dimension-size-fontSize-350);
 }
 .monitor-navigation .side-navigation-item[data-active] > .row {
-  box-shadow: inset var(--dimension-050) 0 currentColor;
+  box-shadow: inset var(--dimension-stroke-thickness-large) 0 currentColor;
+  color: var(--color-text-contrasted);
 }
 .monitor-navigation .tooltip-area:has(.collapse-toggle) {
   display: grid;
-  inset-block-end: 0;
-  inset-inline: 0;
+  inset-block-end: var(--dimension-150);
+  inset-inline-end: var(--dimension-200);
   position: absolute;
 }
 .monitor-navigation .collapse-toggle {
-  border-block-start: var(--dimension-stroke-thickness-medium) solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 0;
   block-size: 2.5rem;
   color: var(--color-text-contrasted);
-  inline-size: 100%;
-  justify-content: flex-end;
-  padding: 0 var(--dimension-100);
+  inline-size: 3rem;
+  padding: 0;
 }
-.monitor-navigation .collapse-toggle svg {
-  display: block;
+/* Use Pragma's double chevron until the toggle accepts an icon prop. */
+.monitor-navigation .collapse-toggle::before {
+  background: currentColor;
+  block-size: var(--dimension-250);
+  content: "";
+  inline-size: var(--dimension-250);
+  mask: url("/icons/chevron-double-down.svg") center / contain no-repeat;
+  rotate: 90deg;
 }
+.monitor-navigation .collapse-toggle[aria-expanded="false"]::before {
+  rotate: -90deg;
+}
+.monitor-navigation .collapse-toggle svg,
 .monitor-navigation .collapse-toggle span {
   display: none;
 }
@@ -77,10 +86,9 @@
 .monitor-navigation[data-expanded="false"] .side-navigation-content {
   display: flex;
 }
-.monitor-navigation[data-expanded="false"] .side-navigation-header,
-.monitor-navigation[data-expanded="false"] .collapse-toggle {
-  align-items: center;
-  justify-content: center;
+.monitor-navigation[data-expanded="false"] .tooltip-area:has(.collapse-toggle) {
+  inset-inline: 0;
+  justify-items: center;
 }
 .monitor-navigation[data-expanded="false"] .side-navigation-item > .row {
   grid-template-columns: 1fr;

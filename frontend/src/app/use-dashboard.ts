@@ -10,7 +10,6 @@ export type DashboardState = {
   error: string | null;
   loading: boolean;
   refreshing: boolean;
-  lastRefreshedAt: number | null;
   refresh: () => void;
 };
 
@@ -19,7 +18,6 @@ export const useDashboard = (revision: string | null = null): DashboardState => 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
   const generation = useRef(0);
 
   const load = useCallback(
@@ -35,14 +33,12 @@ export const useDashboard = (revision: string | null = null): DashboardState => 
 
         setDashboard(next);
         setError(null);
-        setLastRefreshedAt(Date.now());
       } catch (caught) {
         if (caught instanceof DOMException && caught.name === "AbortError") return;
 
         if (request !== generation.current) return;
 
         setError(caught instanceof Error ? caught.message : "Dashboard data could not be loaded.");
-        setLastRefreshedAt(Date.now());
       } finally {
         if (request === generation.current) {
           setLoading(false);
@@ -81,7 +77,6 @@ export const useDashboard = (revision: string | null = null): DashboardState => 
     error,
     loading,
     refreshing,
-    lastRefreshedAt,
     refresh: (): void => {
       if (!refreshing) void load();
     },

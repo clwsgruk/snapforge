@@ -69,14 +69,12 @@ test("all five overview tables align their columns and status indicators", async
 });
 
 test("the dashboard and repository failure table fit a narrow viewport", async ({ page }) => {
-  await page.route("**/api/v1/dashboard", (route) =>
-    route.fulfill({
-      json: { ...dashboard, snapshot_generated_at: "2026-11-30T12:05:00.123456789Z" },
-    }),
-  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Open failed workflow for audacity" })).toBeVisible();
+  await expect(page.getByRole("contentinfo", { name: "Application version" })).toHaveText(
+    dashboard.application_version,
+  );
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
@@ -89,6 +87,39 @@ test("the dashboard and repository failure table fit a narrow viewport", async (
       return bounds.left >= 0 && bounds.right <= window.innerWidth && node.scrollWidth <= node.clientWidth;
     }),
   ).toBe(true);
+});
+
+test("the brand tag stays flush with the top and aligned with the icons in both sidebar states", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const rail = page.locator(".monitor-navigation");
+  const tag = rail.locator(".snapforge-tag");
+  const icon = rail.getByRole("link", { name: /Dashboard/ }).locator("svg");
+
+  for (const label of ["Collapse navigation", "Expand navigation"]) {
+    const toggle = page.getByRole("button", { name: label });
+
+    await expect(toggle).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [navBox, tagBox, iconBox] = await Promise.all([
+          rail.boundingBox(),
+          tag.boundingBox(),
+          icon.boundingBox(),
+        ]);
+
+        if (!navBox || !tagBox || !iconBox) return null;
+
+        return {
+          topInset: tagBox.y - navBox.y,
+          centerOffset: tagBox.x + tagBox.width / 2 - (iconBox.x + iconBox.width / 2),
+        };
+      })
+      .toEqual({ topInset: 0, centerOffset: 0 });
+    await toggle.click();
+  }
 });
 
 test("the narrow navigation rail keeps its links accessible when collapsed", async ({ page }) => {

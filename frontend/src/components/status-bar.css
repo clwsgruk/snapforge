@@ -4,27 +4,8 @@
   border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   color: var(--color-text-muted);
   display: flex;
-  flex-wrap: wrap;
   font-size: var(--dimension-size-fontSize-250);
-  gap: var(--dimension-100) var(--dimension-200);
-  justify-content: space-between;
   min-block-size: 2.5rem;
+  overflow-wrap: anywhere;
   padding: var(--dimension-100) var(--dimension-200);
-}
-.status-bar__version,
-.status-bar__updated {
-  white-space: nowrap;
-}
-.status-bar__updated strong {
-  color: var(--color-text);
-  font-weight: var(--typography-weight-medium);
-}
-
-@media (max-width: 36rem) {
-  .status-bar__updated {
-    white-space: normal;
-  }
-  .status-bar__updated time {
-    overflow-wrap: anywhere;
-  }
 }
