@@ -1,6 +1,8 @@
 package github
 
 import (
+	"archive/zip"
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -30,7 +32,7 @@ func TestRawContentsFetchesTheFileAtTheRef(t *testing.T) {
 	}
 
 	request := <-requests
-	if request.accept != "application/vnd.github.raw+json" {
+	if request.accept != "application/vnd.github.raw" {
 		t.Errorf("Accept = %q, want the raw media type", request.accept)
 	}
 
@@ -41,6 +43,50 @@ func TestRawContentsFetchesTheFileAtTheRef(t *testing.T) {
 	want := "/repos/clwsgruk/snapforge/contents/dashboard.json?ref=0123456789abcdef0123456789abcdef01234567"
 	if request.path != want {
 		t.Errorf("path = %q, want %q", request.path, want)
+	}
+}
+
+func TestRawContentsPreservesNegotiatedBinaryAndTextBytes(t *testing.T) {
+	var archive bytes.Buffer
+
+	w := zip.NewWriter(&archive)
+
+	member, err := w.CreateHeader(&zip.FileHeader{Name: "observation.json", Method: zip.Store})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := member.Write([]byte(`{"repository":"snapcrafters/example"}`)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	for path, payload := range map[string][]byte{
+		"runs/42/attempts/1/scan/observations.zip":     archive.Bytes(),
+		"operations/op-1/evidence/evt-1/candidate.zip": {0x50, 0x4b, 0x03, 0x04, 0xff, 0x00, 0x1b, 0xee},
+		"runs/42/attempts/1/scan/envelope.json":        []byte("  {\"event_id\":\"evt-ü\"}\n"),
+	} {
+		t.Run(path, func(t *testing.T) {
+			server, _ := newTokenTestServer(t, func(w http.ResponseWriter, request *http.Request) {
+				// The Contents API echoes Accept with a UTF-8 charset even for binary data.
+				w.Header().Set("Content-Type", request.Header.Get("Accept")+"; charset=utf-8")
+				_, _ = w.Write(payload)
+			})
+			client := newTokenTestClient(t, server, "")
+			limit := int64(len(payload))
+
+			got, err := client.RawContentsBounded(t.Context(), "clwsgruk/snapforge", path, "data", limit)
+			if err != nil || !bytes.Equal(got, payload) {
+				t.Fatalf("raw contents changed under negotiated charset: got %x, want %x, err %v", got, payload, err)
+			}
+
+			if got, err := client.RawContentsBounded(t.Context(), "clwsgruk/snapforge", path, "data", limit-1); !errors.Is(err, errRawContentsTooLarge) || got != nil {
+				t.Fatalf("raw contents exceeded byte limit: size %d, err %v", len(got), err)
+			}
+		})
 	}
 }
 

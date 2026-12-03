@@ -16,7 +16,9 @@ import (
 // RawContentsLimit is the largest file the Contents API serves with the raw media type.
 const RawContentsLimit = 100 << 20
 
-const rawContentsMediaType = "application/vnd.github.raw+json"
+// GitHub labels the response with the requested media type even for a ZIP.
+// The +json variant makes go-gh sanitize the payload as JSON and changes bytes.
+const rawContentsMediaType = "application/vnd.github.raw"
 
 var (
 	errRawContentsUnavailable = errors.New("raw contents require a client created by NewWithToken")
