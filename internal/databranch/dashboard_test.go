@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"strconv"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -48,11 +47,6 @@ func TestDashboardEncodingIgnoresJSONLayout(t *testing.T) {
 	_, base := readDashboardFixture(t)
 	hegel.Test(t, func(ht *hegel.T) {
 		dashboard := base
-
-		dashboard.Settings = map[string]json.RawMessage{}
-		for i := range hegel.Draw(ht, hegel.Integers(0, 6)) {
-			dashboard.Settings["setting-"+strconv.Itoa(i)] = json.RawMessage(strconv.Itoa(hegel.Draw(ht, hegel.Integers(0, 100_000))))
-		}
 
 		if hegel.Draw(ht, hegel.Booleans()) {
 			dashboard.LastScan = nil
@@ -140,10 +134,6 @@ func TestOperationLabel(t *testing.T) {
 			}
 		})
 	}
-}
-
-func settings(document map[string]any) map[string]any {
-	return document["settings"].(map[string]any)
 }
 
 func repair(document map[string]any) map[string]any {

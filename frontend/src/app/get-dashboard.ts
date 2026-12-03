@@ -37,7 +37,6 @@ const isDashboard = (value: unknown): value is Dashboard => {
     Array.isArray(value.config_errors) &&
     Array.isArray(value.findings) &&
     Array.isArray(value.classification_history) &&
-    isRecord(value.configuration) &&
     typeof value.summary.repository_count === "number" &&
     typeof value.summary.failed_count === "number" &&
     typeof value.summary.in_progress_count === "number" &&

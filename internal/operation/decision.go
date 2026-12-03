@@ -60,7 +60,7 @@ func ValidAction(action Action) bool {
 }
 
 // DecisionAction reports whether action is dispatched to decision.yml rather
-// than directly to monitor.yml.
+// than directly to monitor.yaml.
 func DecisionAction(action Action) bool { return ValidAction(action) && action != ActionScan }
 
 // ApplyAction reports whether an approved decision has a guarded target effect

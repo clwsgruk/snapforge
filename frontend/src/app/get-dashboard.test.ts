@@ -36,11 +36,6 @@ test("requires the current classification history field", async () => {
   await expect(getDashboard()).rejects.toThrow("Dashboard response was invalid.");
 });
 
-test("rejects an array in the configuration object", async () => {
-  respond({ ...emptyDashboard, configuration: [] });
-  await expect(getDashboard()).rejects.toThrow("Dashboard response was invalid.");
-});
-
 test("rejects controls that cannot be searched as an array", async () => {
   respond({ ...emptyDashboard, allowed_controls: {} });
   await expect(getDashboard()).rejects.toThrow("Dashboard response was invalid.");

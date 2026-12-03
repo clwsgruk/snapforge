@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"encoding/json"
 	"slices"
 	"time"
 
@@ -58,10 +57,6 @@ func (r *reduction) normalizeDashboard() {
 
 	if len(dashboard.Audit) > MaxRecentAudit {
 		dashboard.Audit = slices.Clone(dashboard.Audit[len(dashboard.Audit)-MaxRecentAudit:])
-	}
-
-	if dashboard.Settings == nil {
-		dashboard.Settings = make(map[string]json.RawMessage)
 	}
 
 	if dashboard.Coverage == nil {

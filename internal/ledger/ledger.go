@@ -3,7 +3,6 @@
 package ledger
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
@@ -75,7 +74,6 @@ func EmptyDashboard(version string, generatedAt time.Time) databranch.Dashboard 
 		Operations:         []databranch.Operation{},
 		PendingActions:     []databranch.PendingAction{},
 		AllowedControls:    []databranch.Control{},
-		Settings:           make(map[string]json.RawMessage),
 		Audit:              []databranch.AuditEntry{},
 	}
 }

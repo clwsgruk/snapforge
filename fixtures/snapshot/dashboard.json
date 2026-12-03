@@ -811,12 +811,6 @@
       "reason": "Use Scan now to collect missing repositories"
     }
   ],
-  "settings": {
-    "evidence-retention-days": 60,
-    "max-parallel": 4,
-    "repair-iterations": 3,
-    "repair-timeout-minutes": 330
-  },
   "audit": [
     {
       "event_id": "evt-repair-obs-1-validated",

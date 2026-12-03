@@ -25,7 +25,6 @@ export const emptyDashboard: Dashboard = {
   coverage: [],
   operations: [],
   pending_actions: [],
-  configuration: {},
   allowed_controls: [{ action: "scan-now", enabled: true }],
   trusted: true,
   stale: false,

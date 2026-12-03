@@ -1,7 +1,6 @@
 package dashboard
 
 import (
-	"encoding/json"
 	"slices"
 	"time"
 
@@ -36,7 +35,6 @@ type View struct {
 	Operations            []Operation                     `json:"operations"`
 	PendingActions        []databranch.PendingAction      `json:"pending_actions"`
 	AllowedControls       []databranch.Control            `json:"allowed_controls"`
-	Configuration         map[string]json.RawMessage      `json:"configuration"`
 	Audit                 []databranch.AuditEntry         `json:"audit"`
 	Summary               Summary                         `json:"summary"`
 	Trusted               bool                            `json:"trusted"`
@@ -157,11 +155,6 @@ func (s *Source) view(cached databranch.Revision) View {
 		latestMeasurement = &measurement
 	}
 
-	settings := dashboard.Settings
-	if settings == nil {
-		settings = map[string]json.RawMessage{}
-	}
-
 	health := "healthy"
 	if len(observations.ConfigErrors) > 0 || len(observations.FailedRuns) > 0 || failedFindings > 0 {
 		health = "attention"
@@ -177,7 +170,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		ControllerRepository: s.reader.Repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
 		LatestMeasurement: latestMeasurement, Coverage: list(dashboard.Coverage), Findings: list(dashboard.Findings), ClassificationHistory: classifications,
 		Operations: operations, PendingActions: actions, AllowedControls: controls,
-		Configuration: settings, Audit: list(dashboard.Audit), Trusted: cached.Trusted, TrustWarning: cached.TrustWarning,
+		Audit: list(dashboard.Audit), Trusted: cached.Trusted, TrustWarning: cached.TrustWarning,
 		MutationsEnabled: cached.Trusted, WritesEnabled: dashboard.WritesEnabled,
 		Summary: Summary{
 			RepositoryCount:  max(len(observations.Repositories), len(findingRepositories)),

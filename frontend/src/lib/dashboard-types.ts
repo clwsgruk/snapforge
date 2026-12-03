@@ -299,7 +299,6 @@ export type Dashboard = {
   mutations_enabled: boolean;
   writes_enabled: boolean;
   csrf_token?: string;
-  configuration: Record<string, unknown>;
   summary: {
     repository_count: number;
     failed_count: number;

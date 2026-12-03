@@ -1,8 +1,6 @@
 package databranch
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -14,10 +12,6 @@ import (
 
 var (
 	validationDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	// forbiddenSetting matches setting keys that must never be published:
-	// secrets, keys, credential locations and host-local dashboard identity
-	// configuration.
-	forbiddenSetting = regexp.MustCompile(`(?i)(token|secret|password|passwd|credential|private|approver|capability|identity|email|(^|[-_.])keys?($|[-_.]))`)
 	// actorHandle matches a GitHub login or app bot actor.
 	actorHandle = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$`)
 	// urlFragment matches page anchors such as GitHub comment and step links.
@@ -136,7 +130,6 @@ func (d Dashboard) Validate() error {
 		p.link(field+".url", configError.URL)
 	}
 
-	d.validateSettings(&p)
 	d.validateOperations(&p)
 	d.validateRecords(&p)
 
@@ -145,30 +138,6 @@ func (d Dashboard) Validate() error {
 	}
 
 	return fmt.Errorf("%w: %s", ErrInvalidDashboard, strings.Join(p, "; "))
-}
-
-func (d Dashboard) validateSettings(p *problems) {
-	for key, value := range d.Settings {
-		p.check(!forbiddenSetting.MatchString(key), "setting %q must not be published", key)
-
-		decoder := json.NewDecoder(bytes.NewReader(value))
-		decoder.UseNumber()
-
-		var decoded any
-		if err := decoder.Decode(&decoded); err != nil {
-			p.check(false, "setting %q is not JSON", key)
-
-			continue
-		}
-
-		switch typed := decoded.(type) {
-		case string:
-			p.text(fmt.Sprintf("setting %q", key), typed)
-		case bool, json.Number, nil:
-		default:
-			p.check(false, "setting %q must be a string, number, boolean or null", key)
-		}
-	}
 }
 
 func (d Dashboard) validateOperations(p *problems) {

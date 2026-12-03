@@ -67,9 +67,7 @@ type Dashboard struct {
 	Operations      []Operation                  `json:"operations"`
 	PendingActions  []PendingAction              `json:"pending_actions"`
 	AllowedControls []Control                    `json:"allowed_controls"`
-	// Settings are the effective non-secret settings the workers ran with.
-	Settings map[string]json.RawMessage `json:"settings"`
-	Audit    []AuditEntry               `json:"audit"`
+	Audit           []AuditEntry                 `json:"audit"`
 }
 
 // Scan summarizes one monitor scan.

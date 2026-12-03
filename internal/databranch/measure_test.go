@@ -127,7 +127,7 @@ func measurementDashboard(t *testing.T, generatedAt time.Time) []byte {
 
 	dashboard := Dashboard{
 		SchemaVersion: DashboardSchemaVersion, InitializedAt: generatedAt.UTC(), GeneratedAt: generatedAt, ApplicationVersion: generatedAt.Format("2006-01-02"),
-		Schedule: MonitorSchedule(), Observations: EmptySnapshot(), Settings: map[string]json.RawMessage{},
+		Schedule: MonitorSchedule(), Observations: EmptySnapshot(),
 	}
 
 	data, err := dashboard.Encode()

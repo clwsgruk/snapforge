@@ -15,7 +15,7 @@ type Schedule struct {
 	OverdueAfterSeconds int64  `json:"overdue_after_seconds"`
 }
 
-// MonitorSchedule returns the descriptor for monitor.yml.
+// MonitorSchedule returns the descriptor for monitor.yaml.
 func MonitorSchedule() Schedule {
 	return Schedule{
 		Cron:                "17 * * * *",

@@ -265,10 +265,6 @@ func TestViewNormalisesEverySliceAndGatesControlsOnTrust(t *testing.T) {
 		}
 
 		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.Settings = nil
-		}
-
-		if hegel.Draw(ht, hegel.Booleans()) {
 			dashboard.Observations.Repositories = nil
 			dashboard.Observations.FailedRuns = nil
 			dashboard.Observations.InProgressRuns = nil

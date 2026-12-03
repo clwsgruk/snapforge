@@ -123,12 +123,21 @@ describe separate events.
 | Snapshot generated | Publisher built this version. |
 | Browser refresh | Browser completed its latest minute poll. |
 
-`GET /api/v1/dashboard` includes the data revision, coverage, finding and operation
-records, and trust and cache status. The server reuses an unchanged verified
-snapshot. `GET /api/v1/evidence/{operation}/{digest}` reads the referenced repair file
-at the verified data revision, checks its byte limit and digest, and serves plain
-text. `GET /api/v1/action-events` reads the retained audit summary. The cached
-`GET /api/v1/health` endpoint makes no GitHub request.
+`GET /api/v1/dashboard` returns the current checkpoint with its data revision,
+coverage, findings, operations, trust and cache status. The server
+reuses a verified checkpoint while the branch head stays the same.
+
+Report links append `?revision=<commit-sha>` to the operation URL. The
+dashboard requests `GET /api/v1/dashboard?revision=<commit-sha>`, verifies the
+publisher signature and opens the v2 checkpoint read-only.
+Navigation, audit history and repair evidence follow the selected revision.
+**Open current dashboard** returns to the current branch head for actions.
+
+`GET /api/v1/evidence/{operation}/{digest}?revision=<commit-sha>` looks up the
+file in that checkpoint, verifies its size and digest, and serves plain text.
+`GET /api/v1/action-events` reads the retained audit summary and accepts the
+same revision parameter. The cached `GET /api/v1/health` endpoint makes no
+GitHub request.
 
 A failed refresh leaves the last snapshot readable with actions disabled. Before
 the first successful fetch, the dashboard and health identify

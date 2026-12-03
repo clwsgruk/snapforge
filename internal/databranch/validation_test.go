@@ -134,25 +134,6 @@ func TestFreeTextMustBeRedacted(t *testing.T) {
 	}, hegel.WithTestCases(20))
 }
 
-// TestStringSettingsMustBeRedacted covers the map value that cannot be
-// represented by the struct field walker.
-func TestStringSettingsMustBeRedacted(t *testing.T) {
-	t.Parallel()
-
-	data := readFixtureBytes(t)
-
-	hegel.Test(t, func(ht *hegel.T) {
-		document := fixtureDocument(ht, data)
-		text := drawText(ht)
-		settings(document)["agent-profile"] = text
-
-		err := decodeDocument(ht, document)
-		if want := operation.IsDiagnostic(text); (err == nil) != want {
-			ht.Fatalf("string setting = %q: DecodeDashboard error = %v, want accepted=%t", text, err, want)
-		}
-	})
-}
-
 // drawLink draws an HTTPS link of the allowed shape.
 func drawLink(ht *hegel.T) string {
 	host := hegel.Draw(ht, hegel.SampledFrom([]string{"github.com", "raw.githubusercontent.com"}))
@@ -294,8 +275,6 @@ func TestLinksAreSafe(t *testing.T) {
 	}, hegel.WithTestCases(20))
 }
 
-var forbiddenWords = []string{"token", "secret", "password", "credential", "private", "approver", "capability", "identity", "email", "key", "keys"}
-
 type documentViolation struct {
 	name       string
 	want       string
@@ -325,13 +304,6 @@ var documentViolations = []documentViolation{
 		receipt(d)["effect"] = hegel.Draw(ht, hegel.FromRegex(`unknown-[a-z]{1,12}`, true))
 	}},
 	{name: "email actor", want: ".actor", mutate: func(ht *hegel.T, d map[string]any) { audit(d)["actor"] = hegel.Draw(ht, hegel.Emails()) }},
-	{name: "forbidden setting key", want: "must not be published", mutate: func(ht *hegel.T, d map[string]any) {
-		key := hegel.Draw(ht, hegel.FromRegex(`([a-z]{1,8}-)?`, true)) + hegel.Draw(ht, hegel.SampledFrom(forbiddenWords)) + hegel.Draw(ht, hegel.FromRegex(`(-[a-z]{1,8})?`, true))
-		settings(d)[key] = hegel.Draw(ht, hegel.Integers(0, 10))
-	}},
-	{name: "structured setting", want: "must be a string, number, boolean or null", mutate: func(ht *hegel.T, d map[string]any) {
-		settings(d)["agent-profile"] = map[string]any{hegel.Draw(ht, hegel.FromRegex(`[a-z]{1,8}`, true)): 1}
-	}},
 	{name: "submitted without request", want: "is submitted without request_id", mutate: func(_ *hegel.T, d map[string]any) { submitted(d)["request_id"] = "" }},
 	{name: "application version", want: "application_version is required", mutate: func(ht *hegel.T, d map[string]any) {
 		d["application_version"] = hegel.Draw(ht, hegel.OneOf(hegel.Just(""), hegel.FromRegex(`[a-z0-9.]{0,8} [a-z0-9.]{0,8}`, true)))
