@@ -56,8 +56,10 @@ can observe the outcome. For parsing, decoding, validation and redaction,
 use Hegel (`hegel.dev/go/hegel` or `@hegeldev/hegel`). Generate valid and
 near-valid inputs, check exact boundaries, and derive the expected result
 independently. Enumerate small fixed sets and keep named regressions for past
-bugs. Use the upstream `hegel` skill to author properties and `hegel-review` to
-review them. See the [Hegel skills](https://github.com/hegeldev/hegel-skill).
+bugs. Use `hegel` when writing property tests and `hegel-review` when reviewing
+them. If the relevant skill is unavailable locally, read its `SKILL.md` and
+any referenced technique guides from the
+[pinned upstream skills directory](https://github.com/hegeldev/hegel-skill/tree/88dc42e0751539d8c68208a8210f70f34f3e275d/skills).
 
 Give each fixture a current consumer and only the data its contract requires.
 Retire it with that consumer. When a stronger check covers an example's input
