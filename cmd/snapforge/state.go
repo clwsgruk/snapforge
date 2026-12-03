@@ -179,6 +179,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 			}
 
 			publisher.Options.HoldAdmission = holdAdmission
+
 			plan, err := publisher.PlanMonitor(command.Context(), runID, attempt)
 			if err != nil {
 				return err

@@ -77,6 +77,61 @@ func (p *Publisher) Bootstrap(ctx context.Context) (Publication, error) {
 	return Publication{Base: head, CommitSHA: commitSHA, Attempts: 1}, nil
 }
 
+// atVerifiedHead repeats the entire operation after a ref race or an ambiguous
+// response. Its caller checks the immutable receipt at every newly verified head.
+func atVerifiedHead[T any](ctx context.Context, p *Publisher, attempt func(Head) (T, bool, error)) (T, error) {
+	var empty T
+
+	limit := p.maxAttempts()
+	for i := 1; i <= limit; i++ {
+		head, err := p.directHead(ctx)
+		if err != nil {
+			return empty, err
+		}
+
+		result, retry, err := attempt(head)
+		if err != nil || !retry {
+			return result, err
+		}
+
+		if i < limit {
+			if err := sleepContext(ctx, p.retryDelay(i)); err != nil {
+				return empty, err
+			}
+		}
+	}
+
+	return empty, ErrPublicationNotConfirmed
+}
+
+// advance uses the observed head as the sole parent. A ref race or a lost
+// response returns an empty SHA so the caller rechecks the durable receipt.
+func (p *Publisher) advance(ctx context.Context, head Head, change Change, recheck func() (bool, error)) (string, error) {
+	commit, err := p.commitChange(ctx, head, change)
+	if err != nil {
+		return "", err
+	}
+
+	if recheck != nil {
+		current, err := recheck()
+		if err != nil || !current {
+			return "", err
+		}
+	}
+
+	if err := p.API.updateDataRef(ctx, commit); err != nil {
+		var status *APIError
+		if errors.As(err, &status) && status.StatusCode < 500 && status.StatusCode != http.StatusConflict &&
+			status.StatusCode != http.StatusUnprocessableEntity && status.StatusCode != http.StatusTooManyRequests {
+			return "", err
+		}
+
+		return "", nil
+	}
+
+	return commit, nil
+}
+
 func (p *Publisher) commitChange(ctx context.Context, head Head, change Change) (string, error) {
 	encoded, err := change.Dashboard.Encode()
 	if err != nil {

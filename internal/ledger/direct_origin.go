@@ -55,9 +55,11 @@ func (a *GitAPI) verifyDirectRun(ctx context.Context, h databranch.ResultHandoff
 		if err != nil {
 			return ActionsRun{}, err
 		}
+
 		if original.ID != run.ID || original.HeadSHA != run.HeadSHA || original.Path != run.Path {
 			return ActionsRun{}, fmt.Errorf("%w: original workflow run differs from the producing attempt", ErrArtifactBinding)
 		}
+
 		run.CreatedAt = original.CreatedAt
 	}
 

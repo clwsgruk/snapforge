@@ -128,10 +128,12 @@ func TestGenericFailureCannotReplaceTerminalEvent(t *testing.T) {
 	if receipt := state.Events[failure.EventID]; receipt.Accepted || receipt.Entry.Action != "terminal-event-protected" {
 		t.Fatal("late generic failure was not recorded as a protected, deduplicated no-op")
 	}
+
 	_, duplicated := applyChange(t, state, failure)
 	if !duplicated.Empty() {
 		t.Fatal("identical protected event wrote new records after reload")
 	}
+
 	failure.Reason = "different worker detail"
 	if _, err := reduceEvents(state, failure); !errors.Is(err, ErrEventConflict) {
 		t.Fatalf("protected event identity changed after reload: %v", err)

@@ -233,10 +233,13 @@ func writePlanCounts(w *strings.Builder, plan *databranch.MonitorPlan) {
 
 	if plan.Held != nil {
 		w.WriteString("### Remediation plan\n\nAdmission held. The following candidates remain unreserved.\n\n")
+
 		for _, item := range plan.Held.Include {
 			fmt.Fprintf(w, "- %s · %s · %s\n", reportText(item.Repository), reportText(item.Route), reportText(item.ID))
 		}
+
 		w.WriteString("\n")
+
 		return
 	}
 

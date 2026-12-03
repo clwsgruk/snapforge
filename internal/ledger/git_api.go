@@ -196,6 +196,7 @@ func loadRecord(state *State, path string, data []byte) error {
 		if databranch.OperationPath(record.Operation.ID) != path {
 			return fmt.Errorf("%w: operation identity differs from %s", databranch.ErrInvalidRecord, path)
 		}
+
 		state.Operations[record.Operation.ID] = record
 	case strings.HasPrefix(path, "events/"):
 		record, err := databranch.DecodeAuditRecord(data)
@@ -206,6 +207,7 @@ func loadRecord(state *State, path string, data []byte) error {
 		if databranch.EventPath(record.EventID) != path {
 			return fmt.Errorf("%w: event identity differs from %s", databranch.ErrInvalidRecord, path)
 		}
+
 		state.Events[record.EventID] = record
 	}
 

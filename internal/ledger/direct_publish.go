@@ -29,35 +29,23 @@ func (p *Publisher) PublishResult(ctx context.Context, handoff databranch.Result
 
 	var result directResult
 
-	for attempt := 1; attempt <= p.maxAttempts(); attempt++ {
-		head, err := p.directHead(ctx)
-		if err != nil {
-			return databranch.ResultReceipt{}, err
-		}
-
+	return atVerifiedHead(ctx, p, func(head Head) (databranch.ResultReceipt, bool, error) {
 		receipt, found, err := p.API.findResultReceipt(ctx, head, handoff)
 		if found || err != nil {
-			return receipt, err
+			return receipt, false, err
 		}
 
 		if result.event.EventID == "" {
 			result, err = p.readDirectResult(ctx, handoff)
 			if err != nil {
-				return databranch.ResultReceipt{}, err
+				return databranch.ResultReceipt{}, false, err
 			}
 		}
 
 		receipt, err = p.commitDirectResult(ctx, head, handoff, result)
-		if err != nil || receipt.CommitSHA != "" {
-			return receipt, err
-		}
 
-		if err := sleepContext(ctx, p.retryDelay(attempt)); err != nil {
-			return databranch.ResultReceipt{}, err
-		}
-	}
-
-	return databranch.ResultReceipt{}, ErrPublicationNotConfirmed
+		return receipt, receipt.CommitSHA == "", err
+	})
 }
 
 func (p *Publisher) directHead(ctx context.Context) (Head, error) {
@@ -123,18 +111,9 @@ func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff d
 		return databranch.ResultReceipt{}, err
 	}
 
-	commit, err := p.commitChange(ctx, head, change)
-	if err != nil {
-		return databranch.ResultReceipt{}, err
-	}
+	receipt.CommitSHA, err = p.advance(ctx, head, change, nil)
 
-	// A lost response and a non-fast-forward race both require a fresh head
-	// lookup. Its immutable receipt distinguishes an accepted transaction.
-	if err := p.API.updateDataRef(ctx, commit); err == nil {
-		receipt.CommitSHA = commit
-	}
-
-	return receipt, nil
+	return receipt, err
 }
 
 // loadForRun binds each new transaction to the current data history. Receipts
@@ -144,8 +123,10 @@ func (p *Publisher) loadForRun(ctx context.Context, head Head, createdAt time.Ti
 	if err != nil {
 		return State{}, err
 	}
+
 	if createdAt.IsZero() || createdAt.Before(state.Dashboard.InitializedAt) {
 		return State{}, fmt.Errorf("%w: start a fresh Actions run for this data branch", ErrArtifactBinding)
 	}
+
 	return state, nil
 }

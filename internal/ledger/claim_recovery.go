@@ -33,26 +33,13 @@ func (p *Publisher) RecoverClaims(ctx context.Context, runID int64, attempt int)
 	recorder := operation.Run{Repository: verified.Repository, Workflow: verified.Workflow, ID: runID, Attempt: attempt}
 
 	path := databranch.RecoveryPath(runID, attempt)
-	for try := 1; try <= p.maxAttempts(); try++ {
-		receipt, retry, err := p.recoverClaimsAtHead(ctx, recorder, path, verified.CreatedAt)
-		if err != nil || !retry {
-			return receipt, err
-		}
 
-		if err := sleepContext(ctx, p.retryDelay(try)); err != nil {
-			return databranch.RecoveryReceipt{}, err
-		}
-	}
-
-	return databranch.RecoveryReceipt{}, ErrPublicationNotConfirmed
+	return atVerifiedHead(ctx, p, func(head Head) (databranch.RecoveryReceipt, bool, error) {
+		return p.recoverClaimsAtHead(ctx, head, recorder, path, verified.CreatedAt)
+	})
 }
 
-func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.Run, path string, createdAt time.Time) (databranch.RecoveryReceipt, bool, error) {
-	head, err := p.directHead(ctx)
-	if err != nil {
-		return databranch.RecoveryReceipt{}, false, err
-	}
-
+func (p *Publisher) recoverClaimsAtHead(ctx context.Context, head Head, recorder operation.Run, path string, createdAt time.Time) (databranch.RecoveryReceipt, bool, error) {
 	receipt, found, err := p.API.recoveryReceipt(ctx, head, path, recorder)
 	if found || err != nil {
 		return receipt, false, err
@@ -90,23 +77,11 @@ func (p *Publisher) recoverClaimsAtHead(ctx context.Context, recorder operation.
 		return receipt, false, nil
 	}
 
-	commit, err := p.commitChange(ctx, head, change)
-	if err != nil {
-		return databranch.RecoveryReceipt{}, false, err
-	}
+	receipt.CommitSHA, err = p.advance(ctx, head, change, func() (bool, error) {
+		return p.API.recheckClaimRuns(ctx, inspection.Events)
+	})
 
-	current, err := p.API.recheckClaimRuns(ctx, inspection.Events)
-	if err != nil || !current {
-		return databranch.RecoveryReceipt{}, !current && err == nil, err
-	}
-
-	if err := p.API.updateDataRef(ctx, commit); err != nil {
-		return databranch.RecoveryReceipt{}, true, nil
-	}
-
-	receipt.CommitSHA = commit
-
-	return receipt, false, nil
+	return receipt, receipt.CommitSHA == "", err
 }
 
 // recheckClaimRuns narrows the race with a new Actions attempt. A newly

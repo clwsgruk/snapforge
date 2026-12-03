@@ -32,26 +32,13 @@ func (p *Publisher) PlanMonitor(ctx context.Context, runID int64, attempt int) (
 	}
 
 	run := operation.Run{Repository: source.Repository, Workflow: source.Workflow, ID: runID, Attempt: attempt}
-	for try := 1; try <= p.maxAttempts(); try++ {
-		plan, retry, err := p.planMonitorAtHead(ctx, run, source.CreatedAt)
-		if !retry || err != nil {
-			return plan, err
-		}
 
-		if err := sleepContext(ctx, p.retryDelay(try)); err != nil {
-			return databranch.MonitorPlan{}, err
-		}
-	}
-
-	return databranch.MonitorPlan{}, ErrPublicationNotConfirmed
+	return atVerifiedHead(ctx, p, func(head Head) (databranch.MonitorPlan, bool, error) {
+		return p.planMonitorAtHead(ctx, head, run, source.CreatedAt)
+	})
 }
 
-func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run, createdAt time.Time) (databranch.MonitorPlan, bool, error) {
-	head, err := p.directHead(ctx)
-	if err != nil {
-		return databranch.MonitorPlan{}, false, err
-	}
-
+func (p *Publisher) planMonitorAtHead(ctx context.Context, head Head, run operation.Run, createdAt time.Time) (databranch.MonitorPlan, bool, error) {
 	base, err := p.loadForRun(ctx, head, createdAt, nil)
 	if err != nil {
 		return databranch.MonitorPlan{}, false, err
@@ -69,18 +56,9 @@ func (p *Publisher) planMonitorAtHead(ctx context.Context, run operation.Run, cr
 		return databranch.MonitorPlan{}, false, err
 	}
 
-	commit, err := p.commitChange(ctx, head, change)
-	if err != nil {
-		return databranch.MonitorPlan{}, false, err
-	}
+	plan.CommitSHA, err = p.advance(ctx, head, change, nil)
 
-	if err := p.API.updateDataRef(ctx, commit); err != nil {
-		return databranch.MonitorPlan{}, true, nil
-	}
-
-	plan.CommitSHA = commit
-
-	return plan, false, nil
+	return plan, plan.CommitSHA == "", err
 }
 
 func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, dashboard databranch.Dashboard, run operation.Run) (databranch.MonitorPlan, bool, error) {
@@ -137,10 +115,12 @@ func applyMonitorPlan(base State, run operation.Run, path string, options Option
 		plan.Held = &databranch.Matrix{Include: append(slices.Clone(plan.Repairs.Include), plan.Effects.Include...)}
 		plan.Repairs = databranch.Matrix{Include: []databranch.WorkItem{}}
 		plan.Effects = databranch.Matrix{Include: []databranch.WorkItem{}}
+
 		r.state, err = cloneState(base)
 		if err != nil {
 			return Change{}, databranch.MonitorPlan{}, err
 		}
+
 		r.changes = make(map[string]Record)
 	}
 
