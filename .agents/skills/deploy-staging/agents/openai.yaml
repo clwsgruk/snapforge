@@ -1,4 +1,0 @@
-interface:
-  display_name: "Deploy Staging"
-  short_description: "Deploy Snapforge safely to staging"
-  default_prompt: "Use $deploy-staging to deploy the current Snapforge revision to snapforge-staging and validate it."
