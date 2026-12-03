@@ -100,7 +100,7 @@ func TestMeasurementIsRecordedAtItsProducingAttempt(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MaintenanceWorkflow, ID: 42, Attempt: 1}
 		measure := operation.Measure{
-			HeadSHA:                   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			HeadSHA:                   hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true)),
 			TreeBytes:                 hegel.Draw(ht, hegel.Integers[int64](0, 1<<40)),
 			DashboardBytes:            hegel.Draw(ht, hegel.Integers[int64](0, 1<<30)),
 			ReachableHistoryBytes:     hegel.Draw(ht, hegel.Integers[int64](0, 1<<40)),

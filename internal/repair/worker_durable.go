@@ -156,10 +156,12 @@ func readDurableCandidate(ctx context.Context, r databranch.ContentsReader, repo
 
 func verifyValidationReceipt(ctx context.Context, r databranch.ContentsReader, repository, revision string, envelope operation.Envelope) error {
 	want := databranch.ResultHandoff{RunID: envelope.Run.ID, RunAttempt: envelope.Run.Attempt, Phase: databranch.PhaseRepair, OperationID: envelope.OperationID}
+
 	receipt, err := (databranch.Reader{Repository: repository}).ResultAt(ctx, r, revision, want)
 	if err != nil {
 		return fmt.Errorf("read validation receipt: %w", err)
 	}
+
 	if !receipt.Accepted || receipt.EventID != envelope.EventID || receipt.Outcome != operation.OutcomeValidated {
 		return errStagingPublication
 	}

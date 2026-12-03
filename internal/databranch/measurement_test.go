@@ -14,7 +14,7 @@ func TestLatestMeasurementRoundTripAndValidation(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		_, dashboard := readDashboardFixture(t)
 		measure := operation.Measure{
-			HeadSHA:   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			HeadSHA:   hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true)),
 			TreeBytes: hegel.Draw(ht, hegel.Integers[int64](0, 1<<30)), DashboardBytes: hegel.Draw(ht, hegel.Integers[int64](0, 1<<30)),
 			ReachableHistoryBytes: hegel.Draw(ht, hegel.Integers[int64](0, 1<<40)), WeeklyGrowthBytes: hegel.Draw(ht, hegel.Integers[int64](0, 1<<30)),
 			FileCount: hegel.Draw(ht, hegel.Integers[int64](0, 1<<20)), CommitCount: hegel.Draw(ht, hegel.Integers[int64](0, 1<<20)),

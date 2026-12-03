@@ -7,7 +7,7 @@ import (
 )
 
 // Measurement is the newest weekly branch measurement projected into the
-// dashboard. Permanent weekly records remain under stats/YYYY/MM/. The flags
+// dashboard. The producing maintenance attempt owns the permanent record. The flags
 // request future archive or rotation work; they never authorize either action.
 type Measurement struct {
 	MeasuredAt        time.Time         `json:"measured_at"`

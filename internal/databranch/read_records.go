@@ -16,10 +16,12 @@ func (r Reader) recordAt(ctx context.Context, client ContentsReader, sha, path s
 	if !commitSHA.MatchString(sha) {
 		return nil, fmt.Errorf("%w: expected a full commit SHA", errDataHead)
 	}
+
 	data, err := client.RawContents(ctx, r.Repository, path, sha)
 	if err != nil {
 		return nil, fmt.Errorf("read %s at %s: %w", path, sha, err)
 	}
+
 	return data, nil
 }
 
@@ -28,17 +30,21 @@ func (r Reader) OperationAt(ctx context.Context, client ContentsReader, sha, id 
 	if !operation.ValidIdentifier(id) {
 		return OperationRecord{}, fmt.Errorf("%w: invalid operation ID", ErrInvalidRecord)
 	}
+
 	data, err := r.recordAt(ctx, client, sha, OperationPath(id))
 	if err != nil {
 		return OperationRecord{}, err
 	}
+
 	record, err := DecodeOperationRecord(data)
 	if err != nil {
 		return OperationRecord{}, err
 	}
+
 	if record.Operation.ID != id {
 		return OperationRecord{}, fmt.Errorf("%w: operation ID differs from its path", ErrInvalidRecord)
 	}
+
 	return record, nil
 }
 
@@ -47,17 +53,21 @@ func (r Reader) EventAt(ctx context.Context, client ContentsReader, sha, id stri
 	if !operation.ValidIdentifier(id) {
 		return AuditRecord{}, fmt.Errorf("%w: invalid event ID", ErrInvalidRecord)
 	}
+
 	data, err := r.recordAt(ctx, client, sha, EventPath(id))
 	if err != nil {
 		return AuditRecord{}, err
 	}
+
 	record, err := DecodeAuditRecord(data)
 	if err != nil {
 		return AuditRecord{}, err
 	}
+
 	if record.EventID != id {
 		return AuditRecord{}, fmt.Errorf("%w: event ID differs from its path", ErrInvalidRecord)
 	}
+
 	return record, nil
 }
 
@@ -66,9 +76,11 @@ func (r Reader) ResultAt(ctx context.Context, client ContentsReader, sha string,
 	if !operation.ValidIdentifier(want.OperationID) || want.RunID <= 0 || want.RunAttempt <= 0 || want.Phase.Kind() == "" {
 		return ResultReceipt{}, fmt.Errorf("%w: invalid result coordinates", ErrInvalidRecord)
 	}
+
 	data, err := r.recordAt(ctx, client, sha, want.ReceiptPath())
 	if err != nil {
 		return ResultReceipt{}, err
 	}
+
 	return DecodeResultReceipt(data, want)
 }

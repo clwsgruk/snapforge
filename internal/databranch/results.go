@@ -126,12 +126,14 @@ func DecodeResultReceipt(data []byte, want ResultHandoff) (ResultReceipt, error)
 	if err := DecodeRecord(data, &receipt); err != nil {
 		return ResultReceipt{}, err
 	}
+
 	h := receipt.Handoff
 	if receipt.SchemaVersion != RecordSchemaVersion || receipt.CommitSHA != "" || h.Validate() != nil || !operation.ValidIdentifier(receipt.EventID) ||
 		h.Phase != want.Phase || h.OperationID != want.OperationID || h.RunID != want.RunID || h.RunAttempt != want.RunAttempt ||
 		(want.ArtifactID != 0 && h.ArtifactID != want.ArtifactID) || (want.PayloadDigest != "" && h.PayloadDigest != want.PayloadDigest) {
 		return ResultReceipt{}, fmt.Errorf("%w: result differs from expected handoff at %s", ErrInvalidRecord, want.ReceiptPath())
 	}
+
 	return receipt, nil
 }
 
@@ -141,11 +143,55 @@ func DecodeMonitorPlan(data []byte, run operation.Run) (MonitorPlan, error) {
 	if err := DecodeRecord(data, &plan); err != nil {
 		return MonitorPlan{}, err
 	}
+
 	if plan.SchemaVersion != RecordSchemaVersion || plan.CommitSHA != "" || plan.Owner.Validate() != nil || !plan.Owner.Owns(run) ||
-		len(plan.Repairs.Include) > MaxRepairs || len(plan.Effects.Include) > MaxEffects || (plan.Held != nil && (len(plan.Repairs.Include)+len(plan.Effects.Include) > 0 || len(plan.Held.Include) > MaxRepairs+MaxEffects)) {
+		!plan.validWork() {
 		return MonitorPlan{}, fmt.Errorf("%w: invalid monitor plan for run %d", ErrInvalidRecord, run.ID)
 	}
+
 	return plan, nil
+}
+
+// validWork checks the actual and preview matrices against the same work limits.
+func (p MonitorPlan) validWork() bool {
+	repairs, effects := p.Repairs.Include, p.Effects.Include
+	if repairs == nil || effects == nil || len(repairs) > MaxRepairs || len(effects) > MaxEffects || p.AlreadyOwned < 0 || p.Deferred < 0 || p.MissingVerdict < 0 {
+		return false
+	}
+
+	var held []WorkItem
+
+	if p.Held != nil {
+		if p.Held.Include == nil || len(repairs)+len(effects) != 0 || len(p.Held.Include) > MaxRepairs+MaxEffects {
+			return false
+		}
+
+		held = p.Held.Include
+	}
+
+	ids := make(map[string]bool)
+	repairCount, effectCount := 0, 0
+
+	groups := [][]WorkItem{repairs, effects, held}
+	for group, items := range groups {
+		for _, item := range items {
+			if !operation.ValidIdentifier(item.ID) || !operation.ValidRepository(item.Repository) || ids[item.ID] {
+				return false
+			}
+
+			ids[item.ID] = true
+			switch {
+			case item.Route == string(operation.KindRepair) && group != 1:
+				repairCount++
+			case operation.AutomaticEffectAction(operation.Action(item.Route)) && group != 0:
+				effectCount++
+			default:
+				return false
+			}
+		}
+	}
+
+	return repairCount <= MaxRepairs && effectCount <= MaxEffects
 }
 
 // MaxRepairs and MaxEffects bound the work reserved in a single monitor run.
@@ -163,14 +209,17 @@ func DecodeRecoveryReceipt(data []byte, recorder operation.Run) (RecoveryReceipt
 	if err := DecodeRecord(data, &receipt); err != nil {
 		return RecoveryReceipt{}, err
 	}
+
 	if receipt.SchemaVersion != RecordSchemaVersion || receipt.CommitSHA != "" || receipt.Recorder != recorder || !commitSHA.MatchString(receipt.InspectedHead) ||
 		len(receipt.EventIDs) == 0 || len(receipt.EventIDs) > MaxRecoveryEvents {
 		return RecoveryReceipt{}, fmt.Errorf("%w: recovery receipt differs from recorder", ErrInvalidRecord)
 	}
+
 	for _, id := range receipt.EventIDs {
 		if !operation.ValidIdentifier(id) {
 			return RecoveryReceipt{}, fmt.Errorf("%w: invalid recovered event ID", ErrInvalidRecord)
 		}
 	}
+
 	return receipt, nil
 }

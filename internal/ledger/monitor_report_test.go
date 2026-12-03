@@ -51,7 +51,7 @@ func TestMonitorReportUsesOnlyOwnScanPlanAndReceipts(t *testing.T) {
 	}
 	put(scan.ReceiptPath(), databranch.ResultReceipt{SchemaVersion: databranch.RecordSchemaVersion, Handoff: scan, EventID: event.EventID, Accepted: true, Outcome: event.Outcome})
 	put("runs/42/plan.json", databranch.MonitorPlan{
-		SchemaVersion: databranch.RecordSchemaVersion, Owner: *owner, Deferred: 2,
+		SchemaVersion: databranch.RecordSchemaVersion, Owner: *owner, Deferred: 2, Effects: databranch.Matrix{Include: []databranch.WorkItem{}},
 		Repairs: databranch.Matrix{Include: []databranch.WorkItem{{ID: item.ID, Repository: item.Subject.Repository, Route: "repair"}}},
 	})
 
