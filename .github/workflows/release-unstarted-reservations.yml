@@ -1,0 +1,64 @@
+name: Release unstarted cutover reservations
+on: workflow_dispatch
+permissions: {}
+concurrency:
+  group: snapforge-data-writer
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha'
+    environment: data-publisher
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SNAPFORGE_PUBLISHER_CLIENT_ID }}
+          private-key: ${{ secrets.SNAPFORGE_PUBLISHER_PRIVATE_KEY }}
+          owner: clwsgruk
+          repositories: snapforge
+          permission-contents: write
+          permission-actions: read
+
+      - name: Release only the ten claims whose matrix never started
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          plan=348ab65907434c60becd84d4d58c676d2019b75f
+          prior=6352e81d69387535f56efde424ba039bea3cfcb2
+          baseline_tree=44d830091fe20e0d1c4900353ab0cfcfdd6ce2f3
+          run=47147546297
+
+          for workflow in monitor.yaml maintenance.yml; do
+            [[ "$(gh api "$api/actions/workflows/$workflow" --jq .state)" == disabled_manually ]]
+          done
+          [[ "$(gh api "$api/git/ref/heads/data" --jq .object.sha)" == "$plan" ]]
+          gh api "$api/commits/$plan" | jq -e --arg prior "$prior" '
+            .commit.verification.verified and .author.id == 363120791 and .committer.id == 19864447 and [.parents[].sha] == [$prior]' >/dev/null
+          gh api "$api/commits/$prior" | jq -e --arg tree "$baseline_tree" '
+            .commit.verification.verified and .author.id == 363120791 and .commit.tree.sha == $tree' >/dev/null
+          gh api "$api/actions/runs/$run" | jq -e '
+            .head_sha == "c2472a7ed029e321253b95243fc6f03fb429d3cc" and .path == ".github/workflows/monitor.yaml"
+            and .status == "completed" and .conclusion == "success" and .run_attempt == 1' >/dev/null
+          gh api "$api/actions/runs/$run/attempts/1/jobs?per_page=100" | jq -e '
+            .total_count == 7 and ([.jobs[].id] | sort) ==
+            [144399656693,144401984546,144402576466,144402576908,144403112621,144403114761,144403115489]
+            and any(.jobs[]; .id == 144403114761 and .conclusion == "skipped")' >/dev/null
+
+          # Start with the exact pre-reservation tree and preserve the immutable plan.
+          jq -n --arg base "$baseline_tree" --arg path "runs/$run/plan.json" '
+            {base_tree:$base,tree:[{path:$path,mode:"100644",type:"blob",sha:"73235bc29cd8ed48e20e8d72a50becf7459564ea"}]}' > tree.json
+          tree=$(gh api --method POST "$api/git/trees" --input tree.json --jq .sha)
+          [[ "$tree" == 1e7cb35fa4802427ded67bb1528cfc56641a7d3a ]]
+          jq -n --arg parent "$plan" --arg tree "$tree" '
+            {message:"chore(data): release ten unstarted reservations from monitor 47147546297",tree:$tree,parents:[$parent]}' > commit.json
+          release=$(gh api --method POST "$api/git/commits" --input commit.json --jq .sha)
+          gh api "$api/commits/$release" | jq -e --arg plan "$plan" --arg tree "$tree" '
+            .commit.verification.verified and .author.id == 363120791 and .committer.id == 19864447 and
+            [.parents[].sha] == [$plan] and .commit.tree.sha == $tree' >/dev/null
+          gh api --method PATCH "$api/git/refs/heads/data" -f sha="$release" -F force=false --jq .object.sha
