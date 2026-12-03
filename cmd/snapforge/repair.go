@@ -143,7 +143,7 @@ func (o *repairCommandOptions) bindFlags(command *cobra.Command, mode repairComm
 		requireFlags(command, "operation-id")
 	case repairRun:
 		o.bindRunFlags(command, defaults)
-		flags.StringVar(&o.run.RevisionPatch, "revision-patch", defaults.revisionPatch, "Private path for the verified predecessor patch")
+		flags.StringVar(&o.run.RevisionPatch, "revision-patch", "", "Verified predecessor patch for a revision (defaults to private/revision.patch under --work-dir for revisions)")
 		flags.StringVar(&o.run.CandidatePath, "candidate", defaults.candidate, "Validated candidate bundle")
 		flags.StringVar(&o.run.OutputPath, "output", defaults.rawEnvelope, "Private worker envelope")
 	case repairNormalize:

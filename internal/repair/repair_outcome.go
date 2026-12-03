@@ -17,10 +17,23 @@ import (
 
 var (
 	errInvalidRepairLoopRequest = errors.New("invalid repair loop request")
+	errUnexpectedRevisionPatch  = errors.New("a previous patch was supplied for a fresh repair")
+	errMissingRevisionPatch     = errors.New("the revision requires a verified patch from the preceding repair")
 	repairRequestIdentifier     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	repairRequestRepository     = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	repairRequestGitSHA         = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
+
+func revisionPatchError(iteration int, path string) error {
+	switch {
+	case iteration == 0 && path != "":
+		return errUnexpectedRevisionPatch
+	case iteration > 0 && path == "":
+		return errMissingRevisionPatch
+	default:
+		return nil
+	}
+}
 
 func validateRepairRequest(request LoopRequest) error {
 	switch {
@@ -31,8 +44,6 @@ func validateRepairRequest(request LoopRequest) error {
 		return fmt.Errorf("%w: run binding is invalid", errInvalidRepairLoopRequest)
 	case request.StartingIteration < 0 || request.StartingIteration >= operation.MaxRepairIterations:
 		return fmt.Errorf("%w: starting iteration is outside the remaining budget", errInvalidRepairLoopRequest)
-	case (request.StartingIteration > 0) != (request.InitialPatchPath != ""):
-		return fmt.Errorf("%w: only a revision needs a verified preceding patch", errInvalidRepairLoopRequest)
 	case !repairRequestIdentifier.MatchString(request.Finding.ID) || !repairRequestRepository.MatchString(request.Finding.Repository):
 		return fmt.Errorf("%w: finding identity is invalid", errInvalidRepairLoopRequest)
 	case request.Classification.FindingID != "" && request.Classification.FindingID != request.Finding.ID:
@@ -49,7 +60,7 @@ func validateRepairRequest(request LoopRequest) error {
 		return fmt.Errorf("%w: deadline is required", errInvalidRepairLoopRequest)
 	}
 
-	return nil
+	return revisionPatchError(request.StartingIteration, request.InitialPatchPath)
 }
 
 func removeStaleCandidate(path string) error {

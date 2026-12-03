@@ -37,13 +37,27 @@ func RunWorker(ctx context.Context, request Request, options WorkerOptions) erro
 		now = time.Now
 	}
 
+	// Preserve a public-safe cause even when setup fails before the first round.
+	fail := func(cause error, reason string) error {
+		if ctx.Err() != nil {
+			return cause
+		}
+
+		return errors.Join(cause, writeRepairResult(request, LoopResult{
+			Outcome: operation.OutcomeWorkerError, RepairIteration: request.RepairIteration, Reason: reason,
+		}, options.OutputPath, now()))
+	}
+	if err := revisionPatchError(request.RepairIteration, options.RevisionPatch); err != nil {
+		return fail(err, "Snapforge could not start the repair because "+err.Error()+".")
+	}
+
 	deadline, err := repairDeadline(options.Deadline, options.TimeBudget, now())
 	if err != nil {
-		return err
+		return fail(err, "Snapforge could not start the repair because the deadline was invalid.")
 	}
 
 	if options.ValidationReserve <= 0 {
-		return fmt.Errorf("%w: --validation-reserve must be positive", ErrWorkerConfiguration)
+		return fail(fmt.Errorf("%w: --validation-reserve must be positive", ErrWorkerConfiguration), "Snapforge could not start the repair because no time was reserved for validation.")
 	}
 
 	checkoutDeadline := deadline.Add(-options.ValidationReserve)
@@ -62,7 +76,7 @@ func RunWorker(ctx context.Context, request Request, options WorkerOptions) erro
 	}
 
 	if request.BaseSHA == "" {
-		return ErrInvalidReservation
+		return fail(ErrInvalidReservation, "The repair request did not identify the repository commit to check out.")
 	}
 
 	workspace := filepath.Join(options.WorkspaceRoot, request.OperationID)
@@ -71,11 +85,15 @@ func RunWorker(ctx context.Context, request Request, options WorkerOptions) erro
 			return finishSetupTimeout()
 		}
 
-		return err
+		return fail(err, "Snapforge could not prepare the repository checkout. The repair agent did not start.")
 	}
 
 	result, err := runWorkerLoop(ctx, request, options, deadline)
 	if err != nil {
+		if errors.Is(err, errInvalidRepairLoopRequest) {
+			return fail(err, "Snapforge rejected the repair request before starting the agent. The workflow log identifies the invalid input.")
+		}
+
 		return err
 	}
 

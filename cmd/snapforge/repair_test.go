@@ -117,6 +117,70 @@ func TestRepairCommandPhasesShareWorkDirectory(t *testing.T) {
 	}
 }
 
+func TestRepairRunSelectsPredecessorOnlyForRevisions(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		iteration int
+		retryOf   string
+		flags     []string
+		wantError string
+	}{
+		{name: "new repair"},
+		{name: "fresh retry", retryOf: "op-repair-previous"},
+		{name: "admitted revision", iteration: 1},
+		{name: "revision override", iteration: 2, flags: []string{"--revision-patch", "verified.patch"}},
+		{name: "patch on first repair", flags: []string{"--revision-patch", "unused.patch"}, wantError: "a previous patch was supplied for a fresh repair"},
+		{name: "empty revision override", iteration: 1, flags: []string{"--revision-patch="}, wantError: "the revision requires a verified patch from the preceding repair"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			workDir := t.TempDir()
+			paths := repairPaths(workDir)
+			request := testRepairCommandRequest()
+			request.RepairIteration = tc.iteration
+			request.Lineage.RetryOf = tc.retryOf
+
+			data, err := json.Marshal(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := workerprocess.WriteFile(paths.request, data); err != nil {
+				t.Fatal(err)
+			}
+
+			args := append([]string{"repair", "run", "--work-dir", workDir, "--agent-image", "unused", "--time-budget", "5m"}, tc.flags...)
+			deps := testWorkerDependencies(nil, nil)
+			runErr := executeWorkerCommand(t, deps, args...)
+			want := operation.OutcomeTimeBudgetExhausted
+
+			step := "success"
+			if tc.wantError != "" {
+				want, step = operation.OutcomeWorkerError, "failure"
+
+				if runErr == nil || !strings.Contains(runErr.Error(), tc.wantError) {
+					t.Fatalf("unexpected worker error: %v", runErr)
+				}
+			} else if runErr != nil {
+				t.Fatal(runErr)
+			}
+
+			if err := executeWorkerCommand(t, deps, "repair", "normalize", "--work-dir", workDir, "--step-outcome", step); err != nil {
+				t.Fatal(err)
+			}
+
+			data, err = os.ReadFile(filepath.Join(paths.result, "envelope.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			record, err := operation.Decode(data)
+			if err != nil || record.Outcome != want || record.RepairIteration != tc.iteration || !strings.Contains(record.Reason, tc.wantError) {
+				t.Fatalf("published outcome = %s, iteration = %d, reason = %q, error = %v", record.Outcome, record.RepairIteration, record.Reason, err)
+			}
+		})
+	}
+}
+
 func TestRepairEndsBeforeCheckoutWithoutTimeForValidation(t *testing.T) {
 	directory := t.TempDir()
 	requestPath, outputPath := filepath.Join(directory, "request.json"), filepath.Join(directory, "result.json")
