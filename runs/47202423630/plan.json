@@ -1,0 +1,72 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47202423630,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/gha"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-727f5b471f4cfb3a6e7f5e5774fbfa0f",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-27f4526a8c95a88f02074486580dd5e2",
+        "repository": "snapcrafters/jenkins",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-260dda77c8b1b4f17dbe8162db54906a",
+        "repository": "snapcrafters/luanti",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-53b2545218a81636a6e02bdfbca21269",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-70982663d7593b566dc2194be52481ad",
+        "repository": "snapcrafters/terragrunt",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-d6c1f0ff562ab533abdd461de02d9e5e",
+        "repository": "snapcrafters/mattermost-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-439843d1c4ed0d06a381c469b151e1f7",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-5a17aa664d61788f53e3d32a845b3713",
+        "repository": "snapcrafters/terraform",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-35754eabbbcbbff94e39b4a89eb0296e",
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-63a8ee09cbdc5809dfb639b0b2d1e44f",
+        "repository": "snapcrafters/flightgear",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
