@@ -15,6 +15,59 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
 });
 
+test("all five overview tables align their columns and status indicators", async ({ page }) => {
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...dashboard,
+        in_progress_runs: [{ id: 43, repo: "org/example", name: "Build", role: "build", status: "in_progress" }],
+        pull_requests: [
+          {
+            number: 12,
+            repo: "org/example",
+            title: "Update snap",
+            url: "https://github.com/org/example/pull/12",
+            isDraft: true,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+
+  const tables = page.getByRole("table");
+  const labels = ["In progress", "Failure", "Open", "Draft", "Disabled due to inactivity"];
+
+  await expect(tables).toHaveCount(labels.length);
+
+  for (const [index, label] of labels.entries()) {
+    const table = tables.nth(index);
+    const status = table.getByRole("row").nth(1).getByRole("cell").last();
+
+    await expect(table.getByRole("columnheader").last()).toHaveText("Status");
+    await expect(status.locator(".status-indicator")).toHaveText(label);
+  }
+
+  for (const width of [1440, 864, 768, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+
+    const positions = await tables.evaluateAll((nodes) =>
+      nodes.map((table) => ({
+        columns: Array.from(table.querySelectorAll("tbody tr:first-child td"), (cell) => {
+          const bounds = cell.getBoundingClientRect();
+
+          return [bounds.left, bounds.right];
+        }),
+        statusStart: table.querySelector(".status-indicator")?.getBoundingClientRect().left,
+      })),
+    );
+
+    expect(positions[0].columns).toHaveLength(4);
+
+    for (const position of positions.slice(1)) expect(position).toEqual(positions[0]);
+  }
+});
+
 test("the dashboard and repository failure table fit a narrow viewport", async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) =>
     route.fulfill({
@@ -281,8 +334,10 @@ test("requests re-enablement from the decision card and shows its status in the 
     }),
   );
   await page.reload();
-  await expect(table.getByText("No disabled workflows.")).toBeVisible();
-  await expect(table.getByRole("link")).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Disabled workflows" }).getByText("No disabled workflows."),
+  ).toBeVisible();
+  await expect(table).toHaveCount(0);
 });
 
 test("a report link keeps the verified historical revision through navigation", async ({ page }) => {

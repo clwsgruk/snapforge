@@ -51,6 +51,9 @@ selector or `!important`, colocate and narrowly scope the override, and comment 
 removal condition. Resolve application-owned cascade conflicts through ownership and
 composition.
 
+Use `DashboardTable` and `DashboardTableRow` for tables on the Dashboard overview. They share
+column widths, put the status indicator in the final column and render a headerless empty state.
+
 ## §4 - Operation details and navigation
 
 Keep headings, links and status labels readable. Pair status colour with text. Show the revision

@@ -69,7 +69,8 @@ still appear in their respective dashboard tables.
 ### Re-enable a disabled workflow
 
 The **Disabled workflows** table at the bottom of the dashboard lists workflows from the
-latest observation. **Re-enabled?** shows the outcome for that period of inactivity.
+latest observation. **Status** shows why GitHub marked the workflow disabled.
+**Re-enabled?** shows the outcome for that period of inactivity.
 A request stays visible while pending or skipped. The row disappears when GitHub
 confirms the workflow is active. A newer scan that observes it disabled puts it back
 in the table. The operation and its receipt remain in the run history.

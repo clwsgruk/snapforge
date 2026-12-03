@@ -4,7 +4,7 @@
 .workflow-enablement__mobile-label {
   display: none;
 }
-@media (max-width: 36rem) {
+@media (max-width: 48rem) {
   .workflow-enablement__mobile-label {
     display: inline;
   }
@@ -132,34 +132,13 @@
   margin: var(--dimension-100) 0 0;
 }
 
-.github-workflow-table-shell {
-  margin-block-start: var(--dimension-150);
-}
-.github-workflow-table {
-  min-inline-size: 0;
-  table-layout: fixed;
-}
-.github-workflow-table__work {
-  inline-size: 27%;
-}
-.github-workflow-table__context {
-  inline-size: 35%;
-}
-.github-workflow-table__run {
-  inline-size: 20%;
-}
-.github-workflow-table__status {
-  inline-size: 18%;
-}
 .github-workflow-table__identity,
 .github-workflow-table__metadata {
   display: grid;
   gap: var(--dimension-025);
   min-inline-size: 0;
 }
-.github-workflow-table__identity > span,
-.github-workflow-table__metadata,
-.github-workflow-table__reason {
+.github-workflow-table__identity > span {
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-300);
 }
@@ -177,21 +156,6 @@
 }
 .github-workflow-table__run-link {
   min-inline-size: 0;
-}
-.github-workflow-table--failed .github-workflow-table__work {
-  inline-size: 25%;
-}
-.github-workflow-table--failed .github-workflow-table__context {
-  inline-size: 39%;
-}
-.github-workflow-table--failed .github-workflow-table__run {
-  inline-size: 20%;
-}
-.github-workflow-table--failed .github-workflow-table__status {
-  inline-size: 16%;
-}
-.monitor-table .github-workflow-table__status-cell {
-  text-align: center;
 }
 .github-workflow-table__reason {
   line-height: 1.4;
@@ -220,7 +184,7 @@
   font-size: var(--dimension-size-fontSize-400);
   margin: var(--dimension-050) 0;
 }
-.snapshot-action-list p {
+.action-card p {
   margin: var(--dimension-100) 0;
   overflow-wrap: anywhere;
 }
@@ -255,9 +219,6 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-250);
 }
-.disabled-workflows td {
-  overflow-wrap: anywhere;
-}
 .repair-status-card__heading,
 .repair-status-card__meta {
   align-items: start;
@@ -288,54 +249,12 @@
 }
 
 @media (max-width: 64rem) {
-  .github-workflow-table th,
-  .github-workflow-table td {
-    padding-inline: var(--dimension-050);
-  }
   .github-workflow-table__identity strong,
   .github-workflow-table__reason,
   .github-workflow-table__title > span,
   .github-workflow-table__title > a {
     overflow-wrap: anywhere;
     white-space: normal;
-  }
-}
-
-@media (max-width: 48rem) {
-  .github-workflow-table-shell {
-    overflow-x: visible;
-  }
-  .github-workflow-table {
-    min-inline-size: 0;
-  }
-  .github-workflow-table,
-  .github-workflow-table tbody,
-  .github-workflow-table tr,
-  .github-workflow-table td {
-    display: block;
-  }
-  .github-workflow-table thead {
-    display: none;
-  }
-  .github-workflow-table tr:not(.empty-table-row) {
-    border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding-block: var(--dimension-100);
-  }
-  .monitor-table.github-workflow-table td {
-    border: 0;
-    min-inline-size: 0;
-    padding-block: var(--dimension-050);
-  }
-  .github-workflow-table td:first-child,
-  .github-workflow-table td:nth-child(2) {
-    grid-column: 1 / -1;
-  }
-  .github-workflow-table td:nth-child(4) {
-    align-self: end;
-    grid-column: 2;
-    grid-row: 3;
   }
 }
 

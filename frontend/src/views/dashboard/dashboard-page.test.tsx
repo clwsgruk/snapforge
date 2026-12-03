@@ -38,6 +38,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test("shows a message without column headers in every empty overview section", () => {
+  render(<DashboardPage dashboard={emptyDashboard} onChanged={() => {}} />);
+
+  for (const message of [
+    "No decisions pending.",
+    "No repair operations recorded.",
+    "No GitHub workflows are currently running.",
+    "No failed GitHub workflows in the latest observation.",
+    "No open testing issues.",
+    "No open pull requests.",
+    "No disabled workflows.",
+  ]) {
+    expect(screen.getByText(message)).toBeVisible();
+  }
+
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});
+
 test("makes repository identity and the original failure prominent", () => {
   render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
   expect(screen.queryByText("snapcrafters/example")).not.toBeInTheDocument();
