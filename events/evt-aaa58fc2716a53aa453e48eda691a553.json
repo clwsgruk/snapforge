@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-aaa58fc2716a53aa453e48eda691a553",
+  "payload_digest": "sha256:3ec6e3c1a5420178a08abe6c33c9276440a6c8aca0025a9d7ccd4d458c4deaa9",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-aaa58fc2716a53aa453e48eda691a553",
+    "recorded_at": "2026-12-03T18:07:05.2697849Z",
+    "operation_id": "op-classify-fb00d79227953594ff2fc93d2281647f",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/terraform",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47168029595,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}

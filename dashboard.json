@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-03T18:05:31.605805557Z",
+  "generated_at": "2026-12-03T18:07:05.2697849Z",
   "application_version": "1ac3f793c29086afdb6adaf1feebef2e1f4b8890",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -1383,21 +1383,16 @@
       "created_at": "2026-12-03T17:58:32Z"
     },
     {
-      "id": "classification-c5e2b9d1c161795d5b939af4e247d3c5",
+      "id": "classification-c5bf8fa2b07d12d96946cce7f3382b1d",
       "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
       "repository": "snapcrafters/terraform",
       "revision": 0,
-      "classifier_id": "unclassified-job",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
-      "evidence": [
-        "Job 144244451074 (🚢 Release to latest/candidate (arm64)): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/terraform/actions/runs/47103876148/job/144244451074",
-        "[log line 1, operation 1] 2026-12-03T12:15:57.8790018Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-03T12:15:57.8817851Z ##[group]Runner Image Provisioner"
-      ],
-      "authoritative": false,
+      "classifier_id": "agent:opencode",
+      "disposition": "transient",
+      "confidence": 0.97,
+      "summary": "Sandboxed triage identified a transient failure.",
+      "evidence": [],
+      "authoritative": true,
       "created_at": "2026-12-03T17:58:48Z"
     },
     {
@@ -2431,15 +2426,32 @@
     {
       "id": "op-classify-fb00d79227953594ff2fc93d2281647f",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/terraform",
         "finding_id": "finding-0cfc0d01e535884a19a36528f153e827"
       },
       "created_at": "2026-12-03T17:59:09Z",
-      "updated_at": "2026-12-03T17:59:09Z",
+      "updated_at": "2026-12-03T18:06:28.910090542Z",
+      "completed_at": "2026-12-03T18:06:28.910090542Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47168029595,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-03T18:06:28.910090542Z",
+          "completed_at": "2026-12-03T18:06:28.910090542Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -2460,6 +2472,22 @@
         "head_sha": "68df9c0639f4623b1cc1c3f037a5cbe58b3d0069",
         "workflow_path": ".github/workflows/release-to-candidate.yml",
         "evidence_digest": "sha256:2d91c29a06429206b0959f40f03c53d377fce7d97117b1513da300235656b89f"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+          "observation_ref": "scan:scan-47168029595:snapcrafters/terraform",
+          "observed_at": "2026-12-03T17:58:48Z",
+          "assessment_id": "classification-c5e2b9d1c161795d5b939af4e247d3c5",
+          "policy_revision": "triage-v16",
+          "run_id": 47103876148,
+          "run_attempt": 1,
+          "head_sha": "68df9c0639f4623b1cc1c3f037a5cbe58b3d0069",
+          "workflow_path": ".github/workflows/release-to-candidate.yml",
+          "evidence_digest": "sha256:2d91c29a06429206b0959f40f03c53d377fce7d97117b1513da300235656b89f"
+        },
+        "disposition": "transient",
+        "confidence": 0.97
       }
     },
     {
@@ -2883,6 +2911,27 @@
       }
     },
     {
+      "id": "action-scan-953c6337917f829120d0071b8451a0e7",
+      "kind": "rerun",
+      "repository": "snapcrafters/terraform",
+      "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+      "operation_id": "op-scan-47168029595",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🚢 Release to latest/candidate” failed.",
+      "state": "pending",
+      "binding_hash": "sha256:953c6337917f829120d0071b8451a0e7ca048e8813faabefb7cad3ca07eefd09",
+      "created_at": "2026-12-03T17:58:48Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/terraform",
+          "run_id": 47103876148,
+          "run_attempt": 1
+        },
+        "head_sha": "68df9c0639f4623b1cc1c3f037a5cbe58b3d0069"
+      }
+    },
+    {
       "id": "action-scan-a59bfb1ddfa279bb4201811966dceb39",
       "kind": "enable-workflow",
       "repository": "snapcrafters/codespell",
@@ -3017,6 +3066,12 @@
       "action": "rerun",
       "subject_id": "action-scan-69b02f701b17f547df24694ffa47be90",
       "binding_hash": "sha256:69b02f701b17f547df24694ffa47be901e12d57baf43ce5ce6f55a5aa435db5e",
+      "enabled": true
+    },
+    {
+      "action": "rerun",
+      "subject_id": "action-scan-953c6337917f829120d0071b8451a0e7",
+      "binding_hash": "sha256:953c6337917f829120d0071b8451a0e7ca048e8813faabefb7cad3ca07eefd09",
       "enabled": true
     },
     {
@@ -3640,6 +3695,25 @@
       "kind": "classify",
       "action": "classify.succeeded",
       "repository": "snapcrafters/signal-desktop",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47168029595,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47168029595/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
+    },
+    {
+      "event_id": "evt-aaa58fc2716a53aa453e48eda691a553",
+      "recorded_at": "2026-12-03T18:07:05.2697849Z",
+      "operation_id": "op-classify-fb00d79227953594ff2fc93d2281647f",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/terraform",
       "actor": "github-actions[bot]",
       "status": "succeeded",
       "outcome": "completed",
