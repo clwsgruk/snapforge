@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-e597708f8c015f52d321909cc2938ab5",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 6",
     "subject": {
       "repository": "snapcrafters/terraform",
       "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:3c1784fd441042ced4ae54ac8019e7868ed22666cae5d827c4cefe8cf589da62"
     },
     "created_at": "2026-12-04T14:47:10.440726145Z",
-    "updated_at": "2026-12-04T14:47:10.440726145Z",
+    "updated_at": "2026-12-04T14:47:45.50257952Z",
+    "completed_at": "2026-12-04T14:47:45.50257952Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47356805328,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-04T14:47:45.50257952Z",
+        "completed_at": "2026-12-04T14:47:45.50257952Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/terraform",
+        "url": "https://github.com/snapcrafters/terraform/actions/runs/47103876148/attempts/6",
+        "target_run": {
+          "repository": "snapcrafters/terraform",
+          "run_id": 47103876148,
+          "run_attempt": 6
+        },
+        "recorded_at": "2026-12-04T14:47:45.50257952Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-0458b0d92520d274544eefcc11a3f245",
+      "payload_digest": "sha256:fcf3e34e1524f7e7f1c36b3bfe8c3af76831a46676add452bc91444b6475e007",
+      "occurred_at": "2026-12-04T14:47:45.50257952Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-0458b0d92520d274544eefcc11a3f245"
 }
