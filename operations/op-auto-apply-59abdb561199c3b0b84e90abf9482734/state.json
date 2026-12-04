@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-59abdb561199c3b0b84e90abf9482734",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/flightgear",
+      "finding_id": "finding-49a333e40df53770b326b41d0c2099d9",
+      "action_id": "action-scan-987df7083853b38b3c3349eebbebcfd8"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47404415966"
+    },
+    "request_id": "req-auto-59abdb561199c3b0b84e90abf9482734",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-987df7083853b38b3c3349eebbebcfd8",
+      "expected_binding": "sha256:987df7083853b38b3c3349eebbebcfd8d4a9105828d0fc77eb5fd1bd9b2324bb"
+    },
+    "created_at": "2026-12-04T19:08:54.698523907Z",
+    "updated_at": "2026-12-04T19:08:54.698523907Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47404415966,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}

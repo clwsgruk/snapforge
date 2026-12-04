@@ -1,0 +1,52 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47404415966,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-05b167595f94637de08887e2a7f40069",
+        "repository": "snapcrafters/jenkins",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-43ba0b19220d5cdd5a0e62b2c012180e",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-7b91b30de786fb580f8910e0671f110f",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-db59270eeade36bedb2450758e5ea8ea",
+        "repository": "snapcrafters/terraform",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-59abdb561199c3b0b84e90abf9482734",
+        "repository": "snapcrafters/flightgear",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-6589dc0d604793850a7b26374050a3ec",
+        "repository": "snapcrafters/simplenote",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
