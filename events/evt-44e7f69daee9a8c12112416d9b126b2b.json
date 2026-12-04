@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-44e7f69daee9a8c12112416d9b126b2b",
+  "payload_digest": "sha256:6bc7b745fff012b8feec5c4e0f8c81588298b03bc9f4a86456f12d1d68b805d3",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-44e7f69daee9a8c12112416d9b126b2b",
+    "recorded_at": "2026-12-04T19:12:21.265234812Z",
+    "operation_id": "op-auto-apply-43ba0b19220d5cdd5a0e62b2c012180e",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/ruff",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-43ba0b19220d5cdd5a0e62b2c012180e",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47404415966,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47404415966/attempts/1",
+    "reason": "rerun requested for failed attempt 43"
+  }
+}
