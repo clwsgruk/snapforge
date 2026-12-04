@@ -26,7 +26,7 @@ func TestMonitorReportShowsMissingPublicationAndExactProposalLinks(t *testing.T)
 	const repository = "clwsgruk/snapforge"
 
 	run := operation.Run{Repository: repository, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 3, JobID: 250}
-	owner := &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}
+	owner := &operation.ClaimOwner{Run: run, Ref: "refs/heads/main"}
 	item := databranch.Operation{
 		ID: "op-repair", Owner: owner, Kind: operation.KindRepair, Outcome: operation.OutcomeValidated,
 		Subject: operation.Subject{Repository: "snapcrafters/example"}, Reason: "validated | patch",
@@ -100,7 +100,7 @@ func TestMonitorReportCommandRequiresClaimedPublications(t *testing.T) {
 			if test.plan {
 				reader.store(t, "runs/42/plan.json", databranch.MonitorPlan{
 					Effects: databranch.Matrix{Include: []databranch.WorkItem{}}, Repairs: databranch.Matrix{Include: []databranch.WorkItem{}},
-					SchemaVersion: databranch.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
+					SchemaVersion: databranch.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/main"},
 				})
 			}
 

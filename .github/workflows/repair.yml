@@ -18,7 +18,7 @@ jobs:
   classify:
     name: "Classify [${{ inputs.operation_id }}]"
     if: >-
-      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/monitor.yaml@refs/heads/gha' &&
+      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/monitor.yaml@refs/heads/main' &&
       startsWith(inputs.operation_id, 'op-classify-')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -111,7 +111,7 @@ jobs:
   repair:
     name: "Repair [${{ inputs.operation_id }}]"
     if: >-
-      github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha' &&
+      github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/main' &&
       !startsWith(inputs.operation_id, 'op-classify-')
     runs-on: ubuntu-26.04
     timeout-minutes: 330

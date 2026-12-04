@@ -18,7 +18,7 @@ permissions: {}
 jobs:
   scan:
     name: Scan pinned inventory
-    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha'
+    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -252,7 +252,7 @@ jobs:
   finish:
     name: Publish remaining operator decisions
     needs: report
-    if: ${{ always() && github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha' }}
+    if: ${{ always() && github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/main' }}
     permissions:
       actions: read
       contents: read

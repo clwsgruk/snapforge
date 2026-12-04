@@ -305,12 +305,12 @@ func directTestPublisher(t *testing.T, fake *fakeGit, override func(http.Respons
 			_, _ = fmt.Sscanf(r.URL.Path, "/repos/"+directRepo+"/actions/runs/%d/attempts/%d", &runID, &attempt)
 			writeFakeJSON(w, map[string]any{
 				"id": runID, "run_attempt": attempt, "path": ".github/workflows/" + operation.MonitorWorkflow,
-				"event": "schedule", "created_at": testPublishTime, "head_branch": "gha", "head_sha": strings.Repeat("a", 40),
+				"event": "schedule", "created_at": testPublishTime, "head_branch": "main", "head_sha": strings.Repeat("a", 40),
 				"head_repository":  map[string]string{"full_name": directRepo},
 				"actor":            map[string]any{"login": "actor", "id": 3},
 				"triggering_actor": map[string]any{"login": "actor", "id": 3},
 			})
-		case strings.HasPrefix(r.URL.Path, "/repos/"+directRepo+"/compare/"):
+		case strings.HasPrefix(r.URL.Path, "/repos/"+directRepo+"/compare/main..."):
 			writeFakeJSON(w, map[string]string{"status": "identical"})
 		case r.URL.Path == "/repos/"+directRepo+"/commits":
 			fake.directTestRecordCommit(w, r)
@@ -373,7 +373,7 @@ func TestDirectDecisionRejectsAProducerAttemptFromAnotherActor(t *testing.T) {
 
 		writeFakeJSON(w, map[string]any{
 			"id": 42, "run_attempt": 1, "path": ".github/workflows/decision.yml", "event": "workflow_dispatch",
-			"head_branch": "gha", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
+			"head_branch": "main", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
 			"actor": bot, "triggering_actor": trigger,
 		})
 

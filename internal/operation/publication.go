@@ -7,6 +7,18 @@ import (
 	"strings"
 )
 
+const (
+	// ControllerBranch is the source branch trusted to run operational workflows.
+	ControllerBranch = "main"
+	// ControllerRef is the fully qualified ref recorded on new claims.
+	ControllerRef = "refs/heads/" + ControllerBranch
+)
+
+// RecordedControllerRef recognizes the refs found in signed controller history.
+func RecordedControllerRef(ref string) bool {
+	return ref == ControllerRef || ref == "refs/heads/gha"
+}
+
 // ClaimOwner identifies the controller workflow that reserved an operation.
 // Run.Attempt is the reserving attempt. A later attempt of the same run may
 // publish if the trusted producer handoff identifies that attempt.
@@ -19,7 +31,7 @@ type ClaimOwner struct {
 func (o ClaimOwner) Validate() error {
 	var p problems
 	o.Run.validate(&p, "claim owner")
-	p.check(o.Ref == "refs/heads/gha", "claim owner ref must be refs/heads/gha")
+	p.check(RecordedControllerRef(o.Ref), "unrecognized claim owner ref")
 
 	return p.err()
 }
@@ -27,6 +39,11 @@ func (o ClaimOwner) Validate() error {
 // Owns reports whether a producer belongs to this claim's controller run.
 func (o ClaimOwner) Owns(run Run) bool {
 	return o.Run.Repository == run.Repository && o.Run.Workflow == run.Workflow && o.Run.ID == run.ID && run.Attempt >= o.Run.Attempt
+}
+
+// Authorizes reports whether the current controller can execute the reserved work.
+func (o *ClaimOwner) Authorizes(run Run) bool {
+	return o != nil && o.Ref == ControllerRef && o.Owns(run)
 }
 
 // PayloadDigest binds an artifact member to its exact bytes.

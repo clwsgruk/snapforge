@@ -55,7 +55,7 @@ fresh budget. See [remediators](remediators.md).
 The dashboard's operator App has Contents read and Actions read/write.
 Its private key stays on the backend, and installation tokens refresh in
 memory. Startup verifies the App, installation and repository identity.
-Dispatches use fixed workflows on `gha`.
+Dispatches use fixed workflows on `main`.
 
 Bind the service to host loopback and configure the exact Host allowlist.
 Mutations require same-origin and strict-cookie CSRF checks, plus a current

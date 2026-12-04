@@ -141,7 +141,7 @@ func boundReservation(dashboard databranch.Dashboard, request Request) (databran
 
 func sameReservedRun(reservation databranch.Operation, run operation.Run) bool {
 	if reservation.Owner != nil {
-		return reservation.Owner.Owns(run) && freshEffectClaim(reservation, run)
+		return reservation.Owner.Authorizes(run) && freshEffectClaim(reservation, run)
 	}
 
 	if reservation.Status != operation.StatusPending {

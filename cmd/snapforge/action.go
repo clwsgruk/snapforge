@@ -75,7 +75,7 @@ func newDirectActionCommand(dependencies workerDependencies, use, short string) 
 func directActionRun(effect bool) (operation.Run, error) {
 	const (
 		controller = "clwsgruk/snapforge/.github/workflows/"
-		ref        = "@refs/heads/gha"
+		ref        = "@" + operation.ControllerRef
 	)
 
 	event := os.Getenv("GITHUB_EVENT_NAME")

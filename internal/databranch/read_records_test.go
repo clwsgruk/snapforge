@@ -103,7 +103,7 @@ func TestMonitorPlanAdmitsOnlyBoundedAndExclusiveActualOrHeldWork(t *testing.T) 
 		effects := hegel.Draw(ht, hegel.Integers(0, 11))
 		held := hegel.Draw(ht, hegel.Booleans())
 
-		plan := databranch.MonitorPlan{SchemaVersion: databranch.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}, Repairs: databranch.Matrix{Include: []databranch.WorkItem{}}, Effects: databranch.Matrix{Include: []databranch.WorkItem{}}}
+		plan := databranch.MonitorPlan{SchemaVersion: databranch.RecordSchemaVersion, Owner: operation.ClaimOwner{Run: run, Ref: "refs/heads/main"}, Repairs: databranch.Matrix{Include: []databranch.WorkItem{}}, Effects: databranch.Matrix{Include: []databranch.WorkItem{}}}
 		for i := range repairs {
 			plan.Repairs.Include = append(plan.Repairs.Include, databranch.WorkItem{ID: fmt.Sprintf("repair-%d", i), Repository: "owner/repo", Route: "repair"})
 		}

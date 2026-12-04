@@ -43,7 +43,7 @@ func (f *claimJobFixture) Get(_ context.Context, path string, target any) error 
 		}
 
 		payload = fmt.Sprintf(`{"id":42,"run_attempt":%d,"path":".github/workflows/monitor.yaml","status":%q,"conclusion":%q,
-			"head_branch":"gha","head_repository":{"full_name":"clwsgruk/snapforge"},"head_sha":%q,
+			"head_branch":"main","head_repository":{"full_name":"clwsgruk/snapforge"},"head_sha":%q,
 			"updated_at":"2026-11-30T11:01:00Z"}`, attempt, status, f.conclusion, strings.Repeat("a", 40))
 	}
 
@@ -101,7 +101,7 @@ func claimRecoveryFixture(kind operation.Kind) (databranch.Dashboard, operation.
 	recorder := operation.Run{Repository: directRepo, Workflow: operation.MaintenanceWorkflow, ID: 99, Attempt: 1}
 	item := databranch.Operation{
 		ID: "op-reserved", Kind: kind, Status: operation.StatusPending,
-		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}, CreatedAt: testPublishTime,
+		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/main"}, CreatedAt: testPublishTime,
 	}
 
 	return databranch.Dashboard{Operations: []databranch.Operation{item}}, recorder
@@ -148,13 +148,13 @@ func TestProtectedRecoveryReplaysAcceptedRefUpdate(t *testing.T) {
 		case "/repos/" + directRepo + "/actions/runs/99/attempts/1":
 			writeFakeJSON(w, map[string]any{
 				"id": 99, "run_attempt": 1, "path": ".github/workflows/maintenance.yml", "event": "schedule", "created_at": testPublishTime,
-				"head_branch": "gha", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
+				"head_branch": "main", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
 				"actor": map[string]any{"login": "actor", "id": 3}, "triggering_actor": map[string]any{"login": "actor", "id": 3},
 			})
 		case "/repos/" + directRepo + "/actions/runs/42":
 			writeFakeJSON(w, map[string]any{
 				"id": 42, "run_attempt": 1, "path": ".github/workflows/monitor.yaml", "status": "completed", "conclusion": "failure",
-				"head_branch": "gha", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
+				"head_branch": "main", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
 				"updated_at": testPublishTime.Add(time.Minute),
 			})
 		case "/repos/" + directRepo + "/actions/runs/42/attempts/1/jobs":

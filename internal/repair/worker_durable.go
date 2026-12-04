@@ -89,7 +89,7 @@ func stageDurable(ctx context.Context, client *github.Client, options DurableSta
 func stagingClaimOwns(record databranch.OperationRecord, options DurableStaging) bool {
 	owner := record.Operation.Owner
 
-	return owner != nil && owner.Ref == "refs/heads/gha" && owner.Owns(options.Run) &&
+	return owner.Authorizes(options.Run) &&
 		record.Operation.ID == options.OperationID && record.TerminalEventID == options.ValidationID &&
 		record.Operation.Outcome == operation.OutcomeValidated
 }

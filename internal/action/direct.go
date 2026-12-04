@@ -156,7 +156,7 @@ func effectClaim(dashboard databranch.Dashboard, id string, run operation.Run, n
 		}
 	}
 
-	if item.Kind != operation.KindApply || item.Owner == nil || item.Owner.Validate() != nil || !item.Owner.Owns(run) || item.Intent == nil {
+	if item.Kind != operation.KindApply || !item.Owner.Authorizes(run) || item.Owner.Validate() != nil || item.Intent == nil {
 		return databranch.Operation{}, Request{}, fmt.Errorf("%w: no committed effect owned by this workflow run", errInvalidRequest)
 	}
 

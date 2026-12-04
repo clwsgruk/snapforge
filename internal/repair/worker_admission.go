@@ -61,7 +61,7 @@ func claimedRepairRequest(dashboard databranch.Dashboard, run operation.Run, id,
 	claim := dashboard.Operations[index]
 	// A later attempt can replay the publisher or staging job from the original
 	// evidence. Only a fresh claim can authorize another agent invocation.
-	if claim.Owner == nil || claim.Owner.Ref != "refs/heads/gha" || !claim.Owner.Owns(run) ||
+	if !claim.Owner.Authorizes(run) ||
 		claim.Owner.Run.Attempt != run.Attempt || claim.Kind != operation.KindRepair || claim.Status != operation.StatusPending || claim.Budget == nil || claim.RepairObservation == nil {
 		return Request{}, AdmissionBinding{}, ErrInvalidReservation
 	}

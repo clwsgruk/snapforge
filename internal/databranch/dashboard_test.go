@@ -43,6 +43,28 @@ func TestDashboardFixtureRoundTripsCanonically(t *testing.T) {
 	}
 }
 
+func TestDashboardPreservesClaimRefAfterBranchRename(t *testing.T) {
+	t.Parallel()
+
+	_, dashboard := readDashboardFixture(t)
+	owner := operation.ClaimOwner{Run: dashboard.LastScan.Run, Ref: "refs/heads/gha"}
+	dashboard.Operations[0].Owner = &owner
+
+	data, err := dashboard.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := DecodeDashboard(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Operations[0].Owner == nil || *got.Operations[0].Owner != owner {
+		t.Fatalf("historical claim owner = %+v, want %+v", got.Operations[0].Owner, owner)
+	}
+}
+
 func TestDashboardEncodingIgnoresJSONLayout(t *testing.T) {
 	_, base := readDashboardFixture(t)
 	hegel.Test(t, func(ht *hegel.T) {

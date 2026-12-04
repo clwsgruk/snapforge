@@ -188,7 +188,7 @@ test("a pending repair links to its owning workflow before any phases are publis
     subject: { repository: "snapcrafters/webkitgtk-sdk" },
     phases: [],
     owner: {
-      ref: "refs/heads/gha",
+      ref: "refs/heads/main",
       run: { repository: "clwsgruk/snapforge", workflow: "monitor.yaml", run_id: 17009, run_attempt: 2 },
     },
   };

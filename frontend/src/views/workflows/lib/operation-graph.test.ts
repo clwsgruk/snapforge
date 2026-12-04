@@ -332,7 +332,7 @@ test("links a pending operation to its reserved run", () => {
     operator_retry_allowed: false,
     phases: [],
     owner: {
-      ref: "refs/heads/gha",
+      ref: "refs/heads/main",
       run: { repository: controller, workflow: "monitor.yaml", run_id: 42, run_attempt: 2 },
     },
   };

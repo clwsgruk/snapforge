@@ -324,7 +324,7 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	fixture := buildStagedRepairWorkflowFixture(t, operation.MonitorWorkflow)
 	validation := fixture.validation
 	validation.Actor = fixture.audit.Entry.Actor
-	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/gha"}
+	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/main"}
 	run := *validation.Run
 	run.Attempt++
 	options := DurableStaging{Run: run, OperationID: validation.OperationID, ValidationID: validation.EventID}
@@ -423,7 +423,7 @@ func TestRevisionRestoresExactPredecessorPatchAfterUploadExpiry(t *testing.T) {
 	fixture := buildStagedRepairFixture(t)
 	validation := fixture.validation
 	validation.Actor = fixture.audit.Entry.Actor
-	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/gha"}
+	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/main"}
 
 	files, _ := publishedRepairFiles(t, fixture, validation)
 	binding := AdmissionBinding{

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -20,7 +21,6 @@ const (
 	defaultRepository   = "clwsgruk/snapforge"
 	defaultStateRef     = "refs/heads/data"
 	defaultSnapshotPath = "dashboard.json"
-	defaultWorkflowRef  = "gha"
 	defaultAppID        = 5993321
 	defaultInstallID    = 187507950
 	defaultAppKeyFile   = "/run/secrets/snapforge-operator-key"
@@ -57,7 +57,7 @@ type Config struct {
 func defaultConfig() Config {
 	return Config{
 		Listen: defaultListen, Repository: defaultRepository, StateRef: defaultStateRef, SnapshotPath: defaultSnapshotPath,
-		WorkflowRef: defaultWorkflowRef, GitHubAppID: defaultAppID, GitHubAppInstallationID: defaultInstallID,
+		WorkflowRef: operation.ControllerBranch, GitHubAppID: defaultAppID, GitHubAppInstallationID: defaultInstallID,
 		GitHubAppKeyFile: defaultAppKeyFile, Operator: "jnsgruk", PublicURL: defaultPublicURL, AllowedHosts: append([]string{}, defaultAllowedHost...),
 	}
 }

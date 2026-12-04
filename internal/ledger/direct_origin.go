@@ -30,7 +30,7 @@ func (a *GitAPI) verifyDirectRun(ctx context.Context, h databranch.ResultHandoff
 	}
 
 	if run.ID != h.RunID || run.Attempt != h.RunAttempt || run.Path != ".github/workflows/"+run.Workflow ||
-		!phasePermits(h.Phase, run.Workflow) || run.HeadRepository != a.repository || run.HeadBranch != "gha" ||
+		!phasePermits(h.Phase, run.Workflow) || run.HeadRepository != a.repository || run.HeadBranch != operation.ControllerBranch ||
 		run.Actor == "" || run.ActorID <= 0 || run.TriggeringActor == "" || run.TriggeringActorID <= 0 {
 		return ActionsRun{}, fmt.Errorf("%w: untrusted producer workflow coordinates", ErrArtifactBinding)
 	}

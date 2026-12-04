@@ -170,7 +170,7 @@ func TestRecoveryFinishesCancelledMonitorWithoutClaims(t *testing.T) {
 			status = "in_progress"
 		}
 
-		writeFakeJSON(w, map[string]any{"id": 42, "run_attempt": 2, "status": status, "conclusion": "cancelled", "path": ".github/workflows/monitor.yaml", "head_branch": "gha", "head_repository": map[string]string{"full_name": directRepo}})
+		writeFakeJSON(w, map[string]any{"id": 42, "run_attempt": 2, "status": status, "conclusion": "cancelled", "path": ".github/workflows/monitor.yaml", "head_branch": "main", "head_repository": map[string]string{"full_name": directRepo}})
 
 		return true
 	})

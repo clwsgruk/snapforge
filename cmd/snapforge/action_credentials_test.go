@@ -46,7 +46,7 @@ func operatorEffectDashboard(t *testing.T, verb operation.Action) []byte {
 	claim := databranch.Operation{
 		ID: "op-apply-req-one", Kind: operation.KindApply, Status: operation.StatusPending,
 		Subject: subject, RequestID: pending.RequestID, Intent: &intent, CreatedAt: now, UpdatedAt: now,
-		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
+		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/main"},
 	}
 	dashboard := ledger.EmptyDashboard("test", now)
 	dashboard.PendingActions = []databranch.PendingAction{pending}
@@ -66,7 +66,7 @@ func trustedOperatorEnvironment(t *testing.T) {
 	t.Setenv("GITHUB_RUN_ID", "42")
 	t.Setenv("GITHUB_RUN_ATTEMPT", "1")
 	t.Setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
-	t.Setenv("GITHUB_WORKFLOW_REF", "clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/gha")
+	t.Setenv("GITHUB_WORKFLOW_REF", "clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/main")
 	t.Setenv("GITHUB_ACTOR", operation.OperatorBot)
 	t.Setenv("GITHUB_TRIGGERING_ACTOR", operation.OperatorBot)
 	t.Setenv("GITHUB_TOKEN", "controller")

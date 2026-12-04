@@ -107,7 +107,7 @@ func inlineRepairRun() (operation.Run, error) {
 	repository := os.Getenv("GITHUB_REPOSITORY")
 	workflow, ok := strings.CutPrefix(os.Getenv("GITHUB_WORKFLOW_REF"), repository+"/.github/workflows/")
 
-	workflow, supported := strings.CutSuffix(workflow, "@refs/heads/gha")
+	workflow, supported := strings.CutSuffix(workflow, "@"+operation.ControllerRef)
 	if !ok || !supported || (workflow != operation.MonitorWorkflow && workflow != "decision.yml") {
 		return operation.Run{}, repair.ErrInvalidReservation
 	}

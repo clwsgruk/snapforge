@@ -39,7 +39,7 @@ func inspectClaims(ctx context.Context, github claimReader, dashboard databranch
 		return strings.Compare(a.ID, b.ID)
 	})
 
-	byRun := make(map[operation.Run]ownedAttempt)
+	byOwner := make(map[operation.ClaimOwner]ownedAttempt)
 
 	var checked int
 
@@ -56,7 +56,7 @@ func inspectClaims(ctx context.Context, github claimReader, dashboard databranch
 
 		checked++
 
-		attempt, found := byRun[claim.Owner.Run]
+		attempt, found := byOwner[*claim.Owner]
 		if !found {
 			var err error
 
@@ -69,7 +69,7 @@ func inspectClaims(ctx context.Context, github claimReader, dashboard databranch
 				result.LookupIssues++
 			}
 
-			byRun[claim.Owner.Run] = attempt
+			byOwner[*claim.Owner] = attempt
 		}
 
 		event, err := attempt.recover(claim, recorder, phase)
@@ -179,7 +179,7 @@ func inspectOwnedAttempt(ctx context.Context, github claimReader, owner operatio
 
 func matchesOwner(run actionsRunResponse, owner operation.ClaimOwner) bool {
 	return run.ID == owner.Run.ID && run.RunAttempt >= owner.Run.Attempt && run.HeadRepository.FullName == owner.Run.Repository &&
-		run.HeadBranch == "gha" && run.Path == ".github/workflows/"+owner.Run.Workflow && validCommitSHA(run.HeadSHA)
+		"refs/heads/"+run.HeadBranch == owner.Ref && run.Path == ".github/workflows/"+owner.Run.Workflow && validCommitSHA(run.HeadSHA)
 }
 
 func ownedJobs(ctx context.Context, github claimReader, endpoint string, latest actionsRunResponse) ([]actionsJob, error) {

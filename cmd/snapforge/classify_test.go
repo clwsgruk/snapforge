@@ -152,7 +152,7 @@ func classificationWorkerFixture(t *testing.T) (classificationFixtureClient, dat
 	claim := databranch.Operation{
 		ID: source.ClassificationID(subject.Repository), Subject: subject, Kind: operation.KindClassify, Status: operation.StatusPending,
 		ClassificationSource: source, CreatedAt: now, UpdatedAt: now, Phases: []databranch.Phase{},
-		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
+		Owner: &operation.ClaimOwner{Run: run, Ref: "refs/heads/main"},
 	}
 	dashboard := ledger.EmptyDashboard("test", now)
 	dashboard.Operations = []databranch.Operation{claim}

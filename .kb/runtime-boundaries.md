@@ -10,7 +10,7 @@ IMPORTANT: Read the `.kb/agents.md` file.
 
 ## §1 - Publication authority
 
-Run source and workflows from `gha`. The public `data` branch holds immutable audit records and
+Run source and workflows from `main`. The public `data` branch holds immutable audit records and
 the dashboard snapshot. Its ruleset gives `snapforge-publisher` exclusive write access. Verify
 the trusted producer, artifact, digest and current claim before accepting a result. Commit its
 receipt, audit entry and projection together against the observed head. Bind new work to the
@@ -59,7 +59,7 @@ files per failed job or repair round. Keep raw model transcripts and provider se
 
 ## §6 - Revision provenance
 
-Build each worker from the `gha` commit that started its run. Report the full commit SHA in
+Build each worker from the `main` commit that started its run. Report the full commit SHA in
 `snapforge version` and in the publisher’s `application_version`. Classifier and repair jobs
 build the agent image from the same controller checkout and launch the local image by its full
 ID. [Worker revisions](../docs/actions-pipeline.md#worker-revisions)

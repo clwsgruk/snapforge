@@ -141,7 +141,7 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 		Operations: []databranch.Operation{{
 			ID: id, Kind: operation.KindRepair, Status: operation.StatusPending,
 			Subject:           operation.Subject{Repository: finding.Repository, FindingID: finding.ID},
-			Owner:             &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"},
+			Owner:             &operation.ClaimOwner{Run: run, Ref: "refs/heads/main"},
 			Budget:            &databranch.RepairBudget{MaxIterations: 3},
 			RepairObservation: &databranch.RepairObservation{ObservationRef: finding.ObservationRef, ObservedAt: now, ClassificationID: classification.ID},
 		}},
@@ -185,7 +185,7 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	retry.Lineage.RetryOf = id
 	retry.Owner = &operation.ClaimOwner{Run: operation.Run{
 		Repository: run.Repository, Workflow: "decision.yml", ID: 22, Attempt: 1,
-	}, Ref: "refs/heads/gha"}
+	}, Ref: "refs/heads/main"}
 
 	dashboard.Operations = append(dashboard.Operations, retry)
 	if admitted, _, err := claimedRepairRequest(dashboard, retry.Owner.Run, retry.ID, ""); err != nil || admitted.Lineage.RetryOf != id {

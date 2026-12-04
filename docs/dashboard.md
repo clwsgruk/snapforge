@@ -5,7 +5,7 @@ operator actions through the operator App.
 
 ## Configuration and startup
 
-Push CI publishes the tested dashboard image for the current `gha` head.
+Push CI publishes the tested dashboard image for the current `main` head.
 Pull it on the operator host and check the image's source revision.
 
 ```bash
@@ -36,7 +36,7 @@ index load successfully. The standalone server accepts
 `snapforge-dashboard --config /etc/snapforge/dashboard.yaml`.
 
 Use `--quiet` for error-only logs. The default repository is `clwsgruk/snapforge`
-with `refs/heads/data`, `dashboard.json` and workflow ref `gha`. The binary
+with `refs/heads/data`, `dashboard.json` and workflow ref `main`. The binary
 verifies the configured App and installation before serving. The App needs
 Contents read and Actions read to display state, and Actions write to dispatch and
 resume workflows. Keep its private key on the operator host. For authentication

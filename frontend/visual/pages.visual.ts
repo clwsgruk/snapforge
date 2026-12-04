@@ -80,7 +80,7 @@ for (const width of [1440, 864, 390]) {
       label: "Worker error · 0 of 3 attempts",
       subject: { repository: "snapcrafters/webkitgtk-sdk" },
       owner: {
-        ref: "refs/heads/gha",
+        ref: "refs/heads/main",
         run: { repository: "clwsgruk/snapforge", workflow: "monitor.yaml", run_id: 42, run_attempt: 1 },
       },
       created_at: emptyDashboard.collected_at,

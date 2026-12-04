@@ -1,6 +1,6 @@
 # GitHub Actions pipeline
 
-The trusted workflow ref is `gha`. Each scheduled or requested scan has one
+The trusted workflow ref is `main`. Each scheduled or requested scan has one
 monitor run. The publisher App commits redacted outcomes to `refs/heads/data`.
 The dashboard loads the verified projection from that branch.
 
@@ -48,7 +48,7 @@ verifying the latest attempt has ended.
 | [`decision.yml`](../.github/workflows/decision.yml) | Accept authenticated operator decisions or execute a monitor's committed automatic effect. |
 | [`publish-state.yml`](../.github/workflows/publish-state.yml) | Verify and publish exact worker results, reserve monitor work, or perform protected maintenance. |
 | [`maintenance.yml`](../.github/workflows/maintenance.yml) | Reconcile every 15 minutes and measure the data branch Mondays at 06:23 UTC. Recovery and measurement are also available on demand. |
-| [`ci.yml`](../.github/workflows/ci.yml) | Check source, agent and dashboard images, and publish the tested dashboard image from `gha`. |
+| [`ci.yml`](../.github/workflows/ci.yml) | Check source, agent and dashboard images, and publish the tested dashboard image from `main`. |
 
 ## Decisions and recovery
 
@@ -67,14 +67,14 @@ retry semantics and bootstrap.
 
 ## Worker revisions
 
-A push to `gha` makes the new source available to operational workflows
+A push to `main` makes the new source available to operational workflows
 immediately. Each run builds `snapforge` from its event commit. Classifier and
 repair jobs build the OpenCode image from the same checkout and run it by its
 local image ID. A rerun uses its original source revision. Start a fresh run to
-use a fix that's just reached `gha`.
+use a fix that's just reached `main`.
 
 Compare the run's commit with `snapforge version` in worker setup and with
 `application_version` in the snapshot that the run published. For a bad source
-change, revert it on `gha`, reconcile any outstanding claims and start a new
+change, revert it on `main`, reconcile any outstanding claims and start a new
 run. Dashboard image publication and operator-host deployment have separate
 checks. See [dashboard startup](dashboard.md#configuration-and-startup).

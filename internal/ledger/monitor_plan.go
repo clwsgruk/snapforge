@@ -78,7 +78,7 @@ func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, da
 
 	available := make(map[string]bool)
 	for _, current := range dashboard.Operations {
-		available[current.ID] = (!current.Status.Terminal() || current.ApplyNeedsReconciliation()) && current.Owner != nil && current.Owner.Owns(run)
+		available[current.ID] = (!current.Status.Terminal() || current.ApplyNeedsReconciliation()) && current.Owner.Authorizes(run)
 	}
 
 	plan.Repairs.Include = keepOwnedWork(plan.Repairs.Include, available)

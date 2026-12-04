@@ -40,7 +40,7 @@ committing, run `git diff --check` and inspect the status of the affected paths.
 
 Use Conventional Commits with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`,
 `chore`, `revert` or `style`. Fold related fixups into atomic, unsigned commits. Rebase team
-branches onto the latest `origin/gha` and integrate with `git merge --ff-only`. Push after
+branches onto the latest `origin/main` and integrate with `git merge --ff-only`. Push after
 source checks pass. If the remote advances, rebase and verify the combined revision before
 pushing.
 

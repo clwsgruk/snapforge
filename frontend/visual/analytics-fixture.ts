@@ -45,7 +45,7 @@ export const failedJob: SnapshotOperation = {
   operator_retry_allowed: false,
   phases: [],
   owner: {
-    ref: "refs/heads/gha",
+    ref: "refs/heads/main",
     run: { repository: "clwsgruk/snapforge", workflow: "monitor.yaml", run_id: 7733, run_attempt: 2 },
   },
 };

@@ -72,7 +72,7 @@ func actionView() View {
 func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 		Now: func() time.Time { return time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC) },
 	})
 	request := DispatchRequest{
@@ -98,7 +98,7 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 	}
 
 	call := client.calls[0]
-	if call.workflow != "decision.yml" || call.ref != "gha" || call.inputs["actor"] != operation.OperatorActor ||
+	if call.workflow != "decision.yml" || call.ref != "main" || call.inputs["actor"] != operation.OperatorActor ||
 		call.inputs["expected_binding"] != request.BindingHash {
 		t.Errorf("dispatch = %+v", call)
 	}
@@ -107,7 +107,7 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 
 	_, err := dispatcher.Submit(t.Context(), actionView(), DispatchRequest{
@@ -126,7 +126,7 @@ func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
 func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 
 	submission, err := dispatcher.Submit(t.Context(), actionView(), DispatchRequest{RequestID: "req-scan", Action: operation.ActionScan})
@@ -147,7 +147,7 @@ func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
 func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	request := DispatchRequest{
 		RequestID: "req-durable", Action: operation.ActionApprove, SubjectID: "action-proposal",
@@ -179,7 +179,7 @@ func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
 func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	view := actionView()
 	item := &view.PendingActions[0]
@@ -220,7 +220,7 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 
 	view.Operations[1].Owner = &operation.ClaimOwner{
 		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 18, Attempt: 1},
-		Ref: "refs/heads/gha",
+		Ref: "refs/heads/main",
 	}
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
@@ -239,7 +239,7 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 func TestDispatcherUsesWorkflowInputs(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	view := actionView()
 
@@ -269,7 +269,7 @@ func TestDispatcherUsesWorkflowInputs(t *testing.T) {
 func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
 	client := &recordingDispatcher{err: io.ErrUnexpectedEOF}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	view := actionView()
 
@@ -288,7 +288,7 @@ func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
 func TestDispatcherRefusesDeferredMonitorAction(t *testing.T) {
 	client := &recordingDispatcher{}
 	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	view := actionView()
 	view.AllowedControls = nil

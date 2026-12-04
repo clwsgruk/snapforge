@@ -2,7 +2,7 @@ listen: 0.0.0.0:8080
 repository: clwsgruk/snapforge
 state-ref: refs/heads/data
 snapshot-path: dashboard.json
-workflow-ref: gha
+workflow-ref: main
 github-app-id: 5993321
 github-app-installation-id: 187507950
 github-app-key-file: /run/secrets/snapforge-operator-key

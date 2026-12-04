@@ -34,7 +34,7 @@ jobs:
   reject-unauthorized:
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/gha' &&
+      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/main' &&
       (github.actor != 'snapforge-operator[bot]' || github.triggering_actor != 'snapforge-operator[bot]')
     runs-on: ubuntu-26.04
     steps:
@@ -46,7 +46,7 @@ jobs:
   decision:
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/gha' &&
+      github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/decision.yml@refs/heads/main' &&
       github.actor == 'snapforge-operator[bot]' && github.triggering_actor == 'snapforge-operator[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -106,7 +106,7 @@ jobs:
     needs: publish-decision
     if: >-
       !cancelled() && (
-        (github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/monitor.yaml@refs/heads/gha' &&
+        (github.workflow_ref == 'clwsgruk/snapforge/.github/workflows/monitor.yaml@refs/heads/main' &&
          inputs.operation_id != '') ||
         (needs.publish-decision.outputs.accepted-outcome == 'approved' &&
          needs.publish-decision.outputs.child-id != '')

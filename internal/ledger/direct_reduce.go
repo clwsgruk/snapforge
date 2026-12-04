@@ -74,7 +74,7 @@ func (r *reduction) verifyDirectClaim(phase databranch.ResultPhase, event operat
 		record, ok := r.state.Operations[event.OperationID]
 
 		owner := record.Operation.Owner
-		if !ok || owner == nil || !owner.Owns(*event.Run) || checkOperationBinding(record.Operation, event) != nil {
+		if !ok || !owner.Authorizes(*event.Run) || checkOperationBinding(record.Operation, event) != nil {
 			return fmt.Errorf("%w: no current %s claim for this operation and run", ErrBindingConflict, phase)
 		}
 
@@ -104,13 +104,13 @@ func (r *reduction) bindDecisionChild(event operation.Envelope, receipt *databra
 	}
 
 	child := r.state.Operations[id].Operation
-	if child.Owner != nil && child.Owner.Owns(*event.Run) && (!child.Status.Terminal() || child.ApplyNeedsReconciliation()) {
+	if child.Owner.Authorizes(*event.Run) && (!child.Status.Terminal() || child.ApplyNeedsReconciliation()) {
 		receipt.ChildID = id
 	}
 }
 
 func directOwner(run operation.Run) *operation.ClaimOwner {
-	return &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}
+	return &operation.ClaimOwner{Run: run, Ref: operation.ControllerRef}
 }
 
 func (r *reduction) checkDirectAutomaticEffect(record databranch.OperationRecord, event operation.Envelope) error {

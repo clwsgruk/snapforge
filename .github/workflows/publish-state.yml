@@ -54,7 +54,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/gha'
+    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     environment: data-publisher
@@ -110,7 +110,7 @@ jobs:
             recovery)
               snapforge state recover --application-version "$REVISION" ;;
             bootstrap)
-              [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/publish-state.yml@refs/heads/gha" ]]
+              [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/publish-state.yml@refs/heads/main" ]]
               snapforge state bootstrap --application-version "$REVISION" ;;
             *)
               snapforge state publish-result --application-version "$REVISION" --phase "$PHASE" \

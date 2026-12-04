@@ -19,6 +19,11 @@ func TestExecuteClaimChecksOwnerAndReconcilesLaterAttempts(t *testing.T) {
 	refresh := func(context.Context) (databranch.Dashboard, error) { return dashboard, nil }
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
+	if _, err := ExecuteClaim(t.Context(), dashboard, item.ID, request.Run, ClaimTarget{GitHub: target}, refresh, now); err == nil || len(target.calls) != 0 {
+		t.Fatalf("historical claim execution = %v, calls = %v", err, target.calls)
+	}
+
+	item.Owner.Ref = "refs/heads/main"
 	unowned := request.Run
 
 	unowned.ID++
@@ -66,7 +71,7 @@ func TestCredentialScopeRequiresMatchingClaimOwnerAndIntent(t *testing.T) {
 			claim := &d.Operations[1]
 			run := request.Run
 			run.Workflow = OperatorWorkflow
-			claim.Owner = &operation.ClaimOwner{Run: run, Ref: "refs/heads/gha"}
+			claim.Owner = &operation.ClaimOwner{Run: run, Ref: "refs/heads/main"}
 
 			got, err := ClaimCredentialScope(d, claim.ID, run, request.OccurredAt)
 			if got != tc.want || (err != nil) != (tc.want == "") {

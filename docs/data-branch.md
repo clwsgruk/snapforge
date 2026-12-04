@@ -55,7 +55,9 @@ reserving up to five repairs and ten automatic effects. A claim identifies the
 bound finding and its input evidence or target intent. Its owner records
 controller repository, workflow, ref, run and attempt. Another run can publish
 new observations while a claim is active. A plan replay keeps its original
-reservations and returns work still owned by that run.
+reservations and returns work still owned by that run. Claims created before
+the default branch rename retain their original ref for audit and recovery.
+New work runs on `main`.
 
 To inspect a baseline, set the repository variable `SNAPFORGE_HOLD_ADMISSION`
 to `true` before starting a fresh monitor. The planner publishes the eligible
@@ -149,11 +151,11 @@ bound target effect before any follow-up write. See
 
 ## One-time bootstrap
 
-Dispatch **Publish state** on `gha` with the **bootstrap** phase to create the
+Dispatch **Publish state** on `main` with the **bootstrap** phase to create the
 independent root and empty dashboard.
 
 ```bash
-gh workflow run publish-state.yml --ref gha -f phase=bootstrap
+gh workflow run publish-state.yml --ref main -f phase=bootstrap
 ```
 
 Bootstrap fails if `data` already exists. Ordinary publication requires an

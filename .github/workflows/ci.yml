@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches:
-      - gha
+      - main
   pull_request:
   workflow_dispatch:
 
@@ -120,7 +120,7 @@ jobs:
 
   publish-dashboard:
     name: Publish dashboard latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/gha' && github.repository == 'clwsgruk/snapforge'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'clwsgruk/snapforge'
     needs: [test, race, visual]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -147,11 +147,11 @@ jobs:
       - name: Run the packaged dashboard
         run: bash .github/scripts/check-dashboard-image.sh "$IMAGE"
 
-      - name: Publish latest for the current gha revision
+      - name: Publish latest for the current main revision
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/gha" --jq .object.sha)
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           if [[ "$head" != "$GITHUB_SHA" ]]; then
             echo "Skipping latest for superseded revision $GITHUB_SHA."
             exit 0

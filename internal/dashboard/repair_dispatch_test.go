@@ -61,7 +61,7 @@ func TestRetryInputsStartFreshLinkedRepair(t *testing.T) {
 	view.Operations[0].Outcome = operation.OutcomeValidationExhausted
 	view.Operations[0].OperatorRetryAllowed = true
 	dispatcher := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "gha", Actor: operation.OperatorActor,
+		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 		Now: func() time.Time { return time.Unix(0, 0) },
 	})
 

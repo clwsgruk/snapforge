@@ -392,7 +392,7 @@ func TestViewCountsOnlyTraceablePendingWork(t *testing.T) {
 		{ID: "historical", Status: operation.StatusPending},
 		{ID: "owned", Status: operation.StatusPending, Owner: &operation.ClaimOwner{
 			Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1},
-			Ref: "refs/heads/gha",
+			Ref: "refs/heads/main",
 		}},
 		{ID: "queued", Status: operation.StatusPending, Phases: []databranch.Phase{{Status: databranch.PhaseQueued}}},
 		{ID: "completed-phase", Status: operation.StatusPending, Phases: []databranch.Phase{{Status: databranch.PhaseSuccess}}},

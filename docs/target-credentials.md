@@ -55,7 +55,7 @@ parent. Substitute the selected repository. These GETs confirm identity and
 visibility.
 
 Verify write access against the next normally authorized action from a fresh
-run on `gha`. Match its signed receipt to the target workflow ID and state or
+run on `main`. Match its signed receipt to the target workflow ID and state or
 run attempt, FYI comment author and issue number, or fork commit and PR head
 and base. Reconcile an uncertain result before retrying. Once the replacement
 works, revoke the superseded PAT. [Reconciliation](observability.md)

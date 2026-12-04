@@ -105,13 +105,13 @@ func (a *GitAPI) verifyReachableHead(ctx context.Context, sha string) error {
 		Status string `json:"status"`
 	}
 
-	path := a.repoPath("/compare/gha...") + url.PathEscape(sha) + "?per_page=1"
+	path := a.repoPath("/compare/"+operation.ControllerBranch+"...") + url.PathEscape(sha) + "?per_page=1"
 	if err := a.do(ctx, http.MethodGet, path, nil, &comparison); err != nil {
 		return err
 	}
 
 	if comparison.Status != "behind" && comparison.Status != "identical" {
-		return fmt.Errorf("%w: head SHA is not reachable from gha (compare status %s)", ErrArtifactBinding, comparison.Status)
+		return fmt.Errorf("%w: head SHA is not reachable from %s (compare status %s)", ErrArtifactBinding, operation.ControllerBranch, comparison.Status)
 	}
 
 	return nil

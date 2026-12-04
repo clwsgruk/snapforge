@@ -71,7 +71,7 @@ func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Com
 			}
 
 			for _, claim := range state.Operations {
-				if claim.ID != id || claim.Kind != operation.KindClassify || claim.Owner == nil || !claim.Owner.Owns(run) {
+				if claim.ID != id || claim.Kind != operation.KindClassify || !claim.Owner.Authorizes(run) {
 					continue
 				}
 

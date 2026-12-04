@@ -32,7 +32,7 @@ func TestRerunCannotPlanAcrossDataReset(t *testing.T) {
 
 		writeFakeJSON(w, map[string]any{
 			"id": 42, "run_attempt": 2, "path": ".github/workflows/monitor.yaml", "event": "schedule",
-			"head_branch": "gha", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
+			"head_branch": "main", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
 			"actor": map[string]any{"login": "actor", "id": 3}, "triggering_actor": map[string]any{"login": "actor", "id": 3},
 			"created_at": created,
 		})

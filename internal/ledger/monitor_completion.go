@@ -174,7 +174,7 @@ func finishMonitorReviews(state State, recorder operation.Run, runs []operation.
 
 func completedAttempt(latest ActionsRun, run operation.Run) bool {
 	return latest.ID == run.ID && latest.Attempt == run.Attempt && latest.Status == "completed" &&
-		latest.Path == ".github/workflows/"+run.Workflow && latest.HeadRepository == run.Repository && latest.HeadBranch == "gha"
+		latest.Path == ".github/workflows/"+run.Workflow && latest.HeadRepository == run.Repository && operation.RecordedControllerRef("refs/heads/"+latest.HeadBranch)
 }
 
 func (a *GitAPI) stillCompleted(ctx context.Context, runs []operation.Run) (bool, error) {
