@@ -9,44 +9,61 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("fetches durable evidence only when opened and treats markup as text", async () => {
-  const text = '<script>alert("example")</script>';
-  const fetchEvidence = vi.fn<typeof fetch>(async () => new Response(text));
+test.each(["repair", "classify"] as const)(
+  "fetches %s evidence only when opened and treats markup as text",
+  async (kind) => {
+    const text = '<script>alert("example")</script>';
+    const fetchEvidence = vi.fn<typeof fetch>(async () => new Response(text));
 
-  const operation: SnapshotOperation = {
-    id: "op-repair-test",
-    kind: "repair",
-    label: "Validated",
-    status: "succeeded",
-    created_at: "",
-    updated_at: "",
-    phases: [],
-    operator_retry_allowed: false,
-    public_evidence: [
-      {
-        event_id: "validation",
-        member: "public/agent.log",
-        ref: { name: "agent.log", kind: "log", iteration: 1, size: text.length, digest: "sha256:example" },
-      },
-    ],
-  };
+    const isJob = kind === "classify";
+    const name = isJob ? "job-42-prompt.txt" : "round-1-agent.log";
 
-  vi.stubGlobal("fetch", fetchEvidence);
+    const operation: SnapshotOperation = {
+      id: `op-${kind}-test`,
+      kind,
+      label: "Validated",
+      status: "succeeded",
+      created_at: "",
+      updated_at: "",
+      phases: [],
+      operator_retry_allowed: false,
+      public_evidence: [
+        {
+          event_id: "validation",
+          member: `public/${name}`,
+          ref: {
+            name,
+            kind: isJob ? "prompt" : "log",
+            iteration: isJob ? 0 : 1,
+            size: text.length,
+            digest: "sha256:example",
+          },
+        },
+      ],
+    };
 
-  const { container } = render(<RepairEvidence operation={operation} revision={"a".repeat(40)} />);
-  const details = container.querySelector("details");
+    vi.stubGlobal("fetch", fetchEvidence);
 
-  expect(details).not.toBeNull();
-  expect(fetchEvidence).not.toHaveBeenCalled();
+    const { container } = render(<RepairEvidence operation={operation} revision={"a".repeat(40)} />);
 
-  if (!details) return;
+    expect(
+      screen.getByRole("heading", { name: isJob ? "Classification prompts and logs" : "Repair patches and logs" }),
+    ).toBeVisible();
 
-  details.open = true;
-  fireEvent(details, new Event("toggle"));
-  await screen.findByText(text);
+    const details = container.querySelector("details");
 
-  expect(fetchEvidence).toHaveBeenCalledWith(
-    `/api/v1/evidence/op-repair-test/sha256%3Aexample?revision=${"a".repeat(40)}`,
-  );
-  expect(container.querySelector("script")).toBeNull();
-});
+    expect(details).not.toBeNull();
+    expect(fetchEvidence).not.toHaveBeenCalled();
+
+    if (!details) return;
+
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    await screen.findByText(text);
+
+    expect(fetchEvidence).toHaveBeenCalledWith(
+      `/api/v1/evidence/op-${kind}-test/sha256%3Aexample?revision=${"a".repeat(40)}`,
+    );
+    expect(container.querySelector("script")).toBeNull();
+  },
+);

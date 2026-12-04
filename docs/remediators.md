@@ -44,7 +44,9 @@ commit before opening or reusing the PR.
 
 The job builds the OpenCode image from the run’s controller checkout and
 starts it using its local image ID. The image pins OpenCode and uses separate
-repair and triage models. The `repair-agent` environment supplies the OpenRouter key.
+repair and triage models. Repair uses OpenRouter’s `z-ai/glm-5.3`. The prompt includes
+Snapcraft and snapd documentation, the built-in interface implementations, and the snapd
+and AppArmor maps for focused research. The `repair-agent` environment supplies the OpenRouter key.
 One non-root Docker container uses a read-only key file, read-only root and
 `.git`, and direct outbound HTTPS. Repair tools can read public CI documentation
 and Git history. The key and other private working files are cleaned up with

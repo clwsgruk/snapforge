@@ -11,7 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
+const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + operation.MaxPublicPromptBytes*operation.MaxRepairIterations + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
 
 type directResult struct {
 	monitorCompleted bool
@@ -63,7 +63,7 @@ func readDirectArchive(data []byte, h databranch.ResultHandoff, run ActionsRun) 
 
 	delete(files, "envelope.json")
 
-	if h.Phase == databranch.PhaseRepair {
+	if h.Phase == databranch.PhaseRepair || h.Phase == databranch.PhaseClassify {
 		evidence, err := readDirectEvidence(event, files)
 
 		return directResult{createdAt: run.CreatedAt, event: event, evidence: evidence}, err

@@ -16,16 +16,28 @@ import (
 )
 
 func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
-	const (
-		id   = "op-repair-test"
-		repo = "clwsgruk/snapforge"
-	)
+	for _, kind := range []operation.Kind{operation.KindRepair, operation.KindClassify} {
+		t.Run(string(kind), func(t *testing.T) { checkEvidenceRead(t, kind) })
+	}
+}
+
+func checkEvidenceRead(t *testing.T, kind operation.Kind) {
+	t.Helper()
+
+	const repo = "clwsgruk/snapforge"
+
+	id := "op-" + string(kind) + "-test"
+
+	name, iteration := "round-1-agent.log", 1
+	if kind == operation.KindClassify {
+		name, iteration = "job-42-activity.log", 0
+	}
 
 	content := []byte("<script>example()</script>")
 	digest := operation.PayloadDigest(content)
 	evidence := databranch.PublicEvidence{
-		EventID: "evt-test", Member: "public/round-1-agent.log",
-		Ref: operation.PublicEvidenceRef{Name: "round-1-agent.log", Kind: operation.PublicEvidenceLog, Iteration: 1, Size: len(content), Digest: digest},
+		EventID: "evt-test", Member: "public/" + name,
+		Ref: operation.PublicEvidenceRef{Name: name, Kind: operation.PublicEvidenceLog, Iteration: iteration, Size: len(content), Digest: digest},
 	}
 
 	var body atomic.Pointer[[]byte]
@@ -36,7 +48,7 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		upstreamReads.Add(1)
 
-		want := "/repos/" + repo + "/contents/" + databranch.EvidencePath(id, evidence.EventID, "public/round-1-agent.log")
+		want := "/repos/" + repo + "/contents/" + databranch.EvidencePath(id, evidence.EventID, "public/"+name)
 		if r.URL.Path != want || r.URL.Query().Get("ref") != firstSHA {
 			t.Errorf("unbound evidence request: %s", r.URL)
 		}
@@ -47,7 +59,7 @@ func TestEvidenceUsesBoundedPublisherPathAndServesText(t *testing.T) {
 
 	source := NewSource(staticClient(t, server.URL), SourceOptions{Repository: repo})
 	source.cached = &databranch.Revision{SHA: firstSHA, Trusted: true, Dashboard: databranch.Dashboard{
-		Operations: []databranch.Operation{{ID: id, Kind: operation.KindRepair, PublicEvidence: []databranch.PublicEvidence{evidence}}},
+		Operations: []databranch.Operation{{ID: id, Kind: kind, PublicEvidence: []databranch.PublicEvidence{evidence}}},
 	}}
 
 	handler := newBranchHandler(BranchHandlerOptions{Evidence: source.Evidence, AllowedHosts: []string{"example.com"}}, fstest.MapFS{})

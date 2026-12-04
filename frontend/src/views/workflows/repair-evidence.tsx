@@ -42,7 +42,8 @@ const EvidenceFile = ({
       }}
     >
       <summary>
-        Round {ref.iteration} · {ref.kind === "patch" ? "Patch" : ref.name} ({ref.size.toLocaleString()} bytes)
+        {ref.iteration > 0 && `Round ${ref.iteration} · `}
+        {ref.kind === "patch" ? "Patch" : ref.name} ({ref.size.toLocaleString()} bytes)
       </summary>
       {status === "failed" && (
         <p role="status">The published evidence could not be loaded. Close and reopen to retry.</p>
@@ -59,16 +60,20 @@ export const RepairEvidence = ({
 }: {
   operation: SnapshotOperation;
   revision: string;
-}): React.JSX.Element => (
-  <section className="operation-public-evidence" aria-label="Repair patches and logs">
-    <h3>Repair patches and logs</h3>
-    {operation.public_evidence?.map((file) => (
-      <EvidenceFile
-        key={`${revision}/${file.event_id}/${file.member}`}
-        revision={revision}
-        item={file}
-        operation={operation.id}
-      />
-    ))}
-  </section>
-);
+}): React.JSX.Element => {
+  const heading = operation.kind === "classify" ? "Classification prompts and logs" : "Repair patches and logs";
+
+  return (
+    <section className="operation-public-evidence" aria-label={heading}>
+      <h3>{heading}</h3>
+      {operation.public_evidence?.map((file) => (
+        <EvidenceFile
+          key={`${revision}/${file.event_id}/${file.member}`}
+          revision={revision}
+          item={file}
+          operation={operation.id}
+        />
+      ))}
+    </section>
+  );
+};

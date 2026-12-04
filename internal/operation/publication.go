@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // ClaimOwner identifies the controller workflow that reserved an operation.
@@ -42,6 +43,8 @@ func RepairProducer(workflow string) bool {
 }
 
 const (
+	// PublicEvidencePrompt identifies the rendered, public-safe agent messages.
+	PublicEvidencePrompt = "prompt"
 	// PublicEvidenceLog identifies a bounded redacted text log.
 	PublicEvidenceLog = "log"
 	// PublicEvidencePatch identifies the exact patch accepted by validation.
@@ -50,9 +53,11 @@ const (
 	MaxPublicEvidenceLogBytes = 4*MaxDiagnosticRunes + 1
 	// MaxPublicEvidenceFiles bounds supplemental logs in one repair result.
 	MaxPublicEvidenceFiles = 256
-	// MaxSupplementalPatchBytes bounds a durable patch from one rejected round.
+	// MaxSupplementalPatchBytes bounds a durable patch from one unvalidated round.
 	MaxSupplementalPatchBytes = 2 << 20
 )
+
+var classificationEvidenceName = regexp.MustCompile(`^job-[1-9][0-9]{0,18}-(activity\.log|prompt\.txt)$`)
 
 var publicEvidenceName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,127}$`)
 
@@ -70,12 +75,31 @@ func (r PublicEvidenceRef) MemberPath() string { return "public/" + r.Name }
 
 // Validate verifies a projected public evidence file and its bounded metadata.
 func (r PublicEvidenceRef) Validate() error {
-	if !publicEvidenceName.MatchString(r.Name) || !IsDiagnostic(r.Name) || r.Iteration < 1 || r.Iteration > MaxRepairIterations ||
+	if !publicEvidenceName.MatchString(r.Name) || !IsDiagnostic(r.Name) || r.Iteration < 0 || r.Iteration > MaxRepairIterations ||
 		r.Size < 0 || !ValidPayloadDigest(r.Digest) {
 		return fmt.Errorf("%w: invalid public evidence reference", ErrInvalid)
 	}
 
+	if r.Iteration == 0 && !r.classificationMember() {
+		return fmt.Errorf("%w: invalid classification evidence", ErrInvalid)
+	}
+
+	if r.Iteration > 0 && (r.Kind == PublicEvidencePrompt || strings.HasSuffix(r.Name, "-activity.log")) {
+		suffix := "activity.log"
+		if r.Kind == PublicEvidencePrompt {
+			suffix = "prompt.txt"
+		}
+
+		if r.Name != fmt.Sprintf("round-%d-%s", r.Iteration, suffix) {
+			return fmt.Errorf("%w: agent evidence round mismatch", ErrInvalid)
+		}
+	}
+
 	switch r.Kind {
+	case PublicEvidencePrompt:
+		if r.Size > 0 && r.Size <= MaxPublicPromptBytes {
+			return nil
+		}
 	case PublicEvidenceLog:
 		if r.Size <= MaxPublicEvidenceLogBytes {
 			return nil
@@ -89,31 +113,60 @@ func (r PublicEvidenceRef) Validate() error {
 	return fmt.Errorf("%w: unsupported or oversized public evidence", ErrInvalid)
 }
 
+// SafeContent checks the bytes according to their declared kind.
+func (r PublicEvidenceRef) SafeContent(data []byte) bool {
+	switch r.Kind {
+	case PublicEvidencePrompt:
+		return PublicPromptSafe(data)
+	case PublicEvidenceLog:
+		return PublicLogSafe(data)
+	case PublicEvidencePatch:
+		return PublicPatchSafe(data)
+	default:
+		return false
+	}
+}
+
+func (r PublicEvidenceRef) classificationMember() bool {
+	return classificationEvidenceName.MatchString(r.Name) && ((r.Kind == PublicEvidencePrompt && strings.HasSuffix(r.Name, "-prompt.txt")) || (r.Kind == PublicEvidenceLog && strings.HasSuffix(r.Name, "-activity.log")))
+}
+
+// ForOperation binds unnumbered job evidence to classification and numbered rounds to repair.
+func (r PublicEvidenceRef) ForOperation(kind Kind) bool {
+	return (kind == KindRepair && r.Iteration > 0) || (kind == KindClassify && r.Iteration == 0 && r.classificationMember())
+}
+
 func (e Envelope) validatePublicEvidence(p *problems) {
 	if len(e.PublicEvidence) == 0 {
 		return
 	}
 
-	p.check(e.Kind == KindRepair && e.Run != nil && RepairProducer(e.Run.Workflow) && e.Staging == nil &&
-		e.Status.Terminal() && len(e.PublicEvidence) <= MaxPublicEvidenceFiles, "public evidence requires one terminal repair")
+	p.check((e.Kind == KindRepair || e.Kind == KindClassify) && e.Run != nil && RepairProducer(e.Run.Workflow) && e.Staging == nil &&
+		e.Status.Terminal() && len(e.PublicEvidence) <= MaxPublicEvidenceFiles, "public evidence requires a terminal agent operation")
 	seen := make(map[string]bool, len(e.PublicEvidence))
 	patches := make(map[int]bool, MaxRepairIterations)
 
 	for _, ref := range e.PublicEvidence {
-		p.check(ref.Validate() == nil && ref.Iteration <= e.RepairIteration && !seen[ref.Name],
-			"invalid or duplicate repair evidence member")
+		p.check(ref.Validate() == nil && ref.ForOperation(e.Kind) && ref.Iteration <= e.RepairIteration && !seen[ref.Name],
+			"invalid or duplicate public evidence member")
 		seen[ref.Name] = true
 
 		if ref.Kind == PublicEvidencePatch {
-			p.check(ref.Size <= MaxSupplementalPatchBytes && !patches[ref.Iteration] && e.rejectedPatchBound(ref), "supplemental patch must match a rejected round")
+			p.check(ref.Size <= MaxSupplementalPatchBytes && !patches[ref.Iteration] && ref.MatchesUnvalidatedRound(e.RepairAttempts), "supplemental patch must match an unvalidated round")
 			patches[ref.Iteration] = true
 		}
 	}
 }
 
-func (e Envelope) rejectedPatchBound(ref PublicEvidenceRef) bool {
-	for _, round := range e.RepairAttempts {
-		if round.Iteration == ref.Iteration && round.Outcome == RepairAttemptRejected && round.PatchDigest == ref.Digest {
+// MatchesUnvalidatedRound binds supplemental patch bytes to a recorded attempt.
+func (r PublicEvidenceRef) MatchesUnvalidatedRound(attempts []RepairAttemptSummary) bool {
+	for _, round := range attempts {
+		if round.Iteration != r.Iteration || round.PatchDigest != r.Digest {
+			continue
+		}
+
+		switch round.Outcome {
+		case RepairAttemptRejected, RepairAttemptOutcome(OutcomeValidatorUnavailable), RepairAttemptOutcome(OutcomeTimeBudgetExhausted):
 			return true
 		}
 	}

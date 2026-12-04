@@ -26,7 +26,7 @@ when the producing job runs on a later attempt.
 | `runs/<run>/attempts/<n>/recovery.json` | Maintenance receipt for claims that received provisional outcomes |
 | `runs/<run>/attempts/<n>/measurement.json` | Branch measurements and measured commit |
 | `operations/<operation>/state.json` | Owner, lifecycle, transition history, repair usage, lineage and terminal event |
-| `operations/<operation>/evidence/<event>/` | Public repair envelope, bound candidate bytes, patch, manifest and validator logs as available |
+| `operations/<operation>/evidence/<event>/` | Public agent prompts and activity logs, and available repair patches, manifests and validator output |
 | `events/<event>.json` | Publisher's immutable record of an event and its authenticated audit identity |
 
 Choose a workflow run to inspect its inputs, plan and receipts. Choose an
@@ -86,13 +86,33 @@ Reusing that handoff identity with different bytes or an artifact ID fails.
 The result receipt is committed with its audit entry and projection, and the
 worker returns the revision that created it.
 
+## Agent prompts and activity
+
+The publisher stores each file under `operations/<operation>/evidence/<event>/`.
+The operation JSON’s `public_evidence` entries identify the member path, size and SHA-256
+digest. A classification uses `public/job-<job-id>-prompt.txt` and
+`public/job-<job-id>-activity.log`. A repair uses the same suffixes with `round-<n>`.
+The accepted files remain available after the seven-day workflow upload expires.
+
+A prompt file records the configured model, Snapforge system message, user instructions and
+the task payload. Variable fields pass through the diagnostic redactor (2,000 characters
+per field). A task containing private-key material or the provider key, or a rendered file
+over 256 KiB, gets an explicit omission marker. Activity records contain bounded tool names
+and statuses. Raw transcripts, tool arguments and results, reasoning and provider stderr stay
+in the private runner workspace. A classification reserves two of the 256 evidence entries
+per invocation. If another job would exceed that limit, the worker records an error before
+invoking OpenCode and publishes the evidence already captured. The dashboard fetches each file on demand at the selected
+revision. [Operator instructions](dashboard.md#read-an-agent-prompt-or-activity-log)
+
 ## Validated repair candidate bundles
 
 A validated repair publishes the exact candidate archive with its manifest,
 patch and validator logs. The publisher verifies the candidate digest,
 operation, attempt and every member before storing the archive and its
 renderable patch and logs. Bounded redacted logs and public-safe rejected
-patches can accompany a repair's round summaries. Unpublishable patch content
+patches can accompany a repair's round summaries. When validation is unavailable or
+runs out of time, a recorded round can also retain its digest-bound candidate up to 2 MiB.
+Only a validated candidate bundle is eligible for staging. Unpublishable patch content
 is withheld rather than modified.
 
 Staging reads the accepted candidate at a verified revision and verifies its

@@ -206,7 +206,7 @@ func (d Dashboard) validateOperations(p *problems) {
 		}
 
 		for _, evidence := range op.PublicEvidence {
-			p.check(evidence.Validate() == nil && op.Kind == operation.KindRepair, "%s has invalid public repair evidence", field)
+			p.check(evidence.Validate() == nil && evidence.Ref.ForOperation(op.Kind), "%s has invalid public repair evidence", field)
 		}
 
 		for ref, evidence := range op.Evidence {

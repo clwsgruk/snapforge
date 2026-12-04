@@ -17,6 +17,7 @@ var (
 // Input is the immutable context supplied to one remediation attempt.
 type Input struct {
 	ExecutionID          string
+	Iteration            int
 	Finding              observation.Finding
 	Classification       observation.Classification
 	BaseSHA              string

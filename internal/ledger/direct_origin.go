@@ -129,6 +129,8 @@ func artifactLimit(p databranch.ResultPhase) int64 {
 	switch p {
 	case databranch.PhaseScan:
 		return operation.MaxScanResultBytes + 1<<20
+	case databranch.PhaseClassify:
+		return operation.MaxEnvelopeBytes + operation.MaxPublicPromptBytes*operation.MaxPublicEvidenceFiles + 1<<20
 	case databranch.PhaseRepair:
 		return maxDirectArtifactBytes
 	default:

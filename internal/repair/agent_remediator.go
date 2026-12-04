@@ -3,6 +3,7 @@ package repair
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
@@ -63,7 +64,7 @@ func (r AgentRemediator) Remediate(ctx context.Context, input Input) (Result, er
 			}, input.Classification.Evidence...),
 			OutputContract: agent.MaintenanceResultContract,
 		},
-		Workspace: workspace, OutputDirectory: output,
+		Workspace: workspace, OutputDirectory: output, EvidenceName: fmt.Sprintf("round-%d", input.Iteration), Iteration: input.Iteration,
 	})
 	if err != nil {
 		return Result{}, err

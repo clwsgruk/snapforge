@@ -1,7 +1,9 @@
 package ledger
 
 import (
+	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +110,10 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 			return
 		}
 
+		if variant == 0 {
+			checkClassificationEvidencePublication(ht, state, event)
+		}
+
 		state, _ = applyChange(ht, state, event)
 		got := state.Operations[id].Operation
 
@@ -146,4 +152,65 @@ func classificationFixture(repo string, observed time.Time, runID int64) (observ
 	source.AssessmentID = operation.AssessmentID(finding.ID, finding.ObservationRef, source.PolicyRevision, "unclassified-job")
 
 	return finding, source
+}
+
+func checkClassificationEvidencePublication(t testing.TB, base State, event operation.Envelope) {
+	t.Helper()
+
+	task := operation.AgentTask{Purpose: "classify", Context: []string{"Failed job 42: package"}}
+
+	body, err := task.PublicJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prompt := append([]byte("User message"+operation.PromptTaskSeparator), body...)
+	ref := operation.PublicEvidenceRef{Name: "job-42-prompt.txt", Kind: operation.PublicEvidencePrompt, Size: len(prompt), Digest: operation.PayloadDigest(prompt)}
+	event.PublicEvidence = []operation.PublicEvidenceRef{ref}
+
+	payload, err := operation.Encode(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	run := event.Run
+	h := databranch.ResultHandoff{OperationID: event.OperationID, Phase: databranch.PhaseClassify, RunID: run.ID, RunAttempt: run.Attempt, ArtifactID: 43, PayloadDigest: operation.PayloadDigest(payload)}
+	origin := ActionsRun{CreatedAt: testPublishTime, Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
+	files := map[string][]byte{"envelope.json": payload, ref.MemberPath(): prompt}
+
+	result, err := readDirectArchive(encodeTestArchive(t, files), h, origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	change, receipt, err := applyDirectResult(base, h, result, false, testOptions())
+	if err != nil || !receipt.Accepted {
+		t.Fatalf("publish classification evidence: %+v, %v", receipt, err)
+	}
+
+	path := databranch.EvidencePath(event.OperationID, event.EventID, ref.MemberPath())
+	if !slices.ContainsFunc(change.Records, func(rec Record) bool { return rec.Path == path && bytes.Equal(rec.Content, prompt) }) {
+		t.Fatalf("missing bound prompt at %s", path)
+	}
+
+	record, err := databranch.DecodeOperationRecord(recordAt(change.Records, databranch.OperationPath(event.OperationID)).Content)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	projected := record.Operation.PublicEvidence
+	if len(projected) != 1 || projected[0].Ref != ref || projected[0].Member != ref.MemberPath() || projected[0].EventID != event.EventID {
+		t.Fatalf("wrong classification refs: %+v", projected)
+	}
+
+	if !slices.ContainsFunc(change.Dashboard.Operations, func(op databranch.Operation) bool {
+		return op.ID == event.OperationID && slices.Equal(op.PublicEvidence, projected)
+	}) {
+		t.Fatal("checkpoint omitted the classification evidence")
+	}
+
+	files[ref.MemberPath()] = bytes.Repeat([]byte{'x'}, len(prompt))
+	if _, err := readDirectArchive(encodeTestArchive(t, files), h, origin); err == nil {
+		t.Fatal("accepted substituted classification prompt")
+	}
 }

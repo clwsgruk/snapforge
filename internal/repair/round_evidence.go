@@ -26,9 +26,9 @@ func writeRoundActivity(directory string, iteration int, result Result, runErr e
 	return writePublicRepairLog(directory, name, message)
 }
 
-func writeRoundValidation(directory string, iteration int, results []validation.Result, validationErr error) error {
+func writeRoundValidation(directory string, iteration int, results []validation.Result, retain bool) error {
 	// A validated candidate already includes its command logs in the verified bundle.
-	if directory == "" || validationErr == nil {
+	if directory == "" || !retain {
 		return nil
 	}
 
@@ -66,12 +66,34 @@ func writeValidatorLogs(directory string, iteration, validator int, result valid
 	return nil
 }
 
-func writeRejectedPatch(directory string, iteration int, patch []byte) error {
-	if directory == "" || len(patch) > operation.MaxSupplementalPatchBytes || !operation.PublicPatchSafe(patch) {
+// Publishing an unvalidated patch grants no staging authority. Bind even a
+// time-limited round to the exact host-derived bytes when they are public-safe.
+func (r *repairIteration) retainUnvalidatedPatch(directory, path string) error {
+	if r.attempt.Status != "rejected" && r.outcome != operation.OutcomeValidatorUnavailable && r.outcome != operation.OutcomeTimeBudgetExhausted {
 		return nil
 	}
 
-	name := fmt.Sprintf("round-%d-candidate.patch", iteration)
+	patch, err := workerprocess.ReadFile(path, operation.MaxSupplementalPatchBytes)
+	if err != nil {
+		info, statErr := os.Stat(path)
+		if statErr == nil && info.Size() > operation.MaxSupplementalPatchBytes {
+			return nil
+		}
+
+		return err
+	}
+
+	if !operation.PublicPatchSafe(patch) {
+		return nil
+	}
+
+	digest := operation.PayloadDigest(patch)
+	if r.attempt.PatchDigest != "" && r.attempt.PatchDigest != digest {
+		return errInvalidCandidatePatch
+	}
+
+	r.attempt.PatchDigest = digest
+	name := fmt.Sprintf("round-%d-candidate.patch", r.attempt.Iteration)
 
 	return workerprocess.WriteFile(filepath.Join(directory, name), patch)
 }

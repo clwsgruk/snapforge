@@ -85,6 +85,7 @@ func (a AgentClassifier) Classify(ctx context.Context, input Input) (Signal, err
 			Context:        evidence,
 			OutputContract: agent.MaintenanceResultContract,
 		},
+		EvidenceName:    "job-" + input.JobID,
 		Workspace:       workspace,
 		OutputDirectory: output,
 	})

@@ -19,11 +19,12 @@ var ErrClassificationDispatch = errors.New("invalid classification workflow disp
 
 // ClassificationJob binds a classification report to its reservation and Actions run.
 type ClassificationJob struct {
-	OperationID  string
-	Subject      operation.Subject
-	Run          operation.Run
-	Output       string
-	GitHubOutput string
+	OperationID    string
+	Subject        operation.Subject
+	Run            operation.Run
+	Output         string
+	GitHubOutput   string
+	PublicEvidence []operation.PublicEvidenceRef
 }
 
 // Write reports a classification outcome as a public worker envelope.
@@ -33,7 +34,7 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 		EventID: operation.RequestEventID(operation.KindClassify, j.OperationID, j.Run),
 		Run:     &j.Run, OccurredAt: occurredAt.UTC(), Subject: j.Subject,
 		Status: outcome.Status(), Outcome: outcome, Reason: operation.ClassificationReason(outcome),
-		Classification: classification,
+		Classification: classification, PublicEvidence: j.PublicEvidence,
 	}
 
 	data, err := operation.Encode(event)

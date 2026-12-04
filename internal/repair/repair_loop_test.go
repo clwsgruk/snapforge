@@ -559,3 +559,28 @@ func TestTerminalAgentOutcomesRecordOneAttempt(t *testing.T) {
 		})
 	}
 }
+
+func TestUnvalidatedCandidateRemainsReadableWithoutStagingAuthority(t *testing.T) {
+	for _, outcome := range []operation.Outcome{operation.OutcomeValidatorUnavailable, operation.OutcomeTimeBudgetExhausted} {
+		t.Run(string(outcome), func(t *testing.T) {
+			patch := []byte("+version: 2\n")
+
+			path := filepath.Join(t.TempDir(), "candidate.patch")
+			if err := os.WriteFile(path, patch, 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			round := repairIteration{attempt: Attempt{Iteration: 1}, outcome: outcome}
+
+			dir := t.TempDir()
+			if err := round.retainUnvalidatedPatch(dir, path); err != nil {
+				t.Fatal(err)
+			}
+
+			refs, err := collectRoundEvidence(dir, []operation.RepairAttemptSummary{{Iteration: 1, Outcome: operation.RepairAttemptOutcome(outcome), PatchDigest: round.attempt.PatchDigest}})
+			if err != nil || len(refs) != 1 || refs[0].Digest != operation.PayloadDigest(patch) || round.candidate != nil {
+				t.Fatalf("unvalidated patch lost its evidence or became stageable: %+v, %v", refs, err)
+			}
+		})
+	}
+}

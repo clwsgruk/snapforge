@@ -71,9 +71,11 @@ reruns deterministic analysis and rechecks the live run after the model call.
 The publisher checks freshness again before accepting the verdict.
 
 The classifier uses the read-only OpenCode profile in the image built from the
-controller checkout and the `repair-agent` environment's OpenRouter key. Public output contains a typed
-verdict and confidence. Raw transcripts and provider sessions stay in the
-private job directory. Image and provider failures are recorded as typed
+controller checkout. OpenRouter serves `z-ai/glm-5.3-flash`. The prompt includes
+an offline guide to Snapcraft builds, snapd, interface connections and AppArmor
+denials. The classifier can inspect the supplied checkout and failed-job evidence.
+Network research is disabled. Each job that invokes OpenCode records its prompt
+and tool activity alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed
 outcomes. Deterministic routes remain available. Equivalent evidence for the
 same failed attempt and policy can reuse a prior verdict.
 [Runtime and validation](remediators.md) · [Published evidence](classifier-analytics.md)

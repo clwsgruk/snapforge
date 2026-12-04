@@ -111,8 +111,13 @@ func runWorkerLoop(ctx context.Context, request Request, options WorkerOptions, 
 		return LoopResult{}, err
 	}
 
+	var audit *agent.EvidenceRecorder
+	if options.PublicEvidenceDir != "" {
+		audit = &agent.EvidenceRecorder{Directory: options.PublicEvidenceDir}
+	}
+
 	runner := AgentRemediator{
-		Runner: agent.Docker{}, Profile: profile, WorkspaceRoot: options.WorkspaceRoot, OutputRoot: options.OutputRoot,
+		Runner: agent.Docker{Evidence: audit}, Profile: profile, WorkspaceRoot: options.WorkspaceRoot, OutputRoot: options.OutputRoot,
 	}
 	loop := Loop{
 		Agent: runner, Validators: options.Validators, Now: options.Now,

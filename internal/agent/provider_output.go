@@ -10,8 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-
-	"github.com/clwsgruk/snapforge/internal/workerprocess"
 )
 
 var errUnreadableProviderKey = errors.New("could not verify agent output against the private OpenRouter credential")
@@ -25,9 +23,9 @@ var ErrProviderOutputCredential = errors.New("agent output contains the OpenRout
 func checkProviderOutput(ctx context.Context, workspace string, input RunInput, result Result) error {
 	path := input.Profile.credentialPath
 
-	key, err := workerprocess.ReadFile(path, 4096)
-	if err != nil || !providerKey.Match(key) {
-		return errUnreadableProviderKey
+	key, err := providerCredential(path)
+	if err != nil {
+		return err
 	}
 
 	data, err := json.Marshal(result)
@@ -44,6 +42,26 @@ func checkProviderOutput(ctx context.Context, workspace string, input RunInput, 
 	}
 
 	return nil
+}
+
+func providerCredential(path string) ([]byte, error) {
+	if err := validateCredentialSource(path); err != nil {
+		return nil, err
+	}
+
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, errUnreadableProviderKey
+	}
+
+	defer func() { _ = root.Close() }()
+
+	key, err := readRegular(root, filepath.Base(path), 4096)
+	if err != nil || !providerKey.Match(key) {
+		return nil, errUnreadableProviderKey
+	}
+
+	return key, nil
 }
 
 func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []byte) error {

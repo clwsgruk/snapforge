@@ -60,12 +60,12 @@ func (s *Source) Evidence(ctx context.Context, id, digest, sha string) ([]byte, 
 
 func evidenceAt(dashboard databranch.Dashboard, id, digest string) (databranch.PublicEvidence, error) {
 	for _, op := range dashboard.Operations {
-		if op.ID != id || op.Kind != operation.KindRepair {
+		if op.ID != id {
 			continue
 		}
 
 		for _, file := range op.PublicEvidence {
-			if file.Ref.Digest == digest && file.Validate() == nil {
+			if file.Ref.Digest == digest && file.Ref.ForOperation(op.Kind) && file.Validate() == nil {
 				return file, nil
 			}
 		}

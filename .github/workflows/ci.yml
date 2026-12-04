@@ -210,6 +210,9 @@ jobs:
               OPENROUTER_API_KEY=$(cat /run/agent-credentials/openrouter)
               export OPENROUTER_API_KEY OPENCODE_DISABLE_MODELS_FETCH=1
               test "$OPENROUTER_API_KEY" = snapforge-synthetic-provider-key
+              opencode --standalone models >/tmp/models.txt
+              grep -Fxq openrouter/z-ai/glm-5.3-flash /tmp/models.txt
+              grep -Fxq openrouter/z-ai/glm-5.3 /tmp/models.txt
               opencode --standalone debug agents >/tmp/agents.json
               jq -e '"'"'
                 any(.[]; .id == "repair" and .model.providerID == "openrouter") and

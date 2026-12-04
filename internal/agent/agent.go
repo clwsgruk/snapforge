@@ -1,10 +1,14 @@
 // Package agent defines provider-neutral maintenance-agent execution contracts.
 package agent
 
-import "context"
+import (
+	"context"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
 
 // Purpose describes why an agent is being delegated work.
-type Purpose string
+type Purpose = operation.AgentPurpose
 
 const (
 	// Classify asks an agent to classify inconclusive evidence.
@@ -13,28 +17,11 @@ const (
 	Remediate Purpose = "remediate"
 )
 
-// Task is the compact, durable input to an agent delegation.
-type Task struct {
-	ExecutionID    string    `json:"execution_id"`
-	Purpose        Purpose   `json:"purpose"`
-	Repository     string    `json:"repository"`
-	RepositoryRef  string    `json:"repository_ref"`
-	BaseSHA        string    `json:"base_sha"`
-	FailedHeadSHA  string    `json:"failed_head_sha,omitempty"`
-	ContextRef     string    `json:"context_ref"`
-	Context        []string  `json:"context,omitempty"`
-	Guidance       string    `json:"guidance,omitempty"`
-	OutputContract string    `json:"output_contract"`
-	Feedback       *Feedback `json:"feedback,omitempty"`
-}
+// Task is the input supplied to an agent delegation.
+type Task = operation.AgentTask
 
-// Feedback carries the preceding complete candidate and bounded validator
-// diagnostics into a new attempt. PatchPath is host-only and is copied to
-// /output/previous.patch; the provider cannot nominate a host path.
-type Feedback struct {
-	PatchPath   string   `json:"-"`
-	Diagnostics []string `json:"diagnostics"`
-}
+// Feedback carries the preceding candidate and validator diagnostics.
+type Feedback = operation.AgentFeedback
 
 // Commit describes one logical change for the authenticated harness to commit.
 // Paths are exact repository-relative filenames, each assigned to only one commit.
@@ -70,6 +57,8 @@ type RunInput struct {
 	Task            Task
 	Workspace       string
 	OutputDirectory string
+	EvidenceName    string // Host-owned basename for this job or repair round.
+	Iteration       int    // Zero for a classification job.
 }
 
 // Runner executes one task in an isolated runtime and returns only local outputs.

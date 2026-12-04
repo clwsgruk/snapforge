@@ -79,7 +79,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: snapforge-result-${{ steps.work.outputs.event-id }}
-          path: ${{ env.CLASSIFY_ROOT }}/public/envelope.json
+          path: ${{ env.CLASSIFY_ROOT }}/public/
           if-no-files-found: error
           retention-days: 7
 

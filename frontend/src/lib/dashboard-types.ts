@@ -187,7 +187,7 @@ export type BranchMeasurement = {
 export type PublicEvidence = {
   event_id: string;
   member: string;
-  ref: { kind: "log" | "patch"; name: string; iteration: number; size: number; digest: string };
+  ref: { kind: "log" | "patch" | "prompt"; name: string; iteration: number; size: number; digest: string };
 };
 
 export type SnapshotOperation = {

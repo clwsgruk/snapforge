@@ -44,7 +44,7 @@ func readDirectEvidence(event operation.Envelope, files map[string]*zip.File) (d
 	}
 
 	if len(files) != 0 {
-		return directEvidence{}, fmt.Errorf("%w: unexpected repair result members", errArtifactShape)
+		return directEvidence{}, fmt.Errorf("%w: unexpected agent result members", errArtifactShape)
 	}
 
 	return evidence, nil
@@ -60,18 +60,11 @@ func readSupplementalEvidence(file *zip.File, ref operation.PublicEvidenceRef) (
 		return nil, fmt.Errorf("%w: public evidence bytes differ from the manifest", ErrArtifactBinding)
 	}
 
-	switch ref.Kind {
-	case operation.PublicEvidenceLog:
-		if operation.PublicLogSafe(data) {
-			return data, nil
-		}
-	case operation.PublicEvidencePatch:
-		if operation.PublicPatchSafe(data) {
-			return data, nil
-		}
+	if ref.SafeContent(data) {
+		return data, nil
 	}
 
-	return nil, fmt.Errorf("%w: invalid public repair evidence", ErrArtifactBinding)
+	return nil, fmt.Errorf("%w: invalid public evidence", ErrArtifactBinding)
 }
 
 func (e *directEvidence) readCandidate(event operation.Envelope, files map[string]*zip.File) error {
@@ -123,7 +116,7 @@ func (e *directEvidence) add(event operation.Envelope, member string, data []byt
 }
 
 func (r *reduction) storeDirectEvidence(event operation.Envelope, evidence directEvidence) error {
-	if event.Kind != operation.KindRepair || event.Staging != nil {
+	if event.Staging != nil || (event.Kind != operation.KindRepair && len(evidence.refs) == 0) {
 		return nil
 	}
 

@@ -149,6 +149,8 @@ func (l Loop) runAttempts(ctx context.Context, request LoopRequest) (LoopResult,
 				"remaining time cannot fit another build and validation", attempts), nil
 		}
 
+		input.Iteration = iteration
+
 		round, err := l.runIteration(ctx, request, input, iteration)
 		if err != nil {
 			return LoopResult{}, err

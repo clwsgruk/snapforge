@@ -19,6 +19,7 @@ const classificationTimeout = 8 * time.Minute
 
 type classificationRunner struct {
 	workspaceRoot, outputRoot string
+	evidence                  *agent.EvidenceRecorder
 }
 
 func newClassifyCommand(dependencies workerDependencies) *cobra.Command {
@@ -35,7 +36,7 @@ func (o classificationRunner) newClassifier() (triage.Classifier, error) {
 	}
 
 	return triage.AgentClassifier{
-		Runner: agent.Docker{}, Profile: profile, WorkspaceRoot: o.workspaceRoot, OutputRoot: o.outputRoot,
+		Runner: agent.Docker{Evidence: o.evidence}, Profile: profile, WorkspaceRoot: o.workspaceRoot, OutputRoot: o.outputRoot,
 		PrepareWorkspace: agent.PrepareClassificationCheckout,
 	}, nil
 }
@@ -82,7 +83,8 @@ func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Com
 					OperationID: id, Run: run, Subject: claim.Subject,
 					Output: filepath.Join(directory, "public", "envelope.json"), GitHubOutput: os.Getenv("GITHUB_OUTPUT"),
 				}
-				runner := classificationRunner{workspaceRoot: filepath.Join(directory, "work"), outputRoot: filepath.Join(directory, "private")}
+				audit := &agent.EvidenceRecorder{Directory: filepath.Join(directory, "public", "public")}
+				runner := classificationRunner{evidence: audit, workspaceRoot: filepath.Join(directory, "work"), outputRoot: filepath.Join(directory, "private")}
 
 				outcome, err := setup.outcome()
 				if err != nil {
@@ -105,6 +107,8 @@ func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Com
 					// The stage is a fixed public label. Publication depends on the envelope.
 					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Classification worker failed at stage %s\n", stage)
 				}
+
+				job.PublicEvidence = audit.Files
 
 				return job.Write(verdict, outcome, dependencies.now())
 			}

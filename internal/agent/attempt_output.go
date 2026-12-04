@@ -43,6 +43,11 @@ func prepareAttemptOutput(outputDirectory string, task Task) (string, string, er
 		return "", "", fmt.Errorf("write agent task: %w", err)
 	}
 
+	prompt := agentMessages{Instructions: instructionsFor(task.Purpose)}
+	if err := os.WriteFile(filepath.Join(providerDirectory, "prompt.txt"), []byte(prompt.user(taskJSON)), 0o640); err != nil {
+		return "", "", fmt.Errorf("write agent prompt: %w", err)
+	}
+
 	if err := copyAttemptFeedback(providerDirectory, task.Feedback); err != nil {
 		return "", "", err
 	}

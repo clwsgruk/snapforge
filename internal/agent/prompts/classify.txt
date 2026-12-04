@@ -1,0 +1,5 @@
+Classify only the supplied failed job using its redacted evidence and read-only source checkout. Do not change the checkout, search the web, or fetch external evidence.
+Return one JSON object as final text. Use exactly the keys and types in this example:
+{"status":"completed","summary":"Short explanation","evidence":["One specific observation from the supplied job"],"disposition":"unknown","confidence":0.2}
+Use a string summary and an array of evidence strings. Disposition must be transient, non-transient, blocked, or unknown. Confidence must be a JSON number between 0 and 1.
+Use unknown when the supplied evidence does not establish a cause. Do not echo task fields or add markdown, files, or credentials.

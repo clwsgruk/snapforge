@@ -86,7 +86,7 @@ func collectRoundEvidence(directory string, attempts []operation.RepairAttemptSu
 			return nil, err
 		}
 
-		if ref.Kind == operation.PublicEvidencePatch && !isRetainedRejectedPatch(ref, attempts) {
+		if ref.Kind == operation.PublicEvidencePatch && !ref.MatchesUnvalidatedRound(attempts) {
 			if err := workerprocess.RemoveFile(filepath.Join(directory, ref.Name)); err != nil {
 				return nil, err
 			}
@@ -111,6 +111,8 @@ func roundEvidenceRef(directory string, entry os.DirEntry) (operation.PublicEvid
 	kind, limit, safe := operation.PublicEvidenceLog, operation.MaxPublicEvidenceLogBytes, operation.PublicLogSafe
 
 	switch filepath.Ext(entry.Name()) {
+	case ".txt":
+		kind, limit, safe = operation.PublicEvidencePrompt, operation.MaxPublicPromptBytes, operation.PublicPromptSafe
 	case ".log":
 	case ".patch":
 		kind, limit, safe = operation.PublicEvidencePatch, operation.MaxSupplementalPatchBytes, operation.PublicPatchSafe
@@ -132,16 +134,6 @@ func roundEvidenceRef(directory string, entry os.DirEntry) (operation.PublicEvid
 	}
 
 	return ref, ref.Validate()
-}
-
-func isRetainedRejectedPatch(ref operation.PublicEvidenceRef, attempts []operation.RepairAttemptSummary) bool {
-	for _, attempt := range attempts {
-		if attempt.Iteration == ref.Iteration && attempt.Outcome == operation.RepairAttemptRejected && attempt.PatchDigest == ref.Digest {
-			return true
-		}
-	}
-
-	return false
 }
 
 func writeResultEnvelope(directory, githubOutput string, envelope operation.Envelope) error {

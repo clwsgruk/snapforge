@@ -173,3 +173,39 @@ test.describe("operation design captures", { tag: "@design" }, () => {
     });
   }
 });
+
+test("read a failed job’s recorded prompt from its classification operation", async ({ page }) => {
+  const text = "Classify only the supplied failed job.";
+  const digest = `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+  const operation: SnapshotOperation = {
+    id: "op-classify-test",
+    kind: "classify",
+    label: "Completed",
+    status: "succeeded",
+    created_at: dashboard.snapshot_generated_at,
+    updated_at: dashboard.snapshot_generated_at,
+    operator_retry_allowed: false,
+    phases: [],
+    public_evidence: [
+      {
+        event_id: "evt-classification",
+        member: "public/job-42-prompt.txt",
+        ref: { name: "job-42-prompt.txt", kind: "prompt", iteration: 0, size: text.length, digest },
+      },
+    ],
+  };
+
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({ json: { ...dashboard, operations: [operation] } }),
+  );
+  await page.route("**/api/v1/evidence/**", (route) => route.fulfill({ contentType: "text/plain", body: text }));
+  await page.goto(`/workflows?operation=${operation.id}`);
+
+  const section = page.getByRole("region", { name: "Classification prompts and logs" });
+
+  await expect(section).toBeVisible();
+  await section.getByText("job-42-prompt.txt", { exact: false }).focus();
+  await page.keyboard.press("Enter");
+  await expect(section.getByText(text, { exact: true })).toBeVisible();
+});

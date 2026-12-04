@@ -56,7 +56,7 @@ var (
 // out of diagnostic sources.
 func Diagnostic(text string) string {
 	for range maxDiagnosticPasses {
-		next := diagnosticPass(text)
+		next := diagnosticPass(text, MaxDiagnosticRunes)
 		if next == text {
 			return text
 		}
@@ -70,7 +70,7 @@ func Diagnostic(text string) string {
 // IsDiagnostic reports whether text is already redacted, bounded diagnostic
 // text, that is, whether Diagnostic would leave it unchanged.
 func IsDiagnostic(text string) bool {
-	return diagnosticPass(text) == text
+	return diagnosticPass(text, MaxDiagnosticRunes) == text
 }
 
 // defaultIgnorable implements Unicode's derived Default_Ignorable_Code_Point
@@ -126,7 +126,7 @@ func redactDiagnosticText(value string) string {
 	return githubToken.ReplaceAllString(diagnosticCredential.ReplaceAllString(value, "${1}[redacted]"), "[redacted]")
 }
 
-func diagnosticPass(text string) string {
+func diagnosticPass(text string, limit int) string {
 	text = strings.ToValidUTF8(text, "\uFFFD")
 	text = ansiSequence.ReplaceAllString(text, "")
 	text = strings.Map(func(character rune) rune {
@@ -159,11 +159,11 @@ func diagnosticPass(text string) string {
 	text = hexToken.ReplaceAllString(text, "${1}[redacted]")
 	text = strings.TrimSpace(text)
 
-	if utf8.RuneCountInString(text) <= MaxDiagnosticRunes {
+	if utf8.RuneCountInString(text) <= limit {
 		return text
 	}
 
 	runes := []rune(text)
 
-	return string(runes[:MaxDiagnosticRunes-utf8.RuneCountInString(truncationMarker)]) + truncationMarker
+	return string(runes[:limit-utf8.RuneCountInString(truncationMarker)]) + truncationMarker
 }

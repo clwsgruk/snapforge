@@ -60,6 +60,15 @@ published decisions and effects. **Analytics** shows classifier activity and
 the latest data-branch measurement. To start a scan manually, run the **Monitor**
 workflow from GitHub Actions.
 
+### Read an agent prompt or activity log
+
+On **Operations**, open the classification or repair. Under **Classification prompts and logs**,
+expand the file named for the failed GitHub job ID. For repairs, open **Repair patches and logs**
+and expand the round’s `prompt.txt`, `activity.log`, validator log or patch. The activity file
+shows which tools ran and their status. The repair’s `agent.log` also gives the result summary.
+Files appear after the publisher accepts the handoff. Older operations show the evidence
+captured by their worker revision.
+
 ### Pending decisions during a monitor run
 
 Use **Operations** to follow a monitor while it scans and applies remediations.

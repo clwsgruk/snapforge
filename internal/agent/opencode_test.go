@@ -76,7 +76,7 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			event: `{"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
 {"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
 {"type":"step_finish","part":{"id":"part-2","tokens":{"input":5,"output":11}}}`,
-			wantModel: "openrouter/anthropic/claude-sonnet-5.5", wantStatus: ResultCompleted,
+			wantModel: "openrouter/z-ai/glm-5.3", wantStatus: ResultCompleted,
 		},
 		{
 			name:       "structured refusal despite successful shell exit",
@@ -92,13 +92,13 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 {"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[]"}}
 {"type":"text","part":{"messageID":"final","text":",\"disposition\":\"unknown\",\"confidence\":0.2}"}}
 {"type":"step_finish","part":{"id":"final","tokens":{"input":17,"output":14}}}`,
-			wantStatus: ResultCompleted, wantModel: "openrouter/openai/gpt-6.1-sol",
+			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash",
 		},
 		{
 			name: "classifier wraps a single evidence sentence and accepts the echoed contract", purpose: Classify,
 			event: `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"maintenance-agent-result-v1\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"one fixture line\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}
 {"type":"step_finish","part":{"id":"final","tokens":{"input":17,"output":14}}}`,
-			wantStatus: ResultCompleted, wantModel: "openrouter/openai/gpt-6.1-sol", wantEvidence: "one fixture line",
+			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "one fixture line",
 		},
 		{
 			name: "classifier rejects a credential in a discarded task field", purpose: Classify,
@@ -128,9 +128,23 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 				t.Fatalf("write task: %v", err)
 			}
 
+			messages, err := messagesFor(purpose)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			taskData, err := os.ReadFile(task)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := os.WriteFile(filepath.Join(output, "prompt.txt"), []byte(messages.user(taskData)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
 			bin := t.TempDir()
 
-			script := "#!/bin/sh\n[ \"$OPENROUTER_API_KEY\" = synthetic-provider-key ] || exit 1\n"
+			script := "#!/bin/sh\ncat > \"$MAINTENANCE_OUTPUT/received-prompt.txt\"\n[ \"$OPENROUTER_API_KEY\" = synthetic-provider-key ] || exit 1\n"
 			if test.providerErr != "" {
 				script += "echo '" + test.providerErr + "' >&2\nexit 1\n"
 			} else {
@@ -157,6 +171,12 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			command := exec.CommandContext(t.Context(), "bash", filepath.Join("container", "opencode-entrypoint.sh"))
 
 			combined, err := command.CombinedOutput()
+
+			received, readErr := os.ReadFile(filepath.Join(output, "received-prompt.txt"))
+			if readErr != nil || string(received) != messages.user(taskData) {
+				t.Fatalf("provider received a different prompt: %v", readErr)
+			}
+
 			if test.wantExit != 0 {
 				exit, ok := errors.AsType[*exec.ExitError](err)
 				if !ok || exit.ExitCode() != test.wantExit || strings.Contains(string(combined), "sensitive fixture text") ||

@@ -54,8 +54,8 @@ state is read-only. [Dashboard authorization](../docs/safety-model.md#dashboard-
 ## §5 - Public evidence
 
 Redact public Actions logs, summaries, artifacts and data records. Link only to redacted
-evidence. Withhold an unsafe exact patch. Keep raw model transcripts and provider sessions
-private. [Public evidence](../docs/safety-model.md#evidence)
+evidence. Withhold an unsafe exact patch. Record the host-rendered prompt and allowlisted tool activity as separate digest-bound
+files per failed job or repair round. Keep raw model transcripts and provider sessions private. [Public evidence](../docs/safety-model.md#evidence)
 
 ## §6 - Revision provenance
 

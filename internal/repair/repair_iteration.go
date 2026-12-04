@@ -42,6 +42,10 @@ func (l Loop) runIteration(
 		err = l.validateIteration(ctx, request, result, &round)
 	}
 
+	if err == nil && request.PublicEvidenceDir != "" && result.PatchPath != "" {
+		err = round.retainUnvalidatedPatch(request.PublicEvidenceDir, result.PatchPath)
+	}
+
 	if err == nil && round.attempt.CompletedAt.IsZero() {
 		round.attempt.CompletedAt = l.Now().UTC()
 	}
@@ -167,14 +171,15 @@ func (l Loop) validateIteration(
 	stopPhase()
 	removeCandidateWorktree(workspace)
 
-	if err := writeRoundValidation(request.PublicEvidenceDir, iteration, results, validationErr); err != nil {
+	expired := deadlineExceeded(ctx, request.Deadline)
+	if err := writeRoundValidation(request.PublicEvidenceDir, iteration, results, validationErr != nil || expired); err != nil {
 		return err
 	}
 
 	round.attempt.CompletedAt = l.Now().UTC()
 	round.attempt.Validators = validation.PublicStats(results)
 
-	if deadlineExceeded(ctx, request.Deadline) {
+	if expired {
 		round.stop("agent-completed", operation.OutcomeTimeBudgetExhausted,
 			"candidate validation reached the repair time budget")
 
@@ -198,10 +203,6 @@ func (r *repairIteration) finishValidation(candidate candidateInput, validationE
 		r.stop("passed", operation.OutcomeValidated,
 			fmt.Sprintf("all parity validators passed for iteration %d", candidate.Iteration))
 	case isValidationRejection(validationErr):
-		if err := writeRejectedPatch(candidate.Request.PublicEvidenceDir, candidate.Iteration, candidate.Patch); err != nil {
-			return err
-		}
-
 		r.attempt.Status = "rejected"
 		r.diagnostics = validationFeedback(candidate.Results)
 

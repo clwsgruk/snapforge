@@ -11,9 +11,8 @@ import (
 // containerArguments defines the container's mount, resource and environment
 // policy. The read-only provider key is checked before Docker starts.
 func containerArguments(profile Profile, purpose Purpose, workspace, providerDirectory, name string) ([]string, error) {
-	info, err := os.Lstat(profile.credentialPath)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Geteuid() {
-		return nil, errUnsafeCredentialSource
+	if err := validateCredentialSource(profile.credentialPath); err != nil {
+		return nil, err
 	}
 
 	return []string{
@@ -61,4 +60,13 @@ func dockerBind(source, target string, readOnly bool) string {
 	writer.Flush()
 
 	return strings.TrimSuffix(argument.String(), "\n")
+}
+
+func validateCredentialSource(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Geteuid() {
+		return errUnsafeCredentialSource
+	}
+
+	return nil
 }

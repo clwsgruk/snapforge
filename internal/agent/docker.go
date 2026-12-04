@@ -27,7 +27,7 @@ var (
 const localDockerSocket = "unix:///var/run/docker.sock"
 
 // Docker runs agent profiles on the hosted runner's local Docker daemon.
-type Docker struct{}
+type Docker struct{ Evidence *EvidenceRecorder }
 
 // Preflight verifies the runner's local Docker daemon and non-root identity.
 func (Docker) Preflight(ctx context.Context) error {
@@ -91,16 +91,37 @@ func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 		return Result{}, errCheckoutBaseMismatch
 	}
 
+	input.Task.RepositoryRef = "/workspace"
+
 	outputDirectory, providerDirectory, err := prepareAttemptOutput(outputDirectory, input.Task)
 	if err != nil {
 		return Result{}, err
 	}
 
-	if err := runAgentContainer(runContext, input, workspace, outputDirectory, providerDirectory); err != nil {
+	return d.executeAttempt(runContext, input, workspace, outputDirectory, providerDirectory, before, started)
+}
+
+func (d Docker) executeAttempt(ctx context.Context, input RunInput, workspace, outputDirectory, providerDirectory string, before [32]byte, started time.Time) (result Result, err error) {
+	messages, err := messagesFor(input.Task.Purpose)
+	if err != nil {
 		return Result{}, err
 	}
 
-	result, err := collectAgentOutput(runContext, input, workspace, outputDirectory, providerDirectory, before)
+	if d.Evidence != nil {
+		if err := d.Evidence.prompt(input, messages); err != nil {
+			return Result{}, err
+		}
+
+		defer func() {
+			err = errors.Join(err, d.Evidence.activity(input, messages.Model, providerDirectory, result, err, time.Since(started)))
+		}()
+	}
+
+	if err := runAgentContainer(ctx, input, workspace, outputDirectory, providerDirectory); err != nil {
+		return Result{}, err
+	}
+
+	result, err = collectAgentOutput(ctx, input, workspace, outputDirectory, providerDirectory, before)
 	if err != nil {
 		return Result{}, err
 	}
