@@ -16,6 +16,8 @@ for (const icon of [
   "close",
   "home",
   "settings",
+  "chevron-left",
+  "chevron-right",
   "status",
   "clipboard-list",
   "statistics",

@@ -192,9 +192,6 @@
 .analytics-table td > a {
   width: fit-content;
 }
-.analytics-more {
-  margin-block-start: var(--dimension-150);
-}
 .analytics-jobs {
   list-style: none;
   padding: 0;

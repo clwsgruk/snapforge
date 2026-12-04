@@ -1,12 +1,12 @@
 import { useState } from "react";
 
+import { TablePagination } from "@monitor/components/table-pagination";
 import { TableSurface } from "@monitor/components/table-surface";
 import type { ClassificationRevision, Finding } from "@monitor/lib/dashboard-types";
+import { paginate } from "@monitor/lib/pagination";
 
 import { AnalyticsTime } from "./analytics-time";
 import { recordedRun } from "./recorded-run";
-
-const batchSize = 10;
 
 const FailureSource = ({
   record,
@@ -47,7 +47,7 @@ export const ClassifiedFailures = ({
   selected: string | null;
   clear: () => void;
 }): React.JSX.Element => {
-  const [limit, setLimit] = useState(batchSize);
+  const [requestedPage, setPage] = useState(1);
 
   const sources = new Map(
     findings
@@ -58,6 +58,8 @@ export const ClassifiedFailures = ({
   const visible = records.filter((record) => !selected || record.classifier_id === selected);
 
   visible.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id));
+
+  const { rows, page, pageCount } = paginate(visible, requestedPage, 10);
 
   return (
     <section className="analytics-results" id="classified-failures" aria-labelledby="classified-failures-heading">
@@ -75,7 +77,12 @@ export const ClassifiedFailures = ({
         </p>
       )}
       <TableSurface>
-        <table className="monitor-table monitor-table--stacked analytics-table" aria-label="Classified failures">
+        <table
+          id="assessment-results"
+          tabIndex={-1}
+          className="monitor-table monitor-table--stacked analytics-table"
+          aria-label="Classified failures"
+        >
           <thead>
             <tr>
               <th scope="col">Failed workflow</th>
@@ -84,7 +91,7 @@ export const ClassifiedFailures = ({
             </tr>
           </thead>
           <tbody>
-            {visible.slice(0, limit).map((record) => {
+            {rows.map((record) => {
               const finding = sources.get(`${record.repository}:${record.finding_id}`);
 
               return (
@@ -105,11 +112,13 @@ export const ClassifiedFailures = ({
           </tbody>
         </table>
       </TableSurface>
-      {visible.length > limit && (
-        <button className="inline-link analytics-more" type="button" onClick={() => setLimit(limit + batchSize)}>
-          Show more assessments ({visible.length - limit} remaining)
-        </button>
-      )}
+      <TablePagination
+        resultsId="assessment-results"
+        label="Classified failure pages"
+        page={page}
+        pageCount={pageCount}
+        onPageChange={setPage}
+      />
     </section>
   );
 };

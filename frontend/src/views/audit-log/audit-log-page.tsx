@@ -1,13 +1,15 @@
 import { useCallback, useMemo } from "react";
 
-import { AppLink, navigate, useLocation } from "@monitor/app/router";
+import { navigate, useLocation } from "@monitor/app/router";
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { FilterField } from "@monitor/components/filter-field";
 import { TableDetailButton } from "@monitor/components/table-detail-button";
+import { TablePagination } from "@monitor/components/table-pagination";
 import { TableSurface } from "@monitor/components/table-surface";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { ActionEvent, Dashboard } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { positivePage } from "@monitor/lib/pagination";
 import { repositoryName } from "@monitor/lib/repository";
 import { getActionEvents, type ActionEventFilters } from "@monitor/views/audit-log/lib/get-action-events";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
@@ -25,12 +27,6 @@ const actionLabels = new Map([
   ["requested-revision", "Requested revision"],
   ["acknowledged-finding", "Acknowledged finding"],
 ]);
-
-const positivePage = (value: string | null): number => {
-  const parsed = Number(value);
-
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
-};
 
 const expandedOperationID = (pathname: string): string | null => {
   const prefix = "/audit-log/runs/";
@@ -57,7 +53,7 @@ const auditURL = (filters: ActionEventFilters, page: number, operationID?: strin
 
   for (const [name, value] of Object.entries(filters)) if (value) query.set(name, value);
 
-  if (page > 1) query.set("page", String(page));
+  if (page > 1 && !expanded) query.set("page", String(page));
 
   if (operationID && !expanded) query.set("operation", operationID);
 
@@ -139,33 +135,29 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
             <input type="date" value={filters.to} onChange={(event) => setFilter("to", event.target.value)} />
           </FilterField>
         </div>
-        {loadError && (
-          <div className="notification negative" role="alert">
-            {loadError}
-          </div>
-        )}
-        {!pageData && !loadError && (
-          <div className="loading-state" role="status">
-            <span className="loading-indicator" /> Loading action history
-          </div>
-        )}
-        {pageData && (!loadError || pageData.events.length > 0) && (
-          <ActionEventTable events={pageData.events} selectedID={selectedID} onSelect={selectOperation} />
-        )}
-        {pageData && (pageData.has_previous || pageData.has_next) && (
-          <nav className="run-pagination" aria-label="Action history pages">
-            {pageData.has_previous ? (
-              <AppLink href={auditURL(filters, page - 1)}>Previous</AppLink>
-            ) : (
-              <span aria-disabled="true">Previous</span>
-            )}
-            <span>Page {pageData.page}</span>
-            {pageData.has_next ? (
-              <AppLink href={auditURL(filters, page + 1)}>Next</AppLink>
-            ) : (
-              <span aria-disabled="true">Next</span>
-            )}
-          </nav>
+        <div id="action-history-results" role="region" aria-label="Action history results" tabIndex={-1}>
+          {loadError && (
+            <div className="notification negative" role="alert">
+              {loadError}
+            </div>
+          )}
+          {!pageData && !loadError && (
+            <div className="loading-state" role="status">
+              <span className="loading-indicator" /> Loading action history
+            </div>
+          )}
+          {pageData && (!loadError || pageData.events.length > 0) && (
+            <ActionEventTable events={pageData.events} selectedID={selectedID} onSelect={selectOperation} />
+          )}
+        </div>
+        {pageData && (
+          <TablePagination
+            resultsId="action-history-results"
+            label="Action history pages"
+            page={pageData.page}
+            previousHref={pageData.has_previous ? auditURL(filters, pageData.page - 1) : undefined}
+            nextHref={pageData.has_next ? auditURL(filters, pageData.page + 1) : undefined}
+          />
         )}
       </div>
       {selectedID && (

@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 
 import { AppLink, navigate, useLocation } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { paginate, positivePage } from "@monitor/lib/pagination";
 import {
   isOperationView,
   newestOperations,
@@ -33,12 +34,28 @@ const viewLabels: Record<OperationView, string> = {
   unknown: "Unknown",
 };
 
-const historyURL = (view: OperationView, operationID?: string): string => {
+const pageSize = 25;
+
+const historyURL = (view: OperationView, page = 1, operationID?: string, expanded = false): string => {
   const params = new URLSearchParams({ view });
+
+  if (page > 1) params.set("page", String(page));
+
+  if (expanded && operationID) return `/workflows/operations/${encodeURIComponent(operationID)}?${params}`;
 
   if (operationID) params.set("operation", operationID);
 
   return `/workflows?${params}`;
+};
+
+const tabs = {
+  key: "operation-views",
+  label: "Snapforge operation status",
+  items: views.map((item) => ({
+    key: item,
+    label: viewLabels[item],
+    url: historyURL(item),
+  })),
 };
 
 const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
@@ -48,34 +65,27 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
   const expanded = expandedID !== null;
   const selectedID = expandedID ?? params.get("operation");
   const requestedView = params.get("view");
+  const pageParam = params.get("page");
   const view: OperationView = isOperationView(requestedView) ? requestedView : "all";
   const operations = useMemo(() => dashboard?.operations ?? [], [dashboard?.operations]);
 
-  const visibleOperations = useMemo(
-    () => newestOperations(operations.filter((operation) => operationMatchesView(operation, view))),
-    [operations, view],
-  );
+  const newest = useMemo(() => newestOperations(operations), [operations]);
+  const visibleOperations = newest.filter((operation) => operationMatchesView(operation, view));
 
   const selectedOperation = operations.find((operation) => operation.id === selectedID);
 
-  const closeDetail = useCallback((): void => navigate(historyURL(view)), [view]);
-  const selectOperation = useCallback((id: string): void => navigate(historyURL(view, id)), [view]);
+  const selectedIndex = selectedID ? visibleOperations.findIndex((item) => item.id === selectedID) : -1;
 
-  const operationHref = useCallback(
-    (id: string, asExpanded: boolean): string =>
-      asExpanded ? `/workflows/operations/${encodeURIComponent(id)}?view=${view}` : historyURL(view, id),
-    [view],
-  );
+  const requestedPage =
+    pageParam !== null ? positivePage(pageParam) : Math.floor(Math.max(0, selectedIndex) / pageSize) + 1;
 
-  const tabs = {
-    key: "operation-views",
-    label: "Snapforge operation status",
-    items: views.map((item) => ({
-      key: item,
-      label: viewLabels[item],
-      url: historyURL(item),
-    })),
-  };
+  const results = paginate(visibleOperations, requestedPage, pageSize);
+  const { page } = results;
+  const closeDetail = useCallback((): void => navigate(historyURL(view, page)), [view, page]);
+  const selectOperation = (id: string): void => navigate(historyURL(view, page, id));
+  const operationHref = (id: string, asExpanded: boolean): string => historyURL(view, page, id, asExpanded);
+
+  const changePage = useCallback((next: number): void => navigate(historyURL(view, next)), [view]);
 
   return (
     <div className="workflows-page">
@@ -90,7 +100,8 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
           />
           <OperationHistory
             emptyMessage={emptyMessages[view]}
-            operations={visibleOperations}
+            results={results}
+            onPageChange={changePage}
             selectedID={selectedID}
             onSelect={selectOperation}
           />

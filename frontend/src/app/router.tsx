@@ -7,6 +7,9 @@ type RouteLocation = Pick<Location, "pathname" | "search">;
 type AppLinkProps = {
   href?: string;
   className?: string;
+  title?: string;
+  onNavigate?: () => void;
+  "aria-label"?: string;
   children?: ReactNode;
   "aria-current"?: AriaAttributes["aria-current"];
 };
@@ -29,7 +32,7 @@ export const navigate = (path: string): void => {
   if (previousPath !== window.location.pathname) window.scrollTo({ top: 0 });
 };
 
-export const AppLink = ({ href = "/", children, ...props }: AppLinkProps): React.JSX.Element => {
+export const AppLink = ({ href = "/", children, onNavigate, ...props }: AppLinkProps): React.JSX.Element => {
   const follow = (event: MouseEvent<HTMLAnchorElement>): void => {
     const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
@@ -40,11 +43,12 @@ export const AppLink = ({ href = "/", children, ...props }: AppLinkProps): React
     if (destination.origin !== window.location.origin) return;
 
     event.preventDefault();
+    onNavigate?.();
     navigate(`${destination.pathname}${destination.search}${destination.hash}`);
   };
 
   return (
-    <a href={withRevision(href)} className={props.className} aria-current={props["aria-current"]} onClick={follow}>
+    <a href={withRevision(href)} {...props} onClick={follow}>
       {children}
     </a>
   );

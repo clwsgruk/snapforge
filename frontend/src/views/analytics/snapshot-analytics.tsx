@@ -1,7 +1,9 @@
 import { useState } from "react";
 
 import { AppLink } from "@monitor/app/router";
+import { TablePagination } from "@monitor/components/table-pagination";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { paginate } from "@monitor/lib/pagination";
 import { actionsJobURL, actionsRunURL, latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { OperationLink } from "@monitor/views/workflows/operation-link";
 
@@ -10,49 +12,61 @@ import { ClassifiedFailures } from "./classified-failures";
 import { ClassifierActivity } from "./classifier-activity";
 import "./analytics.css";
 
-const FailedClassifierJobs = ({ jobs }: { jobs: SnapshotOperation[] }): React.JSX.Element => (
-  <section className="analytics-results" id="failed-classifier-jobs" aria-labelledby="classifier-jobs-heading">
-    <h2 id="classifier-jobs-heading">Failed classifier jobs</h2>
-    <ul className="analytics-jobs">
-      {jobs.map((job) => {
-        const phase = job.phases.find((item) => item.name === "classify" && item.status === "failure");
+const FailedClassifierJobs = ({ jobs }: { jobs: SnapshotOperation[] }): React.JSX.Element => {
+  const [requestedPage, setPage] = useState(1);
+  const { rows, page, pageCount } = paginate(jobs, requestedPage, 10);
 
-        const jobURL = phase && actionsJobURL(phase);
+  return (
+    <section className="analytics-results" id="failed-classifier-jobs" aria-labelledby="classifier-jobs-heading">
+      <h2 id="classifier-jobs-heading">Failed classifier jobs</h2>
+      <ul id="failed-job-results" aria-labelledby="classifier-jobs-heading" tabIndex={-1} className="analytics-jobs">
+        {rows.map((job) => {
+          const phase = job.phases.find((item) => item.name === "classify" && item.status === "failure");
 
-        const url =
-          jobURL ??
-          (phase && actionsRunURL(phase.run)) ??
-          (job.owner && actionsRunURL(job.owner.run)) ??
-          latestActionsRunURL(job);
+          const jobURL = phase && actionsJobURL(phase);
 
-        const repository = job.subject?.repository ?? job.id;
+          const url =
+            jobURL ??
+            (phase && actionsRunURL(phase.run)) ??
+            (job.owner && actionsRunURL(job.owner.run)) ??
+            latestActionsRunURL(job);
 
-        return (
-          <li key={job.id}>
-            <div>
-              <strong>{repository}</strong>
-              <p>{job.reason || job.label}</p>
-            </div>
-            <div>
-              {url && (
-                <OperationLink url={url}>
-                  Open classifier {jobURL ? "job" : "run"}
-                  <span className="monitor-visually-hidden"> for {repository}</span>
-                </OperationLink>
-              )}
-              <AppLink
-                className="app-link"
-                href={`/workflows?${new URLSearchParams({ view: "failed", operation: job.id })}`}
-              >
-                Operation details<span className="monitor-visually-hidden"> for {repository}</span>
-              </AppLink>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  </section>
-);
+          const repository = job.subject?.repository ?? job.id;
+
+          return (
+            <li key={job.id}>
+              <div>
+                <strong>{repository}</strong>
+                <p>{job.reason || job.label}</p>
+              </div>
+              <div>
+                {url && (
+                  <OperationLink url={url}>
+                    Open classifier {jobURL ? "job" : "run"}
+                    <span className="monitor-visually-hidden"> for {repository}</span>
+                  </OperationLink>
+                )}
+                <AppLink
+                  className="app-link"
+                  href={`/workflows?${new URLSearchParams({ view: "failed", operation: job.id })}`}
+                >
+                  Operation details<span className="monitor-visually-hidden"> for {repository}</span>
+                </AppLink>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <TablePagination
+        resultsId="failed-job-results"
+        label="Failed classifier job pages"
+        page={page}
+        pageCount={pageCount}
+        onPageChange={setPage}
+      />
+    </section>
+  );
+};
 
 export const SnapshotAnalytics = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Element => {
   const [filter, setFilter] = useState<string | null>(null);
