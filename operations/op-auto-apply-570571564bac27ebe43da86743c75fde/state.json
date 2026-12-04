@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-570571564bac27ebe43da86743c75fde",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 3",
     "subject": {
       "repository": "snapcrafters/signal-desktop",
       "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:ec95af628c31a4536a492aacad470f4706aad44f291a7e1d85fcacdcbf836c30"
     },
     "created_at": "2026-12-04T09:05:26.247761508Z",
-    "updated_at": "2026-12-04T09:05:26.247761508Z",
+    "updated_at": "2026-12-04T09:06:07.937947677Z",
+    "completed_at": "2026-12-04T09:06:07.937947677Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47302618415,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-04T09:06:07.937947677Z",
+        "completed_at": "2026-12-04T09:06:07.937947677Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/signal-desktop",
+        "url": "https://github.com/snapcrafters/signal-desktop/actions/runs/47102455765/attempts/3",
+        "target_run": {
+          "repository": "snapcrafters/signal-desktop",
+          "run_id": 47102455765,
+          "run_attempt": 3
+        },
+        "recorded_at": "2026-12-04T09:06:07.937947677Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/gha"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-9ab94ce2c4fc9acab26c119de2a9851a",
+      "payload_digest": "sha256:b2951de0e98bc5de867474c76d1767ac06bf6b4dd5bc8faf4ee2468777ccf9ee",
+      "occurred_at": "2026-12-04T09:06:07.937947677Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-9ab94ce2c4fc9acab26c119de2a9851a"
 }
