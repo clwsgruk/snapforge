@@ -1,8 +1,32 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { analyticsDashboard, failedJob } from "./analytics-fixture";
 import { test } from "./browser";
 import { actionEventPage, dashboard } from "./dashboard-fixture";
+
+const expectPagerFlushWhileScrolling = async (page: Page, pager: Locator): Promise<void> => {
+  await expect(pager).toBeVisible();
+
+  const content = page.locator(".app-content");
+
+  const scrollTop = await content.evaluate((el) => {
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+
+    return el.scrollTop;
+  });
+
+  expect(scrollTop).toBeGreaterThan(0);
+
+  const edge = await content.evaluate((el) => el.getBoundingClientRect().bottom);
+
+  expect(
+    await pager.evaluate((el, bottom) => {
+      const { left, width } = el.getBoundingClientRect();
+
+      return el.contains(document.elementFromPoint(left + width / 2, bottom - 1));
+    }, edge),
+  ).toBe(true);
+};
 
 for (const width of [1440, 864, 390]) {
   test(`audit pagination aligns with the table at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
@@ -37,7 +61,17 @@ for (const width of [1440, 864, 390]) {
 
     await expect(nav.getByRole("button", { name: "Previous page" })).toBeDisabled();
     await expect(nav.getByText("Page 1")).toHaveAttribute("aria-current", "page");
-    await page.getByRole("row").last().scrollIntoViewIfNeeded();
+    await expectPagerFlushWhileScrolling(page, nav);
+    await page.locator(".app-content").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+
+    const lastRowBottom = await page
+      .getByRole("row")
+      .last()
+      .evaluate((el) => el.getBoundingClientRect().bottom);
+
+    const pagerTop = await nav.evaluate((el) => el.getBoundingClientRect().top);
+
+    expect(lastRowBottom).toBeLessThanOrEqual(pagerTop + 1);
     await page.evaluate(() => document.fonts.ready);
 
     const surface = await page.locator(".audit-table-shell").boundingBox();
@@ -102,6 +136,7 @@ test("operation pages preserve the selected row through expanded details and res
 
   const nav = page.getByRole("navigation", { name: "Operation history pages" });
 
+  await expectPagerFlushWhileScrolling(page, nav);
   await nav.getByRole("button", { name: "Next page" }).click();
   await expect(nav.getByRole("combobox")).toHaveValue("2");
   await expect(page.getByRole("table")).toBeFocused();

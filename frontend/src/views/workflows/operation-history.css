@@ -1,4 +1,4 @@
-.app-content:has(.workflow-tabs) {
+.app-content-layout:has(.workflow-tabs) {
   padding-block-start: 0;
 }
 .workflows-page {

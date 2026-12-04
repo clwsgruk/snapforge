@@ -73,10 +73,11 @@ body {
   background: var(--color-background);
   min-block-size: 0;
   overflow-y: auto;
-  padding: var(--dimension-400);
 }
-.app-content > .ds.content-layout {
+/* Keep the scrollport flush with sticky pagination. The grid owns the page gutters. */
+.app-content-layout {
   --grid-row-gap: var(--dimension-400);
+  padding: var(--dimension-400);
 }
 /* Preserve centered labels and the dashboard's 36px controls until Pragma
  * offers this height in its app density settings. */
@@ -199,7 +200,7 @@ body {
   }
 }
 @media (max-width: 48rem) {
-  .app-content {
+  .app-content-layout {
     padding: var(--dimension-200);
   }
 }

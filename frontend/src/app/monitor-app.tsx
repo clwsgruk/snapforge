@@ -69,7 +69,7 @@ const DashboardRevision = ({
       <main className="main-panel" id="main-content">
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
         <div className="app-content">
-          <ContentLayout>
+          <ContentLayout className="app-content-layout">
             {revision !== null && (
               <p role="status">
                 Historical revision <code>{revision.slice(0, 12)}</code> · Read-only ·{" "}
