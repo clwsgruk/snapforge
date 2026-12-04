@@ -7,6 +7,7 @@ import { PageHeader, type PageHeading } from "@monitor/components/page-header";
 import { StatusBar } from "@monitor/components/status-bar";
 import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
+import { RunMonitorButton } from "@monitor/views/dashboard/components/run-monitor-button";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
@@ -67,7 +68,11 @@ const DashboardRevision = ({
   return (
     <ApplicationLayout className="monitor-application app" navigation={<Navigation currentUrl={pathname} />}>
       <main className="main-panel" id="main-content">
-        <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title} />
+        <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title}>
+          {revision === null && dashboard && (
+            <RunMonitorButton dashboard={dashboard} refreshFailed={Boolean(state.error)} onSubmitted={state.refresh} />
+          )}
+        </PageHeader>
         <div className="app-content">
           <ContentLayout className="app-content-layout">
             {revision !== null && (

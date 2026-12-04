@@ -57,8 +57,9 @@ how classifications routed, and which operations were reserved or deferred. A
 pending operation links its owning run before execution starts. Recorded phases
 link their run attempt and job when coordinates are available. **Audit log** shows
 published decisions and effects. **Analytics** shows classifier activity and
-the latest data-branch measurement. To start a scan manually, run the **Monitor**
-workflow from GitHub Actions.
+the latest data-branch measurement. Select **Run monitor** in the live dashboard header
+to request a scan. The header shows the request ID, then a **View scan** link when the
+scan appears in the published snapshot. You can also run **Monitor** from GitHub Actions.
 
 ### Read an agent prompt or activity log
 

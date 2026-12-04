@@ -16,6 +16,47 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
 });
 
+test("the header dispatches a monitor and links to its published scan", async ({ page }) => {
+  await page.clock.install({ time: new Date(dashboard.collected_at) });
+
+  const scan = dashboard.operations.find((operation) => operation.kind === "scan");
+
+  if (!scan) throw new Error("Missing scan fixture");
+
+  let submitted = "";
+
+  await page.route("**/api/v1/actions", (route) => {
+    const body: JsonValue = route.request().postDataJSON();
+
+    submitted = requestID(body);
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().headers()["x-csrf-token"]).toBe(dashboard.csrf_token);
+    expect(body).toEqual({ action: "scan-now", request_id: submitted });
+
+    return route.fulfill({
+      status: 202,
+      json: { action: "scan-now", request_id: submitted, state: "submitted", submitted_at: dashboard.collected_at },
+    });
+  });
+  await page.goto("/");
+
+  const header = page.locator(".app-header");
+  const run = header.getByRole("button", { name: "Run monitor" });
+
+  await run.focus();
+  await page.keyboard.press("Enter");
+  await expect(header.getByRole("status")).toContainText("Monitor requested");
+  await expect(header.getByRole("status")).toContainText(submitted);
+  await expect(run).toBeDisabled();
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({ json: { ...dashboard, operations: [{ ...scan, request_id: submitted }] } }),
+  );
+  await page.clock.fastForward(60_001);
+  await header.getByRole("link", { name: "View scan" }).click();
+  await expect(page.getByRole("dialog")).toContainText(scan.id);
+  await expect(run).toBeEnabled();
+});
+
 test("the sidebar shows plain links when there are decisions and failed operations", async ({ page }) => {
   await page.goto("/");
 
@@ -404,6 +445,7 @@ test("a report link keeps the verified historical revision through navigation", 
 
   await expect(detail).toBeVisible();
   await expect(page.getByText(revision.slice(0, 12))).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run monitor" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open current dashboard" })).toHaveAttribute("href", path);
   await detail.getByRole("link", { name: "Collapse to fly-out" }).click();
   await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();

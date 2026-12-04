@@ -1,13 +1,14 @@
 import "@monitor/components/page-header.css";
+import type { ReactNode } from "react";
 
 export type PageHeading = {
   title: string;
   summary: string;
 };
 
-type PageHeaderProps = PageHeading & { refreshing: boolean };
+type PageHeaderProps = PageHeading & { refreshing: boolean; children?: ReactNode };
 
-export const PageHeader = ({ title, summary, refreshing }: PageHeaderProps): React.JSX.Element => (
+export const PageHeader = ({ title, summary, refreshing, children }: PageHeaderProps): React.JSX.Element => (
   <header className="app-header">
     <div className="app-header__title">
       <h1>{title}</h1>
@@ -15,6 +16,7 @@ export const PageHeader = ({ title, summary, refreshing }: PageHeaderProps): Rea
         <span className="app-header__summary">{summary}</span>
       </div>
     </div>
+    {children}
     {refreshing && (
       <div
         aria-label="Refreshing dashboard data"

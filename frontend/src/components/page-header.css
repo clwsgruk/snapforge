@@ -2,9 +2,9 @@
   align-items: center;
   background: var(--color-background);
   border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  display: flex;
-  gap: var(--dimension-400);
-  justify-content: flex-start;
+  display: grid;
+  gap: var(--dimension-100) var(--dimension-200);
+  grid-template-columns: minmax(0, 1fr) auto;
   min-block-size: var(--dimension-700);
   padding: var(--dimension-100) var(--dimension-400);
   position: relative;
@@ -28,6 +28,12 @@
 .app-header__summary {
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-300);
+}
+.app-header__feedback {
+  font-size: var(--dimension-size-fontSize-300);
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .refresh-progress {
   background: var(--color-border-muted);

@@ -19,7 +19,15 @@ export type ActionRequest = {
   reconcile?: boolean;
 };
 
-export const newActionRequestID = (): string => `req-${globalThis.crypto.randomUUID()}`;
+export const newActionRequestID = (): string => {
+  if (globalThis.isSecureContext) return `req-${globalThis.crypto.randomUUID()}`;
+
+  // Non-loopback HTTP dashboards have getRandomValues but no randomUUID.
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+  return `req-${id}`;
+};
 
 export const submitAction = async (request: ActionRequest, csrfToken: string): Promise<ActionSubmission> => {
   const response = await fetch(withRevision("/api/v1/actions"), {

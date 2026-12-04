@@ -79,6 +79,8 @@ Actions attempt above the evidence. Expand the latest repair round and keep earl
 accessible. Use the same data in the fly-out and expanded operation. Omit the index on expanded
 routes. Open linked operations in a fly-out first and offer full screen within the detail.
 Move keyboard focus into the detail and restore it on close.
+The live page header dispatches `scan-now` through the operator API. Use the request ID to
+link to the matching scan in the published snapshot.
 [Time and health semantics](../../docs/dashboard.md#time-and-health-semantics)
 
 ## §5 - Repair evidence and approval
