@@ -1,0 +1,52 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47308849589,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/gha"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-217030d08b73d571a4d9abbff9ea33bc",
+        "repository": "snapcrafters/jenkins",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-d1be4e67958278665fb930fbc8078a87",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-a6d121b4bc5156d1be1b0988df93153b",
+        "repository": "snapcrafters/flightgear",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-e7c0729f6cebe7ce1ef90d5b297c6805",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-f76b042fea73aecc82dbfa4a937354e0",
+        "repository": "snapcrafters/terraform",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-7f8b323efa9a6d7a93be2327a198a08e",
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
