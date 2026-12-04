@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-31ee0ee859781cc34dd1cb363441fd27",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/terraform",
+      "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+      "action_id": "action-scan-096685531d7ca2a1c26f1b77d3a1dc62"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47391472241"
+    },
+    "request_id": "req-auto-31ee0ee859781cc34dd1cb363441fd27",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-096685531d7ca2a1c26f1b77d3a1dc62",
+      "expected_binding": "sha256:096685531d7ca2a1c26f1b77d3a1dc624d6539ca6932a205430281b14c0e9b10"
+    },
+    "created_at": "2026-12-04T18:02:37.014724713Z",
+    "updated_at": "2026-12-04T18:02:37.014724713Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47391472241,
+        "run_attempt": 3
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}

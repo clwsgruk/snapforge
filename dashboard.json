@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-04T18:01:09.897508928Z",
+  "generated_at": "2026-12-04T18:02:37.014724713Z",
   "application_version": "478011796e207d76c68755c857df77680553084f",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -2514,6 +2514,38 @@
       }
     },
     {
+      "id": "op-auto-apply-1752834efcfbd36ede2e13491b71f615",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/jenkins",
+        "finding_id": "finding-387e1af1a235f9bcdf9d60d67b7c6fa8",
+        "action_id": "action-scan-cefae2671dac104e77c79e2ea7ba8b1b"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47391472241"
+      },
+      "request_id": "req-auto-1752834efcfbd36ede2e13491b71f615",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-cefae2671dac104e77c79e2ea7ba8b1b",
+        "expected_binding": "sha256:cefae2671dac104e77c79e2ea7ba8b1bf8b5405396f68a48499d33258eca5ad8"
+      },
+      "created_at": "2026-12-04T18:02:37.014724713Z",
+      "updated_at": "2026-12-04T18:02:37.014724713Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47391472241,
+          "run_attempt": 3
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-1fa633d4da2fcb7a2424bb229cc46dcd",
       "kind": "apply",
       "status": "succeeded",
@@ -2965,6 +2997,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-31ee0ee859781cc34dd1cb363441fd27",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/terraform",
+        "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+        "action_id": "action-scan-096685531d7ca2a1c26f1b77d3a1dc62"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47391472241"
+      },
+      "request_id": "req-auto-31ee0ee859781cc34dd1cb363441fd27",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-096685531d7ca2a1c26f1b77d3a1dc62",
+        "expected_binding": "sha256:096685531d7ca2a1c26f1b77d3a1dc624d6539ca6932a205430281b14c0e9b10"
+      },
+      "created_at": "2026-12-04T18:02:37.014724713Z",
+      "updated_at": "2026-12-04T18:02:37.014724713Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47391472241,
+          "run_attempt": 3
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -3800,6 +3864,38 @@
       }
     },
     {
+      "id": "op-auto-apply-64b3ee07602971ad782f089dd9cf0d5c",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/flightgear",
+        "finding_id": "finding-49a333e40df53770b326b41d0c2099d9",
+        "action_id": "action-scan-d36bdd09185f4a0ccb81db9f3506317d"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47391472241"
+      },
+      "request_id": "req-auto-64b3ee07602971ad782f089dd9cf0d5c",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-d36bdd09185f4a0ccb81db9f3506317d",
+        "expected_binding": "sha256:d36bdd09185f4a0ccb81db9f3506317d0473661a037d280a79aa2d13e1746ecb"
+      },
+      "created_at": "2026-12-04T18:02:37.014724713Z",
+      "updated_at": "2026-12-04T18:02:37.014724713Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47391472241,
+          "run_attempt": 3
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-70982663d7593b566dc2194be52481ad",
       "kind": "apply",
       "status": "succeeded",
@@ -4306,6 +4402,38 @@
       }
     },
     {
+      "id": "op-auto-apply-a349c696833dca3d747a520dabe74ec7",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/signal-desktop",
+        "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
+        "action_id": "action-scan-29ea48262bba6a72dd48f395b905e5f2"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47391472241"
+      },
+      "request_id": "req-auto-a349c696833dca3d747a520dabe74ec7",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-29ea48262bba6a72dd48f395b905e5f2",
+        "expected_binding": "sha256:29ea48262bba6a72dd48f395b905e5f221b7e20ba0fbc6eb0df2ade114ca3d72"
+      },
+      "created_at": "2026-12-04T18:02:37.014724713Z",
+      "updated_at": "2026-12-04T18:02:37.014724713Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47391472241,
+          "run_attempt": 3
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-a6d121b4bc5156d1be1b0988df93153b",
       "kind": "apply",
       "status": "succeeded",
@@ -4675,6 +4803,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-c516a2e1dd9991d78b45871e114b6155",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "finding_id": "finding-02ee878c8917f194c5294a9d28a790d1",
+        "action_id": "action-scan-3a72b0610edeff1f283bcc0a9c2892ec"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47391472241"
+      },
+      "request_id": "req-auto-c516a2e1dd9991d78b45871e114b6155",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-3a72b0610edeff1f283bcc0a9c2892ec",
+        "expected_binding": "sha256:3a72b0610edeff1f283bcc0a9c2892ec88a62a36a338941c45be123a64504834"
+      },
+      "created_at": "2026-12-04T18:02:37.014724713Z",
+      "updated_at": "2026-12-04T18:02:37.014724713Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47391472241,
+          "run_attempt": 3
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -5057,6 +5217,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-df464265c8f1019b55e348476662ec94",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-7b6a041ae0fed2ecab9450d0d41ace53",
+        "action_id": "action-scan-21bb2c7c58f108d786d3ac341f86c20f"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47391472241"
+      },
+      "request_id": "req-auto-df464265c8f1019b55e348476662ec94",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-21bb2c7c58f108d786d3ac341f86c20f",
+        "expected_binding": "sha256:21bb2c7c58f108d786d3ac341f86c20feba87fbcbb4bdb6246cb2dad41526fe6"
+      },
+      "created_at": "2026-12-04T18:02:37.014724713Z",
+      "updated_at": "2026-12-04T18:02:37.014724713Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47391472241,
+          "run_attempt": 3
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -6049,7 +6241,9 @@
       "operation_id": "op-scan-47391472241",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-31ee0ee859781cc34dd1cb363441fd27",
+      "submitted_at": "2026-12-04T18:02:37.014724713Z",
       "binding_hash": "sha256:096685531d7ca2a1c26f1b77d3a1dc624d6539ca6932a205430281b14c0e9b10",
       "created_at": "2026-12-03T17:58:48Z",
       "evidence_stale": false,
@@ -6177,7 +6371,9 @@
       "operation_id": "op-scan-47391472241",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-df464265c8f1019b55e348476662ec94",
+      "submitted_at": "2026-12-04T18:02:37.014724713Z",
       "binding_hash": "sha256:21bb2c7c58f108d786d3ac341f86c20feba87fbcbb4bdb6246cb2dad41526fe6",
       "created_at": "2026-12-03T15:53:49Z",
       "evidence_stale": false,
@@ -6198,7 +6394,9 @@
       "operation_id": "op-scan-47391472241",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-a349c696833dca3d747a520dabe74ec7",
+      "submitted_at": "2026-12-04T18:02:37.014724713Z",
       "binding_hash": "sha256:29ea48262bba6a72dd48f395b905e5f221b7e20ba0fbc6eb0df2ade114ca3d72",
       "created_at": "2026-12-03T17:58:32Z",
       "evidence_stale": false,
@@ -6303,7 +6501,9 @@
       "operation_id": "op-scan-47391472241",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-c516a2e1dd9991d78b45871e114b6155",
+      "submitted_at": "2026-12-04T18:02:37.014724713Z",
       "binding_hash": "sha256:3a72b0610edeff1f283bcc0a9c2892ec88a62a36a338941c45be123a64504834",
       "created_at": "2026-12-03T17:59:00Z",
       "evidence_stale": false,
@@ -6975,7 +7175,9 @@
       "operation_id": "op-scan-47391472241",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-1752834efcfbd36ede2e13491b71f615",
+      "submitted_at": "2026-12-04T18:02:37.014724713Z",
       "binding_hash": "sha256:cefae2671dac104e77c79e2ea7ba8b1bf8b5405396f68a48499d33258eca5ad8",
       "created_at": "2026-12-03T15:53:04Z",
       "evidence_stale": false,
@@ -6996,7 +7198,9 @@
       "operation_id": "op-scan-47391472241",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-64b3ee07602971ad782f089dd9cf0d5c",
+      "submitted_at": "2026-12-04T18:02:37.014724713Z",
       "binding_hash": "sha256:d36bdd09185f4a0ccb81db9f3506317d0473661a037d280a79aa2d13e1746ecb",
       "created_at": "2026-12-03T21:04:06Z",
       "evidence_stale": false,
