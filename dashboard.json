@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-05T12:10:31.669167799Z",
+  "generated_at": "2026-12-05T12:11:13.354913819Z",
   "application_version": "c55f37cfdd3b16324fdfe186920f263dc2f329b5",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8484,7 +8484,9 @@
     {
       "id": "op-auto-apply-e6c2a129affcc4119142b4f199aa54bb",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 1",
       "subject": {
         "repository": "snapcrafters/luanti",
         "finding_id": "finding-ec3e40957b620e6f58b0dff48585d375",
@@ -8500,9 +8502,37 @@
         "expected_binding": "sha256:b26d40a3dfc555a046c8c84ca44aa784a0992d6d31e9a54f92a96a5e90896926"
       },
       "created_at": "2026-12-05T12:05:14.465899271Z",
-      "updated_at": "2026-12-05T12:05:14.465899271Z",
+      "updated_at": "2026-12-05T12:09:03.710735116Z",
+      "completed_at": "2026-12-05T12:09:03.710735116Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47517378082,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-05T12:09:03.710735116Z",
+          "completed_at": "2026-12-05T12:09:03.710735116Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/luanti",
+          "url": "https://github.com/snapcrafters/luanti/actions/runs/47399394104/attempts/1",
+          "target_run": {
+            "repository": "snapcrafters/luanti",
+            "run_id": 47399394104,
+            "run_attempt": 1
+          },
+          "recorded_at": "2026-12-05T12:09:03.710735116Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -11331,7 +11361,7 @@
       "operation_id": "op-scan-47517378082",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-e6c2a129affcc4119142b4f199aa54bb",
       "submitted_at": "2026-12-05T12:05:14.465899271Z",
       "binding_hash": "sha256:b26d40a3dfc555a046c8c84ca44aa784a0992d6d31e9a54f92a96a5e90896926",
@@ -14355,6 +14385,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-18ec5c9bb026d1d7b25ce08e714f2e99",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47517378082,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47517378082/attempts/1",
+      "reason": "rerun requested for failed attempt 1"
+    },
+    {
+      "event_id": "evt-2a0cbcddc443658e4fc2885f8b4185f6",
+      "recorded_at": "2026-12-05T12:11:13.354913819Z",
+      "operation_id": "op-auto-apply-e6c2a129affcc4119142b4f199aa54bb",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/luanti",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-e6c2a129affcc4119142b4f199aa54bb",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
