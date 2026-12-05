@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-cdbbc0bd972174e11e62af6af9625bd5",
     "kind": "apply",
-    "status": "pending",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "reason": "policy refused: live run is not eligible for rerun",
     "subject": {
       "repository": "snapcrafters/android-studio-canary",
       "finding_id": "finding-4ecd33575baa690676d9e8d9c3756867",
@@ -19,9 +21,24 @@
       "expected_binding": "sha256:fe4b92caabc176c1e681744b9c2471dc117cd4ef10e0b24f7a49553012d567ce"
     },
     "created_at": "2026-12-05T02:07:19.243580501Z",
-    "updated_at": "2026-12-05T02:07:19.243580501Z",
+    "updated_at": "2026-12-05T02:09:15.797221015Z",
+    "completed_at": "2026-12-05T02:09:15.797221015Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "skipped",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T02:09:15.797221015Z",
+        "completed_at": "2026-12-05T02:09:15.797221015Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +49,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-5489bd4004a728b82a7a550fbc953c1a",
+      "payload_digest": "sha256:9cedee9dde76c72e60216f137fa43e8e05f562fdf6ef424c7b8f718403ada3fb",
+      "occurred_at": "2026-12-05T02:09:15.797221015Z",
+      "status": "skipped",
+      "outcome": "policy-refused"
+    }
+  ],
+  "terminal_event_id": "evt-5489bd4004a728b82a7a550fbc953c1a"
 }
