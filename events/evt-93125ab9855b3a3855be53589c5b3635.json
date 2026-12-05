@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-93125ab9855b3a3855be53589c5b3635",
+  "payload_digest": "sha256:e353332d0d694569a19937ac2c1fac3c9a26fee4d2013c6788ebd1226b84a69e",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-93125ab9855b3a3855be53589c5b3635",
+    "recorded_at": "2026-12-05T02:36:08.60868948Z",
+    "operation_id": "op-auto-apply-b0c432e180e9d65001c70ab5cc8923a7",
+    "kind": "apply",
+    "action": "apply.skipped",
+    "repository": "snapcrafters/flightgear",
+    "actor": "github-actions[bot]",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "request_id": "req-auto-b0c432e180e9d65001c70ab5cc8923a7",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47467613378,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47467613378/attempts/1",
+    "reason": "policy refused: live run is not eligible for rerun"
+  }
+}
