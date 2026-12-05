@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-ee920752842dbbcad95fdce40c2a4092",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/nano",
+      "finding_id": "finding-2dfbdd63100026570bf649b73553972f",
+      "action_id": "action-scan-8bcdce0102328fb7783bb7a7d3aac3c1"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47539495631"
+    },
+    "request_id": "req-auto-ee920752842dbbcad95fdce40c2a4092",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-8bcdce0102328fb7783bb7a7d3aac3c1",
+      "expected_binding": "sha256:8bcdce0102328fb7783bb7a7d3aac3c14b250d4177059ad4fc85b930eadb4847"
+    },
+    "created_at": "2026-12-05T16:04:53.699643026Z",
+    "updated_at": "2026-12-05T16:04:53.699643026Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47539495631,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}
