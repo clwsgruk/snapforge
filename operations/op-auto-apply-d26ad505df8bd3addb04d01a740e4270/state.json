@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-d26ad505df8bd3addb04d01a740e4270",
     "kind": "apply",
-    "status": "pending",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "reason": "policy refused: live run is not eligible for rerun",
     "subject": {
       "repository": "snapcrafters/simplenote",
       "finding_id": "finding-621eef793d29a5767ba0903bdc32c32e",
@@ -19,9 +21,24 @@
       "expected_binding": "sha256:4c2809566747c1001d1f85b1bd2faf1dfe5cea5da9f954e5699bf08d7c1ac362"
     },
     "created_at": "2026-12-05T06:06:55.777322474Z",
-    "updated_at": "2026-12-05T06:06:55.777322474Z",
+    "updated_at": "2026-12-05T06:07:35.338752183Z",
+    "completed_at": "2026-12-05T06:07:35.338752183Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "skipped",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47486696194,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T06:07:35.338752183Z",
+        "completed_at": "2026-12-05T06:07:35.338752183Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +49,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-6887e84d1ff96cc5dea23715dd2f7e8a",
+      "payload_digest": "sha256:bf6704f0304034e5cc2342f8f96d583c3833b4013ef51c1cba657b80c6c7655a",
+      "occurred_at": "2026-12-05T06:07:35.338752183Z",
+      "status": "skipped",
+      "outcome": "policy-refused"
+    }
+  ],
+  "terminal_event_id": "evt-6887e84d1ff96cc5dea23715dd2f7e8a"
 }
