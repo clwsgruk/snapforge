@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-f1276810bd3941a94d8e7c634ba022da",
     "kind": "apply",
-    "status": "pending",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "reason": "policy refused: live run is not eligible for rerun",
     "subject": {
       "repository": "snapcrafters/terragrunt",
       "finding_id": "finding-0820322337cb9177a5fd1f500ab51309",
@@ -19,9 +21,24 @@
       "expected_binding": "sha256:b1c388500fb45ef5aa0fa526e2f4b76a98f50dde790a5b9d364abc157e58fc17"
     },
     "created_at": "2026-12-05T02:07:19.243580501Z",
-    "updated_at": "2026-12-05T02:07:19.243580501Z",
+    "updated_at": "2026-12-05T02:12:03.575832606Z",
+    "completed_at": "2026-12-05T02:12:03.575832606Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "skipped",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T02:12:03.575832606Z",
+        "completed_at": "2026-12-05T02:12:03.575832606Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +49,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-67a01e440b1f9453dc50738694e3a83a",
+      "payload_digest": "sha256:b93a68deebde5d9a95eb15e3dded99f8be07a07d0ae4beb14d32fc011cd0b143",
+      "occurred_at": "2026-12-05T02:12:03.575832606Z",
+      "status": "skipped",
+      "outcome": "policy-refused"
+    }
+  ],
+  "terminal_event_id": "evt-67a01e440b1f9453dc50738694e3a83a"
 }
