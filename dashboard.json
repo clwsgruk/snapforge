@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-05T16:06:10.861778708Z",
+  "generated_at": "2026-12-05T16:06:46.995720287Z",
   "application_version": "c55f37cfdd3b16324fdfe186920f263dc2f329b5",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -7077,7 +7077,9 @@
     {
       "id": "op-auto-apply-78502c2085310375b43b3b3aa8527c2b",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 12",
       "subject": {
         "repository": "snapcrafters/signal-desktop",
         "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
@@ -7093,9 +7095,37 @@
         "expected_binding": "sha256:ba55f1baca22d84e286a5b9b52916e85469a82ec23e2b77eeb5d270d06748f83"
       },
       "created_at": "2026-12-05T16:04:53.699643026Z",
-      "updated_at": "2026-12-05T16:04:53.699643026Z",
+      "updated_at": "2026-12-05T16:05:35.464728888Z",
+      "completed_at": "2026-12-05T16:05:35.464728888Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47539495631,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-05T16:05:35.464728888Z",
+          "completed_at": "2026-12-05T16:05:35.464728888Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/signal-desktop",
+          "url": "https://github.com/snapcrafters/signal-desktop/actions/runs/47102455765/attempts/12",
+          "target_run": {
+            "repository": "snapcrafters/signal-desktop",
+            "run_id": 47102455765,
+            "run_attempt": 12
+          },
+          "recorded_at": "2026-12-05T16:05:35.464728888Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -12433,7 +12463,7 @@
       "operation_id": "op-scan-47539495631",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-78502c2085310375b43b3b3aa8527c2b",
       "submitted_at": "2026-12-05T16:04:53.699643026Z",
       "binding_hash": "sha256:ba55f1baca22d84e286a5b9b52916e85469a82ec23e2b77eeb5d270d06748f83",
@@ -15767,6 +15797,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47539495631/attempts/1",
       "reason": "rerun requested for failed attempt 3"
+    },
+    {
+      "event_id": "evt-f2628b52dd0c53563f701d260956351f",
+      "recorded_at": "2026-12-05T16:06:46.995720287Z",
+      "operation_id": "op-auto-apply-78502c2085310375b43b3b3aa8527c2b",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/signal-desktop",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-78502c2085310375b43b3b3aa8527c2b",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47539495631,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47539495631/attempts/1",
+      "reason": "rerun requested for failed attempt 12"
     }
   ]
 }
