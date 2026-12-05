@@ -1,0 +1,52 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47524559323,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-f782d092fbeb493dc40369f28775b469",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-438cac4543696a64f8bd87de7a5a2abe",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-7fbc8246efa2664c2d148e8bf9b83c47",
+        "repository": "snapcrafters/flightgear",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-69e0b798f613adb7b05aa5c8d4b1cfaa",
+        "repository": "snapcrafters/luanti",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-128e7f297107e843689b10c3b5408727",
+        "repository": "snapcrafters/nano",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-4fa529cd42ffbf513ed115b536898ccd",
+        "repository": "snapcrafters/terragrunt",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
