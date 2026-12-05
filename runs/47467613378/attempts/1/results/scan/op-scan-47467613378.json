@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 15909997400,
+    "payload_digest": "sha256:faed5b976624515656ba3bfea14200481e5136e209550bb8c7db24d4c7483118",
+    "operation_id": "op-scan-47467613378",
+    "phase": "scan",
+    "run_id": 47467613378,
+    "run_attempt": 1
+  },
+  "event_id": "evt-c4db95e5ada69af6b4280acbcf692d97",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-94c202d3221c11036399d633d77889d4",
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "route": "classify"
+      }
+    ]
+  }
+}
