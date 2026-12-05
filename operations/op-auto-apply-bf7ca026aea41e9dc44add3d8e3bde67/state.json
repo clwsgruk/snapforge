@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-bf7ca026aea41e9dc44add3d8e3bde67",
     "kind": "apply",
-    "status": "pending",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "reason": "policy refused: live run is not eligible for rerun",
     "subject": {
       "repository": "snapcrafters/luanti",
       "finding_id": "finding-ec3e40957b620e6f58b0dff48585d375",
@@ -19,9 +21,24 @@
       "expected_binding": "sha256:a1e2c364d9d1a7286328ef90fd5cee257433e8d57e63f3007b64a3c3fc911aa7"
     },
     "created_at": "2026-12-05T02:07:19.243580501Z",
-    "updated_at": "2026-12-05T02:07:19.243580501Z",
+    "updated_at": "2026-12-05T02:10:40.144298848Z",
+    "completed_at": "2026-12-05T02:10:40.144298848Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "skipped",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T02:10:40.144298848Z",
+        "completed_at": "2026-12-05T02:10:40.144298848Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +49,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-16b6399862bef1a3e164a2e34bb99d5d",
+      "payload_digest": "sha256:416401b88b8ba157d2139f9f9a70bbf08002ff727ee85c8aec828cfabbc92d6e",
+      "occurred_at": "2026-12-05T02:10:40.144298848Z",
+      "status": "skipped",
+      "outcome": "policy-refused"
+    }
+  ],
+  "terminal_event_id": "evt-16b6399862bef1a3e164a2e34bb99d5d"
 }
