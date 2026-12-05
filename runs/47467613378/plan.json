@@ -1,0 +1,27 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47467613378,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-b0c432e180e9d65001c70ab5cc8923a7",
+        "repository": "snapcrafters/flightgear",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 8,
+  "deferred": 0,
+  "missing_verdict": 0
+}
