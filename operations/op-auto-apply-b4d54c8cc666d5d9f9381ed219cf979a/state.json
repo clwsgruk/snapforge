@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-b4d54c8cc666d5d9f9381ed219cf979a",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/signal-desktop",
+      "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
+      "action_id": "action-scan-6b4d35fa3e1f57960e94a815fe520907"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47464913701"
+    },
+    "request_id": "req-auto-b4d54c8cc666d5d9f9381ed219cf979a",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-6b4d35fa3e1f57960e94a815fe520907",
+      "expected_binding": "sha256:6b4d35fa3e1f57960e94a815fe520907a43580bfca4fdb1f9662aa5e33d35421"
+    },
+    "created_at": "2026-12-05T02:07:19.243580501Z",
+    "updated_at": "2026-12-05T02:07:19.243580501Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47464913701,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47464913701,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-3d764e304f49a3ae8ad9d74529437248",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-b89d7c74cf92e637a18760156eb3e30c",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-255e204d041af292be5648c8a4f53e00",
+        "repository": "snapcrafters/terraform",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-b4d54c8cc666d5d9f9381ed219cf979a",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-cdbbc0bd972174e11e62af6af9625bd5",
+        "repository": "snapcrafters/android-studio-canary",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-857766c2c691a3de872be3b935b6e902",
+        "repository": "snapcrafters/get-iplayer",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-bf7ca026aea41e9dc44add3d8e3bde67",
+        "repository": "snapcrafters/luanti",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-8656f14205b2d692d38e92e9bd6d4b4c",
+        "repository": "snapcrafters/nano",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-f1276810bd3941a94d8e7c634ba022da",
+        "repository": "snapcrafters/terragrunt",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
