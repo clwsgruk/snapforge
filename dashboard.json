@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-05T10:04:03.122287218Z",
+  "generated_at": "2026-12-05T10:06:51.459851037Z",
   "application_version": "d59a46a98c5237deed867f7f7775ba92214f9919",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -3325,22 +3325,17 @@
       "created_at": "2026-12-05T10:03:14Z"
     },
     {
-      "id": "classification-0a4a108a21273482d83d5a569eba6a8e",
+      "id": "classification-23e2c1c008c615c3b2c4437ba167c49a",
       "finding_id": "finding-ecc3dc891268d597ab873e88de842725",
       "repository": "snapcrafters/webkitgtk-sdk",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/webkitgtk-sdk/actions/runs/47499153814/attempts/1",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
-      "evidence": [
-        "Job 145609030184 (🚢 Release to latest/candidate (ppc64el)): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/webkitgtk-sdk/actions/runs/47499153814/job/145609030184",
-        "[log line 1, operation 1] 2026-12-05T08:27:13.5660683Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-05T08:27:13.5680711Z ##[group]Runner Image Provisioner"
-      ],
-      "authoritative": false,
+      "disposition": "transient",
+      "confidence": 0.88,
+      "summary": "Sandboxed triage identified a transient failure.",
+      "evidence": [],
+      "authoritative": true,
       "created_at": "2026-12-05T10:03:18Z"
     }
   ],
@@ -7954,15 +7949,56 @@
     {
       "id": "op-classify-15c5fb2cc28c747838f9a63e82b1942d",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/webkitgtk-sdk",
         "finding_id": "finding-ecc3dc891268d597ab873e88de842725"
       },
       "created_at": "2026-12-05T10:03:26Z",
-      "updated_at": "2026-12-05T10:03:26Z",
+      "updated_at": "2026-12-05T10:06:03.409073341Z",
+      "completed_at": "2026-12-05T10:06:03.409073341Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47507147049,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-05T10:06:03.409073341Z",
+          "completed_at": "2026-12-05T10:06:03.409073341Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-5e2777ab77e8f339f48b955c98d0df8c",
+          "member": "public/job-145609030184-prompt.txt",
+          "ref": {
+            "name": "job-145609030184-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 37992,
+            "digest": "sha256:736f5abe2460d8e118eed436e9ef720320c0a8007585c35d477de5ca9e47e7bd"
+          }
+        },
+        {
+          "event_id": "evt-5e2777ab77e8f339f48b955c98d0df8c",
+          "member": "public/job-145609030184-activity.log",
+          "ref": {
+            "name": "job-145609030184-activity.log",
+            "kind": "log",
+            "iteration": 0,
+            "size": 164,
+            "digest": "sha256:de05dcc673cc555f30dbc3db6da2d20187f6bffd25e7b780f77314f2aaf2e094"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -7983,6 +8019,22 @@
         "head_sha": "946613afa1bbbef43df8300acec10031c000f4c5",
         "workflow_path": ".github/workflows/release-content-to-candidate.yml",
         "evidence_digest": "sha256:20332ea06403751e294bbaf73986dcab759a97762765fb983d86661077e94278"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-ecc3dc891268d597ab873e88de842725",
+          "observation_ref": "scan:scan-47507147049:snapcrafters/webkitgtk-sdk",
+          "observed_at": "2026-12-05T10:03:18Z",
+          "assessment_id": "classification-0a4a108a21273482d83d5a569eba6a8e",
+          "policy_revision": "triage-v17",
+          "run_id": 47499153814,
+          "run_attempt": 1,
+          "head_sha": "946613afa1bbbef43df8300acec10031c000f4c5",
+          "workflow_path": ".github/workflows/release-content-to-candidate.yml",
+          "evidence_digest": "sha256:20332ea06403751e294bbaf73986dcab759a97762765fb983d86661077e94278"
+        },
+        "disposition": "transient",
+        "confidence": 0.88
       }
     },
     {
@@ -10050,6 +10102,27 @@
           "run_attempt": 7
         },
         "head_sha": "19a7af5566b920477d0e7687445e37b90d4a5216"
+      }
+    },
+    {
+      "id": "action-scan-9bdd5767f8058cdb2cf686ba4559e968",
+      "kind": "rerun",
+      "repository": "snapcrafters/webkitgtk-sdk",
+      "finding_id": "finding-ecc3dc891268d597ab873e88de842725",
+      "operation_id": "op-scan-47507147049",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🚢 Release to latest/candidate” failed.",
+      "state": "pending",
+      "binding_hash": "sha256:9bdd5767f8058cdb2cf686ba4559e96838045d6e068bc701a377ccc20232d9e9",
+      "created_at": "2026-12-05T10:03:18Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/webkitgtk-sdk",
+          "run_id": 47499153814,
+          "run_attempt": 1
+        },
+        "head_sha": "946613afa1bbbef43df8300acec10031c000f4c5"
       }
     },
     {
@@ -13025,6 +13098,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47507147049/attempts/1"
+    },
+    {
+      "event_id": "evt-5e2777ab77e8f339f48b955c98d0df8c",
+      "recorded_at": "2026-12-05T10:06:51.459851037Z",
+      "operation_id": "op-classify-15c5fb2cc28c747838f9a63e82b1942d",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/webkitgtk-sdk",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47507147049,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47507147049/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }
