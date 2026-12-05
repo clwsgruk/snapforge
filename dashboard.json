@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-05T12:09:52.885607723Z",
+  "generated_at": "2026-12-05T12:10:31.669167799Z",
   "application_version": "c55f37cfdd3b16324fdfe186920f263dc2f329b5",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -4131,7 +4131,9 @@
     {
       "id": "op-auto-apply-18ec5c9bb026d1d7b25ce08e714f2e99",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 1",
       "subject": {
         "repository": "snapcrafters/get-iplayer",
         "finding_id": "finding-10bb718b57aca35567d959d567794c1d",
@@ -4147,9 +4149,37 @@
         "expected_binding": "sha256:61235fb7f6567b840815a9e4ef2b2d343dbf2aff01218fa067ba833a830b7f8b"
       },
       "created_at": "2026-12-05T12:05:14.465899271Z",
-      "updated_at": "2026-12-05T12:05:14.465899271Z",
+      "updated_at": "2026-12-05T12:08:22.29549574Z",
+      "completed_at": "2026-12-05T12:08:22.29549574Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47517378082,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-05T12:08:22.29549574Z",
+          "completed_at": "2026-12-05T12:08:22.29549574Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/get-iplayer",
+          "url": "https://github.com/snapcrafters/get-iplayer/actions/runs/47400353801/attempts/1",
+          "target_run": {
+            "repository": "snapcrafters/get-iplayer",
+            "run_id": 47400353801,
+            "run_attempt": 1
+          },
+          "recorded_at": "2026-12-05T12:08:22.29549574Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -10684,7 +10714,7 @@
       "operation_id": "op-scan-47517378082",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-18ec5c9bb026d1d7b25ce08e714f2e99",
       "submitted_at": "2026-12-05T12:05:14.465899271Z",
       "binding_hash": "sha256:61235fb7f6567b840815a9e4ef2b2d343dbf2aff01218fa067ba833a830b7f8b",
@@ -14305,6 +14335,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-4f51bc5b4193a44aa019fd1080a13f1d",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47517378082,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47517378082/attempts/1",
+      "reason": "rerun requested for failed attempt 1"
+    },
+    {
+      "event_id": "evt-8efaf8655a9403c109db155ff84a5228",
+      "recorded_at": "2026-12-05T12:10:31.669167799Z",
+      "operation_id": "op-auto-apply-18ec5c9bb026d1d7b25ce08e714f2e99",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/get-iplayer",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-18ec5c9bb026d1d7b25ce08e714f2e99",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
