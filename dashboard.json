@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-05T02:11:26.021704873Z",
+  "generated_at": "2026-12-05T02:12:05.639013398Z",
   "application_version": "d59a46a98c5237deed867f7f7775ba92214f9919",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -5502,7 +5502,9 @@
     {
       "id": "op-auto-apply-857766c2c691a3de872be3b935b6e902",
       "kind": "apply",
-      "status": "pending",
+      "status": "skipped",
+      "outcome": "policy-refused",
+      "reason": "policy refused: live run is not eligible for rerun",
       "subject": {
         "repository": "snapcrafters/get-iplayer",
         "finding_id": "finding-10bb718b57aca35567d959d567794c1d",
@@ -5518,9 +5520,24 @@
         "expected_binding": "sha256:c2e07ea7897a6d9af01b77aae927aa9c43d9ac824252835c4ece318f1270b1bd"
       },
       "created_at": "2026-12-05T02:07:19.243580501Z",
-      "updated_at": "2026-12-05T02:07:19.243580501Z",
+      "updated_at": "2026-12-05T02:09:59.576315363Z",
+      "completed_at": "2026-12-05T02:09:59.576315363Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "skipped",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47464913701,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-05T02:09:59.576315363Z",
+          "completed_at": "2026-12-05T02:09:59.576315363Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -9146,7 +9163,7 @@
       "operation_id": "op-scan-47464913701",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-857766c2c691a3de872be3b935b6e902",
       "submitted_at": "2026-12-05T02:07:19.243580501Z",
       "binding_hash": "sha256:c2e07ea7897a6d9af01b77aae927aa9c43d9ac824252835c4ece318f1270b1bd",
@@ -11579,6 +11596,26 @@
       "status": "skipped",
       "outcome": "policy-refused",
       "request_id": "req-auto-cdbbc0bd972174e11e62af6af9625bd5",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47464913701,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47464913701/attempts/1",
+      "reason": "policy refused: live run is not eligible for rerun"
+    },
+    {
+      "event_id": "evt-2c453a02456512b849f664caf85e9239",
+      "recorded_at": "2026-12-05T02:12:05.639013398Z",
+      "operation_id": "op-auto-apply-857766c2c691a3de872be3b935b6e902",
+      "kind": "apply",
+      "action": "apply.skipped",
+      "repository": "snapcrafters/get-iplayer",
+      "actor": "github-actions[bot]",
+      "status": "skipped",
+      "outcome": "policy-refused",
+      "request_id": "req-auto-857766c2c691a3de872be3b935b6e902",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",

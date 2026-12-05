@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-2c453a02456512b849f664caf85e9239",
+  "payload_digest": "sha256:9e8ed704b79c4ad2ae642a4f82af448600ceeb4b05934679ea0a7e90f5463730",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-2c453a02456512b849f664caf85e9239",
+    "recorded_at": "2026-12-05T02:12:05.639013398Z",
+    "operation_id": "op-auto-apply-857766c2c691a3de872be3b935b6e902",
+    "kind": "apply",
+    "action": "apply.skipped",
+    "repository": "snapcrafters/get-iplayer",
+    "actor": "github-actions[bot]",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "request_id": "req-auto-857766c2c691a3de872be3b935b6e902",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47464913701,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47464913701/attempts/1",
+    "reason": "policy refused: live run is not eligible for rerun"
+  }
+}
