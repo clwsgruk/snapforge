@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-b4d54c8cc666d5d9f9381ed219cf979a",
     "kind": "apply",
-    "status": "pending",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "reason": "policy refused: live run is not eligible for rerun",
     "subject": {
       "repository": "snapcrafters/signal-desktop",
       "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
@@ -19,9 +21,24 @@
       "expected_binding": "sha256:6b4d35fa3e1f57960e94a815fe520907a43580bfca4fdb1f9662aa5e33d35421"
     },
     "created_at": "2026-12-05T02:07:19.243580501Z",
-    "updated_at": "2026-12-05T02:07:19.243580501Z",
+    "updated_at": "2026-12-05T02:08:06.10951961Z",
+    "completed_at": "2026-12-05T02:08:06.10951961Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "skipped",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T02:08:06.10951961Z",
+        "completed_at": "2026-12-05T02:08:06.10951961Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +49,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-359e8db13f6ab2eff270fd1d6b1b9536",
+      "payload_digest": "sha256:fc60feb8d2833991e54072260e6e7a2b3b75d1985c48028e0e5be1b24dbb8bd5",
+      "occurred_at": "2026-12-05T02:08:06.10951961Z",
+      "status": "skipped",
+      "outcome": "policy-refused"
+    }
+  ],
+  "terminal_event_id": "evt-359e8db13f6ab2eff270fd1d6b1b9536"
 }
