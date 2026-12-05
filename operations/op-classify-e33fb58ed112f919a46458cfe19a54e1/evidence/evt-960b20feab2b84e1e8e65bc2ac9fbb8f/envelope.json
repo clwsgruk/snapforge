@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-960b20feab2b84e1e8e65bc2ac9fbb8f",
+  "operation_id": "op-classify-e33fb58ed112f919a46458cfe19a54e1",
+  "kind": "classify",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 47562866172,
+    "run_attempt": 1
+  },
+  "status": "failed",
+  "outcome": "worker-error",
+  "reason": "The classification worker did not produce a usable verdict.",
+  "occurred_at": "2026-12-05T20:05:49.865895418Z",
+  "subject": {
+    "repository": "snapcrafters/nano",
+    "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586"
+  },
+  "operator_retry_allowed": false,
+  "actor": "github-actions[bot]",
+  "public_evidence": [
+    {
+      "name": "job-145780807078-prompt.txt",
+      "kind": "prompt",
+      "iteration": 0,
+      "size": 12135,
+      "digest": "sha256:504176623b38f78f7c3c6636f34d2d7b88512fbe24a710d0d1d7c05bd47c2e13"
+    },
+    {
+      "name": "job-145780807078-activity.log",
+      "kind": "log",
+      "iteration": 0,
+      "size": 257,
+      "digest": "sha256:743ed1e99d140b60aa39ff3ad24935fe635e2b942d1add9126c646a38ee6ac4a"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-960b20feab2b84e1e8e65bc2ac9fbb8f",
+  "payload_digest": "sha256:1c9c515fd9aa6064685b7425aa18714e35b8efd2a7e38cf0838e14d96fe1f3b3",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-960b20feab2b84e1e8e65bc2ac9fbb8f",
+    "recorded_at": "2026-12-05T20:06:24.787656569Z",
+    "operation_id": "op-classify-e33fb58ed112f919a46458cfe19a54e1",
+    "kind": "classify",
+    "action": "classify.failed",
+    "repository": "snapcrafters/nano",
+    "actor": "github-actions[bot]",
+    "status": "failed",
+    "outcome": "worker-error",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47562866172,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47562866172/attempts/1",
+    "reason": "The classification worker did not produce a usable verdict."
+  }
+}
