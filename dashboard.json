@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-05T02:08:36.062592087Z",
+  "generated_at": "2026-12-05T02:09:21.704889434Z",
   "application_version": "d59a46a98c5237deed867f7f7775ba92214f9919",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -4001,7 +4001,9 @@
     {
       "id": "op-auto-apply-3d764e304f49a3ae8ad9d74529437248",
       "kind": "apply",
-      "status": "pending",
+      "status": "skipped",
+      "outcome": "policy-refused",
+      "reason": "policy refused: live run is not eligible for rerun",
       "subject": {
         "repository": "snapcrafters/ffmpeg-2404-sdk",
         "finding_id": "finding-6014c93055030a88e830d56291aab2ea",
@@ -4017,9 +4019,24 @@
         "expected_binding": "sha256:6ef5301863e8b0edc1406c459547cfa2e97fa8fb3584b54dd6ab60ec2c25d047"
       },
       "created_at": "2026-12-05T02:07:19.243580501Z",
-      "updated_at": "2026-12-05T02:07:19.243580501Z",
+      "updated_at": "2026-12-05T02:08:02.076276884Z",
+      "completed_at": "2026-12-05T02:08:02.076276884Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "skipped",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47464913701,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-05T02:08:02.076276884Z",
+          "completed_at": "2026-12-05T02:08:02.076276884Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -8668,7 +8685,7 @@
       "operation_id": "op-scan-47464913701",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404-sdk to candidate failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-3d764e304f49a3ae8ad9d74529437248",
       "submitted_at": "2026-12-05T02:07:19.243580501Z",
       "binding_hash": "sha256:6ef5301863e8b0edc1406c459547cfa2e97fa8fb3584b54dd6ab60ec2c25d047",
@@ -11439,6 +11456,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47464913701/attempts/1",
       "reason": "rerun requested for failed attempt 8"
+    },
+    {
+      "event_id": "evt-21b631b7f608dd68a9fc094ca53428ec",
+      "recorded_at": "2026-12-05T02:09:21.704889434Z",
+      "operation_id": "op-auto-apply-3d764e304f49a3ae8ad9d74529437248",
+      "kind": "apply",
+      "action": "apply.skipped",
+      "repository": "snapcrafters/ffmpeg-2404-sdk",
+      "actor": "github-actions[bot]",
+      "status": "skipped",
+      "outcome": "policy-refused",
+      "request_id": "req-auto-3d764e304f49a3ae8ad9d74529437248",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47464913701,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47464913701/attempts/1",
+      "reason": "policy refused: live run is not eligible for rerun"
     }
   ]
 }
