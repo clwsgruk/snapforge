@@ -37,9 +37,10 @@ receives neither provider nor target credentials.
 
 Apply and staging record a typed skip when the target credential is absent. Before a write,
 recheck the committed reservation, its binding and the live target. Bind a rerun to the
-exact failed target run, attempt and head. Each newly failed attempt needs its own assessment
-and claim. Stage the exact validated tree. Opening or reusing a PR needs an authenticated approval bound to the staged commit and
-target base. Check for the exact effect before repeating an ambiguous write.
+exact failed target run, attempt and head. Rerunning a cancelled or timed-out attempt also
+requires the current authoritative GitHub job timeout diagnosis and the bound live conclusion.
+Each newly failed attempt needs its own assessment and claim. Stage the exact validated tree.
+Opening or reusing a PR needs an authenticated approval bound to the staged commit and target base. Check for the exact effect before repeating an ambiguous write.
 [Target-write admission](../docs/safety-model.md#target-write-admission) ·
 [Rejected-write test](../internal/.kb/backend-development.md) ·
 [Candidate bundles](../docs/data-branch.md#validated-repair-candidate-bundles)

@@ -16,7 +16,7 @@ func TestMonitorReassessesEveryFailedAttempt(t *testing.T) {
 	d := &r.state.Dashboard
 	repo := "snapcrafters/example"
 	finding := observation.Finding{ID: "finding-failure", Kind: "failed-run", Repository: repo, Status: observation.FindingOpen, FirstSeenAt: r.now}
-	run := observation.WorkflowRun{Repository: repo, ID: 42, HeadSHA: strings.Repeat("a", 40)}
+	run := observation.WorkflowRun{Repository: repo, ID: 42, Status: "completed", Conclusion: "failure", HeadSHA: strings.Repeat("a", 40)}
 
 	// All scans see the same finding (workflow and commit), even when a new
 	// run starts at attempt 1 or the latest evidence changes disposition.
@@ -95,5 +95,60 @@ func TestMonitorPlanLeavesYoungNoticesAvailableForLaterScans(t *testing.T) {
 	action.Effect.IssueKind, action.Effect.IssueNumber = "pull-request", 43
 	if !noticeDue(dashboard, action, now) {
 		t.Fatal("pull request should become eligible when the cooldown ends")
+	}
+}
+
+func TestMonitorReconsidersRefusedTimeoutOnce(t *testing.T) {
+	r := reduction{state: testBase(), changes: map[string]Record{}, now: testPublishTime}
+	d := &r.state.Dashboard
+	run := observation.WorkflowRun{
+		Repository: "snapcrafters/ruff", ID: 44591154904, Attempt: 44, HeadSHA: strings.Repeat("a", 40),
+		Status: "completed", Conclusion: "cancelled",
+	}
+	finding := observation.Finding{
+		ID: "finding-ruff", Repository: run.Repository, Status: observation.FindingOpen, Kind: "failed-run",
+		SourceURL: run.AttemptURL(), FirstSeenAt: r.now, LastSeenAt: r.now,
+	}
+	d.Findings, d.Observations.FailedRuns = []observation.Finding{finding}, []observation.WorkflowRun{run}
+	d.LastScan = &databranch.Scan{
+		ID: "scan-2", OperationID: "op-scan-2", Status: databranch.ScanComplete,
+		Run: operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 2, Attempt: 1},
+	}
+	d.Coverage = []databranch.RepositoryCoverage{{Repository: run.Repository, ScanID: d.LastScan.ID, CollectedAt: r.now}}
+	d.Classifications = []observation.Classification{{
+		ID: "classification-2", FindingID: finding.ID, Repository: run.Repository,
+		SourceURL: run.AttemptURL(), CreatedAt: r.now, Authoritative: true, Disposition: observation.Transient, GitHubJobTimeout: true,
+	}}
+
+	legacy := scanAction("op-scan-1", run.Repository, finding.ID, operation.ActionRerun, "", "", &databranch.EffectBinding{
+		Run: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt}, HeadSHA: run.HeadSHA,
+	}, r.now)
+	refused := r.effectClaim(legacy, legacy.OperationID, nil)
+	refused.Status, refused.Outcome = operation.StatusSkipped, operation.OutcomePolicyRefused
+	legacy.State, legacy.RequestID = databranch.ActionAcknowledged, refused.RequestID
+	d.PendingActions = []databranch.PendingAction{legacy}
+
+	if err := r.storeClaim(refused); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []int{1, 0} {
+		r.projectScanActions()
+
+		plan := databranch.MonitorPlan{Owner: *directOwner(d.LastScan.Run)}
+		if err := r.reserveMonitorWork(&plan, d.LastScan); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(plan.Effects.Include) != want || r.state.Operations[refused.ID].Operation.Outcome != operation.OutcomePolicyRefused {
+			t.Fatalf("expected %d fresh reruns and the original refusal, got plan %+v", want, plan)
+		}
+
+		for _, item := range plan.Effects.Include {
+			action, ok := databranch.AutomaticEffectFor(*d, r.state.Operations[item.ID].Operation, false)
+			if !ok || action.Effect.TimeoutConclusion != run.Conclusion || *action.Effect.Run != *legacy.Effect.Run {
+				t.Fatalf("new claim lost the timeout or its exact target: %+v", action)
+			}
+		}
 	}
 }

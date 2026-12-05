@@ -17,8 +17,12 @@ IDs and the current policy revision is part of each agent reservation.
 
 Each newly failed target attempt gets a fresh assessment. A transient verdict
 can authorize one rerun of the failed jobs on that attempt, even after earlier
-retries. Scanning the same attempt again reuses its claim. If a later attempt
-reveals a source defect, the monitor reserves a repair.
+retries. If GitHub marks the run `cancelled` or `timed_out`, the monitor
+requires an authoritative diagnosis from GitHub’s maximum-execution-time
+annotation. All participating jobs must agree on timeout recovery. The worker
+rechecks the exact attempt, head and recorded conclusion before requesting
+the failed jobs again. Scanning the same attempt again reuses its claim. If a
+later attempt reveals a source defect, the monitor reserves a repair.
 
 `ClassifyJobs` evaluates every deterministic rule for each participating job.
 Strong matches must agree on disposition and recovery contract. Agreement keeps

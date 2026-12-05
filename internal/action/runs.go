@@ -33,12 +33,17 @@ func rerun(ctx context.Context, github GitHub, request Request, action databranc
 			runReceipt(operation.EffectRerun, run)), nil
 	}
 
-	if current.Attempt == run.Attempt && current.Status == "completed" && current.Conclusion == "cancelled" {
-		return result(request, operation.OutcomePolicyRefused, "policy refused: live run is not eligible for rerun", false), nil
+	if current.Attempt != run.Attempt || current.Status != "completed" {
+		return result(request, operation.OutcomePolicyRefused, "policy refused: live rerun attempt or head guard failed", false), nil
 	}
 
-	if current.Attempt != run.Attempt || current.Status != "completed" || current.Conclusion != "failure" {
-		return result(request, operation.OutcomePolicyRefused, "policy refused: live rerun attempt or head guard failed", false), nil
+	expected := action.Effect.TimeoutConclusion
+	if expected == "" {
+		expected = "failure"
+	}
+
+	if current.Conclusion != expected {
+		return result(request, operation.OutcomePolicyRefused, "policy refused: live run is not eligible for rerun", false), nil
 	}
 
 	if err := github.Do(ctx, "POST", targetRunPath(run)+"/rerun-failed-jobs", nil); err != nil {

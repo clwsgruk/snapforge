@@ -48,16 +48,17 @@ const (
 // Triage requires finite confidence in [0, 1]; Authoritative identifies a resolved
 // policy outcome, rather than candidate evidence.
 type Classification struct {
-	ID            string      `json:"id"`
-	FindingID     string      `json:"finding_id"`
-	Repository    string      `json:"repository"`
-	Revision      int         `json:"revision"`
-	ClassifierID  string      `json:"classifier_id"`
-	SourceURL     string      `json:"source_url,omitempty"` // Failed workflow observed by this revision.
-	Disposition   Disposition `json:"disposition"`
-	Confidence    float64     `json:"confidence"`
-	Summary       string      `json:"summary"`
-	Evidence      []string    `json:"evidence"`
-	Authoritative bool        `json:"authoritative"`
-	CreatedAt     time.Time   `json:"created_at"`
+	ID               string      `json:"id"`
+	FindingID        string      `json:"finding_id"`
+	Repository       string      `json:"repository"`
+	Revision         int         `json:"revision"`
+	ClassifierID     string      `json:"classifier_id"`
+	SourceURL        string      `json:"source_url,omitempty"` // Failed workflow observed by this revision.
+	Disposition      Disposition `json:"disposition"`
+	Confidence       float64     `json:"confidence"`
+	Summary          string      `json:"summary"`
+	Evidence         []string    `json:"evidence"`
+	GitHubJobTimeout bool        `json:"github_job_timeout,omitempty"` // The resolver selected GitHub execution-time recovery.
+	Authoritative    bool        `json:"authoritative"`
+	CreatedAt        time.Time   `json:"created_at"`
 }

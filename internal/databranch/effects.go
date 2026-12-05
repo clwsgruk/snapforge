@@ -14,15 +14,16 @@ var effectHeadSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // or pull request number and kind. The pending action's binding hash covers this
 // entire structure and is rechecked before any target credential is used.
 type EffectBinding struct {
-	WorkflowID  int64                      `json:"workflow_id,omitempty"`
-	WorkflowURL string                     `json:"workflow_url,omitempty"`
-	Run         *operation.EffectTargetRun `json:"run,omitempty"`
-	HeadSHA     string                     `json:"head_sha,omitempty"`
-	IssueNumber int                        `json:"issue_number,omitempty"`
-	IssueKind   string                     `json:"issue_kind,omitempty"`
+	WorkflowID        int64                      `json:"workflow_id,omitempty"`
+	WorkflowURL       string                     `json:"workflow_url,omitempty"`
+	Run               *operation.EffectTargetRun `json:"run,omitempty"`
+	HeadSHA           string                     `json:"head_sha,omitempty"`
+	TimeoutConclusion string                     `json:"timeout_conclusion,omitempty"` // Exact live conclusion authorized by a confirmed job timeout.
+	IssueNumber       int                        `json:"issue_number,omitempty"`
+	IssueKind         string                     `json:"issue_kind,omitempty"`
 }
 
-func (b *EffectBinding) validate(p *problems, field, repository string) {
+func (b *EffectBinding) validate(p *problems, field, repository, kind string) {
 	if b == nil {
 		return
 	}
@@ -32,6 +33,11 @@ func (b *EffectBinding) validate(p *problems, field, repository string) {
 	if b.WorkflowID > 0 {
 		p.check(b.Run == nil && b.IssueNumber == 0 && strings.HasPrefix(b.WorkflowURL, "https://github.com/"+repository+"/") &&
 			operation.IsDiagnostic(b.WorkflowURL), "%s.workflow_url must identify the bound repository", field)
+	}
+
+	if b.TimeoutConclusion != "" {
+		p.check(kind == string(operation.ActionRerun) && b.Run != nil && (b.TimeoutConclusion == "cancelled" || b.TimeoutConclusion == "timed_out"),
+			"%s.timeout_conclusion requires a bound rerun cancelled or timed out by GitHub", field)
 	}
 
 	if b.Run != nil {

@@ -65,17 +65,10 @@ func automaticFindingMatches(d Dashboard, finding observation.Finding, action Pe
 			}
 		}
 	case operation.ActionRerun:
-		if !CurrentTransientFailure(finding, d.Classifications) || action.Effect.Run == nil || action.Effect.Run.Attempt < 1 {
-			return false
-		}
+		binding := CurrentRerunBinding(d, finding)
 
-		run := action.Effect.Run
-		for _, observed := range d.Observations.FailedRuns {
-			if observed.Repository == run.Repository && observed.ID == run.ID && observed.Attempt == run.Attempt &&
-				observed.HeadSHA == action.Effect.HeadSHA && finding.SourceURL == observed.AttemptURL() {
-				return true
-			}
-		}
+		return binding != nil && action.Effect.Run != nil && *action.Effect.Run == *binding.Run &&
+			action.Effect.HeadSHA == binding.HeadSHA && action.Effect.TimeoutConclusion == binding.TimeoutConclusion
 	case operation.ActionNotify:
 		if action.Effect.IssueNumber <= 0 {
 			return false
@@ -99,4 +92,35 @@ func automaticFindingMatches(d Dashboard, finding observation.Finding, action Pe
 	}
 
 	return false
+}
+
+// CurrentRerunBinding identifies the exact attempt authorized by the current transient verdict.
+// A cancelled or timed-out attempt also requires a timeout diagnosis bound to its attempt URL.
+func CurrentRerunBinding(d Dashboard, finding observation.Finding) *EffectBinding {
+	verdict, ok := currentScannedClassification(finding, d.Classifications)
+	if !ok || verdict.Disposition != observation.Transient || (verdict.SourceURL != "" && verdict.SourceURL != finding.SourceURL) {
+		return nil
+	}
+
+	for _, run := range d.Observations.FailedRuns {
+		if run.Repository != finding.Repository || !operation.ValidRepository(run.Repository) || run.ID <= 0 || run.Attempt < 1 ||
+			run.AttemptURL() != finding.SourceURL || !effectHeadSHA.MatchString(run.HeadSHA) || run.Status != "completed" {
+			continue
+		}
+
+		binding := &EffectBinding{
+			Run: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt}, HeadSHA: run.HeadSHA,
+		}
+		if run.Conclusion == "failure" {
+			return binding
+		}
+
+		if (run.Conclusion == "cancelled" || run.Conclusion == "timed_out") && verdict.GitHubJobTimeout && verdict.SourceURL == finding.SourceURL {
+			binding.TimeoutConclusion = run.Conclusion
+
+			return binding
+		}
+	}
+
+	return nil
 }

@@ -36,6 +36,8 @@ func projectRepository(result RepositoryResult) (operation.RepositoryScan, error
 	classifications := make([]observation.Classification, len(result.Assessments))
 	for index, assessment := range result.Assessments {
 		classifications[index] = assessment.Classification
+		classifications[index].GitHubJobTimeout = assessment.Classification.Authoritative &&
+			assessment.Classification.Disposition == observation.Transient && assessment.Recovery == triage.RecoveryGitHubTimeout
 		classifications[index].Summary = boundedDiagnostic(classifications[index].Summary, operation.MaxRecordSummaryRunes)
 		classifications[index].Evidence = boundedEvidence(classifications[index].Evidence)
 	}

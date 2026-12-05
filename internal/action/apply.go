@@ -204,6 +204,11 @@ func authorize(dashboard databranch.Dashboard, request Request, reconcile bool) 
 			return action, operation.OutcomeStaleBinding, "the latest observation no longer identifies the bound inactive workflow"
 		}
 
+		if !reconcile && request.Action == operation.ActionRerun &&
+			(action.Kind != string(request.Action) || !databranch.AutomaticEffectCurrent(dashboard, action)) {
+			return action, operation.OutcomeStaleBinding, "the latest observation no longer authorizes the bound rerun"
+		}
+
 		if !reconcile && request.Action == operation.ActionApprove &&
 			!databranch.CanRepair(dashboard.Findings, dashboard.Classifications, action.Repository, action.FindingID) {
 			return action, operation.OutcomeStaleBinding, "stale binding: the latest classification does not authorize application of this repair"

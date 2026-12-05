@@ -6,14 +6,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
-// CurrentTransientFailure reports whether the current failed observation
-// authorizes a retry, including when a prior attempt had a different verdict.
-func CurrentTransientFailure(finding observation.Finding, classifications []observation.Classification) bool {
-	latest, ok := currentScannedClassification(finding, classifications)
-
-	return ok && latest.Disposition == observation.Transient && (latest.SourceURL == "" || latest.SourceURL == finding.SourceURL)
-}
-
 // CurrentSourceDefect returns an authoritative classification of the finding's
 // latest scanned observation. Equal-time conflicting classifications cannot
 // authorize an automatic repair.

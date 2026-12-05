@@ -16,7 +16,9 @@ func TestActiveRunsRetireUnrequestedCancellationSuggestions(t *testing.T) {
 	run := observation.WorkflowRun{Repository: "snapcrafters/example", ID: 42, Attempt: 2, HeadSHA: strings.Repeat("a", 40)}
 	d.LastScan = &databranch.Scan{OperationID: "op-scan-one"}
 	d.Observations.InProgressRuns = []observation.WorkflowRun{run}
-	old := scanAction(d.LastScan.OperationID, run.Repository, "", operation.ActionCancel, "Cancel workflow run", "", runEffect(run), r.now)
+	old := scanAction(d.LastScan.OperationID, run.Repository, "", operation.ActionCancel, "Cancel workflow run", "", &databranch.EffectBinding{
+		Run: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt}, HeadSHA: run.HeadSHA,
+	}, r.now)
 	approved := old
 	approved.ID += "-approved"
 	approved.State = databranch.ActionApproved

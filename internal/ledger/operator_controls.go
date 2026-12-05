@@ -33,7 +33,7 @@ func (r *reduction) projectScanActions() {
 		switch {
 		case finding.Kind == observation.WorkflowInactivity && dashboard.LastScan.Run.Workflow == "monitor.yaml":
 			candidate = enableAction(dashboard, finding)
-		case finding.Kind == "failed-run" && databranch.CurrentTransientFailure(finding, dashboard.Classifications):
+		case finding.Kind == "failed-run":
 			candidate = rerunAction(dashboard, finding)
 		case finding.Kind == "testing-issue" || finding.Kind == "pull-request":
 			candidate = notifyAction(dashboard, finding)
@@ -116,18 +116,13 @@ func enableAction(dashboard *databranch.Dashboard, finding observation.Finding) 
 }
 
 func rerunAction(dashboard *databranch.Dashboard, finding observation.Finding) databranch.PendingAction {
-	for _, run := range dashboard.Observations.FailedRuns {
-		if run.Repository != finding.Repository || run.AttemptURL() != finding.SourceURL {
-			continue
-		}
-
-		if binding := runEffect(run); binding != nil {
-			return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionRerun,
-				"Rerun the failed workflow", finding.Summary, binding, finding.FirstSeenAt)
-		}
+	binding := databranch.CurrentRerunBinding(*dashboard, finding)
+	if binding == nil {
+		return databranch.PendingAction{}
 	}
 
-	return databranch.PendingAction{}
+	return scanAction(dashboard.LastScan.OperationID, finding.Repository, finding.ID, operation.ActionRerun,
+		"Rerun the failed workflow", finding.Summary, binding, finding.FirstSeenAt)
 }
 
 func notifyAction(dashboard *databranch.Dashboard, finding observation.Finding) databranch.PendingAction {
@@ -150,20 +145,6 @@ func notifyAction(dashboard *databranch.Dashboard, finding observation.Finding) 
 	}
 
 	return databranch.PendingAction{}
-}
-
-func runEffect(run observation.WorkflowRun) *databranch.EffectBinding {
-	if !operation.ValidRepository(run.Repository) || run.ID <= 0 || run.Attempt <= 0 || len(run.HeadSHA) != 40 {
-		return nil
-	}
-
-	if _, err := hex.DecodeString(run.HeadSHA); err != nil || run.HeadSHA != strings.ToLower(run.HeadSHA) {
-		return nil
-	}
-
-	return &databranch.EffectBinding{
-		Run: &operation.EffectTargetRun{Repository: run.Repository, ID: run.ID, Attempt: run.Attempt}, HeadSHA: run.HeadSHA,
-	}
 }
 
 func scanAction(parent, repository, finding string, action operation.Action, title, summary string, effect *databranch.EffectBinding, createdAt time.Time) databranch.PendingAction {

@@ -28,6 +28,7 @@ func monitorDecisionScan(t *testing.T, id int64, repo string, collected time.Tim
 	}
 
 	target := &result.Observation.FailedRuns[0]
+	target.Status, target.Conclusion = "completed", "failure"
 	target.Attempt, target.HeadSHA = 1, strings.Repeat("a", 40)
 	result.Findings[0].SourceURL = target.AttemptURL()
 	result.Classifications[0].SourceURL = target.AttemptURL()

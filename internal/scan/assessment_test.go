@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/triage"
@@ -85,5 +87,60 @@ func TestCollectRepositoryRunsDeterministicClassification(t *testing.T) {
 
 	if _, err := operation.DecodeScanRepository(data, ref); err != nil {
 		t.Fatalf("decode assessed repository: %v", err)
+	}
+}
+
+func TestTimeoutRecoverySurvivesScanPublication(t *testing.T) {
+	const timeout = "The job has exceeded the maximum execution time of 6h0m0s"
+
+	for _, tc := range []struct {
+		name        string
+		annotations []string
+		wantRerun   bool
+	}{
+		{"single timeout", []string{timeout}, true},
+		{"matrix timeouts", []string{timeout, timeout}, true},
+		{"manual cancellation", []string{"The operation was canceled."}, false},
+		{"inconclusive sibling", []string{timeout, "The operation was canceled."}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := assessedRepository(t)
+			finding := repo.Findings[0]
+			objectList(repo.Observation["failed_runs"])[0]["conclusion"] = "cancelled"
+
+			jobs := make([]triage.JobEvidence, len(tc.annotations))
+			for i, annotation := range tc.annotations {
+				jobs[i] = triage.JobEvidence{
+					ID: strconv.Itoa(i + 1), Complete: true, EvidenceVersion: triage.EvidenceVersion,
+					Conclusion: "cancelled", Annotations: []string{annotation},
+				}
+			}
+
+			assessment, err := triage.New(triage.Registry(), nil).Assess(t.Context(), triage.AssessmentInput{
+				Finding: finding, ObservationRef: finding.ObservationRef, AssessedAt: finding.LastSeenAt, Jobs: jobs, Complete: true,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			repo.Assessments = []triage.Assessment{assessment}
+
+			ref, payload, err := prepareScanRepository(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			published, err := operation.DecodeScanRepository(payload, ref)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			d := databranch.Dashboard{Observations: databranch.Snapshot{FailedRuns: published.Observation.FailedRuns}, Classifications: published.Classifications}
+
+			binding := databranch.CurrentRerunBinding(d, published.Findings[0])
+			if tc.wantRerun && (binding == nil || binding.TimeoutConclusion != "cancelled") || !tc.wantRerun && binding != nil {
+				t.Fatalf("unexpected rerun binding %+v for published verdict %+v", binding, published.Classifications)
+			}
+		})
 	}
 }
