@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-0a180e7da5eb31f5e41b058bbde12466",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 11",
     "subject": {
       "repository": "snapcrafters/flightgear",
       "finding_id": "finding-49a333e40df53770b326b41d0c2099d9",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:9f3e3daecdc35ed2f965e26ffe801ce5180403567f8405de9456b7910796d0f2"
     },
     "created_at": "2026-12-05T20:07:02.18773561Z",
-    "updated_at": "2026-12-05T20:07:02.18773561Z",
+    "updated_at": "2026-12-05T20:07:40.438196745Z",
+    "completed_at": "2026-12-05T20:07:40.438196745Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47562866172,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T20:07:40.438196745Z",
+        "completed_at": "2026-12-05T20:07:40.438196745Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/flightgear",
+        "url": "https://github.com/snapcrafters/flightgear/actions/runs/47199777281/attempts/11",
+        "target_run": {
+          "repository": "snapcrafters/flightgear",
+          "run_id": 47199777281,
+          "run_attempt": 11
+        },
+        "recorded_at": "2026-12-05T20:07:40.438196745Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-70a2dcb365138391eb8d4a28b557e4aa",
+      "payload_digest": "sha256:86d48262b9b5f0cbc338b0acb75442ac76bbb776eeb8ac2f7892906d5d45c54a",
+      "occurred_at": "2026-12-05T20:07:40.438196745Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-70a2dcb365138391eb8d4a28b557e4aa"
 }
