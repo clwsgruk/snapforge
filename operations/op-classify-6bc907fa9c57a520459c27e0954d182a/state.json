@@ -3,15 +3,56 @@
   "operation": {
     "id": "op-classify-6bc907fa9c57a520459c27e0954d182a",
     "kind": "classify",
-    "status": "pending",
+    "status": "failed",
+    "outcome": "worker-error",
+    "reason": "The classification worker did not produce a usable verdict.",
     "subject": {
       "repository": "snapcrafters/nano",
       "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586"
     },
     "created_at": "2026-12-05T21:56:48Z",
-    "updated_at": "2026-12-05T21:56:48Z",
+    "updated_at": "2026-12-05T21:59:21.705606902Z",
+    "completed_at": "2026-12-05T21:59:21.705606902Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47573799245,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T21:59:21.705606902Z",
+        "completed_at": "2026-12-05T21:59:21.705606902Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-2fe450d19e6392cc7d4757f5a35301ec",
+        "member": "public/job-145780807078-prompt.txt",
+        "ref": {
+          "name": "job-145780807078-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 12135,
+          "digest": "sha256:972872f41898a757fb9d1872e978c411a18e5e0ff5960fb862dfd1beb220bd67"
+        }
+      },
+      {
+        "event_id": "evt-2fe450d19e6392cc7d4757f5a35301ec",
+        "member": "public/job-145780807078-activity.log",
+        "ref": {
+          "name": "job-145780807078-activity.log",
+          "kind": "log",
+          "iteration": 0,
+          "size": 225,
+          "digest": "sha256:0d02cc731abf4e91989a697666206486845d7924c079df6c6bb5fd016a8527bb"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -34,5 +75,14 @@
       "evidence_digest": "sha256:8ca116d7a8a3729c47db7bbe38ba9726e58982b86090a90cbcd5329491810eaa"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-2fe450d19e6392cc7d4757f5a35301ec",
+      "payload_digest": "sha256:6e0abc959e725c3454575313c6955181765b77226aef8b069dde6d85facc3f62",
+      "occurred_at": "2026-12-05T21:59:21.705606902Z",
+      "status": "failed",
+      "outcome": "worker-error"
+    }
+  ],
+  "terminal_event_id": "evt-2fe450d19e6392cc7d4757f5a35301ec"
 }
