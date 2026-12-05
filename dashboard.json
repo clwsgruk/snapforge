@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-05T22:00:40.331954211Z",
+  "generated_at": "2026-12-05T22:01:56.963399568Z",
   "application_version": "c55f37cfdd3b16324fdfe186920f263dc2f329b5",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -10211,7 +10211,9 @@
     {
       "id": "op-auto-apply-efb0e313335898451c6b93b31b05dd24",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 12",
       "subject": {
         "repository": "snapcrafters/flightgear",
         "finding_id": "finding-49a333e40df53770b326b41d0c2099d9",
@@ -10227,9 +10229,37 @@
         "expected_binding": "sha256:5228955a9c503c7cd9fc6391536306091838fb75de8a573ce9a436b1abb01a4f"
       },
       "created_at": "2026-12-05T22:00:40.331954211Z",
-      "updated_at": "2026-12-05T22:00:40.331954211Z",
+      "updated_at": "2026-12-05T22:01:16.613778279Z",
+      "completed_at": "2026-12-05T22:01:16.613778279Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47573799245,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-05T22:01:16.613778279Z",
+          "completed_at": "2026-12-05T22:01:16.613778279Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/flightgear",
+          "url": "https://github.com/snapcrafters/flightgear/actions/runs/47199777281/attempts/12",
+          "target_run": {
+            "repository": "snapcrafters/flightgear",
+            "run_id": 47199777281,
+            "run_attempt": 12
+          },
+          "recorded_at": "2026-12-05T22:01:16.613778279Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -12691,7 +12721,7 @@
       "operation_id": "op-scan-47573799245",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-efb0e313335898451c6b93b31b05dd24",
       "submitted_at": "2026-12-05T22:00:40.331954211Z",
       "binding_hash": "sha256:5228955a9c503c7cd9fc6391536306091838fb75de8a573ce9a436b1abb01a4f",
@@ -17309,6 +17339,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47573799245/attempts/1",
       "reason": "The classification worker did not produce a usable verdict."
+    },
+    {
+      "event_id": "evt-389c26f9eeb93028244e6c5b567aa0ba",
+      "recorded_at": "2026-12-05T22:01:56.963399568Z",
+      "operation_id": "op-auto-apply-efb0e313335898451c6b93b31b05dd24",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/flightgear",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-efb0e313335898451c6b93b31b05dd24",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47573799245,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47573799245/attempts/1",
+      "reason": "rerun requested for failed attempt 12"
     }
   ]
 }
