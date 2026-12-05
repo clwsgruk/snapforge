@@ -3,15 +3,56 @@
   "operation": {
     "id": "op-classify-d0e1ff1086062a00dd2e4fa469b0a150",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/webkitgtk-sdk",
       "finding_id": "finding-02ee878c8917f194c5294a9d28a790d1"
     },
     "created_at": "2026-12-05T06:03:24Z",
-    "updated_at": "2026-12-05T06:03:24Z",
+    "updated_at": "2026-12-05T06:05:42.045439319Z",
+    "completed_at": "2026-12-05T06:05:42.045439319Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47486696194,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T06:05:42.045439319Z",
+        "completed_at": "2026-12-05T06:05:42.045439319Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-6633326ae45ddaa3b2edf96b5f958f51",
+        "member": "public/job-145253961509-prompt.txt",
+        "ref": {
+          "name": "job-145253961509-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 51955,
+          "digest": "sha256:3111bb234191a2e4d5973785841e3f5f40f7822f30c9c592214d98cfecb43dfb"
+        }
+      },
+      {
+        "event_id": "evt-6633326ae45ddaa3b2edf96b5f958f51",
+        "member": "public/job-145253961509-activity.log",
+        "ref": {
+          "name": "job-145253961509-activity.log",
+          "kind": "log",
+          "iteration": 0,
+          "size": 179,
+          "digest": "sha256:cc8ee1da0ee4653b5f421bb6cfaebf7eb7b4818f1f3bc07e41569096b2baefff"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +73,32 @@
       "head_sha": "946613afa1bbbef43df8300acec10031c000f4c5",
       "workflow_path": ".github/workflows/release-sdk-to-candidate.yml",
       "evidence_digest": "sha256:0ff24566e92f05d389c827cce6386ea7f0dade5deead9645da9a47f895cd5363"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-02ee878c8917f194c5294a9d28a790d1",
+        "observation_ref": "scan:scan-47486696194:snapcrafters/webkitgtk-sdk",
+        "observed_at": "2026-12-05T06:03:16Z",
+        "assessment_id": "classification-3edd83d84febef9287c38684a270655f",
+        "policy_revision": "triage-v17",
+        "run_id": 47161559901,
+        "run_attempt": 7,
+        "head_sha": "946613afa1bbbef43df8300acec10031c000f4c5",
+        "workflow_path": ".github/workflows/release-sdk-to-candidate.yml",
+        "evidence_digest": "sha256:0ff24566e92f05d389c827cce6386ea7f0dade5deead9645da9a47f895cd5363"
+      },
+      "disposition": "transient",
+      "confidence": 0.85
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-6633326ae45ddaa3b2edf96b5f958f51",
+      "payload_digest": "sha256:0d255216e2ba98d97f3912a0fdb38b50cd216908ef5a405590eb6b3216bba35b",
+      "occurred_at": "2026-12-05T06:05:42.045439319Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-6633326ae45ddaa3b2edf96b5f958f51"
 }
