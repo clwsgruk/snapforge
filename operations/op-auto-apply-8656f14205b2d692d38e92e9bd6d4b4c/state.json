@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-8656f14205b2d692d38e92e9bd6d4b4c",
     "kind": "apply",
-    "status": "pending",
+    "status": "skipped",
+    "outcome": "policy-refused",
+    "reason": "policy refused: live run is not eligible for rerun",
     "subject": {
       "repository": "snapcrafters/nano",
       "finding_id": "finding-2dfbdd63100026570bf649b73553972f",
@@ -19,9 +21,24 @@
       "expected_binding": "sha256:3e0bfbe6e8327935519af934a9b6fe7b4100c285b64829a24570f09f7ac1a4f3"
     },
     "created_at": "2026-12-05T02:07:19.243580501Z",
-    "updated_at": "2026-12-05T02:07:19.243580501Z",
+    "updated_at": "2026-12-05T02:11:28.386293609Z",
+    "completed_at": "2026-12-05T02:11:28.386293609Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "skipped",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-05T02:11:28.386293609Z",
+        "completed_at": "2026-12-05T02:11:28.386293609Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +49,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-7aa78825a5c3baac908b0b9d0ec76467",
+      "payload_digest": "sha256:5df7edd43bdd33eb7b2ff0fdb7cd3538fd1493426616ece9156cf27910c34561",
+      "occurred_at": "2026-12-05T02:11:28.386293609Z",
+      "status": "skipped",
+      "outcome": "policy-refused"
+    }
+  ],
+  "terminal_event_id": "evt-7aa78825a5c3baac908b0b9d0ec76467"
 }
