@@ -1,6 +1,7 @@
 package triage
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -12,10 +13,10 @@ import (
 
 func TestContextRequiresContinuousProvenance(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		kind := hegel.Draw(ht, hegel.SampledFrom([]string{"external-transport", "git-fetch-eof"}))
+		kind := hegel.Draw(ht, hegel.SampledFrom([]string{"external-transport", "git-fetch-eof", "launchpad-archive-unavailable"}))
 
 		minimum := 1
-		if kind == "git-fetch-eof" {
+		if kind != "external-transport" {
 			minimum = 2
 		}
 
@@ -29,6 +30,12 @@ func TestContextRequiresContinuousProvenance(t *testing.T) {
 		lines[0], lines[distance] = "curl -fsSL https://example.org", "curl: (22) The requested URL returned error: 504"
 		if kind == "git-fetch-eof" {
 			lines[0], lines[distance-1], lines[distance] = "Cloning into 'example'...", "fatal: early EOF", "fatal: fetch-pack: invalid index-pack output"
+		}
+
+		if kind == "launchpad-archive-unavailable" {
+			url := fmt.Sprintf("http://ftpmaster.internal/ubuntu/pool/main/p/pkg/pkg_%d_arm64.deb", hegel.Draw(ht, hegel.Integers(0, 1_000_000)))
+			lines[0] = archiveRequestLog("http://ftpmaster.internal/ubuntu/pool/main/t/tool/tool_1_arm64.deb", 200)
+			lines[distance-1], lines[distance] = archiveRequestLog(url, 407), "Failed to fetch package from "+url+"."
 		}
 
 		input := Input{
@@ -214,6 +221,59 @@ func TestMatchEvidenceReferencesRepeatedSourcePositions(t *testing.T) {
 		_, matches, err := New(Registry(), nil).Classify(t.Context(), input)
 		if err != nil || len(matches) != 1 || !slices.Equal(matches[0].EvidenceReferences, want) {
 			ht.Fatalf("matches=%+v want references=%+v err=%v", matches, want, err)
+		}
+	})
+}
+
+func archiveRequestLog(url string, status int) string {
+	return fmt.Sprintf(`2026-12-05T00:03:08Z [05/Dec/2026:00:00:27 +0000] "GET %s HTTP/1.1" %d 1508 "-" "Debian APT-HTTP/1.3 (2.8.4) non-interactive"`, url, status)
+}
+
+func TestLaunchpadProxyDenialBindsFailedPackageAndArchive(t *testing.T) {
+	const url = "http://ftpmaster.internal/ubuntu/pool/universe/libg/libgav1/libgav1-1_arm64.deb"
+
+	for _, tc := range []struct {
+		first, denied, failed string
+		code                  int
+		want                  bool
+	}{
+		{url, url, url, 407, true},
+		{url, url, strings.ToUpper(url), 407, false},
+		{url, url + "x", url, 407, false},
+		{url, url, url, 404, false},
+		{url, url, url, 200, false},
+		{strings.Replace(url, "ftpmaster.internal", "archive.example", 1), url, url, 407, false},
+	} {
+		lines := []string{archiveRequestLog(tc.first, 200), archiveRequestLog(tc.denied, tc.code), "Failed to fetch package from " + tc.failed + "."}
+		input := Input{Lines: lines, LineSources: contiguousSources(lines), EvidenceVersion: EvidenceVersion}
+
+		match, err := (launchpadArchiveClassifier{}).Classify(t.Context(), input)
+		if err != nil || match.Matched != tc.want || tc.want && !slices.Equal(match.Evidence, lines) {
+			t.Fatalf("archive evidence %v: %+v, %v", tc, match, err)
+		}
+	}
+}
+
+func TestGNUMirrorConnectionTimeoutScope(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		duration := hegel.Draw(ht, hegel.Integers[int64](1, 1<<62))
+		prefix := hegel.Draw(ht, hegel.SampledFrom([]string{"", "##[error]", "2026-12-05T18:34:27.6841986Z "}))
+
+		line := fmt.Sprintf("%scurl: (28) Failed to connect to ftp.gnu.org port 443 after %d ms: Could not connect to server", prefix, duration)
+		for _, nearMiss := range []string{
+			strings.Replace(line, "ftp.gnu.org", "localhost", 1), strings.Replace(line, "ftp.gnu.org", "ftp.gnu.org.example", 1),
+			strings.Replace(line, "443", "80", 1), strings.Replace(line, "(28)", "(7)", 1),
+			line + " in our documentation", "echo " + line, strings.Replace(line, "Could not connect to server", "Connection refused", 1),
+		} {
+			match, err := (transportClassifier{}).Classify(t.Context(), Input{Lines: []string{nearMiss}})
+			if err != nil || match.Matched {
+				ht.Fatalf("matched %q: %+v, %v", nearMiss, match, err)
+			}
+		}
+
+		match, err := (transportClassifier{}).Classify(t.Context(), Input{Lines: []string{line}})
+		if err != nil || match.Disposition != observation.Transient || !slices.Equal(match.Evidence, []string{line}) {
+			ht.Fatalf("timeout %q: %+v, %v", line, match, err)
 		}
 	})
 }

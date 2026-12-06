@@ -64,6 +64,8 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 	for _, test := range []struct {
 		name         string
 		event        string
+		retryEvent   string
+		retryReason  string
 		providerErr  string
 		wantModel    string
 		wantStatus   string
@@ -75,17 +77,19 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			name: "pinned CLI step events",
 			event: `{"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
 {"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
-{"type":"step_finish","part":{"id":"part-2","tokens":{"input":5,"output":11}}}`,
+{"type":"step_finish","part":{"id":"part-2","tokens":{"input":5,"output":11}}}
+{"type":"step_finish","part":"noise"}
+{"type":"step_finish","part":{"id":"bad-shape","tokens":[]}}`,
 			wantModel: "openrouter/z-ai/glm-5.3", wantStatus: ResultCompleted,
 		},
 		{
-			name:       "structured refusal despite successful shell exit",
+			name: "structured refusal despite successful shell exit", purpose: Classify,
 			event:      `{"type":"error","error":{"type":"provider.api","message":"content_policy_violation"}}`,
 			wantStatus: ResultProviderRefusal,
 		},
-		{name: "provider refusal on stderr", providerErr: "provider refused the request", wantStatus: ResultProviderRefusal},
-		{name: "pinned CLI provider authentication failure", event: `{"type":"error","error":{"type":"provider.auth","message":"Invalid credentials","status":401}}`, wantStatus: ResultProviderUnavailable},
-		{name: "local worker error", providerErr: "unexpected local exception", wantExit: 70},
+		{name: "provider refusal on stderr", purpose: Classify, providerErr: "provider refused the request", wantStatus: ResultProviderRefusal},
+		{name: "pinned CLI provider authentication failure", purpose: Classify, event: `{"type":"error","error":{"type":"provider.auth","message":"Invalid credentials","status":401}}`, wantStatus: ResultProviderUnavailable},
+		{name: "local worker error", purpose: Classify, providerErr: "unexpected local exception", wantExit: 70},
 		{
 			name: "read-only classifier returns final JSON without writing a file", purpose: Classify,
 			event: `{"type":"text","part":{"messageID":"tool-message","text":"Checking logs"}}
@@ -103,16 +107,38 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		{
 			name: "classifier rejects a credential in a discarded task field", purpose: Classify,
 			event:    `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"synthetic-provider-key\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
-			wantExit: 67,
+			wantExit: 71,
 		},
 		{
 			name: "classifier rejects confidence supplied as prose", purpose: Classify,
 			event:    `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":\"likely\"}"}}`,
-			wantExit: 67,
+			wantExit: 69, retryReason: "Retry after invalid classifier fields.",
 		},
 		{
 			name: "non-JSON classifier answer stays private", purpose: Classify,
-			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}`, wantExit: 67,
+			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}`, wantExit: 68, retryReason: "Retry after invalid classifier JSON.",
+		},
+		{
+			name: "new session recovers with its own verdict and both usage totals", purpose: Classify,
+			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}
+{"type":"step_finish","part":{"id":"first","tokens":{"input":10,"output":8}}}`,
+			retryReason: "Retry after invalid classifier JSON.",
+			retryEvent: `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"disposition\":\"unknown\",\"confidence\":0.2,\"evidence\":[\"second answer\"]}"}}
+{"type":"step_finish","part":{"id":"second","tokens":{"input":7,"output":6}}}`,
+			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "second answer",
+		},
+		{
+			name: "missing final answer then provider refusal", purpose: Classify,
+			event: `{"type":"text","part":{"messageID":"old","text":"{\"disposition\":\"transient\",\"confidence\":1}"}}
+{"type":"tool_use","part":{"tool":"read","state":{"status":"completed"}}}`,
+			retryEvent:  `{"type":"error","error":{"type":"provider.api","message":"content_policy_violation"}}`,
+			retryReason: "Retry after missing classifier answer.", wantStatus: ResultProviderRefusal,
+		},
+		{
+			name: "unusable fields then empty retry", purpose: Classify,
+			event:       `{"type":"text","part":{"messageID":"final","text":"{\"confidence\":1}"}}`,
+			retryEvent:  `{"type":"step_start","part":{"messageID":"new"}}`,
+			retryReason: "Retry after invalid classifier fields.", wantExit: 67,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -144,13 +170,31 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 
 			bin := t.TempDir()
 
-			script := "#!/bin/sh\ncat > \"$MAINTENANCE_OUTPUT/received-prompt.txt\"\n[ \"$OPENROUTER_API_KEY\" = synthetic-provider-key ] || exit 1\n"
-			if test.providerErr != "" {
-				script += "echo '" + test.providerErr + "' >&2\nexit 1\n"
-			} else {
-				script += "printf '%s\\n' '" + test.event + "'\n"
-				script += "printf '%s\\n' '{\"status\":\"completed\",\"summary\":\"done\"}' > \"$MAINTENANCE_OUTPUT/result.json\"\n"
+			retryEvent := test.retryEvent
+			if retryEvent == "" {
+				retryEvent = test.event
 			}
+
+			for name, contents := range map[string]string{"first": test.event, "second": retryEvent, "stderr": test.providerErr} {
+				if err := os.WriteFile(filepath.Join(bin, name), []byte(contents+"\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			script := `#!/bin/sh
+set -eu
+cd "$MAINTENANCE_OUTPUT"
+[ "$OPENROUTER_API_KEY" = synthetic-provider-key ]
+event=first
+if [ -e received-first ]; then event=second; fi
+[ ! -e received-second ] || exit 1
+cat >"received-$event"
+cmp -s prompt.txt "received-$event" || exit 1
+fixtures=$(dirname "$0")
+if [ -n "$(cat "$fixtures/stderr")" ]; then cat "$fixtures/stderr" >&2; exit 1; fi
+cat "$fixtures/$event"
+printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
+`
 
 			if err := os.WriteFile(filepath.Join(bin, "opencode"), []byte(script), 0o755); err != nil {
 				t.Fatalf("install fake OpenCode: %v", err)
@@ -172,9 +216,20 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 
 			combined, err := command.CombinedOutput()
 
-			received, readErr := os.ReadFile(filepath.Join(output, "received-prompt.txt"))
+			received, readErr := os.ReadFile(filepath.Join(output, "received-first"))
 			if readErr != nil || string(received) != messages.user(taskData) {
 				t.Fatalf("provider received a different prompt: %v", readErr)
+			}
+
+			_, secondErr := os.Stat(filepath.Join(output, "received-second"))
+			if (secondErr == nil) != (test.retryReason != "") {
+				t.Fatalf("unexpected invocation count, retry stat: %v", secondErr)
+			}
+
+			activity := toolActivity(output)
+			if strings.Contains(activity, "sensitive fixture text") || strings.Contains(activity, "synthetic-provider-key") ||
+				(test.retryReason != "" && strings.Count(activity, test.retryReason) != 1) {
+				t.Fatalf("unexpected public retry activity %q", activity)
 			}
 
 			if test.wantExit != 0 {

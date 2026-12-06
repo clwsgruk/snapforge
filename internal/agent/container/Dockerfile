@@ -27,6 +27,7 @@ RUN curl --fail --silent --show-error --location \
     opencode --version
 
 COPY opencode.json /etc/opencode/opencode.json
+COPY classification-answer.py /usr/local/bin/classification-answer.py
 COPY opencode-entrypoint.sh /usr/local/bin/snapforge-opencode
 RUN chmod 0755 /usr/local/bin/snapforge-opencode && \
     install -d -m 0755 /run/agent-credentials && \

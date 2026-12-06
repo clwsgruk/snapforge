@@ -50,6 +50,11 @@ diagnosis. [Job resolver](../internal/triage/jobs.go) · [Rule resolution](../in
   scoped operation context. In particular, Git pack truncation needs clone
   progress, early EOF and invalid index-pack output in order. Quoted
   documentation supplies no command context.
+- A curl connection timeout to `ftp.gnu.org` on port 443 supports an ordinary
+  rerun of the failed job. A Launchpad archive proxy rejection supports the same
+  recovery when the APT log shows a successful package download from the internal
+  Ubuntu archive, followed by HTTP 407 for the exact package Snapcraft failed to
+  fetch. All three lines must belong to one continuous operation.
 
 Collection starts with 80 log lines and 20 annotations per failed or cancelled
 job. It expands the retained log excerpt up to 4096 lines when diagnostic
@@ -78,7 +83,11 @@ The classifier uses the read-only OpenCode profile in the image built from the
 controller checkout. OpenRouter serves `z-ai/glm-5.3-flash`. The prompt includes
 an offline guide to Snapcraft builds, snapd, interface connections and AppArmor
 denials. The classifier can inspect the supplied checkout and failed-job evidence.
-Network research is disabled. Each job that invokes OpenCode records its prompt
+A missing final answer, malformed JSON or invalid verdict fields trigger one
+fresh session with the original prompt inside the same eight-minute job deadline.
+The activity log records the reason for the retry. Oversized answers, detected
+credentials and provider refusals end the attempt immediately. Raw answers stay
+private. Network research is disabled. Each job that invokes OpenCode records its prompt
 and tool activity alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed
 outcomes. Deterministic routes remain available. Equivalent evidence for the
 same failed attempt and policy can reuse a prior verdict.

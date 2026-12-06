@@ -42,22 +42,57 @@ mkdir -p \
     /tmp/opencode/cache \
     /tmp/opencode/state
 
-set +e
-opencode --standalone --log-level warn run \
-    --format json \
-    --agent "$AGENT" \
-    --model "$MODEL" \
-    <"$OUTPUT/prompt.txt" \
-    >"$OUTPUT/transcript.jsonl" \
-    2>"$OUTPUT/provider-error.log"
-STATUS=$?
-set -e
+TRANSCRIPT="$OUTPUT/transcript.jsonl"
+ANSWER_ADAPTER="$(dirname -- "$0")/classification-answer.py"
+: >"$TRANSCRIPT"
+
+# Each invocation receives the same host-rendered prompt in a fresh session.
+# The combined transcript preserves activity and usage across a format retry.
+run_agent() {
+    local stderr_file="$1" start status=0 events="$TRANSCRIPT" provider_status=
+    start="$(stat -c %s -- "$TRANSCRIPT")" || return 70
+    opencode --standalone --log-level warn run --format json --agent "$AGENT" --model "$MODEL" \
+        <"$OUTPUT/prompt.txt" >>"$TRANSCRIPT" 2>"$stderr_file" || status=$?
+
+    # Only events from this invocation may supply its status and verdict.
+    if [ "$start" -gt 0 ]; then
+        events="$OUTPUT/retry-events.jsonl"
+        tail -c "+$((start + 1))" -- "$TRANSCRIPT" >"$events" || return 70
+    fi
+    if grep -Eiq 'content[ _-]?(policy|filter)|safety[ _-](refusal|filter)|request (was )?refused|provider refused' \
+        "$stderr_file" <(jq -cR 'fromjson? | objects | select(.type == "error") | .error' "$events"); then
+        provider_status=provider-refusal
+    elif jq -eRn 'any(inputs | fromjson? | objects | select(.type == "error"); (.error.type // "") | startswith("provider."))' \
+        "$events" >/dev/null; then
+        provider_status=provider-unavailable
+    elif [ "$status" -ne 0 ] || jq -eRn 'any(inputs | fromjson? | objects; .type == "error")' "$events" >/dev/null; then
+        return 70
+    fi
+
+    if [ -n "$provider_status" ]; then
+        jq -n --arg status "$provider_status" \
+            '{status: $status, summary: "The model provider did not produce a candidate."}' \
+            >"$OUTPUT/result.json" || return 70
+    elif [ "$PURPOSE" = classify ]; then
+        python3 -I "$ANSWER_ADAPTER" <"$events" >"$OUTPUT/result.json" 2>/dev/null || return $?
+    fi
+}
+
+status=0
+run_agent "$OUTPUT/provider-error.log" || status=$?
+case "$status" in
+    67|68|69)
+        printf '\n{"type":"snapforge_classification_retry","code":%d}\n' "$status" >>"$TRANSCRIPT"
+        status=0
+        run_agent "$OUTPUT/retry-provider-error.log" || status=$?
+        ;;
+esac
 
 # Retain only non-price usage derived from local events. The transcript itself
 # remains private runner output and is never included in a public artifact.
 jq -Rn --arg model "$MODEL" '
-    def tokens($name): .part.tokens[$name] | if type == "number" and . >= 0 then floor else 0 end;
-    reduce (inputs | fromjson? | select(.type == "step_finish" and (.part.id | type == "string"))) as $step (
+    def tokens($name): (try .part.tokens[$name] catch null) | if type == "number" and . >= 0 then floor else 0 end;
+    reduce (inputs | fromjson? | objects | select(.type == "step_finish" and (.part | type == "object") and (.part.id | type == "string"))) as $step (
         {model: $model, input_tokens: 0, output_tokens: 0, seen: {}};
         if .seen[$step.part.id] then . else
             .seen[$step.part.id] = true
@@ -65,50 +100,6 @@ jq -Rn --arg model "$MODEL" '
             | .output_tokens += ($step | tokens("output"))
         end
     ) | del(.seen)
-' "$OUTPUT/transcript.jsonl" >"$OUTPUT/usage.json"
+' "$TRANSCRIPT" >"$OUTPUT/usage.json"
 
-# OpenCode reports provider failures as error events on stdout in JSON mode.
-RESULT_STATUS=
-if grep -Eiq 'content[ _-]?(policy|filter)|safety[ _-](refusal|filter)|request (was )?refused|provider refused' \
-    "$OUTPUT/provider-error.log" <(jq -cR 'fromjson? | select(.type == "error") | .error' "$OUTPUT/transcript.jsonl"); then
-    RESULT_STATUS=provider-refusal
-elif jq -eRn 'any(inputs | fromjson? | select(.type == "error"); (.error.type // "") | startswith("provider."))' \
-    "$OUTPUT/transcript.jsonl" >/dev/null; then
-    RESULT_STATUS=provider-unavailable
-elif [ "$STATUS" -ne 0 ] || jq -eRn 'any(inputs | fromjson?; .type == "error")' "$OUTPUT/transcript.jsonl" >/dev/null; then
-    echo "OpenCode did not finish the maintenance task" >&2
-    exit 70
-fi
-
-if [ -n "$RESULT_STATUS" ]; then
-    jq -n --arg status "$RESULT_STATUS" \
-        '{status: $status, summary: "The model provider did not produce a candidate."}' \
-        >"$OUTPUT/result.json"
-fi
-
-if [ "$PURPOSE" = classify ] && [ -z "$RESULT_STATUS" ]; then
-    # Classification allows source reads. The trusted adapter writes the final
-    # answer so the classifier needs no file-edit permission.
-    if ! jq -Renc '
-        reduce (inputs | fromjson? | select(.type == "text") | .part
-            | select((.messageID | type) == "string" and (.text | type) == "string")) as $part (
-            {id: null, text: ""};
-            if .id == $part.messageID then .text += $part.text
-            else {id: $part.messageID, text: $part.text}
-            end
-        ) | .text | select(length <= 65536)
-        | select(contains(env.OPENROUTER_API_KEY) | not)
-        | fromjson | select(type == "object")
-        | select(tostring | contains(env.OPENROUTER_API_KEY) | not)
-        | if .output_contract == "maintenance-agent-result-v1" then del(.output_contract) else . end
-        | if (.evidence | type) == "string" then .evidence = [.evidence] else . end
-        | select((keys - ["confidence", "disposition", "evidence", "status", "summary"]) == [])
-        | select((has("status") | not) or .status == "completed")
-        | select((has("summary") | not) or (.summary | type) == "string")
-        | select((has("evidence") | not) or ((.evidence | type) == "array" and all(.evidence[]; type == "string")))
-        | select(.disposition | IN("transient", "non-transient", "blocked", "unknown"))
-        | select((.confidence | type) == "number" and .confidence >= 0 and .confidence <= 1)
-    ' "$OUTPUT/transcript.jsonl" >"$OUTPUT/result.json" 2>/dev/null; then
-        exit 67
-    fi
-fi
+exit "$status"

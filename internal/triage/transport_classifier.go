@@ -10,6 +10,10 @@ import (
 
 var serverResponse = regexp.MustCompile(`(?i)(requested url returned error:|http error)\s*(500|502|503|504)\b`)
 
+// This public release mirror is used by version-sync jobs. A generic curl
+// timeout could instead be a local service that never started.
+var gnuMirrorConnectTimeout = regexp.MustCompile(`^curl: \(28\) failed to connect to ftp\.gnu\.org port 443 after [1-9][0-9]* ms: could not connect to server$`)
+
 type transportClassifier struct{}
 
 func (transportClassifier) ID() string { return "external-transport" }
@@ -20,6 +24,12 @@ func (transportClassifier) Classify(_ context.Context, input Input) (Match, erro
 	evidence := []string{}
 
 	for index, line := range input.Lines {
+		if gnuMirrorConnectTimeout.MatchString(diagnosticText(line)) {
+			evidence = appendUnique(evidence, line)
+
+			continue
+		}
+
 		lower := strings.ToLower(line)
 		start := operationStart(input, index)
 		context := strings.ToLower(strings.Join(input.Lines[start:index+1], "\n"))

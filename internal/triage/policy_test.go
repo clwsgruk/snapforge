@@ -35,6 +35,18 @@ func TestAuditedDeterministicFailuresBypassAgent(t *testing.T) {
 			disposition: observation.Transient,
 		},
 		{
+			name:       "nano-version-sync",
+			diagnostic: "2026-12-05T18:34:27.6841986Z curl: (28) Failed to connect to ftp.gnu.org port 443 after 136384 ms: Could not connect to server",
+			classifier: "external-transport", disposition: observation.Transient,
+		},
+		{
+			name: "webkitgtk-sdk-arm64",
+			diagnostic: archiveRequestLog("http://ftpmaster.internal/ubuntu/pool/universe/d/dav1d/libdav1d7_1.4.1-1build1_arm64.deb", 200) + "\n" +
+				archiveRequestLog("http://ftpmaster.internal/ubuntu/pool/universe/libg/libgav1/libgav1-1_0.18.0-1build3_arm64.deb", 407) + "\n" +
+				"Failed to fetch package from http://ftpmaster.internal/ubuntu/pool/universe/libg/libgav1/libgav1-1_0.18.0-1build3_arm64.deb.",
+			classifier: "launchpad-archive-unavailable", disposition: observation.Transient,
+		},
+		{
 			name:        "launchpad504",
 			diagnostic:  "fatal: unable to access 'https://git.launchpad.net/example/': The requested URL returned error: 504",
 			classifier:  "external-transport",

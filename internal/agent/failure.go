@@ -33,12 +33,20 @@ func containerFailure(ctx context.Context, err error) string {
 		switch exit.ExitCode() {
 		case 64:
 			return "agent-task-contract"
+		case 65:
+			return "agent-answer-too-large"
 		case 66:
 			return "agent-key-mount"
 		case 67:
-			return "agent-classification-answer"
+			return "agent-answer-missing"
+		case 68:
+			return "agent-answer-json"
+		case 69:
+			return "agent-answer-fields"
 		case 70:
 			return "agent-opencode"
+		case 71:
+			return "agent-answer-credential"
 		}
 	}
 

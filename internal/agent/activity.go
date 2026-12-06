@@ -148,12 +148,28 @@ func toolEvents(reader io.Reader) string {
 func toolLabel(line []byte) string {
 	var event struct {
 		Type string
+		Code int
 		Part struct {
 			Tool  string
 			State struct{ Status string }
 		}
 	}
-	if json.Unmarshal(line, &event) != nil || event.Type != "tool_use" {
+	if json.Unmarshal(line, &event) != nil {
+		return ""
+	}
+
+	if event.Type == "snapforge_classification_retry" {
+		switch event.Code {
+		case 67:
+			return "Retry after missing classifier answer."
+		case 68:
+			return "Retry after invalid classifier JSON."
+		case 69:
+			return "Retry after invalid classifier fields."
+		}
+	}
+
+	if event.Type != "tool_use" {
 		return ""
 	}
 
