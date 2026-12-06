@@ -1,0 +1,57 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47655367056,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-2ef0acd00d6fb744ec2cd2c5d856bcf4",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-8b64c569140beb4e4bfeb21f7cce0bab",
+        "repository": "snapcrafters/nano",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-67b9cbd5ebfdc17d9ea7b38e649c9bd9",
+        "repository": "snapcrafters/terragrunt",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-0a8a72f914573e0b646ebe6302a7ae2c",
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-4785b7cc28370b59182a82f3aff86b8f",
+        "repository": "snapcrafters/get-iplayer",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-3a17b945bf9d685422a40679832287f7",
+        "repository": "snapcrafters/simplenote",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-99cdefc6c03cbd26fb8a854bce10b9a7",
+        "repository": "snapcrafters/nano",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
