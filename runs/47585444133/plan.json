@@ -1,0 +1,42 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47585444133,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-acde974b5a8d78c3b08b9e8caf7682a5",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-606b1bb8a4d2c0b76b2f5c66496e4fe6",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-fd73b61a46bc8f9d82be9213b2c2dc2f",
+        "repository": "snapcrafters/nano",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-7b84929d1b34002b9da11340274f0546",
+        "repository": "snapcrafters/terragrunt",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
