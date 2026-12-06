@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-fb24808dc9bc3a774c68515617fb0b97",
+  "payload_digest": "sha256:79eeab56d79f8f3034dfb83c78a25d395b63eba68cfb71d36d314087ba31ad44",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-fb24808dc9bc3a774c68515617fb0b97",
+    "recorded_at": "2026-12-06T10:08:53.666903037Z",
+    "operation_id": "op-auto-apply-3385277ef2ed7714250834fb76a29ca7",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/signal-desktop",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-3385277ef2ed7714250834fb76a29ca7",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47636129465,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47636129465/attempts/1",
+    "reason": "rerun requested for failed attempt 18"
+  }
+}
