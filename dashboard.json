@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-06T21:55:57.806721467Z",
+  "generated_at": "2026-12-06T21:56:35.413647396Z",
   "application_version": "6cee35778ef57559b27a8e28a60b1272fb4b8769",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -7152,6 +7152,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-4347902f815329bd2a09743285ee9198",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/signal-desktop",
+        "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9",
+        "action_id": "action-scan-a8b17bb3cf87047e5aeef076d5cbbd93"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47706622564"
+      },
+      "request_id": "req-auto-4347902f815329bd2a09743285ee9198",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-a8b17bb3cf87047e5aeef076d5cbbd93",
+        "expected_binding": "sha256:a8b17bb3cf87047e5aeef076d5cbbd938503d0c859b09f7a82f65f0a299f63e1"
+      },
+      "created_at": "2026-12-06T21:56:35.413647396Z",
+      "updated_at": "2026-12-06T21:56:35.413647396Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47706622564,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -17233,7 +17265,9 @@
       "operation_id": "op-scan-47706622564",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-4347902f815329bd2a09743285ee9198",
+      "submitted_at": "2026-12-06T21:56:35.413647396Z",
       "binding_hash": "sha256:a8b17bb3cf87047e5aeef076d5cbbd938503d0c859b09f7a82f65f0a299f63e1",
       "created_at": "2026-12-03T17:58:32Z",
       "evidence_stale": false,
