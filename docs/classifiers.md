@@ -85,10 +85,10 @@ an offline guide to Snapcraft builds, snapd, interface connections and AppArmor
 denials. The classifier can inspect the supplied checkout and failed-job evidence.
 A missing final answer, malformed JSON or invalid verdict fields trigger one
 fresh session with the original prompt inside the same eight-minute job deadline.
-The activity log records the reason for the retry. Oversized answers, detected
+The first session records the reason for the retry. Oversized answers, detected
 credentials and provider refusals end the attempt immediately. Raw answers stay
 private. Network research is disabled. Each job that invokes OpenCode records its prompt
-and tool activity alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed
+and session evidence alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed
 outcomes. Deterministic routes remain available. Equivalent evidence for the
 same failed attempt and policy can reuse a prior verdict.
 [Runtime and validation](remediators.md) · [Published evidence](classifier-analytics.md)

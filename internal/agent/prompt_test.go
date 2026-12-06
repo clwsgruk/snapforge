@@ -48,7 +48,7 @@ func TestToolActivityExcludesPrivateEventPayloads(t *testing.T) {
 			ht.Fatal(err)
 		}
 
-		if got := toolEvents(bytes.NewReader(data)); got != "read "+status+"\n" {
+		if got, _ := sessionEvents(bytes.NewReader(data), nil, true); got != "Tool: read "+status {
 			ht.Fatalf("unexpected public activity: %q", got)
 		}
 	})
@@ -74,7 +74,7 @@ func TestAgentAuditSurvivesContainerFailure(t *testing.T) {
 			t.Fatalf("invalid public %s", ref.Name)
 		}
 
-		if ref.Kind == operation.PublicEvidenceLog && !strings.Contains(string(data), "Status: agent-container") {
+		if ref.Kind == operation.PublicEvidenceSession && !strings.Contains(string(data), `"status":"agent-container"`) {
 			t.Fatalf("missing failure status in %s", data)
 		}
 	}

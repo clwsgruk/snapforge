@@ -44,21 +44,15 @@ mkdir -p \
 
 TRANSCRIPT="$OUTPUT/transcript.jsonl"
 ANSWER_ADAPTER="$(dirname -- "$0")/classification-answer.py"
-: >"$TRANSCRIPT"
+EVENT_FILES=("$TRANSCRIPT")
 
 # Each invocation receives the same host-rendered prompt in a fresh session.
-# The combined transcript preserves activity and usage across a format retry.
+# Keep a separate private event stream for each session, including format retries.
 run_agent() {
-    local stderr_file="$1" start status=0 events="$TRANSCRIPT" provider_status=
-    start="$(stat -c %s -- "$TRANSCRIPT")" || return 70
+    local stderr_file="$1" events="$2" status=0 provider_status=
     opencode --standalone --log-level warn run --format json --agent "$AGENT" --model "$MODEL" \
-        <"$OUTPUT/prompt.txt" >>"$TRANSCRIPT" 2>"$stderr_file" || status=$?
+        <"$OUTPUT/prompt.txt" >"$events" 2>"$stderr_file" || status=$?
 
-    # Only events from this invocation may supply its status and verdict.
-    if [ "$start" -gt 0 ]; then
-        events="$OUTPUT/retry-events.jsonl"
-        tail -c "+$((start + 1))" -- "$TRANSCRIPT" >"$events" || return 70
-    fi
     if grep -Eiq 'content[ _-]?(policy|filter)|safety[ _-](refusal|filter)|request (was )?refused|provider refused' \
         "$stderr_file" <(jq -cR 'fromjson? | objects | select(.type == "error") | .error' "$events"); then
         provider_status=provider-refusal
@@ -79,12 +73,13 @@ run_agent() {
 }
 
 status=0
-run_agent "$OUTPUT/provider-error.log" || status=$?
+run_agent "$OUTPUT/provider-error.log" "$TRANSCRIPT" || status=$?
 case "$status" in
     67|68|69)
         printf '\n{"type":"snapforge_classification_retry","code":%d}\n' "$status" >>"$TRANSCRIPT"
         status=0
-        run_agent "$OUTPUT/retry-provider-error.log" || status=$?
+        EVENT_FILES+=("$OUTPUT/retry-events.jsonl")
+        run_agent "$OUTPUT/retry-provider-error.log" "$OUTPUT/retry-events.jsonl" || status=$?
         ;;
 esac
 
@@ -100,6 +95,6 @@ jq -Rn --arg model "$MODEL" '
             | .output_tokens += ($step | tokens("output"))
         end
     ) | del(.seen)
-' "$TRANSCRIPT" >"$OUTPUT/usage.json"
+' "${EVENT_FILES[@]}" >"$OUTPUT/usage.json"
 
 exit "$status"

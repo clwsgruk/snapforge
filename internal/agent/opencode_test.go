@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
 
@@ -121,10 +122,10 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		{
 			name: "new session recovers with its own verdict and both usage totals", purpose: Classify,
 			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}
-{"type":"step_finish","part":{"id":"first","tokens":{"input":10,"output":8}}}`,
+{"type":"step_finish","part":{"id":"first","cost":0.01,"tokens":{"input":10,"output":8}}}`,
 			retryReason: "Retry after invalid classifier JSON.",
 			retryEvent: `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"disposition\":\"unknown\",\"confidence\":0.2,\"evidence\":[\"second answer\"]}"}}
-{"type":"step_finish","part":{"id":"second","tokens":{"input":7,"output":6}}}`,
+{"type":"step_finish","part":{"id":"second","cost":0.02,"tokens":{"input":7,"output":6}}}`,
 			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "second answer",
 		},
 		{
@@ -226,7 +227,13 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 				t.Fatalf("unexpected invocation count, retry stat: %v", secondErr)
 			}
 
-			activity := toolActivity(output)
+			root, rootErr := os.OpenRoot(output)
+			if rootErr != nil {
+				t.Fatal(rootErr)
+			}
+			defer func() { _ = root.Close() }()
+
+			activity, _ := readSession(root, "transcript.jsonl", nil, false)
 			if strings.Contains(activity, "sensitive fixture text") || strings.Contains(activity, "synthetic-provider-key") ||
 				(test.retryReason != "" && strings.Count(activity, test.retryReason) != 1) {
 				t.Fatalf("unexpected public retry activity %q", activity)
@@ -259,6 +266,27 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 			if test.wantEvidence != "" && (len(result.Evidence) != 1 || result.Evidence[0] != test.wantEvidence ||
 				result.Disposition != "unknown" || result.Confidence != 0.2) {
 				t.Fatal("classifier adaptation changed a verdict or its evidence")
+			}
+
+			if test.retryEvent != "" && test.wantStatus == ResultCompleted {
+				input := boundaryRunInput(t)
+				input.Task.Purpose, input.EvidenceName = Classify, "job-42"
+
+				audit := EvidenceRecorder{Directory: t.TempDir()}
+				if err := audit.sessions(input, messages.Model, output, result, nil); err != nil {
+					t.Fatal(err)
+				}
+
+				for i, want := range []string{"job-42-session.json", "job-42-retry-session.json"} {
+					data, err := os.ReadFile(filepath.Join(audit.Directory, want))
+
+					var session operation.AgentSession
+					if err != nil || json.Unmarshal(data, &session) != nil || session.CostUSD == nil || *session.CostUSD != float64(i+1)/100 ||
+						session.Model != messages.Model || strings.Contains(string(data), "sensitive fixture text") ||
+						strings.Contains(session.Result, "second answer") != (i == 1) {
+						t.Fatalf("incorrect evidence for %s: %s, %v", want, data, err)
+					}
+				}
 			}
 
 			if test.wantStatus != ResultCompleted {

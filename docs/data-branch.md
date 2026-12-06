@@ -26,7 +26,7 @@ when the producing job runs on a later attempt.
 | `runs/<run>/attempts/<n>/recovery.json` | Maintenance receipt for claims that received provisional outcomes |
 | `runs/<run>/attempts/<n>/measurement.json` | Branch measurements and measured commit |
 | `operations/<operation>/state.json` | Owner, lifecycle, transition history, repair usage, lineage and terminal event |
-| `operations/<operation>/evidence/<event>/` | Public agent prompts and activity logs, and available repair patches, manifests and validator output |
+| `operations/<operation>/evidence/<event>/` | Public agent prompts and session records, and available repair patches, manifests and validator output |
 | `events/<event>.json` | Publisher's immutable record of an event and its authenticated audit identity |
 
 Choose a workflow run to inspect its inputs, plan and receipts. Choose an
@@ -92,19 +92,18 @@ worker returns the revision that created it.
 
 The publisher stores each file under `operations/<operation>/evidence/<event>/`.
 The operation JSON’s `public_evidence` entries identify the member path, size and SHA-256
-digest. A classification uses `public/job-<job-id>-prompt.txt` and
-`public/job-<job-id>-activity.log`. A repair uses the same suffixes with `round-<n>`.
-The accepted files remain available after the seven-day workflow upload expires.
+digest. A classification publishes one `public/job-<job-id>-prompt.txt` and one
+`public/job-<job-id>-session.json`. A fresh format retry shares the prompt and has its
+own `-retry-session.json`. Repairs use `round-<n>` in place of the job ID.
 
-A prompt file records the configured model, Snapforge system message, user instructions and
-the task payload. Variable fields pass through the diagnostic redactor (2,000 characters
-per field). A task containing private-key material or the provider key, or a rendered file
-over 256 KiB, gets an explicit omission marker. Activity records contain bounded tool names
-and statuses. Raw transcripts, tool arguments and results, reasoning and provider stderr stay
-in the private runner workspace. A classification reserves two of the 256 evidence entries
-per invocation. If another job would exceed that limit, the worker records an error before
-invoking OpenCode and publishes the evidence already captured. The dashboard fetches each file on demand at the selected
-revision. [Operator instructions](dashboard.md#read-an-agent-prompt-or-activity-log)
+The prompt records the configured model, system message, user instructions and redacted
+task. Each session records its model, status, result and redacted transcript. Assistant
+messages and allowlisted tool names and statuses retain their order. Rejected answers,
+reasoning, tool arguments and outputs, provider stderr and raw event streams stay private.
+Result and transcript text are bounded to 16,384 characters each. The USD cost sums
+OpenCode's reported cost for each distinct completed step. An incomplete cost is recorded
+as null. The dashboard loads files at the selected revision after publication. They remain
+available after the workflow upload expires. [Operator instructions](dashboard.md#read-an-agent-prompt-or-activity-log)
 
 ## Validated repair candidate bundles
 

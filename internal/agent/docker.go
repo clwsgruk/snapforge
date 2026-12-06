@@ -113,7 +113,7 @@ func (d Docker) executeAttempt(ctx context.Context, input RunInput, workspace, o
 		}
 
 		defer func() {
-			err = errors.Join(err, d.Evidence.activity(input, messages.Model, providerDirectory, result, err, time.Since(started)))
+			err = errors.Join(err, d.Evidence.sessions(input, messages.Model, providerDirectory, result, err))
 		}()
 	}
 
