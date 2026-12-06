@@ -63,12 +63,13 @@ scan appears in the published snapshot. You can also run **Monitor** from GitHub
 
 ### Read an agent prompt or activity log
 
-On **Operations**, open the classification or repair. Under **Classification prompts and logs**,
-expand the file named for the failed GitHub job ID. For repairs, open **Repair patches and logs**
-and expand the round’s `prompt.txt`, `activity.log`, validator log or patch. The activity file
-shows which tools ran and their status. The repair’s `agent.log` also gives the result summary.
-Files appear after the publisher accepts the handoff. Older operations show the evidence
-captured by their worker revision.
+Open **Agent Runs** to browse published sessions by classification job or repair round.
+Select a row to see the model, reported USD cost, result and redacted transcript.
+Expand **System and user prompt** for the instructions sent to that session.
+A classifier format retry appears as its own row. **Not reported** means the
+session had incomplete cost data. Use **View owning operation** for workflow
+phases, repair validation and patches. Historical revisions show the evidence
+captured by that worker.
 
 ### Pending decisions during a monitor run
 

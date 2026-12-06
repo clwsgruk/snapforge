@@ -1,0 +1,11 @@
+.agent-run-section {
+  border-block-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  margin-block-start: var(--dimension-200);
+  padding-block-start: var(--dimension-200);
+}
+.agent-run-section pre {
+  max-block-size: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

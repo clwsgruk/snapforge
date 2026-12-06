@@ -1,0 +1,95 @@
+import { useCallback } from "react";
+
+import { AppLink } from "@monitor/app/router";
+import { EvidenceFile, evidenceURL } from "@monitor/components/evidence-file";
+import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import type { PublicEvidence } from "@monitor/lib/dashboard-types";
+import { isJsonObject, isNumber, isString, type JsonValue } from "@monitor/lib/json";
+import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
+
+import "./agent-runs.css";
+
+type Session = { model: string; cost_usd: number | null; status: string; result: string; transcript: string };
+
+const isSession = (value: JsonValue): value is Session => {
+  if (!isJsonObject(value)) return false;
+
+  const metadata =
+    isString(value.model) && (value.cost_usd === null || isNumber(value.cost_usd)) && isString(value.status);
+
+  return metadata && isString(value.result) && isString(value.transcript);
+};
+
+const readSession = async (url: string, signal: AbortSignal): Promise<Session> => {
+  const response = await fetch(url, { signal });
+
+  if (!response.ok) throw new Error("Session unavailable");
+
+  const value: JsonValue = await response.json();
+
+  if (!isSession(value)) throw new Error("Invalid session record");
+
+  return value;
+};
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 8 });
+
+export const AgentSessionDetail = ({
+  operation,
+  revision,
+  file,
+  prompt,
+}: {
+  operation: string;
+  revision: string;
+  file: PublicEvidence;
+  prompt?: PublicEvidence;
+}): React.JSX.Element => {
+  const url = evidenceURL(operation, file.ref.digest, revision);
+  const read = useCallback((signal: AbortSignal) => readSession(url, signal), [url]);
+
+  const { data: session, error, refresh } = usePolledResource(url, read, "Session unavailable", null);
+
+  return (
+    <>
+      <AppLink className="app-link" href={`/workflows?operation=${encodeURIComponent(operation)}`}>
+        View owning operation
+      </AppLink>
+      {error && (
+        <p role="alert">
+          The session could not be loaded.{" "}
+          <button className="inline-link" type="button" onClick={refresh}>
+            Retry
+          </button>
+        </p>
+      )}
+      {!error && !session && <p role="status">Loading session…</p>}
+      {session && (
+        <>
+          <dl className="history-facts">
+            <div>
+              <dt>Model</dt>
+              <dd>{session.model}</dd>
+            </div>
+            <div>
+              <dt>Session cost (USD)</dt>
+              <dd>{session.cost_usd === null ? "Not reported" : usd.format(session.cost_usd)}</dd>
+            </div>
+          </dl>
+          <section className="agent-run-section">
+            <h3>Result</h3>
+            <strong>{humanize(session.status)}</strong>
+            {session.result && <pre tabIndex={0}>{session.result}</pre>}
+          </section>
+          <section className="agent-run-section">
+            <h3>Transcript</h3>
+            {prompt && (
+              <EvidenceFile label="System and user prompt" item={prompt} operation={operation} revision={revision} />
+            )}
+            <pre tabIndex={0}>{session.transcript}</pre>
+          </section>
+        </>
+      )}
+    </>
+  );
+};

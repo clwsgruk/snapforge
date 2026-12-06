@@ -5,6 +5,7 @@ import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader, type PageHeading } from "@monitor/components/page-header";
 import { StatusBar } from "@monitor/components/status-bar";
+import AgentRunsPage from "@monitor/views/agent-runs/agent-runs-page";
 import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
 import { RunMonitorButton } from "@monitor/views/dashboard/components/run-monitor-button";
@@ -12,6 +13,10 @@ import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
 const pageTitle = (pathname: string): PageHeading => {
+  if (pathname === "/agent-runs") {
+    return { title: "Agent Runs", summary: "Inspect classification and repair sessions" };
+  }
+
   if (pathname.startsWith("/analytics")) {
     return { title: "Analytics", summary: "Review classifier activity and data-branch growth" };
   }
@@ -57,6 +62,8 @@ const DashboardRevision = ({
 
   if (pathname.startsWith("/analytics") && dashboard) {
     page = <SnapshotAnalytics dashboard={dashboard} />;
+  } else if (pathname === "/agent-runs") {
+    page = <AgentRunsPage dashboard={dashboard} />;
   } else if (pathname.startsWith("/audit-log")) {
     page = <AuditLogPage dashboard={dashboard} />;
   } else if (pathname.startsWith("/workflows")) {

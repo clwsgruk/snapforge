@@ -10,6 +10,7 @@ export const usePolledResource = <T>(
   key: string | null,
   read: (signal: AbortSignal) => Promise<T>,
   fallback: string,
+  interval: number | null = 60_000,
 ): PolledResource<T> => {
   const [state, setState] = useState<ResourceState<T>>({ key: null, data: null, error: null });
   const [revision, setRevision] = useState(0);
@@ -39,7 +40,7 @@ export const usePolledResource = <T>(
           }));
         }
       } finally {
-        if (active) timer = window.setTimeout(() => void load(), 60_000);
+        if (active && interval !== null) timer = window.setTimeout(() => void load(), interval);
       }
     };
 
@@ -51,7 +52,7 @@ export const usePolledResource = <T>(
 
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [fallback, read, request]);
+  }, [fallback, interval, read, request]);
 
   return {
     data: state.key === key ? state.data : null,

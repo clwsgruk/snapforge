@@ -20,6 +20,7 @@ for (const icon of [
   "chevron-right",
   "status",
   "clipboard-list",
+  "terminal",
   "statistics",
   "collapse-side-nav",
   "expand-side-nav",
@@ -75,7 +76,7 @@ await Bun.sleep(100);
 
 const rendered = browser.document.body.textContent;
 
-for (const expected of ["Snapforge", "Initial snapshot fetch failed"]) {
+for (const expected of ["Snapforge", "Agent Runs", "Initial snapshot fetch failed"]) {
   if (!rendered.includes(expected)) {
     throw new Error(`Production bundle did not render expected text: ${expected}`);
   }

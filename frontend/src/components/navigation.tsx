@@ -22,6 +22,7 @@ export const Navigation = ({ currentUrl }: { currentUrl: string }): React.JSX.El
         items: [
           { url: "/", label: "Dashboard", icon: "home" },
           { url: "/workflows", label: "Operations", icon: "status" },
+          { url: "/agent-runs", label: "Agent Runs", icon: "terminal" },
           { url: "/audit-log", label: "Audit log", icon: "clipboard-list" },
           { url: "/analytics", label: "Analytics", icon: "statistics" },
         ],
