@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-68edf23b6f310de1c915e11e65bb197d",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/terragrunt",
+      "finding_id": "finding-0820322337cb9177a5fd1f500ab51309",
+      "action_id": "action-scan-6ea3ae3d8c83c82abb3c23daf063e64e"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-47615784994"
+    },
+    "request_id": "req-auto-68edf23b6f310de1c915e11e65bb197d",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-6ea3ae3d8c83c82abb3c23daf063e64e",
+      "expected_binding": "sha256:6ea3ae3d8c83c82abb3c23daf063e64ea1b8dfebee3e3030298b1d32b3ba92a9"
+    },
+    "created_at": "2026-12-06T06:07:12.717363316Z",
+    "updated_at": "2026-12-06T06:07:12.717363316Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47615784994,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}
