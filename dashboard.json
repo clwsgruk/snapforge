@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-06T13:33:33.864224555Z",
+  "generated_at": "2026-12-06T13:36:06.201990757Z",
   "application_version": "c55f37cfdd3b16324fdfe186920f263dc2f329b5",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -4398,6 +4398,20 @@
       "created_at": "2026-12-06T10:03:15Z"
     },
     {
+      "id": "classification-567a7a518ea975f15b77c7702a5b868b",
+      "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586",
+      "repository": "snapcrafters/nano",
+      "revision": 0,
+      "classifier_id": "agent:opencode",
+      "source_url": "https://github.com/snapcrafters/nano/actions/runs/47554274921/attempts/1",
+      "disposition": "transient",
+      "confidence": 0.88,
+      "summary": "Sandboxed triage identified a transient failure.",
+      "evidence": [],
+      "authoritative": true,
+      "created_at": "2026-12-06T13:32:05Z"
+    },
+    {
       "id": "classification-62fc0000140781eae6a225cfb7acd136",
       "finding_id": "finding-2dfbdd63100026570bf649b73553972f",
       "repository": "snapcrafters/nano",
@@ -4411,25 +4425,6 @@
         "2026-12-06T10:09:18.3779992Z Could not find repository at path ~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-nano-060edba86c0a0d6e2d25f166afaf7ab5"
       ],
       "authoritative": true,
-      "created_at": "2026-12-06T13:32:05Z"
-    },
-    {
-      "id": "classification-f6a2329431e75a8ac23c1044fea7ac1a",
-      "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586",
-      "repository": "snapcrafters/nano",
-      "revision": 0,
-      "classifier_id": "unclassified-job",
-      "source_url": "https://github.com/snapcrafters/nano/actions/runs/47554274921/attempts/1",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
-      "evidence": [
-        "Job 145780807078 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/nano/actions/runs/47554274921/job/145780807078",
-        "[log line 1, operation 1] 2026-12-05T18:32:05.6945855Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-05T18:32:05.6973492Z ##[group]Runner Image Provisioner"
-      ],
-      "authoritative": false,
       "created_at": "2026-12-06T13:32:05Z"
     },
     {
@@ -13116,15 +13111,56 @@
     {
       "id": "op-classify-f2500d55c48aab29e50665c51cb9d887",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/nano",
         "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586"
       },
       "created_at": "2026-12-06T13:32:58Z",
-      "updated_at": "2026-12-06T13:32:58Z",
+      "updated_at": "2026-12-06T13:35:23.625600664Z",
+      "completed_at": "2026-12-06T13:35:23.625600664Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47655367056,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-06T13:35:23.625600664Z",
+          "completed_at": "2026-12-06T13:35:23.625600664Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-1b9f5e23b04e18026a6032c08f6adecd",
+          "member": "public/job-145780807078-prompt.txt",
+          "ref": {
+            "name": "job-145780807078-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 12135,
+            "digest": "sha256:36756ffef9a01dcaca7502c3d91c056b624019480ef0872299ef82b5ad4e0de7"
+          }
+        },
+        {
+          "event_id": "evt-1b9f5e23b04e18026a6032c08f6adecd",
+          "member": "public/job-145780807078-activity.log",
+          "ref": {
+            "name": "job-145780807078-activity.log",
+            "kind": "log",
+            "iteration": 0,
+            "size": 220,
+            "digest": "sha256:bf83e1b277315abb94873009bcac51e3746458f8ef4c7e7d436ce3b117f26475"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -13145,6 +13181,22 @@
         "head_sha": "d0137ced998122dca50236de4650407aa2dd6844",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:8ca116d7a8a3729c47db7bbe38ba9726e58982b86090a90cbcd5329491810eaa"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586",
+          "observation_ref": "scan:scan-47655367056:snapcrafters/nano",
+          "observed_at": "2026-12-06T13:32:05Z",
+          "assessment_id": "classification-f6a2329431e75a8ac23c1044fea7ac1a",
+          "policy_revision": "triage-v17",
+          "run_id": 47554274921,
+          "run_attempt": 1,
+          "head_sha": "d0137ced998122dca50236de4650407aa2dd6844",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:8ca116d7a8a3729c47db7bbe38ba9726e58982b86090a90cbcd5329491810eaa"
+        },
+        "disposition": "transient",
+        "confidence": 0.88
       }
     },
     {
@@ -15313,6 +15365,27 @@
           "run_attempt": 3
         },
         "head_sha": "68df9c0639f4623b1cc1c3f037a5cbe58b3d0069"
+      }
+    },
+    {
+      "id": "action-scan-770d96749d69b8fdc39e6d759148caf9",
+      "kind": "rerun",
+      "repository": "snapcrafters/nano",
+      "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586",
+      "operation_id": "op-scan-47655367056",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 1.",
+      "state": "pending",
+      "binding_hash": "sha256:770d96749d69b8fdc39e6d759148caf976c2c63b398a7e96ef4ebd789eec0a9d",
+      "created_at": "2026-12-05T20:02:32Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/nano",
+          "run_id": 47554274921,
+          "run_attempt": 1
+        },
+        "head_sha": "d0137ced998122dca50236de4650407aa2dd6844"
       }
     },
     {
@@ -20418,6 +20491,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47655367056/attempts/1"
+    },
+    {
+      "event_id": "evt-1b9f5e23b04e18026a6032c08f6adecd",
+      "recorded_at": "2026-12-06T13:36:06.201990757Z",
+      "operation_id": "op-classify-f2500d55c48aab29e50665c51cb9d887",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/nano",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47655367056,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47655367056/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }

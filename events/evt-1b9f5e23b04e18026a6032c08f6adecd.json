@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-1b9f5e23b04e18026a6032c08f6adecd",
+  "payload_digest": "sha256:28a9b8f18e7ed4176ced022de43f0fb44411b2750dea3d8363c17d8ba6ccefb5",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-1b9f5e23b04e18026a6032c08f6adecd",
+    "recorded_at": "2026-12-06T13:36:06.201990757Z",
+    "operation_id": "op-classify-f2500d55c48aab29e50665c51cb9d887",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/nano",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47655367056,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47655367056/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}
