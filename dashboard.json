@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-06T20:04:11.250543438Z",
+  "generated_at": "2026-12-06T20:06:51.014112842Z",
   "application_version": "6cee35778ef57559b27a8e28a60b1272fb4b8769",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -4517,21 +4517,16 @@
       "created_at": "2026-12-06T16:03:15Z"
     },
     {
-      "id": "classification-65630537f30afd9188762ec993280dcd",
+      "id": "classification-914bca70eda754bf61886488700c5725",
       "finding_id": "finding-acc91edc8dc90602c2e11e5a9b04421e",
       "repository": "snapcrafters/arduino",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/arduino/actions/runs/47685751272/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
-      "evidence": [
-        "Job 146196764592 (Sync IDE 2 version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/arduino/actions/runs/47685751272/job/146196764592",
-        "[log line 1, operation 1] 2026-12-06T18:31:10.1021159Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-06T18:31:10.1037346Z ##[group]Runner Image Provisioner"
-      ],
+      "summary": "Sandboxed triage did not identify an actionable cause.",
+      "evidence": [],
       "authoritative": false,
       "created_at": "2026-12-06T20:01:29Z"
     },
@@ -12946,15 +12941,56 @@
     {
       "id": "op-classify-26971380e3452a649055785edbc4ebfb",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/arduino",
         "finding_id": "finding-acc91edc8dc90602c2e11e5a9b04421e"
       },
       "created_at": "2026-12-06T20:03:36Z",
-      "updated_at": "2026-12-06T20:03:36Z",
+      "updated_at": "2026-12-06T20:06:14.032449405Z",
+      "completed_at": "2026-12-06T20:06:14.032449405Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 47694927018,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-06T20:06:14.032449405Z",
+          "completed_at": "2026-12-06T20:06:14.032449405Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-45b257e417ca8f6e4605451add3b251b",
+          "member": "public/job-146196764592-prompt.txt",
+          "ref": {
+            "name": "job-146196764592-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 12135,
+            "digest": "sha256:68efb12cbea94271238a2149de7698c334e81d34da7f91038c625d46c7f62769"
+          }
+        },
+        {
+          "event_id": "evt-45b257e417ca8f6e4605451add3b251b",
+          "member": "public/job-146196764592-activity.log",
+          "ref": {
+            "name": "job-146196764592-activity.log",
+            "kind": "log",
+            "iteration": 0,
+            "size": 245,
+            "digest": "sha256:315b4d0ccd44d26aaa62b23809ab8bdcfb1f7c67885aa4af698f62f9264bd50e"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -12975,6 +13011,22 @@
         "head_sha": "b7e7a3a7a5d8bf1c41b56a1df4ae5476a15185ba",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:cb285e15d88bc60799fda7f0adfca0e70293fd4d5eef16894f197eb81fc36109"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-acc91edc8dc90602c2e11e5a9b04421e",
+          "observation_ref": "scan:scan-47694927018:snapcrafters/arduino",
+          "observed_at": "2026-12-06T20:01:29Z",
+          "assessment_id": "classification-65630537f30afd9188762ec993280dcd",
+          "policy_revision": "triage-v18",
+          "run_id": 47685751272,
+          "run_attempt": 1,
+          "head_sha": "b7e7a3a7a5d8bf1c41b56a1df4ae5476a15185ba",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:cb285e15d88bc60799fda7f0adfca0e70293fd4d5eef16894f197eb81fc36109"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -21814,6 +21866,25 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47694927018/attempts/1",
       "reason": "one or more repository observations are missing or incomplete"
+    },
+    {
+      "event_id": "evt-45b257e417ca8f6e4605451add3b251b",
+      "recorded_at": "2026-12-06T20:06:51.014112842Z",
+      "operation_id": "op-classify-26971380e3452a649055785edbc4ebfb",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/arduino",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47694927018,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47694927018/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }

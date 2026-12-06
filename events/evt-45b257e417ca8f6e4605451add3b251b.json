@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-45b257e417ca8f6e4605451add3b251b",
+  "payload_digest": "sha256:1a0bb3cd76cd9b103b575d696e7bd20e6d7352c976f2ed15f454db227481b0e5",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-45b257e417ca8f6e4605451add3b251b",
+    "recorded_at": "2026-12-06T20:06:51.014112842Z",
+    "operation_id": "op-classify-26971380e3452a649055785edbc4ebfb",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/arduino",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47694927018,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47694927018/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}
