@@ -12,7 +12,7 @@
 .dashboard-operation {
   display: contents;
 }
-.dashboard-operation > .operation-detail-layer--expanded,
+.dashboard-operation > .history-detail-layer--expanded,
 .attention-panel {
   grid-column: 1 / -1;
 }

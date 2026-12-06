@@ -88,12 +88,12 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
   const changePage = useCallback((next: number): void => navigate(historyURL(view, next)), [view]);
 
   return (
-    <div className="workflows-page">
+    <div className="history-page">
       {!expanded && (
         <>
           <Tabs
             aria-label="Filter Snapforge operations by status"
-            className="workflow-tabs"
+            className="history-tabs"
             currentUrl={historyURL(view)}
             LinkComponent={AppLink}
             navigationRoot={tabs}

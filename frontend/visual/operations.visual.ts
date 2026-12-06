@@ -97,7 +97,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       await expect(page.getByText("Running", { exact: true }).first()).toBeVisible();
       await expect(page.getByRole("link", { name: /Open Actions run/ })).toBeVisible();
       await page
-        .locator(".operation-detail")
+        .locator(".history-detail")
         .evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
@@ -160,7 +160,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
 
       expect(await patchText.evaluate((pre) => pre.scrollWidth > pre.clientWidth)).toBe(true);
 
-      const detailBody = detail.locator(".operation-detail__body");
+      const detailBody = detail.locator(".history-detail__body");
 
       expect(
         await detailBody.evaluate(

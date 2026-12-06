@@ -121,7 +121,7 @@ export const OperationHistory = ({
           onPageChange={onPageChange}
         />
       ) : (
-        <p className="operation-count muted">{summary}</p>
+        <p className="history-count muted">{summary}</p>
       )}
     </>
   );

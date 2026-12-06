@@ -1,14 +1,3 @@
-.app-content-layout:has(.workflow-tabs) {
-  padding-block-start: 0;
-}
-.workflows-page {
-  grid-column: 1 / -1;
-  min-inline-size: 0;
-}
-.operation-count {
-  margin: var(--dimension-150) 0 0;
-  text-align: end;
-}
 .operation-table {
   margin-block-start: var(--dimension-150);
   table-layout: fixed;

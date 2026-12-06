@@ -234,3 +234,15 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.app-content-layout:has(.history-tabs) {
+  padding-block-start: 0;
+}
+.history-page {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+.history-count {
+  margin: var(--dimension-150) 0 0;
+  text-align: end;
+}

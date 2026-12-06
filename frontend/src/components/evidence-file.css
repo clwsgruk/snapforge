@@ -1,0 +1,8 @@
+.evidence-file summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.evidence-file pre {
+  max-block-size: 28rem;
+  overflow: auto;
+}
