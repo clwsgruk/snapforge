@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 15973880538,
+    "payload_digest": "sha256:40fc97775086015dad11c9a4e429ac515d40fdf5f853932b768a72fc70d42888",
+    "operation_id": "op-scan-47615784994",
+    "phase": "scan",
+    "run_id": 47615784994,
+    "run_attempt": 1
+  },
+  "event_id": "evt-5b8ee98fd22db3684a35f199d3ad2c34",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-b013867fc4a2871fcbace92ab3be0864",
+        "repository": "snapcrafters/nano",
+        "route": "classify"
+      }
+    ]
+  }
+}
