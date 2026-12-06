@@ -429,6 +429,19 @@ func TestDirectRepairPublishesBoundRoundEvidenceAndExactFinalPatch(t *testing.T)
 		t.Fatal(err)
 	}
 
+	// The fake agent bypasses Docker's recorder. Supply its two round records
+	// to exercise the real worker's evidence collection and envelope binding.
+	for _, round := range []string{"round-1", "round-2"} {
+		prompt := []byte("Instructions" + operation.PromptTaskSeparator + operation.OmittedPromptTask)
+
+		session := []byte(`{"model":"repair","cost_usd":0.125,"status":"completed","result":"Updated the manifest","transcript":"Tool: edit completed"}`)
+		for name, data := range map[string][]byte{round + "-prompt.txt": prompt, round + "-session.json": session} {
+			if err := os.WriteFile(filepath.Join(request.PublicEvidenceDir, name), data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
 	if err := WriteResult(worker, ResultFiles{
 		RawEnvelope: raw, Candidate: result.CandidatePath, Directory: resultDir,
 		StepOutcome: operation.StepSuccess,
@@ -447,6 +460,7 @@ func TestDirectRepairPublishesBoundRoundEvidenceAndExactFinalPatch(t *testing.T)
 	}
 
 	expected := map[string]bool{
+		"round-1-session.json": false, "round-2-session.json": false,
 		"round-1-agent.log": false, "round-1-candidate.patch": false, "round-1-validator-01-command-01.log": false, "round-2-agent.log": false,
 	}
 

@@ -111,6 +111,8 @@ func roundEvidenceRef(directory string, entry os.DirEntry) (operation.PublicEvid
 	kind, limit, safe := operation.PublicEvidenceLog, operation.MaxPublicEvidenceLogBytes, operation.PublicLogSafe
 
 	switch filepath.Ext(entry.Name()) {
+	case ".json":
+		kind, limit, safe = operation.PublicEvidenceSession, operation.MaxSessionBytes, operation.PublicSessionSafe
 	case ".txt":
 		kind, limit, safe = operation.PublicEvidencePrompt, operation.MaxPublicPromptBytes, operation.PublicPromptSafe
 	case ".log":

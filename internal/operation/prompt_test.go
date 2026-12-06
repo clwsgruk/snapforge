@@ -39,7 +39,14 @@ func TestAgentEvidenceBindsKindAndScope(t *testing.T) {
 		round := hegel.Draw(ht, hegel.Integers(1, MaxRepairIterations))
 		job := hegel.Draw(ht, hegel.Integers[int64](1, 1<<62))
 
-		ref := PublicEvidenceRef{Kind: PublicEvidencePrompt, Name: fmt.Sprintf("job-%d-prompt.txt", job), Size: 100, Digest: PayloadDigest([]byte("test"))}
+		suffix := hegel.Draw(ht, hegel.SampledFrom([]string{"prompt.txt", "session.json", "retry-session.json"}))
+
+		kind := PublicEvidenceSession
+		if suffix == "prompt.txt" {
+			kind = PublicEvidencePrompt
+		}
+
+		ref := PublicEvidenceRef{Kind: kind, Name: fmt.Sprintf("job-%d-%s", job, suffix), Size: 100, Digest: PayloadDigest([]byte("test"))}
 		if ref.Validate() != nil || !ref.ForOperation(KindClassify) || ref.ForOperation(KindRepair) {
 			ht.Fatal("job evidence lost its scope")
 		}
@@ -49,9 +56,16 @@ func TestAgentEvidenceBindsKindAndScope(t *testing.T) {
 			ht.Fatal("job evidence accepted as round evidence")
 		}
 
-		ref.Name = fmt.Sprintf("round-%d-prompt.txt", round)
+		ref.Name = fmt.Sprintf("round-%d-%s", round, strings.TrimPrefix(suffix, "retry-"))
 		if ref.Validate() != nil || !ref.ForOperation(KindRepair) || ref.ForOperation(KindClassify) {
 			ht.Fatal("repair evidence lost its scope")
+		}
+
+		otherKind := ref
+
+		otherKind.Kind = PublicEvidenceLog
+		if otherKind.Validate() == nil {
+			ht.Fatal("reserved filename bypassed its content checks")
 		}
 
 		ref.Iteration = round%MaxRepairIterations + 1

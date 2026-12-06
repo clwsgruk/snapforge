@@ -203,7 +203,7 @@ func (e PublicEvidence) Validate() error {
 		if e.Member == e.Ref.MemberPath() || (e.Member == operation.RepairCandidatePatchPath && e.Ref.Name == e.Member) {
 			return nil
 		}
-	case operation.PublicEvidencePrompt:
+	case operation.PublicEvidencePrompt, operation.PublicEvidenceSession:
 		if e.Member == e.Ref.MemberPath() {
 			return nil
 		}

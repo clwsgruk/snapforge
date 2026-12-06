@@ -55,8 +55,12 @@ var (
 // guarantee that arbitrary secrets are found; callers still keep credentials
 // out of diagnostic sources.
 func Diagnostic(text string) string {
+	return redactDiagnostic(text, MaxDiagnosticRunes)
+}
+
+func redactDiagnostic(text string, limit int) string {
 	for range maxDiagnosticPasses {
-		next := diagnosticPass(text, MaxDiagnosticRunes)
+		next := diagnosticPass(text, limit)
 		if next == text {
 			return text
 		}

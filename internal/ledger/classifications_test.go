@@ -166,7 +166,9 @@ func checkClassificationEvidencePublication(t testing.TB, base State, event oper
 
 	prompt := append([]byte("User message"+operation.PromptTaskSeparator), body...)
 	ref := operation.PublicEvidenceRef{Name: "job-42-prompt.txt", Kind: operation.PublicEvidencePrompt, Size: len(prompt), Digest: operation.PayloadDigest(prompt)}
-	event.PublicEvidence = []operation.PublicEvidenceRef{ref}
+	session := []byte(`{"model":"triage","cost_usd":0.125,"status":"completed","result":"transient","transcript":"Tool: read completed"}`)
+	sessionRef := operation.PublicEvidenceRef{Name: "job-42-session.json", Kind: operation.PublicEvidenceSession, Size: len(session), Digest: operation.PayloadDigest(session)}
+	event.PublicEvidence = []operation.PublicEvidenceRef{ref, sessionRef}
 
 	payload, err := operation.Encode(event)
 	if err != nil {
@@ -176,7 +178,7 @@ func checkClassificationEvidencePublication(t testing.TB, base State, event oper
 	run := event.Run
 	h := databranch.ResultHandoff{OperationID: event.OperationID, Phase: databranch.PhaseClassify, RunID: run.ID, RunAttempt: run.Attempt, ArtifactID: 43, PayloadDigest: operation.PayloadDigest(payload)}
 	origin := ActionsRun{CreatedAt: testPublishTime, Repository: run.Repository, Workflow: run.Workflow, ID: run.ID, Attempt: run.Attempt}
-	files := map[string][]byte{"envelope.json": payload, ref.MemberPath(): prompt}
+	files := map[string][]byte{"envelope.json": payload, ref.MemberPath(): prompt, sessionRef.MemberPath(): session}
 
 	result, err := readDirectArchive(encodeTestArchive(t, files), h, origin)
 	if err != nil {
@@ -199,7 +201,7 @@ func checkClassificationEvidencePublication(t testing.TB, base State, event oper
 	}
 
 	projected := record.Operation.PublicEvidence
-	if len(projected) != 1 || projected[0].Ref != ref || projected[0].Member != ref.MemberPath() || projected[0].EventID != event.EventID {
+	if len(projected) != 2 || projected[1].Ref != sessionRef || projected[0].Ref != ref || projected[0].Member != ref.MemberPath() || projected[0].EventID != event.EventID {
 		t.Fatalf("wrong classification refs: %+v", projected)
 	}
 

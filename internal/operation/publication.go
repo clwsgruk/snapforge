@@ -62,6 +62,8 @@ func RepairProducer(workflow string) bool {
 const (
 	// PublicEvidencePrompt identifies the rendered, public-safe agent messages.
 	PublicEvidencePrompt = "prompt"
+	// PublicEvidenceSession identifies the public record of one OpenCode session.
+	PublicEvidenceSession = "session"
 	// PublicEvidenceLog identifies a bounded redacted text log.
 	PublicEvidenceLog = "log"
 	// PublicEvidencePatch identifies the exact patch accepted by validation.
@@ -74,7 +76,7 @@ const (
 	MaxSupplementalPatchBytes = 2 << 20
 )
 
-var classificationEvidenceName = regexp.MustCompile(`^job-[1-9][0-9]{0,18}-(activity\.log|prompt\.txt)$`)
+var classificationEvidenceName = regexp.MustCompile(`^job-[1-9][0-9]{0,18}-(activity\.log|prompt\.txt|(?:retry-)?session\.json)$`)
 
 var publicEvidenceName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,127}$`)
 
@@ -101,18 +103,15 @@ func (r PublicEvidenceRef) Validate() error {
 		return fmt.Errorf("%w: invalid classification evidence", ErrInvalid)
 	}
 
-	if r.Iteration > 0 && (r.Kind == PublicEvidencePrompt || strings.HasSuffix(r.Name, "-activity.log")) {
-		suffix := "activity.log"
-		if r.Kind == PublicEvidencePrompt {
-			suffix = "prompt.txt"
-		}
-
-		if r.Name != fmt.Sprintf("round-%d-%s", r.Iteration, suffix) {
-			return fmt.Errorf("%w: agent evidence round mismatch", ErrInvalid)
-		}
+	if r.Iteration > 0 && !r.validRoundName() {
+		return fmt.Errorf("%w: agent evidence round mismatch", ErrInvalid)
 	}
 
 	switch r.Kind {
+	case PublicEvidenceSession:
+		if r.Size > 0 && r.Size <= MaxSessionBytes {
+			return nil
+		}
 	case PublicEvidencePrompt:
 		if r.Size > 0 && r.Size <= MaxPublicPromptBytes {
 			return nil
@@ -135,6 +134,8 @@ func (r PublicEvidenceRef) SafeContent(data []byte) bool {
 	switch r.Kind {
 	case PublicEvidencePrompt:
 		return PublicPromptSafe(data)
+	case PublicEvidenceSession:
+		return PublicSessionSafe(data)
 	case PublicEvidenceLog:
 		return PublicLogSafe(data)
 	case PublicEvidencePatch:
@@ -144,8 +145,35 @@ func (r PublicEvidenceRef) SafeContent(data []byte) bool {
 	}
 }
 
+func (r PublicEvidenceRef) validRoundName() bool {
+	prefix := fmt.Sprintf("round-%d-", r.Iteration)
+	switch {
+	case r.Kind == PublicEvidencePrompt || strings.HasSuffix(r.Name, "-prompt.txt"):
+		return r.Kind == PublicEvidencePrompt && r.Name == prefix+"prompt.txt"
+	case r.Kind == PublicEvidenceSession || strings.HasSuffix(r.Name, "-session.json"):
+		return r.Kind == PublicEvidenceSession && r.Name == prefix+"session.json"
+	case strings.HasSuffix(r.Name, "-activity.log"):
+		return r.Kind == PublicEvidenceLog && r.Name == prefix+"activity.log"
+	default:
+		return true
+	}
+}
+
 func (r PublicEvidenceRef) classificationMember() bool {
-	return classificationEvidenceName.MatchString(r.Name) && ((r.Kind == PublicEvidencePrompt && strings.HasSuffix(r.Name, "-prompt.txt")) || (r.Kind == PublicEvidenceLog && strings.HasSuffix(r.Name, "-activity.log")))
+	if !classificationEvidenceName.MatchString(r.Name) {
+		return false
+	}
+
+	switch r.Kind {
+	case PublicEvidencePrompt:
+		return strings.HasSuffix(r.Name, "-prompt.txt")
+	case PublicEvidenceLog:
+		return strings.HasSuffix(r.Name, "-activity.log")
+	case PublicEvidenceSession:
+		return strings.HasSuffix(r.Name, "-session.json")
+	default:
+		return false
+	}
 }
 
 // ForOperation binds unnumbered job evidence to classification and numbered rounds to repair.
@@ -172,6 +200,16 @@ func (e Envelope) validatePublicEvidence(p *problems) {
 			p.check(ref.Size <= MaxSupplementalPatchBytes && !patches[ref.Iteration] && ref.MatchesUnvalidatedRound(e.RepairAttempts), "supplemental patch must match an unvalidated round")
 			patches[ref.Iteration] = true
 		}
+	}
+
+	for _, ref := range e.PublicEvidence {
+		if ref.Kind != PublicEvidenceSession {
+			continue
+		}
+
+		scope := strings.TrimSuffix(ref.Name, "-session.json")
+		scope, retry := strings.CutSuffix(scope, "-retry")
+		p.check(seen[scope+"-prompt.txt"] && (!retry || seen[scope+"-session.json"]), "session has no matching prompt or initial invocation")
 	}
 }
 

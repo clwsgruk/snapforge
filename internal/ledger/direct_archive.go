@@ -11,7 +11,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + operation.MaxPublicPromptBytes*operation.MaxRepairIterations + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
+const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + (operation.MaxPublicPromptBytes+operation.MaxSessionBytes)*operation.MaxRepairIterations + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
 
 type directResult struct {
 	monitorCompleted bool
