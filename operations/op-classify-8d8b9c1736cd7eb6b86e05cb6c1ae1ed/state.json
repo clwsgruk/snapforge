@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-8d8b9c1736cd7eb6b86e05cb6c1ae1ed",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/nano",
+      "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586"
+    },
+    "created_at": "2026-12-06T03:18:09Z",
+    "updated_at": "2026-12-06T03:18:09Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 47602335581,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-14bdc1bbb4bc791be38f2387e981c586",
+      "observation_ref": "scan:scan-47602335581:snapcrafters/nano",
+      "observed_at": "2026-12-06T03:17:17Z",
+      "assessment_id": "classification-4584abda96cd18246c83037eadcfe2b4",
+      "policy_revision": "triage-v17",
+      "run_id": 47554274921,
+      "run_attempt": 1,
+      "head_sha": "d0137ced998122dca50236de4650407aa2dd6844",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:8ca116d7a8a3729c47db7bbe38ba9726e58982b86090a90cbcd5329491810eaa"
+    }
+  },
+  "events": []
+}
