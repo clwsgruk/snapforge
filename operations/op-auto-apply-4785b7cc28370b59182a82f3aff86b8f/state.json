@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-4785b7cc28370b59182a82f3aff86b8f",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/get-iplayer",
       "finding_id": "finding-170f893c32b3fcaa771f11b51bf90a3f",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:24f93a22c47f5fa6a61336fe0efacd4b7407b6b2f7a8a63b6568514caf081561"
     },
     "created_at": "2026-12-06T13:36:45.667684038Z",
-    "updated_at": "2026-12-06T13:36:45.667684038Z",
+    "updated_at": "2026-12-06T13:38:48.482225472Z",
+    "completed_at": "2026-12-06T13:38:48.482225472Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47655367056,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-06T13:38:48.482225472Z",
+        "completed_at": "2026-12-06T13:38:48.482225472Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/get-iplayer",
+        "url": "https://github.com/snapcrafters/get-iplayer/issues/26",
+        "number": 26,
+        "recorded_at": "2026-12-06T13:38:48.482225472Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-4814c9e7b59ba25561cd26c408161ab8",
+      "payload_digest": "sha256:de874cbdfdde778bb89d04c28fc5a456b54cdb9cab77fa4ba84ff0b7656aca7b",
+      "occurred_at": "2026-12-06T13:38:48.482225472Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-4814c9e7b59ba25561cd26c408161ab8"
 }
