@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16007135283,
+    "payload_digest": "sha256:52db83b860779e339c7317816d523f222f77e9e24e38ba999ca61e23a60b44c7",
+    "operation_id": "op-scan-47694927018",
+    "phase": "scan",
+    "run_id": 47694927018,
+    "run_attempt": 1
+  },
+  "event_id": "evt-aab80d7297d47f18b036dcd0579d4629",
+  "outcome": "scan-incomplete",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-26971380e3452a649055785edbc4ebfb",
+        "repository": "snapcrafters/arduino",
+        "route": "classify"
+      }
+    ]
+  }
+}
