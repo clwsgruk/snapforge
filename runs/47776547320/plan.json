@@ -1,0 +1,27 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47776547320,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-1b9cec6c58d07a2d1912b2d44dc1da96",
+        "repository": "snapcrafters/terraform",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 1,
+  "deferred": 0,
+  "missing_verdict": 0
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-07T08:04:19.612632245Z",
+  "generated_at": "2026-12-07T08:04:58.679333957Z",
   "application_version": "dbe511c79525ae455d6a8099182fd7a4d6868a4e",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -5848,6 +5848,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47602335581,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-1b9cec6c58d07a2d1912b2d44dc1da96",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/terraform",
+        "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+        "action_id": "action-scan-f56d6078a0be3e7992162448e943b6a1"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47776547320"
+      },
+      "request_id": "req-auto-1b9cec6c58d07a2d1912b2d44dc1da96",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-f56d6078a0be3e7992162448e943b6a1",
+        "expected_binding": "sha256:f56d6078a0be3e7992162448e943b6a12b2e0cdee11cf55c5182bfc27d4fa191"
+      },
+      "created_at": "2026-12-07T08:04:58.679333957Z",
+      "updated_at": "2026-12-07T08:04:58.679333957Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47776547320,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -18838,7 +18870,9 @@
       "operation_id": "op-scan-47776547320",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-1b9cec6c58d07a2d1912b2d44dc1da96",
+      "submitted_at": "2026-12-07T08:04:58.679333957Z",
       "binding_hash": "sha256:f56d6078a0be3e7992162448e943b6a12b2e0cdee11cf55c5182bfc27d4fa191",
       "created_at": "2026-12-03T17:58:48Z",
       "evidence_stale": false,
