@@ -176,3 +176,30 @@ func TestLoadConfigTreatsMissingKeyAsConfigError(t *testing.T) {
 		}
 	})
 }
+
+func TestWorkflowRefUsesTheTrustedControllerBranch(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		ref := hegel.Draw(ht, hegel.OneOf(hegel.SampledFrom([]string{"main", "gha", "refs/heads/gha", "refs/heads/main"}), hegel.Text()))
+
+		encoded, err := yaml.Marshal(map[string]string{"workflow-ref": ref})
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		cfg, err := decodeConfig(encoded)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		switch ref {
+		case "main":
+			if cfg.WorkflowRef != "main" || cfg.validate() != nil {
+				ht.Fatalf("workflow ref %q resolved to %q", ref, cfg.WorkflowRef)
+			}
+		default:
+			if !errors.Is(cfg.validate(), ErrConfig) {
+				ht.Fatalf("accepted unsupported dispatch ref %q", ref)
+			}
+		}
+	})
+}

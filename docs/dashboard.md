@@ -36,7 +36,9 @@ index load successfully. The standalone server accepts
 `snapforge-dashboard --config /etc/snapforge/dashboard.yaml`.
 
 Use `--quiet` for error-only logs. The default repository is `clwsgruk/snapforge`
-with `refs/heads/data`, `dashboard.json` and workflow ref `main`. The binary
+with `refs/heads/data`, `dashboard.json` and workflow ref `main`. Set `workflow-ref: main` in the operator host’s
+`/etc/snapforge/dashboard.yaml` and restart the dashboard after editing it.
+The dashboard checks this setting at startup. The binary
 verifies the configured App and installation before serving. The App needs
 Contents read and Actions read to display state, and Actions write to dispatch and
 resume workflows. Keep its private key on the operator host. For authentication

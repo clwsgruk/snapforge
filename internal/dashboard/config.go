@@ -156,8 +156,8 @@ func (c Config) validate() error {
 		return err
 	}
 
-	if c.WorkflowRef == "" {
-		return fmt.Errorf("%w: workflow-ref must not be empty", ErrConfig)
+	if c.WorkflowRef != operation.ControllerBranch {
+		return fmt.Errorf("%w: workflow-ref must be %s", ErrConfig, operation.ControllerBranch)
 	}
 
 	if c.GitHubAppID <= 0 || c.GitHubAppInstallationID <= 0 {
