@@ -58,14 +58,12 @@ const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string 
 };
 
 export const RepairStatus = ({
-  operations,
+  repairs,
   operationHref,
 }: {
-  operations: SnapshotOperation[];
+  repairs: SnapshotOperation[];
   operationHref: (id: string) => string;
 }): React.JSX.Element => {
-  const repairs = operations.filter((operation) => operation.kind === "repair");
-
   return (
     <section className="attention-panel" aria-labelledby="repair-status-heading">
       <div className="section-heading">
@@ -78,7 +76,7 @@ export const RepairStatus = ({
         {repairs.map((repair) => (
           <RepairCard key={repair.id} repair={repair} href={operationHref(repair.id)} />
         ))}
-        {repairs.length === 0 && <EmptyState>No repair operations recorded.</EmptyState>}
+        {repairs.length === 0 && <EmptyState>No repairs to show.</EmptyState>}
       </div>
     </section>
   );

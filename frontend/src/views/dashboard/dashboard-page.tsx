@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import { navigate, useLocation } from "@monitor/app/router";
-import type { Dashboard } from "@monitor/lib/dashboard-types";
+import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
@@ -68,6 +68,18 @@ const GitHubActivity = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Elem
   </>
 );
 
+const overviewRepairs = (operations: SnapshotOperation[]): SnapshotOperation[] => {
+  const dismissed = new Set<string>();
+
+  for (const item of operations) {
+    if (item.kind === "decision" && item.outcome === "dismissed" && item.intent?.action === "dismiss") {
+      dismissed.add(item.intent.subject_id);
+    }
+  }
+
+  return operations.filter((item) => item.kind === "repair" && !dismissed.has(item.id));
+};
+
 const DashboardOverview = ({
   dashboard,
   onChanged,
@@ -81,6 +93,7 @@ const DashboardOverview = ({
   const selectedID = params.get("operation");
   const expanded = Boolean(selectedID && params.get("display") === "full");
   const requests = useDecisionRequests(dashboard, onChanged);
+  const repairs = overviewRepairs(dashboard.operations);
   const close = useCallback((): void => navigate(dashboardDetailURL(cardID)), [cardID]);
   const operationHref = (id: string, full = false): string => dashboardDetailURL(cardID, id, full);
 
@@ -99,8 +112,8 @@ const DashboardOverview = ({
             <span>{dashboard.trust_warning ?? "The head commit is not verified. Snapshot actions are disabled."}</span>
           </div>
         )}
-        <SnapshotDecisions dashboard={dashboard} requests={requests} expanded={cardID} />
-        <RepairStatus operations={dashboard.operations} operationHref={operationHref} />
+        <SnapshotDecisions repairs={repairs} dashboard={dashboard} requests={requests} expanded={cardID} />
+        <RepairStatus repairs={repairs} operationHref={operationHref} />
         <GitHubActivity dashboard={dashboard} />
         <DisabledWorkflows dashboard={dashboard} submissions={requests.submissions} />
       </div>

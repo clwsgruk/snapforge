@@ -7,7 +7,12 @@ import { RetryCard } from "@monitor/views/dashboard/components/retry-card";
 import { controlFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 
-type SnapshotDecisionsProps = { dashboard: Dashboard; requests: DecisionRequests; expanded: string | null };
+type SnapshotDecisionsProps = {
+  repairs: SnapshotOperation[];
+  dashboard: Dashboard;
+  requests: DecisionRequests;
+  expanded: string | null;
+};
 
 const isUnresolvedChild = (item: SnapshotOperation): boolean => {
   if (item.kind === "repair") return item.status === "pending" && item.phases.length === 0;
@@ -25,7 +30,11 @@ type DecisionQueue = {
   pendingRetries: Map<string | undefined, string | undefined>;
 };
 
-const decisionQueue = (dashboard: Dashboard, submissions: DecisionRequests["submissions"]): DecisionQueue => {
+const decisionQueue = (
+  dashboard: Dashboard,
+  repairs: SnapshotOperation[],
+  submissions: DecisionRequests["submissions"],
+): DecisionQueue => {
   const controls = dashboard.allowed_controls;
   const operations = dashboard.operations;
 
@@ -58,26 +67,23 @@ const decisionQueue = (dashboard: Dashboard, submissions: DecisionRequests["subm
       .map((item) => [item.intent?.subject_id, item.request_id]),
   );
 
-  const retryOperations = operations.filter(
-    (operation) =>
-      operation.kind === "repair" &&
-      (controlFor(controls, "retry", operation.id) ||
-        (Boolean(submissions[operation.id]) &&
-          !operations.some(
-            (item) =>
-              item.kind === "decision" && item.outcome === "dismissed" && item.intent?.subject_id === operation.id,
-          )) ||
-        pendingRetries.has(operation.id)),
+  const retryOperations = repairs.filter(
+    (repair) => controlFor(controls, "retry", repair.id) || submissions[repair.id] || pendingRetries.has(repair.id),
   );
 
   return { actions, unresolved, retryOperations, pendingRetries };
 };
 
-export const SnapshotDecisions = ({ dashboard, requests, expanded }: SnapshotDecisionsProps): React.JSX.Element => {
+export const SnapshotDecisions = ({
+  dashboard,
+  repairs,
+  requests,
+  expanded,
+}: SnapshotDecisionsProps): React.JSX.Element => {
   const { error, submissions } = requests;
 
   const toggle = (id: string): void => navigate(dashboardDetailURL(expanded === id ? null : id));
-  const { actions, unresolved, retryOperations, pendingRetries } = decisionQueue(dashboard, submissions);
+  const { actions, unresolved, retryOperations, pendingRetries } = decisionQueue(dashboard, repairs, submissions);
   const count = actions.length + retryOperations.length;
 
   return (

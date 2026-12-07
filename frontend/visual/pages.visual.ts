@@ -1,5 +1,6 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
+import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
 
 import { analyticsDashboard } from "./analytics-fixture";
@@ -71,7 +72,7 @@ for (const width of [1440, 864, 390]) {
   test(`inspect a worker failure before retrying at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
     const reason = "worker step outcome failure: operation envelope is empty";
 
-    const repair = {
+    const repair: SnapshotOperation = {
       id: "op-repair-worker-error",
       kind: "repair",
       status: "failed",
@@ -90,6 +91,7 @@ for (const width of [1440, 864, 390]) {
       phases: [],
     };
 
+    await page.clock.install({ time: new Date(emptyDashboard.collected_at) });
     await page.setViewportSize({ width, height: 1000 });
     await page.route("**/api/v1/dashboard", (route) =>
       route.fulfill({
@@ -132,17 +134,57 @@ for (const width of [1440, 864, 390]) {
     await expect(flyout.getByText(reason)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(inspect).toBeFocused();
-    await page.route("**/api/v1/actions", async (route) => {
-      const request = route.request().postDataJSON();
 
-      expect(request).toMatchObject({ action: "dismiss", subject_id: repair.id, expected_binding: "" });
-      await route.fulfill({
-        status: 202,
-        json: { ...request, state: "submitted", submitted_at: emptyDashboard.collected_at },
-      });
-    });
-    await card.getByRole("button", { name: "Dismiss", exact: true }).click();
-    await expect(card.getByRole("status")).toContainText("Submitted · dismiss");
-    await expect(retry).toBeDisabled();
+    await dismissRepair(page, card, repair);
+
+    const status = page.getByRole("region", { name: "Repair status" });
+
+    await status.screenshot({ path: testInfo.outputPath(`dismissed-repair-${width}.png`), animations: "disabled" });
   });
+}
+
+async function dismissRepair(page: Page, card: Locator, repair: SnapshotOperation): Promise<void> {
+  let requestID = "";
+
+  await page.route("**/api/v1/actions", async (route) => {
+    const request = route.request().postDataJSON();
+
+    requestID = request.request_id;
+
+    expect(request).toMatchObject({ action: "dismiss", subject_id: repair.id, expected_binding: "" });
+    await route.fulfill({
+      status: 202,
+      json: { ...request, state: "submitted", submitted_at: emptyDashboard.collected_at },
+    });
+  });
+  await card.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await expect(card.getByRole("status")).toContainText("Submitted · dismiss");
+  await expect(card.getByRole("button", { name: "Retry repair", exact: true })).toBeDisabled();
+
+  const status = page.getByRole("region", { name: "Repair status" });
+  const failure = status.getByRole("heading", { name: "Repair worker failed" });
+
+  await expect(failure).toBeVisible();
+
+  const decision: SnapshotOperation = {
+    id: `op-decision-${requestID}`,
+    request_id: requestID,
+    kind: "decision",
+    status: "succeeded",
+    outcome: "dismissed",
+    intent: { action: "dismiss", subject_id: repair.id },
+    label: "Dismissed",
+    operator_retry_allowed: false,
+    created_at: emptyDashboard.collected_at,
+    updated_at: emptyDashboard.collected_at,
+    phases: [],
+  };
+
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({ json: { ...emptyDashboard, operations: [repair, decision] } }),
+  );
+  await page.clock.fastForward(60_001);
+  await expect(page.getByText("No decisions pending.")).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  await expect(status.getByText("No repairs to show.")).toBeVisible();
 }

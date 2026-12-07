@@ -63,6 +63,8 @@ receipts in the verified revision. Use the confirmed rerun receipt for the histo
 outcome as well. Keep requested reruns distinct from observed attempts.
 Match comments to the exact issue or pull request. [Operator guide](../../docs/dashboard.md#follow-a-workflow-rerun)
 
+Use the published dismissal’s repair operation ID to clear its cards from Pending decisions and Repair status. Keep the operation accessible in history and show later repairs for the same finding.
+
 Use `TablePagination` below history tables and lists. It aligns controls at the bottom right.
 For server-paged results, supply the available previous and next URLs. For a known result set,
 paginate after sorting and filtering, and supply its page count for direct selection.

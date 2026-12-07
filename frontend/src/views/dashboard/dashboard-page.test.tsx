@@ -43,7 +43,7 @@ test("shows a message without column headers in every empty overview section", (
 
   for (const message of [
     "No decisions pending.",
-    "No repair operations recorded.",
+    "No repairs to show.",
     "No active workflows or requested reruns.",
     "No failed GitHub workflows.",
     "No open testing issues.",

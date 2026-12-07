@@ -139,7 +139,7 @@ validator output and patches.
 ### Retry, dismiss or resume
 
 An eligible terminal repair offers **Retry** and starts a linked repair with a
-fresh budget immediately. **Dismiss** records the decision and removes this failure from the pending queue. A later monitor scan can start one fresh repair if the finding is still open, classified as a source defect and covered by that scan. The failed operation and its transcripts stay in history. The expanded retry card links to the original repair details and
+fresh budget immediately. **Dismiss** records the decision and removes this repair from both **Pending decisions** and **Repair status** on the dashboard. A later monitor scan can start one fresh repair if the finding is still open, classified as a source defect and covered by that scan. The failed operation and its transcripts stay in history. The expanded retry card links to the original repair details and
 workflow run. When an older worker exited without recording its result, open
 the repair job's **Run and validate the bounded repair** step to read its error.
 The fly-out also retains the original recorded diagnostic.

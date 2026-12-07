@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
@@ -76,6 +76,40 @@ test("renders the exhausted repair on the overview", () => {
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
   );
+});
+
+test("a dismissal hides only its repair and keeps its evidence accessible", () => {
+  const original = snapshotDashboard.operations[0];
+  const next = { ...original, id: "op-repair-next", lineage: { retry_of: original.id } };
+
+  const dashboard: Dashboard = {
+    ...snapshotDashboard,
+    operations: [
+      next,
+      {
+        id: "op-dismiss",
+        kind: "decision",
+        status: "succeeded",
+        outcome: "dismissed",
+        label: "Dismissed",
+        intent: { action: "dismiss", subject_id: original.id },
+        created_at: original.updated_at,
+        updated_at: original.updated_at,
+        phases: [],
+        operator_retry_allowed: false,
+      },
+      original,
+    ],
+  };
+
+  window.history.replaceState(null, "", `/?operation=${original.id}`);
+  render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
+
+  const status = within(screen.getByRole("region", { name: "Repair status" }));
+
+  expect(status.getAllByRole("article")).toHaveLength(1);
+  expect(status.getByRole("link", { name: "View repair details" })).toHaveAttribute("href", `/?operation=${next.id}`);
+  expect(screen.getByRole("dialog")).toHaveTextContent(original.id);
 });
 
 const action = snapshotDashboard.pending_actions[0];
