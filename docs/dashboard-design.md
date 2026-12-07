@@ -1,7 +1,7 @@
 # Dashboard design
 
-The compact Pragma shell pairs status colours with text. The expanded sidebar shows the first
-eight characters of the application version to the left of its collapse button.
+The compact Pragma shell pairs status colours with text. The expanded sidebar shows the version
+at the lower left in muted text, for example `Version: deadbeef`.
 
 ## Operations and review
 

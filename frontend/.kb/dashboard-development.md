@@ -77,8 +77,8 @@ classifier jobs to their controller runs. [Classifier evidence](../../docs/class
 
 ## §4 - Operation details and navigation
 
-Keep headings, links and status labels readable. Pair status colour with text. Show the first
-eight version characters beside the collapse control in the expanded sidebar. Put the outcome, reason, repository and owning
+Keep headings, links and status labels readable. Pair status colour with text. Show `Version: `
+and the first eight version characters in muted text at the lower left of the expanded sidebar. Put the outcome, reason, repository and owning
 Actions attempt above the evidence. Expand the latest repair round and keep earlier diagnostics
 accessible. Use the same data in the fly-out and expanded operation. Omit the index on expanded
 routes. Open linked operations in a fly-out first and offer full screen within the detail.

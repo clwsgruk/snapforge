@@ -9,11 +9,14 @@
 .navigation-shell__version {
   align-content: center;
   block-size: var(--navigation-toggle-height);
-  color: var(--color-text-contrasted);
+  color: color-mix(in srgb, var(--color-text-contrasted) 58%, transparent);
   font-size: var(--dimension-size-fontSize-250);
   inset-block-end: var(--navigation-toggle-bottom);
-  inset-inline-end: calc(var(--navigation-toggle-end) + var(--navigation-toggle-width) + var(--dimension-100));
+  inset-inline-start: var(--dimension-400);
+  inset-inline-end: calc(var(--navigation-toggle-end) + var(--navigation-toggle-width));
+  overflow: hidden;
   position: absolute;
+  white-space: nowrap;
 }
 .monitor-navigation[data-expanded="false"] + .navigation-shell__version {
   display: none;

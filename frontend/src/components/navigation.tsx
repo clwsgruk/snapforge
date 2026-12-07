@@ -43,8 +43,7 @@ export const Navigation = ({ currentUrl, version }: { currentUrl: string; versio
       />
       {version && (
         <span className="navigation-shell__version" title={version}>
-          <span className="monitor-visually-hidden">Application version </span>
-          {version.slice(0, 8)}
+          Version: {version.slice(0, 8)}
         </span>
       )}
     </div>

@@ -212,7 +212,8 @@ test("the narrow navigation rail keeps its links accessible when collapsed", asy
 
   await expect(collapse).toHaveAttribute("aria-expanded", "true");
   await expect(version).toBeVisible();
-  await expect(version).toHaveText(`Application version ${dashboard.application_version.slice(0, 8)}`);
+  await expect(version).toHaveText(`Version: ${dashboard.application_version.slice(0, 8)}`);
+  await expect.poll(() => version.evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(true);
 
   const labelBox = await version.boundingBox();
   const toggleBox = await collapse.boundingBox();
