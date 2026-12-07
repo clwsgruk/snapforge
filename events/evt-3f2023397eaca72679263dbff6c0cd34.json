@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-3f2023397eaca72679263dbff6c0cd34",
+  "payload_digest": "sha256:cd273c75e2f930aa0fd3af5d15ad6abcd38a9910e02af91608d471ec641f3024",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-3f2023397eaca72679263dbff6c0cd34",
+    "recorded_at": "2026-12-07T00:07:41.484241663Z",
+    "operation_id": "op-classify-29bb9617968953a47a00cd5d3341c06f",
+    "kind": "classify",
+    "action": "classify.failed",
+    "repository": "snapcrafters/signal-desktop",
+    "actor": "github-actions[bot]",
+    "status": "failed",
+    "outcome": "worker-error",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47719590753,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47719590753/attempts/1",
+    "reason": "The classification worker did not produce a usable verdict."
+  }
+}
