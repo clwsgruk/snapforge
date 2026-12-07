@@ -1,0 +1,1 @@
+{"model":"openrouter/z-ai/glm-5.3-flash","cost_usd":0.00733084,"status":"retried","result":"The classifier answer required a format retry.","transcript":"Tool: read completed\nTool: glob error\nTool: read completed\nTool: read completed\nTool: read completed\nTool: read completed\nTool: read completed\nTool: read completed\nRetry after invalid classifier JSON."}
