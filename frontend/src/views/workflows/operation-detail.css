@@ -1,9 +1,7 @@
 .operation-outcome {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--dimension-100);
-  justify-content: space-between;
+  display: grid;
+  justify-items: start;
+  gap: var(--dimension-075);
 }
 .operation-outcome > strong {
   font-size: var(--dimension-size-fontSize-400);
@@ -239,7 +237,6 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 32rem) {
-  .operation-outcome,
   .operation-section-heading {
     align-items: flex-start;
     flex-wrap: wrap;

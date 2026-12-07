@@ -1,21 +1,21 @@
 import { Tabs } from "@canonical/react-ds-global";
 import { useMemo } from "react";
 
-import { AppLink, navigate, useLocation } from "@monitor/app/router";
+import { AppLink, navigate, openHistoryRow, closeHistory, returnToDetail, useLocation } from "@monitor/app/router";
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { HistoryDetail } from "@monitor/components/history-detail";
-import { TableDetailButton } from "@monitor/components/table-detail-button";
+import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
 import { TablePagination } from "@monitor/components/table-pagination";
-import { TableSurface } from "@monitor/components/table-surface";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
-import { relativeTime } from "@monitor/lib/format";
 import { paginate, positivePage, type ResultPage } from "@monitor/lib/pagination";
+import { repositoryName } from "@monitor/lib/repository";
 import { newestOperations } from "@monitor/views/workflows/lib/operation-graph";
+import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 
-import { sessionsFor, type AgentRun } from "./agent-run";
+import { runKindLabel, sessionsFor, type AgentRun } from "./agent-run";
 import { AgentSessionDetail } from "./agent-session-detail";
 
-const runsURL = (kind: string, page = 1, run?: string, expanded = false): string => {
+const runsURL = (kind: string, page = 1, run?: string, expanded = false, operation?: string): string => {
   const query = new URLSearchParams();
 
   if (kind !== "all") query.set("kind", kind);
@@ -23,6 +23,8 @@ const runsURL = (kind: string, page = 1, run?: string, expanded = false): string
   if (page > 1) query.set("page", String(page));
 
   if (run) query.set("run", run);
+
+  if (operation) query.set("operation", operation);
 
   if (expanded) query.set("expanded", "1");
 
@@ -53,47 +55,30 @@ const AgentRunTable = ({
 
   return (
     <>
-      <TableSurface>
-        <table
-          id="agent-run-results"
-          tabIndex={-1}
-          className="monitor-table monitor-table--stacked"
-          aria-label="Agent runs"
-        >
-          <thead>
-            <tr>
-              <th>Agent run</th>
-              <th>Repository</th>
-              <th>Operation updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && <EmptyTableRow columns={3}>No agent runs recorded for this view.</EmptyTableRow>}
-            {rows.map((run) => (
-              <tr
-                key={run.id}
-                className={`detail-row${id === run.id ? " is-selected" : ""}`}
-                onClick={(event) => {
-                  event.currentTarget.querySelector("button")?.focus();
-                  navigate(runsURL(kind, page, run.id));
-                }}
-              >
-                <td>
-                  <TableDetailButton aria-label={`Open ${run.title} for ${run.repository}`}>
-                    {run.title}
-                  </TableDetailButton>
-                </td>
-                <td>{run.repository}</td>
-                <td>
-                  <time dateTime={run.updated} title={run.updated}>
-                    {relativeTime(run.updated)}
-                  </time>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableSurface>
+      <HistoryTable
+        id="agent-run-results"
+        label="Agent runs"
+        columns={["Agent run", "Repository", "Operation updated"]}
+      >
+        {rows.length === 0 && <EmptyTableRow columns={3}>No agent runs recorded for this view.</EmptyTableRow>}
+        {rows.map((run) => (
+          <HistoryRow
+            key={run.id}
+            id={run.id}
+            selected={id === run.id}
+            title={runKindLabel(run.kind)}
+            context={run.context}
+            label={`Open ${runKindLabel(run.kind)} · ${run.context} for ${run.repository}`}
+            onOpen={() => openHistoryRow(runsURL(kind, page, run.id))}
+            timestamp={run.updated}
+            timeLabel="Operation updated"
+          >
+            <HistoryCell label="Repository" secondary={run.repository.includes("/") && run.repository.split("/")[0]}>
+              {repositoryName(run.repository) || "Not recorded"}
+            </HistoryCell>
+          </HistoryRow>
+        ))}
+      </HistoryTable>
       {pageCount > 1 ? (
         <TablePagination
           label="Agent run pages"
@@ -110,7 +95,16 @@ const AgentRunTable = ({
   );
 };
 
-const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
+type RunSelection = {
+  results: ResultPage<AgentRun>;
+  kind: string;
+  selected?: AgentRun;
+  id: string | null;
+  expanded: boolean;
+  operationID: string | null;
+};
+
+const useRunSelection = (dashboard: Dashboard | null): RunSelection => {
   const { search } = useLocation();
   const params = new URLSearchParams(search);
   const filter = params.get("kind");
@@ -131,36 +125,63 @@ const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
     25,
   );
 
+  return { results, kind, selected, id, expanded, operationID: params.get("operation") };
+};
+
+const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
+  const { results, kind, selected, id, expanded, operationID } = useRunSelection(dashboard);
   const { page } = results;
+  const operations = dashboard?.operations ?? [];
+  const closeDetail = (): void => closeHistory(runsURL(kind, page));
 
   return (
     <div className="history-page">
-      {!expanded && (
-        <>
-          <Tabs
-            aria-label="Filter agent runs by type"
-            className="history-tabs"
-            currentUrl={runsURL(kind)}
-            navigationRoot={tabs}
-            LinkComponent={AppLink}
-          />
-          <AgentRunTable results={results} id={id} kind={kind} />
-        </>
+      <div hidden={expanded}>
+        <Tabs
+          aria-label="Filter agent runs by type"
+          className="history-tabs"
+          currentUrl={runsURL(kind)}
+          navigationRoot={tabs}
+          LinkComponent={AppLink}
+        />
+        <AgentRunTable results={results} id={id} kind={kind} />
+      </div>
+      {id && operationID && (
+        <OperationDetailView
+          revision={dashboard?.data_sha}
+          controllerRepository={dashboard?.controller_repository}
+          operations={operations}
+          operation={operations.find((op) => op.id === operationID)}
+          selectedID={operationID}
+          expanded={expanded}
+          indexLabel="agent runs"
+          returnRowID={id}
+          resultsID="agent-run-results"
+          onClose={closeDetail}
+          operationHref={(op, full) => runsURL(kind, page, id, full, op)}
+        >
+          <AppLink className="app-link" followHref={returnToDetail} href={runsURL(kind, page, id)}>
+            Return to agent session
+          </AppLink>
+        </OperationDetailView>
       )}
-      {id && (
+      {id && !operationID && (
         <HistoryDetail
           selectedID={id}
           expanded={expanded}
           context={selected?.repository ?? "Agent Runs"}
-          title={selected?.title ?? "Agent run details"}
+          title={selected ? `${runKindLabel(selected.kind)} · ${selected.context}` : "Agent run details"}
           indexLabel="agent runs"
           closeLabel="Close agent run details"
           modeHref={runsURL(kind, page, id, !expanded)}
-          onClose={() => navigate(runsURL(kind, page))}
+          returnRowID={id}
+          resultsID="agent-run-results"
+          onClose={closeDetail}
         >
           {selected && dashboard ? (
             <AgentSessionDetail
               key={`${id}/${dashboard.data_sha}`}
+              operationHref={runsURL(kind, page, id, false, selected.operation)}
               operation={selected.operation}
               file={selected.file}
               prompt={selected.prompt}

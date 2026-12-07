@@ -3,7 +3,7 @@
 @import "@fontsource-variable/ubuntu-sans-mono";
 @import "@fontsource-variable/ubuntu-sans-mono/wght-italic.css";
 /* The shared native table defaults follow feature styles, preserving the
- * established cascade. Responsive composition belongs to TableSurface. */
+ * established cascade. Each table owns its responsive layout. */
 @import "./components/table-base.css";
 
 :root {
@@ -217,8 +217,8 @@ body {
   }
 }
 
-.app-content-layout:has(.history-tabs) {
-  padding-block-start: 0;
+.history-tabs {
+  margin-block-end: var(--dimension-250);
 }
 .history-page {
   grid-column: 1 / -1;

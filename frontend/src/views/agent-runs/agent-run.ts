@@ -2,7 +2,7 @@ import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-t
 
 export type AgentRun = {
   id: string;
-  title: string;
+  context: string;
   operation: string;
   repository: string;
   updated: string;
@@ -27,12 +27,11 @@ export const sessionsFor = (op: SnapshotOperation): AgentRun[] => {
       const retry = file.ref.name.endsWith("-retry-session.json");
       const scope = file.ref.name.replace(/(?:-retry)?-session\.json$/, "");
 
-      const title =
-        kind === "classify" ? `Classification · Job ${scope.slice(4)}` : `Repair · Round ${file.ref.iteration}`;
+      const context = kind === "classify" ? `Job ${scope.slice(4)}` : `Round ${file.ref.iteration}`;
 
       return {
         id: `${op.id}/${file.event_id}/${file.ref.name}`,
-        title: retry ? `${title} · Retry` : title,
+        context: retry ? `${context} · Retry` : context,
         repository: op.subject?.repository ?? "",
         operation: op.id,
         updated: op.updated_at,
@@ -42,3 +41,5 @@ export const sessionsFor = (op: SnapshotOperation): AgentRun[] => {
       };
     });
 };
+
+export const runKindLabel = (kind: AgentRun["kind"]): string => (kind === "classify" ? "Classification" : "Repair");

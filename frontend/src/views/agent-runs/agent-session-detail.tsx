@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { AppLink } from "@monitor/app/router";
+import { AppLink, followDetail } from "@monitor/app/router";
 import { EvidenceFile, evidenceURL } from "@monitor/components/evidence-file";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { PublicEvidence } from "@monitor/lib/dashboard-types";
@@ -49,11 +49,13 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
 
 export const AgentSessionDetail = ({
   operation,
+  operationHref,
   revision,
   file,
   prompt,
 }: {
   operation: string;
+  operationHref: string;
   revision: string;
   file: PublicEvidence;
   prompt?: PublicEvidence;
@@ -65,9 +67,6 @@ export const AgentSessionDetail = ({
 
   return (
     <>
-      <AppLink className="app-link" href={`/workflows?operation=${encodeURIComponent(operation)}`}>
-        View owning operation
-      </AppLink>
       {error && (
         <p role="alert">
           The session could not be loaded.{" "}
@@ -79,6 +78,11 @@ export const AgentSessionDetail = ({
       {!error && !session && <p role="status">Loading session…</p>}
       {session && (
         <>
+          <section className="agent-run-result">
+            <h3>Result</h3>
+            <strong>{humanize(session.status)}</strong>
+            {session.result && <pre tabIndex={0}>{session.result}</pre>}
+          </section>
           <dl className="history-facts">
             <div>
               <dt>Model</dt>
@@ -89,19 +93,19 @@ export const AgentSessionDetail = ({
               <dd>{session.cost_usd === null ? "Not reported" : usd.format(session.cost_usd)}</dd>
             </div>
           </dl>
-          <section className="agent-run-section">
-            <h3>Result</h3>
-            <strong>{humanize(session.status)}</strong>
-            {session.result && <pre tabIndex={0}>{session.result}</pre>}
-          </section>
-          <section className="agent-run-section">
-            <h3>Transcript</h3>
-            {prompt && (
-              <EvidenceFile label="System and user prompt" item={prompt} operation={operation} revision={revision} />
-            )}
-            <SessionTranscript text={session.transcript} indented={session.transcript_format === "indented-v1"} />
-          </section>
         </>
+      )}
+      <AppLink followHref={followDetail} className="app-link" href={operationHref}>
+        View owning operation
+      </AppLink>
+      {session && (
+        <section className="agent-run-section">
+          <h3>Transcript</h3>
+          {prompt && (
+            <EvidenceFile label="System and user prompt" item={prompt} operation={operation} revision={revision} />
+          )}
+          <SessionTranscript text={session.transcript} indented={session.transcript_format === "indented-v1"} />
+        </section>
       )}
     </>
   );

@@ -1,7 +1,3 @@
-.audit-log-page {
-  grid-column: 1 / -1;
-  min-inline-size: 0;
-}
 .audit-filters {
   --filter-field-label-weight: var(--typography-weight-medium);
   --filter-field-padding-block: 0;
@@ -10,38 +6,6 @@
   gap: var(--dimension-150);
   grid-template-columns: repeat(3, minmax(10rem, 1fr)) repeat(2, minmax(9rem, 0.75fr));
   margin-block-end: var(--dimension-300);
-}
-.audit-table {
-  min-inline-size: 48rem;
-}
-.audit-table:has(.empty-table-row) {
-  min-inline-size: 0;
-}
-.audit-table td:first-child,
-.audit-table td:nth-child(2),
-.audit-table td:nth-child(3) {
-  min-inline-size: 10rem;
-}
-.audit-table td > strong,
-.audit-table td > .table-detail-button,
-.audit-table td > small,
-.audit-table td > span {
-  display: block;
-}
-.audit-table td > small {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-  margin-block-start: var(--dimension-025);
-  overflow-wrap: anywhere;
-}
-.audit-external-link {
-  display: inline-block;
-  font-size: var(--dimension-size-fontSize-250);
-  margin-block-start: var(--dimension-050);
-  position: relative;
-}
-.audit-log-page--expanded .audit-log-index {
-  display: none;
 }
 @media (max-width: 64rem) {
   .audit-filters {

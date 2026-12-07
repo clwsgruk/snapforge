@@ -14,6 +14,8 @@ if (!scriptSource) throw new Error("Production bundle script was not found");
 for (const icon of [
   "edit",
   "close",
+  "fullscreen",
+  "exit-fullscreen",
   "home",
   "settings",
   "chevron-left",

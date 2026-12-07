@@ -6,6 +6,7 @@ import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-t
 import { emptyDashboard } from "@monitor/test-dashboard";
 
 import { test } from "./browser";
+import { reviewHistoryRow } from "./history-detail-journey";
 
 const content = new Map<string, string>();
 
@@ -142,7 +143,11 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
 
   await page.getByRole("link", { name: "Repair", exact: true }).click();
   await expect(table.getByRole("button")).toHaveCount(1);
-  await table.getByText("snapcrafters/audacity").click();
+  await table.getByRole("cell", { name: "audacity snapcrafters", exact: true }).click();
+  await panel.locator(".session-tool summary").click();
+
+  const requestsBeforeExpansion = requests.length;
+
   await panel.getByRole("link", { name: "Open full screen" }).click();
   await expect(table).toHaveCount(0);
   await expect(page.getByText(repaired.model)).toBeVisible();
@@ -153,10 +158,7 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await expect(turns).toHaveCount(3);
   await expect(turns.nth(1)).toContainText("read completed × 2");
 
-  const group = turns.nth(1).locator("summary");
-
-  await group.focus();
-  await page.keyboard.press("Enter");
+  expect(requests).toHaveLength(requestsBeforeExpansion);
   await expect(page.getByRole("list", { name: "Tool call details" }).getByRole("listitem")).toHaveText([
     "/workspace/snap/snapcraft.yaml",
     "/workspace/desktop/application.desktop",
@@ -169,6 +171,11 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await expect(page.getByText(repaired.result)).toBeVisible();
   await page.getByRole("link", { name: "View owning operation" }).click();
   await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
+  await page.getByRole("link", { name: "Return to agent session" }).click();
+  await expect(panel.getByRole("heading", { name: "Repair · Round 1" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(table.getByRole("button")).toBeFocused();
+  await expect(page).toHaveURL(/agent-runs\?kind=repair$/);
 });
 
 test("paginate independent jobs even when their session contents match", async ({ page }) => {
@@ -203,6 +210,7 @@ for (const width of [1440, 864, 390]) {
     await expect(row).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: info.outputPath("agent-runs.png"), animations: "disabled" });
+    await reviewHistoryRow(page, row, info, "agent-run");
     await row.click();
 
     const panel = page.getByRole("dialog");

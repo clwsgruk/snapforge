@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
@@ -29,6 +31,9 @@ type OperationDetailViewProps = {
   operationHref: (id: string, expanded: boolean) => string;
   onClose: () => void;
   indexLabel?: string;
+  returnRowID?: string;
+  resultsID?: string;
+  children?: ReactNode;
   controllerRepository?: string;
   revision?: string;
 };
@@ -42,6 +47,9 @@ export const OperationDetailView = ({
   onClose,
   indexLabel = "operation history",
   controllerRepository,
+  returnRowID,
+  resultsID,
+  children,
   revision,
 }: OperationDetailViewProps): React.JSX.Element => {
   const runURL = operation ? latestActionsRunURL(operation) : undefined;
@@ -59,6 +67,8 @@ export const OperationDetailView = ({
   return (
     <HistoryDetail
       selectedID={selectedID}
+      returnRowID={returnRowID}
+      resultsID={resultsID}
       expanded={expanded}
       context={operation ? operationScope(operation) : "Data-branch operation"}
       title={operation ? `${operationTitle(operation)} operation` : "Operation details"}
@@ -67,6 +77,7 @@ export const OperationDetailView = ({
       modeHref={operationHref(selectedID, !expanded)}
       onClose={onClose}
     >
+      {children}
       {!operation && (
         <div className="notification negative" role="alert">
           Operation <code>{selectedID}</code> is not present in this snapshot.
@@ -74,10 +85,11 @@ export const OperationDetailView = ({
       )}
       {operation && (
         <>
-          <div className="operation-outcome">
+          <section className="operation-outcome">
+            <h3>Outcome</h3>
             <StatusIndicator tone={operationTone(operation)} label={humanize(operation.status)} />
             <strong>{operationLabel(operation)}</strong>
-          </div>
+          </section>
           {reason && <p className="operation-reason">{reason}</p>}
           {operation.reason && operation.reason !== reason && (
             <details className="operation-reason">
@@ -89,7 +101,6 @@ export const OperationDetailView = ({
           <div className="operation-run-link">
             {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>{missingRunLabel}</span>}
           </div>
-          {durableEvidence.length > 0 && revision && <RepairEvidence operation={operation} revision={revision} />}
           <dl className="history-facts">
             <div>
               <dt>Operation ID</dt>
@@ -118,6 +129,7 @@ export const OperationDetailView = ({
               </div>
             )}
           </dl>
+          {durableEvidence.length > 0 && revision && <RepairEvidence operation={operation} revision={revision} />}
           <OperationLineage operation={operation} operationHref={operationHref} operations={operations} />
           <div
             className={`operation-retry${

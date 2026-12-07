@@ -6,7 +6,7 @@
   gap: var(--dimension-100) var(--dimension-200);
   grid-template-columns: minmax(0, 1fr) auto;
   min-block-size: var(--dimension-700);
-  padding: var(--dimension-100) var(--dimension-400);
+  padding: var(--dimension-300) var(--dimension-400);
   position: relative;
 }
 .app-header__title {
@@ -74,7 +74,7 @@
 
 @media (max-width: 48rem) {
   .app-header {
-    padding-inline: var(--dimension-200);
+    padding: var(--dimension-200);
   }
 }
 @media (prefers-reduced-motion: reduce) {

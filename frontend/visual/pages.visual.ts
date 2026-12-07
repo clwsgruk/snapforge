@@ -6,6 +6,7 @@ import { emptyDashboard } from "@monitor/test-dashboard";
 import { analyticsDashboard } from "./analytics-fixture";
 import { test } from "./browser";
 import { actionEventPage, dashboard } from "./dashboard-fixture";
+import { reviewHistoryRow } from "./history-detail-journey";
 
 for (const width of [1440, 864, 768, 390]) {
   test(`current dashboard pages at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
@@ -34,6 +35,12 @@ for (const width of [1440, 864, 768, 390]) {
         animations: "disabled",
         fullPage: true,
       });
+
+      if (name === "operations" || name === "audit") {
+        const table = page.getByRole("table").first();
+
+        await reviewHistoryRow(page, table.getByRole("button").first(), testInfo, name);
+      }
 
       if (name === "analytics") {
         const failures = page.getByRole("region", { name: "Classified failures" });

@@ -485,6 +485,7 @@ test("a report link keeps the verified historical revision through navigation", 
   await detail.getByRole("link", { name: "Collapse to fly-out" }).click();
   await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp("revision=" + revision));
+  await page.keyboard.press("Escape");
   await page.getByRole("navigation").getByRole("link", { name: "Analytics" }).click();
   await expect(page).toHaveURL(`/analytics?revision=${revision}`);
 });

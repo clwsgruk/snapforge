@@ -47,7 +47,7 @@ for (const width of [1440, 864, 390]) {
       return route.fulfill({
         json: {
           ...actionEventPage,
-          events: last ? events.slice(0, 1) : events,
+          events: last ? events.slice(0, 2) : events,
           page: last ? 2 : 1,
           has_previous: last,
           has_next: !last,
@@ -74,7 +74,7 @@ for (const width of [1440, 864, 390]) {
     expect(lastRowBottom).toBeLessThanOrEqual(pagerTop + 1);
     await page.evaluate(() => document.fonts.ready);
 
-    const surface = await page.locator(".audit-table-shell").boundingBox();
+    const surface = await page.locator(".history-table-surface").boundingBox();
     const nextBox = await next.boundingBox();
 
     expect(surface && nextBox && Math.abs(surface.x + surface.width - nextBox.x - nextBox.width)).toBeLessThanOrEqual(
@@ -89,6 +89,19 @@ for (const width of [1440, 864, 390]) {
     await expect(page.getByRole("region", { name: "Action history results" })).toBeFocused();
     await expect(nav.getByRole("button", { name: "Next page" })).toBeDisabled();
     await expect(nav.getByRole("link", { name: "Previous page" })).toHaveAttribute("href", /repository=.*&revision=/);
+
+    const rows = page.getByRole("table", { name: "Audit log" }).getByRole("row");
+    const opener = rows.last().getByRole("button");
+    const origin = page.url();
+
+    await rows.last().getByRole("cell").last().click();
+    await expect(page.locator(".history-table tr.is-selected")).toHaveCount(1);
+    await expect(page.locator(".history-table tr.is-selected button")).toHaveAttribute("id", "history-row-1");
+    await page.getByRole("link", { name: "Open full screen" }).click();
+    expect(new URL(page.url()).pathname).toBe("/audit-log/runs/op-repair-obs-1");
+    await page.getByRole("button", { name: "Back to action history" }).click();
+    await expect(page).toHaveURL(origin);
+    await expect(opener).toBeFocused();
     await page.goBack();
     await expect(nav.getByText("Page 1")).toBeVisible();
   });

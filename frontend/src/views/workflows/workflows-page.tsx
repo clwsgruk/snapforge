@@ -1,7 +1,7 @@
 import { Tabs } from "@canonical/react-ds-global";
 import { useCallback, useMemo } from "react";
 
-import { AppLink, navigate, useLocation } from "@monitor/app/router";
+import { AppLink, navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { paginate, positivePage } from "@monitor/lib/pagination";
 import {
@@ -81,32 +81,30 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
 
   const results = paginate(visibleOperations, requestedPage, pageSize);
   const { page } = results;
-  const closeDetail = useCallback((): void => navigate(historyURL(view, page)), [view, page]);
-  const selectOperation = (id: string): void => navigate(historyURL(view, page, id));
+  const closeDetail = useCallback((): void => closeHistory(historyURL(view, page)), [view, page]);
+  const selectOperation = (id: string): void => openHistoryRow(historyURL(view, page, id));
   const operationHref = (id: string, asExpanded: boolean): string => historyURL(view, page, id, asExpanded);
 
   const changePage = useCallback((next: number): void => navigate(historyURL(view, next)), [view]);
 
   return (
     <div className="history-page">
-      {!expanded && (
-        <>
-          <Tabs
-            aria-label="Filter Snapforge operations by status"
-            className="history-tabs"
-            currentUrl={historyURL(view)}
-            LinkComponent={AppLink}
-            navigationRoot={tabs}
-          />
-          <OperationHistory
-            emptyMessage={emptyMessages[view]}
-            results={results}
-            onPageChange={changePage}
-            selectedID={selectedID}
-            onSelect={selectOperation}
-          />
-        </>
-      )}
+      <div hidden={expanded}>
+        <Tabs
+          aria-label="Filter Snapforge operations by status"
+          className="history-tabs"
+          currentUrl={historyURL(view)}
+          LinkComponent={AppLink}
+          navigationRoot={tabs}
+        />
+        <OperationHistory
+          emptyMessage={emptyMessages[view]}
+          results={results}
+          onPageChange={changePage}
+          selectedID={selectedID}
+          onSelect={selectOperation}
+        />
+      </div>
       {selectedID && (
         <OperationDetailView
           revision={dashboard?.data_sha}
@@ -116,6 +114,8 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
           operationHref={operationHref}
           operations={operations}
           selectedID={selectedID}
+          returnRowID={selectedID}
+          resultsID="operation-results"
           onClose={closeDetail}
         />
       )}

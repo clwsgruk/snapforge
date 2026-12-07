@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
@@ -38,7 +38,7 @@ test("defaults to all operations without requesting execution history", () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test("filters operations locally and opens a repair from the fixture", () => {
+test("filters operations locally and opens a repair from the fixture", async () => {
   window.history.replaceState(null, "", "/workflows?view=failed");
   render(<WorkflowsPage dashboard={dashboard} />);
 
@@ -52,8 +52,8 @@ test("filters operations locally and opens a repair from the fixture", () => {
   expect(screen.getByRole("dialog", { name: "Repair operation" })).toBeInTheDocument();
   expect(screen.getAllByText("Validation failed · 3 of 3 attempts", { exact: true }).length).toBeGreaterThan(0);
 
-  fireEvent.keyDown(window, { key: "Escape" });
-  expect(window.location.search).toBe("?view=failed");
+  fireEvent(screen.getByRole("dialog"), new Event("close"));
+  await waitFor(() => expect(window.location.search).toBe("?view=failed"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 

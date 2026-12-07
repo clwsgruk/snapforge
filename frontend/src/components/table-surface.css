@@ -2,20 +2,6 @@
   min-inline-size: 0;
   overflow-x: auto;
 }
-.monitor-table .detail-row {
-  cursor: pointer;
-}
-.monitor-table .detail-row:hover,
-.monitor-table tr.is-selected {
-  background: var(--color-background-hover);
-}
-.monitor-table .detail-row:focus-visible {
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
-  outline-offset: calc(-1 * var(--dimension-stroke-thickness-thick));
-}
-
-/* Analytics and audit rows stack at the same threshold. Grouped workflow and
- * dashboard rows have different composition and retain their local layouts. */
 @media (max-width: 36rem) {
   .monitor-table.monitor-table--stacked {
     min-inline-size: 0;

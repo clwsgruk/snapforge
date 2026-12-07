@@ -3,6 +3,7 @@
   margin-block-start: var(--dimension-200);
   padding-block-start: var(--dimension-200);
 }
+.agent-run-result pre,
 .agent-run-section pre {
   max-block-size: 28rem;
   overflow: auto;

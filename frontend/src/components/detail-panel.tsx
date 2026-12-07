@@ -1,3 +1,4 @@
+import { Icon } from "@canonical/react-ds-global";
 import type { ReactNode } from "react";
 
 import "@monitor/components/detail-panel.css";
@@ -12,21 +13,8 @@ export const DetailPanelHeader = ({
   className?: string;
 }): React.JSX.Element => <header className={`detail-panel__header ${className}`}>{children}</header>;
 
-export const DetailPanelClose = ({
-  onClick,
-  label,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  children?: ReactNode;
-}): React.JSX.Element => (
-  <button
-    type="button"
-    className={`detail-panel-close${children ? " detail-panel-close--labelled" : ""}`}
-    aria-label={label}
-    onClick={onClick}
-  >
-    {children ?? "×"}
+export const DetailPanelClose = ({ onClick, label }: { onClick: () => void; label: string }): React.JSX.Element => (
+  <button type="button" className="detail-panel-close" title={label} aria-label={label} onClick={onClick}>
+    <Icon icon="close" />
   </button>
 );

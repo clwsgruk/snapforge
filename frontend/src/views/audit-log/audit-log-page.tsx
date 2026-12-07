@@ -1,14 +1,12 @@
 import { useCallback, useMemo } from "react";
 
-import { navigate, useLocation } from "@monitor/app/router";
+import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { FilterField } from "@monitor/components/filter-field";
-import { TableDetailButton } from "@monitor/components/table-detail-button";
+import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
 import { TablePagination } from "@monitor/components/table-pagination";
-import { TableSurface } from "@monitor/components/table-surface";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
-import type { ActionEvent, Dashboard } from "@monitor/lib/dashboard-types";
-import { relativeTime } from "@monitor/lib/format";
+import type { ActionEvent, ActionEventPage, Dashboard } from "@monitor/lib/dashboard-types";
 import { positivePage } from "@monitor/lib/pagination";
 import { repositoryName } from "@monitor/lib/repository";
 import { getActionEvents, type ActionEventFilters } from "@monitor/views/audit-log/lib/get-action-events";
@@ -49,16 +47,24 @@ const filtersFrom = (params: URLSearchParams): ActionEventFilters => ({
   to: params.get("to") ?? "",
 });
 
-const auditURL = (filters: ActionEventFilters, page: number, operationID?: string, expanded = false): string => {
+const auditURL = (
+  filters: ActionEventFilters,
+  page: number,
+  operationID?: string,
+  expanded = false,
+  eventID?: string,
+): string => {
   const query = new URLSearchParams();
 
   for (const [name, value] of Object.entries(filters)) if (value) query.set(name, value);
 
-  if (page > 1 && !expanded) query.set("page", String(page));
+  if (page > 1) query.set("page", String(page));
 
   if (operationID && !expanded) query.set("operation", operationID);
 
-  const pathname = expanded && operationID ? `/workflows/operations/${encodeURIComponent(operationID)}` : "/audit-log";
+  if (eventID) query.set("event", eventID);
+
+  const pathname = expanded && operationID ? `/audit-log/runs/${encodeURIComponent(operationID)}` : "/audit-log";
   const suffix = query.toString();
 
   return suffix ? `${pathname}?${suffix}` : pathname;
@@ -69,7 +75,69 @@ const actionLabel = (action: string): string =>
 
 const shortSHA = (sha: string | undefined): string => (sha ? sha.slice(0, 12) : "");
 
-const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
+const AuditFilters = ({
+  filters,
+  facets,
+}: {
+  filters: ActionEventFilters;
+  facets?: ActionEventPage["facets"];
+}): React.JSX.Element => {
+  const setFilter = (name: keyof ActionEventFilters, value: string): void =>
+    navigate(auditURL({ ...filters, [name]: value }, 1));
+
+  return (
+    <div className="audit-filters" aria-label="Filter action history">
+      <FilterField label="Repository">
+        <select value={filters.repository} onChange={(event) => setFilter("repository", event.target.value)}>
+          <option value="">All repositories</option>
+          {(facets?.repositories ?? []).map((repository) => (
+            <option value={repository} key={repository}>
+              {repositoryName(repository)}
+            </option>
+          ))}
+        </select>
+      </FilterField>
+      <FilterField label="Action">
+        <select value={filters.action} onChange={(event) => setFilter("action", event.target.value)}>
+          <option value="">All actions</option>
+          {(facets?.actions ?? []).map((action) => (
+            <option value={action} key={action}>
+              {actionLabel(action)}
+            </option>
+          ))}
+        </select>
+      </FilterField>
+      <FilterField label="Actor">
+        <select value={filters.actor} onChange={(event) => setFilter("actor", event.target.value)}>
+          <option value="">All actors</option>
+          {(facets?.actors ?? []).map((actor) => (
+            <option value={actor} key={actor}>
+              {actor}
+            </option>
+          ))}
+        </select>
+      </FilterField>
+      <FilterField label="From">
+        <input type="date" value={filters.from} onChange={(event) => setFilter("from", event.target.value)} />
+      </FilterField>
+      <FilterField label="To">
+        <input type="date" value={filters.to} onChange={(event) => setFilter("to", event.target.value)} />
+      </FilterField>
+    </div>
+  );
+};
+
+type AuditHistory = {
+  filters: ActionEventFilters;
+  page: number;
+  expanded: boolean;
+  selectedID: string | null;
+  selectedEvent: string | null;
+  pageData: ActionEventPage | null;
+  loadError: string | null;
+};
+
+const useAuditHistory = (): AuditHistory => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const filters = useMemo(() => filtersFrom(new URLSearchParams(location.search)), [location.search]);
@@ -77,6 +145,7 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
   const expandedID = expandedOperationID(location.pathname);
   const expanded = expandedID !== null;
   const selectedID = expandedID ?? params.get("operation");
+  const selectedEvent = params.get("event");
   const requestKey = `${JSON.stringify(filters)}:${page}`;
   const readHistory = useCallback((signal: AbortSignal) => getActionEvents(filters, page, signal), [filters, page]);
 
@@ -86,56 +155,26 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
     "Action history could not be loaded.",
   );
 
-  const closeDetail = useCallback((): void => navigate(auditURL(filters, page)), [filters, page]);
-  const selectOperation = (id: string): void => navigate(auditURL(filters, page, id));
-  const operationHref = (id: string, asExpanded: boolean): string => auditURL(filters, page, id, asExpanded);
+  return { filters, page, expanded, selectedID, selectedEvent, pageData, loadError };
+};
+
+const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
+  const { filters, page, expanded, selectedID, selectedEvent, pageData, loadError } = useAuditHistory();
+  const closeDetail = useCallback((): void => closeHistory(auditURL(filters, page)), [filters, page]);
+  const originEvent = selectedEvent ?? pageData?.events.find((event) => event.execution_id === selectedID)?.id;
+  const eventID = originEvent === undefined ? undefined : String(originEvent);
+
+  const selectEvent = (event: ActionEvent): void =>
+    openHistoryRow(auditURL(filters, page, event.execution_id, false, String(event.id)));
+
+  const operationHref = (id: string, asExpanded: boolean): string => auditURL(filters, page, id, asExpanded, eventID);
   const operations = dashboard?.operations ?? [];
   const selectedOperation = operations.find((operation) => operation.id === selectedID);
 
-  const setFilter = (name: keyof ActionEventFilters, value: string): void =>
-    navigate(auditURL({ ...filters, [name]: value }, 1));
-
   return (
-    <section className={`audit-log-page${expanded ? " audit-log-page--expanded" : ""}`}>
-      <div className="audit-log-index">
-        <div className="audit-filters" aria-label="Filter action history">
-          <FilterField label="Repository">
-            <select value={filters.repository} onChange={(event) => setFilter("repository", event.target.value)}>
-              <option value="">All repositories</option>
-              {(pageData?.facets.repositories ?? []).map((repository) => (
-                <option value={repository} key={repository}>
-                  {repositoryName(repository)}
-                </option>
-              ))}
-            </select>
-          </FilterField>
-          <FilterField label="Action">
-            <select value={filters.action} onChange={(event) => setFilter("action", event.target.value)}>
-              <option value="">All actions</option>
-              {(pageData?.facets.actions ?? []).map((action) => (
-                <option value={action} key={action}>
-                  {actionLabel(action)}
-                </option>
-              ))}
-            </select>
-          </FilterField>
-          <FilterField label="Actor">
-            <select value={filters.actor} onChange={(event) => setFilter("actor", event.target.value)}>
-              <option value="">All actors</option>
-              {(pageData?.facets.actors ?? []).map((actor) => (
-                <option value={actor} key={actor}>
-                  {actor}
-                </option>
-              ))}
-            </select>
-          </FilterField>
-          <FilterField label="From">
-            <input type="date" value={filters.from} onChange={(event) => setFilter("from", event.target.value)} />
-          </FilterField>
-          <FilterField label="To">
-            <input type="date" value={filters.to} onChange={(event) => setFilter("to", event.target.value)} />
-          </FilterField>
-        </div>
+    <section className="history-page">
+      <div hidden={expanded}>
+        <AuditFilters filters={filters} facets={pageData?.facets} />
         <div id="action-history-results" role="region" aria-label="Action history results" tabIndex={-1}>
           {loadError && (
             <div className="notification negative" role="alert">
@@ -148,7 +187,7 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
             </div>
           )}
           {pageData && (!loadError || pageData.events.length > 0) && (
-            <ActionEventTable events={pageData.events} selectedID={selectedID} onSelect={selectOperation} />
+            <ActionEventTable events={pageData.events} selectedID={eventID} onSelect={selectEvent} />
           )}
         </div>
         {pageData && (
@@ -171,6 +210,8 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
           operationHref={operationHref}
           operations={operations}
           selectedID={selectedID}
+          returnRowID={eventID}
+          resultsID="action-history-results"
           onClose={closeDetail}
         />
       )}
@@ -184,80 +225,52 @@ const ActionEventTable = ({
   onSelect,
 }: {
   events: ActionEvent[];
-  selectedID: string | null;
-  onSelect: (id: string) => void;
-}): React.JSX.Element => {
-  return (
-    <TableSurface className="audit-table-shell">
-      <table className="monitor-table monitor-table--stacked audit-table">
-        <thead>
-          <tr>
-            <th>Action</th>
-            <th>Context</th>
-            <th>Actor</th>
-            <th>When</th>
-          </tr>
-        </thead>
-        <tbody>
-          {events.length === 0 && <EmptyTableRow columns={4}>No actions found.</EmptyTableRow>}
-          {events.map((event) => (
-            <tr
-              aria-label={`Open run for ${actionLabel(event.action)}`}
-              className={`detail-row${event.execution_id === selectedID ? " is-selected" : ""}`}
-              key={event.id}
-              onClick={(clickEvent) => {
-                clickEvent.currentTarget.querySelector("button")?.focus();
-                onSelect(event.execution_id);
-              }}
-            >
-              <td>
-                <TableDetailButton
-                  aria-label={`Open run for ${actionLabel(event.action)}`}
-                  onClick={(clickEvent) => {
-                    clickEvent.stopPropagation();
-                    clickEvent.currentTarget.focus();
-                    onSelect(event.execution_id);
-                  }}
-                >
-                  {actionLabel(event.action)}
-                </TableDetailButton>
-                {event.external_url && (
-                  <a
-                    className="app-link audit-external-link"
-                    href={event.external_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(clickEvent) => clickEvent.stopPropagation()}
-                  >
-                    {event.external_label ?? "View external result"}
-                    <span className="monitor-visually-hidden"> (opens in a new tab)</span>
-                  </a>
-                )}
-              </td>
-              <td>
-                <strong>{event.repository ? repositoryName(event.repository) : "All repositories"}</strong>
-                {event.branch && (
-                  <small>
-                    {event.branch}
-                    {event.commit_sha ? ` · ${shortSHA(event.commit_sha)}` : ""}
-                  </small>
-                )}
-              </td>
-              <td>
-                <span>{event.actor_identity}</span>
-                <small>{event.actor_type === "snapforge" ? "Service" : "Operator"}</small>
-              </td>
-              <td>
-                <time dateTime={event.occurred_at} title={event.occurred_at}>
-                  {relativeTime(event.occurred_at)}
-                </time>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableSurface>
-  );
-};
+  selectedID?: string;
+  onSelect: (event: ActionEvent) => void;
+}): React.JSX.Element => (
+  <HistoryTable label="Audit log" columns={["Action", "Context", "Actor", "When"]}>
+    {events.length === 0 && <EmptyTableRow columns={4}>No actions found.</EmptyTableRow>}
+    {events.map((event) => (
+      <HistoryRow
+        key={event.id}
+        id={String(event.id)}
+        title={actionLabel(event.action)}
+        context={event.execution_id}
+        rowLabel={`Open run for ${actionLabel(event.action)}`}
+        label={`Open run for ${actionLabel(event.action)} · ${event.execution_id} · ${event.id}`}
+        selected={String(event.id) === selectedID}
+        onOpen={() => onSelect(event)}
+        timestamp={event.occurred_at}
+        timeLabel="When"
+      >
+        <HistoryCell
+          label="Context"
+          secondary={
+            <>
+              {event.branch && (
+                <span>
+                  {event.branch}
+                  {event.commit_sha ? ` · ${shortSHA(event.commit_sha)}` : ""}
+                </span>
+              )}
+              {event.branch && event.external_url && " · "}
+              {event.external_url && (
+                <a className="app-link" href={event.external_url} target="_blank" rel="noreferrer">
+                  {event.external_label ?? "View external result"}
+                  <span className="monitor-visually-hidden"> (opens in a new tab)</span>
+                </a>
+              )}
+            </>
+          }
+        >
+          {event.repository ? repositoryName(event.repository) : "All repositories"}
+        </HistoryCell>
+        <HistoryCell label="Actor" secondary={event.actor_type === "snapforge" ? "Service" : "Operator"}>
+          {event.actor_identity}
+        </HistoryCell>
+      </HistoryRow>
+    ))}
+  </HistoryTable>
+);
 
 export default AuditLogPage;

@@ -13,7 +13,7 @@
   display: contents;
 }
 .overview-actions-note,
-.dashboard-operation > .history-detail-layer--expanded {
+.dashboard-operation > .history-detail--expanded {
   grid-column: 1 / -1;
 }
 

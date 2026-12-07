@@ -1,4 +1,4 @@
-import { AppLink } from "@monitor/app/router";
+import { AppLink, followDetail } from "@monitor/app/router";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { retryLineage } from "@monitor/views/workflows/lib/operation-graph";
 import { operationLabel, operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
@@ -25,7 +25,7 @@ export const OperationLineage = ({
         <p>
           Started by{" "}
           {parent ? (
-            <AppLink href={operationHref(parent.id, false)}>
+            <AppLink followHref={followDetail} href={operationHref(parent.id, false)}>
               {operationTitle(parent)} · {parent.id}
             </AppLink>
           ) : (
@@ -45,7 +45,7 @@ export const OperationLineage = ({
                   {operationTitle(item)} · {operationLabel(item)}
                 </strong>
               ) : (
-                <AppLink href={operationHref(item.id, false)}>
+                <AppLink followHref={followDetail} href={operationHref(item.id, false)}>
                   {operationTitle(item)} · {operationLabel(item)}
                 </AppLink>
               )}

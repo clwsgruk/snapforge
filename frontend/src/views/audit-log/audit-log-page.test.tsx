@@ -89,6 +89,9 @@ describe("AuditLogPage", () => {
     expect(commitLink).toHaveAttribute("target", "_blank");
     expect(commitLink).toHaveAccessibleName("View commit (opens in a new tab)");
 
+    fireEvent.click(commitLink);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
     fireEvent.click(screen.getByRole("row", { name: "Open run for Pushed branch" }));
     expect(await screen.findByRole("dialog", { name: "Repair operation" })).toBeVisible();
     expect(window.location.search).toContain("operation=remediate%3Afinding-1");

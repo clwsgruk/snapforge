@@ -69,6 +69,14 @@ Match comments to the exact issue or pull request. [Operator guide](../../docs/d
 
 Use the published dismissal’s repair operation ID to clear its cards from Pending decisions and Repair status. Keep the operation accessible in history and show later repairs for the same finding.
 
+Use the same [HistoryTable, HistoryRow and HistoryCell](../src/components/history-table.tsx)
+for every history list. Agent Runs, Operations and Audit Log are the reference implementations.
+Give each row one named detail button and a muted second line identifying the job, round,
+scope or owning operation. Use the shared padding, focus ring, selection, chevron, timestamp
+and narrow layout. Keep the page-header gutter above tabs and filters. Keep secondary links
+independently operable. Pass the event ID as the audit row identity and the execution ID as
+its detail target.
+
 Use `TablePagination` below history tables and lists. It aligns controls at the bottom right.
 For server-paged results, supply the available previous and next URLs. For a known result set,
 paginate after sorting and filtering, and supply its page count for direct selection.
@@ -86,7 +94,13 @@ and the first eight version characters in muted text at the lower left of the ex
 Actions attempt above the evidence. Expand the latest repair round and keep earlier diagnostics
 accessible. Use the same data in the fly-out and expanded operation. Omit the index on expanded
 routes. Open linked operations in a fly-out first and offer full screen within the detail.
-Move keyboard focus into the detail and restore it on close.
+Use [HistoryDetail](../src/components/history-detail.tsx) for history fly-outs. Open its modal
+from the row or its primary button, focus the heading, and contain Tab in the panel.
+Close, Escape and backdrop dismissal return to the exact opener, with the results region as
+fallback. Keep a fixed header over a scrollable body and use the full width on phones.
+Carry the source list, filters, page, revision and row identity through linked details and
+full-screen mode. Keep the same mounted evidence when expanding or collapsing so open tool
+calls, prompts and diagnostics retain their state. Preserve browser Back and Forward.
 The live page header dispatches `scan-now` through the operator API. Show the request ID in a
 timed confirmation and keep the matching published scan accessible from the header after it expires.
 [Time and health semantics](../../docs/dashboard.md#time-and-health-semantics)
@@ -110,6 +124,9 @@ validation and link handling. [Test design](../../.kb/test-design.md)
 From `frontend/`, run `bun run test:visual` for operator journeys and `bun run test:production`
 after a build for shipped assets. For layout changes, use `bun run test:design` and inspect the
 desktop, tablet and mobile captures. For CSS refactors, compare deterministic `frontend/visual/`
-fixtures at the affected widths and check keyboard focus and overflow. Keep captures outside the
+fixtures at the affected widths and check keyboard focus and overflow. Run the shared
+[history row journey](../visual/history-detail-journey.ts) on all three lists. Compare the
+list, fly-out and expanded detail at 1440, 864 and 390 px. Include a classifier retry, an
+expanded tool group and separate events for one operation on a filtered audit page. Keep captures outside the
 checkout. [Dashboard review skill](../../.agents/skills/review-dashboard-ui/SKILL.md) ·
 [Frontend scripts](../package.json)

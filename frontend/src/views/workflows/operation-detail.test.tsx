@@ -257,7 +257,7 @@ test("focuses the fly-out, reports a missing operation and restores its opener",
   opener.focus();
   fireEvent.click(opener);
   expect(screen.getByRole("heading", { name: "Operation details" })).toHaveFocus();
-  expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-modal", "true");
+  expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
   expect(screen.getByRole("alert")).toHaveTextContent("Operation missing is not present in this snapshot.");
   expect(screen.getByRole("link", { name: "Open full screen" })).toHaveAttribute(
     "href",
