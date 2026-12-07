@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-07T18:05:06.525734668Z",
+  "generated_at": "2026-12-07T18:06:35.949543716Z",
   "application_version": "a8d93ed551d7e138c47ff57ccd18a09804a1e897",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -19803,6 +19803,16 @@
   "allowed_controls": [
     {
       "action": "scan-now",
+      "enabled": true
+    },
+    {
+      "action": "dismiss",
+      "subject_id": "op-repair-auto-d5e1c06d1547e40d25b91c228bb83d3b",
+      "enabled": true
+    },
+    {
+      "action": "retry",
+      "subject_id": "op-repair-auto-d5e1c06d1547e40d25b91c228bb83d3b",
       "enabled": true
     }
   ],
