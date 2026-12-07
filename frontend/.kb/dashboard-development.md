@@ -57,9 +57,10 @@ removal condition. Resolve application-owned cascade conflicts through ownership
 composition.
 
 Use `DashboardTable` and `DashboardTableRow` for tables on the Dashboard overview. They share
-column widths and put the status indicator in the final column. Group empty sections in one
-disclosure and keep section links available there. Use the displayed queue, repair and table
-rows for counts so a published dismissal or re-enable can move its section into the group.
+column widths and put the status indicator in the final column. Let the section accordion draw
+the divider below the final row. Group empty sections in one disclosure and keep section links
+available there. Use the displayed queue, repair and table rows for counts so a published
+dismissal or re-enable can move its section into the group.
 The dashboard API projects rerun requests and recorded comment times from successful apply
 receipts in the verified revision. Use the confirmed rerun receipt for the historical operation
 outcome as well. Keep requested reruns distinct from observed attempts.

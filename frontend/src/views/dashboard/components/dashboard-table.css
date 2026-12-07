@@ -19,6 +19,11 @@
 .dashboard-table td {
   overflow-wrap: anywhere;
 }
+/* The accordion draws the divider below the table. */
+.dashboard-table tbody tr:last-child,
+.dashboard-table tbody tr:last-child > td {
+  border-block-end: 0;
+}
 .dashboard-table td:nth-child(2),
 .dashboard-table td:nth-child(3) {
   color: var(--color-text-muted);

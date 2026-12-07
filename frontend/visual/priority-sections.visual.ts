@@ -56,6 +56,16 @@ for (const width of [1440, 864, 390]) {
         json: {
           ...emptyDashboard,
           failed_runs: [run],
+          in_progress_runs: [
+            {
+              id: 42,
+              repo: "snapcrafters/ffmpeg-2404-sdk",
+              name: "Build candidate snap",
+              role: "release-to-candidate",
+              status: "in_progress",
+              updated_at: dashboard.collected_at,
+            },
+          ],
           requested_reruns: [
             {
               id: 43,
@@ -77,5 +87,14 @@ for (const width of [1440, 864, 390]) {
     ]);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: info.outputPath(`priority-${width}.png`), animations: "disabled" });
+
+    const activity = page.getByRole("region", { name: "GitHub workflow activity", exact: true });
+    const rows = activity.locator("tbody tr");
+    const innerDivider = width <= 768 ? rows.first() : rows.first().getByRole("cell").first();
+
+    await expect(innerDivider).not.toHaveCSS("border-block-end-width", "0px");
+    await expect(activity.locator("details")).not.toHaveCSS("border-block-end-width", "0px");
+    await expect(rows.last()).toHaveCSS("border-block-end-width", "0px");
+    await expect(rows.last().getByRole("cell").first()).toHaveCSS("border-block-end-width", "0px");
   });
 }
