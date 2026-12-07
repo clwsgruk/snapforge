@@ -239,19 +239,17 @@ func TestMonitorSummaryPreservesLongTables(t *testing.T) {
 	}
 }
 
-func TestMonitorReportsWorkerFailureAfterWritingSummary(t *testing.T) {
-	t.Parallel()
-
-	receipt := ledger.MonitorPhaseReceipt{Receipt: databranch.ResultReceipt{Accepted: true, Outcome: operation.OutcomeWorkerError}}
-	report := ledger.MonitorReport{Receipts: map[string][]ledger.MonitorPhaseReceipt{"op-classify-test": {receipt}}}
+func TestMonitorReportsWorkerFailureSuccessfully(t *testing.T) {
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+	item := databranch.Operation{
+		ID: "op-repair-test", Kind: operation.KindRepair, Owner: &operation.ClaimOwner{Run: run},
+		Outcome: operation.OutcomeWorkerError, Reason: "Repair agent result missing",
+	}
+	receipt := ledger.MonitorPhaseReceipt{Receipt: databranch.ResultReceipt{Accepted: true, Outcome: item.Outcome}}
+	report := ledger.MonitorReport{Run: run, Operations: []databranch.Operation{item}, Receipts: map[string][]ledger.MonitorPhaseReceipt{item.ID: {receipt}}}
 
 	var summary strings.Builder
-	if err := outputMonitorReport(&summary, report, reportOptions{}, 0); !errors.Is(err, errReportedWorkerFailure) || summary.Len() == 0 {
-		t.Fatalf("report returned %v with %d summary bytes", err, summary.Len())
-	}
-
-	report.Receipts["op-classify-test"][0].Receipt.Outcome = operation.OutcomeSkippedNoWriteCredential
-	if err := outputMonitorReport(&summary, report, reportOptions{}, 0); err != nil {
-		t.Fatalf("report treated the missing target credential as a worker error: %v", err)
+	if err := outputMonitorReport(&summary, report, reportOptions{}, 0); err != nil || !strings.Contains(summary.String(), "worker-error. Repair agent result missing") {
+		t.Fatalf("report returned %v: %s", err, &summary)
 	}
 }

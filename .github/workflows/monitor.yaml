@@ -225,7 +225,7 @@ jobs:
           snapforge state report-monitor --scan-attempt "${SCAN_ATTEMPT:-0}"
           --require-scan="$REQUIRE_SCAN" --require-plan="$REQUIRE_PLAN"
 
-      - name: Confirm planned repair and effect jobs succeeded
+      - name: Report planned repair and effect job outcomes
         if: ${{ !cancelled() && needs.plan.result == 'success' }}
         env:
           REPAIRS: ${{ needs.plan.outputs.repairs }}
@@ -241,7 +241,6 @@ jobs:
             fi
             if (( count > 0 )) && [[ "$result" != success ]]; then
               echo "The planner reserved $count $name jobs. GitHub reported $result." | tee -a "$GITHUB_STEP_SUMMARY"
-              return 1
             fi
           }
           status=0
