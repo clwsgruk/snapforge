@@ -1,0 +1,49 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96",
+  "operation_id": "op-repair-auto-d5e1c06d1547e40d25b91c228bb83d3b",
+  "kind": "repair",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 47884120022,
+    "run_attempt": 1
+  },
+  "repair_iteration": 1,
+  "status": "failed",
+  "outcome": "worker-error",
+  "reason": "The repair agent failed at agent-result-contract.",
+  "occurred_at": "2026-12-07T18:04:28.746417047Z",
+  "subject": {
+    "repository": "snapcrafters/signal-desktop",
+    "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9"
+  },
+  "operator_retry_allowed": true,
+  "lineage": {
+    "retry_of": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd"
+  },
+  "actor": "snapforge-operator[bot]",
+  "public_evidence": [
+    {
+      "name": "round-1-agent.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 51,
+      "digest": "sha256:c9be1c02b9a8ead909fa449c4d2d1cfdc62db1c1db88ea0c1a750d4dab2ac73a"
+    },
+    {
+      "name": "round-1-prompt.txt",
+      "kind": "prompt",
+      "iteration": 1,
+      "size": 8012,
+      "digest": "sha256:0d432fcf959de504e39abc4631a9edc75e8e10e3f94c2d8221156e8ab5a72184"
+    },
+    {
+      "name": "round-1-session.json",
+      "kind": "session",
+      "iteration": 1,
+      "size": 6090,
+      "digest": "sha256:94ec53fcd6ba2956918ec9c66e4ff17bb13a5c84038b229f3efdbb97c50d71ec"
+    }
+  ]
+}

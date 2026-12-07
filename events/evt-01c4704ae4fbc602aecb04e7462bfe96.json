@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96",
+  "payload_digest": "sha256:ba024d017634f7c1b60092da5dea3cb29e57219c9e1db441da1f18bd26a388b9",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96",
+    "recorded_at": "2026-12-07T18:05:06.525734668Z",
+    "operation_id": "op-repair-auto-d5e1c06d1547e40d25b91c228bb83d3b",
+    "kind": "repair",
+    "action": "repair.failed",
+    "repository": "snapcrafters/signal-desktop",
+    "actor": "snapforge-operator[bot]",
+    "status": "failed",
+    "outcome": "worker-error",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47884120022,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47884120022/attempts/1",
+    "reason": "The repair agent failed at agent-result-contract."
+  }
+}

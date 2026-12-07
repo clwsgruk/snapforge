@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-repair-auto-d5e1c06d1547e40d25b91c228bb83d3b",
     "kind": "repair",
-    "status": "pending",
+    "status": "failed",
+    "outcome": "worker-error",
+    "reason": "The repair agent failed at agent-result-contract.",
     "subject": {
       "repository": "snapcrafters/signal-desktop",
       "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9"
@@ -12,13 +14,78 @@
       "retry_of": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd"
     },
     "created_at": "2026-12-07T17:57:33.307871956Z",
-    "updated_at": "2026-12-07T17:57:33.307871956Z",
-    "operator_retry_allowed": false,
+    "updated_at": "2026-12-07T18:04:28.746417047Z",
+    "completed_at": "2026-12-07T18:04:28.746417047Z",
+    "operator_retry_allowed": true,
     "budget": {
       "max_iterations": 3,
-      "used_iterations": 0
+      "used_iterations": 1
     },
-    "phases": [],
+    "phases": [
+      {
+        "name": "repair",
+        "job": "monitor.yaml",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47884120022,
+          "run_attempt": 1
+        },
+        "iteration": 1,
+        "started_at": "2026-12-07T18:04:28.746417047Z",
+        "completed_at": "2026-12-07T18:04:28.746417047Z"
+      }
+    ],
+    "attempts": [
+      {
+        "iteration": 1,
+        "status": "error",
+        "diagnostic": "The repair agent failed at agent-result-contract.",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "runner_seconds": 0
+        },
+        "started_at": "2026-12-07T18:04:28.746417047Z",
+        "completed_at": "2026-12-07T18:04:28.746417047Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96",
+        "member": "public/round-1-agent.log",
+        "ref": {
+          "name": "round-1-agent.log",
+          "kind": "log",
+          "iteration": 1,
+          "size": 51,
+          "digest": "sha256:c9be1c02b9a8ead909fa449c4d2d1cfdc62db1c1db88ea0c1a750d4dab2ac73a"
+        }
+      },
+      {
+        "event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96",
+        "member": "public/round-1-prompt.txt",
+        "ref": {
+          "name": "round-1-prompt.txt",
+          "kind": "prompt",
+          "iteration": 1,
+          "size": 8012,
+          "digest": "sha256:0d432fcf959de504e39abc4631a9edc75e8e10e3f94c2d8221156e8ab5a72184"
+        }
+      },
+      {
+        "event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96",
+        "member": "public/round-1-session.json",
+        "ref": {
+          "name": "round-1-session.json",
+          "kind": "session",
+          "iteration": 1,
+          "size": 6090,
+          "digest": "sha256:94ec53fcd6ba2956918ec9c66e4ff17bb13a5c84038b229f3efdbb97c50d71ec"
+        }
+      }
+    ],
     "repair_observation": {
       "observation_ref": "scan:scan-47884120022:snapcrafters/signal-desktop",
       "observed_at": "2026-12-07T17:55:39Z",
@@ -34,5 +101,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96",
+      "payload_digest": "sha256:ba024d017634f7c1b60092da5dea3cb29e57219c9e1db441da1f18bd26a388b9",
+      "occurred_at": "2026-12-07T18:04:28.746417047Z",
+      "status": "failed",
+      "outcome": "worker-error"
+    }
+  ],
+  "terminal_event_id": "evt-01c4704ae4fbc602aecb04e7462bfe96"
 }
