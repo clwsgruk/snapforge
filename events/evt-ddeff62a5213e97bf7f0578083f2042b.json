@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-ddeff62a5213e97bf7f0578083f2042b",
+  "payload_digest": "sha256:b0f03ca102e8786d20c869f37777d371b47d28d76bbd8255a6f3b25eeb93b5d7",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-ddeff62a5213e97bf7f0578083f2042b",
+    "recorded_at": "2026-12-07T20:01:40.679961573Z",
+    "operation_id": "op-decision-req-4d2363c3-e76b-4071-9506-6121f36065d5",
+    "kind": "decision",
+    "action": "decision.succeeded",
+    "repository": "snapcrafters/signal-desktop",
+    "actor": "jnsgruk",
+    "status": "succeeded",
+    "outcome": "dismissed",
+    "request_id": "req-4d2363c3-e76b-4071-9506-6121f36065d5",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "decision.yml",
+      "run_id": 47906274283,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47906274283/attempts/1",
+    "reason": "operator dismissed automatic repair for this finding"
+  }
+}
