@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-07T17:56:53.860810155Z",
+  "generated_at": "2026-12-07T17:57:33.307871956Z",
   "application_version": "a8d93ed551d7e138c47ff57ccd18a09804a1e897",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -12108,6 +12108,38 @@
       }
     },
     {
+      "id": "op-auto-apply-c552a8c657a576e28273a0cd42b2953f",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/terraform",
+        "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+        "action_id": "action-scan-c5c49fabdbd30ecf77a09d71842482d0"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-47884120022"
+      },
+      "request_id": "req-auto-c552a8c657a576e28273a0cd42b2953f",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-c5c49fabdbd30ecf77a09d71842482d0",
+        "expected_binding": "sha256:c5c49fabdbd30ecf77a09d71842482d03bcaed954b138f83f1fa8e2d8aa4ea9e"
+      },
+      "created_at": "2026-12-07T17:57:33.307871956Z",
+      "updated_at": "2026-12-07T17:57:33.307871956Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47884120022,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-c7a4a3aed718b18ed1a4c3839110917a",
       "kind": "apply",
       "status": "succeeded",
@@ -15350,6 +15382,40 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47742902402,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-repair-auto-d5e1c06d1547e40d25b91c228bb83d3b",
+      "kind": "repair",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/signal-desktop",
+        "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9"
+      },
+      "lineage": {
+        "retry_of": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd"
+      },
+      "created_at": "2026-12-07T17:57:33.307871956Z",
+      "updated_at": "2026-12-07T17:57:33.307871956Z",
+      "operator_retry_allowed": false,
+      "budget": {
+        "max_iterations": 3,
+        "used_iterations": 0
+      },
+      "phases": [],
+      "repair_observation": {
+        "observation_ref": "scan:scan-47884120022:snapcrafters/signal-desktop",
+        "observed_at": "2026-12-07T17:55:39Z",
+        "classification_id": "classification-05597176991465b2cf9027366a2abd93"
+      },
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47884120022,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -18798,7 +18864,9 @@
       "operation_id": "op-scan-47884120022",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-c552a8c657a576e28273a0cd42b2953f",
+      "submitted_at": "2026-12-07T17:57:33.307871956Z",
       "binding_hash": "sha256:c5c49fabdbd30ecf77a09d71842482d03bcaed954b138f83f1fa8e2d8aa4ea9e",
       "created_at": "2026-12-03T17:58:48Z",
       "evidence_stale": false,
