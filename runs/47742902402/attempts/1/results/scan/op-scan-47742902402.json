@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16026494214,
+    "payload_digest": "sha256:384b474b353578b91ec7d471755fe3dc79677fb368540622bffeb98d3e15c427",
+    "operation_id": "op-scan-47742902402",
+    "phase": "scan",
+    "run_id": 47742902402,
+    "run_attempt": 1
+  },
+  "event_id": "evt-ddb63017d004f88470b453a1b727838e",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-692de0cbec2197ae8c6cebb89d856e88",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "classify"
+      }
+    ]
+  }
+}
