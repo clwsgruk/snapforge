@@ -9,3 +9,35 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.session-transcript {
+  list-style: none;
+  margin: var(--dimension-150) 0;
+  max-block-size: 32rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 var(--dimension-100) 0 0;
+}
+.session-transcript li {
+  border-block-start: 1px solid var(--color-border-muted);
+  line-height: 1.5;
+  padding-block: var(--dimension-100);
+}
+.session-role {
+  color: var(--color-text-muted);
+  font-size: var(--dimension-size-fontSize-250);
+  margin-inline-end: var(--dimension-100);
+}
+.session-answer {
+  margin: 0;
+}
+.session-answer dt {
+  font-weight: 600;
+  margin-block-start: var(--dimension-100);
+  text-transform: capitalize;
+}
+.session-answer dd {
+  margin: 0;
+}
+.session-message {
+  white-space: pre-wrap;
+}

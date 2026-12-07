@@ -7,9 +7,17 @@ import type { PublicEvidence } from "@monitor/lib/dashboard-types";
 import { isJsonObject, isNumber, isString, type JsonValue } from "@monitor/lib/json";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
+import { SessionTranscript } from "./session-transcript";
 import "./agent-runs.css";
 
-type Session = { model: string; cost_usd: number | null; status: string; result: string; transcript: string };
+type Session = {
+  model: string;
+  cost_usd: number | null;
+  status: string;
+  result: string;
+  transcript: string;
+  transcript_format?: string;
+};
 
 const isSession = (value: JsonValue): value is Session => {
   if (!isJsonObject(value)) return false;
@@ -17,7 +25,12 @@ const isSession = (value: JsonValue): value is Session => {
   const metadata =
     isString(value.model) && (value.cost_usd === null || isNumber(value.cost_usd)) && isString(value.status);
 
-  return metadata && isString(value.result) && isString(value.transcript);
+  return (
+    (value.transcript_format === undefined || value.transcript_format === "indented-v1") &&
+    metadata &&
+    isString(value.result) &&
+    isString(value.transcript)
+  );
 };
 
 const readSession = async (url: string, signal: AbortSignal): Promise<Session> => {
@@ -86,7 +99,7 @@ export const AgentSessionDetail = ({
             {prompt && (
               <EvidenceFile label="System and user prompt" item={prompt} operation={operation} revision={revision} />
             )}
-            <pre tabIndex={0}>{session.transcript}</pre>
+            <SessionTranscript text={session.transcript} indented={session.transcript_format === "indented-v1"} />
           </section>
         </>
       )}

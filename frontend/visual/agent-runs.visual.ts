@@ -43,7 +43,13 @@ const repaired = {
   cost_usd: 0.037,
   status: "completed",
   result: "Updated the desktop entry path.",
-  transcript: "Tool: read completed\nAssistant: The desktop entry is installed under the new path.",
+  transcript_format: "indented-v1",
+  transcript: [
+    "Assistant: Checking the desktop entry.\n\tTool: quoted line.",
+    "Tool: read completed",
+    "Tool: read completed",
+    'Assistant: {"summary":"Updated the path.\\nChecked the entry.","verification":["desktop-file-validate"]}',
+  ].join("\n"),
 };
 
 const operation = (kind: "classify" | "repair", files: PublicEvidence[]): SnapshotOperation => ({
@@ -126,7 +132,10 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await expect(panel.getByText(classified.model)).toBeVisible();
   await expect(panel.getByText("$0.00245")).toBeVisible();
   await expect(panel.getByText(classified.result)).toBeVisible();
-  await expect(panel.getByText(classified.transcript)).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Session events" }).getByRole("listitem")).toHaveText([
+    "AssistantI checked the package index.",
+    "Toolread completed",
+  ]);
   await panel.getByText(/System and user prompt/).click();
   await expect(panel.getByText(prompt)).toBeVisible();
   await panel.getByRole("button", { name: "Close agent run details" }).click();
@@ -138,7 +147,16 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await expect(table).toHaveCount(0);
   await expect(page.getByText(repaired.model)).toBeVisible();
   await expect(page.getByText("$0.037")).toBeVisible();
-  await expect(page.getByText(repaired.transcript)).toBeVisible();
+
+  const turns = page.getByRole("list", { name: "Session events" }).getByRole("listitem");
+
+  await expect(turns).toHaveCount(3);
+  await expect(turns.nth(1)).toContainText("read completed × 2");
+  await expect(turns.last().getByText("Updated the path. Checked the entry.")).toHaveText(
+    "Updated the path.\nChecked the entry.",
+    { useInnerText: false },
+  );
+  await expect(turns.last().getByText("• desktop-file-validate")).toBeVisible();
   await expect(page.getByText(repaired.result)).toBeVisible();
   await page.getByRole("link", { name: "View owning operation" }).click();
   await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
@@ -180,7 +198,7 @@ for (const width of [1440, 864, 390]) {
 
     const panel = page.getByRole("dialog");
 
-    await expect(panel.getByText(repaired.transcript)).toBeVisible();
+    await expect(panel.getByRole("list", { name: "Session events" })).toBeVisible();
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath("agent-session.png"), animations: "disabled" });
   });

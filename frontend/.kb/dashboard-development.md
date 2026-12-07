@@ -67,7 +67,7 @@ Use `TablePagination` below history tables and lists. It aligns controls at the 
 For server-paged results, supply the available previous and next URLs. For a known result set,
 paginate after sorting and filtering, and supply its page count for direct selection.
 
-Agent Runs lists each published session, including classifier format retries. Use the event and member to distinguish invocations with identical content, and fetch session details at the displayed revision.
+Agent Runs lists each published session, including classifier format retries. Use the event and member to distinguish invocations with identical content, and fetch session details at the displayed revision. Keep transcript roles and line breaks in order, including quoted role labels in multiline assistant messages.
 
 Analytics counts retained assessments per classifier. Prefer the assessment’s recorded target run.
 Label a legacy finding’s latest observed run when it comes from a later observation. Link failed
