@@ -89,6 +89,18 @@ for (const width of [1440, 864, 390]) {
     await page.screenshot({ path: info.outputPath(`priority-${width}.png`), animations: "disabled" });
 
     const activity = page.getByRole("region", { name: "GitHub workflow activity", exact: true });
+    const failures = page.getByRole("region", { name: "Failed GitHub workflows", exact: true });
+    const precedingTableEnd = await failures.getByRole("table").evaluate((el) => el.getBoundingClientRect().bottom);
+    const tableStart = await activity.getByRole("table").evaluate((el) => el.getBoundingClientRect().top);
+
+    const [headingStart, headingEnd] = await activity.getByRole("heading").evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+
+      return [top, bottom];
+    });
+
+    expect(headingStart - precedingTableEnd).toBeGreaterThan(tableStart - headingEnd);
+
     const rows = activity.locator("tbody tr");
     const innerDivider = width <= 768 ? rows.first() : rows.first().getByRole("cell").first();
 

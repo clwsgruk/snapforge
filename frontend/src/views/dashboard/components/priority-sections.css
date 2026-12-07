@@ -5,6 +5,12 @@
   --accordion-item-content-padding-inline: 0;
   min-inline-size: 0;
 }
+.overview-sections > section > details {
+  --accordion-item-content-padding-block: var(--dimension-050);
+}
+.overview-sections > section:has(> details[open]) + * {
+  margin-block-start: var(--dimension-400);
+}
 .overview-sections__heading,
 .overview-sections__empty-list li {
   align-items: center;

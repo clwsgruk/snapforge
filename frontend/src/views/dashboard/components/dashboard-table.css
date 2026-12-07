@@ -1,6 +1,3 @@
-.dashboard-table-shell {
-  margin-block-start: var(--dimension-150);
-}
 .dashboard-table {
   table-layout: fixed;
 }

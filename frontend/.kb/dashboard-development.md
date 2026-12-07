@@ -58,7 +58,8 @@ composition.
 
 Use `DashboardTable` and `DashboardTableRow` for tables on the Dashboard overview. They share
 column widths and put the status indicator in the final column. Let the section accordion draw
-the divider below the final row. Group empty sections in one disclosure and keep section links
+the divider below the final row. Keep headings close to their content and put the larger gap
+after each expanded section's divider. Group empty sections in one disclosure and keep section links
 available there. Use the displayed queue, repair and table rows for counts so a published
 dismissal or re-enable can move its section into the group.
 The dashboard API projects rerun requests and recorded comment times from successful apply

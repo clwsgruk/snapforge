@@ -172,7 +172,6 @@
 .repair-status-list {
   display: grid;
   gap: var(--dimension-150);
-  margin-block-start: var(--dimension-150);
 }
 .repair-status-card {
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
