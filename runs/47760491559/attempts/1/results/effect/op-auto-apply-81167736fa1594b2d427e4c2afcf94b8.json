@@ -1,0 +1,17 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16034277344,
+    "payload_digest": "sha256:8591a16184037900416b9a854ae123164fcf4235b2021c4c4db4ae4072882410",
+    "operation_id": "op-auto-apply-81167736fa1594b2d427e4c2afcf94b8",
+    "phase": "effect",
+    "run_id": 47760491559,
+    "run_attempt": 1
+  },
+  "event_id": "evt-e4d99379dc46962316c9e6c982c69e7f",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": []
+  }
+}
