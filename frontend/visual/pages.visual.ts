@@ -96,7 +96,7 @@ for (const width of [1440, 864, 390]) {
         json: {
           ...emptyDashboard,
           operations: [repair],
-          allowed_controls: [{ action: "retry", subject_id: repair.id, enabled: true }],
+          allowed_controls: ["retry", "dismiss"].map((action) => ({ action, subject_id: repair.id, enabled: true })),
         },
       }),
     );
@@ -113,6 +113,7 @@ for (const width of [1440, 864, 390]) {
     await expect(card.getByText(/No repair attempts were recorded/)).toBeVisible();
     await expect(card.getByText("A retry starts a new repair with up to 3 attempts.")).toBeVisible();
     await expect(retry).toBeEnabled();
+    await expect(card.getByRole("button", { name: "Dismiss", exact: true })).toBeEnabled();
     await expect(runLink).toHaveAttribute("href", "https://github.com/clwsgruk/snapforge/actions/runs/42/attempts/1");
     await page.evaluate(() => document.fonts.ready);
 
@@ -131,5 +132,17 @@ for (const width of [1440, 864, 390]) {
     await expect(flyout.getByText(reason)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(inspect).toBeFocused();
+    await page.route("**/api/v1/actions", async (route) => {
+      const request = route.request().postDataJSON();
+
+      expect(request).toMatchObject({ action: "dismiss", subject_id: repair.id, expected_binding: "" });
+      await route.fulfill({
+        status: 202,
+        json: { ...request, state: "submitted", submitted_at: emptyDashboard.collected_at },
+      });
+    });
+    await card.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await expect(card.getByRole("status")).toContainText("Submitted · dismiss");
+    await expect(retry).toBeDisabled();
   });
 }

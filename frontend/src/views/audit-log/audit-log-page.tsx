@@ -25,6 +25,7 @@ const actionLabels = new Map([
   ["approved-remediation", "Approved remediation"],
   ["rejected-remediation", "Rejected remediation"],
   ["requested-revision", "Requested revision"],
+  ["dismissed-repair", "Dismissed repair"],
   ["acknowledged-finding", "Acknowledged finding"],
 ]);
 

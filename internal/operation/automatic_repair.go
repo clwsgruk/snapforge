@@ -24,7 +24,18 @@ func UsesAutomaticRepairNamespace(id string) bool {
 // AutomaticRepairID identifies one initial repair for a repository finding.
 // Operator retries and revisions have their own identities.
 func AutomaticRepairID(repository, findingID string) string {
-	sum := sha256.Sum256([]byte(repository + "\x00" + findingID))
+	return AutomaticRepairAfter(repository, findingID, "")
+}
+
+// AutomaticRepairAfter binds a fresh automatic claim to the dismissed repair.
+// An empty predecessor preserves the original per-finding identity.
+func AutomaticRepairAfter(repository, findingID, predecessor string) string {
+	binding := repository + "\x00" + findingID
+	if predecessor != "" {
+		binding += "\x00" + predecessor
+	}
+
+	sum := sha256.Sum256([]byte(binding))
 
 	return automaticRepairPrefix + hex.EncodeToString(sum[:16])
 }

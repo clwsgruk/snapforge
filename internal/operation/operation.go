@@ -103,6 +103,8 @@ const (
 	OutcomeRejected Outcome = "rejected"
 	// OutcomeRevisionRequested continues the repair with the remaining budget.
 	OutcomeRevisionRequested Outcome = "revision-requested"
+	// OutcomeDismissed releases a failed repair for a later monitor scan.
+	OutcomeDismissed Outcome = "dismissed"
 	// OutcomeRetryRequested starts a new linked repair with a fresh budget.
 	OutcomeRetryRequested Outcome = "retry-requested"
 	// OutcomeStaleBinding means the decision no longer matches its bound inputs.
@@ -157,6 +159,7 @@ var outcomeRules = map[Outcome]outcomeRule{
 	OutcomeApproved:                 {status: StatusSucceeded, kinds: []Kind{KindDecision}},
 	OutcomeRejected:                 {status: StatusSucceeded, kinds: []Kind{KindDecision}},
 	OutcomeRevisionRequested:        {status: StatusSucceeded, kinds: []Kind{KindDecision}},
+	OutcomeDismissed:                {status: StatusSucceeded, kinds: []Kind{KindDecision}},
 	OutcomeRetryRequested:           {status: StatusSucceeded, kinds: []Kind{KindDecision}},
 	OutcomeStaleBinding:             {status: StatusFailed, kinds: []Kind{KindDecision, KindApply, KindClassify}},
 	OutcomeExpired:                  {status: StatusFailed, kinds: []Kind{KindDecision, KindApply}},

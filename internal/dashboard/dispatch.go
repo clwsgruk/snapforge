@@ -287,7 +287,7 @@ func boundTarget(view View, request DispatchRequest) (string, error) {
 		}
 	}
 
-	if request.Action == operation.ActionRetry && request.BindingHash == "" {
+	if request.Action.RepairReview() && request.BindingHash == "" {
 		for _, op := range view.Operations {
 			if op.ID == request.SubjectID && op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed {
 				return op.ID, nil

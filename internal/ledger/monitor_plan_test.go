@@ -1,11 +1,15 @@
 package ledger
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"hegel.dev/go/hegel"
+
+	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -150,5 +154,110 @@ func TestMonitorReconsidersRefusedTimeoutOnce(t *testing.T) {
 				t.Fatalf("new claim lost the timeout or its exact target: %+v", action)
 			}
 		}
+	}
+}
+
+func TestDismissalReleasesOneFreshEligibleRepair(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		r := reduction{state: testBase(), now: testPublishTime, changes: map[string]Record{}}
+		repo := "snapcrafters/example"
+		finding := observation.Finding{ID: "finding-failure", Repository: repo, Kind: "failed-run", Status: observation.FindingOpen, LastSeenAt: r.now, SourceURL: "https://github.com/snapcrafters/example/actions/runs/42/attempts/1"}
+		d := &r.state.Dashboard
+		d.Findings = []observation.Finding{finding}
+		d.Classifications = []observation.Classification{{ID: "classification-failure", Repository: repo, FindingID: finding.ID, CreatedAt: r.now, SourceURL: finding.SourceURL, Authoritative: true, Disposition: observation.NonTransient, Summary: "Broken source patch."}}
+		d.LastScan = &databranch.Scan{ID: "scan-current", Status: databranch.ScanComplete, StartedAt: r.now, Run: operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}}
+		d.Coverage = []databranch.RepositoryCoverage{{Repository: repo, ScanID: "scan-current", CollectedAt: r.now}}
+		parent := databranch.Operation{ID: operation.AutomaticRepairID(repo, finding.ID), Kind: operation.KindRepair, Status: operation.StatusFailed, Outcome: operation.OutcomeWorkerError, OperatorRetryAllowed: true, Subject: operation.Subject{Repository: repo, FindingID: finding.ID}}
+
+		rounds := hegel.Draw(ht, hegel.Integers(1, 4))
+		for round := range rounds {
+			parent.Status, parent.Outcome, parent.OperatorRetryAllowed = operation.StatusFailed, operation.OutcomeWorkerError, true
+			r.state.Operations[parent.ID] = databranch.OperationRecord{Operation: parent}
+			r.storeOperationProjection(parent)
+			r.projectOperatorControls()
+
+			dismissRepairFixture(ht, &r, parent, round)
+
+			checkPlan := func(want int) []databranch.WorkItem {
+				ht.Helper()
+
+				plan := databranch.MonitorPlan{Owner: *directOwner(d.LastScan.Run)}
+				if err := r.planRepairs(&plan, d.LastScan); err != nil || len(plan.Repairs.Include) != want {
+					ht.Fatalf("expected %d claims: %+v, %v", want, plan, err)
+				}
+
+				return plan.Repairs.Include
+			}
+			d.LastScan.StartedAt = r.now.Add(-time.Second)
+
+			checkPlan(0) // The scan began between evaluation and signed publication.
+
+			r.now = r.now.Add(time.Hour)
+			d.LastScan.StartedAt = r.now
+			d.Coverage[0].Stale = true
+
+			checkPlan(0)
+
+			d.Coverage[0].Stale = false
+			record := r.state.Operations[parent.ID]
+			record.Operation.OperatorRetryAllowed = false
+			r.state.Operations[parent.ID] = record
+
+			checkPlan(0) // A late owner success can supersede a recovered failure.
+
+			record.Operation = parent
+			r.state.Operations[parent.ID] = record
+			item := checkPlan(1)[0]
+
+			child := r.state.Operations[item.ID].Operation
+			if child.ID == parent.ID || child.Lineage.RetryOf != parent.ID || child.Owner.Run != d.LastScan.Run || child.Budget.UsedIterations != 0 {
+				ht.Fatalf("wrong replacement: %+v", child)
+			}
+
+			checkPlan(0)
+
+			parent = child
+		}
+	})
+}
+
+func dismissRepairFixture(ht *hegel.T, r *reduction, parent databranch.Operation, round int) {
+	ht.Helper()
+
+	id := fmt.Sprintf("req-dismiss-%d", round)
+	run := operation.Run{Repository: directRepo, Workflow: "decision.yml", ID: int64(500 + round), Attempt: 1}
+
+	event, err := action.EvaluateDispatch(r.state.Dashboard, action.DecisionInput{Action: operation.ActionDismiss, Actor: operation.OperatorActor, RequestID: id, SubjectID: parent.ID}, run, r.now.Add(-time.Minute))
+	if err != nil || event.Outcome != operation.OutcomeDismissed {
+		ht.Fatalf("evaluate dismissal: %s, %v", event.Outcome, err)
+	}
+
+	retry, err := action.EvaluateDispatch(r.state.Dashboard, action.DecisionInput{Action: operation.ActionRetry, Actor: operation.OperatorActor, RequestID: id + "-retry", SubjectID: parent.ID}, run, r.now)
+	if err != nil || retry.Outcome != operation.OutcomeRetryRequested {
+		ht.Fatalf("retry evaluation: %s, %v", retry.Outcome, err)
+	}
+
+	before := len(r.state.Operations)
+	if err := r.processEvent(event); err != nil {
+		ht.Fatal(err)
+	}
+
+	if len(r.state.Operations) != before+1 || r.state.Operations[parent.ID].Operation.Outcome != operation.OutcomeWorkerError || r.controlEnabled(*event.Intent) {
+		ht.Fatal("dismissal rewrote the failure, reserved a child, or kept its control")
+	}
+
+	if err := r.processEvent(event); err != nil {
+		ht.Fatal(err)
+	}
+
+	if err := r.processEvent(retry); !errors.Is(err, ErrBindingConflict) {
+		ht.Fatalf("competing retry after dismissal: %v", err)
+	}
+
+	path := databranch.OperationPath(event.OperationID)
+	delete(r.state.Operations, event.OperationID)
+
+	if err := loadRecord(&r.state, path, r.changes[path].Content); err != nil {
+		ht.Fatal(err)
 	}
 }

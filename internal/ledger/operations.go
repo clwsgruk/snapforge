@@ -79,6 +79,12 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 		projected.CompletedAt = event.OccurredAt
 	}
 
+	// A dismissal becomes actionable when the publisher records it. An
+	// already-running scan may have started after the decision worker ran.
+	if advance && event.Kind == operation.KindDecision && event.Outcome == operation.OutcomeDismissed && r.now.After(projected.UpdatedAt) {
+		projected.UpdatedAt = r.now
+	}
+
 	if event.Kind == operation.KindRepair {
 		if projected.Budget == nil {
 			projected.Budget = &databranch.RepairBudget{MaxIterations: operation.MaxRepairIterations}

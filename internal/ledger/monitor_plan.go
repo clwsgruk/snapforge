@@ -164,19 +164,30 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 		return strings.Compare(a.ID, b.ID)
 	})
 
+	dismissals := r.latestDismissals()
+
 	for _, finding := range findings {
 		if _, eligible := databranch.CurrentSourceDefect(finding, d.Classifications); !eligible || !databranch.HasCurrentRepairCoverage(scan, d.Coverage, finding) {
 			continue
 		}
 
-		id := operation.AutomaticRepairID(finding.Repository, finding.ID)
+		decision := dismissals[operation.Subject{Repository: finding.Repository, FindingID: finding.ID}]
+		if decision.ID != "" && (!scan.StartedAt.After(decision.UpdatedAt) || !r.state.Operations[decision.Lineage.RetryOf].Operation.OperatorRetryAllowed) {
+			plan.Deferred++
+
+			continue
+		}
+
+		predecessor := decision.Lineage.RetryOf
+
+		id := operation.AutomaticRepairAfter(finding.Repository, finding.ID, predecessor)
 		if _, exists := r.state.Operations[id]; exists {
 			plan.AlreadyOwned++
 
 			continue
 		}
 
-		if r.options.DeferredRepair.ObservedOpen(id, finding.Repository, d.Observations.PullRequests) {
+		if r.options.DeferredRepair.ObservedOpen(operation.AutomaticRepairID(finding.Repository, finding.ID), finding.Repository, d.Observations.PullRequests) {
 			plan.DeferredRepair = r.options.DeferredRepair
 			plan.Deferred++
 
@@ -189,7 +200,7 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 			continue
 		}
 
-		child, err := r.reserveRepairClaim(finding, r.now, &plan.Owner)
+		child, err := r.reserveRepairClaim(finding, id, predecessor, r.now, &plan.Owner)
 		if err != nil {
 			return err
 		}

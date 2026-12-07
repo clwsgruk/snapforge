@@ -31,6 +31,7 @@ export const RetryCard = ({
   const outcome = outcomeFor(dashboard.operations, submission?.requestID);
   const canSubmit = Boolean(dashboard.mutations_enabled && dashboard.csrf_token && !busy.has(operation.id));
   const control = controlFor(dashboard.allowed_controls, "retry", operation.id);
+  const dismiss = controlFor(dashboard.allowed_controls, "dismiss", operation.id);
   const reason = operationReason(operation);
   const runURL = latestActionsRunURL(operation);
   const limit = operation.budget?.max_iterations;
@@ -60,6 +61,15 @@ export const RetryCard = ({
           >
             Retry repair
           </Button>
+          {dismiss?.enabled && (
+            <Button
+              importance="secondary"
+              disabled={!canSubmit || Boolean(submission)}
+              onClick={() => void send("dismiss", operation.id, "")}
+            >
+              Dismiss
+            </Button>
+          )}
           {pendingRequest && (
             <Button
               importance="secondary"
@@ -74,12 +84,17 @@ export const RetryCard = ({
               ? `A retry starts a new repair with up to ${limit} ${limit === 1 ? "attempt" : "attempts"}.`
               : "A retry starts a new repair with a fresh attempt budget."}
           </span>
+          {dismiss?.enabled && (
+            <span className="control-help">
+              Dismiss lets the next scan reconsider this repair if the failure is still eligible.
+            </span>
+          )}
         </div>
         {submission && (
           <p className="control-help" role="status">
             {outcome
               ? `${outcome.label} · ${operationReason(outcome) ?? outcome.outcome ?? "Outcome recorded"} · ${outcome.request_id}`
-              : `Submitted · retry · ${submission.requestID}`}
+              : `Submitted · ${submission.action} · ${submission.requestID}`}
           </p>
         )}
       </div>

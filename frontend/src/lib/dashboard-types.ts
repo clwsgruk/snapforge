@@ -263,6 +263,7 @@ export type OperatorControlAction =
   | "approve"
   | "reject"
   | "revise"
+  | "dismiss"
   | "retry"
   | "rerun"
   | "enable-workflow"

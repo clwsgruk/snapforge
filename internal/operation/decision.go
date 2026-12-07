@@ -22,6 +22,8 @@ const (
 	ActionRevise Action = "revise"
 	// ActionRetry starts a linked repair with a fresh iteration budget.
 	ActionRetry Action = "retry"
+	// ActionDismiss releases a failed repair for reconsideration at the next eligible scan.
+	ActionDismiss Action = "dismiss"
 	// ActionRerun reruns a bound failed workflow attempt.
 	ActionRerun Action = "rerun"
 	// ActionEnable re-enables a workflow disabled by GitHub for inactivity.
@@ -52,12 +54,15 @@ func ValidOperator(actor string) bool {
 // ValidAction reports whether action is one of the fixed dashboard controls.
 func ValidAction(action Action) bool {
 	switch action {
-	case ActionScan, ActionApprove, ActionReject, ActionRevise, ActionRetry, ActionRerun, ActionEnable, ActionCancel, ActionNotify:
+	case ActionScan, ActionApprove, ActionReject, ActionRevise, ActionRetry, ActionDismiss, ActionRerun, ActionEnable, ActionCancel, ActionNotify:
 		return true
 	default:
 		return false
 	}
 }
+
+// RepairReview reports whether an action reviews a failed repair by operation ID.
+func (a Action) RepairReview() bool { return a == ActionRetry || a == ActionDismiss }
 
 // DecisionAction reports whether action is dispatched to decision.yml rather
 // than directly to monitor.yaml.

@@ -62,7 +62,11 @@ const decisionQueue = (dashboard: Dashboard, submissions: DecisionRequests["subm
     (operation) =>
       operation.kind === "repair" &&
       (controlFor(controls, "retry", operation.id) ||
-        Boolean(submissions[operation.id]) ||
+        (Boolean(submissions[operation.id]) &&
+          !operations.some(
+            (item) =>
+              item.kind === "decision" && item.outcome === "dismissed" && item.intent?.subject_id === operation.id,
+          )) ||
         pendingRetries.has(operation.id)),
   );
 

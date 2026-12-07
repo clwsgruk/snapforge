@@ -54,7 +54,7 @@ func decisionTarget(dashboard databranch.Dashboard, request DecisionRequest) (op
 			return item.Subject, item.Lineage
 		}
 
-		if request.Action == operation.ActionRetry && request.ExpectedBinding == "" && item.ID == request.SubjectID && item.Kind == operation.KindRepair {
+		if request.Action.RepairReview() && request.ExpectedBinding == "" && item.ID == request.SubjectID && item.Kind == operation.KindRepair {
 			return item.Subject, operation.Lineage{RetryOf: item.ID}
 		}
 	}

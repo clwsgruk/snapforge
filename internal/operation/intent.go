@@ -45,7 +45,8 @@ func ValidIntentDigest(value string) bool { return intentDigestPattern.MatchStri
 // Validate checks the input contract and legal verb for this operation kind.
 func (i Intent) Validate(kind Kind) error {
 	if !DecisionAction(i.Action) || !ValidIdentifier(i.SubjectID) ||
-		(i.ExpectedBinding == "" && i.Action != ActionRetry) ||
+		(i.ExpectedBinding == "" && !i.Action.RepairReview()) ||
+		(i.Action == ActionDismiss && i.ExpectedBinding != "") ||
 		(i.ExpectedBinding != "" && !ValidIdentifier(i.ExpectedBinding)) ||
 		(i.Action == ActionRevise && !digest.MatchString(i.GuidanceDigest)) ||
 		(i.Action != ActionRevise && i.GuidanceDigest != "") ||
@@ -65,6 +66,8 @@ func (i Intent) Authorizes(outcome Outcome) bool {
 		return i.Action == ActionReject
 	case OutcomeRevisionRequested:
 		return i.Action == ActionRevise
+	case OutcomeDismissed:
+		return i.Action == ActionDismiss
 	case OutcomeRetryRequested:
 		return i.Action == ActionRetry
 	default:

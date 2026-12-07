@@ -108,11 +108,11 @@ func bindDecision(dashboard databranch.Dashboard, request DecisionRequest) (oper
 		return outcomeFor(request.Action), reasonFor(request.Action)
 	}
 
-	if request.Action == operation.ActionRetry && request.ExpectedBinding == "" {
+	if request.Action.RepairReview() && request.ExpectedBinding == "" {
 		for _, op := range dashboard.Operations {
 			if op.ID == request.SubjectID && op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed &&
 				op.Subject == request.Subject && request.Lineage.RetryOf == op.ID {
-				return operation.OutcomeRetryRequested, "operator retry authorized with a fresh repair budget"
+				return outcomeFor(request.Action), reasonFor(request.Action)
 			}
 		}
 	}
@@ -154,6 +154,8 @@ func outcomeFor(action operation.Action) operation.Outcome {
 		return operation.OutcomeRejected
 	case operation.ActionRevise:
 		return operation.OutcomeRevisionRequested
+	case operation.ActionDismiss:
+		return operation.OutcomeDismissed
 	case operation.ActionRetry:
 		return operation.OutcomeRetryRequested
 	default:
@@ -169,6 +171,8 @@ func reasonFor(action operation.Action) string {
 		return "operator rejected the exact proposal binding"
 	case operation.ActionRevise:
 		return "operator requested a bound repair revision"
+	case operation.ActionDismiss:
+		return "operator dismissed the failed repair for reconsideration on the next eligible scan"
 	case operation.ActionRetry:
 		return "operator requested a linked repair retry"
 	case operation.ActionRerun:

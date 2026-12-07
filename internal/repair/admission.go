@@ -89,7 +89,7 @@ func (b AdmissionBinding) Evidence(dashboard databranch.Dashboard) (AdmissionEvi
 }
 
 func (b AdmissionBinding) currentAutomaticSource(dashboard databranch.Dashboard, finding observation.Finding) bool {
-	if b.OperationID != operation.AutomaticRepairID(finding.Repository, finding.ID) {
+	if b.OperationID != operation.AutomaticRepairAfter(finding.Repository, finding.ID, b.Lineage.RetryOf) {
 		return false
 	}
 

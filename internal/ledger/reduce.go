@@ -126,7 +126,7 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 	if event.Kind == operation.KindRepair && operation.UsesAutomaticRepairNamespace(event.OperationID) {
 		record, exists := r.state.Operations[event.OperationID]
 		if !exists || record.Operation.Subject != event.Subject || record.Operation.Lineage != event.Lineage ||
-			event.RequestID != "" || event.OperationID != operation.AutomaticRepairID(event.Subject.Repository, event.Subject.FindingID) {
+			event.RequestID != "" || event.OperationID != operation.AutomaticRepairAfter(event.Subject.Repository, event.Subject.FindingID, event.Lineage.RetryOf) {
 			return false, fmt.Errorf("%w: automatic repair has no matching scan reservation", ErrBindingConflict)
 		}
 	}

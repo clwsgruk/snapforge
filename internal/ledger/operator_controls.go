@@ -195,7 +195,7 @@ func (r *reduction) projectOperatorControls() {
 	retried := make(map[string]bool)
 
 	for _, op := range dashboard.Operations {
-		if op.Kind == operation.KindDecision && op.Outcome == operation.OutcomeRetryRequested {
+		if op.Kind == operation.KindDecision && (op.Outcome == operation.OutcomeRetryRequested || op.Outcome == operation.OutcomeDismissed) {
 			retried[op.Lineage.RetryOf] = true
 		}
 	}
@@ -203,7 +203,8 @@ func (r *reduction) projectOperatorControls() {
 	for _, op := range dashboard.Operations {
 		if op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed && !retried[op.ID] &&
 			databranch.CanRepair(dashboard.Findings, dashboard.Classifications, op.Subject.Repository, op.Subject.FindingID) {
-			controls = append(controls, databranch.Control{Action: string(operation.ActionRetry), SubjectID: op.ID, Enabled: true})
+			controls = append(controls, databranch.Control{Action: string(operation.ActionRetry), SubjectID: op.ID, Enabled: true},
+				databranch.Control{Action: string(operation.ActionDismiss), SubjectID: op.ID, Enabled: true})
 		}
 	}
 

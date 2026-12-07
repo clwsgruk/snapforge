@@ -176,6 +176,8 @@ func decisionAction(outcome operation.Outcome) string {
 		return "rejected-remediation"
 	case operation.OutcomeRevisionRequested:
 		return "requested-revision"
+	case operation.OutcomeDismissed:
+		return "dismissed-repair"
 	case operation.OutcomeRetryRequested:
 		return "requested-retry"
 	default:

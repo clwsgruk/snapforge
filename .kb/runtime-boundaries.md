@@ -50,7 +50,7 @@ Opening or reusing a PR needs an authenticated approval bound to the staged comm
 Keep the `snapforge-operator` private key on the operator host. The operator App reads the
 verified snapshot and dispatches dashboard requests. Bind mutations to the allowed host, exact
 origin, CSRF checks and a fresh verified snapshot with the matching control. Stale or untrusted
-state is read-only. [Dashboard authorization](../docs/safety-model.md#dashboard-authorization)
+state is read-only. Dismissing a failed repair records the decision without reserving a child. A scan that starts after publication can reserve one linked repair when the finding still meets automatic admission. [Dashboard authorization](../docs/safety-model.md#dashboard-authorization)
 
 ## §5 - Public evidence
 

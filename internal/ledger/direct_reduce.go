@@ -101,6 +101,8 @@ func (r *reduction) bindDecisionChild(event operation.Envelope, receipt *databra
 		id, _ = operation.IDForRequest(operation.KindApply, decision.RequestID)
 	case operation.OutcomeRetryRequested, operation.OutcomeRevisionRequested:
 		id, _ = operation.RepairIDForRequest(decision.Intent.Action, decision.RequestID)
+	default:
+		return
 	}
 
 	child := r.state.Operations[id].Operation

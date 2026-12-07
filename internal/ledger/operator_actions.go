@@ -56,10 +56,11 @@ func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
 		return fmt.Errorf("%w: decision no longer matches an enabled control", ErrBindingConflict)
 	}
 
-	if intent.Action == operation.ActionRetry && intent.ExpectedBinding == "" {
+	if intent.Action.RepairReview() && intent.ExpectedBinding == "" {
 		parent, ok := r.state.Operations[intent.SubjectID]
-		if !ok || parent.Operation.Subject != event.Subject || event.Lineage != (operation.Lineage{RetryOf: intent.SubjectID}) {
-			return fmt.Errorf("%w: retry parent differs from the authorized repair", ErrBindingConflict)
+		if !ok || parent.Operation.Kind != operation.KindRepair || !parent.Operation.Status.Terminal() || !parent.Operation.OperatorRetryAllowed ||
+			parent.Operation.Subject != event.Subject || event.Lineage != (operation.Lineage{RetryOf: intent.SubjectID}) {
+			return fmt.Errorf("%w: decision parent differs from the authorized repair", ErrBindingConflict)
 		}
 
 		return nil
