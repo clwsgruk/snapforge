@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-a1dec0ddb02e9b254857285e7ce0d68e",
+  "payload_digest": "sha256:cb2551d4e773e5369be6b287695d1f3f6985ca96847ba4bc14e0a39d964af77a",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-a1dec0ddb02e9b254857285e7ce0d68e",
+    "recorded_at": "2026-12-07T03:48:32.542053301Z",
+    "operation_id": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd",
+    "kind": "repair",
+    "action": "repair.failed",
+    "repository": "snapcrafters/signal-desktop",
+    "actor": "clwsgruk",
+    "status": "failed",
+    "outcome": "worker-error",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 47742902402,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47742902402/attempts/1",
+    "reason": "worker step outcome failure: operation envelope is empty"
+  }
+}

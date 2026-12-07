@@ -1,0 +1,46 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-a1dec0ddb02e9b254857285e7ce0d68e",
+  "operation_id": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd",
+  "kind": "repair",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 47742902402,
+    "run_attempt": 1
+  },
+  "repair_iteration": 1,
+  "status": "failed",
+  "outcome": "worker-error",
+  "reason": "worker step outcome failure: operation envelope is empty",
+  "occurred_at": "2026-12-07T03:47:49.034190079Z",
+  "subject": {
+    "repository": "snapcrafters/signal-desktop",
+    "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9"
+  },
+  "operator_retry_allowed": true,
+  "actor": "clwsgruk",
+  "public_evidence": [
+    {
+      "name": "round-1-agent.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 51,
+      "digest": "sha256:c9be1c02b9a8ead909fa449c4d2d1cfdc62db1c1db88ea0c1a750d4dab2ac73a"
+    },
+    {
+      "name": "round-1-prompt.txt",
+      "kind": "prompt",
+      "iteration": 1,
+      "size": 5919,
+      "digest": "sha256:cba6dba09433dfe834732850a4d44afea52a4eda7bc46d3eebd67c0f980d20d7"
+    },
+    {
+      "name": "round-1-session.json",
+      "kind": "session",
+      "iteration": 1,
+      "size": 2243,
+      "digest": "sha256:71a9e0c54c8bb05db35219a00fda1edc2562543883386a674226a0bb958dd63d"
+    }
+  ]
+}
