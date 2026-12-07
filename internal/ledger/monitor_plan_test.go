@@ -157,7 +157,7 @@ func TestMonitorReconsidersRefusedTimeoutOnce(t *testing.T) {
 	}
 }
 
-func TestDismissalReleasesOneFreshEligibleRepair(t *testing.T) {
+func TestDismissalSuppressesOnlyTheSameFinding(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		r := reduction{state: testBase(), now: testPublishTime, changes: map[string]Record{}}
 		repo := "snapcrafters/example"
@@ -165,58 +165,64 @@ func TestDismissalReleasesOneFreshEligibleRepair(t *testing.T) {
 		d := &r.state.Dashboard
 		d.Findings = []observation.Finding{finding}
 		d.Classifications = []observation.Classification{{ID: "classification-failure", Repository: repo, FindingID: finding.ID, CreatedAt: r.now, SourceURL: finding.SourceURL, Authoritative: true, Disposition: observation.NonTransient, Summary: "Broken source patch."}}
-		d.LastScan = &databranch.Scan{ID: "scan-current", Status: databranch.ScanComplete, StartedAt: r.now, Run: operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}}
+		d.LastScan = &databranch.Scan{ID: "scan-current", OperationID: "op-scan-current", Status: databranch.ScanComplete, StartedAt: r.now, Run: operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}}
 		d.Coverage = []databranch.RepositoryCoverage{{Repository: repo, ScanID: "scan-current", CollectedAt: r.now}}
 		parent := databranch.Operation{ID: operation.AutomaticRepairID(repo, finding.ID), Kind: operation.KindRepair, Status: operation.StatusFailed, Outcome: operation.OutcomeWorkerError, OperatorRetryAllowed: true, Subject: operation.Subject{Repository: repo, FindingID: finding.ID}}
 
-		rounds := hegel.Draw(ht, hegel.Integers(1, 4))
-		for round := range rounds {
-			parent.Status, parent.Outcome, parent.OperatorRetryAllowed = operation.StatusFailed, operation.OutcomeWorkerError, true
-			r.state.Operations[parent.ID] = databranch.OperationRecord{Operation: parent}
-			r.storeOperationProjection(parent)
-			r.projectOperatorControls()
+		// Dismissing an operator-initiated repair must also prevent the first
+		// automatic claim, even when its deterministic ID has never been used.
+		parent.ID = "op-repair-manual"
+		r.state.Operations[parent.ID] = databranch.OperationRecord{Operation: parent}
+		r.storeOperationProjection(parent)
+		r.projectOperatorControls()
+		dismissRepairFixture(ht, &r, parent, 0)
 
-			dismissRepairFixture(ht, &r, parent, round)
+		restored, err := cloneState(r.state)
+		if err != nil {
+			ht.Fatal(err)
+		}
 
-			checkPlan := func(want int) []databranch.WorkItem {
-				ht.Helper()
+		r.state = restored
+		d = &r.state.Dashboard
+		d.Observations.InProgressRuns = []observation.WorkflowRun{{Repository: repo, HeadSHA: strings.Repeat("b", 40), Status: "in_progress"}}
 
-				plan := databranch.MonitorPlan{Owner: *directOwner(d.LastScan.Run)}
-				if err := r.planRepairs(&plan, d.LastScan); err != nil || len(plan.Repairs.Include) != want {
-					ht.Fatalf("expected %d claims: %+v, %v", want, plan, err)
-				}
+		other := finding
+		other.ID = "finding-new-head"
+		d.Findings = append(d.Findings, other)
+		classification := d.Classifications[0]
+		classification.ID, classification.FindingID = "classification-new-head", other.ID
+		d.Classifications = append(d.Classifications, classification)
 
-				return plan.Repairs.Include
-			}
-			d.LastScan.StartedAt = r.now.Add(-time.Second)
-
-			checkPlan(0) // The scan began between evaluation and signed publication.
-
+		for round := range hegel.Draw(ht, hegel.Integers(2, 5)) {
 			r.now = r.now.Add(time.Hour)
-			d.LastScan.StartedAt = r.now
-			d.Coverage[0].Stale = true
 
-			checkPlan(0)
+			d.LastScan.StartedAt, d.Coverage[0].CollectedAt = r.now, r.now
+			d.LastScan.ID = fmt.Sprintf("scan-%d", round+50)
+			d.LastScan.OperationID = "op-" + d.LastScan.ID
+			d.Coverage[0].ScanID = d.LastScan.ID
+			d.Findings[0].SourceURL = fmt.Sprintf("https://github.com/%s/actions/runs/42/attempts/%d", repo, round+25)
 
-			d.Coverage[0].Stale = false
-			record := r.state.Operations[parent.ID]
-			record.Operation.OperatorRetryAllowed = false
-			r.state.Operations[parent.ID] = record
-
-			checkPlan(0) // A late owner success can supersede a recovered failure.
-
-			record.Operation = parent
-			r.state.Operations[parent.ID] = record
-			item := checkPlan(1)[0]
-
-			child := r.state.Operations[item.ID].Operation
-			if child.ID == parent.ID || child.Lineage.RetryOf != parent.ID || child.Owner.Run != d.LastScan.Run || child.Budget.UsedIterations != 0 {
-				ht.Fatalf("wrong replacement: %+v", child)
+			d.Findings[0].ObservationRef = "scan:" + d.LastScan.ID + ":" + repo
+			for i := range d.Findings {
+				d.Findings[i].LastSeenAt, d.Classifications[i].CreatedAt = r.now, r.now
 			}
 
-			checkPlan(0)
+			d.Classifications[0].ID = fmt.Sprintf("classification-%d", round)
+			d.Classifications[0].SourceURL = d.Findings[0].SourceURL
 
-			parent = child
+			if _, eligible := databranch.CurrentSourceDefect(d.Findings[0], d.Classifications); !eligible || !databranch.HasCurrentRepairCoverage(d.LastScan, d.Coverage, d.Findings[0]) {
+				ht.Fatal("the dismissed finding should otherwise qualify for automatic repair")
+			}
+
+			plan := databranch.MonitorPlan{Owner: *directOwner(d.LastScan.Run)}
+			if err := r.planRepairs(&plan, d.LastScan); err != nil {
+				ht.Fatal(err)
+			}
+
+			if round == 0 && (len(plan.Repairs.Include) != 1 || plan.Repairs.Include[0].ID != operation.AutomaticRepairID(repo, other.ID)) ||
+				round > 0 && len(plan.Repairs.Include) != 0 {
+				ht.Fatalf("unexpected reservations after dismissal: %+v", plan.Repairs.Include)
+			}
 		}
 	})
 }
@@ -259,5 +265,24 @@ func dismissRepairFixture(ht *hegel.T, r *reduction, parent databranch.Operation
 
 	if err := loadRecord(&r.state, path, r.changes[path].Content); err != nil {
 		ht.Fatal(err)
+	}
+}
+
+func TestReplayDropsDismissedAutomaticRepairOnly(t *testing.T) {
+	run := operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 17, Attempt: 1}
+	owner := directOwner(run)
+	subject := operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-123"}
+	repair := databranch.Operation{ID: "op-auto", Kind: operation.KindRepair, Status: operation.StatusPending, Subject: subject, Owner: owner}
+	other := repair
+	other.ID, other.Subject.Repository = "op-other", "snapcrafters/other"
+	effect := repair
+	effect.ID, effect.Kind = "op-effect", operation.KindApply
+	decision := databranch.Operation{Kind: operation.KindDecision, Outcome: operation.OutcomeDismissed, Subject: subject}
+	d := databranch.Dashboard{Operations: []databranch.Operation{repair, other, effect, decision}}
+	plan := databranch.MonitorPlan{Repairs: databranch.Matrix{Include: []databranch.WorkItem{{ID: repair.ID}, {ID: other.ID}}}, Effects: databranch.Matrix{Include: []databranch.WorkItem{{ID: effect.ID}}}}
+	retainOwnedWork(&plan, d, run)
+
+	if len(plan.Repairs.Include) != 1 || plan.Repairs.Include[0].ID != other.ID || len(plan.Effects.Include) != 1 || plan.Effects.Include[0].ID != effect.ID {
+		t.Fatalf("unexpected work on replay: %+v", plan)
 	}
 }

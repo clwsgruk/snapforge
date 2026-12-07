@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -191,6 +192,24 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	if admitted, _, err := claimedRepairRequest(dashboard, retry.Owner.Run, retry.ID, ""); err != nil || admitted.Lineage.RetryOf != id {
 		t.Fatalf("fresh explicit retry was not admitted: %+v, %v", admitted, err)
 	}
+
+	dashboard.Operations = append(dashboard.Operations, databranch.Operation{
+		Kind: operation.KindDecision, Outcome: operation.OutcomeDismissed, Subject: binding.Subject,
+	})
+	if _, err := binding.Evidence(dashboard); !errors.Is(err, ErrInvalidReservation) {
+		t.Fatalf("automatic worker accepted a claim dismissed after planning: %v", err)
+	}
+
+	_, explicit, err := claimedRepairRequest(dashboard, retry.Owner.Run, retry.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := explicit.Evidence(dashboard); err != nil {
+		t.Fatalf("dismissal affected an explicit retry: %v", err)
+	}
+
+	dashboard.Operations = dashboard.Operations[:len(dashboard.Operations)-1]
 
 	dashboard.Classifications[0].ID = "classification-replaced"
 	if _, err := binding.Evidence(dashboard); err == nil {

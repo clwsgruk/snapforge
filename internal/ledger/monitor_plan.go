@@ -76,16 +76,26 @@ func (a *GitAPI) loadMonitorPlan(ctx context.Context, head Head, path string, da
 		return databranch.MonitorPlan{}, false, err
 	}
 
+	retainOwnedWork(&plan, dashboard, run)
+	plan.CommitSHA, err = a.recordCommit(ctx, head, path)
+
+	return plan, err == nil, err
+}
+
+func retainOwnedWork(plan *databranch.MonitorPlan, dashboard databranch.Dashboard, run operation.Run) {
+	dismissed := dashboard.DismissedRepairs()
 	available := make(map[string]bool)
+
 	for _, current := range dashboard.Operations {
+		if current.Kind == operation.KindRepair && current.RequestID == "" && dismissed[operation.Subject{Repository: current.Subject.Repository, FindingID: current.Subject.FindingID}] {
+			continue
+		}
+
 		available[current.ID] = (!current.Status.Terminal() || current.ApplyNeedsReconciliation()) && current.Owner.Authorizes(run)
 	}
 
 	plan.Repairs.Include = keepOwnedWork(plan.Repairs.Include, available)
 	plan.Effects.Include = keepOwnedWork(plan.Effects.Include, available)
-	plan.CommitSHA, err = a.recordCommit(ctx, head, path)
-
-	return plan, err == nil, err
 }
 
 func keepOwnedWork(items []databranch.WorkItem, available map[string]bool) []databranch.WorkItem {
@@ -164,30 +174,25 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 		return strings.Compare(a.ID, b.ID)
 	})
 
-	dismissals := r.latestDismissals()
+	dismissals := d.DismissedRepairs()
 
 	for _, finding := range findings {
 		if _, eligible := databranch.CurrentSourceDefect(finding, d.Classifications); !eligible || !databranch.HasCurrentRepairCoverage(scan, d.Coverage, finding) {
 			continue
 		}
 
-		decision := dismissals[operation.Subject{Repository: finding.Repository, FindingID: finding.ID}]
-		if decision.ID != "" && (!scan.StartedAt.After(decision.UpdatedAt) || !r.state.Operations[decision.Lineage.RetryOf].Operation.OperatorRetryAllowed) {
-			plan.Deferred++
-
+		if dismissals[operation.Subject{Repository: finding.Repository, FindingID: finding.ID}] {
 			continue
 		}
 
-		predecessor := decision.Lineage.RetryOf
-
-		id := operation.AutomaticRepairAfter(finding.Repository, finding.ID, predecessor)
+		id := operation.AutomaticRepairID(finding.Repository, finding.ID)
 		if _, exists := r.state.Operations[id]; exists {
 			plan.AlreadyOwned++
 
 			continue
 		}
 
-		if r.options.DeferredRepair.ObservedOpen(operation.AutomaticRepairID(finding.Repository, finding.ID), finding.Repository, d.Observations.PullRequests) {
+		if r.options.DeferredRepair.ObservedOpen(id, finding.Repository, d.Observations.PullRequests) {
 			plan.DeferredRepair = r.options.DeferredRepair
 			plan.Deferred++
 
@@ -200,7 +205,7 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 			continue
 		}
 
-		child, err := r.reserveRepairClaim(finding, id, predecessor, r.now, &plan.Owner)
+		child, err := r.reserveRepairClaim(finding, id, r.now, &plan.Owner)
 		if err != nil {
 			return err
 		}

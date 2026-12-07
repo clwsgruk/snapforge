@@ -144,16 +144,6 @@ jobs:
         id: worker
         uses: ./.github/actions/setup-worker
 
-      - name: Admit the committed repair and load any predecessor
-        id: admission
-        timeout-minutes: 5
-        env:
-          SNAPFORGE_ADMISSION_TOKEN: ${{ github.token }}
-          OPERATION_ID: ${{ inputs.operation_id }}
-          GUIDANCE: ${{ inputs.guidance }}
-        run: |
-          snapforge repair admit --work-dir "$REPAIR_ROOT" --operation-id "$OPERATION_ID" --guidance "$GUIDANCE"
-
       - name: Build the OpenCode agent image
         id: agent
         continue-on-error: true
@@ -191,6 +181,17 @@ jobs:
         timeout-minutes: 25
         run: |
           bash internal/agent/validation-vm.sh prepare "$(command -v snapforge)" /usr/local/bin/actionlint
+
+      - name: Admit the committed repair and load any predecessor
+        id: admission
+        if: "!cancelled() && steps.worker.outcome == 'success'"
+        timeout-minutes: 5
+        env:
+          SNAPFORGE_ADMISSION_TOKEN: ${{ github.token }}
+          OPERATION_ID: ${{ inputs.operation_id }}
+          GUIDANCE: ${{ inputs.guidance }}
+        run: |
+          snapforge repair admit --work-dir "$REPAIR_ROOT" --operation-id "$OPERATION_ID" --guidance "$GUIDANCE"
 
       - name: Run and validate the bounded repair
         id: work

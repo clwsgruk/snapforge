@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 // CurrentSourceDefect returns an authoritative classification of the finding's
@@ -57,4 +58,18 @@ func HasCurrentRepairCoverage(scan *Scan, coverage []RepositoryCoverage, finding
 		return entry.Repository == finding.Repository && entry.ScanID == scan.ID && !entry.Stale &&
 			entry.CollectedAt.Equal(finding.LastSeenAt)
 	})
+}
+
+// DismissedRepairs indexes signed operator dismissals by repository and finding.
+// A later scan or classification can observe the same failed commit again.
+func (d Dashboard) DismissedRepairs() map[operation.Subject]bool {
+	dismissed := make(map[operation.Subject]bool)
+
+	for _, op := range d.Operations {
+		if op.Kind == operation.KindDecision && op.Outcome == operation.OutcomeDismissed {
+			dismissed[operation.Subject{Repository: op.Subject.Repository, FindingID: op.Subject.FindingID}] = true
+		}
+	}
+
+	return dismissed
 }

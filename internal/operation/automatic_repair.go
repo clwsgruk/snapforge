@@ -27,7 +27,7 @@ func AutomaticRepairID(repository, findingID string) string {
 	return AutomaticRepairAfter(repository, findingID, "")
 }
 
-// AutomaticRepairAfter binds a fresh automatic claim to the dismissed repair.
+// AutomaticRepairAfter reconstructs the identity of historical automatic retries.
 // An empty predecessor preserves the original per-finding identity.
 func AutomaticRepairAfter(repository, findingID, predecessor string) string {
 	binding := repository + "\x00" + findingID

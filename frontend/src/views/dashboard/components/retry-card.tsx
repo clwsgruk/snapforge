@@ -86,7 +86,7 @@ export const RetryCard = ({
           </span>
           {dismiss?.enabled && (
             <span className="control-help">
-              Dismiss lets the next scan reconsider this repair if the failure is still eligible.
+              Dismiss stops automatic repairs for this workflow failure on this commit.
             </span>
           )}
         </div>

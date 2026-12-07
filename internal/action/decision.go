@@ -172,7 +172,7 @@ func reasonFor(action operation.Action) string {
 	case operation.ActionRevise:
 		return "operator requested a bound repair revision"
 	case operation.ActionDismiss:
-		return "operator dismissed the failed repair for reconsideration on the next eligible scan"
+		return "operator dismissed automatic repair for this finding"
 	case operation.ActionRetry:
 		return "operator requested a linked repair retry"
 	case operation.ActionRerun:

@@ -89,7 +89,8 @@ func (b AdmissionBinding) Evidence(dashboard databranch.Dashboard) (AdmissionEvi
 }
 
 func (b AdmissionBinding) currentAutomaticSource(dashboard databranch.Dashboard, finding observation.Finding) bool {
-	if b.OperationID != operation.AutomaticRepairAfter(finding.Repository, finding.ID, b.Lineage.RetryOf) {
+	subject := operation.Subject{Repository: finding.Repository, FindingID: finding.ID}
+	if dashboard.DismissedRepairs()[subject] || b.Lineage.RetryOf != "" || b.OperationID != operation.AutomaticRepairID(finding.Repository, finding.ID) {
 		return false
 	}
 

@@ -22,7 +22,7 @@ const (
 	ActionRevise Action = "revise"
 	// ActionRetry starts a linked repair with a fresh iteration budget.
 	ActionRetry Action = "retry"
-	// ActionDismiss releases a failed repair for reconsideration at the next eligible scan.
+	// ActionDismiss suppresses automatic repair for the same finding.
 	ActionDismiss Action = "dismiss"
 	// ActionRerun reruns a bound failed workflow attempt.
 	ActionRerun Action = "rerun"
