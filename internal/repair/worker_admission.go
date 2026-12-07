@@ -97,6 +97,10 @@ func writeAdmittedRepair(ctx context.Context, client *github.Client, revision da
 	request.Finding, request.Classification = evidence.Finding, evidence.Classification
 	request.ContextRef = evidence.Finding.ObservationRef
 
+	if err := addClassifierDiagnosis(ctx, client, revision, &request); err != nil {
+		return err
+	}
+
 	if request.RepairIteration > 0 {
 		if err := downloadRevisionPatch(ctx, client, binding, &request, revision.SHA, revisionPatch, now); err != nil {
 			return err

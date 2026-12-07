@@ -178,7 +178,7 @@ func (r *reduction) applyEvent(event operation.Envelope, digest string) (bool, e
 		}
 
 		if event.Classification != nil {
-			r.projectClassification(event.Subject.Repository, *event.Classification)
+			r.projectClassification(event.Subject.Repository, event.Classification.Source, *event.Classification)
 			r.projectScanActions()
 		}
 

@@ -127,8 +127,8 @@ func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 		}
 
 		latest := databranch.LatestClassification(state.Dashboard.Classifications, repo, finding.ID)
-		if variant == 0 && latest.SourceURL != finding.SourceURL {
-			ht.Fatalf("agent assessment source = %q, want %q", latest.SourceURL, finding.SourceURL)
+		if variant == 0 && (latest.SourceURL != finding.SourceURL || !slices.Contains(latest.Evidence, databranch.OperationPath(id))) {
+			ht.Fatalf("agent assessment lost its source or session owner: %+v", latest)
 		}
 
 		if (latest.ClassifierID == operation.ClassifierAgentID) != (variant == 0) {

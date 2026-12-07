@@ -39,7 +39,7 @@ func (r *reduction) reserveScannedClassifications(coverage scanCoverage, result 
 		}
 
 		if verdict, reuse := r.reusableClassification(result.Repository, source); reuse {
-			r.projectClassification(result.Repository, verdict)
+			r.projectClassification(result.Repository, source, verdict)
 
 			continue
 		}
@@ -168,10 +168,7 @@ func (r *reduction) reusableClassification(repo string, source operation.Classif
 		return operation.ClassificationResult{}, false
 	}
 
-	reused := *latest
-	reused.Source = source
-
-	return reused, true
+	return *latest, true
 }
 
 func (r *reduction) checkClassificationEvent(event operation.Envelope) (operation.Envelope, error) {
@@ -207,8 +204,7 @@ func (r *reduction) checkClassificationEvent(event operation.Envelope) (operatio
 	return event, nil
 }
 
-func (r *reduction) projectClassification(repo string, verdict operation.ClassificationResult) {
-	source := verdict.Source
+func (r *reduction) projectClassification(repo string, source operation.ClassificationSource, verdict operation.ClassificationResult) {
 	history := r.state.Dashboard.Classifications
 
 	// The accepted scan retains the immutable deterministic assessment.
@@ -227,7 +223,7 @@ func (r *reduction) projectClassification(repo string, verdict operation.Classif
 		SourceURL:   (observation.WorkflowRun{Repository: repo, ID: source.RunID, Attempt: source.RunAttempt}).AttemptURL(),
 		Disposition: verdict.Disposition, Confidence: verdict.Confidence, CreatedAt: source.ObservedAt,
 		Authoritative: verdict.Disposition != observation.Unknown, Summary: classificationSummary(verdict.Disposition),
-		Evidence: []string{},
+		Evidence: []string{databranch.OperationPath(verdict.Source.ClassificationID(repo))},
 	}
 }
 
