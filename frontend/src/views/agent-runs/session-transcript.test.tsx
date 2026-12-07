@@ -34,3 +34,27 @@ test("quoted roles and arbitrary multiline messages keep their speaker and posit
       view.unmount();
     }
   }));
+
+test("a tool group preserves each call and the position of missing details", () =>
+  hegel.test((tc) => {
+    const count = tc.draw(gs.integers({ minValue: 2, maxValue: 18 }));
+    const missing = tc.draw(gs.integers({ minValue: 0, maxValue: count - 1 }));
+    const paths = Array.from({ length: count }, (_, index) => `snap/part-${index}.yaml`);
+    const calls = paths.map((path, index) => `Tool: read completed${index === missing ? "" : `\n\t${path}`}`);
+    const record = ["Assistant: Inspecting", ...calls, "Assistant: Finished"].join("\n");
+    const view = render(<SessionTranscript text={record} indented />);
+
+    try {
+      const rows = view.container.querySelectorAll(".session-transcript > li");
+
+      expect(rows).toHaveLength(3);
+      expect(rows[0]?.textContent).toBe("AssistantInspecting");
+      expect(rows[2]?.textContent).toBe("AssistantFinished");
+      expect(rows[1]?.querySelector("summary")?.textContent).toBe(`read completed × ${count}`);
+      expect(Array.from(rows[1].querySelectorAll("code"), (item) => item.textContent)).toEqual(
+        paths.map((path, index) => (index === missing ? "Details unavailable" : path)),
+      );
+    } finally {
+      view.unmount();
+    }
+  }));

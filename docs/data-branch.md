@@ -101,10 +101,10 @@ The prompt records the configured model, system message, user instructions and r
 task. Each session records its model, status, result and redacted transcript. Assistant
 messages and allowlisted tool names and statuses retain their order. In records with
 `transcript_format: indented-v1`, each continuation line of assistant text has one
-leading tab so a quoted tool label stays part of the message. Failed sessions retain
+leading tab so a quoted tool label stays part of the message. An indented line after a tool records its optional public summary. Shell summaries name recognized programs and selected literal arguments. File tools record the requested path. Fetch summaries keep the origin and allowlisted public source or documentation paths. Failed sessions retain
 commentary that preceded tool calls. Rejected terminal answers,
-reasoning, tool arguments and outputs, provider stderr and raw event streams stay private.
-Result and transcript text are bounded to 16,384 characters each. The USD cost sums
+reasoning, raw tool inputs and outputs, provider stderr and raw event streams stay private.
+The result is bounded to 16,384 characters. An indented transcript can hold 24,576 characters, with up to 8 KiB of tool details and a maximum of 512 bytes per detail. The USD cost sums
 OpenCode's reported cost for each distinct completed step. An incomplete cost is recorded
 as null. The dashboard loads files at the selected revision after publication. They remain
 available after the workflow upload expires. [Operator instructions](dashboard.md#read-an-agent-prompt-or-activity-log)

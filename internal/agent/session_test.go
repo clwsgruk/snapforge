@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -96,4 +97,63 @@ func TestRetryMarkerClosesRejectedAnswer(t *testing.T) {
 	if got != "Retry after invalid classifier JSON.\nTool: read completed" {
 		t.Fatalf("retry activity: %q", got)
 	}
+}
+
+func TestToolDetailsSelectOnlyThePublicInput(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		path := hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,24}/[a-z0-9]{1,24}\.yaml`, true))
+		secret := hegel.Draw(ht, hegel.Text().MaxSize(128))
+
+		fetch := "https://name:private@github.com/owner/repo/blob/main/" + path + "?signature=private#private"
+		for _, item := range []struct{ tool, field, value, want string }{
+			{"shell", "command", "cd /workspace && git status --short", "cd /workspace && git status --short"},
+			{"shell", "command", "sed -n '14,28p' " + path, "sed -n '14,28p' " + path},
+			{"bash", "command", "cat '" + path + "' | wc -l", "cat " + path + " | wc -l"},
+			{"webfetch", "url", fetch, "https://github.com/owner/repo/blob/main/" + path},
+			{"shell", "command", "cat \"" + path + "\"", "cat " + path},
+			{"webfetch", "url", "https://github.com/password_reset/" + path, "https://github.com"},
+			{"edit", "path", path, path},
+			{"write", "path", path, path},
+			{"read", "filePath", path, path},
+			{"grep", "path", path, path},
+			{"glob", "path", path, path},
+			{"webfetch", "url", "https://hooks.example/private/" + path, "https://hooks.example"},
+			{"shell", "command", "curl -H 'X-Private: " + path + "' https://example.org", "curl [arguments withheld]"},
+		} {
+			state := map[string]any{"status": "completed", "input": map[string]string{item.field: item.value, "content": secret, "description": secret}, "output": secret}
+
+			data, err := json.Marshal(map[string]any{"type": "tool_use", "part": map[string]any{"tool": item.tool, "state": state}})
+			if err != nil {
+				ht.Fatal(err)
+			}
+
+			prefix := "Tool: " + item.tool + " completed"
+
+			got, _ := sessionEvents(bytes.NewReader(data), nil, true)
+			if got != prefix+"\n\t"+item.want {
+				ht.Fatalf("public %s: %q", item.tool, got)
+			}
+
+			got, _ = sessionEvents(bytes.NewReader(data), []byte(item.value), true)
+			if got != prefix {
+				ht.Fatalf("private %s argument escaped: %q", item.tool, got)
+			}
+		}
+	})
+}
+
+func TestToolDetailsLeaveRoomForAssistantOutput(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		count := hegel.Draw(ht, hegel.Integers(55, 100))
+		field := strings.Repeat("a", 256)
+		event := fmt.Sprintf("{\"type\":\"tool_use\",\"part\":{\"tool\":\"read\",\"state\":{\"status\":\"completed\",\"input\":{\"path\":%q}}}}\n", field)
+		final := strings.Repeat("z", 12000)
+		stream := strings.Repeat(event, count) + fmt.Sprintf(`{"type":"text","part":{"text":%q}}`, final)
+
+		got, _ := sessionEvents(strings.NewReader(stream), nil, true)
+		if !strings.HasSuffix(got, "\nAssistant: "+final) || strings.Count(got, "Tool: read completed") != count ||
+			strings.Count(got, "\n\t"+field) != (8<<10)/(len(field)+2) {
+			ht.Fatal("tool summaries displaced assistant output or changed call order")
+		}
+	})
 }

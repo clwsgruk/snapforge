@@ -46,8 +46,8 @@ const repaired = {
   transcript_format: "indented-v1",
   transcript: [
     "Assistant: Checking the desktop entry.\n\tTool: quoted line.",
-    "Tool: read completed",
-    "Tool: read completed",
+    "Tool: read completed\n\t/workspace/snap/snapcraft.yaml",
+    "Tool: read completed\n\t/workspace/desktop/application.desktop",
     'Assistant: {"summary":"Updated the path.\\nChecked the entry.","verification":["desktop-file-validate"]}',
   ].join("\n"),
 };
@@ -148,10 +148,19 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await expect(page.getByText(repaired.model)).toBeVisible();
   await expect(page.getByText("$0.037")).toBeVisible();
 
-  const turns = page.getByRole("list", { name: "Session events" }).getByRole("listitem");
+  const turns = page.getByRole("list", { name: "Session events" }).locator(":scope > li");
 
   await expect(turns).toHaveCount(3);
   await expect(turns.nth(1)).toContainText("read completed × 2");
+
+  const group = turns.nth(1).locator("summary");
+
+  await group.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("list", { name: "Tool call details" }).getByRole("listitem")).toHaveText([
+    "/workspace/snap/snapcraft.yaml",
+    "/workspace/desktop/application.desktop",
+  ]);
   await expect(turns.last().getByText("Updated the path. Checked the entry.")).toHaveText(
     "Updated the path.\nChecked the entry.",
     { useInnerText: false },
@@ -199,6 +208,7 @@ for (const width of [1440, 864, 390]) {
     const panel = page.getByRole("dialog");
 
     await expect(panel.getByRole("list", { name: "Session events" })).toBeVisible();
+    await panel.locator(".session-tool summary").click();
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath("agent-session.png"), animations: "disabled" });
   });

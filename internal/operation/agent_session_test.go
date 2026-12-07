@@ -82,3 +82,51 @@ func TestSessionCostRoundTrip(t *testing.T) {
 		}
 	})
 }
+
+func TestToolSummaryWithholdsCredentialsInsideOperands(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		token := "ghp_" + hegel.Draw(ht, hegel.Text().Alphabet("abcdef0123456789").MinSize(16).MaxSize(64))
+
+		path := "/tmp/build_" + token
+		for _, item := range []struct{ tool, value, want string }{
+			{"read", path, ""},
+			{"shell", "cat '" + path + "'", "cat [arguments withheld]"},
+			{"webfetch", "https://github.com/org/repo/blob/main" + path, "https://github.com"},
+		} {
+			if got := ToolSummary(item.tool, item.value); got != item.want {
+				ht.Fatalf("credential escaped via %s: %q", item.tool, got)
+			}
+		}
+	})
+}
+
+func TestPublisherChecksToolDetailsAtTheirOwnBoundary(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		size := hegel.Draw(ht, hegel.Integers(1, 513))
+		count := hegel.Draw(ht, hegel.Integers(1, 24))
+		detail := strings.Repeat("a", size)
+		call := "Tool: read completed\n\t" + detail
+		record := AgentSession{
+			Model: "model", Status: "completed", TranscriptFormat: IndentedTranscript,
+			Transcript: strings.TrimSuffix(strings.Repeat(call+"\n", count), "\n"),
+		}
+
+		encoded, err := json.Marshal(record)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		if PublicSessionSafe(encoded) != (size <= 512 && count*(size+2) <= 8192) {
+			ht.Fatal("publisher accepted the wrong detail size or total")
+		}
+
+		for _, invalid := range []string{call + "\n\tsecond", "Tool: shell completed\n\tcurl -d private", "Tool: webfetch completed\n\thttps://name:password@example.com/private?sig=secret"} {
+			record.Transcript = invalid
+
+			data, err := json.Marshal(record)
+			if err != nil || PublicSessionSafe(data) {
+				ht.Fatal("publisher accepted unchecked tool payload")
+			}
+		}
+	})
+}

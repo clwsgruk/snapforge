@@ -17,7 +17,7 @@
   overflow-wrap: anywhere;
   padding: 0 var(--dimension-100) 0 0;
 }
-.session-transcript li {
+.session-transcript > li {
   border-block-start: 1px solid var(--color-border-muted);
   line-height: 1.5;
   padding-block: var(--dimension-100);
@@ -40,4 +40,16 @@
 }
 .session-message {
   white-space: pre-wrap;
+}
+
+.session-tool summary {
+  cursor: pointer;
+}
+.session-tool ol {
+  margin-block: var(--dimension-100) 0;
+  padding-inline-start: var(--dimension-300);
+}
+.session-tool code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

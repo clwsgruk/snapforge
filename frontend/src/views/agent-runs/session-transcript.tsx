@@ -1,6 +1,6 @@
 import { isJsonObject, isString, type JsonObject, type JsonValue } from "@monitor/lib/json";
 
-type Entry = { role: "Assistant" | "Tool" | "Session"; text: string; count: number };
+type Entry = { role: "Assistant" | "Tool" | "Session"; text: string; calls?: string[] };
 
 function entries(text: string, indented: boolean): Entry[] {
   const turns: Entry[] = [];
@@ -10,15 +10,21 @@ function entries(text: string, indented: boolean): Entry[] {
 
     if (indented && previous?.role === "Assistant" && line.startsWith("\t")) {
       previous.text += `\n${line.slice(1)}`;
+    } else if (indented && previous?.calls && line.startsWith("\t")) {
+      previous.calls[previous.calls.length - 1] = line.slice(1);
     } else if (line.startsWith("Tool: ")) {
       const activity = line.slice(6);
 
-      if (previous?.role === "Tool" && previous.text === activity) previous.count += 1;
-      else turns.push({ role: "Tool", text: activity, count: 1 });
+      if (previous?.calls && previous.text === activity) previous.calls.push("");
+      else turns.push({ role: "Tool", text: activity, calls: [""] });
     } else if (line.startsWith("Assistant: ")) {
-      turns.push({ role: "Assistant", text: line.slice(11), count: 1 });
-    } else if (!previous || line.startsWith("Retry after ") || line === "[remaining events unavailable]") {
-      turns.push({ role: "Session", text: line, count: 1 });
+      turns.push({ role: "Assistant", text: line.slice(11) });
+    } else if (
+      !previous ||
+      line.startsWith("Retry after ") ||
+      ["[remaining events unavailable]", "[truncated]"].includes(line)
+    ) {
+      turns.push({ role: "Session", text: line });
     } else {
       previous.text += `\n${line}`;
     }
@@ -64,14 +70,45 @@ function AssistantMessage({ text }: { text: string }): React.JSX.Element {
   );
 }
 
+function ToolCalls({ activity, calls }: { activity: string; calls: string[] }): React.JSX.Element {
+  const label = (
+    <>
+      {activity}
+      {calls.length > 1 && <small> × {calls.length}</small>}
+    </>
+  );
+
+  if (!calls.some(Boolean)) return <span>{label}</span>;
+
+  return (
+    <details className="session-tool">
+      <summary>{label}</summary>
+      <ol aria-label="Tool call details">
+        {calls.map((detail, index) => (
+          <li key={index}>
+            <code>{detail || "Details unavailable"}</code>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function EntryBody({ entry }: { entry: Entry }): React.JSX.Element {
+  if (entry.calls) return <ToolCalls activity={entry.text} calls={entry.calls} />;
+
+  if (entry.role === "Assistant") return <AssistantMessage text={entry.text} />;
+
+  return <span>{entry.text}</span>;
+}
+
 export function SessionTranscript({ text, indented }: { text: string; indented: boolean }): React.JSX.Element {
   return (
     <ol className="session-transcript" aria-label="Session events" tabIndex={0}>
       {entries(text, indented).map((entry, index) => (
         <li key={index}>
           <strong className="session-role">{entry.role}</strong>
-          {entry.role === "Assistant" ? <AssistantMessage text={entry.text} /> : <span>{entry.text}</span>}
-          {entry.count > 1 && <small> × {entry.count}</small>}
+          <EntryBody entry={entry} />
         </li>
       ))}
     </ol>

@@ -66,7 +66,7 @@ scan appears in the published snapshot. You can also run **Monitor** from GitHub
 ### Read an agent prompt or activity log
 
 Open **Agent Runs** to browse published sessions by classification job or repair round.
-Select a row to see the model, reported USD cost, result and redacted transcript. The transcript shows messages and tool activity in order, groups consecutive identical tool calls with a count, and lays out structured answers by field.
+Select a row to see the model, reported USD cost, result and redacted transcript. The transcript shows messages and tool activity in order, groups consecutive calls by tool and status, and lays out structured answers by field. Expand a tool group to see its recorded commands, fetch destinations or file paths in call order. Older records contain only the tool and status.
 Expand **System and user prompt** for the instructions sent to that session.
 A classifier format retry appears as its own row. **Not reported** means the
 session had incomplete cost data. Use **View owning operation** for workflow

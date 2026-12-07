@@ -39,7 +39,7 @@ func (r *EvidenceRecorder) sessions(input RunInput, model, directory string, res
 		}
 	}
 
-	final := operation.AgentSession{Model: model, Status: status, TranscriptFormat: operation.IndentedTranscript, Result: publicSessionText(result.description(), key)}
+	final := operation.AgentSession{Model: model, Status: status, TranscriptFormat: operation.IndentedTranscript, Result: publicSessionText(result.description(), key, operation.SessionText)}
 
 	first := final
 
@@ -95,12 +95,12 @@ func (r Result) description() string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
-func publicSessionText(text string, key []byte) string {
+func publicSessionText(text string, key []byte, redact func(string) string) string {
 	if len(key) > 0 && strings.Contains(text, string(key)) {
 		return "[content withheld]"
 	}
 
-	text = operation.SessionText(text)
+	text = redact(text)
 	if len(key) > 0 && strings.Contains(text, string(key)) {
 		return "[content withheld]"
 	}
@@ -131,8 +131,11 @@ type streamEvent struct {
 	Code int
 	Part struct {
 		ID, Tool, MessageID, Text string
-		State                     struct{ Status string }
-		Cost                      *float64
+		State                     struct {
+			Status string
+			Input  json.RawMessage
+		}
+		Cost *float64
 	}
 }
 
@@ -191,7 +194,7 @@ func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *fl
 
 		cost.observe(event)
 
-		transcript.observe(event)
+		transcript.observe(event, key)
 	}
 
 	if includeFinal {
@@ -204,7 +207,7 @@ func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *fl
 		transcript.WriteString("\n[remaining events unavailable]")
 	}
 
-	text := publicSessionText(transcript.String(), key)
+	text := publicSessionText(transcript.String(), key, operation.TranscriptText)
 	if text == "" {
 		text = "No public messages or tool calls recorded."
 	}
@@ -218,8 +221,9 @@ func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *fl
 
 type sessionTranscript struct {
 	strings.Builder
-	pending  strings.Builder
-	previous string
+	pending     strings.Builder
+	previous    string
+	detailBytes int
 }
 
 func (t *sessionTranscript) commitText() {
@@ -228,7 +232,7 @@ func (t *sessionTranscript) commitText() {
 	t.previous = ""
 }
 
-func (t *sessionTranscript) observe(event streamEvent) {
+func (t *sessionTranscript) observe(event streamEvent, key []byte) {
 	switch event.Type {
 	case "text":
 		if t.Len()+t.pending.Len() < operation.MaxSessionBytes {
@@ -245,7 +249,7 @@ func (t *sessionTranscript) observe(event streamEvent) {
 	}
 
 	if t.Len() < operation.MaxSessionBytes {
-		event.appendActivity(&t.Builder)
+		event.appendActivity(t, key)
 	}
 }
 
@@ -270,15 +274,28 @@ func (e streamEvent) appendMessage(pending *strings.Builder, previous string) st
 	return id
 }
 
-func (e streamEvent) appendActivity(transcript *strings.Builder) {
+func (e streamEvent) appendActivity(transcript *sessionTranscript, key []byte) {
 	switch e.Type {
 	case "tool_use":
-		fmt.Fprintf(transcript, "\nTool: %s", toolLabel(e.Part.Tool, e.Part.State.Status))
+		transcript.WriteString("\nTool: " + toolLabel(e.Part.Tool, e.Part.State.Status))
+
+		if transcript.detailBytes < operation.MaxToolDetailBytes {
+			transcript.appendDetail(e.toolDetail(key))
+		}
 	case "snapforge_classification_retry", "snapforge_format_retry":
 		reasons := map[int]string{67: "missing classifier answer", 68: "invalid classifier JSON", 69: "invalid classifier fields", 72: "missing repair result"}
 		if reason := reasons[e.Code]; reason != "" {
-			fmt.Fprintf(transcript, "\nRetry after %s.", reason)
+			transcript.WriteString("\nRetry after " + reason + ".")
 		}
+	}
+}
+
+func (t *sessionTranscript) appendDetail(detail string) {
+	size := len(detail) + 2
+	if detail != "" && size <= operation.MaxToolDetailBytes-t.detailBytes {
+		t.WriteString("\n\t")
+		t.WriteString(detail)
+		t.detailBytes += size
 	}
 }
 
