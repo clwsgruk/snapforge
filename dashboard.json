@@ -1,8 +1,8 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-07T08:07:32.651520055Z",
-  "application_version": "dbe511c79525ae455d6a8099182fd7a4d6868a4e",
+  "generated_at": "2026-12-07T10:25:21.616163414Z",
+  "application_version": "80f6392014d12ceb01c84faea8879b4a1ff2af03",
   "schedule": {
     "cron": "17 */2 * * *",
     "label": "Every two hours from 00:17 UTC, best effort",
@@ -34,16 +34,16 @@
     "complete_repositories": 39
   },
   "latest_measurement": {
-    "measured_at": "2026-12-03T17:12:51.050739695Z",
+    "measured_at": "2026-12-07T10:24:41.743451488Z",
     "measure": {
-      "head_sha": "09dc29e1bac26c85eb10bf5c8728597ae840b93f",
-      "tree_bytes": 391361,
-      "dashboard_bytes": 116505,
-      "reachable_history_bytes": 219459,
-      "weekly_growth_bytes": 219459,
-      "file_count": 81,
-      "commit_count": 24,
-      "snapshot_fetch_ms": 271
+      "head_sha": "5304046e75817e4a3bd1cc0694892febb6349ac7",
+      "tree_bytes": 3749768,
+      "dashboard_bytes": 907480,
+      "reachable_history_bytes": 1973397,
+      "weekly_growth_bytes": 1973397,
+      "file_count": 859,
+      "commit_count": 267,
+      "snapshot_fetch_ms": 219
     },
     "snapshot_over_limit": false,
     "history_over_limit": false
@@ -14969,6 +14969,32 @@
       ]
     },
     {
+      "id": "op-measure-47799772419",
+      "kind": "measure",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Measured data head 5304046e75817e4a3bd1cc0694892febb6349ac7: 859 files, 267 commits, 1973397 reachable bytes",
+      "created_at": "2026-12-07T10:24:41.743451488Z",
+      "updated_at": "2026-12-07T10:24:41.743451488Z",
+      "completed_at": "2026-12-07T10:24:41.743451488Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "measure",
+          "job": "maintenance.yml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "maintenance.yml",
+            "run_id": 47799772419,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-07T10:24:41.743451488Z",
+          "completed_at": "2026-12-07T10:24:41.743451488Z"
+        }
+      ]
+    },
+    {
       "id": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd",
       "kind": "repair",
       "status": "failed",
@@ -19153,6 +19179,11 @@
       "enabled": true
     },
     {
+      "action": "dismiss",
+      "subject_id": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd",
+      "enabled": true
+    },
+    {
       "action": "retry",
       "subject_id": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd",
       "enabled": true
@@ -23239,6 +23270,24 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/47776547320/attempts/1",
       "reason": "rerun requested for failed attempt 12"
+    },
+    {
+      "event_id": "evt-measure-47799772419-1",
+      "recorded_at": "2026-12-07T10:25:21.616163414Z",
+      "operation_id": "op-measure-47799772419",
+      "kind": "measure",
+      "action": "measure.succeeded",
+      "actor": "clwsgruk",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "maintenance.yml",
+        "run_id": 47799772419,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47799772419/attempts/1",
+      "reason": "Measured data head 5304046e75817e4a3bd1cc0694892febb6349ac7: 859 files, 267 commits, 1973397 reachable bytes"
     }
   ]
 }
