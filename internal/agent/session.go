@@ -39,25 +39,25 @@ func (r *EvidenceRecorder) sessions(input RunInput, model, directory string, res
 		}
 	}
 
-	final := operation.AgentSession{Model: model, Status: status, Result: publicSessionText(result.description(), key)}
+	final := operation.AgentSession{Model: model, Status: status, TranscriptFormat: operation.IndentedTranscript, Result: publicSessionText(result.description(), key)}
 
 	first := final
-	retry := false
 
-	if input.Task.Purpose == Classify {
-		_, err := root.Lstat("retry-events.jsonl")
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
+	_, err = root.Lstat("retry-events.jsonl")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 
-		retry = err == nil
-		if retry {
-			first.Status, first.Result = "retried", "The classifier answer required a format retry."
+	retry := err == nil
+	if retry {
+		first.Status, first.Result = "retried", "The classifier answer required a format retry."
+		if input.Task.Purpose == Remediate {
+			first.Result = "The repair agent finished without writing result.json."
 		}
 	}
 
-	save := func(name, events string, session operation.AgentSession, includeText bool) error {
-		session.Transcript, session.CostUSD = readSession(root, events, key, includeText)
+	save := func(name, events string, session operation.AgentSession, includeFinal bool) error {
+		session.Transcript, session.CostUSD = readSession(root, events, key, includeFinal)
 
 		data, err := json.Marshal(session)
 		if err != nil {
@@ -108,7 +108,7 @@ func publicSessionText(text string, key []byte) string {
 	return text
 }
 
-func readSession(root *os.Root, name string, key []byte, includeText bool) (string, *float64) {
+func readSession(root *os.Root, name string, key []byte, includeFinal bool) (string, *float64) {
 	const unavailable = "Session transcript unavailable."
 
 	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
@@ -123,7 +123,7 @@ func readSession(root *os.Root, name string, key []byte, includeText bool) (stri
 		return unavailable, nil
 	}
 
-	return sessionEvents(file, key, includeText)
+	return sessionEvents(file, key, includeFinal)
 }
 
 type streamEvent struct {
@@ -165,17 +165,14 @@ func (c *stepCosts) observe(e streamEvent) {
 	c.sum += *e.Part.Cost
 }
 
-func sessionEvents(reader io.Reader, key []byte, includeText bool) (string, *float64) {
+func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *float64) {
 	const budget = 64 << 20
 
 	limited := &io.LimitedReader{R: reader, N: budget}
 	scanner := bufio.NewScanner(limited)
 	scanner.Buffer(make([]byte, 4096), 8<<20)
 
-	var (
-		transcript      strings.Builder
-		previousMessage string
-	)
+	var transcript sessionTranscript
 
 	cost := stepCosts{seen: map[string]bool{}, open: map[string]bool{}}
 
@@ -194,9 +191,11 @@ func sessionEvents(reader io.Reader, key []byte, includeText bool) (string, *flo
 
 		cost.observe(event)
 
-		if transcript.Len() < operation.MaxSessionBytes {
-			previousMessage = event.appendText(&transcript, previousMessage, includeText)
-		}
+		transcript.observe(event)
+	}
+
+	if includeFinal {
+		transcript.commitText()
 	}
 
 	if scanner.Err() != nil || limited.N == 0 {
@@ -217,32 +216,70 @@ func sessionEvents(reader io.Reader, key []byte, includeText bool) (string, *flo
 	return text, &cost.sum
 }
 
-func (e streamEvent) appendText(transcript *strings.Builder, previous string, includeText bool) string {
-	switch e.Type {
+type sessionTranscript struct {
+	strings.Builder
+	pending  strings.Builder
+	previous string
+}
+
+func (t *sessionTranscript) commitText() {
+	t.WriteString(t.pending.String())
+	t.pending.Reset()
+	t.previous = ""
+}
+
+func (t *sessionTranscript) observe(event streamEvent) {
+	switch event.Type {
 	case "text":
-		if !includeText {
-			return previous
+		if t.Len()+t.pending.Len() < operation.MaxSessionBytes {
+			t.previous = event.appendMessage(&t.pending, t.previous)
 		}
 
-		if previous == "" || e.Part.MessageID != previous {
-			transcript.WriteString("\nAssistant: ")
-		}
-
-		transcript.WriteString(e.Part.Text)
-
-		return e.Part.MessageID
+		return
 	case "tool_use":
-		fmt.Fprintf(transcript, "\nTool: %s", toolLabel(e.Part.Tool, e.Part.State.Status))
-	case "snapforge_classification_retry":
-		reasons := map[int]string{67: "missing classifier answer", 68: "invalid classifier JSON", 69: "invalid classifier fields"}
-		if reason := reasons[e.Code]; reason != "" {
-			fmt.Fprintf(transcript, "\nRetry after %s.", reason)
-		}
-	default:
+		t.commitText()
+	case "snapforge_classification_retry", "snapforge_format_retry":
+		// The marker closes a rejected answer. Keep earlier commentary and tools.
+		t.pending.Reset()
+		t.previous = ""
+	}
+
+	if t.Len() < operation.MaxSessionBytes {
+		event.appendActivity(&t.Builder)
+	}
+}
+
+func (e streamEvent) appendMessage(pending *strings.Builder, previous string) string {
+	if e.Part.Text == "" {
 		return previous
 	}
 
-	return ""
+	// The CLI emits a separate part for each text block. Older streams only
+	// identify the message and may deliver its text in chunks.
+	id := e.Part.ID
+	if id == "" {
+		id = e.Part.MessageID
+	}
+
+	if previous == "" || id != previous {
+		pending.WriteString("\nAssistant: ")
+	}
+
+	pending.WriteString(strings.ReplaceAll(e.Part.Text, "\n", "\n\t"))
+
+	return id
+}
+
+func (e streamEvent) appendActivity(transcript *strings.Builder) {
+	switch e.Type {
+	case "tool_use":
+		fmt.Fprintf(transcript, "\nTool: %s", toolLabel(e.Part.Tool, e.Part.State.Status))
+	case "snapforge_classification_retry", "snapforge_format_retry":
+		reasons := map[int]string{67: "missing classifier answer", 68: "invalid classifier JSON", 69: "invalid classifier fields", 72: "missing repair result"}
+		if reason := reasons[e.Code]; reason != "" {
+			fmt.Fprintf(transcript, "\nRetry after %s.", reason)
+		}
+	}
 }
 
 func toolLabel(tool, status string) string {

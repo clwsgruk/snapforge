@@ -37,7 +37,7 @@ func RunWorker(ctx context.Context, request Request, options WorkerOptions) erro
 		now = time.Now
 	}
 
-	// Preserve a public-safe cause even when setup fails before the first round.
+	// Preserve a public-safe cause when the worker cannot finish the loop.
 	fail := func(cause error, reason string) error {
 		if ctx.Err() != nil {
 			return cause
@@ -92,6 +92,10 @@ func RunWorker(ctx context.Context, request Request, options WorkerOptions) erro
 	if err != nil {
 		if errors.Is(err, errInvalidRepairLoopRequest) {
 			return fail(err, "Snapforge rejected the repair request before starting the agent. The workflow log identifies the invalid input.")
+		}
+
+		if stage := agent.FailureStage(err); stage != "" {
+			return fail(err, "The repair agent failed at "+stage+".")
 		}
 
 		return err

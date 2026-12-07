@@ -151,7 +151,7 @@ func (r PublicEvidenceRef) validRoundName() bool {
 	case r.Kind == PublicEvidencePrompt || strings.HasSuffix(r.Name, "-prompt.txt"):
 		return r.Kind == PublicEvidencePrompt && r.Name == prefix+"prompt.txt"
 	case r.Kind == PublicEvidenceSession || strings.HasSuffix(r.Name, "-session.json"):
-		return r.Kind == PublicEvidenceSession && r.Name == prefix+"session.json"
+		return r.Kind == PublicEvidenceSession && (r.Name == prefix+"session.json" || r.Name == prefix+"retry-session.json")
 	case strings.HasSuffix(r.Name, "-activity.log"):
 		return r.Kind == PublicEvidenceLog && r.Name == prefix+"activity.log"
 	default:

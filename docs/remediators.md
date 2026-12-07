@@ -31,6 +31,12 @@ validation. A failed agent image build records a worker error. Missing OpenRoute
 credentials, provider refusal or outage, missing patches, unavailable validators
 and time exhaustion have distinct outcomes.
 
+For an agent-classified failure, repair admission reads the completed classifier sessions
+from the signed data revision and verifies each file against its published digest.
+Their diagnoses and failed-job evidence accompany the finding in the repair prompt.
+If OpenCode finishes without writing its result, the worker gives it one fresh session
+in the same workspace to finish the handoff. Both sessions share the round's deadline.
+
 OpenCode returns a summary, Conventional Commit PR title and an ordered commit
 plan with subject, body and exact paths. The host derives the Git patch, including
 added files. The worker requires complete path coverage and wraps commit messages

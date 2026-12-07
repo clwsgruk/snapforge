@@ -94,11 +94,15 @@ The publisher stores each file under `operations/<operation>/evidence/<event>/`.
 The operation JSON’s `public_evidence` entries identify the member path, size and SHA-256
 digest. A classification publishes one `public/job-<job-id>-prompt.txt` and one
 `public/job-<job-id>-session.json`. A fresh format retry shares the prompt and has its
-own `-retry-session.json`. Repairs use `round-<n>` in place of the job ID.
+own `-retry-session.json`. Repairs use `round-<n>` in place of the job ID, including
+one optional retry for a missing result.
 
 The prompt records the configured model, system message, user instructions and redacted
 task. Each session records its model, status, result and redacted transcript. Assistant
-messages and allowlisted tool names and statuses retain their order. Rejected answers,
+messages and allowlisted tool names and statuses retain their order. In records with
+`transcript_format: indented-v1`, each continuation line of assistant text has one
+leading tab so a quoted tool label stays part of the message. Failed sessions retain
+commentary that preceded tool calls. Rejected terminal answers,
 reasoning, tool arguments and outputs, provider stderr and raw event streams stay private.
 Result and transcript text are bounded to 16,384 characters each. The USD cost sums
 OpenCode's reported cost for each distinct completed step. An incomplete cost is recorded

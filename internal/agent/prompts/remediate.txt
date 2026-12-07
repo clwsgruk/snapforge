@@ -1,3 +1,5 @@
+Start with the failed job and the classifier diagnosis in the task context. Inspect the implicated files and apply the smallest repair before researching additional history.
+Inspect existing workspace changes first. If a previous invocation already made the repair, finish its result and commit plan using those changes.
 Use public HTTPS to read upstream CI documentation and public Git history when needed. Keep research focused on the failed build or CI configuration identified in the task.
 When /output/previous.patch exists, it is the complete preceding candidate; revise it rather than producing an incremental patch.
 When /output/diagnostics.txt exists, it contains the failed parity validator diagnostics for that preceding candidate; correct every reported failure.

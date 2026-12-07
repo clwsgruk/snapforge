@@ -63,16 +63,17 @@ func TestOpenCodeEntrypointSyntax(t *testing.T) {
 
 func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 	for _, test := range []struct {
-		name         string
-		event        string
-		retryEvent   string
-		retryReason  string
-		providerErr  string
-		wantModel    string
-		wantStatus   string
-		purpose      Purpose
-		wantExit     int
-		wantEvidence string
+		name          string
+		event         string
+		retryEvent    string
+		retryReason   string
+		providerErr   string
+		wantModel     string
+		wantStatus    string
+		purpose       Purpose
+		wantExit      int
+		wantEvidence  string
+		missingRepair string
 	}{
 		{
 			name: "pinned CLI step events",
@@ -82,6 +83,17 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 {"type":"step_finish","part":"noise"}
 {"type":"step_finish","part":{"id":"bad-shape","tokens":[]}}`,
 			wantModel: "openrouter/z-ai/glm-5.3", wantStatus: ResultCompleted,
+		},
+		{
+			name: "repair finalizes workspace left by missing first result", purpose: Remediate, missingRepair: "first",
+			event: `{"type":"tool_use","part":{"tool":"edit","state":{"status":"completed"}}}
+{"type":"step_finish","part":{"id":"first","cost":0.01,"tokens":{"input":10,"output":8}}}`,
+			retryEvent:  `{"type":"step_finish","part":{"id":"second","cost":0.02,"tokens":{"input":7,"output":6}}}`,
+			retryReason: "Retry after missing repair result.", wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3",
+		},
+		{
+			name: "repair still missing after retry", purpose: Remediate, missingRepair: "both",
+			retryReason: "Retry after missing repair result.", wantExit: 72,
 		},
 		{
 			name: "structured refusal despite successful shell exit", purpose: Classify,
@@ -190,10 +202,15 @@ event=first
 if [ -e received-first ]; then event=second; fi
 [ ! -e received-second ] || exit 1
 cat >"received-$event"
-cmp -s prompt.txt "received-$event" || exit 1
+cmp -s received-first "received-$event" || exit 1
 fixtures=$(dirname "$0")
 if [ -n "$(cat "$fixtures/stderr")" ]; then cat "$fixtures/stderr" >&2; exit 1; fi
 cat "$fixtures/$event"
+if [ -n "$SNAPFORGE_TEST_MISSING" ]; then
+    if [ "$event" = first ]; then touch candidate-edit; echo changed >prompt.txt; exit 0; fi
+    [ -f candidate-edit ] || exit 1
+    [ "$SNAPFORGE_TEST_MISSING" != both ] || exit 0
+fi
 printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 `
 
@@ -201,6 +218,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 				t.Fatalf("install fake OpenCode: %v", err)
 			}
 
+			t.Setenv("SNAPFORGE_TEST_MISSING", test.missingRepair)
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 			key := filepath.Join(t.TempDir(), "openrouter")
@@ -270,20 +288,25 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 
 			if test.retryEvent != "" && test.wantStatus == ResultCompleted {
 				input := boundaryRunInput(t)
-				input.Task.Purpose, input.EvidenceName = Classify, "job-42"
+
+				input.Task.Purpose, input.EvidenceName = purpose, "job-42"
+				if purpose == Remediate {
+					input.EvidenceName, input.Iteration = "round-1", 1
+				}
 
 				audit := EvidenceRecorder{Directory: t.TempDir()}
 				if err := audit.sessions(input, messages.Model, output, result, nil); err != nil {
 					t.Fatal(err)
 				}
 
-				for i, want := range []string{"job-42-session.json", "job-42-retry-session.json"} {
+				for i, want := range []string{input.EvidenceName + "-session.json", input.EvidenceName + "-retry-session.json"} {
 					data, err := os.ReadFile(filepath.Join(audit.Directory, want))
 
 					var session operation.AgentSession
 					if err != nil || json.Unmarshal(data, &session) != nil || session.CostUSD == nil || *session.CostUSD != float64(i+1)/100 ||
 						session.Model != messages.Model || strings.Contains(string(data), "sensitive fixture text") ||
-						strings.Contains(session.Result, "second answer") != (i == 1) {
+						(session.Status == "retried") != (i == 0) ||
+						(purpose == Classify && strings.Contains(session.Result, "second answer") != (i == 1)) {
 						t.Fatalf("incorrect evidence for %s: %s, %v", want, data, err)
 					}
 				}

@@ -45,6 +45,8 @@ func containerFailure(ctx context.Context, err error) string {
 			return "agent-answer-fields"
 		case 70:
 			return "agent-opencode"
+		case 72:
+			return "agent-result-missing"
 		case 71:
 			return "agent-answer-credential"
 		}

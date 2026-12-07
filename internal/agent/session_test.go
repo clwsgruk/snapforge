@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -47,5 +48,52 @@ func TestSessionTranscriptRendersOnlyPublicMessages(t *testing.T) {
 	got, _ = sessionEvents(strings.NewReader(stream), []byte("the manifest"), true)
 	if got != "[content withheld]" {
 		t.Fatal("credential split across event chunks was published")
+	}
+}
+
+// An assistant can quote the transcript itself. A chunk boundary, including
+// one immediately before a quoted label, must not introduce a new role.
+func TestSessionMultilineCommentaryAcrossChunks(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		label := hegel.Draw(ht, hegel.SampledFrom([]string{"Assistant: ", "Tool: ", "Retry after ", "[remaining events unavailable]", "\t", ""}))
+		word := hegel.Draw(ht, hegel.FromRegex(`[[:alpha:]λ界]{0,32}`, true))
+		message := "Inspect\n" + label + word + "\n  end"
+		runes := []rune(message)
+		split := hegel.Draw(ht, hegel.Integers(0, len(runes)))
+		textEvent := func(part, text string) string {
+			encoded, err := json.Marshal(map[string]any{"type": "text", "part": map[string]string{"id": part, "messageID": "same", "text": text}})
+			if err != nil {
+				ht.Fatal(err)
+			}
+
+			return string(encoded) + "\n"
+		}
+		stream := textEvent("first", string(runes[:split])) + textEvent("first", string(runes[split:])) +
+			textEvent("second", "Checking.") + `{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","output":"private-canary"}}}` + "\n" +
+			textEvent("last", "terminal-canary")
+
+		expected := "Assistant: Inspect\n\t" + label + word + "\n\t  end\nAssistant: Checking.\nTool: read completed"
+		for _, success := range []bool{false, true} {
+			want := expected
+			if success {
+				want += "\nAssistant: terminal-canary"
+			}
+
+			got, _ := sessionEvents(strings.NewReader(stream), nil, success)
+			if got != want {
+				ht.Fatalf("session order: got %q, want %q", got, want)
+			}
+		}
+	})
+}
+
+func TestRetryMarkerClosesRejectedAnswer(t *testing.T) {
+	const stream = `{"type":"text","part":{"text":"unusable classifier answer"}}
+{"type":"snapforge_format_retry","code":68}
+{"type":"tool_use","part":{"tool":"read","state":{"status":"completed"}}}`
+
+	got, _ := sessionEvents(strings.NewReader(stream), nil, false)
+	if got != "Retry after invalid classifier JSON.\nTool: read completed" {
+		t.Fatalf("retry activity: %q", got)
 	}
 }

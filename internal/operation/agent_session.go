@@ -8,12 +8,17 @@ import (
 // AgentSession is the redacted evidence for one invocation. A missing CostUSD
 // means the event stream did not contain a complete set of step costs.
 type AgentSession struct {
-	Model      string   `json:"model"`
-	CostUSD    *float64 `json:"cost_usd"`
-	Status     string   `json:"status"`
-	Result     string   `json:"result"`
-	Transcript string   `json:"transcript"`
+	Model            string   `json:"model"`
+	CostUSD          *float64 `json:"cost_usd"`
+	Status           string   `json:"status"`
+	Result           string   `json:"result"`
+	Transcript       string   `json:"transcript"`
+	TranscriptFormat string   `json:"transcript_format,omitempty"`
 }
+
+// IndentedTranscript prefixes each continuation line of assistant text with a tab.
+// Historical transcripts have no format field and carry literal, unescaped lines.
+const IndentedTranscript = "indented-v1"
 
 const maxSessionTextRunes = 16 << 10
 
@@ -28,6 +33,10 @@ func SessionText(text string) string { return redactDiagnostic(text, maxSessionT
 func PublicSessionSafe(data []byte) bool {
 	var session AgentSession
 	if len(data) > MaxSessionBytes || json.Unmarshal(data, &session) != nil {
+		return false
+	}
+
+	if session.TranscriptFormat != "" && session.TranscriptFormat != IndentedTranscript {
 		return false
 	}
 

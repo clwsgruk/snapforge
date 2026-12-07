@@ -45,13 +45,16 @@ mkdir -p \
 TRANSCRIPT="$OUTPUT/transcript.jsonl"
 ANSWER_ADAPTER="$(dirname -- "$0")/classification-answer.py"
 EVENT_FILES=("$TRANSCRIPT")
+# The host-rendered prompt ends with task JSON. Read it before either
+# invocation can edit the shared output directory.
+PROMPT=$(<"$OUTPUT/prompt.txt")
 
 # Each invocation receives the same host-rendered prompt in a fresh session.
 # Keep a separate private event stream for each session, including format retries.
 run_agent() {
     local stderr_file="$1" events="$2" status=0 provider_status=
-    opencode --standalone --log-level warn run --format json --agent "$AGENT" --model "$MODEL" \
-        <"$OUTPUT/prompt.txt" >"$events" 2>"$stderr_file" || status=$?
+    printf '%s' "$PROMPT" | opencode --standalone --log-level warn run --format json --agent "$AGENT" --model "$MODEL" \
+        >"$events" 2>"$stderr_file" || status=$?
 
     if grep -Eiq 'content[ _-]?(policy|filter)|safety[ _-](refusal|filter)|request (was )?refused|provider refused' \
         "$stderr_file" <(jq -cR 'fromjson? | objects | select(.type == "error") | .error' "$events"); then
@@ -69,14 +72,16 @@ run_agent() {
             >"$OUTPUT/result.json" || return 70
     elif [ "$PURPOSE" = classify ]; then
         python3 -I "$ANSWER_ADAPTER" <"$events" >"$OUTPUT/result.json" 2>/dev/null || return $?
+    elif [ ! -e "$OUTPUT/result.json" ] && [ ! -L "$OUTPUT/result.json" ]; then
+        return 72
     fi
 }
 
 status=0
 run_agent "$OUTPUT/provider-error.log" "$TRANSCRIPT" || status=$?
 case "$status" in
-    67|68|69)
-        printf '\n{"type":"snapforge_classification_retry","code":%d}\n' "$status" >>"$TRANSCRIPT"
+    67|68|69|72)
+        printf '\n{"type":"snapforge_format_retry","code":%d}\n' "$status" >>"$TRANSCRIPT"
         status=0
         EVENT_FILES+=("$OUTPUT/retry-events.jsonl")
         run_agent "$OUTPUT/retry-provider-error.log" "$OUTPUT/retry-events.jsonl" || status=$?
