@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-07T03:38:02.397395735Z",
+  "generated_at": "2026-12-07T03:38:40.39235728Z",
   "application_version": "dbe511c79525ae455d6a8099182fd7a4d6868a4e",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -14700,6 +14700,37 @@
           "completed_at": "2026-12-03T17:12:51.050739695Z"
         }
       ]
+    },
+    {
+      "id": "op-repair-auto-b31c98a4ff161e642a8b385807cd27bd",
+      "kind": "repair",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/signal-desktop",
+        "finding_id": "finding-3ed125dde29bb9fa99e469363254e6b9"
+      },
+      "created_at": "2026-12-07T03:38:40.39235728Z",
+      "updated_at": "2026-12-07T03:38:40.39235728Z",
+      "operator_retry_allowed": false,
+      "budget": {
+        "max_iterations": 3,
+        "used_iterations": 0
+      },
+      "phases": [],
+      "repair_observation": {
+        "observation_ref": "scan:scan-47742902402:snapcrafters/signal-desktop",
+        "observed_at": "2026-12-07T03:32:57Z",
+        "classification_id": "classification-d1ac3513c3cd0d78e4814ca3fe49512e"
+      },
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 47742902402,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
     },
     {
       "id": "op-scan-47143590187",
