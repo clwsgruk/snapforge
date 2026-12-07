@@ -65,6 +65,18 @@ for (const width of [1440, 864, 768, 390]) {
     await page.goto("/");
     await expect(page.getByText("No decisions pending.")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`quiet-${width}.png`), animations: "disabled", fullPage: true });
+    await page.route("**/api/v1/actions", (route) =>
+      route.fulfill({
+        status: 202,
+        json: { ...route.request().postDataJSON(), state: "submitted", submitted_at: emptyDashboard.collected_at },
+      }),
+    );
+    await page.getByRole("button", { name: "Run monitor" }).click();
+
+    const notice = page.getByRole("status").filter({ hasText: "Monitor requested" });
+
+    await expect(notice).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`monitor-toast-${width}.png`), animations: "disabled" });
   });
 }
 

@@ -1,7 +1,7 @@
 # Dashboard design
 
-The compact Pragma shell pairs status colours with text. The footer shows the first eight
-characters of the application version at the right edge.
+The compact Pragma shell pairs status colours with text. The expanded sidebar shows the first
+eight characters of the application version to the left of its collapse button.
 
 ## Operations and review
 

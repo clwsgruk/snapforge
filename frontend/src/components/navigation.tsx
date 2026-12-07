@@ -11,7 +11,7 @@ const activeNavigationURL = (currentUrl: string): string => {
   return currentUrl;
 };
 
-export const Navigation = ({ currentUrl }: { currentUrl: string }): React.JSX.Element => {
+export const Navigation = ({ currentUrl, version }: { currentUrl: string; version?: string }): React.JSX.Element => {
   const activeUrl = activeNavigationURL(currentUrl);
 
   const root: NavRoot = {
@@ -31,14 +31,22 @@ export const Navigation = ({ currentUrl }: { currentUrl: string }): React.JSX.El
   };
 
   return (
-    <SideNavigation
-      applicationName="Snapforge"
-      brand={<img alt="" className="snapforge-tag" src="/branding/snapforge-tag.svg" />}
-      className="monitor-navigation"
-      currentUrl={activeUrl}
-      defaultExpanded={window.innerWidth > 768}
-      LinkComponent={AppLink}
-      root={root}
-    />
+    <div className="navigation-shell">
+      <SideNavigation
+        applicationName="Snapforge"
+        brand={<img alt="" className="snapforge-tag" src="/branding/snapforge-tag.svg" />}
+        className="monitor-navigation"
+        currentUrl={activeUrl}
+        defaultExpanded={window.innerWidth > 768}
+        LinkComponent={AppLink}
+        root={root}
+      />
+      {version && (
+        <span className="navigation-shell__version" title={version}>
+          <span className="monitor-visually-hidden">Application version </span>
+          {version.slice(0, 8)}
+        </span>
+      )}
+    </div>
   );
 };

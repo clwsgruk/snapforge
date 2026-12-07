@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AppLink } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { newActionRequestID, submitAction } from "@monitor/lib/submit-action";
+import { MonitorRequestToast } from "@monitor/views/dashboard/components/monitor-request-toast";
 import { controlFor } from "@monitor/views/dashboard/hooks/use-decision-requests";
 
 type MonitorRequest = { state: "sending" | "submitted"; id: string } | { state: "failed"; id: string; message: string };
@@ -36,35 +37,31 @@ export const RunMonitorButton = ({ dashboard, refreshFailed, onSubmitted }: RunM
 
   return (
     <>
-      <Button
-        anticipation="constructive"
-        importance="primary"
-        disabled={disabled}
-        loading={sending}
-        title={control?.reason}
-        onClick={() => void runMonitor()}
-      >
-        Run monitor
-      </Button>
+      <div className="app-header__actions">
+        <Button
+          anticipation="constructive"
+          importance="primary"
+          disabled={disabled}
+          loading={sending}
+          title={control?.reason}
+          onClick={() => void runMonitor()}
+        >
+          Run monitor
+        </Button>
+        {request?.state === "submitted" && scan && (
+          <AppLink className="app-link" href={`/workflows?operation=${encodeURIComponent(scan.id)}`}>
+            View scan
+          </AppLink>
+        )}
+      </div>
       {request?.state === "failed" && (
         <p className="app-header__feedback" role="alert">
           {request.message}
         </p>
       )}
-      {request?.state === "submitted" && (
-        <p className="app-header__feedback" role="status">
-          Monitor requested · <code>{request.id}</code>
-          {scan && (
-            <>
-              {" "}
-              ·{" "}
-              <AppLink className="app-link" href={`/workflows?operation=${encodeURIComponent(scan.id)}`}>
-                View scan
-              </AppLink>
-            </>
-          )}
-        </p>
-      )}
+      <div className="monitor-request-notifications" role="status">
+        {request?.state === "submitted" && <MonitorRequestToast key={request.id} requestID={request.id} />}
+      </div>
     </>
   );
 };

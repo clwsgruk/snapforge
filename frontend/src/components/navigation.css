@@ -1,3 +1,23 @@
+.navigation-shell {
+  --navigation-toggle-width: 3rem;
+  --navigation-toggle-height: 2.5rem;
+  --navigation-toggle-bottom: var(--dimension-150);
+  --navigation-toggle-end: var(--dimension-200);
+  block-size: 100%;
+  position: relative;
+}
+.navigation-shell__version {
+  align-content: center;
+  block-size: var(--navigation-toggle-height);
+  color: var(--color-text-contrasted);
+  font-size: var(--dimension-size-fontSize-250);
+  inset-block-end: var(--navigation-toggle-bottom);
+  inset-inline-end: calc(var(--navigation-toggle-end) + var(--navigation-toggle-width) + var(--dimension-100));
+  position: absolute;
+}
+.monitor-navigation[data-expanded="false"] + .navigation-shell__version {
+  display: none;
+}
 /* Pragma uses a fullscreen menu below 620px. Keep Snapforge's icon rail
  * and bottom toggle until SideNavigation offers that layout as a variant. */
 .monitor-navigation {
@@ -53,14 +73,14 @@
 }
 .monitor-navigation .tooltip-area:has(.collapse-toggle) {
   display: grid;
-  inset-block-end: var(--dimension-150);
-  inset-inline-end: var(--dimension-200);
+  inset-block-end: var(--navigation-toggle-bottom);
+  inset-inline-end: var(--navigation-toggle-end);
   position: absolute;
 }
 .monitor-navigation .collapse-toggle {
-  block-size: 2.5rem;
+  block-size: var(--navigation-toggle-height);
   color: var(--color-text-contrasted);
-  inline-size: 3rem;
+  inline-size: var(--navigation-toggle-width);
   padding: 0;
 }
 /* Use Pragma's double chevron until the toggle accepts an icon prop. */

@@ -42,16 +42,26 @@ test("the header dispatches a monitor and links to its published scan", async ({
 
   const header = page.locator(".app-header");
   const run = header.getByRole("button", { name: "Run monitor" });
+  const notice = header.getByRole("status").getByText("Monitor requested");
+  const height = await header.evaluate((el) => el.clientHeight);
 
   await run.focus();
   await page.keyboard.press("Enter");
-  await expect(header.getByRole("status")).toContainText("Monitor requested");
+  await expect(notice).toBeVisible();
   await expect(header.getByRole("status")).toContainText(submitted);
+  expect(await header.evaluate((el) => el.clientHeight)).toBe(height);
+  await notice.hover();
+  await page.clock.fastForward(9_000);
+  await expect(notice).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(8_001);
+  await expect(notice).toBeHidden();
   await expect(run).toBeDisabled();
   await page.route("**/api/v1/dashboard", (route) =>
     route.fulfill({ json: { ...dashboard, operations: [{ ...scan, request_id: submitted }] } }),
   );
   await page.clock.fastForward(60_001);
+  await expect(notice).toBeHidden();
   await header.getByRole("link", { name: "View scan" }).click();
   await expect(page.getByRole("dialog")).toContainText(scan.id);
   await expect(run).toBeEnabled();
@@ -133,9 +143,7 @@ test("the dashboard and repository failure table fit a narrow viewport", async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Open failed workflow for audacity" })).toBeVisible();
-  await expect(page.getByRole("contentinfo", { name: "Application version" })).toHaveText(
-    dashboard.application_version.slice(0, 8),
-  );
+  await expect(page.locator("main footer")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
@@ -190,14 +198,31 @@ test("the narrow navigation rail keeps its links accessible when collapsed", asy
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   const analytics = navigation.getByRole("link", { name: "Analytics" });
   const expand = page.getByRole("button", { name: "Expand navigation" });
+  const version = page.getByTitle(dashboard.application_version, { exact: true });
 
   await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expect(version).toBeHidden();
   await analytics.focus();
   await page.keyboard.press("Enter");
   await expect(analytics).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/\/analytics$/);
   await expand.click();
-  await expect(page.getByRole("button", { name: "Collapse navigation" })).toHaveAttribute("aria-expanded", "true");
+
+  const collapse = page.getByRole("button", { name: "Collapse navigation" });
+
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(version).toBeVisible();
+  await expect(version).toHaveText(`Application version ${dashboard.application_version.slice(0, 8)}`);
+
+  const labelBox = await version.boundingBox();
+  const toggleBox = await collapse.boundingBox();
+
+  expect(labelBox && toggleBox && labelBox.x + labelBox.width <= toggleBox.x).toBe(true);
+  expect(
+    labelBox && toggleBox && Math.abs(labelBox.y + labelBox.height / 2 - (toggleBox.y + toggleBox.height / 2)),
+  ).toBeLessThan(1);
+  await collapse.press("Enter");
+  await expect(version).toBeHidden();
   await expect(navigation.locator("[parenturl], [depth]")).toHaveCount(0);
 });
 

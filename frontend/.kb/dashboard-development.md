@@ -77,14 +77,14 @@ classifier jobs to their controller runs. [Classifier evidence](../../docs/class
 
 ## §4 - Operation details and navigation
 
-Keep headings, links and status labels readable. Pair status colour with text. The footer shows
-only the first eight version characters, right-aligned. Put the outcome, reason, repository and owning
+Keep headings, links and status labels readable. Pair status colour with text. Show the first
+eight version characters beside the collapse control in the expanded sidebar. Put the outcome, reason, repository and owning
 Actions attempt above the evidence. Expand the latest repair round and keep earlier diagnostics
 accessible. Use the same data in the fly-out and expanded operation. Omit the index on expanded
 routes. Open linked operations in a fly-out first and offer full screen within the detail.
 Move keyboard focus into the detail and restore it on close.
-The live page header dispatches `scan-now` through the operator API. Use the request ID to
-link to the matching scan in the published snapshot.
+The live page header dispatches `scan-now` through the operator API. Show the request ID in a
+timed confirmation and keep the matching published scan accessible from the header after it expires.
 [Time and health semantics](../../docs/dashboard.md#time-and-health-semantics)
 
 ## §5 - Repair evidence and approval

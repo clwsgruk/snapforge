@@ -1,0 +1,19 @@
+.monitor-request-notifications {
+  inset-block-start: calc(100% + var(--dimension-150));
+  inset-inline-end: var(--dimension-200);
+  max-inline-size: calc(100% - 2 * var(--dimension-200));
+  position: absolute;
+  z-index: 2;
+}
+.monitor-request-toast {
+  background: var(--color-background);
+  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  border-inline-start: var(--dimension-050) solid var(--color-border-success);
+  box-shadow: 0 var(--dimension-050) var(--dimension-150)
+    color-mix(in srgb, var(--color-background-contrasted) 16%, transparent);
+  display: grid;
+  gap: var(--dimension-050);
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: var(--dimension-150) var(--dimension-200);
+}

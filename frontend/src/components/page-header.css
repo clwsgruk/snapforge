@@ -29,6 +29,18 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-300);
 }
+.app-header__actions {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dimension-100);
+}
+@media (min-width: 48rem) {
+  .app-header__actions {
+    align-items: center;
+    flex-direction: row;
+  }
+}
 .app-header__feedback {
   font-size: var(--dimension-size-fontSize-300);
   grid-column: 1 / -1;

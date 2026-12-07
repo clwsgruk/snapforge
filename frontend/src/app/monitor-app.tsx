@@ -4,7 +4,6 @@ import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader, type PageHeading } from "@monitor/components/page-header";
-import { StatusBar } from "@monitor/components/status-bar";
 import AgentRunsPage from "@monitor/views/agent-runs/agent-runs-page";
 import { SnapshotAnalytics } from "@monitor/views/analytics/snapshot-analytics";
 import AuditLogPage from "@monitor/views/audit-log/audit-log-page";
@@ -73,7 +72,10 @@ const DashboardRevision = ({
   }
 
   return (
-    <ApplicationLayout className="monitor-application app" navigation={<Navigation currentUrl={pathname} />}>
+    <ApplicationLayout
+      className="monitor-application app"
+      navigation={<Navigation currentUrl={pathname} version={dashboard?.application_version} />}
+    >
       <main className="main-panel" id="main-content">
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title}>
           {revision === null && dashboard && (
@@ -104,7 +106,6 @@ const DashboardRevision = ({
             )}
           </ContentLayout>
         </div>
-        <StatusBar version={dashboard?.application_version} />
       </main>
     </ApplicationLayout>
   );
