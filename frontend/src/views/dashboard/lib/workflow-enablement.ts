@@ -1,5 +1,6 @@
 import type { Dashboard, PendingSnapshotAction, Workflow } from "@monitor/lib/dashboard-types";
 import { positiveInteger } from "@monitor/lib/github-run";
+import type { DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 
 export const workflowEnableAction = (dashboard: Dashboard, workflow: Workflow): PendingSnapshotAction | undefined => {
   if (workflow.state !== "disabled_inactivity" || !positiveInteger(workflow.id) || !workflow.html_url) return undefined;
@@ -87,3 +88,16 @@ export const disabledWorkflowStatus = (
 
   return "Unconfirmed";
 };
+
+export type DisabledWorkflowRow = { workflow: Workflow; reenabled: string };
+
+export const disabledWorkflowRows = (
+  dashboard: Dashboard,
+  submissions: DecisionRequests["submissions"],
+): DisabledWorkflowRow[] =>
+  dashboard.disabled_workflows.flatMap((workflow) => {
+    const action = workflowEnableAction(dashboard, workflow);
+    const reenabled = disabledWorkflowStatus(dashboard, action, action && submissions[action.id]?.requestID);
+
+    return reenabled === undefined ? [] : [{ workflow, reenabled }];
+  });

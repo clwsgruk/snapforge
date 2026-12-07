@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
@@ -38,21 +38,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("shows a message without column headers in every empty overview section", () => {
+test("groups all seven empty sections and keeps the GitHub Actions link available", () => {
   render(<DashboardPage dashboard={emptyDashboard} onChanged={() => {}} />);
 
-  for (const message of [
-    "No decisions pending.",
-    "No repairs to show.",
-    "No active workflows or requested reruns.",
-    "No failed GitHub workflows.",
-    "No open testing issues.",
-    "No open pull requests.",
-    "No disabled workflows.",
-  ]) {
-    expect(screen.getByText(message)).toBeVisible();
-  }
+  expect(screen.getByText("All dashboard sections are empty.")).toBeVisible();
 
+  const summary = screen.getByText("Empty sections").closest("summary");
+
+  if (!summary) throw new Error("Missing empty sections disclosure");
+
+  expect(summary).toHaveTextContent("7");
+  fireEvent.click(summary);
+  expect(screen.getAllByRole("listitem")).toHaveLength(7);
+  expect(screen.getByRole("link", { name: "View GitHub Actions" })).toHaveAttribute(
+    "href",
+    "https://github.com/orgs/snapcrafters/actions",
+  );
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
 

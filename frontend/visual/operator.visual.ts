@@ -106,8 +106,18 @@ test("all five overview tables align their columns and status indicators", async
   await page.goto("/");
 
   const tables = page.getByRole("table");
-  const labels = ["Rerun requested", "Failure", "Open", "Draft", "Disabled due to inactivity"];
+  const labels = ["Failure", "Disabled due to inactivity", "Open", "Rerun requested", "Draft"];
 
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([
+    "Pending decisions",
+    "Repair status",
+    "Failed GitHub workflows",
+    "Disabled workflows",
+    "Testing issues",
+    "GitHub workflow activity",
+    "Open pull requests",
+  ]);
+  await expect(page.getByText("Empty sections", { exact: true })).toHaveCount(0);
   await expect(tables).toHaveCount(labels.length);
   await expect(page.getByRole("table", { name: "Open testing issues" })).toContainText("Comment recorded 34m ago");
 
@@ -146,6 +156,7 @@ test("the dashboard and repository failure table fit a narrow viewport", async (
   await expect(page.locator("main footer")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(844);
 
   const table = page.getByRole("region", { name: "Failed GitHub workflows" }).getByRole("table");
 
@@ -358,7 +369,7 @@ test("opens a decision in a fly-out, expands it, and returns to the same draft",
   await expect(guidance).toHaveValue("Keep the upstream icon name.");
 });
 
-test("requests re-enablement from the decision card and shows its status in the last dashboard table", async ({
+test("requests re-enablement from the decision card and shows its status in the disabled workflows table", async ({
   page,
 }) => {
   let posts = 0;
@@ -387,7 +398,6 @@ test("requests re-enablement from the decision card and shows its status in the 
     });
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 2 }).last()).toHaveText("Disabled workflows");
 
   const table = page.getByRole("table", { name: "Disabled workflows" });
 
@@ -452,9 +462,8 @@ test("requests re-enablement from the decision card and shows its status in the 
     }),
   );
   await page.reload();
-  await expect(
-    page.getByRole("region", { name: "Disabled workflows" }).getByText("No disabled workflows."),
-  ).toBeVisible();
+  await page.getByText("Empty sections", { exact: true }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Disabled workflows" })).toBeVisible();
   await expect(table).toHaveCount(0);
 });
 

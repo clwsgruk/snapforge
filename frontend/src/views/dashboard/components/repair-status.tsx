@@ -1,5 +1,4 @@
 import { AppLink } from "@monitor/app/router";
-import { EmptyState } from "@monitor/components/empty-state";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
@@ -65,19 +64,10 @@ export const RepairStatus = ({
   operationHref: (id: string) => string;
 }): React.JSX.Element => {
   return (
-    <section className="attention-panel" aria-labelledby="repair-status-heading">
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">Repair operations</span>
-          <h2 id="repair-status-heading">Repair status</h2>
-        </div>
-      </div>
-      <div className="repair-status-list">
-        {repairs.map((repair) => (
-          <RepairCard key={repair.id} repair={repair} href={operationHref(repair.id)} />
-        ))}
-        {repairs.length === 0 && <EmptyState>No repairs to show.</EmptyState>}
-      </div>
-    </section>
+    <div className="repair-status-list">
+      {repairs.map((repair) => (
+        <RepairCard key={repair.id} repair={repair} href={operationHref(repair.id)} />
+      ))}
+    </div>
   );
 };

@@ -52,6 +52,11 @@ verified snapshot with the matching published control and binding. The configure
 
 ## Operations interface
 
+The dashboard opens populated sections in priority order. Pending decisions and repairs come first,
+followed by failed workflows, disabled workflows, testing issues, workflow activity and pull requests.
+Select a section heading to collapse or expand it. **Empty sections** lists the sections with zero
+items and includes **View GitHub Actions** when workflow activity is empty.
+
 ### Check scan coverage and ownership
 
 On **Operations**, select a scan and open its owning Actions attempt to see what was scanned,
@@ -104,7 +109,7 @@ including after the next attempt finishes. Skipped or refused reruns leave the f
 
 ### Re-enable a disabled workflow
 
-The **Disabled workflows** table at the bottom of the dashboard lists workflows from the
+The **Disabled workflows** table on the dashboard lists workflows from the
 latest observation. **Status** shows why GitHub marked the workflow disabled.
 **Re-enabled?** shows the outcome for that period of inactivity.
 A request stays visible while pending or skipped. The row disappears when GitHub

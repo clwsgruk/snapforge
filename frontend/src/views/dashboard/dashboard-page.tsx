@@ -1,72 +1,23 @@
 import { useCallback } from "react";
 
 import { navigate, useLocation } from "@monitor/app/router";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
+import { PrioritySections, type OverviewSection } from "@monitor/views/dashboard/components/priority-sections";
 import { RepairStatus } from "@monitor/views/dashboard/components/repair-status";
 import { SnapshotDecisions } from "@monitor/views/dashboard/components/snapshot-decisions";
-import { useDecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { useDecisionRequests, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
+import { decisionQueue } from "@monitor/views/dashboard/lib/decision-queue";
+import { disabledWorkflowRows } from "@monitor/views/dashboard/lib/workflow-enablement";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import "@monitor/views/dashboard/dashboard.css";
 
 type DashboardPageProps = { dashboard: Dashboard | null; onChanged: () => void };
-
-const GitHubActivity = ({ dashboard }: { dashboard: Dashboard }): React.JSX.Element => (
-  <>
-    <section className="attention-panel" aria-labelledby="running-github-heading">
-      <div className="section-heading">
-        <h2 id="running-github-heading">GitHub workflow activity</h2>
-        <span className="section-link">
-          <ExternalLink url="https://github.com/orgs/snapcrafters/actions" label="View GitHub Actions" />
-        </span>
-      </div>
-      <GitHubWorkflowTable
-        dashboard={dashboard}
-        runs={[...dashboard.in_progress_runs, ...dashboard.requested_reruns]}
-        variant="activity"
-      />
-    </section>
-    <section className="attention-panel" aria-labelledby="failures-heading">
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">Current signal</span>
-          <h2 id="failures-heading">Failed GitHub workflows</h2>
-        </div>
-      </div>
-      <GitHubWorkflowTable dashboard={dashboard} runs={dashboard.failed_runs} variant="failed" />
-    </section>
-    <section className="attention-panel" aria-labelledby="testing-issues-heading">
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">Repository testing</span>
-          <h2 id="testing-issues-heading">Testing issues</h2>
-        </div>
-      </div>
-      <GitHubItemTable
-        items={dashboard.testing_issues}
-        variant="testing-issue"
-        commentTimes={dashboard.comment_recorded_at}
-      />
-    </section>
-    <section className="attention-panel" aria-labelledby="pull-requests-heading">
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">Proposed changes</span>
-          <h2 id="pull-requests-heading">Open pull requests</h2>
-        </div>
-      </div>
-      <GitHubItemTable
-        items={dashboard.pull_requests}
-        variant="pull-request"
-        commentTimes={dashboard.comment_recorded_at}
-      />
-    </section>
-  </>
-);
 
 const overviewRepairs = (operations: SnapshotOperation[]): SnapshotOperation[] => {
   const dismissed = new Set<string>();
@@ -78,6 +29,79 @@ const overviewRepairs = (operations: SnapshotOperation[]): SnapshotOperation[] =
   }
 
   return operations.filter((item) => item.kind === "repair" && !dismissed.has(item.id));
+};
+
+const overviewSections = (
+  dashboard: Dashboard,
+  requests: DecisionRequests,
+  cardID: string | null,
+  operationHref: (id: string) => string,
+): OverviewSection[] => {
+  const repairs = overviewRepairs(dashboard.operations);
+  const queue = decisionQueue(dashboard, repairs, requests.submissions);
+  const decisions = queue.actions.length + queue.retryOperations.length;
+  const disabled = disabledWorkflowRows(dashboard, requests.submissions);
+  const activity = [...dashboard.in_progress_runs, ...dashboard.requested_reruns];
+
+  return [
+    {
+      id: "snapshot-actions-heading",
+      title: "Pending decisions",
+      count: decisions,
+      countLabel: <StatusIndicator tone="warning" label={`${decisions} pending`} />,
+      revealAction: cardID,
+      content: <SnapshotDecisions queue={queue} dashboard={dashboard} requests={requests} expanded={cardID} />,
+    },
+    {
+      id: "repair-status-heading",
+      title: "Repair status",
+      count: repairs.length,
+      content: <RepairStatus repairs={repairs} operationHref={operationHref} />,
+    },
+    {
+      id: "failures-heading",
+      title: "Failed GitHub workflows",
+      count: dashboard.failed_runs.length,
+      content: <GitHubWorkflowTable dashboard={dashboard} runs={dashboard.failed_runs} variant="failed" />,
+    },
+    {
+      id: "disabled-workflows-heading",
+      title: "Disabled workflows",
+      count: disabled.length,
+      content: <DisabledWorkflows rows={disabled} />,
+    },
+    {
+      id: "testing-issues-heading",
+      title: "Testing issues",
+      count: dashboard.testing_issues.length,
+      content: (
+        <GitHubItemTable
+          items={dashboard.testing_issues}
+          variant="testing-issue"
+          commentTimes={dashboard.comment_recorded_at}
+        />
+      ),
+    },
+    {
+      id: "running-github-heading",
+      title: "GitHub workflow activity",
+      count: activity.length,
+      link: <ExternalLink url="https://github.com/orgs/snapcrafters/actions" label="View GitHub Actions" />,
+      content: <GitHubWorkflowTable dashboard={dashboard} runs={activity} variant="activity" />,
+    },
+    {
+      id: "pull-requests-heading",
+      title: "Open pull requests",
+      count: dashboard.pull_requests.length,
+      content: (
+        <GitHubItemTable
+          items={dashboard.pull_requests}
+          variant="pull-request"
+          commentTimes={dashboard.comment_recorded_at}
+        />
+      ),
+    },
+  ];
 };
 
 const DashboardOverview = ({
@@ -93,7 +117,6 @@ const DashboardOverview = ({
   const selectedID = params.get("operation");
   const expanded = Boolean(selectedID && params.get("display") === "full");
   const requests = useDecisionRequests(dashboard, onChanged);
-  const repairs = overviewRepairs(dashboard.operations);
   const close = useCallback((): void => navigate(dashboardDetailURL(cardID)), [cardID]);
   const operationHref = (id: string, full = false): string => dashboardDetailURL(cardID, id, full);
 
@@ -112,10 +135,15 @@ const DashboardOverview = ({
             <span>{dashboard.trust_warning ?? "The head commit is not verified. Snapshot actions are disabled."}</span>
           </div>
         )}
-        <SnapshotDecisions repairs={repairs} dashboard={dashboard} requests={requests} expanded={cardID} />
-        <RepairStatus repairs={repairs} operationHref={operationHref} />
-        <GitHubActivity dashboard={dashboard} />
-        <DisabledWorkflows dashboard={dashboard} submissions={requests.submissions} />
+        {!dashboard.mutations_enabled && (
+          <p className="overview-actions-note control-help">Snapshot actions require a fresh, trusted snapshot.</p>
+        )}
+        {requests.error && (
+          <div className="notification negative" role="alert">
+            {requests.error.message}
+          </div>
+        )}
+        <PrioritySections sections={overviewSections(dashboard, requests, cardID, operationHref)} />
       </div>
       {selectedID && (
         <div className="dashboard-operation">

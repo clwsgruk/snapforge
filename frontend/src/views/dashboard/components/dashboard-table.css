@@ -36,6 +36,10 @@
 }
 
 @media (max-width: 48rem) {
+  /* Keep the visually hidden table header anchored inside its scrollport. */
+  .dashboard-table-shell {
+    position: relative;
+  }
   .dashboard-table,
   .dashboard-table tbody {
     display: block;

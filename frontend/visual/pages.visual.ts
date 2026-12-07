@@ -63,7 +63,7 @@ for (const width of [1440, 864, 768, 390]) {
 
     await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: emptyDashboard }));
     await page.goto("/");
-    await expect(page.getByText("No decisions pending.")).toBeVisible();
+    await expect(page.getByText("All dashboard sections are empty.")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`quiet-${width}.png`), animations: "disabled", fullPage: true });
     await page.route("**/api/v1/actions", (route) =>
       route.fulfill({
@@ -149,9 +149,9 @@ for (const width of [1440, 864, 390]) {
 
     await dismissRepair(page, card, repair);
 
-    const status = page.getByRole("region", { name: "Repair status" });
+    const empty = page.getByRole("list").filter({ hasText: "Repair status" });
 
-    await status.screenshot({ path: testInfo.outputPath(`dismissed-repair-${width}.png`), animations: "disabled" });
+    await empty.screenshot({ path: testInfo.outputPath(`dismissed-repair-${width}.png`), animations: "disabled" });
   });
 }
 
@@ -196,7 +196,8 @@ async function dismissRepair(page: Page, card: Locator, repair: SnapshotOperatio
     route.fulfill({ json: { ...emptyDashboard, operations: [repair, decision] } }),
   );
   await page.clock.fastForward(60_001);
-  await expect(page.getByText("No decisions pending.")).toBeVisible();
+  await expect(page.getByText("All dashboard sections are empty.")).toBeVisible();
   await expect(failure).toHaveCount(0);
-  await expect(status.getByText("No repairs to show.")).toBeVisible();
+  await page.getByText("Empty sections", { exact: true }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Repair status" })).toBeVisible();
 }

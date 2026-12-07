@@ -100,18 +100,6 @@ body {
   font-size: var(--dimension-size-fontSize-300);
 }
 
-.section-heading {
-  align-items: end;
-  display: flex;
-  gap: var(--dimension-300);
-  justify-content: space-between;
-}
-.section-heading h2 {
-  font-weight: var(--typography-weight-regular);
-  font-size: var(--dimension-size-fontSize-500);
-  line-height: var(--dimension-500);
-  margin: var(--dimension-025) 0 0;
-}
 .eyebrow {
   color: var(--color-text-muted);
   display: block;
@@ -125,7 +113,6 @@ body {
   margin: var(--dimension-100) 0 var(--dimension-250);
   max-inline-size: 52rem;
 }
-.section-link,
 .inline-link {
   color: var(--color-foreground-primary-information);
   font: inherit;
@@ -202,11 +189,6 @@ body {
 @media (max-width: 48rem) {
   .app-content-layout {
     padding: var(--dimension-200);
-  }
-}
-@media (max-width: 32rem) {
-  .section-heading {
-    align-items: flex-start;
   }
 }
 @media (prefers-reduced-motion: reduce) {

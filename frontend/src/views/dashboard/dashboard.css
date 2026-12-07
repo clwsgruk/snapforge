@@ -12,8 +12,8 @@
 .dashboard-operation {
   display: contents;
 }
-.dashboard-operation > .history-detail-layer--expanded,
-.attention-panel {
+.overview-actions-note,
+.dashboard-operation > .history-detail-layer--expanded {
   grid-column: 1 / -1;
 }
 
@@ -266,10 +266,6 @@
   }
   .repair-retry {
     padding-block-start: var(--dimension-150);
-  }
-  .section-heading {
-    align-items: start;
-    flex-direction: column;
   }
   .action-card__header {
     flex-direction: column;

@@ -286,6 +286,7 @@ test.each(["pending", "submitted", "invalidated"] as const)(
     };
 
     render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
-    expect(screen.getByText("No decisions pending.")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Pending decisions" })).not.toBeInTheDocument();
+    expect(screen.getByText("All dashboard sections are empty.")).toBeVisible();
   },
 );
