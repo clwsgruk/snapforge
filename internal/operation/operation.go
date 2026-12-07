@@ -81,7 +81,9 @@ const (
 	OutcomeStaged Outcome = "staged"
 	// OutcomeRepairEvidenceWithheld stops staging when the exact candidate cannot be published safely.
 	OutcomeRepairEvidenceWithheld Outcome = "repair-evidence-withheld"
-	// OutcomeNoPatch means the agent returned no change for the attempt.
+	// OutcomeNoChange means the agent explicitly reported no change on an unchanged tree.
+	OutcomeNoChange Outcome = "no-change"
+	// OutcomeNoPatch means a repair failed to produce the expected patch.
 	OutcomeNoPatch Outcome = "no-patch"
 	// OutcomeValidationExhausted means the final allowed candidate was rejected.
 	OutcomeValidationExhausted Outcome = "validation-exhausted"
@@ -103,7 +105,7 @@ const (
 	OutcomeRejected Outcome = "rejected"
 	// OutcomeRevisionRequested continues the repair with the remaining budget.
 	OutcomeRevisionRequested Outcome = "revision-requested"
-	// OutcomeDismissed releases a failed repair for a later monitor scan.
+	// OutcomeDismissed suppresses future automatic repairs for the finding.
 	OutcomeDismissed Outcome = "dismissed"
 	// OutcomeRetryRequested starts a new linked repair with a fresh budget.
 	OutcomeRetryRequested Outcome = "retry-requested"
@@ -148,6 +150,7 @@ var outcomeRules = map[Outcome]outcomeRule{
 	OutcomeStaged:                   {status: StatusSucceeded, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeValidated:                {status: StatusSucceeded, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeRepairEvidenceWithheld:   {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
+	OutcomeNoChange:                 {status: StatusSkipped, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeNoPatch:                  {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeValidationExhausted:      {status: StatusFailed, retryable: true, attempted: true, kinds: []Kind{KindRepair}},
 	OutcomeTimeBudgetExhausted:      {status: StatusFailed, retryable: true, kinds: []Kind{KindRepair}},

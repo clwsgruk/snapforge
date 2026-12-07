@@ -63,17 +63,16 @@ func TestOpenCodeEntrypointSyntax(t *testing.T) {
 
 func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 	for _, test := range []struct {
-		name          string
-		event         string
-		retryEvent    string
-		retryReason   string
-		providerErr   string
-		wantModel     string
-		wantStatus    string
-		purpose       Purpose
-		wantExit      int
-		wantEvidence  string
-		missingRepair string
+		name         string
+		event        string
+		retryEvent   string
+		retryReason  string
+		providerErr  string
+		wantModel    string
+		wantStatus   string
+		purpose      Purpose
+		wantExit     int
+		wantEvidence string
 	}{
 		{
 			name: "pinned CLI step events",
@@ -83,17 +82,6 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 {"type":"step_finish","part":"noise"}
 {"type":"step_finish","part":{"id":"bad-shape","tokens":[]}}`,
 			wantModel: "openrouter/z-ai/glm-5.3", wantStatus: ResultCompleted,
-		},
-		{
-			name: "repair finalizes workspace left by missing first result", purpose: Remediate, missingRepair: "first",
-			event: `{"type":"tool_use","part":{"tool":"edit","state":{"status":"completed"}}}
-{"type":"step_finish","part":{"id":"first","cost":0.01,"tokens":{"input":10,"output":8}}}`,
-			retryEvent:  `{"type":"step_finish","part":{"id":"second","cost":0.02,"tokens":{"input":7,"output":6}}}`,
-			retryReason: "Retry after missing repair result.", wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3",
-		},
-		{
-			name: "repair still missing after retry", purpose: Remediate, missingRepair: "both",
-			retryReason: "Retry after missing repair result.", wantExit: 72,
 		},
 		{
 			name: "structured refusal despite successful shell exit", purpose: Classify,
@@ -206,11 +194,6 @@ cmp -s received-first "received-$event" || exit 1
 fixtures=$(dirname "$0")
 if [ -n "$(cat "$fixtures/stderr")" ]; then cat "$fixtures/stderr" >&2; exit 1; fi
 cat "$fixtures/$event"
-if [ -n "$SNAPFORGE_TEST_MISSING" ]; then
-    if [ "$event" = first ]; then touch candidate-edit; echo changed >prompt.txt; exit 0; fi
-    [ -f candidate-edit ] || exit 1
-    [ "$SNAPFORGE_TEST_MISSING" != both ] || exit 0
-fi
 printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 `
 
@@ -218,7 +201,6 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 				t.Fatalf("install fake OpenCode: %v", err)
 			}
 
-			t.Setenv("SNAPFORGE_TEST_MISSING", test.missingRepair)
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 			key := filepath.Join(t.TempDir(), "openrouter")
@@ -295,7 +277,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 				}
 
 				audit := EvidenceRecorder{Directory: t.TempDir()}
-				if err := audit.sessions(input, messages.Model, output, result, nil); err != nil {
+				if err := audit.recordSessions(input, messages.Model, output, result, nil, false); err != nil {
 					t.Fatal(err)
 				}
 

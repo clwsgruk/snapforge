@@ -17,13 +17,15 @@ workspace=
 provider=
 key_file=
 metadata_readonly=false
+workspace_readonly=false
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --mount ]; then
         shift
         source=${1#type=bind,src=}
         source=${source%%,dst=*}
         case "$1" in
-            *,dst=/workspace|*,dst=/workspace,readonly) workspace=$source ;;
+            *,dst=/workspace) workspace=$source ;;
+            *,dst=/workspace,readonly) workspace=$source; workspace_readonly=true ;;
             *,dst=/workspace/.git,readonly) metadata_readonly=true ;;
             *,dst=/run/agent-credentials/openrouter,readonly) key_file=$source ;;
             *,dst=/output) provider=$source ;;
@@ -48,10 +50,39 @@ case "$SNAPFORGE_TEST_MODE" in
         printf '\000' > "$workspace/new-file"
         cat "$key_file" >> "$workspace/new-file"
         ;;
+    key-in-invalid-result) printf '{"wrong":"%s"}\n' "$(cat "$key_file")" > "$provider/result.json"; exit 0 ;;
     key-in-result)
         printf '{"summary":"%s"}\n' "$(cat "$key_file")" > "$provider/result.json"
         exit 0
         ;;
+    correct-*|persist-invalid)
+        printf '%s\n' '{"model":"fixture","input_tokens":3,"output_tokens":2}' > "$provider/usage.json"
+        if [ ! -e "$provider/result-error.txt" ]; then
+            [ "$workspace_readonly" = false ]
+            [ ! -e "$workspace/new-file" ]
+            printf 'original edits\n' > "$workspace/new-file"
+            if [ "$SNAPFORGE_TEST_MODE" != correct-missing ]; then
+                printf '%s\n' '{"verification":"private fixture value"}' > "$provider/result.json"
+            fi
+            exit 0
+        fi
+        [ "$workspace_readonly" = true ]
+        [ "$(cat "$workspace/new-file")" = "original edits" ]
+        if [ "$SNAPFORGE_TEST_MODE" = correct-missing ]; then
+            [ ! -e "$provider/previous-result.json" ]
+            grep -q 'did not write result.json' "$provider/result-error.txt"
+        else
+            grep -q 'private fixture value' "$provider/previous-result.json"
+            grep -q 'verification must be an array of strings' "$provider/result-error.txt"
+        fi
+        if [ "$SNAPFORGE_TEST_MODE" = persist-invalid ]; then
+            printf '%s\n' '{"private fixture field":"private fixture value"}' > "$provider/result.json"
+        else
+            printf '%s\n' '{"status":"completed","summary":"Preserved the original edit."}' > "$provider/result.json"
+        fi
+        exit 0 ;;
+    no-change) printf '%s\n' '{"status":"no-change","summary":"The fix is already present."}' > "$provider/result.json"
+        echo 'trusted captured output'; exit 0 ;;
     patch) printf 'new content\n' > "$workspace/new-file" ;;
     result-symlink) ln -s "$SNAPFORGE_TEST_MARKER" "$provider/result.json"; exit 0 ;;
     output-symlinks)

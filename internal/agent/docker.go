@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,15 +94,10 @@ func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 
 	input.Task.RepositoryRef = "/workspace"
 
-	outputDirectory, providerDirectory, err := prepareAttemptOutput(outputDirectory, input.Task)
-	if err != nil {
-		return Result{}, err
-	}
-
-	return d.executeAttempt(runContext, input, workspace, outputDirectory, providerDirectory, before, started)
+	return d.executeAttempt(runContext, input, workspace, outputDirectory, before, started)
 }
 
-func (d Docker) executeAttempt(ctx context.Context, input RunInput, workspace, outputDirectory, providerDirectory string, before [32]byte, started time.Time) (result Result, err error) {
+func (d Docker) executeAttempt(ctx context.Context, input RunInput, workspace, output string, before [32]byte, started time.Time) (Result, error) {
 	messages, err := messagesFor(input.Task.Purpose)
 	if err != nil {
 		return Result{}, err
@@ -111,24 +107,62 @@ func (d Docker) executeAttempt(ctx context.Context, input RunInput, workspace, o
 		if err := d.Evidence.prompt(input, messages); err != nil {
 			return Result{}, err
 		}
-
-		defer func() {
-			err = errors.Join(err, d.Evidence.sessions(input, messages.Model, providerDirectory, result, err))
-		}()
 	}
 
-	if err := runAgentContainer(ctx, input, workspace, outputDirectory, providerDirectory); err != nil {
+	var (
+		first                Result
+		previous, diagnostic string
+	)
+
+	for {
+		dir, provider, err := prepareAttemptOutput(output, input.Task)
+		if err != nil {
+			return Result{}, err
+		}
+
+		if previous != "" {
+			if err := prepareResultCorrection(provider, previous, diagnostic); err != nil {
+				return Result{}, err
+			}
+
+			input.EvidenceName += "-retry"
+		}
+
+		readOnlyWorkspace := input.Task.Purpose == Classify || previous != ""
+		result, runErr := invokeAgent(ctx, input, workspace, dir, provider, before, readOnlyWorkspace)
+		diagnostic = ResultDiagnostic(runErr)
+
+		retry := previous == "" && input.Task.Purpose == Remediate && diagnostic != "" && ctx.Err() == nil
+		if d.Evidence != nil {
+			if err := d.Evidence.recordSessions(input, messages.Model, provider, result, runErr, retry); err != nil {
+				return Result{}, errors.Join(err, runErr)
+			}
+		}
+
+		if retry {
+			first, previous = result, provider
+
+			continue
+		}
+
+		if first.InputTokens > math.MaxInt64-result.InputTokens || first.OutputTokens > math.MaxInt64-result.OutputTokens {
+			return Result{}, errors.Join(runErr, &stageFailure{stage: "agent-usage-contract", cause: errInvalidAgentUsage})
+		}
+
+		result.InputTokens += first.InputTokens
+		result.OutputTokens += first.OutputTokens
+		result.RunnerSeconds = int64(time.Since(started) / time.Second)
+
+		return result, runErr
+	}
+}
+
+func invokeAgent(ctx context.Context, input RunInput, workspace, dir, provider string, before [32]byte, readOnlyWorkspace bool) (Result, error) {
+	if err := runAgentContainer(ctx, input, workspace, dir, provider, readOnlyWorkspace); err != nil {
 		return Result{}, err
 	}
 
-	result, err = collectAgentOutput(ctx, input, workspace, outputDirectory, providerDirectory, before)
-	if err != nil {
-		return Result{}, err
-	}
-
-	result.RunnerSeconds = int64(time.Since(started) / time.Second)
-
-	return result, nil
+	return collectAgentOutput(ctx, input, workspace, dir, provider, before)
 }
 
 func agentDirectories(input RunInput) (string, string, error) {
@@ -149,12 +183,12 @@ func agentDirectories(input RunInput) (string, string, error) {
 	return workspace, outputDirectory, nil
 }
 
-func runAgentContainer(ctx context.Context, input RunInput, workspace, outputDirectory, providerDirectory string) error {
+func runAgentContainer(ctx context.Context, input RunInput, workspace, outputDirectory, providerDirectory string, readOnlyWorkspace bool) error {
 	// Use the fresh attempt directory to avoid collisions on retries and concurrent jobs.
 	identity := sha256.Sum256([]byte(outputDirectory))
 	name := fmt.Sprintf("snapforge-agent-attempt-%x", identity[:12])
 
-	arguments, err := containerArguments(input.Profile, input.Task.Purpose, workspace, providerDirectory, name)
+	arguments, err := containerArguments(input.Profile, workspace, providerDirectory, name, readOnlyWorkspace)
 	if err != nil {
 		return err
 	}
@@ -210,13 +244,22 @@ func collectAgentOutput(ctx context.Context, input RunInput, workspace, outputDi
 		return Result{}, errChangedBaseCommit
 	}
 
-	result, err := providerResult(providerDirectory)
+	key, err := providerCredential(input.Profile.credentialPath)
 	if err != nil {
 		return Result{}, err
 	}
 
-	if err := checkProviderOutput(ctx, workspace, input, result); err != nil {
+	result, resultErr := providerResult(providerDirectory, key)
+	if resultErr != nil && ResultDiagnostic(resultErr) == "" {
+		return Result{}, resultErr
+	}
+
+	if err := checkProviderOutput(ctx, workspace, input, result, key); err != nil {
 		return Result{}, err
+	}
+
+	if resultErr != nil {
+		return result, resultErr
 	}
 
 	result.LogPath = filepath.Join(outputDirectory, "execution.log")

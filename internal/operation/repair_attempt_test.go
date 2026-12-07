@@ -70,3 +70,30 @@ func TestRepairAttemptSummaryRequiresWorkerAndContiguousBoundIterations(t *testi
 		}
 	})
 }
+
+func TestNoChangeReceiptRequiresExplainedCleanAttempt(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		at := time.Now().UTC()
+		run := Run{Repository: "clwsgruk/snapforge", Workflow: MonitorWorkflow, ID: 10, Attempt: 1}
+
+		e := Envelope{SchemaVersion: SchemaVersion, EventID: "evt-repair", OperationID: "op-repair", Kind: KindRepair, Run: &run, RepairIteration: 1, Status: StatusSkipped, Outcome: OutcomeNoChange, OccurredAt: at, Reason: "Already repaired", RepairAttempts: []RepairAttemptSummary{{Iteration: 1, Outcome: RepairAttemptOutcome(OutcomeNoChange), StartedAt: at, CompletedAt: at}}}
+		if err := e.Validate(); err != nil {
+			ht.Fatal(err)
+		}
+
+		switch hegel.Draw(ht, hegel.Integers(0, 3)) {
+		case 0:
+			e.Reason = ""
+		case 1:
+			e.RepairAttempts = nil
+		case 2:
+			e.RepairAttempts[0].PatchDigest = PayloadDigest([]byte("patch"))
+		case 3:
+			e.OperatorRetryAllowed = true
+		}
+
+		if err := e.Validate(); err == nil {
+			ht.Fatalf("accepted contradictory no-change receipt: %+v", e)
+		}
+	})
+}

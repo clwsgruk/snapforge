@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/validation"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -16,6 +17,10 @@ func writeRoundActivity(directory string, iteration int, result Result, runErr e
 	}
 
 	message := "OpenCode did not return a usable structured result."
+	if diagnostic := agent.ResultDiagnostic(runErr); diagnostic != "" {
+		message = diagnostic
+	}
+
 	if runErr == nil {
 		message = fmt.Sprintf("Status: %s\nModel: %s\nInput tokens: %d\nOutput tokens: %d\nRunner seconds: %d\n%s",
 			result.Status, result.Model, result.InputTokens, result.OutputTokens, result.RunnerSeconds, result.Summary)

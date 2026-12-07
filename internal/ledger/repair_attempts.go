@@ -37,6 +37,8 @@ func projectRepairAttempt(summary operation.RepairAttemptSummary, event operatio
 		status = databranch.AttemptValidated
 	case operation.RepairAttemptRejected:
 		status = databranch.AttemptRejected
+	case operation.RepairAttemptOutcome(operation.OutcomeNoChange):
+		status = databranch.AttemptNoChange
 	case operation.RepairAttemptOutcome(operation.OutcomeNoPatch):
 		status = databranch.AttemptNoPatch
 	}

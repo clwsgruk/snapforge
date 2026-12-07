@@ -15,7 +15,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func (r *EvidenceRecorder) sessions(input RunInput, model, directory string, result Result, runErr error) error {
+func (r *EvidenceRecorder) recordSessions(input RunInput, model, directory string, result Result, runErr error, willRetry bool) error {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return err
@@ -41,6 +41,13 @@ func (r *EvidenceRecorder) sessions(input RunInput, model, directory string, res
 
 	final := operation.AgentSession{Model: model, Status: status, TranscriptFormat: operation.IndentedTranscript, Result: publicSessionText(result.description(), key, operation.SessionText)}
 
+	if diagnostic := ResultDiagnostic(runErr); diagnostic != "" {
+		final.Result = diagnostic
+		if willRetry {
+			final.Status = "retried"
+		}
+	}
+
 	first := final
 
 	_, err = root.Lstat("retry-events.jsonl")
@@ -48,12 +55,9 @@ func (r *EvidenceRecorder) sessions(input RunInput, model, directory string, res
 		return err
 	}
 
-	retry := err == nil
+	retry := input.Task.Purpose == Classify && err == nil
 	if retry {
 		first.Status, first.Result = "retried", "The classifier answer required a format retry."
-		if input.Task.Purpose == Remediate {
-			first.Result = "The repair agent finished without writing result.json."
-		}
 	}
 
 	save := func(name, events string, session operation.AgentSession, includeFinal bool) error {

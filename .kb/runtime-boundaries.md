@@ -50,12 +50,12 @@ Opening or reusing a PR needs an authenticated approval bound to the staged comm
 Keep the `snapforge-operator` private key on the operator host. The operator App reads the
 verified snapshot and dispatches dashboard requests. Bind mutations to the allowed host, exact
 origin, CSRF checks and a fresh verified snapshot with the matching control. Stale or untrusted
-state is read-only. Dismissing a failed repair records the decision without reserving a child. A scan that starts after publication can reserve one linked repair when the finding still meets automatic admission. [Dashboard authorization](../docs/safety-model.md#dashboard-authorization)
+state is read-only. Dismissing a failed repair records the decision without reserving a child. Honor published dismissals for the same repository and finding during planning, plan replay and automatic worker admission. [Dashboard authorization](../docs/safety-model.md#dashboard-authorization)
 
 ## §5 - Public evidence
 
 Redact public Actions logs, summaries, artifacts and data records. Link only to redacted
-evidence. Withhold an unsafe exact patch. Record the host-rendered prompt and a digest-bound record for each classification or repair session, including classifier format retries and repair retries for missing results. Redact assistant text and results and allowlist tool names, statuses and bounded input summaries. Omit raw shell payloads, tool output and URL credentials. Keep raw model transcripts and provider sessions private. [Public evidence](../docs/safety-model.md#evidence)
+evidence. Withhold an unsafe exact patch. Record the host-rendered prompt and a digest-bound record for each classification or repair session, including classifier format retries and repair retries for missing or malformed results. Redact assistant text and results and allowlist tool names, statuses and bounded input summaries. Omit raw shell payloads, tool output and URL credentials. Keep raw model transcripts and provider sessions private. [Public evidence](../docs/safety-model.md#evidence)
 
 ## §6 - Revision provenance
 

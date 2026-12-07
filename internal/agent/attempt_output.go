@@ -107,3 +107,29 @@ func writeAttemptFeedback(directory, name string, data []byte) error {
 
 	return nil
 }
+
+// The corrective invocation receives its own clean output mount. Only the bounded
+// rejected result and host-generated reason accompany the existing worktree.
+func prepareResultCorrection(directory, previous, diagnostic string) error {
+	if err := writeAttemptFeedback(directory, "result-error.txt", []byte(diagnostic)); err != nil {
+		return err
+	}
+
+	root, err := os.OpenRoot(previous)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = root.Close() }()
+
+	data, err := readRegular(root, "result.json", 1<<20)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	return writeAttemptFeedback(directory, "previous-result.json", data)
+}

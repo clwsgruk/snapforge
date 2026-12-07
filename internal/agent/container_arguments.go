@@ -10,7 +10,7 @@ import (
 
 // containerArguments defines the container's mount, resource and environment
 // policy. The read-only provider key is checked before Docker starts.
-func containerArguments(profile Profile, purpose Purpose, workspace, providerDirectory, name string) ([]string, error) {
+func containerArguments(profile Profile, workspace, providerDirectory, name string, readOnlyWorkspace bool) ([]string, error) {
 	if err := validateCredentialSource(profile.credentialPath); err != nil {
 		return nil, err
 	}
@@ -29,7 +29,7 @@ func containerArguments(profile Profile, purpose Purpose, workspace, providerDir
 		"--cpus", "4",
 		"--memory", "8g",
 		"--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777",
-		"--mount", dockerBind(workspace, "/workspace", purpose == Classify),
+		"--mount", dockerBind(workspace, "/workspace", readOnlyWorkspace),
 		"--mount", dockerBind(filepath.Join(workspace, ".git"), "/workspace/.git", true),
 		"--mount", dockerBind(providerDirectory, "/output", false),
 		"--mount", dockerBind(profile.credentialPath, providerKeyMount, true),

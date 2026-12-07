@@ -15,6 +15,7 @@ const kindTitles: Record<SnapshotOperation["kind"], string> = {
 const outcomeLabels = new Map([
   ["validated", "Validated"],
   ["repair-evidence-withheld", "Repair evidence withheld"],
+  ["no-change", "No change needed"],
   ["no-patch", "No patch"],
   ["validation-exhausted", "Validation failed"],
   ["time-budget-exhausted", "Time budget exhausted"],

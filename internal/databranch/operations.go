@@ -101,7 +101,9 @@ const (
 	AttemptValidated AttemptStatus = "validated"
 	// AttemptRejected failed a validator.
 	AttemptRejected AttemptStatus = "rejected"
-	// AttemptNoPatch produced no change.
+	// AttemptNoChange explicitly reported an unchanged checkout.
+	AttemptNoChange AttemptStatus = "no-change"
+	// AttemptNoPatch produced no candidate for a requested change.
 	AttemptNoPatch AttemptStatus = "no-patch"
 	// AttemptError stopped on an infrastructure, provider or time failure.
 	AttemptError AttemptStatus = "error"
@@ -124,6 +126,7 @@ type Usage struct {
 var outcomeLabels = map[operation.Outcome]string{
 	operation.OutcomeValidated:                "Validated",
 	operation.OutcomeRepairEvidenceWithheld:   "Repair evidence withheld",
+	operation.OutcomeNoChange:                 "No change needed",
 	operation.OutcomeNoPatch:                  "No patch",
 	operation.OutcomeValidationExhausted:      "Validation failed",
 	operation.OutcomeTimeBudgetExhausted:      "Time budget exhausted",

@@ -245,7 +245,7 @@ func TestInvalidCandidatesAreNeverEligibleForStaging(t *testing.T) {
 		candidate.Status, candidate.Outcome = StatusSucceeded, OutcomeValidated
 		candidate.OperatorRetryAllowed = false
 		candidate.RepairIteration = hegel.Draw(ht, hegel.Integers(1, MaxRepairIterations))
-		candidate.Evidence = nil
+		candidate.Evidence, candidate.RepairAttempts = nil, nil
 
 		for range hegel.Draw(ht, hegel.Integers(1, 3)) {
 			ref := drawEvidence(ht, run)

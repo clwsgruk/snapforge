@@ -94,6 +94,10 @@ func RunWorker(ctx context.Context, request Request, options WorkerOptions) erro
 			return fail(err, "Snapforge rejected the repair request before starting the agent. The workflow log identifies the invalid input.")
 		}
 
+		if diagnostic := agent.ResultDiagnostic(err); diagnostic != "" {
+			return fail(err, diagnostic)
+		}
+
 		if stage := agent.FailureStage(err); stage != "" {
 			return fail(err, "The repair agent failed at "+stage+".")
 		}

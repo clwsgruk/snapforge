@@ -296,6 +296,8 @@ func attemptStatus(event operation.Envelope) databranch.AttemptStatus {
 	switch event.Outcome {
 	case operation.OutcomeValidated:
 		return databranch.AttemptValidated
+	case operation.OutcomeNoChange:
+		return databranch.AttemptNoChange
 	case operation.OutcomeNoPatch:
 		return databranch.AttemptNoPatch
 	case operation.OutcomeValidationExhausted:

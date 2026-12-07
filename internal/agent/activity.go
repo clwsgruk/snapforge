@@ -19,11 +19,7 @@ type EvidenceRecorder struct {
 var errInvalidAgentEvidence = errors.New("agent evidence failed public content checks")
 
 func (r *EvidenceRecorder) prompt(input RunInput, messages agentMessages) error {
-	slots := 2 // prompt and session
-	if input.Task.Purpose == Classify {
-		slots++ // a format retry starts a second session
-	}
-
+	const slots = 3 // shared prompt, initial session and optional format correction
 	if len(r.Files)+slots > operation.MaxPublicEvidenceFiles {
 		return &stageFailure{stage: "agent-evidence-limit", cause: operation.ErrInvalid}
 	}

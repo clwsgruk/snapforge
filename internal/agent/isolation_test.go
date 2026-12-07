@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -8,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 func testCheckout(t *testing.T) (string, string) {
@@ -310,7 +313,7 @@ func TestProviderResultRejectsUnsafeAndOversizedFiles(t *testing.T) {
 				t.Fatalf("create unsafe result fixture: %v", err)
 			}
 
-			_, providerResultErr := providerResult(directory)
+			_, providerResultErr := providerResult(directory, nil)
 			if providerResultErr == nil {
 				t.Fatal("providerResult accepted unsafe file")
 			}
@@ -348,7 +351,7 @@ func TestCreateOutputDoesNotFollowExistingSymlinks(t *testing.T) {
 func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
 	installFakeDocker(t)
 
-	for _, mode := range []string{"key-in-patch", "key-in-result"} {
+	for _, mode := range []string{"key-in-patch", "key-in-invalid-result", "key-in-result"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("SNAPFORGE_TEST_MODE", mode)
 			input := boundaryRunInput(t)
@@ -356,6 +359,50 @@ func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
 			result, err := (Docker{}).Run(t.Context(), input)
 			if !errors.Is(err, ErrProviderOutputCredential) || result.PatchPath != "" {
 				t.Fatalf("result=%+v error=%v, wanted rejection before validation", result, err)
+			}
+		})
+	}
+}
+
+func TestRepairCorrectsResultOnceWithSameCheckout(t *testing.T) {
+	installFakeDocker(t)
+
+	for _, mode := range []string{"correct-missing", "correct-malformed", "persist-invalid"} {
+		t.Run(mode, func(t *testing.T) {
+			input := boundaryRunInput(t)
+			input.EvidenceName, input.Iteration = "round-1", 1
+			audit := &EvidenceRecorder{Directory: t.TempDir()}
+			t.Setenv("SNAPFORGE_TEST_MODE", mode)
+
+			result, err := (Docker{Evidence: audit}).Run(t.Context(), input)
+			if mode == "persist-invalid" {
+				if ResultDiagnostic(err) != "result.json contains an unexpected field" {
+					t.Fatalf("unexpected diagnosis: %v", err)
+				}
+			} else if err != nil || result.PatchPath == "" || result.InputTokens != 6 || result.OutputTokens != 4 {
+				t.Fatalf("correction lost edits or usage: %+v, %v", result, err)
+			}
+
+			dirs, err := os.ReadDir(input.OutputDirectory)
+			if err != nil || len(dirs) != 2 || len(audit.Files) != 3 {
+				t.Fatalf("unexpected invocation or evidence count: %d, %d, %v", len(dirs), len(audit.Files), err)
+			}
+
+			for i, ref := range audit.Files[1:] {
+				raw, err := os.ReadFile(filepath.Join(audit.Directory, ref.Name))
+
+				var session operation.AgentSession
+				if err != nil || json.Unmarshal(raw, &session) != nil || strings.Contains(string(raw), "private fixture") {
+					t.Fatal("invalid public correction evidence")
+				}
+
+				if i == 0 && (session.Status != "retried" || session.Result == "") {
+					t.Fatalf("missing correction reason: %+v", session)
+				}
+
+				if i == 1 && mode == "persist-invalid" && (session.Status != "agent-result-contract" || session.Result != "result.json contains an unexpected field") {
+					t.Fatalf("lost final reason: %+v", session)
+				}
 			}
 		})
 	}

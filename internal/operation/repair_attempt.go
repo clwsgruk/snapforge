@@ -3,6 +3,7 @@ package operation
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -32,6 +33,10 @@ type RepairValidatorSummary struct {
 }
 
 func (e Envelope) validateRepairAttempts(p *problems) {
+	if e.Outcome == OutcomeNoChange {
+		p.check(strings.TrimSpace(e.Reason) != "" && len(e.RepairAttempts) > 0, "no-change requires a summary and a completed repair attempt")
+	}
+
 	if e.RepairAttempts == nil {
 		return
 	}
@@ -95,14 +100,14 @@ func (a RepairAttemptSummary) validate(p *problems, field string) {
 			"%s requires a model, patch and a passed parity suite", field)
 	case RepairAttemptRejected:
 		p.check(hasRejection && a.PatchDigest != "", "%s requires a patch and a rejecting validator", field)
-	case RepairAttemptOutcome(OutcomeNoPatch), RepairAttemptOutcome(OutcomeRepairEvidenceWithheld), RepairAttemptOutcome(OutcomeProviderUnavailable), RepairAttemptOutcome(OutcomeProviderRefusal):
+	case RepairAttemptOutcome(OutcomeNoChange), RepairAttemptOutcome(OutcomeNoPatch), RepairAttemptOutcome(OutcomeRepairEvidenceWithheld), RepairAttemptOutcome(OutcomeProviderUnavailable), RepairAttemptOutcome(OutcomeProviderRefusal):
 		p.check(a.PatchDigest == "" && len(a.Validators) == 0, "%s cannot report a candidate or validator outcome", field)
 	}
 }
 
 func summarizableRepairOutcome(outcome Outcome) bool {
 	switch outcome {
-	case OutcomeValidated, OutcomeNoPatch, OutcomeValidationExhausted, OutcomeTimeBudgetExhausted,
+	case OutcomeValidated, OutcomeNoChange, OutcomeNoPatch, OutcomeValidationExhausted, OutcomeTimeBudgetExhausted,
 		OutcomeValidatorUnavailable, OutcomeProviderUnavailable, OutcomeProviderRefusal, OutcomeRepairEvidenceWithheld:
 		return true
 	default:

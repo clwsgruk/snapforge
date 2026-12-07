@@ -72,15 +72,13 @@ run_agent() {
             >"$OUTPUT/result.json" || return 70
     elif [ "$PURPOSE" = classify ]; then
         python3 -I "$ANSWER_ADAPTER" <"$events" >"$OUTPUT/result.json" 2>/dev/null || return $?
-    elif [ ! -e "$OUTPUT/result.json" ] && [ ! -L "$OUTPUT/result.json" ]; then
-        return 72
     fi
 }
 
 status=0
 run_agent "$OUTPUT/provider-error.log" "$TRANSCRIPT" || status=$?
 case "$status" in
-    67|68|69|72)
+    67|68|69)
         printf '\n{"type":"snapforge_format_retry","code":%d}\n' "$status" >>"$TRANSCRIPT"
         status=0
         EVENT_FILES+=("$OUTPUT/retry-events.jsonl")

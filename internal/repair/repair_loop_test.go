@@ -519,12 +519,13 @@ func TestDirectRepairWithholdsCredentialShapedPatchBeforeValidation(t *testing.T
 }
 
 type terminalRepairAgent struct {
-	status string
-	err    error
+	patchPath string
+	status    string
+	err       error
 }
 
 func (a terminalRepairAgent) Remediate(context.Context, Input) (Result, error) {
-	return Result{Status: a.status, InputTokens: 7}, a.err
+	return Result{Status: a.status, Summary: "The checked-out commit already contains the fix.", PatchPath: a.patchPath, InputTokens: 7}, a.err
 }
 
 func TestTerminalAgentOutcomesRecordOneAttempt(t *testing.T) {
@@ -546,7 +547,15 @@ func TestTerminalAgentOutcomesRecordOneAttempt(t *testing.T) {
 			outcome: operation.OutcomeProviderUnavailable, status: "agent-completed", inputTokens: 7,
 		},
 		{
-			name: "no patch", agent: terminalRepairAgent{status: agent.ResultNoChange},
+			name: "already fixed", agent: terminalRepairAgent{status: agent.ResultNoChange},
+			outcome: operation.OutcomeNoChange, status: "no-change", inputTokens: 7,
+		},
+		{
+			name: "no change with edits", agent: terminalRepairAgent{status: agent.ResultNoChange, patchPath: "unexpected.patch"},
+			outcome: operation.OutcomeNoPatch, status: "no-patch", inputTokens: 7,
+		},
+		{
+			name: "no patch", agent: terminalRepairAgent{status: agent.ResultCompleted},
 			outcome: operation.OutcomeNoPatch, status: "no-patch", inputTokens: 7,
 		},
 		{
@@ -564,6 +573,14 @@ func TestTerminalAgentOutcomesRecordOneAttempt(t *testing.T) {
 
 			if result.Outcome != tc.outcome || len(result.Attempts) != 1 || validators.calls != 0 {
 				t.Fatalf("outcome=%s, attempts=%d, validator calls=%d", result.Outcome, len(result.Attempts), validators.calls)
+			}
+
+			if tc.outcome == operation.OutcomeNoChange {
+				envelope, err := newRepairEnvelope(workerRequestFixture(), result, time.Now().UTC())
+				if err != nil || envelope.Status != operation.StatusSkipped || envelope.OperatorRetryAllowed || envelope.Staging != nil ||
+					len(envelope.Evidence) != 0 || envelope.Reason != "The checked-out commit already contains the fix." {
+					t.Fatalf("invalid no-change receipt: %+v, %v", envelope, err)
+				}
 			}
 
 			attempt := result.Attempts[0]

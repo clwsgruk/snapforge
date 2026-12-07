@@ -1,8 +1,11 @@
 Start with the failed job and the classifier diagnosis in the task context. Inspect the implicated files and apply the smallest repair before researching additional history.
-Inspect existing workspace changes first. If a previous invocation already made the repair, finish its result and commit plan using those changes.
+Inspect git diff against the supplied base first. If the base already contains the fix and the checkout has no edits, report no-change and explain how you verified it. If a previous invocation left uncommitted edits, use them when finalizing its result.
+If /output/result-error.txt exists, the checkout is read-only. Use its existing edits and the diagnostic to correct only /output/result.json. The preceding file, when available, is /output/previous-result.json.
 Use public HTTPS to read upstream CI documentation and public Git history when needed. Keep research focused on the failed build or CI configuration identified in the task.
 When /output/previous.patch exists, it is the complete preceding candidate; revise it rather than producing an incremental patch.
 When /output/diagnostics.txt exists, it contains the failed parity validator diagnostics for that preceding candidate; correct every reported failure.
-For repairs, the host derives the binary patch. Return summary, verification, pr_title and an ordered commits plan with complete path coverage.
-For no source change, return status no-change. Otherwise return status completed.
-Write exactly one /output/result.json object using maintenance-agent-result-v1 fields. Keep transcripts and credentials out of result.json.
+Write one JSON object to /output/result.json. Use the keys and types in the applicable example. Omit task fields, host paths, markdown and credentials.
+For an unchanged checkout, explain why no source change is needed:
+{"status":"no-change","summary":"The checked-out commit already contains the fix.","verification":["Verified that the recipe patch applies."]}
+For source changes, the host derives the patch. Include a PR title and an ordered commit plan covering every changed path exactly once:
+{"status":"completed","summary":"Explain the repair.","verification":["Describe a check performed."],"pr_title":"fix: refresh the recipe patch","commits":[{"subject":"fix: refresh the recipe patch","body":"Explain why the change is needed.","paths":["snap/patches/example.patch"]}]}

@@ -20,14 +20,7 @@ var ErrProviderOutputCredential = errors.New("agent output contains the OpenRout
 // checkProviderOutput keeps the job key out of publishable metadata, source,
 // and native validation. Git searches binary files before the host encodes
 // them into the candidate patch.
-func checkProviderOutput(ctx context.Context, workspace string, input RunInput, result Result) error {
-	path := input.Profile.credentialPath
-
-	key, err := providerCredential(path)
-	if err != nil {
-		return err
-	}
-
+func checkProviderOutput(ctx context.Context, workspace string, input RunInput, result Result, key []byte) error {
 	data, err := json.Marshal(result)
 	if err != nil {
 		return fmt.Errorf("verify agent result: %w", err)
@@ -38,7 +31,7 @@ func checkProviderOutput(ctx context.Context, workspace string, input RunInput, 
 	}
 
 	if input.Task.Purpose == Remediate {
-		return checkWorkspaceForKey(ctx, workspace, path, key)
+		return checkWorkspaceForKey(ctx, workspace, input.Profile.credentialPath, key)
 	}
 
 	return nil

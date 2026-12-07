@@ -40,7 +40,7 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 
 	input := boundaryRunInput(t)
 
-	arguments, err := containerArguments(input.Profile, input.Task.Purpose, input.Workspace, t.TempDir(), "sandbox-test")
+	arguments, err := containerArguments(input.Profile, input.Workspace, t.TempDir(), "sandbox-test", false)
 	if err != nil {
 		t.Fatalf("construct sandbox arguments: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 		t.Fatalf("unexpected OpenCode invocation: %q", arguments)
 	}
 
-	classification, err := containerArguments(input.Profile, Classify, input.Workspace, t.TempDir(), "classification-test")
+	classification, err := containerArguments(input.Profile, input.Workspace, t.TempDir(), "classification-test", true)
 	if err != nil {
 		t.Fatalf("construct classification arguments: %v", err)
 	}

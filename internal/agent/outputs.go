@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -47,26 +48,14 @@ func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
 	return data, nil
 }
 
-func providerResult(directory string) (Result, error) {
+func providerResult(directory string, key []byte) (Result, error) {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return Result{}, &stageFailure{stage: "agent-output-directory", cause: err}
 	}
 	defer func() { _ = root.Close() }() // The bounded result is copied before return.
 
-	data, err := readRegular(root, "result.json", 1<<20)
-	if errors.Is(err, os.ErrNotExist) {
-		return Result{}, &stageFailure{stage: "agent-result-missing", cause: err}
-	}
-
-	if err != nil {
-		return Result{}, &stageFailure{stage: "agent-result-read", cause: err}
-	}
-
-	result, err := decodeMaintenanceResult(data)
-	if err != nil {
-		return Result{}, &stageFailure{stage: "agent-result-contract", cause: err}
-	}
+	result, resultErr := readResult(root, key)
 
 	usageData, err := readRegular(root, "usage.json", 16<<10)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -80,6 +69,28 @@ func providerResult(directory string) (Result, error) {
 		}
 
 		result.Model, result.InputTokens, result.OutputTokens = usage.Model, usage.InputTokens, usage.OutputTokens
+	}
+
+	return result, resultErr
+}
+
+func readResult(root *os.Root, key []byte) (Result, error) {
+	data, err := readRegular(root, "result.json", 1<<20)
+	if errors.Is(err, os.ErrNotExist) {
+		return Result{}, &stageFailure{stage: "agent-result-missing", cause: err}
+	}
+
+	if err != nil {
+		return Result{}, &stageFailure{stage: "agent-result-read", cause: err}
+	}
+
+	if len(key) > 0 && bytes.Contains(data, key) {
+		return Result{}, ErrProviderOutputCredential
+	}
+
+	result, err := decodeMaintenanceResult(data)
+	if err != nil {
+		return Result{}, &stageFailure{stage: "agent-result-contract", cause: err}
 	}
 
 	return result, nil

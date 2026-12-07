@@ -3,8 +3,10 @@ package agent
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
 
@@ -21,8 +23,8 @@ func TestMaintenanceResultRejectsUnknownFields(t *testing.T) {
 			ht.Fatalf("marshal result: %v", err)
 		}
 
-		if _, err := decodeMaintenanceResult(data); err == nil {
-			ht.Fatal("maintenance result accepted an unknown field")
+		if _, err := decodeMaintenanceResult(data); !errors.Is(err, errUnknownResultField) || err.Error() != "result.json contains an unexpected field" {
+			ht.Fatalf("expected a public diagnostic omitting the unknown field and value: %v", err)
 		}
 	}, hegel.WithTestCases(40))
 }
@@ -95,4 +97,81 @@ func TestUsageModel(t *testing.T) {
 			t.Errorf("decodeUsage(%q) error = %v, want %v", test.model, err, test.wantErr)
 		}
 	}
+}
+
+func TestRepairPromptExamplesDecode(t *testing.T) {
+	var statuses []string
+
+	for line := range strings.SplitSeq(repairInstructions, "\n") {
+		if !strings.HasPrefix(line, "{") {
+			continue
+		}
+
+		r, err := decodeMaintenanceResult([]byte(line))
+		if err != nil || r.Summary == "" || len(r.Verification) == 0 {
+			t.Fatalf("invalid example: %+v, %v", r, err)
+		}
+
+		if r.Status == ResultCompleted && (len(r.Commits) != 1 || len(r.Commits[0].Paths) == 0 || r.PRTitle == "") {
+			t.Fatal("incomplete repair example")
+		}
+
+		statuses = append(statuses, r.Status)
+	}
+
+	if strings.Join(statuses, ",") != "no-change,completed" {
+		t.Fatalf("missing repair examples: %v", statuses)
+	}
+}
+
+func TestExplicitNoChangePreservesExplanation(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		summary := hegel.Draw(ht, hegel.OneOf(hegel.Text(), hegel.SampledFrom([]string{"", "\u200b", "\x00\u200b", "   "})))
+
+		data, err := json.Marshal(map[string]string{"status": ResultNoChange, "summary": summary})
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		r, err := decodeMaintenanceResult(data)
+		if strings.TrimSpace(operation.Diagnostic(summary)) == "" {
+			if !errors.Is(err, errNoChangeSummary) {
+				ht.Fatalf("accepted unexplained no-change: %v", err)
+			}
+		} else if err != nil || r.Status != ResultNoChange || r.Summary != summary {
+			ht.Fatalf("lost no-change explanation: %+v, %v", r, err)
+		}
+	})
+}
+
+func TestMaintenanceResultRejectsNullValues(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		text := hegel.Draw(ht, hegel.Text())
+		input := map[string]any{"status": "no-change", "summary": "literal null " + text}
+		field := hegel.Draw(ht, hegel.SampledFrom([]string{"verification", "evidence"}))
+		input[field] = []string{"null", text}
+
+		raw, err := json.Marshal(input)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		if _, err := decodeMaintenanceResult(raw); err != nil {
+			ht.Fatalf("rejected valid text: %v", err)
+		}
+
+		input[field] = nil
+		if hegel.Draw(ht, hegel.Booleans()) {
+			input[field] = []any{text, nil}
+		}
+
+		raw, err = json.Marshal(input)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		if _, err := decodeMaintenanceResult(raw); !errors.Is(err, errResultNull) {
+			ht.Fatalf("expected null diagnostic, got %v", err)
+		}
+	})
 }

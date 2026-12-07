@@ -24,6 +24,27 @@ func FailureStage(err error) string {
 	return ""
 }
 
+// ResultDiagnostic returns only a decoder-authored message suitable for public evidence.
+func ResultDiagnostic(err error) string {
+	failure, ok := errors.AsType[*stageFailure](err)
+	if !ok {
+		return ""
+	}
+
+	switch failure.stage {
+	case "agent-result-missing":
+		return "The repair agent did not write result.json."
+	case "agent-result-contract":
+		if reason, ok := errors.AsType[resultDiagnostic](failure.cause); ok {
+			return string(reason)
+		}
+
+		return "result.json does not match the maintenance result contract."
+	default:
+		return ""
+	}
+}
+
 func containerFailure(ctx context.Context, err error) string {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return "agent-deadline"

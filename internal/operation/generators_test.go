@@ -152,6 +152,17 @@ func drawEnvelope(ht *hegel.T, terminal bool) Envelope {
 		run.Workflow = MonitorWorkflow
 	}
 
+	if envelope.Outcome == OutcomeNoChange {
+		run.Workflow = hegel.Draw(ht, hegel.SampledFrom([]string{MonitorWorkflow, "decision.yml"}))
+		envelope.Reason = "Already fixed on the checked-out commit."
+		envelope.RepairAttempts = []RepairAttemptSummary{{
+			Iteration: envelope.RepairIteration, Outcome: RepairAttemptOutcome(OutcomeNoChange),
+			StartedAt: envelope.OccurredAt, CompletedAt: envelope.OccurredAt,
+		}}
+
+		return envelope
+	}
+
 	evidenceRun := run
 
 	for range hegel.Draw(ht, hegel.Integers(0, 3)) {
@@ -201,9 +212,12 @@ func drawMeasure(ht *hegel.T) Measure {
 // expectedFor returns a dispatch binding that envelope satisfies.
 func expectedFor(ht *hegel.T, envelope Envelope) Expected {
 	dispatched := envelope.RepairIteration
-	if outcomeRules[envelope.Outcome].attempted {
+	switch {
+	case len(envelope.RepairAttempts) != 0:
+		dispatched = envelope.RepairAttempts[0].Iteration - 1
+	case outcomeRules[envelope.Outcome].attempted:
 		dispatched = hegel.Draw(ht, hegel.Integers(0, envelope.RepairIteration-1))
-	} else if dispatched > 0 {
+	case dispatched > 0:
 		dispatched = hegel.Draw(ht, hegel.Integers(0, dispatched))
 	}
 

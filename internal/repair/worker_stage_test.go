@@ -246,7 +246,9 @@ func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
 		validation, audit, record := fixture.validation, fixture.audit, fixture.record
 		now := fixture.now
 
-		switch hegel.Draw(ht, hegel.Integers(0, 5)) {
+		switch hegel.Draw(ht, hegel.Integers(0, 6)) {
+		case 6:
+			validation.Outcome, validation.Status = operation.OutcomeNoChange, operation.StatusSkipped
 		case 0:
 			validation.Outcome, validation.Status = operation.OutcomeNoPatch, operation.StatusFailed
 		case 1:

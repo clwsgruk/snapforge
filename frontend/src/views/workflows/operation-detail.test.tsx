@@ -92,6 +92,27 @@ test("shows exhausted validation, retry lineage, per-attempt jobs and evidence f
   ).toBe(true);
 });
 
+test("shows why an already-fixed repair ended without offering a retry", () => {
+  const reason = "The checked-out commit already contains the polkit fix.";
+
+  renderOperation({
+    id: "op-repair-already-fixed",
+    kind: "repair",
+    status: "skipped",
+    outcome: "no-change",
+    reason,
+    label: "",
+    operator_retry_allowed: false,
+    created_at: "2026-12-07T17:57:00Z",
+    updated_at: "2026-12-07T18:04:00Z",
+    phases: [],
+  });
+
+  expect(screen.getAllByText("No change needed").length).toBeGreaterThan(0);
+  expect(screen.getByText(reason)).toBeInTheDocument();
+  expect(screen.queryByText("Operator retry allowed")).toBeNull();
+});
+
 test("shows validated attempt phases and effect receipts", () => {
   renderOperation(operation("op-repair-obs-1"));
 

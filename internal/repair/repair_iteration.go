@@ -116,7 +116,11 @@ func (l Loop) runAgentPhase(
 		round.stop("agent-completed", operation.OutcomeProviderRefusal, "model provider refused the repair")
 	case result.Status == agent.ResultProviderUnavailable:
 		round.stop("agent-completed", operation.OutcomeProviderUnavailable, "model provider is unavailable")
-	case result.PatchPath == "" || result.Status == agent.ResultNoChange:
+	case result.Status == agent.ResultNoChange && result.PatchPath == "":
+		round.stop("no-change", operation.OutcomeNoChange, operation.Diagnostic(result.Summary))
+	case result.Status == agent.ResultNoChange:
+		round.stop("no-patch", operation.OutcomeNoPatch, "agent reported no change but the checkout contains edits")
+	case result.PatchPath == "":
 		round.stop("no-patch", operation.OutcomeNoPatch, "agent produced no repository patch")
 	case !l.validationFits(request):
 		round.stop("unvalidated", operation.OutcomeTimeBudgetExhausted, "remaining time cannot validate the candidate")
