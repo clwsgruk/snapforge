@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-51c4a627a2013d4ec9e62ff4a86ae92a",
+  "payload_digest": "sha256:68571e4b140e7b48e77bfb2fa171912b153ddfafcddce5a6159abe4472408231",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-51c4a627a2013d4ec9e62ff4a86ae92a",
+    "recorded_at": "2026-12-07T10:27:25.79171653Z",
+    "operation_id": "op-decision-req-3d91f770-da27-4cba-9eda-7e86fc70f80d",
+    "kind": "decision",
+    "action": "decision.succeeded",
+    "repository": "snapcrafters/signal-desktop",
+    "actor": "jnsgruk",
+    "status": "succeeded",
+    "outcome": "dismissed",
+    "request_id": "req-3d91f770-da27-4cba-9eda-7e86fc70f80d",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "decision.yml",
+      "run_id": 47800135221,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/47800135221/attempts/1",
+    "reason": "operator dismissed the failed repair for reconsideration on the next eligible scan"
+  }
+}
