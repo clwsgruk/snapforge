@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-16d65eec384d8bc8c6e8397cae651a07",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/helm",
+      "finding_id": "finding-9e834c959ce2bd569b48620b575c51b2"
+    },
+    "created_at": "2026-12-08T08:03:32Z",
+    "updated_at": "2026-12-08T08:03:32Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48015606190,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-9e834c959ce2bd569b48620b575c51b2",
+      "observation_ref": "scan:scan-48015606190:snapcrafters/helm",
+      "observed_at": "2026-12-08T08:02:12Z",
+      "assessment_id": "classification-a89312396b325eddb0cc55948ba19ea6",
+      "policy_revision": "triage-v18",
+      "run_id": 47944019797,
+      "run_attempt": 1,
+      "head_sha": "e4067db9548e54ead7b484b9df166d35f81ec57f",
+      "workflow_path": ".github/workflows/release-to-candidate.yml",
+      "evidence_digest": "sha256:2289b269074f351f90e6d164662025887ff00893bb1ebe9dbc904307e8d7e4b0"
+    }
+  },
+  "events": []
+}
