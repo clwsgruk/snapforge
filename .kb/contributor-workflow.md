@@ -26,6 +26,8 @@ language and feature limits where present.
 
 Keep task reports, implementation plans, proposal mockups and review captures outside the
 checkout. Keep credentials, runtime artifacts, generated assets and local worktrees out of Git.
+When handing off a plan at the user's request, give its absolute path and list the remaining
+work, including any checks still pending.
 
 ## §4 - Source checks
 
@@ -37,6 +39,10 @@ committing, run `git diff --check` and inspect the status of the affected paths.
 [Workshop actions](../.workshop/snapforge-dev.yaml)
 
 ## §5 - Commits and integration
+
+When the user requests an agent team, the coordinator reviews each contributor's diff against
+the assigned outcome and resolves review findings before integration. Run the applicable
+source checks on the combined revision.
 
 Use Conventional Commits with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`,
 `chore`, `revert` or `style`. Fold related fixups into atomic, unsigned commits. Rebase team
@@ -58,7 +64,9 @@ use the existing GitHub CLI login.
 
 ## §6 - Release verification
 
-Report source push, workflow publication and operator-host deployment separately. Push CI
+In the completion message for a delivery, give the branch, commit and push status. Report
+image publication and operator-host deployment separately when relevant. Identify which stages
+you verified and which are pending or unverified. Push CI
 publishes the tested dashboard as `ghcr.io/clwsgruk/snapforge-dashboard:latest`. Verify a
 deployment on the operator host by checking health and loading the JavaScript and CSS referenced
 by its served index. [Worker revisions](../docs/actions-pipeline.md#worker-revisions) ·
