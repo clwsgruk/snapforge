@@ -1,0 +1,45 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-baf6b4cb2451a93b2c5087ab08b41784",
+  "operation_id": "op-classify-16e1f9f3f68ed1e8413d897439014511",
+  "kind": "classify",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 47991057877,
+    "run_attempt": 1
+  },
+  "status": "failed",
+  "outcome": "worker-error",
+  "reason": "The classification worker did not produce a usable verdict.",
+  "occurred_at": "2026-12-08T05:07:19.858140126Z",
+  "subject": {
+    "repository": "snapcrafters/helm",
+    "finding_id": "finding-9e834c959ce2bd569b48620b575c51b2"
+  },
+  "operator_retry_allowed": false,
+  "actor": "github-actions[bot]",
+  "public_evidence": [
+    {
+      "name": "job-147064691048-prompt.txt",
+      "kind": "prompt",
+      "iteration": 0,
+      "size": 24648,
+      "digest": "sha256:f59e8512a7c876767754ae124219e58506e27b2c051a2d52af22e83de08abee8"
+    },
+    {
+      "name": "job-147064691048-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 507,
+      "digest": "sha256:3bdcffd24085c58e78223c57311668d1a439f695616b0abb036c09a3c2af2367"
+    },
+    {
+      "name": "job-147064691048-retry-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 536,
+      "digest": "sha256:e4aaf502e59ffed0166a69693492b8e509d926b7feab512525512cc550c3a34b"
+    }
+  ]
+}
