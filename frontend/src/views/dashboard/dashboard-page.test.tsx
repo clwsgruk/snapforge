@@ -38,7 +38,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("groups all seven empty sections and keeps the GitHub Actions link available", () => {
+test("groups all seven empty sections in one disclosure", () => {
   render(<DashboardPage dashboard={emptyDashboard} onChanged={() => {}} />);
 
   expect(screen.getByText("All dashboard sections are empty.")).toBeVisible();
@@ -50,10 +50,7 @@ test("groups all seven empty sections and keeps the GitHub Actions link availabl
   expect(summary).toHaveTextContent("7");
   fireEvent.click(summary);
   expect(screen.getAllByRole("listitem")).toHaveLength(7);
-  expect(screen.getByRole("link", { name: "View GitHub Actions (opens in a new tab)" })).toHaveAttribute(
-    "href",
-    "https://github.com/orgs/snapcrafters/actions",
-  );
+  expect(screen.queryByRole("link", { name: /View GitHub Actions/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
 

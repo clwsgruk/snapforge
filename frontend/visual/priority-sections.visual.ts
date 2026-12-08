@@ -17,13 +17,12 @@ test("a refresh moves sections between groups while preserving a folded proposal
   const toggle = decisions.locator("summary").first();
   const guidance = decisions.getByRole("textbox", { name: "Revision guidance" });
   const empty = page.locator("details").filter({ has: page.getByText("Empty sections", { exact: true }) });
-  const actionsURL = "https://github.com/orgs/snapcrafters/actions";
 
   await guidance.fill("Keep the upstream icon name.");
   await toggle.press("Enter");
   await expect(guidance).toBeHidden();
   await empty.locator("summary").press("Space");
-  await expect(empty.getByRole("link", { name: "View GitHub Actions" })).toHaveAttribute("href", actionsURL);
+  await expect(empty.getByText("GitHub workflow activity", { exact: true })).toBeVisible();
 
   const run = dashboard.failed_runs[0];
 
@@ -37,8 +36,8 @@ test("a refresh moves sections between groups while preserving a folded proposal
   const activity = page.getByRole("region", { name: "GitHub workflow activity", exact: true });
 
   await expect(activity.getByRole("table")).toContainText("Rerun requested");
-  await expect(activity.getByRole("link", { name: "View GitHub Actions" })).toHaveAttribute("href", actionsURL);
-  await expect(empty.getByRole("link", { name: "View GitHub Actions" })).toHaveCount(0);
+  await expect(activity.getByRole("link", { name: "View GitHub Actions" })).toHaveCount(0);
+  await expect(empty.getByText("GitHub workflow activity", { exact: true })).toHaveCount(0);
   await expect(empty.getByText("Testing issues")).toBeVisible();
   await expect(guidance).toBeHidden();
   await toggle.press("Enter");

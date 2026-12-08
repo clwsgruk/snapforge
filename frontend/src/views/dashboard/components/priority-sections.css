@@ -11,14 +11,11 @@
 .overview-sections > section:has(> details[open]) + * {
   margin-block-start: var(--dimension-400);
 }
-.overview-sections__heading,
-.overview-sections__empty-list li {
+.overview-sections__heading {
   align-items: center;
   display: flex;
   gap: var(--dimension-150);
   justify-content: space-between;
-}
-.overview-sections__heading {
   min-block-size: var(--dimension-500);
 }
 .overview-sections__heading h2 {
@@ -31,9 +28,6 @@
   flex: none;
   font-size: var(--dimension-size-fontSize-300);
 }
-.overview-sections__link {
-  text-align: end;
-}
 .overview-sections__empty {
   background: var(--color-background-container);
 }
@@ -43,7 +37,6 @@
   padding: 0 var(--dimension-200);
 }
 .overview-sections__empty-list li {
-  flex-wrap: wrap;
   padding-block: var(--dimension-050);
 }
 .overview-sections__quiet {

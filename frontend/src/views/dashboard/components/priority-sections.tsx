@@ -7,7 +7,6 @@ export type OverviewSection = {
   title: string;
   count: number;
   countLabel?: ReactNode;
-  link?: ReactNode;
   content: ReactNode;
   revealAction?: string | null;
 };
@@ -34,7 +33,6 @@ const PopulatedSection = ({ section }: { section: OverviewSection }): React.JSX.
           </span>
         }
       >
-        {section.link && <div className="overview-sections__link">{section.link}</div>}
         {section.content}
       </Accordion.Item>
     </section>
@@ -63,9 +61,8 @@ export const PrioritySections = ({ sections }: { sections: OverviewSection[] }):
         >
           <ul className="overview-sections__empty-list">
             {empty.map((section) => (
-              <li key={section.id}>
-                <span id={section.id}>{section.title}</span>
-                {section.link}
+              <li key={section.id} id={section.id}>
+                {section.title}
               </li>
             ))}
           </ul>

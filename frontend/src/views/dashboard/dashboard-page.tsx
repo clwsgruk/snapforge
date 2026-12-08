@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 
 import { closeHistory, useLocation } from "@monitor/app/router";
-import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
@@ -86,7 +85,6 @@ const overviewSections = (
       id: "running-github-heading",
       title: "GitHub workflow activity",
       count: activity.length,
-      link: <GitHubLink url="https://github.com/orgs/snapcrafters/actions">View GitHub Actions</GitHubLink>,
       content: <GitHubWorkflowTable dashboard={dashboard} runs={activity} variant="activity" />,
     },
     {

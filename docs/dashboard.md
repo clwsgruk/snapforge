@@ -54,8 +54,7 @@ verified snapshot with the matching published control and binding. The configure
 
 The dashboard opens populated sections in priority order. Pending decisions and repairs come first,
 followed by failed workflows, disabled workflows, testing issues, workflow activity and pull requests.
-Select a section heading to collapse or expand it. **Empty sections** lists the sections with zero
-items and includes **View GitHub Actions** when workflow activity is empty.
+Select a section heading to collapse or expand it. **Empty sections** lists the sections with zero items.
 
 On Agent Runs, Operations and Audit log, click a row or focus its title and press Enter or Space
 to open the details. **Open full screen** keeps the current evidence open. In the fly-out,
