@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-81b7e27405701d4f7c47ab3026f956be",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "GitHub confirms the workflow is active",
     "subject": {
       "repository": "snapcrafters/mutt",
       "finding_id": "finding-26a9ad68dadf784077b9e98d4d478cc8",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:853cc89f80b973a82ce869d014c08bc90414b5b18290d38d28a76974e1d2fd9d"
     },
     "created_at": "2026-12-08T22:05:05.60936721Z",
-    "updated_at": "2026-12-08T22:05:05.60936721Z",
+    "updated_at": "2026-12-08T22:05:45.49567848Z",
+    "completed_at": "2026-12-08T22:05:45.49567848Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 48171622241,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-08T22:05:45.49567848Z",
+        "completed_at": "2026-12-08T22:05:45.49567848Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "enable-workflow",
+        "repository": "snapcrafters/mutt",
+        "url": "https://github.com/snapcrafters/mutt/blob/candidate/.github/workflows/sync-version-with-upstream.yml",
+        "workflow_id": 87147517,
+        "recorded_at": "2026-12-08T22:05:45.49567848Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-fddd6ac26baba9cc50bc64bb01fe7ff0",
+      "payload_digest": "sha256:55a0fe6a2028b4093141068d9e90c655b65f0ce7a9dd5ff2f596382a72e4a40d",
+      "occurred_at": "2026-12-08T22:05:45.49567848Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-fddd6ac26baba9cc50bc64bb01fe7ff0"
 }
