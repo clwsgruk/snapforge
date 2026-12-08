@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16136764091,
+    "payload_digest": "sha256:93e89fb69a0ce018edaefc76ecee20db91dac001b1b9db3489ce3fe35c636a63",
+    "operation_id": "op-scan-47991057877",
+    "phase": "scan",
+    "run_id": 47991057877,
+    "run_attempt": 1
+  },
+  "event_id": "evt-80d81d3842153244e0eb3ea666822898",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-16e1f9f3f68ed1e8413d897439014511",
+        "repository": "snapcrafters/helm",
+        "route": "classify"
+      }
+    ]
+  }
+}
