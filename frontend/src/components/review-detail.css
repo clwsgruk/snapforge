@@ -126,6 +126,7 @@
   line-height: 1.5;
 }
 .agent-usage {
+  container: agent-usage / inline-size;
   border: 1px solid var(--drawer-line);
   border-radius: 4px;
   background: #f7f8f5;
@@ -353,5 +354,26 @@
   }
   .agent-metrics dt {
     font-size: 0.75rem;
+  }
+}
+@container agent-usage (max-width: 20rem) {
+  .agent-metrics {
+    grid-template-columns: 1fr;
+  }
+  .agent-metrics > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .agent-metrics > div + div {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+  .agent-metrics dd {
+    margin: 0;
+  }
+  .agent-metrics > div:first-child dd {
+    white-space: normal;
   }
 }
