@@ -40,3 +40,13 @@ and native guest. Land worker syntax and workflow caller changes in the same com
 installed worker reports that revision in `snapforge version`.
 [Workflow entry points](../../docs/architecture.md#github-actions-contracts) ·
 [Worker revisions](../../docs/actions-pipeline.md#worker-revisions)
+
+## §5 - Workflow and worker responsibilities
+
+Use Actions YAML to declare jobs, dependencies, permissions and artifact handoffs. Keep
+classification, routing and interpretation of operation results in the owning Go capability.
+Expose its decision through a worker command so workflow expressions and shell steps can
+consume the result directly. For example, `state plan-monitor` emits the repair and effect
+matrices, and the monitor workflow schedules a job for each entry.
+[Monitor workflow](../../.github/workflows/monitor.yaml) ·
+[Package ownership](../../internal/.kb/backend-development.md)
