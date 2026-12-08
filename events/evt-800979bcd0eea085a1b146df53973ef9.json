@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-800979bcd0eea085a1b146df53973ef9",
+  "payload_digest": "sha256:3f963689dab9fa5ddd84d573b9c1c96e824274b88321d534d157c0e72b25008f",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-800979bcd0eea085a1b146df53973ef9",
+    "recorded_at": "2026-12-08T10:23:27.832326727Z",
+    "operation_id": "op-auto-apply-8ffc98001607258018210ae217f1490b",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/terraform",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-8ffc98001607258018210ae217f1490b",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 48038262317,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/48038262317/attempts/1",
+    "reason": "rerun requested for failed attempt 17"
+  }
+}
