@@ -1,15 +1,7 @@
 .operation-outcome {
-  display: grid;
-  justify-items: start;
-  gap: var(--dimension-075);
-}
-.operation-outcome > strong {
-  font-size: var(--dimension-size-fontSize-400);
-  line-height: 1.3;
-}
-.operation-reason {
-  line-height: 1.45;
-  margin-block: var(--dimension-150);
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.4;
 }
 .operation-section-heading h3 {
   font-size: var(--dimension-size-fontSize-400);
@@ -165,31 +157,77 @@
   }
 }
 .workflow-attempt {
-  border: 1px solid var(--color-border-muted);
-  padding: 0.75rem;
-  margin-block: 0.5rem;
+  border: 1px solid var(--drawer-line);
+  border-radius: 4px;
+}
+.workflow-attempt + .workflow-attempt {
+  margin-top: 0.625rem;
 }
 .workflow-attempt__header {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.8rem;
   align-items: baseline;
   justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  background: var(--drawer-surface);
+  padding: 0.625rem 0.75rem;
+  border-radius: 3px 3px 0 0;
+}
+.history-detail .workflow-attempt__header code {
+  font-size: 0.8125rem;
+  color: var(--drawer-muted);
 }
 .workflow-attempt ol {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: 0;
   padding: 0;
 }
 .workflow-attempt li {
-  padding: 0.4rem 0.6rem;
-  border-inline-start: 2px solid var(--color-border-muted);
-  overflow-wrap: anywhere;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-inline-start: 0.9375rem;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 1px solid #bfcac1;
 }
-.workflow-attempt li small {
-  margin-inline-end: 0.75rem;
+.workflow-attempt li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 1.125rem;
+  width: 0.4375rem;
+  border-top: 1px solid #bfcac1;
 }
-.detail-sections [role="tabpanel"] > section,
-.detail-sections [role="tabpanel"] > .evidence-file {
-  margin-block: 1rem;
+.workflow-phase__label,
+.workflow-phase__status {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+.workflow-phase__label strong {
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+.workflow-phase__status {
+  flex-direction: column;
+  align-items: flex-end;
+  max-inline-size: 12rem;
+  text-align: end;
+}
+.workflow-phase__status small {
+  font-size: 0.75rem;
+  color: var(--drawer-muted);
+}
+.workflow-phase__status .status-indicator {
+  font-size: 0.8125rem;
+  min-block-size: 1.375rem;
+}
+.workflow-attempt footer {
+  padding: 0.4375rem 0.75rem;
+  border-top: 1px solid var(--drawer-line);
+  color: var(--drawer-muted);
+  font-size: 0.75rem;
 }

@@ -6,6 +6,7 @@ import { EmptyTableRow } from "@monitor/components/empty-state";
 import { FilterField } from "@monitor/components/filter-field";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TablePagination } from "@monitor/components/table-pagination";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { ActionEvent, ActionEventPage, Dashboard } from "@monitor/lib/dashboard-types";
@@ -218,6 +219,8 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
       </div>
       {eventView && selectedID && eventID && (
         <HistoryDetail
+          kind="audit"
+          status={currentEvent && <StatusIndicator tone="success" label="Recorded" />}
           key={eventID}
           selectedID={eventID}
           returnRowID={eventID}

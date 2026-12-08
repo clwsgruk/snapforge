@@ -22,12 +22,12 @@ function AttemptGroup({
   return (
     <section className="workflow-attempt">
       <div className="workflow-attempt__header">
-        <strong>{run.workflow}</strong>
+        <code>{run.workflow}</code>
         <OperationLink url={actionsRunURL(run)}>
           Run #{run.run_id} · attempt {run.run_attempt}
         </OperationLink>
       </div>
-      <small>{run.repository}</small>
+
       <ol>
         {phases.map((phase, index) => {
           const url = actionsJobURL(phase);
@@ -37,28 +37,35 @@ function AttemptGroup({
 
           const time = phase.completed_at ?? phase.started_at;
           const iterations = phase.iteration ? [phase.iteration] : (rounds.get(phase) ?? []);
+          const roundLabel = iterations.length === 1 ? "Round" : "Rounds";
+
+          const metadata = [!first && phase.job, iterations.length > 0 && `${roundLabel} ${iterations.join(", ")}`]
+            .filter(Boolean)
+            .join(" · ");
 
           return (
             <li key={index}>
-              <div>
-                <strong>{humanize(phase.name)}</strong>{" "}
-                <StatusIndicator tone={phaseTone(phase.status)} label={humanize(phase.status)} />
+              <div className="workflow-phase__label">
+                <strong>{humanize(phase.name)}</strong>
+                {first && <OperationLink url={url}>{phase.job} job log</OperationLink>}
               </div>
-              <small>
-                {phase.job}
-                {iterations.length > 0 && ` · ${iterations.length === 1 ? "Round" : "Rounds"} ${iterations.join(", ")}`}
-                {time && (
-                  <time dateTime={time} title={time}>
-                    {" "}
-                    · {phase.completed_at ? "Completed" : "Started"} {relativeTime(time)}
-                  </time>
-                )}
-              </small>
-              {first && <OperationLink url={url}>{phase.job} job log</OperationLink>}
+              <div className="workflow-phase__status">
+                <StatusIndicator tone={phaseTone(phase.status)} label={humanize(phase.status)} />
+                <small>
+                  {metadata}
+                  {metadata && time && " · "}
+                  {time && (
+                    <time dateTime={time} title={time}>
+                      {phase.completed_at ? "Completed" : "Started"} {relativeTime(time)}
+                    </time>
+                  )}
+                </small>
+              </div>
             </li>
           );
         })}
       </ol>
+      <footer>{run.repository}</footer>
     </section>
   );
 }

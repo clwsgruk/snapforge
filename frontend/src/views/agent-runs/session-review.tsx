@@ -5,7 +5,6 @@ import { PromptReview } from "@monitor/components/prompt-review";
 import { ReviewJSON, answerFocus, parseObject } from "@monitor/components/review-json";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import { isString } from "@monitor/lib/json";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
 import type { AgentRun } from "./agent-run";
 import { type Session, usd } from "./session-record";
@@ -40,7 +39,11 @@ export function AgentUsage({
   const label = single ? "Session cost (USD)" : totalLabel;
 
   return (
-    <section aria-label="Agent usage">
+    <section aria-label="Agent usage" className="agent-usage">
+      <div className="agent-usage__heading">
+        <h3>Agent usage</h3>
+        <small>{single ? "This session" : `${total} ${total === 1 ? "session" : "sessions"}`}</small>
+      </div>
       <dl className="agent-metrics">
         <div>
           <dt>{label}</dt>
@@ -55,7 +58,7 @@ export function AgentUsage({
           <dd>{[...providers].join(", ") || "Not reported"}</dd>
         </div>
       </dl>
-      {!single && (
+      {!single && known.length < total && (
         <small>
           Cost reported for {known.length} of {total} sessions.
         </small>
@@ -96,6 +99,11 @@ export function SessionReview({
 
   const prompt = usePrompt(requested ? url : undefined);
   const answer = session.validated_for ? session.answer : parseObject(session.result);
+  const [firstLine, ...remaining] = session.result.split("\n");
+  const legacyDetail = remaining.join("\n").trimStart();
+
+  const legacySummary = !answer && (legacyDetail || display !== "answer") ? firstLine : "";
+  const summary = isString(answer?.summary) ? answer.summary : legacySummary;
   const schema = session.validated_for === "classify" ? "classification" : "repair";
 
   const showPrompt = (mode: "task" | "schema"): void => {
@@ -105,52 +113,54 @@ export function SessionReview({
 
   return (
     <>
+      {summary && <p className="session-lead">{summary}</p>}
       <AgentUsage sessions={[session]} total={1} single />
       <section className="agent-run-result">
-        <h3>Result · {humanize(session.status)}</h3>
-        {isString(answer?.summary) && <p className="session-message">{answer.summary}</p>}
-        <div className="review-switch">
-          {url && (
-            <div role="group" aria-label="Evidence display">
-              <button type="button" aria-pressed={display === "answer"} onClick={() => setDisplay("answer")}>
-                {answer ? "Returned JSON" : "Result"}
-              </button>
-              <button type="button" aria-pressed={display !== "answer"} onClick={() => showPrompt("task")}>
-                Task JSON
-              </button>
+        <h3>Review evidence</h3>
+        <div className="session-evidence">
+          <div className="review-switch">
+            {url && (
+              <div role="group" aria-label="Evidence display">
+                <button type="button" aria-pressed={display === "answer"} onClick={() => setDisplay("answer")}>
+                  {answer ? "Returned JSON" : "Result"}
+                </button>
+                <button type="button" aria-pressed={display !== "answer"} onClick={() => showPrompt("task")}>
+                  Task JSON
+                </button>
+              </div>
+            )}
+            {session.validated_for &&
+              (url ? (
+                <button type="button" className="schema-link" onClick={() => showPrompt("schema")}>
+                  Matches {schema} schema
+                </button>
+              ) : (
+                <small>Matches {schema} schema</small>
+              ))}
+          </div>
+          <div hidden={display !== "answer"}>
+            {answer ? (
+              <ReviewJSON value={answer} label="Returned JSON" focus={answerFocus} />
+            ) : (
+              <p className="session-message">{legacyDetail || session.result}</p>
+            )}
+            {session.validated_for && !answer && <small>The full answer was withheld from public evidence.</small>}
+          </div>
+          {requested && (
+            <div hidden={display === "answer"}>
+              {prompt.data !== null && <PromptReview text={prompt.data} showSchema={display === "schema"} />}
+              {prompt.loading && <p role="status">Loading prompt…</p>}
+              {prompt.error && (
+                <p role="alert">
+                  Prompt unavailable.{" "}
+                  <button type="button" onClick={prompt.refresh}>
+                    Retry
+                  </button>
+                </p>
+              )}
             </div>
           )}
-          {session.validated_for &&
-            (url ? (
-              <button type="button" className="schema-link" onClick={() => showPrompt("schema")}>
-                Matches {schema} schema
-              </button>
-            ) : (
-              <small>Matches {schema} schema</small>
-            ))}
         </div>
-        <div hidden={display !== "answer"}>
-          {answer ? (
-            <ReviewJSON value={answer} label="Returned JSON" focus={answerFocus} />
-          ) : (
-            <p className="session-message">{session.result}</p>
-          )}
-          {session.validated_for && !answer && <small>The full answer was withheld from public evidence.</small>}
-        </div>
-        {requested && (
-          <div hidden={display === "answer"}>
-            {prompt.data !== null && <PromptReview text={prompt.data} showSchema={display === "schema"} />}
-            {prompt.loading && <p role="status">Loading prompt…</p>}
-            {prompt.error && (
-              <p role="alert">
-                Prompt unavailable.{" "}
-                <button type="button" onClick={prompt.refresh}>
-                  Retry
-                </button>
-              </p>
-            )}
-          </div>
-        )}
       </section>
     </>
   );

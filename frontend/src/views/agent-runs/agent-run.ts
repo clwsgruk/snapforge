@@ -3,6 +3,8 @@ import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-t
 export type AgentRun = {
   id: string;
   context: string;
+  title: string;
+  job?: string;
   operation: string;
   repository: string;
   updated: string;
@@ -29,7 +31,12 @@ export const sessionsFor = (op: SnapshotOperation): AgentRun[] => {
 
       const context = kind === "classify" ? `Job ${scope.slice(4)}` : `Round ${file.ref.iteration}`;
 
+      const invocation = retry ? "Retry" : "Initial";
+      const repairTitle = retry ? `Repair · ${context} · Retry` : `Repair · ${context}`;
+
       return {
+        title: kind === "classify" ? `Classification · ${invocation}` : repairTitle,
+        job: kind === "classify" ? context : undefined,
         id: `${op.id}/${file.event_id}/${file.ref.name}`,
         context: retry ? `${context} · Retry` : context,
         repository: op.subject?.repository ?? "",

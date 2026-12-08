@@ -140,7 +140,8 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   const panel = page.getByRole("dialog");
 
   await expect(panel.getByText("Not reported")).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Classification · Job 482716" })).toBeFocused();
+  await expect(panel.getByRole("heading", { name: "Classification · Initial" })).toBeFocused();
+  await expect(panel.locator("header")).toContainText("Job 482716");
   await page.keyboard.press("Escape");
   await expect(first).toBeFocused();
 

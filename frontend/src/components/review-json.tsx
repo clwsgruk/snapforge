@@ -51,8 +51,11 @@ function formatLines(value: JsonObject, marked: string[]): ReactNode[] {
 
     nodes.push(
       <span key={index} className={active && line !== "}" ? "json-line json-line--focus" : "json-line"}>
-        {colored(line)}
-        {index < lines.length - 1 && "\n"}
+        <i aria-hidden="true" data-line={index + 1} />
+        <span>
+          {colored(line)}
+          {index < lines.length - 1 && "\n"}
+        </span>
       </span>,
     );
   }
@@ -77,17 +80,10 @@ export function ReviewJSON({
 
   return (
     <div className="review-json">
-      <div className="review-json__bar">
-        <strong>{label}</strong>
-        {original !== undefined && (
-          <button type="button" aria-pressed={raw} onClick={() => setRaw(!raw)}>
-            Original JSON
-          </button>
-        )}
-      </div>
+      <strong className="review-json__label">{label}</strong>
       {marked.length > 0 && !raw && (
         <p className="review-json__focus">
-          Review <code>{marked.join(", ")}</code>
+          <strong>Review focus</strong> <code>{marked.join(", ")}</code>
         </p>
       )}
       {raw ? (
@@ -96,6 +92,11 @@ export function ReviewJSON({
         <pre tabIndex={0} aria-label={label}>
           <code>{formatted}</code>
         </pre>
+      )}
+      {original !== undefined && (
+        <button className="review-json__original" type="button" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+          Original JSON
+        </button>
       )}
     </div>
   );

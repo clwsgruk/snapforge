@@ -100,7 +100,8 @@ routes. Open linked operations in a fly-out first and offer full screen within t
 Use [HistoryDetail](../src/components/history-detail.tsx) for history fly-outs. Open its modal
 from the row or its primary button, focus the heading, and contain Tab in the panel.
 Close, Escape and backdrop dismissal return to the exact opener, with the results region as
-fallback. Keep a fixed header over a scrollable body and use the full width on phones.
+fallback. Use the top row for the source and icon controls, put status beside the title, and keep repository and job identifiers on the context line. Align tabs, usage cards and evidence to the same gutter.
+Keep a fixed header over a scrollable body and use the full width on phones.
 Carry the source list, filters, page, revision and row identity through linked details and
 full-screen mode. Keep the same mounted evidence when expanding or collapsing so open tool
 calls, prompts and diagnostics retain their state. Preserve browser Back and Forward.

@@ -57,6 +57,8 @@ export const OperationDetailView = ({
 }: OperationDetailViewProps): React.JSX.Element => {
   return (
     <HistoryDetail
+      kind="operation"
+      status={operation && <StatusIndicator tone={operationTone(operation)} label={humanize(operation.status)} />}
       selectedID={selectedID}
       returnRowID={returnRowID}
       resultsID={resultsID}
@@ -103,6 +105,8 @@ function OperationBody({
   const runs = sessionsFor(operation);
   const { data: sessions, refresh } = useOperationSessions(runs, revision);
   const reason = operationReason(operation);
+  const label = operationLabel(operation);
+  const repeatsStatus = [operation.status, "completed"].includes(label.toLowerCase());
   const staged = repairStagingLabel(operation);
   const direct = artifactEvidence(operation.evidence ?? [], operation);
 
@@ -115,10 +119,7 @@ function OperationBody({
 
   const overview = (
     <>
-      <div className="operation-outcome">
-        <StatusIndicator tone={operationTone(operation)} label={humanize(operation.status)} />
-        <strong>{operationLabel(operation)}</strong>
-      </div>
+      {(!reason || !repeatsStatus) && <p className="operation-outcome">{label}</p>}
       {reason && <p className="operation-reason">{reason}</p>}
       {staged && <p>{staged}</p>}
       {sessions && <AgentUsage sessions={sessions.flatMap((s) => (s ? [s] : []))} total={runs.length} />}

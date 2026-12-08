@@ -3,8 +3,9 @@ import { useCallback } from "react";
 import { evidenceURL } from "@monitor/components/evidence-file";
 import { ReviewCard } from "@monitor/components/review-card";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
-import { runKindLabel, type AgentRun } from "./agent-run";
+import type { AgentRun } from "./agent-run";
 import { readSession, type Session, usd } from "./session-record";
 import { AgentUsage, SessionReview, Transcript } from "./session-review";
 
@@ -57,35 +58,38 @@ export function SessionCards({
   return (
     <>
       <AgentUsage sessions={sessions.flatMap((session) => (session ? [session] : []))} total={runs.length} />
-      {runs.map((run, index) => {
-        const session = sessions[index];
+      <section>
+        <h3>Recorded sessions</h3>
+        {runs.map((run, index) => {
+          const session = sessions[index];
 
-        return (
-          <ReviewCard
-            key={run.id}
-            title={`${runKindLabel(run.kind)} · ${run.context}`}
-            context={session?.status}
-            meta={session?.cost_usd == null ? "Cost not reported" : usd(session.cost_usd)}
-          >
-            {session ? (
-              <>
-                <SessionReview run={run} revision={revision} session={session} />
-                <details>
-                  <summary>Session transcript</summary>
-                  <Transcript session={session} />
-                </details>
-              </>
-            ) : (
-              <p role="alert">
-                Session unavailable.{" "}
-                <button type="button" onClick={retry}>
-                  Retry
-                </button>
-              </p>
-            )}
-          </ReviewCard>
-        );
-      })}
+          return (
+            <ReviewCard
+              key={run.id}
+              title={run.title}
+              context={[run.job, session && humanize(session.status)].filter(Boolean).join(" · ")}
+              meta={session?.cost_usd == null ? "Cost not reported" : usd(session.cost_usd)}
+            >
+              {session ? (
+                <>
+                  <SessionReview run={run} revision={revision} session={session} />
+                  <details>
+                    <summary>Session transcript</summary>
+                    <Transcript session={session} />
+                  </details>
+                </>
+              ) : (
+                <p role="alert">
+                  Session unavailable.{" "}
+                  <button type="button" onClick={retry}>
+                    Retry
+                  </button>
+                </p>
+              )}
+            </ReviewCard>
+          );
+        })}
+      </section>
     </>
   );
 }

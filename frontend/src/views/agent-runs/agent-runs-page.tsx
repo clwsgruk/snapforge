@@ -5,15 +5,17 @@ import { AppLink, navigate, openHistoryRow, closeHistory, returnToDetail, useLoc
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
+import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TablePagination } from "@monitor/components/table-pagination";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { paginate, positivePage, type ResultPage } from "@monitor/lib/pagination";
 import { repositoryName } from "@monitor/lib/repository";
 import { newestOperations } from "@monitor/views/workflows/lib/operation-graph";
+import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 
 import { runKindLabel, sessionsFor, type AgentRun } from "./agent-run";
-import { AgentSessionDetail } from "./agent-session-detail";
+import { AgentSessionDetail, useAgentSession } from "./agent-session-detail";
 
 const runsURL = (kind: string, page = 1, run?: string, expanded = false, operation?: string): string => {
   const query = new URLSearchParams();
@@ -131,6 +133,10 @@ const useRunSelection = (dashboard: Dashboard | null): RunSelection => {
 const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
   const { results, kind, selected, id, expanded, operationID } = useRunSelection(dashboard);
   const { page } = results;
+  const record = useAgentSession(operationID ? undefined : selected, dashboard?.data_sha);
+  const status = record.data?.status;
+  const failureTone = status === "retried" ? "warning" : "error";
+  const completed = status === "completed" || status === "no-change";
   const operations = dashboard?.operations ?? [];
   const closeDetail = (): void => closeHistory(runsURL(kind, page));
 
@@ -167,10 +173,12 @@ const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
       )}
       {id && !operationID && (
         <HistoryDetail
+          kind="agent"
+          status={status && <StatusIndicator tone={completed ? "success" : failureTone} label={humanize(status)} />}
           selectedID={id}
           expanded={expanded}
-          context={selected?.repository ?? "Agent Runs"}
-          title={selected ? `${runKindLabel(selected.kind)} · ${selected.context}` : "Agent run details"}
+          context={[selected?.repository, selected?.job].filter(Boolean).join(" · ")}
+          title={selected?.title ?? "Agent run details"}
           indexLabel="agent runs"
           closeLabel="Close agent run details"
           modeHref={runsURL(kind, page, id, !expanded)}
@@ -180,6 +188,7 @@ const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
         >
           {selected && dashboard ? (
             <AgentSessionDetail
+              record={record}
               key={`${id}/${dashboard.data_sha}`}
               operationHref={runsURL(kind, page, id, false, selected.operation)}
               operation={operations.find((op) => op.id === selected.operation)}

@@ -7,7 +7,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-export const AnalyticsTime = ({ value }: { value: string }): React.JSX.Element => {
+export const UtcTime = ({ value }: { value: string }): React.JSX.Element => {
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) return <span>Time unavailable</span>;

@@ -1,6 +1,5 @@
+import { UtcTime } from "@monitor/components/utc-time";
 import type { BranchMeasurement } from "@monitor/lib/dashboard-types";
-
-import { AnalyticsTime } from "./analytics-time";
 
 const formatBytes = (bytes: number): string => {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -106,7 +105,7 @@ const Growth = ({ measurement }: { measurement: BranchMeasurement }): React.JSX.
         </dl>
       </details>
       <p className="analytics-asof">
-        Measured <AnalyticsTime value={measurement.measured_at} />
+        Measured <UtcTime value={measurement.measured_at} />
       </p>
     </>
   );

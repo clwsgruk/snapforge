@@ -2,10 +2,10 @@ import { useState } from "react";
 
 import { TablePagination } from "@monitor/components/table-pagination";
 import { TableSurface } from "@monitor/components/table-surface";
+import { UtcTime } from "@monitor/components/utc-time";
 import type { ClassificationRevision, Finding } from "@monitor/lib/dashboard-types";
 import { paginate } from "@monitor/lib/pagination";
 
-import { AnalyticsTime } from "./analytics-time";
 import { recordedRun } from "./recorded-run";
 
 const FailureSource = ({
@@ -104,7 +104,7 @@ export const ClassifiedFailures = ({
                     <span>{record.summary || record.disposition}</span>
                   </td>
                   <td>
-                    <AnalyticsTime value={record.created_at} />
+                    <UtcTime value={record.created_at} />
                   </td>
                 </tr>
               );

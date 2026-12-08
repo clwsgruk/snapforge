@@ -8,23 +8,39 @@ import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
 import { OwningOperation } from "@monitor/views/workflows/owning-operation";
 
 import type { AgentRun } from "./agent-run";
-import { readSession } from "./session-record";
+import { readSession, type Session } from "./session-record";
 import { SessionReview, Transcript } from "./session-review";
+
+export function useAgentSession(run?: AgentRun, revision?: string): ReturnType<typeof usePolledResource<Session>> {
+  const url = run && revision ? evidenceURL(run.operation, run.file.ref.digest, revision) : null;
+  const kind = run?.kind;
+
+  const read = useCallback(
+    (signal: AbortSignal) => {
+      if (!url || !kind) throw new Error("Session unavailable");
+
+      return readSession(url, signal, kind);
+    },
+    [url, kind],
+  );
+
+  return usePolledResource(url, read, "Session unavailable", null);
+}
 
 export function AgentSessionDetail({
   run,
   operation,
   operationHref,
   revision,
+  record,
 }: {
   run: AgentRun;
   operation?: SnapshotOperation;
   operationHref: string;
   revision: string;
+  record: ReturnType<typeof useAgentSession>;
 }): React.JSX.Element {
-  const url = evidenceURL(run.operation, run.file.ref.digest, revision);
-  const read = useCallback((signal: AbortSignal) => readSession(url, signal, run.kind), [url, run.kind]);
-  const { data: session, error, refresh } = usePolledResource(url, read, "Session unavailable", null);
+  const { data: session, error, refresh } = record;
 
   if (error)
     return (

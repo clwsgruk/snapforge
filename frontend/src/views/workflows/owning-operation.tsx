@@ -1,5 +1,6 @@
 import { AppLink, followDetail } from "@monitor/app/router";
 import { ReviewCard } from "@monitor/components/review-card";
+import { UtcTime } from "@monitor/components/utc-time";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 
 import { operationLabel, operationReason, operationTitle } from "./lib/operation-presentation";
@@ -27,7 +28,9 @@ export function OwningOperation({
           </div>
           <div>
             <dt>Updated</dt>
-            <dd>{operation.updated_at}</dd>
+            <dd>
+              <UtcTime value={operation.updated_at} />
+            </dd>
           </div>
         </dl>
         <AppLink followHref={followDetail} className="app-link" href={href}>
