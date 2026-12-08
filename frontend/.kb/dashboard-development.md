@@ -82,6 +82,9 @@ For server-paged results, supply the available previous and next URLs. For a kno
 paginate after sorting and filtering, and supply its page count for direct selection.
 
 Agent Runs lists each published session, including classifier format retries. Use the event and member to distinguish invocations with identical content, and fetch session details at the displayed revision. Keep transcript roles and line breaks in order, including quoted role labels in multiline assistant messages. Group adjacent calls by tool and status, and expand their recorded summaries in invocation order.
+Expand related sessions and audit events inside their cards. Group job log links by workflow attempt.
+Show model, provider and USD cost together, preserving unknown cost on incomplete sessions.
+Render structured prompts from their recorded task and schema delimiters. Reserve the validation label for a worker-checked result of the matching purpose.
 
 Analytics counts retained assessments per classifier. Prefer the assessment’s recorded target run.
 Label a legacy finding’s latest observed run when it comes from a later observation. Link failed

@@ -85,7 +85,7 @@ func readDiagnosis(ctx context.Context, reader sessionReader, repo, sha, id stri
 		return "", fmt.Errorf("read classifier session %s: %w", file.Ref.Name, err)
 	}
 
-	if len(data) != file.Ref.Size || operation.PayloadDigest(data) != file.Ref.Digest || !operation.PublicSessionSafe(data) {
+	if len(data) != file.Ref.Size || operation.PayloadDigest(data) != file.Ref.Digest || !file.Ref.SafeContent(data) {
 		return "", fmt.Errorf("%w: invalid classifier session %s", ErrInvalidReservation, file.Ref.Name)
 	}
 

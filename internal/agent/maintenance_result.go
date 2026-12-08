@@ -14,7 +14,7 @@ import (
 const (
 	// MaintenanceResultContract is the structured output requested from every
 	// repair and classification agent.
-	MaintenanceResultContract = "maintenance-agent-result-v1"
+	MaintenanceResultContract = operation.ResultContract
 	// ResultCompleted reports a successful structured agent response.
 	ResultCompleted = "completed"
 	// ResultNoChange reports that no repository edit was needed.

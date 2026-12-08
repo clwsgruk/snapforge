@@ -249,7 +249,7 @@ func collectAgentOutput(ctx context.Context, input RunInput, workspace, outputDi
 		return Result{}, err
 	}
 
-	result, resultErr := providerResult(providerDirectory, key)
+	result, resultErr := providerResult(providerDirectory, key, task)
 	if resultErr != nil && ResultDiagnostic(resultErr) == "" {
 		return Result{}, resultErr
 	}

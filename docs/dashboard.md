@@ -59,15 +59,15 @@ items and includes **View GitHub Actions** when workflow activity is empty.
 
 On Agent Runs, Operations and Audit log, click a row or focus its title and press Enter or Space
 to open the details. **Open full screen** keeps the current evidence open. In the fly-out,
-use Close, Escape or the backdrop to return to the same row and filtered page. An audit row
-opens its owning operation. Its external result link opens directly in a new tab.
+use Close, Escape or the backdrop to return to the same row and filtered page. An audit row opens the selected event and identifies its actor and recorded effect.
+Expand the owning operation card for context. Its external result link opens in a new tab.
 
 ### Check scan coverage and ownership
 
 On **Operations**, select a scan and open its owning Actions attempt to see what was scanned,
 how classifications routed, and which operations were reserved or deferred. A
-pending operation links its owning run before execution starts. Recorded phases
-link their run attempt and job when coordinates are available. **Audit log** shows
+pending operation links its owning run before execution starts. The **GitHub Actions** section groups phases under their workflow attempt. **Run #… · attempt …**
+opens that attempt on GitHub. A **job log** link goes directly to the job’s output. **Audit log** shows
 published decisions and effects. **Analytics** shows classifier activity and
 the latest data-branch measurement. Select **Run monitor** in the live dashboard header
 to request a scan. A notification shows the request ID for eight seconds. Hover over it to
@@ -77,12 +77,21 @@ from the header. You can also run **Monitor** from GitHub Actions.
 ### Read an agent prompt or activity log
 
 Open **Agent Runs** to browse published sessions by classification job or repair round.
-Select a row to see the model, reported USD cost, result and redacted transcript. The transcript shows messages and tool activity in order, groups consecutive calls by tool and status, and lays out structured answers by field. Expand a tool group to see its recorded commands, fetch destinations or file paths in call order. Older records contain only the tool and status.
-Expand **System and user prompt** for the instructions sent to that session.
-A classifier format retry appears as its own row. **Not reported** means the
-session had incomplete cost data. Use **View owning operation** for workflow
-phases, repair validation and patches. Historical revisions show the evidence
-captured by that worker.
+The review shows the model, provider, session cost in USD and result. Switch between
+**Returned JSON** and **Task JSON** to compare the answer with its inputs. Highlighted
+fields identify the task-specific context, feedback and result evidence. Expand
+**Standard prompt** for shared instructions or **Expected result schema** for the
+worker’s contract. **Original JSON** shows the task as recorded.
+
+New workers mark results that pass their classification or repair schema. Older sessions
+show the available evidence. A classifier format retry has its own row and cost.
+**Not reported** means the session has incomplete cost data. Under **Transcript**, expand
+a tool group for its recorded commands, fetch destinations or file paths in invocation order.
+Older records may contain only the tool and status.
+
+In **Operations**, expand individual agent runs and audit events in place. You can keep
+several cards open to compare them. The USD total shows how many sessions reported a cost.
+Use the owning operation link on an agent run or audit event to inspect its other evidence.
 
 ### Pending decisions during a monitor run
 

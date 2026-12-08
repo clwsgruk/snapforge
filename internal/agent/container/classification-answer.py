@@ -1,5 +1,6 @@
 """Validate the last OpenCode assistant answer. Exit codes are public, text is private."""
 
+from decimal import Decimal, InvalidOperation
 import json
 import os
 import sys
@@ -12,7 +13,7 @@ def final_text(events):
     for line in events:
         try:
             event = json.loads(line)
-        except (ValueError, RecursionError):
+        except (ValueError, InvalidOperation, RecursionError):
             continue
         if not isinstance(event, dict):
             continue
@@ -57,7 +58,7 @@ def valid_fields(answer):
         and isinstance(answer.get("summary", ""), str)
         and isinstance(evidence, list) and all(isinstance(line, str) for line in evidence)
         and answer.get("disposition") in ("transient", "non-transient", "blocked", "unknown")
-        and type(confidence) in (int, float) and 0 <= confidence <= 1
+        and type(confidence) in (int, float, Decimal) and 0 <= confidence <= 1
     )
 
 
@@ -71,17 +72,27 @@ def verdict(text, key):
         fields = dict(pairs)
         if len(fields) != len(pairs):
             # Inspect duplicate values before the dictionary discards them.
-            if key in json.dumps(pairs, ensure_ascii=False):
+            if key in json.dumps(pairs, ensure_ascii=False, default=str):
                 sys.exit(71)
             duplicate = True
         return fields
 
-    answer = json.loads(text, parse_constant=invalid_constant, object_pairs_hook=object_fields)
+    strict = sys.argv[1:] == ["maintenance-agent-result-v2"]
+    answer = json.loads(text, parse_float=Decimal if strict else float, parse_constant=invalid_constant, object_pairs_hook=object_fields)
     # Check decoded strings before discarding or normalizing any field.
-    if key in json.dumps(answer, ensure_ascii=False):
+    decoded = json.dumps(answer, ensure_ascii=False, default=str)
+    if strict:
+        decoded.encode("utf-8")
+    if key in decoded:
         sys.exit(71)
     if duplicate or not isinstance(answer, dict):
         sys.exit(69)
+    if strict:
+        required = {"status", "summary", "evidence", "confidence", "disposition"}
+        if (answer.keys() != required or not valid_fields(answer) or not answer["summary"]
+                or not all(answer["evidence"])):
+            sys.exit(69)
+        return text
     if answer.get("output_contract") == "maintenance-agent-result-v1":
         del answer["output_contract"]
     if isinstance(answer.get("evidence"), str):
@@ -93,7 +104,7 @@ def verdict(text, key):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(verdict(final_text(sys.stdin.buffer), os.environ["OPENROUTER_API_KEY"]),
-                         allow_nan=False, separators=(",", ":")))
-    except (ValueError, RecursionError):
+        answer = verdict(final_text(sys.stdin.buffer), os.environ["OPENROUTER_API_KEY"])
+        print(answer if isinstance(answer, str) else json.dumps(answer, allow_nan=False, separators=(",", ":")))
+    except (ValueError, InvalidOperation, RecursionError):
         sys.exit(68)

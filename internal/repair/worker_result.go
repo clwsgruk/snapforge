@@ -108,16 +108,16 @@ func roundEvidenceRef(directory string, entry os.DirEntry) (operation.PublicEvid
 		return operation.PublicEvidenceRef{}, fmt.Errorf("%w: unexpected repair evidence file", errRepairEvidence)
 	}
 
-	kind, limit, safe := operation.PublicEvidenceLog, operation.MaxPublicEvidenceLogBytes, operation.PublicLogSafe
+	kind, limit := operation.PublicEvidenceLog, operation.MaxPublicEvidenceLogBytes
 
 	switch filepath.Ext(entry.Name()) {
 	case ".json":
-		kind, limit, safe = operation.PublicEvidenceSession, operation.MaxSessionBytes, operation.PublicSessionSafe
+		kind, limit = operation.PublicEvidenceSession, operation.MaxSessionBytes
 	case ".txt":
-		kind, limit, safe = operation.PublicEvidencePrompt, operation.MaxPublicPromptBytes, operation.PublicPromptSafe
+		kind, limit = operation.PublicEvidencePrompt, operation.MaxPublicPromptBytes
 	case ".log":
 	case ".patch":
-		kind, limit, safe = operation.PublicEvidencePatch, operation.MaxSupplementalPatchBytes, operation.PublicPatchSafe
+		kind, limit = operation.PublicEvidencePatch, operation.MaxSupplementalPatchBytes
 	default:
 		return operation.PublicEvidenceRef{}, fmt.Errorf("%w: unexpected repair evidence extension", errRepairEvidence)
 	}
@@ -127,12 +127,12 @@ func roundEvidenceRef(directory string, entry os.DirEntry) (operation.PublicEvid
 		return operation.PublicEvidenceRef{}, err
 	}
 
-	if !safe(data) {
-		return operation.PublicEvidenceRef{}, fmt.Errorf("%w: repair evidence requires redaction", errRepairEvidence)
-	}
-
 	ref := operation.PublicEvidenceRef{
 		Name: entry.Name(), Kind: kind, Iteration: iteration, Size: len(data), Digest: operation.PayloadDigest(data),
+	}
+
+	if !ref.SafeContent(data) {
+		return operation.PublicEvidenceRef{}, fmt.Errorf("%w: repair evidence requires redaction", errRepairEvidence)
 	}
 
 	return ref, ref.Validate()

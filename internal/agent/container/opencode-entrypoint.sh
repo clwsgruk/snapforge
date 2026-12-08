@@ -7,7 +7,7 @@ CONFIG="${SNAPFORGE_OPENCODE_CONFIG:-/etc/opencode/opencode.json}"
 CONTRACT="$(jq -r '.output_contract // ""' "$TASK")"
 PURPOSE="$(jq -r '.purpose // ""' "$TASK")"
 
-if [ "$CONTRACT" != "maintenance-agent-result-v1" ]; then
+if [[ "$CONTRACT" != maintenance-agent-result-v1 && "$CONTRACT" != maintenance-agent-result-v2 ]]; then
     echo "unsupported agent output contract" >&2
     exit 64
 fi
@@ -71,7 +71,7 @@ run_agent() {
             '{status: $status, summary: "The model provider did not produce a candidate."}' \
             >"$OUTPUT/result.json" || return 70
     elif [ "$PURPOSE" = classify ]; then
-        python3 -I "$ANSWER_ADAPTER" <"$events" >"$OUTPUT/result.json" 2>/dev/null || return $?
+        python3 -I "$ANSWER_ADAPTER" "$CONTRACT" <"$events" >"$OUTPUT/result.json" 2>/dev/null || return $?
     fi
 }
 

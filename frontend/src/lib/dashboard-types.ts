@@ -191,6 +191,7 @@ export type PublicEvidence = {
 };
 
 export type SnapshotOperation = {
+  audit_events?: ActionEvent[];
   id: string;
   kind: "scan" | "classify" | "repair" | "decision" | "apply" | "measure";
   status: string;

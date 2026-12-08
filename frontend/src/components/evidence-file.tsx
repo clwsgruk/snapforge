@@ -4,6 +4,8 @@ import { useState } from "react";
 import { withRevision } from "@monitor/app/revision-url";
 import type { PublicEvidence } from "@monitor/lib/dashboard-types";
 
+import { PromptReview } from "./prompt-review";
+
 export const evidenceURL = (operation: string, digest: string, revision: string): string =>
   withRevision(`/api/v1/evidence/${encodeURIComponent(operation)}/${encodeURIComponent(digest)}`, revision);
 
@@ -54,7 +56,8 @@ export const EvidenceFile = ({
         <p role="status">The published evidence could not be loaded. Close and reopen to retry.</p>
       )}
       {status === "loading" && <p role="status">Loading evidence…</p>}
-      {content !== undefined && <pre tabIndex={0}>{content}</pre>}
+      {content !== undefined &&
+        (ref.kind === "prompt" ? <PromptReview text={content} /> : <pre tabIndex={0}>{content}</pre>)}
     </details>
   );
 };

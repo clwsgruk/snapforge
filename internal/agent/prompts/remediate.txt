@@ -4,7 +4,7 @@ If /output/result-error.txt exists, the checkout is read-only. Use its existing 
 Use public HTTPS to read upstream CI documentation and public Git history when needed. Keep research focused on the failed build or CI configuration identified in the task.
 When /output/previous.patch exists, it is the complete preceding candidate; revise it rather than producing an incremental patch.
 When /output/diagnostics.txt exists, it contains the failed parity validator diagnostics for that preceding candidate; correct every reported failure.
-Write one JSON object to /output/result.json. Use the keys and types in the applicable example. Omit task fields, host paths, markdown and credentials.
+Write one JSON object matching the result schema to /output/result.json. Use the keys and types in the applicable example. Omit task fields, host paths, markdown and credentials.
 For an unchanged checkout, explain why no source change is needed:
 {"status":"no-change","summary":"The checked-out commit already contains the fix.","verification":["Verified that the recipe patch applies."]}
 For source changes, the host derives the patch. Include a PR title and an ordered commit plan covering every changed path exactly once:

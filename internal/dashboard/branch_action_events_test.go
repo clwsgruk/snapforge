@@ -85,3 +85,20 @@ func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
 		t.Fatalf("empty filter result did not preserve an empty events array: %+v", page)
 	}
 }
+
+func TestOperationCardsUsePublishedEventsOfTheirOwner(t *testing.T) {
+	rev := databranch.Revision{Dashboard: databranch.Dashboard{
+		Operations: []databranch.Operation{{ID: "owner"}, {ID: "other"}},
+		Audit: []databranch.AuditEntry{
+			{EventID: "first", OperationID: "owner", Action: "decision.succeeded", Status: operation.StatusSucceeded, Outcome: operation.OutcomeApproved},
+			{EventID: "unrelated", OperationID: "other", Action: "decision.succeeded", Status: operation.StatusSucceeded, Outcome: operation.OutcomeDismissed},
+			{EventID: "second", OperationID: "owner", Action: "decision.succeeded", Status: operation.StatusSucceeded, Outcome: operation.OutcomeRejected},
+		},
+	}}
+	view := NewSource(nil, SourceOptions{}).view(rev)
+
+	owner, other := view.Operations[0].AuditEvents, view.Operations[1].AuditEvents
+	if len(owner) != 2 || owner[0].ID != "first" || owner[1].ID != "second" || len(other) != 1 || other[0].ID != "unrelated" {
+		t.Fatalf("incorrect event ownership: %+v / %+v", owner, other)
+	}
+}

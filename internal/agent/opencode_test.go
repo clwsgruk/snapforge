@@ -73,9 +73,10 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		purpose      Purpose
 		wantExit     int
 		wantEvidence string
+		legacy       bool
 	}{
 		{
-			name: "pinned CLI step events",
+			name: "pinned CLI step events", legacy: true,
 			event: `{"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
 {"type":"step_finish","part":{"id":"part-1","tokens":{"input":12,"output":3}}}
 {"type":"step_finish","part":{"id":"part-2","tokens":{"input":5,"output":11}}}
@@ -100,7 +101,7 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash",
 		},
 		{
-			name: "classifier wraps a single evidence sentence and accepts the echoed contract", purpose: Classify,
+			name: "classifier wraps a single evidence sentence and accepts the echoed contract", legacy: true, purpose: Classify,
 			event: `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"maintenance-agent-result-v1\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"one fixture line\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}
 {"type":"step_finish","part":{"id":"final","tokens":{"input":17,"output":14}}}`,
 			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "one fixture line",
@@ -109,6 +110,11 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			name: "classifier rejects a credential in a discarded task field", purpose: Classify,
 			event:    `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"synthetic-provider-key\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
 			wantExit: 71,
+		},
+		{
+			name: "current classifier requires the evidence array", purpose: Classify,
+			event:    `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"single sentence\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
+			wantExit: 69, retryReason: "Retry after invalid classifier fields.",
 		},
 		{
 			name: "classifier rejects confidence supplied as prose", purpose: Classify,
@@ -124,7 +130,7 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}
 {"type":"step_finish","part":{"id":"first","cost":0.01,"tokens":{"input":10,"output":8}}}`,
 			retryReason: "Retry after invalid classifier JSON.",
-			retryEvent: `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"disposition\":\"unknown\",\"confidence\":0.2,\"evidence\":[\"second answer\"]}"}}
+			retryEvent: `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"second answer\",\"disposition\":\"unknown\",\"confidence\":0.2,\"evidence\":[\"second answer\"]}"}}
 {"type":"step_finish","part":{"id":"second","cost":0.02,"tokens":{"input":7,"output":6}}}`,
 			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "second answer",
 		},
@@ -150,8 +156,13 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 				purpose = Remediate
 			}
 
+			contract := MaintenanceResultContract
+			if test.legacy {
+				contract = "maintenance-agent-result-v1"
+			}
+
 			task := filepath.Join(output, "task.json")
-			if err := os.WriteFile(task, []byte(`{"purpose":"`+string(purpose)+`","output_contract":"maintenance-agent-result-v1"}`), 0o600); err != nil {
+			if err := os.WriteFile(task, []byte(`{"purpose":"`+string(purpose)+`","output_contract":"`+contract+`"}`), 0o600); err != nil {
 				t.Fatalf("write task: %v", err)
 			}
 
@@ -253,12 +264,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 				t.Fatalf("unexpected adapter output: %v: %s", err, combined)
 			}
 
-			resultData, err := os.ReadFile(filepath.Join(output, "result.json"))
-			if err != nil {
-				t.Fatalf("read adapted result: %v", err)
-			}
-
-			result, err := decodeMaintenanceResult(resultData)
+			result, err := providerResult(output, []byte("synthetic-provider-key"), Task{Purpose: purpose, OutputContract: contract})
 			if err != nil || result.Status != test.wantStatus {
 				t.Fatalf("result status = %q, err=%v; want %q", result.Status, err, test.wantStatus)
 			}
@@ -286,7 +292,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 
 					var session operation.AgentSession
 					if err != nil || json.Unmarshal(data, &session) != nil || session.CostUSD == nil || *session.CostUSD != float64(i+1)/100 ||
-						session.Model != messages.Model || strings.Contains(string(data), "sensitive fixture text") ||
+						session.Model != messages.Model || !operation.PublicSessionSafe(data) || (session.ValidatedFor == Classify) != (i == 1) || (len(session.Answer) > 0) != (i == 1) || strings.Contains(string(data), "sensitive fixture text") ||
 						(session.Status == "retried") != (i == 0) ||
 						(purpose == Classify && strings.Contains(session.Result, "second answer") != (i == 1)) {
 						t.Fatalf("incorrect evidence for %s: %s, %v", want, data, err)

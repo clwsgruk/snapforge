@@ -25,7 +25,7 @@ for (const width of [1440, 864, 768, 390]) {
         page.getByRole("button", { name: /Open details for Repair operation op-repair-obs-1/ }),
       ],
       ["analytics", "/analytics", page.getByRole("table", { name: "Classified failures" })],
-      ["audit", "/audit-log", page.getByRole("row", { name: "Open run for Repair" })],
+      ["audit", "/audit-log", page.getByRole("row", { name: "Open audit event for Repair" })],
     ] as const) {
       await page.goto(path);
       await expect(ready).toBeVisible();
@@ -149,6 +149,7 @@ for (const width of [1440, 864, 390]) {
     const flyout = page.getByRole("dialog", { name: "Repair operation" });
 
     await expect(flyout.getByText(/No repair attempts were recorded/)).toBeVisible();
+    await flyout.getByRole("tab", { name: "Record" }).click();
     await flyout.getByText("Recorded diagnostic").click();
     await expect(flyout.getByText(reason)).toBeVisible();
     await page.keyboard.press("Escape");

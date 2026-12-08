@@ -1,4 +1,5 @@
-import { isJsonObject, isString, type JsonObject, type JsonValue } from "@monitor/lib/json";
+import { ReviewJSON, answerFocus, parseObject } from "@monitor/components/review-json";
+import { isString, type JsonValue } from "@monitor/lib/json";
 
 type Entry = { role: "Assistant" | "Tool" | "Session"; text: string; calls?: string[] };
 
@@ -33,18 +34,6 @@ function entries(text: string, indented: boolean): Entry[] {
   return turns;
 }
 
-const answerObject = (text: string): JsonObject | undefined => {
-  if (!text.trimStart().startsWith("{")) return undefined;
-
-  try {
-    const value: JsonValue = JSON.parse(text);
-
-    return isJsonObject(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
 const answerValue = (value: JsonValue | undefined): string => {
   if (isString(value)) return value;
 
@@ -54,19 +43,25 @@ const answerValue = (value: JsonValue | undefined): string => {
 };
 
 function AssistantMessage({ text }: { text: string }): React.JSX.Element {
-  const answer = answerObject(text);
+  const answer = parseObject(text);
 
   if (!answer || !Object.keys(answer).length) return <div className="session-message">{text}</div>;
 
   return (
-    <dl className="session-answer">
-      {Object.entries(answer).map(([name, value]) => (
-        <div key={name}>
-          <dt>{name.replaceAll("_", " ")}</dt>
-          <dd className="session-message">{answerValue(value)}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="session-answer">
+        {Object.entries(answer).map(([name, value]) => (
+          <div key={name}>
+            <dt>{name.replaceAll("_", " ")}</dt>
+            <dd className="session-message">{answerValue(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      <details>
+        <summary>Formatted JSON</summary>
+        <ReviewJSON value={answer} focus={answerFocus} original={text} label="Assistant message" />
+      </details>
+    </>
   );
 }
 

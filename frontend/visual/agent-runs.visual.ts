@@ -66,6 +66,17 @@ const operation = (kind: "classify" | "repair", files: PublicEvidence[]): Snapsh
   public_evidence: files,
 });
 
+const repairAnswer = {
+  status: "completed",
+  summary: repaired.result,
+  verification: ["desktop-file-validate"],
+  pr_title: "Correct desktop entry",
+  commits: [{ subject: "Correct desktop entry", body: "Use the installed path.", paths: ["snap/snapcraft.yaml"] }],
+};
+
+const repairPrompt =
+  'Repair the desktop entry.\n\nRESULT JSON SCHEMA:\n{"type":"object","title":"Repair result"}\nTASK JSON:\n{"repository":"snapcrafters/audacity","context":["Missing desktop entry"],"guidance":"Check the installed path."}';
+
 const operations = [
   operation("classify", [
     evidence(`${job}-prompt.txt`, 0, prompt),
@@ -83,8 +94,12 @@ const operations = [
     evidence(`${job}-retry-session.json`, 0, JSON.stringify(classified)),
   ]),
   operation("repair", [
-    evidence("round-1-prompt.txt", 1, "Repair the desktop entry."),
-    evidence("round-1-session.json", 1, JSON.stringify(repaired)),
+    evidence("round-1-prompt.txt", 1, repairPrompt),
+    evidence(
+      "round-1-session.json",
+      1,
+      JSON.stringify({ ...repaired, validated_for: "remediate", answer: repairAnswer }),
+    ),
   ]),
 ];
 
@@ -130,28 +145,29 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await expect(first).toBeFocused();
 
   await table.getByRole("button", { name: /Job 482716 · Retry/ }).click();
-  await expect(panel.getByText(classified.model)).toBeVisible();
+  await expect(panel.getByText("z-ai/glm-5.3-flash", { exact: true })).toBeVisible();
   await expect(panel.getByText("$0.00245")).toBeVisible();
   await expect(panel.getByText(classified.result)).toBeVisible();
+  await panel.getByRole("tab", { name: "Transcript" }).click();
   await expect(panel.getByRole("list", { name: "Session events" }).getByRole("listitem")).toHaveText([
     "AssistantI checked the package index.",
     "Toolread completed",
   ]);
-  await panel.getByText(/System and user prompt/).click();
+  await panel.getByRole("tab", { name: "Review" }).click();
+  await panel.getByRole("button", { name: "Task JSON" }).click();
   await expect(panel.getByText(prompt)).toBeVisible();
   await panel.getByRole("button", { name: "Close agent run details" }).click();
 
   await page.getByRole("link", { name: "Repair", exact: true }).click();
   await expect(table.getByRole("button")).toHaveCount(1);
   await table.getByRole("cell", { name: "audacity snapcrafters", exact: true }).click();
+  await panel.getByRole("tab", { name: "Transcript" }).click();
   await panel.locator(".session-tool summary").click();
 
   const requestsBeforeExpansion = requests.length;
 
   await panel.getByRole("link", { name: "Open full screen" }).click();
   await expect(table).toHaveCount(0);
-  await expect(page.getByText(repaired.model)).toBeVisible();
-  await expect(page.getByText("$0.037")).toBeVisible();
 
   const turns = page.getByRole("list", { name: "Session events" }).locator(":scope > li");
 
@@ -168,7 +184,11 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
     { useInnerText: false },
   );
   await expect(turns.last().getByText("• desktop-file-validate")).toBeVisible();
-  await expect(page.getByText(repaired.result)).toBeVisible();
+  await page.getByRole("tab", { name: "Review" }).click();
+  await expect(page.getByText("z-ai/glm-5.3", { exact: true })).toBeVisible();
+  await expect(page.getByText("$0.037")).toBeVisible();
+  await expect(page.getByText(repaired.result, { exact: true })).toBeVisible();
+  await page.locator("summary").filter({ hasText: "Repair operation" }).click();
   await page.getByRole("link", { name: "View owning operation" }).click();
   await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
   await page.getByRole("link", { name: "Return to agent session" }).click();
@@ -200,6 +220,53 @@ test("paginate independent jobs even when their session contents match", async (
   await expect(table.getByRole("button", { name: /Job 26 for/ })).toBeVisible();
 });
 
+test("compare session and audit cards inline without replacing the operation", async ({ page }) => {
+  const owner = operations[0];
+
+  const events = ["first", "second"].map((id) => ({
+    id,
+    occurred_at: emptyDashboard.collected_at,
+    action: "requested-scan",
+    actor_identity: "operator",
+    actor_type: "operator",
+    execution_id: owner.id,
+    repository: "snapcrafters/audacity",
+  }));
+
+  await page.route("**/api/v1/dashboard*", (route) =>
+    route.fulfill({ json: { ...emptyDashboard, operations: [{ ...owner, audit_events: events }] } }),
+  );
+  await page.goto("/workflows?operation=op-classify");
+
+  const url = page.url();
+  const panel = page.getByRole("dialog");
+  const cards = panel.getByRole("tabpanel", { name: "Overview" }).locator(".review-card");
+
+  await expect(cards).toHaveCount(2);
+
+  for (const card of await cards.all()) await card.locator("summary").first().click();
+  await expect(panel.locator(".review-card[open]")).toHaveCount(2);
+  await expect(cards.first().getByText("Event ID")).toBeVisible();
+  await expect(cards.last().getByText("Event ID")).toBeVisible();
+  await panel.getByRole("tab", { name: "Agent runs (2)" }).click();
+
+  const runs = panel.getByRole("tabpanel", { name: "Agent runs (2)" });
+  const summaries = runs.locator(".review-card > summary");
+
+  await summaries.first().focus();
+  await page.keyboard.press("Enter");
+  await summaries.last().click();
+  await expect(runs.locator(".review-card[open]")).toHaveCount(2);
+  await expect(runs.getByText("The classifier answer required a format retry.")).toBeVisible();
+  await expect(runs.getByText(classified.result)).toBeVisible();
+  await expect(runs.getByText("Cost reported for 1 of 2 sessions.")).toBeVisible();
+  await summaries.first().click();
+  await expect(runs.getByText(classified.result)).toBeVisible();
+  await panel.getByRole("tab", { name: "Overview" }).click();
+  await expect(panel.getByRole("tabpanel", { name: "Overview" }).locator(".review-card[open]")).toHaveCount(2);
+  await expect(page).toHaveURL(url);
+});
+
 for (const width of [1440, 864, 390]) {
   test(`inspect agent runs at ${width}px`, { tag: "@design" }, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
@@ -215,6 +282,14 @@ for (const width of [1440, 864, 390]) {
 
     const panel = page.getByRole("dialog");
 
+    await panel.getByRole("button", { name: "Matches repair schema" }).click();
+    await expect(panel.getByLabel("JSON Schema")).toBeVisible();
+    await expect(panel.getByLabel("Task JSON").locator(".json-line--focus").first()).toBeVisible();
+    await panel.getByRole("button", { name: "Returned JSON" }).click();
+    await expect(panel.getByLabel("Returned JSON")).toContainText("desktop-file-validate");
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("session-answer.png"), animations: "disabled" });
+    await panel.getByRole("tab", { name: "Transcript" }).click();
     await expect(panel.getByRole("list", { name: "Session events" })).toBeVisible();
     await panel.locator(".session-tool summary").click();
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

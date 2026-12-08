@@ -12,7 +12,8 @@ import (
 // Operation is one data-branch operation with its operator-facing status label.
 type Operation struct {
 	databranch.Operation
-	Label string `json:"label"`
+	Label       string        `json:"label"`
+	AuditEvents []actionEvent `json:"audit_events,omitempty"`
 }
 
 // View extends the existing flattened dashboard API observations with the
@@ -174,7 +175,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		health = "degraded"
 	}
 
-	return View{
+	view := View{
 		Snapshot: observations, RequestedReruns: requestedReruns, CommentRecordedAt: receipts.comments, SnapshotSchemaVersion: dashboard.SchemaVersion,
 		ApplicationVersion: dashboard.ApplicationVersion, GeneratedAt: dashboard.GeneratedAt, DataSHA: cached.SHA,
 		ControllerRepository: s.reader.Repository, Schedule: dashboard.Schedule, ScanOverdue: dashboard.ScanOverdue(s.now()), LastScan: lastScan,
@@ -190,6 +191,17 @@ func (s *Source) view(cached databranch.Revision) View {
 			Health:           health,
 		},
 	}
+
+	events := make(map[string][]actionEvent)
+	for _, event := range publishedActionEvents(view) {
+		events[event.OperationID] = append(events[event.OperationID], event)
+	}
+
+	for i := range view.Operations {
+		view.Operations[i].AuditEvents = list(events[view.Operations[i].ID])
+	}
+
+	return view
 }
 
 // list clones a snapshot list and normalises nil to empty, keeping every API

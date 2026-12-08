@@ -313,7 +313,7 @@ func TestProviderResultRejectsUnsafeAndOversizedFiles(t *testing.T) {
 				t.Fatalf("create unsafe result fixture: %v", err)
 			}
 
-			_, providerResultErr := providerResult(directory, nil)
+			_, providerResultErr := providerResult(directory, nil, Task{})
 			if providerResultErr == nil {
 				t.Fatal("providerResult accepted unsafe file")
 			}

@@ -52,7 +52,7 @@ func instructionsFor(purpose Purpose) string {
 		instructions = classificationInstructions
 	}
 
-	return commonInstructions + strings.TrimSuffix(instructions, "\n")
+	return commonInstructions + strings.TrimSuffix(instructions, "\n") + "\n\nRESULT JSON SCHEMA:\n" + operation.ResultSchema(purpose)
 }
 
 func (m agentMessages) user(taskJSON []byte) string {

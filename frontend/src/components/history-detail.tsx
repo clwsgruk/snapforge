@@ -1,3 +1,4 @@
+import "./review-detail.css";
 import { Icon, Modal } from "@canonical/react-ds-global";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";

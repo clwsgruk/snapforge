@@ -33,6 +33,8 @@ type Commit struct {
 
 // Result is the provider-neutral structured output from an agent attempt.
 type Result struct {
+	publicAnswer []byte
+	validatedFor Purpose
 	Status       string   `json:"status"`
 	Summary      string   `json:"summary"`
 	PRTitle      string   `json:"pr_title,omitempty"`

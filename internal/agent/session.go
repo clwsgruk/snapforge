@@ -48,6 +48,10 @@ func (r *EvidenceRecorder) recordSessions(input RunInput, model, directory strin
 		}
 	}
 
+	if runErr == nil {
+		final.ValidatedFor, final.Answer = result.validatedFor, result.publicAnswer
+	}
+
 	first := final
 
 	_, err = root.Lstat("retry-events.jsonl")
@@ -57,10 +61,15 @@ func (r *EvidenceRecorder) recordSessions(input RunInput, model, directory strin
 
 	retry := input.Task.Purpose == Classify && err == nil
 	if retry {
+		first.ValidatedFor, first.Answer = "", nil
 		first.Status, first.Result = "retried", "The classifier answer required a format retry."
 	}
 
 	save := func(name, events string, session operation.AgentSession, includeFinal bool) error {
+		if session.ValidatedFor != "" && len(session.Answer) == 0 {
+			includeFinal = false
+		}
+
 		session.Transcript, session.CostUSD = readSession(root, events, key, includeFinal)
 
 		data, err := json.Marshal(session)

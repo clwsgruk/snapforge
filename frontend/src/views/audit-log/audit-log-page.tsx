@@ -1,8 +1,10 @@
 import { useCallback, useMemo } from "react";
 
 import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
+import { DetailSections } from "@monitor/components/detail-sections";
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { FilterField } from "@monitor/components/filter-field";
+import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
 import { TablePagination } from "@monitor/components/table-pagination";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
@@ -11,6 +13,10 @@ import { positivePage } from "@monitor/lib/pagination";
 import { repositoryName } from "@monitor/lib/repository";
 import { getActionEvents, type ActionEventFilters } from "@monitor/views/audit-log/lib/get-action-events";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
+import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
+import { OwningOperation } from "@monitor/views/workflows/owning-operation";
+
+import { EventDetail } from "./event-detail";
 import "@monitor/views/audit-log/audit-log.css";
 
 const actionLabels = new Map([
@@ -53,6 +59,7 @@ const auditURL = (
   operationID?: string,
   expanded = false,
   eventID?: string,
+  fullOperation = false,
 ): string => {
   const query = new URLSearchParams();
 
@@ -63,6 +70,8 @@ const auditURL = (
   if (operationID && !expanded) query.set("operation", operationID);
 
   if (eventID) query.set("event", eventID);
+
+  if (fullOperation) query.set("detail", "operation");
 
   const pathname = expanded && operationID ? `/audit-log/runs/${encodeURIComponent(operationID)}` : "/audit-log";
   const suffix = query.toString();
@@ -161,15 +170,22 @@ const useAuditHistory = (): AuditHistory => {
 const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
   const { filters, page, expanded, selectedID, selectedEvent, pageData, loadError } = useAuditHistory();
   const closeDetail = useCallback((): void => closeHistory(auditURL(filters, page)), [filters, page]);
-  const originEvent = selectedEvent ?? pageData?.events.find((event) => event.execution_id === selectedID)?.id;
-  const eventID = originEvent === undefined ? undefined : String(originEvent);
+  const eventID = selectedEvent ?? undefined;
+  const { search } = useLocation();
+  const eventView = Boolean(eventID) && new URLSearchParams(search).get("detail") !== "operation";
 
   const selectEvent = (event: ActionEvent): void =>
     openHistoryRow(auditURL(filters, page, event.execution_id, false, String(event.id)));
 
-  const operationHref = (id: string, asExpanded: boolean): string => auditURL(filters, page, id, asExpanded, eventID);
+  const operationHref = (id: string, asExpanded: boolean): string =>
+    auditURL(filters, page, id, asExpanded, eventID, true);
+
   const operations = dashboard?.operations ?? [];
   const selectedOperation = operations.find((operation) => operation.id === selectedID);
+
+  const currentEvent = [...(selectedOperation?.audit_events ?? []), ...(pageData?.events ?? [])].find(
+    (event) => String(event.id) === eventID && event.execution_id === selectedID,
+  );
 
   return (
     <section className="history-page">
@@ -200,7 +216,49 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
           />
         )}
       </div>
-      {selectedID && (
+      {eventView && selectedID && eventID && (
+        <HistoryDetail
+          key={eventID}
+          selectedID={eventID}
+          returnRowID={eventID}
+          resultsID="action-history-results"
+          title={currentEvent ? actionLabel(currentEvent.action) : "Audit event"}
+          context={currentEvent?.repository ?? "Audit Log"}
+          indexLabel="action history"
+          closeLabel="Close audit event details"
+          expanded={expanded}
+          modeHref={auditURL(filters, page, selectedID, !expanded, eventID)}
+          onClose={closeDetail}
+        >
+          {currentEvent ? (
+            <DetailSections
+              sections={[
+                {
+                  label: "Event",
+                  content: (
+                    <>
+                      <EventDetail event={currentEvent} />
+                      {selectedOperation ? (
+                        <OwningOperation operation={selectedOperation} href={operationHref(selectedID, false)} />
+                      ) : (
+                        <p role="alert">Operation {selectedID} is not present in this snapshot.</p>
+                      )}
+                    </>
+                  ),
+                },
+                ...(selectedOperation
+                  ? [{ label: "GitHub Actions", content: <WorkflowRuns operation={selectedOperation} /> }]
+                  : []),
+              ]}
+            />
+          ) : (
+            <p role="status">
+              {pageData ? "This audit event is unavailable in this snapshot." : "Loading audit event…"}
+            </p>
+          )}
+        </HistoryDetail>
+      )}
+      {!eventView && selectedID && (
         <OperationDetailView
           revision={dashboard?.data_sha}
           controllerRepository={dashboard?.controller_repository}
@@ -236,8 +294,8 @@ const ActionEventTable = ({
         id={String(event.id)}
         title={actionLabel(event.action)}
         context={event.execution_id}
-        rowLabel={`Open run for ${actionLabel(event.action)}`}
-        label={`Open run for ${actionLabel(event.action)} · ${event.execution_id} · ${event.id}`}
+        rowLabel={`Open audit event for ${actionLabel(event.action)}`}
+        label={`Open audit event for ${actionLabel(event.action)} · ${event.execution_id} · ${event.id}`}
         selected={String(event.id) === selectedID}
         onOpen={() => onSelect(event)}
         timestamp={event.occurred_at}

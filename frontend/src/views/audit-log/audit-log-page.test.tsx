@@ -92,14 +92,14 @@ describe("AuditLogPage", () => {
     fireEvent.click(commitLink);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    fireEvent.click(screen.getByRole("row", { name: "Open run for Pushed branch" }));
-    expect(await screen.findByRole("dialog", { name: "Repair operation" })).toBeVisible();
+    fireEvent.click(screen.getByRole("row", { name: "Open audit event for Pushed branch" }));
+    expect(await screen.findByRole("dialog", { name: "Pushed branch" })).toBeVisible();
     expect(window.location.search).toContain("operation=remediate%3Afinding-1");
   });
 
   it("reports an audit operation absent from the snapshot", async () => {
     render(<AuditLogPage dashboard={null} />);
-    fireEvent.click(await screen.findByRole("row", { name: "Open run for Pushed branch" }));
+    fireEvent.click(await screen.findByRole("row", { name: "Open audit event for Pushed branch" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Operation remediate:finding-1 is not present in this snapshot.",

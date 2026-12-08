@@ -56,10 +56,14 @@ test("shows exhausted validation, retry lineage, per-attempt jobs and evidence f
   expect(screen.getAllByText(/Failed validator:/).length).toBeGreaterThan(0);
   expect(screen.getAllByText("snapcraft-native-lxd", { exact: true }).length).toBeGreaterThan(0);
 
+  fireEvent.click(screen.getByRole("tab", { name: "Record" }));
+
   const previous = screen.getByRole("link", { name: "Repair · Time budget exhausted · 2 of 3 attempts" });
 
   expect(previous).toHaveAttribute("href", "/workflows?view=failed&operation=op-repair-audacity-1");
   expect(screen.getByText("Retries op-repair-audacity-1 · op-repair-audacity-2")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
 
   const latestEvidence = screen
     .getAllByRole("link", { name: /Download artifact \(GitHub sign-in required\)/ })
@@ -74,11 +78,11 @@ test("shows exhausted validation, retry lineage, per-attempt jobs and evidence f
     screen.getByText("sha256:dab7a660840dce6fb31ff4283a9c2f4576f0f3ada325fdf2e4a4d4fa81342132"),
   ).toBeInTheDocument();
 
-  const jobLinks = screen.getAllByRole("link", { name: /Open Actions job/ });
+  const jobLinks = screen.getAllByRole("link", { name: /job log/ });
 
   expect(jobLinks.some((link) => link.getAttribute("href")?.endsWith("/17004/job/88301"))).toBe(true);
   expect(jobLinks.some((link) => link.getAttribute("href")?.endsWith("/17004/job/88302"))).toBe(true);
-  expect(screen.getAllByRole("link", { name: /Open run attempt/ })[0]).toHaveAttribute(
+  expect(screen.getAllByRole("link", { name: /Run #17004 · attempt 1/ })[0]).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
   );
@@ -117,8 +121,8 @@ test("shows validated attempt phases and effect receipts", () => {
   renderOperation(operation("op-repair-obs-1"));
 
   expect(screen.getByText("Validated · 1 of 3 attempts", { exact: true })).toBeInTheDocument();
-  expect(screen.getByText("Attempt Actions phases", { exact: true })).toBeInTheDocument();
-  expect(screen.getAllByRole("link", { name: /Open Actions job/ })[0]).toHaveAttribute(
+  expect(screen.getByRole("heading", { name: "GitHub Actions" })).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: /job log/ })[0]).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17010/job/88501",
   );
@@ -169,7 +173,7 @@ test.each([
 
   expect(screen.getAllByText(expectedLabel, { exact: true }).length).toBeGreaterThan(0);
   expect(screen.getByText(reason, { exact: true })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Open Actions run/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /Run #17099 · attempt 2/ })).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17099/attempts/2",
   );
@@ -206,7 +210,7 @@ test("links the latest Actions run attempt and uses an expanded h2", () => {
   );
 
   expect(screen.getByRole("heading", { name: "Repair operation", level: 2 })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Open Actions run/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /Run #17004 · attempt 2/ })).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/2",
   );

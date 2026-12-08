@@ -2,12 +2,16 @@ package agent
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/go-json-experiment/json/jsontext"
 )
 
 var (
@@ -48,14 +52,14 @@ func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
 	return data, nil
 }
 
-func providerResult(directory string, key []byte) (Result, error) {
+func providerResult(directory string, key []byte, task Task) (Result, error) {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return Result{}, &stageFailure{stage: "agent-output-directory", cause: err}
 	}
 	defer func() { _ = root.Close() }() // The bounded result is copied before return.
 
-	result, resultErr := readResult(root, key)
+	result, resultErr := readResult(root, key, task)
 
 	usageData, err := readRegular(root, "usage.json", 16<<10)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -74,7 +78,7 @@ func providerResult(directory string, key []byte) (Result, error) {
 	return result, resultErr
 }
 
-func readResult(root *os.Root, key []byte) (Result, error) {
+func readResult(root *os.Root, key []byte, task Task) (Result, error) {
 	data, err := readRegular(root, "result.json", 1<<20)
 	if errors.Is(err, os.ErrNotExist) {
 		return Result{}, &stageFailure{stage: "agent-result-missing", cause: err}
@@ -91,6 +95,24 @@ func readResult(root *os.Root, key []byte) (Result, error) {
 	result, err := decodeMaintenanceResult(data)
 	if err != nil {
 		return Result{}, &stageFailure{stage: "agent-result-contract", cause: err}
+	}
+
+	if task.OutputContract != MaintenanceResultContract {
+		return result, nil
+	}
+
+	if result.Status == ResultProviderRefusal || result.Status == ResultProviderUnavailable {
+		var envelope map[string]string
+		if !jsontext.Value(data).IsValid() || json.Unmarshal(data, &envelope) != nil || len(envelope) != 2 || envelope["summary"] != "The model provider did not produce a candidate." || envelope["status"] != result.Status {
+			return Result{}, &stageFailure{stage: "agent-result-contract", cause: errResultStatus}
+		}
+	} else {
+		answer, valid := operation.CheckAnswer(task.Purpose, data, key)
+		if !valid {
+			return Result{}, &stageFailure{stage: "agent-result-contract", cause: resultDiagnostic("result.json does not match the required result schema")}
+		}
+
+		result.publicAnswer, result.validatedFor = answer, task.Purpose
 	}
 
 	return result, nil

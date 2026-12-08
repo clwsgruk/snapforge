@@ -29,6 +29,10 @@ Go files under 500 lines. Run `workshop run -- format-go`.
 Document packages and exported names, including edge cases and expected errors. Handle returned
 errors deliberately, propagate them with context and explain best-effort diagnostics or cleanup.
 
+Embed each agent result schema once in `internal/operation/schemas/`. Use it in both the published
+prompt and worker validation. Carry validation only on the invocation that produced the accepted answer.
+Recheck bounded public answer fields when admitting session evidence.
+
 ## §4 - Tests for Go callers
 
 Colocate tests with their package and derive test contexts from `t.Context()`. Test a rejected

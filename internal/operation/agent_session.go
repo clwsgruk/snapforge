@@ -9,12 +9,14 @@ import (
 // AgentSession is the redacted evidence for one invocation. A missing CostUSD
 // means the event stream did not contain a complete set of step costs.
 type AgentSession struct {
-	Model            string   `json:"model"`
-	CostUSD          *float64 `json:"cost_usd"`
-	Status           string   `json:"status"`
-	Result           string   `json:"result"`
-	Transcript       string   `json:"transcript"`
-	TranscriptFormat string   `json:"transcript_format,omitempty"`
+	ValidatedFor     AgentPurpose    `json:"validated_for,omitempty"`
+	Answer           json.RawMessage `json:"answer,omitempty"`
+	Model            string          `json:"model"`
+	CostUSD          *float64        `json:"cost_usd"`
+	Status           string          `json:"status"`
+	Result           string          `json:"result"`
+	Transcript       string          `json:"transcript"`
+	TranscriptFormat string          `json:"transcript_format,omitempty"`
 }
 
 // IndentedTranscript prefixes each continuation line of assistant text with a tab.
@@ -77,8 +79,16 @@ func checkedToolLines(text string) string {
 // PublicSessionSafe requires the canonical record so duplicate, discarded and
 // unknown fields cannot carry unreviewed content into public evidence.
 func PublicSessionSafe(data []byte) bool {
+	return publicSessionSafe(data, "")
+}
+
+func publicSessionSafe(data []byte, purpose AgentPurpose) bool {
 	var session AgentSession
 	if len(data) > MaxSessionBytes || json.Unmarshal(data, &session) != nil {
+		return false
+	}
+
+	if (purpose != "" && session.ValidatedFor != "" && session.ValidatedFor != purpose) || !session.safeAnswer() {
 		return false
 	}
 

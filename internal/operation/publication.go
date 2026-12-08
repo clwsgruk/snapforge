@@ -135,7 +135,11 @@ func (r PublicEvidenceRef) SafeContent(data []byte) bool {
 	case PublicEvidencePrompt:
 		return PublicPromptSafe(data)
 	case PublicEvidenceSession:
-		return PublicSessionSafe(data)
+		if r.Iteration == 0 {
+			return publicSessionSafe(data, "classify")
+		}
+
+		return publicSessionSafe(data, "remediate")
 	case PublicEvidenceLog:
 		return PublicLogSafe(data)
 	case PublicEvidencePatch:

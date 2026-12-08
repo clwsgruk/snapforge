@@ -31,7 +31,8 @@ func TestPublicPromptMatchesInvocationForSafeTasks(t *testing.T) {
 		prompt, err := messages.publicPrompt(task, nil)
 
 		want := "Model\n" + messages.Model + "\n\nSystem message\n" + messages.System + "\n\nUser message\n" + messages.user(wire)
-		if err != nil || !operation.PublicPromptSafe(prompt) || string(prompt) != want {
+		if err != nil || !operation.PublicPromptSafe(prompt) || string(prompt) != want ||
+			!strings.HasSuffix(messages.Instructions, "\n\nRESULT JSON SCHEMA:\n"+operation.ResultSchema(purpose)) {
 			ht.Fatalf("published prompt differs from invocation for %s: %v", purpose, err)
 		}
 	})

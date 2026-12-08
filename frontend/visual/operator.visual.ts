@@ -286,7 +286,7 @@ test("a pending repair links to its owning workflow before any phases are publis
 
   const flyout = page.getByRole("dialog", { name: "Repair operation" });
 
-  await expect(flyout.getByRole("link", { name: /Open owning Actions run/ })).toHaveAttribute("href", run);
+  await expect(flyout.getByRole("link", { name: /Run #17009 · attempt 2/ })).toHaveAttribute("href", run);
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
 });

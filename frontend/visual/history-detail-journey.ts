@@ -39,6 +39,11 @@ export const reviewHistoryRow = async (page: Page, opener: Locator, info: TestIn
 
   await opener.click();
 
+  await expect(dialog).toBeVisible();
+  await dialog.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+
   const bounds = await dialog.boundingBox();
 
   if (bounds && bounds.x > 1) await page.mouse.click(bounds.x - 1, 16);

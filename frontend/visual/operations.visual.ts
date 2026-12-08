@@ -82,7 +82,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/workflows?view=unknown&operation=op-unknown");
       await expect(page.getByText("Outcome unknown", { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole("link", { name: /Open Actions run/ })).toHaveAttribute(
+      await expect(page.getByRole("link", { name: /Run #17004 · attempt 1/ })).toHaveAttribute(
         "href",
         "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
       );
@@ -95,7 +95,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
 
       await page.goto("/workflows?view=in-flight&operation=op-reconciling");
       await expect(page.getByText("Running", { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole("link", { name: /Open Actions run/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Run #17004 · attempt 1/ })).toBeVisible();
       await page
         .locator(".history-detail")
         .evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));

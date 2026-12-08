@@ -99,7 +99,13 @@ one optional correction for a missing or malformed result. The worker passes the
 validation reason and the existing checkout to the correction session.
 
 The prompt records the configured model, system message, user instructions and redacted
-task. Each session records its model, status, result and redacted transcript. Assistant
+task. New prompts include the purpose-specific JSON Schema before the task JSON.
+For `maintenance-agent-result-v2`, the worker validates each successful answer
+against the embedded [classification](../internal/operation/schemas/classify.json) or
+[repair](../internal/operation/schemas/remediate.json) schema. Sessions record the
+checked purpose in `validated_for`. The optional `answer` contains the canonical
+JSON when its public copy is safe and fits within 16 KiB. A retry or an older
+session can have neither field. Each session records its model, status, result and redacted transcript. Assistant
 messages and allowlisted tool names and statuses retain their order. In records with
 `transcript_format: indented-v1`, each continuation line of assistant text has one
 leading tab so a quoted tool label stays part of the message. An indented line after a tool records its optional public summary. Shell summaries name recognized programs and selected literal arguments. File tools record the requested path. Fetch summaries keep the origin and allowlisted public source or documentation paths. Failed sessions retain

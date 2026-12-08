@@ -182,9 +182,8 @@ const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
             <AgentSessionDetail
               key={`${id}/${dashboard.data_sha}`}
               operationHref={runsURL(kind, page, id, false, selected.operation)}
-              operation={selected.operation}
-              file={selected.file}
-              prompt={selected.prompt}
+              operation={operations.find((op) => op.id === selected.operation)}
+              run={selected}
               revision={dashboard.data_sha}
             />
           ) : (

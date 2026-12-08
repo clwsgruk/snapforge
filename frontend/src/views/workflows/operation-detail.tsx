@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 
+import { DetailSections } from "@monitor/components/detail-sections";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
-import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
+import { sessionsFor } from "@monitor/views/agent-runs/agent-run";
+import { SessionCards, useOperationSessions } from "@monitor/views/agent-runs/operation-sessions";
+import { AgentUsage } from "@monitor/views/agent-runs/session-review";
+import { EventCards } from "@monitor/views/audit-log/event-detail";
 import {
   humanize,
   operationLabel,
@@ -16,8 +20,7 @@ import {
 } from "@monitor/views/workflows/lib/operation-presentation";
 import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
 import { OperationLineage } from "@monitor/views/workflows/operation-lineage";
-import { OperationLink } from "@monitor/views/workflows/operation-link";
-import { PhaseList } from "@monitor/views/workflows/operation-phases";
+import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
 import { ReceiptList } from "@monitor/views/workflows/operation-receipts";
 import { RepairAttempts } from "@monitor/views/workflows/repair-attempts";
 import { RepairEvidence } from "@monitor/views/workflows/repair-evidence";
@@ -52,25 +55,13 @@ export const OperationDetailView = ({
   children,
   revision,
 }: OperationDetailViewProps): React.JSX.Element => {
-  const runURL = operation ? latestActionsRunURL(operation) : undefined;
-  const reason = operation && operationReason(operation);
-  const durableEvidence = operation?.public_evidence ?? [];
-  const directEvidence = operation ? artifactEvidence(operation.evidence ?? [], operation) : [];
-  const stagingLabel = operation ? repairStagingLabel(operation) : undefined;
-  const runLabel = operation?.owner && operation.phases.length === 0 ? "Open owning Actions run" : "Open Actions run";
-
-  const missingRunLabel =
-    operation?.status === "pending" ? "No owning Actions run was recorded." : "No Actions run linked.";
-
-  const receipts = operation?.receipts ?? [];
-
   return (
     <HistoryDetail
       selectedID={selectedID}
       returnRowID={returnRowID}
       resultsID={resultsID}
       expanded={expanded}
-      context={operation ? operationScope(operation) : "Data-branch operation"}
+      context={operation ? (operation.subject?.repository ?? operationScope(operation)) : "Data-branch operation"}
       title={operation ? `${operationTitle(operation)} operation` : "Operation details"}
       indexLabel={indexLabel}
       closeLabel="Close operation details"
@@ -84,92 +75,134 @@ export const OperationDetailView = ({
         </div>
       )}
       {operation && (
-        <>
-          <section className="operation-outcome">
-            <h3>Outcome</h3>
-            <StatusIndicator tone={operationTone(operation)} label={humanize(operation.status)} />
-            <strong>{operationLabel(operation)}</strong>
-          </section>
-          {reason && <p className="operation-reason">{reason}</p>}
-          {operation.reason && operation.reason !== reason && (
-            <details className="operation-reason">
-              <summary>Recorded diagnostic</summary>
-              <p>{operation.reason}</p>
-            </details>
-          )}
-          {stagingLabel && <p className="operation-reason">{stagingLabel}</p>}
-          <div className="operation-run-link">
-            {runURL ? <OperationLink url={runURL}>{runLabel}</OperationLink> : <span>{missingRunLabel}</span>}
-          </div>
-          <dl className="history-facts">
-            <div>
-              <dt>Operation ID</dt>
-              <dd>{operation.id}</dd>
-            </div>
-            <div>
-              <dt>Kind</dt>
-              <dd>{operationTitle(operation)}</dd>
-            </div>
-            <div>
-              <dt>Outcome</dt>
-              <dd>{operation.outcome ? humanize(operation.outcome) : "Not recorded"}</dd>
-            </div>
-            <div>
-              <dt>Updated</dt>
-              <dd>
-                <time dateTime={operation.updated_at} title={operation.updated_at}>
-                  {relativeTime(operation.updated_at)}
-                </time>
-              </dd>
-            </div>
-            {operation.request_id && (
-              <div>
-                <dt>Request ID</dt>
-                <dd>{operation.request_id}</dd>
-              </div>
-            )}
-          </dl>
-          {durableEvidence.length > 0 && revision && <RepairEvidence operation={operation} revision={revision} />}
-          <OperationLineage operation={operation} operationHref={operationHref} operations={operations} />
-          <div
-            className={`operation-retry${
-              operation.operator_retry_allowed ? " operation-retry--allowed" : " operation-retry--unavailable"
-            }`}
-          >
-            <strong>
-              {operation.operator_retry_allowed ? "Operator retry allowed" : "Operator retry unavailable"}
-            </strong>
-            <p>
-              {operation.operator_retry_allowed
-                ? "The recorded outcome is eligible for an operator retry. Controls are provided by the guarded decision path."
-                : "The recorded outcome does not permit an operator retry."}
-            </p>
-          </div>
-          {operation.kind === "repair" && (
-            <RepairAttempts controllerRepository={controllerRepository} operation={operation} />
-          )}
-          <section className="operation-phases" aria-labelledby="operation-phases-heading">
-            <h3 id="operation-phases-heading">Actions phases</h3>
-            {operation.phases.length > 0 ? <PhaseList phases={operation.phases} /> : <p>No Actions phases recorded.</p>}
-          </section>
-          {directEvidence.length > 0 && (
-            <section className="operation-evidence" aria-labelledby="operation-evidence-heading">
-              <h3 id="operation-evidence-heading">Operation evidence</h3>
-              <EvidenceList
-                controllerRepository={controllerRepository}
-                evidence={directEvidence}
-                operation={operation}
-              />
-            </section>
-          )}
-          {receipts.length > 0 && (
-            <section className="operation-receipts" aria-labelledby="operation-receipts-heading">
-              <h3 id="operation-receipts-heading">Receipts</h3>
-              <ReceiptList receipts={receipts} />
-            </section>
-          )}
-        </>
+        <OperationBody
+          key={`${selectedID}/${revision}`}
+          operation={operation}
+          operations={operations}
+          operationHref={operationHref}
+          revision={revision}
+          controllerRepository={controllerRepository}
+        />
       )}
     </HistoryDetail>
   );
 };
+
+type BodyProps = Pick<
+  OperationDetailViewProps,
+  "operations" | "revision" | "operationHref" | "controllerRepository"
+> & { operation: SnapshotOperation };
+
+function OperationBody({
+  operation,
+  operations,
+  revision,
+  operationHref,
+  controllerRepository,
+}: BodyProps): React.JSX.Element {
+  const runs = sessionsFor(operation);
+  const { data: sessions, refresh } = useOperationSessions(runs, revision);
+  const reason = operationReason(operation);
+  const staged = repairStagingLabel(operation);
+  const direct = artifactEvidence(operation.evidence ?? [], operation);
+
+  const files =
+    operation.public_evidence?.filter(
+      (file) => file.ref.kind !== "session" && !runs.some((run) => run.prompt === file),
+    ) ?? [];
+
+  const events = operation.audit_events ?? [];
+
+  const overview = (
+    <>
+      <div className="operation-outcome">
+        <StatusIndicator tone={operationTone(operation)} label={humanize(operation.status)} />
+        <strong>{operationLabel(operation)}</strong>
+      </div>
+      {reason && <p className="operation-reason">{reason}</p>}
+      {staged && <p>{staged}</p>}
+      {sessions && <AgentUsage sessions={sessions.flatMap((s) => (s ? [s] : []))} total={runs.length} />}
+      <WorkflowRuns operation={operation} />
+      {events.length > 0 && <EventCards events={events} />}
+      {operation.kind === "repair" && (
+        <RepairAttempts controllerRepository={controllerRepository} operation={operation} />
+      )}
+      {revision && files.length > 0 && <RepairEvidence revision={revision} operation={operation} files={files} />}
+      {direct.length > 0 && (
+        <section>
+          <h3>Operation evidence</h3>
+          <EvidenceList controllerRepository={controllerRepository} evidence={direct} operation={operation} />
+        </section>
+      )}
+      {!!operation.receipts?.length && (
+        <section>
+          <h3>Receipts</h3>
+          <ReceiptList receipts={operation.receipts} />
+        </section>
+      )}
+    </>
+  );
+
+  return (
+    <DetailSections
+      sections={[
+        { label: "Overview", content: overview },
+        ...(runs.length && revision
+          ? [
+              {
+                label: `Agent runs (${runs.length})`,
+                content: <SessionCards runs={runs} sessions={sessions} revision={revision} retry={refresh} />,
+              },
+            ]
+          : []),
+        {
+          label: "Record",
+          content: <OperationRecord operation={operation} operations={operations} operationHref={operationHref} />,
+        },
+      ]}
+    />
+  );
+}
+
+function OperationRecord({
+  operation,
+  operations,
+  operationHref,
+}: Pick<BodyProps, "operation" | "operations" | "operationHref">): React.JSX.Element {
+  return (
+    <>
+      <dl className="history-facts">
+        <div>
+          <dt>Operation ID</dt>
+          <dd>{operation.id}</dd>
+        </div>
+        <div>
+          <dt>Updated</dt>
+          <dd>
+            <time dateTime={operation.updated_at} title={operation.updated_at}>
+              {relativeTime(operation.updated_at)}
+            </time>
+          </dd>
+        </div>
+        {operation.request_id && (
+          <div>
+            <dt>Request ID</dt>
+            <dd>{operation.request_id}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Outcome</dt>
+          <dd>{operation.outcome ? humanize(operation.outcome) : "Not recorded"}</dd>
+        </div>
+      </dl>
+      {operation.reason && operation.reason !== operationReason(operation) && (
+        <details>
+          <summary>Recorded diagnostic</summary>
+          <p>{operation.reason}</p>
+        </details>
+      )}
+      <OperationLineage operation={operation} operations={operations} operationHref={operationHref} />
+      <p>{operation.operator_retry_allowed ? "Operator retry allowed" : "Operator retry unavailable"}</p>
+    </>
+  );
+}

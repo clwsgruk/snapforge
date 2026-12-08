@@ -4,6 +4,8 @@ go 1.26.1
 
 require (
 	github.com/cli/go-gh/v2 v2.15.0
+	github.com/go-json-experiment/json v1.27.2
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	github.com/spf13/cobra v1.10.2
 	go.yaml.in/yaml/v3 v3.0.5
 	hegel.dev/go/hegel v0.10.3
