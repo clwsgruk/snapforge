@@ -70,9 +70,14 @@ func (r *EvidenceRecorder) recordSessions(input RunInput, model, directory strin
 			includeFinal = false
 		}
 
-		session.Transcript, session.CostUSD = readSession(root, events, key, includeFinal)
+		session.Transcript, session.CostUSD, session.Patches = readSession(root, events, key, includeFinal)
 
 		data, err := json.Marshal(session)
+		if len(data) > operation.MaxSessionBytes && len(session.Patches) > 0 {
+			session.Patches = nil
+			data, err = json.Marshal(session)
+		}
+
 		if err != nil {
 			return err
 		}
@@ -121,19 +126,19 @@ func publicSessionText(text string, key []byte, redact func(string) string) stri
 	return text
 }
 
-func readSession(root *os.Root, name string, key []byte, includeFinal bool) (string, *float64) {
+func readSession(root *os.Root, name string, key []byte, includeFinal bool) (string, *float64, []operation.SessionPatch) {
 	const unavailable = "Session transcript unavailable."
 
 	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return unavailable, nil
+		return unavailable, nil, nil
 	}
 
 	defer func() { _ = file.Close() }()
 
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return unavailable, nil
+		return unavailable, nil, nil
 	}
 
 	return sessionEvents(file, key, includeFinal)
@@ -145,8 +150,9 @@ type streamEvent struct {
 	Part struct {
 		ID, Tool, MessageID, Text string
 		State                     struct {
-			Status string
-			Input  json.RawMessage
+			Status   string
+			Input    json.RawMessage
+			Metadata json.RawMessage
 		}
 		Cost *float64
 	}
@@ -181,7 +187,7 @@ func (c *stepCosts) observe(e streamEvent) {
 	c.sum += *e.Part.Cost
 }
 
-func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *float64) {
+func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *float64, []operation.SessionPatch) {
 	const budget = 64 << 20
 
 	limited := &io.LimitedReader{R: reader, N: budget}
@@ -225,11 +231,13 @@ func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *fl
 		text = "No public messages or tool calls recorded."
 	}
 
+	patches := operation.RecordedPatches(transcript.String(), text, transcript.patches)
+
 	if cost.incomplete || len(cost.seen) == 0 || len(cost.open) > 0 || math.IsInf(cost.sum, 0) {
-		return text, nil
+		return text, nil, patches
 	}
 
-	return text, &cost.sum
+	return text, &cost.sum, patches
 }
 
 type sessionTranscript struct {
@@ -237,6 +245,10 @@ type sessionTranscript struct {
 	pending     strings.Builder
 	previous    string
 	detailBytes int
+	messageID   string
+	toolCount   int
+	patchBytes  int
+	patches     []operation.SessionPatch
 }
 
 func (t *sessionTranscript) commitText() {
@@ -246,6 +258,16 @@ func (t *sessionTranscript) commitText() {
 }
 
 func (t *sessionTranscript) observe(event streamEvent, key []byte) {
+	// Only the terminal assistant message can be a rejected answer. A new
+	// provider message closes earlier commentary even if neither used a tool.
+	if event.Type == "text" && strings.TrimSpace(event.Part.Text) != "" && event.Part.MessageID != "" {
+		if t.messageID != "" && t.messageID != event.Part.MessageID {
+			t.commitText()
+		}
+
+		t.messageID = event.Part.MessageID
+	}
+
 	switch event.Type {
 	case "text":
 		if t.Len()+t.pending.Len() < operation.MaxSessionBytes {
@@ -291,6 +313,8 @@ func (e streamEvent) appendActivity(transcript *sessionTranscript, key []byte) {
 	switch e.Type {
 	case "tool_use":
 		transcript.WriteString("\nTool: " + toolLabel(e.Part.Tool, e.Part.State.Status))
+		transcript.toolCount++
+		transcript.recordPatches(e, key)
 
 		if transcript.detailBytes < operation.MaxToolDetailBytes {
 			transcript.appendDetail(e.toolDetail(key))
@@ -314,7 +338,7 @@ func (t *sessionTranscript) appendDetail(detail string) {
 
 func toolLabel(tool, status string) string {
 	switch tool {
-	case "read", "glob", "grep", "bash", "shell", "edit", "write", "apply_patch", "webfetch", "websearch", "task", "subagent", "todowrite":
+	case "read", "glob", "grep", "bash", "shell", "edit", "write", "patch", "apply_patch", "webfetch", "websearch", "task", "subagent", "todowrite":
 	default:
 		tool = "other"
 	}

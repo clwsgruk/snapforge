@@ -1,38 +1,11 @@
+import { useState } from "react";
+
 import { ReviewJSON, answerFocus, parseObject } from "@monitor/components/review-json";
-import { isString, type JsonValue } from "@monitor/lib/json";
+import { isJsonObject, isString, type JsonValue } from "@monitor/lib/json";
 
-type Entry = { role: "Assistant" | "Tool" | "Session"; text: string; calls?: string[] };
-
-function entries(text: string, indented: boolean): Entry[] {
-  const turns: Entry[] = [];
-
-  for (const line of text.split("\n")) {
-    const previous = turns.at(-1);
-
-    if (indented && previous?.role === "Assistant" && line.startsWith("\t")) {
-      previous.text += `\n${line.slice(1)}`;
-    } else if (indented && previous?.calls && line.startsWith("\t")) {
-      previous.calls[previous.calls.length - 1] = line.slice(1);
-    } else if (line.startsWith("Tool: ")) {
-      const activity = line.slice(6);
-
-      if (previous?.calls && previous.text === activity) previous.calls.push("");
-      else turns.push({ role: "Tool", text: activity, calls: [""] });
-    } else if (line.startsWith("Assistant: ")) {
-      turns.push({ role: "Assistant", text: line.slice(11) });
-    } else if (
-      !previous ||
-      line.startsWith("Retry after ") ||
-      ["[remaining events unavailable]", "[truncated]"].includes(line)
-    ) {
-      turns.push({ role: "Session", text: line });
-    } else {
-      previous.text += `\n${line}`;
-    }
-  }
-
-  return turns;
-}
+import type { Session } from "./session-record";
+import { transcriptEntries } from "./transcript-entries";
+import { TranscriptTool } from "./transcript-tool";
 
 const answerValue = (value: JsonValue | undefined): string => {
   if (isString(value)) return value;
@@ -41,6 +14,26 @@ const answerValue = (value: JsonValue | undefined): string => {
 
   return JSON.stringify(value, null, 2);
 };
+
+function sameValue(actual: JsonValue | undefined, expected: JsonValue | undefined): boolean {
+  if (actual === expected) return true;
+
+  if (Array.isArray(expected))
+    return (
+      Array.isArray(actual) &&
+      actual.length === expected.length &&
+      expected.every((item, i) => sameValue(actual[i], item))
+    );
+
+  if (!isJsonObject(actual) || !isJsonObject(expected)) return false;
+
+  const keys = Object.keys(expected);
+
+  return (
+    keys.length === Object.keys(actual).length &&
+    keys.every((key) => Object.hasOwn(actual, key) && sameValue(actual[key], expected[key]))
+  );
+}
 
 function AssistantMessage({ text }: { text: string }): React.JSX.Element {
   const answer = parseObject(text);
@@ -65,47 +58,68 @@ function AssistantMessage({ text }: { text: string }): React.JSX.Element {
   );
 }
 
-function ToolCalls({ activity, calls }: { activity: string; calls: string[] }): React.JSX.Element {
-  const label = (
-    <>
-      {activity}
-      {calls.length > 1 && <small> × {calls.length}</small>}
-    </>
+export function SessionTranscript({
+  session,
+}: {
+  session: Pick<Session, "transcript" | "transcript_format" | "patches" | "answer" | "result" | "status">;
+}): React.JSX.Element {
+  const [messagesOnly, setMessagesOnly] = useState(false);
+
+  const entries = transcriptEntries(
+    session.transcript,
+    session.transcript_format === "indented-v1",
+    session.patches ?? [],
   );
 
-  if (!calls.some(Boolean)) return <span>{label}</span>;
+  const messages = entries.filter((entry) => entry.role === "Assistant").length;
+  const calls = entries.reduce((count, entry) => count + (entry.role === "Tool" ? entry.calls.length : 0), 0);
+
+  const last = entries.at(-1);
+  const lastText = last?.role === "Assistant" ? last.text.trim() : "";
+  const terminal = parseObject(lastText);
+  const result = session.answer ?? parseObject(session.result);
+  const available = session.answer || (session.result && ["completed", "no-change"].includes(session.status));
+  const matches = result ? sameValue(terminal, result) : lastText === session.result.trim();
+  const showResult = available && !matches;
 
   return (
-    <details className="session-tool">
-      <summary>{label}</summary>
-      <ol aria-label="Tool call details">
-        {calls.map((detail, index) => (
-          <li key={index}>
-            <code>{detail || "Details unavailable"}</code>
+    <section className="transcript-view" aria-label="Session transcript">
+      <div className="transcript-toolbar">
+        <p className="transcript-overview">
+          {messages} assistant {messages === 1 ? "message" : "messages"} · {calls} tool {calls === 1 ? "call" : "calls"}
+        </p>
+        {messages > 0 && calls > 0 && (
+          <label>
+            <input type="checkbox" checked={messagesOnly} onChange={(event) => setMessagesOnly(event.target.checked)} />{" "}
+            Messages only
+          </label>
+        )}
+      </div>
+      {messages === 0 && <p className="transcript-notice">No assistant message was recorded in this transcript.</p>}
+      <ol className="session-transcript" aria-label="Session events">
+        {entries.map((entry, index) => (
+          <li
+            key={index}
+            hidden={messagesOnly && messages > 0 && entry.role !== "Assistant"}
+            className={`transcript-turn transcript-turn--${entry.role.toLowerCase()}`}
+          >
+            {entry.role === "Tool" ? (
+              <TranscriptTool activity={entry.text} calls={entry.calls} />
+            ) : (
+              <>
+                <strong className="session-role">{entry.role}</strong>
+                {entry.role === "Assistant" ? <AssistantMessage text={entry.text} /> : <p>{entry.text}</p>}
+              </>
+            )}
           </li>
         ))}
       </ol>
-    </details>
-  );
-}
-
-function EntryBody({ entry }: { entry: Entry }): React.JSX.Element {
-  if (entry.calls) return <ToolCalls activity={entry.text} calls={entry.calls} />;
-
-  if (entry.role === "Assistant") return <AssistantMessage text={entry.text} />;
-
-  return <span>{entry.text}</span>;
-}
-
-export function SessionTranscript({ text, indented }: { text: string; indented: boolean }): React.JSX.Element {
-  return (
-    <ol className="session-transcript" aria-label="Session events" tabIndex={0}>
-      {entries(text, indented).map((entry, index) => (
-        <li key={index}>
-          <strong className="session-role">{entry.role}</strong>
-          <EntryBody entry={entry} />
-        </li>
-      ))}
-    </ol>
+      {showResult && (
+        <section className="transcript-result">
+          <strong className="session-role">Recorded result</strong>
+          <AssistantMessage text={session.answer ? JSON.stringify(session.answer) : session.result} />
+        </section>
+      )}
+    </section>
   );
 }

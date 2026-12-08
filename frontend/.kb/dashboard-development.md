@@ -104,7 +104,7 @@ fallback. Use the top row for the source and icon controls, put status beside th
 Keep a fixed header over a scrollable body and use the full width on phones.
 Carry the source list, filters, page, revision and row identity through linked details and
 full-screen mode. Keep the same mounted evidence when expanding or collapsing so open tool
-calls, prompts and diagnostics retain their state. Preserve browser Back and Forward.
+calls, prompts and diagnostics retain their state. In transcripts, distinguish recorded messages, tool calls and session results. Show available arguments inline and open call-specific file diffs in place. Preserve browser Back and Forward.
 The live page header dispatches `scan-now` through the operator API. Show the request ID in a
 timed confirmation and keep the matching published scan accessible from the header after it expires.
 [Time and health semantics](../../docs/dashboard.md#time-and-health-semantics)

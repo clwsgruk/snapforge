@@ -244,7 +244,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 			}
 			defer func() { _ = root.Close() }()
 
-			activity, _ := readSession(root, "transcript.jsonl", nil, false)
+			activity, _, _ := readSession(root, "transcript.jsonl", nil, false)
 			if strings.Contains(activity, "sensitive fixture text") || strings.Contains(activity, "synthetic-provider-key") ||
 				(test.retryReason != "" && strings.Count(activity, test.retryReason) != 1) {
 				t.Fatalf("unexpected public retry activity %q", activity)

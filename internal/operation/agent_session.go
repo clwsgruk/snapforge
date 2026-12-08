@@ -17,6 +17,7 @@ type AgentSession struct {
 	Result           string          `json:"result"`
 	Transcript       string          `json:"transcript"`
 	TranscriptFormat string          `json:"transcript_format,omitempty"`
+	Patches          []SessionPatch  `json:"patches,omitempty"`
 }
 
 // IndentedTranscript prefixes each continuation line of assistant text with a tab.
@@ -93,6 +94,10 @@ func publicSessionSafe(data []byte, purpose AgentPurpose) bool {
 	}
 
 	if session.TranscriptFormat != "" && session.TranscriptFormat != IndentedTranscript {
+		return false
+	}
+
+	if len(session.Patches) > 0 && (session.TranscriptFormat != IndentedTranscript || len(publishedPatches(session.Transcript, session.Patches)) != len(session.Patches)) {
 		return false
 	}
 

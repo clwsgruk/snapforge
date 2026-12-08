@@ -45,10 +45,19 @@ const repaired = {
   status: "completed",
   result: "Updated the desktop entry path.",
   transcript_format: "indented-v1",
+  patches: [
+    {
+      call: 4,
+      file: "snap/snapcraft.yaml",
+      diff: "@@ -21,2 +21,2 @@\n   desktop: application.desktop\n-  command: bin/old-launcher\n+  command: bin/launcher\n",
+    },
+  ],
   transcript: [
     "Assistant: Checking the desktop entry.\n\tTool: quoted line.",
     "Tool: read completed\n\t/workspace/snap/snapcraft.yaml",
     "Tool: read completed\n\t/workspace/desktop/application.desktop",
+    "Tool: shell completed\n\tgit diff --check",
+    "Tool: edit completed\n\t/workspace/snap/snapcraft.yaml",
     'Assistant: {"summary":"Updated the path.\\nChecked the entry.","verification":["desktop-file-validate"]}',
   ].join("\n"),
 };
@@ -148,11 +157,11 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await table.getByRole("button", { name: /Job 482716 · Retry/ }).click();
   await expect(panel.getByText("z-ai/glm-5.3-flash", { exact: true })).toBeVisible();
   await expect(panel.getByText("$0.00245")).toBeVisible();
-  await expect(panel.getByText(classified.result)).toBeVisible();
+  await expect(panel.getByRole("tabpanel", { name: "Review" }).getByText(classified.result)).toBeVisible();
   await panel.getByRole("tab", { name: "Transcript" }).click();
   await expect(panel.getByRole("list", { name: "Session events" }).getByRole("listitem")).toHaveText([
     "AssistantI checked the package index.",
-    "Toolread completed",
+    "Read filecompletedArguments unavailable in this record.",
   ]);
   await panel.getByRole("tab", { name: "Review" }).click();
   await panel.getByRole("button", { name: "Task JSON" }).click();
@@ -163,7 +172,7 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await expect(table.getByRole("button")).toHaveCount(1);
   await table.getByRole("cell", { name: "audacity snapcrafters", exact: true }).click();
   await panel.getByRole("tab", { name: "Transcript" }).click();
-  await panel.locator(".session-tool summary").click();
+  await panel.locator("details.session-tool > summary").click();
 
   const requestsBeforeExpansion = requests.length;
 
@@ -172,8 +181,8 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
 
   const turns = page.getByRole("list", { name: "Session events" }).locator(":scope > li");
 
-  await expect(turns).toHaveCount(3);
-  await expect(turns.nth(1)).toContainText("read completed × 2");
+  await expect(turns).toHaveCount(5);
+  await expect(turns.nth(1)).toContainText("Read file2 callscompleted");
 
   expect(requests).toHaveLength(requestsBeforeExpansion);
   await expect(page.getByRole("list", { name: "Tool call details" }).getByRole("listitem")).toHaveText([
@@ -188,7 +197,9 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await page.getByRole("tab", { name: "Review" }).click();
   await expect(page.getByText("z-ai/glm-5.3", { exact: true })).toBeVisible();
   await expect(page.getByText("$0.037")).toBeVisible();
-  await expect(page.getByText(repaired.result, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("tabpanel", { name: "Review" }).getByText(repaired.result, { exact: true }),
+  ).toBeVisible();
   await page.locator("summary").filter({ hasText: "Repair operation" }).click();
   await page.getByRole("link", { name: "View owning operation" }).click();
   await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
@@ -259,10 +270,10 @@ test("compare session and audit cards inline without replacing the operation", a
   await summaries.last().click();
   await expect(runs.locator(".review-card[open]")).toHaveCount(2);
   await expect(runs.getByText("The classifier answer required a format retry.")).toBeVisible();
-  await expect(runs.getByText(classified.result)).toBeVisible();
+  await expect(runs.getByRole("paragraph").filter({ hasText: classified.result })).toBeVisible();
   await expect(runs.getByText("Cost reported for 1 of 2 sessions.")).toBeVisible();
   await summaries.first().click();
-  await expect(runs.getByText(classified.result)).toBeVisible();
+  await expect(runs.getByRole("paragraph").filter({ hasText: classified.result })).toBeVisible();
   await panel.getByRole("tab", { name: "Overview" }).click();
   await expect(panel.getByRole("tabpanel", { name: "Overview" }).locator(".review-card[open]")).toHaveCount(2);
   await expect(page).toHaveURL(url);
@@ -292,7 +303,14 @@ for (const width of [1440, 864, 390]) {
     await page.screenshot({ path: info.outputPath("session-answer.png"), animations: "disabled" });
     await panel.getByRole("tab", { name: "Transcript" }).click();
     await expect(panel.getByRole("list", { name: "Session events" })).toBeVisible();
-    await panel.locator(".session-tool summary").click();
+    await panel.locator("details.session-tool > summary").click();
+    await panel.getByText("View diff", { exact: false }).click();
+    await expect(panel.getByLabel("Diff for snap/snapcraft.yaml")).toContainText("+  command: bin/launcher");
+    await expect(panel.getByText("git diff --check", { exact: true })).toBeVisible();
+    await panel.getByLabel("Messages only").check();
+    await expect(panel.getByLabel("Session events").getByRole("listitem")).toHaveCount(2);
+    await panel.getByLabel("Messages only").uncheck();
+    await expect(panel.getByLabel("Diff for snap/snapcraft.yaml")).toBeVisible();
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath("agent-session.png"), animations: "disabled" });
   });

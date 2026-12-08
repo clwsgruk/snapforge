@@ -2,6 +2,16 @@ import { isJsonObject, isNumber, isString, type JsonObject, type JsonValue } fro
 
 import type { AgentRun } from "./agent-run";
 
+export type SessionPatch = { call: number; file: string; diff: string };
+
+const isSessionPatch = (patch: JsonValue): patch is SessionPatch =>
+  isJsonObject(patch) &&
+  isNumber(patch.call) &&
+  Number.isSafeInteger(patch.call) &&
+  patch.call > 0 &&
+  isString(patch.file) &&
+  isString(patch.diff);
+
 export type Session = {
   model: string;
   cost_usd: number | null;
@@ -9,6 +19,7 @@ export type Session = {
   result: string;
   transcript: string;
   transcript_format?: string;
+  patches?: SessionPatch[];
   validated_for?: "classify" | "remediate";
   answer?: JsonObject;
 };
@@ -21,6 +32,8 @@ const isSession = (v: JsonValue, kind: AgentRun["kind"]): v is Session =>
   isString(v.result) &&
   isString(v.transcript) &&
   (v.transcript_format === undefined || v.transcript_format === "indented-v1") &&
+  (v.patches === undefined ||
+    (v.transcript_format === "indented-v1" && Array.isArray(v.patches) && v.patches.every(isSessionPatch))) &&
   (v.validated_for === undefined
     ? v.answer === undefined
     : v.validated_for === (kind === "classify" ? "classify" : "remediate") &&

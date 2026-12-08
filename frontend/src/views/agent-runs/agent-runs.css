@@ -4,47 +4,230 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.transcript-view {
+  min-inline-size: 0;
+}
+.transcript-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+.transcript-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  color: var(--drawer-muted);
+  cursor: pointer;
+}
+.transcript-toolbar input {
+  margin: 0;
+}
+.transcript-arg {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  max-inline-size: 100%;
+  margin-inline-end: 0.6rem;
+}
+.transcript-arg small {
+  color: var(--drawer-muted);
+}
+.transcript-overview,
+.transcript-notice {
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--drawer-muted);
+}
+.transcript-notice {
+  margin-top: 0.375rem;
+}
 .session-transcript {
   list-style: none;
-  margin: var(--dimension-150) 0;
-  max-block-size: 32rem;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  padding: 0 var(--dimension-100) 0 0;
+  padding: 0;
+  margin: 0.8125rem 0 0;
 }
-.session-transcript > li {
-  border-block-start: 1px solid var(--color-border-muted);
-  line-height: 1.5;
-  padding-block: var(--dimension-100);
+.transcript-turn {
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.transcript-turn + .transcript-turn,
+.transcript-result {
+  margin-top: 0.625rem;
+}
+.transcript-turn--assistant,
+.transcript-result {
+  padding: 0.75rem 0.875rem;
+  border-inline-start: 3px solid #c3522b;
+  background: #fcf6ef;
 }
 .session-role {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-  margin-inline-end: var(--dimension-100);
+  display: block;
+  margin: 0 0 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.session-message,
+.transcript-turn--session p {
+  margin: 0;
+  padding: 0;
+  white-space: pre-wrap;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.transcript-turn--session {
+  padding: 0.5rem 0;
+  color: var(--drawer-muted);
 }
 .session-answer {
   margin: 0;
 }
 .session-answer dt {
+  margin: 0.5rem 0 0.125rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  margin-block-start: var(--dimension-100);
   text-transform: capitalize;
 }
 .session-answer dd {
   margin: 0;
 }
-.session-message {
-  white-space: pre-wrap;
+.transcript-turn--assistant details,
+.transcript-result details {
+  margin-top: 0.625rem;
 }
-
-.session-tool summary {
+.transcript-view summary {
   cursor: pointer;
+  font-size: 0.875rem;
 }
-.session-tool ol {
-  margin-block: var(--dimension-100) 0;
-  padding-inline-start: var(--dimension-300);
+.session-tool {
+  border: 1px solid var(--drawer-line);
+  border-radius: 4px;
+  background: #fff;
 }
-.session-tool code {
+div.session-tool,
+details.session-tool > summary {
+  padding: 0.5625rem 0.75rem;
+}
+details.session-tool > summary {
+  display: block;
+  position: relative;
+  padding-inline-start: 1.75rem;
+  list-style: none;
+}
+details.session-tool > summary::-webkit-details-marker {
+  display: none;
+}
+details.session-tool > summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 0.88rem;
+  width: 0.36rem;
+  height: 0.36rem;
+  border: solid var(--drawer-muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+details.session-tool[open] > summary::before {
+  transform: rotate(135deg);
+}
+.session-tool[open] > summary {
+  background: var(--drawer-surface);
+}
+.transcript-tool__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.transcript-tool__heading strong {
+  font-weight: 600;
+}
+.transcript-count,
+.transcript-status,
+.transcript-missing {
+  color: var(--drawer-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.transcript-status {
+  margin-inline-start: auto;
+  text-transform: capitalize;
+}
+.transcript-status--error {
+  color: #923626;
+}
+.transcript-input,
+.transcript-missing {
+  display: block;
+  margin-top: 0.3rem;
+}
+.transcript-input,
+.transcript-diff code {
+  font-size: 0.8125rem;
+  line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.session-tool[open] > summary .transcript-preview {
+  display: none;
+}
+.session-tool ol {
+  margin: 0;
+  padding-inline: 2.5rem 0.75rem;
+  list-style: decimal;
+}
+.session-tool li {
+  padding-block: 0.4375rem;
+}
+.session-tool li::marker {
+  color: var(--drawer-muted);
+  font-size: 0.75rem;
+}
+.session-tool li + li {
+  border-top: 1px solid var(--drawer-line);
+}
+.session-tool li > :first-child {
+  margin-top: 0;
+}
+.transcript-diff {
+  margin-top: 0.45rem;
+}
+.transcript-diff summary {
+  color: var(--drawer-link);
+}
+.transcript-diff pre {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0;
+  max-block-size: 24rem;
+  overflow: auto;
+  border: 1px solid var(--drawer-line);
+  background: #fafbf9;
+  white-space: pre-wrap;
+}
+.transcript-diff pre span {
+  display: block;
+  padding-inline: 0.5rem;
+}
+.diff-add {
+  background: #e6f3e9;
+  color: #215637;
+}
+.diff-remove {
+  background: #fae9e6;
+  color: #812e27;
+}
+.diff-hunk {
+  color: #375c75;
+  background: #edf2f6;
 }

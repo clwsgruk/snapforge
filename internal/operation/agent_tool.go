@@ -25,7 +25,9 @@ func ToolSummary(tool, value string) string {
 		summary = shellSummary(value)
 	case "webfetch":
 		summary = fetchSummary(value)
-	case "read", "write", "edit", "glob", "grep":
+	case "read", "glob", "grep":
+		summary = fileToolSummary(tool, value)
+	case "write", "edit":
 		summary = fileSummary(value)
 	}
 
@@ -209,8 +211,12 @@ func publicOperand(program string, arg *syntax.Word) string {
 		return fetchSummary(word)
 	}
 
+	if (program == "head" || program == "tail" || program == "git log") && countFlag.MatchString(word) {
+		return word
+	}
+
 	if strings.HasPrefix(word, "-") {
-		if slices.Contains(publicFlags, word) {
+		if slices.Contains(publicFlags, word) || program == "ls" && listingFlag.MatchString(word) {
 			return word
 		}
 
@@ -232,6 +238,8 @@ func publicOperand(program string, arg *syntax.Word) string {
 }
 
 var (
+	countFlag    = regexp.MustCompile(`^-[0-9]{1,5}$`)
+	listingFlag  = regexp.MustCompile(`^-[alhtrdF]{1,8}$`)
 	printRange   = regexp.MustCompile(`^[0-9]+(,[0-9]+)?p$`)
 	downloadFlag = regexp.MustCompile(`^-[fsSLI]+$`)
 	publicFlags  = []string{

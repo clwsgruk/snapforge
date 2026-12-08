@@ -167,5 +167,5 @@ export function SessionReview({
 }
 
 export function Transcript({ session }: { session: Session }): React.JSX.Element {
-  return <SessionTranscript text={session.transcript} indented={session.transcript_format === "indented-v1"} />;
+  return <SessionTranscript session={session} />;
 }

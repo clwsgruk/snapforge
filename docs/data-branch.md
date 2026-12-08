@@ -108,9 +108,11 @@ JSON when its public copy is safe and fits within 16 KiB. A retry or an older
 session can have neither field. Each session records its model, status, result and redacted transcript. Assistant
 messages and allowlisted tool names and statuses retain their order. In records with
 `transcript_format: indented-v1`, each continuation line of assistant text has one
-leading tab so a quoted tool label stays part of the message. An indented line after a tool records its optional public summary. Shell summaries name recognized programs and selected literal arguments. File tools record the requested path. Fetch summaries keep the origin and allowlisted public source or documentation paths. Failed sessions retain
-commentary that preceded tool calls. Rejected terminal answers,
+leading tab so a quoted tool label stays part of the message. An indented line after a tool records its optional public summary. Shell summaries name recognized programs and selected literal arguments. File tools record the requested path and can include safe search patterns, filename filters and read ranges. Fetch summaries keep the origin and allowlisted public source or documentation paths. Failed sessions retain
+commentary before a tool call or a subsequent assistant message. Rejected terminal answers,
 reasoning, raw tool inputs and outputs, provider stderr and raw event streams stay private.
+A session can include `patches` for completed file-editing tools. Each record contains the one-based tool call number, a workspace-relative filename and the provider-reported unified diff hunks. The worker and publisher check each diff and its call association. Each file can contribute up to 4 KiB of hunks, with 12 KiB total for file names and hunks. An oversized or unsafe diff is omitted in full. Historical sessions can lack arguments, messages or diffs.
+
 The result is bounded to 16,384 characters. An indented transcript can hold 24,576 characters, with up to 8 KiB of tool details and a maximum of 512 bytes per detail. The USD cost sums
 OpenCode's reported cost for each distinct completed step. An incomplete cost is recorded
 as null. The dashboard loads files at the selected revision after publication. They remain

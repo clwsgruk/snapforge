@@ -85,9 +85,12 @@ worker’s contract. **Original JSON** shows the task as recorded.
 
 New workers mark results that pass their classification or repair schema. Older sessions
 show the available evidence. A classifier format retry has its own row and cost.
-**Not reported** means the session has incomplete cost data. Under **Transcript**, expand
-a tool group for its recorded commands, fetch destinations or file paths in invocation order.
-Older records may contain only the tool and status.
+**Not reported** means the session has incomplete cost data. Under **Transcript**, read assistant
+messages and tool calls in invocation order. Choose **Messages only** to follow the conversation.
+Single calls show their recorded inputs. Expand a repeated tool to compare its commands, search
+arguments or file paths. Use **View diff** on an edit to inspect the recorded additions and
+deletions. Older runs may contain only the tool name and status. A separately published result
+is labeled **Recorded result** when the original answer is missing from the transcript.
 
 In **Operations**, expand individual agent runs and audit events in place. You can keep
 several cards open to compare them. The USD total shows how many sessions reported a cost.
