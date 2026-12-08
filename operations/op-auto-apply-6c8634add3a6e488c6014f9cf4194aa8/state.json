@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-6c8634add3a6e488c6014f9cf4194aa8",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/ffmpeg-2404-sdk",
+      "finding_id": "finding-6014c93055030a88e830d56291aab2ea",
+      "action_id": "action-scan-4592dbbe75a88519606c5e4380d2446c"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-48125120822"
+    },
+    "request_id": "req-auto-6c8634add3a6e488c6014f9cf4194aa8",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-4592dbbe75a88519606c5e4380d2446c",
+      "expected_binding": "sha256:4592dbbe75a88519606c5e4380d2446cb330908e36da1d4623125cc5fabe0aa8"
+    },
+    "created_at": "2026-12-08T18:05:23.226063751Z",
+    "updated_at": "2026-12-08T18:05:23.226063751Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48125120822,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}
