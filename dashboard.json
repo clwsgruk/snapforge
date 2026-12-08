@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-08T18:05:23.226063751Z",
+  "generated_at": "2026-12-08T18:06:51.331735289Z",
   "application_version": "1d803bcc50e504b7c171f4f09f773c6963a55429",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -6026,7 +6026,9 @@
     {
       "id": "op-auto-apply-1097fe37cf282e41283c85b976bd0f84",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 18",
       "subject": {
         "repository": "snapcrafters/terraform",
         "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
@@ -6042,9 +6044,37 @@
         "expected_binding": "sha256:4d91b0d0c318ec1e58242dda93677e4a5cfd6237afd32151ee5c806564c7d5e6"
       },
       "created_at": "2026-12-08T18:05:23.226063751Z",
-      "updated_at": "2026-12-08T18:05:23.226063751Z",
+      "updated_at": "2026-12-08T18:06:06.289446511Z",
+      "completed_at": "2026-12-08T18:06:06.289446511Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 48125120822,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-08T18:06:06.289446511Z",
+          "completed_at": "2026-12-08T18:06:06.289446511Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/terraform",
+          "url": "https://github.com/snapcrafters/terraform/actions/runs/47103876148/attempts/18",
+          "target_run": {
+            "repository": "snapcrafters/terraform",
+            "run_id": 47103876148,
+            "run_attempt": 18
+          },
+          "recorded_at": "2026-12-08T18:06:06.289446511Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -19105,7 +19135,7 @@
       "operation_id": "op-scan-48125120822",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-1097fe37cf282e41283c85b976bd0f84",
       "submitted_at": "2026-12-08T18:05:23.226063751Z",
       "binding_hash": "sha256:4d91b0d0c318ec1e58242dda93677e4a5cfd6237afd32151ee5c806564c7d5e6",
@@ -26354,6 +26384,26 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/48125120822/attempts/1"
+    },
+    {
+      "event_id": "evt-dbc77f350408fcad13ded5794375de87",
+      "recorded_at": "2026-12-08T18:06:51.331735289Z",
+      "operation_id": "op-auto-apply-1097fe37cf282e41283c85b976bd0f84",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/terraform",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-1097fe37cf282e41283c85b976bd0f84",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48125120822,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/48125120822/attempts/1",
+      "reason": "rerun requested for failed attempt 18"
     }
   ]
 }
