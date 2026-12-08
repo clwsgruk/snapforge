@@ -56,7 +56,12 @@ The dashboard opens populated sections in priority order. Pending decisions and 
 followed by failed workflows, disabled workflows, testing issues, workflow activity and pull requests.
 Select a section heading to collapse or expand it. **Empty sections** lists the sections with zero items.
 
-On Agent Runs, Operations and Audit log, click a row or focus its title and press Enter or Space
+Agent Runs, Operations and Audit Log keep their tabs above the scrolling results. Use the tabs
+to choose a run type, operation status, or audit actor type. Open **Filters** to narrow any
+list by repository. Audit Log also offers action, actor, and date filters. The number on
+**Filters** shows how many are active after you collapse the panel.
+
+Click a row or focus its title and press Enter or Space
 to open the details. **Open full screen** keeps the current evidence open. In the fly-out,
 use Close, Escape or the backdrop to return to the same row and filtered page. An audit row opens the selected event and identifies its actor and recorded effect.
 Expand the owning operation card for context. Its external result link opens in a new tab.

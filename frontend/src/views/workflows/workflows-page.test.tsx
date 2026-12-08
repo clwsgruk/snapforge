@@ -57,6 +57,22 @@ test("filters operations locally and opens a repair from the fixture", async () 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
+test("keeps the repository when switching status and opening an expanded operation", async () => {
+  window.history.replaceState(null, "", "/workflows?view=all&page=2");
+  render(<WorkflowsPage dashboard={dashboard} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  fireEvent.change(screen.getByLabelText("Repository"), { target: { value: "snapcrafters/audacity" } });
+  fireEvent.click(screen.getByRole("link", { name: "Failed" }));
+  expect(window.location.search).toBe("?view=failed&repository=snapcrafters%2Faudacity");
+  expect(screen.getByText("2 operations")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Open details for Repair operation op-repair-audacity-2" }));
+  expect(await screen.findByRole("link", { name: "Open full screen" })).toHaveAttribute(
+    "href",
+    "/workflows/operations/op-repair-audacity-2?view=failed&repository=snapcrafters%2Faudacity",
+  );
+});
+
 test.each([
   "/workflows/operations/op-repair-audacity-2?view=failed",
   "/workflows/runs/op-repair-audacity-2?view=failed",

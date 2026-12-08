@@ -19,6 +19,7 @@ export type ActionEventFilters = {
   repository: string;
   action: string;
   actor: string;
+  actor_type: string;
   from: string;
   to: string;
 };
@@ -35,6 +36,8 @@ export const getActionEvents = async (
   if (filters.action) query.set("action", filters.action);
 
   if (filters.actor) query.set("actor", filters.actor);
+
+  if (filters.actor_type) query.set("actor_type", filters.actor_type);
 
   if (filters.from) query.set("from", `${filters.from}T00:00:00Z`);
 

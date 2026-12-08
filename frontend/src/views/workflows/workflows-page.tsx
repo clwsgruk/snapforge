@@ -1,7 +1,8 @@
-import { Tabs } from "@canonical/react-ds-global";
 import { useCallback, useMemo } from "react";
 
-import { AppLink, navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
+import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
+import { RepositoryFilter } from "@monitor/components/filter-field";
+import { HistoryToolbar } from "@monitor/components/history-toolbar";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { pageSize, paginate, positivePage } from "@monitor/lib/pagination";
 import {
@@ -34,8 +35,16 @@ const viewLabels: Record<OperationView, string> = {
   unknown: "Unknown",
 };
 
-const historyURL = (view: OperationView, page = 1, operationID?: string, expanded = false): string => {
+const historyURL = (
+  view: OperationView,
+  repository: string,
+  page = 1,
+  operationID?: string,
+  expanded = false,
+): string => {
   const params = new URLSearchParams({ view });
+
+  if (repository) params.set("repository", repository);
 
   if (page > 1) params.set("page", String(page));
 
@@ -46,16 +55,6 @@ const historyURL = (view: OperationView, page = 1, operationID?: string, expande
   return `/workflows?${params}`;
 };
 
-const tabs = {
-  key: "operation-views",
-  label: "Snapforge operation status",
-  items: views.map((item) => ({
-    key: item,
-    label: viewLabels[item],
-    url: historyURL(item),
-  })),
-};
-
 const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -63,12 +62,16 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
   const expanded = expandedID !== null;
   const selectedID = expandedID ?? params.get("operation");
   const requestedView = params.get("view");
+  const repository = params.get("repository") ?? "";
   const pageParam = params.get("page");
   const view: OperationView = isOperationView(requestedView) ? requestedView : "all";
   const operations = useMemo(() => dashboard?.operations ?? [], [dashboard?.operations]);
 
   const newest = useMemo(() => newestOperations(operations), [operations]);
-  const visibleOperations = newest.filter((operation) => operationMatchesView(operation, view));
+
+  const visibleOperations = newest.filter(
+    (op) => operationMatchesView(op, view) && (!repository || op.subject?.repository === repository),
+  );
 
   const selectedOperation = operations.find((operation) => operation.id === selectedID);
 
@@ -79,24 +82,35 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
 
   const results = paginate(visibleOperations, requestedPage);
   const { page } = results;
-  const closeDetail = useCallback((): void => closeHistory(historyURL(view, page)), [view, page]);
-  const selectOperation = (id: string): void => openHistoryRow(historyURL(view, page, id));
-  const operationHref = (id: string, asExpanded: boolean): string => historyURL(view, page, id, asExpanded);
 
-  const changePage = useCallback((next: number): void => navigate(historyURL(view, next)), [view]);
+  const closeDetail = useCallback(
+    (): void => closeHistory(historyURL(view, repository, page)),
+    [view, repository, page],
+  );
+
+  const selectOperation = (id: string): void => openHistoryRow(historyURL(view, repository, page, id));
+  const operationHref = (id: string, asExpanded: boolean): string => historyURL(view, repository, page, id, asExpanded);
+
+  const changePage = (next: number): void => navigate(historyURL(view, repository, next));
 
   return (
     <div className="history-page">
       <div hidden={expanded}>
-        <Tabs
-          aria-label="Filter Snapforge operations by status"
-          className="history-tabs"
-          currentUrl={historyURL(view)}
-          LinkComponent={AppLink}
-          navigationRoot={tabs}
-        />
+        <HistoryToolbar
+          label="Filter Snapforge operations by status"
+          tabs={views.map((item) => ({ key: item, label: viewLabels[item], url: historyURL(item, repository) }))}
+          currentUrl={historyURL(view, repository)}
+          activeFilters={Number(Boolean(repository))}
+          hidden={expanded}
+        >
+          <RepositoryFilter
+            value={repository}
+            options={operations.map((op) => op.subject?.repository ?? "")}
+            onChange={(value) => navigate(historyURL(view, value))}
+          />
+        </HistoryToolbar>
         <OperationHistory
-          emptyMessage={emptyMessages[view]}
+          emptyMessage={repository ? "No operations match these filters." : emptyMessages[view]}
           results={results}
           onPageChange={changePage}
           selectedID={selectedID}

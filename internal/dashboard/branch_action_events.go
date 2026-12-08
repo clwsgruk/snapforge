@@ -91,6 +91,10 @@ func (h *BranchHandler) actionEvents(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
+		if actorType := query.Get("actor_type"); actorType != "" && event.ActorType != actorType {
+			continue
+		}
+
 		if event.OccurredAt.Before(from) || !to.IsZero() && event.OccurredAt.After(to) {
 			continue
 		}

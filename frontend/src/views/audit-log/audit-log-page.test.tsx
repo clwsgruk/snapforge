@@ -116,6 +116,9 @@ describe("AuditLogPage", () => {
   it("stores filters in the URL and requests a filtered first page", async () => {
     render(<AuditLogPage dashboard={dashboard} />);
 
+    await screen.findByRole("row", { name: "Open audit event for Pushed branch" });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+
     const repository = await screen.findByLabelText("Repository");
 
     fireEvent.change(repository, { target: { value: "snapcrafters/example" } });
@@ -126,6 +129,16 @@ describe("AuditLogPage", () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Filters (1)" }));
+    fireEvent.click(screen.getByRole("link", { name: "Service" }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining("page=1&page_size=25&repository=snapcrafters%2Fexample&actor_type=snapforge"),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("link", { name: "Service" })).toHaveAttribute("aria-current", "page");
   });
 
   it("replaces a stale empty table with a refresh error", async () => {

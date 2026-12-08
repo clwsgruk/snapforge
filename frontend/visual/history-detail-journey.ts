@@ -1,5 +1,21 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+export const scrollHistoryList = async (page: Page): Promise<void> => {
+  const tabs = page.getByRole("navigation", { name: /^Filter .* by / });
+  const top = await tabs.evaluate((el) => el.getBoundingClientRect().top);
+  const content = page.locator(".app-content");
+
+  const offset = await content.evaluate((el) => {
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+
+    return el.scrollTop;
+  });
+
+  expect(offset).toBeGreaterThan(0);
+  expect(await tabs.evaluate((el) => el.getBoundingClientRect().top)).toBe(top);
+  await expect(page.getByRole("button", { name: /^Filters/ })).toBeInViewport();
+};
+
 const expectVisibleFocus = async (control: Locator): Promise<void> => {
   await expect(control).toBeFocused();
   await expect(control).toHaveCSS("outline-style", "solid");

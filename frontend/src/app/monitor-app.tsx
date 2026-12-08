@@ -1,7 +1,9 @@
 import { ApplicationLayout, ContentLayout } from "@canonical/react-ds-app";
+import { useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
 import { useDashboard } from "@monitor/app/use-dashboard";
+import { HistoryToolbarHost } from "@monitor/components/history-toolbar";
 import { Navigation } from "@monitor/components/navigation";
 import { PageHeader, type PageHeading } from "@monitor/components/page-header";
 import AgentRunsPage from "@monitor/views/agent-runs/agent-runs-page";
@@ -54,6 +56,7 @@ const DashboardRevision = ({
   revision: string | null;
 }): React.JSX.Element => {
   const state = useDashboard(revision);
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const dashboard = state.dashboard;
   const title = pageTitle(pathname);
 
@@ -82,7 +85,8 @@ const DashboardRevision = ({
             <RunMonitorButton dashboard={dashboard} refreshFailed={Boolean(state.error)} onSubmitted={state.refresh} />
           )}
         </PageHeader>
-        <div className="app-content">
+        <div ref={setToolbarHost} className="app-toolbar-slot" />
+        <div className="app-content" id="dashboard-content">
           <ContentLayout className="app-content-layout">
             {revision !== null && (
               <p role="status">
@@ -102,7 +106,7 @@ const DashboardRevision = ({
                 <span>Loading the monitor snapshot</span>
               </div>
             ) : (
-              page
+              <HistoryToolbarHost.Provider value={toolbarHost}>{page}</HistoryToolbarHost.Provider>
             )}
           </ContentLayout>
         </div>

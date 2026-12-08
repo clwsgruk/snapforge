@@ -64,9 +64,10 @@ body {
   min-block-size: 100%;
 }
 .main-panel {
+  --app-content-gutter: var(--dimension-400);
   background: var(--color-background);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   block-size: 100%;
   min-block-size: 0;
   min-inline-size: 0;
@@ -79,7 +80,10 @@ body {
 /* Keep the scrollport flush with sticky pagination. The grid owns the page gutters. */
 .app-content-layout {
   --grid-row-gap: var(--dimension-400);
-  padding: var(--dimension-400);
+  padding: var(--app-content-gutter);
+}
+.app-toolbar-slot:not(:empty) + .app-content .app-content-layout {
+  padding-block-start: var(--dimension-250);
 }
 /* Preserve centered labels and the dashboard's 36px controls until Pragma
  * offers this height in its app density settings. */
@@ -189,8 +193,8 @@ body {
   }
 }
 @media (max-width: 48rem) {
-  .app-content-layout {
-    padding: var(--dimension-200);
+  .main-panel {
+    --app-content-gutter: var(--dimension-200);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -219,9 +223,6 @@ body {
   }
 }
 
-.history-tabs {
-  margin-block-end: var(--dimension-250);
-}
 .history-page {
   grid-column: 1 / -1;
   min-inline-size: 0;

@@ -38,6 +38,13 @@ for (const width of [1440, 864, 768, 390]) {
 
       if (name === "operations" || name === "audit") {
         const table = page.getByRole("table").first();
+        const toggle = page.getByRole("button", { name: "Filters", exact: true });
+
+        await toggle.press("Enter");
+        await expect(page.getByRole("group", { name: "Filters" })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await page.screenshot({ path: testInfo.outputPath(`${name}-filters-${width}.png`), animations: "disabled" });
+        await toggle.press("Space");
 
         await reviewHistoryRow(page, table.getByRole("button").first(), testInfo, name);
       }

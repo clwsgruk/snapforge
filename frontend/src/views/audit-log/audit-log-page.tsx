@@ -3,10 +3,11 @@ import { useCallback, useMemo } from "react";
 import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import { DetailSections } from "@monitor/components/detail-sections";
 import { EmptyTableRow } from "@monitor/components/empty-state";
-import { FilterField } from "@monitor/components/filter-field";
+import { FilterField, RepositoryFilter, SelectFilter } from "@monitor/components/filter-field";
 import { GitHubLink } from "@monitor/components/github-link";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
+import { HistoryToolbar } from "@monitor/components/history-toolbar";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TablePagination } from "@monitor/components/table-pagination";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
@@ -19,7 +20,12 @@ import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
 import { OwningOperation } from "@monitor/views/workflows/owning-operation";
 
 import { EventDetail } from "./event-detail";
-import "@monitor/views/audit-log/audit-log.css";
+
+const actorTypes = [
+  { key: "", label: "All" },
+  { key: "operator", label: "Operator" },
+  { key: "snapforge", label: "Service" },
+];
 
 const actionLabels = new Map([
   ["commented", "Commented"],
@@ -51,6 +57,7 @@ const filtersFrom = (params: URLSearchParams): ActionEventFilters => ({
   repository: params.get("repository") ?? "",
   action: params.get("action") ?? "",
   actor: params.get("actor") ?? "",
+  actor_type: actorTypes.find((tab) => tab.key === params.get("actor_type"))?.key ?? "",
   from: params.get("from") ?? "",
   to: params.get("to") ?? "",
 });
@@ -86,55 +93,55 @@ const actionLabel = (action: string): string =>
 
 const shortSHA = (sha: string | undefined): string => (sha ? sha.slice(0, 12) : "");
 
-const AuditFilters = ({
+const AuditToolbar = ({
   filters,
   facets,
+  hidden,
 }: {
   filters: ActionEventFilters;
   facets?: ActionEventPage["facets"];
+  hidden: boolean;
 }): React.JSX.Element => {
   const setFilter = (name: keyof ActionEventFilters, value: string): void =>
     navigate(auditURL({ ...filters, [name]: value }, 1));
 
   return (
-    <div className="audit-filters" aria-label="Filter action history">
-      <FilterField label="Repository">
-        <select value={filters.repository} onChange={(event) => setFilter("repository", event.target.value)}>
-          <option value="">All repositories</option>
-          {(facets?.repositories ?? []).map((repository) => (
-            <option value={repository} key={repository}>
-              {repositoryName(repository)}
-            </option>
-          ))}
-        </select>
-      </FilterField>
-      <FilterField label="Action">
-        <select value={filters.action} onChange={(event) => setFilter("action", event.target.value)}>
-          <option value="">All actions</option>
-          {(facets?.actions ?? []).map((action) => (
-            <option value={action} key={action}>
-              {actionLabel(action)}
-            </option>
-          ))}
-        </select>
-      </FilterField>
-      <FilterField label="Actor">
-        <select value={filters.actor} onChange={(event) => setFilter("actor", event.target.value)}>
-          <option value="">All actors</option>
-          {(facets?.actors ?? []).map((actor) => (
-            <option value={actor} key={actor}>
-              {actor}
-            </option>
-          ))}
-        </select>
-      </FilterField>
+    <HistoryToolbar
+      label="Filter audit log by actor type"
+      tabs={actorTypes.map((tab) => ({ ...tab, url: auditURL({ ...filters, actor_type: tab.key }, 1) }))}
+      currentUrl={auditURL(filters, 1)}
+      activeFilters={
+        [filters.repository, filters.action, filters.actor, filters.from, filters.to].filter(Boolean).length
+      }
+      hidden={hidden}
+    >
+      <RepositoryFilter
+        value={filters.repository}
+        options={facets?.repositories ?? []}
+        onChange={(value) => setFilter("repository", value)}
+      />
+      <SelectFilter
+        label="Action"
+        allLabel="All actions"
+        value={filters.action}
+        options={facets?.actions ?? []}
+        optionLabel={actionLabel}
+        onChange={(value) => setFilter("action", value)}
+      />
+      <SelectFilter
+        label="Actor"
+        allLabel="All actors"
+        value={filters.actor}
+        options={facets?.actors ?? []}
+        onChange={(value) => setFilter("actor", value)}
+      />
       <FilterField label="From">
         <input type="date" value={filters.from} onChange={(event) => setFilter("from", event.target.value)} />
       </FilterField>
       <FilterField label="To">
         <input type="date" value={filters.to} onChange={(event) => setFilter("to", event.target.value)} />
       </FilterField>
-    </div>
+    </HistoryToolbar>
   );
 };
 
@@ -192,7 +199,7 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
   return (
     <section className="history-page">
       <div hidden={expanded}>
-        <AuditFilters filters={filters} facets={pageData?.facets} />
+        <AuditToolbar filters={filters} facets={pageData?.facets} hidden={expanded} />
         <div id="action-history-results" role="region" aria-label="Action history results" tabIndex={-1}>
           {loadError && (
             <div className="notification negative" role="alert">

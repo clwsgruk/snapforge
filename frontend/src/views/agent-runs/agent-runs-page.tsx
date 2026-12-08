@@ -1,10 +1,11 @@
-import { Tabs } from "@canonical/react-ds-global";
 import { useMemo } from "react";
 
 import { AppLink, navigate, openHistoryRow, closeHistory, returnToDetail, useLocation } from "@monitor/app/router";
 import { EmptyTableRow } from "@monitor/components/empty-state";
+import { RepositoryFilter } from "@monitor/components/filter-field";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
+import { HistoryToolbar } from "@monitor/components/history-toolbar";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TablePagination } from "@monitor/components/table-pagination";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
@@ -17,10 +18,20 @@ import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import { runKindLabel, sessionsFor, type AgentRun } from "./agent-run";
 import { AgentSessionDetail, useAgentSession } from "./agent-session-detail";
 
-const runsURL = (kind: string, page = 1, run?: string, expanded = false, operation?: string): string => {
+type RunFilters = { kind: string; repository: string };
+
+const runsURL = (
+  { kind, repository }: RunFilters,
+  page = 1,
+  run?: string,
+  expanded = false,
+  operation?: string,
+): string => {
   const query = new URLSearchParams();
 
   if (kind !== "all") query.set("kind", kind);
+
+  if (repository) query.set("repository", repository);
 
   if (page > 1) query.set("page", String(page));
 
@@ -33,24 +44,20 @@ const runsURL = (kind: string, page = 1, run?: string, expanded = false, operati
   return query.size ? `/agent-runs?${query}` : "/agent-runs";
 };
 
-const tabs = {
-  key: "agent-run-kinds",
-  label: "Agent run type",
-  items: [
-    { key: "all", label: "All", url: runsURL("all") },
-    { key: "classify", label: "Classification", url: runsURL("classify") },
-    { key: "repair", label: "Repair", url: runsURL("repair") },
-  ],
-};
+const tabs = [
+  { key: "all", label: "All" },
+  { key: "classify", label: "Classification" },
+  { key: "repair", label: "Repair" },
+];
 
 const AgentRunTable = ({
   results,
   id,
-  kind,
+  filters,
 }: {
   results: ResultPage<AgentRun>;
   id: string | null;
-  kind: string;
+  filters: RunFilters;
 }): React.JSX.Element => {
   const { rows, total, pageCount, page } = results;
   const count = `${total} agent ${total === 1 ? "run" : "runs"}`;
@@ -71,7 +78,7 @@ const AgentRunTable = ({
             title={runKindLabel(run.kind)}
             context={run.context}
             label={`Open ${runKindLabel(run.kind)} · ${run.context} for ${run.repository}`}
-            onOpen={() => openHistoryRow(runsURL(kind, page, run.id))}
+            onOpen={() => openHistoryRow(runsURL(filters, page, run.id))}
             timestamp={run.updated}
             timeLabel="Operation updated"
           >
@@ -87,7 +94,7 @@ const AgentRunTable = ({
           resultsId="agent-run-results"
           page={page}
           pageCount={pageCount}
-          onPageChange={(next) => navigate(runsURL(kind, next))}
+          onPageChange={(next) => navigate(runsURL(filters, next))}
           summary={count}
         />
       ) : (
@@ -99,7 +106,8 @@ const AgentRunTable = ({
 
 type RunSelection = {
   results: ResultPage<AgentRun>;
-  kind: string;
+  filters: RunFilters;
+  repositories: string[];
   selected?: AgentRun;
   id: string | null;
   expanded: boolean;
@@ -111,6 +119,7 @@ const useRunSelection = (dashboard: Dashboard | null): RunSelection => {
   const params = new URLSearchParams(search);
   const filter = params.get("kind");
   const kind = filter === "classify" || filter === "repair" ? filter : "all";
+  const repository = params.get("repository") ?? "";
   const id = params.get("run");
   const expanded = Boolean(id) && params.get("expanded") === "1";
 
@@ -122,34 +131,48 @@ const useRunSelection = (dashboard: Dashboard | null): RunSelection => {
   const selected = runs.find((run) => run.id === id);
 
   const results = paginate(
-    runs.filter((run) => kind === "all" || run.kind === kind),
+    runs.filter((run) => (kind === "all" || run.kind === kind) && (!repository || run.repository === repository)),
     positivePage(params.get("page")),
   );
 
-  return { results, kind, selected, id, expanded, operationID: params.get("operation") };
+  return {
+    results,
+    filters: { kind, repository },
+    repositories: runs.map((run) => run.repository),
+    selected,
+    id,
+    expanded,
+    operationID: params.get("operation"),
+  };
 };
 
 const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
-  const { results, kind, selected, id, expanded, operationID } = useRunSelection(dashboard);
+  const { results, filters, repositories, selected, id, expanded, operationID } = useRunSelection(dashboard);
   const { page } = results;
   const record = useAgentSession(operationID ? undefined : selected, dashboard?.data_sha);
   const status = record.data?.status;
   const failureTone = status === "retried" ? "warning" : "error";
   const completed = status === "completed" || status === "no-change";
   const operations = dashboard?.operations ?? [];
-  const closeDetail = (): void => closeHistory(runsURL(kind, page));
+  const closeDetail = (): void => closeHistory(runsURL(filters, page));
 
   return (
     <div className="history-page">
       <div hidden={expanded}>
-        <Tabs
-          aria-label="Filter agent runs by type"
-          className="history-tabs"
-          currentUrl={runsURL(kind)}
-          navigationRoot={tabs}
-          LinkComponent={AppLink}
-        />
-        <AgentRunTable results={results} id={id} kind={kind} />
+        <HistoryToolbar
+          label="Filter agent runs by type"
+          tabs={tabs.map((tab) => ({ ...tab, url: runsURL({ ...filters, kind: tab.key }) }))}
+          currentUrl={runsURL(filters)}
+          activeFilters={Number(Boolean(filters.repository))}
+          hidden={expanded}
+        >
+          <RepositoryFilter
+            value={filters.repository}
+            options={repositories}
+            onChange={(repository) => navigate(runsURL({ ...filters, repository }))}
+          />
+        </HistoryToolbar>
+        <AgentRunTable results={results} id={id} filters={filters} />
       </div>
       {id && operationID && (
         <OperationDetailView
@@ -163,9 +186,9 @@ const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
           returnRowID={id}
           resultsID="agent-run-results"
           onClose={closeDetail}
-          operationHref={(op, full) => runsURL(kind, page, id, full, op)}
+          operationHref={(op, full) => runsURL(filters, page, id, full, op)}
         >
-          <AppLink className="app-link" followHref={returnToDetail} href={runsURL(kind, page, id)}>
+          <AppLink className="app-link" followHref={returnToDetail} href={runsURL(filters, page, id)}>
             Return to agent session
           </AppLink>
         </OperationDetailView>
@@ -180,7 +203,7 @@ const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
           title={selected?.title ?? "Agent run details"}
           indexLabel="agent runs"
           closeLabel="Close agent run details"
-          modeHref={runsURL(kind, page, id, !expanded)}
+          modeHref={runsURL(filters, page, id, !expanded)}
           returnRowID={id}
           resultsID="agent-run-results"
           onClose={closeDetail}
@@ -189,7 +212,7 @@ const AgentRunsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
             <AgentSessionDetail
               record={record}
               key={`${id}/${dashboard.data_sha}`}
-              operationHref={runsURL(kind, page, id, false, selected.operation)}
+              operationHref={runsURL(filters, page, id, false, selected.operation)}
               operation={operations.find((op) => op.id === selected.operation)}
               run={selected}
               revision={dashboard.data_sha}

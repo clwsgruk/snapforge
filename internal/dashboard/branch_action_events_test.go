@@ -84,6 +84,16 @@ func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
 	if page.Events == nil || len(page.Events) != 0 || page.HasNext {
 		t.Fatalf("empty filter result did not preserve an empty events array: %+v", page)
 	}
+
+	page = read("?actor_type=operator&page_size=1&page=2")
+	if len(page.Events) != 1 || page.Events[0].ID != "evt-decision" || !page.HasPrevious || page.HasNext {
+		t.Fatalf("operator tab returned the wrong second page: %+v", page)
+	}
+
+	page = read("?actor_type=snapforge&repository=snapcrafters%2Fexample")
+	if len(page.Events) != 1 || page.Events[0].ID != "evt-apply" {
+		t.Fatalf("service tab did not filter the repository's events: %+v", page)
+	}
 }
 
 func TestOperationCardsUsePublishedEventsOfTheirOwner(t *testing.T) {

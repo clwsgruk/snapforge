@@ -6,7 +6,7 @@ import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-t
 import { emptyDashboard } from "@monitor/test-dashboard";
 
 import { test } from "./browser";
-import { reviewHistoryRow } from "./history-detail-journey";
+import { reviewHistoryRow, scrollHistoryList } from "./history-detail-journey";
 
 const content = new Map<string, string>();
 
@@ -231,7 +231,17 @@ test("paginate independent jobs even when their session contents match", async (
   const table = page.getByRole("table", { name: "Agent runs" });
 
   await expect(table.getByRole("button")).toHaveCount(25);
+  await scrollHistoryList(page);
+  await page.getByRole("button", { name: "Filters", exact: true }).press("Space");
+  await page.getByRole("combobox", { name: "Repository", exact: true }).selectOption("snapcrafters/audacity");
+
+  const filterToggle = page.getByRole("button", { name: "Filters (1)" });
+
+  await filterToggle.press("Enter");
+  await expect(filterToggle).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("link", { name: "Classification", exact: true }).click();
   await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page).toHaveURL(/kind=classify&repository=snapcrafters%2Faudacity&page=2$/);
   await expect(table.getByRole("button")).toHaveCount(1);
   await table.getByRole("button", { name: /Job 26 for/ }).click();
   await expect(page.getByRole("dialog").getByText("$0", { exact: true })).toBeVisible();

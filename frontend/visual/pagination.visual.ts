@@ -3,19 +3,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { analyticsDashboard, failedJob } from "./analytics-fixture";
 import { test } from "./browser";
 import { actionEventPage, dashboard } from "./dashboard-fixture";
+import { scrollHistoryList } from "./history-detail-journey";
 
 const expectPagerFlushWhileScrolling = async (page: Page, pager: Locator): Promise<void> => {
   await expect(pager).toBeVisible();
 
   const content = page.locator(".app-content");
 
-  const scrollTop = await content.evaluate((el) => {
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
-
-    return el.scrollTop;
-  });
-
-  expect(scrollTop).toBeGreaterThan(0);
+  await scrollHistoryList(page);
 
   const edge = await content.evaluate((el) => el.getBoundingClientRect().bottom);
 

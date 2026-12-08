@@ -76,7 +76,9 @@ Use the same [HistoryTable, HistoryRow and HistoryCell](../src/components/histor
 for every history list. Agent Runs, Operations and Audit Log are the reference implementations.
 Give each row one named detail button and a muted second line identifying the job, round,
 scope or owning operation. Use the shared padding, focus ring, selection, chevron, timestamp
-and narrow layout. Keep the page-header gutter above tabs and filters. Keep secondary links
+and narrow layout. Use `HistoryToolbar` to keep primary tabs and the collapsible filters
+above scrolling history results. Preserve secondary filters across tabs and reset pagination
+when a tab or filter changes. Keep secondary links
 independently operable. Pass the event ID as the audit row identity and the execution ID as
 its detail target.
 
