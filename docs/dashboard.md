@@ -146,7 +146,8 @@ opens the operation in a fly-out. When evidence is published, the link reads
 **View repair evidence** and the fly-out includes the available agent logs,
 validator output and patches.
 
-1. In a dashboard proposal card, choose **Review repair proposal** to open the operation fly-out.
+1. In a dashboard proposal card, **View staged diff** opens the recorded comparison when it matches
+   the proposal’s base and staged commits. Choose **Review repair proposal** to open the operation fly-out.
    Choose **Open full screen** for a wider view, or close the fly-out to return to the card.
    Expand the candidate round to see its validator results and diagnostics.
 2. Open **Repair patches and logs** to read the committed evidence. Follow **View

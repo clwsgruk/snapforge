@@ -67,6 +67,9 @@ receipts in the verified revision. Use the confirmed rerun receipt for the histo
 outcome as well. Keep requested reruns distinct from observed attempts.
 Match comments to the exact issue or pull request. [Operator guide](../../docs/dashboard.md#follow-a-workflow-rerun)
 
+Use the shared GitHub link component for GitHub destinations that open a new tab. Validate receipt, repository
+and attempt identity when deriving the destination. Keep unavailable destinations as text.
+
 Use the published dismissal’s repair operation ID to clear its cards from Pending decisions and Repair status. Keep the operation accessible in history and show later repairs for the same finding.
 
 Use the same [HistoryTable, HistoryRow and HistoryCell](../src/components/history-table.tsx)
@@ -104,15 +107,16 @@ fallback. Use the top row for the source and icon controls, put status beside th
 Keep a fixed header over a scrollable body and use the full width on phones.
 Carry the source list, filters, page, revision and row identity through linked details and
 full-screen mode. Keep the same mounted evidence when expanding or collapsing so open tool
-calls, prompts and diagnostics retain their state. In transcripts, distinguish recorded messages, tool calls and session results. Show available arguments inline and open call-specific file diffs in place. Preserve browser Back and Forward.
+calls, prompts and diagnostics retain their state. In transcripts, distinguish recorded messages, tool calls and session results. Show available arguments inline and open call-specific file diffs in place. Preserve browser Back and Forward. Dashboard overview links use the same detail history helpers so closing a fly-out returns focus to its opener and preserves the selected decision card.
 The live page header dispatches `scan-now` through the operator API. Show the request ID in a
 timed confirmation and keep the matching published scan accessible from the header after it expires.
 [Time and health semantics](../../docs/dashboard.md#time-and-health-semantics)
 
 ## §5 - Repair evidence and approval
 
-Fetch patches and logs on demand using the digest from the verified snapshot’s reference. Render
-them as plain text in a bounded scroll area. Show expiry on retained Actions artifact links.
+Fetch patches, logs and prompts on demand through the shared evidence reader, keyed by operation,
+digest and revision. Offer a retry in place when loading fails. Render patches and logs
+as plain text in a bounded scroll area. Show expiry on retained Actions artifact links.
 Place the exact staged comparison beside approval. Show the submitted request ID and update the
 result from the published snapshot.
 [Operator review](../../docs/dashboard.md#review-or-approve-a-repair)
