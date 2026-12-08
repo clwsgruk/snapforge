@@ -1,8 +1,8 @@
 import { useCallback } from "react";
 
-import { evidenceURL } from "@monitor/components/evidence-file";
 import { ReviewCard } from "@monitor/components/review-card";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import { evidenceURL } from "@monitor/lib/public-evidence";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
 import type { AgentRun } from "./agent-run";

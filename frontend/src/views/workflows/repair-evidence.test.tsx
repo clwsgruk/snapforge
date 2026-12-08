@@ -13,7 +13,10 @@ test.each(["repair", "classify"] as const)(
   "fetches %s evidence only when opened and treats markup as text",
   async (kind) => {
     const text = '<script>alert("example")</script>';
-    const fetchEvidence = vi.fn<typeof fetch>(async () => new Response(text));
+
+    const fetchEvidence = vi
+      .fn<typeof fetch>(async () => new Response(text))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
 
     const isJob = kind === "classify";
     const name = isJob ? "job-42-prompt.txt" : "round-1-agent.log";
@@ -59,10 +62,18 @@ test.each(["repair", "classify"] as const)(
 
     details.open = true;
     fireEvent(details, new Event("toggle"));
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
     await screen.findByText(text);
+
+    details.open = false;
+    fireEvent(details, new Event("toggle"));
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    expect(fetchEvidence).toHaveBeenCalledTimes(2);
 
     expect(fetchEvidence).toHaveBeenCalledWith(
       `/api/v1/evidence/op-${kind}-test/sha256%3Aexample?revision=${"a".repeat(40)}`,
+      { signal: expect.any(AbortSignal) },
     );
     expect(container.querySelector("script")).toBeNull();
   },

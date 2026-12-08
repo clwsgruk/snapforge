@@ -1,9 +1,9 @@
 import { useCallback } from "react";
 
 import { DetailSections } from "@monitor/components/detail-sections";
-import { evidenceURL } from "@monitor/components/evidence-file";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { evidenceURL } from "@monitor/lib/public-evidence";
 import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
 import { OwningOperation } from "@monitor/views/workflows/owning-operation";
 

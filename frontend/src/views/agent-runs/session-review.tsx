@@ -1,10 +1,10 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
-import { evidenceURL } from "@monitor/components/evidence-file";
 import { PromptReview } from "@monitor/components/prompt-review";
 import { ReviewJSON, answerFocus, parseObject } from "@monitor/components/review-json";
-import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import { useEvidenceText } from "@monitor/hooks/use-evidence-text";
 import { isString } from "@monitor/lib/json";
+import { evidenceURL } from "@monitor/lib/public-evidence";
 
 import type { AgentRun } from "./agent-run";
 import { type Session, usd } from "./session-record";
@@ -67,23 +67,6 @@ export function AgentUsage({
   );
 }
 
-function usePrompt(url?: string): ReturnType<typeof usePolledResource<string>> {
-  const read = useCallback(
-    async (signal: AbortSignal) => {
-      if (!url) throw new Error("Prompt unavailable");
-
-      const response = await fetch(url, { signal });
-
-      if (!response.ok) throw new Error("Prompt unavailable");
-
-      return response.text();
-    },
-    [url],
-  );
-
-  return usePolledResource(url ?? null, read, "Prompt unavailable", null);
-}
-
 export function SessionReview({
   run,
   revision,
@@ -97,7 +80,7 @@ export function SessionReview({
   const [requested, setRequested] = useState(false);
   const url = run.prompt && evidenceURL(run.operation, run.prompt.ref.digest, revision);
 
-  const prompt = usePrompt(requested ? url : undefined);
+  const prompt = useEvidenceText(requested && url ? url : null);
   const answer = session.validated_for ? session.answer : parseObject(session.result);
   const [firstLine, ...remaining] = session.result.split("\n");
   const legacyDetail = remaining.join("\n").trimStart();

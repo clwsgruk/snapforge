@@ -1,13 +1,11 @@
 import "@monitor/components/evidence-file.css";
 import { useState } from "react";
 
-import { withRevision } from "@monitor/app/revision-url";
+import { useEvidenceText } from "@monitor/hooks/use-evidence-text";
 import type { PublicEvidence } from "@monitor/lib/dashboard-types";
+import { evidenceURL } from "@monitor/lib/public-evidence";
 
 import { PromptReview } from "./prompt-review";
-
-export const evidenceURL = (operation: string, digest: string, revision: string): string =>
-  withRevision(`/api/v1/evidence/${encodeURIComponent(operation)}/${encodeURIComponent(digest)}`, revision);
 
 export const EvidenceFile = ({
   item,
@@ -20,44 +18,37 @@ export const EvidenceFile = ({
   revision: string;
   label?: string;
 }): React.JSX.Element => {
-  const [content, setContent] = useState<string>();
-  const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
+  const [requested, setRequested] = useState(false);
   const { ref } = item;
 
-  const read = async (): Promise<void> => {
-    if (content !== undefined || status === "loading") return;
-
-    setStatus("loading");
-
-    try {
-      const response = await fetch(evidenceURL(operation, ref.digest, revision));
-
-      if (!response.ok) throw new Error("Evidence unavailable");
-
-      setContent(await response.text());
-      setStatus("idle");
-    } catch {
-      setStatus("failed");
-    }
-  };
+  const { data, loading, error, refresh } = useEvidenceText(
+    requested ? evidenceURL(operation, ref.digest, revision) : null,
+  );
 
   return (
     <details
       className="evidence-file"
       onToggle={(event) => {
-        if (event.currentTarget.open) void read();
+        if (!event.currentTarget.open) return;
+
+        if (error) refresh();
+        else setRequested(true);
       }}
     >
       <summary>
         {!label && ref.iteration > 0 && `Round ${ref.iteration} · `}
         {label ?? (ref.kind === "patch" ? "Patch" : ref.name)} ({ref.size.toLocaleString()} bytes)
       </summary>
-      {status === "failed" && (
-        <p role="status">The published evidence could not be loaded. Close and reopen to retry.</p>
+      {error && (
+        <p role="alert">
+          The published evidence could not be loaded.{" "}
+          <button type="button" onClick={refresh}>
+            Retry
+          </button>
+        </p>
       )}
-      {status === "loading" && <p role="status">Loading evidence…</p>}
-      {content !== undefined &&
-        (ref.kind === "prompt" ? <PromptReview text={content} /> : <pre tabIndex={0}>{content}</pre>)}
+      {loading && <p role="status">Loading evidence…</p>}
+      {data !== null && (ref.kind === "prompt" ? <PromptReview text={data} /> : <pre tabIndex={0}>{data}</pre>)}
     </details>
   );
 };
