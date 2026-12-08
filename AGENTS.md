@@ -11,4 +11,6 @@ IMPORTANT: Read the `.kb/agents.md` file.
 - [internal/triage/.kb/classifier-changes.md](internal/triage/.kb/classifier-changes.md) - Change a classifier or the collection of evidence that can affect its verdict.
 - [frontend/.kb/dashboard-development.md](frontend/.kb/dashboard-development.md) - Change dashboard views, Pragma styles, repair evidence or operator interactions.
 
+To investigate a run, finding or operator request, use the [operation tracing skill](.agents/skills/trace-snapforge-operation/SKILL.md).
+
 For product documentation and operator procedures, see the [documentation index](docs/index.md).
