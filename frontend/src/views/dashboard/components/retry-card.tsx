@@ -3,8 +3,12 @@ import { Button } from "@canonical/react-ds-global";
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { DecisionCard } from "@monitor/views/dashboard/components/decision-card";
-import { controlFor, outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
+import {
+  controlFor,
+  decisionRequestState,
+  type DecisionRequests,
+} from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { operationLabel, operationReason } from "@monitor/views/workflows/lib/operation-presentation";
@@ -26,10 +30,9 @@ export const RetryCard = ({
   expanded,
   onToggle,
 }: RetryCardProps): React.JSX.Element => {
-  const { submissions, busy, send } = requests;
-  const submission = submissions[operation.id];
-  const outcome = outcomeFor(dashboard.operations, submission?.requestID);
-  const canSubmit = Boolean(dashboard.mutations_enabled && dashboard.csrf_token && !busy.has(operation.id));
+  const { send } = requests;
+  const request = decisionRequestState(dashboard, requests, operation.id);
+  const canDecide = request.canSend && !request.submission;
   const control = controlFor(dashboard.allowed_controls, "retry", operation.id);
   const dismiss = controlFor(dashboard.allowed_controls, "dismiss", operation.id);
   const reason = operationReason(operation);
@@ -60,24 +63,20 @@ export const RetryCard = ({
         <div className="repair-retry__actions">
           <Button
             importance="secondary"
-            disabled={!canSubmit || !control?.enabled || Boolean(submission)}
+            disabled={!canDecide || !control?.enabled}
             onClick={() => void send("retry", operation.id, "")}
           >
             Retry repair
           </Button>
           {dismiss?.enabled && (
-            <Button
-              importance="secondary"
-              disabled={!canSubmit || Boolean(submission)}
-              onClick={() => void send("dismiss", operation.id, "")}
-            >
+            <Button importance="secondary" disabled={!canDecide} onClick={() => void send("dismiss", operation.id, "")}>
               Dismiss
             </Button>
           )}
           {pendingRequest && (
             <Button
               importance="secondary"
-              disabled={!canSubmit}
+              disabled={!request.canSend}
               onClick={() => void send("retry", operation.id, "", { resume: pendingRequest })}
             >
               Resume repair dispatch
@@ -94,13 +93,7 @@ export const RetryCard = ({
             </span>
           )}
         </div>
-        {submission && (
-          <p className="control-help" role="status">
-            {outcome
-              ? `${outcome.label} · ${operationReason(outcome) ?? outcome.outcome ?? "Outcome recorded"} · ${outcome.request_id}`
-              : `Submitted · ${submission.action} · ${submission.requestID}`}
-          </p>
-        )}
+        <DecisionFeedback request={request} />
       </div>
     </DecisionCard>
   );

@@ -3,10 +3,10 @@ import { useState } from "react";
 import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
-import { DecisionCard } from "@monitor/views/dashboard/components/decision-card";
+import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
 import { DecisionControls } from "@monitor/views/dashboard/components/decision-controls";
 import { DecisionLinks } from "@monitor/views/dashboard/components/decision-links";
-import { outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { decisionRequestState, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
 
 const decisionLabels = new Map([
@@ -61,16 +61,11 @@ export const PendingActionCard = ({
   child?: SnapshotOperation;
 }): React.JSX.Element => {
   const [guidance, setGuidance] = useState("");
-  const submission = requests.submissions[action.id];
-  const requestID = submission?.requestID ?? action.request_id;
-  const outcome = outcomeFor(dashboard.operations, requestID);
+  const request = decisionRequestState(dashboard, requests, action.id, action.request_id);
+  const { requestID, outcome, canSend, submission } = request;
   const effectURL = outcome && pullRequestEffectURL(outcome);
   const proposal = action.kind === "proposal-approval";
-
-  const awaitingLabel =
-    action.state === "approved"
-      ? `Approved · ${requestID}. Awaiting the apply outcome.`
-      : `Submitted · ${submission?.action ?? "decision"} · ${requestID}. Awaiting the next snapshot.`;
+  const canDecide = canSend && action.state === "pending" && (!submission || Boolean(outcome));
 
   return (
     <DecisionCard
@@ -96,14 +91,16 @@ export const PendingActionCard = ({
           />
         </label>
       )}
-      <DecisionControls action={action} dashboard={dashboard} requests={requests} guidance={guidance} child={child} />
-      {requestID && (
-        <p className="control-help" role="status">
-          {outcome
-            ? `${outcome.label} · ${outcome.reason ?? outcome.outcome ?? "Outcome recorded"} · ${requestID}`
-            : awaitingLabel}
-        </p>
-      )}
+      <DecisionControls
+        action={action}
+        controls={dashboard.allowed_controls}
+        send={requests.send}
+        canDecide={canDecide}
+        canSend={canSend}
+        guidance={guidance}
+        child={child}
+      />
+      <DecisionFeedback request={request} actionState={action.state} />
       {effectURL && <GitHubLink url={effectURL}>Open the resulting pull request</GitHubLink>}
     </DecisionCard>
   );

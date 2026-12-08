@@ -1,8 +1,7 @@
 import { Button } from "@canonical/react-ds-global";
 
-import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { EnableWorkflowButton } from "@monitor/views/dashboard/components/enable-workflow-button";
-import { controlFor, outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import type { PendingSnapshotAction, SnapshotControl, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { controlFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 
 const effectControls = [
   { action: "rerun", label: "Rerun failed jobs once" },
@@ -11,20 +10,13 @@ const effectControls = [
 
 type ControlProps = {
   action: PendingSnapshotAction;
-  dashboard: Dashboard;
-  requests: DecisionRequests;
+  controls: SnapshotControl[];
+  send: DecisionRequests["send"];
+  canDecide: boolean;
   guidance: string;
 };
 
-const ProposalButtons = ({
-  action,
-  dashboard,
-  requests,
-  guidance,
-  canMutate,
-}: ControlProps & { canMutate: boolean }): React.JSX.Element => {
-  const controls = dashboard.allowed_controls;
-  const { send } = requests;
+const ProposalButtons = ({ action, controls, send, canDecide, guidance }: ControlProps): React.JSX.Element => {
   const approve = controlFor(controls, "approve", action.id, action.binding_hash);
   const reject = controlFor(controls, "reject", action.id, action.binding_hash);
   const revise = controlFor(controls, "revise", action.id, action.binding_hash);
@@ -34,7 +26,7 @@ const ProposalButtons = ({
       <Button
         importance="primary"
         anticipation="constructive"
-        disabled={!canMutate || !approve?.enabled || !action.review}
+        disabled={!canDecide || !approve?.enabled || !action.review}
         onClick={() => void send("approve", action.id, action.binding_hash)}
       >
         Approve and open PR
@@ -42,7 +34,7 @@ const ProposalButtons = ({
 
       <Button
         importance="secondary"
-        disabled={!canMutate || !revise?.enabled || !guidance.trim()}
+        disabled={!canDecide || !revise?.enabled || !guidance.trim()}
         onClick={() => void send("revise", action.id, action.binding_hash, { guidance })}
       >
         Request agent revision
@@ -51,7 +43,7 @@ const ProposalButtons = ({
       <Button
         importance="tertiary"
         anticipation="destructive"
-        disabled={!canMutate || !reject?.enabled}
+        disabled={!canDecide || !reject?.enabled}
         onClick={() => void send("reject", action.id, action.binding_hash)}
       >
         Decline proposal
@@ -62,37 +54,24 @@ const ProposalButtons = ({
 
 export const DecisionControls = ({
   action,
-  dashboard,
-  requests,
+  controls,
+  send,
+  canDecide,
   guidance,
   child,
-}: ControlProps & { child?: SnapshotOperation }): React.JSX.Element => {
-  const { busy, submissions, send } = requests;
-  const controls = dashboard.allowed_controls;
-  const submission = submissions[action.id];
-  const outcome = outcomeFor(dashboard.operations, submission?.requestID);
+  canSend,
+}: ControlProps & { child?: SnapshotOperation; canSend: boolean }): React.JSX.Element => {
   const resumeAction = child?.kind === "apply" ? child.intent?.action : "revise";
   const proposal = action.kind === "proposal-approval";
 
-  const canMutate = Boolean(
-    dashboard.mutations_enabled &&
-    dashboard.csrf_token &&
-    action.state === "pending" &&
-    (!submission || outcome) &&
-    !busy.has(action.id),
-  );
+  const enable = controlFor(controls, "enable-workflow", action.id, action.binding_hash);
 
   return (
     <div className="action-card__controls">
       {child && action.request_id && resumeAction && (
         <Button
           importance="secondary"
-          disabled={
-            !dashboard.mutations_enabled ||
-            !dashboard.csrf_token ||
-            busy.has(action.id) ||
-            (resumeAction === "revise" && !guidance.trim())
-          }
+          disabled={!canSend || (resumeAction === "revise" && !guidance.trim())}
           onClick={() =>
             void send(resumeAction, action.id, action.binding_hash, {
               resume: action.request_id,
@@ -104,7 +83,17 @@ export const DecisionControls = ({
         </Button>
       )}
       {action.kind === "enable-workflow" && (
-        <EnableWorkflowButton action={action} dashboard={dashboard} requests={requests} />
+        <Button
+          importance="secondary"
+          disabled={!canDecide || !enable?.enabled}
+          title={
+            enable?.reason ??
+            (!enable?.enabled ? "The current snapshot has no re-enable control for this workflow." : undefined)
+          }
+          onClick={() => void send("enable-workflow", action.id, action.binding_hash)}
+        >
+          Re-enable workflow
+        </Button>
       )}
       {!proposal &&
         effectControls.map(({ action: verb, label }) => {
@@ -114,7 +103,7 @@ export const DecisionControls = ({
             <Button
               key={verb}
               importance="secondary"
-              disabled={!canMutate || !control.enabled}
+              disabled={!canDecide || !control.enabled}
               onClick={() => void send(verb, action.id, action.binding_hash)}
             >
               {label}
@@ -122,13 +111,7 @@ export const DecisionControls = ({
           ) : null;
         })}
       {proposal && (
-        <ProposalButtons
-          action={action}
-          dashboard={dashboard}
-          requests={requests}
-          guidance={guidance}
-          canMutate={canMutate}
-        />
+        <ProposalButtons action={action} controls={controls} send={send} guidance={guidance} canDecide={canDecide} />
       )}
     </div>
   );

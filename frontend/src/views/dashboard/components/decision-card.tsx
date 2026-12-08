@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 
 import { StatusIndicator } from "@monitor/components/status-indicator";
+import type { PendingSnapshotAction } from "@monitor/lib/dashboard-types";
 import { repositoryName } from "@monitor/lib/repository";
+import type { DecisionRequestState } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { operationReason } from "@monitor/views/workflows/lib/operation-presentation";
 
 type DecisionCardProps = {
   id: string;
@@ -50,5 +53,28 @@ export const DecisionCard = ({
         {expanded && children}
       </div>
     </article>
+  );
+};
+
+export const DecisionFeedback = ({
+  request: { requestID, submission, outcome },
+  actionState,
+}: {
+  request: DecisionRequestState;
+  actionState?: PendingSnapshotAction["state"];
+}): React.JSX.Element | null => {
+  if (!requestID) return null;
+
+  let message = `Submitted · ${submission?.action ?? "decision"} · ${requestID}`;
+
+  if (outcome)
+    message = `${outcome.label} · ${operationReason(outcome) ?? outcome.outcome ?? "Outcome recorded"} · ${requestID}`;
+  else if (actionState === "approved") message = `Approved · ${requestID}. Awaiting the apply outcome.`;
+  else if (actionState) message += ". Awaiting the next snapshot.";
+
+  return (
+    <p className="control-help" role="status">
+      {message}
+    </p>
   );
 };

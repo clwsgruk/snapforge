@@ -41,6 +41,33 @@ export const outcomeFor = (
   return effect ?? terminal.find((operation) => operation.outcome !== "approved");
 };
 
+const decisionToken = (dashboard: Dashboard, busy: ReadonlySet<string>, subjectID: string): string | undefined =>
+  dashboard.mutations_enabled && !busy.has(subjectID) ? dashboard.csrf_token : undefined;
+
+export type DecisionRequestState = {
+  requestID?: string;
+  submission?: Submission;
+  outcome?: SnapshotOperation;
+  canSend: boolean;
+};
+
+export const decisionRequestState = (
+  dashboard: Dashboard,
+  requests: DecisionRequests,
+  subjectID: string,
+  publishedRequestID?: string,
+): DecisionRequestState => {
+  const submission = requests.submissions[subjectID];
+  const requestID = submission?.requestID ?? publishedRequestID;
+
+  return {
+    submission,
+    requestID,
+    outcome: outcomeFor(dashboard.operations, requestID),
+    canSend: Boolean(decisionToken(dashboard, requests.busy, subjectID)),
+  };
+};
+
 export const useDecisionRequests = (dashboard: Dashboard, onChanged: () => void): DecisionRequests => {
   const requestIDs = useRef(new Map<string, string>());
   const pending = useRef(new Set<string>());
@@ -58,7 +85,9 @@ export const useDecisionRequests = (dashboard: Dashboard, onChanged: () => void)
   );
 
   const send: DecisionRequests["send"] = async (verb, subjectID, binding, options = {}) => {
-    if (!dashboard.mutations_enabled || !dashboard.csrf_token || pending.current.has(subjectID)) return;
+    const token = decisionToken(dashboard, pending.current, subjectID);
+
+    if (!token) return;
 
     const previous = submissions[subjectID];
 
@@ -90,7 +119,7 @@ export const useDecisionRequests = (dashboard: Dashboard, onChanged: () => void)
 
       if (verb === "revise" && options.guidance?.trim()) request.guidance = options.guidance.trim();
 
-      await submitAction(request, dashboard.csrf_token);
+      await submitAction(request, token);
 
       if (!options.resume) {
         const previousID = dashboard.pending_actions.find((item) => item.id === subjectID)?.request_id;
