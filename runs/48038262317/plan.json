@@ -1,0 +1,37 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 48038262317,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-f1287db4a17f19602e4e24348df70458",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-8ffc98001607258018210ae217f1490b",
+        "repository": "snapcrafters/terraform",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-3572eeee932a1dee7aae7b2d02616507",
+        "repository": "snapcrafters/helm",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
