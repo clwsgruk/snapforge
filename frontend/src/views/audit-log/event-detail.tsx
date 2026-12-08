@@ -1,8 +1,8 @@
+import { GitHubLink } from "@monitor/components/github-link";
 import { ReviewCard } from "@monitor/components/review-card";
 import { UtcTime } from "@monitor/components/utc-time";
 import type { ActionEvent } from "@monitor/lib/dashboard-types";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
-import { OperationLink } from "@monitor/views/workflows/operation-link";
 
 export function EventDetail({ event }: { event: ActionEvent }): React.JSX.Element {
   return (
@@ -47,7 +47,7 @@ export function EventDetail({ event }: { event: ActionEvent }): React.JSX.Elemen
       {event.external_url && (
         <section>
           <h3>Recorded effect</h3>
-          <OperationLink url={event.external_url}>{event.external_label ?? "View recorded effect"}</OperationLink>
+          <GitHubLink url={event.external_url}>{event.external_label ?? "View recorded effect"}</GitHubLink>
         </section>
       )}
     </>

@@ -1,3 +1,4 @@
+import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { attemptURL, runURL } from "@monitor/lib/github-run";
@@ -54,19 +55,14 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
               <div className="github-workflow-table__identity">
                 <strong>{repository}</strong>
                 <span className="github-workflow-table__title">
-                  {url ? (
-                    <a
-                      className="app-link github-workflow-table__run-link"
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Open ${failed ? "failed workflow" : "workflow run"} for ${repository}`}
-                    >
-                      {run.display_title ?? run.name}
-                    </a>
-                  ) : (
-                    <span>{run.display_title ?? run.name}</span>
-                  )}
+                  <GitHubLink
+                    className="app-link github-workflow-table__run-link"
+                    url={url}
+                    unavailable={null}
+                    aria-label={`Open ${failed ? "failed workflow" : "workflow run"} for ${repository}`}
+                  >
+                    {run.display_title ?? run.name}
+                  </GitHubLink>
                 </span>
               </div>
             </td>

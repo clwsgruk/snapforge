@@ -1,7 +1,7 @@
 import { AppLink, openHistoryRow } from "@monitor/app/router";
+import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { attemptURL } from "@monitor/lib/github-run";
-import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 import { operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
 
@@ -62,7 +62,7 @@ export const DecisionLinks = ({
 
   return (
     <div className="action-card__meta">
-      {sourceURL && <ExternalLink url={sourceURL} label={sourceLabel(action)} />}
+      {sourceURL && <GitHubLink url={sourceURL}>{sourceLabel(action)}</GitHubLink>}
       {apply && (
         <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, apply.id)}>
           {action.kind === "enable-workflow" ? "View re-enable attempt" : "View action result"}

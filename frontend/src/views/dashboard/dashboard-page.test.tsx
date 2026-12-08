@@ -50,7 +50,7 @@ test("groups all seven empty sections and keeps the GitHub Actions link availabl
   expect(summary).toHaveTextContent("7");
   fireEvent.click(summary);
   expect(screen.getAllByRole("listitem")).toHaveLength(7);
-  expect(screen.getByRole("link", { name: "View GitHub Actions" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "View GitHub Actions (opens in a new tab)" })).toHaveAttribute(
     "href",
     "https://github.com/orgs/snapcrafters/actions",
   );
@@ -60,7 +60,7 @@ test("groups all seven empty sections and keeps the GitHub Actions link availabl
 test("makes repository identity and the original failure prominent", () => {
   render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
   expect(screen.queryByText("snapcrafters/example")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open failed workflow for example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open failed workflow for example (opens in a new tab)" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/42",
   );
@@ -95,7 +95,7 @@ test("shows the latest durable classification as the failure reason", () => {
   expect(
     screen.getByText("The build service's Snapcraft version does not support the snap's required base."),
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open failed workflow for example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open failed workflow for example (opens in a new tab)" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/42/attempts/37",
   );
@@ -124,7 +124,7 @@ test("shows running GitHub workflows separately from Snapforge runs", () => {
   expect(screen.queryByText("Active Snapforge runs")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "GitHub workflow activity" })).toBeInTheDocument();
   expect(screen.getByText("Build candidate snap")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open workflow run for example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open workflow run for example (opens in a new tab)" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/actions/runs/43",
   );
@@ -154,7 +154,10 @@ test("links a requested rerun to the current run while identifying the failed at
   expect(screen.getByText("Rerun requested")).toBeVisible();
   expect(screen.getByText(/after attempt 1/)).toBeVisible();
   expect(screen.queryByText("Executing on GitHub Actions.")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open workflow run for example" })).toHaveAttribute("href", run.html_url);
+  expect(screen.getByRole("link", { name: "Open workflow run for example (opens in a new tab)" })).toHaveAttribute(
+    "href",
+    run.html_url,
+  );
 });
 
 test("shows testing issues, pull requests and disabled workflows in dedicated tables", () => {
@@ -196,11 +199,11 @@ test("shows testing issues, pull requests and disabled workflows in dedicated ta
   render(<DashboardPage dashboard={withGitHubWork} onChanged={() => {}} />);
   expect(screen.getByRole("table", { name: "Open testing issues" })).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Open pull requests" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open testing issue 12 for example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open testing issue 12 for example (opens in a new tab)" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/issues/12",
   );
-  expect(screen.getByRole("link", { name: "Open pull request 34 for example" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open pull request 34 for example (opens in a new tab)" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/pull/34",
   );
@@ -210,7 +213,7 @@ test("shows testing issues, pull requests and disabled workflows in dedicated ta
   ).toBeVisible();
   expect(within(screen.getByRole("table", { name: "Open pull requests" })).queryByText(/Comment recorded/)).toBeNull();
   expect(screen.queryByText(/GitHub workflow configuration/)).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Disabled release" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Disabled release (opens in a new tab)" })).toHaveAttribute(
     "href",
     "https://github.com/snapcrafters/example/blob/main/.github/workflows/release.yml",
   );

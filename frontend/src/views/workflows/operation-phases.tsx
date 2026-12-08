@@ -1,10 +1,10 @@
+import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationPhase, OperationRun, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 
 import { actionsJobURL, actionsRunURL, phasesForAttempt } from "./lib/operation-graph";
 import { humanize, phaseTone } from "./lib/operation-presentation";
-import { OperationLink } from "./operation-link";
 
 const runKey = (run: OperationRun): string => JSON.stringify([run.repository, run.run_id, run.run_attempt]);
 
@@ -23,9 +23,9 @@ function AttemptGroup({
     <section className="workflow-attempt">
       <div className="workflow-attempt__header">
         <code>{run.workflow}</code>
-        <OperationLink url={actionsRunURL(run)}>
+        <GitHubLink url={actionsRunURL(run)}>
           Run #{run.run_id} · attempt {run.run_attempt}
-        </OperationLink>
+        </GitHubLink>
       </div>
 
       <ol>
@@ -47,7 +47,7 @@ function AttemptGroup({
             <li key={index}>
               <div className="workflow-phase__label">
                 <strong>{humanize(phase.name)}</strong>
-                {first && <OperationLink url={url}>{phase.job} job log</OperationLink>}
+                {first && <GitHubLink url={url}>{phase.job} job log</GitHubLink>}
               </div>
               <div className="workflow-phase__status">
                 <StatusIndicator tone={phaseTone(phase.status)} label={humanize(phase.status)} />

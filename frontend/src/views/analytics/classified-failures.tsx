@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { GitHubLink } from "@monitor/components/github-link";
 import { TablePagination } from "@monitor/components/table-pagination";
 import { TableSurface } from "@monitor/components/table-surface";
 import { UtcTime } from "@monitor/components/utc-time";
@@ -23,10 +24,10 @@ const FailureSource = ({
       <strong>{record.repository}</strong>
       {source ? (
         <>
-          <a className="app-link" href={source.url} target="_blank" rel="noopener noreferrer">
+          <GitHubLink url={source.url}>
             {source.label}
-            <span className="monitor-visually-hidden"> for {record.repository} (opens in a new tab)</span>
-          </a>
+            <span className="monitor-visually-hidden"> for {record.repository}</span>
+          </GitHubLink>
           {latestOnly && <small>Latest run for this finding</small>}
         </>
       ) : (

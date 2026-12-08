@@ -1,11 +1,11 @@
 import { useState } from "react";
 
 import { AppLink } from "@monitor/app/router";
+import { GitHubLink } from "@monitor/components/github-link";
 import { TablePagination } from "@monitor/components/table-pagination";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { paginate } from "@monitor/lib/pagination";
 import { actionsJobURL, actionsRunURL, latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
-import { OperationLink } from "@monitor/views/workflows/operation-link";
 
 import { BranchMeasurementPanel } from "./branch-measurement";
 import { ClassifiedFailures } from "./classified-failures";
@@ -41,10 +41,10 @@ const FailedClassifierJobs = ({ jobs }: { jobs: SnapshotOperation[] }): React.JS
               </div>
               <div>
                 {url && (
-                  <OperationLink url={url}>
+                  <GitHubLink url={url}>
                     Open classifier {jobURL ? "job" : "run"}
                     <span className="monitor-visually-hidden"> for {repository}</span>
-                  </OperationLink>
+                  </GitHubLink>
                 )}
                 <AppLink
                   className="app-link"

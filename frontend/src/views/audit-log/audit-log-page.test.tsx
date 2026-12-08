@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
@@ -17,7 +17,7 @@ const actionPage = {
       repository: "snapcrafters/example",
       branch: "maintenance/finding-1",
       commit_sha: "1234567890abcdef",
-      external_url: "https://github.com/snapcrafters/example/commit/1234567890abcdef",
+      external_url: "https://github.com/snapcrafters/example/commit/1234567890abcdef?tab=files#diff",
       external_label: "View commit",
     },
   ],
@@ -86,6 +86,9 @@ describe("AuditLogPage", () => {
 
     const commitLink = screen.getByRole("link", { name: /View commit/ });
 
+    const expectedURL = "https://github.com/snapcrafters/example/commit/1234567890abcdef#diff";
+
+    expect(commitLink).toHaveAttribute("href", expectedURL);
     expect(commitLink).toHaveAttribute("target", "_blank");
     expect(commitLink).toHaveAccessibleName("View commit (opens in a new tab)");
 
@@ -93,7 +96,11 @@ describe("AuditLogPage", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(screen.getByRole("row", { name: "Open audit event for Pushed branch" }));
-    expect(await screen.findByRole("dialog", { name: "Pushed branch" })).toBeVisible();
+
+    const detail = await screen.findByRole("dialog", { name: "Pushed branch" });
+
+    expect(detail).toBeVisible();
+    expect(within(detail).getByRole("link", { name: /View commit/ })).toHaveAttribute("href", expectedURL);
     expect(window.location.search).toContain("operation=remediate%3Afinding-1");
   });
 

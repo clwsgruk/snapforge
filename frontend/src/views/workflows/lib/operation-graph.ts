@@ -7,6 +7,7 @@ import type {
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
 import { attemptURL, positiveInteger, repositoryPattern, runURL } from "@monitor/lib/github-run";
+import { githubURL } from "@monitor/lib/github-url";
 import { defaultControllerRepository } from "@monitor/lib/repository";
 
 export type OperationView = "all" | "in-flight" | "failed" | "completed" | "cancelled" | "unknown";
@@ -126,32 +127,6 @@ export const actionsJobURL = (phase: OperationPhase): string | undefined => {
   return `${base}/job/${run.job_id}`;
 };
 
-export const operationExternalURL = (value: string | undefined): string | undefined => {
-  if (!value) return undefined;
-
-  try {
-    const url = new URL(value);
-
-    const github = url.protocol === "https:" && url.host === "github.com";
-
-    if (!github || url.username || url.password) return undefined;
-
-    const query = new URLSearchParams();
-
-    for (const [key, parameter] of url.searchParams) {
-      if (key === "pr" && /^[0-9]{1,10}$/.test(parameter)) query.append(key, parameter);
-
-      if (key === "check_suite_focus" && parameter === "true") query.append(key, parameter);
-    }
-
-    url.search = query.toString();
-
-    return url.href;
-  } catch {
-    return undefined;
-  }
-};
-
 export const latestActionsRunURL = (operation: SnapshotOperation): string | undefined => {
   const latest = operation.phases.reduce<OperationPhase | undefined>((selected, phase) => {
     if (!selected) return phase;
@@ -205,7 +180,7 @@ export const receiptRunURL = (receipt: OperationReceipt): string | undefined =>
     : undefined;
 
 export const receiptURL = (receipt: OperationReceipt): string | undefined => {
-  const url = operationExternalURL(receipt.url);
+  const url = githubURL(receipt.url);
 
   if (!url || !repositoryPattern.test(receipt.repository)) return undefined;
 

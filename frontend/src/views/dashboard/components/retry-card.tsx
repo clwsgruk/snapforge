@@ -1,13 +1,13 @@
 import { Button } from "@canonical/react-ds-global";
 
 import { AppLink, openHistoryRow } from "@monitor/app/router";
+import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DecisionCard } from "@monitor/views/dashboard/components/decision-card";
 import { controlFor, outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { operationLabel, operationReason } from "@monitor/views/workflows/lib/operation-presentation";
-import { OperationLink } from "@monitor/views/workflows/operation-link";
 
 type RetryCardProps = {
   dashboard: Dashboard;
@@ -55,7 +55,7 @@ export const RetryCard = ({
           >
             View repair details
           </AppLink>
-          {runURL && <OperationLink url={runURL}>Open repair workflow run</OperationLink>}
+          {runURL && <GitHubLink url={runURL}>Open repair workflow run</GitHubLink>}
         </div>
         <div className="repair-retry__actions">
           <Button

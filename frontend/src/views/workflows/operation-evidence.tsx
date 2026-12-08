@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
+import { GitHubLink } from "@monitor/components/github-link";
 import type { OperationEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { evidenceURL } from "@monitor/views/workflows/lib/operation-graph";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
-import { OperationLink } from "@monitor/views/workflows/operation-link";
 
 export const artifactEvidence = (evidence: OperationEvidence[], operation: SnapshotOperation): OperationEvidence[] => {
   const hasPublishedPatch = operation.public_evidence?.some((file) => file.ref.kind === "patch");
@@ -52,12 +52,12 @@ export const EvidenceList = ({
             <div className="operation-evidence-list__heading">
               <strong>{humanize(item.kind ?? item.name)}</strong>
               {url ? (
-                <OperationLink url={url}>
+                <GitHubLink url={url}>
                   Download artifact (GitHub sign-in required)
                   <span className="monitor-visually-hidden">
                     : {item.name}, run {item.run_id} attempt {item.run_attempt}
                   </span>
-                </OperationLink>
+                </GitHubLink>
               ) : (
                 <span>{unavailable}</span>
               )}

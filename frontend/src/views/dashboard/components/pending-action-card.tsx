@@ -1,11 +1,11 @@
 import { useState } from "react";
 
+import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { DecisionCard } from "@monitor/views/dashboard/components/decision-card";
 import { DecisionControls } from "@monitor/views/dashboard/components/decision-controls";
 import { DecisionLinks } from "@monitor/views/dashboard/components/decision-links";
-import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
 
@@ -26,19 +26,19 @@ const ProposalCommits = ({ action }: { action: PendingSnapshotAction }): React.J
       <div>
         <dt>Upstream base</dt>
         <dd>
-          <ExternalLink
-            url={`https://github.com/${action.repository}/commit/${action.review.base_sha}`}
-            label={action.review.base_sha.slice(0, 12)}
-          />
+          <GitHubLink url={`https://github.com/${action.repository}/commit/${action.review.base_sha}`}>
+            {action.review.base_sha.slice(0, 12)}
+          </GitHubLink>
         </dd>
       </div>
       <div>
         <dt>Proposed commit</dt>
         <dd>
-          <ExternalLink
+          <GitHubLink
             url={`https://github.com/${action.review.staging_repository}/commit/${action.review.staging_commit_sha}`}
-            label={action.review.staging_commit_sha.slice(0, 12)}
-          />
+          >
+            {action.review.staging_commit_sha.slice(0, 12)}
+          </GitHubLink>
         </dd>
       </div>
     </dl>
@@ -104,7 +104,7 @@ export const PendingActionCard = ({
             : awaitingLabel}
         </p>
       )}
-      {effectURL && <ExternalLink url={effectURL} label="Open the resulting pull request" />}
+      {effectURL && <GitHubLink url={effectURL}>Open the resulting pull request</GitHubLink>}
     </DecisionCard>
   );
 };

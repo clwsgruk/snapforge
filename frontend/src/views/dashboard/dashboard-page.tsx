@@ -1,10 +1,10 @@
 import { useCallback } from "react";
 
 import { closeHistory, useLocation } from "@monitor/app/router";
+import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
-import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
 import { PrioritySections, type OverviewSection } from "@monitor/views/dashboard/components/priority-sections";
@@ -86,7 +86,7 @@ const overviewSections = (
       id: "running-github-heading",
       title: "GitHub workflow activity",
       count: activity.length,
-      link: <ExternalLink url="https://github.com/orgs/snapcrafters/actions" label="View GitHub Actions" />,
+      link: <GitHubLink url="https://github.com/orgs/snapcrafters/actions">View GitHub Actions</GitHubLink>,
       content: <GitHubWorkflowTable dashboard={dashboard} runs={activity} variant="activity" />,
     },
     {

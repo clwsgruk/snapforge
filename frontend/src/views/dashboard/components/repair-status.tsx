@@ -1,11 +1,11 @@
 import { AppLink, openHistoryRow } from "@monitor/app/router";
+import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { operationLabel, operationReason, operationTone } from "@monitor/views/workflows/lib/operation-presentation";
-import { OperationLink } from "@monitor/views/workflows/operation-link";
 
 const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string }): React.JSX.Element => {
   const attempts = repair.attempts ?? [];
@@ -35,7 +35,7 @@ const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string 
         <AppLink className="app-link" followHref={openHistoryRow} href={href}>
           {hasEvidence ? "View repair evidence" : "View repair details"}
         </AppLink>
-        {runURL && <OperationLink url={runURL}>Open repair workflow run</OperationLink>}
+        {runURL && <GitHubLink url={runURL}>Open repair workflow run</GitHubLink>}
         <time dateTime={repair.updated_at} title={repair.updated_at}>
           Updated {relativeTime(repair.updated_at)}
         </time>

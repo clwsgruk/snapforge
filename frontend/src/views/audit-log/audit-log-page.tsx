@@ -4,6 +4,7 @@ import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/ap
 import { DetailSections } from "@monitor/components/detail-sections";
 import { EmptyTableRow } from "@monitor/components/empty-state";
 import { FilterField } from "@monitor/components/filter-field";
+import { GitHubLink } from "@monitor/components/github-link";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
 import { StatusIndicator } from "@monitor/components/status-indicator";
@@ -316,10 +317,7 @@ const ActionEventTable = ({
               )}
               {event.branch && event.external_url && " · "}
               {event.external_url && (
-                <a className="app-link" href={event.external_url} target="_blank" rel="noreferrer">
-                  {event.external_label ?? "View external result"}
-                  <span className="monitor-visually-hidden"> (opens in a new tab)</span>
-                </a>
+                <GitHubLink url={event.external_url}>{event.external_label ?? "View recorded effect"}</GitHubLink>
               )}
             </>
           }

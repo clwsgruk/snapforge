@@ -1,6 +1,6 @@
+import { GitHubLink } from "@monitor/components/github-link";
 import type { Workflow } from "@monitor/lib/dashboard-types";
 import { repositoryName } from "@monitor/lib/repository";
-import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
 import type { DisabledWorkflowRow } from "@monitor/views/dashboard/lib/workflow-enablement";
 
 import { DashboardTable, DashboardTableRow } from "./dashboard-table";
@@ -25,7 +25,9 @@ export const DisabledWorkflows = ({ rows }: { rows: DisabledWorkflowRow[] }): Re
           <strong>{repositoryName(workflow.repo)}</strong>
         </td>
         <td>
-          <ExternalLink url={workflow.html_url} label={workflow.name || workflow.path} />
+          <GitHubLink url={workflow.html_url} unavailable={null}>
+            {workflow.name || workflow.path}
+          </GitHubLink>
         </td>
         <td>
           <span className="workflow-enablement__mobile-label" aria-hidden="true">

@@ -1,3 +1,4 @@
+import { GitHubLink } from "@monitor/components/github-link";
 import type { Issue, PullRequest } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -55,15 +56,14 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
               <div className="github-workflow-table__identity">
                 <strong>{repository}</strong>
                 <span className="github-workflow-table__title">
-                  <a
+                  <GitHubLink
                     aria-label={`Open ${issues ? "testing issue" : "pull request"} ${item.number} for ${repository}`}
                     className="app-link github-workflow-table__run-link"
-                    href={item.url}
-                    rel="noopener noreferrer"
-                    target="_blank"
+                    url={item.url}
+                    unavailable={null}
                   >
                     {item.title}
-                  </a>
+                  </GitHubLink>
                 </span>
               </div>
             </td>
