@@ -50,6 +50,12 @@ diagnosis. [Job resolver](../internal/triage/jobs.go) · [Rule resolution](../in
   scoped operation context. In particular, Git pack truncation needs clone
   progress, early EOF and invalid index-pack output in order. Quoted
   documentation supplies no command context.
+- `launchpad-git-clone-proxy-501` supports an ordinary rerun when three
+  consecutive log lines in one build operation identify the failed clone.
+  Git names the clone destination, the proxy logs a `CONNECT` to
+  `git.launchpad.net:443` with status 501, and Git reports
+  `CONNECT tunnel failed, response 501` for the generated Launchpad
+  remote-build repository with that same name.
 - A curl connection timeout to `ftp.gnu.org` on port 443 supports an ordinary
   rerun of the failed job. A Launchpad archive proxy rejection supports the same
   recovery when the APT log shows a successful package download from the internal

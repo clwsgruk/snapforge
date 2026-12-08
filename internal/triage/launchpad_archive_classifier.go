@@ -32,7 +32,7 @@ func (launchpadArchiveClassifier) Classify(_ context.Context, input Input) (Matc
 	}
 
 	for index, line := range input.Lines {
-		url, found := strings.CutPrefix(archiveLogText(line), "Failed to fetch package from ")
+		url, found := strings.CutPrefix(logText(line), "Failed to fetch package from ")
 		if found {
 			evidence = appendUnique(evidence, archiveProxyFailure(input, index, strings.TrimSuffix(url, "."))...)
 		}
@@ -59,21 +59,17 @@ func archiveProxyFailure(input Input, index int, url string) []string {
 		return nil
 	}
 
-	denial := archivePackageRequest.FindStringSubmatch(archiveLogText(input.Lines[index-1]))
+	denial := archivePackageRequest.FindStringSubmatch(logText(input.Lines[index-1]))
 	if denial == nil || denial[1] != url || denial[2] != "407" {
 		return nil
 	}
 
 	for i := index - 2; i >= start; i-- {
-		request := archivePackageRequest.FindStringSubmatch(archiveLogText(input.Lines[i]))
+		request := archivePackageRequest.FindStringSubmatch(logText(input.Lines[i]))
 		if request != nil && request[2] == "200" {
 			return []string{input.Lines[i], input.Lines[index-1], input.Lines[index]}
 		}
 	}
 
 	return nil
-}
-
-func archiveLogText(line string) string {
-	return diagnosticTimestamp.ReplaceAllString(strings.TrimSpace(line), "")
 }

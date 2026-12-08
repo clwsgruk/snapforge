@@ -19,6 +19,7 @@ func Registry() []Rule {
 		snapcraftBadRequestClassifier{},
 		snapcraftUnknownClassifier{},
 		launchpadGitClassifier{},
+		launchpadCloneProxyClassifier{},
 		launchpadArchiveClassifier{},
 		transportClassifier{},
 		buildDiagnosticClassifier{},

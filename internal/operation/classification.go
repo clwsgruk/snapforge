@@ -15,7 +15,7 @@ import (
 
 const (
 	// ClassificationPolicyRevision identifies the rules used before and after an agent.
-	ClassificationPolicyRevision = "triage-v18"
+	ClassificationPolicyRevision = "triage-v19"
 	// ClassificationStrongConfidence is the authority threshold in that policy.
 	ClassificationStrongConfidence = 0.80
 	// ClassifierAgentID identifies results projected from trusted classifier runs.

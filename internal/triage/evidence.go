@@ -112,10 +112,12 @@ func operationStart(input Input, index int) int {
 
 var diagnosticTimestamp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\S+\s+`)
 
-func diagnosticText(line string) string {
-	line = diagnosticTimestamp.ReplaceAllString(strings.TrimSpace(line), "")
+func logText(line string) string {
+	return diagnosticTimestamp.ReplaceAllString(strings.TrimSpace(line), "")
+}
 
-	return strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "##[error]")))
+func diagnosticText(line string) string {
+	return strings.ToLower(strings.TrimSpace(strings.TrimPrefix(logText(line), "##[error]")))
 }
 
 func agentEvidence(input Input) []string {

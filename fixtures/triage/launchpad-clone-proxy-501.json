@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "launchpad-clone-proxy-501",
+  "purpose": "The Helm arm64 build proxy rejected the clone of its generated Launchpad repository. Preserve the consecutive log evidence through collection and redaction.",
+  "jobs": [
+    {
+      "id": "147064691048",
+      "conclusion": "failure",
+      "log": "2026-12-08T02:18:41.7527500Z Cloning into 'snapcraft-helm-010ef4f21ffa7f97862b330a46eaadb7'...\n2026-12-08T02:18:41.7527735Z [08/Dec/2026:02:17:39 +0000] \"CONNECT git.launchpad.net:443 HTTP/1.1\" 501 26 \"-\" \"git/2.43.0\"\n2026-12-08T02:18:41.7528376Z fatal: unable to access 'https://git.launchpad.net/~snapcrafters-bot/snapcrafters-bot-craft-remote-build/+git/snapcraft-helm-010ef4f21ffa7f97862b330a46eaadb7/': CONNECT tunnel failed, response 501"
+    }
+  ],
+  "expected": {
+    "classifier": "launchpad-git-clone-proxy-501",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [""],
+    "validators": [],
+    "matches": ["launchpad-git-clone-proxy-501"],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}
