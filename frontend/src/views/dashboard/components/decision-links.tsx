@@ -1,8 +1,10 @@
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
+import { ReceiptEffectLink } from "@monitor/components/receipt-effect-link";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { attemptURL } from "@monitor/lib/github-run";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
+import { proposalStagingReceipt } from "@monitor/views/dashboard/lib/operation-effect";
 import { operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
 
 const sourceLabel = (action: PendingSnapshotAction): string => {
@@ -59,10 +61,12 @@ export const DecisionLinks = ({
     );
 
   const proposal = action.kind === "proposal-approval";
+  const comparison = proposalStagingReceipt(action, parent);
 
   return (
     <div className="action-card__meta">
       {sourceURL && <GitHubLink url={sourceURL}>{sourceLabel(action)}</GitHubLink>}
+      {comparison && <ReceiptEffectLink receipt={comparison} />}
       {apply && (
         <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, apply.id)}>
           {action.kind === "enable-workflow" ? "View re-enable attempt" : "View action result"}

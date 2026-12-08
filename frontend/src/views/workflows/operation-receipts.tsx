@@ -1,6 +1,7 @@
 import { GitHubLink } from "@monitor/components/github-link";
+import { ReceiptEffectLink } from "@monitor/components/receipt-effect-link";
 import type { OperationReceipt } from "@monitor/lib/dashboard-types";
-import { receiptRunURL, receiptURL } from "@monitor/views/workflows/lib/operation-graph";
+import { receiptRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
 export const ReceiptList = ({ receipts }: { receipts: OperationReceipt[] }): React.JSX.Element => (
@@ -12,12 +13,7 @@ export const ReceiptList = ({ receipts }: { receipts: OperationReceipt[] }): Rea
           <span>{receipt.repository}</span>
         </div>
         <div className="operation-receipt-list__links">
-          <GitHubLink url={receiptURL(receipt)}>
-            {receipt.effect === "staging" && receipt.url?.includes("/compare/")
-              ? "View staged diff"
-              : "Open recorded effect"}
-            <span className="monitor-visually-hidden"> for {receipt.repository}</span>
-          </GitHubLink>
+          <ReceiptEffectLink receipt={receipt} />
           <GitHubLink url={receiptRunURL(receipt)}>
             Open target run attempt
             <span className="monitor-visually-hidden"> for {receipt.repository}</span>

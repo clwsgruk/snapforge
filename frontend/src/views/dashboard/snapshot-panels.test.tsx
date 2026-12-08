@@ -136,6 +136,38 @@ const freshApproval: Dashboard = {
   ],
 };
 
+test("the approval card and its operation open the same recorded staged diff", () => {
+  const proposal = freshApproval.pending_actions[0];
+  const parent = snapshotDashboard.operations[0];
+  const fork = "clwsgruk/obs-studio";
+  const url = `https://github.com/${fork}/compare/${"a".repeat(40)}...${"b".repeat(40)}`;
+
+  const dashboard = {
+    ...freshApproval,
+    pending_actions: [{ ...proposal, operation_id: parent.id }],
+    operations: [
+      {
+        ...parent,
+        subject: { repository: proposal.repository },
+        receipts: [{ effect: "staging", repository: fork, url, recorded_at: parent.updated_at }],
+      },
+    ],
+  };
+
+  render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /Approve the desktop entry fix/ }));
+
+  const card = within(screen.getByRole("region", { name: "Pending decisions" }));
+
+  expect(card.getByRole("button", { name: "Approve and open PR" })).toBeEnabled();
+  expect(card.getByRole("link", { name: /View staged diff/ })).toHaveAttribute("href", url);
+  fireEvent.click(card.getByRole("link", { name: "Review repair proposal" }));
+  expect(within(screen.getByRole("dialog")).getByRole("link", { name: /View staged diff/ })).toHaveAttribute(
+    "href",
+    url,
+  );
+});
+
 test("blocks duplicate and conflicting decisions while awaiting the next snapshot", async () => {
   const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
     const body: JsonValue = await new Response(init?.body).json();
