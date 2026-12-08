@@ -43,6 +43,7 @@ for (const width of [1440, 864, 390]) {
 
       expect(params.get("repository")).toBe(repository);
       expect(params.get("revision")).toBe(revision);
+      expect(params.get("page_size")).toBe("25");
 
       return route.fulfill({
         json: {
@@ -110,14 +111,14 @@ for (const width of [1440, 864, 390]) {
 test("analytics lists page independently and classifier selection starts on the first page", async ({ page }) => {
   const [record] = analyticsDashboard.classification_history;
 
-  const records = Array.from({ length: 22 }, (_, i) => ({
+  const records = Array.from({ length: 52 }, (_, i) => ({
     ...record,
     id: String(i).padStart(2, "0"),
-    classifier_id: i < 11 ? "alpha" : "beta",
+    classifier_id: i < 25 ? "alpha" : "beta",
     summary: `Assessment ${i}`,
   }));
 
-  const jobs = Array.from({ length: 15 }, (_, i) => ({ ...failedJob, id: `job-${i}` }));
+  const jobs = Array.from({ length: 30 }, (_, i) => ({ ...failedJob, id: `job-${i}` }));
 
   await page.route("**/api/v1/dashboard", (route) =>
     route.fulfill({ json: { ...analyticsDashboard, classification_history: records, operations: jobs } }),
@@ -129,14 +130,16 @@ test("analytics lists page independently and classifier selection starts on the 
 
   await nav.getByRole("combobox").selectOption("3");
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(3);
-  await expect(page.getByText("Assessment 20", { exact: true })).toBeVisible();
+  await expect(page.getByText("Assessment 50", { exact: true })).toBeVisible();
   await expect(nav.getByRole("button", { name: "Next page" })).toBeDisabled();
   await jobPages.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByRole("region", { name: "Failed classifier jobs" }).getByRole("listitem")).toHaveCount(5);
   await expect(nav.getByRole("combobox")).toHaveValue("3");
   await page.getByRole("button", { name: /Filter failures by alpha/ }).click();
   await expect(nav.getByRole("combobox")).toHaveValue("1");
+  await expect(nav.getByRole("combobox")).toBeDisabled();
   await expect(nav.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  await expect(nav.getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
 test("operation pages preserve the selected row through expanded details and reset on a new status", async ({

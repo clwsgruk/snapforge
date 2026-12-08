@@ -208,7 +208,7 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
             <ActionEventTable events={pageData.events} selectedID={eventID} onSelect={selectEvent} />
           )}
         </div>
-        {pageData && (
+        {pageData && (pageData.events.length > 0 || pageData.has_previous || pageData.has_next) && (
           <TablePagination
             resultsId="action-history-results"
             label="Action history pages"

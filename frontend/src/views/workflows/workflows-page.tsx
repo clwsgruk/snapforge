@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 
 import { AppLink, navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
-import { paginate, positivePage } from "@monitor/lib/pagination";
+import { pageSize, paginate, positivePage } from "@monitor/lib/pagination";
 import {
   isOperationView,
   newestOperations,
@@ -33,8 +33,6 @@ const viewLabels: Record<OperationView, string> = {
   cancelled: "Cancelled",
   unknown: "Unknown",
 };
-
-const pageSize = 25;
 
 const historyURL = (view: OperationView, page = 1, operationID?: string, expanded = false): string => {
   const params = new URLSearchParams({ view });
@@ -79,7 +77,7 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
   const requestedPage =
     pageParam !== null ? positivePage(pageParam) : Math.floor(Math.max(0, selectedIndex) / pageSize) + 1;
 
-  const results = paginate(visibleOperations, requestedPage, pageSize);
+  const results = paginate(visibleOperations, requestedPage);
   const { page } = results;
   const closeDetail = useCallback((): void => closeHistory(historyURL(view, page)), [view, page]);
   const selectOperation = (id: string): void => openHistoryRow(historyURL(view, page, id));

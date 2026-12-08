@@ -81,7 +81,7 @@ const AgentRunTable = ({
           </HistoryRow>
         ))}
       </HistoryTable>
-      {pageCount > 1 ? (
+      {total > 0 ? (
         <TablePagination
           label="Agent run pages"
           resultsId="agent-run-results"
@@ -124,7 +124,6 @@ const useRunSelection = (dashboard: Dashboard | null): RunSelection => {
   const results = paginate(
     runs.filter((run) => kind === "all" || run.kind === kind),
     positivePage(params.get("page")),
-    25,
   );
 
   return { results, kind, selected, id, expanded, operationID: params.get("operation") };

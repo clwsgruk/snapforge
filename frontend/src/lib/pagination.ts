@@ -1,3 +1,5 @@
+export const pageSize = 25;
+
 export const positivePage = (value: string | null): number => {
   const parsed = Number(value);
 
@@ -6,7 +8,7 @@ export const positivePage = (value: string | null): number => {
 
 export type ResultPage<T> = { rows: T[]; page: number; pageCount: number; total: number };
 
-export const paginate = <T>(rows: readonly T[], requested: number, pageSize: number): ResultPage<T> => {
+export const paginate = <T>(rows: readonly T[], requested: number): ResultPage<T> => {
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const page = Math.min(requested, pageCount);
   const start = (page - 1) * pageSize;

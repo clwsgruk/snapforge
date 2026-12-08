@@ -14,7 +14,7 @@ import "./analytics.css";
 
 const FailedClassifierJobs = ({ jobs }: { jobs: SnapshotOperation[] }): React.JSX.Element => {
   const [requestedPage, setPage] = useState(1);
-  const { rows, page, pageCount } = paginate(jobs, requestedPage, 10);
+  const { rows, page, pageCount } = paginate(jobs, requestedPage);
 
   return (
     <section className="analytics-results" id="failed-classifier-jobs" aria-labelledby="classifier-jobs-heading">

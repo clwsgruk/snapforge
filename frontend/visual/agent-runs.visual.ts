@@ -137,7 +137,14 @@ test("inspect each agent session from the sidebar", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Agent Runs", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Agent Runs", exact: true })).toBeVisible();
-  await expect(page.getByText("3 agent runs")).toBeVisible();
+
+  const pager = page.getByRole("navigation", { name: "Agent run pages" });
+
+  await expect(pager.getByText("3 agent runs")).toBeVisible();
+  await expect(pager.getByRole("combobox")).toHaveValue("1");
+  await expect(pager.getByRole("combobox")).toBeDisabled();
+  await expect(pager.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  await expect(pager.getByRole("button", { name: "Next page" })).toBeDisabled();
   expect(requests).toHaveLength(0);
 
   const table = page.getByRole("table", { name: "Agent runs" });

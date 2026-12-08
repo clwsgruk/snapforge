@@ -60,7 +60,7 @@ export const ClassifiedFailures = ({
 
   visible.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id));
 
-  const { rows, page, pageCount } = paginate(visible, requestedPage, 10);
+  const { rows, page, pageCount } = paginate(visible, requestedPage);
 
   return (
     <section className="analytics-results" id="classified-failures" aria-labelledby="classified-failures-heading">

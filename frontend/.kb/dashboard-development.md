@@ -80,7 +80,8 @@ and narrow layout. Keep the page-header gutter above tabs and filters. Keep seco
 independently operable. Pass the event ID as the audit row identity and the execution ID as
 its detail target.
 
-Use `TablePagination` below history tables and lists. It aligns controls at the bottom right.
+Use `TablePagination` below paginated lists, including populated lists that fit on one page.
+It aligns controls at the bottom right. Use the shared 25-row page size for local lists and API requests.
 For server-paged results, supply the available previous and next URLs. For a known result set,
 paginate after sorting and filtering, and supply its page count for direct selection.
 

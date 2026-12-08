@@ -73,7 +73,7 @@ export const OperationHistory = ({
           />
         ))}
       </HistoryTable>
-      {pageCount > 1 ? (
+      {total > 0 ? (
         <TablePagination
           resultsId="operation-results"
           label="Operation history pages"

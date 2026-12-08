@@ -40,11 +40,9 @@ const PageArrow = ({
   );
 };
 
-export const TablePagination = (props: PaginationProps): React.JSX.Element | null => {
+export const TablePagination = (props: PaginationProps): React.JSX.Element => {
   const { label, page, summary } = props;
   const known = "pageCount" in props;
-
-  if (known ? props.pageCount <= 1 : !props.previousHref && !props.nextHref) return null;
 
   const changePage = (next: number): void => {
     const results = document.getElementById(props.resultsId);
@@ -62,7 +60,11 @@ export const TablePagination = (props: PaginationProps): React.JSX.Element | nul
         {known ? (
           <label className="table-pagination__position">
             Page
-            <select value={page} onChange={(event) => changePage(Number(event.target.value))}>
+            <select
+              value={page}
+              disabled={props.pageCount === 1}
+              onChange={(event) => changePage(Number(event.target.value))}
+            >
               {Array.from({ length: props.pageCount }, (_, index) => (
                 <option key={index + 1} value={index + 1}>
                   {index + 1}

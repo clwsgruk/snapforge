@@ -48,13 +48,14 @@
   inline-size: 2.25rem;
   padding: 0;
 }
-.table-pagination__arrow:disabled {
+.table-pagination__arrow:disabled,
+.table-pagination__position select:disabled {
   border-color: var(--color-border-muted);
   color: var(--color-text-muted);
   opacity: 0.55;
   cursor: default;
 }
 .table-pagination__arrow:not(:disabled):hover,
-.table-pagination__position select:hover {
+.table-pagination__position select:enabled:hover {
   background: var(--color-background-hover);
 }

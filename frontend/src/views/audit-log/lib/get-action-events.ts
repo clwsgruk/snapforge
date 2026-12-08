@@ -1,6 +1,7 @@
 import { withRevision } from "@monitor/app/revision-url";
 import type { ActionEventPage } from "@monitor/lib/dashboard-types";
 import { isBoolean, isJsonObject, isNumber, type JsonValue } from "@monitor/lib/json";
+import { pageSize } from "@monitor/lib/pagination";
 
 const isActionEventPage = (value: JsonValue): value is ActionEventPage =>
   isJsonObject(value) &&
@@ -27,7 +28,7 @@ export const getActionEvents = async (
   page: number,
   signal: AbortSignal,
 ): Promise<ActionEventPage> => {
-  const query = new URLSearchParams({ page: String(page), page_size: "25" });
+  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
 
   if (filters.repository) query.set("repository", filters.repository);
 
