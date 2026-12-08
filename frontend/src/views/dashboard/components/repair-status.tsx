@@ -1,4 +1,4 @@
-import { AppLink } from "@monitor/app/router";
+import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
@@ -32,7 +32,7 @@ const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string 
         <p>{active ? "Waiting for repair logs and patches." : "No logs or patch were published for this repair."}</p>
       )}
       <div className="repair-status-card__meta">
-        <AppLink className="app-link" href={href}>
+        <AppLink className="app-link" followHref={openHistoryRow} href={href}>
           {hasEvidence ? "View repair evidence" : "View repair details"}
         </AppLink>
         {runURL && <OperationLink url={runURL}>Open repair workflow run</OperationLink>}

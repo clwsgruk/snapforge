@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { navigate, useLocation } from "@monitor/app/router";
+import { closeHistory, useLocation } from "@monitor/app/router";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
@@ -117,7 +117,7 @@ const DashboardOverview = ({
   const selectedID = params.get("operation");
   const expanded = Boolean(selectedID && params.get("display") === "full");
   const requests = useDecisionRequests(dashboard, onChanged);
-  const close = useCallback((): void => navigate(dashboardDetailURL(cardID)), [cardID]);
+  const close = useCallback((): void => closeHistory(dashboardDetailURL(cardID)), [cardID]);
   const operationHref = (id: string, full = false): string => dashboardDetailURL(cardID, id, full);
 
   return (

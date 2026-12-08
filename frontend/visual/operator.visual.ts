@@ -367,6 +367,13 @@ test("opens a decision in a fly-out, expands it, and returns to the same draft",
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
   await expect(guidance).toHaveValue("Keep the upstream icon name.");
+
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await expect(detail).toHaveCount(0);
+  await page.goForward();
+  await expect(guidance).toHaveValue("Keep the upstream icon name.");
+  await expect(detail).toHaveCount(0);
 });
 
 test("requests re-enablement from the decision card and shows its status in the disabled workflows table", async ({

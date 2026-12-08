@@ -1,4 +1,4 @@
-import { AppLink } from "@monitor/app/router";
+import { AppLink, openHistoryRow } from "@monitor/app/router";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { attemptURL } from "@monitor/lib/github-run";
 import { ExternalLink } from "@monitor/views/dashboard/components/external-link";
@@ -64,12 +64,12 @@ export const DecisionLinks = ({
     <div className="action-card__meta">
       {sourceURL && <ExternalLink url={sourceURL} label={sourceLabel(action)} />}
       {apply && (
-        <AppLink className="app-link" href={dashboardDetailURL(action.id, apply.id)}>
+        <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, apply.id)}>
           {action.kind === "enable-workflow" ? "View re-enable attempt" : "View action result"}
         </AppLink>
       )}
       {parent && (proposal || !apply) && (
-        <AppLink className="app-link" href={dashboardDetailURL(action.id, parent.id)}>
+        <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, parent.id)}>
           {detailLabel(parent, proposal)}
         </AppLink>
       )}

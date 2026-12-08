@@ -1,6 +1,6 @@
 import { Button } from "@canonical/react-ds-global";
 
-import { AppLink } from "@monitor/app/router";
+import { AppLink, openHistoryRow } from "@monitor/app/router";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DecisionCard } from "@monitor/views/dashboard/components/decision-card";
 import { controlFor, outcomeFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
@@ -48,7 +48,11 @@ export const RetryCard = ({
       <div className="repair-retry">
         {reason && <p>{reason}</p>}
         <div className="repair-retry__links">
-          <AppLink className="app-link" href={dashboardDetailURL(operation.id, operation.id)}>
+          <AppLink
+            className="app-link"
+            followHref={openHistoryRow}
+            href={dashboardDetailURL(operation.id, operation.id)}
+          >
             View repair details
           </AppLink>
           {runURL && <OperationLink url={runURL}>Open repair workflow run</OperationLink>}
