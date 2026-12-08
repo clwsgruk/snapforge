@@ -38,15 +38,19 @@
   font-size: var(--dimension-size-fontSize-250);
   line-height: 1.4;
 }
-.history-table .table-detail-button {
+.history-row-button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--typography-weight-medium);
+  padding: 0;
+  text-align: start;
   max-inline-size: 100%;
   overflow-wrap: anywhere;
 }
-.history-table .table-detail-button:focus-visible {
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focus-ring);
-  outline-offset: var(--dimension-025);
-}
-.history-table .detail-row:hover .table-detail-button {
+.history-table .detail-row:hover .history-row-button {
   text-decoration: underline;
   text-underline-offset: var(--dimension-050);
 }

@@ -58,8 +58,3 @@
 .table-pagination__position select:hover {
   background: var(--color-background-hover);
 }
-.table-pagination__arrow:focus-visible,
-.table-pagination__position select:focus-visible {
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
-  outline-offset: var(--dimension-stroke-thickness-medium);
-}

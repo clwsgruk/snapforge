@@ -7,7 +7,12 @@
   --drawer-ink: #252724;
   --drawer-link: #215775;
   --drawer-accent: #bf451b;
+  background: var(--color-background);
   color: var(--drawer-ink);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 .history-detail--modal {
   --modal-color-backdrop: rgb(34 40 34 / 16%);
@@ -20,11 +25,11 @@
   max-inline-size: 100vw;
   max-block-size: 100dvh;
   block-size: 100dvh;
+  border-inline-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
   box-shadow: -8px 0 32px #1c271d18;
 }
 .history-detail--modal[open] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   animation: history-detail-enter 180ms ease-out;
 }
 .history-detail--modal:not([open]) {
@@ -34,18 +39,13 @@
   overflow-y: hidden;
 }
 .history-detail--expanded {
-  animation: none;
-  grid-template-columns: minmax(0, 1fr);
-  block-size: auto;
-  border-inline-start: 0;
-  box-shadow: none;
   inline-size: 100%;
   max-inline-size: none;
   min-block-size: 0;
   position: static;
 }
 .history-detail__header {
-  display: block;
+  background: var(--color-background);
   padding: 1.1875rem var(--drawer-gutter) 0.875rem;
   border-bottom: 1px solid var(--drawer-line);
 }
@@ -117,7 +117,7 @@
   inline-size: 0.375rem;
   block-size: 0.375rem;
 }
-.history-detail__actions :is(.detail-mode-link, .detail-panel-close) {
+.history-detail__actions > :is(a, button) {
   display: grid;
   place-items: center;
   padding: 0;
@@ -134,7 +134,8 @@
   background: var(--drawer-surface);
 }
 .history-detail__body {
-  padding: 0;
+  min-block-size: 0;
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .history-detail__body > div > :is(p, .notification, .app-link) {
@@ -194,10 +195,6 @@
   font-size: 0.875rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
-}
-.history-detail :is(button, summary, a, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-focus-ring, #027893);
-  outline-offset: 2px;
 }
 @keyframes history-detail-enter {
   from {

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from "react-dom";
 
 import { AppLink, followDetail, returnToDetail } from "@monitor/app/router";
-import { DetailPanelClose, DetailPanelHeader } from "@monitor/components/detail-panel";
 import "@monitor/components/history-detail.css";
 
 const recordSources = {
@@ -13,19 +12,22 @@ const recordSources = {
   audit: { label: "Audit log", icon: "clipboard-list" },
 } as const;
 
-type HistoryDetailProps = {
+type DetailHeaderProps = {
   kind: keyof typeof recordSources;
   status?: ReactNode;
-  selectedID: string;
   expanded: boolean;
   context: string;
   title: string;
   indexLabel: string;
   closeLabel: string;
   modeHref: string;
+  onClose: () => void;
+};
+
+type HistoryDetailProps = DetailHeaderProps & {
+  selectedID: string;
   returnRowID?: string;
   resultsID?: string;
-  onClose: () => void;
   children: ReactNode;
 };
 
@@ -107,21 +109,68 @@ const useDetailFocus = (expanded: boolean, selectedID: string): DetailFocus => {
   return { heading, dialog };
 };
 
-export const HistoryDetail = ({
+const DetailHeader = ({
   kind,
   status,
-  selectedID,
   expanded,
   context,
   title,
   indexLabel,
   closeLabel,
   modeHref,
+  onClose,
+  headingID,
+  heading,
+}: DetailHeaderProps & { headingID: string; heading: DetailFocus["heading"] }): React.JSX.Element => {
+  const Heading = expanded ? "h2" : "h3";
+  const modeLabel = expanded ? "Collapse to fly-out" : "Open full screen";
+  const dismissLabel = expanded ? `Back to ${indexLabel}` : closeLabel;
+
+  return (
+    <header className="history-detail__header">
+      <div className="history-detail__top">
+        <span className="history-detail__source">
+          <Icon icon={recordSources[kind].icon} />
+          {recordSources[kind].label}
+        </span>
+        <div className="history-detail__actions">
+          <AppLink
+            followHref={expanded ? returnToDetail : followDetail}
+            href={modeHref}
+            aria-label={modeLabel}
+            title={modeLabel}
+          >
+            <Icon icon={expanded ? "exit-fullscreen" : "fullscreen"} />
+          </AppLink>
+          <button type="button" aria-label={dismissLabel} title={dismissLabel} onClick={onClose}>
+            <Icon icon="close" />
+          </button>
+        </div>
+      </div>
+      <div className="history-detail__title">
+        <Heading id={headingID} ref={heading} tabIndex={-1}>
+          {title}
+        </Heading>
+        {status}
+      </div>
+      {context && (
+        <p className="history-detail__context">
+          <Icon icon="repository" />
+          {context}
+        </p>
+      )}
+    </header>
+  );
+};
+
+export const HistoryDetail = ({
+  selectedID,
   returnRowID,
   resultsID,
-  onClose,
   children,
+  ...header
 }: HistoryDetailProps): React.JSX.Element => {
+  const { expanded, onClose } = header;
   const headingID = useId();
   // Keep the evidence subtree mounted when the modal becomes an inline region.
   const [body] = useState(() => document.createElement("div"));
@@ -137,56 +186,23 @@ export const HistoryDetail = ({
 
   const { heading, dialog } = useDetailFocus(expanded, selectedID);
 
-  const Heading = expanded ? "h2" : "h3";
-
   const content = (
     <>
-      <DetailPanelHeader className="history-detail__header">
-        <div className="history-detail__top">
-          <span className="history-detail__source">
-            <Icon icon={recordSources[kind].icon} />
-            {recordSources[kind].label}
-          </span>
-          <div className="history-detail__actions">
-            <AppLink
-              followHref={expanded ? returnToDetail : followDetail}
-              className="detail-mode-link"
-              href={modeHref}
-              aria-label={expanded ? "Collapse to fly-out" : "Open full screen"}
-              title={expanded ? "Collapse to fly-out" : "Open full screen"}
-            >
-              <Icon icon={expanded ? "exit-fullscreen" : "fullscreen"} />
-            </AppLink>
-            <DetailPanelClose label={expanded ? `Back to ${indexLabel}` : closeLabel} onClick={onClose} />
-          </div>
-        </div>
-        <div className="history-detail__title">
-          <Heading id={headingID} ref={heading} tabIndex={-1}>
-            {title}
-          </Heading>
-          {status}
-        </div>
-        {context && (
-          <p className="history-detail__context">
-            <Icon icon="repository" />
-            {context}
-          </p>
-        )}
-      </DetailPanelHeader>
-      <div className="detail-panel__body history-detail__body" ref={attachBody} />
+      <DetailHeader {...header} headingID={headingID} heading={heading} />
+      <div className="history-detail__body" ref={attachBody} />
     </>
   );
 
   return (
     <>
       {expanded ? (
-        <section className="detail-panel history-detail history-detail--expanded" aria-labelledby={headingID}>
+        <section className="history-detail history-detail--expanded" aria-labelledby={headingID}>
           {content}
         </section>
       ) : (
         <Modal
           ref={dialog}
-          className="detail-panel history-detail history-detail--modal"
+          className="history-detail history-detail--modal"
           aria-labelledby={headingID}
           aria-modal="true"
           closeOnBackdropClick

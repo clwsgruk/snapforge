@@ -1,7 +1,6 @@
 import { Icon } from "@canonical/react-ds-global";
 import { useRef, type ReactNode } from "react";
 
-import { TableDetailButton } from "@monitor/components/table-detail-button";
 import { TableSurface } from "@monitor/components/table-surface";
 import { relativeTime } from "@monitor/lib/format";
 import "@monitor/components/history-table.css";
@@ -96,7 +95,9 @@ export const HistoryRow = ({
       }}
     >
       <td>
-        <TableDetailButton
+        <button
+          type="button"
+          className="history-row-button"
           ref={button}
           id={`history-row-${id}`}
           aria-haspopup="dialog"
@@ -104,7 +105,7 @@ export const HistoryRow = ({
           onClick={open}
         >
           {title}
-        </TableDetailButton>
+        </button>
         <small className="history-secondary">{context}</small>
       </td>
       {children}

@@ -134,10 +134,6 @@
   font-weight: var(--typography-weight-medium);
   text-decoration: underline;
 }
-.analytics-rank:focus-visible,
-.analytics-measure-details summary:focus-visible {
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
-}
 .analytics-measure-details {
   margin-block-start: var(--dimension-200);
 }

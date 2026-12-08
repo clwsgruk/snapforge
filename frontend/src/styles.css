@@ -42,8 +42,10 @@ body {
 }
 .app-link:focus-visible {
   border-radius: var(--dimension-radius-small);
-  outline: var(--dimension-stroke-thickness-thick) solid var(--color-focusRing);
-  outline-offset: var(--dimension-stroke-thickness-medium);
+}
+.main-panel :focus-visible {
+  outline: var(--dimension-stroke-thickness-large) solid var(--color-focus-ring);
+  outline-offset: var(--monitor-focus-offset, var(--dimension-025));
 }
 
 .monitor-visually-hidden {
