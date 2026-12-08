@@ -7,13 +7,11 @@ const newTabNotice = "(opens in a new tab)";
 export const GitHubLink = ({
   url,
   children,
-  className = "app-link",
   "aria-label": label,
   unavailable = "(unavailable)",
 }: {
   url?: string;
   children: ReactNode;
-  className?: string;
   "aria-label"?: string;
   unavailable?: string | null;
 }): React.JSX.Element => {
@@ -29,7 +27,7 @@ export const GitHubLink = ({
 
   return (
     <a
-      className={className}
+      className="app-link"
       href={href}
       target="_blank"
       rel="noopener noreferrer"

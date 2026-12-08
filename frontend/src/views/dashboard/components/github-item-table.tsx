@@ -1,9 +1,8 @@
-import { GitHubLink } from "@monitor/components/github-link";
 import type { Issue, PullRequest } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
 
-import { DashboardTable, DashboardTableRow } from "./dashboard-table";
+import { DashboardIdentityCell, DashboardMetadataCell, DashboardTable, DashboardTableRow } from "./dashboard-table";
 
 type GitHubItemTableProps = { commentTimes: Record<string, string> } & (
   | { items: Issue[]; variant: "testing-issue" }
@@ -39,7 +38,6 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
     <DashboardTable
       label={issues ? "Open testing issues" : "Open pull requests"}
       headings={[issues ? "Testing issue" : "Pull request", "Context", "Updated"]}
-      emptyMessage={issues ? "No open testing issues." : "No open pull requests."}
     >
       {items.map((item) => {
         const repository = repositoryName(item.repo);
@@ -52,22 +50,13 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
             label={item.status}
             tone={item.status === "draft" ? "warning" : "information"}
           >
-            <td>
-              <div className="github-workflow-table__identity">
-                <strong>{repository}</strong>
-                <span className="github-workflow-table__title">
-                  <GitHubLink
-                    aria-label={`Open ${issues ? "testing issue" : "pull request"} ${item.number} for ${repository}`}
-                    className="app-link github-workflow-table__run-link"
-                    url={item.url}
-                    unavailable={null}
-                  >
-                    {item.title}
-                  </GitHubLink>
-                </span>
-              </div>
-            </td>
-            <td className="github-workflow-table__reason">
+            <DashboardIdentityCell
+              repository={repository}
+              title={item.title}
+              url={item.url}
+              linkLabel={`Open ${issues ? "testing issue" : "pull request"} ${item.number} for ${repository}`}
+            />
+            <td className="dashboard-table__context">
               {item.context}
               {commentAt && (
                 <div>
@@ -78,12 +67,7 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
                 </div>
               )}
             </td>
-            <td>
-              <div className="github-workflow-table__metadata">
-                <span>#{item.number}</span>
-                <small>{relativeTime(item.updatedAt)}</small>
-              </div>
-            </td>
+            <DashboardMetadataCell value={`#${item.number}`} detail={relativeTime(item.updatedAt)} />
           </DashboardTableRow>
         );
       })}

@@ -14,11 +14,7 @@ const stateLabel = (state: Workflow["state"]): string => {
 };
 
 export const DisabledWorkflows = ({ rows }: { rows: DisabledWorkflowRow[] }): React.JSX.Element => (
-  <DashboardTable
-    label="Disabled workflows"
-    headings={["Repository", "Workflow", "Re-enabled?"]}
-    emptyMessage="No disabled workflows."
-  >
+  <DashboardTable label="Disabled workflows" headings={["Repository", "Workflow", "Re-enabled?"]}>
     {rows.map(({ workflow, reenabled }) => (
       <DashboardTableRow key={`${workflow.repo}:${workflow.path}`} tone="warning" label={stateLabel(workflow.state)}>
         <td>

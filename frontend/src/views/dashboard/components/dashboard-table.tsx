@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { EmptyState } from "@monitor/components/empty-state";
+import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TableSurface } from "@monitor/components/table-surface";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
@@ -9,29 +9,24 @@ import "@monitor/views/dashboard/components/dashboard-table.css";
 type DashboardTableProps = {
   label: string;
   headings: [string, string, string];
-  emptyMessage: string;
   children: ReactElement[];
 };
 
-export const DashboardTable = ({ label, headings, emptyMessage, children }: DashboardTableProps): React.JSX.Element => (
+export const DashboardTable = ({ label, headings, children }: DashboardTableProps): React.JSX.Element => (
   <TableSurface className="dashboard-table-shell">
-    {children.length === 0 ? (
-      <EmptyState>{emptyMessage}</EmptyState>
-    ) : (
-      <table className="monitor-table dashboard-table" aria-label={label}>
-        <thead>
-          <tr>
-            {headings.map((heading) => (
-              <th key={heading} scope="col">
-                {heading}
-              </th>
-            ))}
-            <th scope="col">Status</th>
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    )}
+    <table className="monitor-table dashboard-table" aria-label={label}>
+      <thead>
+        <tr>
+          {headings.map((heading) => (
+            <th key={heading} scope="col">
+              {heading}
+            </th>
+          ))}
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
   </TableSurface>
 );
 
@@ -46,4 +41,34 @@ export const DashboardTableRow = ({ children, label, tone }: DashboardTableRowPr
       <StatusIndicator label={humanize(label)} tone={tone} />
     </td>
   </tr>
+);
+
+export const DashboardIdentityCell = ({
+  repository,
+  title,
+  url,
+  linkLabel,
+}: {
+  repository: string;
+  title: string;
+  url?: string;
+  linkLabel: string;
+}): React.JSX.Element => (
+  <td>
+    <div className="dashboard-table__identity">
+      <strong>{repository}</strong>
+      <GitHubLink url={url} aria-label={`${title}, ${linkLabel}`} unavailable={null}>
+        {title}
+      </GitHubLink>
+    </div>
+  </td>
+);
+
+export const DashboardMetadataCell = ({ value, detail }: { value: string; detail: string }): React.JSX.Element => (
+  <td>
+    <div className="dashboard-table__metadata">
+      <span>{value}</span>
+      <small>{detail}</small>
+    </div>
+  </td>
 );

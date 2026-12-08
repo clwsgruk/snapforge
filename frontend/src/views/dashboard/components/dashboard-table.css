@@ -30,7 +30,34 @@
   white-space: normal;
 }
 
+.dashboard-table__identity,
+.dashboard-table__metadata {
+  display: grid;
+  gap: var(--dimension-025);
+  min-inline-size: 0;
+}
+.dashboard-table__identity > :is(a, span) {
+  font-size: var(--dimension-size-fontSize-300);
+  justify-self: start;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-table__identity > span {
+  color: var(--color-text-muted);
+}
+.dashboard-table__context {
+  line-height: 1.4;
+}
+.dashboard-table__metadata small {
+  font-size: var(--dimension-size-fontSize-250);
+}
+
 @media (max-width: 64rem) {
+  .dashboard-table__identity > :is(a, span) {
+    white-space: normal;
+  }
   .monitor-table.dashboard-table th,
   .monitor-table.dashboard-table td {
     padding-inline: var(--dimension-050);

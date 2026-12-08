@@ -1,11 +1,10 @@
-import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { attemptURL, runURL } from "@monitor/lib/github-run";
 import { repositoryName } from "@monitor/lib/repository";
 import { failureReason } from "@monitor/views/dashboard/lib/failure-reason";
 
-import { DashboardTable, DashboardTableRow } from "./dashboard-table";
+import { DashboardIdentityCell, DashboardMetadataCell, DashboardTable, DashboardTableRow } from "./dashboard-table";
 
 const roleLabel = (role: string): string =>
   ({
@@ -36,7 +35,6 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
     <DashboardTable
       label={failed ? "Failed GitHub workflows" : "GitHub workflow activity"}
       headings={["Workflow", failed ? "Why it failed" : "Activity", "Run"]}
-      emptyMessage={failed ? "No failed GitHub workflows." : "No active workflows or requested reruns."}
     >
       {runs.map((run) => {
         const repository = repositoryName(run.repo);
@@ -51,32 +49,21 @@ export const GitHubWorkflowTable = ({ dashboard, runs, variant }: GitHubWorkflow
             label={requestedAt ? "Rerun requested" : status}
             tone={failed ? "error" : "information"}
           >
-            <td>
-              <div className="github-workflow-table__identity">
-                <strong>{repository}</strong>
-                <span className="github-workflow-table__title">
-                  <GitHubLink
-                    className="app-link github-workflow-table__run-link"
-                    url={url}
-                    unavailable={null}
-                    aria-label={`Open ${failed ? "failed workflow" : "workflow run"} for ${repository}`}
-                  >
-                    {run.display_title ?? run.name}
-                  </GitHubLink>
-                </span>
-              </div>
-            </td>
-            <td className="github-workflow-table__reason">{failed ? failureReason(dashboard, run) : activity(run)}</td>
-            <td>
-              <div className="github-workflow-table__metadata">
-                <span>{roleLabel(run.role)}</span>
-                <small>
-                  {requestedAt
-                    ? `Requested ${relativeTime(requestedAt)} after attempt ${run.run_attempt ?? 1}`
-                    : `Attempt ${run.run_attempt ?? 1} · ${relativeTime(run.updated_at)}`}
-                </small>
-              </div>
-            </td>
+            <DashboardIdentityCell
+              repository={repository}
+              title={run.display_title ?? run.name}
+              url={url}
+              linkLabel={`Open ${failed ? "failed workflow" : "workflow run"} for ${repository}`}
+            />
+            <td className="dashboard-table__context">{failed ? failureReason(dashboard, run) : activity(run)}</td>
+            <DashboardMetadataCell
+              value={roleLabel(run.role)}
+              detail={
+                requestedAt
+                  ? `Requested ${relativeTime(requestedAt)} after attempt ${run.run_attempt ?? 1}`
+                  : `Attempt ${run.run_attempt ?? 1} · ${relativeTime(run.updated_at)}`
+              }
+            />
           </DashboardTableRow>
         );
       })}
