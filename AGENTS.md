@@ -3,7 +3,7 @@
 IMPORTANT: Read the `.kb/agents.md` file.
 
 - [.kb/agents.md](.kb/agents.md) - Structure and rules of the knowledge base. You MUST read this file.
-- [.kb/contributor-workflow.md](.kb/contributor-workflow.md) - Organize, check, commit and release a Snapforge change.
+- [.kb/contributor-workflow.md](.kb/contributor-workflow.md) - Organize, check, commit and release a Snapforge change, including GitHub push authentication in Workshop.
 - [.kb/test-design.md](.kb/test-design.md) - Choose a test layer, design a property or regression, and maintain its fixtures.
 - [.kb/runtime-boundaries.md](.kb/runtime-boundaries.md) - Change workflow credentials, target writes, publication or dashboard trust.
 - [cmd/.kb/worker-cli.md](cmd/.kb/worker-cli.md) - Change a CLI, launcher or calling workflow and verify its contract.

@@ -44,6 +44,18 @@ branches onto the latest `origin/main` and integrate with `git merge --ff-only`.
 source checks pass. If the remote advances, rebase and verify the combined revision before
 pushing.
 
+If a GitHub HTTPS push in Workshop prompts for a username or reports `could not read Username`,
+check the active GitHub CLI account with `gh auth status --hostname github.com`.
+If the intended account is signed in, use its credential helper for that push. For an
+integrated `main` branch, run
+
+```sh
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main
+```
+
+The first `-c` clears the inherited helper list for this command. The second tells Git to
+use the existing GitHub CLI login.
+
 ## §6 - Release verification
 
 Report source push, workflow publication and operator-host deployment separately. Push CI
