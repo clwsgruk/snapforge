@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-09T14:04:46.221586158Z",
+  "generated_at": "2026-12-09T14:05:32.016114367Z",
   "application_version": "1d803bcc50e504b7c171f4f09f773c6963a55429",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8364,6 +8364,38 @@
       }
     },
     {
+      "id": "op-auto-apply-3c54f062d862dc0bfbb96374f1ca1302",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/jenkins",
+        "finding_id": "finding-228130c22e84efc24e0f2cbb468e4f73",
+        "action_id": "action-scan-3735ea636f969069e5afbd793230458f"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-48318762146"
+      },
+      "request_id": "req-auto-3c54f062d862dc0bfbb96374f1ca1302",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-3735ea636f969069e5afbd793230458f",
+        "expected_binding": "sha256:3735ea636f969069e5afbd793230458f3e4a4f16b2171e4b5e38fec4edd02c22"
+      },
+      "created_at": "2026-12-09T14:05:32.016114367Z",
+      "updated_at": "2026-12-09T14:05:32.016114367Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 48318762146,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-3d764e304f49a3ae8ad9d74529437248",
       "kind": "apply",
       "status": "skipped",
@@ -10527,6 +10559,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47524559323,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-6a26586b21667cbae63b60609b5311b9",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/terraform",
+        "finding_id": "finding-0cfc0d01e535884a19a36528f153e827",
+        "action_id": "action-scan-0d93e375e2e1f59077db50f44d0e4e47"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-48318762146"
+      },
+      "request_id": "req-auto-6a26586b21667cbae63b60609b5311b9",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-0d93e375e2e1f59077db50f44d0e4e47",
+        "expected_binding": "sha256:0d93e375e2e1f59077db50f44d0e4e47b3de78c3acf8873a7785af2638ab3d25"
+      },
+      "created_at": "2026-12-09T14:05:32.016114367Z",
+      "updated_at": "2026-12-09T14:05:32.016114367Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 48318762146,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -19258,7 +19322,9 @@
       "operation_id": "op-scan-48318762146",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-6a26586b21667cbae63b60609b5311b9",
+      "submitted_at": "2026-12-09T14:05:32.016114367Z",
       "binding_hash": "sha256:0d93e375e2e1f59077db50f44d0e4e47b3de78c3acf8873a7785af2638ab3d25",
       "created_at": "2026-12-03T17:58:48Z",
       "evidence_stale": false,
@@ -19744,7 +19810,9 @@
       "operation_id": "op-scan-48318762146",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-3c54f062d862dc0bfbb96374f1ca1302",
+      "submitted_at": "2026-12-09T14:05:32.016114367Z",
       "binding_hash": "sha256:3735ea636f969069e5afbd793230458f3e4a4f16b2171e4b5e38fec4edd02c22",
       "created_at": "2026-12-09T04:49:45Z",
       "evidence_stale": false,
