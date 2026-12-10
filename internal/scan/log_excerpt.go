@@ -139,27 +139,28 @@ func selectLines(lines []string, sources []lineSource, limit int) []int {
 	return indices
 }
 
-// Reserve a complete shell command group before a curl HTTP 403. This can
-// retain the URL assignment even when the command and diagnostic are many
+// Reserve the shell group for a release lookup failure. This retains
+// the URL assignment even when the command and diagnostic are many
 // lines apart. Diagnostic overflow still triggers the usual bounded expansion.
 func curlFailureContext(lines []string, sources []lineSource, budget int) map[int]bool {
 	selected := make(map[int]bool)
 
-	for end := len(lines) - 2; end > 0; end-- {
-		if !strings.HasSuffix(lines[end], "curl: (22) The requested URL returned error: 403") {
+	for diagnostic := len(lines) - 2; diagnostic > 0; diagnostic-- {
+		exit, ok := triage.ReleaseLookupExit(lines, diagnostic)
+		if !ok {
 			continue
 		}
 
-		start := end
-		for start > 0 && sources[start-1].Segment == sources[end+1].Segment && sources[end+1].Line-sources[start-1].Line <= 50 {
+		start := diagnostic
+		for start > 0 && sources[start-1].Segment == sources[exit].Segment && sources[exit].Line-sources[start-1].Line <= 50 {
 			start--
 		}
 
-		if !strings.Contains(lines[start], "##[group]Run ") || end+2-start > budget-len(selected) {
+		if !strings.Contains(lines[start], "##[group]Run ") || exit+1-start > budget-len(selected) {
 			continue
 		}
 
-		for index := start; index <= end+1; index++ {
+		for index := start; index <= exit; index++ {
 			selected[index] = true
 		}
 	}

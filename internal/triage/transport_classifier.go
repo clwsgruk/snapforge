@@ -21,7 +21,7 @@ func (transportClassifier) ID() string { return "external-transport" }
 func (transportClassifier) Family() string { return "external-service" }
 
 func (transportClassifier) Classify(_ context.Context, input Input) (Match, error) {
-	evidence := []string{}
+	evidence := boundReleaseFailure(input, releaseStreamPrefix)
 
 	for index, line := range input.Lines {
 		if gnuMirrorConnectTimeout.MatchString(diagnosticText(line)) {

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "github-release-list-stream-cancel",
+  "purpose": "Helm job 126745945954. Padding places the timestamped release-list script outside the ordinary head and tail excerpt. A truncated jq input separates the cancelled stream from the failed exit.",
+  "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+  "jobs": [
+    {
+      "id": "126745945954",
+      "conclusion": "failure",
+      "log": "setup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\nsetup\n2026-11-04T17:46:09.5636844Z ##[group]Run # shellcheck disable=SC2288,SC2086,SC1083\n2026-11-04T17:46:09.5637174Z \u001b[36;1m# shellcheck disable=SC2288,SC2086,SC1083\u001b[0m\n2026-11-04T17:46:09.5637702Z \u001b[36;1mCURRENT_VERSION=$(awk '/^version:/ {print $2; exit}' snap/snapcraft.yaml)\u001b[0m\n2026-11-04T17:46:09.5638050Z \u001b[36;1mVERSION=$(\u001b[0m\n2026-11-04T17:46:09.5638387Z \u001b[36;1m  curl -fsSL \"https://api.github.com/repos/helm/helm/releases?per_page=100\" |\u001b[0m\n2026-11-04T17:46:09.5638748Z \u001b[36;1m  jq -r '\u001b[0m\n2026-11-04T17:46:09.5638943Z \u001b[36;1m    .[]\u001b[0m\n2026-11-04T17:46:09.5639131Z \u001b[36;1m    | select(.prerelease | not)\u001b[0m\n2026-11-04T17:46:09.5639359Z \u001b[36;1m    | .tag_name\u001b[0m\n2026-11-04T17:46:09.5639557Z \u001b[36;1m    | select(startswith(\"v3.\"))\u001b[0m\n2026-11-04T17:46:09.5639793Z \u001b[36;1m    | sub(\"^v\"; \"\")\u001b[0m\n2026-11-04T17:46:09.5639994Z \u001b[36;1m  ' |\u001b[0m\n2026-11-04T17:46:09.5640182Z \u001b[36;1m  sort -rV |\u001b[0m\n2026-11-04T17:46:09.5640368Z \u001b[36;1m  head -n1\u001b[0m\n2026-11-04T17:46:09.5640535Z \u001b[36;1m)\u001b[0m\n2026-11-04T17:46:09.5640694Z \u001b[36;1m\u001b[0m\n2026-11-04T17:46:09.5640867Z \u001b[36;1mif [ -z \"$VERSION\" ]; then\u001b[0m\n2026-11-04T17:46:09.5641128Z \u001b[36;1m  echo \"No non-prerelease Helm 3 release found\"\u001b[0m\n2026-11-04T17:46:09.5641382Z \u001b[36;1m  exit 1\u001b[0m\n2026-11-04T17:46:09.5641552Z \u001b[36;1mfi\u001b[0m\n2026-11-04T17:46:09.5641709Z \u001b[36;1m\u001b[0m\n2026-11-04T17:46:09.5641995Z \u001b[36;1mHIGHEST_VERSION=$(printf '%s\\n%s\\n' \"$CURRENT_VERSION\" \"$VERSION\" | sort -V | tail -n1)\u001b[0m\n2026-11-04T17:46:09.5642580Z \u001b[36;1mif [ \"$HIGHEST_VERSION\" != \"$VERSION\" ]; then\u001b[0m\n2026-11-04T17:46:09.5642918Z \u001b[36;1m  echo \"Refusing to move Helm backwards from $CURRENT_VERSION to $VERSION\"\u001b[0m\n2026-11-04T17:46:09.5643219Z \u001b[36;1m  exit 0\u001b[0m\n2026-11-04T17:46:09.5643396Z \u001b[36;1mfi\u001b[0m\n2026-11-04T17:46:09.5643574Z \u001b[36;1m\u001b[0m\n2026-11-04T17:46:09.5643853Z \u001b[36;1msed -i 's/^\\(version: \\).*$/\\1'\"$VERSION\"'/' snap/snapcraft.yaml\u001b[0m\n2026-11-04T17:46:09.5672192Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}\n2026-11-04T17:46:09.5672479Z ##[endgroup]\n2026-11-04T17:46:21.0999200Z curl: (92) HTTP/2 stream 1 was not closed cleanly: CANCEL (err 8)\n2026-11-04T17:46:21.1032927Z jq: parse error: Unfinished string at EOF at line 28480, column 1084\n2026-11-04T17:46:21.1061490Z ##[error]Process completed with exit code 5.\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup\ncleanup",
+      "annotations": [
+        "Process completed with exit code 5."
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "external-transport",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "external-transport"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

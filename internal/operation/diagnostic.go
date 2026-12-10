@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 // MaxDiagnosticRunes bounds envelope reason text.
@@ -118,7 +120,7 @@ func redactDiagnosticText(value string) string {
 		}
 
 		parsed.User = nil
-		if parsed.RawQuery != "" {
+		if parsed.RawQuery != "" && !observation.PublicReleaseURL(strings.TrimRight(raw, ")")) {
 			parsed.RawQuery = "redacted"
 		}
 

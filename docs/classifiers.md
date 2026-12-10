@@ -52,12 +52,18 @@ diagnosis. [Job resolver](../internal/triage/jobs.go) · [Rule resolution](../in
   documentation supplies no command context.
 - `github-release-lookup-403` supports an ordinary failed-jobs rerun of a
   standard version-sync workflow or its filename aliases. The collector retains
-  the executed Bash group, including a literal GitHub latest-release URL or its
-  immediately preceding variable assignment. The group's read-only curl lookup
-  must propagate failure to the shell and produce HTTP 403 followed by a failed
-  exit. An ambiguous request or an explicit authentication, permission or SSO
-  denial disqualifies the match. The recorded diagnosis identifies the HTTP
-  status. The status alone cannot establish rate limiting.
+  the executed Bash group and binds one read-only curl request to the failed
+  exit. It recognizes the public GitHub release list (optionally with a
+  literal `per_page` from 1 to 100) and `releases/latest`. The URL can be
+  literal or supplied by the immediately preceding assignment. Recognized
+  setup includes strict Bash mode and local snapcraft.yaml version checks.
+  Filter pipelines require pipefail. A literal `|| exit N` must agree with
+  the runner's exit code. An ambiguous request or an explicit access denial
+  disqualifies the match. A 403 alone cannot establish rate limiting.
+- A cancelled HTTP/2 stream during the same bound release lookup supports
+  `external-transport`. The failed exit may follow jq's truncated-string
+  diagnostic. A release lookup returning HTTP 504 retains its command
+  context for the existing server-error rule.
 - `launchpad-git-clone-proxy-501` supports an ordinary rerun when three
   consecutive log lines in one build operation identify the failed clone.
   Git names the clone destination, the proxy logs a `CONNECT` to

@@ -4,51 +4,98 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"mvdan.cc/sh/v3/syntax"
 )
 
 var (
-	releaseEndpoint = regexp.MustCompile(`^https://api\.github\.com/repos/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+/releases/latest$`)
-	shellVariable   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	shellVariable      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	recipeVersionGuard = regexp.MustCompile(`^grep -q '\^version: [0-9]+\\\.' (snap/)?snapcraft\.yaml$`)
 )
 
 // Accept a direct curl lookup, optionally assigned through command
 // substitution and piped through jq. A simple assignment immediately before
 // the lookup may supply its URL. Unknown commands can make their own requests.
-func releaseScriptEvidence(lines []string, script string, pipefail bool) []string {
+func releaseScriptEvidence(lines []string, script string, pipefail bool, exitCode string) []string {
 	file, err := syntax.NewParser().Parse(strings.NewReader(script), "")
-	if err != nil || len(file.Stmts) == 0 || strings.Contains(script, "curl: (22)") {
+	if err != nil || len(file.Stmts) == 0 || strings.Contains(script, "curl: (") {
 		return nil
 	}
 
-	first := file.Stmts[0]
-
-	variable := releaseURLAssignment(script[first.Pos().Offset():first.End().Offset()])
-	if variable != "" {
-		if len(file.Stmts) < 2 {
-			return nil
+	stmts := file.Stmts
+	// These setup forms precede the fetch in published sync scripts.
+	// Inspect complete statements so a later flag or extra command cannot
+	// change the meaning of an otherwise familiar prefix.
+	for len(stmts) > 0 {
+		setup := scriptText(script, stmts[0])
+		if !releaseSetup(setup) {
+			break
 		}
 
-		first = file.Stmts[1]
+		if setup == "set -euo pipefail" {
+			pipefail = true
+		}
+
+		stmts = stmts[1:]
 	}
 
-	curl := lookupStatement(first, pipefail)
-	if curl == nil || !readOnlyReleaseCurl(curl, script, variable) || !onlyLocalCommands(file, curl) {
+	if len(stmts) == 0 {
 		return nil
 	}
+
+	variable := releaseURLAssignment(scriptText(script, stmts[0]))
 
 	evidence := []string{}
 	if variable != "" {
-		evidence = append(evidence, lines[file.Stmts[0].Pos().Line()-1])
+		evidence = append(evidence, lines[stmts[0].Pos().Line()-1])
+		stmts = stmts[1:]
+	}
+
+	if len(stmts) == 0 {
+		return nil
+	}
+
+	curl := lookupStatement(stmts[0], pipefail, exitCode)
+	if curl == nil || !readOnlyReleaseCurl(curl, script, variable) {
+		return nil
+	}
+
+	for _, stmt := range stmts {
+		if !onlyLocalCommands(stmt, curl) {
+			return nil
+		}
 	}
 
 	return append(evidence, lines[curl.Pos().Line()-1:curl.End().Line()]...)
 }
 
+func scriptText(script string, node syntax.Node) string {
+	return script[node.Pos().Offset():node.End().Offset()]
+}
+
+func releaseSetup(stmt string) bool {
+	switch stmt {
+	case "set -euo pipefail",
+		`CURRENT_VERSION=$(awk '/^version:/ {print $2; exit}' snap/snapcraft.yaml)`:
+		return true
+	}
+
+	return recipeVersionGuard.MatchString(stmt)
+}
+
 // Only a foreground, unhandled lookup can explain the terminating status.
 // With errexit, failure propagates through a scalar assignment. A pipeline
 // additionally requires pipefail so jq cannot mask a failed download.
-func lookupStatement(stmt *syntax.Stmt, pipefail bool) *syntax.CallExpr {
+func lookupStatement(stmt *syntax.Stmt, pipefail bool, exitCode string) *syntax.CallExpr {
+	if guard, ok := plainCommand(stmt).(*syntax.BinaryCmd); ok && guard.Op == syntax.OrStmt {
+		exit, ok := plainCommand(guard.Y).(*syntax.CallExpr)
+		if !ok || len(exit.Assigns) != 0 || len(exit.Args) != 2 || exit.Args[0].Lit() != "exit" || exit.Args[1].Lit() != exitCode {
+			return nil
+		}
+
+		stmt = guard.X
+	}
+
 	call, ok := plainCommand(stmt).(*syntax.CallExpr)
 	if ok && len(call.Args) == 0 && len(call.Assigns) == 1 {
 		assignment := call.Assigns[0]
@@ -64,9 +111,18 @@ func lookupStatement(stmt *syntax.Stmt, pipefail bool) *syntax.CallExpr {
 		stmt = sub.Stmts[0]
 	}
 
-	if pipe, ok := plainCommand(stmt).(*syntax.BinaryCmd); ok && pipefail && pipe.Op == syntax.Pipe {
+	for {
+		pipe, ok := plainCommand(stmt).(*syntax.BinaryCmd)
+		if !ok {
+			break
+		}
+
+		if !pipefail || pipe.Op != syntax.Pipe {
+			return nil
+		}
+
 		right, ok := plainCommand(pipe.Y).(*syntax.CallExpr)
-		if !ok || len(right.Assigns) != 0 || len(right.Args) == 0 || right.Args[0].Lit() != "jq" {
+		if !ok || len(right.Assigns) != 0 || len(right.Args) == 0 || (right.Args[0].Lit() != "jq" && !releaseSortFilter(right)) {
 			return nil
 		}
 
@@ -107,28 +163,51 @@ func soleSubstitution(parts []syntax.WordPart) *syntax.CmdSubst {
 	return sub
 }
 
-func onlyLocalCommands(file *syntax.File, curl *syntax.CallExpr) bool {
+// The update pipelines use these fixed filters. Other options may launch
+// a helper or consume additional inputs.
+func releaseSortFilter(call *syntax.CallExpr) bool {
+	if len(call.Args) != 2 {
+		return false
+	}
+
+	switch call.Args[0].Lit() {
+	case "sort":
+		return call.Args[1].Lit() == "-V" || call.Args[1].Lit() == "-rV"
+	case "head", "tail":
+		return call.Args[1].Lit() == "-n1"
+	}
+
+	return false
+}
+
+func onlyLocalCommands(stmt *syntax.Stmt, curl *syntax.CallExpr) bool {
 	valid := true
 
-	syntax.Walk(file, func(node syntax.Node) bool {
+	syntax.Walk(stmt, func(node syntax.Node) bool {
 		switch cmd := node.(type) {
 		case *syntax.FuncDecl, *syntax.DeclClause:
 			valid = false
 		case *syntax.CallExpr:
-			if len(cmd.Args) > 0 && cmd != curl {
-				switch cmd.Args[0].Lit() {
-				case "jq", "sed", "echo", "printf", "test", "[", "exit", ":":
-					// Common local operations in a snap version update.
-				default:
-					valid = false
-				}
-			}
+			valid = valid && (cmd == curl || localVersionCommand(cmd))
 		}
 
 		return valid
 	})
 
 	return valid
+}
+
+func localVersionCommand(call *syntax.CallExpr) bool {
+	if len(call.Args) == 0 {
+		return true
+	}
+
+	switch call.Args[0].Lit() {
+	case "jq", "sed", "echo", "printf", "test", "[", "exit", ":":
+		return true
+	}
+
+	return releaseSortFilter(call)
 }
 
 func releaseURLAssignment(statement string) string {
@@ -145,7 +224,7 @@ func literalReleaseEndpoint(word string) bool {
 		word = word[1 : len(word)-1]
 	}
 
-	return releaseEndpoint.MatchString(word) && !strings.Contains(word, "/../") && !strings.Contains(word, "/./")
+	return observation.PublicReleaseURL(word)
 }
 
 func releaseOperand(word, variable string) bool {

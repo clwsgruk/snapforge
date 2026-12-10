@@ -4,14 +4,62 @@ import (
 	"context"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-const releaseForbidden = "curl: (22) The requested URL returned error: 403"
+const (
+	releaseForbidden      = "curl: (22) The requested URL returned error: 403"
+	releaseGatewayTimeout = "curl: (22) The requested URL returned error: 504"
+	releaseStreamPrefix   = "curl: (92) HTTP/2 stream "
+)
 
-var failedShellExit = regexp.MustCompile(`^##\[error\]Process completed with exit code [1-9][0-9]*\.$`)
+var (
+	cancelledReleaseStream = regexp.MustCompile(`^curl: \(92\) HTTP/2 stream [1-9][0-9]* was not closed cleanly: CANCEL \(err 8\)$`)
+	truncatedJQString      = regexp.MustCompile(`^jq: parse error: Unfinished string at EOF at line [0-9]+, column [0-9]+$`)
+	runnerScriptTime       = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z( |$)`)
+)
+
+// ReleaseLookupExit returns the failed shell exit after a recognized curl
+// diagnostic, allowing jq's truncated-input message after a cancelled stream.
+func ReleaseLookupExit(lines []string, index int) (int, bool) {
+	if index < 0 || index >= len(lines)-1 || !strings.Contains(lines[index], "curl: (") {
+		return 0, false
+	}
+
+	exit := index + 1
+
+	message := logText(lines[index])
+	switch {
+	case message == releaseForbidden, message == releaseGatewayTimeout:
+	case cancelledReleaseStream.MatchString(message):
+		if truncatedJQString.MatchString(logText(lines[exit])) {
+			exit++
+		}
+	default:
+		return 0, false
+	}
+
+	return exit, exit < len(lines) && shellFailureCode(lines[exit]) != ""
+}
+
+func shellFailureCode(line string) string {
+	msg, ok := strings.CutPrefix(logText(line), "##[error]Process completed with exit code ")
+
+	code, period := strings.CutSuffix(msg, ".")
+	if !ok || !period || code == "" || code[0] < '1' || code[0] > '9' {
+		return ""
+	}
+
+	if _, err := strconv.ParseUint(code, 10, 8); err != nil {
+		return ""
+	}
+
+	return code
+}
 
 type githubReleaseLookupClassifier struct{}
 
@@ -20,44 +68,63 @@ func (githubReleaseLookupClassifier) ID() string { return "github-release-lookup
 func (githubReleaseLookupClassifier) Family() string { return "external-service" }
 
 func (githubReleaseLookupClassifier) Classify(_ context.Context, input Input) (Match, error) {
-	if input.JobConclusion != "failure" || observation.CanonicalWorkflowPath(input.WorkflowPath) != observation.VersionSyncWorkflowPath {
+	evidence := boundReleaseFailure(input, releaseForbidden)
+	if len(evidence) == 0 {
 		return Match{}, nil
+	}
+
+	return Match{
+		Matched: true, Disposition: observation.Transient, Confidence: 0.9,
+		Summary:  "GitHub returned HTTP 403 during the upstream release lookup.",
+		Evidence: evidence,
+	}, nil
+}
+
+func boundReleaseFailure(input Input, diagnostic string) []string {
+	if input.JobConclusion != "failure" || observation.CanonicalWorkflowPath(input.WorkflowPath) != observation.VersionSyncWorkflowPath {
+		return nil
 	}
 
 	if slices.ContainsFunc(input.Annotations, GitHubAccessDenied) || slices.ContainsFunc(input.Lines, GitHubAccessDenied) {
-		return Match{}, nil
+		return nil
 	}
 
 	for index := 1; index+1 < len(input.Lines); index++ {
-		if logText(input.Lines[index]) != releaseForbidden || !failedShellExit.MatchString(logText(input.Lines[index+1])) {
+		if !strings.Contains(input.Lines[index], diagnostic) || logText(input.Lines[index-1]) != "##[endgroup]" {
 			continue
 		}
 
-		start := operationStart(input, index+1)
-		if start >= index || logText(input.Lines[index-1]) != "##[endgroup]" {
+		exit, ok := ReleaseLookupExit(input.Lines, index)
+		if !ok || !strings.HasPrefix(logText(input.Lines[index]), diagnostic) {
 			continue
 		}
 
-		evidence := releaseLookupEvidence(input.Lines[start : index-1])
+		start := operationStart(input, exit)
+		if start >= index {
+			continue
+		}
+
+		evidence := releaseLookupEvidence(input.Lines[start:index-1], shellFailureCode(input.Lines[exit]))
 		if len(evidence) == 0 {
 			continue
 		}
+		// The published assessment has a four-line evidence budget. Retain
+		// the diagnostic and failed exit even for a long multiline command.
+		if len(evidence)+exit-index+1 > operation.MaxClassificationEvidence {
+			return slices.Concat([]string{input.Lines[index], input.Lines[exit]}, evidence, input.Lines[index+1:exit])
+		}
 
-		return Match{
-			Matched: true, Disposition: observation.Transient, Confidence: 0.9,
-			Summary:  "GitHub returned HTTP 403 during the upstream release lookup.",
-			Evidence: append(evidence, input.Lines[index], input.Lines[index+1]),
-		}, nil
+		return append(evidence, input.Lines[index:exit+1]...)
 	}
 
-	return Match{}, nil
+	return nil
 }
 
 // GitHubAccessDenied recognizes explicit authentication and access denials
 // which must survive excerpt selection and disqualify an ordinary 403 retry.
 func GitHubAccessDenied(line string) bool {
 	line = strings.ToLower(line)
-	for _, reason := range []string{"bad credentials", "requires authentication", "authentication failed", "resource not accessible", "permission denied", "insufficient permission", "insufficient scope", "not permitted", "requires additional permissions", "saml", "single sign-on", "sso authorization", "must authorize"} {
+	for _, reason := range []string{"bad credentials", "requires authentication", "authentication failed", "input required and not supplied: token", "could not read username for 'https://github.com'", "resource not accessible", "permission denied", "insufficient permission", "insufficient scope", "not permitted", "requires additional permissions", "saml", "single sign-on", "sso authorization", "must authorize"} {
 		if strings.Contains(line, reason) {
 			return true
 		}
@@ -68,7 +135,7 @@ func GitHubAccessDenied(line string) bool {
 
 // The first line of an Actions Run group is a caption. The following lines
 // are the actual script. Shell metadata and environment entries are not code.
-func releaseLookupEvidence(group []string) []string {
+func releaseLookupEvidence(group []string, exitCode string) []string {
 	if len(group) < 3 || !strings.HasPrefix(logText(group[0]), "##[group]Run ") {
 		return nil
 	}
@@ -85,15 +152,17 @@ func releaseLookupEvidence(group []string) []string {
 			options := strings.Join(shell[1:len(shell)-1], " ")
 			switch options {
 			case "-e", "--noprofile --norc -e":
-				return releaseScriptEvidence(group[1:1+len(script)], strings.Join(script, "\n"), false)
+				return releaseScriptEvidence(group[1:1+len(script)], strings.Join(script, "\n"), false, exitCode)
 			case "-e -o pipefail", "--noprofile --norc -e -o pipefail":
-				return releaseScriptEvidence(group[1:1+len(script)], strings.Join(script, "\n"), true)
+				return releaseScriptEvidence(group[1:1+len(script)], strings.Join(script, "\n"), true, exitCode)
 			default:
 				return nil
 			}
 		}
 
-		script = append(script, text)
+		// A blank script line is reduced to its timestamp by redaction.
+		// Keep the blank line and the original indentation of other lines.
+		script = append(script, runnerScriptTime.ReplaceAllString(line, ""))
 	}
 
 	return nil

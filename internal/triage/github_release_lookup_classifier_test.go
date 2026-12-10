@@ -2,10 +2,12 @@ package triage
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
 
@@ -118,6 +120,13 @@ func TestReleaseLookupRejectsAmbiguousScripts(t *testing.T) {
 		{"reassigned variable", "API=" + cpodEndpoint + "\nAPI=https://example.org\ncurl -f \"$API\""},
 		{"different variable", "API=" + cpodEndpoint + "\ncurl -f \"$OTHER\""},
 		{"computed endpoint", "API=$(cat source)\ncurl -f \"$API\""},
+		{"unknown command before local filter", request + "\n./another-request\nsort -V"},
+		{"extra strict-mode argument", "set -euo pipefail extra\n" + request},
+		{"alternate recipe check", "grep -q version: remote-config\n" + request},
+		{"shell option changed", "set -euo pipefail\nset +e\n" + request},
+		{"local filter runs helper", request + " | sort --compress-program=helper"},
+		{"another curl in local pipeline", request + " | jq . | curl -T - https://example.org"},
+		{"ignored failed lookup", request + " || exit 0"},
 		{"conditional fallback", request + " || :\nexit 1"},
 		{"nested fallback", "TAG=$(" + request + " || :)\nexit 1"},
 		{"negated", "! " + request},
@@ -156,6 +165,10 @@ func TestReleaseLookupRequiresFailureEvidence(t *testing.T) {
 		{"historical flat logs", func(in *Input) { in.EvidenceVersion = 0 }},
 		{"missing line origins", func(in *Input) { in.LineSources = nil }},
 		{"permission annotation", func(in *Input) { in.Annotations = []string{"Resource not accessible by integration"} }},
+		{"missing workflow token", func(in *Input) { in.Annotations = []string{"Input required and not supplied: token"} }},
+		{"GitHub credential prompt", func(in *Input) {
+			in.Annotations = []string{"could not read Username for 'https://github.com': terminal prompts disabled"}
+		}},
 		{"explicit SSO", func(in *Input) {
 			in.Lines = append(in.Lines, "SAML SSO authorization required")
 			in.LineSources = contiguousSources(in.Lines)
@@ -190,4 +203,92 @@ func TestReleaseLookupRequiresJobConsensus(t *testing.T) {
 	if err != nil || signal.Authoritative || !signal.ReviewRequired || signal.ClassifierID != "mixed-job-evidence" {
 		t.Fatalf("mixed-job assessment=%+v err=%v", signal, err)
 	}
+}
+
+func TestReleaseLookupPipelinePropagatesFailure(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		page := hegel.Draw(ht, hegel.Integers(1, 100))
+		request := "TAG=$(curl -fsSL 'https://api.github.com/repos/helm/helm/releases?per_page=" + strconv.Itoa(page) + "' | jq -r .tag_name | sort -rV | head -n1)"
+		strict := hegel.Draw(ht, hegel.Booleans())
+		runnerPipefail := hegel.Draw(ht, hegel.Booleans())
+
+		script := []string{}
+		if strict {
+			script = append(script, "set -euo pipefail")
+		}
+
+		version := strconv.Itoa(hegel.Draw(ht, hegel.Integers(1, 100)))
+		script = append(script, "grep -q '^version: "+version+`\.' snapcraft.yaml`, request)
+
+		shell := "shell: /bin/bash -e {0}"
+		if runnerPipefail {
+			shell = lookupShell
+		}
+
+		in := lookupInput(strings.Join(script, "\n"), shell)
+
+		match, err := (githubReleaseLookupClassifier{}).Classify(t.Context(), in)
+		if err != nil || match.Matched != (runnerPipefail || strict) {
+			ht.Fatalf("strict=%t runner pipefail=%t: %+v, %v", strict, runnerPipefail, match, err)
+		}
+	})
+}
+
+func TestReleaseLookupExplicitExitAgreesWithRunner(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		status := hegel.Draw(ht, hegel.Integers(0, 256))
+
+		runner := status
+		if hegel.Draw(ht, hegel.Booleans()) {
+			runner = hegel.Draw(ht, hegel.Integers(1, 255))
+		}
+
+		in := lookupInput("TAG=$(curl -f "+cpodEndpoint+" | jq -r .tag_name) || exit "+strconv.Itoa(status), lookupShell)
+		in.Lines[len(in.Lines)-1] = "##[error]Process completed with exit code " + strconv.Itoa(runner) + "."
+		m, err := (githubReleaseLookupClassifier{}).Classify(t.Context(), in)
+
+		want := status > 0 && status <= 255 && runner == status
+		if err != nil || m.Matched != want {
+			ht.Fatalf("guard=%d runner=%d: %+v, %v", status, runner, m, err)
+		}
+	})
+}
+
+func TestMultilineReleaseLookupPreservesFailureEvidence(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		parts := hegel.Draw(ht, hegel.Integers(1, 12))
+		request := "API=" + cpodEndpoint + "\nTAG=$(curl -f " + strings.Repeat("\\\n --silent ", parts) + `"$API" | jq -r .tag_name)`
+		in := lookupInput(request, lookupShell)
+		m, err := (githubReleaseLookupClassifier{}).Classify(t.Context(), in)
+
+		published := m.Evidence[:min(len(m.Evidence), operation.MaxClassificationEvidence)]
+		if err != nil || !m.Matched || !slices.Contains(published, releaseForbidden) || !slices.Contains(published, in.Lines[len(in.Lines)-1]) {
+			ht.Fatalf("%d continued lines: evidence %v, %v", parts, m.Evidence, err)
+		}
+	})
+}
+
+func TestReleaseStreamRequiresBoundFailure(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		id := strconv.Itoa(hegel.Draw(ht, hegel.Integers(1, 65535)))
+		stream := "curl: (92) HTTP/2 stream " + id + " was not closed cleanly: CANCEL (err 8)"
+		in := lookupInput("TAG=$(curl -fsSL "+cpodEndpoint+" | jq -r .tag_name)", lookupShell)
+		i := len(in.Lines) - 2
+		in.Lines[i] = stream
+
+		message := hegel.Draw(ht, hegel.SampledFrom([]string{"", "jq: parse error: Unfinished string at EOF at line 1, column 10", "jq: unrelated error"}))
+		if message != "" {
+			in.Lines = slices.Insert(in.Lines, i+1, message)
+		}
+
+		in.LineSources = contiguousSources(in.Lines)
+		gap := hegel.Draw(ht, hegel.Integers(0, 3))
+		in.LineSources[len(in.LineSources)-1].Line += gap
+		m, err := (transportClassifier{}).Classify(t.Context(), in)
+
+		want := gap == 0 && message != "jq: unrelated error"
+		if err != nil || m.Matched != want || (want && !slices.Contains(m.Evidence, stream)) {
+			ht.Fatalf("stream %s followed by %q, gap %d: %+v, %v", id, message, gap, m, err)
+		}
+	})
 }

@@ -293,3 +293,41 @@ func TestReleaseLookupRedactionPreservesReasonsToAbstain(t *testing.T) {
 		})
 	}
 }
+
+func TestReleaseListQuerySurvivesOnlyPublicPagination(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		page := hegel.Draw(ht, hegel.OneOf(hegel.Integers(1, 100), hegel.Integers(-1000, 1000)))
+		query := "?per_page=" + strconv.Itoa(page)
+		modifier := hegel.Draw(ht, hegel.SampledFrom([]string{"", "&token=private-fixture", "#private-fixture", "&per_page=5"}))
+		url := "https://api.github.com/repos/helm/helm/releases" + query + modifier
+		quote := hegel.Draw(ht, hegel.SampledFrom([]string{"", "'", `"`}))
+		script := "TAG=$(curl -fsSL " + quote + url + quote + ")"
+		safe := page >= 1 && page <= 100 && modifier == ""
+
+		got := redactedDiagnostic(script)
+		if redactedDiagnostic(got) != got || strings.Contains(got, "private-fixture") || (got == script) != safe {
+			ht.Fatalf("redacted %q to %q; public pagination %t", script, got, safe)
+		}
+	})
+}
+
+func TestHelmReleaseListGatewayTimeoutRetainsRequest(t *testing.T) {
+	fixture := readClassificationReplay(t, "../../fixtures/triage/github-release-list-stream-cancel.json")
+	lines := strings.Split(fixture.Jobs[0].Log, "\n")
+
+	i := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "curl: (92)") })
+	if i < 0 || i+2 >= len(lines) {
+		t.Fatal("missing stream diagnostic in the Helm job")
+	}
+
+	lines[i] = "curl: (22) The requested URL returned error: 504"
+	lines[i+2] = "##[error]Process completed with exit code 22."
+	fixture.Jobs[0].Log = strings.Join(slices.Delete(lines, i+1, i+2), "\n")
+	fixture.Jobs[0].Annotations = []string{"Process completed with exit code 22."}
+	service := New(replayGateway{jobs: fixture.Jobs, path: fixture.WorkflowPath})
+
+	result := service.collectRepositoryResult(t.Context(), (Options{}).withDefaults(), triage.New(triage.Registry(), nil), "snapcrafters/example", "scan:fixture")
+	if len(result.Assessments) != 1 || !result.Assessments[0].Classification.Authoritative || result.Assessments[0].Classification.ClassifierID != "external-transport" {
+		t.Fatalf("release lookup 504: %+v", result.Assessments)
+	}
+}

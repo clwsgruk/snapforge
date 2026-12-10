@@ -18,6 +18,7 @@ var (
 	// Removing userinfo from a command could turn an authenticated request into
 	// evidence of an ordinary public lookup. Keep that URL unavailable to triage.
 	credentialedAPIURL      = regexp.MustCompile(`(?i)https://[^/\s"'<>]*@api\.github\.com/[^\s"'<>]*`)
+	fragmentAPIURL          = regexp.MustCompile(`(?i)https://api\.github\.com/repos/[^\s"'<>#]+/releases[^\s"'<>#]*#[^\s"'<>]*`)
 	pullRequestQuery        = regexp.MustCompile(`^[0-9]+$`)
 	embeddedGitHubToken     = regexp.MustCompile(`(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,})`)
 	privateKeyBegin         = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
@@ -121,6 +122,8 @@ func redactJSONValue(key string, value any) any {
 
 func redactedDiagnostic(value string) string {
 	value = credentialedAPIURL.ReplaceAllString(value, "[credentialed GitHub API URL]")
+	// Dropping a fragment can also hide shell expansions in a URL operand.
+	value = fragmentAPIURL.ReplaceAllString(value, "[GitHub API URL with fragment]")
 	value = embeddedGitHubToken.ReplaceAllString(value, "[redacted]")
 
 	return operation.Diagnostic(value)
