@@ -65,34 +65,47 @@ func (r *EvidenceRecorder) recordSessions(input RunInput, model, directory strin
 		first.Status, first.Result = "retried", "The classifier answer required a format retry."
 	}
 
-	save := func(name, events string, session operation.AgentSession, includeFinal bool) error {
-		if session.ValidatedFor != "" && len(session.Answer) == 0 {
-			includeFinal = false
-		}
-
-		session.Transcript, session.CostUSD, session.Patches = readSession(root, events, key, includeFinal)
-
-		data, err := json.Marshal(session)
-		if len(data) > operation.MaxSessionBytes && len(session.Patches) > 0 {
-			session.Patches = nil
-			data, err = json.Marshal(session)
-		}
-
-		if err != nil {
-			return err
-		}
-
-		return r.write(input.EvidenceName+name, operation.PublicEvidenceSession, input.Iteration, data)
-	}
-	if err := save("-session.json", "transcript.jsonl", first, !retry && runErr == nil); err != nil {
+	if err := r.saveSession(root, input, key, "-session.json", "transcript.jsonl", first, !retry && runErr == nil); err != nil {
 		return err
 	}
 
 	if retry {
-		return save("-retry-session.json", "retry-events.jsonl", final, runErr == nil)
+		return r.saveSession(root, input, key, "-retry-session.json", "retry-events.jsonl", final, runErr == nil)
 	}
 
 	return nil
+}
+
+func (r *EvidenceRecorder) saveSession(root *os.Root, input RunInput, key []byte, name, events string, session operation.AgentSession, includeFinal bool) error {
+	if session.ValidatedFor != "" && len(session.Answer) == 0 {
+		includeFinal = false
+	}
+
+	activity := readSession(root, events, key, includeFinal)
+
+	session.Transcript, session.CostUSD, session.Patches = activity.text, activity.cost, activity.patches
+	if input.Task.Purpose == Classify {
+		stage := session.Status
+		if stage == "retried" {
+			stage = activity.retryStage
+		}
+
+		if message := readClassificationRejection(root, events, stage); message != "" {
+			session.Result = publicSessionText(message, key, operation.SessionText)
+		}
+	}
+
+	data, err := json.Marshal(session)
+	if len(data) > operation.MaxSessionBytes && len(session.Patches) > 0 {
+		session.Patches = nil
+		data, err = json.Marshal(session)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	return r.write(input.EvidenceName+name, operation.PublicEvidenceSession, input.Iteration, data)
 }
 
 func (r Result) description() string {
@@ -126,19 +139,26 @@ func publicSessionText(text string, key []byte, redact func(string) string) stri
 	return text
 }
 
-func readSession(root *os.Root, name string, key []byte, includeFinal bool) (string, *float64, []operation.SessionPatch) {
+type sessionActivity struct {
+	text       string
+	cost       *float64
+	patches    []operation.SessionPatch
+	retryStage string // The terminal format-retry marker appended by the entrypoint.
+}
+
+func readSession(root *os.Root, name string, key []byte, includeFinal bool) sessionActivity {
 	const unavailable = "Session transcript unavailable."
 
 	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return unavailable, nil, nil
+		return sessionActivity{text: unavailable}
 	}
 
 	defer func() { _ = file.Close() }()
 
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return unavailable, nil, nil
+		return sessionActivity{text: unavailable}
 	}
 
 	return sessionEvents(file, key, includeFinal)
@@ -187,7 +207,7 @@ func (c *stepCosts) observe(e streamEvent) {
 	c.sum += *e.Part.Cost
 }
 
-func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *float64, []operation.SessionPatch) {
+func sessionEvents(reader io.Reader, key []byte, includeFinal bool) sessionActivity {
 	const budget = 64 << 20
 
 	limited := &io.LimitedReader{R: reader, N: budget}
@@ -205,10 +225,16 @@ func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *fl
 			continue
 		}
 
+		transcript.retryStage = ""
+
 		if json.Unmarshal(scanner.Bytes(), &event) != nil {
 			cost.incomplete = true
 
 			continue
+		}
+
+		if event.Type == "snapforge_format_retry" || event.Type == "snapforge_classification_retry" {
+			transcript.retryStage = classifierRetryStage(event.Code)
 		}
 
 		cost.observe(event)
@@ -222,6 +248,7 @@ func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *fl
 
 	if scanner.Err() != nil || limited.N == 0 {
 		cost.incomplete = true
+		transcript.retryStage = ""
 
 		transcript.WriteString("\n[remaining events unavailable]")
 	}
@@ -231,13 +258,15 @@ func sessionEvents(reader io.Reader, key []byte, includeFinal bool) (string, *fl
 		text = "No public messages or tool calls recorded."
 	}
 
-	patches := operation.RecordedPatches(transcript.String(), text, transcript.patches)
-
-	if cost.incomplete || len(cost.seen) == 0 || len(cost.open) > 0 || math.IsInf(cost.sum, 0) {
-		return text, nil, patches
+	activity := sessionActivity{
+		text: text, retryStage: transcript.retryStage,
+		patches: operation.RecordedPatches(transcript.String(), text, transcript.patches),
+	}
+	if !cost.incomplete && len(cost.seen) > 0 && len(cost.open) == 0 && !math.IsInf(cost.sum, 0) {
+		activity.cost = &cost.sum
 	}
 
-	return text, &cost.sum, patches
+	return activity
 }
 
 type sessionTranscript struct {
@@ -246,6 +275,7 @@ type sessionTranscript struct {
 	previous    string
 	detailBytes int
 	messageID   string
+	retryStage  string
 	toolCount   int
 	patchBytes  int
 	patches     []operation.SessionPatch

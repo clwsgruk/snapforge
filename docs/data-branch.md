@@ -105,7 +105,11 @@ against the embedded [classification](../internal/operation/schemas/classify.jso
 [repair](../internal/operation/schemas/remediate.json) schema. Sessions record the
 checked purpose in `validated_for`. The optional `answer` contains the canonical
 JSON when its public copy is safe and fits within 16 KiB. A retry or an older
-session can have neither field. Each session records its model, status, result and redacted transcript. Assistant
+session can have neither field. Each session records its model, status, result and redacted transcript.
+For rejected classifier answers, the result can give a parser reason and one-based
+line and column, or the schema field and received JSON type. The first invocation
+keeps its diagnostic when a format retry succeeds. Older sessions show the
+generic failure stage. Assistant
 messages and allowlisted tool names and statuses retain their order. In records with
 `transcript_format: indented-v1`, each continuation line of assistant text has one
 leading tab so a quoted tool label stays part of the message. An indented line after a tool records its optional public summary. Shell summaries name recognized programs and selected literal arguments. File tools record the requested path and can include safe search patterns, filename filters and read ranges. Fetch summaries keep the origin and allowlisted public source or documentation paths. Failed sessions retain

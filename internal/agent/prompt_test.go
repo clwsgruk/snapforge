@@ -49,7 +49,7 @@ func TestToolActivityExcludesPrivateEventPayloads(t *testing.T) {
 			ht.Fatal(err)
 		}
 
-		if got, _, _ := sessionEvents(bytes.NewReader(data), nil, true); got != "Tool: read "+status {
+		if got := sessionEvents(bytes.NewReader(data), nil, true).text; got != "Tool: read "+status {
 			ht.Fatalf("unexpected public activity: %q", got)
 		}
 	})

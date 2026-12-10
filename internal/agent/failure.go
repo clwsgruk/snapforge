@@ -51,6 +51,10 @@ func containerFailure(ctx context.Context, err error) string {
 	}
 
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		if stage := classifierRetryStage(exit.ExitCode()); stage != "" {
+			return stage
+		}
+
 		switch exit.ExitCode() {
 		case 64:
 			return "agent-task-contract"
@@ -58,12 +62,6 @@ func containerFailure(ctx context.Context, err error) string {
 			return "agent-answer-too-large"
 		case 66:
 			return "agent-key-mount"
-		case 67:
-			return "agent-answer-missing"
-		case 68:
-			return "agent-answer-json"
-		case 69:
-			return "agent-answer-fields"
 		case 70:
 			return "agent-opencode"
 		case 72:
@@ -74,4 +72,17 @@ func containerFailure(ctx context.Context, err error) string {
 	}
 
 	return "agent-container"
+}
+
+func classifierRetryStage(code int) string {
+	switch code {
+	case 67:
+		return "agent-answer-missing"
+	case 68:
+		return "agent-answer-json"
+	case 69:
+		return "agent-answer-fields"
+	default:
+		return ""
+	}
 }

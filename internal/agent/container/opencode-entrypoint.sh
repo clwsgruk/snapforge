@@ -71,7 +71,7 @@ run_agent() {
             '{status: $status, summary: "The model provider did not produce a candidate."}' \
             >"$OUTPUT/result.json" || return 70
     elif [ "$PURPOSE" = classify ]; then
-        python3 -I "$ANSWER_ADAPTER" "$CONTRACT" <"$events" >"$OUTPUT/result.json" 2>/dev/null || return $?
+        python3 -I "$ANSWER_ADAPTER" "$CONTRACT" --diagnostic <"$events" >"$OUTPUT/result.json" 2>"$events.rejection.json" || return $?
     fi
 }
 

@@ -55,7 +55,7 @@ state is read-only. Dismissing a failed repair records the decision without rese
 ## §5 - Public evidence
 
 Redact public Actions logs, summaries, artifacts and data records. Link only to redacted
-evidence. Withhold an unsafe exact patch. Record the host-rendered prompt and a digest-bound record for each classification or repair session, including classifier format retries and repair retries for missing or malformed results. Redact assistant text and results and allowlist tool names, statuses and bounded input summaries. For completed workspace file edits, project only bounded public-safe unified diff hunks and bind them to the recorded call. Omit raw shell payloads, other tool output and URL credentials. Keep raw model transcripts and provider sessions private. [Public evidence](../docs/safety-model.md#evidence)
+evidence. Withhold an unsafe exact patch. Record the host-rendered prompt and a digest-bound record for each classification or repair session, including classifier format retries and repair retries for missing or malformed results. Redact assistant text and results and allowlist tool names, statuses and bounded input summaries. For completed workspace file edits, project only bounded public-safe unified diff hunks and bind them to the recorded call. Omit raw shell payloads, other tool output and URL credentials. Render classifier rejections from bounded parser positions, fixed reasons and recognized schema fields and types. Keep raw model transcripts and provider sessions private. [Public evidence](../docs/safety-model.md#evidence)
 
 ## §6 - Revision provenance
 

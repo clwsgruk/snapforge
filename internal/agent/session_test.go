@@ -20,13 +20,13 @@ func TestSessionCostCountsDistinctReportedSteps(t *testing.T) {
 		}
 		stream := step("first", first) + step("second", second) + step("first", first)
 
-		_, got, _ := sessionEvents(strings.NewReader(stream), nil, false)
+		got := sessionEvents(strings.NewReader(stream), nil, false).cost
 		if got == nil || *got != first+second {
 			ht.Fatalf("incorrect session cost for %v + %v", first, second)
 		}
 
 		for _, extra := range []string{`{"type":"step_finish","part":{"id":"third"}}`, `{"type":"step_start","part":{"messageID":"incomplete"}}`, "incomplete JSON"} {
-			_, got, _ := sessionEvents(strings.NewReader(stream+extra), nil, false)
+			got := sessionEvents(strings.NewReader(stream+extra), nil, false).cost
 			if got != nil {
 				ht.Fatal("partial stream reported a total")
 			}
@@ -41,12 +41,12 @@ func TestSessionTranscriptRendersOnlyPublicMessages(t *testing.T) {
 {"type":"tool_use","part":{"tool":"read","state":{"status":"completed","output":"private content"}}}
 {"type":"text","part":{"messageID":"n","text":"Found the package."}}`
 
-	got, _, _ := sessionEvents(strings.NewReader(stream), nil, true)
+	got := sessionEvents(strings.NewReader(stream), nil, true).text
 	if got != "Assistant: Inspecting the manifest.\nTool: read completed\nAssistant: Found the package." {
 		t.Fatalf("unexpected transcript: %s", got)
 	}
 
-	got, _, _ = sessionEvents(strings.NewReader(stream), []byte("the manifest"), true)
+	got = sessionEvents(strings.NewReader(stream), []byte("the manifest"), true).text
 	if got != "[content withheld]" {
 		t.Fatal("credential split across event chunks was published")
 	}
@@ -80,7 +80,7 @@ func TestSessionMultilineCommentaryAcrossChunks(t *testing.T) {
 				want += "\nAssistant: terminal-canary"
 			}
 
-			got, _, _ := sessionEvents(strings.NewReader(stream), nil, success)
+			got := sessionEvents(strings.NewReader(stream), nil, success).text
 			if got != want {
 				ht.Fatalf("session order: got %q, want %q", got, want)
 			}
@@ -93,7 +93,7 @@ func TestRetryMarkerClosesRejectedAnswer(t *testing.T) {
 {"type":"snapforge_format_retry","code":68}
 {"type":"tool_use","part":{"tool":"read","state":{"status":"completed"}}}`
 
-	got, _, _ := sessionEvents(strings.NewReader(stream), nil, false)
+	got := sessionEvents(strings.NewReader(stream), nil, false).text
 	if got != "Retry after invalid classifier JSON.\nTool: read completed" {
 		t.Fatalf("retry activity: %q", got)
 	}
@@ -129,12 +129,12 @@ func TestToolDetailsSelectOnlyThePublicInput(t *testing.T) {
 
 			prefix := "Tool: " + item.tool + " completed"
 
-			got, _, _ := sessionEvents(bytes.NewReader(data), nil, true)
+			got := sessionEvents(bytes.NewReader(data), nil, true).text
 			if got != prefix+"\n\t"+item.want {
 				ht.Fatalf("public %s: %q", item.tool, got)
 			}
 
-			got, _, _ = sessionEvents(bytes.NewReader(data), []byte(item.value), true)
+			got = sessionEvents(bytes.NewReader(data), []byte(item.value), true).text
 			if got != prefix {
 				ht.Fatalf("private %s argument escaped: %q", item.tool, got)
 			}
@@ -150,7 +150,7 @@ func TestToolDetailsLeaveRoomForAssistantOutput(t *testing.T) {
 		final := strings.Repeat("z", 12000)
 		stream := strings.Repeat(event, count) + fmt.Sprintf(`{"type":"text","part":{"text":%q}}`, final)
 
-		got, _, _ := sessionEvents(strings.NewReader(stream), nil, true)
+		got := sessionEvents(strings.NewReader(stream), nil, true).text
 		if !strings.HasSuffix(got, "\nAssistant: "+final) || strings.Count(got, "Tool: read completed") != count ||
 			strings.Count(got, "\n\t"+field) != (8<<10)/(len(field)+2) {
 			ht.Fatal("tool summaries displaced assistant output or changed call order")
@@ -166,7 +166,7 @@ func TestFailedSessionCommitsOnlyEarlierAssistantMessages(t *testing.T) {
 			"{\"type\":\"text\",\"part\":{\"messageID\":\"two\",\"text\":\"rejected answer\"}}\n" +
 			"{\"type\":\"step_start\",\"part\":{\"messageID\":\"three\"}}\n" +
 			"{\"type\":\"text\",\"part\":{\"messageID\":\"three\",\"text\":\" \"}}\n" + end
-		text, _, _ := sessionEvents(strings.NewReader(stream), nil, false)
+		text := sessionEvents(strings.NewReader(stream), nil, false).text
 
 		want := "Assistant: " + word
 		if end != "" {
@@ -202,7 +202,9 @@ func TestOpenCodeEditMetadataBindsOnlyPublicChangesToTheirCall(t *testing.T) {
 
 		stream := "{\"type\":\"tool_use\",\"part\":{\"tool\":\"shell\",\"state\":{\"status\":\"completed\",\"input\":{\"command\":\"git status --short\"}}}}\n" + string(event)
 		for _, key := range [][]byte{nil, []byte("before")} {
-			text, _, patches := sessionEvents(strings.NewReader(stream), key, true)
+			activity := sessionEvents(strings.NewReader(stream), key, true)
+
+			text, patches := activity.text, activity.patches
 			if text != "Tool: shell completed\n\tgit status --short\nTool: edit "+status+"\n\t"+file {
 				ht.Fatalf("editing disturbed public call summaries: %q", text)
 			}
@@ -240,7 +242,7 @@ func TestDetailedFileArgumentsSurvivePublicationWithoutRawState(t *testing.T) {
 				want = fmt.Sprintf(`{"path":%q,"pattern":"**/*.yaml","include":"*.{yaml,yml}"}`, path)
 			}
 
-			got, _, _ := sessionEvents(bytes.NewReader(e), nil, true)
+			got := sessionEvents(bytes.NewReader(e), nil, true).text
 			if got != "Tool: "+tool+" completed\n\t"+want {
 				ht.Fatalf("%s arguments changed: %s", tool, got)
 			}
