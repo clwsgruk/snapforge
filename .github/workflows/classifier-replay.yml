@@ -1,0 +1,64 @@
+name: Classifier replay
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  historical-jobs:
+    if: github.repository == 'clwsgruk/snapforge' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 55
+    environment: repair-agent
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the controller revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the historical classifier inputs
+        run: |
+          git fetch --depth=1 --no-tags origin 40b00667cd99165a2bfe2be8941b580e73b3bac2
+          root=$(mktemp -d /var/tmp/snapforge-replay.XXXXXXXX)
+          install -d -m 0700 "$root/private" "$root/public"
+          echo "SNAPFORGE_CLASSIFIER_REPLAY=$root" >> "$GITHUB_ENV"
+
+      - name: Build the worker
+        id: worker
+        uses: ./.github/actions/setup-worker
+
+      - name: Build the production agent image
+        id: agent
+        uses: ./.github/actions/build-agent
+
+      - name: Prepare the private OpenRouter key
+        env:
+          SNAPFORGE_OPENROUTER_SECRET: ${{ secrets.OPENROUTER_API_KEY }}
+        run: snapforge agent credential --work-dir "$SNAPFORGE_CLASSIFIER_REPLAY/private"
+
+      - name: Replay fixed historical jobs in read-only checkouts
+        env:
+          AGENT_IMAGE: ${{ steps.agent.outputs.image }}
+        run: go test -count=1 -v -timeout=45m -run '^TestHostedClassifierReplay$' ./internal/agent
+
+      - name: Upload published-format session evidence
+        if: always() && env.SNAPFORGE_CLASSIFIER_REPLAY != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: classifier-replay-sessions
+          path: ${{ env.SNAPFORGE_CLASSIFIER_REPLAY }}/public/**/*-session.json
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Remove the key and replay workspace
+        if: always() && env.SNAPFORGE_CLASSIFIER_REPLAY != ''
+        run: |
+          if [[ "$SNAPFORGE_CLASSIFIER_REPLAY" == /var/tmp/snapforge-replay.* ]]; then
+            if command -v snapforge >/dev/null; then
+              snapforge agent cleanup --work-dir "$SNAPFORGE_CLASSIFIER_REPLAY/private"
+            fi
+            rm -rf -- "$SNAPFORGE_CLASSIFIER_REPLAY"
+          fi

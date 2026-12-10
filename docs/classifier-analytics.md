@@ -25,3 +25,18 @@ defined population and reference labels.
 
 See [failure classifiers](classifiers.md) for the decision policy and
 [data branch and publication](data-branch.md) for record provenance.
+
+## Replay historical classifier inputs
+
+Run **Classifier replay** from the Actions tab on `main` to check a change to the
+agent image, model or answer contract. It reads the archived Cumulonimbus, Helm
+and Signal Desktop job evidence at the pinned data revision, checks each prompt
+digest, and runs the current classifier against the original checkout. The job
+also exercises OpenCode search tools and makes a live structured correction
+after a deliberately malformed first answer.
+
+The workflow uses the provider credential from `repair-agent` and read-only
+checkouts. Results appear in the job log and the `classifier-replay-sessions`
+artifact. Inspect the separate session files for first-pass success, correction
+reasons, validated diagnoses and cost. The job log includes duration and total
+tokens. These trials have no target-write credentials or publisher.
