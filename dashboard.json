@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-10T04:04:00.279426075Z",
+  "generated_at": "2026-12-10T04:07:40.086270139Z",
   "application_version": "1d803bcc50e504b7c171f4f09f773c6963a55429",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -16539,15 +16539,67 @@
     {
       "id": "op-classify-1e8aa1191a68bb5e231b4fadb4abd42b",
       "kind": "classify",
-      "status": "pending",
+      "status": "failed",
+      "outcome": "worker-error",
+      "reason": "The classification worker did not produce a usable verdict.",
       "subject": {
         "repository": "snapcrafters/cumulonimbus",
         "finding_id": "finding-ddd9ca6c10897f93c57da1e30dc05286"
       },
       "created_at": "2026-12-10T04:03:21Z",
-      "updated_at": "2026-12-10T04:03:21Z",
+      "updated_at": "2026-12-10T04:07:00.307341061Z",
+      "completed_at": "2026-12-10T04:07:00.307341061Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 48468708658,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-10T04:07:00.307341061Z",
+          "completed_at": "2026-12-10T04:07:00.307341061Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-d2b0b63958da5a325b6187619c53fd85",
+          "member": "public/job-148789738993-prompt.txt",
+          "ref": {
+            "name": "job-148789738993-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 13490,
+            "digest": "sha256:b99734d8c1ec2fa1c4a5d6751eced039339fa3e4bdcd1f2c20c33fd5c1184249"
+          }
+        },
+        {
+          "event_id": "evt-d2b0b63958da5a325b6187619c53fd85",
+          "member": "public/job-148789738993-session.json",
+          "ref": {
+            "name": "job-148789738993-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 989,
+            "digest": "sha256:6608815cc94762c5c91706955135c0b0064521825bd08cad2a81da13fe68bf4f"
+          }
+        },
+        {
+          "event_id": "evt-d2b0b63958da5a325b6187619c53fd85",
+          "member": "public/job-148789738993-retry-session.json",
+          "ref": {
+            "name": "job-148789738993-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 584,
+            "digest": "sha256:36c358d5d0586b3df9f9e459203a12230f0b92480a968e3b1e5c25d366289f27"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -29416,6 +29468,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/48468708658/attempts/1"
+    },
+    {
+      "event_id": "evt-d2b0b63958da5a325b6187619c53fd85",
+      "recorded_at": "2026-12-10T04:07:40.086270139Z",
+      "operation_id": "op-classify-1e8aa1191a68bb5e231b4fadb4abd42b",
+      "kind": "classify",
+      "action": "classify.failed",
+      "repository": "snapcrafters/cumulonimbus",
+      "actor": "github-actions[bot]",
+      "status": "failed",
+      "outcome": "worker-error",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48468708658,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/48468708658/attempts/1",
+      "reason": "The classification worker did not produce a usable verdict."
     }
   ]
 }
