@@ -3,15 +3,67 @@
   "operation": {
     "id": "op-classify-87b1008c3d0de5a01374e6986b0eb0e3",
     "kind": "classify",
-    "status": "pending",
+    "status": "failed",
+    "outcome": "worker-error",
+    "reason": "The classification worker did not produce a usable verdict.",
     "subject": {
       "repository": "snapcrafters/cumulonimbus",
       "finding_id": "finding-ddd9ca6c10897f93c57da1e30dc05286"
     },
     "created_at": "2026-12-10T08:03:39Z",
-    "updated_at": "2026-12-10T08:03:39Z",
+    "updated_at": "2026-12-10T08:07:01.65735341Z",
+    "completed_at": "2026-12-10T08:07:01.65735341Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 48500656534,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-10T08:07:01.65735341Z",
+        "completed_at": "2026-12-10T08:07:01.65735341Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-46718fc9fae32372ecb12a5f236d8bdb",
+        "member": "public/job-148789738993-prompt.txt",
+        "ref": {
+          "name": "job-148789738993-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 13490,
+          "digest": "sha256:9b5b93913d9fa5b744788d4b3ce7351e41ce41bb98d5571d2349223357be43b5"
+        }
+      },
+      {
+        "event_id": "evt-46718fc9fae32372ecb12a5f236d8bdb",
+        "member": "public/job-148789738993-session.json",
+        "ref": {
+          "name": "job-148789738993-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 977,
+          "digest": "sha256:0c4400510a86dcc9ac2e9437df5e2febee4bcada2cc471141d2ffdd860a9cd3d"
+        }
+      },
+      {
+        "event_id": "evt-46718fc9fae32372ecb12a5f236d8bdb",
+        "member": "public/job-148789738993-retry-session.json",
+        "ref": {
+          "name": "job-148789738993-retry-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 578,
+          "digest": "sha256:7ebfa46806594204ad05a01301bf375b06f196022c2a52962249a6c55500987a"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -34,5 +86,14 @@
       "evidence_digest": "sha256:8881010056159125a43db4a73e7bf45b451b14c069fc99f19a7cc3145e6b9460"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-46718fc9fae32372ecb12a5f236d8bdb",
+      "payload_digest": "sha256:9d7d2f090c0e9e98a31c889c8bdba330eb856a7a7e44dd5c5dbaea5ebb05e6a5",
+      "occurred_at": "2026-12-10T08:07:01.65735341Z",
+      "status": "failed",
+      "outcome": "worker-error"
+    }
+  ],
+  "terminal_event_id": "evt-46718fc9fae32372ecb12a5f236d8bdb"
 }
