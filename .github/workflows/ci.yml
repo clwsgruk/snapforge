@@ -199,6 +199,7 @@ jobs:
             snapforge agent credential --work-dir "$work_dir" --github-output "$work_dir/ready"
           test "$(cat "$work_dir/ready")" = status=ready
           docker --config /proc/self --host unix:///var/run/docker.sock run --rm --pull=never \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/workspace,readonly" \
             --read-only --user "$(id -u):$(id -g)" --cap-drop=all --security-opt=no-new-privileges \
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777 \
             --mount "type=bind,src=$work_dir/.agent-provider-key,dst=/run/agent-credentials/openrouter,readonly" \
@@ -207,6 +208,8 @@ jobs:
               test "$(stat -c %a /run/agent-credentials/openrouter)" = 600
               test ! -w /run/agent-credentials/openrouter
               test ! -S /var/run/docker.sock
+              rg --files --hidden --glob "ci.yml" .github/workflows | grep -Fxq .github/workflows/ci.yml
+              rg --quiet --fixed-strings "OpenCode agent image" .github/workflows/ci.yml
               OPENROUTER_API_KEY=$(cat /run/agent-credentials/openrouter)
               export OPENROUTER_API_KEY OPENCODE_DISABLE_MODELS_FETCH=1
               test "$OPENROUTER_API_KEY" = snapforge-synthetic-provider-key

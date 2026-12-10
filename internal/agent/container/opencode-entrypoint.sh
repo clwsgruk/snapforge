@@ -35,6 +35,8 @@ export OPENROUTER_API_KEY
 
 MODEL="$(jq -er --arg agent "$AGENT" '.agents[$agent].model | select(type == "string" and startswith("openrouter/"))' "$CONFIG")"
 
+PROVIDER_BASE_URL="$(jq -er '.providers.openrouter.settings.baseURL' "$CONFIG")"
+
 mkdir -p \
     /tmp/opencode/home \
     /tmp/opencode/config \
@@ -49,12 +51,17 @@ EVENT_FILES=("$TRANSCRIPT")
 # invocation can edit the shared output directory.
 PROMPT=$(<"$OUTPUT/prompt.txt")
 
-# Each invocation receives the same host-rendered prompt in a fresh session.
-# Keep a separate private event stream for each session, including format retries.
+# Each invocation has its own private event stream and public session record.
 run_agent() {
-    local stderr_file="$1" events="$2" status=0 provider_status=
-    printf '%s' "$PROMPT" | opencode --standalone --log-level warn run --format json --agent "$AGENT" --model "$MODEL" \
-        >"$events" 2>"$stderr_file" || status=$?
+    local stderr_file="$1" events="$2" retry_code="${3:-}" status=0 provider_status=
+    if [ -n "$retry_code" ]; then
+        printf '%s' "$PROMPT" | python3 -I "$(dirname -- "$0")/classification-correction.py" \
+            "$MODEL" "$PROVIDER_BASE_URL" "$TRANSCRIPT" "$retry_code" >"$events" 2>"$stderr_file" || status=$?
+        if [ "$status" -eq 71 ]; then return 71; fi
+    else
+        printf '%s' "$PROMPT" | opencode --standalone --log-level warn run --format json --agent "$AGENT" --model "$MODEL" \
+            >"$events" 2>"$stderr_file" || status=$?
+    fi
 
     if grep -Eiq 'content[ _-]?(policy|filter)|safety[ _-](refusal|filter)|request (was )?refused|provider refused' \
         "$stderr_file" <(jq -cR 'fromjson? | objects | select(.type == "error") | .error' "$events"); then
@@ -80,9 +87,10 @@ run_agent "$OUTPUT/provider-error.log" "$TRANSCRIPT" || status=$?
 case "$status" in
     67|68|69)
         printf '\n{"type":"snapforge_format_retry","code":%d}\n' "$status" >>"$TRANSCRIPT"
+        retry_code="$status"
         status=0
         EVENT_FILES+=("$OUTPUT/retry-events.jsonl")
-        run_agent "$OUTPUT/retry-provider-error.log" "$OUTPUT/retry-events.jsonl" || status=$?
+        run_agent "$OUTPUT/retry-provider-error.log" "$OUTPUT/retry-events.jsonl" "$retry_code" || status=$?
         ;;
 esac
 
@@ -92,8 +100,9 @@ jq -Rn --arg model "$MODEL" '
     def tokens($name): (try .part.tokens[$name] catch null) | if type == "number" and . >= 0 then floor else 0 end;
     reduce (inputs | fromjson? | objects | select(.type == "step_finish" and (.part | type == "object") and (.part.id | type == "string"))) as $step (
         {model: $model, input_tokens: 0, output_tokens: 0, seen: {}};
-        if .seen[$step.part.id] then . else
-            .seen[$step.part.id] = true
+        (input_filename + ":" + $step.part.id) as $key |
+        if .seen[$key] then . else
+            .seen[$key] = true
             | .input_tokens += ($step | tokens("input"))
             | .output_tokens += ($step | tokens("output"))
         end

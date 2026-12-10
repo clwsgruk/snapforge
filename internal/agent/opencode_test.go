@@ -65,7 +65,8 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 	for _, test := range []struct {
 		name         string
 		event        string
-		retryEvent   string
+		retryReply   string
+		retryHTTP    int
 		retryReason  string
 		providerErr  string
 		wantModel    string
@@ -113,38 +114,73 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 		},
 		{
 			name: "current classifier requires the evidence array", purpose: Classify,
-			event:    `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"single sentence\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
-			wantExit: 69, retryReason: "Retry after invalid classifier fields.",
+			retryReply: correctionReply(`{"status":"completed","summary":"fixture","evidence":"single sentence","disposition":"unknown","confidence":0.2}`),
+			event:      `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"single sentence\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
+			wantExit:   69, retryReason: "Retry after invalid classifier fields.",
 		},
 		{
 			name: "classifier rejects confidence supplied as prose", purpose: Classify,
-			event:    `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":\"likely\"}"}}`,
-			wantExit: 69, retryReason: "Retry after invalid classifier fields.",
+			retryReply: correctionReply(`{"status":"completed","summary":"fixture","evidence":[],"disposition":"unknown","confidence":"likely"}`),
+			event:      `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":\"likely\"}"}}`,
+			wantExit:   69, retryReason: "Retry after invalid classifier fields.",
 		},
 		{
 			name: "non-JSON classifier answer stays private", purpose: Classify,
-			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}`, wantExit: 68, retryReason: "Retry after invalid classifier JSON.",
+			retryReply: correctionReply("sensitive fixture text"),
+			event:      `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}`, wantExit: 68, retryReason: "Retry after invalid classifier JSON.",
 		},
 		{
-			name: "new session recovers with its own verdict and both usage totals", purpose: Classify,
-			event: `{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}
-{"type":"step_finish","part":{"id":"first","cost":0.01,"tokens":{"input":10,"output":8}}}`,
+			name: "structured correction recovers with its own verdict and both usage totals", purpose: Classify,
+			event: `{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","input":{"path":"/workspace/../output/prompt.txt"},"output":"sensitive fixture text"}}}
+{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","input":{"path":"/run/agent-credentials/openrouter"},"output":"synthetic-provider-key"}}}
+{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","input":{"path":"/workspace/snap/snapcraft.yaml"},"output":"source fixture for the correction"}}}
+{"type":"text","part":{"messageID":"final","text":"sensitive fixture text"}}
+{"type":"step_finish","part":{"id":"snapforge-correction-usage","cost":0.01,"tokens":{"input":10,"output":8}}}`,
 			retryReason: "Retry after invalid classifier JSON.",
-			retryEvent: `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"second answer\",\"disposition\":\"unknown\",\"confidence\":0.2,\"evidence\":[\"second answer\"]}"}}
-{"type":"step_finish","part":{"id":"second","cost":0.02,"tokens":{"input":7,"output":6}}}`,
-			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "second answer",
+			retryReply:  correctionReply(`{"status":"completed","summary":"second answer","disposition":"unknown","confidence":0.2,"evidence":["second answer"]}`),
+			wantStatus:  ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "second answer",
+		},
+		{
+			name: "credential in corrected verdict", purpose: Classify,
+			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
+			retryReply:  correctionReply(`{"status":"completed","summary":"synthetic-provider-key","evidence":[],"disposition":"unknown","confidence":0.2}`),
+			retryReason: "Retry after invalid classifier JSON.", wantExit: 71,
+		},
+		{
+			name: "correction provider unavailable", purpose: Classify,
+			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
+			retryReply:  `{"error":{"code":503,"message":"unavailable"}}`,
+			retryReason: "Retry after invalid classifier JSON.", wantStatus: ResultProviderUnavailable,
+		},
+		{
+			name: "explicit refusal in forbidden response", purpose: Classify,
+			event:     `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
+			retryHTTP: 403, retryReply: `{"error":{"code":403,"message":"content_filter"}}`,
+			retryReason: "Retry after invalid classifier JSON.", wantStatus: ResultProviderRefusal,
+		},
+		{
+			name: "forbidden access to provider", purpose: Classify,
+			event:     `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
+			retryHTTP: 403, retryReply: `{"error":{"code":403,"message":"Permission denied"}}`,
+			retryReason: "Retry after invalid classifier JSON.", wantStatus: ResultProviderUnavailable,
+		},
+		{
+			name: "non-string correction content", purpose: Classify,
+			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
+			retryReply:  `{"choices":[{"finish_reason":"stop","message":{"content":64}}]}`,
+			retryReason: "Retry after invalid classifier JSON.", wantExit: 67,
 		},
 		{
 			name: "missing final answer then provider refusal", purpose: Classify,
 			event: `{"type":"text","part":{"messageID":"old","text":"{\"disposition\":\"transient\",\"confidence\":1}"}}
 {"type":"tool_use","part":{"tool":"read","state":{"status":"completed"}}}`,
-			retryEvent:  `{"type":"error","error":{"type":"provider.api","message":"content_policy_violation"}}`,
+			retryReply:  `{"choices":[{"finish_reason":"content_filter","message":{"refusal":"withheld"}}]}`,
 			retryReason: "Retry after missing classifier answer.", wantStatus: ResultProviderRefusal,
 		},
 		{
 			name: "unusable fields then empty retry", purpose: Classify,
 			event:       `{"type":"text","part":{"messageID":"final","text":"{\"confidence\":1}"}}`,
-			retryEvent:  `{"type":"step_start","part":{"messageID":"new"}}`,
+			retryReply:  correctionReply(""),
 			retryReason: "Retry after invalid classifier fields.", wantExit: 67,
 		},
 	} {
@@ -182,12 +218,7 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 
 			bin := t.TempDir()
 
-			retryEvent := test.retryEvent
-			if retryEvent == "" {
-				retryEvent = test.event
-			}
-
-			for name, contents := range map[string]string{"first": test.event, "second": retryEvent, "stderr": test.providerErr} {
+			for name, contents := range map[string]string{"first": test.event, "stderr": test.providerErr} {
 				if err := os.WriteFile(filepath.Join(bin, name), []byte(contents+"\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -197,14 +228,11 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 set -eu
 cd "$MAINTENANCE_OUTPUT"
 [ "$OPENROUTER_API_KEY" = synthetic-provider-key ]
-event=first
-if [ -e received-first ]; then event=second; fi
-[ ! -e received-second ] || exit 1
-cat >"received-$event"
-cmp -s received-first "received-$event" || exit 1
+[ ! -e received-first ] || exit 1
+cat >received-first
 fixtures=$(dirname "$0")
 if [ -n "$(cat "$fixtures/stderr")" ]; then cat "$fixtures/stderr" >&2; exit 1; fi
-cat "$fixtures/$event"
+cat "$fixtures/first"
 printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 `
 
@@ -222,7 +250,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 			t.Setenv("SNAPFORGE_OPENROUTER_KEY_FILE", key)
 			t.Setenv("MAINTENANCE_TASK", task)
 			t.Setenv("MAINTENANCE_OUTPUT", output)
-			t.Setenv("SNAPFORGE_OPENCODE_CONFIG", filepath.Join("container", "opencode.json"))
+			requests := correctionProvider(t, test.retryHTTP, test.retryReply)
 
 			command := exec.CommandContext(t.Context(), "bash", filepath.Join("container", "opencode-entrypoint.sh"))
 
@@ -233,10 +261,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 				t.Fatalf("provider received a different prompt: %v", readErr)
 			}
 
-			_, secondErr := os.Stat(filepath.Join(output, "received-second"))
-			if (secondErr == nil) != (test.retryReason != "") {
-				t.Fatalf("unexpected invocation count, retry stat: %v", secondErr)
-			}
+			checkCorrectionRequest(t, requests, test.retryReason, string(taskData), strings.Contains(test.event, "source fixture for the correction"))
 
 			root, rootErr := os.OpenRoot(output)
 			if rootErr != nil {
@@ -274,7 +299,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 				t.Fatal("classifier adaptation changed a verdict or its evidence")
 			}
 
-			if test.retryEvent != "" && test.wantStatus == ResultCompleted {
+			if test.retryReply != "" && test.wantStatus == ResultCompleted {
 				input := boundaryRunInput(t)
 
 				input.Task.Purpose, input.EvidenceName = purpose, "job-42"

@@ -93,8 +93,8 @@ worker returns the revision that created it.
 The publisher stores each file under `operations/<operation>/evidence/<event>/`.
 The operation JSON’s `public_evidence` entries identify the member path, size and SHA-256
 digest. A classification publishes one `public/job-<job-id>-prompt.txt` and one
-`public/job-<job-id>-session.json`. A fresh format retry shares the prompt and has its
-own `-retry-session.json`. Repairs use `round-<n>` in place of the job ID, including
+`public/job-<job-id>-session.json`. A classifier format correction uses the original task together with the validation
+reason and bounded checkout observations. It has its own `-retry-session.json`. Repairs use `round-<n>` in place of the job ID, including
 one optional correction for a missing or malformed result. The worker passes the
 validation reason and the existing checkout to the correction session.
 

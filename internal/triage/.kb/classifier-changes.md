@@ -13,7 +13,8 @@ IMPORTANT: Read the `.kb/agents.md` file.
 Choose a stable diagnosis ID. Document which evidence the rule trusts, the exact match scope and
 the recovery contract. Rules report matches. The resolver decides authority and routing across
 the participating jobs. Review the need for a policy revision independently of any change to the
-evidence format. Revisit verdict reuse when changing the model or its diagnostic guidance. [Classification policy](../../../docs/classifiers.md) ·
+evidence format. Classifier corrections request strict structured output from OpenRouter and validate
+it locally against the same schema used by the published prompt. Revisit verdict reuse when changing the model or its diagnostic guidance. [Classification policy](../../../docs/classifiers.md) ·
 [Published evidence](../../../docs/classifier-analytics.md)
 
 ## §2 - Rule tests

@@ -90,8 +90,11 @@ controller checkout. OpenRouter serves `z-ai/glm-5.3-flash`. The prompt includes
 an offline guide to Snapcraft builds, snapd, interface connections and AppArmor
 denials. The classifier can inspect the supplied checkout and failed-job evidence.
 A missing final answer, malformed JSON or invalid verdict fields trigger one
-fresh session with the original prompt inside the same eight-minute job deadline.
-The first session records the reason for the retry. Oversized answers, detected
+tool-free correction within the same eight-minute job deadline. The worker sends
+the original task, the validation reason and bounded excerpts of completed
+checkout reads to the configured model through OpenRouter. It requires a provider
+that accepts the classification JSON Schema as a strict response format, then
+validates the returned text locally. Each invocation records its own usage. Oversized answers, detected
 credentials and provider refusals end the attempt immediately. Raw answers stay
 private. Network research is disabled. Each job that invokes OpenCode records its prompt
 and session evidence alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed

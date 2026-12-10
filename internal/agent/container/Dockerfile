@@ -14,7 +14,8 @@ RUN apt-get update && \
         git \
         jq \
         python3 \
-        python3-venv && \
+        python3-venv \
+        ripgrep && \
     rm -rf /var/lib/apt/lists/*
 
 RUN curl --fail --silent --show-error --location \
@@ -27,7 +28,7 @@ RUN curl --fail --silent --show-error --location \
     opencode --version
 
 COPY opencode.json /etc/opencode/opencode.json
-COPY classification-answer.py /usr/local/bin/classification-answer.py
+COPY classification-answer.py classification-correction.py /usr/local/bin/
 COPY opencode-entrypoint.sh /usr/local/bin/snapforge-opencode
 RUN chmod 0755 /usr/local/bin/snapforge-opencode && \
     install -d -m 0755 /run/agent-credentials && \
