@@ -266,6 +266,7 @@ func jobInput(input Input, job JobEvidence) Input {
 	input.EvidenceVersion = job.EvidenceVersion
 	input.JobID = job.ID
 	input.JobName = job.Name
+	input.JobConclusion = job.Conclusion
 	input.Annotations = job.Annotations
 
 	return input

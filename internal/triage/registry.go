@@ -15,6 +15,7 @@ func Registry() []Rule {
 		pagesClassifier{},
 		pagesStateClassifier{},
 		codeloadClassifier{},
+		githubReleaseLookupClassifier{},
 		snapcraftServiceClassifier{},
 		snapcraftBadRequestClassifier{},
 		snapcraftUnknownClassifier{},

@@ -7,26 +7,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
-var standardWorkflowPaths = map[string]string{
-	"pull-request":         ".github/workflows/pull-request.yml",
-	"release-to-candidate": ".github/workflows/release-to-candidate.yml",
-	"promote-to-stable":    ".github/workflows/promote-to-stable.yml",
-	"update":               ".github/workflows/sync-version-with-upstream.yml",
-}
-
-var workflowFilenameAliases = map[string]string{
-	".github/workflows/pull-request.yaml":               standardWorkflowPaths["pull-request"],
-	".github/workflows/test-snap-can-build.yml":         standardWorkflowPaths["pull-request"],
-	".github/workflows/test-snap-can-build.yaml":        standardWorkflowPaths["pull-request"],
-	".github/workflows/release-to-candidate.yaml":       standardWorkflowPaths["release-to-candidate"],
-	".github/workflows/promote-to-stable.yaml":          standardWorkflowPaths["promote-to-stable"],
-	".github/workflows/sync-version-with-upstream.yaml": standardWorkflowPaths["update"],
-	".github/workflows/sync-upstream.yml":               standardWorkflowPaths["update"],
-	".github/workflows/sync-upstream.yaml":              standardWorkflowPaths["update"],
-	".github/workflows/sync-version.yml":                standardWorkflowPaths["update"],
-	".github/workflows/sync-version.yaml":               standardWorkflowPaths["update"],
-}
-
 func inferWorkflowRole(path, name, event, displayTitle string) string {
 	haystack := strings.ToLower(path + " " + name)
 
@@ -58,7 +38,7 @@ func workflowFilenameDrift(workflows []observation.Workflow) []observation.Workf
 	drift := make([]observation.Workflow, 0)
 
 	for _, item := range workflows {
-		expected := workflowFilenameAliases[item.Path]
+		expected := observation.CanonicalWorkflowPath(item.Path)
 		if expected == "" || expected == item.Path {
 			continue
 		}

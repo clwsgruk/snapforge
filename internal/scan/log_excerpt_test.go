@@ -223,3 +223,73 @@ func TestExcerptPreservesOriginalPositionsAndBoundaries(t *testing.T) {
 		}
 	})
 }
+
+func TestReleaseLookupRequiresRetainedCommandContext(t *testing.T) {
+	const path = "../../fixtures/triage/github-release-lookup-403.json"
+
+	fixture := readClassificationReplay(t, path)
+
+	hegel.Test(t, func(ht *hegel.T) {
+		lines := strings.Split(fixture.Jobs[0].Log, "\n")
+		// Insert neutral script comments between the request and the error.
+		// The 50-original-line limit is measured from the Run group heading
+		// (204) to the shell exit annotation (218).
+		padding := hegel.Draw(ht, hegel.Integers(0, 65))
+		lines = slices.Insert(lines, 208, slices.Repeat([]string{"# padding"}, padding)...)
+		log := strings.Join(lines, "\n")
+		want := padding+14 <= 50
+
+		excerpt := extractFailureLog(log, 80)
+
+		sources := make([]triage.LineSource, len(excerpt.Sources))
+		for i, v := range excerpt.Sources {
+			excerpt.Lines[i] = redactedDiagnostic(excerpt.Lines[i])
+			sources[i] = triage.LineSource{Line: v.Line, Segment: v.Segment}
+		}
+
+		job := triage.JobEvidence{ID: "1", Complete: true, Conclusion: "failure", EvidenceVersion: triage.EvidenceVersion, Lines: excerpt.Lines, LineSources: sources, OmittedDiagnostics: excerpt.OmittedDiagnostics}
+		input := triage.Input{Finding: observation.Finding{Repository: "snapcrafters/cumulonimbus"}, WorkflowPath: fixture.WorkflowPath}
+
+		signal, _, err := triage.New(triage.Registry(), nil).ClassifyJobs(t.Context(), input, []triage.JobEvidence{job}, true)
+		if err != nil || (signal.ClassifierID == "github-release-lookup-403" && signal.Authoritative) != want {
+			ht.Fatalf("%d padding lines: classified as %s, authoritative %t, %v", padding, signal.ClassifierID, signal.Authoritative, err)
+		}
+	})
+}
+
+func TestReleaseLookupRedactionPreservesReasonsToAbstain(t *testing.T) {
+	const path = "../../fixtures/triage/github-release-lookup-403.json"
+
+	for _, tc := range []struct {
+		name   string
+		update func(*replayJob)
+	}{
+		{"credential in URL", func(job *replayJob) {
+			job.Log = strings.ReplaceAll(job.Log, "https://api.github.com/repos/", "https://user:private-fixture@api.github.com/repos/")
+		}},
+		{"explicit access denial in omitted setup", func(job *replayJob) {
+			lines := strings.Split(job.Log, "\n")
+			lines[101] = "403 Resource not accessible by integration. Authorization: Bearer private-fixture"
+			job.Log = strings.Join(lines, "\n")
+		}},
+		{"SAML denial annotation", func(job *replayJob) {
+			job.Annotations = []string{"SAML enforcement requires authorization. Authorization: Bearer private-fixture"}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := readClassificationReplay(t, path)
+			tc.update(&fixture.Jobs[0])
+			service := New(replayGateway{jobs: fixture.Jobs, path: fixture.WorkflowPath})
+
+			result := service.collectRepositoryResult(t.Context(), (Options{}).withDefaults(), triage.New(triage.Registry(), nil), "snapcrafters/example", "scan:fixture")
+			if len(result.Assessments) != 1 || !result.Complete || result.Assessments[0].Classification.Authoritative || result.Assessments[0].Classification.Disposition != observation.Unknown {
+				t.Fatalf("denied lookup was admitted: %+v", result.Assessments)
+			}
+
+			raw, err := json.Marshal(result.Observation)
+			if err != nil || strings.Contains(string(raw), "private-fixture") {
+				t.Fatalf("failed to redact diagnostic: error=%v", err)
+			}
+		})
+	}
+}

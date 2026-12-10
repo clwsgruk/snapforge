@@ -21,6 +21,7 @@ type Input struct {
 	BaseSHA         string
 	WorkflowPath    string
 	JobName         string
+	JobConclusion   string
 	JobID           string
 	Annotations     []string
 	EvidenceVersion int

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "github-release-lookup-403",
+  "purpose": "Redacted full-length Cumulonimbus job 148789738993 keeps the composite input echo and failing Run group separated by checkout and setup. Ordinary setup and cleanup lines retain their positions.",
+  "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+  "jobs": [
+    {
+      "id": "148789738993",
+      "conclusion": "failure",
+      "log": "Setup\n##[group]Setup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n##[endgroup]\n##[group]Setup\nSetup\nSetup\nSetup\n##[endgroup]\n##[group]Setup\nSetup\nSetup\nSetup\nSetup\n##[endgroup]\n##[group]Setup\nSetup\nSetup\nSetup\n##[endgroup]\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n2026-12-10T00:30:07.6023329Z Complete job name: 🔄 Sync version with upstream\n2026-12-10T00:30:07.6612044Z ##[group]Run snapcrafters/ci/sync-version@main\n2026-12-10T00:30:07.6612846Z with:\n2026-12-10T00:30:07.6613750Z   token: ***\n2026-12-10T00:30:07.6615028Z   update-script: # Update the snapcraft.yaml to match upstream version\nAPI=\"https://api.github.com/repos/z-------------/CPod/releases/latest\"\nTAG=$(curl --fail --silent --show-error --location \"${API}\" | jq --exit-status --raw-output '.tag_name | select(type == \"string\" and length > 0)')\nVERSION=\"${TAG#v}\"\nif [[ ! \"${VERSION}\" =~ ^[0-9]+([.][0-9]+)+([+-][0-9A-Za-z.-]+)?$ ]]; then\n  echo \"Invalid upstream version: ${VERSION}\" >&2\n  exit 1\nfi\nsed -i 's/^\\(version: \\).*$/\\1'\"'$VERSION'\"'/' snap/snapcraft.yaml \n\nSetup\nSetup\nSetup\n##[endgroup]\nSetup\n##[group]Setup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n##[endgroup]\nSetup\n##[group]Setup\nSetup\nSetup\nSetup\n##[endgroup]\nSetup\nSetup\nSetup\nSetup\n##[group]Setup\n##[endgroup]\n##[group]Setup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n##[endgroup]\n##[group]Setup\nSetup\n##[endgroup]\n##[group]Setup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n##[endgroup]\n##[group]Setup\nSetup\nSetup\nSetup\n##[endgroup]\n##[group]Setup\nSetup\nSetup\n##[endgroup]\nSetup\nSetup\n##[group]Setup\nSetup\nSetup\nSetup\n##[endgroup]\nSetup\nSetup\n##[end-action outcome=success;conclusion=success]\nSetup\n##[group]Setup\nSetup\n##[endgroup]\nSetup\n##[group]Setup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n2026-12-10T00:30:12.4477924Z ##[endgroup]\n2026-12-10T00:30:13.4623777Z ##[end-action id=__snapcrafters_ci.snapcraft-yaml.parse;outcome=success;conclusion=success;duration_ms=1020]\n2026-12-10T00:30:13.4655090Z ##[end-action id=__snapcrafters_ci.snapcraft-yaml;outcome=success;conclusion=success;duration_ms=1032]\n2026-12-10T00:30:13.4657145Z ##[start-action display=Run update script;id=__snapcrafters_ci.__run]\n2026-12-10T00:30:13.4687594Z ##[group]Run # shellcheck disable=SC2288,SC2086,SC1083\n2026-12-10T00:30:13.4688034Z # shellcheck disable=SC2288,SC2086,SC1083\n2026-12-10T00:30:13.4688354Z # Update the snapcraft.yaml to match upstream version\n2026-12-10T00:30:13.4688815Z \u001b[36;1mAPI=\"https://api.github.com/repos/z-------------/CPod/releases/latest\"\u001b[0m\n2026-12-10T00:30:13.4689389Z \u001b[36;1mTAG=$(curl --fail --silent --show-error --location \"${API}\" | jq --exit-status --raw-output '.tag_name | select(type == \"string\" and length > 0)')\u001b[0m\n2026-12-10T00:30:13.4689935Z VERSION=\"${TAG#v}\"\n2026-12-10T00:30:13.4690259Z if [[ ! \"${VERSION}\" =~ ^[0-9]+([.][0-9]+)+([+-][0-9A-Za-z.-]+)?$ ]]; then\n2026-12-10T00:30:13.4690639Z   echo \"Invalid upstream version: ${VERSION}\" >&2\n2026-12-10T00:30:13.4690926Z   exit 1\n2026-12-10T00:30:13.4691132Z fi\n2026-12-10T00:30:13.4691434Z sed -i 's/^\\(version: \\).*$/\\1'\"'$VERSION'\"'/' snap/snapcraft.yaml \n2026-12-10T00:30:13.4709271Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}\n2026-12-10T00:30:13.4709798Z ##[endgroup]\n2026-12-10T00:30:13.5264235Z curl: (22) The requested URL returned error: 403\n2026-12-10T00:30:13.5297315Z ##[error]Process completed with exit code 4.\n2026-12-10T00:30:13.5304232Z ##[end-action id=__snapcrafters_ci.__run;outcome=failure;conclusion=failure;duration_ms=64]\n2026-12-10T00:30:13.5307801Z ##[start-action display=Check for modified files;id=__snapcrafters_ci.git-check]\n2026-12-10T00:30:13.5310914Z ##[end-action id=__snapcrafters_ci.git-check;outcome=skipped;conclusion=skipped;duration_ms=0]\n2026-12-10T00:30:13.5314278Z ##[start-action display=Commit changes;id=__snapcrafters_ci.__run_2]\n2026-12-10T00:30:13.5323322Z ##[end-action id=__snapcrafters_ci.__run_2;outcome=skipped;conclusion=skipped;duration_ms=0]\n2026-12-10T00:30:13.5422023Z Post job cleanup.\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\n##[end-action outcome=success;conclusion=success]\nCleanup",
+      "annotations": [
+        "Process completed with exit code 4."
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "github-release-lookup-403",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "github-release-lookup-403"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

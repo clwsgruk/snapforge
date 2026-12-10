@@ -50,6 +50,14 @@ diagnosis. [Job resolver](../internal/triage/jobs.go) · [Rule resolution](../in
   scoped operation context. In particular, Git pack truncation needs clone
   progress, early EOF and invalid index-pack output in order. Quoted
   documentation supplies no command context.
+- `github-release-lookup-403` supports an ordinary failed-jobs rerun of a
+  standard version-sync workflow or its filename aliases. The collector retains
+  the executed Bash group, including a literal GitHub latest-release URL or its
+  immediately preceding variable assignment. The group's read-only curl lookup
+  must propagate failure to the shell and produce HTTP 403 followed by a failed
+  exit. An ambiguous request or an explicit authentication, permission or SSO
+  denial disqualifies the match. The recorded diagnosis identifies the HTTP
+  status. The status alone cannot establish rate limiting.
 - `launchpad-git-clone-proxy-501` supports an ordinary rerun when three
   consecutive log lines in one build operation identify the failed clone.
   Git names the clone destination, the proxy logs a `CONNECT` to
