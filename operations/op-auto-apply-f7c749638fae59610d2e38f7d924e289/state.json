@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-f7c749638fae59610d2e38f7d924e289",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/jenkins",
+      "finding_id": "finding-228130c22e84efc24e0f2cbb468e4f73",
+      "action_id": "action-scan-7f3a0c78a8db3ddddaaac25083926c2a"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-48435813823"
+    },
+    "request_id": "req-auto-f7c749638fae59610d2e38f7d924e289",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-7f3a0c78a8db3ddddaaac25083926c2a",
+      "expected_binding": "sha256:7f3a0c78a8db3ddddaaac25083926c2ae501718658e1fa567418d492bf08c263"
+    },
+    "created_at": "2026-12-10T00:05:29.342678645Z",
+    "updated_at": "2026-12-10T00:05:29.342678645Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48435813823,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}
