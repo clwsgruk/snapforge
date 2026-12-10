@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -75,7 +76,8 @@ func TestHostedClassifierReplay(t *testing.T) {
 			}
 
 			t.Run("historical", func(t *testing.T) {
-				c.run(t, profile, task, checkout, root, c.name)
+				result, _ := c.run(t, profile, task, checkout, root, c.name)
+				c.checkDisposition(t, result)
 			})
 
 			if c.name == "cumulonimbus" {
@@ -85,7 +87,7 @@ func TestHostedClassifierReplay(t *testing.T) {
 				t.Run("search-tools", func(t *testing.T) {
 					task.Context = []string{"Check the classifier's read-only tools. Use glob to find .github/workflows/sync-version-with-upstream.yml and grep to find releases/latest in that workflow. Return an unknown verdict with your observations."}
 
-					trace := c.run(t, profile, task, checkout, root, "search-tools")
+					_, trace := c.run(t, profile, task, checkout, root, "search-tools")
 					for _, label := range []string{"Tool: glob completed", "Tool: grep completed"} {
 						if !strings.Contains("\n"+trace+"\n", "\n"+label+"\n") {
 							t.Errorf("production sandbox did not record %s", label)
@@ -97,7 +99,7 @@ func TestHostedClassifierReplay(t *testing.T) {
 	}
 }
 
-func (c replayCase) run(t *testing.T, profile Profile, task Task, checkout, root, label string) string {
+func (c replayCase) run(t *testing.T, profile Profile, task Task, checkout, root, label string) (Result, string) {
 	t.Helper()
 
 	evidence := EvidenceRecorder{Directory: filepath.Join(root, "public", label)}
@@ -139,7 +141,7 @@ func (c replayCase) run(t *testing.T, profile Profile, task Task, checkout, root
 		t.Fatalf("no validated classification (stage=%s)", FailureStage(runErr))
 	}
 
-	return trace.String()
+	return result, trace.String()
 }
 
 // Supply one deliberately malformed first answer and exercise the real provider,
@@ -206,6 +208,8 @@ exec /usr/local/bin/snapforge-opencode`
 		t.Fatalf("real correction failed local validation (stage=%s status=%s)", FailureStage(runErr), result.Status)
 	}
 
+	c.checkDisposition(t, result)
+
 	t.Logf("validated live correction after fixture rejection: duration=%s input_tokens=%d output_tokens=%d disposition=%s",
 		time.Since(started).Round(time.Second), result.InputTokens, result.OutputTokens, result.Disposition)
 }
@@ -232,5 +236,41 @@ func checkCorrectionSessions(t *testing.T, evidence EvidenceRecorder) {
 		if i == 1 && (session.Status != ResultCompleted || session.ValidatedFor != Classify) {
 			t.Errorf("correction returned status %s without a validated classification", session.Status)
 		}
+	}
+}
+
+// A well-formed answer can still point the monitor at the wrong action.
+// The release lookup and clone proxy failed externally. The Signal Desktop
+// job failed applying a source patch. Unknown is a valid inconclusive verdict.
+func (c replayCase) checkDisposition(t *testing.T, result Result) {
+	t.Helper()
+
+	var allowed, diagnostic []string
+
+	switch c.name {
+	case "cumulonimbus":
+		// The original evidence shows a 403 without its cause. The new
+		// deterministic rule is tested separately against the full job log.
+		allowed, diagnostic = []string{"unknown"}, []string{"403", "forbidden"}
+	case "helm":
+		allowed, diagnostic = []string{"transient", "unknown"}, []string{"501", "connect tunnel"}
+	case "signal-desktop":
+		allowed, diagnostic = []string{"non-transient", "unknown"}, []string{"hunk", ".rej", "patch failed", "patch does not apply", "failed to apply"}
+	default:
+		t.Fatalf("no expected diagnosis for %s", c.name)
+	}
+
+	if !slices.Contains(allowed, result.Disposition) {
+		t.Errorf("%s disposition was %s, expected one of %v", c.name, result.Disposition, allowed)
+	}
+
+	if (result.Disposition == "unknown") != (result.Confidence < operation.ClassificationStrongConfidence) {
+		t.Errorf("%s confidence %g does not match disposition %s", c.name, result.Confidence, result.Disposition)
+	}
+
+	citations := strings.ToLower(strings.Join(result.Evidence, "\n"))
+
+	if !slices.ContainsFunc(diagnostic, func(term string) bool { return strings.Contains(citations, term) }) {
+		t.Errorf("%s verdict omitted the failing diagnostic from its evidence", c.name)
 	}
 }
