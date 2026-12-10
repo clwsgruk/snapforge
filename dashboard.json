@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-10T10:12:19.607101494Z",
+  "generated_at": "2026-12-10T10:12:59.305020984Z",
   "application_version": "b8240d2123775befc4dcac58c7c5aeefc6c81bd9",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -11399,6 +11399,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 48318762146,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-6b32ac6483abee1e2a0e43c82202c1d1",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/jenkins",
+        "finding_id": "finding-228130c22e84efc24e0f2cbb468e4f73",
+        "action_id": "action-scan-b74232c1061a65fbabd0c9c8aa36539c"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-48521930449"
+      },
+      "request_id": "req-auto-6b32ac6483abee1e2a0e43c82202c1d1",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-b74232c1061a65fbabd0c9c8aa36539c",
+        "expected_binding": "sha256:b74232c1061a65fbabd0c9c8aa36539cf87ae2d4f8c1551e38348604e6af102d"
+      },
+      "created_at": "2026-12-10T10:12:59.305020984Z",
+      "updated_at": "2026-12-10T10:12:59.305020984Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 48521930449,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -23531,7 +23563,9 @@
       "operation_id": "op-scan-48521930449",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-6b32ac6483abee1e2a0e43c82202c1d1",
+      "submitted_at": "2026-12-10T10:12:59.305020984Z",
       "binding_hash": "sha256:b74232c1061a65fbabd0c9c8aa36539cf87ae2d4f8c1551e38348604e6af102d",
       "created_at": "2026-12-09T04:49:45Z",
       "evidence_stale": false,
