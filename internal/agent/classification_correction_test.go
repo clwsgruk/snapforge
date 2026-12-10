@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -121,21 +123,51 @@ func checkCorrectionRequest(t *testing.T, requests <-chan []byte, retryReason, t
 		t.Fatal("missing strict schema, model, or tool-free routing contract")
 	}
 
-	var compact bytes.Buffer
-	if err := json.Compact(&compact, []byte(operation.ResultSchema(Classify))); err != nil {
-		t.Fatal(err)
-	}
-
-	var actual bytes.Buffer
-	if err := json.Compact(&actual, req.Format.Schema.Schema); err != nil || actual.String() != compact.String() {
-		t.Fatal("request schema differs from the worker validation schema")
-	}
+	checkCorrectionSchema(t, req.Format.Schema.Schema)
 
 	if len(req.Messages) != 2 || req.Messages[0].Role != "system" || req.Messages[1].Role != "user" {
 		t.Fatal("unexpected message roles")
 	}
 
+	instructions, _, found := strings.Cut(instructionsFor(Classify), "\n\nRESULT JSON SCHEMA:\n")
+	if !found || !strings.HasPrefix(req.Messages[0].Content, instructions+"\n\n") ||
+		strings.Contains(req.Messages[0].Content, task) || !strings.Contains(req.Messages[0].Content, "tool-free") ||
+		!strings.Contains(instructions, fmt.Sprintf("%.2f", operation.ClassificationStrongConfidence)) {
+		t.Fatal("correction must retain the original host guidance and keep job evidence in the user message")
+	}
+
 	checkCorrectionEvidence(t, body, req.Messages[1].Content, task, retryReason, wantRead)
+}
+
+func checkCorrectionSchema(t *testing.T, wire json.RawMessage) {
+	t.Helper()
+
+	var original, actual map[string]any
+	if err := json.Unmarshal([]byte(operation.ResultSchema(Classify)), &original); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := json.Unmarshal(wire, &actual); err != nil {
+		t.Fatal(err)
+	}
+
+	properties, _ := original["properties"].(map[string]any)
+
+	confidence, ok := properties["confidence"].(map[string]any)
+	if !ok {
+		t.Fatal("classifier schema missing confidence")
+	}
+
+	levels := make([]any, 21)
+	for n := range levels {
+		levels[n] = float64(5*n) / 100
+	}
+
+	confidence["enum"] = levels
+
+	if !reflect.DeepEqual(original, actual) {
+		t.Fatal("correction schema must preserve the canonical contract and offer in-range confidence choices")
+	}
 }
 
 func checkCorrectionEvidence(t *testing.T, body []byte, content, task, retryReason string, wantRead bool) {

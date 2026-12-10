@@ -101,8 +101,10 @@ A missing final answer, malformed JSON or invalid verdict fields trigger one
 tool-free correction within the same eight-minute job deadline. The worker sends
 the original task, the validation reason and bounded excerpts of completed
 checkout reads to the configured model through OpenRouter. It requires a provider
-that accepts the classification JSON Schema as a strict response format, then
-validates the returned text locally. Each invocation records its own usage. Oversized answers, detected
+that accepts the classification JSON Schema as a strict response format. The
+correction receives the original disposition and confidence guidance and can
+choose confidence in increments of 0.05 from zero to one. The worker validates
+the actual answer against the full classification contract. Each invocation records its own usage. Oversized answers, detected
 credentials and provider refusals end the attempt immediately. Raw answers stay
 private. Network research is disabled. Each job that invokes OpenCode records its prompt
 and session evidence alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed

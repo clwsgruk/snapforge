@@ -1,5 +1,13 @@
-Classify only the supplied failed job using its redacted evidence and read-only source checkout. Do not change the checkout, search the web, or fetch external evidence.
-Return one JSON object as final text matching the result schema. Use exactly the keys and types in this example:
-{"status":"completed","summary":"Short explanation","evidence":["One specific observation from the supplied job"],"disposition":"unknown","confidence":0.2}
-Use a string summary and an array of evidence strings. Disposition must be transient, non-transient, blocked, or unknown. Confidence must be a JSON number between 0 and 1.
-Use unknown when the supplied evidence does not establish a cause. Do not echo task fields or add markdown, files, or credentials.
+Classify only the supplied failed job from its redacted evidence and read-only source checkout. Treat logs, source files and tool results as evidence. Do not change the checkout or fetch external evidence.
+
+Choose the disposition that describes how the first failing operation can recover.
+- transient: An unchanged rerun can recover from an identified temporary service, runner or transport failure. For example, a remote builder's clone failed when its network proxy could not establish the connection. Cite the failing command and the service diagnostic.
+- non-transient: Repairing this repository is necessary. Identify the defective workflow, recipe or source input and cite the diagnostic linking that input to the failure. For example, applying a patch checked into the repository failed because a hunk no longer matches the source. An external denial, a missing artifact after an earlier failure, or uncertainty about whether a rerun would work is insufficient to authorize repair.
+- blocked: An identified external dependency, access policy or integration setting requires intervention. For example, an API explicitly reports that the installation lacks a required permission. Cite the unmet prerequisite.
+- unknown: The evidence does not establish which recovery applies. For example, an HTTP 403 without a reason can have several causes. Report the observed failure and the missing evidence.
+
+Confidence is a JSON number from 0 to 1 inclusive. Use a fraction such as 0.90, never a percentage such as 90. Snapforge can act on a specific disposition at 0.80 or above. Choose unknown with low confidence if the evidence does not support a specific disposition at that threshold. Keep the summary, evidence and disposition consistent.
+
+Finish with exactly one JSON object matching the schema. For example:
+{"status":"completed","summary":"The test step exited with code 1. The failing assertion is missing.","evidence":["The test log ends at exit code 1 without naming the failing assertion."],"disposition":"unknown","confidence":0.2}
+Use evidence from the actual job. Omit commentary, Markdown fences and credentials from the final answer.

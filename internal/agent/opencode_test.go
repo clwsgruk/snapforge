@@ -141,6 +141,12 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			wantStatus:  ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "second answer",
 		},
 		{
+			name: "provider returns percentage confidence despite structured output", purpose: Classify,
+			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
+			retryReply:  correctionReply(`{"status":"completed","summary":"failure","evidence":["error"],"disposition":"non-transient","confidence":95}`),
+			retryReason: "Retry after invalid classifier JSON.", wantExit: 69,
+		},
+		{
 			name: "credential in corrected verdict", purpose: Classify,
 			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
 			retryReply:  correctionReply(`{"status":"completed","summary":"synthetic-provider-key","evidence":[],"disposition":"unknown","confidence":0.2}`),
