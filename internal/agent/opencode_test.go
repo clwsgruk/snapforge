@@ -54,14 +54,14 @@ func TestTrustedOpenCodeConfiguration(t *testing.T) {
 	}
 }
 
-func TestOpenCodeEntrypointSyntax(t *testing.T) {
-	command := exec.CommandContext(t.Context(), "bash", "-n", filepath.Join("container", "opencode-entrypoint.sh"))
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("OpenCode entrypoint syntax: %v: %s", err, output)
-	}
-}
-
 func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
+	entrypoint := filepath.Join(t.TempDir(), "snapforge-agent")
+
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", entrypoint, "../../cmd/snapforge-agent")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build container entrypoint: %v: %s", err, out)
+	}
+
 	for _, test := range []struct {
 		name         string
 		event        string
@@ -236,6 +236,7 @@ cd "$MAINTENANCE_OUTPUT"
 [ "$OPENROUTER_API_KEY" = synthetic-provider-key ]
 [ ! -e received-first ] || exit 1
 cat >received-first
+printf 'modified after the first invocation started\n' >prompt.txt
 fixtures=$(dirname "$0")
 if [ -n "$(cat "$fixtures/stderr")" ]; then cat "$fixtures/stderr" >&2; exit 1; fi
 cat "$fixtures/first"
@@ -258,7 +259,7 @@ printf '%s\n' '{"status":"completed","summary":"done"}' >result.json
 			t.Setenv("MAINTENANCE_OUTPUT", output)
 			requests := correctionProvider(t, test.retryHTTP, test.retryReply)
 
-			command := exec.CommandContext(t.Context(), "bash", filepath.Join("container", "opencode-entrypoint.sh"))
+			command := exec.CommandContext(t.Context(), entrypoint, "run")
 
 			combined, err := command.CombinedOutput()
 

@@ -180,12 +180,12 @@ jobs:
         id: agent
         uses: ./.github/actions/build-agent
 
-      - name: Check the OpenCode and adapter versions
+      - name: Check OpenCode and the packaged agent on a pinned snap checkout
         env:
-          IMAGE: ${{ steps.agent.outputs.image }}
+          SNAPFORGE_TEST_AGENT_IMAGE: ${{ steps.agent.outputs.image }}
         run: |
-          docker run --rm --pull=never --entrypoint opencode "$IMAGE" --version
-          docker run --rm --pull=never --entrypoint bash "$IMAGE" -n /usr/local/bin/snapforge-opencode
+          docker run --rm --pull=never --entrypoint opencode "$SNAPFORGE_TEST_AGENT_IMAGE" --version
+          go test -count=1 -v ./internal/agent -run '^TestPackagedAgent$'
 
       - name: Check non-root credential mount, profiles and public egress
         env:

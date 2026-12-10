@@ -54,8 +54,12 @@ commit before opening or reusing the PR.
 ## Runner prerequisites
 
 The job builds the OpenCode image from the run’s controller checkout and
-starts it using its local image ID. The image pins OpenCode and uses separate
-repair and triage models. Repair uses OpenRouter’s `z-ai/glm-5.3`. The prompt includes
+starts it using its local image ID. The Go entrypoint, `snapforge-agent run`,
+reads the task and launches the pinned OpenCode executable with the repair or
+triage profile. For classification it validates the final text and can make
+one tool-free correction. For repair it collects usage while OpenCode writes
+`/output/result.json`. The host validates the result after the container exits.
+Repair uses OpenRouter’s `z-ai/glm-5.3`. The prompt includes
 Snapcraft and snapd documentation, the built-in interface implementations, and the snapd
 and AppArmor maps for focused research. The `repair-agent` environment supplies the OpenRouter key.
 One non-root Docker container uses a read-only key file, read-only root and

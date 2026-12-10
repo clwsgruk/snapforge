@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-const openCodeEntrypoint = "/usr/local/bin/snapforge-opencode"
-
 var (
 	localImageID     = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	errOpenCodeImage = errors.New("OpenCode agent image must be a full local SHA-256 image ID")

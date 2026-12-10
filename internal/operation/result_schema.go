@@ -69,7 +69,7 @@ func CheckAnswer(purpose AgentPurpose, data, credential []byte) (json.RawMessage
 
 	if purpose == "classify" {
 		var classification struct{ Confidence json.Number }
-		if json.Unmarshal(data, &classification) != nil || !unitInterval(string(classification.Confidence)) {
+		if json.Unmarshal(data, &classification) != nil || !ValidConfidence(classification.Confidence) {
 			return nil, false
 		}
 
@@ -84,10 +84,15 @@ func CheckAnswer(purpose AgentPurpose, data, credential []byte) (json.RawMessage
 	return wire, true
 }
 
-// Compare the JSON decimal to the endpoints before float64 rounding. Work on
+// ValidConfidence reports whether a JSON number lies in [0, 1] before float64 rounding. Work on
 // the mantissa and point position so even a very large exponent stays bounded.
-func unitInterval(number string) bool {
-	mantissa, exponent, _ := strings.Cut(strings.ToLower(number), "e")
+func ValidConfidence(number json.Number) bool {
+	raw := jsontext.Value(number)
+	if raw.Kind() != jsontext.KindNumber || !raw.IsValid() {
+		return false
+	}
+
+	mantissa, exponent, _ := strings.Cut(strings.ToLower(string(number)), "e")
 	magnitude := strings.TrimPrefix(mantissa, "-")
 	whole, fraction, _ := strings.Cut(magnitude, ".")
 	digits := whole + fraction

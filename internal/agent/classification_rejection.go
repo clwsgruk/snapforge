@@ -7,17 +7,9 @@ import (
 	"os"
 	"slices"
 	"strings"
-)
 
-// The adapter's stderr is private, untrusted input. Only fixed parser facts
-// in the bounded sidecar for this invocation can become a public result.
-type classificationRejection struct {
-	Reason string `json:"reason"`
-	Line   int    `json:"line,omitempty"`
-	Column int    `json:"column,omitempty"`
-	Field  string `json:"field,omitempty"`
-	Actual string `json:"actual,omitempty"`
-}
+	"github.com/clwsgruk/snapforge/internal/operation"
+)
 
 func readClassificationRejection(root *os.Root, events, status string) string {
 	if !strings.HasPrefix(status, "agent-answer-") {
@@ -33,7 +25,7 @@ func readClassificationRejection(root *os.Root, events, status string) string {
 		return ""
 	}
 
-	var d classificationRejection
+	var d operation.ClassificationRejection
 	if json.Unmarshal(data, &d) != nil {
 		return ""
 	}
@@ -44,7 +36,7 @@ func readClassificationRejection(root *os.Root, events, status string) string {
 		return ""
 	}
 
-	message, stage := d.describe()
+	message, stage := describeClassificationRejection(d)
 	if status == stage {
 		return message
 	}
@@ -64,7 +56,7 @@ var syntaxReasons = map[string]string{
 	"invalid-control":        "Invalid control character in JSON",
 }
 
-func (d classificationRejection) describe() (string, string) {
+func describeClassificationRejection(d operation.ClassificationRejection) (string, string) {
 	if text, ok := syntaxReasons[d.Reason]; ok && d.Field == "" && d.Actual == "" {
 		// The parser can report the position immediately after a 64 KiB answer.
 		const maxPosition = 65537
@@ -82,7 +74,7 @@ func (d classificationRejection) describe() (string, string) {
 	}
 
 	if d.Field != "" || d.Actual != "" {
-		return d.fieldMessage(), "agent-answer-fields"
+		return classificationFieldMessage(d), "agent-answer-fields"
 	}
 
 	switch d.Reason {
@@ -96,6 +88,8 @@ func (d classificationRejection) describe() (string, string) {
 		return "The classifier answer contained a duplicate JSON field.", "agent-answer-fields"
 	case "unknown-field":
 		return "The classifier answer contained a field outside the schema.", "agent-answer-fields"
+	case "invalid-fields":
+		return "The classifier answer did not match the required result schema.", "agent-answer-fields"
 	default:
 		return "", ""
 	}
@@ -110,7 +104,7 @@ var classifierFields = map[string]struct{ jsonType, invalid string }{
 	"confidence":    {"number", "The confidence must be between 0 and 1."},
 }
 
-func (d classificationRejection) fieldMessage() string {
+func classificationFieldMessage(d operation.ClassificationRejection) string {
 	knownType := slices.Contains([]string{"object", "array", "string", "number", "boolean", "null"}, d.Actual)
 	if d.Reason == "expected-object" && d.Field == "" && knownType && d.Actual != "object" {
 		return fmt.Sprintf("Expected a classifier JSON object. Received type %s.", d.Actual)

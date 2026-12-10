@@ -41,7 +41,7 @@ func containerArguments(profile Profile, workspace, providerDirectory, name stri
 		"--env", "MAINTENANCE_TASK=/output/task.json",
 		"--env", "MAINTENANCE_OUTPUT=/output",
 		"--workdir", "/workspace",
-		profile.image, openCodeEntrypoint,
+		profile.image, "run",
 	}, nil
 }
 

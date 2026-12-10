@@ -162,14 +162,12 @@ func (c replayCase) replayCorrection(t *testing.T, profile Profile, task Task, c
 		t.Fatal(err)
 	}
 
-	const firstAnswer = `opencode() {
-  cat >/dev/null
-  printf '%s\n' '{"type":"text","part":{"messageID":"fixture","text":"deliberately invalid JSON"}}'
-}
-export -f opencode
-exec /usr/local/bin/snapforge-opencode`
+	const firstAnswer = `#!/bin/sh
+cat >/dev/null
+printf '%s\n' '{"type":"text","part":{"messageID":"fixture","text":"deliberately invalid JSON"}}'
+`
 
-	args = append(args[:len(args)-1], "bash", "-ec", firstAnswer)
+	args = mountTestOpenCode(t, args, firstAnswer)
 
 	ctx, cancel := context.WithTimeout(t.Context(), profile.timeout)
 	defer cancel()

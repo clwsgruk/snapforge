@@ -1,7 +1,7 @@
 # Preface
 
-Use these rules for the `snapforge` worker, `snapforge-dashboard` launcher and their workflow
-and guest callers.
+Use these rules for the `snapforge` worker, `snapforge-agent` container entrypoint,
+`snapforge-dashboard` launcher and their workflow and guest callers.
 
 IMPORTANT: Read the `.kb/agents.md` file.
 

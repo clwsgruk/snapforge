@@ -2,13 +2,11 @@ package agent
 
 import (
 	"encoding/json"
-	"errors"
-	"os/exec"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/clwsgruk/snapforge/internal/agentruntime"
 	"hegel.dev/go/hegel"
 )
 
@@ -28,21 +26,9 @@ func classificationTextEvent(t *testing.T, id, text string) string {
 func runClassificationAnswer(t *testing.T, events string) ([]byte, int) {
 	t.Helper()
 
-	cmd := exec.CommandContext(t.Context(), "python3", "-I", filepath.Join("container", "classification-answer.py"))
-	cmd.Env = []string{"OPENROUTER_API_KEY=" + answerTestKey}
-	cmd.Stdin = strings.NewReader(events)
+	output, _, code := agentruntime.ClassificationAnswer(strings.NewReader(events), "maintenance-agent-result-v1", []byte(answerTestKey))
 
-	output, err := cmd.CombinedOutput()
-	if err == nil {
-		return output, 0
-	}
-
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	if !ok {
-		t.Fatal(err)
-	}
-
-	return output, exit.ExitCode()
+	return output, code
 }
 
 func TestClassifierPreservesOnlyLastMessageAcrossTextParts(t *testing.T) {

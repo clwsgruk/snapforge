@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -207,33 +206,5 @@ func validCorrectionReason(retry, reason string) bool {
 		return reason == "missing-answer"
 	default:
 		return false
-	}
-}
-
-func TestCorrectionReasonUsesBoundedDecoderFacts(t *testing.T) {
-	const script = `import json,runpy,sys
-adapter=runpy.run_path("container/classification-correction.py")
-print(json.dumps(adapter["rejection"](sys.argv[1],sys.argv[2]), sort_keys=True, separators=(",",":")))`
-
-	transcript := filepath.Join(t.TempDir(), "transcript.jsonl")
-	for _, test := range []struct{ code, wire, want string }{
-		{"68", `{"reason":"missing-field","field":"confidence"}`, `{"reason":"invalid-json"}`},
-		{"68", `{"reason":"expected-colon","line":2,"column":16}`, `{"column":16,"line":2,"reason":"expected-colon"}`},
-		{"68", `{"reason":[]}`, `{"reason":"invalid-json"}`},
-		{"68", `{"reason":"private fixture"}`, `{"reason":"invalid-json"}`},
-		{"68", strings.Repeat(" ", 513) + `{"reason":"expected-colon"}`, `{"reason":"invalid-json"}`},
-		{"68", `{"reason":"extra-data","line":17,"column":65538,"actual":"private fixture","field":[]}`, `{"reason":"extra-data"}`},
-		{"69", `{"reason":"wrong-type","actual":"string","field":"confidence","unexpected":"private fixture"}`, `{"actual":"string","field":"confidence","reason":"wrong-type"}`},
-	} {
-		if err := os.WriteFile(transcript+".rejection.json", []byte(test.wire), 0o600); err != nil {
-			t.Fatal(err)
-		}
-
-		cmd := exec.CommandContext(t.Context(), "python3", "-I", "-c", script, transcript, test.code)
-
-		got, err := cmd.Output()
-		if err != nil || strings.TrimSpace(string(got)) != test.want {
-			t.Fatalf("correction reason = %q, %v; want %s", got, err, test.want)
-		}
 	}
 }

@@ -73,7 +73,7 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 		}
 	}
 
-	if !slices.Equal(arguments[len(arguments)-2:], []string{input.Profile.image, openCodeEntrypoint}) {
+	if !slices.Equal(arguments[len(arguments)-2:], []string{input.Profile.image, "run"}) {
 		t.Fatalf("unexpected OpenCode invocation: %q", arguments)
 	}
 
@@ -83,7 +83,7 @@ func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 	}
 
 	if !slices.Contains(classification, "type=bind,src="+input.Workspace+",dst=/workspace,readonly") ||
-		!slices.Contains(classification, "--pull=never") || !slices.Equal(classification[len(classification)-2:], []string{input.Profile.image, openCodeEntrypoint}) {
+		!slices.Contains(classification, "--pull=never") || !slices.Equal(classification[len(classification)-2:], []string{input.Profile.image, "run"}) {
 		t.Fatalf("unexpected classification workspace or local image invocation: %q", classification)
 	}
 

@@ -69,8 +69,10 @@ retry semantics and bootstrap.
 
 A push to `main` makes the new source available to operational workflows
 immediately. Each run builds `snapforge` from its event commit. Classifier and
-repair jobs build the OpenCode image from the same checkout and run it by its
-local image ID. A rerun uses its original source revision. Start a fresh run to
+repair jobs compile `cmd/snapforge-agent` from the same checkout and package it
+with OpenCode. Setup verifies that the image's `snapforge-agent version` matches
+the controller commit, then the worker launches that image by its local ID.
+A rerun uses its original source revision. Start a fresh run to
 use a fix that's just reached `main`.
 
 Compare the run's commit with `snapforge version` in worker setup and with

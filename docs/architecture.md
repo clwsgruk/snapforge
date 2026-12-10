@@ -10,6 +10,7 @@ evidence and receipts.
 | Code | Responsibility |
 | --- | --- |
 | `cmd/snapforge` | Actions worker commands and dependency wiring |
+| `cmd/snapforge-agent`, `internal/agentruntime` | In-container entrypoint, OpenCode execution, answer validation and classifier correction |
 | `cmd/snapforge-dashboard` | Dashboard server entry point |
 | `internal/scan`, `internal/triage`, `internal/observation` | Inventory, observations, finding identities and classification policy |
 | `internal/operation` | Producer envelope, identities, outcomes and evidence contracts |
@@ -17,7 +18,7 @@ evidence and receipts.
 | `internal/ledger` | Authenticate handoffs, reduce results, reserve work and publish atomic transactions |
 | `internal/action`, `internal/repair` | Evaluate operator intent, execute guarded effects, repair and stage |
 | `internal/notification` | Shared FYI participation checks for scan and apply |
-| `internal/agent`, `internal/validation` | OpenCode runtime and parity validators |
+| `internal/agent`, `internal/validation` | Host-side sandbox, evidence collection and parity validators |
 | `internal/dashboard`, `internal/github` | Dashboard API and cache, operator dispatch, GitHub authentication and transport |
 | `internal/workerprocess` | Actions environment, bounded file I/O and job outputs |
 | `frontend/src/views/<feature>` | React and TypeScript views, styles and view-local tests |

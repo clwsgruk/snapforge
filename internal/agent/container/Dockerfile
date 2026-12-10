@@ -13,8 +13,6 @@ RUN apt-get update && \
         curl \
         git \
         jq \
-        python3 \
-        python3-venv \
         ripgrep && \
     rm -rf /var/lib/apt/lists/*
 
@@ -28,10 +26,8 @@ RUN curl --fail --silent --show-error --location \
     opencode --version
 
 COPY opencode.json /etc/opencode/opencode.json
-COPY classification-answer.py classification-correction.py /usr/local/bin/
-COPY opencode-entrypoint.sh /usr/local/bin/snapforge-opencode
-RUN chmod 0755 /usr/local/bin/snapforge-opencode && \
-    install -d -m 0755 /run/agent-credentials && \
+COPY --chmod=0755 snapforge-agent /usr/local/bin/snapforge-agent
+RUN install -d -m 0755 /run/agent-credentials && \
     rm -rf /tmp/opencode && \
     install -d -m 0700 -o 1000 -g 1000 /tmp/opencode
 
@@ -43,4 +39,5 @@ ENV HOME=/tmp/opencode/home \
     XDG_STATE_HOME=/tmp/opencode/state \
     OPENCODE_DB=:memory:
 WORKDIR /workspace
-CMD ["/usr/local/bin/snapforge-opencode"]
+ENTRYPOINT ["/usr/local/bin/snapforge-agent"]
+CMD ["run"]

@@ -104,9 +104,11 @@ checkout reads to the configured model through OpenRouter. It requires a provide
 that accepts the classification JSON Schema as a strict response format. The
 correction receives the original disposition and confidence guidance and can
 choose confidence in increments of 0.05 from zero to one. The worker validates
-the actual answer against the full classification contract. Each invocation records its own usage. Oversized answers, detected
-credentials and provider refusals end the attempt immediately. Raw answers stay
-private. Network research is disabled. Each job that invokes OpenCode records its prompt
+the actual answer against the full classification contract. Each invocation records
+its own usage. Answers over 64 KiB, detected credentials and provider refusals
+end the attempt immediately. If a single OpenCode event exceeds 64 MiB, the
+runtime reports a worker error because it cannot reliably identify the final answer.
+Raw answers stay private. Network research is disabled. Each job that invokes OpenCode records its prompt
 and session evidence alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed
 outcomes. Deterministic routes remain available. Equivalent evidence for the
 same failed attempt and policy can reuse a prior verdict.

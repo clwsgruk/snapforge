@@ -3,14 +3,13 @@ package agent
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/clwsgruk/snapforge/internal/agentruntime"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -19,7 +18,7 @@ const validClassifierAnswer = `{"status":"completed","summary":"done","evidence"
 
 // Exercise the real decoder, the same private sidecars as the entrypoint and the
 // public session recorder. Return the same public stage as the container caller.
-func runSessionAdapter(t *testing.T, directory, events, answer string) (Result, error) {
+func runSessionAdapter(t *testing.T, directory, events, answer string) (Result, int, error) {
 	t.Helper()
 
 	event := classificationTextEvent(t, "last", answer)
@@ -27,32 +26,36 @@ func runSessionAdapter(t *testing.T, directory, events, answer string) (Result, 
 		t.Fatal(err)
 	}
 
-	var private bytes.Buffer
-
-	cmd := exec.CommandContext(t.Context(), "python3", "-I", filepath.Join("container", "classification-answer.py"), MaintenanceResultContract, "--diagnostic")
-	cmd.Env = []string{"OPENROUTER_API_KEY=" + answerTestKey}
-	cmd.Stdin = strings.NewReader(event)
-	cmd.Stderr = &private
-
-	output, runErr := cmd.Output()
-
-	if err := os.WriteFile(filepath.Join(directory, events+".rejection.json"), private.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if runErr != nil {
-		if len(output) > 0 {
-			t.Fatalf("rejected classifier result wrote %d bytes to stdout", len(output))
+	output, diagnostic, code := agentruntime.ClassificationAnswer(strings.NewReader(event), MaintenanceResultContract, []byte(answerTestKey))
+	if code != 0 {
+		if len(output) != 0 {
+			t.Fatalf("rejected classifier result returned %d private bytes", len(output))
 		}
 
-		return Result{}, &stageFailure{stage: containerFailure(t.Context(), runErr), cause: runErr}
+		private, err := json.Marshal(diagnostic)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(directory, events+".rejection.json"), private, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		stage := classifierRetryStage(code)
+		if code == 71 {
+			stage = "agent-answer-credential"
+		}
+
+		return Result{}, code, &stageFailure{stage: stage}
 	}
 
 	if err := os.WriteFile(filepath.Join(directory, "result.json"), output, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	return providerResult(directory, []byte(answerTestKey), Task{Purpose: Classify, OutputContract: MaintenanceResultContract})
+	result, err := providerResult(directory, []byte(answerTestKey), Task{Purpose: Classify, OutputContract: MaintenanceResultContract})
+
+	return result, code, err
 }
 
 func TestClassifierRejectionsBelongToTheirInvocation(t *testing.T) {
@@ -72,21 +75,20 @@ func TestClassifierRejectionsBelongToTheirInvocation(t *testing.T) {
 
 	for _, tc := range cases {
 		directory := t.TempDir()
-		_, err := runSessionAdapter(t, directory, "transcript.jsonl", tc.first)
 
-		exit, ok := errors.AsType[*exec.ExitError](err)
-		if !ok {
-			t.Fatal("fixture first answer did not produce an exit code")
+		_, code, _ := runSessionAdapter(t, directory, "transcript.jsonl", tc.first)
+		if code == 0 {
+			t.Fatal("fixture first answer unexpectedly passed")
 		}
 
 		first := classificationTextEvent(t, "last", tc.first)
 
-		first += fmt.Sprintf("{\"type\":\"snapforge_format_retry\",\"code\":%d}\n", exit.ExitCode())
+		first += fmt.Sprintf("{\"type\":\"snapforge_format_retry\",\"code\":%d}\n", code)
 		if err := os.WriteFile(filepath.Join(directory, "transcript.jsonl"), []byte(first), 0o600); err != nil {
 			t.Fatal(err)
 		}
 
-		result, runErr := runSessionAdapter(t, directory, "retry-events.jsonl", tc.retry)
+		result, _, runErr := runSessionAdapter(t, directory, "retry-events.jsonl", tc.retry)
 
 		audit := EvidenceRecorder{Directory: t.TempDir()}
 		if err := audit.recordSessions(input, "model", directory, result, runErr, false); err != nil {
@@ -137,7 +139,7 @@ func TestClassifierRejectionParserPositions(t *testing.T) {
 		column := hegel.Draw(ht, hegel.Integers(0, 65538))
 		status := hegel.Draw(ht, hegel.SampledFrom([]string{"retried", "agent-answer-json", "agent-answer-fields", "completed"}))
 
-		d := classificationRejection{Reason: reason, Line: line, Column: column}
+		d := operation.ClassificationRejection{Reason: reason, Line: line, Column: column}
 
 		data, err := json.Marshal(d)
 		if err != nil {
@@ -178,6 +180,7 @@ func TestClassifierDiscardsMalformedSidecars(t *testing.T) {
 		`{"reason":"missing-field","field":"evidence-item"}`,
 		`{"reason":"too-large"}`,
 		`{"reason":"credential"}`,
+		`{"reason":"invalid-fields","field":"summary"}`,
 		strings.Repeat("a", 257),
 	} {
 		if err := os.WriteFile(filepath.Join(root.Name(), "events.rejection.json"), []byte(sidecar), 0o600); err != nil {
@@ -186,6 +189,27 @@ func TestClassifierDiscardsMalformedSidecars(t *testing.T) {
 
 		if got := readClassificationRejection(root, "events", "agent-answer-fields"); got != "" {
 			t.Fatalf("unexpected public diagnostic %q for %q", got, sidecar)
+		}
+	}
+}
+
+func TestClassifierSchemaFallbackIsBoundToFieldRejections(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+
+	if err := os.WriteFile(filepath.Join(root.Name(), "events.rejection.json"), []byte(`{"reason":"invalid-fields"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for stage, want := range map[string]string{
+		"agent-answer-fields": "The classifier answer did not match the required result schema.",
+		"agent-answer-json":   "", "retried": "",
+	} {
+		if got := readClassificationRejection(root, "events", stage); got != want {
+			t.Errorf("stage %s: got %q; want %q", stage, got, want)
 		}
 	}
 }
