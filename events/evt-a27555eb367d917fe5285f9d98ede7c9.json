@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-a27555eb367d917fe5285f9d98ede7c9",
+  "payload_digest": "sha256:81af2a2274b6b19b5770e066cf092cc396bfc375cf62f0ded9c74d068e093bce",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-a27555eb367d917fe5285f9d98ede7c9",
+    "recorded_at": "2026-12-10T10:17:01.327897012Z",
+    "operation_id": "op-scan-48522759008",
+    "kind": "scan",
+    "action": "scan.succeeded",
+    "actor": "clwsgruk",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 48522759008,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/48522759008/attempts/1"
+  }
+}
