@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-87b1008c3d0de5a01374e6986b0eb0e3",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/cumulonimbus",
+      "finding_id": "finding-ddd9ca6c10897f93c57da1e30dc05286"
+    },
+    "created_at": "2026-12-10T08:03:39Z",
+    "updated_at": "2026-12-10T08:03:39Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48500656534,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-ddd9ca6c10897f93c57da1e30dc05286",
+      "observation_ref": "scan:scan-48500656534:snapcrafters/cumulonimbus",
+      "observed_at": "2026-12-10T08:01:49Z",
+      "assessment_id": "classification-e8313badbe4f9613ec588dadb2ca9a6f",
+      "policy_revision": "triage-v19",
+      "run_id": 48440250905,
+      "run_attempt": 1,
+      "head_sha": "4a59a9615cd011e31828a447bf11dc28999b656a",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:8881010056159125a43db4a73e7bf45b451b14c069fc99f19a7cc3145e6b9460"
+    }
+  },
+  "events": []
+}
