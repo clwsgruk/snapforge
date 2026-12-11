@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16498754467,
+    "payload_digest": "sha256:9b07e6b262f185de0b755a80b93bfdebd567eaabc4fdf547ca2a6ea940a94512",
+    "operation_id": "op-scan-48741083082",
+    "phase": "scan",
+    "run_id": 48741083082,
+    "run_attempt": 1
+  },
+  "event_id": "evt-dc9aa441a78a0dff55838ae58623da01",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-40aadf12545bfee8d9abc805f68d1c85",
+        "repository": "snapcrafters/jenkins",
+        "route": "classify"
+      }
+    ]
+  }
+}
