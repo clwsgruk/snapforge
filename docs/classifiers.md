@@ -60,6 +60,14 @@ diagnosis. [Job resolver](../internal/triage/jobs.go) · [Rule resolution](../in
   Filter pipelines require pipefail. A literal `|| exit N` must agree with
   the runner's exit code. An ambiguous request or an explicit access denial
   disqualifies the match. A 403 alone cannot establish rate limiting.
+- `github-release-selection` allows one failed-jobs rerun on **attempt 1**
+  when the version-sync action fails to select a version from a public GitHub
+  release list. It recognizes the Jenkins LTS selector when jq reports that
+  `.body` was read from a string, and the OpenTyrian stable-tag selector when
+  the pipeline exits 1 silently. These signatures apply across repositories.
+  The rule checks the executed Bash pipeline,
+  its local recipe update and the runner's failed step conclusion. The HTTP
+  response may be unknown. The same evidence on a later attempt requires review.
 - A cancelled HTTP/2 stream during the same bound release lookup supports
   `external-transport`. The failed exit may follow jq's truncated-string
   diagnostic. A release lookup returning HTTP 504 retains its command

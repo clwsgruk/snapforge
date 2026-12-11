@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -145,10 +146,15 @@ func selectLines(lines []string, sources []lineSource, limit int) []int {
 func curlFailureContext(lines []string, sources []lineSource, budget int) map[int]bool {
 	selected := make(map[int]bool)
 
-	for diagnostic := len(lines) - 2; diagnostic > 0; diagnostic-- {
-		exit, ok := triage.ReleaseLookupExit(lines, diagnostic)
-		if !ok {
-			continue
+	for diagnostic := len(lines) - 1; diagnostic > 0; diagnostic-- {
+		exit, curlDiagnostic := triage.ReleaseLookupExit(lines, diagnostic)
+		if !curlDiagnostic {
+			// Include the runner's step conclusion after the failed exit.
+			if _, ok := triage.ReleaseSelectionGroupEnd(lines, diagnostic); !ok || diagnostic+1 >= len(lines) {
+				continue
+			}
+
+			exit = diagnostic + 1
 		}
 
 		start := diagnostic
@@ -157,6 +163,14 @@ func curlFailureContext(lines []string, sources []lineSource, budget int) map[in
 		}
 
 		if !strings.Contains(lines[start], "##[group]Run ") || exit+1-start > budget-len(selected) {
+			continue
+		}
+
+		// A silent exit 1 is common. Reserve the group only if it contains
+		// the release-list request the classifier needs to inspect.
+		if !curlDiagnostic && !slices.ContainsFunc(lines[start:exit], func(line string) bool {
+			return strings.Contains(line, "https://api.github.com/repos/") && strings.Contains(line, "/releases")
+		}) {
 			continue
 		}
 

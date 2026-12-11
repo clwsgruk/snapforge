@@ -18,6 +18,7 @@ type AssessmentInput struct {
 	Finding        observation.Finding
 	ObservationRef string
 	BaseSHA        string
+	RunAttempt     int
 	WorkflowPath   string
 	Jobs           []JobEvidence
 	Complete       bool
@@ -48,6 +49,7 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 		Finding:      input.Finding,
 		BaseSHA:      input.BaseSHA,
 		WorkflowPath: input.WorkflowPath,
+		RunAttempt:   input.RunAttempt,
 	}, input.Jobs, input.Complete)
 	if err != nil {
 		return Assessment{}, err

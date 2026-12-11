@@ -39,6 +39,7 @@ func assessFailedRuns(ctx context.Context, service *triage.Service, findingList 
 			ObservationRef: reference,
 			BaseSHA:        run.HeadSHA,
 			WorkflowPath:   run.Path,
+			RunAttempt:     run.Attempt,
 			Jobs:           assessmentJobs(acquired),
 			Complete:       complete,
 			AssessedAt:     assessedAt,

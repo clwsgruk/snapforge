@@ -19,6 +19,7 @@ type Input struct {
 	Finding         observation.Finding
 	Lines           []string
 	BaseSHA         string
+	RunAttempt      int
 	WorkflowPath    string
 	JobName         string
 	JobConclusion   string

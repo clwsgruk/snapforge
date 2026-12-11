@@ -112,7 +112,7 @@ func (s *Service) ClassificationEvidence(ctx context.Context, finding observatio
 
 	return triage.AssessmentInput{
 		Finding: finding, ObservationRef: source.ObservationRef, BaseSHA: source.HeadSHA, WorkflowPath: source.WorkflowPath,
-		Jobs: assessmentJobs(jobs), Complete: complete, AssessedAt: source.ObservedAt,
+		RunAttempt: source.RunAttempt, Jobs: assessmentJobs(jobs), Complete: complete, AssessedAt: source.ObservedAt,
 	}, nil
 }
 

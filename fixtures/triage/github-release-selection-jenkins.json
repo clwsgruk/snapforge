@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "github-release-selection-jenkins",
+  "purpose": "jenkins job 149708233062 uses a public release list in a version-selection pipeline. Preserve its executed Run group at the original offset despite the long setup and cleanup.",
+  "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+  "jobs": [
+    {
+      "id": "149708233062",
+      "conclusion": "failure",
+      "log": "Setup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n2026-12-11T03:07:14.5233815Z ##[group]Run # shellcheck disable=SC2288,SC2086,SC1083\n2026-12-11T03:07:14.5234160Z \u001b[36;1m# shellcheck disable=SC2288,SC2086,SC1083\u001b[0m\n2026-12-11T03:07:14.5234509Z \u001b[36;1m# Grabbing latest lts release\u001b[0m\n2026-12-11T03:07:14.5235309Z \u001b[36;1mVERSION=$(curl -s https://api.github.com/repos/jenkinsci/jenkins/releases | jq '.[] | select(.body | test(\"lts\")) | select(.tag_name | test(\"rc\") | not) | {name, tag_name, published_at}'| jq -s 'sort_by(.tag_name) | reverse | .[0]' | grep -w name | awk '{print $2}' | tr -d '\"' | cut -d \",\" -f1) \u001b[0m\n2026-12-11T03:07:14.5236156Z \u001b[36;1msed -i 's/^\\(version: \\).*$/\\1'\"'$VERSION'\"'/' snap/snapcraft.yaml \u001b[0m\n2026-12-11T03:07:14.5253659Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}\n2026-12-11T03:07:14.5254030Z ##[endgroup]\n2026-12-11T03:07:14.5801890Z jq: error (at <stdin>:1): Cannot index string with string \"body\"\n2026-12-11T03:07:14.5830227Z ##[error]Process completed with exit code 1.\n2026-12-11T03:07:14.5836361Z ##[end-action id=__snapcrafters_ci.__run;outcome=failure;conclusion=failure;duration_ms=63]\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup",
+      "annotations": [
+        "Process completed with exit code 1."
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "github-release-selection",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "github-release-selection"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

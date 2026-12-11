@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "github-release-selection-opentyrian",
+  "purpose": "opentyrian job 149706175207 uses a public release list in a version-selection pipeline. Preserve its executed Run group at the original offset despite the long setup and cleanup.",
+  "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+  "jobs": [
+    {
+      "id": "149706175207",
+      "conclusion": "failure",
+      "log": "Setup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\nSetup\n2026-12-11T03:02:25.9624369Z ##[group]Run # shellcheck disable=SC2288,SC2086,SC1083\n2026-12-11T03:02:25.9624768Z \u001b[36;1m# shellcheck disable=SC2288,SC2086,SC1083\u001b[0m\n2026-12-11T03:02:25.9625047Z \u001b[36;1mVERSION=$(\u001b[0m\n2026-12-11T03:02:25.9625407Z \u001b[36;1m  curl -sL https://api.github.com/repos/opentyrian/opentyrian/releases | \u001b[0m\n2026-12-11T03:02:25.9625877Z \u001b[36;1m  jq .  | grep tag_name | grep -vE \"beta|rc\" | head -n 1 | cut -d'\"' -f4 | tr -d 'v'\u001b[0m\n2026-12-11T03:02:25.9626245Z \u001b[36;1m)\u001b[0m\n2026-12-11T03:02:25.9626542Z \u001b[36;1msed -i 's/^\\(version: \\).*$/\\1'\"$VERSION\"'/' snap/snapcraft.yaml\u001b[0m\n2026-12-11T03:02:25.9644660Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}\n2026-12-11T03:02:25.9644982Z ##[endgroup]\n2026-12-11T03:02:25.9900859Z ##[error]Process completed with exit code 1.\n2026-12-11T03:02:25.9908594Z ##[end-action id=__snapcrafters_ci.__run;outcome=failure;conclusion=failure;duration_ms=31]\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup\nCleanup",
+      "annotations": [
+        "Process completed with exit code 1."
+      ]
+    }
+  ],
+  "expected": {
+    "classifier": "github-release-selection",
+    "disposition": "transient",
+    "authoritative": true,
+    "recovery": "",
+    "constraints": [
+      ""
+    ],
+    "validators": [],
+    "matches": [
+      "github-release-selection"
+    ],
+    "excluded": [],
+    "agent_calls": 0
+  }
+}

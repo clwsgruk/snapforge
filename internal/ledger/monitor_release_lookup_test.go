@@ -20,19 +20,42 @@ import (
 // Exercise the wire boundary between scan and publisher. A second monitor sees
 // the same failed attempt and must reuse the first monitor's reservation.
 func TestReleaseLookupReplayReservesOneFailedJobsRerun(t *testing.T) {
-	var fixture struct {
-		Jobs []struct{ Log string }
-	}
+	for _, tc := range []struct {
+		repo, fixture, classifier, head string
+		runID                           int64
+	}{
+		{"cumulonimbus", "github-release-lookup-403", "github-release-lookup-403", "4a59a9615cd011e31828a447bf11dc28999b656a", 48440250905},
+		{"jenkins", "github-release-selection-jenkins", "github-release-selection", "1cd73e49129cb4e4e35a8e0602a0c907d617864c", 48703367953},
+		{"opentyrian", "github-release-selection-opentyrian", "github-release-selection", "1408de64185eb94b8aa0091b8f6ed584e49d7dd4", 48702756666},
+	} {
+		t.Run(tc.repo, func(t *testing.T) {
+			var fixture struct {
+				Jobs []struct {
+					ID, Log     string
+					Annotations []string
+				}
+			}
 
-	if err := json.Unmarshal(readReplayFile(t, "../../fixtures/triage/github-release-lookup-403.json"), &fixture); err != nil || len(fixture.Jobs) != 1 {
-		t.Fatalf("load Cumulonimbus job fixture: %d jobs, %v", len(fixture.Jobs), err)
+			data := readReplayFile(t, "../../fixtures/triage/"+tc.fixture+".json")
+			if err := json.Unmarshal(data, &fixture); err != nil || len(fixture.Jobs) != 1 || len(fixture.Jobs[0].Annotations) != 1 {
+				t.Fatalf("load job fixture: %v", err)
+			}
+
+			job := fixture.Jobs[0]
+			gateway := releaseLookupGateway{repo: "snapcrafters/" + tc.repo, runID: tc.runID, head: tc.head, jobID: job.ID, log: job.Log, annotation: job.Annotations[0]}
+			checkReleaseRerunReservation(t, gateway, tc.classifier)
+		})
 	}
+}
+
+func checkReleaseRerunReservation(t *testing.T, gateway releaseLookupGateway, classifier string) {
+	t.Helper()
 
 	p := directTestPublisher(t, newFakeGit(), nil)
 
 	for i, runID := range []int64{42, 43} {
 		now := testPublishTime.Add(-time.Minute + time.Duration(i)*time.Second)
-		event, files := observeReleaseLookup(t, runID, now, releaseLookupGateway(fixture.Jobs[0].Log))
+		event, files := observeReleaseLookup(t, runID, now, gateway)
 
 		receipt, err := publishScanFixture(t, &p, event, files)
 		if err != nil || !receipt.Accepted || len(receipt.Classifications.Include) != 0 {
@@ -52,8 +75,8 @@ func TestReleaseLookupReplayReservesOneFailedJobsRerun(t *testing.T) {
 			}
 
 			action, ok := databranch.AutomaticEffectFor(state.Dashboard, state.Dashboard.Operations[index], false)
-			if !ok || item.Route != string(operation.ActionRerun) || action.Effect.Run.ID != 48440250905 || action.Effect.Run.Attempt != 1 ||
-				action.Effect.Run.Repository != "snapcrafters/cumulonimbus" || action.Effect.HeadSHA != "4a59a9615cd011e31828a447bf11dc28999b656a" {
+			if !ok || item.Route != string(operation.ActionRerun) || action.Effect.Run.ID != gateway.runID || action.Effect.Run.Attempt != 1 ||
+				action.Effect.Run.Repository != gateway.repo || action.Effect.HeadSHA != gateway.head {
 				t.Fatalf("unexpected rerun binding: %+v", action)
 			}
 		}
@@ -63,16 +86,16 @@ func TestReleaseLookupReplayReservesOneFailedJobsRerun(t *testing.T) {
 		}
 
 		verdict := state.Dashboard.Classifications[len(state.Dashboard.Classifications)-1]
-		if verdict.ClassifierID != "github-release-lookup-403" || !verdict.Authoritative {
+		if verdict.ClassifierID != classifier || !verdict.Authoritative {
 			t.Fatalf("monitor %d verdict = %+v", runID, verdict)
 		}
 	}
 }
 
-func observeReleaseLookup(t *testing.T, runID int64, now time.Time, gateway scan.Gateway) (operation.Envelope, map[string][]byte) {
+func observeReleaseLookup(t *testing.T, runID int64, now time.Time, gateway releaseLookupGateway) (operation.Envelope, map[string][]byte) {
 	t.Helper()
 
-	const repo = "snapcrafters/cumulonimbus"
+	repo := gateway.repo
 
 	dir := t.TempDir()
 	pin := databranch.ScanInventoryPin{
@@ -119,19 +142,21 @@ func readReplayFile(t *testing.T, path string) []byte {
 	return data
 }
 
-type releaseLookupGateway string
+type releaseLookupGateway struct {
+	repo, head, jobID, log, annotation string
+	runID                              int64
+}
 
 func (g releaseLookupGateway) JobLog(context.Context, string, string) (string, error) {
-	return string(g), nil
+	return g.log, nil
 }
 
 var errUnexpectedLookupRead = errors.New("unexpected release lookup replay read")
 
-func (releaseLookupGateway) Get(_ context.Context, request string, out any) error {
-	const (
-		repo = "repos/snapcrafters/cumulonimbus"
-		path = ".github/workflows/sync-version-with-upstream.yml"
-	)
+func (g releaseLookupGateway) Get(_ context.Context, request string, out any) error {
+	const path = ".github/workflows/sync-version-with-upstream.yml"
+
+	repo := "repos/" + g.repo
 
 	request, _, _ = strings.Cut(request, "?")
 
@@ -142,14 +167,14 @@ func (releaseLookupGateway) Get(_ context.Context, request string, out any) erro
 		data = "{}"
 	case repo + "/issues", repo + "/pulls":
 		data = "[]"
-	case repo + "/check-runs/148789738993/annotations":
-		data = `[{"message":"Process completed with exit code 4."}]`
+	case repo + "/check-runs/" + g.jobID + "/annotations":
+		data = fmt.Sprintf(`[{"message":%q}]`, g.annotation)
 	case repo + "/actions/workflows":
 		data = `{"workflows":[{"id":1,"name":"Update","path":"` + path + `","state":"active"}]}`
 	case repo + "/actions/runs", repo + "/actions/workflows/1/runs":
-		data = `{"workflow_runs":[{"id":48440250905,"workflow_id":1,"run_attempt":1,"head_sha":"4a59a9615cd011e31828a447bf11dc28999b656a","status":"completed","conclusion":"failure","event":"schedule","name":"Update","path":"` + path + `","created_at":"2023-11-14T00:00:00Z"}]}`
-	case repo + "/actions/runs/48440250905/attempts/1/jobs":
-		data = `{"jobs":[{"id":148789738993,"name":"Sync version with upstream","conclusion":"failure","check_run_url":"https://api.github.com/` + repo + `/check-runs/148789738993"}]}`
+		data = fmt.Sprintf(`{"workflow_runs":[{"id":%d,"workflow_id":1,"run_attempt":1,"head_sha":%q,"status":"completed","conclusion":"failure","event":"schedule","name":"Update","path":"`+path+`","created_at":"2023-11-14T00:00:00Z"}]}`, g.runID, g.head)
+	case fmt.Sprintf("%s/actions/runs/%d/attempts/1/jobs", repo, g.runID):
+		data = fmt.Sprintf(`{"jobs":[{"id":%s,"name":"Sync version with upstream","conclusion":"failure","check_run_url":"https://api.github.com/`+repo+`/check-runs/%s"}]}`, g.jobID, g.jobID)
 	default:
 		return fmt.Errorf("%w: %s", errUnexpectedLookupRead, request)
 	}

@@ -36,7 +36,7 @@ func TestCollectedClassificationReplay(t *testing.T) {
 			agent := &replayClassifier{}
 			service := triage.New(triage.Registry(), agent)
 			signal, jobs, err := service.ClassifyJobs(t.Context(), triage.Input{
-				Finding: findings[0], BaseSHA: run.HeadSHA, WorkflowPath: run.Path,
+				Finding: findings[0], BaseSHA: run.HeadSHA, WorkflowPath: run.Path, RunAttempt: run.Attempt,
 			}, assessmentJobs(evidence), complete)
 
 			want := fixture.Expected

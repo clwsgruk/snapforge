@@ -331,3 +331,33 @@ func TestHelmReleaseListGatewayTimeoutRetainsRequest(t *testing.T) {
 		t.Fatalf("release lookup 504: %+v", result.Assessments)
 	}
 }
+
+func TestReleaseSelectionCollectionLookback(t *testing.T) {
+	for _, repo := range []string{"jenkins", "opentyrian"} {
+		fixture := readClassificationReplay(t, "../../fixtures/triage/github-release-selection-"+repo+".json")
+		job := fixture.Jobs[0]
+		lines := strings.Split(job.Log, "\n")
+		start := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "##[group]Run ") })
+		end := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "##[end-action ") })
+
+		hegel.Test(t, func(ht *hegel.T) {
+			padding := hegel.Draw(ht, hegel.Integers(0, 60))
+			log := slices.Concat(lines[:start+1], slices.Repeat([]string{"# comment"}, padding), lines[start+1:])
+			excerpt := extractFailureLog(strings.Join(log, "\n"), 80)
+
+			input := triage.Input{
+				Finding: observation.Finding{Repository: "snapcrafters/" + repo}, RunAttempt: 1,
+				WorkflowPath: fixture.WorkflowPath, JobConclusion: "failure", EvidenceVersion: triage.EvidenceVersion,
+			}
+			for i, line := range excerpt.Lines {
+				input.Lines = append(input.Lines, redactedDiagnostic(line))
+				input.LineSources = append(input.LineSources, triage.LineSource(excerpt.Sources[i]))
+			}
+
+			signal, _, err := triage.New(triage.Registry(), nil).Classify(t.Context(), input)
+			if err != nil || signal.Authoritative != (end-start+padding <= 50) {
+				ht.Fatalf("group spans %d lines: %+v, %v", end-start+padding, signal, err)
+			}
+		})
+	}
+}
