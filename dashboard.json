@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-11T18:04:13.832824986Z",
+  "generated_at": "2026-12-11T18:04:55.205753016Z",
   "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8932,6 +8932,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-37108b51aa96f3d2808e000d6b1f72dc",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-e15cb69eba161fb2e525646979f38fcc",
+        "action_id": "action-scan-f867b8dc6aae9fcf057e1aac0b0b548d"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-48842597146"
+      },
+      "request_id": "req-auto-37108b51aa96f3d2808e000d6b1f72dc",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-f867b8dc6aae9fcf057e1aac0b0b548d",
+        "expected_binding": "sha256:f867b8dc6aae9fcf057e1aac0b0b548d4aea2d538eafea8c08754b1ef7f4e5ff"
+      },
+      "created_at": "2026-12-11T18:04:55.205753016Z",
+      "updated_at": "2026-12-11T18:04:55.205753016Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 48842597146,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -26005,7 +26037,9 @@
       "operation_id": "op-scan-48842597146",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-37108b51aa96f3d2808e000d6b1f72dc",
+      "submitted_at": "2026-12-11T18:04:55.205753016Z",
       "binding_hash": "sha256:f867b8dc6aae9fcf057e1aac0b0b548d4aea2d538eafea8c08754b1ef7f4e5ff",
       "created_at": "2026-12-11T09:46:50Z",
       "evidence_stale": false,
