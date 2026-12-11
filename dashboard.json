@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-11T09:50:51.571089275Z",
+  "generated_at": "2026-12-11T09:51:38.598680354Z",
   "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -13769,7 +13769,9 @@
     {
       "id": "op-auto-apply-8df7b4d858001c10334df79235d3053e",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 1",
       "subject": {
         "repository": "snapcrafters/opentyrian",
         "finding_id": "finding-28bf509073e0d16b2115dbc97abb22a9",
@@ -13785,9 +13787,37 @@
         "expected_binding": "sha256:9e0613040c69d2f8b9c2454db76f07a3301949965723a3d620ffc6913531ffd8"
       },
       "created_at": "2026-12-11T09:48:43.096905996Z",
-      "updated_at": "2026-12-11T09:48:43.096905996Z",
+      "updated_at": "2026-12-11T09:49:27.358630383Z",
+      "completed_at": "2026-12-11T09:49:27.358630383Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 48757013240,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-11T09:49:27.358630383Z",
+          "completed_at": "2026-12-11T09:49:27.358630383Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/opentyrian",
+          "url": "https://github.com/snapcrafters/opentyrian/actions/runs/48702756666/attempts/1",
+          "target_run": {
+            "repository": "snapcrafters/opentyrian",
+            "run_id": 48702756666,
+            "run_attempt": 1
+          },
+          "recorded_at": "2026-12-11T09:49:27.358630383Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -24294,7 +24324,7 @@
       "operation_id": "op-scan-48757013240",
       "title": "Rerun the failed workflow",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 1.",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-8df7b4d858001c10334df79235d3053e",
       "submitted_at": "2026-12-11T09:48:43.096905996Z",
       "binding_hash": "sha256:9e0613040c69d2f8b9c2454db76f07a3301949965723a3d620ffc6913531ffd8",
@@ -31979,6 +32009,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-b974939d53d7494d3c2ff3d03eb35229",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48757013240,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/48757013240/attempts/1",
+      "reason": "rerun requested for failed attempt 1"
+    },
+    {
+      "event_id": "evt-1bf474fbf24043d45275e6b63cda82a3",
+      "recorded_at": "2026-12-11T09:51:38.598680354Z",
+      "operation_id": "op-auto-apply-8df7b4d858001c10334df79235d3053e",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/opentyrian",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-8df7b4d858001c10334df79235d3053e",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
