@@ -3,15 +3,67 @@
   "operation": {
     "id": "op-classify-40aadf12545bfee8d9abc805f68d1c85",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/jenkins",
       "finding_id": "finding-82915d494fa11b1d00454431471fb189"
     },
     "created_at": "2026-12-11T08:03:35Z",
-    "updated_at": "2026-12-11T08:03:35Z",
+    "updated_at": "2026-12-11T08:08:38.457248148Z",
+    "completed_at": "2026-12-11T08:08:38.457248148Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 48741083082,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-11T08:08:38.457248148Z",
+        "completed_at": "2026-12-11T08:08:38.457248148Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-7954d48f2ea89b65422ba17a195d4d2e",
+        "member": "public/job-149708233062-prompt.txt",
+        "ref": {
+          "name": "job-149708233062-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 14357,
+          "digest": "sha256:bb2ed44a4863c1b6879b6e133f92ebaf152daf7febd0607faf0ea9c6b54c6f16"
+        }
+      },
+      {
+        "event_id": "evt-7954d48f2ea89b65422ba17a195d4d2e",
+        "member": "public/job-149708233062-session.json",
+        "ref": {
+          "name": "job-149708233062-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 1238,
+          "digest": "sha256:39f4ceed087fd0627f4d8bf125d07759beeb7afa983494103e147451c0b6deef"
+        }
+      },
+      {
+        "event_id": "evt-7954d48f2ea89b65422ba17a195d4d2e",
+        "member": "public/job-149708233062-retry-session.json",
+        "ref": {
+          "name": "job-149708233062-retry-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 5061,
+          "digest": "sha256:821b65a8a441a57377fb0f7310ca4802ea0a69bb21e64081fe282c7a88fc8517"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +84,32 @@
       "head_sha": "1cd73e49129cb4e4e35a8e0602a0c907d617864c",
       "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
       "evidence_digest": "sha256:535d749888be8d157cebd1f803393b47635cd5d9bae4fbe57796cbc1f368a599"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-82915d494fa11b1d00454431471fb189",
+        "observation_ref": "scan:scan-48741083082:snapcrafters/jenkins",
+        "observed_at": "2026-12-11T08:02:24Z",
+        "assessment_id": "classification-00f36758f35e57f548dfc50003bfc055",
+        "policy_revision": "triage-v21",
+        "run_id": 48703367953,
+        "run_attempt": 1,
+        "head_sha": "1cd73e49129cb4e4e35a8e0602a0c907d617864c",
+        "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+        "evidence_digest": "sha256:535d749888be8d157cebd1f803393b47635cd5d9bae4fbe57796cbc1f368a599"
+      },
+      "disposition": "unknown",
+      "confidence": 0
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-7954d48f2ea89b65422ba17a195d4d2e",
+      "payload_digest": "sha256:977f6c80ced85a3f02dbd374af59a72666b346dfbe070ae34b054c30ae7d603d",
+      "occurred_at": "2026-12-11T08:08:38.457248148Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-7954d48f2ea89b65422ba17a195d4d2e"
 }
