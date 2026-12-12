@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-12T10:04:24.138794063Z",
+  "generated_at": "2026-12-12T10:05:42.724155236Z",
   "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -15425,7 +15425,9 @@
     {
       "id": "op-auto-apply-b8e912c15e59532c244a1c8dc1bcae0e",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 4",
       "subject": {
         "repository": "snapcrafters/ruff",
         "finding_id": "finding-e15cb69eba161fb2e525646979f38fcc",
@@ -15441,9 +15443,37 @@
         "expected_binding": "sha256:42d7af2ff903067f9beea6bb6980975315064d867bffe3d7dc97b74299e447a7"
       },
       "created_at": "2026-12-12T10:04:24.138794063Z",
-      "updated_at": "2026-12-12T10:04:24.138794063Z",
+      "updated_at": "2026-12-12T10:05:02.885537359Z",
+      "completed_at": "2026-12-12T10:05:02.885537359Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 48960788451,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-12T10:05:02.885537359Z",
+          "completed_at": "2026-12-12T10:05:02.885537359Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/ruff",
+          "url": "https://github.com/snapcrafters/ruff/actions/runs/48702272766/attempts/4",
+          "target_run": {
+            "repository": "snapcrafters/ruff",
+            "run_id": 48702272766,
+            "run_attempt": 4
+          },
+          "recorded_at": "2026-12-12T10:05:02.885537359Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -23618,7 +23648,7 @@
       "operation_id": "op-scan-48960788451",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-b8e912c15e59532c244a1c8dc1bcae0e",
       "submitted_at": "2026-12-12T10:04:24.138794063Z",
       "binding_hash": "sha256:42d7af2ff903067f9beea6bb6980975315064d867bffe3d7dc97b74299e447a7",
@@ -33043,6 +33073,26 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/48960788451/attempts/1"
+    },
+    {
+      "event_id": "evt-d640ca62a2e6038e29a8d4d8ef38345e",
+      "recorded_at": "2026-12-12T10:05:42.724155236Z",
+      "operation_id": "op-auto-apply-b8e912c15e59532c244a1c8dc1bcae0e",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/ruff",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-b8e912c15e59532c244a1c8dc1bcae0e",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48960788451,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/48960788451/attempts/1",
+      "reason": "rerun requested for failed attempt 4"
     }
   ]
 }
