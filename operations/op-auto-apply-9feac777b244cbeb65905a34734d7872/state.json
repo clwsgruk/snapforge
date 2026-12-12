@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-9feac777b244cbeb65905a34734d7872",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/arduino",
+      "finding_id": "finding-acc91edc8dc90602c2e11e5a9b04421e",
+      "action_id": "action-scan-e49962d7ce9c414a10ba67bc275459aa"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-48939257931"
+    },
+    "request_id": "req-auto-9feac777b244cbeb65905a34734d7872",
+    "intent": {
+      "action": "rerun",
+      "subject_id": "action-scan-e49962d7ce9c414a10ba67bc275459aa",
+      "expected_binding": "sha256:e49962d7ce9c414a10ba67bc275459aad30307ec63483cc5c89f66c7d1867255"
+    },
+    "created_at": "2026-12-12T06:04:55.901563018Z",
+    "updated_at": "2026-12-12T06:04:55.901563018Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 48939257931,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}
