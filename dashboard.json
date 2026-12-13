@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-13T06:03:56.333178733Z",
+  "generated_at": "2026-12-13T06:04:43.896176535Z",
   "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -7202,6 +7202,38 @@
       }
     },
     {
+      "id": "op-auto-apply-12c0551aea936d84b81639b52599cb3c",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/android-studio-canary",
+        "finding_id": "finding-73d2398fc99fd70d15148154108eea34",
+        "action_id": "action-scan-3d155980d08fb31efef4424428aade4f"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-49074466711"
+      },
+      "request_id": "req-auto-12c0551aea936d84b81639b52599cb3c",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-3d155980d08fb31efef4424428aade4f",
+        "expected_binding": "sha256:3d155980d08fb31efef4424428aade4f830979af7057c61f892a474309c17f2d"
+      },
+      "created_at": "2026-12-13T06:04:43.896176535Z",
+      "updated_at": "2026-12-13T06:04:43.896176535Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49074466711,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-14b689a28e75ded1a5f2624dfe988706",
       "kind": "apply",
       "status": "succeeded",
@@ -11182,6 +11214,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-5e704e4bf286109219debfe20aba14d8",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+        "action_id": "action-scan-3dabc9f8e21b18715f192b09bbe6ca85"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-49074466711"
+      },
+      "request_id": "req-auto-5e704e4bf286109219debfe20aba14d8",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-3dabc9f8e21b18715f192b09bbe6ca85",
+        "expected_binding": "sha256:3dabc9f8e21b18715f192b09bbe6ca85bf9695591f9c570964b2ea596e256a98"
+      },
+      "created_at": "2026-12-13T06:04:43.896176535Z",
+      "updated_at": "2026-12-13T06:04:43.896176535Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49074466711,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -24071,7 +24135,9 @@
       "operation_id": "op-scan-49074466711",
       "title": "Notify the operator",
       "summary": "Call for testing `android-studio-canary` on channel `latest/candidate`",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-12c0551aea936d84b81639b52599cb3c",
+      "submitted_at": "2026-12-13T06:04:43.896176535Z",
       "binding_hash": "sha256:3d155980d08fb31efef4424428aade4f830979af7057c61f892a474309c17f2d",
       "created_at": "2026-12-12T06:01:33Z",
       "evidence_stale": false,
@@ -24111,7 +24177,9 @@
       "operation_id": "op-scan-49074466711",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404 to candidate failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-5e704e4bf286109219debfe20aba14d8",
+      "submitted_at": "2026-12-13T06:04:43.896176535Z",
       "binding_hash": "sha256:3dabc9f8e21b18715f192b09bbe6ca85bf9695591f9c570964b2ea596e256a98",
       "created_at": "2026-12-09T21:00:55Z",
       "evidence_stale": false,

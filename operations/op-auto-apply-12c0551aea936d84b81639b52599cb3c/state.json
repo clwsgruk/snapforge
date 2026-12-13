@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-12c0551aea936d84b81639b52599cb3c",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/android-studio-canary",
+      "finding_id": "finding-73d2398fc99fd70d15148154108eea34",
+      "action_id": "action-scan-3d155980d08fb31efef4424428aade4f"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-49074466711"
+    },
+    "request_id": "req-auto-12c0551aea936d84b81639b52599cb3c",
+    "intent": {
+      "action": "notify",
+      "subject_id": "action-scan-3d155980d08fb31efef4424428aade4f",
+      "expected_binding": "sha256:3d155980d08fb31efef4424428aade4f830979af7057c61f892a474309c17f2d"
+    },
+    "created_at": "2026-12-13T06:04:43.896176535Z",
+    "updated_at": "2026-12-13T06:04:43.896176535Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49074466711,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}
