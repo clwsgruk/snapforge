@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-ae5b5a9a66a18a521d6ba99f925cf0d3",
+  "payload_digest": "sha256:771cd7f35215f7cdf35bc2122ddbcaf6626bd424d72422d83cbbdb17583008ae",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-ae5b5a9a66a18a521d6ba99f925cf0d3",
+    "recorded_at": "2026-12-13T22:06:06.989508976Z",
+    "operation_id": "op-auto-apply-8cd0571314f9d841331a53b4d3188f45",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/ffmpeg-2404-sdk",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-8cd0571314f9d841331a53b4d3188f45",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49169636779,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49169636779/attempts/1",
+    "reason": "rerun requested for failed attempt 16"
+  }
+}
