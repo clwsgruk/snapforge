@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-12c0551aea936d84b81639b52599cb3c",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/android-studio-canary",
       "finding_id": "finding-73d2398fc99fd70d15148154108eea34",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:3d155980d08fb31efef4424428aade4f830979af7057c61f892a474309c17f2d"
     },
     "created_at": "2026-12-13T06:04:43.896176535Z",
-    "updated_at": "2026-12-13T06:04:43.896176535Z",
+    "updated_at": "2026-12-13T06:05:29.101830548Z",
+    "completed_at": "2026-12-13T06:05:29.101830548Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49074466711,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-13T06:05:29.101830548Z",
+        "completed_at": "2026-12-13T06:05:29.101830548Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/android-studio-canary",
+        "url": "https://github.com/snapcrafters/android-studio-canary/issues/53",
+        "number": 53,
+        "recorded_at": "2026-12-13T06:05:29.101830548Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-0ca3fe2378546fe8e4b3269d6b518078",
+      "payload_digest": "sha256:bdcbadbdb077ca76e7ee343431c0b56db767c38668d965452011e23b5717058b",
+      "occurred_at": "2026-12-13T06:05:29.101830548Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-0ca3fe2378546fe8e4b3269d6b518078"
 }
