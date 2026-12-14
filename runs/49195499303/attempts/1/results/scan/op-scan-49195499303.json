@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16710550701,
+    "payload_digest": "sha256:939d815465e390497adfe2464f4cd9c27c3161d9ee1a022602cdfa7064eb3945",
+    "operation_id": "op-scan-49195499303",
+    "phase": "scan",
+    "run_id": 49195499303,
+    "run_attempt": 1
+  },
+  "event_id": "evt-504f574de2b536df26fdb0f383b2cbcf",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-15fc87b5ddf684e87f12b989aa908bd8",
+        "repository": "snapcrafters/flightgear",
+        "route": "classify"
+      }
+    ]
+  }
+}
