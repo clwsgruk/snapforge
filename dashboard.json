@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-14T09:49:22.169838733Z",
+  "generated_at": "2026-12-14T09:53:12.639385377Z",
   "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -21553,7 +21553,7 @@
         "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
       },
       "created_at": "2026-12-14T02:07:40.664080739Z",
-      "updated_at": "2026-12-14T09:47:37.842407258Z",
+      "updated_at": "2026-12-14T09:52:29.954626282Z",
       "completed_at": "2026-12-14T03:52:48.478684159Z",
       "operator_retry_allowed": false,
       "budget": {
@@ -21604,6 +21604,21 @@
           "iteration": 2,
           "started_at": "2026-12-14T09:47:37.842407258Z",
           "completed_at": "2026-12-14T09:47:37.842407258Z"
+        },
+        {
+          "name": "staging",
+          "job": "monitor.yaml",
+          "step": "staging",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49195499303,
+            "run_attempt": 3
+          },
+          "iteration": 2,
+          "started_at": "2026-12-14T09:52:29.954626282Z",
+          "completed_at": "2026-12-14T09:52:29.954626282Z"
         }
       ],
       "attempts": [
@@ -21682,6 +21697,14 @@
               "redacted": true
             }
           ]
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "staging",
+          "repository": "clwsgruk/flightgear",
+          "url": "https://github.com/clwsgruk/flightgear/compare/7eb9250375974a9c85d0605a3f57b6be0a48ad22...3dea0dcfe25699ca3dc76866eee18643ae07802a",
+          "recorded_at": "2026-12-14T09:52:29.954626282Z"
         }
       ],
       "public_evidence": [
@@ -24620,6 +24643,30 @@
     }
   ],
   "pending_actions": [
+    {
+      "id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
+      "kind": "proposal-approval",
+      "repository": "snapcrafters/flightgear",
+      "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+      "operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
+      "proposal_id": "proposal-311f801d9bdcc0754a2184fa1da89165",
+      "title": "Review staged repair",
+      "summary": "fix: drop stale qnetworkinformation patch and use a valid desktop icon",
+      "state": "pending",
+      "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
+      "created_at": "2026-12-14T09:52:29.954626282Z",
+      "expires_at": "2027-02-12T03:52:48.478684159Z",
+      "evidence_stale": false,
+      "review": {
+        "base_sha": "7eb9250375974a9c85d0605a3f57b6be0a48ad22",
+        "staging_repository": "clwsgruk/flightgear",
+        "staging_branch": "maintenance/finding-82d6112af1208a82a9ccc17b51fc416e-d3c45287208e5a18",
+        "staging_commit_sha": "3dea0dcfe25699ca3dc76866eee18643ae07802a",
+        "patch_digest": "sha256:45fd408d1ece318ed41cbbc3d6d8b0027180b77c5478837e81dc9c3d95a9b123",
+        "validation_digest": "sha256:1ba42a5e102be2877cb4ff7c61aa887bfc3daa6b6d98dc37828c296e7969d532",
+        "failure_url": "https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1"
+      }
+    },
     {
       "id": "action-scan-02aa811495777154ccad15bcacf64b84",
       "kind": "enable-workflow",
@@ -36085,6 +36132,25 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49195499303/attempts/2",
       "reason": "The validated candidate could not be staged on its fork"
+    },
+    {
+      "event_id": "evt-bcee6afee925013de51c6a0b419fc060",
+      "recorded_at": "2026-12-14T09:53:12.639385377Z",
+      "operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
+      "kind": "repair",
+      "action": "repair.staging.succeeded",
+      "repository": "snapcrafters/flightgear",
+      "actor": "clwsgruk",
+      "status": "succeeded",
+      "outcome": "staged",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49195499303,
+        "run_attempt": 3
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49195499303/attempts/3",
+      "reason": "Validated candidate staged for operator review"
     }
   ]
 }

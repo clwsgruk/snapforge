@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-bcee6afee925013de51c6a0b419fc060",
+  "payload_digest": "sha256:dbabd18edc7a1ff47ceb9653abb02d88b7bf87097eec8b2a0ed32de4062d42f4",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-bcee6afee925013de51c6a0b419fc060",
+    "recorded_at": "2026-12-14T09:53:12.639385377Z",
+    "operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
+    "kind": "repair",
+    "action": "repair.staging.succeeded",
+    "repository": "snapcrafters/flightgear",
+    "actor": "clwsgruk",
+    "status": "succeeded",
+    "outcome": "staged",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49195499303,
+      "run_attempt": 3
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49195499303/attempts/3",
+    "reason": "Validated candidate staged for operator review"
+  }
+}
