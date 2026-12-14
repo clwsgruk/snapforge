@@ -11,7 +11,7 @@
       "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
     },
     "created_at": "2026-12-14T02:07:40.664080739Z",
-    "updated_at": "2026-12-14T03:52:48.478684159Z",
+    "updated_at": "2026-12-14T03:54:18.413306977Z",
     "completed_at": "2026-12-14T03:52:48.478684159Z",
     "operator_retry_allowed": false,
     "budget": {
@@ -32,6 +32,21 @@
         "iteration": 2,
         "started_at": "2026-12-14T03:52:48.478684159Z",
         "completed_at": "2026-12-14T03:52:48.478684159Z"
+      },
+      {
+        "name": "staging",
+        "job": "monitor.yaml",
+        "step": "staging",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49195499303,
+          "run_attempt": 1
+        },
+        "iteration": 2,
+        "started_at": "2026-12-14T03:54:18.413306977Z",
+        "completed_at": "2026-12-14T03:54:18.413306977Z"
       }
     ],
     "attempts": [
@@ -389,7 +404,15 @@
       "occurred_at": "2026-12-14T03:52:48.478684159Z",
       "status": "succeeded",
       "outcome": "validated"
+    },
+    {
+      "event_id": "evt-0d6f44de7e13bc800ac41bb72fa2290f",
+      "payload_digest": "sha256:98a7e87307e3f22cbbe0119f99df229f1b91559876daadf4a673451735d57839",
+      "occurred_at": "2026-12-14T03:54:18.413306977Z",
+      "status": "failed",
+      "outcome": "worker-error"
     }
   ],
-  "terminal_event_id": "evt-5814888c3958e2bea898f762d9190986"
+  "terminal_event_id": "evt-5814888c3958e2bea898f762d9190986",
+  "staging_outcome": "worker-error"
 }

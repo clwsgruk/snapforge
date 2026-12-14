@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-0d6f44de7e13bc800ac41bb72fa2290f",
+  "payload_digest": "sha256:98a7e87307e3f22cbbe0119f99df229f1b91559876daadf4a673451735d57839",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-0d6f44de7e13bc800ac41bb72fa2290f",
+    "recorded_at": "2026-12-14T03:55:03.03500891Z",
+    "operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
+    "kind": "repair",
+    "action": "repair.staging.failed",
+    "repository": "snapcrafters/flightgear",
+    "actor": "clwsgruk",
+    "status": "failed",
+    "outcome": "worker-error",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49195499303,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49195499303/attempts/1",
+    "reason": "The validated candidate could not be staged on its fork"
+  }
+}
