@@ -1,0 +1,49 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-apply-req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/flightgear",
+      "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+      "proposal_id": "proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+      "action_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0"
+    },
+    "lineage": {
+      "parent_operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7"
+    },
+    "request_id": "req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+    "intent": {
+      "action": "approve",
+      "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+      "expected_binding": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab"
+    },
+    "created_at": "2026-12-14T15:59:23.784164221Z",
+    "updated_at": "2026-12-14T15:59:23.784164221Z",
+    "operator_retry_allowed": false,
+    "phases": [
+      {
+        "name": "apply",
+        "job": "decision.yml",
+        "status": "queued",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "decision.yml",
+          "run_id": 49328703422,
+          "run_attempt": 1
+        }
+      }
+    ],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "decision.yml",
+        "run_id": 49328703422,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-14T14:14:46.430508309Z",
+  "generated_at": "2026-12-14T16:00:02.879124576Z",
   "application_version": "12a72b8616e69bc244d8cabedea16706291c0c10",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -6467,6 +6467,51 @@
     }
   ],
   "operations": [
+    {
+      "id": "op-apply-req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/flightgear",
+        "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+        "proposal_id": "proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+        "action_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0"
+      },
+      "lineage": {
+        "parent_operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7"
+      },
+      "request_id": "req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+      "intent": {
+        "action": "approve",
+        "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+        "expected_binding": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab"
+      },
+      "created_at": "2026-12-14T15:59:23.784164221Z",
+      "updated_at": "2026-12-14T15:59:23.784164221Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "apply",
+          "job": "decision.yml",
+          "status": "queued",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "decision.yml",
+            "run_id": 49328703422,
+            "run_attempt": 1
+          }
+        }
+      ],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "decision.yml",
+          "run_id": 49328703422,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
     {
       "id": "op-auto-apply-000a575eff85e7b2d35cc2089b4fc3c3",
       "kind": "apply",
@@ -21677,6 +21722,47 @@
       ]
     },
     {
+      "id": "op-decision-req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+      "kind": "decision",
+      "status": "succeeded",
+      "outcome": "approved",
+      "reason": "operator approved the exact proposal binding",
+      "subject": {
+        "repository": "snapcrafters/flightgear",
+        "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+        "proposal_id": "proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+        "action_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0"
+      },
+      "lineage": {
+        "parent_operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7"
+      },
+      "request_id": "req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+      "intent": {
+        "action": "approve",
+        "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+        "expected_binding": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab"
+      },
+      "created_at": "2026-12-14T15:59:23.784164221Z",
+      "updated_at": "2026-12-14T15:59:23.784164221Z",
+      "completed_at": "2026-12-14T15:59:23.784164221Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "decision",
+          "job": "decision.yml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "decision.yml",
+            "run_id": 49328703422,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-14T15:59:23.784164221Z",
+          "completed_at": "2026-12-14T15:59:23.784164221Z"
+        }
+      ]
+    },
+    {
       "id": "op-decision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
       "kind": "decision",
       "status": "succeeded",
@@ -25673,7 +25759,9 @@
       "proposal_id": "proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
       "title": "Review staged repair",
       "summary": "fix: drop qnetworkinformation-null patch, superseded upstream in 2024.1.8",
-      "state": "pending",
+      "state": "approved",
+      "request_id": "req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+      "submitted_at": "2026-12-14T15:59:23.784164221Z",
       "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
       "created_at": "2026-12-14T12:00:41.277395934Z",
       "expires_at": "2027-02-12T11:59:26.790099837Z",
@@ -30453,24 +30541,6 @@
   "allowed_controls": [
     {
       "action": "scan-now",
-      "enabled": true
-    },
-    {
-      "action": "approve",
-      "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
-      "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
-      "enabled": true
-    },
-    {
-      "action": "reject",
-      "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
-      "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
-      "enabled": true
-    },
-    {
-      "action": "revise",
-      "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
-      "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
       "enabled": true
     }
   ],
@@ -37455,6 +37525,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49304844810/attempts/1",
       "reason": "rerun requested for failed attempt 18"
+    },
+    {
+      "event_id": "evt-cb2420827405b08ebf9da78e5c0a334c",
+      "recorded_at": "2026-12-14T16:00:02.879124576Z",
+      "operation_id": "op-decision-req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+      "kind": "decision",
+      "action": "decision.succeeded",
+      "repository": "snapcrafters/flightgear",
+      "actor": "jnsgruk",
+      "status": "succeeded",
+      "outcome": "approved",
+      "request_id": "req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "decision.yml",
+        "run_id": 49328703422,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49328703422/attempts/1",
+      "reason": "operator approved the exact proposal binding"
     }
   ]
 }

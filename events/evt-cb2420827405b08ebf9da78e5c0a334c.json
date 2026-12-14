@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-cb2420827405b08ebf9da78e5c0a334c",
+  "payload_digest": "sha256:a6d6b2c0b9f4a15993a1c6cc39ed3c40b6f58391f2b2b9471844950609b8c2e0",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-cb2420827405b08ebf9da78e5c0a334c",
+    "recorded_at": "2026-12-14T16:00:02.879124576Z",
+    "operation_id": "op-decision-req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+    "kind": "decision",
+    "action": "decision.succeeded",
+    "repository": "snapcrafters/flightgear",
+    "actor": "jnsgruk",
+    "status": "succeeded",
+    "outcome": "approved",
+    "request_id": "req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "decision.yml",
+      "run_id": 49328703422,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49328703422/attempts/1",
+    "reason": "operator approved the exact proposal binding"
+  }
+}
