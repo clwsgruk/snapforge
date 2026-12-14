@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-14T08:06:26.447049554Z",
+  "generated_at": "2026-12-14T09:48:12.64219507Z",
   "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -21553,7 +21553,7 @@
         "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
       },
       "created_at": "2026-12-14T02:07:40.664080739Z",
-      "updated_at": "2026-12-14T03:54:18.413306977Z",
+      "updated_at": "2026-12-14T09:47:37.842407258Z",
       "completed_at": "2026-12-14T03:52:48.478684159Z",
       "operator_retry_allowed": false,
       "budget": {
@@ -21589,6 +21589,21 @@
           "iteration": 2,
           "started_at": "2026-12-14T03:54:18.413306977Z",
           "completed_at": "2026-12-14T03:54:18.413306977Z"
+        },
+        {
+          "name": "staging",
+          "job": "monitor.yaml",
+          "step": "staging",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49195499303,
+            "run_attempt": 2
+          },
+          "iteration": 2,
+          "started_at": "2026-12-14T09:47:37.842407258Z",
+          "completed_at": "2026-12-14T09:47:37.842407258Z"
         }
       ],
       "attempts": [
@@ -36051,6 +36066,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49240185879/attempts/1"
+    },
+    {
+      "event_id": "evt-4b420ef4e08534755af5b40f2e04e2e1",
+      "recorded_at": "2026-12-14T09:48:12.64219507Z",
+      "operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
+      "kind": "repair",
+      "action": "repair.staging.failed",
+      "repository": "snapcrafters/flightgear",
+      "actor": "clwsgruk",
+      "status": "failed",
+      "outcome": "worker-error",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49195499303,
+        "run_attempt": 2
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49195499303/attempts/2",
+      "reason": "The validated candidate could not be staged on its fork"
     }
   ]
 }
