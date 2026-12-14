@@ -81,6 +81,7 @@ test("all five overview tables align their columns and status indicators", async
     route.fulfill({
       json: {
         ...dashboard,
+        allowed_controls: dashboard.allowed_controls.filter((control) => control.action !== "retry"),
         requested_reruns: [
           {
             id: 43,

@@ -2,7 +2,7 @@ import { useCallback } from "react";
 
 import { closeHistory, useLocation } from "@monitor/app/router";
 import { StatusIndicator } from "@monitor/components/status-indicator";
-import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
@@ -18,26 +18,14 @@ import "@monitor/views/dashboard/dashboard.css";
 
 type DashboardPageProps = { dashboard: Dashboard | null; onChanged: () => void };
 
-const overviewRepairs = (operations: SnapshotOperation[]): SnapshotOperation[] => {
-  const dismissed = new Set<string>();
-
-  for (const item of operations) {
-    if (item.kind === "decision" && item.outcome === "dismissed" && item.intent?.action === "dismiss") {
-      dismissed.add(item.intent.subject_id);
-    }
-  }
-
-  return operations.filter((item) => item.kind === "repair" && !dismissed.has(item.id));
-};
-
 const overviewSections = (
   dashboard: Dashboard,
   requests: DecisionRequests,
   cardID: string | null,
   operationHref: (id: string) => string,
 ): OverviewSection[] => {
-  const repairs = overviewRepairs(dashboard.operations);
-  const queue = decisionQueue(dashboard, repairs, requests.submissions);
+  const queue = decisionQueue(dashboard, requests.submissions);
+  const repairs = queue.statusRepairs;
   const decisions = queue.actions.length + queue.retryOperations.length;
   const disabled = disabledWorkflowRows(dashboard, requests.submissions);
   const activity = [...dashboard.in_progress_runs, ...dashboard.requested_reruns];

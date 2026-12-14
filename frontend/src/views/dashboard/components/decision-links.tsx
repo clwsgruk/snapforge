@@ -1,10 +1,9 @@
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
-import { ReceiptEffectLink } from "@monitor/components/receipt-effect-link";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { attemptURL } from "@monitor/lib/github-run";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
-import { proposalStagingReceipt } from "@monitor/views/dashboard/lib/operation-effect";
+import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
 
 const sourceLabel = (action: PendingSnapshotAction): string => {
@@ -26,17 +25,40 @@ const detailLabel = (operation: SnapshotOperation, proposal: boolean): string =>
   return `View ${operationTitle(operation).toLowerCase()} details`;
 };
 
+export const PendingRepairLinks = ({
+  child,
+  cardID,
+}: {
+  child: SnapshotOperation;
+  cardID: string;
+}): React.JSX.Element => {
+  const run = latestActionsRunURL(child);
+
+  return (
+    <div className="action-card__meta">
+      <span>Waiting for logs and patches.</span>
+      <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(cardID, child.id)}>
+        View pending repair
+      </AppLink>
+      {run && <GitHubLink url={run}>Open pending workflow run</GitHubLink>}
+    </div>
+  );
+};
+
 export const DecisionLinks = ({
   dashboard,
   action,
+  parent,
   requestID,
+  child,
 }: {
   dashboard: Dashboard;
   action: PendingSnapshotAction;
+  parent?: SnapshotOperation;
   requestID?: string;
+  child?: SnapshotOperation;
 }): React.JSX.Element => {
   const operations = dashboard.operations;
-  const parent = operations.find((item) => item.id === action.operation_id);
 
   const finding = dashboard.findings.find(
     (item) => item.id === action.finding_id && item.repository === action.repository,
@@ -61,22 +83,26 @@ export const DecisionLinks = ({
     );
 
   const proposal = action.kind === "proposal-approval";
-  const comparison = proposalStagingReceipt(action, parent);
+  const repair = proposal && parent?.kind === "repair" ? parent : undefined;
+  const runURL = repair && latestActionsRunURL(repair);
 
   return (
-    <div className="action-card__meta">
-      {sourceURL && <GitHubLink url={sourceURL}>{sourceLabel(action)}</GitHubLink>}
-      {comparison && <ReceiptEffectLink receipt={comparison} />}
-      {apply && (
-        <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, apply.id)}>
-          {action.kind === "enable-workflow" ? "View re-enable attempt" : "View action result"}
-        </AppLink>
-      )}
-      {parent && (proposal || !apply) && (
-        <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, parent.id)}>
-          {detailLabel(parent, proposal)}
-        </AppLink>
-      )}
-    </div>
+    <>
+      <div className="action-card__meta">
+        {sourceURL && <GitHubLink url={sourceURL}>{sourceLabel(action)}</GitHubLink>}
+        {apply && (
+          <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, apply.id)}>
+            {action.kind === "enable-workflow" ? "View re-enable attempt" : "View action result"}
+          </AppLink>
+        )}
+        {parent && (proposal || !apply) && (
+          <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, parent.id)}>
+            {detailLabel(parent, proposal)}
+          </AppLink>
+        )}
+        {runURL && <GitHubLink url={runURL}>Open repair workflow run</GitHubLink>}
+      </div>
+      {child?.kind === "repair" && <PendingRepairLinks child={child} cardID={action.id} />}
+    </>
   );
 };

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
 
 import { analyticsDashboard } from "./analytics-fixture";
@@ -60,10 +60,13 @@ for (const width of [1440, 864, 768, 390]) {
 
       if (name === "dashboard") {
         const repair = page
-          .getByRole("region", { name: "Repair status" })
+          .getByRole("region", { name: "Pending decisions" })
           .getByRole("article")
           .filter({ hasText: "obs-studio" });
 
+        await repair.getByRole("button", { name: /Approve the desktop entry fix/ }).click();
+        await expect(page.getByRole("region", { name: "Repair status" })).toHaveCount(0);
+        expect(await repair.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         await repair.evaluate((card) => card.scrollIntoView({ block: "center" }));
         await repair.screenshot({ path: testInfo.outputPath(`repair-card-${width}.png`), animations: "disabled" });
 
@@ -189,9 +192,8 @@ async function dismissRepair(page: Page, card: Locator, repair: SnapshotOperatio
   await expect(card.getByRole("button", { name: "Retry repair", exact: true })).toBeDisabled();
 
   const status = page.getByRole("region", { name: "Repair status" });
-  const failure = status.getByRole("heading", { name: "Repair worker failed" });
 
-  await expect(failure).toBeVisible();
+  await expect(status).toHaveCount(0);
 
   const decision: SnapshotOperation = {
     id: `op-decision-${requestID}`,
@@ -212,7 +214,95 @@ async function dismissRepair(page: Page, card: Locator, repair: SnapshotOperatio
   );
   await page.clock.fastForward(60_001);
   await expect(page.getByText("All dashboard sections are empty.")).toBeVisible();
-  await expect(failure).toHaveCount(0);
+  await expect(card).toHaveCount(0);
   await page.getByText("Empty sections", { exact: true }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Repair status" })).toBeVisible();
+}
+
+for (const width of [1440, 864, 390]) {
+  test(`a revision has a single card at ${width}px`, { tag: "@design" }, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.clock.setFixedTime(new Date(dashboard.collected_at));
+
+    const { action, child, url } = await routeRevision(page);
+
+    await page.goto(`/?action=${action.id}`);
+
+    const card = page.getByRole("article");
+
+    await expect(card).toHaveCount(1);
+    await expect(card.getByRole("link", { name: /View staged diff/ })).toHaveAttribute("href", url);
+    await expect(card.getByRole("link", { name: /Open pending workflow run/ })).toHaveAttribute(
+      "href",
+      /17011\/attempts\/1$/,
+    );
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.evaluate(() => document.fonts.ready);
+    await card.screenshot({ path: info.outputPath(`repair-revision-${width}.png`), animations: "disabled" });
+
+    const opener = card.getByRole("link", { name: "View pending repair" });
+
+    await opener.press("Enter");
+    await expect(page.getByRole("dialog")).toContainText(child.id);
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+  });
+}
+
+async function routeRevision(
+  page: Page,
+): Promise<{ action: Dashboard["pending_actions"][number]; child: SnapshotOperation; url: string }> {
+  const action = dashboard.pending_actions[0];
+  const parent = dashboard.operations.find((op) => op.id === action.operation_id);
+  const review = action.review;
+
+  if (!parent || !review) throw new Error("Missing staged repair");
+
+  const url = `https://github.com/${review.staging_repository}/compare/${review.base_sha}...${review.staging_commit_sha}`;
+  const requestID = "req-revision";
+
+  const child: SnapshotOperation = {
+    kind: "repair",
+    id: "op-revision",
+    label: "Pending",
+    status: "pending",
+    request_id: requestID,
+    created_at: dashboard.collected_at,
+    updated_at: dashboard.collected_at,
+    operator_retry_allowed: false,
+    phases: [],
+    subject: parent.subject,
+    lineage: { parent_operation_id: parent.id },
+    owner: {
+      ref: "refs/heads/main",
+      run: { repository: "clwsgruk/snapforge", workflow: "repair.yaml", run_id: 17011, run_attempt: 1 },
+    },
+  };
+
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...emptyDashboard,
+        pending_actions: [{ ...action, state: "revision-requested", request_id: requestID }],
+        operations: [
+          child,
+          {
+            kind: "decision",
+            id: "op-decision",
+            outcome: "revision-requested",
+            status: "succeeded",
+            request_id: requestID,
+          },
+          {
+            ...parent,
+            receipts: [
+              { effect: "staging", repository: review.staging_repository, url, recorded_at: parent.updated_at },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+
+  return { action, child, url };
 }

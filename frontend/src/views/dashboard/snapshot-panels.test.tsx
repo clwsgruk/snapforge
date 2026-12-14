@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Dashboard } from "@monitor/lib/dashboard-types";
-import { isJsonObject, type JsonValue } from "@monitor/lib/json";
+import { isJsonObject, isString, type JsonValue } from "@monitor/lib/json";
 import { emptyDashboard } from "@monitor/test-dashboard";
 import DashboardPage from "@monitor/views/dashboard/dashboard-page";
 
@@ -322,3 +322,130 @@ test.each(["pending", "submitted", "invalidated"] as const)(
     expect(screen.getByText("All dashboard sections are empty.")).toBeVisible();
   },
 );
+
+test("one decision tracks the revision until the replacement repair starts", async () => {
+  const proposal = freshApproval.pending_actions[0];
+  const parent = { ...freshApproval.operations[0], subject: { repository: proposal.repository } };
+
+  const initial: Dashboard = {
+    ...freshApproval,
+    pending_actions: [{ ...proposal, operation_id: parent.id }],
+    operations: [parent],
+    allowed_controls: [
+      { action: "revise", subject_id: proposal.id, binding_hash: proposal.binding_hash, enabled: true },
+    ],
+  };
+
+  let requestID = "";
+
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+    const body: JsonValue = await new Response(init?.body).json();
+
+    if (!isJsonObject(body) || !isString(body.request_id)) throw new Error("Missing revision request");
+
+    requestID = body.request_id;
+
+    return Response.json({ ...body, state: "submitted", submitted_at: parent.updated_at }, { status: 202 });
+  });
+
+  const { rerender } = render(<DashboardPage dashboard={initial} onChanged={() => {}} />);
+
+  fireEvent.click(screen.getByRole("button", { name: /Approve the desktop entry fix/ }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Keep the icon." } });
+  fireEvent.click(screen.getByRole("button", { name: "Request agent revision" }));
+  await screen.findByText(/Submitted · revise/);
+
+  const child = {
+    ...parent,
+    id: "revision",
+    request_id: requestID,
+    lineage: { parent_operation_id: parent.id },
+    status: "pending",
+    label: "Pending",
+    outcome: undefined,
+    phases: [],
+    attempts: [],
+  };
+
+  const pending: Dashboard = {
+    ...initial,
+    allowed_controls: [],
+    pending_actions: [{ ...initial.pending_actions[0], request_id: requestID, state: "revision-requested" }],
+    operations: [child, parent],
+  };
+
+  rerender(<DashboardPage dashboard={pending} onChanged={() => {}} />);
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "View pending repair" })).toHaveAttribute(
+    "href",
+    `/?action=${proposal.id}&operation=revision`,
+  );
+  expect(screen.getByRole("button", { name: "Resume repair dispatch" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Approve and open PR" })).toBeNull();
+
+  const running = { ...child, status: "running", label: "Revision running" };
+  const separate = { ...parent, id: "another", label: "Independent repair" };
+
+  rerender(<DashboardPage dashboard={{ ...pending, operations: [running, parent, separate] }} onChanged={() => {}} />);
+  expect(screen.queryByRole("region", { name: "Pending decisions" })).toBeNull();
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  expect(screen.getByText("Revision running")).toBeVisible();
+  expect(screen.getByText("Independent repair")).toBeVisible();
+});
+
+test("a resumable retry appears once and gives way to the running repair", () => {
+  const original = snapshotDashboard.operations[0];
+  const requestID = "req-retry";
+
+  const retry = {
+    ...original,
+    id: "retry",
+    request_id: requestID,
+    status: "pending",
+    outcome: undefined,
+    label: "Pending",
+    lineage: { retry_of: original.id },
+    phases: [],
+    attempts: [],
+  };
+
+  const pending: Dashboard = {
+    ...emptyDashboard,
+    operations: [
+      original,
+      retry,
+      {
+        id: "decision",
+        kind: "decision",
+        outcome: "retry-requested",
+        label: "Retry requested",
+        status: "succeeded",
+        request_id: requestID,
+        intent: { action: "retry", subject_id: original.id },
+        created_at: "",
+        updated_at: "",
+        operator_retry_allowed: false,
+        phases: [],
+      },
+    ],
+  };
+
+  window.history.replaceState(null, "", `/?action=${original.id}`);
+
+  const { rerender } = render(<DashboardPage dashboard={pending} onChanged={() => {}} />);
+
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Resume repair dispatch" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "View pending repair" })).toHaveAttribute(
+    "href",
+    `/?action=${original.id}&operation=retry`,
+  );
+  rerender(
+    <DashboardPage
+      dashboard={{ ...pending, operations: [original, { ...retry, status: "running", label: "Running" }] }}
+      onChanged={() => {}}
+    />,
+  );
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByRole("region", { name: "Repair status" })).toHaveTextContent("Running");
+});

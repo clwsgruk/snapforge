@@ -115,6 +115,8 @@ function OperationBody({
       (file) => file.ref.kind !== "session" && !runs.some((run) => run.prompt === file),
     ) ?? [];
 
+  const rounds = new Set(operation.kind === "repair" ? operation.attempts?.map((attempt) => attempt.iteration) : []);
+  const remaining = files.filter((file) => !rounds.has(file.ref.iteration));
   const events = operation.audit_events ?? [];
 
   const overview = (
@@ -126,9 +128,16 @@ function OperationBody({
       <WorkflowRuns operation={operation} />
       {events.length > 0 && <EventCards events={events} />}
       {operation.kind === "repair" && (
-        <RepairAttempts controllerRepository={controllerRepository} operation={operation} />
+        <RepairAttempts
+          controllerRepository={controllerRepository}
+          operation={operation}
+          files={files}
+          revision={revision}
+        />
       )}
-      {revision && files.length > 0 && <RepairEvidence revision={revision} operation={operation} files={files} />}
+      {revision && remaining.length > 0 && (
+        <RepairEvidence revision={revision} operation={operation} files={remaining} />
+      )}
       {direct.length > 0 && (
         <section>
           <h3>Operation evidence</h3>

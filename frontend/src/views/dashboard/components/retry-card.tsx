@@ -4,6 +4,7 @@ import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
+import { PendingRepairLinks } from "@monitor/views/dashboard/components/decision-links";
 import {
   controlFor,
   decisionRequestState,
@@ -17,7 +18,7 @@ type RetryCardProps = {
   dashboard: Dashboard;
   requests: DecisionRequests;
   operation: SnapshotOperation;
-  pendingRequest?: string;
+  child?: SnapshotOperation;
   expanded: boolean;
   onToggle: () => void;
 };
@@ -26,7 +27,7 @@ export const RetryCard = ({
   dashboard,
   requests,
   operation,
-  pendingRequest,
+  child,
   expanded,
   onToggle,
 }: RetryCardProps): React.JSX.Element => {
@@ -60,6 +61,7 @@ export const RetryCard = ({
           </AppLink>
           {runURL && <GitHubLink url={runURL}>Open repair workflow run</GitHubLink>}
         </div>
+        {child && <PendingRepairLinks child={child} cardID={operation.id} />}
         <div className="repair-retry__actions">
           <Button
             importance="secondary"
@@ -73,11 +75,11 @@ export const RetryCard = ({
               Dismiss
             </Button>
           )}
-          {pendingRequest && (
+          {child?.request_id && (
             <Button
               importance="secondary"
               disabled={!request.canSend}
-              onClick={() => void send("retry", operation.id, "", { resume: pendingRequest })}
+              onClick={() => void send("retry", operation.id, "", { resume: child.request_id })}
             >
               Resume repair dispatch
             </Button>

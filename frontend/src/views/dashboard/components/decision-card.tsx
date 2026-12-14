@@ -67,7 +67,9 @@ export const DecisionFeedback = ({
 
   let message = `Submitted · ${submission?.action ?? "decision"} · ${requestID}`;
 
-  if (outcome)
+  if (actionState === "revision-requested" && outcome?.outcome === "revision-requested")
+    message = `Revision requested · ${requestID}`;
+  else if (outcome)
     message = `${outcome.label} · ${operationReason(outcome) ?? outcome.outcome ?? "Outcome recorded"} · ${requestID}`;
   else if (actionState === "approved") message = `Approved · ${requestID}. Awaiting the apply outcome.`;
   else if (actionState) message += ". Awaiting the next snapshot.";

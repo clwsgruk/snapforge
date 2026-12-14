@@ -1,7 +1,14 @@
 import { StatusIndicator } from "@monitor/components/status-indicator";
-import type { OperationAttempt, OperationValidation, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type {
+  OperationAttempt,
+  OperationValidation,
+  PublicEvidence,
+  SnapshotOperation,
+} from "@monitor/lib/dashboard-types";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
+
+import { AttemptFiles } from "./repair-evidence";
 
 const attemptTone = (attempt: OperationAttempt): "success" | "error" | "warning" | "information" => {
   if (attempt.status === "validated") return "success";
@@ -25,11 +32,15 @@ const AttemptDetail = ({
   attempt,
   operation,
   latest,
+  files,
+  revision,
   controllerRepository,
 }: {
   attempt: OperationAttempt;
   operation: SnapshotOperation;
   latest: boolean;
+  files: PublicEvidence[];
+  revision?: string;
   controllerRepository?: string;
 }): React.JSX.Element => {
   const evidence = artifactEvidence(attempt.evidence ?? [], operation);
@@ -50,6 +61,9 @@ const AttemptDetail = ({
           </p>
         )}
         {attempt.diagnostic && <p className="operation-diagnostic">{attempt.diagnostic}</p>}
+        {revision && files.length > 0 && (
+          <AttemptFiles operation={operation} revision={revision} files={files} attempt={attempt} />
+        )}
         {attempt.patch_digest && (
           <div className="operation-digest">
             <span>Candidate patch digest</span>
@@ -84,9 +98,13 @@ const AttemptDetail = ({
 
 export const RepairAttempts = ({
   operation,
+  files,
+  revision,
   controllerRepository,
 }: {
   operation: SnapshotOperation;
+  files: PublicEvidence[];
+  revision?: string;
   controllerRepository?: string;
 }): React.JSX.Element | null => {
   const attempts = [...(operation.attempts ?? [])];
@@ -101,7 +119,7 @@ export const RepairAttempts = ({
         <h3 id="operation-attempts-heading">Repair attempts</h3>
         {operation.budget && (
           <span>
-            {attempts.length} of {operation.budget.max_iterations} used
+            {operation.budget.used_iterations} of {operation.budget.max_iterations} used
           </span>
         )}
       </div>
@@ -111,6 +129,8 @@ export const RepairAttempts = ({
             attempt={attempt}
             controllerRepository={controllerRepository}
             key={attempt.iteration}
+            files={files.filter((file) => file.ref.iteration === attempt.iteration)}
+            revision={revision}
             latest={index === attempts.length - 1}
             operation={operation}
           />

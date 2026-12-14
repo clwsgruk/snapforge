@@ -110,7 +110,7 @@ export const DecisionControls = ({
             </Button>
           ) : null;
         })}
-      {proposal && (
+      {proposal && child?.kind !== "repair" && (
         <ProposalButtons action={action} controls={controls} send={send} guidance={guidance} canDecide={canDecide} />
       )}
     </div>

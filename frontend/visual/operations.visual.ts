@@ -11,6 +11,73 @@ const exhausted = dashboard.operations.find((operation) => operation.id === "op-
 
 if (!exhausted) throw new Error("The exhausted repair fixture is required");
 
+const patch = [
+  "diff --git a/snap/snapcraft.yaml b/snap/snapcraft.yaml",
+  "--- a/snap/snapcraft.yaml",
+  "+++ b/snap/snapcraft.yaml",
+  "@@ -12,3 +12,3 @@ apps:",
+  "   audacity:",
+  "-    command: audacity",
+  "+    command: bin/audacity",
+  "     plugs: [audio-playback]",
+  "diff --git a/README.md b/README.md",
+  "--- a/README.md",
+  "+++ b/README.md",
+  "@@ -1 +1,42 @@",
+  "-Old example",
+  "+<script>example()</script>",
+  "+" + "long line".repeat(45),
+  "+New example\n".repeat(40),
+].join("\n");
+
+const patchBytes = Buffer.from(patch, "utf8");
+const patchDigest = `sha256:${createHash("sha256").update(patchBytes).digest("hex")}`;
+const compare = "https://github.com/clwsgruk/audacity/compare/abc123...def456";
+
+const validatedRepair: SnapshotOperation = {
+  ...exhausted,
+  id: "op-durable-repair",
+  status: "succeeded",
+  outcome: "validated",
+  label: "Validated",
+  reason: "All validators passed",
+  attempts: [
+    { iteration: 1, status: "rejected", failed_validator: "desktop-entry" },
+    { iteration: 2, status: "rejected", failed_validator: "snapcraft-native-lxd" },
+    {
+      iteration: 3,
+      status: "validated",
+      diagnostic: "All validators passed",
+      validations: [{ name: "snapcraft-native-lxd", status: "passed" }],
+    },
+  ],
+  evidence: [],
+  receipts: [{ effect: "staging", repository: "clwsgruk/audacity", url: compare, recorded_at: "2026-11-30T12:00:00Z" }],
+  public_evidence: [
+    ...[1, 2, 3].map((iteration) => ({
+      event_id: "evt-validated",
+      member: `round-${iteration}-agent.log`,
+      ref: {
+        kind: "log" as const,
+        name: `round-${iteration}-agent.log`,
+        iteration,
+        size: 184,
+        digest: "sha256:log",
+      },
+    })),
+    {
+      event_id: "evt-validated",
+      member: "evidence/validator-01-command-01.log",
+      ref: { kind: "log", name: "validator-01-command-01.log", iteration: 3, size: 82, digest: "sha256:command" },
+    },
+    {
+      event_id: "evt-validated",
+      member: "candidate.patch",
+      ref: { kind: "patch", name: "candidate.patch", iteration: 3, size: patchBytes.length, digest: patchDigest },
+    },
+  ],
+};
+
 test.describe("operation design captures", { tag: "@design" }, () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-11-30T12:05:00Z"));
@@ -103,38 +170,14 @@ test.describe("operation design captures", { tag: "@design" }, () => {
     });
   }
 
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 864, 390]) {
     test(`read the durable patch and staged comparison at ${width}px`, async ({ page }, testInfo) => {
-      const patch = "diff --git a/README.md b/README.md\n+<script>example()</script>\n+" + "long line".repeat(45);
-      const bytes = Buffer.from(patch, "utf8");
-      const digest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-      const compare = "https://github.com/clwsgruk/audacity/compare/abc123...def456";
-
-      const repair: SnapshotOperation = {
-        ...exhausted,
-        id: "op-durable-repair",
-        status: "succeeded",
-        outcome: "validated",
-        label: "Validated",
-        reason: "All validators passed",
-        receipts: [
-          { effect: "staging", repository: "clwsgruk/audacity", url: compare, recorded_at: "2026-11-30T12:00:00Z" },
-        ],
-        public_evidence: [
-          {
-            event_id: "evt-validated",
-            member: "candidate.patch",
-            ref: { kind: "patch", name: "candidate.patch", iteration: 3, size: bytes.length, digest },
-          },
-        ],
-      };
-
       await page.route("**/api/v1/dashboard", (route) =>
-        route.fulfill({ json: { ...dashboard, operations: [repair] } }),
+        route.fulfill({ json: { ...dashboard, operations: [validatedRepair] } }),
       );
       await page.route(
-        `**/api/v1/evidence/${encodeURIComponent(repair.id)}/${encodeURIComponent(digest)}?revision=${dashboard.data_sha}`,
-        (route) => route.fulfill({ body: bytes, contentType: "text/plain" }),
+        `**/api/v1/evidence/${encodeURIComponent(validatedRepair.id)}/${encodeURIComponent(patchDigest)}?revision=${dashboard.data_sha}`,
+        (route) => route.fulfill({ body: patchBytes, contentType: "text/plain" }),
       );
       await page.setViewportSize({ width, height: 1000 });
       await page.goto("/");
@@ -145,14 +188,32 @@ test.describe("operation design captures", { tag: "@design" }, () => {
 
       const flyout = page.getByRole("dialog", { name: "Repair operation" });
 
-      await expect(flyout.getByRole("heading", { name: "Repair patches and logs" })).toBeVisible();
+      const files = flyout.getByRole("region", { name: "Files for attempt 3" });
+
+      await files.getByText(/Validator logs/).click();
+      await expect(files.getByText(/snapcraft-native-lxd · command 1/)).toBeVisible();
+      await files.getByTitle("candidate.patch").press("Enter");
+
+      const preview = files.locator("pre");
+
+      await expect(preview).toContainText("<script>example()</script>");
+      await preview.focus();
+      await expect(preview).toBeFocused();
+      expect(await preview.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollWidth > el.clientWidth)).toBe(
+        true,
+      );
+      expect(await flyout.locator(".history-detail__body").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+        true,
+      );
+      await preview.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: testInfo.outputPath(`patch-flyout-${width}.png`), animations: "disabled" });
       await flyout.getByRole("link", { name: "Open full screen" }).click();
 
       const detail = page.getByRole("region", { name: "Repair operation" });
 
       await expect(detail.getByText("Staged for operator review")).toBeVisible();
       await expect(detail.getByRole("link", { name: /View staged diff/ })).toHaveAttribute("href", compare);
-      await detail.getByText(/Round 3 · Patch/).click();
+      await expect(detail.locator(".diff-add").first()).toContainText("+    command: bin/audacity");
       await expect(detail.locator(".operation-public-evidence pre")).toContainText("<script>example()</script>");
       await expect(detail.locator(".operation-public-evidence script")).toHaveCount(0);
 

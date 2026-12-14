@@ -144,7 +144,12 @@ snapshot and a current control for that workflow. The worker uses the dedicated 
 
 ### Review or approve a repair
 
-In **Repair status**, **Open repair workflow run** takes you to the owning GitHub
+Look in **Pending decisions** for a proposal, retry or revision awaiting dispatch.
+Each repair appears once. **View pending repair** opens the requested revision or retry.
+Once dispatch starts, follow the new operation in **Repair status**. Earlier operations
+remain available in **Operations**.
+
+**Open repair workflow run** takes you to the owning GitHub
 Actions attempt, including while the repair is pending. **View repair details**
 opens the operation in a fly-out. When evidence is published, the link reads
 **View repair evidence** and the fly-out includes the available agent logs,
@@ -154,8 +159,10 @@ validator output and patches.
    when it matches the proposal’s exact base and staged commits. Choose **Review repair
    proposal** to open the operation fly-out.
    Choose **Open full screen** for a wider view, or close the fly-out to return to the card.
-   Expand the candidate round to see its validator results and diagnostics.
-2. Open **Repair patches and logs** to read the committed evidence. Follow **View
+2. Under **Repair attempts**, expand a round to see its diagnostics and validator results.
+   The latest round opens first. Under **Files**, open **Patch** to see additions in green
+   and deletions in red, or inspect the agent and validator logs. Files without a matching
+   attempt remain under **Repair patches and logs**. Follow **View
    staged diff** to compare the exact base and fork commit. The operation records
    whether staging is pending, skipped for missing credentials, failed, or ready
    for review. Older evidence may show an Actions artifact link and expiry.

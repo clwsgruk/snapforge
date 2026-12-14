@@ -1,0 +1,39 @@
+.patch-diff {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0;
+  max-block-size: 24rem;
+  overflow: auto;
+  border: 1px solid var(--drawer-line);
+  background: #fafbf9;
+  white-space: pre;
+}
+.patch-diff code {
+  display: block;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  line-height: 1.5;
+  white-space: inherit;
+}
+.patch-diff span {
+  display: block;
+  padding-inline: 0.5rem;
+}
+.patch-diff .diff-add {
+  background: #e6f3e9;
+  color: #215637;
+}
+.patch-diff .diff-remove {
+  background: #fae9e6;
+  color: #812e27;
+}
+.patch-diff .diff-hunk {
+  color: #375c75;
+  background: #edf2f6;
+}
+.patch-diff .diff-file {
+  background: var(--drawer-surface);
+  font-weight: var(--typography-weight-medium);
+}
+.patch-diff .diff-path {
+  color: var(--drawer-muted);
+}

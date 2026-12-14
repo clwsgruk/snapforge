@@ -1,13 +1,15 @@
 import { useState } from "react";
 
 import { GitHubLink } from "@monitor/components/github-link";
+import { ReceiptEffectLink } from "@monitor/components/receipt-effect-link";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
 import { DecisionControls } from "@monitor/views/dashboard/components/decision-controls";
 import { DecisionLinks } from "@monitor/views/dashboard/components/decision-links";
 import { decisionRequestState, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
-import { pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
+import { proposalStagingReceipt, pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
+import { operationLabel } from "@monitor/views/workflows/lib/operation-presentation";
 
 const decisionLabels = new Map([
   ["proposal-approval", "PR approval"],
@@ -18,8 +20,16 @@ const decisionLabels = new Map([
   ["notify", "Notification"],
 ]);
 
-const ProposalCommits = ({ action }: { action: PendingSnapshotAction }): React.JSX.Element | null => {
+const ProposalCommits = ({
+  action,
+  parent,
+}: {
+  action: PendingSnapshotAction;
+  parent?: SnapshotOperation;
+}): React.JSX.Element | null => {
   if (!action.review) return null;
+
+  const comparison = proposalStagingReceipt(action, parent);
 
   return (
     <dl className="approval-evidence__details">
@@ -41,6 +51,14 @@ const ProposalCommits = ({ action }: { action: PendingSnapshotAction }): React.J
           </GitHubLink>
         </dd>
       </div>
+      {comparison && (
+        <div>
+          <dt className="monitor-visually-hidden">Comparison</dt>
+          <dd>
+            <ReceiptEffectLink receipt={comparison} />
+          </dd>
+        </div>
+      )}
     </dl>
   );
 };
@@ -65,29 +83,38 @@ export const PendingActionCard = ({
   const { requestID, outcome, canSend, submission } = request;
   const effectURL = outcome && pullRequestEffectURL(outcome);
   const proposal = action.kind === "proposal-approval";
+  const parent = dashboard.operations.find((item) => item.id === action.operation_id);
+  const revising = child?.kind === "repair";
   const canDecide = canSend && action.state === "pending" && (!submission || Boolean(outcome));
 
   return (
     <DecisionCard
       id={action.id}
       repository={action.repository}
-      title={action.title}
-      label={decisionLabels.get(action.kind) ?? action.kind.replaceAll("-", " ")}
+      title={revising ? "Repair revision" : action.title}
+      label={revising ? "Pending" : (decisionLabels.get(action.kind) ?? action.kind.replaceAll("-", " "))}
       expanded={expanded}
       onToggle={onToggle}
     >
-      <p>{action.summary}</p>
-      <small>Created {relativeTime(action.created_at)}</small>
-      <ProposalCommits action={action} />
-      <DecisionLinks dashboard={dashboard} action={action} requestID={requestID} />
+      <div className="action-card__summary">
+        <p>{action.summary}</p>
+        <small>Created {relativeTime(action.created_at)}</small>
+        {proposal && parent?.kind === "repair" && <small>{operationLabel(parent)}</small>}
+      </div>
+      <ProposalCommits action={action} parent={parent} />
+      <DecisionLinks parent={parent} dashboard={dashboard} action={action} requestID={requestID} child={child} />
       {proposal && (
         <label className="guidance-field">
           <span>Revision guidance</span>
+          {revising && <small>To resume dispatch, enter the same guidance you sent with this request.</small>}
           <textarea
+            aria-label="Revision guidance"
             value={guidance}
             onChange={(event) => setGuidance(event.target.value)}
             maxLength={4000}
-            placeholder="Explain what the next agent attempt should change…"
+            placeholder={
+              revising ? "Enter the original revision guidance…" : "Explain what the next agent attempt should change…"
+            }
           />
         </label>
       )}

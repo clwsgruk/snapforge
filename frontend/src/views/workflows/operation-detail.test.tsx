@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 
 const fixture: { operations: SnapshotOperation[] } = JSON.parse(
@@ -290,4 +290,48 @@ test("focuses the fly-out, reports a missing operation and restores its opener",
   );
   fireEvent.click(screen.getByRole("button", { name: "Close operation details" }));
   expect(opener).toHaveFocus();
+});
+
+test("files follow their recorded attempt and unmatched logs stay available once", () => {
+  const file = (iteration: number, name: string): PublicEvidence => ({
+    event_id: "event",
+    member: name,
+    ref: { iteration, kind: "log", name, size: 10, digest: name },
+  });
+
+  const selected: SnapshotOperation = {
+    ...operation("op-repair-obs-1"),
+    attempts: [
+      { iteration: 2, status: "validated", validations: [{ name: "snapcraft", status: "passed" }] },
+      { iteration: 1, status: "rejected", validations: [{ name: "desktop-entry", status: "failed" }] },
+    ],
+    public_evidence: [
+      file(1, "round-1-validator-01.log"),
+      file(2, "validator-01-command-02.log"),
+      file(2, "round-1-validator-02.log"),
+      file(0, "run.log"),
+    ],
+  };
+
+  render(
+    <OperationDetailView
+      expanded={false}
+      operation={selected}
+      operations={[selected]}
+      selectedID={selected.id}
+      revision="revision"
+      operationHref={operationHref}
+      onClose={() => {}}
+    />,
+  );
+
+  const latest = screen.getByRole("region", { name: "Files for attempt 2" });
+
+  expect(latest).toBeVisible();
+  expect(latest).toHaveTextContent("snapcraft · command 2");
+  expect(latest).toHaveTextContent("round-1-validator-02.log");
+  fireEvent.click(screen.getByText("Attempt 1", { exact: true }));
+  expect(screen.getByRole("region", { name: "Files for attempt 1" })).toHaveTextContent("desktop-entry · summary");
+  expect(screen.getByRole("region", { name: "Repair patches and logs" })).toHaveTextContent("run.log");
+  expect(screen.getAllByTitle(/\.log$/)).toHaveLength(4);
 });

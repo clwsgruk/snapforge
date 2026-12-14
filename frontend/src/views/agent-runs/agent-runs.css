@@ -206,28 +206,7 @@ details.session-tool[open] > summary::before {
 .transcript-diff summary {
   color: var(--drawer-link);
 }
-.transcript-diff pre {
-  margin: 0.5rem 0 0;
-  padding: 0.5rem 0;
-  max-block-size: 24rem;
-  overflow: auto;
-  border: 1px solid var(--drawer-line);
-  background: #fafbf9;
+.transcript-diff .patch-diff code {
+  inline-size: auto;
   white-space: pre-wrap;
-}
-.transcript-diff pre span {
-  display: block;
-  padding-inline: 0.5rem;
-}
-.diff-add {
-  background: #e6f3e9;
-  color: #215637;
-}
-.diff-remove {
-  background: #fae9e6;
-  color: #812e27;
-}
-.diff-hunk {
-  color: #375c75;
-  background: #edf2f6;
 }

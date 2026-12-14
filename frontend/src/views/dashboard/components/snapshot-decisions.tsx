@@ -43,7 +43,7 @@ export const SnapshotDecisions = ({
           requests={requests}
           expanded={expanded === operation.id}
           onToggle={() => toggle(operation.id)}
-          pendingRequest={pendingRetries.get(operation.id)}
+          child={unresolved.get(pendingRetries.get(operation.id))}
         />
       ))}
     </div>

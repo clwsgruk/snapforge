@@ -5,7 +5,16 @@ import { useEvidenceText } from "@monitor/hooks/use-evidence-text";
 import type { PublicEvidence } from "@monitor/lib/dashboard-types";
 import { evidenceURL } from "@monitor/lib/public-evidence";
 
+import { PatchDiff } from "./patch-diff";
 import { PromptReview } from "./prompt-review";
+
+function evidenceContent(text: string, ref: PublicEvidence["ref"]): React.JSX.Element {
+  if (ref.kind === "prompt") return <PromptReview text={text} />;
+
+  if (ref.kind === "patch") return <PatchDiff label={`Diff for ${ref.name}`} text={text} />;
+
+  return <pre tabIndex={0}>{text}</pre>;
+}
 
 export const EvidenceFile = ({
   item,
@@ -35,9 +44,9 @@ export const EvidenceFile = ({
         else setRequested(true);
       }}
     >
-      <summary>
+      <summary title={ref.name}>
         {!label && ref.iteration > 0 && `Round ${ref.iteration} · `}
-        {label ?? (ref.kind === "patch" ? "Patch" : ref.name)} ({ref.size.toLocaleString()} bytes)
+        {label ?? (ref.kind === "patch" ? "Patch" : ref.name)} <small>{ref.size.toLocaleString()} bytes</small>
       </summary>
       {error && (
         <p role="alert">
@@ -48,7 +57,7 @@ export const EvidenceFile = ({
         </p>
       )}
       {loading && <p role="status">Loading evidence…</p>}
-      {data !== null && (ref.kind === "prompt" ? <PromptReview text={data} /> : <pre tabIndex={0}>{data}</pre>)}
+      {data !== null && evidenceContent(data, ref)}
     </details>
   );
 };

@@ -1,3 +1,4 @@
+import { PatchDiff } from "@monitor/components/patch-diff";
 import { parseObject } from "@monitor/components/review-json";
 import { isNumber, isString } from "@monitor/lib/json";
 
@@ -23,30 +24,13 @@ const toolNames = new Map(
   }),
 );
 
-const diffTone = new Map([
-  ["+", "diff-add"],
-  ["-", "diff-remove"],
-  ["@", "diff-hunk"],
-]);
-
 function FileDiff({ patch }: { patch: SessionPatch }): React.JSX.Element {
-  const lines = patch.diff.replace(/\n$/, "").split("\n");
-
   return (
     <details className="transcript-diff">
       <summary>
         View diff <code>{patch.file}</code>
       </summary>
-      <pre tabIndex={0} aria-label={`Diff for ${patch.file}`}>
-        <code>
-          {lines.map((line, index) => (
-            <span key={index} className={diffTone.get(line.charAt(0))}>
-              {line}
-              {(index < lines.length - 1 || patch.diff.endsWith("\n")) && "\n"}
-            </span>
-          ))}
-        </code>
-      </pre>
+      <PatchDiff text={patch.diff} label={`Diff for ${patch.file}`} />
     </details>
   );
 }

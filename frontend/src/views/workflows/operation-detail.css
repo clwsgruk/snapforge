@@ -56,6 +56,36 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-250);
 }
+.operation-attempts__list,
+.operation-attempt__body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.operation-attempt__logs {
+  border-block-start: 1px solid var(--drawer-line);
+  font-size: var(--dimension-size-fontSize-300);
+}
+.operation-attempt__logs > summary {
+  color: var(--drawer-link);
+  cursor: pointer;
+  padding-block: var(--dimension-100);
+}
+.operation-attempt__logs > .evidence-file {
+  margin-inline-start: var(--dimension-150);
+}
+.operation-attempt > summary > span:first-child::before {
+  content: "";
+  display: inline-block;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  margin: 0 0.75rem 0.12rem 0.125rem;
+  transform: rotate(-45deg);
+}
+.operation-attempt[open] > summary > span:first-child::before {
+  transform: rotate(45deg);
+  margin-block-end: 0.25rem;
+}
 .operation-attempts__list {
   display: grid;
   gap: var(--dimension-100);

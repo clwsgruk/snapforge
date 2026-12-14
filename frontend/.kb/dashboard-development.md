@@ -70,6 +70,10 @@ Match comments to the exact issue or pull request. [Operator guide](../../docs/d
 Use the shared GitHub link component for GitHub destinations that open a new tab. Validate receipt, repository
 and attempt identity when deriving the destination. Keep unavailable destinations as text.
 
+Show a repair once on the overview. Give a visible proposal or retry card precedence over Repair status.
+Use the request ID to attach a resumable child to that card and the recorded parent or retry lineage
+to retire earlier repairs. Keep unrelated repairs for the same repository separate.
+
 Use the published dismissal’s repair operation ID to clear its cards from Pending decisions and Repair status. Keep the operation accessible in history and show later repairs for the same finding.
 
 Use the same [HistoryTable, HistoryRow and HistoryCell](../src/components/history-table.tsx)
@@ -118,8 +122,9 @@ timed confirmation and keep the matching published scan accessible from the head
 ## §5 - Repair evidence and approval
 
 Fetch patches, logs and prompts on demand through the shared evidence reader, keyed by operation,
-digest and revision. Offer a retry in place when loading fails. Render patches and logs
-as plain text in a bounded scroll area. Show expiry on retained Actions artifact links.
+digest and revision. Offer a retry in place when loading fails. Group published repair files by the recorded iteration inside its attempt. Keep unmatched files
+accessible at operation level. Render logs and patches as escaped text in a bounded scroll area.
+Use the shared PatchDiff for unified diff highlighting in attempts and agent transcripts. Show expiry on retained Actions artifact links.
 Place the exact staged comparison beside approval. Show the submitted request ID and update the
 result from the published snapshot.
 [Operator review](../../docs/dashboard.md#review-or-approve-a-repair)
