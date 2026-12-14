@@ -159,10 +159,16 @@ validator output and patches.
    when it matches the proposal’s exact base and staged commits. Choose **Review repair
    proposal** to open the operation fly-out.
    Choose **Open full screen** for a wider view, or close the fly-out to return to the card.
-2. Under **Repair attempts**, expand a round to see its diagnostics and validator results.
-   The latest round opens first. Under **Files**, open **Patch** to see additions in green
-   and deletions in red, or inspect the agent and validator logs. Files without a matching
-   attempt remain under **Repair patches and logs**. Follow **View
+2. Check the outcome and validation history at the top of the fly-out. The **Agent summary**
+   shows what the agent reported for the latest round when available. The recorded validator
+   results tell you whether the change passed. Usage covers sessions from the displayed rounds.
+   **Latest repair attempt** opens above the current GitHub Actions run. Earlier rounds and
+   workflow runs follow below.
+
+   Under **Validators**, expand a check to see its summary and command output in order.
+   Under **Files**, open **Patch** to see additions in green and deletions in red. **View full
+   transcript** opens that round in **Agent Runs** in a new tab, keeping your place in the
+   repair. Files without a matching attempt remain under **Repair patches and logs**. Follow **View
    staged diff** to compare the exact base and fork commit. The operation records
    whether staging is pending, skipped for missing credentials, failed, or ready
    for review. Older evidence may show an Actions artifact link and expiry.

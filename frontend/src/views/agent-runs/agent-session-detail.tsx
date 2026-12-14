@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 
+import { useLocation } from "@monitor/app/router";
 import { DetailSections } from "@monitor/components/detail-sections";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
@@ -41,6 +42,7 @@ export function AgentSessionDetail({
   record: ReturnType<typeof useAgentSession>;
 }): React.JSX.Element {
   const { data: session, error, refresh } = record;
+  const { search } = useLocation();
 
   if (error)
     return (
@@ -58,6 +60,7 @@ export function AgentSessionDetail({
 
   return (
     <DetailSections
+      initial={new URLSearchParams(search).get("tab") === "transcript" ? "Transcript" : undefined}
       sections={[
         {
           label: "Review",

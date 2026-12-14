@@ -21,6 +21,8 @@ import {
   retryLineage,
 } from "@monitor/views/workflows/lib/operation-graph";
 
+import { repairRounds } from "./repair-rounds";
+
 const controller = defaultControllerRepository;
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
@@ -338,4 +340,25 @@ test("links a pending operation to its reserved run", () => {
   };
 
   expect(latestActionsRunURL(pending)).toBe(`https://github.com/${controller}/actions/runs/42/attempts/2`);
+});
+
+test("only copied revision attempts use the original operation's evidence", () => {
+  const subject = { repository: "owner/app", finding_id: "finding" };
+  const original = { ...operation("original"), subject, attempts: [attempt(1, 10, 20)] };
+
+  const revision = {
+    ...operation("revision"),
+    subject,
+    attempts: [attempt(1, 10, 20)],
+    lineage: { parent_operation_id: original.id },
+  };
+
+  const retry = { ...revision, lineage: { ...revision.lineage, retry_of: original.id } };
+  const unrelated = { ...original, subject: { ...subject, finding_id: "another" } };
+  const differentRound = { ...original, attempts: [attempt(1, 1, 5)] };
+
+  expect(repairRounds(revision, [original])[0].source).toBe(original);
+  expect(repairRounds(retry, [original])[0].source).toBe(retry);
+  expect(repairRounds(revision, [unrelated])[0].source).toBe(revision);
+  expect(repairRounds(revision, [differentRound])[0].source).toBe(revision);
 });

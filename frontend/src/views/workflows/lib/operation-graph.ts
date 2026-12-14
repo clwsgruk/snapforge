@@ -127,25 +127,55 @@ export const actionsJobURL = (phase: OperationPhase): string | undefined => {
   return `${base}/job/${run.job_id}`;
 };
 
+type WorkflowAttempt = { run: OperationRun; phases: OperationPhase[]; time: number; iteration: number; key: string };
+
+const runKey = (run: OperationRun): string => JSON.stringify([run.repository, run.run_id, run.run_attempt]);
+
+function newestWorkflow(left: WorkflowAttempt, right: WorkflowAttempt): number {
+  // Attempt numbers are local to a workflow run. A new repair can start at
+  // attempt 1 even when the prior revision needed several staging reruns.
+  if (left.run.repository === right.run.repository && left.run.run_id === right.run.run_id)
+    return right.run.run_attempt - left.run.run_attempt;
+
+  if (left.time && right.time && left.time !== right.time) return right.time - left.time;
+
+  if (left.iteration && right.iteration && left.iteration !== right.iteration) return right.iteration - left.iteration;
+
+  return right.run.run_id - left.run.run_id;
+}
+
+export function workflowAttempts(operation: SnapshotOperation): WorkflowAttempt[] {
+  const groups = new Map<string, WorkflowAttempt>();
+
+  for (const phase of operation.phases) {
+    const key = runKey(phase.run);
+    const group = groups.get(key) ?? { key, run: phase.run, phases: [], time: 0, iteration: 0 };
+
+    group.phases.push(phase);
+    group.time = Math.max(group.time, timestamp(phase.completed_at ?? phase.started_at) ?? 0);
+    group.iteration = Math.max(group.iteration, phase.iteration ?? 0);
+    groups.set(key, group);
+  }
+
+  const owner = operation.owner?.run;
+
+  if (owner && !groups.has(runKey(owner))) {
+    const key = runKey(owner);
+
+    groups.set(key, { key, run: owner, phases: [], time: timestamp(operation.created_at) ?? 0, iteration: 0 });
+  }
+
+  const attempts = [...groups.values()];
+
+  attempts.sort(newestWorkflow);
+
+  return attempts;
+}
+
 export const latestActionsRunURL = (operation: SnapshotOperation): string | undefined => {
-  const latest = operation.phases.reduce<OperationPhase | undefined>((selected, phase) => {
-    if (!selected) return phase;
+  const latest = workflowAttempts(operation).at(0);
 
-    if (phase.run.run_attempt !== selected.run.run_attempt)
-      return phase.run.run_attempt > selected.run.run_attempt ? phase : selected;
-
-    const phaseTime = phase.completed_at ?? phase.started_at ?? "";
-    const selectedTime = selected.completed_at ?? selected.started_at ?? "";
-    const timeOrder = phaseTime.localeCompare(selectedTime);
-
-    if (timeOrder !== 0) return timeOrder > 0 ? phase : selected;
-
-    return phase.run.run_id >= selected.run.run_id ? phase : selected;
-  }, undefined);
-
-  const run = latest?.run ?? operation.owner?.run;
-
-  return run ? actionsRunURL(run) : undefined;
+  return latest && actionsRunURL(latest.run);
 };
 
 export const evidenceURL = (

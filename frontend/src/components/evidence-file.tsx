@@ -30,24 +30,36 @@ export const EvidenceFile = ({
   const [requested, setRequested] = useState(false);
   const { ref } = item;
 
-  const { data, loading, error, refresh } = useEvidenceText(
-    requested ? evidenceURL(operation, ref.digest, revision) : null,
-  );
-
   return (
     <details
       className="evidence-file"
       onToggle={(event) => {
-        if (!event.currentTarget.open) return;
-
-        if (error) refresh();
-        else setRequested(true);
+        if (event.currentTarget.open) setRequested(true);
       }}
     >
       <summary title={ref.name}>
         {!label && ref.iteration > 0 && `Round ${ref.iteration} · `}
         {label ?? (ref.kind === "patch" ? "Patch" : ref.name)} <small>{ref.size.toLocaleString()} bytes</small>
       </summary>
+      {requested && <EvidenceContent item={item} operation={operation} revision={revision} />}
+    </details>
+  );
+};
+
+export function EvidenceContent({
+  item,
+  operation,
+  revision,
+}: {
+  item: PublicEvidence;
+  operation: string;
+  revision: string;
+}): React.JSX.Element {
+  const { ref } = item;
+  const { data, loading, error, refresh } = useEvidenceText(evidenceURL(operation, ref.digest, revision));
+
+  return (
+    <>
       {error && (
         <p role="alert">
           The published evidence could not be loaded.{" "}
@@ -57,7 +69,8 @@ export const EvidenceFile = ({
         </p>
       )}
       {loading && <p role="status">Loading evidence…</p>}
-      {data !== null && evidenceContent(data, ref)}
-    </details>
+      {data !== null && data !== "" && evidenceContent(data, ref)}
+      {data === "" && <small>No output recorded.</small>}
+    </>
   );
-};
+}

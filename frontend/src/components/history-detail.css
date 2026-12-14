@@ -163,8 +163,7 @@
 .history-detail section {
   min-inline-size: 0;
 }
-.history-detail h3:not([tabindex]),
-.history-detail .operation-section-heading h3 {
+.history-detail h3:not([tabindex]) {
   padding: 0;
   margin: 0 0 0.625rem;
   font-size: 1.125rem;

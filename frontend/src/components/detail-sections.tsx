@@ -2,9 +2,9 @@ import { useId, useState, type ReactNode } from "react";
 
 type Section = { label: string; content: ReactNode };
 
-export function DetailSections({ sections }: { sections: Section[] }): React.JSX.Element {
+export function DetailSections({ sections, initial }: { sections: Section[]; initial?: string }): React.JSX.Element {
   const id = useId();
-  const [selection, setSelection] = useState(sections[0]?.label);
+  const [selection, setSelection] = useState(initial ?? sections[0]?.label);
   const selected = sections.find((section) => section.label === selection) ?? sections[0];
 
   return (

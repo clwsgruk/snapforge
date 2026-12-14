@@ -3,10 +3,8 @@ import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationPhase, OperationRun, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 
-import { actionsJobURL, actionsRunURL, phasesForAttempt } from "./lib/operation-graph";
+import { actionsJobURL, actionsRunURL, phasesForAttempt, workflowAttempts } from "./lib/operation-graph";
 import { humanize, phaseTone } from "./lib/operation-presentation";
-
-const runKey = (run: OperationRun): string => JSON.stringify([run.repository, run.run_id, run.run_attempt]);
 
 function AttemptGroup({
   run,
@@ -70,9 +68,19 @@ function AttemptGroup({
   );
 }
 
-export function WorkflowRuns({ operation }: { operation: SnapshotOperation }): React.JSX.Element {
-  const groups = new Map<string, { run: OperationRun; phases: OperationPhase[] }>();
+export function WorkflowRuns({
+  operation,
+  mode = "all",
+}: {
+  operation: SnapshotOperation;
+  mode?: "all" | "latest" | "previous";
+}): React.JSX.Element | null {
+  const groups = workflowAttempts(operation);
+  const previous = mode === "previous";
 
+  if (previous && groups.length < 2) return null;
+
+  const visible = mode === "latest" ? groups.slice(0, 1) : groups.slice(previous ? 1 : 0);
   const rounds = new Map<OperationPhase, number[]>();
 
   for (const attempt of operation.attempts ?? []) {
@@ -81,24 +89,14 @@ export function WorkflowRuns({ operation }: { operation: SnapshotOperation }): R
     }
   }
 
-  for (const phase of operation.phases) {
-    const key = runKey(phase.run);
-    const group = groups.get(key) ?? { run: phase.run, phases: [] };
-
-    group.phases.push(phase);
-    groups.set(key, group);
-  }
-
-  const owner = operation.owner?.run;
-
-  if (owner && !groups.has(runKey(owner))) groups.set(runKey(owner), { run: owner, phases: [] });
+  const title = previous ? "Previous GitHub Actions" : "GitHub Actions";
 
   return (
-    <section>
-      <h3>GitHub Actions</h3>
-      {groups.size === 0 && <p>No Actions run linked.</p>}
-      {[...groups].map(([key, group]) => (
-        <AttemptGroup key={key} {...group} rounds={rounds} />
+    <section aria-label={title}>
+      <h3>{title}</h3>
+      {groups.length === 0 && <p>No Actions run linked.</p>}
+      {visible.map(({ key, run, phases }) => (
+        <AttemptGroup key={key} run={run} phases={phases} rounds={rounds} />
       ))}
     </section>
   );

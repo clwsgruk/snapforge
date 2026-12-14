@@ -190,8 +190,9 @@ test.describe("operation design captures", { tag: "@design" }, () => {
 
       const files = flyout.getByRole("region", { name: "Files for attempt 3" });
 
-      await files.getByText(/Validator logs/).click();
-      await expect(files.getByText(/snapcraft-native-lxd · command 1/)).toBeVisible();
+      const validators = flyout.getByRole("region", { name: "Validators for attempt 3" });
+
+      await expect(validators.getByText("snapcraft-native-lxd")).toBeVisible();
       await files.getByTitle("candidate.patch").press("Enter");
 
       const preview = files.locator("pre");

@@ -40,6 +40,7 @@ const renderOperation = (selected: SnapshotOperation): void => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 test("shows exhausted validation, retry lineage, per-attempt jobs and evidence from the fixture", () => {
@@ -292,7 +293,9 @@ test("focuses the fly-out, reports a missing operation and restores its opener",
   expect(opener).toHaveFocus();
 });
 
-test("files follow their recorded attempt and unmatched logs stay available once", () => {
+test("files follow their recorded attempt and unmatched logs stay available once", async () => {
+  const fetchLog = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("Validator output"));
+
   const file = (iteration: number, name: string): PublicEvidence => ({
     event_id: "event",
     member: name,
@@ -328,10 +331,14 @@ test("files follow their recorded attempt and unmatched logs stay available once
   const latest = screen.getByRole("region", { name: "Files for attempt 2" });
 
   expect(latest).toBeVisible();
-  expect(latest).toHaveTextContent("snapcraft · command 2");
   expect(latest).toHaveTextContent("round-1-validator-02.log");
+  expect(fetchLog).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("snapcraft"));
+  expect(await screen.findByTitle("validator-01-command-02.log")).toHaveTextContent("Command 2");
   fireEvent.click(screen.getByText("Attempt 1", { exact: true }));
-  expect(screen.getByRole("region", { name: "Files for attempt 1" })).toHaveTextContent("desktop-entry · summary");
+  fireEvent.click(screen.getByText("desktop-entry"));
+  expect(await screen.findByTitle("round-1-validator-01.log")).toHaveTextContent("Summary");
   expect(screen.getByRole("region", { name: "Repair patches and logs" })).toHaveTextContent("run.log");
   expect(screen.getAllByTitle(/\.log$/)).toHaveLength(4);
+  expect(fetchLog).toHaveBeenCalledTimes(2);
 });

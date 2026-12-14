@@ -12,11 +12,9 @@ import { EventCards } from "@monitor/views/audit-log/event-detail";
 import {
   humanize,
   operationLabel,
-  operationReason,
   operationScope,
   operationTitle,
   operationTone,
-  repairStagingLabel,
 } from "@monitor/views/workflows/lib/operation-presentation";
 import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
 import { OperationLineage } from "@monitor/views/workflows/operation-lineage";
@@ -24,6 +22,9 @@ import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
 import { ReceiptList } from "@monitor/views/workflows/operation-receipts";
 import { RepairAttempts } from "@monitor/views/workflows/repair-attempts";
 import { RepairEvidence } from "@monitor/views/workflows/repair-evidence";
+
+import { repairRounds, visibleFiles } from "./lib/repair-rounds";
+import { repairState, RepairSummary } from "./repair-summary";
 import "@monitor/views/workflows/operation-detail.css";
 
 type OperationDetailViewProps = {
@@ -102,54 +103,39 @@ function OperationBody({
   operationHref,
   controllerRepository,
 }: BodyProps): React.JSX.Element {
-  const runs = sessionsFor(operation);
+  const rounds = repairRounds(operation, operations);
+  const inherited = rounds.flatMap((round) => (round.source.id === operation.id ? [] : round.runs));
+  const runs = [...sessionsFor(operation), ...inherited];
   const { data: sessions, refresh } = useOperationSessions(runs, revision);
-  const reason = operationReason(operation);
-  const label = operationLabel(operation);
-  const repeatsStatus = [operation.status, "completed"].includes(label.toLowerCase());
-  const staged = repairStagingLabel(operation);
-  const direct = artifactEvidence(operation.evidence ?? [], operation);
+  const latestRun = rounds[0]?.runs.at(-1);
+  const latestSession = latestRun && sessions?.[runs.findIndex((run) => run.id === latestRun.id)];
+  const reason = repairState(operation, rounds);
+  const attemptProps = { revision, controllerRepository };
 
-  const files =
-    operation.public_evidence?.filter(
-      (file) => file.ref.kind !== "session" && !runs.some((run) => run.prompt === file),
-    ) ?? [];
+  const remaining = visibleFiles(operation, runs).filter(
+    (file) => !rounds.some((round) => round.attempt.iteration === file.ref.iteration),
+  );
 
-  const rounds = new Set(operation.kind === "repair" ? operation.attempts?.map((attempt) => attempt.iteration) : []);
-  const remaining = files.filter((file) => !rounds.has(file.ref.iteration));
+  const repair = operation.kind === "repair";
   const events = operation.audit_events ?? [];
 
   const overview = (
     <>
-      {(!reason || !repeatsStatus) && <p className="operation-outcome">{label}</p>}
-      {reason && <p className="operation-reason">{reason}</p>}
-      {staged && <p>{staged}</p>}
-      {sessions && <AgentUsage sessions={sessions.flatMap((s) => (s ? [s] : []))} total={runs.length} />}
-      <WorkflowRuns operation={operation} />
-      {events.length > 0 && <EventCards events={events} />}
-      {operation.kind === "repair" && (
-        <RepairAttempts
-          controllerRepository={controllerRepository}
-          operation={operation}
-          files={files}
-          revision={revision}
-        />
+      {repair ? (
+        <RepairSummary state={reason} operation={operation} rounds={rounds} session={latestSession} />
+      ) : (
+        <OperationOutcome operation={operation} reason={reason} />
       )}
+      {sessions && <AgentUsage sessions={sessions.flatMap((s) => (s ? [s] : []))} total={runs.length} />}
+      <RepairAttempts rounds={rounds.slice(0, 1)} latest {...attemptProps} />
+      <WorkflowRuns operation={operation} mode={repair ? "latest" : "all"} />
+      <RepairAttempts rounds={rounds.slice(1)} latest={false} {...attemptProps} />
+      {repair && <WorkflowRuns operation={operation} mode="previous" />}
+      {events.length > 0 && <EventCards events={events} />}
       {revision && remaining.length > 0 && (
         <RepairEvidence revision={revision} operation={operation} files={remaining} />
       )}
-      {direct.length > 0 && (
-        <section>
-          <h3>Operation evidence</h3>
-          <EvidenceList controllerRepository={controllerRepository} evidence={direct} operation={operation} />
-        </section>
-      )}
-      {!!operation.receipts?.length && (
-        <section>
-          <h3>Receipts</h3>
-          <ReceiptList receipts={operation.receipts} />
-        </section>
-      )}
+      <OperationEvidence operation={operation} controllerRepository={controllerRepository} />
     </>
   );
 
@@ -167,18 +153,62 @@ function OperationBody({
           : []),
         {
           label: "Record",
-          content: <OperationRecord operation={operation} operations={operations} operationHref={operationHref} />,
+          content: (
+            <OperationRecord
+              reason={reason}
+              operation={operation}
+              operations={operations}
+              operationHref={operationHref}
+            />
+          ),
         },
       ]}
     />
   );
 }
 
+function OperationOutcome({ operation, reason }: { operation: SnapshotOperation; reason?: string }): React.JSX.Element {
+  const label = operationLabel(operation);
+  const repeatsStatus = [operation.status, "completed"].includes(label.toLowerCase());
+
+  return (
+    <>
+      {(!reason || !repeatsStatus) && <p className="operation-outcome">{label}</p>}
+      {reason && <p className="operation-reason">{reason}</p>}
+    </>
+  );
+}
+
+function OperationEvidence({
+  operation,
+  controllerRepository,
+}: Pick<BodyProps, "operation" | "controllerRepository">): React.JSX.Element {
+  const direct = artifactEvidence(operation.evidence ?? [], operation);
+
+  return (
+    <>
+      {direct.length > 0 && (
+        <section>
+          <h3>Operation evidence</h3>
+          <EvidenceList controllerRepository={controllerRepository} evidence={direct} operation={operation} />
+        </section>
+      )}
+      {!!operation.receipts?.length && (
+        <section>
+          <h3>Receipts</h3>
+          <ReceiptList receipts={operation.receipts} />
+        </section>
+      )}
+    </>
+  );
+}
+
 function OperationRecord({
+  reason,
   operation,
   operations,
   operationHref,
-}: Pick<BodyProps, "operation" | "operations" | "operationHref">): React.JSX.Element {
+}: Pick<BodyProps, "operation" | "operations" | "operationHref"> & { reason?: string }): React.JSX.Element {
   return (
     <>
       <dl className="history-facts">
@@ -205,7 +235,7 @@ function OperationRecord({
           <dd>{operation.outcome ? humanize(operation.outcome) : "Not recorded"}</dd>
         </div>
       </dl>
-      {operation.reason && operation.reason !== operationReason(operation) && (
+      {operation.reason && operation.reason !== reason && (
         <details>
           <summary>Recorded diagnostic</summary>
           <p>{operation.reason}</p>
