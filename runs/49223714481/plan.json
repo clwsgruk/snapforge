@@ -1,0 +1,32 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49223714481,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-c243de5475c724b778194d77cb313124",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-722ba7865bf6a60a92012cf6d8be93ad",
+        "repository": "snapcrafters/android-studio",
+        "route": "notify"
+      }
+    ]
+  },
+  "already_owned": 1,
+  "deferred": 0,
+  "missing_verdict": 0
+}
