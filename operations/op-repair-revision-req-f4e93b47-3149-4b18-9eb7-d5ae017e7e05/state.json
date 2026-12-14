@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-repair-revision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
     "kind": "repair",
-    "status": "pending",
+    "status": "failed",
+    "outcome": "validation-exhausted",
+    "reason": "validation failed: desktop-entry: desktop-file-validate exited with status 1",
     "subject": {
       "repository": "snapcrafters/flightgear",
       "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
@@ -13,13 +15,344 @@
     },
     "request_id": "req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
     "created_at": "2026-12-14T09:56:23.7078277Z",
-    "updated_at": "2026-12-14T09:56:23.7078277Z",
-    "operator_retry_allowed": false,
+    "updated_at": "2026-12-14T10:53:13.567087629Z",
+    "completed_at": "2026-12-14T10:53:13.567087629Z",
+    "operator_retry_allowed": true,
     "budget": {
       "max_iterations": 3,
-      "used_iterations": 2
+      "used_iterations": 3
     },
-    "phases": [],
+    "phases": [
+      {
+        "name": "repair",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49195499303,
+          "run_attempt": 1
+        },
+        "iteration": 2,
+        "started_at": "2026-12-14T03:52:48.478684159Z",
+        "completed_at": "2026-12-14T03:52:48.478684159Z"
+      },
+      {
+        "name": "staging",
+        "job": "monitor.yaml",
+        "step": "staging",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49195499303,
+          "run_attempt": 1
+        },
+        "iteration": 2,
+        "started_at": "2026-12-14T03:54:18.413306977Z",
+        "completed_at": "2026-12-14T03:54:18.413306977Z"
+      },
+      {
+        "name": "staging",
+        "job": "monitor.yaml",
+        "step": "staging",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49195499303,
+          "run_attempt": 2
+        },
+        "iteration": 2,
+        "started_at": "2026-12-14T09:47:37.842407258Z",
+        "completed_at": "2026-12-14T09:47:37.842407258Z"
+      },
+      {
+        "name": "staging",
+        "job": "monitor.yaml",
+        "step": "staging",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49195499303,
+          "run_attempt": 3
+        },
+        "iteration": 2,
+        "started_at": "2026-12-14T09:52:29.954626282Z",
+        "completed_at": "2026-12-14T09:52:29.954626282Z"
+      },
+      {
+        "name": "repair",
+        "job": "decision.yml",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "decision.yml",
+          "run_id": 49259424113,
+          "run_attempt": 1
+        },
+        "iteration": 3,
+        "started_at": "2026-12-14T10:53:13.567087629Z",
+        "completed_at": "2026-12-14T10:53:13.567087629Z"
+      }
+    ],
+    "attempts": [
+      {
+        "iteration": 1,
+        "status": "rejected",
+        "failed_validator": "desktop-entry",
+        "diagnostic": "desktop-file-validate exited with status 1",
+        "patch_digest": "sha256:a8095673cfc5cb6a4d2d0cfa332d2a3697a55699edc0bef0064b6f4c5d1b6bca",
+        "validations": [
+          {
+            "name": "github-workflow",
+            "status": "passed"
+          },
+          {
+            "name": "snapcraft-architecture",
+            "status": "passed"
+          },
+          {
+            "name": "snapcraft-native-lxd",
+            "status": "passed"
+          },
+          {
+            "name": "desktop-entry",
+            "status": "failed"
+          }
+        ],
+        "usage": {
+          "model": "openrouter/z-ai/glm-5.3",
+          "input_tokens": 23450,
+          "output_tokens": 7429,
+          "runner_seconds": 235
+        },
+        "started_at": "2026-12-14T02:12:02.586936334Z",
+        "completed_at": "2026-12-14T03:01:08.260494444Z"
+      },
+      {
+        "iteration": 2,
+        "status": "validated",
+        "diagnostic": "all parity validators passed for iteration 2",
+        "patch_digest": "sha256:45fd408d1ece318ed41cbbc3d6d8b0027180b77c5478837e81dc9c3d95a9b123",
+        "validations": [
+          {
+            "name": "github-workflow",
+            "status": "passed"
+          },
+          {
+            "name": "snapcraft-architecture",
+            "status": "passed"
+          },
+          {
+            "name": "snapcraft-native-lxd",
+            "status": "passed"
+          },
+          {
+            "name": "desktop-entry",
+            "status": "passed"
+          }
+        ],
+        "usage": {
+          "model": "openrouter/z-ai/glm-5.3",
+          "input_tokens": 62002,
+          "output_tokens": 10399,
+          "runner_seconds": 423
+        },
+        "started_at": "2026-12-14T03:01:08.262805814Z",
+        "completed_at": "2026-12-14T03:52:48.453890546Z",
+        "evidence": [
+          {
+            "name": "repair-candidate-op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81-run-49195499303-attempt-1",
+            "kind": "repair-candidate",
+            "digest": "sha256:1ba42a5e102be2877cb4ff7c61aa887bfc3daa6b6d98dc37828c296e7969d532",
+            "run_id": 49195499303,
+            "run_attempt": 1,
+            "expires_at": "2027-02-12T03:52:48.478684159Z",
+            "redacted": true
+          }
+        ]
+      },
+      {
+        "iteration": 3,
+        "status": "rejected",
+        "failed_validator": "desktop-entry",
+        "diagnostic": "desktop-file-validate exited with status 1",
+        "patch_digest": "sha256:a8095673cfc5cb6a4d2d0cfa332d2a3697a55699edc0bef0064b6f4c5d1b6bca",
+        "validations": [
+          {
+            "name": "github-workflow",
+            "status": "passed"
+          },
+          {
+            "name": "snapcraft-architecture",
+            "status": "passed"
+          },
+          {
+            "name": "snapcraft-native-lxd",
+            "status": "passed"
+          },
+          {
+            "name": "desktop-entry",
+            "status": "failed"
+          }
+        ],
+        "usage": {
+          "model": "openrouter/z-ai/glm-5.3",
+          "input_tokens": 30949,
+          "output_tokens": 4301,
+          "runner_seconds": 383
+        },
+        "started_at": "2026-12-14T10:01:20.577303912Z",
+        "completed_at": "2026-12-14T10:53:13.565099167Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-agent.log",
+        "ref": {
+          "name": "round-3-agent.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 1527,
+          "digest": "sha256:d792411858ead1c77ed556010591632c1ab716c10652d27da62528bbf5c5eb3f"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-candidate.patch",
+        "ref": {
+          "name": "round-3-candidate.patch",
+          "kind": "patch",
+          "iteration": 3,
+          "size": 2139,
+          "digest": "sha256:a8095673cfc5cb6a4d2d0cfa332d2a3697a55699edc0bef0064b6f4c5d1b6bca"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-prompt.txt",
+        "ref": {
+          "name": "round-3-prompt.txt",
+          "kind": "prompt",
+          "iteration": 3,
+          "size": 11152,
+          "digest": "sha256:7b50f18b925a979dd991c2afa037fa5eb6848af35afe19e869485ec1315c2936"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-session.json",
+        "ref": {
+          "name": "round-3-session.json",
+          "kind": "session",
+          "iteration": 3,
+          "size": 17066,
+          "digest": "sha256:4b43164d40c6f13ed23cc0c9724ee4060c6457a3f0e6a195d68c01af1af0093d"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-01-command-01.log",
+        "ref": {
+          "name": "round-3-validator-01-command-01.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 53,
+          "digest": "sha256:e8a0058b50af753b9c99394f59c85a745965b68dd8b5fa15977e0e2644ec72c1"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-01.log",
+        "ref": {
+          "name": "round-3-validator-01.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 23,
+          "digest": "sha256:3fea224cd4de1f378924a71fd362567f6a1941770876af0cece103c73713df39"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-02.log",
+        "ref": {
+          "name": "round-3-validator-02.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 30,
+          "digest": "sha256:4ef5d45b1d23f2e6e015dd687992725babf0ca236f742fecbb1ccccd183c46a2"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-03-command-01.log",
+        "ref": {
+          "name": "round-3-validator-03-command-01.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 2002,
+          "digest": "sha256:aacb7d517194cf616b619a0c4a1e974a037df1d33d48d6f12327e861ebd0702f"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-03-command-02.log",
+        "ref": {
+          "name": "round-3-validator-03-command-02.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 61,
+          "digest": "sha256:0826a9ffac5fa56fb05281ec4d83cd3df7b1625becff5fee4604c5acde5279c8"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-03.log",
+        "ref": {
+          "name": "round-3-validator-03.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 28,
+          "digest": "sha256:15390d10f7b65cfa1918f31af5864e4d265fc9a7093cfdee40e8f7b3c5d43866"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-04-command-01.log",
+        "ref": {
+          "name": "round-3-validator-04-command-01.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 240,
+          "digest": "sha256:71bfc13d3bd2d293de9dd635ad92baf8235977e4406d333ad9f069136083f371"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-04-command-02.log",
+        "ref": {
+          "name": "round-3-validator-04-command-02.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 657,
+          "digest": "sha256:7ad34a98729daaf8377bc54195ddb1d8786f44f85c91c37f8e214735be1754d3"
+        }
+      },
+      {
+        "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+        "member": "public/round-3-validator-04.log",
+        "ref": {
+          "name": "round-3-validator-04.log",
+          "kind": "log",
+          "iteration": 3,
+          "size": 64,
+          "digest": "sha256:431304237eec33fd3baf3be3535f02a3f24fbb7a89360be5536e8630aa25021d"
+        }
+      }
+    ],
     "repair_observation": {
       "observation_ref": "scan:scan-49240185879:snapcrafters/flightgear",
       "observed_at": "2026-12-14T08:02:16Z",
@@ -35,5 +368,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-dd58eaad24be2637030fea7af805e8f2",
+      "payload_digest": "sha256:02e1a7866cf9b1ef5ccc6e0f0ae04218a188ff9a4b675c1710290d0e85022cf4",
+      "occurred_at": "2026-12-14T10:53:13.567087629Z",
+      "status": "failed",
+      "outcome": "validation-exhausted"
+    }
+  ],
+  "terminal_event_id": "evt-dd58eaad24be2637030fea7af805e8f2"
 }

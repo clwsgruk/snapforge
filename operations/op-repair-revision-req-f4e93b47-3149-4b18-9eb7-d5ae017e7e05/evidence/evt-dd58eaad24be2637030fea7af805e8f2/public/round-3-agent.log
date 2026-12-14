@@ -1,0 +1,10 @@
+Status: completed
+Model: openrouter/z-ai/glm-5.3
+Input tokens: 30949
+Output tokens: 4301
+Runner seconds: 383
+The candidate release build of FlightGear 2024.1.8 failed on Launchpad in the flightgear part's override-pull: applying snap/local/patches/qnetworkinformation-null.patch reported the LauncherController.cxx hunk as reversed or previously applied and the UpdateChecker.cxx hunk failed at line 98, so the scriptlet exited 1 and no snap artefact was produced (run: https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1).
+
+The null checks that patch adds are already in the upstream source the recipe builds: commit 8d633054 "Launcher: don't crash when Qt has no network-information backend" (https://gitlab.com/flightgear/flightgear/-/commit/8d633054a15089fd2dbe8f6034f36942815185eb) added them to both files before the 2024.1.8 ref. The LauncherController.cxx change is identical to our patch, which is why patch flags it as reversed, while UpdateChecker.cxx was rewritten with a slightly different formulation, which is why that hunk fails outright. The patch is therefore obsolete for 2024.1.8 and every rerun of the unchanged recipe keeps failing.
+
+This change deletes the stale patch and removes its entry from the override-pull comment list; the remaining screensaver-no-session-bus patch applies cleanly to 2024.1.8, so the patch loop succeeds again. Per maintainer feedback, the desktop Icon= rewrite keeps using ${SNAP} (the checked-out recipe already does), so no change is needed there.

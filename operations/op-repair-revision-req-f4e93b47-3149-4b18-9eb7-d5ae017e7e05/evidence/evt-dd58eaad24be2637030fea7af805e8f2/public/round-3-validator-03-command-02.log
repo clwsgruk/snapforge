@@ -1,0 +1,2 @@
+snapcraft clean --use-lxd (exit 0)
+Cleaning build environment
