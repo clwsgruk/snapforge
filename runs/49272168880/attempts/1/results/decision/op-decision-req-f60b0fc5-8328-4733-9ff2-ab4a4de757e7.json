@@ -1,0 +1,18 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16743202656,
+    "payload_digest": "sha256:ebffa783659c02172d18343d442e4bf624ceaf992807ff8a151ff9e9bd1042dc",
+    "operation_id": "op-decision-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+    "phase": "decision",
+    "run_id": 49272168880,
+    "run_attempt": 1
+  },
+  "event_id": "evt-c4261fb9fd3b5c25c54fcff2f4cffaeb",
+  "outcome": "retry-requested",
+  "accepted": true,
+  "child_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+  "classifications": {
+    "include": []
+  }
+}

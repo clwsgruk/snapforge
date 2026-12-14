@@ -1,0 +1,51 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-decision-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+    "kind": "decision",
+    "status": "succeeded",
+    "outcome": "retry-requested",
+    "reason": "operator requested a linked repair retry",
+    "subject": {
+      "repository": "snapcrafters/flightgear",
+      "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
+    },
+    "lineage": {
+      "retry_of": "op-repair-revision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05"
+    },
+    "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+    "intent": {
+      "action": "retry",
+      "subject_id": "op-repair-revision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05"
+    },
+    "created_at": "2026-12-14T11:08:20.763036745Z",
+    "updated_at": "2026-12-14T11:08:20.763036745Z",
+    "completed_at": "2026-12-14T11:08:20.763036745Z",
+    "operator_retry_allowed": false,
+    "phases": [
+      {
+        "name": "decision",
+        "job": "decision.yml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "decision.yml",
+          "run_id": 49272168880,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-14T11:08:20.763036745Z",
+        "completed_at": "2026-12-14T11:08:20.763036745Z"
+      }
+    ]
+  },
+  "events": [
+    {
+      "event_id": "evt-c4261fb9fd3b5c25c54fcff2f4cffaeb",
+      "payload_digest": "sha256:ee8d8b1de2a84d1529a2b12e9d263abfe375b255c7f61d262f3e8ae00cc5a22d",
+      "occurred_at": "2026-12-14T11:08:20.763036745Z",
+      "status": "succeeded",
+      "outcome": "retry-requested"
+    }
+  ],
+  "terminal_event_id": "evt-c4261fb9fd3b5c25c54fcff2f4cffaeb"
+}
