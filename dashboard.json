@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-14T12:00:01.408022431Z",
+  "generated_at": "2026-12-14T12:01:30.442159969Z",
   "application_version": "473e8122e4ebcbbede47da3ac92e548fc4e5e174",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -22271,7 +22271,7 @@
       },
       "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
       "created_at": "2026-12-14T11:08:20.763036745Z",
-      "updated_at": "2026-12-14T11:59:26.790099837Z",
+      "updated_at": "2026-12-14T12:00:41.277395934Z",
       "completed_at": "2026-12-14T11:59:26.790099837Z",
       "operator_retry_allowed": false,
       "budget": {
@@ -22292,6 +22292,21 @@
           "iteration": 1,
           "started_at": "2026-12-14T11:59:26.790099837Z",
           "completed_at": "2026-12-14T11:59:26.790099837Z"
+        },
+        {
+          "name": "staging",
+          "job": "decision.yml",
+          "step": "staging",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "decision.yml",
+            "run_id": 49272168880,
+            "run_attempt": 1
+          },
+          "iteration": 1,
+          "started_at": "2026-12-14T12:00:41.277395934Z",
+          "completed_at": "2026-12-14T12:00:41.277395934Z"
         }
       ],
       "attempts": [
@@ -22337,6 +22352,14 @@
               "redacted": true
             }
           ]
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "staging",
+          "repository": "clwsgruk/flightgear",
+          "url": "https://github.com/clwsgruk/flightgear/compare/7eb9250375974a9c85d0605a3f57b6be0a48ad22...92bdd965c89d73ecd76505a9cd3d6e369da565fa",
+          "recorded_at": "2026-12-14T12:00:41.277395934Z"
         }
       ],
       "public_evidence": [
@@ -25324,6 +25347,30 @@
         "staging_commit_sha": "3dea0dcfe25699ca3dc76866eee18643ae07802a",
         "patch_digest": "sha256:45fd408d1ece318ed41cbbc3d6d8b0027180b77c5478837e81dc9c3d95a9b123",
         "validation_digest": "sha256:1ba42a5e102be2877cb4ff7c61aa887bfc3daa6b6d98dc37828c296e7969d532",
+        "failure_url": "https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1"
+      }
+    },
+    {
+      "id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+      "kind": "proposal-approval",
+      "repository": "snapcrafters/flightgear",
+      "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+      "operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+      "proposal_id": "proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+      "title": "Review staged repair",
+      "summary": "fix: drop qnetworkinformation-null patch, superseded upstream in 2024.1.8",
+      "state": "pending",
+      "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
+      "created_at": "2026-12-14T12:00:41.277395934Z",
+      "expires_at": "2027-02-12T11:59:26.790099837Z",
+      "evidence_stale": false,
+      "review": {
+        "base_sha": "7eb9250375974a9c85d0605a3f57b6be0a48ad22",
+        "staging_repository": "clwsgruk/flightgear",
+        "staging_branch": "maintenance/finding-82d6112af1208a82a9ccc17b51fc416e-8fd35eb02adf57c6",
+        "staging_commit_sha": "92bdd965c89d73ecd76505a9cd3d6e369da565fa",
+        "patch_digest": "sha256:12a1e32e551f8d26e95ec4ea96a90f0c7eff8ff144de35b1d11bd649451c02a7",
+        "validation_digest": "sha256:f86dd8d61b9cb4e7f7f3f19d863aae2e88ddab84943395c80f621f311e2a8746",
         "failure_url": "https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1"
       }
     },
@@ -30021,6 +30068,24 @@
   "allowed_controls": [
     {
       "action": "scan-now",
+      "enabled": true
+    },
+    {
+      "action": "approve",
+      "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+      "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
+      "enabled": true
+    },
+    {
+      "action": "reject",
+      "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+      "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
+      "enabled": true
+    },
+    {
+      "action": "revise",
+      "subject_id": "action-proposal-35e22b4c3183c0fb8d2ab8f02943aed0",
+      "binding_hash": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab",
       "enabled": true
     }
   ],
@@ -36891,6 +36956,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49272168880/attempts/1",
       "reason": "all parity validators passed for iteration 1"
+    },
+    {
+      "event_id": "evt-2cdf269dbb64cf6d8473c2529d68dfa4",
+      "recorded_at": "2026-12-14T12:01:30.442159969Z",
+      "operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+      "kind": "repair",
+      "action": "repair.staging.succeeded",
+      "repository": "snapcrafters/flightgear",
+      "actor": "snapforge-operator[bot]",
+      "status": "succeeded",
+      "outcome": "staged",
+      "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "decision.yml",
+        "run_id": 49272168880,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49272168880/attempts/1",
+      "reason": "Validated candidate staged for operator review"
     }
   ]
 }

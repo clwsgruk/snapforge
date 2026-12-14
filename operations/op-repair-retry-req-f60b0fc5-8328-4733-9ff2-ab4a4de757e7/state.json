@@ -15,7 +15,7 @@
     },
     "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
     "created_at": "2026-12-14T11:08:20.763036745Z",
-    "updated_at": "2026-12-14T11:59:26.790099837Z",
+    "updated_at": "2026-12-14T12:00:41.277395934Z",
     "completed_at": "2026-12-14T11:59:26.790099837Z",
     "operator_retry_allowed": false,
     "budget": {
@@ -36,6 +36,21 @@
         "iteration": 1,
         "started_at": "2026-12-14T11:59:26.790099837Z",
         "completed_at": "2026-12-14T11:59:26.790099837Z"
+      },
+      {
+        "name": "staging",
+        "job": "decision.yml",
+        "step": "staging",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "decision.yml",
+          "run_id": 49272168880,
+          "run_attempt": 1
+        },
+        "iteration": 1,
+        "started_at": "2026-12-14T12:00:41.277395934Z",
+        "completed_at": "2026-12-14T12:00:41.277395934Z"
       }
     ],
     "attempts": [
@@ -81,6 +96,14 @@
             "redacted": true
           }
         ]
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "staging",
+        "repository": "clwsgruk/flightgear",
+        "url": "https://github.com/clwsgruk/flightgear/compare/7eb9250375974a9c85d0605a3f57b6be0a48ad22...92bdd965c89d73ecd76505a9cd3d6e369da565fa",
+        "recorded_at": "2026-12-14T12:00:41.277395934Z"
       }
     ],
     "public_evidence": [
@@ -217,7 +240,15 @@
       "occurred_at": "2026-12-14T11:59:26.790099837Z",
       "status": "succeeded",
       "outcome": "validated"
+    },
+    {
+      "event_id": "evt-2cdf269dbb64cf6d8473c2529d68dfa4",
+      "payload_digest": "sha256:a04b0efae40151929826e8b400c3872baef66ffab43c7f1d5a4b53ca5abfb207",
+      "occurred_at": "2026-12-14T12:00:41.277395934Z",
+      "status": "succeeded",
+      "outcome": "staged"
     }
   ],
-  "terminal_event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc"
+  "terminal_event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+  "staging_outcome": "staged"
 }
