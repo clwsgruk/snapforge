@@ -74,6 +74,10 @@ Show a repair once on the overview. Give a visible proposal or retry card preced
 Use the request ID to attach a resumable child to that card and the recorded parent or retry lineage
 to retire earlier repairs. Keep unrelated repairs for the same repository separate.
 
+Retire a repair from overview cards when the dashboard API supplies its confirmed
+`pull_request_url`. Match the exact PR URL for the evidence link. Use the server's PR
+rows so the next observation of the repository can supersede the receipt.
+
 Use the published dismissal’s repair operation ID to clear its cards from Pending decisions and Repair status. Keep the operation accessible in history and show later repairs for the same finding.
 
 Use the same [HistoryTable, HistoryRow and HistoryCell](../src/components/history-table.tsx)

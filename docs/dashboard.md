@@ -179,6 +179,10 @@ validator output and patches.
    rounds from the previous repair.
 4. Read the follow-up operation and its receipt. **Submitted** acknowledges
    dispatch and shows the request ID used to locate the published result.
+   Once a trusted receipt confirms the PR, the repair leaves **Pending decisions**
+   and **Repair status**. Open the PR or its repair evidence from **Open pull requests**.
+   The next scan of that repository updates the row or removes it if the PR has closed.
+   The repair stays in **Operations**.
 
 ### Retry, dismiss or resume
 

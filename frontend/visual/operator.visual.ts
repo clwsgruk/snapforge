@@ -340,6 +340,37 @@ test("approves the selected proposal and displays its submitted request", async 
   const id = requestID(submitted);
 
   await expect(page.getByRole("status").filter({ hasText: id })).toContainText(`Submitted · approve · ${id}`);
+
+  const url = `https://github.com/${subject.repository}/pull/22`;
+
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...dashboard,
+        pending_actions: [{ ...subject, state: "acknowledged", request_id: id }],
+        operations: dashboard.operations.map((item) =>
+          item.id === subject.operation_id ? { ...item, pull_request_url: url } : item,
+        ),
+        pull_requests: [{ repo: subject.repository, number: 22, title: subject.summary, url }],
+      },
+    }),
+  );
+  await page.reload();
+  await expect(proposal).toHaveCount(0);
+  await expect(page.getByText("Validated · 1 of 3 attempts")).toHaveCount(0);
+
+  const pulls = page.getByRole("region", { name: "Open pull requests" });
+
+  await expect(pulls.getByRole("link", { name: /Open pull request 22/ })).toHaveAttribute("href", url);
+  await expect(pulls).toContainText(subject.summary);
+
+  const evidence = pulls.getByRole("link", { name: "View repair evidence" });
+
+  await evidence.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(evidence).toBeFocused();
 });
 
 test("opens a decision in a fly-out, expands it, and returns to the same draft", async ({ page }) => {

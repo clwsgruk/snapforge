@@ -212,6 +212,7 @@ export type SnapshotOperation = {
   phases: OperationPhase[];
   attempts?: OperationAttempt[];
   receipts?: OperationReceipt[];
+  pull_request_url?: string;
   evidence?: OperationEvidence[];
 };
 

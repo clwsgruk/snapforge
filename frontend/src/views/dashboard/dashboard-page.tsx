@@ -29,6 +29,13 @@ const overviewSections = (
   const decisions = queue.actions.length + queue.retryOperations.length;
   const disabled = disabledWorkflowRows(dashboard, requests.submissions);
   const activity = [...dashboard.in_progress_runs, ...dashboard.requested_reruns];
+  const repairLinks = new Map<string, string>();
+
+  for (const item of dashboard.operations) {
+    if (item.kind === "repair" && item.pull_request_url) {
+      repairLinks.set(item.pull_request_url, operationHref(item.id));
+    }
+  }
 
   return [
     {
@@ -83,6 +90,7 @@ const overviewSections = (
         <GitHubItemTable
           items={dashboard.pull_requests}
           variant="pull-request"
+          repairLinks={repairLinks}
           commentTimes={dashboard.comment_recorded_at}
         />
       ),

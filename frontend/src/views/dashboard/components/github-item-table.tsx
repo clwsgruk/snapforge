@@ -1,3 +1,4 @@
+import { AppLink, openHistoryRow } from "@monitor/app/router";
 import type { Issue, PullRequest } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
 import { repositoryName } from "@monitor/lib/repository";
@@ -6,7 +7,7 @@ import { DashboardIdentityCell, DashboardMetadataCell, DashboardTable, Dashboard
 
 type GitHubItemTableProps = { commentTimes: Record<string, string> } & (
   | { items: Issue[]; variant: "testing-issue" }
-  | { items: PullRequest[]; variant: "pull-request" }
+  | { items: PullRequest[]; variant: "pull-request"; repairLinks: Map<string, string> }
 );
 
 type TableItem = {
@@ -42,6 +43,7 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
       {items.map((item) => {
         const repository = repositoryName(item.repo);
         const discussionURL = `https://github.com/${item.repo}/${issues ? "issues" : "pull"}/${item.number}`;
+        const repair = !issues && item.url === discussionURL && props.repairLinks.get(discussionURL);
         const commentAt = item.url === discussionURL ? props.commentTimes[discussionURL] : undefined;
 
         return (
@@ -57,7 +59,13 @@ export const GitHubItemTable = (props: GitHubItemTableProps): React.JSX.Element 
               linkLabel={`Open ${issues ? "testing issue" : "pull request"} ${item.number} for ${repository}`}
             />
             <td className="dashboard-table__context">
-              {item.context}
+              {repair ? (
+                <AppLink className="app-link" followHref={openHistoryRow} href={repair}>
+                  View repair evidence
+                </AppLink>
+              ) : (
+                item.context
+              )}
               {commentAt && (
                 <div>
                   Comment recorded{" "}

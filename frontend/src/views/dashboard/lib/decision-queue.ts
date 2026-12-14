@@ -17,6 +17,8 @@ const retiredRepairs = (
   const hidden = new Set<string>();
 
   for (const item of operations) {
+    if (item.kind === "repair" && item.pull_request_url) hidden.add(item.id);
+
     // A revision continues the previous repair. A retry replaces it with a fresh budget.
     if (item.kind === "repair" && item.lineage?.parent_operation_id) hidden.add(item.lineage.parent_operation_id);
 

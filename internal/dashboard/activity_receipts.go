@@ -12,10 +12,14 @@ import (
 type receiptTimes struct {
 	reruns, comments map[string]time.Time
 	rerunOperations  map[string]bool
+	pulls            map[string]operation.EffectReceipt
 }
 
 func activityReceipts(revision databranch.Revision) receiptTimes {
-	times := receiptTimes{reruns: make(map[string]time.Time), comments: make(map[string]time.Time), rerunOperations: make(map[string]bool)}
+	times := receiptTimes{
+		reruns: make(map[string]time.Time), comments: make(map[string]time.Time),
+		rerunOperations: make(map[string]bool), pulls: make(map[string]operation.EffectReceipt),
+	}
 	if !revision.Trusted {
 		return times
 	}
@@ -47,6 +51,14 @@ func (times receiptTimes) record(op databranch.Operation, receipt operation.Effe
 	)
 
 	switch receipt.Effect {
+	case operation.EffectPullRequest:
+		parent := op.Lineage.ParentOperationID
+		if parent != "" && op.Intent != nil && op.Intent.Action == operation.ActionApprove &&
+			receipt.Validate() == nil && receipt.RecordedAt.After(times.pulls[parent].RecordedAt) {
+			times.pulls[parent] = receipt
+		}
+
+		return
 	case operation.EffectRerun:
 		action, target = operation.ActionRerun, times.reruns
 	case operation.EffectComment:

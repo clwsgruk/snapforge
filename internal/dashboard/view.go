@@ -12,8 +12,9 @@ import (
 // Operation is one data-branch operation with its operator-facing status label.
 type Operation struct {
 	databranch.Operation
-	Label       string        `json:"label"`
-	AuditEvents []actionEvent `json:"audit_events,omitempty"`
+	PullRequestURL string        `json:"pull_request_url,omitempty"`
+	Label          string        `json:"label"`
+	AuditEvents    []actionEvent `json:"audit_events,omitempty"`
 }
 
 // View extends the existing flattened dashboard API observations with the
@@ -78,6 +79,7 @@ func (s *Source) view(cached databranch.Revision) View {
 	}
 
 	receipts := activityReceipts(cached)
+	projectRepairPullRequests(&observations, dashboard, receipts.pulls)
 	requestedReruns, rerunFindings := projectReruns(&observations, dashboard.Coverage, receipts.reruns)
 	operations := make([]Operation, 0, len(dashboard.Operations))
 	activeOperations := 0
@@ -99,7 +101,13 @@ func (s *Source) view(cached databranch.Revision) View {
 			label = "Rerun requested"
 		}
 
-		operations = append(operations, Operation{Operation: item, Label: label})
+		entry := Operation{Operation: item, Label: label}
+		if pr, ok := receipts.pulls[item.ID]; ok && item.Kind == operation.KindRepair && pr.Repository == item.Subject.Repository {
+			entry.PullRequestURL = pr.URL
+		}
+
+		operations = append(operations, entry)
+
 		if item.Status == operation.StatusRunning || item.Status == operation.StatusPending && hasActiveWork(item) {
 			activeOperations++
 		}
