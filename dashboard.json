@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-14T09:53:12.639385377Z",
+  "generated_at": "2026-12-14T09:54:31.74492852Z",
   "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -29361,6 +29361,24 @@
   "allowed_controls": [
     {
       "action": "scan-now",
+      "enabled": true
+    },
+    {
+      "action": "approve",
+      "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
+      "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
+      "enabled": true
+    },
+    {
+      "action": "reject",
+      "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
+      "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
+      "enabled": true
+    },
+    {
+      "action": "revise",
+      "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
+      "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
       "enabled": true
     }
   ],

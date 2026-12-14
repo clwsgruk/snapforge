@@ -3,13 +3,13 @@
     "repository": "clwsgruk/snapforge",
     "workflow": "monitor.yaml",
     "run_id": 49195499303,
-    "run_attempt": 2
+    "run_attempt": 3
   },
   "recorded_by": {
     "repository": "clwsgruk/snapforge",
     "workflow": "monitor.yaml",
     "run_id": 49195499303,
-    "run_attempt": 2
+    "run_attempt": 3
   },
-  "recorded_at": "2026-12-14T09:49:22.169838733Z"
+  "recorded_at": "2026-12-14T09:54:31.74492852Z"
 }
