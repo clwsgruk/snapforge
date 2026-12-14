@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-ec032f9ea0f80f3600f8216c521c5ace",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 19",
     "subject": {
       "repository": "snapcrafters/ffmpeg-2404-sdk",
       "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:e35806a3f5232e53ab456d4c26434a85a6afc95d2c9eb8efaa4e96b6938815c4"
     },
     "created_at": "2026-12-14T22:05:06.940885507Z",
-    "updated_at": "2026-12-14T22:05:06.940885507Z",
+    "updated_at": "2026-12-14T22:05:49.766881045Z",
+    "completed_at": "2026-12-14T22:05:49.766881045Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49403631541,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-14T22:05:49.766881045Z",
+        "completed_at": "2026-12-14T22:05:49.766881045Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "url": "https://github.com/snapcrafters/ffmpeg-2404-sdk/actions/runs/48385443604/attempts/19",
+        "target_run": {
+          "repository": "snapcrafters/ffmpeg-2404-sdk",
+          "run_id": 48385443604,
+          "run_attempt": 19
+        },
+        "recorded_at": "2026-12-14T22:05:49.766881045Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-4ad5fb37d2f78abbef7a6d9a08458582",
+      "payload_digest": "sha256:69d76ed99a31a970317143f703330778f4428bcbeaad7cd83e9092845a702133",
+      "occurred_at": "2026-12-14T22:05:49.766881045Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-4ad5fb37d2f78abbef7a6d9a08458582"
 }
