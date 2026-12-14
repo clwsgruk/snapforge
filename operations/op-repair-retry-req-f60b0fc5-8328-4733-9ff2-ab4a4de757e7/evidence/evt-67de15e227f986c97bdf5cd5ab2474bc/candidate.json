@@ -1,0 +1,105 @@
+{
+  "schema_version": "snapforge-repair-candidate-v1",
+  "operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "decision.yml",
+    "run_id": 49272168880,
+    "run_attempt": 1
+  },
+  "repair_iteration": 1,
+  "repository": "snapcrafters/flightgear",
+  "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+  "base_sha": "7eb9250375974a9c85d0605a3f57b6be0a48ad22",
+  "failed_head_sha": "7eb9250375974a9c85d0605a3f57b6be0a48ad22",
+  "workflow_path": ".github/workflows/release-to-candidate.yml",
+  "patch_digest": "sha256:12a1e32e551f8d26e95ec4ea96a90f0c7eff8ff144de35b1d11bd649451c02a7",
+  "tree_sha": "dd95bc960e5c54b587d15a809c8a102ab2b14a8c",
+  "snap_digest": "sha256:a512540aed81657dc56f5c7dffa6e574badaeedba46474ce52ac785d131b8896",
+  "pr_title": "fix: drop qnetworkinformation-null patch, superseded upstream in 2024.1.8",
+  "summary": "The 2024.1.8 release build failed in the flightgear part's override-pull step: applying snap/local/patches/qnetworkinformation-null.patch reported the src/GUI/LauncherController.cxx hunk as reversed or already applied and the src/GUI/UpdateChecker.cxx hunk as failed at line 98, so patch -p1 exited 1 and no snap artefact was produced (failing run: https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1).\n\nThe confirmed root cause is an upstream change: FlightGear 2024.1.8 now ships the crash fix this patch carried. Commit 8d633054, \"Launcher: don't crash when Qt has no network-information backend\" (https://gitlab.com/flightgear/flightgear/-/commit/8d633054a15089fd2dbe8f6034f36942815185eb), added the identical null check to LauncherController::isNetworkAvailable(), which is why that hunk reads as already applied, and an equivalent guard in UpdateChecker.cxx written with a local info variable, so the patch's removed line no longer exists and its second hunk fails. FlightGear 2024.1.7 still had the unguarded calls, which is why the previous release built cleanly.\n\nThis change deletes the stale patch and drops its entry from the patch-list comment in snap/snapcraft.yaml. The launcher keeps the same crash protection because the upstream fix supersedes the patch exactly, and the remaining screensaver-no-session-bus.patch still applies cleanly to the 2024.1.8 source.",
+  "commits": [
+    {
+      "subject": "fix: drop qnetworkinformation-null patch, superseded upstream in 2024.1.8",
+      "body": "The release build of FlightGear 2024.1.8 failed in the flightgear part's\noverride-pull: applying snap/local/patches/qnetworkinformation-null.patch\nreported the src/GUI/LauncherController.cxx hunk as reversed or already\napplied and the src/GUI/UpdateChecker.cxx hunk as failed at line 98, so\npatch -p1 exited 1 and no snap artefact was produced.\n\nFlightGear 2024.1.8 carries the same fix upstream in commit 8d633054,\n\"Launcher: don't crash when Qt has no network-information backend\"\n(https://gitlab.com/flightgear/flightgear/-/commit/8d633054a15089fd2dbe8f6034f36942815185eb):\nit adds the identical null check to LauncherController::isNetworkAvailable()\nand an equivalent guard in UpdateChecker.cxx using a local info variable,\nwhich is why one hunk reads as already applied and the other no longer\nmatches. The 2024.1.7 source still had the unguarded calls, so the patch\napplied cleanly until the version bump.\n\nRemove the superseded patch and drop its entry from the patch-list comment\nin snap/snapcraft.yaml. The remaining screensaver-no-session-bus.patch\napplies cleanly to the 2024.1.8 source, so the launcher keeps the same\ncrash protection as before.",
+      "paths": [
+        "snap/local/patches/qnetworkinformation-null.patch",
+        "snap/snapcraft.yaml"
+      ]
+    }
+  ],
+  "agent": {
+    "model": "openrouter/z-ai/glm-5.3",
+    "input_tokens": 23323,
+    "output_tokens": 5793,
+    "runner_seconds": 95
+  },
+  "validators": [
+    {
+      "validator_id": "github-workflow",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "actionlint (workflow syntax and expressions)",
+          "exit_code": 0,
+          "duration_ms": 18,
+          "log_path": "evidence/validator-01-command-01.log",
+          "log_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "snapcraft-architecture",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "snapcraft-native-lxd",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "snapcraft pack --use-lxd",
+          "exit_code": 0,
+          "duration_ms": 2549400,
+          "log_path": "evidence/validator-03-command-01.log",
+          "log_digest": "sha256:b760d96a969a04b6c5789b6bb31a55db6a1f9ae94d01f5a3f507346471ed593f"
+        },
+        {
+          "name": "snapcraft clean --use-lxd",
+          "exit_code": 0,
+          "duration_ms": 18357,
+          "log_path": "evidence/validator-03-command-02.log",
+          "log_digest": "sha256:15a7d772dbf5b30e1af5ed925a6db01af4362fa04e86b25c8188f095657dd02e"
+        }
+      ],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "desktop-entry",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "unsquashfs (desktop files only)",
+          "exit_code": 0,
+          "duration_ms": 15,
+          "log_path": "evidence/validator-04-command-01.log",
+          "log_digest": "sha256:31b3b3989ca4caf9f318ec01882c144c815cfb6fddffc9a029ee70ca6c40213f"
+        },
+        {
+          "name": "desktop-file-validate",
+          "exit_code": 0,
+          "duration_ms": 16,
+          "log_path": "evidence/validator-04-command-02.log",
+          "log_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "unvalidated_architectures": []
+    }
+  ]
+}

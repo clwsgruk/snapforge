@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-14T11:08:57.780178312Z",
+  "generated_at": "2026-12-14T12:00:01.408022431Z",
   "application_version": "473e8122e4ebcbbede47da3ac92e548fc4e5e174",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -22259,7 +22259,9 @@
     {
       "id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
       "kind": "repair",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "validated",
+      "reason": "all parity validators passed for iteration 1",
       "subject": {
         "repository": "snapcrafters/flightgear",
         "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
@@ -22269,13 +22271,186 @@
       },
       "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
       "created_at": "2026-12-14T11:08:20.763036745Z",
-      "updated_at": "2026-12-14T11:08:20.763036745Z",
+      "updated_at": "2026-12-14T11:59:26.790099837Z",
+      "completed_at": "2026-12-14T11:59:26.790099837Z",
       "operator_retry_allowed": false,
       "budget": {
         "max_iterations": 3,
-        "used_iterations": 0
+        "used_iterations": 1
       },
-      "phases": [],
+      "phases": [
+        {
+          "name": "repair",
+          "job": "decision.yml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "decision.yml",
+            "run_id": 49272168880,
+            "run_attempt": 1
+          },
+          "iteration": 1,
+          "started_at": "2026-12-14T11:59:26.790099837Z",
+          "completed_at": "2026-12-14T11:59:26.790099837Z"
+        }
+      ],
+      "attempts": [
+        {
+          "iteration": 1,
+          "status": "validated",
+          "diagnostic": "all parity validators passed for iteration 1",
+          "patch_digest": "sha256:12a1e32e551f8d26e95ec4ea96a90f0c7eff8ff144de35b1d11bd649451c02a7",
+          "validations": [
+            {
+              "name": "github-workflow",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-architecture",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-native-lxd",
+              "status": "passed"
+            },
+            {
+              "name": "desktop-entry",
+              "status": "passed"
+            }
+          ],
+          "usage": {
+            "model": "openrouter/z-ai/glm-5.3",
+            "input_tokens": 23323,
+            "output_tokens": 5793,
+            "runner_seconds": 95
+          },
+          "started_at": "2026-12-14T11:13:10.251702929Z",
+          "completed_at": "2026-12-14T11:59:26.775509655Z",
+          "evidence": [
+            {
+              "name": "repair-candidate-op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7-run-49272168880-attempt-1",
+              "kind": "repair-candidate",
+              "digest": "sha256:f86dd8d61b9cb4e7f7f3f19d863aae2e88ddab84943395c80f621f311e2a8746",
+              "run_id": 49272168880,
+              "run_attempt": 1,
+              "expires_at": "2027-02-12T11:59:26.790099837Z",
+              "redacted": true
+            }
+          ]
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "public/round-1-agent.log",
+          "ref": {
+            "name": "round-1-agent.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 1512,
+            "digest": "sha256:309027604c91593f8e0c2104016ef125e47e2e5327c3bfa1bcc58aa1a09146a7"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "public/round-1-prompt.txt",
+          "ref": {
+            "name": "round-1-prompt.txt",
+            "kind": "prompt",
+            "iteration": 1,
+            "size": 10980,
+            "digest": "sha256:b78e8ee5d9abf048d3e58dfefbf2988f2b6c0904274ee4d26d3783723842ee5c"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "public/round-1-session.json",
+          "ref": {
+            "name": "round-1-session.json",
+            "kind": "session",
+            "iteration": 1,
+            "size": 23580,
+            "digest": "sha256:9c6c4f9039cf66ff09876e07b0a4795ef95bd5e4c4f8e5227ad1d683c66341ab"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "candidate.patch",
+          "ref": {
+            "name": "candidate.patch",
+            "kind": "patch",
+            "iteration": 1,
+            "size": 2229,
+            "digest": "sha256:12a1e32e551f8d26e95ec4ea96a90f0c7eff8ff144de35b1d11bd649451c02a7"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "evidence/validator-01-command-01.log",
+          "ref": {
+            "name": "validator-01-command-01.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 0,
+            "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "evidence/validator-03-command-01.log",
+          "ref": {
+            "name": "validator-03-command-01.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 2003,
+            "digest": "sha256:b760d96a969a04b6c5789b6bb31a55db6a1f9ae94d01f5a3f507346471ed593f"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "evidence/validator-03-command-02.log",
+          "ref": {
+            "name": "validator-03-command-02.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 27,
+            "digest": "sha256:15a7d772dbf5b30e1af5ed925a6db01af4362fa04e86b25c8188f095657dd02e"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "evidence/validator-04-command-01.log",
+          "ref": {
+            "name": "validator-04-command-01.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 200,
+            "digest": "sha256:31b3b3989ca4caf9f318ec01882c144c815cfb6fddffc9a029ee70ca6c40213f"
+          }
+        },
+        {
+          "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+          "member": "evidence/validator-04-command-02.log",
+          "ref": {
+            "name": "validator-04-command-02.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 0,
+            "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "name": "repair-candidate-op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7-run-49272168880-attempt-1",
+          "kind": "repair-candidate",
+          "digest": "sha256:f86dd8d61b9cb4e7f7f3f19d863aae2e88ddab84943395c80f621f311e2a8746",
+          "run_id": 49272168880,
+          "run_attempt": 1,
+          "expires_at": "2027-02-12T11:59:26.790099837Z",
+          "redacted": true
+        }
+      ],
       "repair_observation": {
         "observation_ref": "scan:scan-49240185879:snapcrafters/flightgear",
         "observed_at": "2026-12-14T08:02:16Z",
@@ -36696,6 +36871,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49272168880/attempts/1",
       "reason": "operator requested a linked repair retry"
+    },
+    {
+      "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+      "recorded_at": "2026-12-14T12:00:01.408022431Z",
+      "operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+      "kind": "repair",
+      "action": "repair.succeeded",
+      "repository": "snapcrafters/flightgear",
+      "actor": "snapforge-operator[bot]",
+      "status": "succeeded",
+      "outcome": "validated",
+      "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "decision.yml",
+        "run_id": 49272168880,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49272168880/attempts/1",
+      "reason": "all parity validators passed for iteration 1"
     }
   ]
 }

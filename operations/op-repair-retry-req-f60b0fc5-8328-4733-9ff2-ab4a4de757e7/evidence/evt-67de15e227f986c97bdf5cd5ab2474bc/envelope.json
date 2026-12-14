@@ -1,0 +1,94 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+  "operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+  "kind": "repair",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "decision.yml",
+    "run_id": 49272168880,
+    "run_attempt": 1
+  },
+  "repair_iteration": 1,
+  "status": "succeeded",
+  "outcome": "validated",
+  "reason": "all parity validators passed for iteration 1",
+  "occurred_at": "2026-12-14T11:59:26.790099837Z",
+  "subject": {
+    "repository": "snapcrafters/flightgear",
+    "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
+  },
+  "evidence": [
+    {
+      "name": "repair-candidate-op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7-run-49272168880-attempt-1",
+      "kind": "repair-candidate",
+      "digest": "sha256:f86dd8d61b9cb4e7f7f3f19d863aae2e88ddab84943395c80f621f311e2a8746",
+      "run_id": 49272168880,
+      "run_attempt": 1,
+      "expires_at": "2027-02-12T11:59:26.790099837Z",
+      "redacted": true
+    }
+  ],
+  "operator_retry_allowed": false,
+  "lineage": {
+    "retry_of": "op-repair-revision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05"
+  },
+  "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+  "actor": "snapforge-operator[bot]",
+  "repair_attempts": [
+    {
+      "iteration": 1,
+      "outcome": "validated",
+      "agent": {
+        "model": "openrouter/z-ai/glm-5.3",
+        "input_tokens": 23323,
+        "output_tokens": 5793,
+        "runner_seconds": 95
+      },
+      "started_at": "2026-12-14T11:13:10.251702929Z",
+      "completed_at": "2026-12-14T11:59:26.775509655Z",
+      "patch_digest": "sha256:12a1e32e551f8d26e95ec4ea96a90f0c7eff8ff144de35b1d11bd649451c02a7",
+      "validators": [
+        {
+          "name": "github-workflow",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-architecture",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-native-lxd",
+          "status": "passed"
+        },
+        {
+          "name": "desktop-entry",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "public_evidence": [
+    {
+      "name": "round-1-agent.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 1512,
+      "digest": "sha256:309027604c91593f8e0c2104016ef125e47e2e5327c3bfa1bcc58aa1a09146a7"
+    },
+    {
+      "name": "round-1-prompt.txt",
+      "kind": "prompt",
+      "iteration": 1,
+      "size": 10980,
+      "digest": "sha256:b78e8ee5d9abf048d3e58dfefbf2988f2b6c0904274ee4d26d3783723842ee5c"
+    },
+    {
+      "name": "round-1-session.json",
+      "kind": "session",
+      "iteration": 1,
+      "size": 23580,
+      "digest": "sha256:9c6c4f9039cf66ff09876e07b0a4795ef95bd5e4c4f8e5227ad1d683c66341ab"
+    }
+  ]
+}

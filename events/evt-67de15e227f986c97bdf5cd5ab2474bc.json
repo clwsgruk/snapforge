@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+  "payload_digest": "sha256:d637b423f49c249f4afa77bffdaf918bdd0ffb3a0649964b3afae2a749fcf04f",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-67de15e227f986c97bdf5cd5ab2474bc",
+    "recorded_at": "2026-12-14T12:00:01.408022431Z",
+    "operation_id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+    "kind": "repair",
+    "action": "repair.succeeded",
+    "repository": "snapcrafters/flightgear",
+    "actor": "snapforge-operator[bot]",
+    "status": "succeeded",
+    "outcome": "validated",
+    "request_id": "req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "decision.yml",
+      "run_id": 49272168880,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49272168880/attempts/1",
+    "reason": "all parity validators passed for iteration 1"
+  }
+}
