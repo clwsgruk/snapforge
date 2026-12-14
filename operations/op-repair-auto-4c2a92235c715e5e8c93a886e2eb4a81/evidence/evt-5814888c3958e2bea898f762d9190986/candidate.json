@@ -1,0 +1,111 @@
+{
+  "schema_version": "snapforge-repair-candidate-v1",
+  "operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 49195499303,
+    "run_attempt": 1
+  },
+  "repair_iteration": 2,
+  "repository": "snapcrafters/flightgear",
+  "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+  "base_sha": "7eb9250375974a9c85d0605a3f57b6be0a48ad22",
+  "failed_head_sha": "7eb9250375974a9c85d0605a3f57b6be0a48ad22",
+  "workflow_path": ".github/workflows/release-to-candidate.yml",
+  "patch_digest": "sha256:45fd408d1ece318ed41cbbc3d6d8b0027180b77c5478837e81dc9c3d95a9b123",
+  "tree_sha": "7fa14e3ca895345351f184b96396f4762ca58212",
+  "snap_digest": "sha256:bc3f36a048bb9daf075509f129a507140da5c665f5d6ac38371a62dc8996d4fa",
+  "pr_title": "fix: drop stale qnetworkinformation patch and use a valid desktop icon",
+  "summary": "The release build failed in the flightgear part's override-pull scriptlet: applying snap/local/patches/qnetworkinformation-null.patch to the fetched FlightGear 2024.1.8 source reported the LauncherController.cxx hunk as reversed (already applied) and the UpdateChecker.cxx hunk as failed, so patch exited 1 and no snap artefact was produced (failing run: https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1). Root cause: upstream FlightGear integrated the launcher QNetworkInformation null-check itself in commit 96845e443e7894bc53f9242109b939948de030bd (\"Launcher: don't crash when Qt has no network-information backend\"), and the 2024.1.8 release tag now points at a tree that already contains that change, so the snap's local backport can no longer apply. This change deletes the obsolete patch file and its comment entry in the recipe, leaving the screensaver patch applying cleanly.\n\nThe previous candidate packed successfully but its desktop entries failed the desktop-file validation: both usr/share/applications/org.flightgear.FlightGear.desktop and the snapcraft-generated meta/gui/flightgear.desktop declared Icon=${SNAP}/usr/share/icons/hicolor/128x128/apps/flightgear.png, which desktop-file-validate rejects because the desktop entry specification only allows an absolute path or a bare icon name in Icon=. The recipe now rewrites Icon= to the icon's expanded /snap mount path (/snap/flightgear/current/usr/share/icons/hicolor/128x128/apps/flightgear.png), which is spec-valid. A bare icon name was avoided because snapcraft's desktop-file mediation resolves resolvable icon names and prime-relative paths back into a ${SNAP}/... form, which would fail validation again; the absolute path is left untouched by the mediation.",
+  "commits": [
+    {
+      "subject": "fix: remove the obsolete qnetworkinformation-null patch",
+      "body": "Upstream FlightGear integrated the launcher QNetworkInformation null-check in\ncommit 96845e44 (\"Launcher: don't crash when Qt has no network-information\nbackend\"), and the 2024.1.8 release tag now serves a tree that already contains\nit, so applying the checked-in backport failed in override-pull: the\nLauncherController.cxx hunk was detected as already applied and the\nUpdateChecker.cxx hunk no longer matched, failing the build. Delete the patch\nso the remaining screensaver patch applies cleanly.",
+      "paths": [
+        "snap/local/patches/qnetworkinformation-null.patch"
+      ]
+    },
+    {
+      "subject": "fix: use a spec-compliant Icon in the FlightGear desktop entry",
+      "body": "The override-prime sed rewrote Icon= to\n${SNAP}/usr/share/icons/hicolor/128x128/apps/flightgear.png, which\ndesktop-file-validate rejects in both the packaged desktop file and the\nsnapcraft-generated meta/gui copy, because the desktop entry specification only\nallows an absolute path or a bare icon name. Point Icon= at the icon's expanded\n/snap mount path instead; snapcraft's desktop-file mediation leaves such a value\nuntouched, whereas a bare icon name would be resolved back into a ${SNAP} form\nand fail validation again. Also drop the recipe comment entry for the removed\nqnetworkinformation patch.",
+      "paths": [
+        "snap/snapcraft.yaml"
+      ]
+    }
+  ],
+  "agent": {
+    "model": "openrouter/z-ai/glm-5.3",
+    "input_tokens": 62002,
+    "output_tokens": 10399,
+    "runner_seconds": 423
+  },
+  "validators": [
+    {
+      "validator_id": "github-workflow",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "actionlint (workflow syntax and expressions)",
+          "exit_code": 0,
+          "duration_ms": 13,
+          "log_path": "evidence/validator-01-command-01.log",
+          "log_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "snapcraft-architecture",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "snapcraft-native-lxd",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "snapcraft pack --use-lxd",
+          "exit_code": 0,
+          "duration_ms": 2546895,
+          "log_path": "evidence/validator-03-command-01.log",
+          "log_digest": "sha256:b760d96a969a04b6c5789b6bb31a55db6a1f9ae94d01f5a3f507346471ed593f"
+        },
+        {
+          "name": "snapcraft clean --use-lxd",
+          "exit_code": 0,
+          "duration_ms": 18020,
+          "log_path": "evidence/validator-03-command-02.log",
+          "log_digest": "sha256:15a7d772dbf5b30e1af5ed925a6db01af4362fa04e86b25c8188f095657dd02e"
+        }
+      ],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "desktop-entry",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "unsquashfs (desktop files only)",
+          "exit_code": 0,
+          "duration_ms": 23,
+          "log_path": "evidence/validator-04-command-01.log",
+          "log_digest": "sha256:31b3b3989ca4caf9f318ec01882c144c815cfb6fddffc9a029ee70ca6c40213f"
+        },
+        {
+          "name": "desktop-file-validate",
+          "exit_code": 0,
+          "duration_ms": 13,
+          "log_path": "evidence/validator-04-command-02.log",
+          "log_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "unvalidated_architectures": []
+    }
+  ]
+}

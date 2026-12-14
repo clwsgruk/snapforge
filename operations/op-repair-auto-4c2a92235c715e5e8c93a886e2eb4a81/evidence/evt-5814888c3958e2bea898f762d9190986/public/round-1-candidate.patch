@@ -1,0 +1,43 @@
+diff --git a/snap/local/patches/qnetworkinformation-null.patch b/snap/local/patches/qnetworkinformation-null.patch
+deleted file mode 100644
+index 616263ba780f0f9692cc41b854931fd1f4477985..0000000000000000000000000000000000000000
+--- a/snap/local/patches/qnetworkinformation-null.patch
++++ /dev/null
+@@ -1,25 +0,0 @@
+---- a/src/GUI/LauncherController.cxx
+-+++ b/src/GUI/LauncherController.cxx
+-@@ -1037,7 +1037,9 @@
+- bool LauncherController::isNetworkAvailable() const
+- {
+- #if (QT_VERSION >= QT_VERSION_CHECK(6, 1, 0))
+--    return QNetworkInformation::instance()->reachability() == QNetworkInformation::Reachability::Online;
+-+    // No backend (e.g. no NetworkManager): assume online, like Qt < 6.1.
+-+    const auto info = QNetworkInformation::instance();
+-+    return !info || info->reachability() == QNetworkInformation::Reachability::Online;
+- #else
+-     return true;
+- #endif
+---- a/src/GUI/UpdateChecker.cxx
+-+++ b/src/GUI/UpdateChecker.cxx
+-@@ -98,7 +98,8 @@
+- 
+- // if we're offline when the launcher starts, skip the check
+- #if (QT_VERSION >= QT_VERSION_CHECK(6, 1, 0))
+--    if (QNetworkInformation::instance()->reachability() != QNetworkInformation::Reachability::Online) {
+-+    if (QNetworkInformation::instance() &&
+-+        QNetworkInformation::instance()->reachability() != QNetworkInformation::Reachability::Online) {
+-         qInfo() << "Launcher update check: not online, deferring";
+-         return;
+-     }
+diff --git a/snap/snapcraft.yaml b/snap/snapcraft.yaml
+index aca0e046c7468ef21c0c6b6beae05c41deb4cda1..ecb39bfc736054083773eddbcf5621a718dd5b68 100644
+--- a/snap/snapcraft.yaml
++++ b/snap/snapcraft.yaml
+@@ -83,7 +83,6 @@ parts:
+       sed -i 's/std::max(abs(latitude_deg), 15.0)/std::max(fabs(latitude_deg), 15.0)/' \
+         "$CRAFT_PART_SRC/src/Environment/climate.cxx"
+       # Crash fixes not yet upstream (see each patch):
+-      # - qnetworkinformation-null: launcher segfault without NetworkManager
+       # - screensaver-no-session-bus: abort when there is no D-Bus session bus
+       for p in "$CRAFT_PROJECT_DIR"/snap/local/patches/*.patch; do
+         patch -p1 -d "$CRAFT_PART_SRC" < "$p"

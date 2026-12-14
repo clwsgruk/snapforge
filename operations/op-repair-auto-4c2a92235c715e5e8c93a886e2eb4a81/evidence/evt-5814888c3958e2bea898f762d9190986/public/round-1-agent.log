@@ -1,0 +1,10 @@
+Status: completed
+Model: openrouter/z-ai/glm-5.3
+Input tokens: 23450
+Output tokens: 7429
+Runner seconds: 235
+The release build of FlightGear 2024.1.8 failed in the flightgear part's override-pull scriptlet on Launchpad: applying snap/local/patches/qnetworkinformation-null.patch reported the src/GUI/LauncherController.cxx hunk as reversed/previously applied and the src/GUI/UpdateChecker.cxx hunk failed at line 98, so `patch -p1` exited 1 and no snap artefact was produced (failing run: https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1).
+
+Root cause: the upstream 2024.1.8 release already contains the very fix this local patch carried. Upstream commit 8d633054a15089fd2dbe8f6034f36942815185eb ("Launcher: don't crash when Qt has no network-information backend", https://gitlab.com/flightgear/flightgear/-/commit/8d633054a15089fd2dbe8f6034f36942815185eb) on release/2024.1 guards QNetworkInformation::instance() against a null backend in both files, and the 2024.1.8 tag is cut from that commit. The isNetworkAvailable() hunk matches the upstream text verbatim (identical comment), so patch flags it as already applied; upstream wrote the UpdateChecker.cxx guard slightly differently (a cached `info` variable), so that hunk's context no longer matches and it fails. The patch applied cleanly to 2024.1.7, so it only became stale with the version bump to 2024.1.8.
+
+This PR deletes the redundant patch and drops its entry from the comment in snap/snapcraft.yaml that lists local crash fixes. The sed line and the remaining screensaver-no-session-bus.patch are untouched; all fixes the deleted patch provided still ship in the 2024.1.8 source itself, so the build behaviour is unchanged apart from no longer failing.

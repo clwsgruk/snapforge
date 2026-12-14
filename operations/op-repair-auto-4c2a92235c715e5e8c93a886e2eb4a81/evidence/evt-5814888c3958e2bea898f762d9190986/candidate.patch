@@ -1,0 +1,55 @@
+diff --git a/snap/local/patches/qnetworkinformation-null.patch b/snap/local/patches/qnetworkinformation-null.patch
+deleted file mode 100644
+index 616263ba780f0f9692cc41b854931fd1f4477985..0000000000000000000000000000000000000000
+--- a/snap/local/patches/qnetworkinformation-null.patch
++++ /dev/null
+@@ -1,25 +0,0 @@
+---- a/src/GUI/LauncherController.cxx
+-+++ b/src/GUI/LauncherController.cxx
+-@@ -1037,7 +1037,9 @@
+- bool LauncherController::isNetworkAvailable() const
+- {
+- #if (QT_VERSION >= QT_VERSION_CHECK(6, 1, 0))
+--    return QNetworkInformation::instance()->reachability() == QNetworkInformation::Reachability::Online;
+-+    // No backend (e.g. no NetworkManager): assume online, like Qt < 6.1.
+-+    const auto info = QNetworkInformation::instance();
+-+    return !info || info->reachability() == QNetworkInformation::Reachability::Online;
+- #else
+-     return true;
+- #endif
+---- a/src/GUI/UpdateChecker.cxx
+-+++ b/src/GUI/UpdateChecker.cxx
+-@@ -98,7 +98,8 @@
+- 
+- // if we're offline when the launcher starts, skip the check
+- #if (QT_VERSION >= QT_VERSION_CHECK(6, 1, 0))
+--    if (QNetworkInformation::instance()->reachability() != QNetworkInformation::Reachability::Online) {
+-+    if (QNetworkInformation::instance() &&
+-+        QNetworkInformation::instance()->reachability() != QNetworkInformation::Reachability::Online) {
+-         qInfo() << "Launcher update check: not online, deferring";
+-         return;
+-     }
+diff --git a/snap/snapcraft.yaml b/snap/snapcraft.yaml
+index aca0e046c7468ef21c0c6b6beae05c41deb4cda1..807d82fabb02ac6b49ac1aec0bb10b4b6083961c 100644
+--- a/snap/snapcraft.yaml
++++ b/snap/snapcraft.yaml
+@@ -83,7 +83,6 @@ parts:
+       sed -i 's/std::max(abs(latitude_deg), 15.0)/std::max(fabs(latitude_deg), 15.0)/' \
+         "$CRAFT_PART_SRC/src/Environment/climate.cxx"
+       # Crash fixes not yet upstream (see each patch):
+-      # - qnetworkinformation-null: launcher segfault without NetworkManager
+       # - screensaver-no-session-bus: abort when there is no D-Bus session bus
+       for p in "$CRAFT_PROJECT_DIR"/snap/local/patches/*.patch; do
+         patch -p1 -d "$CRAFT_PART_SRC" < "$p"
+@@ -175,7 +174,10 @@ parts:
+     override-prime: |
+       craftctl default
+       sed -i 's|^Exec=.*|Exec=flightgear|g' "$CRAFT_PRIME/usr/share/applications/org.flightgear.FlightGear.desktop"
+-      sed -i 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/128x128/apps/flightgear.png|g' \
++      # The desktop entry spec only allows an absolute path or a bare icon
++      # name in Icon=, so desktop-file-validate rejects the ${SNAP} form.
++      # Point at the icon through its expanded /snap mount path instead.
++      sed -i 's|^Icon=.*|Icon=/snap/flightgear/current/usr/share/icons/hicolor/128x128/apps/flightgear.png|g' \
+         "$CRAFT_PRIME/usr/share/applications/org.flightgear.FlightGear.desktop"
+     prime:
+       - -usr/include

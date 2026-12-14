@@ -1,0 +1,51 @@
+snapcraft pack --use-lxd (exit 0)
+Launching managed ubuntu 24.04 instance...
+Creating new instance from remote
+Creating new base instance from remote
+Creating new instance from base instance
+Starting instance
+/snap/snapcraft/19607/lib/python3.12/site-packages/platformdirs/api.py:461: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-0
+  return Path(self.user_runtime_dir)
+Initializing lifecycle
+Installing build-packages
+Installing build-snaps
+Pulling fgdata
+Pulling simgear
+Pulling flightgear
+Fetching stage-packages
+Downloading package: fontconfig
+/snap/snapcraft/19607/lib/python3.12/site-packages/apt/package.py:810: Warning: W:Download is performed unsandboxed as root as file '/root/.cache/snapcraft/download/fontconfig_2.15.0-1.1ubuntu2_amd64.deb' couldn't be accessed by user '_apt'. - pkgAcquire::Run (13: Permission denied)
+  acq.run()
+Downloading package: libvulkan1
+Downloading package: libxcb-present0
+Downloading package: libgomp1
+Downloading package: libpulse0
+Downloading package: libb2-1
+Downloading package: qml6-module-qtquick-window
+Downloading package: libopenal-data
+Downloading package: libxxf86vm1
+Downloading package: libltdl7
+Downloading package: libxcb-util1
+Downloading package: libqt6widgets6t64
+Downloading package: libsharpyuv0
+Downloading package: libgeotiff5
+Downloading package: libwacom9
+Downloading package: libnghttp2-14
+Downloading package: qt6-wayland
+Downloading package: libglx-mesa0
+Downloading package: libfyba0t64
+Downloading package: liburiparser1
+Downloading package: libgdal34t64
+Downloading package: libdatrie1
+Downloading package: libthai0
+Downloading package: qml6-module-qtqml-workerscript
+Downloading package: libssh-4
+Downloading package: libwacom-common
+Downloading package: libxrender1
+Downloading package: libldap2
+Downloading package: libglvnd0
+Downloading package: libproxy1v5
+Downloading package: libqt6wlshellintegration6
+Downloading package: libxerces-c3.2t64
+Downloading package: gdal-plugins
+Downl…[truncated]

@@ -1,0 +1,213 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-5814888c3958e2bea898f762d9190986",
+  "operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
+  "kind": "repair",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 49195499303,
+    "run_attempt": 1
+  },
+  "repair_iteration": 2,
+  "status": "succeeded",
+  "outcome": "validated",
+  "reason": "all parity validators passed for iteration 2",
+  "occurred_at": "2026-12-14T03:52:48.478684159Z",
+  "subject": {
+    "repository": "snapcrafters/flightgear",
+    "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
+  },
+  "evidence": [
+    {
+      "name": "repair-candidate-op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81-run-49195499303-attempt-1",
+      "kind": "repair-candidate",
+      "digest": "sha256:1ba42a5e102be2877cb4ff7c61aa887bfc3daa6b6d98dc37828c296e7969d532",
+      "run_id": 49195499303,
+      "run_attempt": 1,
+      "expires_at": "2027-02-12T03:52:48.478684159Z",
+      "redacted": true
+    }
+  ],
+  "operator_retry_allowed": false,
+  "actor": "clwsgruk",
+  "repair_attempts": [
+    {
+      "iteration": 1,
+      "outcome": "rejected",
+      "agent": {
+        "model": "openrouter/z-ai/glm-5.3",
+        "input_tokens": 23450,
+        "output_tokens": 7429,
+        "runner_seconds": 235
+      },
+      "started_at": "2026-12-14T02:12:02.586936334Z",
+      "completed_at": "2026-12-14T03:01:08.260494444Z",
+      "patch_digest": "sha256:a8095673cfc5cb6a4d2d0cfa332d2a3697a55699edc0bef0064b6f4c5d1b6bca",
+      "validators": [
+        {
+          "name": "github-workflow",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-architecture",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-native-lxd",
+          "status": "passed"
+        },
+        {
+          "name": "desktop-entry",
+          "status": "failed",
+          "diagnostic": "desktop-file-validate exited with status 1"
+        }
+      ]
+    },
+    {
+      "iteration": 2,
+      "outcome": "validated",
+      "agent": {
+        "model": "openrouter/z-ai/glm-5.3",
+        "input_tokens": 62002,
+        "output_tokens": 10399,
+        "runner_seconds": 423
+      },
+      "started_at": "2026-12-14T03:01:08.262805814Z",
+      "completed_at": "2026-12-14T03:52:48.453890546Z",
+      "patch_digest": "sha256:45fd408d1ece318ed41cbbc3d6d8b0027180b77c5478837e81dc9c3d95a9b123",
+      "validators": [
+        {
+          "name": "github-workflow",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-architecture",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-native-lxd",
+          "status": "passed"
+        },
+        {
+          "name": "desktop-entry",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "public_evidence": [
+    {
+      "name": "round-1-agent.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 1747,
+      "digest": "sha256:7c5a05324c93bb6b04fbddba8daf8378ba1a11d9d007efeb8b774489c3b419f0"
+    },
+    {
+      "name": "round-1-candidate.patch",
+      "kind": "patch",
+      "iteration": 1,
+      "size": 2139,
+      "digest": "sha256:a8095673cfc5cb6a4d2d0cfa332d2a3697a55699edc0bef0064b6f4c5d1b6bca"
+    },
+    {
+      "name": "round-1-prompt.txt",
+      "kind": "prompt",
+      "iteration": 1,
+      "size": 10971,
+      "digest": "sha256:9a4925ed4aae7d5462aad34b475896fcd214c982a3b96db23df551cc66d386fe"
+    },
+    {
+      "name": "round-1-session.json",
+      "kind": "session",
+      "iteration": 1,
+      "size": 21765,
+      "digest": "sha256:e74c6129ceb08effcae3fb4b70b351e40df2f108c72212bfdf28bc7bd111f910"
+    },
+    {
+      "name": "round-1-validator-01-command-01.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 53,
+      "digest": "sha256:e8a0058b50af753b9c99394f59c85a745965b68dd8b5fa15977e0e2644ec72c1"
+    },
+    {
+      "name": "round-1-validator-01.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 23,
+      "digest": "sha256:3fea224cd4de1f378924a71fd362567f6a1941770876af0cece103c73713df39"
+    },
+    {
+      "name": "round-1-validator-02.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 30,
+      "digest": "sha256:4ef5d45b1d23f2e6e015dd687992725babf0ca236f742fecbb1ccccd183c46a2"
+    },
+    {
+      "name": "round-1-validator-03-command-01.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 2002,
+      "digest": "sha256:aacb7d517194cf616b619a0c4a1e974a037df1d33d48d6f12327e861ebd0702f"
+    },
+    {
+      "name": "round-1-validator-03-command-02.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 61,
+      "digest": "sha256:0826a9ffac5fa56fb05281ec4d83cd3df7b1625becff5fee4604c5acde5279c8"
+    },
+    {
+      "name": "round-1-validator-03.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 28,
+      "digest": "sha256:15390d10f7b65cfa1918f31af5864e4d265fc9a7093cfdee40e8f7b3c5d43866"
+    },
+    {
+      "name": "round-1-validator-04-command-01.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 240,
+      "digest": "sha256:71bfc13d3bd2d293de9dd635ad92baf8235977e4406d333ad9f069136083f371"
+    },
+    {
+      "name": "round-1-validator-04-command-02.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 659,
+      "digest": "sha256:af4162c40018ec58e8cb408bea0c400679093310d8f63117e16595accce23ef3"
+    },
+    {
+      "name": "round-1-validator-04.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 64,
+      "digest": "sha256:431304237eec33fd3baf3be3535f02a3f24fbb7a89360be5536e8630aa25021d"
+    },
+    {
+      "name": "round-2-agent.log",
+      "kind": "log",
+      "iteration": 2,
+      "size": 1874,
+      "digest": "sha256:b5de156f0a737f2b4553d32052cd3c6b789ca1b98fb014db1f7a184b31425585"
+    },
+    {
+      "name": "round-2-prompt.txt",
+      "kind": "prompt",
+      "iteration": 2,
+      "size": 12035,
+      "digest": "sha256:58f12c93ab49357ee76ba6c31d672ead1d45aceb5f201f8e04cb0b80aab118d9"
+    },
+    {
+      "name": "round-2-session.json",
+      "kind": "session",
+      "iteration": 2,
+      "size": 27840,
+      "digest": "sha256:f8580e307974d1f283e36ef14076f1fbf89a1526a3d6b4d57aaca626d095b721"
+    }
+  ]
+}
