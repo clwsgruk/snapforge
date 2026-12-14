@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-01a886df1026c14bd32d581d2694074b",
+  "payload_digest": "sha256:607eac5c2738a59bfa2d7bb36d330e90dde2a3132419f1acd59abee1622fd58b",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-01a886df1026c14bd32d581d2694074b",
+    "recorded_at": "2026-12-14T09:57:02.934343981Z",
+    "operation_id": "op-decision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+    "kind": "decision",
+    "action": "decision.succeeded",
+    "repository": "snapcrafters/flightgear",
+    "actor": "jnsgruk",
+    "status": "succeeded",
+    "outcome": "revision-requested",
+    "request_id": "req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "decision.yml",
+      "run_id": 49259424113,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49259424113/attempts/1",
+    "reason": "operator requested a bound repair revision"
+  }
+}

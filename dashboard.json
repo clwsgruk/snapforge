@@ -1,8 +1,8 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-14T09:54:31.74492852Z",
-  "application_version": "87ba7f083dc9dc4a27ed358d2f3e28973ab095d6",
+  "generated_at": "2026-12-14T09:57:02.934343981Z",
+  "application_version": "02b0f31c94f0b16a03dcff2121e4152616396fa7",
   "schedule": {
     "cron": "17 */2 * * *",
     "label": "Every two hours from 00:17 UTC, best effort",
@@ -21413,6 +21413,48 @@
       ]
     },
     {
+      "id": "op-decision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+      "kind": "decision",
+      "status": "succeeded",
+      "outcome": "revision-requested",
+      "reason": "operator requested a bound repair revision",
+      "subject": {
+        "repository": "snapcrafters/flightgear",
+        "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+        "proposal_id": "proposal-311f801d9bdcc0754a2184fa1da89165",
+        "action_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165"
+      },
+      "lineage": {
+        "parent_operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81"
+      },
+      "request_id": "req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+      "intent": {
+        "action": "revise",
+        "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
+        "expected_binding": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
+        "guidance_digest": "sha256:ec339f216a80b56a49a8f9b9ac1f2eac878cdf8ac39a1239bc128270fe88dd38"
+      },
+      "created_at": "2026-12-14T09:56:23.7078277Z",
+      "updated_at": "2026-12-14T09:56:23.7078277Z",
+      "completed_at": "2026-12-14T09:56:23.7078277Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "decision",
+          "job": "decision.yml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "decision.yml",
+            "run_id": 49259424113,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-14T09:56:23.7078277Z",
+          "completed_at": "2026-12-14T09:56:23.7078277Z"
+        }
+      ]
+    },
+    {
       "id": "op-measure-47144783631",
       "kind": "measure",
       "status": "succeeded",
@@ -22171,6 +22213,41 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47884120022,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-repair-revision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+      "kind": "repair",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/flightgear",
+        "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
+      },
+      "lineage": {
+        "parent_operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81"
+      },
+      "request_id": "req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+      "created_at": "2026-12-14T09:56:23.7078277Z",
+      "updated_at": "2026-12-14T09:56:23.7078277Z",
+      "operator_retry_allowed": false,
+      "budget": {
+        "max_iterations": 3,
+        "used_iterations": 2
+      },
+      "phases": [],
+      "repair_observation": {
+        "observation_ref": "scan:scan-49240185879:snapcrafters/flightgear",
+        "observed_at": "2026-12-14T08:02:16Z",
+        "classification_id": "classification-4cd4867b1855bea4c0c245a5d081a674"
+      },
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "decision.yml",
+          "run_id": 49259424113,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -24652,7 +24729,9 @@
       "proposal_id": "proposal-311f801d9bdcc0754a2184fa1da89165",
       "title": "Review staged repair",
       "summary": "fix: drop stale qnetworkinformation patch and use a valid desktop icon",
-      "state": "pending",
+      "state": "revision-requested",
+      "request_id": "req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+      "submitted_at": "2026-12-14T09:56:23.7078277Z",
       "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
       "created_at": "2026-12-14T09:52:29.954626282Z",
       "expires_at": "2027-02-12T03:52:48.478684159Z",
@@ -29361,24 +29440,6 @@
   "allowed_controls": [
     {
       "action": "scan-now",
-      "enabled": true
-    },
-    {
-      "action": "approve",
-      "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
-      "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
-      "enabled": true
-    },
-    {
-      "action": "reject",
-      "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
-      "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
-      "enabled": true
-    },
-    {
-      "action": "revise",
-      "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
-      "binding_hash": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
       "enabled": true
     }
   ],
@@ -36169,6 +36230,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49195499303/attempts/3",
       "reason": "Validated candidate staged for operator review"
+    },
+    {
+      "event_id": "evt-01a886df1026c14bd32d581d2694074b",
+      "recorded_at": "2026-12-14T09:57:02.934343981Z",
+      "operation_id": "op-decision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+      "kind": "decision",
+      "action": "decision.succeeded",
+      "repository": "snapcrafters/flightgear",
+      "actor": "jnsgruk",
+      "status": "succeeded",
+      "outcome": "revision-requested",
+      "request_id": "req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "decision.yml",
+        "run_id": 49259424113,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49259424113/attempts/1",
+      "reason": "operator requested a bound repair revision"
     }
   ]
 }

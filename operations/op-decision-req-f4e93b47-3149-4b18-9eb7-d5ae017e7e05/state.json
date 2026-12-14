@@ -1,0 +1,55 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-decision-req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+    "kind": "decision",
+    "status": "succeeded",
+    "outcome": "revision-requested",
+    "reason": "operator requested a bound repair revision",
+    "subject": {
+      "repository": "snapcrafters/flightgear",
+      "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+      "proposal_id": "proposal-311f801d9bdcc0754a2184fa1da89165",
+      "action_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165"
+    },
+    "lineage": {
+      "parent_operation_id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81"
+    },
+    "request_id": "req-f4e93b47-3149-4b18-9eb7-d5ae017e7e05",
+    "intent": {
+      "action": "revise",
+      "subject_id": "action-proposal-311f801d9bdcc0754a2184fa1da89165",
+      "expected_binding": "sha256:311f801d9bdcc0754a2184fa1da89165f40e0a444b3d0dbbef59db7a46c89e86",
+      "guidance_digest": "sha256:ec339f216a80b56a49a8f9b9ac1f2eac878cdf8ac39a1239bc128270fe88dd38"
+    },
+    "created_at": "2026-12-14T09:56:23.7078277Z",
+    "updated_at": "2026-12-14T09:56:23.7078277Z",
+    "completed_at": "2026-12-14T09:56:23.7078277Z",
+    "operator_retry_allowed": false,
+    "phases": [
+      {
+        "name": "decision",
+        "job": "decision.yml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "decision.yml",
+          "run_id": 49259424113,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-14T09:56:23.7078277Z",
+        "completed_at": "2026-12-14T09:56:23.7078277Z"
+      }
+    ]
+  },
+  "events": [
+    {
+      "event_id": "evt-01a886df1026c14bd32d581d2694074b",
+      "payload_digest": "sha256:607eac5c2738a59bfa2d7bb36d330e90dde2a3132419f1acd59abee1622fd58b",
+      "occurred_at": "2026-12-14T09:56:23.7078277Z",
+      "status": "succeeded",
+      "outcome": "revision-requested"
+    }
+  ],
+  "terminal_event_id": "evt-01a886df1026c14bd32d581d2694074b"
+}
