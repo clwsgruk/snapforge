@@ -1,0 +1,61 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-92d337d837ef4fb8110dd6cea2aac045",
+  "operation_id": "op-classify-15fc87b5ddf684e87f12b989aa908bd8",
+  "kind": "classify",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 49195499303,
+    "run_attempt": 1
+  },
+  "status": "succeeded",
+  "outcome": "completed",
+  "reason": "Sandboxed triage assessed the reserved failed attempt.",
+  "occurred_at": "2026-12-14T02:06:20.549523998Z",
+  "subject": {
+    "repository": "snapcrafters/flightgear",
+    "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e"
+  },
+  "operator_retry_allowed": false,
+  "actor": "github-actions[bot]",
+  "classification": {
+    "source": {
+      "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
+      "observation_ref": "scan:scan-49195499303:snapcrafters/flightgear",
+      "observed_at": "2026-12-14T02:02:03Z",
+      "assessment_id": "classification-386d023051aad00c1ed85229e1b2380c",
+      "policy_revision": "triage-v22",
+      "run_id": 49192963135,
+      "run_attempt": 1,
+      "head_sha": "7eb9250375974a9c85d0605a3f57b6be0a48ad22",
+      "workflow_path": ".github/workflows/release-to-candidate.yml",
+      "evidence_digest": "sha256:962dfa5b1a6e11c457b35274057fa38fb977d09fb84eb9557b95b90e1a510bcf"
+    },
+    "disposition": "non-transient",
+    "confidence": 0.95
+  },
+  "public_evidence": [
+    {
+      "name": "job-151332272223-prompt.txt",
+      "kind": "prompt",
+      "iteration": 0,
+      "size": 40734,
+      "digest": "sha256:cb2058de782c3262f538afe8ca549ac8a1fc1b544590e6bf6df7b249837c022c"
+    },
+    {
+      "name": "job-151332272223-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 674,
+      "digest": "sha256:f72e068e20d4020295e7bb586773d96f1adb8ba64e8e82d584099bca18d2068c"
+    },
+    {
+      "name": "job-151332272223-retry-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 5556,
+      "digest": "sha256:3c3ee1893c0911f411d1a63f6e8ddd1fcc7d07c206c5bc221c69e79cda3f599a"
+    }
+  ]
+}

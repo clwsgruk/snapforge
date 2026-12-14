@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-92d337d837ef4fb8110dd6cea2aac045",
+  "payload_digest": "sha256:a445bfa8376b6edb8efd61bcaad4d3b9f90c66a858a2cad246b85367a04b2ac2",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-92d337d837ef4fb8110dd6cea2aac045",
+    "recorded_at": "2026-12-14T02:07:02.297535662Z",
+    "operation_id": "op-classify-15fc87b5ddf684e87f12b989aa908bd8",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/flightgear",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49195499303,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49195499303/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}
