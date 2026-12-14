@@ -82,6 +82,7 @@ func (f *fakeRepairAgent) Remediate(ctx context.Context, input Input) (Result, e
 		}
 
 		return Result{
+			IssueSummary: "Invalid input.", HowToTest: "Check the build with token=private.",
 			Status: agent.ResultCompleted, Summary: "Correct the native build input.", PRTitle: "fix(build): correct native build input",
 			Commits:   []agent.Commit{{Subject: "fix(build): correct native build input", Body: "Correct the input used by the native build.", Paths: paths}},
 			Workspace: f.workspace, OutputDirectory: f.output, PatchPath: patchPath,
@@ -242,6 +243,10 @@ func TestRepairFeedbackProducesBoundCorrectedBinaryCandidate(t *testing.T) {
 	candidate, err := operation.DecodeRepairCandidate(candidateData)
 	if err != nil {
 		t.Fatalf("decode emitted candidate: %v", err)
+	}
+
+	if candidate.IssueSummary != "Invalid input." || candidate.HowToTest != "Check the build with token=[redacted]" {
+		t.Fatalf("candidate reviewer text = %q, %q", candidate.IssueSummary, candidate.HowToTest)
 	}
 
 	if operation.PayloadDigest(patchData) != candidate.PatchDigest || !strings.Contains(string(patchData), "candidate-2") ||

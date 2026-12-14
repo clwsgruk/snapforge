@@ -113,3 +113,31 @@ func TestCanonicalAnswerPublication(t *testing.T) {
 		}
 	}
 }
+
+func TestRepairReviewerFields(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		size := hegel.Draw(ht, hegel.Integers(1, MaxDiagnosticRunes))
+		field := hegel.Draw(ht, hegel.SampledFrom([]string{"issue_summary", "how_to_test"}))
+		fields := map[string]any{
+			"status": "completed", "summary": "Fix.", "verification": []string{"Checked."}, "pr_title": "fix: repair build",
+			"commits": []any{map[string]any{"subject": "fix: repair build", "body": "Fix.", "paths": []string{"snap/snapcraft.yaml"}}},
+		}
+
+		for _, value := range []any{strings.Repeat("é", size), strings.Repeat("é", MaxDiagnosticRunes), strings.Repeat("é", MaxDiagnosticRunes+1), "", nil, 42} {
+			fields[field] = value
+			wire, _ := json.Marshal(fields)
+			answer, valid := CheckAnswer("remediate", wire, nil)
+			text, ok := value.(string)
+
+			want := ok && len([]rune(text)) > 0 && len([]rune(text)) <= MaxDiagnosticRunes
+			if valid != want || valid && !bytes.Equal(answer, wire) {
+				ht.Fatalf("%s length %d (%T): accepted=%t, want=%t", field, len([]rune(text)), value, valid, want)
+			}
+		}
+
+		noChange := fmt.Sprintf(`{"status":"no-change","summary":"Done.","verification":["Checked."],"%s":"Test."}`, field)
+		if _, valid := CheckAnswer("remediate", []byte(noChange), nil); valid {
+			ht.Fatalf("no-change accepted %s", field)
+		}
+	}, hegel.WithTestCases(40))
+}

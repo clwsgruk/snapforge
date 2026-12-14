@@ -137,25 +137,26 @@ func (r *reduction) storeDirectEvidence(event operation.Envelope, evidence direc
 	return putRecord(r.changes, databranch.OperationPath(event.OperationID), record)
 }
 
-func (a *GitAPI) verifyStagedCandidate(ctx context.Context, head Head, event operation.Envelope) error {
+func (a *GitAPI) verifiedStagedCandidate(ctx context.Context, head Head, event operation.Envelope) (*operation.RepairCandidate, error) {
 	stage := event.Staging
 	path := databranch.EvidencePath(event.OperationID, stage.ValidationEventID, operation.RepairCandidateManifestPath)
 
 	data, err := a.fileAtPath(ctx, path, head.CommitSHA)
 	if err != nil {
-		return fmt.Errorf("read durable validated candidate: %w", err)
+		return nil, fmt.Errorf("read durable validated candidate: %w", err)
 	}
 
 	candidate, err := operation.DecodeRepairCandidate(data)
 	if err != nil {
-		return fmt.Errorf("decode durable validated candidate: %w", err)
+		return nil, fmt.Errorf("decode durable validated candidate: %w", err)
 	}
 
 	proposal := stage.Proposal
-	if candidate.OperationID != event.OperationID || candidate.BaseSHA != proposal.BaseSHA ||
+	if candidate.OperationID != event.OperationID || candidate.Repository != event.Subject.Repository ||
+		candidate.FindingID != event.Subject.FindingID || candidate.BaseSHA != proposal.BaseSHA ||
 		candidate.TreeSHA != proposal.TreeSHA || candidate.PatchDigest != proposal.PatchDigest || candidate.PRTitle != proposal.PRTitle {
-		return fmt.Errorf("%w: staged proposal differs from the validated candidate", ErrBindingConflict)
+		return nil, fmt.Errorf("%w: staged proposal differs from the validated candidate", ErrBindingConflict)
 	}
 
-	return nil
+	return &candidate, nil
 }

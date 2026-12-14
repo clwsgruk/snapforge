@@ -44,6 +44,7 @@ type reduction struct {
 	now             time.Time
 	claims          []databranch.WorkItem
 	producer        operation.Run
+	stagedCandidate *operation.RepairCandidate
 	monitorsChanged bool
 }
 

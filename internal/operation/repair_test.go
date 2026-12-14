@@ -32,7 +32,9 @@ func testRepairCandidate(ht *hegel.T) RepairCandidate {
 		BaseSHA: strings.Repeat("a", 40), TreeSHA: strings.Repeat("b", 40),
 		PatchDigest: "sha256:" + strings.Repeat("c", 64), SnapDigest: "sha256:" + strings.Repeat("d", 64),
 		PRTitle: "fix(build): repair native snap build", Summary: Diagnostic("repair " + hegel.Draw(ht, hegel.Text().MaxSize(80))),
-		Commits: []RepairCommit{{Subject: "fix(build): repair native snap build", Body: "Explain the native build repair.", Paths: []string{"snap/snapcraft.yaml"}}},
+		IssueSummary: Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(80))),
+		HowToTest:    Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(80))),
+		Commits:      []RepairCommit{{Subject: "fix(build): repair native snap build", Body: "Explain the native build repair.", Paths: []string{"snap/snapcraft.yaml"}}},
 		Agent: RepairAgentStats{
 			Model: "openrouter/example/model", InputTokens: hegel.Draw(ht, hegel.Integers[int64](0, 1_000_000)),
 			OutputTokens: hegel.Draw(ht, hegel.Integers[int64](0, 1_000_000)), RunnerSeconds: hegel.Draw(ht, hegel.Integers[int64](0, 10_000)),
@@ -81,7 +83,7 @@ func TestRepairCandidateRoundTripAndEnvelopeBinding(t *testing.T) {
 			ht.Fatalf("re-encode candidate: %v", err)
 		}
 
-		if string(encoded) != string(reencoded) {
+		if decoded.IssueSummary != candidate.IssueSummary || decoded.HowToTest != candidate.HowToTest || string(encoded) != string(reencoded) {
 			ht.Fatal("candidate JSON did not round-trip canonically")
 		}
 	}, hegel.WithTestCases(40))
@@ -93,7 +95,7 @@ func TestRepairCandidateRejectsBindingMutations(t *testing.T) {
 		bundleDigest := "sha256:" + strings.Repeat("e", 64)
 		envelope := testRepairEnvelope(candidate, bundleDigest)
 
-		switch hegel.Draw(ht, hegel.Integers(0, 14)) {
+		switch hegel.Draw(ht, hegel.Integers(0, 16)) {
 		case 0:
 			candidate.OperationID = "op-other"
 		case 1:
@@ -122,6 +124,10 @@ func TestRepairCandidateRejectsBindingMutations(t *testing.T) {
 			candidate.Validators[0].Commands[0].LogDigest = ""
 		case 13:
 			candidate.PRTitle = "repair this somehow"
+		case 14:
+			candidate.IssueSummary = "token=private"
+		case 15:
+			candidate.HowToTest = strings.Repeat("é", MaxDiagnosticRunes+1)
 		default:
 			candidate.Commits[0].Paths = append(candidate.Commits[0].Paths, candidate.Commits[0].Paths[0])
 		}

@@ -32,6 +32,8 @@ type Input struct {
 type Result struct {
 	RemediatorID    string
 	Summary         string
+	IssueSummary    string
+	HowToTest       string
 	PRTitle         string
 	Commits         []agent.Commit
 	Workspace       string

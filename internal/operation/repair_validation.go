@@ -45,6 +45,8 @@ func (c RepairCandidate) Validate() error {
 	p.check(digest.MatchString(c.SnapDigest), "snap_digest must be sha256:<64 lowercase hex>")
 	p.check(validRepairCommitSubject(c.PRTitle), "pr_title must be a Conventional Commit subject of at most 99 columns")
 	p.check(c.Summary != "" && IsDiagnostic(c.Summary), "summary must be non-empty redacted, bounded text")
+	p.check(IsDiagnostic(c.IssueSummary), "issue_summary must be redacted, bounded text")
+	p.check(IsDiagnostic(c.HowToTest), "how_to_test must be redacted, bounded text")
 	p.check(c.Agent.Model != "" && IsDiagnostic(c.Agent.Model), "agent.model must be redacted, bounded text")
 	p.check(c.Agent.InputTokens >= 0 && c.Agent.OutputTokens >= 0 && c.Agent.RunnerSeconds >= 0,
 		"agent token and runner counts must be non-negative")

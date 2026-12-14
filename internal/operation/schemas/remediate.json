@@ -53,6 +53,16 @@
             "minLength": 1
           }
         },
+        "issue_summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "how_to_test": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
         "pr_title": {
           "type": "string",
           "minLength": 1

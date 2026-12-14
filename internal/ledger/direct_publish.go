@@ -87,7 +87,10 @@ func (p *Publisher) commitDirectResult(ctx context.Context, head Head, handoff d
 	var pinInventory bool
 
 	if stage := result.event.Staging; stage != nil && stage.Proposal != nil {
-		if err := p.API.verifyStagedCandidate(ctx, head, result.event); err != nil {
+		var err error
+
+		result.stagedCandidate, err = p.API.verifiedStagedCandidate(ctx, head, result.event)
+		if err != nil {
 			return databranch.ResultReceipt{}, err
 		}
 	}

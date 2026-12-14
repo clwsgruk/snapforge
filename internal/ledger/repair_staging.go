@@ -110,6 +110,14 @@ func (r *reduction) projectStagedProposal(event operation.Envelope, evidence ope
 			StagingRepository: proposal.StagingRepository, StagingBranch: proposal.StagingBranch, StagingCommitSHA: proposal.StagingCommitSHA,
 		},
 	}
+
+	// Take the reviewer text from the same verified manifest as the staged tree.
+	if candidate := r.stagedCandidate; candidate != nil {
+		action.Review.RepairSummary = candidate.Summary
+		action.Review.IssueSummary = candidate.IssueSummary
+		action.Review.HowToTest = candidate.HowToTest
+	}
+
 	for _, finding := range r.state.Dashboard.Findings {
 		if finding.ID == event.Subject.FindingID && finding.Repository == event.Subject.Repository {
 			action.Review.FailureURL = finding.SourceURL

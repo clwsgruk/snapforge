@@ -171,6 +171,9 @@ type ProposalReview struct {
 	StagingCommitSHA  string `json:"staging_commit_sha"`
 	PatchDigest       string `json:"patch_digest"`
 	ValidationDigest  string `json:"validation_digest,omitempty"`
+	RepairSummary     string `json:"repair_summary,omitempty"`
+	IssueSummary      string `json:"issue_summary,omitempty"`
+	HowToTest         string `json:"how_to_test,omitempty"`
 	FailureURL        string `json:"failure_url,omitempty"`
 }
 

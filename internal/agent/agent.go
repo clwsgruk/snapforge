@@ -37,6 +37,8 @@ type Result struct {
 	validatedFor Purpose
 	Status       string   `json:"status"`
 	Summary      string   `json:"summary"`
+	IssueSummary string   `json:"issue_summary,omitempty"`
+	HowToTest    string   `json:"how_to_test,omitempty"`
 	PRTitle      string   `json:"pr_title,omitempty"`
 	Commits      []Commit `json:"commits,omitempty"`
 	Disposition  string   `json:"disposition,omitempty"`

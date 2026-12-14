@@ -222,6 +222,9 @@ export type SnapshotProposalReview = {
   staging_commit_sha: string;
   patch_digest: string;
   failure_url?: string;
+  repair_summary?: string;
+  issue_summary?: string;
+  how_to_test?: string;
 };
 
 export type PendingSnapshotAction = {

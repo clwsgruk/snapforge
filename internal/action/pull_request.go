@@ -24,7 +24,7 @@ var (
 	prNumberPath          = regexp.MustCompile(`^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
 )
 
-func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, request Request, action databranch.PendingAction) (operation.Envelope, error) {
+func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, request Request, action databranch.PendingAction, dashboard databranch.Dashboard) (operation.Envelope, error) {
 	review := action.Review
 	if review == nil || review.BaseSHA == "" || review.StagingRepository == "" || review.StagingBranch == "" || review.StagingCommitSHA == "" {
 		return result(request, operation.OutcomeStaleBinding, "stale binding: exact staged proposal is unavailable", false), nil
@@ -39,7 +39,7 @@ func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, reques
 		return result(request, operation.OutcomePolicyRefused, "policy refused: proposal has no single-line pull request title", false), nil
 	}
 
-	body := fmt.Sprintf("Snapforge proposal %s for finding %s.", action.ProposalID, action.FindingID)
+	body := pullRequestBody(action, dashboard)
 
 	prURL, err := submitter.Submit(ctx, SubmitInput{
 		Repository: action.Repository, StagingRepository: review.StagingRepository, Branch: review.StagingBranch,

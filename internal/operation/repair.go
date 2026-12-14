@@ -51,6 +51,8 @@ type RepairCandidate struct {
 	SnapDigest      string                    `json:"snap_digest"`
 	PRTitle         string                    `json:"pr_title"`
 	Summary         string                    `json:"summary"`
+	IssueSummary    string                    `json:"issue_summary,omitempty"`
+	HowToTest       string                    `json:"how_to_test,omitempty"`
 	Commits         []RepairCommit            `json:"commits"`
 	Agent           RepairAgentStats          `json:"agent"`
 	Validators      []RepairValidatorEvidence `json:"validators"`

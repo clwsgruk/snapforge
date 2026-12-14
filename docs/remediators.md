@@ -51,6 +51,13 @@ an immutable comparison. A stage or publish rerun uses the committed candidate.
 The later approval is a separate decision that rechecks the live base and fork
 commit before opening or reusing the PR.
 
+New PRs explain the issue and its cause, link to the failed workflow or issue
+and relevant upstream changes, describe the fix, and give a check with an expected
+result. Snapforge mentions `@snapcrafters/reviewers` once and puts identifiers and
+commit links in a collapsed section. Suggested tests are separate from recorded
+verification. Older proposals fall back to the finding, PR title and local build
+instructions. Reusing a PR preserves its existing description.
+
 ## Runner prerequisites
 
 The job builds the OpenCode image from the run’s controller checkout and

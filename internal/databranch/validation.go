@@ -254,6 +254,9 @@ func (d Dashboard) validateRecords(p *problems) {
 
 		if action.Review != nil {
 			p.text(field+".review.staging_branch", action.Review.StagingBranch)
+			p.text(field+".review.repair_summary", action.Review.RepairSummary)
+			p.text(field+".review.issue_summary", action.Review.IssueSummary)
+			p.text(field+".review.how_to_test", action.Review.HowToTest)
 			p.check(action.Review.ValidationDigest == "" || validationDigest.MatchString(action.Review.ValidationDigest), "%s.review.validation_digest is not a SHA-256 digest", field)
 			p.link(field+".review.failure_url", action.Review.FailureURL)
 		}

@@ -121,7 +121,7 @@ func resultFieldError(field string) error {
 	switch field {
 	case "verification", "evidence", "commits.paths":
 		return resultDiagnostic(field + " must be an array of strings")
-	case "summary", "status", "pr_title", "commits.subject", "commits.body", "disposition", "patch_path", "log_path":
+	case "summary", "status", "pr_title", "issue_summary", "how_to_test", "commits.subject", "commits.body", "disposition", "patch_path", "log_path":
 		return resultDiagnostic(field + " must be a string")
 	case "commits":
 		return resultDiagnostic("commits must be an array of commit objects")

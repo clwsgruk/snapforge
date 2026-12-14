@@ -86,13 +86,20 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 			PatchDigest: manifest.PatchDigest, PRTitle: manifest.PRTitle,
 		},
 	}
-	if err := publisher.API.verifyStagedCandidate(t.Context(), Head{CommitSHA: receipt.CommitSHA}, stage); !errors.Is(err, ErrBindingConflict) {
+	if _, err := publisher.API.verifiedStagedCandidate(t.Context(), Head{CommitSHA: receipt.CommitSHA}, stage); !errors.Is(err, ErrBindingConflict) {
 		t.Fatalf("different staged tree error=%v", err)
 	}
 
 	stage.Staging.Proposal.TreeSHA = manifest.TreeSHA
-	if err := publisher.API.verifyStagedCandidate(t.Context(), Head{CommitSHA: receipt.CommitSHA}, stage); err != nil {
-		t.Fatalf("exact staged tree error=%v", err)
+
+	verified, err := publisher.API.verifiedStagedCandidate(t.Context(), Head{CommitSHA: receipt.CommitSHA}, stage)
+	if err != nil || verified.Summary != manifest.Summary || verified.HowToTest != manifest.HowToTest {
+		t.Fatalf("verified staged candidate = %+v, error=%v", verified, err)
+	}
+
+	stage.Subject.FindingID = "other"
+	if _, err := publisher.API.verifiedStagedCandidate(t.Context(), Head{CommitSHA: receipt.CommitSHA}, stage); !errors.Is(err, ErrBindingConflict) {
+		t.Fatalf("different finding error=%v", err)
 	}
 }
 
@@ -106,6 +113,7 @@ func directRepairFixture(t *testing.T, run operation.Run, id string, subject ope
 		BaseSHA: strings.Repeat("a", 40), TreeSHA: strings.Repeat("b", 40),
 		PatchDigest: operation.PayloadDigest(patch), SnapDigest: operation.PayloadDigest([]byte("snap")),
 		PRTitle: "fix(build): repair native snap build", Summary: "Repair the native build.",
+		IssueSummary: "The patch is stale.", HowToTest: "Check that the pull step succeeds.",
 		Commits: []operation.RepairCommit{{Subject: "fix(build): repair native snap build", Body: "Explain the native build repair.", Paths: []string{"snap/snapcraft.yaml"}}},
 		Agent:   operation.RepairAgentStats{Model: "openrouter/model"},
 	}

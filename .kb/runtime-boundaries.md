@@ -41,6 +41,9 @@ exact failed target run, attempt and head. Rerunning a cancelled or timed-out at
 requires the current authoritative GitHub job timeout diagnosis and the bound live conclusion.
 Each newly failed attempt needs its own assessment and claim. Stage the exact validated tree.
 Opening or reusing a PR needs an authenticated approval bound to the staged commit and target base. Check for the exact effect before repeating an ambiguous write.
+Use the verified candidate manifest for reviewer text. Keep the team mention and
+collapsed metadata in the host template. A successful approval decision alone
+does not establish that a PR exists. [Repair lifecycle](../docs/remediators.md#agent-repair-lifecycle)
 [Target-write admission](../docs/safety-model.md#target-write-admission) ·
 [Rejected-write test](../internal/.kb/backend-development.md) ·
 [Candidate bundles](../docs/data-branch.md#validated-repair-candidate-bundles)

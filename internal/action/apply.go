@@ -86,7 +86,7 @@ func Execute(ctx context.Context, dashboard databranch.Dashboard, request Reques
 
 	switch request.Action {
 	case operation.ActionApprove:
-		return openPullRequest(ctx, dependencies.PullRequests, request, action)
+		return openPullRequest(ctx, dependencies.PullRequests, request, action, dashboard)
 	case operation.ActionCancel:
 		return cancel(ctx, dependencies.GitHub, request, action)
 	case operation.ActionEnable, operation.ActionRerun, operation.ActionNotify:

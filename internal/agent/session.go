@@ -114,7 +114,12 @@ func (r Result) description() string {
 		lines = append(lines, fmt.Sprintf("%s (confidence %g)", r.Disposition, r.Confidence))
 	}
 
-	lines = append(lines, r.PRTitle, r.Summary)
+	lines = append(lines, r.PRTitle)
+	for _, text := range []string{r.IssueSummary, r.Summary, r.HowToTest} {
+		if text != "" {
+			lines = append(lines, text)
+		}
+	}
 
 	lines = append(lines, r.Evidence...)
 	for _, commit := range r.Commits {

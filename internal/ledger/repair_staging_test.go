@@ -56,7 +56,7 @@ func TestDirectStageBindsApprovalToValidatedCandidate(t *testing.T) {
 			state.Dashboard.Findings[0].Status = observation.FindingResolved
 		}
 
-		change, receipt, err := applyDirectResult(state, handoff, directResult{event: stage}, false, testOptions())
+		change, receipt, err := applyDirectResult(state, handoff, directResult{event: stage, stagedCandidate: &candidate}, false, testOptions())
 		if err != nil || !receipt.Accepted || len(change.Dashboard.PendingActions) != 1 {
 			t.Fatalf("publish stage: %+v, %v", receipt, err)
 		}
@@ -64,7 +64,8 @@ func TestDirectStageBindsApprovalToValidatedCandidate(t *testing.T) {
 		action := change.Dashboard.PendingActions[0]
 
 		review := action.Review
-		if review == nil || review.ValidationDigest != original.Evidence[0].Digest || review.PatchDigest != candidate.PatchDigest || review.StagingCommitSHA != proposal.StagingCommitSHA || !action.ExpiresAt.Equal(original.Evidence[0].ExpiresAt) {
+		if review == nil || review.RepairSummary != candidate.Summary || review.IssueSummary != candidate.IssueSummary ||
+			review.HowToTest != candidate.HowToTest || review.ValidationDigest != original.Evidence[0].Digest || review.PatchDigest != candidate.PatchDigest || review.StagingCommitSHA != proposal.StagingCommitSHA || !action.ExpiresAt.Equal(original.Evidence[0].ExpiresAt) {
 			t.Fatalf("incorrect candidate approval: %+v", action)
 		}
 

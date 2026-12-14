@@ -14,6 +14,7 @@ import (
 const maxDirectArtifactBytes = operation.MaxRepairCandidateZIPBytes + operation.MaxEnvelopeBytes + operation.MaxPublicEvidenceLogBytes*operation.MaxPublicEvidenceFiles + (operation.MaxPublicPromptBytes+2*operation.MaxSessionBytes)*operation.MaxRepairIterations + operation.MaxSupplementalPatchBytes*operation.MaxRepairIterations + 1<<20
 
 type directResult struct {
+	stagedCandidate  *operation.RepairCandidate
 	monitorCompleted bool
 	createdAt        time.Time
 	event            operation.Envelope

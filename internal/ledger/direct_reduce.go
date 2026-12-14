@@ -16,7 +16,10 @@ func applyDirectResult(base State, handoff databranch.ResultHandoff, result dire
 
 	event := result.event
 	options = options.withDefaults()
-	r := reduction{state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(), claims: []databranch.WorkItem{}}
+	r := reduction{
+		state: state, changes: make(map[string]Record), options: options, now: options.Now().UTC(),
+		claims: []databranch.WorkItem{}, stagedCandidate: result.stagedCandidate,
+	}
 
 	r.producer = *event.Run
 	if r.producer.Workflow == operation.MonitorWorkflow && !result.monitorCompleted {
