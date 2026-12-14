@@ -162,13 +162,15 @@ validator output and patches.
 2. Check the outcome and validation history at the top of the fly-out. The **Agent summary**
    shows what the agent reported for the latest round when available. The recorded validator
    results tell you whether the change passed. Usage covers sessions from the displayed rounds.
-   **Latest repair attempt** opens above the current GitHub Actions run. Earlier rounds and
-   workflow runs follow below.
+   **Latest repair attempt** opens first. Earlier rounds follow below. At the bottom,
+   **GitHub Actions** lists runs and attempts in one timeline, newest first. Choose a run
+   number to open that attempt on GitHub or a job log to inspect an individual step.
 
    Under **Validators**, expand a check to see its summary and command output in order.
    Under **Files**, open **Patch** to see additions in green and deletions in red. **View full
-   transcript** opens that round in **Agent Runs** in a new tab, keeping your place in the
-   repair. Files without a matching attempt remain under **Repair patches and logs**. Follow **View
+   transcript** opens that round in the repair's **Agent runs** tab. Use the link back to
+   the attempt or your browser's Back button to return to the same files.
+   Files without a matching attempt remain under **Repair patches and logs**. Follow **View
    staged diff** to compare the exact base and fork commit. The operation records
    whether staging is pending, skipped for missing credentials, failed, or ready
    for review. Older evidence may show an Actions artifact link and expiry.

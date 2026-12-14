@@ -10,7 +10,9 @@ function AttemptGroup({
   run,
   phases,
   rounds,
+  showRepository,
 }: {
+  showRepository: boolean;
   run: OperationRun;
   phases: OperationPhase[];
   rounds: Map<OperationPhase, number[]>;
@@ -18,12 +20,15 @@ function AttemptGroup({
   const linked = new Set<string>();
 
   return (
-    <section className="workflow-attempt">
+    <li className="workflow-attempt">
       <div className="workflow-attempt__header">
-        <code>{run.workflow}</code>
         <GitHubLink url={actionsRunURL(run)}>
           Run #{run.run_id} · attempt {run.run_attempt}
         </GitHubLink>
+        <code>
+          {showRepository && `${run.repository} / `}
+          {run.workflow}
+        </code>
       </div>
 
       <ol>
@@ -63,25 +68,14 @@ function AttemptGroup({
           );
         })}
       </ol>
-      <footer>{run.repository}</footer>
-    </section>
+    </li>
   );
 }
 
-export function WorkflowRuns({
-  operation,
-  mode = "all",
-}: {
-  operation: SnapshotOperation;
-  mode?: "all" | "latest" | "previous";
-}): React.JSX.Element | null {
+export function WorkflowRuns({ operation }: { operation: SnapshotOperation }): React.JSX.Element {
   const groups = workflowAttempts(operation);
-  const previous = mode === "previous";
-
-  if (previous && groups.length < 2) return null;
-
-  const visible = mode === "latest" ? groups.slice(0, 1) : groups.slice(previous ? 1 : 0);
   const rounds = new Map<OperationPhase, number[]>();
+  const repositories = new Set(groups.map(({ run }) => run.repository));
 
   for (const attempt of operation.attempts ?? []) {
     for (const phase of phasesForAttempt(operation, attempt)) {
@@ -89,15 +83,19 @@ export function WorkflowRuns({
     }
   }
 
-  const title = previous ? "Previous GitHub Actions" : "GitHub Actions";
-
   return (
-    <section aria-label={title}>
-      <h3>{title}</h3>
-      {groups.length === 0 && <p>No Actions run linked.</p>}
-      {visible.map(({ key, run, phases }) => (
-        <AttemptGroup key={key} run={run} phases={phases} rounds={rounds} />
-      ))}
+    <section aria-label="GitHub Actions">
+      <h3>GitHub Actions</h3>
+      {groups.length === 0 ? (
+        <p>No Actions run linked.</p>
+      ) : (
+        <ol className="workflow-timeline" aria-label="Workflow runs, newest first">
+          {groups.map(({ key, run, phases }) => (
+            <AttemptGroup key={key} run={run} phases={phases} rounds={rounds} showRepository={repositories.size > 1} />
+          ))}
+        </ol>
+      )}
+      {repositories.size === 1 && <small className="workflow-repository">{groups[0].run.repository}</small>}
     </section>
   );
 }

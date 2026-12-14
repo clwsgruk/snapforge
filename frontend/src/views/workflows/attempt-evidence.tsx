@@ -3,10 +3,10 @@ import { useState } from "react";
 import { EvidenceContent, EvidenceFile } from "@monitor/components/evidence-file";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationValidation, PublicEvidence } from "@monitor/lib/dashboard-types";
-import type { AgentRun } from "@monitor/views/agent-runs/agent-run";
 
 import { humanize, type Tone } from "./lib/operation-presentation";
 import type { RepairRound } from "./lib/repair-rounds";
+import { TranscriptLink } from "./repair-transcript";
 
 type Log = { file: PublicEvidence; command: number };
 type Validator = { name: string; status?: string; logs: Log[] };
@@ -94,25 +94,6 @@ function ValidatorRow({
   );
 }
 
-function TranscriptLink({
-  run,
-  revision,
-  multiple,
-}: {
-  run: AgentRun;
-  revision: string;
-  multiple: boolean;
-}): React.JSX.Element {
-  const query = new URLSearchParams({ run: run.id, tab: "transcript", revision });
-
-  return (
-    <a className="app-link" href={`/agent-runs?${query}`} target="_blank" rel="noopener noreferrer">
-      View full transcript{multiple && ` · ${run.context}`}
-      <span className="monitor-visually-hidden"> (opens in a new tab)</span>
-    </a>
-  );
-}
-
 export function AttemptEvidence({ round, revision }: { round: RepairRound; revision?: string }): React.JSX.Element {
   const { attempt, source, runs } = round;
   const { primary, validators } = groupFiles(round);
@@ -124,7 +105,7 @@ export function AttemptEvidence({ round, revision }: { round: RepairRound; revis
           <div className="attempt-files__heading">
             <h4>Files</h4>
             {runs.map((run) => (
-              <TranscriptLink key={run.id} run={run} revision={revision} multiple={runs.length > 1} />
+              <TranscriptLink key={run.id} run={run} multiple={runs.length > 1} />
             ))}
           </div>
           {primary.map((file) => {

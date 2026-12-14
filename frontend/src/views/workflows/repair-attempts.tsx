@@ -6,7 +6,7 @@ import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operati
 import { AttemptEvidence } from "./attempt-evidence";
 import type { RepairRound } from "./lib/repair-rounds";
 
-export const attemptTone = (attempt: OperationAttempt): "success" | "error" | "warning" | "information" => {
+const attemptTone = (attempt: OperationAttempt): "success" | "error" | "warning" | "information" => {
   if (attempt.status === "validated") return "success";
 
   if (attempt.status === "rejected" || attempt.status === "error") return "error";

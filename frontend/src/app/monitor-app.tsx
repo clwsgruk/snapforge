@@ -89,10 +89,15 @@ const DashboardRevision = ({
         <div className="app-content" id="dashboard-content">
           <ContentLayout className="app-content-layout">
             {revision !== null && (
-              <p role="status">
-                Historical revision <code>{revision.slice(0, 12)}</code> · Read-only ·{" "}
-                <a href={pathname}>Open current dashboard</a>
-              </p>
+              <div className="revision-notice" role="status">
+                <span>
+                  Historical revision <code>{revision.slice(0, 12)}</code>
+                </span>
+                <span>Read-only</span>
+                <a className="app-link" href={pathname}>
+                  Open current dashboard
+                </a>
+              </div>
             )}
             {state.error && (
               <div className="notification negative" role="alert">

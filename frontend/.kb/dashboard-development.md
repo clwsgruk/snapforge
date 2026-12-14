@@ -105,8 +105,9 @@ classifier jobs to their controller runs. [Classifier evidence](../../docs/class
 Keep headings, links and status labels readable. Pair status colour with text. Show `Version: `
 and the first eight version characters in muted text at the lower left of the expanded sidebar.
 Lead repair details with the recorded outcome and validation progress. Attribute the saved
-agent summary to its round. Put usage, the expanded latest round and its current workflow
-before earlier rounds and workflows. Compare Actions attempt numbers only within a run.
+agent summary to its round. Show usage and the expanded latest round before earlier rounds.
+End the repair overview with one Actions timeline, newest run first. Compare attempt numbers
+only within a run. Let historical revision notices span the full content grid.
 Use the same data in the fly-out and expanded operation. Omit the index on expanded
 routes. Open linked operations in a fly-out first and offer full screen within the detail.
 Use [HistoryDetail](../src/components/history-detail.tsx) for history fly-outs. Open its modal
@@ -126,8 +127,9 @@ timed confirmation and keep the matching published scan accessible from the head
 Fetch patches, logs and prompts on demand through the shared evidence reader, keyed by operation,
 digest and revision. Offer a retry in place when loading fails. Group published repair files
 by the recorded iteration inside its attempt. Resolve copied rounds through the revision's
-parent chain and stop at a fresh retry. Link each session to its Agent Runs transcript at the
-displayed revision. Group each validator's summary and numbered command logs under its result.
+parent chain and stop at a fresh retry. Open each transcript in the operation's Agent runs tab.
+Keep its session identity across display modes and return focus to the originating attempt on
+Back. Group each validator's summary and numbered command logs under its result.
 Keep unmatched files accessible at operation level. Render logs and patches as escaped text in a bounded scroll area.
 Use the shared PatchDiff for unified diff highlighting in attempts and agent transcripts. Show expiry on retained Actions artifact links.
 Place the exact staged comparison beside approval. Show the submitted request ID and update the

@@ -2,10 +2,23 @@ import { useId, useState, type ReactNode } from "react";
 
 type Section = { label: string; content: ReactNode };
 
-export function DetailSections({ sections, initial }: { sections: Section[]; initial?: string }): React.JSX.Element {
+type SectionsProps = {
+  sections: Section[];
+  initial?: string;
+  linked?: { label: string; leave: () => void };
+};
+
+export function DetailSections({ sections, initial, linked }: SectionsProps): React.JSX.Element {
   const id = useId();
   const [selection, setSelection] = useState(initial ?? sections[0]?.label);
-  const selected = sections.find((section) => section.label === selection) ?? sections[0];
+  const selected = sections.find((section) => section.label === (linked?.label ?? selection)) ?? sections[0];
+
+  const select = (label: string): void => {
+    if (label === linked?.label) return;
+
+    setSelection(label);
+    linked?.leave();
+  };
 
   return (
     <div className="detail-sections">
@@ -19,7 +32,7 @@ export function DetailSections({ sections, initial }: { sections: Section[]; ini
             aria-selected={section === selected}
             aria-controls={`${id}-panel-${index}`}
             tabIndex={section === selected ? 0 : -1}
-            onClick={() => setSelection(section.label)}
+            onClick={() => select(section.label)}
             onKeyDown={(event) => {
               const next = {
                 ArrowLeft: (index + sections.length - 1) % sections.length,
@@ -32,7 +45,7 @@ export function DetailSections({ sections, initial }: { sections: Section[]; ini
 
               event.preventDefault();
               document.getElementById(`${id}-tab-${next}`)?.focus();
-              setSelection(sections[next]?.label);
+              select(sections[next].label);
             }}
           >
             {section.label}

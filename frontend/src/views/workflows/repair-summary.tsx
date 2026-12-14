@@ -1,13 +1,11 @@
 import "./repair-summary.css";
 import { parseObject } from "@monitor/components/review-json";
-import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { isString } from "@monitor/lib/json";
 import type { Session } from "@monitor/views/agent-runs/session-record";
 
-import { humanize, operationLabel, operationReason, repairStagingLabel } from "./lib/operation-presentation";
+import { operationLabel, operationReason, repairStagingLabel } from "./lib/operation-presentation";
 import type { RepairRound } from "./lib/repair-rounds";
-import { attemptTone } from "./repair-attempts";
 
 function agentSummary(session?: Session | null): string | undefined {
   if (!session || !["completed", "no-change"].includes(session.status)) return undefined;
@@ -57,9 +55,6 @@ export function RepairSummary({
   const summary = rounds.length > 0 && agentSummary(session);
   const staged = repairStagingLabel(operation);
   const label = operationLabel(operation);
-  const chronological = [...rounds];
-
-  chronological.reverse();
 
   return (
     <section className="repair-summary" aria-label="Summary">
@@ -71,18 +66,6 @@ export function RepairSummary({
           <strong>Agent summary · Attempt {rounds[0].attempt.iteration}</strong>
           <p>{summary}</p>
         </div>
-      )}
-      {rounds.length > 1 && (
-        <ol aria-label="Repair progress">
-          {chronological.map(({ attempt }) => (
-            <li key={attempt.iteration}>
-              <StatusIndicator
-                tone={attemptTone(attempt)}
-                label={`${attempt.iteration} · ${humanize(attempt.status)}`}
-              />
-            </li>
-          ))}
-        </ol>
       )}
     </section>
   );

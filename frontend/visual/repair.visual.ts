@@ -45,7 +45,14 @@ function phase(run: number, attempt: number, iteration: number): OperationPhase 
     job: "repair",
     iteration,
     status: "success",
-    run: { repository: "clwsgruk/snapforge", workflow: "monitor.yaml", run_id: run, run_attempt: attempt },
+    completed_at: emptyDashboard.collected_at,
+    run: {
+      repository: "clwsgruk/snapforge",
+      workflow: "monitor.yaml",
+      run_id: run,
+      run_attempt: attempt,
+      job_id: run * 100 + attempt,
+    },
   };
 }
 
@@ -130,31 +137,52 @@ test("open an inherited transcript directly from a repair and keep the sidebar",
   await page.goto("/?operation=op-revision");
 
   const panel = page.getByRole("dialog");
-  const latest = panel.getByRole("region", { name: "GitHub Actions", exact: true });
+  const timeline = panel.getByRole("list", { name: "Workflow runs, newest first" });
 
   await expect(panel.getByRole("region", { name: "Summary" })).toContainText(
     "Attempt 2 passed validation. Attempt 3 failed on desktop-entry. 3 of 4 checks passed.",
   );
-  await expect(latest.getByRole("link")).toHaveText(/Run #51 · attempt 1/);
-  await expect(panel.getByRole("region", { name: "Previous GitHub Actions" }).getByRole("link")).toHaveText([
-    /attempt 3/,
-    /attempt 2/,
-    /attempt 1/,
+  await expect(panel.getByRole("region", { name: "Summary" }).getByRole("list")).toHaveCount(0);
+  await expect(panel.getByRole("heading", { name: /GitHub Actions/ })).toHaveCount(1);
+  await expect(timeline.getByRole("link", { name: /repair job log/ }).first()).toHaveAttribute(
+    "href",
+    "https://github.com/clwsgruk/snapforge/actions/runs/51/job/5101",
+  );
+  await expect(timeline.getByRole("link", { name: /Run #/ })).toHaveText([
+    /Run #51 · attempt 1/,
+    /Run #42 · attempt 3/,
+    /Run #42 · attempt 2/,
+    /Run #42 · attempt 1/,
   ]);
   await expect(panel.getByRole("region", { name: "Agent usage" })).toContainText("3 sessions");
   await panel.getByText("Attempt 2", { exact: true }).click();
 
   const files = panel.getByRole("region", { name: "Files for attempt 2" });
-  const popup = page.waitForEvent("popup");
+  const link = files.getByRole("link", { name: "View full transcript" });
+  const original = page.url();
+  const transcript = panel.getByRole("region", { name: "Session transcript" });
 
-  await files.getByRole("link", { name: /View full transcript/ }).click();
-
-  const transcript = await popup;
-
-  await expect(transcript.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
-  await expect(transcript.getByRole("region", { name: "Session transcript" })).toContainText("Working on round 2.");
-  await expect(transcript).toHaveURL(new RegExp(`revision=${emptyDashboard.data_sha}`));
-  await transcript.close();
+  await link.click();
+  await expect(page).toHaveURL(/\/\?operation=op-revision&transcript=/);
+  await expect(panel.getByRole("tab", { name: "Agent runs (3)" })).toHaveAttribute("aria-selected", "true");
+  await expect(transcript).toContainText("Working on round 2.");
+  await expect(panel.getByRole("heading", { name: "Round 2 · Transcript" })).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(original);
+  await expect(link).toBeFocused();
+  await expect(files).toBeInViewport();
+  await page.goForward();
+  await expect(transcript).toBeVisible();
+  await panel.getByRole("link", { name: "Back to attempt 2" }).click();
+  await expect(page).toHaveURL(original);
+  await expect(link).toBeFocused();
+  await panel
+    .getByRole("region", { name: "Files for attempt 3" })
+    .getByRole("link", { name: "View full transcript" })
+    .click();
+  await expect(transcript).toContainText("Working on round 3.");
+  await panel.getByRole("tab", { name: "Overview" }).click();
+  await expect(page).toHaveURL(original);
   await expect(files).toBeVisible();
 });
 
@@ -194,5 +222,43 @@ for (const width of [1440, 864, 390]) {
     await panel.getByRole("link", { name: "Open full screen" }).click();
     await expect(page.getByText("Invalid icon <path>", { exact: false })).toBeVisible();
     expect(logs).toHaveLength(beforeExpand);
+  });
+}
+
+for (const width of [1440, 864, 390]) {
+  test(`historical repair and workflow timeline at ${width}px`, { tag: "@design" }, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 950 });
+    await page.goto(`/?revision=${emptyDashboard.data_sha}`);
+
+    const notice = page.locator(".revision-notice");
+    const content = page.getByRole("region", { name: "Repair status" });
+
+    await expect(content).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect((await notice.boundingBox())?.width).toBe((await content.boundingBox())?.width);
+    await expect(page.getByText(/Snapshot actions require/)).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`historical-${width}.png`), animations: "disabled" });
+    await page.getByRole("link", { name: "View repair evidence" }).click();
+
+    const panel = page.getByRole("dialog");
+    const timeline = panel.getByRole("list", { name: "Workflow runs, newest first" });
+
+    await timeline.scrollIntoViewIfNeeded();
+    await expect(timeline).toBeInViewport();
+    await page.screenshot({ path: info.outputPath(`timeline-${width}.png`), animations: "disabled" });
+    await panel.getByText("Attempt 2", { exact: true }).click();
+
+    const files = panel.getByRole("region", { name: "Files for attempt 2" });
+
+    await files.getByRole("link", { name: "View full transcript" }).click();
+    await expect(panel.getByRole("region", { name: "Session transcript" })).toBeInViewport();
+    await expect(page).toHaveURL(new RegExp(`revision=${emptyDashboard.data_sha}`));
+    await page.screenshot({ path: info.outputPath(`transcript-${width}.png`), animations: "disabled" });
+    await panel.getByRole("link", { name: "Open full screen" }).click();
+    await expect(page.getByRole("region", { name: "Session transcript" })).toContainText("Working on round 2.");
+    await page.getByRole("link", { name: "Collapse to fly-out" }).click();
+    await expect(panel.getByRole("region", { name: "Session transcript" })).toBeVisible();
+    await page.goBack();
+    await expect(files).toBeInViewport();
   });
 }

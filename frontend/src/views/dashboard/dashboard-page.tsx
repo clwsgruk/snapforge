@@ -99,6 +99,7 @@ const DashboardOverview = ({
 }): React.JSX.Element => {
   const { search } = useLocation();
   const params = new URLSearchParams(search);
+  const historical = params.has("revision");
   const cardID = params.get("action");
   const selectedID = params.get("operation");
   const expanded = Boolean(selectedID && params.get("display") === "full");
@@ -121,7 +122,7 @@ const DashboardOverview = ({
             <span>{dashboard.trust_warning ?? "The head commit is not verified. Snapshot actions are disabled."}</span>
           </div>
         )}
-        {!dashboard.mutations_enabled && (
+        {!dashboard.mutations_enabled && !historical && (
           <p className="overview-actions-note control-help">Snapshot actions require a fresh, trusted snapshot.</p>
         )}
         {requests.error && (

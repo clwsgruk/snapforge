@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { withRevision } from "@monitor/app/revision-url";
+import { returnToDetail, useLocation } from "@monitor/app/router";
 import { DetailSections } from "@monitor/components/detail-sections";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { StatusIndicator } from "@monitor/components/status-indicator";
@@ -25,6 +27,7 @@ import { RepairEvidence } from "@monitor/views/workflows/repair-evidence";
 
 import { repairRounds, visibleFiles } from "./lib/repair-rounds";
 import { repairState, RepairSummary } from "./repair-summary";
+import { RepairTranscript, transcriptURL } from "./repair-transcript";
 import "@monitor/views/workflows/operation-detail.css";
 
 type OperationDetailViewProps = {
@@ -56,6 +59,10 @@ export const OperationDetailView = ({
   children,
   revision,
 }: OperationDetailViewProps): React.JSX.Element => {
+  const { search, pathname } = useLocation();
+  const transcript = new URLSearchParams(search).get("transcript");
+  const mode = operationHref(selectedID, !expanded);
+
   return (
     <HistoryDetail
       kind="operation"
@@ -68,7 +75,7 @@ export const OperationDetailView = ({
       title={operation ? `${operationTitle(operation)} operation` : "Operation details"}
       indexLabel={indexLabel}
       closeLabel="Close operation details"
-      modeHref={operationHref(selectedID, !expanded)}
+      modeHref={transcript ? transcriptURL(withRevision(mode), transcript) : mode}
       onClose={onClose}
     >
       {children}
@@ -80,6 +87,8 @@ export const OperationDetailView = ({
       {operation && (
         <OperationBody
           key={`${selectedID}/${revision}`}
+          transcript={transcript}
+          back={transcriptURL(pathname + search, null)}
           operation={operation}
           operations={operations}
           operationHref={operationHref}
@@ -94,15 +103,10 @@ export const OperationDetailView = ({
 type BodyProps = Pick<
   OperationDetailViewProps,
   "operations" | "revision" | "operationHref" | "controllerRepository"
-> & { operation: SnapshotOperation };
+> & { operation: SnapshotOperation; transcript: string | null; back: string };
 
-function OperationBody({
-  operation,
-  operations,
-  revision,
-  operationHref,
-  controllerRepository,
-}: BodyProps): React.JSX.Element {
+function OperationBody(props: BodyProps): React.JSX.Element {
+  const { transcript, back, operation, operations, revision, operationHref, controllerRepository } = props;
   const rounds = repairRounds(operation, operations);
   const inherited = rounds.flatMap((round) => (round.source.id === operation.id ? [] : round.runs));
   const runs = [...sessionsFor(operation), ...inherited];
@@ -110,6 +114,8 @@ function OperationBody({
   const latestRun = rounds[0]?.runs.at(-1);
   const latestSession = latestRun && sessions?.[runs.findIndex((run) => run.id === latestRun.id)];
   const reason = repairState(operation, rounds);
+  const active = runs.findIndex((run) => run.id === transcript && run.kind === "repair");
+  const tab = `Agent runs (${runs.length})`;
   const attemptProps = { revision, controllerRepository };
 
   const remaining = visibleFiles(operation, runs).filter(
@@ -117,7 +123,6 @@ function OperationBody({
   );
 
   const repair = operation.kind === "repair";
-  const events = operation.audit_events ?? [];
 
   const overview = (
     <>
@@ -128,40 +133,48 @@ function OperationBody({
       )}
       {sessions && <AgentUsage sessions={sessions.flatMap((s) => (s ? [s] : []))} total={runs.length} />}
       <RepairAttempts rounds={rounds.slice(0, 1)} latest {...attemptProps} />
-      <WorkflowRuns operation={operation} mode={repair ? "latest" : "all"} />
+      {!repair && <WorkflowRuns operation={operation} />}
       <RepairAttempts rounds={rounds.slice(1)} latest={false} {...attemptProps} />
-      {repair && <WorkflowRuns operation={operation} mode="previous" />}
-      {events.length > 0 && <EventCards events={events} />}
+      {!!operation.audit_events?.length && <EventCards events={operation.audit_events} />}
       {revision && remaining.length > 0 && (
         <RepairEvidence revision={revision} operation={operation} files={remaining} />
       )}
       <OperationEvidence operation={operation} controllerRepository={controllerRepository} />
+      {repair && <WorkflowRuns operation={operation} />}
     </>
+  );
+
+  const record = (
+    <OperationRecord reason={reason} operation={operation} operations={operations} operationHref={operationHref} />
   );
 
   return (
     <DetailSections
+      linked={active >= 0 && revision ? { label: tab, leave: () => returnToDetail(back) } : undefined}
       sections={[
         { label: "Overview", content: overview },
         ...(runs.length && revision
           ? [
               {
-                label: `Agent runs (${runs.length})`,
-                content: <SessionCards runs={runs} sessions={sessions} revision={revision} retry={refresh} />,
+                label: tab,
+                content: (
+                  <>
+                    {active >= 0 && (
+                      <RepairTranscript
+                        key={runs[active].id}
+                        run={runs[active]}
+                        session={sessions?.[active]}
+                        back={back}
+                        retry={refresh}
+                      />
+                    )}
+                    <SessionCards runs={runs} sessions={sessions} revision={revision} retry={refresh} />
+                  </>
+                ),
               },
             ]
           : []),
-        {
-          label: "Record",
-          content: (
-            <OperationRecord
-              reason={reason}
-              operation={operation}
-              operations={operations}
-              operationHref={operationHref}
-            />
-          ),
-        },
+        { label: "Record", content: record },
       ]}
     />
   );

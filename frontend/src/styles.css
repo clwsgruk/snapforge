@@ -97,6 +97,17 @@ body {
   font-family: "Ubuntu Sans Mono Variable", var(--typography-fontFamily-monospace);
   font-size: var(--dimension-size-fontSize-300);
 }
+.revision-notice {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--dimension-100) var(--dimension-200);
+  padding: var(--dimension-150) var(--dimension-200);
+  background: var(--color-background-hover);
+  border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-information);
+  font-size: var(--dimension-size-fontSize-300);
+}
 .notification,
 .loading-state {
   grid-column: 1 / -1;
