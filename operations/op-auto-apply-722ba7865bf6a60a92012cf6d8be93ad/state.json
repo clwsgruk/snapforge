@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-722ba7865bf6a60a92012cf6d8be93ad",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/android-studio",
       "finding_id": "finding-a137355ee388430343b83c7e05105328",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:a633cf4a5f48b42f7e11f15534e901115c6e0a1af0d1e147d8d4c45976542cd4"
     },
     "created_at": "2026-12-14T06:05:00.140602953Z",
-    "updated_at": "2026-12-14T06:05:00.140602953Z",
+    "updated_at": "2026-12-14T06:05:43.502359028Z",
+    "completed_at": "2026-12-14T06:05:43.502359028Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49223714481,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-14T06:05:43.502359028Z",
+        "completed_at": "2026-12-14T06:05:43.502359028Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/android-studio",
+        "url": "https://github.com/snapcrafters/android-studio/pull/197",
+        "number": 197,
+        "recorded_at": "2026-12-14T06:05:43.502359028Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-2bf01f176c38227b1882a75ac3c0a31a",
+      "payload_digest": "sha256:ebeb33c6e36fefb4ef99e6da8305887394782ec9582f60b1a778b6f91d932b58",
+      "occurred_at": "2026-12-14T06:05:43.502359028Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-2bf01f176c38227b1882a75ac3c0a31a"
 }

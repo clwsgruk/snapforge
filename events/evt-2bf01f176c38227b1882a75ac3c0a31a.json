@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-2bf01f176c38227b1882a75ac3c0a31a",
+  "payload_digest": "sha256:ebeb33c6e36fefb4ef99e6da8305887394782ec9582f60b1a778b6f91d932b58",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-2bf01f176c38227b1882a75ac3c0a31a",
+    "recorded_at": "2026-12-14T06:07:07.794544324Z",
+    "operation_id": "op-auto-apply-722ba7865bf6a60a92012cf6d8be93ad",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/android-studio",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-722ba7865bf6a60a92012cf6d8be93ad",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49223714481,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49223714481/attempts/1",
+    "reason": "FYI comment posted after cooldown and participation checks"
+  }
+}
