@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-apply-req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "pull request opened or reused: https://github.com/snapcrafters/flightgear/pull/22",
     "subject": {
       "repository": "snapcrafters/flightgear",
       "finding_id": "finding-82d6112af1208a82a9ccc17b51fc416e",
@@ -20,19 +22,31 @@
       "expected_binding": "sha256:35e22b4c3183c0fb8d2ab8f02943aed0622f72c951262eb7d6fdb9bcb58e3cab"
     },
     "created_at": "2026-12-14T15:59:23.784164221Z",
-    "updated_at": "2026-12-14T15:59:23.784164221Z",
+    "updated_at": "2026-12-14T16:00:47.938703441Z",
+    "completed_at": "2026-12-14T16:00:47.938703441Z",
     "operator_retry_allowed": false,
     "phases": [
       {
         "name": "apply",
         "job": "decision.yml",
-        "status": "queued",
+        "status": "success",
         "run": {
           "repository": "clwsgruk/snapforge",
           "workflow": "decision.yml",
           "run_id": 49328703422,
           "run_attempt": 1
-        }
+        },
+        "started_at": "2026-12-14T16:00:47.938703441Z",
+        "completed_at": "2026-12-14T16:00:47.938703441Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "pull-request",
+        "repository": "snapcrafters/flightgear",
+        "url": "https://github.com/snapcrafters/flightgear/pull/22",
+        "number": 22,
+        "recorded_at": "2026-12-14T16:00:47.938703441Z"
       }
     ],
     "owner": {
@@ -45,5 +59,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-5c59739c5fc7e58ddfe8a4af597b816e",
+      "payload_digest": "sha256:856ad0c2d3dd6ffa4186a21fb1856ea92c95095f6cf3df38c1becf94b68b273f",
+      "occurred_at": "2026-12-14T16:00:47.938703441Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-5c59739c5fc7e58ddfe8a4af597b816e"
 }

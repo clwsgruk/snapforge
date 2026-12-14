@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-5c59739c5fc7e58ddfe8a4af597b816e",
+  "payload_digest": "sha256:856ad0c2d3dd6ffa4186a21fb1856ea92c95095f6cf3df38c1becf94b68b273f",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-5c59739c5fc7e58ddfe8a4af597b816e",
+    "recorded_at": "2026-12-14T16:01:33.5997455Z",
+    "operation_id": "op-apply-req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/flightgear",
+    "actor": "jnsgruk",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-b2e4ff86-87e0-4805-b984-82ebe760c2b0",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "decision.yml",
+      "run_id": 49328703422,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49328703422/attempts/1",
+    "reason": "pull request opened or reused: https://github.com/snapcrafters/flightgear/pull/22"
+  }
+}
