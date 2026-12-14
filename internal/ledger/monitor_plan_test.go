@@ -286,3 +286,50 @@ func TestReplayDropsDismissedAutomaticRepairOnly(t *testing.T) {
 		t.Fatalf("unexpected work on replay: %+v", plan)
 	}
 }
+
+func TestMonitorSkipsConcurrentRepairForSameFindingOnly(t *testing.T) {
+	repo := "snapcrafters/example"
+	run := operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+	r := reduction{state: testBase(), changes: map[string]Record{}, now: testPublishTime}
+	d := &r.state.Dashboard
+	d.LastScan = &databranch.Scan{ID: "scan-current", Status: databranch.ScanComplete, Run: run}
+	d.Coverage = []databranch.RepositoryCoverage{{Repository: repo, ScanID: d.LastScan.ID, CollectedAt: r.now}}
+
+	for _, id := range []string{"finding-a", "finding-b"} {
+		d.Findings = append(d.Findings, observation.Finding{Repository: repo, ID: id, Kind: "failed-run", LastSeenAt: r.now, Status: observation.FindingOpen})
+		d.Classifications = append(d.Classifications, observation.Classification{
+			ID: "classification-" + id, Repository: repo, FindingID: id, CreatedAt: r.now,
+			Authoritative: true, Disposition: observation.NonTransient,
+		})
+	}
+
+	competing := databranch.Operation{
+		ID: "op-repair-retry", Kind: operation.KindRepair, Status: operation.StatusRunning, RequestID: "req-retry",
+		Subject: operation.Subject{Repository: repo, FindingID: "finding-a"},
+	}
+	r.storeOperationProjection(competing)
+
+	plan := databranch.MonitorPlan{Owner: *directOwner(run)}
+	if err := r.planRepairs(&plan, d.LastScan); err != nil {
+		t.Fatal(err)
+	}
+
+	if plan.Deferred != 1 || len(plan.Repairs.Include) != 1 || plan.Repairs.Include[0].ID != operation.AutomaticRepairID(repo, "finding-b") {
+		t.Fatalf("unexpected concurrent claims: %+v", plan)
+	}
+
+	retainOwnedWork(&plan, *d, run)
+
+	if len(plan.Repairs.Include) != 1 {
+		t.Fatal("pending repair blocked its own reservation")
+	}
+
+	competing.Subject.FindingID = "finding-b"
+	competing.Status = operation.StatusPending
+	r.storeOperationProjection(competing)
+	retainOwnedWork(&plan, *d, run)
+
+	if len(plan.Repairs.Include) != 0 {
+		t.Fatal("plan replay ignored an intervening retry")
+	}
+}

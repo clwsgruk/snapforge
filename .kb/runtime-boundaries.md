@@ -53,7 +53,12 @@ does not establish that a PR exists. [Repair lifecycle](../docs/remediators.md#a
 Keep the `snapforge-operator` private key on the operator host. The operator App reads the
 verified snapshot and dispatches dashboard requests. Bind mutations to the allowed host, exact
 origin, CSRF checks and a fresh verified snapshot with the matching control. Stale or untrusted
-state is read-only. Dismissing a failed repair records the decision without reserving a child. Honor published dismissals for the same repository and finding during planning, plan replay and automatic worker admission. [Dashboard authorization](../docs/safety-model.md#dashboard-authorization)
+state is read-only. Dismissing a failed repair records the decision without reserving a child.
+Check published dismissals, active repairs and open repair PRs for the same repository and
+finding during planning, plan replay and automatic worker admission. Exclude the pending
+claim itself when rechecking eligibility.
+[Monitor reservations](../docs/data-branch.md#scan-coverage-and-claims) ·
+[Dashboard authorization](../docs/safety-model.md#dashboard-authorization)
 
 ## §5 - Public evidence
 

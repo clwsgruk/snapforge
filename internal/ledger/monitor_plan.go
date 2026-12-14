@@ -87,11 +87,18 @@ func retainOwnedWork(plan *databranch.MonitorPlan, dashboard databranch.Dashboar
 	available := make(map[string]bool)
 
 	for _, current := range dashboard.Operations {
-		if current.Kind == operation.KindRepair && current.RequestID == "" && dismissed[operation.Subject{Repository: current.Subject.Repository, FindingID: current.Subject.FindingID}] {
+		if !current.Owner.Authorizes(run) || (current.Status.Terminal() && !current.ApplyNeedsReconciliation()) {
 			continue
 		}
 
-		available[current.ID] = (!current.Status.Terminal() || current.ApplyNeedsReconciliation()) && current.Owner.Authorizes(run)
+		if current.Kind == operation.KindRepair && current.RequestID == "" {
+			subject := operation.Subject{Repository: current.Subject.Repository, FindingID: current.Subject.FindingID}
+			available[current.ID] = current.Status == operation.StatusPending && !dismissed[subject] && !dashboard.RepairCovered(subject, current.ID)
+
+			continue
+		}
+
+		available[current.ID] = true
 	}
 
 	plan.Repairs.Include = keepOwnedWork(plan.Repairs.Include, available)
@@ -181,7 +188,8 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 			continue
 		}
 
-		if dismissals[operation.Subject{Repository: finding.Repository, FindingID: finding.ID}] {
+		subject := operation.Subject{Repository: finding.Repository, FindingID: finding.ID}
+		if dismissals[subject] {
 			continue
 		}
 
@@ -199,7 +207,7 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 			continue
 		}
 
-		if len(plan.Repairs.Include) >= maxRepairs {
+		if len(plan.Repairs.Include) >= maxRepairs || d.RepairCovered(subject, "") {
 			plan.Deferred++
 
 			continue

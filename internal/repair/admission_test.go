@@ -189,8 +189,17 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	}, Ref: "refs/heads/main"}
 
 	dashboard.Operations = append(dashboard.Operations, retry)
+	if _, err := binding.Evidence(dashboard); !errors.Is(err, ErrInvalidReservation) {
+		t.Fatalf("automatic worker ignored an active operator retry: %v", err)
+	}
+
 	if admitted, _, err := claimedRepairRequest(dashboard, retry.Owner.Run, retry.ID, ""); err != nil || admitted.Lineage.RetryOf != id {
 		t.Fatalf("fresh explicit retry was not admitted: %+v, %v", admitted, err)
+	}
+
+	dashboard.Operations[1].Status = operation.StatusFailed
+	if _, err := binding.Evidence(dashboard); err != nil {
+		t.Fatalf("finished retry blocked automatic worker: %v", err)
 	}
 
 	dashboard.Operations = append(dashboard.Operations, databranch.Operation{
@@ -199,6 +208,8 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	if _, err := binding.Evidence(dashboard); !errors.Is(err, ErrInvalidReservation) {
 		t.Fatalf("automatic worker accepted a claim dismissed after planning: %v", err)
 	}
+
+	dashboard.Operations[1] = retry
 
 	_, explicit, err := claimedRepairRequest(dashboard, retry.Owner.Run, retry.ID, "")
 	if err != nil {
@@ -209,7 +220,7 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 		t.Fatalf("dismissal affected an explicit retry: %v", err)
 	}
 
-	dashboard.Operations = dashboard.Operations[:len(dashboard.Operations)-1]
+	dashboard.Operations = dashboard.Operations[:1]
 
 	dashboard.Classifications[0].ID = "classification-replaced"
 	if _, err := binding.Evidence(dashboard); err == nil {

@@ -15,11 +15,6 @@ func projectRepairPullRequests(snapshot *databranch.Snapshot, dashboard databran
 		return
 	}
 
-	collected := make(map[string]time.Time)
-	for _, entry := range dashboard.Coverage {
-		collected[entry.Repository] = entry.CollectedAt
-	}
-
 	seen := make(map[string]bool)
 	for _, pull := range snapshot.PullRequests {
 		seen[pull.URL] = true
@@ -31,7 +26,7 @@ func projectRepairPullRequests(snapshot *databranch.Snapshot, dashboard databran
 			continue
 		}
 
-		if !pr.RecordedAt.After(collected[pr.Repository]) {
+		if !dashboard.AwaitingObservation(pr) {
 			continue
 		}
 

@@ -66,7 +66,14 @@ those candidates against live target runs, comments, fork branches and PRs.
 Clear the variable and start another monitor to admit work. Rerunning the
 held plan preserves its original decision.
 
-If an upstream PR already covers a specific failure, set the repository
+The planner, plan replay and automatic worker check for an existing repair of
+the same repository and finding. They defer duplicate work during a retry,
+revision, staging, active proposal review or PR submission. A confirmed PR
+covers the gap before the next repository scan. Later scans match its exact
+number or the staged branch and commit. Other findings in the same repository
+remain eligible. Closing a PR does not reset an already spent repair budget.
+
+If an independent upstream PR already covers a specific failure, set the repository
 variable `SNAPFORGE_DEFER_REPAIR_FOR_PR` to `<automatic-repair-id>=<PR-URL>`.
 The planner records that deferral while a complete scan of the same repository
 observes the PR open. Other findings and quick effects continue normally. Once
