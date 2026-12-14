@@ -65,8 +65,14 @@ func TestDesktopRealBuiltSnap(t *testing.T) {
 	}
 
 	source, output := t.TempDir(), t.TempDir()
-	writeProject(t, source, "meta/snap.yaml", "name: example\nversion: '1'\n")
-	writeProject(t, source, "meta/gui/example.desktop", "[Desktop Entry]\nType=Application\nName=Example\nExec=example\nMimeType=text/plain;\n")
+	writeProject(t, source, "meta/snap.yaml", "name: flightgear\nversion: '1'\n")
+
+	const desktop = "[Desktop Entry]\nType=Application\nName=FlightGear\nExec=flightgear\nMimeType=text/plain;\nIcon=${SNAP}/usr/share/icons/hicolor/128x128/apps/flightgear.png\n"
+
+	entries := []string{"meta/gui/flightgear.desktop", "usr/share/applications/org.flightgear.FlightGear.desktop"}
+	for _, name := range entries {
+		writeProject(t, source, name, desktop)
+	}
 
 	command := exec.CommandContext(t.Context(), "mksquashfs", source, filepath.Join(output, "validation.snap"), "-noappend", "-processors", "1", "-no-progress")
 	if data, err := command.CombinedOutput(); err != nil {
@@ -78,5 +84,17 @@ func TestDesktopRealBuiltSnap(t *testing.T) {
 	})
 	if err != nil || result.Status != "passed" {
 		t.Fatalf("validate packaged desktop entry: result=%+v error=%v", result, err)
+	}
+
+	for _, name := range entries {
+		matches, err := filepath.Glob(filepath.Join(output, "desktop-check-*", "rootfs", name))
+		if err != nil || len(matches) != 1 {
+			t.Fatalf("find extracted %s: %v, %v", name, matches, err)
+		}
+
+		got, err := os.ReadFile(matches[0])
+		if err != nil || string(got) != desktop {
+			t.Fatalf("extracted %s changed: %q, %v", name, got, err)
+		}
 	}
 }

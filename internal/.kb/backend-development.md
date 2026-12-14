@@ -39,3 +39,7 @@ Colocate tests with their package and derive test contexts from `t.Context()`. T
 write at the caller capable of making it. Give that caller a stale approval and verify that the
 target received zero calls. [Test design](../../.kb/test-design.md) ·
 [Target-write admission](../../docs/safety-model.md#target-write-admission)
+
+Test desktop icon validation against both the exported launcher and the packaged
+source desktop entry. Preserve the extracted files when preparing input for
+the XDG linter. [Repair validators](../../docs/remediators.md)

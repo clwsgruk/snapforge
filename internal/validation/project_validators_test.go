@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"hegel.dev/go/hegel"
 )
 
 var (
@@ -151,6 +154,7 @@ func TestDesktopValidationChecksBuiltFilesAndRejectsMissingEvidence(t *testing.T
 	}{
 		{name: "valid", desktop: valid, passed: true},
 		{name: "duplicate", desktop: valid + "MimeType=text/plain;\n"},
+		{name: "hard-coded-flightgear-mount", desktop: valid + "Icon=/snap/flightgear/current/usr/share/icons/hicolor/128x128/apps/flightgear.png\n"},
 		{name: "no-file"},
 		{name: "validator-failure", desktop: valid, exit: 1},
 	} {
@@ -167,6 +171,71 @@ func TestDesktopValidationChecksBuiltFilesAndRejectsMissingEvidence(t *testing.T
 			}
 		})
 	}
+}
+
+// Vary the filename as data, including shell metacharacters and non-ASCII names.
+func drawDesktopIcon(ht *hegel.T) string {
+	stem := hegel.Draw(ht, hegel.Text().Alphabet("aB9.-_ $(){}é界"))
+
+	return ".hidden/two..dots/" + stem + ".png"
+}
+
+func TestDesktopLintExpandsOnlySnapIconPaths(t *testing.T) {
+	t.Setenv("SNAP", "/unrelated/host/snap")
+	hegel.Test(t, func(ht *hegel.T) {
+		icon := drawDesktopIcon(ht)
+		eol := hegel.Draw(ht, hegel.SampledFrom([]string{"\n", "\r\n"}))
+		ending := hegel.Draw(ht, hegel.SampledFrom([]string{"", eol}))
+		exported := hegel.Draw(ht, hegel.Booleans())
+
+		desktop := func(mount string) string {
+			return strings.Join([]string{
+				"[Desktop Entry]", "Name=${SNAP}/unchanged", "# Icon=${SNAP}/unchanged",
+				"Exec=example ${HOME}", "Icon=" + mount + "/" + icon,
+				"[Desktop Action Edit]", "Icon=" + mount + "/" + mount + "/action.png",
+			}, eol) + ending
+		}
+
+		got, err := desktopIconsForLint(desktop("${SNAP}"), exported)
+		if want := desktop("/snap/validation/current"); err != nil || got != want {
+			ht.Fatalf("prepared desktop = %q, %v; want %q", got, err, want)
+		}
+	})
+}
+
+func TestDesktopLintRejectsUnsupportedExportedIconPaths(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		icon := drawDesktopIcon(ht)
+		for _, prefix := range []string{"/snap/example/current/", "relative/", "$SNAP/", "${HOME}/", "${SNAP}//", "${SNAP}/./", "${SNAP}/../"} {
+			line := "Icon=" + prefix + icon
+			if _, err := desktopIconsForLint(line, true); !errors.Is(err, errDesktopIconPath) {
+				ht.Fatalf("exported %q: got %v, want invalid icon path", line, err)
+			}
+		}
+
+		for _, key := range []string{"Icon ", " Icon", "Icon[fr]"} {
+			line := key + "=${SNAP}/" + icon
+			if _, err := desktopIconsForLint(line, true); !errors.Is(err, errDesktopIconKey) {
+				ht.Fatalf("exported %q: got %v, want unsupported icon key", line, err)
+			}
+		}
+	})
+}
+
+func TestDesktopLintPreservesStandardSourceIconAndThemeNames(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		icon := drawDesktopIcon(ht)
+		for _, line := range []string{"Icon=/usr/share/icons/" + icon, "Icon[fr]=/usr/share/icons/" + icon} {
+			if got, err := desktopIconsForLint(line, false); err != nil || got != line {
+				ht.Fatalf("source %q: got %q, %v", line, got, err)
+			}
+		}
+
+		line := "Icon=" + path.Base(icon)
+		if got, err := desktopIconsForLint(line, true); err != nil || got != line {
+			ht.Fatalf("theme icon %q: got %q, %v", line, got, err)
+		}
+	})
 }
 
 func TestProjectValidationRejectsEscapingSymlink(t *testing.T) {

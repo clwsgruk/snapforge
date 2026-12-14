@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +16,8 @@ var (
 	errMissingDesktopRunner = errors.New("desktop validation runner is unavailable")
 	errDesktopEntryLimit    = errors.New("more than 100 desktop entries require manual validation")
 	errDuplicateDesktopKey  = errors.New("duplicate desktop entry key")
+	errDesktopIconPath      = errors.New("icon path must start with ${SNAP}/ and have no redundant path components")
+	errDesktopIconKey       = errors.New("snapd requires the literal Icon= key for an exported icon path")
 )
 
 // DesktopEntryValidator validates the actual desktop files in the built snap,
@@ -54,12 +57,12 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 	}
 	// The worker must create the extraction root itself: unsquashfs restores
 	// directory permissions and cannot chmod a directory owned by the API user.
-	directory = filepath.Join(directory, "rootfs")
+	extracted := filepath.Join(directory, "rootfs")
 	log := filepath.Join(input.OutputDir, "desktop-extract.log")
 	extraction, err := runCommand(ctx, v.Runner, "unsquashfs (desktop files only)", Command{
 		Name: "unsquashfs",
 		Arguments: []string{
-			"-no-progress", "-d", directory,
+			"-no-progress", "-d", extracted,
 			filepath.Join(input.OutputDir, "validation.snap"),
 			"meta/gui/*.desktop", "usr/share/applications/*.desktop",
 		},
@@ -72,46 +75,7 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 		return result, commandFailure("desktop extraction", extraction.ExitCode, err)
 	}
 
-	root, err := os.OpenRoot(directory)
-	if err != nil {
-		return result, err
-	}
-
-	defer func() { _ = root.Close() }() // The bounded reads determine validation results.
-
-	files := []string{}
-
-	err = fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if entry.IsDir() {
-			return nil
-		}
-
-		if !strings.HasSuffix(path, ".desktop") {
-			return nil
-		}
-
-		if len(files) >= 100 {
-			return errDesktopEntryLimit
-		}
-
-		data, err := projectFile(root, path)
-		if err != nil {
-			return err
-		}
-
-		uniqueDesktopKeysErr := uniqueDesktopKeys(string(data))
-		if uniqueDesktopKeysErr != nil {
-			return &Failure{Reason: fmt.Sprintf("%s: %v", path, uniqueDesktopKeysErr)}
-		}
-
-		files = append(files, filepath.Join(directory, path))
-
-		return nil
-	})
+	files, err := prepareDesktopFiles(extracted, filepath.Join(directory, "lint"))
 	if err != nil {
 		return result, err
 	}
@@ -138,6 +102,104 @@ func (v DesktopEntryValidator) Validate(ctx context.Context, input Input) (Resul
 	result.Status = "passed"
 
 	return result, nil
+}
+
+func prepareDesktopFiles(directory, lintDir string) ([]string, error) {
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = root.Close() }() // The bounded reads determine validation results.
+
+	files := []string{}
+
+	err = fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if entry.IsDir() || !strings.HasSuffix(path, ".desktop") {
+			return nil
+		}
+
+		if len(files) >= 100 {
+			return errDesktopEntryLimit
+		}
+
+		file, err := desktopFileForLint(root, path, lintDir)
+		if err != nil {
+			return err
+		}
+
+		files = append(files, file)
+
+		return nil
+	})
+
+	return files, err
+}
+
+func desktopFileForLint(root *os.Root, name, lintDir string) (string, error) {
+	data, err := projectFile(root, name)
+	if err != nil {
+		return "", err
+	}
+
+	contents := string(data)
+	if err := uniqueDesktopKeys(contents); err != nil {
+		return "", &Failure{Reason: fmt.Sprintf("%s: %v", name, err)}
+	}
+
+	prepared, err := desktopIconsForLint(contents, path.Dir(name) == "meta/gui")
+	if err != nil {
+		return "", &Failure{Reason: fmt.Sprintf("%s: %v", name, err)}
+	}
+
+	if prepared == contents {
+		return filepath.Join(root.Name(), name), nil
+	}
+
+	file := filepath.Join(lintDir, name)
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		return "", err
+	}
+
+	return file, os.WriteFile(file, []byte(prepared), 0o640)
+}
+
+// snapd checks Icon paths before substituting the mount point in exported
+// launchers. Snapcraft can also leave the same template in the source desktop
+// file under usr/share/applications. The XDG linter only needs an absolute path.
+func desktopIconsForLint(contents string, exported bool) (string, error) {
+	lines := strings.Split(contents, "\n")
+	for i, line := range lines {
+		key, icon, _ := strings.Cut(strings.TrimSuffix(line, "\r"), "=")
+		if !strings.Contains(icon, "/") {
+			continue
+		}
+
+		trimmedKey := strings.TrimSpace(key)
+
+		isIconKey := trimmedKey == "Icon" || strings.HasPrefix(trimmedKey, "Icon[") && strings.HasSuffix(trimmedKey, "]")
+		if exported && key != "Icon" && isIconKey {
+			return "", errDesktopIconKey
+		}
+
+		if key != "Icon" {
+			continue
+		}
+
+		snapPath := strings.HasPrefix(icon, "${SNAP}/")
+		switch {
+		case snapPath && path.Clean(icon) == icon:
+			lines[i] = strings.ReplaceAll(line, "${SNAP}", "/snap/validation/current")
+		case exported || snapPath:
+			return "", errDesktopIconPath
+		}
+	}
+
+	return strings.Join(lines, "\n"), nil
 }
 
 func uniqueDesktopKeys(contents string) error {

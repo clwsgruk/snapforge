@@ -96,6 +96,12 @@ The suite covers the repaired candidate and its supported build paths. Original
 failure reproduction, other architectures and external deployment remain out of
 scope for the suite.
 
+For path-valued icons in exported `meta/gui/*.desktop` launchers, use a canonical
+`Icon=${SNAP}/path/to/icon.png`. Snapd expands this prefix when it installs the
+launcher. The desktop validator substitutes an absolute mount path in a lint
+copy, including when Snapcraft keeps the same template in `usr/share/applications`.
+[Snap desktop integration](https://snapcraft.io/docs/reference/development/yaml-schemas/the-snap-format/#desktop-files)
+
 The publisher keeps redacted activity and validator logs, eligible rejected-round
 patches, and the exact validated patch in durable evidence. An unsafe exact patch
 is withheld and cannot stage. Raw provider transcripts and built snaps stay
