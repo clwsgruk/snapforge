@@ -88,13 +88,7 @@ func inspectClaims(ctx context.Context, github claimReader, dashboard databranch
 }
 
 func claimPhase(claim databranch.Operation) string {
-	if claim.Kind == operation.KindRepair && claim.Outcome == operation.OutcomeValidated {
-		for _, phase := range claim.Phases {
-			if phase.Step == "staging" {
-				return ""
-			}
-		}
-
+	if claim.AwaitingStaging() {
 		return operation.RecoveryStage
 	}
 

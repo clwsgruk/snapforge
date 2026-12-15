@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
@@ -164,9 +163,7 @@ func ownedRecoveryMatches(item databranch.Operation, event operation.Envelope, r
 	}
 
 	if event.RecoveryPhase == operation.RecoveryStage {
-		return item.Outcome == operation.OutcomeValidated && !slices.ContainsFunc(item.Phases, func(phase databranch.Phase) bool {
-			return phase.Step == "staging"
-		})
+		return item.AwaitingStaging()
 	}
 
 	return item.Status == operation.StatusPending || item.Status == operation.StatusRunning

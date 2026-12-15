@@ -39,12 +39,17 @@ func (d Dashboard) RepairCovered(subject operation.Subject, claimID string) bool
 	return false
 }
 
+// AwaitingStaging reports a validated repair with no recorded staging step.
+// A caller acting on a claim must also check its owner.
+func (o Operation) AwaitingStaging() bool {
+	return o.Kind == operation.KindRepair && o.Outcome == operation.OutcomeValidated &&
+		!slices.ContainsFunc(o.Phases, func(phase Phase) bool { return phase.Step == "staging" })
+}
+
 func (o Operation) repairInFlight() bool {
 	switch o.Kind {
 	case operation.KindRepair:
-		// Validation finishes the agent operation before the staging job runs.
-		return !o.Status.Terminal() || o.Outcome == operation.OutcomeValidated && o.Owner != nil &&
-			!slices.ContainsFunc(o.Phases, func(phase Phase) bool { return phase.Step == "staging" })
+		return !o.Status.Terminal() || o.Owner != nil && o.AwaitingStaging()
 	case operation.KindApply:
 		return o.Intent != nil && o.Intent.Action == operation.ActionApprove && (!o.Status.Terminal() || o.ApplyNeedsReconciliation())
 	default:
