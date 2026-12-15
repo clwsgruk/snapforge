@@ -4,15 +4,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"testing"
-
-	"github.com/cli/go-gh/v2/pkg/api"
 )
-
-type logTransport func(*http.Request) (*http.Response, error)
-
-func (f logTransport) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
 
 func TestJobLogFollowsDownloadRedirect(t *testing.T) {
 	diagnostic := "snapcraft internal error: ServerError()\n"
@@ -41,22 +34,9 @@ func TestJobLogFollowsDownloadRedirect(t *testing.T) {
 			}))
 			defer server.Close()
 
-			endpoint, err := url.Parse(server.URL)
-			if err != nil {
-				t.Fatalf("parse test endpoint: %v", err)
-			}
+			client := newTokenTestClient(t, server, "")
 
-			rest, err := api.NewRESTClient(api.ClientOptions{Host: "github.com", AuthToken: "test", Transport: logTransport(func(request *http.Request) (*http.Response, error) {
-				local := request.Clone(request.Context())
-				local.URL.Scheme, local.URL.Host = endpoint.Scheme, endpoint.Host
-
-				return http.DefaultTransport.RoundTrip(local)
-			})})
-			if err != nil {
-				t.Fatalf("create REST client: %v", err)
-			}
-
-			contents, err := (&Client{rest: rest}).JobLog(t.Context(), "snapcrafters/audacity", "101288812850")
+			contents, err := client.JobLog(t.Context(), "snapcrafters/audacity", "101288812850")
 			if missing {
 				if err == nil || contents != "" {
 					t.Fatalf("missing log=%q, error=%v", contents, err)

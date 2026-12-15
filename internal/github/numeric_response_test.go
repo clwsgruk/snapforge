@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -19,48 +18,16 @@ import (
 	collection "github.com/clwsgruk/snapforge/internal/scan"
 )
 
-type numericLocalTransport struct {
-	endpoint  *url.URL
-	transport http.RoundTripper
-}
-
-func (n *numericLocalTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	local := request.Clone(request.Context())
-	local.URL.Scheme = n.endpoint.Scheme
-	local.URL.Host = n.endpoint.Host
-
-	return n.transport.RoundTrip(local)
-}
-
-func numericRESTClient(t *testing.T, handler http.Handler) *api.RESTClient {
-	t.Helper()
-
-	server := httptest.NewServer(handler)
-	t.Cleanup(server.Close)
-
-	endpoint, err := url.Parse(server.URL)
-	if err != nil {
-		t.Fatalf("parse local server URL: %v", err)
-	}
-
-	rest, err := api.NewRESTClient(api.ClientOptions{
-		Host: "github.com", AuthToken: "test",
-		Transport: &numericLocalTransport{endpoint: endpoint, transport: server.Client().Transport},
-	})
-	if err != nil {
-		t.Fatalf("create REST client: %v", err)
-	}
-
-	return rest
-}
-
 func TestGetPreservesDynamicNumericIdentity(t *testing.T) {
-	rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(writer, `{"id":9007199254740993,"nested":{"maximum":9223372036854775807}}`)
 	}))
+	defer server.Close()
+
+	client := newTokenTestClient(t, server, "")
 
 	var target map[string]any
-	if err := (&Client{rest: rest}).Get(t.Context(), "repos/example", &target); err != nil {
+	if err := client.Get(t.Context(), "repos/example", &target); err != nil {
 		t.Fatalf("get numeric response: %v", err)
 	}
 
@@ -84,7 +51,7 @@ func TestScanPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 
 	var exactJobLog atomic.Bool
 
-	rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 
 		var body string
@@ -115,6 +82,9 @@ func TestScanPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 
 		_, _ = io.WriteString(writer, body)
 	}))
+	defer server.Close()
+
+	client := newTokenTestClient(t, server, "")
 
 	dir := t.TempDir()
 	inventory, output := filepath.Join(dir, "inventory.json"), filepath.Join(dir, "result")
@@ -131,7 +101,7 @@ func TestScanPreservesLargeRunAndJobIDsThroughGitHubAdapter(t *testing.T) {
 		Run:       operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 1, Attempt: 1},
 		Inventory: inventory, OutputDir: output, PinOutcome: operation.StepSuccess,
 	}
-	if err := job.RunJob(t.Context(), func() (collection.Gateway, error) { return &Client{rest: rest}, nil }, now); err != nil {
+	if err := job.RunJob(t.Context(), func() (collection.Gateway, error) { return client, nil }, now); err != nil {
 		t.Fatalf("collect exact run: %v", err)
 	}
 
@@ -187,16 +157,19 @@ func TestGetDecodesResponse(t *testing.T) {
 		{name: "HTTP error", body: `{"message":"not found"}`, status: 404, wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 				writer.Header().Set("Content-Type", "application/json")
 				writer.WriteHeader(tc.status)
 				_, _ = io.WriteString(writer, tc.body)
 			}))
+			defer server.Close()
+
+			client := newTokenTestClient(t, server, "")
 			target := struct {
 				ID int64 `json:"id"`
 			}{ID: 7}
 
-			err := (&Client{rest: rest}).Get(t.Context(), "repos/example", &target)
+			err := client.Get(t.Context(), "repos/example", &target)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("get error = %v, want error %t", err, tc.wantErr)
 			}
@@ -209,23 +182,29 @@ func TestGetDecodesResponse(t *testing.T) {
 }
 
 func TestGetRetainsCanceledRequestError(t *testing.T) {
-	rest := numericRESTClient(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer server.Close()
+
+	client := newTokenTestClient(t, server, "")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := (&Client{rest: rest}).Get(ctx, "repos/example", &struct{}{})
+	err := client.Get(ctx, "repos/example", &struct{}{})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want canceled request", err)
 	}
 }
 
 func TestGetPreservesOpaqueNumericMetadata(t *testing.T) {
-	rest := numericRESTClient(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(writer, `{"value":1e400}`)
 	}))
+	defer server.Close()
+
+	client := newTokenTestClient(t, server, "")
 
 	var target map[string]any
-	if err := (&Client{rest: rest}).Get(t.Context(), "repos/example", &target); err != nil {
+	if err := client.Get(t.Context(), "repos/example", &target); err != nil {
 		t.Fatalf("get opaque response: %v", err)
 	}
 

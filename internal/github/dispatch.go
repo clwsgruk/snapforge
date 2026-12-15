@@ -29,3 +29,13 @@ func (c *Client) DispatchWorkflow(ctx context.Context, repository, workflow, ref
 
 	return nil
 }
+
+// RerunFailedJobs resumes a verified workflow run without repeating successful jobs.
+func (c *Client) RerunFailedJobs(ctx context.Context, repository string, runID int64) error {
+	path := fmt.Sprintf("repos/%s/actions/runs/%d/rerun-failed-jobs", repository, runID)
+	if err := c.Do(ctx, http.MethodPost, path, nil); err != nil {
+		return fmt.Errorf("rerun failed jobs of run %d: %w", runID, err)
+	}
+
+	return nil
+}
