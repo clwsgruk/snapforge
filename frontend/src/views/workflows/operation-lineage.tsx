@@ -16,7 +16,10 @@ export const OperationLineage = ({
   const parentID = operation.lineage?.parent_operation_id;
   const parent = operations.find((candidate) => candidate.id === parentID);
 
-  if (chain.length < 2 && !parentID) return null;
+  const retry = chain[0]?.lineage?.retry_of;
+  const missingRetry = retry && !operations.some((candidate) => candidate.id === retry);
+
+  if (chain.length < 2 && !parentID && !missingRetry) return null;
 
   return (
     <section className="operation-lineage" aria-labelledby="operation-lineage-heading">
@@ -33,12 +36,10 @@ export const OperationLineage = ({
           )}
         </p>
       )}
-      {operation.lineage?.retry_of && chain.length < 2 && (
-        <p>Retries {operation.lineage.retry_of}, which is outside this snapshot.</p>
-      )}
+      {missingRetry && <p>Retries {retry}, which is outside this snapshot.</p>}
       {chain.length > 1 && (
         <ol>
-          {chain.map((item, index) => (
+          {chain.map((item) => (
             <li key={item.id}>
               {item.id === operation.id ? (
                 <strong aria-current="step">
@@ -50,8 +51,7 @@ export const OperationLineage = ({
                 </AppLink>
               )}
               <small>
-                {index === 0 ? "Initial operation" : `Retries ${chain[index - 1]?.id ?? "previous operation"}`} ·{" "}
-                {item.id}
+                {item.lineage?.retry_of ? `Retries ${item.lineage.retry_of}` : "Initial operation"} · {item.id}
               </small>
             </li>
           ))}

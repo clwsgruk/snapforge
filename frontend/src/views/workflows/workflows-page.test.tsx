@@ -1,20 +1,11 @@
-import { readFileSync } from "node:fs";
-
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
+import { operations } from "@monitor/test-operations";
 import WorkflowsPage from "@monitor/views/workflows/workflows-page";
 
-const fixture: { operations: SnapshotOperation[] } = JSON.parse(
-  readFileSync(`${process.cwd()}/../fixtures/snapshot/dashboard.json`, "utf8"),
-);
-
-const dashboard: Dashboard = {
-  ...emptyDashboard,
-  operations: fixture.operations,
-};
+const dashboard = { ...emptyDashboard, operations };
 
 afterEach(() => {
   cleanup();
@@ -32,8 +23,6 @@ test("defaults to all operations without requesting execution history", () => {
 
   expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("table", { name: "Operations" })).toBeVisible();
-  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Scan now" })).not.toBeInTheDocument();
   expect(screen.getByText("7 operations", { exact: true })).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
 });
@@ -50,7 +39,7 @@ test("filters operations locally and opens a repair from the fixture", async () 
 
   expect(window.location.search).toBe("?view=failed&operation=op-repair-audacity-2");
   expect(screen.getByRole("dialog", { name: "Repair operation" })).toBeInTheDocument();
-  expect(screen.getAllByText("Validation failed · 3 of 3 attempts", { exact: true }).length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading", { name: "Validation failed · 3 of 3 attempts" })).toBeVisible();
 
   fireEvent(screen.getByRole("dialog"), new Event("close"));
   await waitFor(() => expect(window.location.search).toBe("?view=failed"));
@@ -109,4 +98,20 @@ test.each([
 
   expect(screen.getByRole("cell", { name: message })).toHaveAttribute("colspan", "4");
   expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+});
+
+test("a bookmarked operation infers its page and preserves the HTTP label verbatim", () => {
+  const rows = Array.from({ length: 26 }, (_, index) => ({
+    ...operations[0],
+    id: `op-${String(index).padStart(2, "0")}`,
+    label: `Confirmed rerun ${index}`,
+  }));
+
+  window.history.replaceState(null, "", "/workflows?operation=op-25");
+  render(<WorkflowsPage dashboard={{ ...dashboard, operations: rows }} />);
+  expect(screen.getByRole("cell", { name: "Confirmed rerun 25" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open full screen" })).toHaveAttribute(
+    "href",
+    "/workflows/operations/op-25?view=all&page=2",
+  );
 });

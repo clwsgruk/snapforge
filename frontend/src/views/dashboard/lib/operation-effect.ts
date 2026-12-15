@@ -1,5 +1,5 @@
 import type { OperationReceipt, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { receiptURL } from "@monitor/views/workflows/lib/operation-graph";
+import { receiptURL } from "@monitor/lib/receipt";
 
 export const pullRequestEffectURL = (operation: SnapshotOperation): string | undefined => {
   const repository = operation.subject?.repository;

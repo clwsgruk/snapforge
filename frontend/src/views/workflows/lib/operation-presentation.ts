@@ -12,28 +12,6 @@ const kindTitles: Record<SnapshotOperation["kind"], string> = {
   measure: "Measure",
 };
 
-const outcomeLabels = new Map([
-  ["validated", "Validated"],
-  ["repair-evidence-withheld", "Repair evidence withheld"],
-  ["no-change", "No change needed"],
-  ["no-patch", "No patch"],
-  ["validation-exhausted", "Validation failed"],
-  ["time-budget-exhausted", "Time budget exhausted"],
-  ["agent-image-pull-failed", "Agent image pull failed"],
-  ["provider-key-missing", "Provider key missing"],
-  ["provider-unavailable", "Provider unavailable"],
-  ["provider-refusal", "Provider refused"],
-  ["validator-unavailable", "Validator unavailable"],
-  ["skipped-no-write-credential", "Skipped: no write credential"],
-  ["worker-error", "Worker error"],
-  ["timed-out", "Timed out"],
-  ["interrupted", "Interrupted"],
-  ["cancelled", "Cancelled"],
-  ["outcome-unknown", "Outcome unknown"],
-  ["scan-incomplete", "Scan incomplete"],
-  ["inventory-unavailable", "Inventory unavailable"],
-]);
-
 export const humanize = (value: string): string => {
   const words = value.replaceAll(/[._-]+/g, " ").trim();
 
@@ -61,18 +39,7 @@ export const operationReason = (operation: SnapshotOperation): string | undefine
 export const operationLabel = (operation: SnapshotOperation): string => {
   if (operation.kind === "repair" && operation.outcome === "worker-error") return "Repair worker failed";
 
-  const label =
-    operation.label ||
-    (operation.outcome ? outcomeLabels.get(operation.outcome) : undefined) ||
-    humanize(operation.outcome ?? operation.status);
-
-  const terminal = ["succeeded", "failed", "skipped", "cancelled", "unknown"].includes(operation.status);
-
-  if (operation.label || operation.kind !== "repair") return label;
-
-  if (!operation.budget || !terminal) return label;
-
-  return `${label} · ${operation.attempts?.length ?? 0} of ${operation.budget.max_iterations} attempts`;
+  return operation.label;
 };
 
 export const repairStagingLabel = (operation: SnapshotOperation): string | undefined => {

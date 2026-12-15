@@ -6,6 +6,7 @@ import { HistoryToolbar } from "@monitor/components/history-toolbar";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { pageSize, paginate, positivePage } from "@monitor/lib/pagination";
 import {
+  views,
   isOperationView,
   newestOperations,
   operationMatchesView,
@@ -14,8 +15,6 @@ import {
 import { expandedOperationID } from "@monitor/views/workflows/lib/operation-route";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import { OperationHistory } from "@monitor/views/workflows/operation-history";
-
-const views: OperationView[] = ["all", "in-flight", "failed", "completed", "cancelled", "unknown"];
 
 const emptyMessages: Record<OperationView, string> = {
   all: "No operations recorded in this snapshot.",
@@ -39,18 +38,21 @@ const historyURL = (
   view: OperationView,
   repository: string,
   page = 1,
-  operationID?: string,
-  expanded = false,
+  detail?: { id: string; expanded?: boolean; origin?: string | null },
 ): string => {
   const params = new URLSearchParams({ view });
 
   if (repository) params.set("repository", repository);
 
-  if (page > 1) params.set("page", String(page));
+  const linked = detail?.origin !== detail?.id ? detail?.origin : undefined;
 
-  if (expanded && operationID) return `/workflows/operations/${encodeURIComponent(operationID)}?${params}`;
+  if (page > 1 || linked) params.set("page", String(page));
 
-  if (operationID) params.set("operation", operationID);
+  if (linked) params.set("origin", linked);
+
+  if (detail?.expanded) return `/workflows/operations/${encodeURIComponent(detail.id)}?${params}`;
+
+  if (detail) params.set("operation", detail.id);
 
   return `/workflows?${params}`;
 };
@@ -61,6 +63,7 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
   const expandedID = expandedOperationID(location.pathname);
   const expanded = expandedID !== null;
   const selectedID = expandedID ?? params.get("operation");
+  const origin = selectedID && (params.get("origin") || selectedID);
   const requestedView = params.get("view");
   const repository = params.get("repository") ?? "";
   const pageParam = params.get("page");
@@ -75,7 +78,7 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
 
   const selectedOperation = operations.find((operation) => operation.id === selectedID);
 
-  const selectedIndex = selectedID ? visibleOperations.findIndex((item) => item.id === selectedID) : -1;
+  const selectedIndex = origin ? visibleOperations.findIndex((item) => item.id === origin) : -1;
 
   const requestedPage =
     pageParam !== null ? positivePage(pageParam) : Math.floor(Math.max(0, selectedIndex) / pageSize) + 1;
@@ -88,8 +91,10 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
     [view, repository, page],
   );
 
-  const selectOperation = (id: string): void => openHistoryRow(historyURL(view, repository, page, id));
-  const operationHref = (id: string, asExpanded: boolean): string => historyURL(view, repository, page, id, asExpanded);
+  const selectOperation = (id: string): void => openHistoryRow(historyURL(view, repository, page, { id }));
+
+  const operationHref = (id: string, asExpanded: boolean): string =>
+    historyURL(view, repository, page, { id, expanded: asExpanded, origin });
 
   const changePage = (next: number): void => navigate(historyURL(view, repository, next));
 
@@ -113,7 +118,7 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
           emptyMessage={repository ? "No operations match these filters." : emptyMessages[view]}
           results={results}
           onPageChange={changePage}
-          selectedID={selectedID}
+          selectedID={origin}
           onSelect={selectOperation}
         />
       </div>
@@ -126,7 +131,7 @@ const WorkflowsPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JS
           operationHref={operationHref}
           operations={operations}
           selectedID={selectedID}
-          returnRowID={selectedID}
+          returnRowID={origin ?? selectedID}
           resultsID="operation-results"
           onClose={closeDetail}
         />

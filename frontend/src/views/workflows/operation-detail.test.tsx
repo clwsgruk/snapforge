@@ -1,17 +1,11 @@
-import { readFileSync } from "node:fs";
-
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { emptyDashboard } from "@monitor/test-dashboard";
+import { operations } from "@monitor/test-operations";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
-
-const fixture: { operations: SnapshotOperation[] } = JSON.parse(
-  readFileSync(`${process.cwd()}/../fixtures/snapshot/dashboard.json`, "utf8"),
-);
-
-const operations = fixture.operations;
 
 const operation = (id: string): SnapshotOperation => {
   const found = operations.find((candidate) => candidate.id === id);
@@ -28,6 +22,7 @@ const renderOperation = (selected: SnapshotOperation): void => {
   render(
     <OperationDetailView
       expanded={false}
+      controllerRepository={emptyDashboard.controller_repository}
       operation={selected}
       operationHref={operationHref}
       operations={operations}
@@ -43,58 +38,88 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("shows exhausted validation, retry lineage, per-attempt jobs and evidence from the fixture", () => {
+test("the visible overview identifies the failed validator, job and evidence for each repair attempt", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-30T12:05:00Z"));
+  renderOperation(operation("op-repair-audacity-2"));
 
-  const exhausted = operation("op-repair-audacity-2");
+  const overview = within(screen.getByRole("tabpanel", { name: "Overview" }));
+  const latest = within(overview.getByRole("region", { name: "Latest repair attempt" }));
+  const root = "https://github.com/clwsgruk/snapforge/actions/runs/17004";
 
-  renderOperation(exhausted);
+  expect(overview.getByRole("heading", { name: "Validation failed · 3 of 3 attempts" })).toBeVisible();
+  expect(latest.getByText(/Failed validator:/)).toHaveTextContent("Failed validator: snapcraft-native-lxd");
+  expect(latest.getByRole("link", { name: /Download artifact .*attempt-3-validation/ })).toHaveAttribute(
+    "href",
+    root + "/artifacts/99007",
+  );
+  expect(latest.getByText("sha256:dab7a660840dce6fb31ff4283a9c2f4576f0f3ada325fdf2e4a4d4fa81342132")).toBeVisible();
+  expect(overview.getByRole("link", { name: /repair job log/ })).toHaveAttribute("href", root + "/job/88301");
+  expect(overview.getByRole("link", { name: /report job log/ })).toHaveAttribute("href", root + "/job/88302");
 
-  expect(screen.getByRole("heading", { name: "Repair operation" })).toBeInTheDocument();
-  expect(screen.getAllByText("Validation failed · 3 of 3 attempts", { exact: true }).length).toBeGreaterThan(0);
-  expect(screen.getByText("Operator retry allowed", { exact: true })).toBeInTheDocument();
-  expect(screen.getAllByText(/Failed validator:/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText("snapcraft-native-lxd", { exact: true }).length).toBeGreaterThan(0);
+  fireEvent.click(overview.getByText("Attempt 1"));
+  expect(overview.getByText("Stage package not found: libportaudio2")).toBeVisible();
+  expect(overview.getByRole("link", { name: /Download artifact .*attempt-1-patch/ })).toHaveAttribute(
+    "href",
+    root + "/artifacts/99002",
+  );
+});
 
+test("Record exposes the previous repair and retry eligibility", () => {
+  renderOperation(operation("op-repair-audacity-2"));
   fireEvent.click(screen.getByRole("tab", { name: "Record" }));
 
-  const previous = screen.getByRole("link", { name: "Repair · Time budget exhausted · 2 of 3 attempts" });
+  const record = within(screen.getByRole("tabpanel", { name: "Record" }));
 
-  expect(previous).toHaveAttribute("href", "/workflows?view=failed&operation=op-repair-audacity-1");
-  expect(screen.getByText("Retries op-repair-audacity-1 · op-repair-audacity-2")).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
-
-  const latestEvidence = screen
-    .getAllByRole("link", { name: /Download artifact \(GitHub sign-in required\)/ })
-    .find((link) => link.getAttribute("href")?.includes("99007"));
-
-  expect(latestEvidence).toHaveAttribute(
+  expect(record.getByText("Operator retry allowed")).toBeVisible();
+  expect(record.getByRole("link", { name: "Repair · Time budget exhausted · 2 of 3 attempts" })).toHaveAttribute(
     "href",
-    "https://github.com/clwsgruk/snapforge/actions/runs/17004/artifacts/99007",
+    "/workflows?view=failed&operation=op-repair-audacity-1",
   );
-  expect(screen.getAllByText(/Run 17004 · attempt 1 · expires/).length).toBeGreaterThan(0);
-  expect(
-    screen.getByText("sha256:dab7a660840dce6fb31ff4283a9c2f4576f0f3ada325fdf2e4a4d4fa81342132"),
-  ).toBeInTheDocument();
+  expect(record.getByText("Retries op-repair-audacity-1 · op-repair-audacity-2")).toBeVisible();
+});
 
-  const jobLinks = screen.getAllByRole("link", { name: /job log/ });
+test.each(["op-repair-audacity-2", "op-repair-audacity-1"])(
+  "reports a missing retry ancestor of %s with or without visible descendants",
+  (id) => {
+    const selected = { ...operation(id), lineage: { retry_of: "op-missing" } };
 
-  expect(jobLinks.some((link) => link.getAttribute("href")?.endsWith("/17004/job/88301"))).toBe(true);
-  expect(jobLinks.some((link) => link.getAttribute("href")?.endsWith("/17004/job/88302"))).toBe(true);
-  expect(screen.getAllByRole("link", { name: /Run #17004 · attempt 1/ })[0]).toHaveAttribute(
-    "href",
-    "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
-  );
+    render(
+      <OperationDetailView
+        expanded={false}
+        operation={selected}
+        operations={[selected, ...operations.filter((item) => item.id !== id)]}
+        selectedID={id}
+        operationHref={operationHref}
+        onClose={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Record" }));
+    expect(screen.getByText("Retries op-missing, which is outside this snapshot.")).toBeVisible();
+    expect(screen.queryByText(/Initial operation/)).toBeNull();
+  },
+);
 
-  fireEvent.click(screen.getByText("Attempt 1", { exact: true }));
-  expect(screen.getByText("Stage package not found: libportaudio2")).toBeInTheDocument();
-  expect(
-    screen
-      .getAllByRole("link", { name: /Download artifact \(GitHub sign-in required\)/ })
-      .some((link) => link.getAttribute("href")?.includes("99002")),
-  ).toBe(true);
+test("one rerun and one pull request produce exactly their two destinations", () => {
+  const repository = "org/repo";
+  const recorded_at = "2026-11-30T12:00:00Z";
+  const url = "https://github.com/org/repo/actions/runs/12/attempts/1";
+  const pull = "https://github.com/org/repo/pull/7";
+
+  renderOperation({
+    ...operation("op-apply-rerun-signal"),
+    phases: [],
+    owner: undefined,
+    receipts: [
+      { repository, recorded_at, effect: "rerun", url, target_run: { repository, run_id: 12, run_attempt: 1 } },
+      { repository, recorded_at, effect: "pull-request", number: 7, url: pull },
+    ],
+  });
+
+  const overview = within(screen.getByRole("tabpanel", { name: "Overview" }));
+
+  expect(overview.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([url, pull]);
+  expect(overview.queryByText(/unavailable/)).toBeNull();
 });
 
 test("shows why an already-fixed repair ended without offering a retry", () => {
@@ -106,16 +131,17 @@ test("shows why an already-fixed repair ended without offering a retry", () => {
     status: "skipped",
     outcome: "no-change",
     reason,
-    label: "",
+    label: "No change needed",
     operator_retry_allowed: false,
     created_at: "2026-12-07T17:57:00Z",
     updated_at: "2026-12-07T18:04:00Z",
     phases: [],
   });
 
-  expect(screen.getAllByText("No change needed").length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading", { name: "No change needed" })).toBeVisible();
   expect(screen.getByText(reason)).toBeInTheDocument();
-  expect(screen.queryByText("Operator retry allowed")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Record" }));
+  expect(screen.getByText("Operator retry unavailable")).toBeVisible();
 });
 
 test("shows validated attempt phases and effect receipts", () => {
@@ -128,7 +154,7 @@ test("shows validated attempt phases and effect receipts", () => {
     "https://github.com/clwsgruk/snapforge/actions/runs/17010/job/88501",
   );
   expect(screen.getByRole("heading", { name: "Receipts" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Open recorded effect/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /Open staging branch/ })).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/obs-studio/tree/snapforge/proposal-obs-1",
   );
@@ -155,7 +181,7 @@ test.each([
     kind: "repair",
     status,
     outcome,
-    label: "",
+    label: expectedLabel,
     reason,
     created_at: "2026-11-30T12:00:00Z",
     updated_at: "2026-11-30T12:05:00Z",
@@ -172,7 +198,7 @@ test.each([
 
   renderOperation(selected);
 
-  expect(screen.getAllByText(expectedLabel, { exact: true }).length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading", { name: expectedLabel })).toBeVisible();
   expect(screen.getByText(reason, { exact: true })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Run #17099 · attempt 2/ })).toHaveAttribute(
     "href",
@@ -202,6 +228,7 @@ test("links the latest Actions run attempt and uses an expanded h2", () => {
   render(
     <OperationDetailView
       expanded
+      controllerRepository={emptyDashboard.controller_repository}
       operation={selected}
       operationHref={operationHref}
       operations={operations}
@@ -211,7 +238,10 @@ test("links the latest Actions run attempt and uses an expanded h2", () => {
   );
 
   expect(screen.getByRole("heading", { name: "Repair operation", level: 2 })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Run #17004 · attempt 2/ })).toHaveAttribute(
+
+  const timeline = within(screen.getByRole("list", { name: "Workflow runs, newest first" }));
+
+  expect(timeline.getAllByRole("link")[0]).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/2",
   );
@@ -251,8 +281,8 @@ test("shows the recorded effect as unavailable when its URL belongs to another r
   if (!receipt) throw new Error("Missing receipt fixture");
 
   renderOperation({ ...base, receipts: [{ ...receipt, url: "https://github.com/other/repository/x" }] });
-  expect(screen.queryByRole("link", { name: /Open recorded effect/ })).not.toBeInTheDocument();
-  expect(screen.getByText(/Open recorded effect/)).toHaveTextContent("(unavailable)");
+  expect(screen.queryByRole("link", { name: /Open staging branch/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/Open staging branch/)).toHaveTextContent("(unavailable)");
 });
 
 const DetailJourney = (): React.JSX.Element => {
@@ -319,6 +349,7 @@ test("files follow their recorded attempt and unmatched logs stay available once
   render(
     <OperationDetailView
       expanded={false}
+      controllerRepository={emptyDashboard.controller_repository}
       operation={selected}
       operations={[selected]}
       selectedID={selected.id}

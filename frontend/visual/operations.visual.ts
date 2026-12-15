@@ -32,7 +32,7 @@ const patch = [
 
 const patchBytes = Buffer.from(patch, "utf8");
 const patchDigest = `sha256:${createHash("sha256").update(patchBytes).digest("hex")}`;
-const compare = "https://github.com/clwsgruk/audacity/compare/abc123...def456";
+const compare = `https://github.com/clwsgruk/audacity/compare/${"a".repeat(40)}...${"b".repeat(40)}`;
 
 const validatedRepair: SnapshotOperation = {
   ...exhausted,
@@ -124,7 +124,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
         id: "op-unknown",
         status: "unknown",
         outcome: "outcome-unknown",
-        label: "",
+        label: "Outcome unknown",
         reason: "The sweep found no recoverable result envelope.",
         attempts: [],
         budget: undefined,
@@ -136,7 +136,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
         id: "op-reconciling",
         status: "running",
         outcome: undefined,
-        label: "",
+        label: "Running",
         reason: "Publication is overdue; awaiting reconciliation.",
         attempts: [],
         budget: undefined,
@@ -148,7 +148,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       );
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/workflows?view=unknown&operation=op-unknown");
-      await expect(page.getByText("Outcome unknown", { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Outcome unknown" })).toBeVisible();
       await expect(page.getByRole("link", { name: /Run #17004 · attempt 1/ })).toHaveAttribute(
         "href",
         "https://github.com/clwsgruk/snapforge/actions/runs/17004/attempts/1",
@@ -161,7 +161,7 @@ test.describe("operation design captures", { tag: "@design" }, () => {
       });
 
       await page.goto("/workflows?view=in-flight&operation=op-reconciling");
-      await expect(page.getByText("Running", { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Running" })).toBeVisible();
       await expect(page.getByRole("link", { name: /Run #17004 · attempt 1/ })).toBeVisible();
       await page
         .locator(".history-detail")
@@ -270,4 +270,34 @@ test("read a failed job’s recorded prompt from its classification operation", 
   await section.getByText("job-42-prompt.txt", { exact: false }).focus();
   await page.keyboard.press("Enter");
   await expect(section.getByText(text, { exact: true })).toBeVisible();
+});
+
+test("following a retry across pages keeps the originating row through expansion, history and close", async ({
+  page,
+}) => {
+  const operations = Array.from({ length: 26 }, (_, index) => ({
+    ...exhausted,
+    id: `op-${String(index).padStart(2, "0")}`,
+    label: `Repair ${index}`,
+    lineage: index === 0 ? { retry_of: "op-25" } : undefined,
+  }));
+
+  await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: { ...dashboard, operations } }));
+  await page.goto("/workflows?view=failed");
+
+  const opener = page.getByRole("button", { name: "Open details for Repair operation op-00", includeHidden: true });
+
+  await opener.click();
+  await page.getByRole("tab", { name: "Record" }).click();
+  await page.getByRole("link", { name: "Repair · Repair 25" }).click();
+  await expect(page.getByRole("heading", { name: "Repair 25" })).toBeVisible();
+  await expect(opener).toBeAttached();
+  await page.getByRole("link", { name: "Open full screen" }).click();
+  await expect(page.getByRole("link", { name: "Collapse to fly-out" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(opener).toBeAttached();
+  await page.goForward();
+  await page.getByRole("button", { name: "Back to operation history" }).click();
+  await expect(opener).toBeFocused();
 });

@@ -1,7 +1,5 @@
-import { GitHubLink } from "@monitor/components/github-link";
 import { ReceiptEffectLink } from "@monitor/components/receipt-effect-link";
 import type { OperationReceipt } from "@monitor/lib/dashboard-types";
-import { receiptRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
 export const ReceiptList = ({ receipts }: { receipts: OperationReceipt[] }): React.JSX.Element => (
@@ -14,10 +12,6 @@ export const ReceiptList = ({ receipts }: { receipts: OperationReceipt[] }): Rea
         </div>
         <div className="operation-receipt-list__links">
           <ReceiptEffectLink receipt={receipt} />
-          <GitHubLink url={receiptRunURL(receipt)}>
-            Open target run attempt
-            <span className="monitor-visually-hidden"> for {receipt.repository}</span>
-          </GitHubLink>
         </div>
         <small>
           Recorded <time dateTime={receipt.recorded_at}>{receipt.recorded_at}</time>

@@ -2,17 +2,13 @@ import type {
   OperationAttempt,
   OperationEvidence,
   OperationPhase,
-  OperationReceipt,
   OperationRun,
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
-import { attemptURL, positiveInteger, repositoryPattern, runURL } from "@monitor/lib/github-run";
-import { githubURL } from "@monitor/lib/github-url";
-import { defaultControllerRepository } from "@monitor/lib/repository";
+import { attemptURL, positiveInteger, runURL } from "@monitor/lib/github-run";
 
-export type OperationView = "all" | "in-flight" | "failed" | "completed" | "cancelled" | "unknown";
-
-const views: OperationView[] = ["all", "in-flight", "failed", "completed", "cancelled", "unknown"];
+export const views = ["all", "in-flight", "failed", "completed", "cancelled", "unknown"] as const;
+export type OperationView = (typeof views)[number];
 
 export const isOperationView = (value: string | null): value is OperationView =>
   value !== null && views.some((view) => view === value);
@@ -32,7 +28,8 @@ export const operationMatchesView = (operation: SnapshotOperation, view: Operati
 };
 
 const newestFirst = (left: SnapshotOperation, right: SnapshotOperation): number =>
-  right.updated_at.localeCompare(left.updated_at) || left.id.localeCompare(right.id);
+  (timestamp(right.updated_at) ?? -Infinity) - (timestamp(left.updated_at) ?? -Infinity) ||
+  left.id.localeCompare(right.id);
 
 export const newestOperations = (operations: SnapshotOperation[]): SnapshotOperation[] => {
   const ordered = [...operations];
@@ -43,7 +40,8 @@ export const newestOperations = (operations: SnapshotOperation[]): SnapshotOpera
 };
 
 const operationOrder = (left: SnapshotOperation, right: SnapshotOperation): number =>
-  left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id);
+  (timestamp(left.created_at) ?? Infinity) - (timestamp(right.created_at) ?? Infinity) ||
+  left.id.localeCompare(right.id);
 
 // Follow one deterministic path through a retry chain. Visited IDs make malformed
 // cycles and branches safe to render without reconstructing a parent-ID tree.
@@ -127,49 +125,66 @@ export const actionsJobURL = (phase: OperationPhase): string | undefined => {
   return `${base}/job/${run.job_id}`;
 };
 
-type WorkflowAttempt = { run: OperationRun; phases: OperationPhase[]; time: number; iteration: number; key: string };
+type WorkflowAttempt = { run: OperationRun; phases: OperationPhase[]; key: string };
+type Workflow = { run: OperationRun; time: number; iteration: number; attempts: Map<number, WorkflowAttempt> };
 
-const runKey = (run: OperationRun): string => JSON.stringify([run.repository, run.run_id, run.run_attempt]);
-
-function newestWorkflow(left: WorkflowAttempt, right: WorkflowAttempt): number {
-  // Attempt numbers are local to a workflow run. A new repair can start at
-  // attempt 1 even when the prior revision needed several staging reruns.
-  if (left.run.repository === right.run.repository && left.run.run_id === right.run.run_id)
-    return right.run.run_attempt - left.run.run_attempt;
-
-  if (left.time && right.time && left.time !== right.time) return right.time - left.time;
-
-  if (left.iteration && right.iteration && left.iteration !== right.iteration) return right.iteration - left.iteration;
-
-  return right.run.run_id - left.run.run_id;
+// Rank whole runs before comparing attempts. Pairwise fallbacks for undated
+// phases can otherwise give contradictory orders for three different runs.
+function newestWorkflow(left: Workflow, right: Workflow): number {
+  return (
+    right.time - left.time ||
+    right.iteration - left.iteration ||
+    right.run.run_id - left.run.run_id ||
+    left.run.repository.localeCompare(right.run.repository)
+  );
 }
 
 export function workflowAttempts(operation: SnapshotOperation): WorkflowAttempt[] {
-  const groups = new Map<string, WorkflowAttempt>();
+  const workflows = new Map<string, Workflow>();
 
-  for (const phase of operation.phases) {
-    const key = runKey(phase.run);
-    const group = groups.get(key) ?? { key, run: phase.run, phases: [], time: 0, iteration: 0 };
+  function add(run: OperationRun, phase?: OperationPhase): void {
+    const key = JSON.stringify([run.repository, run.run_id]);
 
-    group.phases.push(phase);
-    group.time = Math.max(group.time, timestamp(phase.completed_at ?? phase.started_at) ?? 0);
-    group.iteration = Math.max(group.iteration, phase.iteration ?? 0);
-    groups.set(key, group);
+    const workflow = workflows.get(key) ?? {
+      run,
+      time: -Infinity,
+      iteration: 0,
+      attempts: new Map<number, WorkflowAttempt>(),
+    };
+
+    const previous = workflow.attempts.get(run.run_attempt);
+
+    if (!phase && previous) return;
+
+    const attempt = previous ?? { run, phases: [], key: key + "/" + run.run_attempt };
+
+    const time = phase
+      ? (timestamp(phase.completed_at) ?? timestamp(phase.started_at))
+      : timestamp(operation.created_at);
+
+    if (phase) attempt.phases.push(phase);
+
+    workflow.time = Math.max(workflow.time, time ?? -Infinity);
+    workflow.iteration = Math.max(workflow.iteration, phase?.iteration ?? 0);
+    workflow.attempts.set(run.run_attempt, attempt);
+    workflows.set(key, workflow);
   }
 
-  const owner = operation.owner?.run;
+  for (const phase of operation.phases) add(phase.run, phase);
 
-  if (owner && !groups.has(runKey(owner))) {
-    const key = runKey(owner);
+  if (operation.owner) add(operation.owner.run);
 
-    groups.set(key, { key, run: owner, phases: [], time: timestamp(operation.created_at) ?? 0, iteration: 0 });
-  }
+  const ordered = [...workflows.values()];
 
-  const attempts = [...groups.values()];
+  ordered.sort(newestWorkflow);
 
-  attempts.sort(newestWorkflow);
+  return ordered.flatMap(({ attempts }) => {
+    const entries = [...attempts.values()];
 
-  return attempts;
+    entries.sort((a, b) => b.run.run_attempt - a.run.run_attempt);
+
+    return entries;
+  });
 }
 
 export const latestActionsRunURL = (operation: SnapshotOperation): string | undefined => {
@@ -181,9 +196,11 @@ export const latestActionsRunURL = (operation: SnapshotOperation): string | unde
 export const evidenceURL = (
   evidence: OperationEvidence,
   operation: SnapshotOperation,
-  now: Date = new Date(),
-  controllerRepository = defaultControllerRepository,
+  now: Date,
+  controllerRepository?: string,
 ): string | undefined => {
+  if (!controllerRepository) return undefined;
+
   const hasSource = operation.phases.some(
     (phase) =>
       phase.run.repository === controllerRepository &&
@@ -202,20 +219,4 @@ export const evidenceURL = (
   if (expiresAt === undefined || expiresAt <= now.getTime()) return undefined;
 
   return `${base}/artifacts/${evidence.artifact_id}`;
-};
-
-export const receiptRunURL = (receipt: OperationReceipt): string | undefined =>
-  receipt.target_run
-    ? attemptURL(receipt.target_run.repository, receipt.target_run.run_id, receipt.target_run.run_attempt)
-    : undefined;
-
-export const receiptURL = (receipt: OperationReceipt): string | undefined => {
-  const url = githubURL(receipt.url);
-
-  if (!url || !repositoryPattern.test(receipt.repository)) return undefined;
-
-  const repositoryPath = `/${receipt.repository}`;
-  const pathname = new URL(url).pathname;
-
-  return pathname === repositoryPath || pathname.startsWith(`${repositoryPath}/`) ? url : undefined;
 };

@@ -6,24 +6,23 @@ import type {
   OperationAttempt,
   OperationEvidence,
   OperationPhase,
-  OperationReceipt,
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
-import { defaultControllerRepository } from "@monitor/lib/repository";
+import { emptyDashboard } from "@monitor/test-dashboard";
 import {
   actionsJobURL,
   actionsRunURL,
   evidenceURL,
   latestActionsRunURL,
   phasesForAttempt,
-  receiptRunURL,
-  receiptURL,
+  newestOperations,
+  workflowAttempts,
   retryLineage,
 } from "@monitor/views/workflows/lib/operation-graph";
 
 import { repairRounds } from "./repair-rounds";
 
-const controller = defaultControllerRepository;
+const controller = emptyDashboard.controller_repository;
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
@@ -55,20 +54,12 @@ const operation = (id: string, phases: OperationPhase[] = [], retryOf?: string):
   kind: "repair",
   status: "failed",
   outcome: "validation-exhausted",
-  label: "",
+  label: "Validation failed",
   lineage: { retry_of: retryOf },
   created_at: "2026-11-30T11:00:00Z",
   updated_at: "2026-11-30T12:00:00Z",
   operator_retry_allowed: true,
   phases,
-});
-
-const receipt = (repository: string, url?: string): OperationReceipt => ({
-  effect: "comment",
-  repository,
-  url,
-  target_run: { repository, run_id: 1, run_attempt: 1 },
-  recorded_at: "2026-11-30T12:00:00Z",
 });
 
 const evidencePhases = (
@@ -210,7 +201,7 @@ test("evidence links require a fresh redacted artifact and a controller phase", 
         ? `https://github.com/clwsgruk/snapforge/actions/runs/${runID}/artifacts/${artifactID}`
         : undefined;
 
-      const href = evidenceURL(evidence, operation("op-evidence", phases), now);
+      const href = evidenceURL(evidence, operation("op-evidence", phases), now, controller);
 
       expect(href).toBe(expected);
     }
@@ -259,7 +250,8 @@ test("generated repository coordinates produce only HTTPS GitHub run links", () 
     const validRepository = tc.draw(gs.booleans());
     const invalid = tc.draw(gs.sampledFrom(["", "/repo", "-owner/repo", "owner/.repo", "owner/repo/sub"]));
     const repository = validRepository ? `owner-${suffix}/repo_${suffix}.test` : invalid;
-    const coordinates = [0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1, suffix];
+    const valid = [suffix, Number.MAX_SAFE_INTEGER];
+    const coordinates = [0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1, ...valid];
     const runID = tc.draw(gs.sampledFrom(coordinates));
     const runAttempt = tc.draw(gs.sampledFrom(coordinates));
     const jobID = tc.draw(gs.sampledFrom(coordinates));
@@ -274,11 +266,6 @@ test("generated repository coordinates produce only HTTPS GitHub run links", () 
     const runURL = actionsRunURL(linkedPhase.run);
     const jobURL = actionsJobURL(linkedPhase);
 
-    const targetReceipt = {
-      ...receipt(repository),
-      target_run: { repository, run_id: runID, run_attempt: runAttempt },
-    };
-
     const validCoordinates = {
       ...linkedPhase.run,
       repository: `org/r-${suffix}`,
@@ -291,36 +278,46 @@ test("generated repository coordinates produce only HTTPS GitHub run links", () 
       `https://github.com/org/r-${suffix}/actions/runs/${suffix}/job/${suffix + 1}`,
     );
 
-    const validRun = validRepository && runID === suffix && runAttempt === suffix;
+    const validRun = validRepository && valid.includes(runID) && valid.includes(runAttempt);
     const root = `https://github.com/${repository}/actions/runs/${runID}`;
     const expectedRun = validRun ? `${root}/attempts/${runAttempt}` : undefined;
 
     expect(runURL).toBe(expectedRun);
-    expect(jobURL).toBe(validRun && jobID === suffix ? `${root}/job/${jobID}` : undefined);
-    expect(receiptRunURL(targetReceipt)).toBe(expectedRun);
-    expect(receiptRunURL({ ...targetReceipt, target_run: undefined })).toBeUndefined();
+    expect(jobURL).toBe(validRun && valid.includes(jobID) ? `${root}/job/${jobID}` : undefined);
   }));
 
-test("receipt URLs require generated repository paths on GitHub HTTPS", () =>
+test("orders instants at millisecond precision, then IDs, then unknown times", () => {
+  const item = (id: string, updated_at: string): SnapshotOperation => ({ ...operation(id), updated_at });
+
+  const rows = [
+    item("b", "2026-11-30T11:00:00Z"),
+    item("a", "2026-11-30T12:00:00+01:00"),
+    item("invalid", "unavailable"),
+    item("newest", "2026-11-30T11:00:00.123Z"),
+  ];
+
+  expect(newestOperations(rows).map(({ id }) => id)).toEqual(["newest", "a", "b", "invalid"]);
+});
+
+test("ranks complete workflow runs independently of phase order, then attempts within each run", () =>
   hegel.test((tc) => {
-    const number = tc.draw(gs.integers({ minValue: 1, maxValue: 999999 }));
-    const name = `repo-${number}`;
-    const repo = `owner/${name}`;
-    const root = `https://github.com/${repo}`;
-    const arbitrary = tc.draw(gs.text({ maxSize: 80 }));
+    const latest = tc.draw(gs.integers({ minValue: 2, maxValue: 1_000_000 }));
+    const first = phase(100, 1, latest);
+    const next = { ...phase(100, 0, 1), run: { ...first.run, run_attempt: 2 } };
+    const tied = phase(100, 1, latest, undefined, "org/project");
+    const older = phase(300, 0, latest - 1);
+    const undated = { ...phase(200, 0, 0), started_at: undefined, completed_at: undefined };
+    const phases = tc.draw(gs.permutations([first, next, tied, older, undated]));
+    const item = operation("op", phases);
 
-    expect(receiptURL(receipt(repo, root))).toBe(root);
-    expect(receiptURL(receipt(repo, `${root}/issues/${number}`))).toBe(`${root}/issues/${number}`);
-
-    for (const url of [
-      `javascript:${arbitrary}`,
-      `http://github.com/${repo}`,
-      `https://evil.example/${repo}`,
-      `${root}-other/issues/1`,
-      `https://github.com/another/${name}/issues/1`,
-    ]) {
-      expect(receiptURL(receipt(repo, url))).toBeUndefined();
-    }
+    expect(workflowAttempts(item).map(({ run }) => run)).toEqual([
+      next.run,
+      first.run,
+      tied.run,
+      older.run,
+      undated.run,
+    ]);
+    expect(latestActionsRunURL(item)).toBe(`https://github.com/${controller}/actions/runs/100/attempts/2`);
   }));
 
 test("links a pending operation to its reserved run", () => {
