@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"maps"
-	"sync"
 	"testing"
 	"time"
 
@@ -19,31 +18,30 @@ type dispatchCall struct {
 }
 
 type recordingDispatcher struct {
-	mu     sync.Mutex
 	calls  []dispatchCall
 	reruns []int64
 	err    error
 }
 
 func (d *recordingDispatcher) DispatchWorkflow(_ context.Context, repository, workflow, ref string, inputs map[string]string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
 	d.calls = append(d.calls, dispatchCall{repository: repository, workflow: workflow, ref: ref, inputs: inputs})
 
 	return d.err
 }
 
 func (d *recordingDispatcher) RerunFailedJobs(_ context.Context, _ string, runID int64) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
 	d.reruns = append(d.reruns, runID)
 
 	return d.err
 }
 
-func (d *recordingDispatcher) client(context.Context) (DispatchClient, error) { return d, nil }
+func (d *recordingDispatcher) provider(context.Context) (DispatchClient, error) { return d, nil }
+
+func testDispatcher() (*Dispatcher, *recordingDispatcher) {
+	client := &recordingDispatcher{}
+
+	return NewDispatcher(client.provider, DispatcherOptions{Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor}), client
+}
 
 func actionView() View {
 	return View{
@@ -62,11 +60,7 @@ func actionView() View {
 }
 
 func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
-	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(client.client, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-		Now: func() time.Time { return time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC) },
-	})
+	dispatcher, client := testDispatcher()
 	request := DispatchRequest{
 		RequestID: "req-duplicate", Action: operation.ActionApprove, SubjectID: "action-proposal",
 		BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -98,10 +92,7 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 }
 
 func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
-	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(client.client, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-	})
+	dispatcher, client := testDispatcher()
 
 	_, err := dispatcher.Submit(t.Context(), actionView(), DispatchRequest{
 		RequestID: "req-stale", Action: operation.ActionApprove, SubjectID: "action-proposal",
@@ -117,10 +108,7 @@ func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
 }
 
 func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
-	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(client.client, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-	})
+	dispatcher, client := testDispatcher()
 
 	submission, err := dispatcher.Submit(t.Context(), actionView(), DispatchRequest{RequestID: "req-scan", Action: operation.ActionScan})
 	if err != nil {
@@ -138,10 +126,7 @@ func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
 }
 
 func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
-	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(client.client, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-	})
+	dispatcher, client := testDispatcher()
 	request := DispatchRequest{
 		RequestID: "req-durable", Action: operation.ActionApprove, SubjectID: "action-proposal",
 		BindingHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -170,10 +155,7 @@ func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
 }
 
 func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
-	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(client.client, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-	})
+	dispatcher, client := testDispatcher()
 	view := actionView()
 	item := &view.PendingActions[0]
 	request := DispatchRequest{
@@ -213,8 +195,13 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 
 	view.Operations[1].Owner = &operation.ClaimOwner{
 		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "decision.yml", ID: 18, Attempt: 1},
-		Ref: "refs/heads/main",
+		Ref: "refs/heads/gha",
 	}
+	if _, err := dispatcher.Submit(t.Context(), view, request); !errors.Is(err, ErrActionRefused) || len(client.calls)+len(client.reruns) != 0 {
+		t.Fatalf("retired owner was allowed: %v", err)
+	}
+
+	view.Operations[1].Owner.Ref = operation.ControllerRef
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
 	if err != nil || len(client.calls) != 0 || len(client.reruns) != 1 || client.reruns[0] != 18 {
@@ -230,10 +217,8 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 }
 
 func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
-	client := &recordingDispatcher{err: io.ErrUnexpectedEOF}
-	dispatcher := NewDispatcher(client.client, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-	})
+	dispatcher, client := testDispatcher()
+	client.err = io.ErrUnexpectedEOF
 	view := actionView()
 
 	request := DispatchRequest{RequestID: "req-ambiguous", Action: operation.ActionScan}
@@ -249,10 +234,7 @@ func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
 }
 
 func TestDispatcherRefusesDeferredMonitorAction(t *testing.T) {
-	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(client.client, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-	})
+	dispatcher, client := testDispatcher()
 	view := actionView()
 	view.AllowedControls = nil
 	action := view.PendingActions[0]
@@ -272,8 +254,7 @@ func TestDispatcherRejectsUnavailableScans(t *testing.T) {
 		"untrusted":  func(v *View) { v.Trusted = false },
 	} {
 		t.Run(name, func(t *testing.T) {
-			client := &recordingDispatcher{}
-			d := NewDispatcher(client.client, DispatcherOptions{Actor: operation.OperatorActor})
+			d, client := testDispatcher()
 			view := actionView()
 			disable(&view)
 
@@ -282,5 +263,30 @@ func TestDispatcherRejectsUnavailableScans(t *testing.T) {
 				t.Fatalf("scan refusal = %v, dispatches %v, reruns %v", err, client.calls, client.reruns)
 			}
 		})
+	}
+}
+
+func TestRetryReconciliationUsesOnlyAnUnstartedRepair(t *testing.T) {
+	d, client := testDispatcher()
+	req := DispatchRequest{RequestID: "req-retry", Action: operation.ActionRetry, SubjectID: "op-repair-failed", Reconcile: true}
+	intent := operation.NewIntent(req.Action, req.SubjectID, "", "")
+	subject := operation.Subject{Repository: "owner/target", FindingID: "finding-1"}
+	lineage := operation.Lineage{RetryOf: req.SubjectID}
+	owner := operation.ClaimOwner{Run: operation.Run{Repository: d.repository, Workflow: "decision.yml", ID: 76, Attempt: 1}, Ref: operation.ControllerRef}
+	view := View{Trusted: true, MutationsEnabled: true, Operations: []Operation{
+		{Operation: databranch.Operation{Kind: operation.KindDecision, ID: "op-decision-req-retry", RequestID: req.RequestID, Subject: subject, Lineage: lineage, Intent: &intent, Status: operation.StatusSucceeded, Outcome: operation.OutcomeRetryRequested}},
+		{Operation: databranch.Operation{Kind: operation.KindRepair, ID: "op-repair-retry-req-retry", RequestID: req.RequestID, Subject: subject, Lineage: lineage, Owner: &owner, Status: operation.StatusPending}},
+	}}
+	child := &view.Operations[1]
+	child.Phases = []databranch.Phase{{Status: databranch.PhaseQueued}}
+
+	if _, err := d.Submit(t.Context(), view, req); !errors.Is(err, ErrActionRefused) || len(client.calls)+len(client.reruns) != 0 {
+		t.Fatalf("resumed queued repair: %v", err)
+	}
+
+	child.Phases = nil
+
+	if _, err := d.Submit(t.Context(), view, req); err != nil || len(client.calls) != 0 || len(client.reruns) != 1 || client.reruns[0] != 76 {
+		t.Fatalf("repair replay: %v, calls %v, reruns %v", err, client.calls, client.reruns)
 	}
 }

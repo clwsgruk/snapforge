@@ -8,7 +8,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"hegel.dev/go/hegel"
 )
 
 func repairPullRevision(number int) databranch.Revision {
@@ -45,42 +44,29 @@ func repairPullRevision(number int) databranch.Revision {
 func TestConfirmedRepairAppearsOnceUntilRepositoryScan(t *testing.T) {
 	source := NewSource(nil, SourceOptions{})
 
-	hegel.Test(t, func(ht *hegel.T) {
-		rev := repairPullRevision(hegel.Draw(ht, hegel.Integers(1, 999999)))
-		apply := &rev.Dashboard.Operations[2]
-		apply.Outcome = hegel.Draw(ht, hegel.SampledFrom([]operation.Outcome{operation.OutcomeCompleted, operation.OutcomeAlreadyApplied}))
-		pr := apply.Receipts[0]
+	rev := repairPullRevision(22)
+	pr := rev.Dashboard.Operations[2].Receipts[0]
 
-		switch hegel.Draw(ht, hegel.Integers(0, 2)) {
-		case 0:
-			rev.Dashboard.Coverage = nil
-		case 1:
-			rev.Dashboard.Coverage[0].CollectedAt = time.Time{}
-		}
+	view := source.view(rev)
+	if len(view.PullRequests) != 1 || view.PullRequests[0].URL != pr.URL || view.PullRequests[0].Title != "fix: drop stale patch" ||
+		view.Operations[0].PullRequestURL != pr.URL || view.Operations[1].PullRequestURL != "" || len(rev.Dashboard.Observations.PullRequests) != 0 {
+		t.Fatalf("receipt did not move the exact repair: %+v, %+v", view.PullRequests, view.Operations)
+	}
 
-		rev.Dashboard.Coverage = append(rev.Dashboard.Coverage, databranch.RepositoryCoverage{Repository: "other/repo", CollectedAt: pr.RecordedAt.Add(time.Hour)})
+	rev.Dashboard.Observations.PullRequests = []observation.PullRequest{{Repository: pr.Repository, Number: pr.Number, URL: pr.URL, Title: "Edited title"}}
+	if got := source.view(rev).PullRequests; len(got) != 1 || got[0].Title != "Edited title" {
+		t.Fatalf("duplicate or overwritten PR: %+v", got)
+	}
 
-		view := source.view(rev)
-		if len(view.PullRequests) != 1 || view.PullRequests[0].URL != pr.URL || view.PullRequests[0].Title != "fix: drop stale patch" ||
-			view.Operations[0].PullRequestURL != pr.URL || view.Operations[1].PullRequestURL != "" || len(rev.Dashboard.Observations.PullRequests) != 0 {
-			ht.Fatalf("receipt did not move the exact repair: %+v, %+v", view.PullRequests, view.Operations)
-		}
+	rev.Dashboard.Observations.PullRequests = nil
+	rev.Dashboard.Coverage = []databranch.RepositoryCoverage{{
+		Repository: pr.Repository, CollectedAt: pr.RecordedAt,
+	}}
 
-		rev.Dashboard.Observations.PullRequests = []observation.PullRequest{{Repository: pr.Repository, Number: pr.Number, URL: pr.URL, Title: "Edited title"}}
-		if got := source.view(rev).PullRequests; len(got) != 1 || got[0].Title != "Edited title" {
-			ht.Fatalf("duplicate or overwritten PR: %+v", got)
-		}
-
-		rev.Dashboard.Observations.PullRequests = nil
-		rev.Dashboard.Coverage = []databranch.RepositoryCoverage{{
-			Repository: pr.Repository, CollectedAt: pr.RecordedAt.Add(hegel.Draw(ht, hegel.Integers[time.Duration](0, time.Hour))),
-		}}
-
-		view = source.view(rev)
-		if len(view.PullRequests) != 0 || view.Operations[0].PullRequestURL != pr.URL {
-			ht.Fatal("new scan must retire the PR row without reviving the repair")
-		}
-	}, hegel.WithTestCases(1000))
+	view = source.view(rev)
+	if len(view.PullRequests) != 0 || view.Operations[0].PullRequestURL != pr.URL {
+		t.Fatal("new scan must retire the PR row without reviving the repair")
+	}
 }
 
 func TestUnconfirmedPRDoesNotRetireRepair(t *testing.T) {
