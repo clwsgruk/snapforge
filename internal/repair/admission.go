@@ -33,15 +33,6 @@ type AdmissionEvidence struct {
 	WorkflowPath   string
 }
 
-// Pending reports whether the dashboard has the exact reservation and budget.
-func (b AdmissionBinding) Pending(dashboard databranch.Dashboard) bool {
-	return slices.ContainsFunc(dashboard.Operations, func(item databranch.Operation) bool {
-		return item.ID == b.OperationID && item.Kind == operation.KindRepair && item.Status == operation.StatusPending &&
-			item.Subject == b.Subject && item.Lineage == b.Lineage && item.RequestID == b.RequestID &&
-			item.Budget != nil && item.Budget.UsedIterations == b.RepairIteration
-	})
-}
-
 // Evidence resolves the published finding and latest authoritative source
 // classification. Automatic repairs require current scan coverage, and initial
 // repairs require the same workflow attempt that produced the finding.

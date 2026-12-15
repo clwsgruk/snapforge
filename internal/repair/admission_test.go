@@ -11,45 +11,34 @@ import (
 	"hegel.dev/go/hegel"
 )
 
-func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		binding := AdmissionBinding{
-			OperationID: "op-repair-test",
-			Subject:     operation.Subject{Repository: "snapcrafters/example", FindingID: "finding-test"},
-		}
-		binding.RequestID = "req-" + hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,30}`, true))
-		binding.RepairIteration = hegel.Draw(ht, hegel.Integers[int](0, operation.MaxRepairIterations-1))
-		binding.Lineage.ParentOperationID = "op-repair-predecessor"
-		pending := databranch.Operation{
-			ID: binding.OperationID, Kind: operation.KindRepair, Status: operation.StatusPending,
-			Subject: binding.Subject, Lineage: binding.Lineage, RequestID: binding.RequestID,
-			Budget: &databranch.RepairBudget{UsedIterations: binding.RepairIteration},
-		}
+func TestRepairAdmissionRejectsIncompleteOrSpentClaims(t *testing.T) {
+	for _, name := range []string{"terminal", "missing budget", "spent budget", "no observation", "missing owner", "wrong operation", "other kind"} {
+		t.Run(name, func(t *testing.T) {
+			d, run, id := automaticClaim(workerRequestFixture().BaseSHA)
+			op := &d.Operations[0]
 
-		dashboard := databranch.Dashboard{Operations: []databranch.Operation{pending}}
-		if !binding.Pending(dashboard) {
-			ht.Fatal("matching operation was not admitted")
-		}
+			switch name {
+			case "terminal":
+				op.Status = operation.StatusSucceeded
+			case "missing budget":
+				op.Budget = nil
+			case "spent budget":
+				op.Budget.UsedIterations = operation.MaxRepairIterations
+			case "no observation":
+				op.RepairObservation = nil
+			case "missing owner":
+				op.Owner = nil
+			case "wrong operation":
+				id += "-other"
+			case "other kind":
+				op.Kind = operation.KindClassify
+			}
 
-		switch hegel.Draw(ht, hegel.Integers[int](0, 5)) {
-		case 0:
-			binding.RequestID += "-old"
-		case 1:
-			binding.Subject.FindingID += "-other"
-		case 2:
-			binding.Subject.Repository = "example/other"
-		case 3:
-			binding.RepairIteration++
-		case 4:
-			binding.Lineage.RetryOf = "op-repair-other"
-		case 5:
-			dashboard.Operations[0].Status = operation.StatusSucceeded
-		}
-
-		if binding.Pending(dashboard) {
-			ht.Fatal("mismatched or terminal operation admitted")
-		}
-	}, hegel.WithTestCases(40))
+			if _, _, err := claimedRepairRequest(d, run, id, ""); err == nil {
+				t.Fatal("invalid repair claim admitted")
+			}
+		})
+	}
 }
 
 func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.T) {
@@ -244,14 +233,5 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	dashboard.Classifications[0].ID = "classification-replaced"
 	if _, err := binding.Evidence(dashboard); err == nil {
 		t.Fatal("replacement classification was accepted")
-	}
-}
-
-func TestAutomaticRepairRequiresPublishedObservation(t *testing.T) {
-	d, run, id := automaticClaim(workerRequestFixture().BaseSHA)
-
-	d.Operations[0].RepairObservation = nil
-	if _, _, err := claimedRepairRequest(d, run, id, ""); !errors.Is(err, ErrInvalidReservation) {
-		t.Fatalf("missing observation: %v", err)
 	}
 }

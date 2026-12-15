@@ -4,12 +4,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -19,8 +19,8 @@ import (
 )
 
 type stagedRepairFixture struct {
-	archive   string
-	candidate operation.RepairCandidate
+	archive []byte
+
 	durableCandidate
 	record databranch.OperationRecord
 	audit  databranch.AuditRecord
@@ -30,15 +30,9 @@ type stagedRepairFixture struct {
 func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 	t.Helper()
 
-	return buildStagedRepairWorkflowFixture(t, operation.MonitorWorkflow)
-}
-
-func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepairFixture {
-	t.Helper()
-
 	const repository, findingID, opID = "snapcrafters/example", "finding-one", "repair-one"
 
-	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: workflow, ID: 101, Attempt: 2}
+	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 101, Attempt: 2}
 	now := time.Date(2026, 11, 30, 13, 0, 0, 0, time.UTC)
 	patch := []byte("complete verified patch\n")
 	log := []byte("passed")
@@ -49,7 +43,7 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		SchemaVersion: operation.RepairCandidateSchemaVersion, OperationID: opID, Run: run,
 		RepairIteration: 1, Repository: repository, FindingID: findingID, BaseSHA: strings.Repeat("a", 40),
 		FailedHeadSHA: strings.Repeat("d", 40), WorkflowPath: ".github/workflows/build.yml",
-		TreeSHA: strings.Repeat("b", 40), PatchDigest: digestStageFixture(patch), SnapDigest: digestStageFixture(log),
+		TreeSHA: strings.Repeat("b", 40), PatchDigest: operation.PayloadDigest(patch), SnapDigest: operation.PayloadDigest(log),
 		PRTitle: "fix: restore packaging", Summary: "Restore the package build",
 		Agent:   operation.RepairAgentStats{Model: "fixture"},
 		Commits: []operation.RepairCommit{{Subject: "fix: restore packaging", Body: "Repair the package build.", Paths: []string{"snap/snapcraft.yaml"}}},
@@ -89,11 +83,6 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		t.Fatalf("finish candidate ZIP: %v", err)
 	}
 
-	archivePath := filepath.Join(t.TempDir(), "candidate.zip")
-	if err := os.WriteFile(archivePath, archive.Bytes(), 0o600); err != nil {
-		t.Fatalf("write candidate ZIP fixture: %v", err)
-	}
-
 	validation := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-validation", OperationID: opID,
 		Kind: operation.KindRepair, Run: &run, RepairIteration: 1, Status: operation.StatusSucceeded,
@@ -101,7 +90,7 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		Subject: operation.Subject{Repository: repository, FindingID: findingID}, Actor: "github-actions[bot]",
 		Evidence: []operation.EvidenceRef{
 			{
-				Kind: "repair-candidate", Name: "candidate", Digest: digestStageFixture(archive.Bytes()),
+				Kind: "repair-candidate", Name: "candidate", Digest: operation.PayloadDigest(archive.Bytes()),
 				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: now.Add(60 * 24 * time.Hour), Redacted: true,
 			},
 		},
@@ -118,7 +107,7 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 	}
 
 	fixture := stagedRepairFixture{
-		archive: archivePath, candidate: manifest, durableCandidate: durableCandidate{validation: validation, bundle: bundle}, now: now,
+		archive: archive.Bytes(), durableCandidate: durableCandidate{validation: validation, bundle: bundle}, now: now,
 		record: databranch.OperationRecord{
 			SchemaVersion: databranch.RecordSchemaVersion, TerminalEventID: validation.EventID,
 			Events: []databranch.EventReference{{EventID: validation.EventID, PayloadDigest: digest, Outcome: validation.Outcome, Status: validation.Status, OccurredAt: validation.OccurredAt}},
@@ -137,10 +126,6 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 	return fixture
 }
 
-func digestStageFixture(data []byte) string {
-	return fmt.Sprintf("sha256:%x", sha256.Sum256(data))
-}
-
 type stagingRecorder struct {
 	inputs []StageInput
 }
@@ -157,89 +142,6 @@ func (sr *stagingRecorder) Stage(ctx context.Context, input StageInput) (StageRe
 	return StageResult{
 		Repository: "clwsgruk/example", Branch: "maintenance/finding-one-0123456789abcdef", CommitSHA: strings.Repeat("c", 40),
 	}, nil
-}
-
-func (f stagedRepairFixture) stageCandidate(t *testing.T, writable bool) (operation.Envelope, []StageInput) {
-	t.Helper()
-
-	stager := &stagingRecorder{}
-	options := stageOptions{attempt: 3, root: t.TempDir(), canWrite: writable, now: f.now}
-
-	stage, err := stagePublishedRepair(t.Context(), stager, f.record, f.audit, f.durableCandidate, options)
-	if err != nil {
-		t.Fatalf("execute trusted stage: %v", err)
-	}
-
-	if stage.Staging == nil {
-		t.Fatal("missing staging details")
-	}
-
-	if got, want := stage.Staging.ValidationEventID, f.validation.EventID; got != want {
-		t.Errorf("validation event ID = %q, want %q", got, want)
-	}
-
-	if got, want := stage.Staging.ValidationAttempt, f.validation.Run.Attempt; got != want {
-		t.Errorf("validation attempt = %d, want %d", got, want)
-	}
-
-	if got, want := stage.Staging.CandidateDigest, f.validation.Evidence[0].Digest; got != want {
-		t.Errorf("candidate digest = %q, want %q", got, want)
-	}
-
-	return stage, stager.inputs
-}
-
-func TestTrustedStagingBindsCandidateToTheForkCommit(t *testing.T) {
-	t.Parallel()
-
-	fixture := buildStagedRepairFixture(t)
-
-	t.Run("without write credential", func(t *testing.T) {
-		stage, inputs := fixture.stageCandidate(t, false)
-		if got, want := stage.Outcome, operation.OutcomeSkippedNoWriteCredential; got != want {
-			t.Errorf("outcome = %q, want %q", got, want)
-		}
-
-		if got := len(inputs); got != 0 {
-			t.Errorf("stager calls = %d, want 0", got)
-		}
-
-		if got := stage.Staging.Proposal; got != nil {
-			t.Errorf("proposal = %+v, want nil", got)
-		}
-	})
-
-	t.Run("with write credential", func(t *testing.T) {
-		stage, inputs := fixture.stageCandidate(t, true)
-		if got, want := stage.Outcome, operation.OutcomeStaged; got != want {
-			t.Errorf("outcome = %q, want %q", got, want)
-		}
-
-		if got := len(inputs); got != 1 {
-			t.Fatalf("stager calls = %d, want 1", got)
-		}
-
-		if got, want := inputs[0].ExpectedTreeSHA, fixture.candidate.TreeSHA; got != want {
-			t.Errorf("stager tree SHA = %q, want %q", got, want)
-		}
-
-		if got := len(inputs[0].Commits); got != 1 {
-			t.Errorf("stager commit count = %d, want 1", got)
-		}
-
-		proposal := stage.Staging.Proposal
-		if proposal == nil {
-			t.Fatal("missing staged proposal")
-		}
-
-		if got, want := proposal.PatchDigest, fixture.candidate.PatchDigest; got != want {
-			t.Errorf("proposal patch digest = %q, want %q", got, want)
-		}
-
-		if got, want := proposal.StagingCommitSHA, strings.Repeat("c", 40); got != want {
-			t.Errorf("proposal staging commit SHA = %q, want %q", got, want)
-		}
-	})
 }
 
 func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
@@ -285,15 +187,12 @@ func TestTrustedStagingRejectsCorruptArchiveBeforeEffects(t *testing.T) {
 	t.Parallel()
 
 	fixture := buildStagedRepairFixture(t)
-	if err := os.WriteFile(fixture.archive, []byte("bad artifact"), 0o600); err != nil {
-		t.Fatalf("write corrupt archive fixture: %v", err)
-	}
-
+	fixture.archive = []byte("bad artifact")
 	validation := fixture.validation
 	validation.Actor = fixture.audit.Entry.Actor
 	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/main"}
 
-	files, _ := publishedRepairFiles(t, fixture, validation)
+	files := publishedRepairFiles(t, fixture, validation)
 	if _, err := readDurableCandidate(t.Context(), files, validation.Run.Repository, "0123456789abcdef0123456789abcdef01234567", fixture.record); !errors.Is(err, operation.ErrInvalid) {
 		t.Fatalf("corrupt archive: %v", err)
 	}
@@ -334,7 +233,7 @@ func (f testDurableRepairFiles) RawContents(_ context.Context, repository, path,
 }
 
 func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) {
-	fixture := buildStagedRepairWorkflowFixture(t, operation.MonitorWorkflow)
+	fixture := buildStagedRepairFixture(t)
 	validation := fixture.validation
 	validation.Actor = fixture.audit.Entry.Actor
 	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/main"}
@@ -342,7 +241,7 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	run.Attempt++
 	options := DurableStaging{Run: run, OperationID: validation.OperationID, ValidationID: validation.EventID}
 
-	files, fixtureArchive := publishedRepairFiles(t, fixture, validation)
+	files := publishedRepairFiles(t, fixture, validation)
 
 	if !stagingClaimOwns(fixture.record, options) {
 		t.Fatal("same-run stage retry was not recognized")
@@ -356,7 +255,7 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 	}
 
 	read, err := readDurableCandidate(t.Context(), files, run.Repository, "0123456789abcdef0123456789abcdef01234567", fixture.record)
-	if err != nil || read.validation.Evidence[0].Digest != operation.PayloadDigest(fixtureArchive) || read.validation.Run.Attempt != 2 {
+	if err != nil || read.validation.Evidence[0].Digest != operation.PayloadDigest(fixture.archive) || read.validation.Run.Attempt != 2 {
 		t.Fatalf("could not read exact durable candidate: %v", err)
 	}
 
@@ -368,37 +267,38 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, read, stageOptions{
 			attempt: run.Attempt, root: directory, canWrite: writable, now: fixture.now.Add(8 * 24 * time.Hour),
 		})
-		if err != nil || stage.Staging == nil || stage.Staging.ValidationAttempt != validation.Run.Attempt {
+		if err != nil || stage.Staging == nil || stage.Staging.ValidationAttempt != validation.Run.Attempt ||
+			stage.Staging.CandidateDigest != validation.Evidence[0].Digest || stage.Staging.ValidationEventID != validation.EventID {
 			t.Fatalf("stage binding after upload expiry = %+v, err=%v", stage, err)
 		}
 
 		if !writable {
-			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 {
+			if stage.Outcome != operation.OutcomeSkippedNoWriteCredential || len(stager.inputs) != 0 || stage.Staging.Proposal != nil {
 				t.Fatal("missing PAT allowed a write")
 			}
 
 			continue
 		}
 
-		if stage.Outcome != operation.OutcomeStaged || len(stager.inputs) != 1 ||
-			stager.inputs[0].BaseSHA != fixture.candidate.BaseSHA || stager.inputs[0].ExpectedTreeSHA != fixture.candidate.TreeSHA ||
-			stage.Staging.Proposal.CompareURL != "https://github.com/clwsgruk/example/compare/"+fixture.candidate.BaseSHA+"..."+strings.Repeat("c", 40) {
-			t.Fatalf("staging lost validated base/tree or compare URL: %+v", stage)
+		proposal, manifest := stage.Staging.Proposal, fixture.bundle.Manifest
+		if stage.Outcome != operation.OutcomeStaged || len(stager.inputs) != 1 || proposal == nil {
+			t.Fatalf("expected one staging write: %+v", stage)
+		}
+
+		input := stager.inputs[0]
+		if input.BaseSHA != manifest.BaseSHA || input.ExpectedTreeSHA != manifest.TreeSHA || !reflect.DeepEqual(input.Commits, manifest.Commits) {
+			t.Fatalf("staged a different tree or commits: %+v", input)
+		}
+
+		if proposal.PatchDigest != manifest.PatchDigest || proposal.StagingCommitSHA != strings.Repeat("c", 40) ||
+			proposal.CompareURL != "https://github.com/clwsgruk/example/compare/"+manifest.BaseSHA+"..."+proposal.StagingCommitSHA {
+			t.Fatalf("incorrect staging proposal: %+v", proposal)
 		}
 	}
 }
 
-func publishedRepairFiles(t *testing.T, fixture stagedRepairFixture, validation operation.Envelope) (testDurableRepairFiles, []byte) {
+func publishedRepairFiles(t *testing.T, fixture stagedRepairFixture, validation operation.Envelope) testDurableRepairFiles {
 	t.Helper()
-
-	fixtureArchive, err := os.ReadFile(fixture.archive)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.Remove(fixture.archive); err != nil {
-		t.Fatal(err)
-	}
 
 	payload, err := json.Marshal(validation)
 	if err != nil {
@@ -418,11 +318,11 @@ func publishedRepairFiles(t *testing.T, fixture stagedRepairFixture, validation 
 
 	files := testDurableRepairFiles{
 		databranch.EvidencePath(validation.OperationID, validation.EventID, "envelope.json"): payload,
-		databranch.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixtureArchive,
+		databranch.EvidencePath(validation.OperationID, validation.EventID, "candidate.zip"): fixture.archive,
 		"runs/101/attempts/2/results/repair/" + validation.OperationID + ".json":             receipt,
 	}
 
-	return files, fixtureArchive
+	return files
 }
 
 func TestRevisionRestoresExactPredecessorPatchAfterUploadExpiry(t *testing.T) {
@@ -433,7 +333,7 @@ func TestRevisionRestoresExactPredecessorPatchAfterUploadExpiry(t *testing.T) {
 	validation.Actor = fixture.audit.Entry.Actor
 	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/main"}
 
-	files, _ := publishedRepairFiles(t, fixture, validation)
+	files := publishedRepairFiles(t, fixture, validation)
 	binding := AdmissionBinding{
 		Subject: validation.Subject, Lineage: operation.Lineage{ParentOperationID: validation.OperationID},
 		RepairIteration: validation.RepairIteration,
@@ -454,8 +354,8 @@ func TestRevisionRestoresExactPredecessorPatchAfterUploadExpiry(t *testing.T) {
 	}
 
 	patch, err := os.ReadFile(path)
-	if err != nil || digestStageFixture(patch) != fixture.candidate.PatchDigest || request.BaseSHA != fixture.candidate.BaseSHA ||
-		request.FailedHeadSHA != fixture.candidate.FailedHeadSHA || request.WorkflowPath != fixture.candidate.WorkflowPath {
+	if err != nil || operation.PayloadDigest(patch) != fixture.bundle.Manifest.PatchDigest || request.BaseSHA != fixture.bundle.Manifest.BaseSHA ||
+		request.FailedHeadSHA != fixture.bundle.Manifest.FailedHeadSHA || request.WorkflowPath != fixture.bundle.Manifest.WorkflowPath {
 		t.Fatalf("restored revision differs from validated predecessor: %+v, %v", request, err)
 	}
 

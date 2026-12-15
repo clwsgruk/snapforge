@@ -38,53 +38,6 @@ func AdmitClaim(ctx context.Context, run operation.Run, id, guidance, requestPat
 		return err
 	}
 
-	return writeAdmittedRepair(ctx, client, revision, binding, request, requestPath, revisionPatch, now)
-}
-
-func readAdmittedRevision(ctx context.Context, client databranch.Client, repository string) (databranch.Revision, error) {
-	reader := databranch.Reader{Repository: repository}
-
-	revision, err := reader.Current(ctx, client)
-	if err != nil || !revision.Trusted {
-		return databranch.Revision{}, fmt.Errorf("verify published repair reservation: %w", errors.Join(ErrInvalidReservation, err))
-	}
-
-	return revision, nil
-}
-
-func claimedRepairRequest(dashboard databranch.Dashboard, run operation.Run, id, guidance string) (Request, AdmissionBinding, error) {
-	index := slices.IndexFunc(dashboard.Operations, func(item databranch.Operation) bool { return item.ID == id })
-	if index < 0 {
-		return Request{}, AdmissionBinding{}, ErrInvalidReservation
-	}
-
-	claim := dashboard.Operations[index]
-	// A later attempt can replay the publisher or staging job from the original
-	// evidence. Only a fresh claim can authorize another agent invocation.
-	if !claim.Owner.Authorizes(run) ||
-		claim.Owner.Run.Attempt != run.Attempt || claim.Kind != operation.KindRepair || claim.Status != operation.StatusPending || claim.Budget == nil || claim.RepairObservation == nil {
-		return Request{}, AdmissionBinding{}, ErrInvalidReservation
-	}
-
-	binding := AdmissionBinding{
-		OperationID: claim.ID, Subject: claim.Subject, Lineage: claim.Lineage,
-		RequestID: claim.RequestID, RepairIteration: claim.Budget.UsedIterations,
-		observation: claim.RepairObservation,
-	}
-	request := Request{
-		SchemaVersion: RequestSchemaVersion, OperationID: claim.ID, Run: run,
-		RepairIteration: binding.RepairIteration, Finding: observation.Finding{ID: claim.Subject.FindingID, Repository: claim.Subject.Repository},
-		Lineage: claim.Lineage, RequestID: claim.RequestID, Guidance: guidance,
-	}
-
-	return request, binding, request.validate()
-}
-
-func writeAdmittedRepair(ctx context.Context, client *github.Client, revision databranch.Revision, binding AdmissionBinding, request Request, requestPath, revisionPatch string, now time.Time) error {
-	if !binding.Pending(revision.Dashboard) {
-		return ErrInvalidReservation
-	}
-
 	if err := verifyRepairGuidance(ctx, client, binding, request.Run.Repository, revision.SHA, request.Guidance); err != nil {
 		return err
 	}
@@ -124,6 +77,45 @@ func writeAdmittedRepair(ctx context.Context, client *github.Client, revision da
 	}
 
 	return workerprocess.WriteFile(requestPath, data)
+}
+
+func readAdmittedRevision(ctx context.Context, client databranch.Client, repository string) (databranch.Revision, error) {
+	reader := databranch.Reader{Repository: repository}
+
+	revision, err := reader.Current(ctx, client)
+	if err != nil || !revision.Trusted {
+		return databranch.Revision{}, fmt.Errorf("verify published repair reservation: %w", errors.Join(ErrInvalidReservation, err))
+	}
+
+	return revision, nil
+}
+
+func claimedRepairRequest(dashboard databranch.Dashboard, run operation.Run, id, guidance string) (Request, AdmissionBinding, error) {
+	index := slices.IndexFunc(dashboard.Operations, func(item databranch.Operation) bool { return item.ID == id })
+	if index < 0 {
+		return Request{}, AdmissionBinding{}, ErrInvalidReservation
+	}
+
+	claim := dashboard.Operations[index]
+	// A later attempt can replay the publisher or staging job from the original
+	// evidence. Only a fresh claim can authorize another agent invocation.
+	if !claim.Owner.Authorizes(run) ||
+		claim.Owner.Run.Attempt != run.Attempt || claim.Kind != operation.KindRepair || claim.Status != operation.StatusPending || claim.Budget == nil || claim.RepairObservation == nil {
+		return Request{}, AdmissionBinding{}, ErrInvalidReservation
+	}
+
+	binding := AdmissionBinding{
+		OperationID: claim.ID, Subject: claim.Subject, Lineage: claim.Lineage,
+		RequestID: claim.RequestID, RepairIteration: claim.Budget.UsedIterations,
+		observation: claim.RepairObservation,
+	}
+	request := Request{
+		SchemaVersion: RequestSchemaVersion, OperationID: claim.ID, Run: run,
+		RepairIteration: binding.RepairIteration, Finding: observation.Finding{ID: claim.Subject.FindingID, Repository: claim.Subject.Repository},
+		Lineage: claim.Lineage, RequestID: claim.RequestID, Guidance: guidance,
+	}
+
+	return request, binding, request.validate()
 }
 
 func verifyRepairGuidance(ctx context.Context, client *github.Client, binding AdmissionBinding, repository, dataSHA, guidance string) error {

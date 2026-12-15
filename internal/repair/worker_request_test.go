@@ -2,6 +2,8 @@ package repair
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -151,7 +153,16 @@ func TestNormalizeRepairRejectsMalformedAndMisboundResults(t *testing.T) {
 func TestNormalizeRepairRequiresMatchingValidatedEvidence(t *testing.T) {
 	f := buildStagedRepairFixture(t)
 
-	staged, _ := f.stageCandidate(t, true)
+	archive := filepath.Join(t.TempDir(), "candidate.zip")
+	if err := os.WriteFile(archive, f.archive, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	staged, err := stagePublishedRepair(t.Context(), &stagingRecorder{}, f.record, f.audit, f.durableCandidate, stageOptions{attempt: 3, root: t.TempDir(), canWrite: true, now: f.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	for _, name := range []string{"validated", "legacy", "missing archive", "different archive", "different producer", "different patch", "different usage", "worker staging"} {
 		t.Run(name, func(t *testing.T) {
 			e := f.validation
@@ -160,14 +171,14 @@ func TestNormalizeRepairRequiresMatchingValidatedEvidence(t *testing.T) {
 
 			final := operation.RepairAttemptSummary{
 				Iteration: 1, Outcome: operation.RepairAttemptOutcome(operation.OutcomeValidated), StartedAt: e.OccurredAt, CompletedAt: e.OccurredAt,
-				Agent: f.candidate.Agent, PatchDigest: f.candidate.PatchDigest,
+				Agent: f.bundle.Manifest.Agent, PatchDigest: f.bundle.Manifest.PatchDigest,
 			}
-			for _, v := range f.candidate.Validators {
+			for _, v := range f.bundle.Manifest.Validators {
 				final.Validators = append(final.Validators, operation.RepairValidatorSummary{Name: v.ValidatorID, Status: "passed"})
 			}
 
 			e.RepairAttempts = []operation.RepairAttemptSummary{final}
-			path := f.archive
+			path := archive
 
 			switch name {
 			case "legacy":
