@@ -10,7 +10,8 @@ import { OwningOperation } from "@monitor/views/workflows/owning-operation";
 
 import type { AgentRun } from "./agent-run";
 import { readSession, type Session } from "./session-record";
-import { SessionReview, Transcript } from "./session-review";
+import { SessionReview } from "./session-review";
+import { SessionTranscript } from "./session-transcript";
 
 export function useAgentSession(run?: AgentRun, revision?: string): ReturnType<typeof usePolledResource<Session>> {
   const url = run && revision ? evidenceURL(run.operation, run.file.ref.digest, revision) : null;
@@ -71,7 +72,7 @@ export function AgentSessionDetail({
             </>
           ),
         },
-        { label: "Transcript", content: <Transcript session={session} /> },
+        { label: "Transcript", content: <SessionTranscript session={session} /> },
         { label: "GitHub Actions", content: operation && <WorkflowRuns operation={operation} /> },
       ]}
     />

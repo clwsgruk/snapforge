@@ -9,7 +9,6 @@ import { evidenceURL } from "@monitor/lib/public-evidence";
 
 import type { AgentRun } from "./agent-run";
 import { type Session, usd } from "./session-record";
-import { SessionTranscript } from "./session-transcript";
 import "./agent-runs.css";
 
 export function AgentUsage({
@@ -148,8 +147,4 @@ export function SessionReview({
       </section>
     </>
   );
-}
-
-export function Transcript({ session }: { session: Session }): React.JSX.Element {
-  return <SessionTranscript session={session} />;
 }

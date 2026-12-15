@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { withRevision } from "@monitor/app/revision-url";
 import { returnToDetail, useLocation } from "@monitor/app/router";
@@ -107,14 +107,20 @@ type BodyProps = Pick<
 
 function OperationBody(props: BodyProps): React.JSX.Element {
   const { transcript, back, operation, operations, revision, operationHref, controllerRepository } = props;
-  const rounds = repairRounds(operation, operations);
-  const inherited = rounds.flatMap((round) => (round.source.id === operation.id ? [] : round.runs));
-  const runs = [...sessionsFor(operation), ...inherited];
+
+  const { rounds, runs } = useMemo(() => {
+    const attempts = repairRounds(operation, operations);
+    const inherited = attempts.flatMap((round) => (round.source.id === operation.id ? [] : round.runs));
+
+    return { rounds: attempts, runs: [...sessionsFor(operation), ...inherited] };
+  }, [operation, operations]);
+
   const { data: sessions, refresh } = useOperationSessions(runs, revision);
+  const byID = new Map(runs.map((run, index) => [run.id, { run, session: sessions?.[index] }]));
   const latestRun = rounds[0]?.runs.at(-1);
-  const latestSession = latestRun && sessions?.[runs.findIndex((run) => run.id === latestRun.id)];
+  const latestSession = latestRun && byID.get(latestRun.id)?.session;
   const reason = repairState(operation, rounds);
-  const active = runs.findIndex((run) => run.id === transcript && run.kind === "repair");
+  const active = transcript && operation.kind === "repair" ? byID.get(transcript) : undefined;
   const tab = `Agent runs (${runs.length})`;
   const attemptProps = { revision, controllerRepository };
 
@@ -150,7 +156,7 @@ function OperationBody(props: BodyProps): React.JSX.Element {
 
   return (
     <DetailSections
-      linked={active >= 0 && revision ? { label: tab, leave: () => returnToDetail(back) } : undefined}
+      linked={active && revision ? { label: tab, leave: () => returnToDetail(back) } : undefined}
       sections={[
         { label: "Overview", content: overview },
         ...(runs.length && revision
@@ -159,11 +165,11 @@ function OperationBody(props: BodyProps): React.JSX.Element {
                 label: tab,
                 content: (
                   <>
-                    {active >= 0 && (
+                    {active && (
                       <RepairTranscript
-                        key={runs[active].id}
-                        run={runs[active]}
-                        session={sessions?.[active]}
+                        key={active.run.id}
+                        run={active.run}
+                        session={active.session}
                         back={back}
                         retry={refresh}
                       />

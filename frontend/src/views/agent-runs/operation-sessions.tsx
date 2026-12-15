@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import { ReviewCard } from "@monitor/components/review-card";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
@@ -7,23 +7,30 @@ import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
 import type { AgentRun } from "./agent-run";
 import { readSession, type Session, usd } from "./session-record";
-import { AgentUsage, SessionReview, Transcript } from "./session-review";
+import { AgentUsage, SessionReview } from "./session-review";
+import { SessionTranscript } from "./session-transcript";
 
 export function useOperationSessions(
   runs: AgentRun[],
   revision?: string,
 ): ReturnType<typeof usePolledResource<(Session | null)[]>> {
-  const urls = revision ? runs.map((run) => evidenceURL(run.operation, run.file.ref.digest, revision)).join("\n") : "";
+  const urls = useMemo(
+    () => (revision ? runs.map((run) => evidenceURL(run.operation, run.file.ref.digest, revision)) : []),
+    [runs, revision],
+  );
 
   const kind = runs.at(0)?.kind;
+  const key = urls.length ? JSON.stringify([kind, ...urls]) : null;
+
+  // Content is immutable within this revision. Keep successful reads across
+  // retries, but count each invocation independently even if digests match.
+  const cache = useMemo(() => ({ key, loaded: new Map<string, Session>() }), [key]);
 
   const read = useCallback(
     async (signal: AbortSignal) => {
-      const records: (Session | null)[] = [];
+      if (!kind) return [];
 
-      if (!kind) return records;
-
-      const pending = urls.split("\n");
+      const pending = [...new Set(urls)].filter((url) => !cache.loaded.has(url));
 
       for (let start = 0; start < pending.length; start += 6) {
         signal.throwIfAborted();
@@ -31,15 +38,18 @@ export function useOperationSessions(
         const batch = pending.slice(start, start + 6);
         const responses = await Promise.allSettled(batch.map((url) => readSession(url, signal, kind)));
 
-        records.push(...responses.map((response) => (response.status === "fulfilled" ? response.value : null)));
+        signal.throwIfAborted();
+        responses.forEach((response, index) => {
+          if (response.status === "fulfilled") cache.loaded.set(batch[index], response.value);
+        });
       }
 
-      return records;
+      return urls.map((url) => cache.loaded.get(url) ?? null);
     },
-    [urls, kind],
+    [urls, kind, cache],
   );
 
-  return usePolledResource(urls || null, read, "Session evidence unavailable", null);
+  return usePolledResource(cache.key, read, "Session evidence unavailable", null);
 }
 
 export function SessionCards({
@@ -75,7 +85,7 @@ export function SessionCards({
                   <SessionReview run={run} revision={revision} session={session} />
                   <details>
                     <summary>Session transcript</summary>
-                    <Transcript session={session} />
+                    <SessionTranscript session={session} />
                   </details>
                 </>
               ) : (

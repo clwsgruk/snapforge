@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 import { AppLink, followDetail, returnToDetail, useLocation } from "@monitor/app/router";
 import type { AgentRun } from "@monitor/views/agent-runs/agent-run";
 import type { Session } from "@monitor/views/agent-runs/session-record";
-import { Transcript } from "@monitor/views/agent-runs/session-review";
+import { SessionTranscript } from "@monitor/views/agent-runs/session-transcript";
 
 export function transcriptURL(path: string, run: string | null): string {
   const url = new URL(path, window.location.href);
@@ -90,7 +90,7 @@ export function RepairTranscript({
           </button>
         </p>
       )}
-      {session && <Transcript session={session} />}
+      {session && <SessionTranscript session={session} />}
     </section>
   );
 }
