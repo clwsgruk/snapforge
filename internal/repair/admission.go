@@ -3,7 +3,6 @@ package repair
 import (
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
@@ -61,8 +60,8 @@ func (b AdmissionBinding) Evidence(dashboard databranch.Dashboard) (AdmissionEvi
 		return AdmissionEvidence{}, ErrInvalidReservation
 	}
 
-	if b.observation != nil && (finding.ObservationRef != b.observation.ObservationRef ||
-		!finding.LastSeenAt.Equal(b.observation.ObservedAt) || classification.ID != b.observation.ClassificationID) {
+	if b.observation == nil || finding.ObservationRef != b.observation.ObservationRef ||
+		!finding.LastSeenAt.Equal(b.observation.ObservedAt) || classification.ID != b.observation.ClassificationID {
 		return AdmissionEvidence{}, ErrInvalidReservation
 	}
 
@@ -95,22 +94,12 @@ func (b AdmissionBinding) currentAutomaticSource(dashboard databranch.Dashboard,
 		return false
 	}
 
-	if b.observation != nil {
-		_, eligible := databranch.CurrentSourceDefect(finding, dashboard.Classifications)
+	// LatestClassification ranks revisions first. The current scan ranks observation
+	// time first. Both must support the claimed diagnosis for an automatic repair.
+	source, eligible := databranch.CurrentSourceDefect(finding, dashboard.Classifications)
 
-		return eligible && databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
-	}
-
-	return hasCurrentRepairCoverage(dashboard, finding)
-}
-
-func hasCurrentRepairCoverage(dashboard databranch.Dashboard, finding observation.Finding) bool {
-	parts := strings.SplitN(finding.ObservationRef, ":", 4)
-	if dashboard.LastScan == nil || len(parts) != 4 || parts[0] != "scan" || parts[1] != dashboard.LastScan.ID || parts[3] != finding.Repository {
-		return false
-	}
-
-	return databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
+	return eligible && source.ID == b.observation.ClassificationID &&
+		databranch.HasCurrentRepairCoverage(dashboard.LastScan, dashboard.Coverage, finding)
 }
 
 // ValidateGuidance verifies the dispatch guidance against the published operator

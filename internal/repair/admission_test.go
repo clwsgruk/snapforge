@@ -54,29 +54,13 @@ func TestRepairAdmissionBindsPendingOperationIdentity(t *testing.T) {
 
 func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		finding := observation.Finding{ID: "finding-test", Repository: "snapcrafters/example"}
 		head := hegel.Draw(ht, hegel.FromRegex(`[a-f0-9]{40}`, true))
-		run := observation.WorkflowRun{
-			Repository: finding.Repository, ID: 88, Attempt: 5,
-			HeadSHA: head, WorkflowKind: "native", Path: ".github/workflows/test.yml",
-		}
-		finding.Kind, finding.SourceURL, finding.Fingerprint = "failed-run", run.AttemptURL(), "failed-run:native:"+head
-		finding.Status, finding.ObservationRef = observation.FindingOpen, "scan:scan-4:batch-0001:"+finding.Repository
-		previous := observation.Classification{
-			ID: "classification-test", FindingID: finding.ID, Repository: finding.Repository, Authoritative: true,
-			Disposition: observation.NonTransient, CreatedAt: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC),
-		}
-		finding.LastSeenAt = previous.CreatedAt
-		dashboard := databranch.Dashboard{
-			Findings: []observation.Finding{finding}, Classifications: []observation.Classification{previous},
-			LastScan: &databranch.Scan{ID: "scan-4", Status: databranch.ScanComplete},
-			Coverage: []databranch.RepositoryCoverage{{Repository: finding.Repository, ScanID: "scan-4", CollectedAt: previous.CreatedAt}},
-		}
+		dashboard, owner, id := automaticClaim(head)
+		finding, previous, run := dashboard.Findings[0], dashboard.Classifications[0], dashboard.Observations.FailedRuns[0]
 
-		dashboard.Observations.FailedRuns = []observation.WorkflowRun{run}
-		binding := AdmissionBinding{
-			OperationID: operation.AutomaticRepairID(finding.Repository, finding.ID),
-			Subject:     operation.Subject{Repository: finding.Repository, FindingID: finding.ID},
+		_, binding, err := claimedRepairRequest(dashboard, owner, id, "")
+		if err != nil {
+			ht.Fatal(err)
 		}
 
 		evidence, err := binding.Evidence(dashboard)
@@ -97,7 +81,7 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 			ht.Fatal("older scan coverage remained eligible")
 		}
 
-		dashboard.LastScan.ID = "scan-4"
+		dashboard.LastScan.ID = finding.ObservationRef
 
 		dashboard.Coverage[0].Stale = true
 		if _, err := binding.Evidence(dashboard); err == nil {
@@ -119,14 +103,14 @@ func TestAutomaticRepairBindsExactObservationAndLatestClassification(t *testing.
 		if _, err := binding.Evidence(dashboard); err == nil {
 			ht.Fatal("kept an older source-defect classification over the latest revision")
 		}
-	}, hegel.WithTestCases(20))
+	}, hegel.WithTestCases(1000))
 }
 
-func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
+func automaticClaim(head string) (databranch.Dashboard, operation.Run, string) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	failure := observation.WorkflowRun{
 		Repository: "snapcrafters/example", ID: 3, Attempt: 1,
-		HeadSHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", WorkflowKind: "native", Path: ".github/workflows/test.yml",
+		HeadSHA: head, WorkflowKind: "native", Path: ".github/workflows/test.yml",
 	}
 	finding := observation.Finding{
 		ID: "finding-test", Repository: failure.Repository, Kind: "failed-run", Status: observation.FindingOpen,
@@ -151,6 +135,41 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 		Coverage: []databranch.RepositoryCoverage{{Repository: finding.Repository, ScanID: finding.ObservationRef, CollectedAt: now}},
 	}
 	dashboard.Observations.FailedRuns = []observation.WorkflowRun{failure}
+
+	return dashboard, run, id
+}
+
+func TestAutomaticRepairRechecksOpenPR(t *testing.T) {
+	d, run, id := automaticClaim(workerRequestFixture().BaseSHA)
+
+	_, binding, err := claimedRepairRequest(d, run, id, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	d.Operations = append(d.Operations, databranch.Operation{
+		ID: "op-apply", Kind: operation.KindApply, Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted,
+		Subject: binding.Subject, Intent: &operation.Intent{Action: operation.ActionApprove},
+		Receipts: []operation.EffectReceipt{{
+			Effect: operation.EffectPullRequest, Repository: binding.Subject.Repository,
+			Number: 42, URL: "https://github.com/snapcrafters/example/pull/42", RecordedAt: d.Coverage[0].CollectedAt,
+		}},
+	})
+
+	d.Observations.PullRequests = []observation.PullRequest{{Repository: binding.Subject.Repository, Number: 42}}
+	if _, err := binding.Evidence(d); !errors.Is(err, ErrInvalidReservation) {
+		t.Fatalf("open repair PR ignored: %v", err)
+	}
+
+	d.Observations.PullRequests = nil
+	if _, err := binding.Evidence(d); err != nil {
+		t.Fatalf("closed PR blocked automatic repair: %v", err)
+	}
+}
+
+func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
+	dashboard, run, id := automaticClaim(workerRequestFixture().BaseSHA)
+	finding, failure := dashboard.Findings[0], dashboard.Observations.FailedRuns[0]
 
 	request, binding, err := claimedRepairRequest(dashboard, run, id, "")
 	if err != nil || request.Finding.ID != finding.ID || request.Finding.Repository != finding.Repository {
@@ -225,5 +244,14 @@ func TestInlineAdmissionReadsClaimAndRejectsChangedObservation(t *testing.T) {
 	dashboard.Classifications[0].ID = "classification-replaced"
 	if _, err := binding.Evidence(dashboard); err == nil {
 		t.Fatal("replacement classification was accepted")
+	}
+}
+
+func TestAutomaticRepairRequiresPublishedObservation(t *testing.T) {
+	d, run, id := automaticClaim(workerRequestFixture().BaseSHA)
+
+	d.Operations[0].RepairObservation = nil
+	if _, _, err := claimedRepairRequest(d, run, id, ""); !errors.Is(err, ErrInvalidReservation) {
+		t.Fatalf("missing observation: %v", err)
 	}
 }
