@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-dca8a7df6e4e903aab69748ac4645911",
+  "payload_digest": "sha256:46f37e08c0b523c0e04f0c0948908da0418d2e59c709914aa829a2dc9f2b408f",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-dca8a7df6e4e903aab69748ac4645911",
+    "recorded_at": "2026-12-15T09:18:40.309960478Z",
+    "operation_id": "op-classify-fccb30291744245ca02e127fc759d91a",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/pogo",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49504891662,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49504891662/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}

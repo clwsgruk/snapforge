@@ -1,0 +1,54 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-dca8a7df6e4e903aab69748ac4645911",
+  "operation_id": "op-classify-fccb30291744245ca02e127fc759d91a",
+  "kind": "classify",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 49504891662,
+    "run_attempt": 1
+  },
+  "status": "succeeded",
+  "outcome": "completed",
+  "reason": "Sandboxed triage assessed the reserved failed attempt.",
+  "occurred_at": "2026-12-15T09:18:02.057607717Z",
+  "subject": {
+    "repository": "snapcrafters/pogo",
+    "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf"
+  },
+  "operator_retry_allowed": false,
+  "actor": "github-actions[bot]",
+  "classification": {
+    "source": {
+      "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf",
+      "observation_ref": "scan:scan-49504891662:snapcrafters/pogo",
+      "observed_at": "2026-12-15T09:13:44Z",
+      "assessment_id": "classification-ddff7c3d111ab4295741f69094d2816d",
+      "policy_revision": "triage-v22",
+      "run_id": 49487933593,
+      "run_attempt": 2,
+      "head_sha": "d8b14ee814ce3c2baa40d9c8edd51058e87e9e77",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:40246ad28545edeaf7c01158fdb1958d6af9997a58a3eca12c49a31fd84358d1"
+    },
+    "disposition": "unknown",
+    "confidence": 0
+  },
+  "public_evidence": [
+    {
+      "name": "job-152398441672-prompt.txt",
+      "kind": "prompt",
+      "iteration": 0,
+      "size": 14099,
+      "digest": "sha256:7e106878080b9bd69955521083205fce1a069cad720f8d9a55539e7b0205d295"
+    },
+    {
+      "name": "job-152398441672-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 6962,
+      "digest": "sha256:b3237ad21436d25c1d8f42752f2eed577d9aaa7eca275ceb56f72163d482f177"
+    }
+  ]
+}
