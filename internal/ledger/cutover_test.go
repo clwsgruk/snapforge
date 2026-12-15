@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -30,12 +29,9 @@ func TestRerunCannotPlanAcrossDataReset(t *testing.T) {
 			return false
 		}
 
-		writeFakeJSON(w, map[string]any{
-			"id": 42, "run_attempt": 2, "path": ".github/workflows/monitor.yaml", "event": "schedule",
-			"head_branch": "main", "head_sha": strings.Repeat("a", 40), "head_repository": map[string]string{"full_name": directRepo},
-			"actor": map[string]any{"login": "actor", "id": 3}, "triggering_actor": map[string]any{"login": "actor", "id": 3},
-			"created_at": created,
-		})
+		metadata := monitorRunMetadata(42, 2)
+		metadata["created_at"] = created
+		writeFakeJSON(w, metadata)
 
 		return true
 	})

@@ -287,6 +287,65 @@ func encodeTestArchive(t testing.TB, files map[string][]byte) []byte {
 	return archive.Bytes()
 }
 
+func monitorRunMetadata(runID int64, attempt int) map[string]any {
+	return map[string]any{
+		"id": runID, "run_attempt": attempt, "path": ".github/workflows/" + operation.MonitorWorkflow,
+		"event": "schedule", "created_at": testPublishTime, "head_branch": "main", "head_sha": strings.Repeat("a", 40),
+		"head_repository":  map[string]string{"full_name": directRepo},
+		"actor":            map[string]any{"login": "actor", "id": 3},
+		"triggering_actor": map[string]any{"login": "actor", "id": 3},
+	}
+}
+
+func TestPublishRequiresIndependentRunCoordinates(t *testing.T) {
+	const run = "/repos/" + directRepo + "/actions/runs/42"
+
+	for _, tc := range []struct {
+		path, field string
+	}{
+		{run + "/attempts/2", "id"},
+		{run + "/attempts/2", "run_attempt"},
+		{run, "id"},
+	} {
+		for _, value := range []any{nil, 0, 43} {
+			t.Run(fmt.Sprintf("%s/%s=%v", tc.path, tc.field, value), func(t *testing.T) {
+				fake := newFakeGit()
+				publisher := directTestPublisher(t, fake, func(w http.ResponseWriter, r *http.Request) bool {
+					if strings.Contains(r.URL.Path, "/actions/artifacts/") || r.Method == http.MethodPatch {
+						t.Errorf("unexpected publication request: %s %s", r.Method, r.URL.Path)
+						w.WriteHeader(http.StatusForbidden)
+
+						return true
+					}
+
+					if r.URL.Path != tc.path {
+						return false
+					}
+
+					metadata := monitorRunMetadata(42, 2)
+					if value == nil {
+						delete(metadata, tc.field)
+					} else {
+						metadata[tc.field] = value
+					}
+
+					writeFakeJSON(w, metadata)
+
+					return true
+				})
+
+				_, err := publisher.PublishResult(t.Context(), databranch.ResultHandoff{
+					OperationID: "op-scan-42", Phase: databranch.PhaseScan, RunID: 42, RunAttempt: 2,
+					ArtifactID: 7, PayloadDigest: operation.PayloadDigest([]byte("unused")),
+				})
+				if !errors.Is(err, ErrArtifactBinding) {
+					t.Fatalf("producer coordinate error = %v, want ErrArtifactBinding", err)
+				}
+			})
+		}
+	}
+}
+
 func directTestPublisher(t *testing.T, fake *fakeGit, override func(http.ResponseWriter, *http.Request) bool) Publisher {
 	t.Helper()
 
@@ -303,13 +362,7 @@ func directTestPublisher(t *testing.T, fake *fakeGit, override func(http.Respons
 			)
 
 			_, _ = fmt.Sscanf(r.URL.Path, "/repos/"+directRepo+"/actions/runs/%d/attempts/%d", &runID, &attempt)
-			writeFakeJSON(w, map[string]any{
-				"id": runID, "run_attempt": attempt, "path": ".github/workflows/" + operation.MonitorWorkflow,
-				"event": "schedule", "created_at": testPublishTime, "head_branch": "main", "head_sha": strings.Repeat("a", 40),
-				"head_repository":  map[string]string{"full_name": directRepo},
-				"actor":            map[string]any{"login": "actor", "id": 3},
-				"triggering_actor": map[string]any{"login": "actor", "id": 3},
-			})
+			writeFakeJSON(w, monitorRunMetadata(runID, attempt))
 		case strings.HasPrefix(r.URL.Path, "/repos/"+directRepo+"/compare/main..."):
 			writeFakeJSON(w, map[string]string{"status": "identical"})
 		case r.URL.Path == "/repos/"+directRepo+"/commits":

@@ -76,7 +76,7 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 		return ActionsRun{}, err
 	}
 
-	run := ActionsRun{
+	return ActionsRun{
 		Repository: a.repository, Workflow: workflowBase(response.Path), Path: response.Path, ID: response.ID,
 		Attempt: response.RunAttempt,
 		Event:   response.Event, HeadRepository: response.HeadRepository.FullName,
@@ -84,16 +84,7 @@ func (a *GitAPI) workflowRun(ctx context.Context, runID int64, attempt int) (Act
 		Actor: response.Actor.Login, ActorID: response.Actor.ID,
 		TriggeringActor: response.TriggeringActor.Login, TriggeringActorID: response.TriggeringActor.ID,
 		Status: response.Status, Conclusion: response.Conclusion, CreatedAt: response.CreatedAt,
-	}
-	if run.ID == 0 {
-		run.ID = runID
-	}
-
-	if run.Attempt == 0 {
-		run.Attempt = attempt
-	}
-
-	return run, nil
+	}, nil
 }
 
 func (a *GitAPI) verifyReachableHead(ctx context.Context, sha string) error {
