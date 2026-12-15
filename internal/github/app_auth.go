@@ -1,6 +1,7 @@
 package github
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/rsa"
@@ -109,8 +110,12 @@ func NewAppAuth(options AppOptions) (*AppAuth, error) {
 
 // ParseRSAPrivateKey strictly decodes one PKCS#1 or PKCS#8 RSA private key.
 func ParseRSAPrivateKey(data []byte) (*rsa.PrivateKey, error) {
+	// pem.Decode skips arbitrary preambles, including malformed earlier blocks.
+	data = bytes.TrimSpace(data)
+	begin := []byte("-----BEGIN ")
+
 	block, rest := pem.Decode(data)
-	if block == nil || len(strings.TrimSpace(string(rest))) != 0 {
+	if block == nil || !bytes.HasPrefix(data, begin) || bytes.Count(data, begin) != 1 || len(bytes.TrimSpace(rest)) != 0 {
 		return nil, fmt.Errorf("%w: expected one PEM private key", errAppKey)
 	}
 

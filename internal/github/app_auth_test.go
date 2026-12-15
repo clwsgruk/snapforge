@@ -2,6 +2,7 @@ package github
 
 import (
 	"crypto"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -9,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -310,4 +312,47 @@ func mustParseURL(t *testing.T, value string) *url.URL {
 	}
 
 	return parsed
+}
+
+func TestSingleRSAKey(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	other, err := x509.MarshalPKCS8PrivateKey(ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	encode := func(label string, der []byte) string {
+		return string(pem.EncodeToMemory(&pem.Block{Type: label, Bytes: der}))
+	}
+	for label, der := range map[string][]byte{"RSA PRIVATE KEY": x509.MarshalPKCS1PrivateKey(key), "PRIVATE KEY": pkcs8} {
+		valid := encode(label, der)
+		for _, text := range []string{valid, strings.ReplaceAll(valid, "\n", "\r\n")} {
+			got, err := ParseRSAPrivateKey([]byte(text))
+			if err != nil || !key.Equal(got) {
+				t.Fatalf("%s round trip: %v", label, err)
+			}
+		}
+
+		for _, bad := range []string{"junk\n" + valid, valid + "junk", valid + valid, "-----BEGIN PRIVATE KEY-----\n" + valid, encode("PUBLIC KEY", der), encode(label, other)} {
+			if _, err := NewAppAuth(AppOptions{AppID: 1, InstallationID: 1, Repository: "owner/controller", PrivateKey: []byte(bad)}); !errors.Is(err, errAppKey) {
+				t.Fatalf("malformed %s accepted or wrong error: %v", label, err)
+			}
+		}
+
+		hegel.Test(t, func(ht *hegel.T) {
+			n := hegel.Draw(ht, hegel.Integers(0, len(der)-1))
+			if got, err := ParseRSAPrivateKey([]byte(encode(label, der[:n]))); !errors.Is(err, errAppKey) || got != nil {
+				ht.Fatalf("%s truncated at %d: %v", label, n, err)
+			}
+		})
+	}
 }
