@@ -3,15 +3,67 @@
   "operation": {
     "id": "op-classify-070ec8ff031e42524de882dcf3a5b77e",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/pogo",
       "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf"
     },
     "created_at": "2026-12-15T08:03:21Z",
-    "updated_at": "2026-12-15T08:03:21Z",
+    "updated_at": "2026-12-15T08:08:58.156359705Z",
+    "completed_at": "2026-12-15T08:08:58.156359705Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49493239647,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-15T08:08:58.156359705Z",
+        "completed_at": "2026-12-15T08:08:58.156359705Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+        "member": "public/job-152347157601-prompt.txt",
+        "ref": {
+          "name": "job-152347157601-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 14099,
+          "digest": "sha256:5452737d102da488ed78910da6d3f802a97cc149806ea188dc0cfeaa3abdd1d5"
+        }
+      },
+      {
+        "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+        "member": "public/job-152347157601-session.json",
+        "ref": {
+          "name": "job-152347157601-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 1707,
+          "digest": "sha256:106531ae12aeffb994bf0ae478eae8a679b1f1a9a88430e28c94e494f712b59d"
+        }
+      },
+      {
+        "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+        "member": "public/job-152347157601-retry-session.json",
+        "ref": {
+          "name": "job-152347157601-retry-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 4512,
+          "digest": "sha256:c439f191fa90308f534d3c17e3126628ed2c13923669b76ab7fd852d02b832a6"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +84,32 @@
       "head_sha": "d8b14ee814ce3c2baa40d9c8edd51058e87e9e77",
       "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
       "evidence_digest": "sha256:abf8cb2a41ffcc51c49a4070d7672abd2d2b4a5ee1d1c09c531f74ed555bbfa0"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf",
+        "observation_ref": "scan:scan-49493239647:snapcrafters/pogo",
+        "observed_at": "2026-12-15T08:02:46Z",
+        "assessment_id": "classification-84017be58e3d69b960fac5e6dcd010aa",
+        "policy_revision": "triage-v22",
+        "run_id": 49487933593,
+        "run_attempt": 1,
+        "head_sha": "d8b14ee814ce3c2baa40d9c8edd51058e87e9e77",
+        "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+        "evidence_digest": "sha256:abf8cb2a41ffcc51c49a4070d7672abd2d2b4a5ee1d1c09c531f74ed555bbfa0"
+      },
+      "disposition": "unknown",
+      "confidence": 0
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+      "payload_digest": "sha256:34131b6896cc1c6cd6fab683fbd798428ea249856e2973041fc6780c0b3ebc46",
+      "occurred_at": "2026-12-15T08:08:58.156359705Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c"
 }

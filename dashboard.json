@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-15T08:08:39.535101706Z",
+  "generated_at": "2026-12-15T08:09:33.106560053Z",
   "application_version": "72835c7348a9e717be5a275e0632cb4796bc0530",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -6634,20 +6634,17 @@
       "created_at": "2026-12-15T06:01:58Z"
     },
     {
-      "id": "classification-84017be58e3d69b960fac5e6dcd010aa",
+      "id": "classification-456bbdea276565e614f3a8dbc4e71b0a",
       "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf",
       "repository": "snapcrafters/pogo",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/pogo/actions/runs/49487933593/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "summary": "Sandboxed triage did not identify an actionable cause.",
       "evidence": [
-        "Job 152347157601 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/pogo/actions/runs/49487933593/job/152347157601",
-        "[log line 1, operation 1] 2026-12-15T07:26:08.8706236Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-15T07:26:08.8731324Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-070ec8ff031e42524de882dcf3a5b77e/state.json"
       ],
       "authoritative": false,
       "created_at": "2026-12-15T08:02:46Z"
@@ -19804,15 +19801,67 @@
     {
       "id": "op-classify-070ec8ff031e42524de882dcf3a5b77e",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/pogo",
         "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf"
       },
       "created_at": "2026-12-15T08:03:21Z",
-      "updated_at": "2026-12-15T08:03:21Z",
+      "updated_at": "2026-12-15T08:08:58.156359705Z",
+      "completed_at": "2026-12-15T08:08:58.156359705Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49493239647,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-15T08:08:58.156359705Z",
+          "completed_at": "2026-12-15T08:08:58.156359705Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+          "member": "public/job-152347157601-prompt.txt",
+          "ref": {
+            "name": "job-152347157601-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 14099,
+            "digest": "sha256:5452737d102da488ed78910da6d3f802a97cc149806ea188dc0cfeaa3abdd1d5"
+          }
+        },
+        {
+          "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+          "member": "public/job-152347157601-session.json",
+          "ref": {
+            "name": "job-152347157601-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 1707,
+            "digest": "sha256:106531ae12aeffb994bf0ae478eae8a679b1f1a9a88430e28c94e494f712b59d"
+          }
+        },
+        {
+          "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+          "member": "public/job-152347157601-retry-session.json",
+          "ref": {
+            "name": "job-152347157601-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 4512,
+            "digest": "sha256:c439f191fa90308f534d3c17e3126628ed2c13923669b76ab7fd852d02b832a6"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -19833,6 +19882,22 @@
         "head_sha": "d8b14ee814ce3c2baa40d9c8edd51058e87e9e77",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:abf8cb2a41ffcc51c49a4070d7672abd2d2b4a5ee1d1c09c531f74ed555bbfa0"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf",
+          "observation_ref": "scan:scan-49493239647:snapcrafters/pogo",
+          "observed_at": "2026-12-15T08:02:46Z",
+          "assessment_id": "classification-84017be58e3d69b960fac5e6dcd010aa",
+          "policy_revision": "triage-v22",
+          "run_id": 49487933593,
+          "run_attempt": 1,
+          "head_sha": "d8b14ee814ce3c2baa40d9c8edd51058e87e9e77",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:abf8cb2a41ffcc51c49a4070d7672abd2d2b4a5ee1d1c09c531f74ed555bbfa0"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -38649,6 +38714,25 @@
       "kind": "classify",
       "action": "classify.succeeded",
       "repository": "snapcrafters/signal-desktop",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49493239647,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49493239647/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
+    },
+    {
+      "event_id": "evt-aa67cb36b3cca3e03dcf3c8063be436c",
+      "recorded_at": "2026-12-15T08:09:33.106560053Z",
+      "operation_id": "op-classify-070ec8ff031e42524de882dcf3a5b77e",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/pogo",
       "actor": "github-actions[bot]",
       "status": "succeeded",
       "outcome": "completed",
