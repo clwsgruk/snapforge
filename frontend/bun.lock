@@ -5,11 +5,11 @@
     "": {
       "name": "snapforge-web",
       "dependencies": {
-        "@canonical/ds-assets": "0.48.0",
-        "@canonical/react-ds-app": "0.48.0",
-        "@canonical/react-ds-global": "0.48.0",
-        "@canonical/styles": "0.48.0",
-        "@fontsource-variable/ubuntu-sans-mono": "5.3.0",
+        "@canonical/ds-assets": "0.51.0",
+        "@canonical/react-ds-app": "0.51.0",
+        "@canonical/react-ds-global": "0.51.0",
+        "@canonical/styles": "0.51.0",
+        "@fontsource-variable/ubuntu-sans-mono": "5.3.1",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -51,23 +51,23 @@
 
     "@cacheable/utils": ["@cacheable/utils@2.5.0", "", { "dependencies": { "hashery": "^1.5.1", "keyv": "^5.6.0" } }, "sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA=="],
 
-    "@canonical/design-tokens": ["@canonical/design-tokens@0.46.0", "", {}, "sha512-by9VzIMueho/YRFnf5VHQsONZEeZR8bTSt/KuVROlJPu1KpJMa4aHXPck1KGRKwe8KQkDfR5gldljsas6n/ELw=="],
+    "@canonical/design-tokens": ["@canonical/design-tokens@0.51.0", "", {}, "sha512-bU7nmeaDea8twX524vMIdvEUWX3qeUMiXbv5c9zVHysuGejFW0rYKIM54UvSSk2eNhEuTCcHDtkV08cUHftiNg=="],
 
-    "@canonical/ds-assets": ["@canonical/ds-assets@0.48.0", "", {}, "sha512-QtPzJdRrS8qcG0hKgP8O8VIcPkUgQtAbt4ILmFQFVx3FeKmnDwrTnykW5UJTc2qJ05iMI8R7k9uyzoa1I/Sf2w=="],
+    "@canonical/ds-assets": ["@canonical/ds-assets@0.51.0", "", {}, "sha512-/Lv9Df2N1XBavWMqsICfp04PIRDyiCODPBRmYYT1lgop1hvNwtVjN9iCEj5wcNv0SOuR1b3guN9HrS0XWCmU5Q=="],
 
-    "@canonical/ds-types": ["@canonical/ds-types@0.48.0", "", {}, "sha512-H96yllTZMuoOHgnOmtYWKl+Em5nSQyAuRO+hz7SPTxXYdJILdeJylp+Va+WiOYbBmWuj1i37F8b5ooT6bGW6rQ=="],
+    "@canonical/ds-types": ["@canonical/ds-types@0.51.0", "", {}, "sha512-fxZ6QZejCgQmzPigMAHxWXaNGJQzDjPFpV+fBKELHDo/k86CXld10autp29yqJUPAJWQNwiLNI4bSh1UAAVAxQ=="],
 
-    "@canonical/ds-utils": ["@canonical/ds-utils@0.48.0", "", { "dependencies": { "@canonical/ds-types": "^0.48.0" } }, "sha512-lwUM4R8u1BGZYadfynSJKMyYUdwIATcbogpZ6LOSDIsqVQRVAI+G93Mm7do3Ld/By5zrwRRQtKornWcNY9WcNA=="],
+    "@canonical/ds-utils": ["@canonical/ds-utils@0.51.0", "", { "dependencies": { "@canonical/ds-types": "^0.51.0" } }, "sha512-TfMLSJiWSzluL4oP0yMOhIa5m6gwdEUjnbM2W9SuqWVqPByKrKrgJ58vMyNsw3kkp89Dg2loUHIpBz+jNd0Lnw=="],
 
-    "@canonical/react-ds-app": ["@canonical/react-ds-app@0.48.0", "", { "dependencies": { "@canonical/ds-assets": "^0.48.0", "@canonical/ds-types": "^0.48.0", "@canonical/ds-utils": "^0.48.0", "@canonical/react-ds-global": "^0.48.0", "@canonical/react-hooks": "^0.48.0", "@canonical/styles": "^0.48.0", "react": "^19.2.4", "react-dom": "^19.2.4" }, "peerDependencies": { "@canonical/router-core": ">=0.34.0 <1.0.0", "@canonical/router-react": ">=0.34.0 <1.0.0" }, "optionalPeers": ["@canonical/router-core", "@canonical/router-react"] }, "sha512-kkiJ/rMRVdIgzY5LdcJ1U+mgDTaVSmaxi0NJFnPcK6kO4rSSk05F8gURi7qz63YZq//tH8PA6sOkBGrTOdzvEQ=="],
+    "@canonical/react-ds-app": ["@canonical/react-ds-app@0.51.0", "", { "dependencies": { "@canonical/ds-assets": "^0.51.0", "@canonical/ds-types": "^0.51.0", "@canonical/ds-utils": "^0.51.0", "@canonical/react-ds-global": "^0.51.0", "@canonical/react-hooks": "^0.51.0", "@canonical/styles": "^0.51.0", "react": "^19.2.4", "react-dom": "^19.2.4" }, "peerDependencies": { "@canonical/router-core": ">=0.34.0 <1.0.0", "@canonical/router-react": ">=0.34.0 <1.0.0" }, "optionalPeers": ["@canonical/router-core", "@canonical/router-react"] }, "sha512-pook29hDfCMbbgRFK5T46ROjfAJq5ES1q+Eeulh5OrMyHnxKvxsUqpb19kT/DWwqd4oNS6wZBO+BTD0ehz+qcA=="],
 
-    "@canonical/react-ds-global": ["@canonical/react-ds-global@0.48.0", "", { "dependencies": { "@canonical/ds-assets": "^0.48.0", "@canonical/ds-utils": "^0.48.0", "@canonical/react-hooks": "^0.48.0", "@canonical/styles": "^0.48.0", "react": "^19.2.4", "react-dom": "^19.2.4" } }, "sha512-YhYHJM9o83vrBPOjdSTB+xVI/CAFTekyZg2WqPF83QnBc6LhzpYeV2pvIO+LhiIluR7S3Z/eImLLEDJ3dEtoVw=="],
+    "@canonical/react-ds-global": ["@canonical/react-ds-global@0.51.0", "", { "dependencies": { "@canonical/ds-assets": "^0.51.0", "@canonical/ds-types": "^0.51.0", "@canonical/ds-utils": "^0.51.0", "@canonical/react-hooks": "^0.51.0", "@canonical/styles": "^0.51.0", "react": "^19.2.4", "react-dom": "^19.2.4" } }, "sha512-+pjH6UofVplye7sBkODG5ebIA64+UFoUiA/2ZsH5vic9y12yZQVKaPizAEYmcbpvv8UU7nnKYdYyaglWnxLPUw=="],
 
-    "@canonical/react-hooks": ["@canonical/react-hooks@0.48.0", "", { "dependencies": { "@canonical/ds-types": "^0.48.0", "@canonical/ds-utils": "^0.48.0", "react": "^19.2.4", "react-dom": "^19.2.4" } }, "sha512-3HKpm+lSm/OxTJua+E7li6q/HgqcjaAtY8XJ1S2R3yqe8e7WP8Td1dlU/jfbxAQgF0GzlEFA48rGBdGRdNfYEg=="],
+    "@canonical/react-hooks": ["@canonical/react-hooks@0.51.0", "", { "dependencies": { "@canonical/ds-types": "^0.51.0", "@canonical/ds-utils": "^0.51.0", "react": "^19.2.4", "react-dom": "^19.2.4" } }, "sha512-Jr0qaPnF02zeF9Frr4NiuPoK8HKoo1xCxGgc+Bmddh29GrTHiStRvWcTJvggWkBftZafVYn2o2NYdo54gMOS/g=="],
 
-    "@canonical/styles": ["@canonical/styles@0.48.0", "", { "dependencies": { "@canonical/design-tokens": "0.46.0", "@canonical/styles-typography": "^0.48.0" }, "peerDependencies": { "@canonical/ds-assets": ">=0.18.0" }, "optionalPeers": ["@canonical/ds-assets"] }, "sha512-y2KCd/BK0GlHXzta7uT9ezUBPVX1/AKpMi7JOfnHe5nu91DsyQRmEpvgv+cXiVHuzdYLBo0K0RWlgJqnKfe+HQ=="],
+    "@canonical/styles": ["@canonical/styles@0.51.0", "", { "dependencies": { "@canonical/design-tokens": "^0.51.0", "@canonical/styles-typography": "^0.51.0" }, "peerDependencies": { "@canonical/ds-assets": ">=0.18.0" }, "optionalPeers": ["@canonical/ds-assets"] }, "sha512-H52HOjDKNwOV58XbNIMG3dIQ71TykOdyW6t19/pBthnZRTZctwhXtHSROUUzn13KqWRHxTVk4DcH5rMeCw6kLw=="],
 
-    "@canonical/styles-typography": ["@canonical/styles-typography@0.48.0", "", { "dependencies": { "@canonical/design-tokens": "0.46.0", "opentype.js": "^1.3.4" }, "bin": { "extract-font-data": "src/scripts/extractFontData.ts" } }, "sha512-rHegeyf+fDO0zDniIYav+KrWaoXc0wTOLUO5/QBjZExxsQsk3d1gE3fWI6wfuoJL8rtO3C8Sn5MNDVhf+ReV6w=="],
+    "@canonical/styles-typography": ["@canonical/styles-typography@0.51.0", "", { "dependencies": { "@canonical/design-tokens": "^0.51.0", "opentype.js": "^1.3.4" }, "bin": { "extract-font-data": "src/scripts/extractFontData.ts" } }, "sha512-NmLlnYleJBDiee9fQnRNw4rh2/ZmSLFS4tPpNP9KSGifYjyEY7XHTES3wAwUL8lXcP+nwCm4GcK5qxgQoZr9KA=="],
 
     "@eslint-community/eslint-utils": ["@eslint-community/eslint-utils@4.10.1", "", { "dependencies": { "eslint-visitor-keys": "^3.4.3" }, "peerDependencies": { "eslint": "^6.0.0 || ^7.0.0 || >=8.0.0" } }, "sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg=="],
 
@@ -83,7 +83,7 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.7.3", "", { "dependencies": { "@eslint/core": "^1.2.1", "levn": "^0.4.1" } }, "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q=="],
 
-    "@fontsource-variable/ubuntu-sans-mono": ["@fontsource-variable/ubuntu-sans-mono@5.3.0", "", {}, "sha512-NWIfp6UafurjxtD4p/c1SPu/vBPY96670wip6tHEPbg84knRUhMbGqLN0gW1mNjs+DQJ7MIDcuP5+cZyQNANSg=="],
+    "@fontsource-variable/ubuntu-sans-mono": ["@fontsource-variable/ubuntu-sans-mono@5.3.1", "", {}, "sha512-4dUeT1Y2NaxoXVQFPPruOXwlqIA0N/4FE7JXkOxFhCpRI19eTD0tTK5Sc58IoveEU+1l1LwHWrYX6T2ouhIxwA=="],
 
     "@hegeldev/hegel": ["@hegeldev/hegel@0.6.3", "", { "dependencies": { "koffi": "^3.0.2" }, "optionalDependencies": { "@hegeldev/hegel-darwin-arm64": "0.6.3", "@hegeldev/hegel-linux-arm64": "0.6.3", "@hegeldev/hegel-linux-x64": "0.6.3", "@hegeldev/hegel-win32-arm64": "0.6.3", "@hegeldev/hegel-win32-x64": "0.6.3" } }, "sha512-CR0NH1VJi1KZcVkj1fID3gnRd25JiVSVXAkx4Ryr1P++IpZ6BplWn5GOImomKiYbBSSmcqxRo4JY7eMVLYOSqw=="],
 

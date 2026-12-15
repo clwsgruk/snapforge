@@ -48,7 +48,9 @@ test("retries an unacknowledged dispatch with the same request ID", async () => 
   const button = screen.getByRole("button", { name: "Run monitor" });
 
   fireEvent.click(button);
-  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-busy", "true");
+  fireEvent.click(button);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost");
   fireEvent.click(button);
   await screen.findByRole("alert");

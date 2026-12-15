@@ -42,13 +42,13 @@ test("the header dispatches a monitor and links to its published scan", async ({
 
   const header = page.locator(".app-header");
   const run = header.getByRole("button", { name: "Run monitor" });
-  const notice = header.getByRole("status").getByText("Monitor requested");
+  const notice = header.getByRole("status").filter({ hasText: "Monitor requested" });
   const height = await header.evaluate((el) => el.clientHeight);
 
   await run.focus();
   await page.keyboard.press("Enter");
   await expect(notice).toBeVisible();
-  await expect(header.getByRole("status")).toContainText(submitted);
+  await expect(notice).toContainText(submitted);
   expect(await header.evaluate((el) => el.clientHeight)).toBe(height);
   await notice.hover();
   await page.clock.fastForward(9_000);

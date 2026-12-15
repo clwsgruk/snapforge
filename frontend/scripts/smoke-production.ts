@@ -20,6 +20,8 @@ for (const icon of [
   "settings",
   "chevron-left",
   "chevron-right",
+  "repository",
+  "spinner",
   "status",
   "clipboard-list",
   "terminal",
