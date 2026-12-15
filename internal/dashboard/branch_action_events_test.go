@@ -16,7 +16,7 @@ func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
 	t.Parallel()
 
 	now := time.Date(2026, 11, 30, 20, 50, 0, 0, time.UTC)
-	view := View{
+	dashboard := databranch.Dashboard{
 		Audit: []databranch.AuditEntry{
 			{
 				EventID: "evt-scan", OperationID: "op-scan", RecordedAt: now.Add(-time.Minute), Action: "scan.succeeded",
@@ -35,12 +35,13 @@ func TestBranchActionHistoryUsesPublishedDecisionsAndReceipts(t *testing.T) {
 				Status: operation.StatusSkipped, Outcome: operation.OutcomeSkippedNoWriteCredential, Actor: "github-actions[bot]",
 			},
 		},
-		Operations: []Operation{{Operation: databranch.Operation{
+		Operations: []databranch.Operation{{
 			ID: "op-apply", Receipts: []operation.EffectReceipt{{
 				Effect: operation.EffectPullRequest, URL: "https://github.com/snapcrafters/example/pull/12",
 			}},
-		}}},
+		}},
 	}
+	view := NewSource(nil, SourceOptions{}).view(databranch.Revision{Dashboard: dashboard, Trusted: true})
 	handler := newBranchHandler(BranchHandlerOptions{
 		Reader: &stubSnapshotReader{view: view}, AllowedHosts: []string{"dashboard.example"},
 	}, fstest.MapFS{})

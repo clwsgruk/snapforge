@@ -71,7 +71,7 @@ func (h *BranchHandler) actionEvents(w http.ResponseWriter, r *http.Request) {
 	actors := map[string]bool{}
 	events := []actionEvent{}
 
-	for _, event := range publishedActionEvents(view) {
+	for _, event := range view.events {
 		if event.Repository != "" {
 			repositories[event.Repository] = true
 		}
@@ -130,15 +130,16 @@ func parseActionDate(value string) (time.Time, error) {
 	return time.Parse(time.RFC3339, value)
 }
 
-func publishedActionEvents(view View) []actionEvent {
-	operations := make(map[string]Operation, len(view.Operations))
-	for _, op := range view.Operations {
+// projectActionEvents keeps audit-only entries in history even after their operations leave the snapshot.
+func (v *View) projectActionEvents() {
+	operations := make(map[string]*Operation, len(v.Operations))
+	for i := range v.Operations {
+		op := &v.Operations[i]
 		operations[op.ID] = op
 	}
 
-	var events []actionEvent
-
-	for _, entry := range view.Audit {
+	for _, entry := range v.Audit {
+		op := operations[entry.OperationID]
 		if entry.Status != operation.StatusSucceeded {
 			continue
 		}
@@ -159,17 +160,20 @@ func publishedActionEvents(view View) []actionEvent {
 				event.Action = "requested-scan"
 			}
 		case "apply.succeeded", "repair.staging.succeeded":
-			if entry.Outcome == operation.OutcomeCompleted || entry.Outcome == operation.OutcomeStaged {
-				event.Action, event.ExternalLabel, event.ExternalURL = actionReceipt(operations[entry.OperationID].Receipts)
+			if op != nil && (entry.Outcome == operation.OutcomeCompleted || entry.Outcome == operation.OutcomeStaged) {
+				event.Action, event.ExternalLabel, event.ExternalURL = actionReceipt(op.Receipts)
 			}
 		}
 
-		if event.Action != "" {
-			events = append(events, event)
+		if event.Action == "" {
+			continue
+		}
+
+		v.events = append(v.events, event)
+		if op != nil {
+			op.AuditEvents = append(op.AuditEvents, event)
 		}
 	}
-
-	return events
 }
 
 func decisionAction(outcome operation.Outcome) string {

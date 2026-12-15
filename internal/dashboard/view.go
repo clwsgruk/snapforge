@@ -21,6 +21,7 @@ type Operation struct {
 // data-branch projection and transport health. MutationsEnabled is true only
 // for a trusted, freshly verified snapshot; callers clear it for a stale cache.
 type View struct {
+	events []actionEvent
 	databranch.Snapshot
 	CommentRecordedAt     map[string]time.Time            `json:"comment_recorded_at"`
 	RequestedReruns       []RequestedRerun                `json:"requested_reruns"`
@@ -60,73 +61,12 @@ type Summary struct {
 
 func (s *Source) view(cached databranch.Revision) View {
 	dashboard := cached.Dashboard
-	observations := dashboard.Observations
-	observations.Repositories = list(observations.Repositories)
-	observations.FailedRuns = list(observations.FailedRuns)
-	observations.InProgressRuns = list(observations.InProgressRuns)
-	observations.DisabledWorkflows = list(observations.DisabledWorkflows)
-	observations.WorkflowFilenameDrift = list(observations.WorkflowFilenameDrift)
-	observations.PullRequests = list(observations.PullRequests)
-	observations.TestingIssues = list(observations.TestingIssues)
-	observations.ConfigErrors = list(observations.ConfigErrors)
-
-	for index := range observations.FailedRuns {
-		observations.FailedRuns[index].PullRequests = list(observations.FailedRuns[index].PullRequests)
-	}
-
-	for index := range observations.InProgressRuns {
-		observations.InProgressRuns[index].PullRequests = list(observations.InProgressRuns[index].PullRequests)
-	}
-
+	observations := snapshotLists(dashboard.Observations)
 	receipts := activityReceipts(cached)
 	projectRepairPullRequests(&observations, dashboard, receipts.pulls)
 	requestedReruns, rerunFindings := projectReruns(&observations, dashboard.Coverage, receipts.reruns)
-	operations := make([]Operation, 0, len(dashboard.Operations))
-	activeOperations := 0
-
-	for _, item := range dashboard.Operations {
-		item.Phases = list(item.Phases)
-		item.Attempts = list(item.Attempts)
-		item.Receipts = list(item.Receipts)
-		item.Evidence = list(item.Evidence)
-		item.PublicEvidence = list(item.PublicEvidence)
-
-		for index := range item.Attempts {
-			item.Attempts[index].Validations = list(item.Attempts[index].Validations)
-			item.Attempts[index].Evidence = list(item.Attempts[index].Evidence)
-		}
-
-		label := item.Label()
-		if receipts.rerunOperations[item.ID] {
-			label = "Rerun requested"
-		}
-
-		entry := Operation{Operation: item, Label: label}
-		if pr, ok := receipts.pulls[item.ID]; ok && item.Kind == operation.KindRepair && pr.Repository == item.Subject.Repository {
-			entry.PullRequestURL = pr.URL
-		}
-
-		operations = append(operations, entry)
-
-		if item.Status == operation.StatusRunning || item.Status == operation.StatusPending && hasActiveWork(item) {
-			activeOperations++
-		}
-	}
-
-	// Earlier publishers suggested cancelling every active run. Keep recorded
-	// decisions accessible for reconciliation, but retire unacted-on suggestions.
-	actions := slices.DeleteFunc(list(dashboard.PendingActions), func(item databranch.PendingAction) bool {
-		return item.Kind == string(operation.ActionCancel) && item.State == databranch.ActionPending
-	})
-	offered := dashboard.OfferedBindings()
-	pendingReviews := 0
-
-	for _, item := range actions {
-		if binding, ok := offered[item.ID]; ok && binding == item.BindingHash && item.State == databranch.ActionPending {
-			pendingReviews++
-		}
-	}
-
+	operations, activeOperations := projectOperations(dashboard, receipts)
+	actions, pendingReviews := projectPendingActions(dashboard)
 	failedFindings := 0
 
 	findingRepositories := make(map[string]bool)
@@ -137,23 +77,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		}
 	}
 
-	controls := slices.DeleteFunc(list(dashboard.AllowedControls), func(control databranch.Control) bool {
-		return control.Action == string(operation.ActionCancel)
-	})
-	scanControl := false
-
-	for index := range controls {
-		controls[index].Enabled = controls[index].Enabled && cached.Trusted
-
-		scanControl = scanControl || controls[index].Action == string(operation.ActionScan)
-		if !controls[index].Enabled && controls[index].Reason == "" {
-			controls[index].Reason = "Snapshot actions are unavailable at this revision"
-		}
-	}
-
-	if !scanControl {
-		controls = append(controls, databranch.Control{Action: string(operation.ActionScan), Enabled: cached.Trusted})
-	}
+	controls := projectControls(cached)
 
 	classifications := list(dashboard.Classifications)
 	for index := range classifications {
@@ -200,14 +124,7 @@ func (s *Source) view(cached databranch.Revision) View {
 		},
 	}
 
-	events := make(map[string][]actionEvent)
-	for _, event := range publishedActionEvents(view) {
-		events[event.OperationID] = append(events[event.OperationID], event)
-	}
-
-	for i := range view.Operations {
-		view.Operations[i].AuditEvents = list(events[view.Operations[i].ID])
-	}
+	view.projectActionEvents()
 
 	return view
 }
@@ -222,4 +139,101 @@ func hasActiveWork(item databranch.Operation) bool {
 	return item.Owner != nil || slices.ContainsFunc(item.Phases, func(phase databranch.Phase) bool {
 		return phase.Status == databranch.PhaseQueued || phase.Status == databranch.PhaseInProgress
 	})
+}
+
+func snapshotLists(observations databranch.Snapshot) databranch.Snapshot {
+	observations.Repositories = list(observations.Repositories)
+	observations.FailedRuns = list(observations.FailedRuns)
+	observations.InProgressRuns = list(observations.InProgressRuns)
+	observations.DisabledWorkflows = list(observations.DisabledWorkflows)
+	observations.WorkflowFilenameDrift = list(observations.WorkflowFilenameDrift)
+	observations.PullRequests = list(observations.PullRequests)
+	observations.TestingIssues = list(observations.TestingIssues)
+	observations.ConfigErrors = list(observations.ConfigErrors)
+
+	for index := range observations.FailedRuns {
+		observations.FailedRuns[index].PullRequests = list(observations.FailedRuns[index].PullRequests)
+	}
+
+	for index := range observations.InProgressRuns {
+		observations.InProgressRuns[index].PullRequests = list(observations.InProgressRuns[index].PullRequests)
+	}
+
+	return observations
+}
+
+func projectOperations(dashboard databranch.Dashboard, receipts receiptTimes) ([]Operation, int) {
+	operations := make([]Operation, 0, len(dashboard.Operations))
+	activeOperations := 0
+
+	for _, item := range dashboard.Operations {
+		item.Phases = list(item.Phases)
+		item.Attempts = list(item.Attempts)
+		item.Receipts = list(item.Receipts)
+		item.Evidence = list(item.Evidence)
+		item.PublicEvidence = list(item.PublicEvidence)
+
+		for index := range item.Attempts {
+			item.Attempts[index].Validations = list(item.Attempts[index].Validations)
+			item.Attempts[index].Evidence = list(item.Attempts[index].Evidence)
+		}
+
+		label := item.Label()
+		if receipts.rerunOperations[item.ID] {
+			label = "Rerun requested"
+		}
+
+		entry := Operation{Operation: item, Label: label}
+		if pr, ok := receipts.pulls[item.ID]; ok && item.Kind == operation.KindRepair && pr.Repository == item.Subject.Repository {
+			entry.PullRequestURL = pr.URL
+		}
+
+		operations = append(operations, entry)
+
+		if item.Status == operation.StatusRunning || item.Status == operation.StatusPending && hasActiveWork(item) {
+			activeOperations++
+		}
+	}
+
+	return operations, activeOperations
+}
+
+func projectPendingActions(dashboard databranch.Dashboard) ([]databranch.PendingAction, int) {
+	// Earlier publishers suggested cancelling every active run. Keep recorded
+	// decisions accessible for reconciliation, but retire unacted-on suggestions.
+	actions := slices.DeleteFunc(list(dashboard.PendingActions), func(item databranch.PendingAction) bool {
+		return item.Kind == string(operation.ActionCancel) && item.State == databranch.ActionPending
+	})
+	offered := dashboard.OfferedBindings()
+	pendingReviews := 0
+
+	for _, item := range actions {
+		if binding, ok := offered[item.ID]; ok && binding == item.BindingHash && item.State == databranch.ActionPending {
+			pendingReviews++
+		}
+	}
+
+	return actions, pendingReviews
+}
+
+func projectControls(cached databranch.Revision) []databranch.Control {
+	controls := slices.DeleteFunc(list(cached.Dashboard.AllowedControls), func(control databranch.Control) bool {
+		return control.Action == string(operation.ActionCancel)
+	})
+	scanControl := false
+
+	for index := range controls {
+		controls[index].Enabled = controls[index].Enabled && cached.Trusted
+
+		scanControl = scanControl || controls[index].Action == string(operation.ActionScan)
+		if !controls[index].Enabled && controls[index].Reason == "" {
+			controls[index].Reason = "Snapshot actions are unavailable at this revision"
+		}
+	}
+
+	if !scanControl {
+		controls = append(controls, databranch.Control{Action: string(operation.ActionScan), Enabled: cached.Trusted})
+	}
+
+	return controls
 }
