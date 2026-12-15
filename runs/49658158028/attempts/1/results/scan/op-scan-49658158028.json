@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16935171749,
+    "payload_digest": "sha256:2992d6dc613978aba62bef405fc6a99f9d5f9caae3edd369aba555e13786f671",
+    "operation_id": "op-scan-49658158028",
+    "phase": "scan",
+    "run_id": 49658158028,
+    "run_attempt": 1
+  },
+  "event_id": "evt-1757048827cf2c70f858bedca295d321",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-0d932e609578329e677aea4c46dcacf4",
+        "repository": "snapcrafters/android-studio",
+        "route": "classify"
+      }
+    ]
+  }
+}
