@@ -1,5 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { Button, Spinner } from "@canonical/react-ds-global";
+import { useCallback } from "react";
 
+import { expandedOperationID } from "@monitor/app/operation-route";
 import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import { DetailSections } from "@monitor/components/detail-sections";
 import { EmptyTableRow } from "@monitor/components/empty-state";
@@ -14,7 +16,12 @@ import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { ActionEvent, ActionEventPage, Dashboard } from "@monitor/lib/dashboard-types";
 import { positivePage } from "@monitor/lib/pagination";
 import { repositoryName } from "@monitor/lib/repository";
-import { getActionEvents, type ActionEventFilters } from "@monitor/views/audit-log/lib/get-action-events";
+import {
+  actionEventsURL,
+  getActionEvents,
+  type ActionEventFilters,
+} from "@monitor/views/audit-log/lib/get-action-events";
+import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
 import { OwningOperation } from "@monitor/views/workflows/owning-operation";
@@ -26,32 +33,6 @@ const actorTypes = [
   { key: "operator", label: "Operator" },
   { key: "snapforge", label: "Service" },
 ];
-
-const actionLabels = new Map([
-  ["commented", "Commented"],
-  ["reran-workflow", "Reran workflow"],
-  ["pushed-branch", "Pushed branch"],
-  ["opened-pull-request", "Opened pull request"],
-  ["requested-rerun", "Requested rerun"],
-  ["cancelled-run", "Cancelled run"],
-  ["approved-remediation", "Approved remediation"],
-  ["rejected-remediation", "Rejected remediation"],
-  ["requested-revision", "Requested revision"],
-  ["dismissed-repair", "Dismissed repair"],
-  ["acknowledged-finding", "Acknowledged finding"],
-]);
-
-const expandedOperationID = (pathname: string): string | null => {
-  const prefix = "/audit-log/runs/";
-
-  if (!pathname.startsWith(prefix)) return null;
-
-  try {
-    return decodeURIComponent(pathname.slice(prefix.length).split("/")[0] ?? "") || null;
-  } catch {
-    return null;
-  }
-};
 
 const filtersFrom = (params: URLSearchParams): ActionEventFilters => ({
   repository: params.get("repository") ?? "",
@@ -65,10 +46,7 @@ const filtersFrom = (params: URLSearchParams): ActionEventFilters => ({
 const auditURL = (
   filters: ActionEventFilters,
   page: number,
-  operationID?: string,
-  expanded = false,
-  eventID?: string,
-  fullOperation = false,
+  detail?: { operationID: string; eventID?: string; expanded?: boolean; mode?: "operation" },
 ): string => {
   const query = new URLSearchParams();
 
@@ -76,22 +54,17 @@ const auditURL = (
 
   if (page > 1) query.set("page", String(page));
 
-  if (operationID && !expanded) query.set("operation", operationID);
+  if (detail && !detail.expanded) query.set("operation", detail.operationID);
 
-  if (eventID) query.set("event", eventID);
+  if (detail?.eventID) query.set("event", detail.eventID);
 
-  if (fullOperation) query.set("detail", "operation");
+  if (detail?.mode) query.set("detail", detail.mode);
 
-  const pathname = expanded && operationID ? `/audit-log/runs/${encodeURIComponent(operationID)}` : "/audit-log";
+  const pathname = detail?.expanded ? `/audit-log/runs/${encodeURIComponent(detail.operationID)}` : "/audit-log";
   const suffix = query.toString();
 
   return suffix ? `${pathname}?${suffix}` : pathname;
 };
-
-const actionLabel = (action: string): string =>
-  actionLabels.get(action) ?? action.replaceAll("-", " ").replace(/^./, (value) => value.toUpperCase());
-
-const shortSHA = (sha: string | undefined): string => (sha ? sha.slice(0, 12) : "");
 
 const AuditToolbar = ({
   filters,
@@ -125,7 +98,7 @@ const AuditToolbar = ({
         allLabel="All actions"
         value={filters.action}
         options={facets?.actions ?? []}
-        optionLabel={actionLabel}
+        optionLabel={humanize}
         onChange={(value) => setFilter("action", value)}
       />
       <SelectFilter
@@ -145,55 +118,52 @@ const AuditToolbar = ({
   );
 };
 
-type AuditHistory = {
-  filters: ActionEventFilters;
-  page: number;
-  expanded: boolean;
-  selectedID: string | null;
-  selectedEvent: string | null;
-  pageData: ActionEventPage | null;
-  loadError: string | null;
-};
+const useActionEvents = (
+  url: string,
+  revision: string | null,
+): ReturnType<typeof usePolledResource<ActionEventPage>> => {
+  const read = useCallback((signal: AbortSignal) => getActionEvents(url, signal), [url]);
 
-const useAuditHistory = (): AuditHistory => {
-  const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  const filters = useMemo(() => filtersFrom(new URLSearchParams(location.search)), [location.search]);
-  const page = positivePage(params.get("page"));
-  const expandedID = expandedOperationID(location.pathname);
-  const expanded = expandedID !== null;
-  const selectedID = expandedID ?? params.get("operation");
-  const selectedEvent = params.get("event");
-  const requestKey = `${JSON.stringify(filters)}:${page}`;
-  const readHistory = useCallback((signal: AbortSignal) => getActionEvents(filters, page, signal), [filters, page]);
-
-  const { data: pageData, error: loadError } = usePolledResource(
-    requestKey,
-    readHistory,
-    "Action history could not be loaded.",
-  );
-
-  return { filters, page, expanded, selectedID, selectedEvent, pageData, loadError };
+  return usePolledResource(url, read, "Action history could not be loaded.", revision === null ? undefined : null);
 };
 
 const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
-  const { filters, page, expanded, selectedID, selectedEvent, pageData, loadError } = useAuditHistory();
-  const closeDetail = useCallback((): void => closeHistory(auditURL(filters, page)), [filters, page]);
-  const eventID = selectedEvent ?? undefined;
-  const { search } = useLocation();
-  const eventView = Boolean(eventID) && new URLSearchParams(search).get("detail") !== "operation";
+  const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
+  const filters = filtersFrom(params);
+  const page = positivePage(params.get("page"));
+  const expandedID = expandedOperationID(pathname);
+  const expanded = expandedID !== null;
+  const selectedID = expandedID ?? params.get("operation");
+  const eventID = params.get("event") ?? undefined;
+  const eventView = eventID && params.get("detail") !== "operation";
+
+  // Follow the dashboard checkpoint, or poll the independent index when no snapshot is available.
+  const revision = params.get("revision") ?? dashboard?.data_sha ?? null;
+  const { data: pageData, error, refresh } = useActionEvents(actionEventsURL(filters, page, revision), revision);
+
+  const closeDetail = (): void => closeHistory(auditURL(filters, page));
 
   const selectEvent = (event: ActionEvent): void =>
-    openHistoryRow(auditURL(filters, page, event.execution_id, false, String(event.id)));
+    openHistoryRow(auditURL(filters, page, { operationID: event.execution_id, eventID: event.id }));
 
-  const operationHref = (id: string, asExpanded: boolean): string =>
-    auditURL(filters, page, id, asExpanded, eventID, true);
+  const operationHref = (operationID: string, asExpanded: boolean): string =>
+    auditURL(filters, page, { operationID, expanded: asExpanded, eventID, mode: "operation" });
 
   const operations = dashboard?.operations ?? [];
   const selectedOperation = operations.find((operation) => operation.id === selectedID);
 
   const currentEvent = [...(selectedOperation?.audit_events ?? []), ...(pageData?.events ?? [])].find(
-    (event) => String(event.id) === eventID && event.execution_id === selectedID,
+    (event) => event.id === eventID && event.execution_id === selectedID,
+  );
+
+  const failure = error && (
+    <div className="notification negative" role="alert">
+      {error}
+      <Button type="button" importance="secondary" onClick={refresh}>
+        Retry
+      </Button>
+    </div>
   );
 
   return (
@@ -201,17 +171,13 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
       <div hidden={expanded}>
         <AuditToolbar filters={filters} facets={pageData?.facets} hidden={expanded} />
         <div id="action-history-results" role="region" aria-label="Action history results" tabIndex={-1}>
-          {loadError && (
-            <div className="notification negative" role="alert">
-              {loadError}
-            </div>
-          )}
-          {!pageData && !loadError && (
+          {!(eventView && selectedID) && failure}
+          {!pageData && !error && (
             <div className="loading-state" role="status">
-              <span className="loading-indicator" /> Loading action history
+              <Spinner /> Loading action history
             </div>
           )}
-          {pageData && (!loadError || pageData.events.length > 0) && (
+          {pageData && (!error || pageData.events.length > 0) && (
             <ActionEventTable events={pageData.events} selectedID={eventID} onSelect={selectEvent} />
           )}
         </div>
@@ -233,15 +199,16 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
           selectedID={eventID}
           returnRowID={eventID}
           resultsID="action-history-results"
-          title={currentEvent ? actionLabel(currentEvent.action) : "Audit event"}
+          title={currentEvent ? humanize(currentEvent.action) : "Audit event"}
           context={currentEvent?.repository ?? "Audit Log"}
           indexLabel="action history"
           closeLabel="Close audit event details"
           expanded={expanded}
-          modeHref={auditURL(filters, page, selectedID, !expanded, eventID)}
+          modeHref={auditURL(filters, page, { operationID: selectedID, expanded: !expanded, eventID })}
           onClose={closeDetail}
         >
-          {currentEvent ? (
+          {failure}
+          {currentEvent && (
             <DetailSections
               sections={[
                 {
@@ -262,7 +229,8 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
                   : []),
               ]}
             />
-          ) : (
+          )}
+          {!currentEvent && !error && (
             <p role="status">
               {pageData ? "This audit event is unavailable in this snapshot." : "Loading audit event…"}
             </p>
@@ -302,12 +270,12 @@ const ActionEventTable = ({
     {events.map((event) => (
       <HistoryRow
         key={event.id}
-        id={String(event.id)}
-        title={actionLabel(event.action)}
+        id={event.id}
+        title={humanize(event.action)}
         context={event.execution_id}
-        rowLabel={`Open audit event for ${actionLabel(event.action)}`}
-        label={`Open audit event for ${actionLabel(event.action)} · ${event.execution_id} · ${event.id}`}
-        selected={String(event.id) === selectedID}
+        rowLabel={`Open audit event for ${humanize(event.action)}`}
+        label={`Open audit event for ${humanize(event.action)} · ${event.execution_id} · ${event.id}`}
+        selected={event.id === selectedID}
         onOpen={() => onSelect(event)}
         timestamp={event.occurred_at}
         timeLabel="When"
@@ -315,18 +283,9 @@ const ActionEventTable = ({
         <HistoryCell
           label="Context"
           secondary={
-            <>
-              {event.branch && (
-                <span>
-                  {event.branch}
-                  {event.commit_sha ? ` · ${shortSHA(event.commit_sha)}` : ""}
-                </span>
-              )}
-              {event.branch && event.external_url && " · "}
-              {event.external_url && (
-                <GitHubLink url={event.external_url}>{event.external_label ?? "View recorded effect"}</GitHubLink>
-              )}
-            </>
+            event.external_url && (
+              <GitHubLink url={event.external_url}>{event.external_label ?? "View recorded effect"}</GitHubLink>
+            )
           }
         >
           {event.repository ? repositoryName(event.repository) : "All repositories"}

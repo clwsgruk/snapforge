@@ -2,7 +2,7 @@ import type { OperationReceipt } from "./dashboard-types";
 import { attemptURL, positiveInteger, repositoryPattern } from "./github-run";
 import { githubURL } from "./github-url";
 
-export const receiptRunURL = (receipt: OperationReceipt): string | undefined => {
+const receiptRunURL = (receipt: OperationReceipt): string | undefined => {
   const { effect, target_run: run, repository, url } = receipt;
 
   if (effect !== "rerun" && effect !== "cancel") return undefined;

@@ -30,18 +30,6 @@ export function EventDetail({ event }: { event: ActionEvent }): React.JSX.Elemen
             <dt>Target repository</dt>
             <dd>{event.repository || "All repositories"}</dd>
           </div>
-          {event.branch && (
-            <div>
-              <dt>Branch</dt>
-              <dd>{event.branch}</dd>
-            </div>
-          )}
-          {event.commit_sha && (
-            <div>
-              <dt>Commit</dt>
-              <dd>{event.commit_sha}</dd>
-            </div>
-          )}
         </dl>
       </section>
       {event.external_url && (
@@ -59,12 +47,7 @@ export function EventCards({ events }: { events: ActionEvent[] }): React.JSX.Ele
     <section>
       <h3>Audit events</h3>
       {events.map((event) => (
-        <ReviewCard
-          key={event.id}
-          title={humanize(event.action)}
-          context={String(event.id)}
-          meta={event.actor_identity}
-        >
+        <ReviewCard key={event.id} title={humanize(event.action)} context={event.id} meta={event.actor_identity}>
           <EventDetail event={event} />
         </ReviewCard>
       ))}

@@ -74,15 +74,13 @@ export type ClassificationRevision = {
 };
 
 export type ActionEvent = {
-  id: string | number;
+  id: string;
   occurred_at: string;
   action: string;
   actor_type: "snapforge" | "operator";
   actor_identity: string;
   execution_id: string;
   repository?: string;
-  branch?: string;
-  commit_sha?: string;
   external_url?: string;
   external_label?: string;
 };

@@ -1,5 +1,7 @@
 export const expandedOperationID = (pathname: string): string | null => {
-  const prefix = ["/workflows/operations/", "/workflows/runs/"].find((candidate) => pathname.startsWith(candidate));
+  const prefix = ["/workflows/operations/", "/workflows/runs/", "/audit-log/runs/"].find((candidate) =>
+    pathname.startsWith(candidate),
+  );
 
   if (!prefix) return null;
 

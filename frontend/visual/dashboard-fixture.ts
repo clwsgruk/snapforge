@@ -60,9 +60,11 @@ export const dashboard: Dashboard = {
 export const actionEventPage: ActionEventPage = {
   events: [
     {
-      id: "evt-repair-obs-1-validated",
+      id: "evt-repair-obs-1-staged",
       occurred_at: "2026-11-30T09:41:30Z",
-      action: "repair",
+      action: "pushed-branch",
+      external_label: "View staged candidate",
+      external_url: "https://github.com/clwsgruk/obs-studio/commit/7ab2c3d4e5f60718293a4b5c6d7e8f9012345678",
       actor_type: "snapforge",
       actor_identity: "github-actions[bot]",
       execution_id: "op-repair-obs-1",
@@ -73,5 +75,5 @@ export const actionEventPage: ActionEventPage = {
   page_size: 25,
   has_previous: false,
   has_next: false,
-  facets: { repositories: ["snapcrafters/obs-studio"], actions: ["repair"], actors: ["github-actions[bot]"] },
+  facets: { repositories: ["snapcrafters/obs-studio"], actions: ["pushed-branch"], actors: ["github-actions[bot]"] },
 };

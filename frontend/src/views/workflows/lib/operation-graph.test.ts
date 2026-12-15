@@ -62,22 +62,6 @@ const operation = (id: string, phases: OperationPhase[] = [], retryOf?: string):
   phases,
 });
 
-const evidencePhases = (
-  scenario: "controller" | "cross" | "missing" | "both" | "duplicate",
-  controllerPhase: OperationPhase,
-  crossRepositoryPhase: OperationPhase,
-): OperationPhase[] => {
-  if (scenario === "controller" || scenario === "duplicate") {
-    return scenario === "duplicate" ? [controllerPhase, controllerPhase] : [controllerPhase];
-  }
-
-  if (scenario === "cross") return [crossRepositoryPhase];
-
-  if (scenario === "both") return [crossRepositoryPhase, controllerPhase];
-
-  return [];
-};
-
 test("attempt phase association is complete and correct for generated multi-phase operations", () =>
   hegel.test((tc) => {
     const runID = tc.draw(gs.integers({ minValue: 1, maxValue: 1000 }));
@@ -165,65 +149,47 @@ test("retry lineage is maximal and deterministic through generated branches", ()
     expect(retryLineage(selected.id, operations).map((item) => item.id)).toEqual(expected);
   }));
 
-test("evidence links require a fresh redacted artifact and a controller phase", () =>
+test("an artifact requires one matching controller phase, verified redaction and a future expiry", () =>
   hegel.test((tc) => {
-    const runID = tc.draw(gs.integers({ minValue: 1, maxValue: 999999 }));
-    const artifactID = tc.draw(gs.integers({ minValue: 1, maxValue: 999999 }));
-    const artifact = tc.draw(gs.sampledFrom([undefined, 0, artifactID]));
-    const matchingRun = tc.draw(gs.booleans());
-    const matchingAttempt = tc.draw(gs.booleans());
-    const redacted = tc.draw(gs.booleans());
-    const expiryDelta = tc.draw(gs.integers({ minValue: -10, maxValue: 10 }));
+    const run = tc.draw(gs.integers({ minValue: 1, maxValue: Number.MAX_SAFE_INTEGER }));
+    const artifact = tc.draw(gs.sampledFrom([1, 42, Number.MAX_SAFE_INTEGER]));
+    const repository = "example/controller";
+    const source = phase(run, 0, 100, undefined, repository);
     const now = new Date(1_000_000_000);
-    const controllerPhase = phase(runID, 0, 100);
-    const crossRepositoryPhase = phase(runID, 0, 100, undefined, "snapcrafters/audacity");
-    const scenarios = ["controller", "cross", "missing", "both", "duplicate"] as const;
 
-    for (const scenario of scenarios) {
-      const phases = evidencePhases(scenario, controllerPhase, crossRepositoryPhase);
-
-      const evidence: OperationEvidence = {
-        name: "validation-log",
-        digest: "sha256:abcd",
-        run_id: matchingRun ? runID : runID + 1,
-        run_attempt: matchingAttempt ? 1 : 2,
-        artifact_id: artifact,
-        expires_at: new Date(now.getTime() + expiryDelta * 1000).toISOString(),
-        redacted,
-      };
-
-      const hasController = scenario !== "cross" && scenario !== "missing";
-
-      const eligible =
-        hasController && matchingRun && matchingAttempt && artifact === artifactID && redacted && expiryDelta > 0;
-
-      const expected = eligible
-        ? `https://github.com/clwsgruk/snapforge/actions/runs/${runID}/artifacts/${artifactID}`
-        : undefined;
-
-      const href = evidenceURL(evidence, operation("op-evidence", phases), now, controller);
-
-      expect(href).toBe(expected);
-    }
-
-    const customRepository = "example/controller";
-
-    const customEvidence: OperationEvidence = {
+    const evidence: OperationEvidence = {
       name: "validation-log",
       digest: "sha256:abcd",
-      run_id: runID,
+      run_id: run,
       run_attempt: 1,
-      artifact_id: artifactID,
-      expires_at: new Date(now.getTime() + 1000).toISOString(),
+      artifact_id: artifact,
+      expires_at: new Date(now.getTime() + 1).toISOString(),
       redacted: true,
     };
 
-    const customOperation = operation("op-custom", [phase(runID, 0, 100, undefined, customRepository)]);
+    const split = [
+      phase(run, 0, 100),
+      phase(run === 1 ? 2 : run - 1, 0, 100, undefined, repository),
+      { ...source, run: { ...source.run, run_attempt: 2 } },
+    ];
 
-    expect(evidenceURL(customEvidence, customOperation, now, customRepository)).toBe(
-      `https://github.com/example/controller/actions/runs/${runID}/artifacts/${artifactID}`,
-    );
-    expect(evidenceURL(customEvidence, customOperation, now)).toBeUndefined();
+    const record = operation("op", tc.draw(gs.permutations([...split, source, source])));
+    const expected = `https://github.com/${repository}/actions/runs/${run}/artifacts/${artifact}`;
+
+    expect(evidenceURL(evidence, record, now, repository)).toBe(expected);
+    expect(evidenceURL(evidence, record, now)).toBeUndefined();
+    expect(evidenceURL(evidence, operation("op", split), now, repository)).toBeUndefined();
+
+    for (const invalid of [
+      { redacted: false },
+      { expires_at: now.toISOString() },
+      { expires_at: new Date(now.getTime() - 1).toISOString() },
+      { expires_at: "invalid" },
+      { artifact_id: undefined },
+      { artifact_id: 0 },
+      { artifact_id: Number.MAX_SAFE_INTEGER + 1 },
+    ])
+      expect(evidenceURL({ ...evidence, ...invalid }, record, now, repository)).toBeUndefined();
   }));
 
 test("artifact links preserve controller repositories containing the attempt path segment", () => {
@@ -310,13 +276,10 @@ test("ranks complete workflow runs independently of phase order, then attempts w
     const phases = tc.draw(gs.permutations([first, next, tied, older, undated]));
     const item = operation("op", phases);
 
-    expect(workflowAttempts(item).map(({ run }) => run)).toEqual([
-      next.run,
-      first.run,
-      tied.run,
-      older.run,
-      undated.run,
-    ]);
+    const groups = workflowAttempts(item);
+
+    expect(groups.map((group) => group.phases)).toEqual([[next], [first], [tied], [older], [undated]]);
+    expect(groups.map(({ run }) => run)).toEqual([next.run, first.run, tied.run, older.run, undated.run]);
     expect(latestActionsRunURL(item)).toBe(`https://github.com/${controller}/actions/runs/100/attempts/2`);
   }));
 

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 
+import { expandedOperationID } from "@monitor/app/operation-route";
 import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import { RepositoryFilter } from "@monitor/components/filter-field";
 import { HistoryToolbar } from "@monitor/components/history-toolbar";
@@ -12,7 +13,6 @@ import {
   operationMatchesView,
   type OperationView,
 } from "@monitor/views/workflows/lib/operation-graph";
-import { expandedOperationID } from "@monitor/views/workflows/lib/operation-route";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import { OperationHistory } from "@monitor/views/workflows/operation-history";
 
