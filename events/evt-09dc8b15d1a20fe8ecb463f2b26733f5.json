@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-09dc8b15d1a20fe8ecb463f2b26733f5",
+  "payload_digest": "sha256:52feae9c84536f51e966f51c1aebc70a656d88d72d4f3401e981fa501e67e86b",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-09dc8b15d1a20fe8ecb463f2b26733f5",
+    "recorded_at": "2026-12-15T22:06:05.760806293Z",
+    "operation_id": "op-classify-0d932e609578329e677aea4c46dcacf4",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/android-studio",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49658158028,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}

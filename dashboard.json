@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-15T22:03:50.31693991Z",
+  "generated_at": "2026-12-15T22:06:05.760806293Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -6711,22 +6711,19 @@
       "created_at": "2026-12-15T18:02:47Z"
     },
     {
-      "id": "classification-b7de5d4713caba4b9566990a25ed0b04",
+      "id": "classification-8d4e134a92ba8f50047c838b2673aa38",
       "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0",
       "repository": "snapcrafters/android-studio",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/android-studio/actions/runs/49068134887/attempts/2",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "disposition": "non-transient",
+      "confidence": 0.95,
+      "summary": "Sandboxed triage identified a source defect.",
       "evidence": [
-        "Job 152859954703 (🧪 Build snap on amd64): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/android-studio/actions/runs/49068134887/job/152859954703",
-        "[log line 1, operation 1] 2026-12-15T19:56:14.1985151Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-15T19:56:14.2005368Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-0d932e609578329e677aea4c46dcacf4/state.json"
       ],
-      "authoritative": false,
+      "authoritative": true,
       "created_at": "2026-12-15T22:01:26Z"
     },
     {
@@ -20170,15 +20167,67 @@
     {
       "id": "op-classify-0d932e609578329e677aea4c46dcacf4",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/android-studio",
         "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0"
       },
       "created_at": "2026-12-15T22:03:11Z",
-      "updated_at": "2026-12-15T22:03:11Z",
+      "updated_at": "2026-12-15T22:05:23.95771602Z",
+      "completed_at": "2026-12-15T22:05:23.95771602Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49658158028,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-15T22:05:23.95771602Z",
+          "completed_at": "2026-12-15T22:05:23.95771602Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-09dc8b15d1a20fe8ecb463f2b26733f5",
+          "member": "public/job-152859954703-prompt.txt",
+          "ref": {
+            "name": "job-152859954703-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 15204,
+            "digest": "sha256:40022f3af3a6c0466c82f5c3ae53a4b68392b530c2fc060bb259863776c1e1a5"
+          }
+        },
+        {
+          "event_id": "evt-09dc8b15d1a20fe8ecb463f2b26733f5",
+          "member": "public/job-152859954703-session.json",
+          "ref": {
+            "name": "job-152859954703-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 441,
+            "digest": "sha256:f4fc7afd20df3291cd95203746bb07fdbed9fd01f08f0d12059e14d671636440"
+          }
+        },
+        {
+          "event_id": "evt-09dc8b15d1a20fe8ecb463f2b26733f5",
+          "member": "public/job-152859954703-retry-session.json",
+          "ref": {
+            "name": "job-152859954703-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 3154,
+            "digest": "sha256:65abef0ff33fca710b7e3604eaac10bc771c63dd09a801f17182970cb03e458e"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -20199,6 +20248,22 @@
         "head_sha": "fd40dd32a8fae21b16583f9aeb1dce94cd301c47",
         "workflow_path": ".github/workflows/pull-request.yml",
         "evidence_digest": "sha256:0adca4eacf01e645bdfea69ebe0cb8ad59520dea3b61b6f8cff210775ac0d604"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0",
+          "observation_ref": "scan:scan-49658158028:snapcrafters/android-studio",
+          "observed_at": "2026-12-15T22:01:26Z",
+          "assessment_id": "classification-b7de5d4713caba4b9566990a25ed0b04",
+          "policy_revision": "triage-v23",
+          "run_id": 49068134887,
+          "run_attempt": 2,
+          "head_sha": "fd40dd32a8fae21b16583f9aeb1dce94cd301c47",
+          "workflow_path": ".github/workflows/pull-request.yml",
+          "evidence_digest": "sha256:0adca4eacf01e645bdfea69ebe0cb8ad59520dea3b61b6f8cff210775ac0d604"
+        },
+        "disposition": "non-transient",
+        "confidence": 0.95
       }
     },
     {
@@ -39521,6 +39586,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1"
+    },
+    {
+      "event_id": "evt-09dc8b15d1a20fe8ecb463f2b26733f5",
+      "recorded_at": "2026-12-15T22:06:05.760806293Z",
+      "operation_id": "op-classify-0d932e609578329e677aea4c46dcacf4",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/android-studio",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49658158028,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }
