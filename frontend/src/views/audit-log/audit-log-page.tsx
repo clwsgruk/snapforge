@@ -1,5 +1,4 @@
 import { Button, Spinner } from "@canonical/react-ds-global";
-import { useCallback } from "react";
 
 import { expandedOperationID } from "@monitor/app/operation-route";
 import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
@@ -117,15 +116,6 @@ const AuditToolbar = ({
   );
 };
 
-const useActionEvents = (
-  url: string,
-  revision: string | null,
-): ReturnType<typeof usePolledResource<ActionEventPage>> => {
-  const read = useCallback((signal: AbortSignal) => getActionEvents(url, signal), [url]);
-
-  return usePolledResource(url, read, "Action history could not be loaded.", revision === null ? undefined : null);
-};
-
 const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX.Element => {
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
@@ -139,7 +129,18 @@ const AuditLogPage = ({ dashboard }: { dashboard: Dashboard | null }): React.JSX
 
   // Follow the dashboard checkpoint, or poll the independent index when no snapshot is available.
   const revision = params.get("revision") ?? dashboard?.data_sha ?? null;
-  const { data: pageData, error, refresh } = useActionEvents(actionEventsURL(filters, page, revision), revision);
+  const url = actionEventsURL(filters, page, revision);
+
+  const {
+    data: pageData,
+    error,
+    refresh,
+  } = usePolledResource(
+    url,
+    (signal) => getActionEvents(url, signal),
+    "Action history could not be loaded.",
+    revision === null ? undefined : null,
+  );
 
   const closeDetail = (): void => closeHistory(auditURL(filters, page));
 

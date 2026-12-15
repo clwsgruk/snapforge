@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
 import { ReviewCard } from "@monitor/components/review-card";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
@@ -26,8 +26,9 @@ export function useOperationSessions(
   // retries, but count each invocation independently even if digests match.
   const cache = useMemo(() => ({ key, loaded: new Map<string, Session>() }), [key]);
 
-  const read = useCallback(
-    async (signal: AbortSignal) => {
+  return usePolledResource(
+    cache.key,
+    async (signal) => {
       if (!kind) return [];
 
       const pending = [...new Set(urls)].filter((url) => !cache.loaded.has(url));
@@ -46,10 +47,9 @@ export function useOperationSessions(
 
       return urls.map((url) => cache.loaded.get(url) ?? null);
     },
-    [urls, kind, cache],
+    "Session evidence unavailable",
+    null,
   );
-
-  return usePolledResource(cache.key, read, "Session evidence unavailable", null);
 }
 
 export function SessionCards({

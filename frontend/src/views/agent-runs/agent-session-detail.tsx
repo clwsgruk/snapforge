@@ -1,5 +1,3 @@
-import { useCallback } from "react";
-
 import { useLocation } from "@monitor/app/router";
 import { DetailSections } from "@monitor/components/detail-sections";
 import { WorkflowRuns } from "@monitor/components/operation/operation-phases";
@@ -16,16 +14,16 @@ export function useAgentSession(run?: AgentRun, revision?: string): ReturnType<t
   const url = run && revision ? evidenceURL(run.operation, run.file.ref.digest, revision) : null;
   const kind = run?.kind;
 
-  const read = useCallback(
-    (signal: AbortSignal) => {
+  return usePolledResource(
+    url && kind ? kind + ":" + url : null,
+    (signal) => {
       if (!url || !kind) throw new Error("Session unavailable");
 
       return readSession(url, signal, kind);
     },
-    [url, kind],
+    "Session unavailable",
+    null,
   );
-
-  return usePolledResource(url, read, "Session unavailable", null);
 }
 
 export function AgentSessionDetail({

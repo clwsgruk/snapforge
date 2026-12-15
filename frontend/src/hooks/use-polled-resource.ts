@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
 type ResourceState<T> = { key: string | null; data: T | null; error: string | null; refreshing: boolean };
 
 type PolledResource<T> = Omit<ResourceState<T>, "key"> & { loading: boolean; refresh: () => void };
 
-// Serial polling shared by run history, action history and execution details.
+// The key names the complete resource. A new render or reader closure must not restart its request.
 // Invalidating a request aborts it and ignores late results, even if a transport ignores abort.
 export const usePolledResource = <T>(
   key: string | null,
@@ -13,6 +13,7 @@ export const usePolledResource = <T>(
   interval: number | null = 60_000,
 ): PolledResource<T> => {
   const [state, setState] = useState<ResourceState<T>>({ key: null, data: null, error: null, refreshing: false });
+  const readCurrent = useEffectEvent(read);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback((): void => setRevision((value) => value + 1), []);
 
@@ -20,18 +21,17 @@ export const usePolledResource = <T>(
     if (key === null) return undefined;
 
     const controller = new AbortController();
-    let active = true;
     let timer: number | undefined;
 
     const load = async (): Promise<void> => {
       setState((previous) => ({ ...previous, refreshing: true }));
 
       try {
-        const data = await read(controller.signal);
+        const data = await readCurrent(controller.signal);
 
-        if (active) setState({ key, data, error: null, refreshing: false });
+        if (!controller.signal.aborted) setState({ key, data, error: null, refreshing: false });
       } catch (cause) {
-        if (active) {
+        if (!controller.signal.aborted) {
           setState((previous) => ({
             key,
             refreshing: false,
@@ -40,19 +40,18 @@ export const usePolledResource = <T>(
           }));
         }
       } finally {
-        if (active && interval !== null) timer = window.setTimeout(() => void load(), interval);
+        if (!controller.signal.aborted && interval !== null) timer = window.setTimeout(() => void load(), interval);
       }
     };
 
     void load();
 
     return (): void => {
-      active = false;
       controller.abort();
 
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [fallback, interval, read, key, revision]);
+  }, [fallback, interval, key, revision]);
 
   return {
     data: state.key === key ? state.data : null,

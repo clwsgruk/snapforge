@@ -1,10 +1,9 @@
-import { useCallback } from "react";
-
 import { usePolledResource } from "./use-polled-resource";
 
 export function useEvidenceText(url: string | null): ReturnType<typeof usePolledResource<string>> {
-  const read = useCallback(
-    async (signal: AbortSignal) => {
+  return usePolledResource(
+    url,
+    async (signal) => {
       if (!url) throw new Error("Evidence unavailable");
 
       const response = await fetch(url, { signal });
@@ -13,8 +12,7 @@ export function useEvidenceText(url: string | null): ReturnType<typeof usePolled
 
       return response.text();
     },
-    [url],
+    "Evidence unavailable",
+    null,
   );
-
-  return usePolledResource(url, read, "Evidence unavailable", null);
 }

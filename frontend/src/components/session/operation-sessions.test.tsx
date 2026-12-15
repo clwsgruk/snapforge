@@ -41,7 +41,7 @@ test("shares immutable reads across jobs, retries only missing records and still
 
   vi.stubGlobal("fetch", request);
 
-  const { result } = renderHook(() => useOperationSessions(runs, revision));
+  const { result } = renderHook(() => useOperationSessions([...runs], revision));
 
   await waitFor(() => expect(result.current.data).toEqual([session, null, session]));
   expect(request).toHaveBeenCalledTimes(2);

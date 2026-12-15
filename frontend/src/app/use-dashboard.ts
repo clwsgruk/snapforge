@@ -1,5 +1,3 @@
-import { useCallback } from "react";
-
 import { getDashboard } from "@monitor/app/get-dashboard";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
@@ -13,11 +11,9 @@ type DashboardState = {
 };
 
 export const useDashboard = (revision: string | null = null): DashboardState => {
-  const read = useCallback((signal: AbortSignal) => getDashboard(signal, revision), [revision]);
-
   const { data, error, ...state } = usePolledResource(
     revision === null ? "live" : `revision:${revision}`,
-    read,
+    (signal) => getDashboard(signal, revision),
     "Dashboard data could not be loaded.",
     revision === null ? undefined : null,
   );
