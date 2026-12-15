@@ -17,21 +17,18 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 	attempt, attemptOK := actionsID(run["run_attempt"])
 
 	var (
-		allJobs    []map[string]any
-		complete   bool
-		attemptURL string
+		allJobs  []map[string]any
+		complete bool
 	)
 
 	if operation.ValidRepository(repo) && runOK && attemptOK {
 		allJobs, complete = s.attemptJobs(ctx, repo, runID, attempt, now, errorsFound)
-		attemptURL = fmt.Sprintf("https://github.com/%s/actions/runs/%s/attempts/%s", repo, runID, attempt)
 	} else {
 		*errorsFound = append(*errorsFound, collectorError(now, repo, "failed run has no exact workflow attempt", ""))
 	}
 
-	jobs, annotations, jobLogs := []map[string]any{}, []any{}, []any{}
+	jobs, annotations := []map[string]any{}, []any{}
 	evidence := []databranch.JobEvidence{}
-	logLines := []string{}
 	invalidJobIDs := 0
 
 	for _, job := range allJobs {
@@ -70,16 +67,6 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 				excerpt = extractFailureLog(log, options.FailedLogLines)
 				lines = excerpt.Lines
 				jobComplete = jobComplete && len(lines) > 0
-				jobLogs = append(jobLogs, map[string]any{
-					"job_id": jobID,
-					"name":   job["name"],
-					"url":    job["html_url"],
-					"lines":  lines,
-				})
-
-				for _, line := range lines {
-					logLines = append(logLines, fmt.Sprintf("[job %s: %s] %s", jobID, text(job["name"]), line))
-				}
 			}
 		}
 
@@ -118,19 +105,10 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 	}
 
 	return map[string]any{
-		"collected_at":           now,
-		"repo":                   repo,
-		"run_id":                 run["id"],
-		"run_url":                run["html_url"],
-		"attempt":                attempt,
-		"attempt_url":            attemptURL,
-		"failed_jobs":            jobs,
-		"annotations":            annotations,
-		"failed_job_logs":        jobLogs,
-		"failed_log_excerpt":     logLines,
-		"log_excerpt_line_limit": len(logLines),
-		"job_evidence":           evidence,
-		"evidence_complete":      complete,
+		"failed_jobs":       jobs,
+		"annotations":       annotations,
+		"job_evidence":      evidence,
+		"evidence_complete": complete,
 	}
 }
 

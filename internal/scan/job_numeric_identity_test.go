@@ -89,7 +89,7 @@ func TestFailedDetailRefusesToGuessRunCoordinates(t *testing.T) {
 				t.Fatalf("incomplete attempt contacted GitHub: requests=%v logs=%v", gateway.requests, gateway.logs)
 			}
 
-			if detail["evidence_complete"] != false || detail["attempt_url"] != "" || len(errorsFound) != 1 {
+			if detail["evidence_complete"] != false || len(errorsFound) != 1 {
 				t.Fatalf("incomplete attempt detail = %v, errors = %v", detail, errorsFound)
 			}
 		})

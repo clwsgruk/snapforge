@@ -84,7 +84,7 @@ func repositoryOfSize(t testing.TB, result RepositoryResult, count, size int) (R
 
 		redacted, err := redactObservation(result.Observation)
 		if err != nil {
-			t.Fatalf("fingerprint generated observation: %v", err)
+			t.Fatalf("redact generated observation: %v", err)
 		}
 
 		result.Observation = redacted

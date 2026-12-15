@@ -2,17 +2,13 @@ package scan
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
 var errJobPageUnavailable = errors.New("job page unavailable")
@@ -23,80 +19,6 @@ type jobEvidenceGateway struct {
 	secondPageError bool
 	requests        []string
 	logs            []string
-}
-
-type historicalGateway struct {
-	*inventoryGateway
-	log string
-}
-
-func (g historicalGateway) JobLog(_ context.Context, repo, jobID string) (string, error) {
-	if repo != "snapcrafters/example" || jobID != "10" {
-		return "", io.ErrUnexpectedEOF
-	}
-
-	return g.log, nil
-}
-
-func TestJobEvidencePreservesObservationFingerprint(t *testing.T) {
-	// Golden hashes cover the complete fixed-clock redacted repository observation.
-	for _, tc := range []struct {
-		name        string
-		conclusion  string
-		annotations []any
-		wantDigest  string
-	}{
-		{name: "logged failure", conclusion: "failure", wantDigest: "42d9fa65d7a77330809c91f7a597c1a897be5b81de79876220f18fc51ff82715"},
-		{name: "annotation-only cancellation", conclusion: "cancelled", annotations: []any{map[string]any{"message": "runner unavailable"}}, wantDigest: "1a61b029a033bfd6329c4de13ac915f4822c41980471c09249bd2a95bb6b73ad"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			const workflowPath = ".github/workflows/release-to-candidate.yml"
-
-			run := map[string]any{
-				"id": 1, "workflow_id": 1, "run_attempt": 1, "status": "completed",
-				"conclusion": tc.conclusion, "path": workflowPath, "name": "Release to Candidate",
-				"head_sha": "original", "created_at": "2026-09-18T00:00:00Z",
-			}
-			gateway := historicalGateway{inventoryGateway: &inventoryGateway{responses: map[string]inventoryResponse{
-				"repos/snapcrafters/example": {value: map[string]any{"archived": false}},
-				"repos/snapcrafters/example/actions/workflows?per_page=100": {value: map[string]any{"workflows": []any{map[string]any{
-					"id": 1, "name": "Release to Candidate", "path": workflowPath, "state": "active",
-				}}}},
-				"repos/snapcrafters/example/issues?state=open&labels=testing&per_page=100": {value: []any{}},
-				"repos/snapcrafters/example/pulls?state=open&per_page=100":                 {value: []any{}},
-				"repos/snapcrafters/example/actions/runs?per_page=10":                      {value: map[string]any{"workflow_runs": []any{run}}},
-				"repos/snapcrafters/example/actions/workflows/1/runs?per_page=10":          {value: map[string]any{"workflow_runs": []any{run}}},
-				"repos/snapcrafters/example/actions/runs/1/attempts/1/jobs?per_page=100": {value: map[string]any{"jobs": []any{map[string]any{
-					"id": 10, "conclusion": tc.conclusion, "check_run_url": "https://api.github.com/check-runs/10",
-				}}}},
-				"repos/snapcrafters/example/check-runs/10/annotations?per_page=20": {value: tc.annotations},
-			}}, log: "build failed"}
-			service := New(gateway)
-			service.now = func() time.Time { return time.Date(2026, time.September, 18, 0, 0, 0, 0, time.UTC) }
-
-			result := service.collectRepositoryResult(t.Context(),
-				Options{FailedLogLines: 80, FailedAnnotationLimit: 20, RunsPerRepository: 10, WorkflowRunsPerWorkflow: 10},
-				triage.New(nil, nil), "snapcrafters/example", "scan:scan-1:snapcrafters/example")
-
-			observation := result.Observation
-			fingerprint := observation["material_fingerprint"]
-
-			if fingerprint != tc.wantDigest {
-				t.Errorf("material fingerprint = %q, want %q", fingerprint, tc.wantDigest)
-			}
-
-			delete(observation, "material_fingerprint")
-
-			encoded, err := json.Marshal(observation)
-			if err != nil {
-				t.Fatalf("encode fingerprint input: %v", err)
-			}
-
-			if got := fmt.Sprintf("%x", sha256.Sum256(encoded)); got != tc.wantDigest {
-				t.Errorf("complete observation bytes digest = %s, want %s", got, tc.wantDigest)
-			}
-		})
-	}
 }
 
 func (g *jobEvidenceGateway) Get(_ context.Context, path string, target any) error {

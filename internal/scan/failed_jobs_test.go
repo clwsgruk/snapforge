@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,40 +80,21 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 		t.Fatalf("paths=%v, want observed attempt and failed job annotations", gateway.paths)
 	}
 
-	excerpt, ok := detail["failed_log_excerpt"].([]string)
-	if !ok {
-		t.Fatalf("failed log excerpt has type %T, want []string", detail["failed_log_excerpt"])
+	jobs := detail["job_evidence"].([]databranch.JobEvidence)
+	if len(jobs) != 1 {
+		t.Fatalf("failed jobs = %d, want 1", len(jobs))
 	}
 
-	evidence := strings.Join(excerpt, "\n")
-	if !strings.Contains(evidence, "snapcraft internal error: ServerError()") || strings.Contains(evidence, "97%") || !strings.Contains(evidence, "job 101288812850: Release (arm64)") {
-		t.Fatalf("excerpt=%s, want attributed failure without successful-job noise", evidence)
+	job := jobs[0]
+	if !job.Complete || job.ID != "101288812850" || job.Name != "Release (arm64)" ||
+		job.URL != "https://github.com/snapcrafters/audacity/actions/runs/33958786670/job/101288812850" ||
+		!slices.Equal(job.Annotations, []string{"Earlier warning", "Process exited with code 4."}) {
+		t.Fatalf("wrong failed job: %+v", job)
 	}
 
-	if jobs := detail["failed_jobs"].([]map[string]any); len(jobs) != 1 || text(jobs[0]["id"]) != "101288812850" {
-		t.Fatalf("failed jobs=%v", jobs)
-	}
-
-	logs, ok := detail["failed_job_logs"].([]any)
-	if !ok {
-		t.Fatalf("job logs have type %T, want []any", detail["failed_job_logs"])
-	}
-
-	if len(logs) != 1 {
-		t.Fatalf("job log count = %d, want 1", len(logs))
-	}
-
-	log, ok := logs[0].(map[string]any)
-	if !ok {
-		t.Fatalf("job log has type %T, want map[string]any", logs[0])
-	}
-
-	if log["job_id"] != "101288812850" {
-		t.Errorf("job log ID = %v, want failed job", log["job_id"])
-	}
-
-	if log["url"] != "https://github.com/snapcrafters/audacity/actions/runs/33958786670/job/101288812850" {
-		t.Errorf("job log URL = %v", log["url"])
+	i := slices.Index(job.Lines, "snapcraft internal error: ServerError()")
+	if i < 0 || len(job.LineSources) != len(job.Lines) || job.LineSources[i].Line != 1001 {
+		t.Fatalf("missing or misattributed log evidence: %v, sources = %v", job.Lines, job.LineSources)
 	}
 }
 
@@ -121,7 +103,7 @@ func TestMissingFailedJobLogDoesNotFallBackToSuccessfulJobs(t *testing.T) {
 	errorsFound := []any{}
 
 	detail := New(gateway).failedDetail(t.Context(), map[string]any{"repo": "snapcrafters/audacity", "id": int64(33958786670), "run_attempt": 2}, Options{FailedLogLines: 40}, "now", &errorsFound)
-	if len(errorsFound) != 1 || len(detail["failed_log_excerpt"].([]string)) != 0 || len(gateway.logs) != 1 {
+	if len(errorsFound) != 1 || len(gateway.logs) != 1 {
 		t.Fatalf("detail=%v, errors=%v, requests=%v", detail, errorsFound, gateway.logs)
 	}
 
@@ -130,7 +112,7 @@ func TestMissingFailedJobLogDoesNotFallBackToSuccessfulJobs(t *testing.T) {
 		t.Fatalf("job evidence has type %T and count %d, want one typed job", detail["job_evidence"], len(jobs))
 	}
 
-	if job := jobs[0]; job.Complete {
+	if job := jobs[0]; job.Complete || len(job.Lines) != 0 {
 		t.Fatalf("missing log marked complete: %v", job)
 	}
 }

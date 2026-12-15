@@ -41,7 +41,7 @@ func TestObservationRedactionRemovesCredentialsAtAnyDepth(t *testing.T) {
 		}
 
 		if !redactionFixedPoint(redacted) {
-			ht.Fatal("redacted observation is not a fixed point with a valid fingerprint")
+			ht.Fatal("redacted observation is not a fixed point")
 		}
 	})
 }

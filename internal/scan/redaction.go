@@ -1,10 +1,6 @@
 package scan
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -26,35 +22,17 @@ var (
 )
 
 // redactObservation projects untrusted API and log strings to their published
-// form, then fingerprints exactly the material that will leave the worker.
+// form before classification or publication.
 func redactObservation(observation map[string]any) (map[string]any, error) {
-	delete(observation, "material_fingerprint")
-
-	encoded, err := json.Marshal(observation)
-	if err != nil {
-		return nil, fmt.Errorf("encode observation for redaction: %w", err)
-	}
-
-	decoder := json.NewDecoder(bytes.NewReader(encoded))
-	decoder.UseNumber()
-
-	var generic any
-	if err := decoder.Decode(&generic); err != nil {
-		return nil, fmt.Errorf("decode observation for redaction: %w", err)
+	var generic map[string]any
+	if err := convertJSON(observation, &generic); err != nil {
+		return nil, fmt.Errorf("normalize observation for redaction: %w", err)
 	}
 
 	redacted, ok := redactJSONValue("", generic).(map[string]any)
 	if !ok {
 		return nil, errObservationRedaction
 	}
-
-	material, err := json.Marshal(redacted)
-	if err != nil {
-		return nil, fmt.Errorf("encode redacted observation fingerprint: %w", err)
-	}
-
-	digest := sha256.Sum256(material)
-	redacted["material_fingerprint"] = hex.EncodeToString(digest[:])
 
 	return redacted, nil
 }
