@@ -78,7 +78,8 @@ func AssessmentID(findingID, observationRef, policy, classifierID string) string
 func (s ClassificationSource) MatchesFinding(f observation.Finding) bool {
 	return f.Kind == "failed-run" && f.Status == observation.FindingOpen && f.ID == s.FindingID &&
 		f.ObservationRef == s.ObservationRef && f.LastSeenAt.Equal(s.ObservedAt) &&
-		f.SourceURL == fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", f.Repository, s.RunID, s.RunAttempt)
+		ValidRepository(f.Repository) && f.SourceURL != "" &&
+		f.SourceURL == observation.FormatAttemptURL(f.Repository, s.RunID, s.RunAttempt)
 }
 
 // MatchesRun verifies all observed failed-run coordinates.

@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 // Effect receipt identities shared with the snapshot projection.
@@ -80,16 +82,9 @@ func (r EffectReceipt) validate(problems *problems) {
 	case EffectRerun, EffectCancel:
 		validRun := r.TargetRun != nil && r.TargetRun.Repository == r.Repository &&
 			r.TargetRun.ID > 0 && r.TargetRun.Attempt > 0
-		problems.check(validRun && r.Number == 0 && r.URL == receiptRunURL(r.TargetRun), "run receipt requires its exact attempt URL")
+		problems.check(validRun && r.Number == 0 &&
+			r.URL == observation.FormatAttemptURL(r.Repository, r.TargetRun.ID, r.TargetRun.Attempt), "run receipt requires its exact attempt URL")
 	}
-}
-
-func receiptRunURL(run *EffectTargetRun) string {
-	if run == nil {
-		return ""
-	}
-
-	return fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt)
 }
 
 func effectForAction(action Action) string {

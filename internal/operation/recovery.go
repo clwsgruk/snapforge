@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
 const (
@@ -67,7 +69,7 @@ func RecoverClaim(expected Expected, outcome Outcome, phase, detail string) (Env
 		OutcomeInterrupted: "Interrupted",
 		OutcomeUnknown:     "Outcome unknown",
 	}[outcome]
-	runURL := fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", expected.Run.Repository, expected.Run.ID, expected.Run.Attempt)
+	runURL := observation.FormatAttemptURL(expected.Run.Repository, expected.Run.ID, expected.Run.Attempt)
 
 	if expected.Run.JobID > 0 {
 		runURL = fmt.Sprintf("https://github.com/%s/actions/runs/%d/job/%d", expected.Run.Repository, expected.Run.ID, expected.Run.JobID)

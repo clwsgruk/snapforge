@@ -98,7 +98,7 @@ func automaticFindingMatches(d Dashboard, finding observation.Finding, action Pe
 // A cancelled or timed-out attempt also requires a timeout diagnosis bound to its attempt URL.
 func CurrentRerunBinding(d Dashboard, finding observation.Finding) *EffectBinding {
 	verdict, ok := currentScannedClassification(finding, d.Classifications)
-	if !ok || verdict.Disposition != observation.Transient || (verdict.SourceURL != "" && verdict.SourceURL != finding.SourceURL) {
+	if !ok || finding.SourceURL == "" || verdict.Disposition != observation.Transient || (verdict.SourceURL != "" && verdict.SourceURL != finding.SourceURL) {
 		return nil
 	}
 

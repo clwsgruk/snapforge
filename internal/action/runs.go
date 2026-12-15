@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -94,7 +95,7 @@ func cancel(ctx context.Context, github GitHub, request Request, action databran
 func runReceipt(effect string, run operation.EffectTargetRun) operation.EffectReceipt {
 	return operation.EffectReceipt{
 		Effect: effect, Repository: run.Repository,
-		URL:       fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt),
+		URL:       observation.FormatAttemptURL(run.Repository, run.ID, run.Attempt),
 		TargetRun: &run,
 	}
 }

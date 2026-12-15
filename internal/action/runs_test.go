@@ -402,3 +402,24 @@ func TestOlderPagesClaimsNeedFreshReviewBeforeAccessingTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestRerunNeverMatchesTwoEmptyAttemptLinks(t *testing.T) {
+	d, _ := timeoutClaim(OperatorWorkflow, "failure", 99, 1)
+	repo := "snapcrafters/.github"
+	d.Findings[0].Repository = repo
+	d.Findings[0].SourceURL = ""
+	d.Observations.FailedRuns[0].Repository = repo
+	d.Classifications[0].Repository = repo
+
+	d.Classifications[0].SourceURL = ""
+	if binding := databranch.CurrentRerunBinding(d, d.Findings[0]); binding != nil {
+		t.Fatalf("missing link produced rerun binding %+v", binding)
+	}
+
+	receipt := runReceipt(operation.EffectRerun, operation.EffectTargetRun{Repository: repo, ID: 99, Attempt: 1})
+
+	receipt.RecordedAt = d.Findings[0].LastSeenAt
+	if err := receipt.Validate(); err != nil || receipt.URL != "https://github.com/snapcrafters/.github/actions/runs/99/attempts/1" {
+		t.Fatalf("legacy receipt: %q, error = %v", receipt.URL, err)
+	}
+}

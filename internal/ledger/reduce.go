@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -216,7 +217,7 @@ func (r *reduction) recordAudit(event operation.Envelope, digest string, accepte
 	if event.Run != nil {
 		run := *event.Run
 		entry.Run = &run
-		entry.URL = fmt.Sprintf("https://github.com/%s/actions/runs/%d/attempts/%d", run.Repository, run.ID, run.Attempt)
+		entry.URL = observation.FormatAttemptURL(run.Repository, run.ID, run.Attempt)
 	}
 
 	// Every verified event binds its identity, including protected no-ops.
