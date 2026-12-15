@@ -71,6 +71,19 @@ func TestRepairReceivesOriginalClassifierDiagnosis(t *testing.T) {
 
 	check(want) // A later scan explicitly reused the verdict.
 
+	request.Finding.SourceURL = ""
+	bad := op
+	verdict := *op.ClassificationResult
+	verdict.Source.RunAttempt = 0
+	bad.ClassificationResult = &verdict
+	bad.ID = verdict.Source.ClassificationID(target)
+	assessment := request.Classification
+
+	assessment.Evidence = []string{databranch.OperationPath(bad.ID)}
+	if diagnosisOwner(bad, request.Finding, assessment) {
+		t.Fatal("matched missing attempt URLs")
+	}
+
 	run.Attempt++
 	request.Finding.SourceURL = run.AttemptURL()
 

@@ -61,7 +61,7 @@ func diagnosisOwner(op databranch.Operation, finding observation.Finding, assess
 	source := verdict.Source
 
 	run := observation.WorkflowRun{Repository: finding.Repository, ID: source.RunID, Attempt: source.RunAttempt}
-	if run.AttemptURL() != finding.SourceURL || source.ClassificationID(finding.Repository) != op.ID {
+	if finding.SourceURL == "" || run.AttemptURL() != finding.SourceURL || source.ClassificationID(finding.Repository) != op.ID {
 		return false
 	}
 

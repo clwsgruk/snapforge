@@ -75,7 +75,7 @@ func (b AdmissionBinding) Evidence(dashboard databranch.Dashboard) (AdmissionEvi
 	}
 
 	for _, run := range dashboard.Observations.FailedRuns {
-		if finding.Kind == "failed-run" && run.Repository == finding.Repository && run.ID > 0 && run.Attempt > 0 &&
+		if finding.Kind == "failed-run" && run.Repository == finding.Repository && finding.SourceURL != "" &&
 			run.AttemptURL() == finding.SourceURL && finding.Fingerprint == "failed-run:"+run.WorkflowKind+":"+run.HeadSHA &&
 			repairRequestGitSHA.MatchString(run.HeadSHA) && operation.ValidRepairWorkflowPath(run.Path) {
 			evidence.FailedHeadSHA, evidence.WorkflowPath = run.HeadSHA, run.Path
