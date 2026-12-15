@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-15T22:28:03.072016915Z",
+  "generated_at": "2026-12-15T22:29:35.250876953Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -23828,7 +23828,7 @@
         "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0"
       },
       "created_at": "2026-12-15T22:06:48.334819761Z",
-      "updated_at": "2026-12-15T22:27:24.231845566Z",
+      "updated_at": "2026-12-15T22:28:46.475606517Z",
       "completed_at": "2026-12-15T22:27:24.231845566Z",
       "operator_retry_allowed": false,
       "budget": {
@@ -23849,6 +23849,21 @@
           "iteration": 1,
           "started_at": "2026-12-15T22:27:24.231845566Z",
           "completed_at": "2026-12-15T22:27:24.231845566Z"
+        },
+        {
+          "name": "staging",
+          "job": "monitor.yaml",
+          "step": "staging",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49658158028,
+            "run_attempt": 1
+          },
+          "iteration": 1,
+          "started_at": "2026-12-15T22:28:46.475606517Z",
+          "completed_at": "2026-12-15T22:28:46.475606517Z"
         }
       ],
       "attempts": [
@@ -23894,6 +23909,14 @@
               "redacted": true
             }
           ]
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "staging",
+          "repository": "clwsgruk/android-studio",
+          "url": "https://github.com/clwsgruk/android-studio/compare/96b66e0be673cc90c461bbc75e6194574b7790f8...7a14fd477f236dab25aa6133796989d9bc8a0187",
+          "recorded_at": "2026-12-15T22:28:46.475606517Z"
         }
       ],
       "public_evidence": [
@@ -27469,6 +27492,33 @@
         "patch_digest": "sha256:12a1e32e551f8d26e95ec4ea96a90f0c7eff8ff144de35b1d11bd649451c02a7",
         "validation_digest": "sha256:f86dd8d61b9cb4e7f7f3f19d863aae2e88ddab84943395c80f621f311e2a8746",
         "failure_url": "https://github.com/snapcrafters/flightgear/actions/runs/49192963135/attempts/1"
+      }
+    },
+    {
+      "id": "action-proposal-b7a7de62042259f2255d021da771e4d1",
+      "kind": "proposal-approval",
+      "repository": "snapcrafters/android-studio",
+      "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0",
+      "operation_id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
+      "proposal_id": "proposal-b7a7de62042259f2255d021da771e4d1",
+      "title": "Review staged repair",
+      "summary": "fix: use the platforms key for the core26 base",
+      "state": "pending",
+      "binding_hash": "sha256:b7a7de62042259f2255d021da771e4d13ea5766987cdc2632af7491eaa4e0e78",
+      "created_at": "2026-12-15T22:28:46.475606517Z",
+      "expires_at": "2027-02-13T22:27:24.231845566Z",
+      "evidence_stale": false,
+      "review": {
+        "base_sha": "96b66e0be673cc90c461bbc75e6194574b7790f8",
+        "staging_repository": "clwsgruk/android-studio",
+        "staging_branch": "maintenance/finding-72bcfbd9ab7debf477e7d19c866b2ac0-eea3dd4b78a5a0c3",
+        "staging_commit_sha": "7a14fd477f236dab25aa6133796989d9bc8a0187",
+        "patch_digest": "sha256:04011c369917179c540cb58dbfb355d34d37e532416d1803e95315a73f4b8199",
+        "validation_digest": "sha256:cdd37607f0294361d458f9633679a53516532b00d5691c0a8e81ae361e923c70",
+        "repair_summary": "Keep the core26 base and replace the architectures list with the equivalent platforms map using the amd64 shorthand: a platform named after a valid Debian architecture implicitly builds and runs on that architecture. This is the syntax Snapcraft requires for core24 and newer bases and it matches what Snapcraft's own core22 to core24 conversion produces, so the recipe validates again and the amd64 build proceeds.\n\nThe rest of the recipe already satisfies the core26 model: classic confinement, lzo compression and the dump part are all accepted, and the failed run reported no validation error other than the architectures key. The snapcrafters CI get-architectures action reads platform keys for core26 bases, so the release matrix still resolves to amd64. Only snap/snapcraft.yaml changes and no workflow edits were needed.",
+        "issue_summary": "The core26 update in snapcrafters/android-studio failed its build job, 'Build snap on amd64'. Snapcraft rejected the recipe during validation, before any part was built, with: 'architectures' key is not supported for base 'core26'. Use 'platforms' key instead. The build step then exited with code 1. The change https://github.com/snapcrafters/android-studio/commit/fd40dd32a8fae21b16583f9aeb1dce94cd301c47 flips the base from core22 to core26 in snap/snapcraft.yaml but keeps the legacy architectures list, and it is the commit that introduced the failing state built by https://github.com/snapcrafters/android-studio/pull/197.\n\nSnapcraft makes the two keys base-dependent: platforms is used for core24 and higher while architectures is used for core22, per https://documentation.ubuntu.com/snapcraft/stable/reference/platforms/. In the Snapcraft project model, https://github.com/canonical/snapcraft/blob/main/snapcraft/models/project.py, the core24 and newer project types forbid architectures with exactly this validation error and take a platforms map instead, while the core22 project type refuses platforms, so the legacy list had to be migrated together with the base bump.",
+        "how_to_test": "On the PR branch, on an amd64 machine, install Snapcraft from latest/stable and run snapcraft in the repository root. Recipe validation now succeeds and Snapcraft proceeds to fetch the android-studio tarball and pack the snap for the amd64 platform, instead of exiting with the message that the architectures key is not supported for base core26. The expected result is an android-studio 2026.2.3.6-rabbit3 amd64 snap in the current directory.",
+        "failure_url": "https://github.com/snapcrafters/android-studio/actions/runs/49068134887/attempts/2"
       }
     },
     {
@@ -39914,6 +39964,25 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1",
       "reason": "all parity validators passed for iteration 1"
+    },
+    {
+      "event_id": "evt-dd7050e5dc22d717546307054b7762aa",
+      "recorded_at": "2026-12-15T22:29:35.250876953Z",
+      "operation_id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
+      "kind": "repair",
+      "action": "repair.staging.succeeded",
+      "repository": "snapcrafters/android-studio",
+      "actor": "clwsgruk",
+      "status": "succeeded",
+      "outcome": "staged",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49658158028,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1",
+      "reason": "Validated candidate staged for operator review"
     }
   ]
 }

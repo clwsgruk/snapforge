@@ -11,7 +11,7 @@
       "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0"
     },
     "created_at": "2026-12-15T22:06:48.334819761Z",
-    "updated_at": "2026-12-15T22:27:24.231845566Z",
+    "updated_at": "2026-12-15T22:28:46.475606517Z",
     "completed_at": "2026-12-15T22:27:24.231845566Z",
     "operator_retry_allowed": false,
     "budget": {
@@ -32,6 +32,21 @@
         "iteration": 1,
         "started_at": "2026-12-15T22:27:24.231845566Z",
         "completed_at": "2026-12-15T22:27:24.231845566Z"
+      },
+      {
+        "name": "staging",
+        "job": "monitor.yaml",
+        "step": "staging",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49658158028,
+          "run_attempt": 1
+        },
+        "iteration": 1,
+        "started_at": "2026-12-15T22:28:46.475606517Z",
+        "completed_at": "2026-12-15T22:28:46.475606517Z"
       }
     ],
     "attempts": [
@@ -77,6 +92,14 @@
             "redacted": true
           }
         ]
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "staging",
+        "repository": "clwsgruk/android-studio",
+        "url": "https://github.com/clwsgruk/android-studio/compare/96b66e0be673cc90c461bbc75e6194574b7790f8...7a14fd477f236dab25aa6133796989d9bc8a0187",
+        "recorded_at": "2026-12-15T22:28:46.475606517Z"
       }
     ],
     "public_evidence": [
@@ -213,7 +236,15 @@
       "occurred_at": "2026-12-15T22:27:24.231845566Z",
       "status": "succeeded",
       "outcome": "validated"
+    },
+    {
+      "event_id": "evt-dd7050e5dc22d717546307054b7762aa",
+      "payload_digest": "sha256:65dac16f7ea5eab5cdfd8973ade0a5632d9ba1ae4eab66f2f108123260a2f77b",
+      "occurred_at": "2026-12-15T22:28:46.475606517Z",
+      "status": "succeeded",
+      "outcome": "staged"
     }
   ],
-  "terminal_event_id": "evt-8714696f0151e0489ca015e9a60fab78"
+  "terminal_event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+  "staging_outcome": "staged"
 }
