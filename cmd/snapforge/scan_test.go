@@ -44,7 +44,7 @@ func testWorkerDependencies(client workerGitHub, clientErr error) workerDependen
 func executeWorkerCommand(t *testing.T, dependencies workerDependencies, args ...string) error {
 	t.Helper()
 
-	command := newRootCommandWithDependencies(dependencies)
+	command := newRootCommand(dependencies)
 	command.SetArgs(args)
 	command.SetOut(io.Discard)
 	command.SetErr(io.Discard)

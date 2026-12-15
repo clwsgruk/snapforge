@@ -15,14 +15,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	defaultGitAPIFactory gitAPIFactory = ledger.NewGitAPI
-	errPublisherToken                  = errors.New("SNAPFORGE_PUBLISHER_TOKEN from the publisher App is required")
-)
+var errPublisherToken = errors.New("SNAPFORGE_PUBLISHER_TOKEN from the publisher App is required")
 
 type gitAPIFactory func(ledger.GitAPIOptions) (*ledger.GitAPI, error)
 
-func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *cobra.Command {
+func newStateCommand(dependencies workerDependencies) *cobra.Command {
+	factory := dependencies.newPublisher
 	command := newCommandGroup("state", "Publish or measure data-branch state")
 	command.AddCommand(
 		newStateBootstrapCommand(factory), newMeasureCommand(dependencies),
@@ -35,24 +33,17 @@ func newStateCommand(dependencies workerDependencies, factory gitAPIFactory) *co
 }
 
 func newStateBootstrapCommand(factory gitAPIFactory) *cobra.Command {
-	var repository, apiURL, version string
+	var options directPublisherFlags
 
 	command := &cobra.Command{
 		Use:   "bootstrap",
 		Short: "Create the initial data branch",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			token := os.Getenv("SNAPFORGE_PUBLISHER_TOKEN")
-			if token == "" {
-				return errPublisherToken
-			}
-
-			api, err := factory(ledger.GitAPIOptions{Repository: repository, Token: token, BaseURL: apiURL})
+			publisher, err := options.publisher(factory)
 			if err != nil {
 				return err
 			}
-
-			publisher := ledger.Publisher{API: api, Options: ledger.Options{ApplicationVersion: version}}
 
 			publication, err := publisher.Bootstrap(command.Context())
 			if err != nil {
@@ -69,11 +60,7 @@ func newStateBootstrapCommand(factory gitAPIFactory) *cobra.Command {
 			})
 		},
 	}
-	flags := command.Flags()
-
-	flags.StringVar(&repository, "controller-repository", "clwsgruk/snapforge", "Controller repository as owner/name")
-	flags.StringVar(&apiURL, "api-url", "https://api.github.com", "GitHub REST API base URL")
-	flags.StringVar(&version, "application-version", "dev", "Publisher revision recorded in dashboard.json")
+	options.bindController(command)
 
 	return command
 }
@@ -85,12 +72,16 @@ type directPublisherFlags struct {
 	githubOutput string
 }
 
-func (f *directPublisherFlags) bind(command *cobra.Command) {
+func (f *directPublisherFlags) bindController(command *cobra.Command) {
 	flags := command.Flags()
 	flags.StringVar(&f.repository, "controller-repository", "clwsgruk/snapforge", "Controller repository as owner/name")
 	flags.StringVar(&f.apiURL, "api-url", "https://api.github.com", "GitHub REST API base URL")
 	flags.StringVar(&f.version, "application-version", "dev", "Publisher revision recorded in dashboard.json")
-	flags.StringVar(&f.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
+}
+
+func (f *directPublisherFlags) bind(command *cobra.Command) {
+	f.bindController(command)
+	command.Flags().StringVar(&f.githubOutput, "github-output", "", "Actions output file (defaults to GITHUB_OUTPUT)")
 }
 
 func (f directPublisherFlags) publisher(factory gitAPIFactory) (*ledger.Publisher, error) {
@@ -138,13 +129,7 @@ func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
 				return err
 			}
 
-			outputs := map[string]string{
-				"confirmed-event-id": receipt.EventID, "accepted-outcome": string(receipt.Outcome),
-				"commit-sha": receipt.CommitSHA, "child-id": receipt.ChildID,
-				"accepted": strconv.FormatBool(receipt.Accepted),
-			}
-
-			return writePublicationOutputs(command, options.githubOutput, receipt, outputs, map[string]databranch.Matrix{"classifications": receipt.Classifications})
+			return writeResultReceipt(command, options.githubOutput, receipt)
 		},
 	}
 	options.bind(command)
@@ -158,6 +143,16 @@ func newPublishResultCommand(factory gitAPIFactory) *cobra.Command {
 	requireFlags(command, "artifact-id", "payload-digest", "operation-id", "phase", "producer-run-id", "producer-run-attempt")
 
 	return command
+}
+
+func writeResultReceipt(command *cobra.Command, path string, receipt databranch.ResultReceipt) error {
+	outputs := map[string]string{
+		"confirmed-event-id": receipt.EventID, "accepted-outcome": string(receipt.Outcome),
+		"commit-sha": receipt.CommitSHA, "child-id": receipt.ChildID,
+		"accepted": strconv.FormatBool(receipt.Accepted),
+	}
+
+	return writePublicationOutputs(command, path, receipt, outputs, map[string]databranch.Matrix{"classifications": receipt.Classifications})
 }
 
 func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
@@ -191,12 +186,7 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 				return err
 			}
 
-			outputs := map[string]string{
-				"commit-sha": plan.CommitSHA, "already-owned": strconv.Itoa(plan.AlreadyOwned),
-				"deferred": strconv.Itoa(plan.Deferred), "missing-verdict": strconv.Itoa(plan.MissingVerdict),
-			}
-
-			return writePublicationOutputs(command, options.githubOutput, plan, outputs, map[string]databranch.Matrix{"repairs": plan.Repairs, "effects": plan.Effects})
+			return writeMonitorPlan(command, options.githubOutput, plan)
 		},
 	}
 	options.bind(command)
@@ -207,6 +197,15 @@ func newPlanMonitorCommand(factory gitAPIFactory) *cobra.Command {
 	requireFlags(command, "producer-run-id", "producer-run-attempt")
 
 	return command
+}
+
+func writeMonitorPlan(command *cobra.Command, path string, plan databranch.MonitorPlan) error {
+	outputs := map[string]string{
+		"commit-sha": plan.CommitSHA, "already-owned": strconv.Itoa(plan.AlreadyOwned),
+		"deferred": strconv.Itoa(plan.Deferred), "missing-verdict": strconv.Itoa(plan.MissingVerdict),
+	}
+
+	return writePublicationOutputs(command, path, plan, outputs, map[string]databranch.Matrix{"repairs": plan.Repairs, "effects": plan.Effects})
 }
 
 func newFinishMonitorCommand(factory gitAPIFactory) *cobra.Command {
@@ -288,7 +287,7 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 				Repository: run.Repository, CloneURL: cloneURL, WorkDirectory: workDirectory,
 			})
 
-			envelope := databranch.MeasurementEnvelope(run, result, measureErr, nonNilNow(dependencies.now)())
+			envelope := databranch.MeasurementEnvelope(run, result, measureErr, dependencies.now())
 
 			digest, err := workerprocess.WriteEnvelope(outputPath, envelope)
 			if err != nil {
@@ -319,12 +318,12 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 }
 
 func measureBranch(ctx context.Context, dependencies workerDependencies, request databranch.MeasureRequest) (operation.Measure, error) {
-	client, err := dependencies.client()
+	client, err := dependencies.client(nil)
 	if err != nil {
 		return operation.Measure{}, err
 	}
 
-	result, err := databranch.NewMeasurer(client, nil, nonNilNow(dependencies.now)).Measure(ctx, request)
+	result, err := databranch.NewMeasurer(client, nil, dependencies.now).Measure(ctx, request)
 	if err != nil {
 		return operation.Measure{}, fmt.Errorf("measure data branch: %w", err)
 	}

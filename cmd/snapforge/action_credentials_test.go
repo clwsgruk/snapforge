@@ -78,7 +78,6 @@ func trustedOperatorEnvironment(t *testing.T) {
 var errTargetDenied = errors.New("target credential rejected")
 
 type deniedActionTarget struct {
-	fakeWorkerGitHub
 	readPath string
 }
 
@@ -116,9 +115,11 @@ func TestActionCommandUsesOnlyTheOwnedClaimsCredential(t *testing.T) {
 			deps := testWorkerDependencies(reader, nil)
 			deps.newGitHub = func(options github.Options) (workerGitHub, error) {
 				credentials = append(credentials, options.AuthToken)
-				if options.AuthToken == "controller" {
-					return reader, nil
-				}
+
+				return reader, nil
+			}
+			deps.newTarget = func(options github.Options) (action.GitHub, error) {
+				credentials = append(credentials, options.AuthToken)
 
 				return target, nil
 			}
@@ -198,7 +199,7 @@ func TestTargetClientsKeepForkAndWorkflowTokensOutOfPullRequestCLI(t *testing.T)
 
 	target := &deniedActionTarget{}
 
-	deps := testWorkerDependencies(target, nil)
+	deps := workerDependencies{newTarget: func(github.Options) (action.GitHub, error) { return target, nil }}
 	for _, scope := range []action.CredentialScope{action.WorkflowCredential, action.ContributionCredential} {
 		clients, err := actionTarget(deps, scope)
 		if err != nil || clients.GitHub != nil || clients.PullRequestCLI.AuthToken != "" {

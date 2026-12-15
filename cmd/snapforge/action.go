@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -15,7 +16,7 @@ import (
 )
 
 var (
-	errTargetCapability = errors.New("target GitHub client does not support guarded effects")
+	errTargetCapability = errors.New("unknown target credential scope")
 	errActionRun        = errors.New("actions require a valid controller Actions run")
 	errDirectActionRun  = errors.New("untrusted producer workflow, event, or triggering actor for action")
 )
@@ -97,7 +98,7 @@ func directActionRun(effect bool) (operation.Run, error) {
 func runDirectAction(ctx context.Context, dependencies workerDependencies, run operation.Run, use string,
 	id, output, githubOutput string,
 ) error {
-	client, err := dependencies.client()
+	client, err := dependencies.client(nil)
 	if err != nil {
 		return err
 	}
@@ -111,7 +112,7 @@ func runDirectAction(ctx context.Context, dependencies workerDependencies, run o
 		return err
 	}
 
-	now := nonNilNow(dependencies.now)
+	now := dependencies.now
 
 	if use == "evaluate" {
 		input := action.DecisionInput{
@@ -169,14 +170,9 @@ func actionTarget(dependencies workerDependencies, scope action.CredentialScope)
 		return result, nil
 	}
 
-	targetClient, err := dependencies.clientWithToken(token)
+	target, err := dependencies.newTarget(github.Options{AuthToken: token})
 	if err != nil {
-		return result, err
-	}
-
-	target, ok := targetClient.(action.GitHub)
-	if !ok {
-		return result, errTargetCapability
+		return result, fmt.Errorf("initialise target GitHub client: %w", err)
 	}
 
 	result.GitHub = target

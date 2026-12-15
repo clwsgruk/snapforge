@@ -51,7 +51,7 @@ func testClassifySetupOutcome(t *testing.T, test classifySetupTest) {
 
 	client, claim := classificationWorkerFixture(t)
 
-	command := newRootCommandWithDependencies(testWorkerDependencies(client, nil))
+	command := newRootCommand(testWorkerDependencies(client, nil))
 	command.SetArgs([]string{
 		"classify", "claimed", "--operation-id", claim.ID, "--work-dir", root,
 		"--agent-image-outcome", test.imageBuild, "--agent-credential-outcome", test.credential,

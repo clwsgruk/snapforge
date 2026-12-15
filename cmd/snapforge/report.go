@@ -59,7 +59,7 @@ func runMonitorReport(command *cobra.Command, dependencies workerDependencies, r
 	ctx, cancel := context.WithTimeout(command.Context(), 8*time.Minute)
 	defer cancel()
 
-	client, err := dependencies.client()
+	client, err := dependencies.client(nil)
 	if err != nil {
 		return err
 	}

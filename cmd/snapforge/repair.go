@@ -43,7 +43,7 @@ func newRepairGroupCommand(dependencies workerDependencies) *cobra.Command {
 }
 
 func newRepairPhaseCommand(dependencies workerDependencies, mode repairCommandMode, summary string) *cobra.Command {
-	options := repairCommandOptions{run: repair.WorkerOptions{Now: nonNilNow(dependencies.now)}}
+	options := repairCommandOptions{run: repair.WorkerOptions{Now: dependencies.now}}
 	command := &cobra.Command{
 		Use: string(mode), Short: summary, Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {

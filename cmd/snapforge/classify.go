@@ -57,7 +57,7 @@ func newClaimedClassificationCommand(dependencies workerDependencies) *cobra.Com
 				return err
 			}
 
-			client, err := dependencies.client()
+			client, err := dependencies.client(nil)
 			if err != nil {
 				return err
 			}

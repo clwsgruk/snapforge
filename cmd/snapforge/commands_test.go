@@ -7,7 +7,7 @@ import (
 )
 
 func TestWorkerRootListsSupportedCommands(t *testing.T) {
-	root := newRootCommand()
+	root := newRootCommand(workerDependencies{})
 	root.InitDefaultHelpCmd()
 	root.InitDefaultCompletionCmd()
 
@@ -28,7 +28,7 @@ func TestWorkerRootListsSupportedCommands(t *testing.T) {
 func TestWorkerGroupsRejectUnknownSubcommands(t *testing.T) {
 	for _, name := range []string{"action", "classify", "repair", "scan", "state"} {
 		t.Run(name, func(t *testing.T) {
-			root := newRootCommand()
+			root := newRootCommand(workerDependencies{})
 			root.SetOut(new(bytes.Buffer))
 			root.SetArgs([]string{name, "unknown"})
 

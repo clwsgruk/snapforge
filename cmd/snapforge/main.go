@@ -9,7 +9,9 @@ import (
 	"os"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/action"
 	"github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/scan"
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -17,7 +19,7 @@ import (
 )
 
 func main() {
-	command := newRootCommand()
+	command := newRootCommand(workerDependencies{})
 	command.SetArgs(os.Args[1:])
 
 	err := command.Execute()
@@ -31,19 +33,23 @@ func reportError(writer io.Writer, err error) {
 	_, _ = fmt.Fprintln(writer, operation.Diagnostic(err.Error())) // Process exit is already decided; stderr reporting is best effort.
 }
 
-func newRootCommand() *cobra.Command {
-	return newRootCommandWithAPI(defaultGitAPIFactory)
-}
+func newRootCommand(dependencies workerDependencies) *cobra.Command {
+	if dependencies.now == nil {
+		dependencies.now = time.Now
+	}
 
-func newRootCommandWithAPI(factory gitAPIFactory) *cobra.Command {
-	return newRootCommandWithDependenciesAndAPI(defaultWorkerDependencies(), factory)
-}
+	if dependencies.newGitHub == nil {
+		dependencies.newGitHub = func(opts github.Options) (workerGitHub, error) { return github.NewWithToken(opts) }
+	}
 
-func newRootCommandWithDependencies(dependencies workerDependencies) *cobra.Command {
-	return newRootCommandWithDependenciesAndAPI(dependencies, defaultGitAPIFactory)
-}
+	if dependencies.newTarget == nil {
+		dependencies.newTarget = func(opts github.Options) (action.GitHub, error) { return github.NewWithToken(opts) }
+	}
 
-func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, factory gitAPIFactory) *cobra.Command {
+	if dependencies.newPublisher == nil {
+		dependencies.newPublisher = ledger.NewGitAPI
+	}
+
 	root := &cobra.Command{
 		Use:           "snapforge",
 		Short:         "Run Snapforge GitHub Actions jobs",
@@ -60,7 +66,7 @@ func newRootCommandWithDependenciesAndAPI(dependencies workerDependencies, facto
 		newClassifyCommand(dependencies),
 		newRepairGroupCommand(dependencies),
 		newActionCommand(dependencies),
-		newStateCommand(dependencies, factory),
+		newStateCommand(dependencies),
 		newAgentCommand(),
 		newVersionCommand(),
 	)
@@ -113,32 +119,14 @@ type workerGitHub interface {
 }
 
 type workerDependencies struct {
-	newGitHub func(github.Options) (workerGitHub, error)
-	now       func() time.Time
-	transport http.RoundTripper
+	newGitHub    func(github.Options) (workerGitHub, error)
+	now          func() time.Time
+	newTarget    func(github.Options) (action.GitHub, error)
+	newPublisher gitAPIFactory
 }
 
-func defaultWorkerDependencies() workerDependencies {
-	return workerDependencies{
-		newGitHub: func(options github.Options) (workerGitHub, error) {
-			return github.NewWithToken(options)
-		},
-		now: time.Now,
-	}
-}
-
-func (d workerDependencies) withTransport(transport http.RoundTripper) workerDependencies {
-	d.transport = transport
-
-	return d
-}
-
-func (d workerDependencies) client() (workerGitHub, error) {
-	return d.clientWithToken(os.Getenv("GITHUB_TOKEN"))
-}
-
-func (d workerDependencies) clientWithToken(token string) (workerGitHub, error) {
-	client, err := d.newGitHub(github.Options{AuthToken: token, Transport: d.transport})
+func (d workerDependencies) client(transport http.RoundTripper) (workerGitHub, error) {
+	client, err := d.newGitHub(github.Options{AuthToken: os.Getenv("GITHUB_TOKEN"), Transport: transport})
 	if err != nil {
 		return nil, fmt.Errorf("initialise GitHub client: %w", err)
 	}
@@ -152,12 +140,4 @@ func requireFlags(command *cobra.Command, names ...string) {
 			panic(err) // The flag was declared immediately above; absence is a programmer error.
 		}
 	}
-}
-
-func nonNilNow(now func() time.Time) func() time.Time {
-	if now == nil {
-		return time.Now
-	}
-
-	return now
 }

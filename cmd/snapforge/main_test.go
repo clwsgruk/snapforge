@@ -34,7 +34,7 @@ func TestReportErrorRedactsCredentials(t *testing.T) {
 func captureWorkerCommand(t *testing.T, args []string) (string, string, error) {
 	t.Helper()
 
-	command := newRootCommand()
+	command := newRootCommand(workerDependencies{})
 
 	var stdout, stderr bytes.Buffer
 

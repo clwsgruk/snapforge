@@ -43,7 +43,7 @@ func newScanPinCommand(dependencies workerDependencies) *cobra.Command {
 			output := filepath.Join(workDir, "discovery", "inventory.json")
 
 			if run.Attempt > 1 {
-				client, err := dependencies.withTransport(&usage).client()
+				client, err := dependencies.client(&usage)
 				if err != nil {
 					return fmt.Errorf("%w: open inventory client: %w", scan.ErrInvalidInventory, err)
 				}
@@ -63,10 +63,10 @@ func newScanPinCommand(dependencies workerDependencies) *cobra.Command {
 			}
 
 			open := func() (scan.InventoryReader, error) {
-				return dependencies.withTransport(&usage).client()
+				return dependencies.client(&usage)
 			}
 
-			return scan.PinInventory(command.Context(), request, output, open, nonNilNow(dependencies.now))
+			return scan.PinInventory(command.Context(), request, output, open, dependencies.now)
 		},
 	}
 	flags := command.Flags()
@@ -108,10 +108,10 @@ func newScanObserveCommand(dependencies workerDependencies) *cobra.Command {
 			defer usage.Report(command.ErrOrStderr())
 
 			open := func() (scan.Gateway, error) {
-				return dependencies.withTransport(&usage).client()
+				return dependencies.client(&usage)
 			}
 
-			return job.RunJob(command.Context(), open, nonNilNow(dependencies.now))
+			return job.RunJob(command.Context(), open, dependencies.now)
 		},
 	}
 	flags := command.Flags()
