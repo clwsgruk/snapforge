@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 
 import { getDashboard } from "@monitor/app/get-dashboard";
+import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 
-const POLL_INTERVAL = 60_000;
-
-export type DashboardState = {
+type DashboardState = {
   dashboard: Dashboard | null;
   error: string | null;
   loading: boolean;
@@ -14,71 +13,18 @@ export type DashboardState = {
 };
 
 export const useDashboard = (revision: string | null = null): DashboardState => {
-  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const generation = useRef(0);
+  const read = useCallback((signal: AbortSignal) => getDashboard(signal, revision), [revision]);
 
-  const load = useCallback(
-    async (signal?: AbortSignal): Promise<void> => {
-      const request = ++generation.current;
-
-      setRefreshing(true);
-
-      try {
-        const next = await getDashboard(signal, revision);
-
-        if (request !== generation.current) return;
-
-        setDashboard(next);
-        setError(null);
-      } catch (caught) {
-        if (caught instanceof DOMException && caught.name === "AbortError") return;
-
-        if (request !== generation.current) return;
-
-        setError(caught instanceof Error ? caught.message : "Dashboard data could not be loaded.");
-      } finally {
-        if (request === generation.current) {
-          setLoading(false);
-          setRefreshing(false);
-        }
-      }
-    },
-    [revision],
+  const { data, error, ...state } = usePolledResource(
+    revision === null ? "live" : `revision:${revision}`,
+    read,
+    "Dashboard data could not be loaded.",
+    revision === null ? undefined : null,
   );
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: number | undefined;
-    let active = true;
+  // Preserve the last good view and any mounted drafts, but withhold its token from every action.
+  const readOnly = revision !== null || error !== null || data?.stale || !data?.trusted || !data.mutations_enabled;
+  const dashboard = data && readOnly ? { ...data, csrf_token: undefined, mutations_enabled: false } : data;
 
-    const poll = (): void => {
-      void load(controller.signal).finally(() => {
-        if (!active || revision !== null) return;
-
-        timer = window.setTimeout(poll, POLL_INTERVAL);
-      });
-    };
-
-    timer = window.setTimeout(poll, 0);
-
-    return (): void => {
-      active = false;
-      controller.abort();
-
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-  }, [load, revision]);
-
-  return {
-    dashboard,
-    error,
-    loading,
-    refreshing,
-    refresh: (): void => {
-      if (!refreshing) void load();
-    },
-  };
+  return { ...state, dashboard, error };
 };

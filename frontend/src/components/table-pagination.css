@@ -57,5 +57,5 @@
 }
 .table-pagination__arrow:not(:disabled):hover,
 .table-pagination__position select:enabled:hover {
-  background: var(--color-background-hover);
+  background: var(--color-foreground-ghost-hover);
 }

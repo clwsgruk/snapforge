@@ -12,7 +12,7 @@
   padding-block: var(--dimension-100);
 }
 .evidence-file > summary:hover {
-  background: var(--color-background-hover);
+  background: var(--color-foreground-ghost-hover);
 }
 .evidence-file > summary small {
   float: inline-end;

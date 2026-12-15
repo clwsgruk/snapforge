@@ -10,9 +10,6 @@ afterEach(() => {
 });
 
 test.each([
-  { stale: true },
-  { trusted: false },
-  { mutations_enabled: false },
   { csrf_token: undefined },
   { allowed_controls: [] },
   { allowed_controls: [{ action: "scan-now" as const, enabled: false }] },
@@ -23,7 +20,7 @@ test.each([
   render(
     <RunMonitorButton
       dashboard={{ ...emptyDashboard, ...changes }}
-      refreshFailed={false}
+
       onSubmitted={vi.fn<() => void>()}
     />,
   );
@@ -43,7 +40,7 @@ test("retries an unacknowledged dispatch with the same request ID", async () => 
   vi.stubGlobal("isSecureContext", false);
   vi.stubGlobal("crypto", { getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto) });
   vi.stubGlobal("fetch", fetchMock);
-  render(<RunMonitorButton dashboard={emptyDashboard} refreshFailed={false} onSubmitted={onSubmitted} />);
+  render(<RunMonitorButton dashboard={emptyDashboard} onSubmitted={onSubmitted} />);
 
   const button = screen.getByRole("button", { name: "Run monitor" });
 

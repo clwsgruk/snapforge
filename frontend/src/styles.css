@@ -85,13 +85,6 @@ body {
 .app-toolbar-slot:not(:empty) + .app-content .app-content-layout {
   padding-block-start: var(--dimension-250);
 }
-/* Preserve centered labels and the dashboard's 36px controls until Pragma
- * offers this height in its app density settings. */
-.monitor-application .ds.button {
-  align-items: center;
-  justify-content: center;
-  min-block-size: 2.25rem;
-}
 .monitor-application pre,
 .monitor-application code {
   font-family: "Ubuntu Sans Mono Variable", var(--typography-fontFamily-monospace);
@@ -104,7 +97,7 @@ body {
   align-items: baseline;
   gap: var(--dimension-100) var(--dimension-200);
   padding: var(--dimension-150) var(--dimension-200);
-  background: var(--color-background-hover);
+  background: var(--color-background-container);
   border-inline-start: var(--dimension-050) solid var(--color-foreground-primary-information);
   font-size: var(--dimension-size-fontSize-300);
 }
@@ -125,35 +118,10 @@ body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.section-intro {
-  color: var(--color-text-muted);
-  margin: var(--dimension-100) 0 var(--dimension-250);
-  max-inline-size: 52rem;
-}
-.inline-link {
-  color: var(--color-foreground-primary-information);
-  font: inherit;
-  font-weight: var(--typography-weight-medium);
-}
-.inline-link {
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  padding: 0;
-  text-align: start;
-  text-decoration: none;
-}
-.inline-link:hover {
-  color: var(--color-foreground-primary-information);
-  text-decoration: underline;
-  text-underline-offset: var(--dimension-050);
-}
-
-.empty-state,
 .loading-state {
   align-items: center;
   display: flex;
-  flex-direction: column;
+  gap: var(--dimension-100);
   justify-content: center;
   min-block-size: 12rem;
   padding: var(--dimension-400);
@@ -171,26 +139,6 @@ body {
   padding: var(--dimension-150);
   text-align: start;
 }
-.empty-state h3,
-.empty-state p {
-  margin: 0;
-}
-.empty-state p {
-  color: var(--color-text-muted);
-  margin-block-start: var(--dimension-050);
-}
-.loading-state {
-  flex-direction: row;
-  gap: var(--dimension-100);
-}
-.loading-indicator {
-  animation: rotate 0.9s linear infinite;
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  border-block-start-color: var(--color-brand-primary);
-  border-radius: var(--dimension-radius-full);
-  block-size: var(--dimension-250);
-  inline-size: var(--dimension-250);
-}
 .notification {
   border: var(--dimension-stroke-thickness-medium) solid var(--color-border-error);
   border-inline-start-width: var(--dimension-050);
@@ -198,42 +146,11 @@ body {
   gap: var(--dimension-050);
   padding: var(--dimension-200);
 }
-@keyframes rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (max-width: 48rem) {
   .main-panel {
     --app-content-gutter: var(--dimension-200);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .loading-indicator {
-    animation: none;
-  }
-}
-
-.snapshot-facts {
-  display: grid;
-  gap: var(--dimension-150);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: var(--dimension-200) 0 0;
-}
-.snapshot-facts dt {
-  color: var(--color-text-muted);
-  font-size: var(--dimension-size-fontSize-250);
-}
-.snapshot-facts dd {
-  margin: var(--dimension-025) 0 0;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 36rem) {
-  .snapshot-facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .history-page {
   grid-column: 1 / -1;
   min-inline-size: 0;

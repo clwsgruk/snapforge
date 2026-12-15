@@ -19,5 +19,5 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "visual", "vite.config.ts"]
+  "include": ["src", "visual", "scripts", "playwright.config.ts", "vite.config.ts"]
 }

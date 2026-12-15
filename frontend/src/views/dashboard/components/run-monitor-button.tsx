@@ -9,14 +9,13 @@ import { controlFor } from "@monitor/views/dashboard/hooks/use-decision-requests
 
 type MonitorRequest = { state: "sending" | "submitted"; id: string } | { state: "failed"; id: string; message: string };
 
-type RunMonitorProps = { dashboard: Dashboard; refreshFailed: boolean; onSubmitted: () => void };
+type RunMonitorProps = { dashboard: Dashboard; onSubmitted: () => void };
 
-export const RunMonitorButton = ({ dashboard, refreshFailed, onSubmitted }: RunMonitorProps): React.JSX.Element => {
+export const RunMonitorButton = ({ dashboard, onSubmitted }: RunMonitorProps): React.JSX.Element => {
   const [request, setRequest] = useState<MonitorRequest | null>(null);
   const control = controlFor(dashboard.allowed_controls, "scan-now", "");
   const scan = request && dashboard.operations.find((op) => op.kind === "scan" && op.request_id === request.id);
-  const readOnly = refreshFailed || dashboard.stale || !dashboard.trusted || !dashboard.mutations_enabled;
-  const disabled = readOnly || !dashboard.csrf_token || !control?.enabled || (request?.state === "submitted" && !scan);
+  const disabled = !dashboard.csrf_token || !control?.enabled || (request?.state === "submitted" && !scan);
   const sending = request?.state === "sending";
 
   const runMonitor = async (): Promise<void> => {

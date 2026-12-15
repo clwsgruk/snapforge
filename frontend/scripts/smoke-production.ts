@@ -1,5 +1,7 @@
 import { Window } from "happy-dom";
 
+import { emptyDashboard } from "@monitor/test-dashboard";
+
 declare const Bun: {
   file(path: URL): Blob & { exists(): Promise<boolean> };
   sleep(milliseconds: number): Promise<void>;
@@ -69,22 +71,29 @@ Object.assign(globalThis, {
   ResizeObserver: browser.ResizeObserver,
 });
 browser.document.body.innerHTML = '<div id="root"></div>';
-globalThis.fetch = async (): Promise<Response> =>
-  new Response(JSON.stringify({ error: "Initial snapshot fetch failed: GitHub unavailable" }), {
-    status: 503,
-    headers: { "Content-Type": "application/json" },
-  });
 
-await import(new URL(`.${scriptSource}`, outputRoot).href);
-await Bun.sleep(100);
+const waitForText = async (text: string): Promise<void> => {
+  const deadline = Date.now() + 5000;
 
-const rendered = browser.document.body.textContent;
+  while (!browser.document.body.textContent.includes(text)) {
+    if (Date.now() >= deadline) throw new Error(`Production bundle did not render expected text: ${text}`);
 
-for (const expected of ["Snapforge", "Agent Runs", "Initial snapshot fetch failed"]) {
-  if (!rendered.includes(expected)) {
-    throw new Error(`Production bundle did not render expected text: ${expected}`);
+    await Bun.sleep(10);
   }
-}
+};
+
+globalThis.fetch = async (): Promise<Response> => Response.json({ error: "GitHub unavailable" }, { status: 503 });
+await import(new URL(`.${scriptSource}`, outputRoot).href);
+await waitForText("GitHub unavailable");
+
+globalThis.fetch = async (): Promise<Response> => Response.json(emptyDashboard);
+browser.history.pushState(null, "", `/?revision=${emptyDashboard.data_sha}`);
+browser.dispatchEvent(new browser.PopStateEvent("popstate"));
+await waitForText("All dashboard sections are empty.");
+
+for (const text of ["Snapforge", "Agent Runs", "Historical revision", "Read-only"]) await waitForText(text);
+
+if (browser.document.querySelector('[role="alert"]')) throw new Error("Dashboard error persisted after recovery");
 
 console.log("Production bundle rendered successfully");
 await browser.happyDOM.close();

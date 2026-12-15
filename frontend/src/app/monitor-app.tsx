@@ -1,4 +1,5 @@
 import { ApplicationLayout, ContentLayout } from "@canonical/react-ds-app";
+import { Spinner } from "@canonical/react-ds-global";
 import { useState } from "react";
 
 import { useLocation } from "@monitor/app/router";
@@ -45,7 +46,13 @@ const MonitorApp = (): React.JSX.Element => {
   const location = useLocation();
   const revision = new URLSearchParams(location.search).get("revision");
 
-  return <DashboardRevision key={revision ?? "live"} pathname={location.pathname} revision={revision} />;
+  return (
+    <DashboardRevision
+      key={revision === null ? "live" : `revision:${revision}`}
+      pathname={location.pathname}
+      revision={revision}
+    />
+  );
 };
 
 const DashboardRevision = ({
@@ -81,12 +88,10 @@ const DashboardRevision = ({
     >
       <main className="main-panel" id="main-content">
         <PageHeader refreshing={state.refreshing} summary={title.summary} title={title.title}>
-          {revision === null && dashboard && (
-            <RunMonitorButton dashboard={dashboard} refreshFailed={Boolean(state.error)} onSubmitted={state.refresh} />
-          )}
+          {revision === null && dashboard && <RunMonitorButton dashboard={dashboard} onSubmitted={state.refresh} />}
         </PageHeader>
         <div ref={setToolbarHost} className="app-toolbar-slot" />
-        <div className="app-content" id="dashboard-content">
+        <div key={pathname.split("/")[1]} className="app-content" id="dashboard-content">
           <ContentLayout className="app-content-layout">
             {revision !== null && (
               <div className="revision-notice" role="status">
@@ -107,7 +112,7 @@ const DashboardRevision = ({
             )}
             {state.loading && !dashboard ? (
               <div className="loading-state" role="status">
-                <span className="loading-indicator" aria-hidden="true" />
+                <Spinner />
                 <span>Loading the monitor snapshot</span>
               </div>
             ) : (
