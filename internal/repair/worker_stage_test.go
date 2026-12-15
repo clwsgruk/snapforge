@@ -16,7 +16,6 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"hegel.dev/go/hegel"
 )
 
 type stagedRepairFixture struct {
@@ -242,34 +241,38 @@ func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
 	t.Parallel()
 
 	fixture := buildStagedRepairFixture(t)
-	hegel.Test(t, func(ht *hegel.T) {
-		validation, audit, record := fixture.validation, fixture.audit, fixture.record
-		now := fixture.now
+	for _, name := range []string{"no patch", "wrong operation", "unaccepted", "changed payload", "wrong terminal event", "expired", "no change", "at expiry"} {
+		t.Run(name, func(t *testing.T) {
+			validation, audit, record := fixture.validation, fixture.audit, fixture.record
+			now := fixture.now
 
-		switch hegel.Draw(ht, hegel.Integers(0, 6)) {
-		case 6:
-			validation.Outcome, validation.Status = operation.OutcomeNoChange, operation.StatusSkipped
-		case 0:
-			validation.Outcome, validation.Status = operation.OutcomeNoPatch, operation.StatusFailed
-		case 1:
-			audit.Entry.OperationID = "wrong-operation"
-		case 2:
-			audit.Accepted = false
-		case 3:
-			validation.Reason = "changed after publication"
-		case 4:
-			record.TerminalEventID = "different-accepted-event"
-		case 5:
-			now = now.Add(61 * 24 * time.Hour)
-		}
+			switch name {
+			case "at expiry":
+				now = validation.Evidence[0].ExpiresAt
+			case "no change":
+				validation.Outcome, validation.Status = operation.OutcomeNoChange, operation.StatusSkipped
+			case "no patch":
+				validation.Outcome, validation.Status = operation.OutcomeNoPatch, operation.StatusFailed
+			case "wrong operation":
+				audit.Entry.OperationID = "wrong-operation"
+			case "unaccepted":
+				audit.Accepted = false
+			case "changed payload":
+				validation.Reason = "changed after publication"
+			case "wrong terminal event":
+				record.TerminalEventID = "different-accepted-event"
+			case "expired":
+				now = now.Add(61 * 24 * time.Hour)
+			}
 
-		stager := &stagingRecorder{}
+			stager := &stagingRecorder{}
 
-		_, err := stagePublishedRepair(t.Context(), stager, record, audit, validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: now})
-		if !errors.Is(err, errStagingPublication) || len(stager.inputs) != 0 {
-			ht.Fatalf("invalid validation reached GitHub: %v %+v", err, stager.inputs)
-		}
-	})
+			_, err := stagePublishedRepair(t.Context(), stager, record, audit, validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: now})
+			if !errors.Is(err, errStagingPublication) || len(stager.inputs) != 0 {
+				t.Fatalf("invalid validation reached GitHub: %v %+v", err, stager.inputs)
+			}
+		})
+	}
 }
 
 func TestTrustedStagingRejectsCorruptArchiveBeforeEffects(t *testing.T) {

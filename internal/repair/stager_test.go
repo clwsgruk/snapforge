@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var errStageInterrupted = errors.New("staging interrupted")
@@ -76,7 +76,7 @@ func (f stagingFixture) input(t *testing.T) StageInput {
 
 	return StageInput{
 		Repository: "snapcrafters/example", FindingID: "finding-1", PatchPath: f.patch, BaseSHA: f.base, ExpectedTreeSHA: tree,
-		Commits: []agent.Commit{{Subject: "fix: repair", Body: "Explain the repair.", Paths: []string{"app.txt"}}},
+		Commits: []operation.RepairCommit{{Subject: "fix: repair", Body: "Explain the repair.", Paths: []string{"app.txt"}}},
 	}
 }
 
@@ -265,7 +265,7 @@ func TestStageSeparatesRepairAndWorkflowFix(t *testing.T) {
 	gitTest(t, f.upstream, "add", "--intent-to-add", "workflow.yml")
 	writeTestFile(t, f.patch, gitTest(t, f.upstream, "diff", "--binary", "HEAD"))
 	input := f.input(t)
-	input.Commits = []agent.Commit{
+	input.Commits = []operation.RepairCommit{
 		{Subject: "fix(app): guard disabled logging", Body: "Skip the missing channel when logging is disabled.", Paths: []string{"app.txt"}},
 		{Subject: "ci: correct workflow trigger", Body: "Remove the invalid trigger filter caught by actionlint.", Paths: []string{"workflow.yml"}},
 	}
@@ -320,7 +320,7 @@ func stagingPlanTestFixture(t *testing.T) stagingFixture {
 func TestStageAcceptsCompleteCommitPlan(t *testing.T) {
 	f := stagingPlanTestFixture(t)
 	input := f.input(t)
-	input.Commits = []agent.Commit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt", "workflow.yml"}}}
+	input.Commits = []operation.RepairCommit{{Subject: "fix: repair", Body: "Explain repair.", Paths: []string{"app.txt", "workflow.yml"}}}
 
 	staged, err := f.stager.Stage(t.Context(), input)
 	if err != nil {
@@ -408,7 +408,7 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 
 			input.Commits = nil
 			if tc.subject != "" {
-				input.Commits = []agent.Commit{{Subject: tc.subject, Body: tc.body, Paths: tc.paths}}
+				input.Commits = []operation.RepairCommit{{Subject: tc.subject, Body: tc.body, Paths: tc.paths}}
 			}
 
 			_, err := f.stager.Stage(t.Context(), input)
@@ -426,7 +426,7 @@ func TestStageRejectsInvalidCommitPlansBeforePushing(t *testing.T) {
 func TestStageWrapsPublishedCommitMessages(t *testing.T) {
 	f := stagingTestFixture(t)
 	input := f.input(t)
-	input.Commits = []agent.Commit{{Subject: "fix: repair logging", Body: strings.Repeat("word ", 20) + "end\n\nExplain the repair.", Paths: []string{"app.txt"}}}
+	input.Commits = []operation.RepairCommit{{Subject: "fix: repair logging", Body: strings.Repeat("word ", 20) + "end\n\nExplain the repair.", Paths: []string{"app.txt"}}}
 
 	staged, err := f.stager.Stage(t.Context(), input)
 	if err != nil {
@@ -451,7 +451,7 @@ func TestTrustedStageChecksPlanAndReconcilesLostPush(t *testing.T) {
 
 	fixture := stagingTestFixture(t)
 	input := fixture.input(t)
-	input.Commits = []agent.Commit{{Subject: "fix: repair", Body: "Repair the package.", Paths: []string{"app.txt"}}}
+	input.Commits = []operation.RepairCommit{{Subject: "fix: repair", Body: "Repair the package.", Paths: []string{"app.txt"}}}
 
 	run := fixture.stager.command
 	ghCalls, pushes := 0, 0
@@ -491,7 +491,7 @@ func TestTrustedStageChecksPlanAndReconcilesLostPush(t *testing.T) {
 
 	wrongPlan := input
 
-	wrongPlan.Commits = []agent.Commit{{Subject: "fix: wrong path", Body: "An invalid plan.", Paths: []string{"other.file"}}}
+	wrongPlan.Commits = []operation.RepairCommit{{Subject: "fix: wrong path", Body: "An invalid plan.", Paths: []string{"other.file"}}}
 	if _, err := fixture.stager.Stage(t.Context(), wrongPlan); !errors.Is(err, errInvalidCommitPath) || ghCalls != 0 {
 		t.Fatalf("wrong plan reached GitHub before rejection: calls=%d, error=%v", ghCalls, err)
 	}
@@ -514,5 +514,56 @@ func TestTrustedStageChecksPlanAndReconcilesLostPush(t *testing.T) {
 	replay, err := fixture.stager.Stage(t.Context(), input)
 	if err != nil || replay != staged || pushes != 1 {
 		t.Fatalf("trusted staging replay pushes=%d, result=%+v, error=%v", pushes, replay, err)
+	}
+}
+
+func TestStageAuthorizationBeforeEachWrite(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		forks, pushes int
+		want          error
+	}{
+		{"before fork", 0, 0, ErrStagingObsolete},
+		{"before push", 1, 0, ErrStagingObsolete},
+		{"current", 1, 1, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := stagingTestFixture(t)
+			input := f.input(t)
+			revoked := false
+			input.BeforeWrite = func(context.Context) error {
+				if revoked {
+					return ErrStagingObsolete
+				}
+
+				return nil
+			}
+			forks, pushes := 0, 0
+			run := f.stager.command
+			f.stager.command = func(ctx context.Context, dir, name string, args ...string) (string, error) {
+				switch {
+				case name == "gh" && args[0] == "repo" && args[1] == "view" && args[2] == "operator/example" && forks == 0:
+					revoked = tc.name == "before fork"
+
+					return "", errRemoteUnavailable
+				case name == "gh" && args[0] == "repo" && args[1] == "fork":
+					forks++
+				case name == "git" && args[0] == "push":
+					pushes++
+				}
+
+				output, err := run(ctx, dir, name, args...)
+				if name == "git" && args[0] == "ls-remote" && err == nil && output == "" {
+					revoked = tc.name == "before push"
+				}
+
+				return output, err
+			}
+
+			_, err := f.stager.Stage(t.Context(), input)
+			if !errors.Is(err, tc.want) || forks != tc.forks || pushes != tc.pushes {
+				t.Fatalf("forks=%d pushes=%d err=%v", forks, pushes, err)
+			}
+		})
 	}
 }

@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var (
@@ -32,7 +32,7 @@ type StageInput struct {
 	Repository      string
 	PatchPath       string
 	FindingID       string
-	Commits         []agent.Commit
+	Commits         []operation.RepairCommit
 	BaseSHA         string
 	ExpectedTreeSHA string
 	BeforeWrite     func(context.Context) error
@@ -60,7 +60,7 @@ func (s GitHubStager) Stage(ctx context.Context, input StageInput) (StageResult,
 
 	// Normalize before deriving branch identity, so retries bind the messages
 	// that will actually be committed rather than the agent's original wrapping.
-	input.Commits = append([]agent.Commit(nil), input.Commits...)
+	input.Commits = append([]operation.RepairCommit(nil), input.Commits...)
 	for i := range input.Commits {
 		body, err := wrapCommitBody(input.Commits[i].Body)
 		if err != nil {

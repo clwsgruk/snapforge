@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -59,14 +58,9 @@ func StageRepair(ctx context.Context, stager Stager, validated operation.Envelop
 		return nil, "", "", fmt.Errorf("write verified staging patch: %w", err)
 	}
 
-	commits := make([]agent.Commit, len(candidate.Commits))
-	for index, item := range candidate.Commits {
-		commits[index] = agent.Commit(item)
-	}
-
 	staged, err := stager.Stage(ctx, StageInput{
 		Repository: candidate.Repository, PatchPath: patchPath, FindingID: candidate.FindingID,
-		Commits: commits, BaseSHA: candidate.BaseSHA, ExpectedTreeSHA: candidate.TreeSHA, BeforeWrite: beforeWrite,
+		Commits: candidate.Commits, BaseSHA: candidate.BaseSHA, ExpectedTreeSHA: candidate.TreeSHA, BeforeWrite: beforeWrite,
 	})
 	if errors.Is(err, ErrStagingObsolete) {
 		return nil, operation.OutcomeWorkerError, "The finding or its validation evidence is no longer eligible for staging", nil
