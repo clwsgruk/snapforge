@@ -43,12 +43,30 @@ func TestReleaseLookupReplayReservesOneFailedJobsRerun(t *testing.T) {
 
 			job := fixture.Jobs[0]
 			gateway := releaseLookupGateway{repo: "snapcrafters/" + tc.repo, runID: tc.runID, head: tc.head, jobID: job.ID, log: job.Log, annotation: job.Annotations[0]}
-			checkReleaseRerunReservation(t, gateway, tc.classifier)
+			checkRerunReservation(t, gateway, tc.classifier, true)
 		})
 	}
 }
 
-func checkReleaseRerunReservation(t *testing.T, gateway releaseLookupGateway, classifier string) {
+func TestPagesRerunRequiresServiceOutage(t *testing.T) {
+	for _, tc := range []struct {
+		name, log, classifier string
+		rerun                 bool
+	}{
+		{"state review", "Deployment failed, try again later.", "github-pages-state", false},
+		{"ordinary outage", "No server is currently available to service your request", "github-pages-unavailable", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gateway := releaseLookupGateway{
+				repo: "snapcrafters/example", head: strings.Repeat("a", 40), jobID: "9", runID: 99,
+				log: "##[group]Run actions/deploy-pages@v4\n" + tc.log,
+			}
+			checkRerunReservation(t, gateway, tc.classifier, tc.rerun)
+		})
+	}
+}
+
+func checkRerunReservation(t *testing.T, gateway releaseLookupGateway, classifier string, rerun bool) {
 	t.Helper()
 
 	p := directTestPublisher(t, newFakeGit(), nil)
@@ -62,8 +80,13 @@ func checkReleaseRerunReservation(t *testing.T, gateway releaseLookupGateway, cl
 			t.Fatalf("monitor %d scan published %+v, %v", runID, receipt, err)
 		}
 
+		var effects, alreadyOwned int
+		if rerun {
+			effects, alreadyOwned = 1-i, i
+		}
+
 		plan, err := p.PlanMonitor(t.Context(), runID, 1)
-		if err != nil || len(plan.Repairs.Include) != 0 || plan.MissingVerdict != 0 || len(plan.Effects.Include) != 1-i || plan.AlreadyOwned != i {
+		if err != nil || len(plan.Repairs.Include) != 0 || plan.MissingVerdict != 0 || len(plan.Effects.Include) != effects || plan.AlreadyOwned != alreadyOwned {
 			t.Fatalf("monitor %d plan = %+v, %v", runID, plan, err)
 		}
 
@@ -86,7 +109,7 @@ func checkReleaseRerunReservation(t *testing.T, gateway releaseLookupGateway, cl
 		}
 
 		verdict := state.Dashboard.Classifications[len(state.Dashboard.Classifications)-1]
-		if verdict.ClassifierID != classifier || !verdict.Authoritative {
+		if verdict.ClassifierID != classifier || verdict.Authoritative != rerun {
 			t.Fatalf("monitor %d verdict = %+v", runID, verdict)
 		}
 	}
