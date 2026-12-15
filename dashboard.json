@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-15T22:06:05.760806293Z",
+  "generated_at": "2026-12-15T22:06:48.334819761Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -12670,6 +12670,38 @@
       }
     },
     {
+      "id": "op-auto-apply-6202a918bf1a056e401eeb1546d605aa",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+        "action_id": "action-scan-3ebb61d6b4169d83178cd889ed94b30d"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-49658158028"
+      },
+      "request_id": "req-auto-6202a918bf1a056e401eeb1546d605aa",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-3ebb61d6b4169d83178cd889ed94b30d",
+        "expected_binding": "sha256:3ebb61d6b4169d83178cd889ed94b30de03229808141f40f5aa782ab79434a8a"
+      },
+      "created_at": "2026-12-15T22:06:48.334819761Z",
+      "updated_at": "2026-12-15T22:06:48.334819761Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49658158028,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-63a8ee09cbdc5809dfb639b0b2d1e44f",
       "kind": "apply",
       "status": "succeeded",
@@ -23756,6 +23788,37 @@
       }
     },
     {
+      "id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
+      "kind": "repair",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/android-studio",
+        "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0"
+      },
+      "created_at": "2026-12-15T22:06:48.334819761Z",
+      "updated_at": "2026-12-15T22:06:48.334819761Z",
+      "operator_retry_allowed": false,
+      "budget": {
+        "max_iterations": 3,
+        "used_iterations": 0
+      },
+      "phases": [],
+      "repair_observation": {
+        "observation_ref": "scan:scan-49658158028:snapcrafters/android-studio",
+        "observed_at": "2026-12-15T22:01:26Z",
+        "classification_id": "classification-8d4e134a92ba8f50047c838b2673aa38"
+      },
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49658158028,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-repair-retry-req-f60b0fc5-8328-4733-9ff2-ab4a4de757e7",
       "kind": "repair",
       "status": "succeeded",
@@ -28480,7 +28543,9 @@
       "operation_id": "op-scan-49658158028",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404 to candidate failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-6202a918bf1a056e401eeb1546d605aa",
+      "submitted_at": "2026-12-15T22:06:48.334819761Z",
       "binding_hash": "sha256:3ebb61d6b4169d83178cd889ed94b30de03229808141f40f5aa782ab79434a8a",
       "created_at": "2026-12-09T21:00:55Z",
       "evidence_stale": false,
