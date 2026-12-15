@@ -358,7 +358,7 @@ func TestCandidateEvidenceRedactionProperty(t *testing.T) {
 			ht.Fatalf("write secret log: %v", err)
 		}
 
-		_, members, err := repairEvidence([]validation.Result{{
+		validators, members, err := repairEvidence([]validation.Result{{
 			ValidatorID: "github-workflow", Status: "passed", Architecture: "amd64",
 			Commands: []validation.CommandResult{{Name: "actionlint", ExitCode: 0, LogPath: logPath}},
 		}})
@@ -366,8 +366,9 @@ func TestCandidateEvidenceRedactionProperty(t *testing.T) {
 			ht.Fatalf("redact evidence: %v", err)
 		}
 
-		if len(members) != 1 || strings.Contains(string(members[0].data), secret) || !operation.IsDiagnostic(strings.TrimSpace(string(members[0].data))) {
-			ht.Fatal("provider credential survived candidate evidence redaction")
+		const want = "provider output [redacted]\n"
+		if len(members) != 1 || string(members[0].data) != want || len(validators) != 1 || len(validators[0].Commands) != 1 || validators[0].Commands[0].LogDigest != operation.PayloadDigest([]byte(want)) {
+			ht.Fatalf("log redaction did not preserve safe text and digest: %+v %v", validators, members)
 		}
 	}, hegel.WithTestCases(40))
 }

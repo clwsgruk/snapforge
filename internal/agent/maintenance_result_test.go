@@ -107,13 +107,18 @@ func TestRepairPromptExamplesDecode(t *testing.T) {
 			continue
 		}
 
-		r, err := decodeMaintenanceResult([]byte(line))
-		if err != nil || r.Summary == "" || len(r.Verification) == 0 {
-			t.Fatalf("invalid example: %+v, %v", r, err)
+		answer, valid := operation.CheckAnswer(Remediate, []byte(line), nil)
+		if !valid {
+			t.Fatalf("example violates the repair contract: %s", line)
 		}
 
-		if r.Status == ResultCompleted && (len(r.Commits) != 1 || len(r.Commits[0].Paths) == 0 || r.PRTitle == "") {
-			t.Fatal("incomplete repair example")
+		r, err := decodeMaintenanceResult(answer)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if r.Status == ResultCompleted && (r.IssueSummary == "" || r.HowToTest == "") {
+			t.Fatal("missing reviewer guidance")
 		}
 
 		statuses = append(statuses, r.Status)

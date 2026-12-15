@@ -17,8 +17,6 @@ var (
 	errInvalidRepairLoopRequest = errors.New("invalid repair loop request")
 	errUnexpectedRevisionPatch  = errors.New("a previous patch was supplied for a fresh repair")
 	errMissingRevisionPatch     = errors.New("the revision requires a verified patch from the preceding repair")
-	repairRequestIdentifier     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-	repairRequestRepository     = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	repairRequestGitSHA         = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
@@ -35,14 +33,14 @@ func revisionPatchError(iteration int, path string) error {
 
 func validateRepairRequest(request LoopRequest) error {
 	switch {
-	case !repairRequestIdentifier.MatchString(request.OperationID):
+	case !operation.ValidIdentifier(request.OperationID):
 		return fmt.Errorf("%w: operation ID is invalid", errInvalidRepairLoopRequest)
 	case !operation.RepairProducer(request.Run.Workflow) || request.Run.ID <= 0 || request.Run.Attempt <= 0 ||
-		!repairRequestRepository.MatchString(request.Run.Repository):
+		!operation.ValidRepository(request.Run.Repository):
 		return fmt.Errorf("%w: run binding is invalid", errInvalidRepairLoopRequest)
 	case request.StartingIteration < 0 || request.StartingIteration >= operation.MaxRepairIterations:
 		return fmt.Errorf("%w: starting iteration is outside the remaining budget", errInvalidRepairLoopRequest)
-	case !repairRequestIdentifier.MatchString(request.Finding.ID) || !repairRequestRepository.MatchString(request.Finding.Repository):
+	case !operation.ValidIdentifier(request.Finding.ID) || !operation.ValidRepository(request.Finding.Repository):
 		return fmt.Errorf("%w: finding identity is invalid", errInvalidRepairLoopRequest)
 	case request.Classification.FindingID != "" && request.Classification.FindingID != request.Finding.ID:
 		return fmt.Errorf("%w: classification does not match the finding", errInvalidRepairLoopRequest)

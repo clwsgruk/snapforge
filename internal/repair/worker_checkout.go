@@ -28,7 +28,7 @@ func resolveRepairBase(ctx context.Context, repository string) (string, error) {
 	}
 
 	fields := strings.Fields(output)
-	if len(fields) < 2 || !repairCommandBaseSHA.MatchString(fields[0]) {
+	if len(fields) < 2 || !repairRequestGitSHA.MatchString(fields[0]) {
 		return "", fmt.Errorf("%w: expected one commit ID", errRepairBaseResolution)
 	}
 
