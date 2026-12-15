@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
 
@@ -119,4 +120,48 @@ func redactionFixedPoint(observed map[string]any) bool {
 	canonical, err := json.Marshal(redacted)
 
 	return err == nil && bytes.Equal(original, canonical)
+}
+
+func TestPublishedRunLinksPreserveCoverage(t *testing.T) {
+	const runURL = "https://github.com/snapcrafters/example/actions/runs/99"
+
+	for _, suffix := range []string{"", "?pr=42", "?check_suite_focus=true", "?pr=42&token=secret", "?", "#step"} {
+		t.Run("url"+suffix, func(t *testing.T) {
+			repo := assessedRepository(t)
+			objectList(repo.Observation["failed_runs"])[0]["html_url"] = runURL + suffix
+
+			var err error
+
+			repo.Observation, err = redactObservation(repo.Observation)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			ref, raw, err := prepareScanRepository(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			result, err := operation.DecodeScanRepository(raw, ref)
+			if err != nil || !result.Complete || len(result.Observation.FailedRuns) != 1 || result.Observation.FailedRuns[0].URL != runURL {
+				t.Fatalf("run link failed publication: %+v, %v", result, err)
+			}
+
+			dashboard := databranch.Dashboard{
+				SchemaVersion: databranch.DashboardSchemaVersion, ApplicationVersion: "test",
+				GeneratedAt: repo.CollectedAt, InitializedAt: repo.CollectedAt, Schedule: databranch.MonitorSchedule(),
+				Observations: databranch.Snapshot{FailedRuns: result.Observation.FailedRuns},
+			}
+
+			data, err := dashboard.Encode()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			decoded, err := databranch.DecodeDashboard(data)
+			if err != nil || len(decoded.Observations.FailedRuns) != 1 || decoded.Observations.FailedRuns[0].URL != runURL {
+				t.Fatalf("checkpoint lost run link: %+v, %v", decoded, err)
+			}
+		})
+	}
 }

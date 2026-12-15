@@ -19,7 +19,6 @@ var (
 	// evidence of an ordinary public lookup. Keep that URL unavailable to triage.
 	credentialedAPIURL      = regexp.MustCompile(`(?i)https://[^/\s"'<>]*@api\.github\.com/[^\s"'<>]*`)
 	fragmentAPIURL          = regexp.MustCompile(`(?i)https://api\.github\.com/repos/[^\s"'<>#]+/releases[^\s"'<>#]*#[^\s"'<>]*`)
-	pullRequestQuery        = regexp.MustCompile(`^[0-9]+$`)
 	embeddedGitHubToken     = regexp.MustCompile(`(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,})`)
 	privateKeyBegin         = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
 	privateKeyEnd           = regexp.MustCompile(`-----END [A-Z ]*PRIVATE KEY-----`)
@@ -145,7 +144,7 @@ func isURLKey(key string) bool {
 	return key == "url" || strings.HasSuffix(key, "_url")
 }
 
-// publishedURL retains public HTTPS evidence links without userinfo, arbitrary
+// publishedURL retains public HTTPS evidence links without userinfo,
 // queries or fragments. Invalid or credentialed links are omitted, never logged.
 func publishedURL(value string) string {
 	parsed, err := url.Parse(strings.TrimSpace(value))
@@ -154,17 +153,10 @@ func publishedURL(value string) string {
 		return ""
 	}
 
-	for key, values := range parsed.Query() {
-		allowed := key == "check_suite_focus" && len(values) == 1 && values[0] == "true"
-
-		allowed = allowed || key == "pr" && len(values) == 1 && pullRequestQuery.MatchString(values[0])
-		if !allowed {
-			parsed.RawQuery = ""
-
-			break
-		}
-	}
-
+	// Keep the target path only. GitHub view options are unnecessary
+	// for identity and are not stable under diagnostic redaction.
+	parsed.ForceQuery = false
+	parsed.RawQuery = ""
 	parsed.Fragment = ""
 
 	return parsed.String()

@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -12,28 +13,51 @@ import (
 func TestRepositoryBoundsClassificationEvidence(t *testing.T) {
 	result := assessedRepository(t)
 
-	evidence := make([]string, 8)
-	for index := range evidence {
-		evidence[index] = strings.Repeat("x", 2000)
-	}
+	const (
+		limit  = operation.MaxClassificationEvidenceRunes
+		marker = "…[truncated]"
+	)
 
-	result.Assessments[0].Classification.Evidence = evidence
+	result.Assessments[0].Classification.Evidence = []string{
+		strings.Repeat("α", limit-1), strings.Repeat("β", limit), strings.Repeat("γ", limit+1),
+		"last retained", "must be omitted",
+	}
 
 	prepared, err := projectRepository(result)
 	if err != nil {
-		t.Fatalf("project repository evidence: %v", err)
+		t.Fatal(err)
 	}
 
-	classification := prepared.Classifications[0]
-	if len(classification.Evidence) != operation.MaxClassificationEvidence {
-		t.Fatalf("evidence lines = %d, want %d", len(classification.Evidence), operation.MaxClassificationEvidence)
+	want := []string{
+		strings.Repeat("α", limit-1), strings.Repeat("β", limit),
+		strings.Repeat("γ", limit-utf8.RuneCountInString(marker)) + marker, "last retained",
 	}
+	if got := prepared.Classifications[0].Evidence; !slices.Equal(got, want) {
+		t.Fatalf("unexpected published evidence %q", got)
+	}
+}
 
-	for _, line := range classification.Evidence {
-		if utf8.RuneCountInString(line) > operation.MaxClassificationEvidenceRunes || !operation.IsDiagnostic(line) {
-			t.Fatal("evidence line exceeds its budget or is not redacted")
+func TestBoundedDiagnosticRedactsBeforeTruncating(t *testing.T) {
+	const (
+		limit  = operation.MaxClassificationEvidenceRunes
+		marker = "…[truncated]"
+	)
+
+	hegel.Test(t, func(ht *hegel.T) {
+		secret := "ghp_" + hegel.Draw(ht, hegel.FromRegex(`[A-Za-z0-9]{36}`, true))
+		n := hegel.Draw(ht, hegel.Integers(0, limit+1))
+		prefix := strings.Repeat("π", n)
+
+		want := prefix + "[redacted] end"
+		if utf8.RuneCountInString(want) > limit {
+			want = string([]rune(want)[:limit-utf8.RuneCountInString(marker)]) + marker
 		}
-	}
+
+		got := boundedDiagnostic(prefix+secret+" end", limit)
+		if got != want || boundedDiagnostic(got, limit) != got || !operation.IsDiagnostic(got) {
+			ht.Fatalf("diagnostic with %d prefix runes=%q, want %q", n, got, want)
+		}
+	}, hegel.WithTestCases(1000))
 }
 
 func TestBoundedDiagnosticIsRedactedAndBounded(t *testing.T) {
