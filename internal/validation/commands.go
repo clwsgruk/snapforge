@@ -5,12 +5,9 @@ import (
 	"time"
 )
 
-// CommandRunner executes validation commands on the dedicated worker.
-// Run uses the supplied working directory and writes captured output to LogPath.
-// A completed process returns its exit code and a nil error, including nonzero
-// exits that reject the proposed change. Transport, filesystem and cancellation
-// failures return an error; callers preserve that operational cause instead of
-// converting it into a Failure. Implementations must respect context cancellation.
+// CommandRunner runs in Command.Directory and captures output in Command.LogPath.
+// A completed command returns its exit code and nil, even on rejection.
+// Preserve transport, filesystem and context cancellation errors as operational failures.
 type CommandRunner interface {
 	Run(context.Context, Command) (int, time.Duration, error)
 }

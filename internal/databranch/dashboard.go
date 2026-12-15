@@ -28,16 +28,11 @@ var (
 	errDashboardTrailing = errors.New("dashboard snapshot must contain one JSON value")
 )
 
-// Dashboard is the versioned dashboard.json projection that the publisher
-// regenerates in every data-branch commit. It can be rebuilt from the records
-// committed alongside it, and a reader that pins one commit sees one coherent
-// view. The repository is public: every field is world-readable, so the
-// projection carries only redacted text, no credentials, no cost data and no
-// host-local dashboard configuration.
+// Dashboard is the public checkpoint committed alongside the records it summarizes.
+// Keep credentials and host configuration out of it. Session costs live in evidence.
 //
-// GeneratedAt is when the publisher built the projection. Observation times
-// stay per repository in Coverage and Observations.CollectedAt; neither is
-// the browser's poll time.
+// GeneratedAt tracks publication. Use Coverage for repository collection times
+// and LastCompletedScanAt for the overdue check.
 type Dashboard struct {
 	SchemaVersion string    `json:"schema_version"`
 	InitializedAt time.Time `json:"initialized_at"`

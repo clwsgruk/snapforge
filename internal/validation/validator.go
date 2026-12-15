@@ -40,12 +40,8 @@ type CommandResult struct {
 	LogPath    string `json:"log_path"`
 }
 
-// Result is the structured evidence bound to a change proposal.
-// Status is "passed" when the check succeeds, "failed" when it does not pass,
-// or "unavailable" when the required validation could not start. Status alone
-// does not distinguish a rejected proposal from an operational error: callers
-// must inspect the error returned by Validate. In particular, an operational
-// error during recovery or a later check can retain a "failed" status.
+// Result records validation evidence. A failed check can precede an operational
+// error, so inspect the error from Validate even when Status is "failed".
 type Result struct {
 	ValidatorID              string          `json:"validator_id"`
 	Status                   string          `json:"status"`
@@ -56,11 +52,9 @@ type Result struct {
 	UnvalidatedArchitectures []string        `json:"unvalidated_architectures"`
 }
 
-// Validator performs one isolated validation strategy or reports that it is unavailable.
-// Validate returns partial command evidence on error. A completed check that
-// rejects the proposal returns a *Failure; worker, filesystem and cancellation
-// errors retain their operational causes instead. A nil error and "passed"
-// status are both required for acceptance.
+// Validator checks one aspect of a candidate. Acceptance requires "passed"
+// and a nil error. A [Failure] rejects the candidate. Other errors indicate
+// operational problems. Preserve partial evidence in either case.
 type Validator interface {
 	ID() string
 	Validate(context.Context, Input) (Result, error)

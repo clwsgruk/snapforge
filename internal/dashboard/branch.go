@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// SnapshotReader polls the data branch and reads its current cache without I/O.
+// SnapshotReader loads current and historical views. Only Cached guarantees no I/O.
 type SnapshotReader interface {
 	Current(context.Context) (View, error)
 	Historical(context.Context, string) (View, error)
@@ -28,7 +28,7 @@ type BranchHandlerOptions struct {
 	Logger       *slog.Logger
 }
 
-// BranchHandler serves the embedded UI and snapshot read endpoints without DBOS.
+// BranchHandler serves the UI, snapshot API and operator actions.
 type BranchHandler struct {
 	evidence   func(context.Context, string, string, string) ([]byte, error)
 	reader     SnapshotReader
@@ -39,7 +39,7 @@ type BranchHandler struct {
 	assets     http.Handler
 }
 
-// MustNewBranchHandler returns the read-only dashboard with embedded production assets.
+// MustNewBranchHandler builds the dashboard handler or panics if the embedded asset subtree cannot be opened.
 func MustNewBranchHandler(options BranchHandlerOptions) http.Handler {
 	assets, err := fs.Sub(FrontendAssets, "dist")
 	if err != nil {

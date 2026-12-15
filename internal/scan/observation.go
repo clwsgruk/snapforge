@@ -7,7 +7,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 )
 
-// observeRepository gathers facts and failed-job evidence for one batch member.
+// observeRepository collects facts and failed-job evidence at one repository timestamp.
 func (s *Service) observeRepository(ctx context.Context, options Options, name string) (map[string]any, time.Time, error) {
 	capturedAt := s.now().UTC()
 	collectedAt := capturedAt.Truncate(time.Second).Format(time.RFC3339)

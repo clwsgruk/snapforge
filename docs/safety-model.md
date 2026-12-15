@@ -1,88 +1,71 @@
 # Safety model
 
+| Authority | Credential location | Permitted work |
+| --- | --- | --- |
+| Publisher App | `data-publisher` environment, `SNAPFORGE_PUBLISHER_PRIVATE_KEY` | [Verify results and advance data](data-branch.md#atomic-git-data-api-writes) |
+| Operator App | Operator host only | Read state, dispatch and resume workflows on `main` |
+| OpenRouter | `repair-agent` environment, `OPENROUTER_API_KEY` | Classification, repair and historical replay |
+| Target accounts | `target-writes` environment | [Separate workflow, contribution and fork tokens](target-credentials.md) |
+
+Keep repository secrets empty. [Runtime change rules](../.kb/runtime-boundaries.md)
+
 ## Target-write admission
 
-The protected apply job selects a workflow-management or contribution credential
-from the signed claim. Staging uses a separate credential for the personal fork. A missing
-credential records **skipped: no write credential**. Before a write, the worker
-rechecks the reservation, binding and live target. See [Configure target GitHub
-credentials](target-credentials.md) for the environment, identities, permissions
-and renewal procedure.
+Before a write, the worker rechecks the signed reservation, binding and live target.
+A missing token records `skipped-no-write-credential`.
 
-Automatic monitor claims authorize a failed-job rerun, an
-inactivity-disabled workflow enable, or a guarded FYI. The worker checks the
-exact failed attempt and head or the exact workflow ID and current disable
-reason. An active workflow satisfies an enable request. Approval, cancellation
-and PR submission require an authenticated operator decision.
+| Action | Required check |
+| --- | --- |
+| Rerun failed jobs | [Current transient assessment](classifiers.md#read-a-classification), exact run, attempt and head. Cancelled or timed-out runs also need a trusted timeout diagnosis and matching conclusion. |
+| Enable workflow | Match workflow ID and inactivity reason. An active workflow already satisfies the request. |
+| Post FYI | Repeat [participation checks](#participation-aware-notifications) on the open item. |
+| Cancel run | Require operator authorization and re-read the exact in-progress run immediately before submission. |
+| Stage repair | Verify the [candidate](data-branch.md#validated-repair-candidate-bundles), base and exact tree before writing to the fork. |
+| Open or reuse PR | Require unexpired operator approval, current finding and matching base and staged commits. |
 
-Only the authorized attempt can first execute an admitted effect. Later
-attempts can look for the matching rerun, active workflow, comment or PR after
-an ambiguous response. An unresolved target outcome remains available for
-[reconciliation](observability.md).
-
-## Classification and recovery
-
-Incomplete, conflicting or non-authoritative classification requires review.
-An agent classifier receives the exact redacted failed-attempt evidence and
-reads from a read-only checkout. Its result must still match the reserved
-observation before the publisher can authorize work. A guarded cancellation
-re-reads the exact bound run immediately before its POST. See [classifiers](classifiers.md).
+The monitor can reserve reruns, enables and FYIs automatically.
+Only the reserving attempt can execute an [apply operation](../internal/action/apply.go).
+Later attempts can look for an exact effect after an uncertain response.
+[Recover staging separately](remediators.md#recovery-and-support-operations).
 
 ## Participation-aware notifications
 
-The monitor proposes an FYI for an open testing issue or pull request once it is
-24 hours old and GitHub confirms that neither the operator (`jnsgruk`) nor the
-notification account (`clwsgruk`) has participated. The check covers authorship,
-assignments, mentions, conversation comments, requested and submitted reviews,
-and inline review comments. Items with unavailable conversation history stay out
-of the FYI queue. On Snapcrafters testing issues and PRs, `clwsgruk` posts
-`FYI @snapcrafters/reviewers`. A prior team mention or an outstanding review
-request for that team suppresses the FYI. On repositories outside Snapcrafters,
-the recipient is `@jnsgruk`. The worker repeats the checks before posting.
+An open testing issue or PR must be at least 24 hours old. The [participation check](../internal/notification/participation.go)
+covers authorship, assignment, mentions, comments, review requests, reviews and
+inline comments. Participation by `jnsgruk` or `clwsgruk`, a prior recipient mention,
+a pending team review request or unavailable history suppresses the FYI.
 
-## Remediation and pull requests
-
-Validation binds the candidate to its pinned base and exact tree. Staging
-checks that binding again and publishes the fork commit separately. Approval
-binds that exact staged proposal and expires according to policy. Submission
-checks the bound commits and reuses a PR for the same fork commit and target
-base when creation already succeeded. Revisions require guidance and use the
-remaining repair budget. An explicit retry creates a linked repair with a
-fresh budget. See [remediators](remediators.md).
+On Snapcrafters repositories, `clwsgruk` posts `FYI @snapcrafters/reviewers`.
+Elsewhere the recipient is `@jnsgruk`.
 
 ## Dashboard authorization
 
-The dashboard's operator App has Contents read and Actions read/write.
-Its private key stays on the backend, and installation tokens refresh in
-memory. Startup verifies the App, installation and repository identity.
-Dispatches use fixed workflows on `main`.
+The operator App needs Contents read and Actions read/write. Startup verifies
+the App, installation and repository. Installation tokens refresh in memory.
 
-Bind the service to host loopback and configure the exact Host allowlist.
-Mutations require same-origin and strict-cookie CSRF checks, plus a current
-trusted snapshot. Stale or untrusted data is read-only. The configured
-operator supplies the human audit actor. The protected decision job and
-publisher independently verify the operator App. A stable request ID binds
-the accepted intent and child and deduplicates duplicate submissions.
+Use [loopback and exact hosts](dashboard.md#configuration-and-startup). Mutations
+require the configured origin, strict CSRF cookie and request token, and a fresh
+verified snapshot with the matching control and binding. Stale, historical and
+untrusted views are read-only.
 
-The publisher uses a separate App key and protected environment.
-See the [data-branch verification rules](data-branch.md#atomic-git-data-api-writes).
+The configured operator supplies the human audit identity
+([allowlist](../internal/operation/decision.go)). The decision workflow and publisher
+verify the operator App independently. A stable request ID connects the intent
+to its child and deduplicates resubmissions.
 
 ## Evidence
 
-### Public GitHub Actions artifacts
+Treat Actions logs, summaries, uploads and `data` records as public. Bound and
+redact diagnostics. Publish only [verified evidence](data-branch.md#agent-prompts-and-activity).
+Keep raw provider sessions, reasoning, rejected answers, raw tool inputs and
+outputs, and provider stderr private.
 
-Controller logs, uploaded artifacts and published data are public. The
-collector validates and bounds repository records, removes unsafe links and
-redacts nested diagnostics. Repair publication verifies the exact patch and
-bounded redacted log members. Raw transcripts and provider sessions stay
-private. A missing or refused result cannot claim success.
+The [agent container](../internal/agent/container_arguments.go) runs the local
+image by ID with `--pull=never`, a non-root user, read-only root and `.git`,
+no capabilities and no-new-privileges. **The agent can access the provider key
+and outbound HTTPS.** Its mode-0600 key file is mounted read-only. Keep controller,
+publisher and target credentials and the host Docker socket outside the container.
 
-The classifier and repair jobs build the OpenCode image from the controller’s
-event commit before preparing the provider key. The worker launches that local
-image by ID with `--pull=never`. It runs as non-root with a read-only root
-filesystem, read-only `.git`, no capabilities and no-new-privileges. The
-worker mounts a private mode-0600 OpenRouter key file read-only. The agent and
-its tools can access that key and ordinary outbound HTTPS. The controller,
-publisher and target credentials and the host Docker socket remain outside
-the container. The native validator uses a separate disposable LXD VM with
-candidate source and validator tools, without the provider credential.
+Classification uses a read-only checkout. Repair edits the workspace.
+[Native validation](remediators.md#runner-prerequisites) runs separately in a
+disposable LXD VM without provider or target credentials.

@@ -52,10 +52,8 @@ func (c RepositoryCLI) BranchHead(ctx context.Context, repository, branch string
 	return strings.TrimSpace(sha), err
 }
 
-// repositoryVariables redirect git to another repository, index or object
-// store. Values inherited from an enclosing git process, such as a hook, must
-// not reach staging commands. Credential, identity and configuration
-// variables are kept, because trusted staging relies on gh auth setup-git.
+// repositoryVariables can redirect staging to an enclosing Git checkout.
+// Keep the configuration needed by gh auth setup-git.
 var repositoryVariables = map[string]bool{
 	"GIT_DIR":                          true,
 	"GIT_WORK_TREE":                    true,
@@ -67,8 +65,8 @@ var repositoryVariables = map[string]bool{
 	"GIT_NAMESPACE":                    true,
 }
 
-// CommandEnvironment removes Git repository overrides and private token
-// variables. Staging commands use their workflow's explicitly mapped GH_TOKEN.
+// CommandEnvironment strips repository overrides and the three Snapforge PAT
+// variables. It retains GH_TOKEN and GITHUB_TOKEN for the calling workflow.
 func CommandEnvironment(environment []string) []string {
 	return (RepositoryCLI{}).environment(environment)
 }

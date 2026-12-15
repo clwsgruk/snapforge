@@ -1,4 +1,4 @@
-// Package action performs operator-authorized, credential-gated target effects.
+// Package action evaluates operator decisions and applies guarded monitor and operator effects.
 package action
 
 import (
@@ -31,7 +31,7 @@ type PullRequestSubmitter interface {
 	Submit(context.Context, SubmitInput) (string, error)
 }
 
-// Request is the trusted decision workflow's binding for one apply run.
+// Request binds an apply operation to its reserved target and controller run.
 type Request struct {
 	OperationID     string
 	RequestID       string
@@ -45,9 +45,9 @@ type Request struct {
 	OccurredAt      time.Time
 }
 
-// Execute rechecks the decision and current binding before performing one
-// effect. A nil target GitHub records skipped-no-write-credential after all
-// zero-credential policy checks have passed.
+// Execute checks the reservation and live target. Only the reserving attempt
+// may write. Later attempts can reconcile an uncertain effect. An authorized
+// write without a GitHub client records skipped-no-write-credential.
 func Execute(ctx context.Context, dashboard databranch.Dashboard, request Request, dependencies Dependencies) (operation.Envelope, error) {
 	if err := validateRequest(request); err != nil {
 		return operation.Envelope{}, err

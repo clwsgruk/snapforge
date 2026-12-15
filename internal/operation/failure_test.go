@@ -269,8 +269,7 @@ func TestFailureRecordProperties(t *testing.T) {
 	})
 }
 
-// TestRegressionR4RevisionMustUseANewIteration keeps the review reproduction:
-// a revision dispatched after two iterations once reported validated at two.
+// A revision cannot claim validation for a round already spent by its predecessor.
 func TestRegressionR4RevisionMustUseANewIteration(t *testing.T) {
 	t.Parallel()
 

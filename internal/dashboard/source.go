@@ -1,4 +1,4 @@
-// Package dashboard reads and projects the dashboard at the data branch head.
+// Package dashboard checks snapshot trust and dispatches authorized operator requests.
 package dashboard
 
 import (

@@ -1,4 +1,4 @@
-// Package repair selects and runs repository-change remediation strategies.
+// Package repair admits claimed repairs, validates candidates and stages verified trees on forks.
 package repair
 
 import (

@@ -311,8 +311,7 @@ func TestEvidenceRefValidate(t *testing.T) {
 	})
 }
 
-// TestRegressionR1EvidenceCredentials keeps the review reproduction: these
-// evidence fields once passed validation.
+// Evidence identifiers can be syntactically valid and still expose credentials.
 func TestRegressionR1EvidenceCredentials(t *testing.T) {
 	t.Parallel()
 

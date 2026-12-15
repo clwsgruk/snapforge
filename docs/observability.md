@@ -1,46 +1,40 @@
-# Operational visibility
-
-## Monitor and publishing runs
-
-Open the monitor run summary for repository coverage, classification routes,
-claimed work, typed outcomes and links to the dashboard or staged GitHub
-compare. The scan job reports its authenticated REST request count. Read
-missing or incomplete coverage before interpreting a finding's absence.
-[Action history](action-history.md) explains how to trace one operation.
+# Troubleshoot Snapforge
 
 ## Recover an interrupted run
 
-1. Find the operation and its owning run in the dashboard. Check the run
-   attempt, job outcome and accepted receipt before repeating an action.
-2. If a trusted result upload exists and the publisher failed, rerun the
-   publisher job with its retained handoff. The receipt confirms whether the
-   update already committed.
-3. If no trusted result is available, check **Maintenance → recover**.
-   Recovery runs every 15 minutes and can also be dispatched manually.
-   It checks a bounded set of outstanding claims against verified run and job
-   attempts. Active work stays pending. An abandoned or ambiguous job can
-   get a provisional outcome. A subsequently accepted worker result takes
-   precedence.
-4. If a target write may already have happened, inspect the typed outcome and
-   look for the exact effect before retrying. If the run predates the current data root, start a new monitor and review
-   the live target before admitting further work.
+[Trace the operation](action-history.md) before retrying. If a target write may
+have succeeded, check the exact run, workflow, comment, fork commit or PR first.
+For operator-owned work use [dashboard resume controls](dashboard.md#retry-dismiss-or-resume)
+when available. New Decision results require the operator App as triggering actor.
+
+| What you find | Next step |
+| --- | --- |
+| A matching accepted receipt | Use its outcome. Publication already committed. |
+| Trusted upload, failed publication | Rerun the publisher job with the [original handoff](data-branch.md#trusted-result-handoff). |
+| Accepted validation, missing stage | [Recover staging](remediators.md#recovery-and-support-operations) from the committed candidate. |
+| No usable upload | Check **Maintenance → recover**. It runs every 15 minutes and on demand. |
+| Run older than the signed data root | Review the live target and start a fresh monitor. |
+
+[Recovery](../internal/ledger/claim_jobs.go) checks a bounded set of claims.
+Active runs, unverifiable owners and multiple matching jobs remain pending.
+A finished attempt with a missing job or unconfirmed effect can receive a provisional
+outcome. Later authenticated worker evidence takes precedence.
 
 ## Dashboard health
 
-`GET /api/v1/health` reports observation time, snapshot generation time,
-publisher trust, cache staleness and scan overdue state. An
-`initial-fetch-failed` result means the cache has yet to load a snapshot.
-A stale cache still serves its previous snapshot.
+Check [health and timestamps](dashboard.md#time-and-health-semantics). For an overdue
+scan, open the [monitor report](actions-pipeline.md#follow-a-monitor-run) and inspect
+repository coverage and the scan job’s REST request count. A recent publication or
+browser poll can coexist with old observations.
 
-Use the observation time to diagnose a delayed scan. A recent browser poll or
-snapshot publication can accompany an overdue collection. Repair duration does
-not change the collection or publication timestamp. See the [clock definitions
-and overdue threshold](dashboard.md#time-and-health-semantics).
+For disabled controls, check the revision, cache freshness, publisher trust and
+[operator authorization](safety-model.md#dashboard-authorization). For
+`skipped-no-write-credential`, check the [selected token](target-credentials.md).
 
 ## Growth
 
-**Maintenance → measure** runs weekly on Monday at 06:23 UTC and on demand.
-It records pinned dashboard and tree bytes, reachable history bytes, file and
-commit counts, seven-day growth and raw snapshot fetch time. The dashboard
-flags review when the snapshot exceeds 5 MiB or reachable history exceeds
-250 MiB. The flags trigger review of archiving or rotation.
+**Analytics → Data-branch growth → Measurement details** shows tree and history
+size, file and commit counts, seven-day growth and snapshot fetch time.
+**Maintenance → measure** runs Mondays at 06:23 UTC and on demand.
+Review archiving above 5 MiB for the snapshot or rotation above 250 MiB for
+reachable history. [Thresholds](../internal/operation/measure_thresholds.go) only flag review.

@@ -1,4 +1,4 @@
-// Package agent defines provider-neutral maintenance-agent execution contracts.
+// Package agent runs sandboxed classification and repair tasks and collects public evidence.
 package agent
 
 import (

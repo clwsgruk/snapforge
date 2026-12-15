@@ -6,7 +6,7 @@ import (
 	"os/exec"
 )
 
-// RunGit executes a Git subcommand in the credential-free agent environment.
+// RunGit runs a host Git subcommand with [GitEnvironment] and captures combined output.
 func RunGit(ctx context.Context, directory, subcommand string, arguments ...string) (string, error) {
 	command := exec.CommandContext(ctx, "git", append([]string{subcommand}, arguments...)...)
 	command.Dir = directory

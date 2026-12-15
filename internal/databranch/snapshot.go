@@ -1,4 +1,3 @@
-// Package databranch defines the published dashboard read model.
 package databranch
 
 import (
@@ -13,8 +12,8 @@ const RepositorySource = "snapcrafters/tokenator:tokenator.yaml"
 // ErrNoSnapshot reports that no successful monitor cycle is available.
 var ErrNoSnapshot = errors.New("no monitor snapshot is available")
 
-// Snapshot is the dashboard state assembled from a successful monitor cycle.
-// CollectedAt is the latest observation timestamp in RFC3339 format.
+// Snapshot merges the latest observations across repositories. CollectedAt
+// is the latest observation time in RFC3339. Check Coverage for individual ages.
 type Snapshot struct {
 	SchemaVersion         int                       `json:"schema_version"`
 	CollectedAt           string                    `json:"collected_at"`

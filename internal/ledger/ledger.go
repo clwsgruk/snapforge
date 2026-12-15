@@ -1,5 +1,3 @@
-// Package ledger reduces operation envelopes into data-branch records and
-// publishes record and dashboard changes as one Git commit.
 package ledger
 
 import (
@@ -15,28 +13,24 @@ type Head struct {
 	TreeSHA   string
 }
 
-// Record is one file written to the data branch, at a path chosen by the
-// reducer rather than by the producer of an event.
+// Record is a data file whose path the reducer chooses independently of the producer.
 type Record struct {
 	Path    string
 	Content []byte
 	Binary  bool
 }
 
-// Change is the content of one publisher commit: the changed records, the
-// regenerated projection and the event IDs the commit acknowledges.
+// Change holds the records and dashboard for one publisher commit.
 type Change struct {
 	Records   []Record
 	Dashboard databranch.Dashboard
 }
 
-// Empty reports whether every event was already acknowledged at the base and
-// no records or projection need to be committed.
+// Empty reports whether publication can skip the commit.
 func (c Change) Empty() bool { return len(c.Records) == 0 }
 
-// State is the reducer's view of one data-branch head. The loader fetches the
-// dashboard and only operation, scan and audit records relevant to the input
-// events; immutable records not in these maps remain in the base Git tree.
+// State holds the dashboard and records needed to reduce events at one head.
+// Unloaded records remain in the base Git tree.
 type State struct {
 	Head           Head
 	Dashboard      databranch.Dashboard
@@ -55,8 +49,7 @@ func NewState(head Head, dashboard databranch.Dashboard) State {
 	}
 }
 
-// EmptyDashboard returns the valid projection used to bootstrap the data-only
-// root commit. It contains no imported SQLite or DBOS state.
+// EmptyDashboard creates the initial checkpoint for a parentless data commit.
 func EmptyDashboard(version string, generatedAt time.Time) databranch.Dashboard {
 	if version == "" {
 		version = "dev"

@@ -431,10 +431,7 @@ func TestScanOverdue(t *testing.T) {
 	})
 }
 
-// TestRegressionReviewFindings keeps the review reproductions that once
-// passed snapshot validation: credentials in evidence (R1), in links and
-// unchecked fields (R2), an email actor (A7), and the GitHub link forms that
-// must stay accepted (N1).
+// Reject secrets and email actors while preserving supported GitHub links.
 func TestRegressionReviewFindings(t *testing.T) {
 	t.Parallel()
 

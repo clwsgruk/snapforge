@@ -1,7 +1,6 @@
 # Preface
 
-Use these rules when changing a classifier, its recovery contract or the collection of evidence
-that can change a verdict.
+Apply to [classifier policy](../../../docs/classifiers.md), recovery and evidence collection.
 
 IMPORTANT: Read the `.kb/agents.md` file.
 
@@ -10,22 +9,21 @@ IMPORTANT: Read the `.kb/agents.md` file.
 
 ## §1 - Diagnosis and authority
 
-Choose a stable diagnosis ID. Document which evidence the rule trusts, the exact match scope and
-the recovery contract. Rules report matches. The resolver decides authority and routing across
-the participating jobs. Review the need for a policy revision independently of any change to the
-evidence format. Classifier corrections request strict structured output from OpenRouter and validate
-it locally against the same schema used by the published prompt. Revisit verdict reuse when changing the model or its diagnostic guidance. [Classification policy](../../../docs/classifiers.md) ·
-[Published evidence](../../../docs/classifier-analytics.md)
+Choose a stable diagnosis ID. Document trusted evidence, match scope and recovery.
+Rules report matches. The resolver decides authority and routing across jobs.
+Review policy revision independently of evidence format. Reconsider verdict reuse
+when changing models or guidance.
+
+Request strict structured output for OpenRouter corrections and validate locally
+against the published prompt schema. [Historical replay](../../../docs/classifier-analytics.md#replay-historical-classifier-inputs)
 
 ## §2 - Rule tests
 
-Test the signature, near misses and competing diagnoses directly in `internal/triage`. Assert
-the selected disposition, fallback, supporting matches, recovery constraints and validators
-wherever they determine the decision.
+Test signatures, near misses and competing diagnoses in `internal/triage`.
+Assert disposition, fallback, supporting matches, recovery and required validators.
 
 ## §3 - Collection replays
 
-Add a replay when fetching, redacting, excerpting or binding evidence to a run or job can change
-the verdict. For example, identical text in a trusted GitHub annotation and in an untrusted job
-log can lead to different decisions. Follow the fixture guide for commands and changes to
-existing expectations. [Collection replay fixtures](../../../fixtures/triage/README.md)
+Add a [collection replay](../../../fixtures/triage/README.md) when fetching,
+redaction, excerpting or job binding can change a verdict. Include provenance
+when identical log and annotation text have different authority.

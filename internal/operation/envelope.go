@@ -118,13 +118,9 @@ type Lineage struct {
 	RetryOf           string `json:"retry_of,omitempty"`
 }
 
-// EvidenceRef points to an Actions artifact. The controller repository is
-// public, so artifacts, logs and the data branch are world-readable: evidence
-// must contain only material already passed through Diagnostic or an
-// equivalent redaction, never credentials or provider sessions. Redacted is
-// the producer's attestation of that and Validate requires it. Name and Kind
-// are restricted to identifier characters. Artifacts expire and cannot be
-// extended, so ExpiresAt is always recorded.
+// EvidenceRef binds public, redacted evidence to its producing attempt.
+// Validation requires an expiry and the producer’s redaction attestation.
+// Keep credentials and raw provider sessions out of all evidence.
 type EvidenceRef struct {
 	Name       string    `json:"name"`
 	Kind       string    `json:"kind,omitempty"`

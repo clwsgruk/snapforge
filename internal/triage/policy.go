@@ -6,8 +6,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// PolicyRevision changes whenever classification semantics change. Maintenance
-// includes it in durable finding workflow identity, independently of evidence format.
+// PolicyRevision binds assessments and agent reservations to classification
+// semantics independently of the evidence format.
 const PolicyRevision = operation.ClassificationPolicyRevision
 
 // StrongConfidence is a policy weight, not a measured probability of correctness.
@@ -18,13 +18,13 @@ const StrongConfidence = operation.ClassificationStrongConfidence
 type RecoveryPolicy string
 
 const (
-	// RecoveryOrdinary uses the ordinary retry budget and failed-run admission.
+	// RecoveryOrdinary identifies the default failed-job rerun policy.
 	RecoveryOrdinary = ""
-	// RecoveryGitHubTimeout allows cancelled timeout runs and bypasses the retry budget.
+	// RecoveryGitHubTimeout also permits reruns of cancelled or timed-out attempts with a trusted timeout diagnosis.
 	RecoveryGitHubTimeout = "github-timeout"
-	// RecoverySnapcraftBadRequest bypasses the ordinary retry budget.
+	// RecoverySnapcraftBadRequest distinguishes remote BadRequest failures during job consensus.
 	RecoverySnapcraftBadRequest = "snapcraft-bad-request"
-	// RecoveryPagesState requires deployment-state verification before recovery.
+	// RecoveryPagesState flags a Pages deployment for a live state check before recovery.
 	RecoveryPagesState = "pages-state"
 )
 

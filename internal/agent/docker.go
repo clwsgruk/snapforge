@@ -54,7 +54,8 @@ func (Docker) Preflight(ctx context.Context) error {
 	return nil
 }
 
-// Run executes one provider profile in a bounded, socket-free container.
+// Run bounds the task and any correction by one deadline. A repair correction
+// runs in a fresh container with the workspace mounted read-only.
 func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 	started := time.Now()
 

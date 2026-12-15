@@ -1,4 +1,4 @@
-// Package databranch reads and verifies data-branch state pinned to a Git commit.
+// Package databranch defines published records and verifies reads pinned to a Git commit.
 package databranch
 
 import (

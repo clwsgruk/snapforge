@@ -1,18 +1,17 @@
 # Classification regression fixtures
 
-Each version-1 JSON case supplies synthetic failed-job logs, annotations,
-or acquisition errors. The replay collects those inputs from a
-fake GitHub gateway, redacts the observation and runs the classifier. It checks
-the diagnosis, matches, excluded jobs, agent use, recovery constraints and
-validators. Add a replay for behavior that depends on the collection path, such
-as distinguishing a GitHub annotation from identical text in an untrusted log.
-Exercise individual signatures and recovery decisions in `internal/triage`.
+Use a version-1 JSON replay when collection, redaction or job binding can
+change the verdict. For example, a GitHub annotation and identical log text
+can have different authority. Test individual signatures in `internal/triage`.
 
-When changing policy, use `intentional_change` to explain an updated expectation.
-See the [classifier guide](../../docs/classifiers.md) for evidence and review
-rules. From the checkout, run the collection replays and focused classifier tests.
+The [replay](../../internal/scan/classification_replay_test.go) collects synthetic
+logs, annotations and acquisition errors through a fake gateway. Check diagnosis,
+matches, exclusions, agent use, recovery and validators. Explain updated
+expectations in `intentional_change`.
 
-```bash
+```sh
 workshop exec -- go test ./internal/scan -run TestCollectedClassificationReplay
 workshop exec -- go test ./internal/triage
 ```
+
+[Classifier rules](../../internal/triage/.kb/classifier-changes.md) · [Decision policy](../../docs/classifiers.md) · [Live provider replay](../../docs/classifier-analytics.md#replay-historical-classifier-inputs)

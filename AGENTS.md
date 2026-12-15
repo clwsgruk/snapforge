@@ -3,14 +3,15 @@
 IMPORTANT: Read the `.kb/agents.md` file.
 
 - [.kb/agents.md](.kb/agents.md) - Structure and rules of the knowledge base. You MUST read this file.
-- [.kb/contributor-workflow.md](.kb/contributor-workflow.md) - Organize, check, commit and release a Snapforge change, including GitHub push authentication in Workshop.
-- [.kb/test-design.md](.kb/test-design.md) - Choose a test layer, design a property or regression, and maintain its fixtures.
-- [.kb/runtime-boundaries.md](.kb/runtime-boundaries.md) - Change workflow credentials, target writes, publication or dashboard trust.
-- [cmd/.kb/worker-cli.md](cmd/.kb/worker-cli.md) - Change a CLI, launcher or calling workflow and verify its contract.
-- [internal/.kb/backend-development.md](internal/.kb/backend-development.md) - Change Go code in `cmd/` or `internal/`, package boundaries or effect tests.
-- [internal/triage/.kb/classifier-changes.md](internal/triage/.kb/classifier-changes.md) - Change a classifier or the collection of evidence that can affect its verdict.
-- [frontend/.kb/dashboard-development.md](frontend/.kb/dashboard-development.md) - Change dashboard views, Pragma styles, repair evidence or operator interactions.
+- [.kb/contributor-workflow.md](.kb/contributor-workflow.md) - Structure, checks, commits, Workshop push, release and [writing docs and comments](.kb/contributor-workflow.md#7---documentation-and-comments).
+- [.kb/test-design.md](.kb/test-design.md) - Test layers, properties and fixtures.
+- [.kb/runtime-boundaries.md](.kb/runtime-boundaries.md) - Credentials, publication, target writes and operator trust.
+- [cmd/.kb/worker-cli.md](cmd/.kb/worker-cli.md) - Commands, launchers and workflow callers.
+- [internal/.kb/backend-development.md](internal/.kb/backend-development.md) - Go packages, contracts and effect tests.
+- [internal/triage/.kb/classifier-changes.md](internal/triage/.kb/classifier-changes.md) - Classification rules and evidence collection.
+- [frontend/.kb/dashboard-development.md](frontend/.kb/dashboard-development.md) - Dashboard views, Pragma, interactions and evidence.
 
-To investigate a run, finding or operator request, use the [operation tracing skill](.agents/skills/trace-snapforge-operation/SKILL.md).
+Use the [tracing skill](.agents/skills/trace-snapforge-operation/SKILL.md) for a run, finding or request
+and the [UI review skill](.agents/skills/review-dashboard-ui/SKILL.md) for visual checks.
 
-For product documentation and operator procedures, see the [documentation index](docs/index.md).
+[Setup](README.md#development) · [Code map](docs/architecture.md) · [Operator guides](docs/index.md)

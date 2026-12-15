@@ -49,13 +49,9 @@ var (
 	proseTokenAssignment = regexp.MustCompile(`(?i)(\btoken\s+=\s*)([^\s,;"']+)`)
 )
 
-// Diagnostic returns text suitable for an envelope reason or any other
-// published diagnostic: terminal escapes and control characters are removed,
-// common credentials are redacted and the result is capped at
-// MaxDiagnosticRunes. Diagnostic is idempotent, so IsDiagnostic can verify
-// that published text was produced by it. Redaction is a safeguard, not a
-// guarantee that arbitrary secrets are found; callers still keep credentials
-// out of diagnostic sources.
+// Diagnostic strips terminal escapes, redacts common credentials and limits
+// text to MaxDiagnosticRunes. It is idempotent. Keep secrets out of inputs
+// because the patterns cannot detect every credential.
 func Diagnostic(text string) string {
 	return redactDiagnostic(text, MaxDiagnosticRunes)
 }
@@ -73,8 +69,7 @@ func redactDiagnostic(text string, limit int) string {
 	return withheldDiagnostic
 }
 
-// IsDiagnostic reports whether text is already redacted, bounded diagnostic
-// text, that is, whether Diagnostic would leave it unchanged.
+// IsDiagnostic reports whether [Diagnostic] would leave text unchanged.
 func IsDiagnostic(text string) bool {
 	return diagnosticPass(text, MaxDiagnosticRunes) == text
 }

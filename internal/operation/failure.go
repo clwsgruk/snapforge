@@ -32,23 +32,16 @@ var (
 	errNotTerminal       = errors.New("operation envelope does not report a terminal outcome")
 )
 
-// Expected is the operation binding a reporter knows independently of the
-// worker's output: the dispatched operation, subject, lineage and request,
-// the run executing it and the observed worker step outcome.
+// Expected binds a worker result to dispatch details the reporter knows independently.
 type Expected struct {
 	OperationID string
 	Kind        Kind
 	Run         Run
-	// RecordedBy is the reporting run when it differs from Run, such as a
-	// sweep; workers cannot nominate one themselves.
+	// RecordedBy identifies a separate reporting run. Workers cannot choose it.
 	RecordedBy *Run
-	// RepairIteration is the number of iterations the repair had used when
-	// this run was dispatched: zero for a new repair or retry, more for a
-	// revision. The run may only advance it, up to MaxRepairIterations. An
-	// outcome that implies a candidate attempt (validated, no-patch,
-	// validation-exhausted) must report a new iteration, above the dispatched
-	// count; other outcomes, such as worker-error or time-budget-exhausted
-	// before any attempt, may report the dispatched count unchanged.
+	// RepairIteration counts rounds used before dispatch. Revisions inherit
+	// this count and retries start at zero. Outcomes that imply an attempt
+	// must advance the count without exceeding MaxRepairIterations.
 	RepairIteration int
 	Subject         Subject
 	Lineage         Lineage
@@ -60,13 +53,9 @@ type Expected struct {
 	OccurredAt time.Time
 }
 
-// Normalize returns the envelope a reporter submits for one worker result.
-// A valid terminal envelope bound to the expected operation, run, subject,
-// lineage, request and repair budget is returned unchanged, whatever the step
-// outcome. Anything else, including empty, malformed, oversized, unredacted
-// or mismatched output, produces only a FailureRecord; the returned error
-// explains why the output was rejected. Normalize never redacts or rewrites
-// worker output: a reason that Diagnostic would change is rejected.
+// Normalize preserves a valid terminal envelope matching the dispatch,
+// regardless of step outcome. Invalid, unsafe or mismatched output returns
+// a [FailureRecord] and the rejection error. It never repairs worker output.
 func Normalize(data []byte, expected Expected) (Envelope, error) {
 	envelope, err := Decode(data)
 	if err == nil {
@@ -115,12 +104,9 @@ func (x Expected) check(envelope Envelope) error {
 	return nil
 }
 
-// FailureRecord synthesizes the terminal record for a worker that produced no
-// usable envelope. A cancelled step records cancellation; any other step
-// outcome records worker-error. The event ID is derived from the operation
-// and run attempt, so replaying the same failure is deduplicated. Reducers
-// must not let a synthesized record replace a terminal event already
-// committed for the same operation and run attempt.
+// FailureRecord reports cancellation for a cancelled step and worker-error
+// otherwise. Its deterministic ID deduplicates replays. An existing terminal
+// event for the same attempt takes precedence.
 func FailureRecord(expected Expected, cause error) Envelope {
 	outcome := OutcomeWorkerError
 	if expected.StepOutcome == StepCancelled {

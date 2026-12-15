@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Action is an allowlisted operator action dispatched by the dashboard.
+// Action identifies a dashboard request or automatic monitor effect.
 type Action string
 
 const (
@@ -37,7 +37,7 @@ const (
 // OperatorActor is the only configured human actor accepted in operator titles.
 const OperatorActor = "jnsgruk"
 
-// OperatorBot is the only GitHub actor allowed to trigger decision and apply.
+// OperatorBot is the required dispatcher and triggering actor for operator decisions.
 const OperatorBot = "snapforge-operator[bot]"
 
 // ValidIdentifier reports whether value uses the operation identifier alphabet.
@@ -68,8 +68,7 @@ func (a Action) RepairReview() bool { return a == ActionRetry || a == ActionDism
 // than directly to monitor.yaml.
 func DecisionAction(action Action) bool { return ValidAction(action) && action != ActionScan }
 
-// ApplyAction reports whether an approved decision has a guarded target effect
-// that must run in apply.yml after the decision is durable.
+// ApplyAction reports whether an accepted decision requires a separate target effect in decision.yml.
 func ApplyAction(action Action) bool {
 	switch action {
 	case ActionApprove, ActionRerun, ActionEnable, ActionCancel, ActionNotify:

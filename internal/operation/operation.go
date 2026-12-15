@@ -1,10 +1,5 @@
-// Package operation defines the operation and result envelope contract shared
-// by Snapforge workers, the data-branch ledger and the dashboard databranch.
-//
-// Every worker job (scan, repair, decision, apply, sweep and measure) reports one
-// immutable Envelope. The publisher accepts only envelopes that decode and
-// validate; anything else becomes a worker-error failure record through
-// Normalize, so a malformed result can never claim success.
+// Package operation defines worker results and the evidence that binds them
+// to a dispatch. The publisher verifies each [Envelope] before updating state.
 package operation
 
 import "slices"
@@ -67,11 +62,11 @@ func (s Status) valid() bool {
 type Outcome string
 
 const (
-	// OutcomeCompleted is a successful scan, sweep or apply.
+	// OutcomeCompleted records a successful scan, classification, apply or measurement.
 	OutcomeCompleted Outcome = "completed"
 	// OutcomeAlreadyApplied found the target effect already present, such as an existing PR or comment.
 	OutcomeAlreadyApplied Outcome = "already-applied"
-	// OutcomeScanIncomplete means some batches or repositories returned no result.
+	// OutcomeScanIncomplete means the scan lacked complete coverage of the pinned inventory.
 	OutcomeScanIncomplete Outcome = "scan-incomplete"
 	// OutcomeInventoryUnavailable means the Tokenator inventory could not be fetched or parsed.
 	OutcomeInventoryUnavailable Outcome = "inventory-unavailable"
@@ -119,7 +114,7 @@ const (
 	OutcomePolicyRefused Outcome = "policy-refused"
 	// OutcomeSkippedNoWriteCredential means the write credential is absent, so no target effect ran.
 	OutcomeSkippedNoWriteCredential Outcome = "skipped-no-write-credential"
-	// OutcomeWorkerError means the worker exited without a valid result envelope.
+	// OutcomeWorkerError covers worker failures and missing or invalid results.
 	OutcomeWorkerError Outcome = "worker-error"
 	// OutcomeTimedOut means the workflow job reached its timeout.
 	OutcomeTimedOut Outcome = "timed-out"
@@ -127,7 +122,7 @@ const (
 	OutcomeInterrupted Outcome = "interrupted"
 	// OutcomeCancelled means the workflow run was cancelled.
 	OutcomeCancelled Outcome = "cancelled"
-	// OutcomeUnknown means a sweep found nothing recoverable for the run.
+	// OutcomeUnknown means maintenance could not establish the worker or target outcome.
 	OutcomeUnknown Outcome = "outcome-unknown"
 )
 

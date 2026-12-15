@@ -42,7 +42,7 @@ type Signal struct {
 	Authoritative bool
 	// ReviewRequired prevents agent fallback for contradictory or incomplete evidence.
 	ReviewRequired bool
-	// Recovery selects state-aware recovery instead of an immediate rerun.
+	// Recovery identifies the contract that participating jobs must agree on.
 	Recovery RecoveryPolicy
 	// Constraints retains all recovery contracts encountered, including on review.
 	Constraints []RecoveryPolicy
@@ -70,8 +70,7 @@ func New(deterministic []Rule, agent Classifier) *Service {
 	}
 }
 
-// Classify evaluates one job-local input without run completeness checks. It is
-// intended for isolated evaluation; production finding decisions use ClassifyJobs.
+// Classify evaluates a single job in isolation. Use [Service.ClassifyJobs] for run-level decisions.
 func (s *Service) Classify(ctx context.Context, input Input) (Signal, []Match, error) {
 	if input.Finding.Repository == "" {
 		return Signal{}, nil, errInvalidFinding

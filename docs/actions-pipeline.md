@@ -1,82 +1,65 @@
 # GitHub Actions pipeline
 
-The trusted workflow ref is `main`. Each scheduled or requested scan has one
-monitor run. The publisher App commits redacted outcomes to `refs/heads/data`.
-The dashboard loads the verified projection from that branch.
-
 ## Follow a monitor run
 
+Open **Monitor → Report this monitor run**. Check repository coverage first,
+then the finding, its classification and the owning job. A successful report
+can include skipped jobs, missing publications or worker errors. Use **Verified
+data revision** to [trace an outcome](action-history.md).
+
 ```mermaid
-flowchart LR
-    Scan["Scan pinned inventory"] -->|Coverage and assessments| Publish["Publish scan and reserve classification"]
-    Publish -->|Inconclusive cases| Classify["Classify and publish each verdict"]
-    Publish -->|Deterministic routes| Plan["Reserve eligible work"]
-    Classify -->|Accepted or missing verdicts| Plan
-    Plan -->|Repair IDs| Repair["Validate, publish and stage each repair"]
-    Plan -->|Effect IDs| Effect["Execute and publish each quick effect"]
-    Repair --> Report["Report the run"]
-    Effect --> Report
-    Report --> Finish["Publish remaining operator decisions"]
+flowchart TD
+    Scan[Pin inventory and scan] --> Publish[Publish coverage and assessments]
+    Publish -->|Inconclusive| Classify[Classify and publish verdicts]
+    Publish -->|Deterministic| Plan[Reserve eligible work]
+    Classify --> Plan
+    Plan --> Repair[Repair, validate and stage]
+    Plan --> Apply[Rerun, enable or notify]
+    Repair --> Report[Report outcomes]
+    Apply --> Report
+    Report --> Finish[Release eligible operator controls]
 ```
 
-Open the monitor run and read its final job summary. It lists coverage by
-repository, classifications, outstanding owners, and durable outcomes. Follow
-the job link for execution details or the fork compare link to review the exact
-staged change. The report records skipped jobs, partial coverage and missing
-publications alongside successful work. A published worker error appears beside the affected operation. The report succeeds when it can verify and write the required records.
+Monitor runs at minute 17 of even UTC hours, best effort. Start it manually in
+Actions or use **Run monitor** on the [dashboard](dashboard.md#check-scan-coverage-and-ownership).
+Reruns reuse the pinned Tokenator inventory. Start a new run to refresh it.
 
-The monitor runs at minute 17 of every even UTC hour on a best-effort schedule. The first
-attempt fetches Tokenator once and persists the inventory before collection.
-A rerun restores that inventory. If the original pin is unavailable, start a
-new monitor run for a fresh inventory. A repository needs a current, complete
-observation to authorize new work or resolve a finding that has disappeared.
-
-The publisher reserves work against the current data head. One run can claim
-up to five agent classifications, five repairs and ten quick effects.
-Deferred eligible work can be reconsidered by a later scan. Each remediation
-job publishes independently, so its result can reach the dashboard while
-sibling jobs are still running. The final publisher job releases new operator
-controls after the report. Maintenance can publish a missed completion after
-verifying the latest attempt has ended.
+Each run can reserve five agent classifications, five repairs and ten automatic
+effects. Jobs publish independently. New operator controls wait for the [monitors holding them](../internal/ledger/monitor_reviews.go) to finish.
+Check [claims and deferrals](data-branch.md#scan-coverage-and-claims) for missing work.
 
 ## Workflow roles
 
-| Workflow | Entry point and responsibility |
+| Workflow | Responsibility and worker commands |
 | --- | --- |
-| [`monitor.yaml`](../.github/workflows/monitor.yaml) | Scheduled, dashboard or manual scan. Collect coverage, classify, reserve work and report. |
-| [`repair.yml`](../.github/workflows/repair.yml) | Reusable classifier or repair jobs. Publish verdicts and repair evidence, then stage validated repairs. |
-| [`decision.yml`](../.github/workflows/decision.yml) | Accept authenticated operator decisions or execute a monitor's committed automatic effect. |
-| [`publish-state.yml`](../.github/workflows/publish-state.yml) | Verify and publish exact worker results, reserve monitor work, or perform protected maintenance. |
-| [`maintenance.yml`](../.github/workflows/maintenance.yml) | Reconcile every 15 minutes and measure the data branch Mondays at 06:23 UTC. Recovery and measurement are also available on demand. |
-| [`ci.yml`](../.github/workflows/ci.yml) | Check source, agent and dashboard images, and publish the tested dashboard image from `main`. |
+| [monitor.yaml](../.github/workflows/monitor.yaml) | Collect and report with `scan pin`, `scan observe`, `state report-monitor`. |
+| [repair.yml](../.github/workflows/repair.yml) | Run `classify claimed` or the [repair sequence](remediators.md) of `repair admit`, `repair run`, `repair normalize` and `repair stage`. |
+| [decision.yml](../.github/workflows/decision.yml) | Evaluate operator requests with `action evaluate`. Apply approved or automatic effects with `action credential-scope` and `action execute`. |
+| [publish-state.yml](../.github/workflows/publish-state.yml) | Serialize [publication](data-branch.md) with `state publish-result`, `state plan-monitor`, `state finish-monitor`, `state recover` and `state bootstrap`. |
+| [maintenance.yml](../.github/workflows/maintenance.yml) | [Recover](observability.md) every 15 minutes and run `state measure` Mondays at 06:23 UTC. Both run on demand. |
+| [classifier-replay.yml](../.github/workflows/classifier-replay.yml) | [Replay archived jobs](classifier-analytics.md#replay-historical-classifier-inputs) on demand. |
+| [ci.yml](../.github/workflows/ci.yml) | Check source and images. Publish the tested dashboard for the current `main` head. |
+
+Repair and classifier replay use `agent credential` and `agent cleanup` for
+the provider key. The [validation guest](../internal/validation/lxd.go) runs `repair validate`.
+Set `SNAPFORGE_DASHBOARD_URL` for report links and `SNAPFORGE_PUBLISHER_CLIENT_ID`
+for the [publisher App](safety-model.md) in Actions variables.
 
 ## Decisions and recovery
 
-A dashboard request starts a separate operator decision run. The publisher
-evaluates the request against the current binding and commits any authorized
-child in the same transaction. The child runs inside that decision run.
-Approval enables the guarded PR operation for the recorded staging commit.
-Rerun, enable and FYI are the monitor's automatic effects. See
-[remediators and validators](remediators.md) for repair and staging behavior.
-
-Maintenance checks the latest Actions attempt and job for unfinished claims.
-Active or queued work remains with its owner. A missing result can produce a
-provisional outcome, which later authenticated worker evidence can supersede.
-See [data branch and publication](data-branch.md) for receipt verification,
-retry semantics and bootstrap.
+A dashboard decision starts its own run. The publisher verifies the request,
+commits the decision and reserves any child together. That run executes the child.
+[Maintenance](observability.md#recover-an-interrupted-run) reconciles unfinished claims
+and can release controls after the owning monitor ends.
 
 ## Worker revisions
 
-A push to `main` makes the new source available to operational workflows
-immediately. Each run builds `snapforge` from its event commit. Classifier and
-repair jobs compile `cmd/snapforge-agent` from the same checkout and package it
-with OpenCode. Setup verifies that the image's `snapforge-agent version` matches
-the controller commit, then the worker launches that image by its local ID.
-A rerun uses its original source revision. Start a fresh run to
-use a fix that's just reached `main`.
+Each operational run builds `snapforge` from its triggering `main` commit.
+[Agent setup](../.github/actions/build-agent/action.yml) packages OpenCode and
+`snapforge-agent` in a local image, checks the agent version and passes the image ID.
+Compare the run SHA with `snapforge version` and the `application_version` of
+the checkpoint it published.
 
-Compare the run's commit with `snapforge version` in worker setup and with
-`application_version` in the snapshot that the run published. For a bad source
-change, revert it on `main`, reconcile any outstanding claims and start a new
-run. Dashboard image publication and operator-host deployment have separate
-checks. See [dashboard startup](dashboard.md#configuration-and-startup).
+A rerun keeps its original source. To pick up a fix or revert, reconcile outstanding
+claims and start a fresh run. Verify [dashboard deployment](dashboard.md#configuration-and-startup)
+separately.

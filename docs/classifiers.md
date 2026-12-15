@@ -1,143 +1,96 @@
 # Failure classifiers
 
-Triage evaluates jobs from the exact failed Actions attempt. Each assessment
-records the diagnosis, classifier identity, supporting evidence and any
-recovery constraint or required validator. The registry is the source for rule
-IDs and the current policy revision is part of each agent reservation.
-[Registry](../internal/triage/registry.go) · [Policy contract](../internal/triage/policy.go)
+[Read an assessment](classifier-analytics.md) · [Rule registry](../internal/triage/registry.go) · [Policy version](../internal/operation/classification.go) · [Change a rule](#change-a-rule)
 
 ## Read a classification
 
-| Disposition | What the decision can support |
+Triage evaluates the exact failed Actions attempt. The [resolver](../internal/triage/resolution.go)
+runs every rule for each participating job. A weight of at least 0.80 makes a
+match strong. This threshold determines policy authority.
+
+| Disposition | Possible next step |
 | --- | --- |
-| `transient` | A guarded rerun when the failure meets the ordinary retry policy and the failed attempt is still current. |
-| `non-transient` | A repair reservation when the assessment is authoritative and the finding and observation are current. |
-| `blocked` | Review of an external dependency, runner setting or integration configuration. |
-| `unknown` | Review, or agent classification if the complete evidence is inconclusive across all participating jobs. |
+| `transient` | Rerun failed jobs on the current attempt. |
+| `non-transient` | Reserve a [repair](remediators.md) for a current, authoritative source defect. |
+| `blocked` | Review the external service, runner or integration. |
+| `unknown` | Review, or [agent fallback](#agent-fallback) for complete, inconclusive evidence. |
 
-Each newly failed target attempt gets a fresh assessment. A transient verdict
-can authorize one rerun of the failed jobs on that attempt, even after earlier
-retries. If GitHub marks the run `cancelled` or `timed_out`, the monitor
-requires an authoritative diagnosis from GitHub’s maximum-execution-time
-annotation. All participating jobs must agree on timeout recovery. The worker
-rechecks the exact attempt, head and recorded conclusion before requesting
-the failed jobs again. Scanning the same attempt again reuses its claim. If a
-later attempt reveals a source defect, the monitor reserves a repair.
+Strong diagnoses and [participating jobs](../internal/triage/jobs.go) must agree
+on disposition and recovery. Agreement retains supporting evidence and validators
+and takes the lowest confidence. Incomplete evidence, conflicts, review-only
+signals or a mix of known and unknown jobs require review. A build diagnostic
+alone can allow fallback but can block automatic action alongside a strong match.
 
-`ClassifyJobs` evaluates every deterministic rule for each participating job.
-Strong matches must agree on disposition and recovery contract. Agreement keeps
-all supporting evidence and required validators and uses the minimum confidence.
-A weight of at least 0.80 is strong. Confidence expresses policy authority.
-Conflicting diagnoses, incomplete evidence, or a mixture of known and unknown
-jobs stay available for review. Build diagnostics can warrant agent
-classification on their own and require review when they accompany a strong
-diagnosis. [Job resolver](../internal/triage/jobs.go) · [Rule resolution](../internal/triage/resolution.go)
+The [rerun check](../internal/databranch/automatic_effect.go) binds an authoritative
+transient verdict to the run, attempt and head. A repeat scan reuses that claim.
+A new failure needs a fresh assessment and claim. For `cancelled` or `timed_out`,
+all participating jobs must agree on GitHub timeout recovery. The worker also
+rechecks the recorded conclusion.
 
 ## Evidence and rule scope
 
-- Exact, trusted timeout and runner-platform annotations support GitHub
-  diagnoses. Similar text in a job log carries a different level of trust.
-- The repository-configuration rules recognize retired artifact actions,
-  conflicting Snapcraft architecture declarations and duplicate desktop MIME
-  entries. Their assessments carry the workflow, architecture or desktop
-  validator respectively.
-- Snapcraft and Launchpad rules distinguish recognized build-service and
-  transport errors from configuration failures and unfamiliar exceptions.
-  Generic remote-build errors need evidence of a remote-build command or a
-  generated Launchpad repository. Artifact absence alone leaves the cause
-  unknown.
-- HTTP, Git, proxy and snap download failures require the diagnostic and its
-  scoped operation context. In particular, Git pack truncation needs clone
-  progress, early EOF and invalid index-pack output in order. Quoted
-  documentation supplies no command context.
-- `github-release-lookup-403` supports an ordinary failed-jobs rerun of a
-  standard version-sync workflow or its filename aliases. The collector retains
-  the executed Bash group and binds one read-only curl request to the failed
-  exit. It recognizes the public GitHub release list (optionally with a
-  literal `per_page` from 1 to 100) and `releases/latest`. The URL can be
-  literal or supplied by the immediately preceding assignment. Recognized
-  setup includes strict Bash mode and local snapcraft.yaml version checks.
-  Filter pipelines require pipefail. A literal `|| exit N` must agree with
-  the runner's exit code. An ambiguous request or an explicit access denial
-  disqualifies the match. A 403 alone cannot establish rate limiting.
-- `github-release-selection` allows one failed-jobs rerun on **attempt 1**
-  when the version-sync action fails to select a version from a public GitHub
-  release list. It recognizes the Jenkins LTS selector when jq reports that
-  `.body` was read from a string, and the OpenTyrian stable-tag selector when
-  the pipeline exits 1 silently. These signatures apply across repositories.
-  The rule checks the executed Bash pipeline,
-  its local recipe update and the runner's failed step conclusion. The HTTP
-  response may be unknown. The same evidence on a later attempt requires review.
-- A cancelled HTTP/2 stream during the same bound release lookup supports
-  `external-transport`. The failed exit may follow jq's truncated-string
-  diagnostic. A release lookup returning HTTP 504 retains its command
-  context for the existing server-error rule.
-- `launchpad-git-clone-proxy-501` supports an ordinary rerun when three
-  consecutive log lines in one build operation identify the failed clone.
-  Git names the clone destination, the proxy logs a `CONNECT` to
-  `git.launchpad.net:443` with status 501, and Git reports
-  `CONNECT tunnel failed, response 501` for the generated Launchpad
-  remote-build repository with that same name.
-- A curl connection timeout to `ftp.gnu.org` on port 443 supports an ordinary
-  rerun of the failed job. A Launchpad archive proxy rejection supports the same
-  recovery when the APT log shows a successful package download from the internal
-  Ubuntu archive, followed by HTTP 407 for the exact package Snapcraft failed to
-  fetch. All three lines must belong to one continuous operation.
+The collector starts with 80 log lines and 20 annotations per failed or cancelled
+job. Diagnostic overflow can expand the [excerpt](../internal/scan/log_excerpt.go)
+to 4,096 lines. Missing reads or identities, full annotation pages and omitted
+diagnostics can leave evidence incomplete. Triage ignores successful and skipped jobs.
+It excludes confirmed dependent matrix cancellations and keeps independent failures.
 
-Collection starts with 80 log lines and 20 annotations per failed or cancelled
-job. It expands the retained log excerpt up to 4096 lines when diagnostic
-overflow requires it. Missing reads, identities, full annotation pages and
-omitted diagnostics can make the evidence incomplete. Successful and skipped
-jobs are excluded. Cancelled jobs contribute independent failure annotations.
-Dependency cancellations with complete matching evidence are excluded from
-consensus.
+[Contextual rules](../internal/triage/evidence.go) look back up to 50 original lines
+within one operation. Gaps and successful operations break context. Older flat
+excerpts can support same-line signatures and trusted annotations.
 
-Versioned evidence retains original log positions and operation segments.
-Contextual rules look back up to 50 original lines within one continuous
-segment. A gap or successful operation ends that context. Annotations are
-separate evidence. Historical flat excerpts can still support same-line
-diagnoses and trusted annotations. [Evidence model](../internal/triage/evidence.go)
+| Rule or family | Decisive evidence |
+| --- | --- |
+| [GitHub timeout](../internal/triage/github_timeout_classifier.go) and [platform](../internal/triage/platform_classifier.go) | Trusted GitHub annotation. Quoted log text is insufficient. |
+| [Retired actions](../internal/triage/retired_action_classifier.go), [architecture](../internal/triage/architecture_classifier.go), [desktop](../internal/triage/desktop_classifier.go) | Rules identify the relevant validator. Every repair still needs [all four checks](remediators.md#validation). |
+| [Snapcraft](../internal/triage/snapcraft_service_classifier.go) and [remote build](../internal/triage/remote_build_classifier.go) | Distinguish service failures from [unsupported bases](../internal/triage/unsupported_snapcraft_base_classifier.go). Generic errors need command or generated repository context. A missing artifact alone is inconclusive. |
+| [Git fetch](../internal/triage/git_fetch_eof_classifier.go) | Ordered clone progress, early EOF and invalid index-pack output. |
+| [Launchpad clone proxy](../internal/triage/launchpad_clone_proxy_classifier.go) | Consecutive clone destination, CONNECT 501 and Git tunnel failure for the same generated repository. |
+| [Archive proxy](../internal/triage/launchpad_archive_classifier.go) | Successful internal download, HTTP 407 for the exact package and failed fetch in one operation. |
+| [Transport](../internal/triage/transport_classifier.go) | Scoped failures include a curl connection timeout to `ftp.gnu.org:443` and a cancelled HTTP/2 stream during a bound release lookup. |
+
+### Version sync
+
+- [Release lookup 403](../internal/triage/github_release_lookup_classifier.go) requires a single
+  read-only curl request for a public release list or latest release tied to the
+  executed Bash group and failed exit. The [script parser](../internal/triage/github_release_script.go)
+  checks assignments, pagination, pipefail and exit codes. Ambiguity or explicit
+  access denial disqualifies the match. A 403 alone cannot establish rate limiting.
+- [Release selection](../internal/triage/release_selection_classifier.go) recognizes the
+  Jenkins LTS jq string error and the OpenTyrian stable-tag pipeline’s silent exit 1
+  across repositories. Only attempt 1 qualifies for a rerun. Later matches require review.
 
 ## Agent fallback
 
-The publisher reserves a finding only when every participating job has complete
-and inconclusive evidence. The reservation binds the observation, policy
-revision, target workflow path, failed run and attempt, head SHA, and redacted
-evidence digest. The classifier reads that exact attempt, checks the digest,
-reruns deterministic analysis and rechecks the live run after the model call.
-The publisher checks freshness again before accepting the verdict.
+Only complete, inconclusive jobs qualify. Cancelled jobs never invoke the agent.
+The [classifier worker](../internal/scan/classification_job.go) checks the reserved
+observation, policy revision, workflow, attempt, head and evidence digest, reruns
+deterministic analysis and rechecks the live run after classification. The publisher
+checks freshness before acceptance. Equivalent evidence on the same attempt and
+policy can reuse a verdict.
 
-The classifier uses the read-only OpenCode profile in the image built from the
-controller checkout. OpenRouter serves `z-ai/glm-5.3-flash`. The prompt includes
-an offline guide to Snapcraft builds, snapd, interface connections and AppArmor
-denials. The classifier can inspect the supplied checkout and failed-job evidence.
-A missing final answer, malformed JSON or invalid verdict fields trigger one
-tool-free correction within the same eight-minute job deadline. The worker sends
-the original task, the validation reason and bounded excerpts of completed
-checkout reads to the configured model through OpenRouter. It requires a provider
-that accepts the classification JSON Schema as a strict response format. The
-correction receives the original disposition and confidence guidance and can
-choose confidence in increments of 0.05 from zero to one. The worker validates
-the actual answer against the full classification contract. Each invocation records
-its own usage. Answers over 64 KiB, detected credentials and provider refusals
-end the attempt immediately. If a single OpenCode event exceeds 64 MiB, the
-runtime reports a worker error because it cannot reliably identify the final answer.
-Raw answers stay private. Network research is disabled. Each job that invokes OpenCode records its prompt
-and session evidence alongside the operation’s verdict and confidence. Image and provider failures are recorded as typed
-outcomes. Deterministic routes remain available. Equivalent evidence for the
-same failed attempt and policy can reuse a prior verdict.
-[Runtime and validation](remediators.md) · [Published evidence](classifier-analytics.md)
+The [triage profile](../internal/agent/container/opencode.json) uses OpenRouter
+`z-ai/glm-5.3-flash`, a read-only checkout and offline guidance. Web tools are disabled.
+Missing, malformed or invalid answers allow one [tool-free correction](../internal/agentruntime/correction.go)
+within the shared eight-minute deadline. It receives the task, validation reason
+and bounded checkout reads. The provider must accept strict structured output.
+The worker validates the [answer](../internal/operation/schemas/classify.json) locally.
+
+Answers over 64 KiB, credentials and provider refusals end the attempt. An event over
+64 MiB prevents reliable answer extraction. Failures and [session evidence](data-branch.md#agent-prompts-and-activity)
+are recorded separately from deterministic routes.
 
 ## Pages state-aware recovery
 
-The `pages-state` constraint calls for reviewing the live deployment state
-before retrying. The monitor automatically reserves only ordinary reruns.
-The same review principle applies when timeout or Snapcraft BadRequest recovery
-contracts differ from ordinary retry. Classification preserves those constraints
-and any required validators.
+The `github-pages-state` diagnosis sets the `pages-state` recovery policy.
+Triage distinguishes this policy from ordinary, timeout and Snapcraft BadRequest
+recovery when checking consensus. The [scan projection](../internal/scan/projection.go)
+only carries a dedicated flag for timeouts. **Check the live deployment before
+retrying.** The automatic rerun check for a completed `failure` skips this step.
 
 ## Change a rule
 
-For diagnosis IDs, recovery contracts, rule tests and collection replays, see
-[classifier changes](../internal/triage/.kb/classifier-changes.md). The
-[fixture guide](../fixtures/triage/README.md) explains how to run a replay.
+Follow the [classifier rules](../internal/triage/.kb/classifier-changes.md).
+Use [collection fixtures](../fixtures/triage/README.md) for acquisition changes
+and [historical replay](classifier-analytics.md#replay-historical-classifier-inputs)
+for agent changes.

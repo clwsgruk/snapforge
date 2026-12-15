@@ -1,7 +1,6 @@
 # Preface
 
-These rules apply across Snapforge, from the first source edit through verification on the
-operator host.
+Use these rules for repository changes and delivery.
 
 IMPORTANT: Read the `.kb/agents.md` file.
 
@@ -10,64 +9,63 @@ IMPORTANT: Read the `.kb/agents.md` file.
 
 ## §1 - Code ownership
 
-Organize backend code by capability under `internal/<capability>` and dashboard routes under
-`frontend/src/views/<feature>`. Share a package when it has a distinct contract and concrete
-consumers. [Architecture](../docs/architecture.md#layout)
+Group Go code under `internal/<capability>` and views under `frontend/src/views/<feature>`.
+Share code when it has a distinct contract and concrete consumers. [Code map](../docs/architecture.md#layout)
 
 ## §2 - Structural limits
 
-Keep new and substantially refactored files under 750 lines and functions under 75 lines. Limit
-control flow to two levels within each function, counting its body as level zero. Apply stricter
-language and feature limits where present.
-[Go conventions](../internal/.kb/backend-development.md) ·
-[Dashboard development](../frontend/.kb/dashboard-development.md)
+Keep new or substantially refactored files under 750 lines and functions under 75.
+Nest control flow at most two levels inside a function. Apply stricter
+[Go](../internal/.kb/backend-development.md) and [frontend](../frontend/.kb/dashboard-development.md) limits.
 
 ## §3 - Working files
 
-Keep task reports, implementation plans, proposal mockups and review captures outside the
-checkout. Keep credentials, runtime artifacts, generated assets and local worktrees out of Git.
-When handing off a plan at the user's request, give its absolute path and list the remaining
-work, including any checks still pending.
+Keep reports, plans, mockups and review captures outside the checkout. Exclude
+credentials, runtime artifacts, generated assets and worktrees from Git.
+When handing off a requested plan, include its absolute path, remaining work and pending checks.
 
 ## §4 - Source checks
 
-Use the project’s Workshop commands for development and CI. Generate the embedded bundle before
-checking or testing a clean checkout. For dashboard changes, also run the production and visual
-suites. Inside a Workshop shell, run the corresponding Bun scripts from `frontend/`. Before
-committing, run `git diff --check` and inspect the status of the affected paths.
-[Development commands](../README.md#development) ·
-[Workshop actions](../.workshop/snapforge-dev.yaml)
+Run the [Workshop checks](../README.md#development), generating the embedded
+bundle first. Include production and visual tests for dashboard changes.
+Inside Workshop use the [underlying commands](../.workshop/snapforge-dev.yaml)
+and run Bun from `frontend/`. Before committing, inspect affected paths and run
+`git diff --check`.
 
 ## §5 - Commits and integration
 
-When the user requests an agent team, the coordinator reviews each contributor's diff against
-the assigned outcome and resolves review findings before integration. Run the applicable
-source checks on the combined revision.
+For requested team work, the coordinator reviews each diff against its assignment,
+resolves findings and checks the combined revision.
 
-Use Conventional Commits with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`,
-`chore`, `revert` or `style`. Fold related fixups into atomic, unsigned commits. Rebase team
-branches onto the latest `origin/main` and integrate with `git merge --ff-only`. Push after
-source checks pass. If the remote advances, rebase and verify the combined revision before
-pushing.
+Use atomic unsigned Conventional Commits (`feat`, `fix`, `refactor`, `perf`, `test`,
+`docs`, `build`, `ci`, `chore`, `revert`, `style`). Fold in related fixups.
+Rebase team branches onto current `origin/main` and merge with `--ff-only`.
+Push after checks pass. If the remote advances, rebase and verify again.
 
-If a GitHub HTTPS push in Workshop prompts for a username or reports `could not read Username`,
-check the active GitHub CLI account with `gh auth status --hostname github.com`.
-If the intended account is signed in, use its credential helper for that push. For an
-integrated `main` branch, run
+If HTTPS prompts for a username in Workshop, check `gh auth status --hostname github.com`.
+With the intended account signed in, use its helper for this push from integrated `main`.
 
 ```sh
 git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main
 ```
 
-The first `-c` clears the inherited helper list for this command. The second tells Git to
-use the existing GitHub CLI login.
-
 ## §6 - Release verification
 
-In the completion message for a delivery, give the branch, commit and push status. Report
-image publication and operator-host deployment separately when relevant. Identify which stages
-you verified and which are pending or unverified. Push CI
-publishes the tested dashboard as `ghcr.io/clwsgruk/snapforge-dashboard:latest`. Verify a
-deployment on the operator host by checking health and loading the JavaScript and CSS referenced
-by its served index. [Worker revisions](../docs/actions-pipeline.md#worker-revisions) ·
-[Dashboard startup](../docs/dashboard.md#configuration-and-startup)
+Report branch, commit, push and pending checks. Distinguish [image publication](../docs/actions-pipeline.md#worker-revisions)
+from [host deployment](../docs/dashboard.md#configuration-and-startup).
+Verify host health and the JS and CSS referenced by the served index.
+
+## §7 - Documentation and comments
+
+- Give each topic one home. Keep setup and entry points in the [README](../README.md),
+  operator procedures in [docs](../docs/index.md) and reusable contributor rules in
+  the nearest KB. From other pages, link directly to that section.
+- Lead with the reader’s task. Use plain language, descriptive headings and short
+  steps. State how to verify success. Keep warnings beside the affected step.
+- Use tables for comparisons and Mermaid for branching flows when they save
+  explanation. Avoid repeating a diagram in prose.
+- Explain contracts, constraints and surprising choices in comments. Skip obvious
+  mechanics and task history.
+- When behaviour changes, revise the existing guidance in the same change.
+  Remove stale advice and duplicates. Check commands, defaults and UI labels
+  against the implementation. Verify links, anchors and affected indexes.

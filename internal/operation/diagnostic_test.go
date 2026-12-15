@@ -243,10 +243,7 @@ func TestDiagnosticPreservesPlainText(t *testing.T) {
 	})
 }
 
-// TestRegressionDiagnosticFindings keeps the review reproductions: a header
-// whose name was redacted instead of its value (A4), tokens split by a
-// zero-width space (R3) or a NUL byte (N2), and a terminal escape immediately
-// before a private key.
+// Redact header values and credentials even when control characters interrupt the match.
 func TestRegressionDiagnosticFindings(t *testing.T) {
 	t.Parallel()
 

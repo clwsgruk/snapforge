@@ -11,9 +11,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
-// ExtractFindings projects the stable finding identities from one redacted
-// repository observation. IDs match the legacy reducer, while timestamps and
-// observation references are supplied by the stateless scan boundary.
+// ExtractFindings derives stable IDs from repository and fingerprint.
+// For failed runs the workflow kind and head SHA keep reruns on the same finding.
 func ExtractFindings(repository, reference string, observed map[string]any, observedAt time.Time) ([]observation.Finding, error) {
 	findings, err := decodeFindings(repository, observed)
 	if err != nil {

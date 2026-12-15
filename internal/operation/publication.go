@@ -66,7 +66,7 @@ const (
 	PublicEvidenceSession = "session"
 	// PublicEvidenceLog identifies a bounded redacted text log.
 	PublicEvidenceLog = "log"
-	// PublicEvidencePatch identifies the exact patch accepted by validation.
+	// PublicEvidencePatch identifies an exact public patch from a repair round.
 	PublicEvidencePatch = "patch"
 	// MaxPublicEvidenceLogBytes bounds one redacted text member.
 	MaxPublicEvidenceLogBytes = 4*MaxDiagnosticRunes + 1
@@ -80,7 +80,7 @@ var classificationEvidenceName = regexp.MustCompile(`^job-[1-9][0-9]{0,18}-(acti
 
 var publicEvidenceName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,127}$`)
 
-// PublicEvidenceRef binds an exact public repair evidence file.
+// PublicEvidenceRef binds a public classifier or repair file to its size and digest.
 type PublicEvidenceRef struct {
 	Name      string `json:"name"`
 	Kind      string `json:"kind"`
@@ -89,7 +89,7 @@ type PublicEvidenceRef struct {
 	Digest    string `json:"digest"`
 }
 
-// MemberPath returns the upload member path for a supplemental public log.
+// MemberPath returns the upload path of this public evidence file.
 func (r PublicEvidenceRef) MemberPath() string { return "public/" + r.Name }
 
 // Validate verifies a projected public evidence file and its bounded metadata.

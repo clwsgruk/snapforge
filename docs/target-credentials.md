@@ -1,61 +1,51 @@
 # Configure target GitHub credentials
 
-The **target-writes** environment in `clwsgruk/snapforge` holds three secrets.
-Each protected worker takes the credential for its signed operation. An absent
-credential records `skipped-no-write-credential`.
+Use three fine-grained PATs in **clwsgruk/snapforge → Settings → Environments →
+target-writes**. The signed operation selects one token for its worker step.
+[Admission checks](safety-model.md#target-write-admission) still apply.
 
-| Environment secret and purpose | Account, resource owner and selected repositories | Fine-grained repository permissions |
+| Secret | Account and selected repositories | Repository permissions beyond Metadata read |
 | --- | --- | --- |
-| `SNAPFORGE_WORKFLOW_PAT` enables inactivity-disabled workflows, reruns failed jobs and cancels a bound run after operator approval | An organization member with write access to the affected snaps. Select **snapcrafters** as resource owner and the upstream repositories this member manages. | **Actions: Read and write** and the automatic **Metadata: Read-only**. Leave Contents and Workflows unset. These operations use the Actions API for existing workflows and runs. [Actions permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-actions) |
-| `SNAPFORGE_CONTRIBUTION_PAT` posts guarded FYI comments and finds or opens the exact approved upstream PR | Sign in as **clwsgruk**, a member of **snapcrafters**. Select **snapcrafters** as resource owner and the upstream snap repositories receiving comments or PRs. A Snapcrafters FYI receipt matches a comment by `clwsgruk` with the exact body `FYI @snapcrafters/reviewers`. | **Pull requests: Read and write** for PR lookup, creation and posting the issue-comment resource on issues or PRs. **Issues: Read-only** for issue participation checks and **Contents: Read-only** for branch references. Keep automatic **Metadata: Read-only**. [Comments](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment) · [Issues](https://docs.github.com/en/rest/issues/issues#get-an-issue) · [PRs](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request) · [References](https://docs.github.com/en/rest/git/refs#get-a-reference) |
-| `SNAPFORGE_TARGET_PAT` stages a validated commit on a personal fork | Sign in as **clwsgruk** and select **clwsgruk** as resource owner. Select its staging forks, for example `clwsgruk/example-snap` forked from `snapcrafters/example-snap`. | **Contents: Read and write** on selected existing forks and automatic **Metadata: Read-only**. The worker verifies the upstream parent and pushes a `maintenance/…` branch on the fork. [Contents permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-contents) |
+| `SNAPFORGE_WORKFLOW_PAT` | Member with write access to selected `snapcrafters` upstreams | Actions read/write for [reruns and cancellation](https://docs.github.com/en/rest/actions/workflow-runs) and [enablement](https://docs.github.com/en/rest/actions/workflows#enable-a-workflow). Leave Contents and Workflows unset. |
+| `SNAPFORGE_CONTRIBUTION_PAT` | `clwsgruk` as a member of `snapcrafters`, selected upstreams | Pull requests read/write for [FYIs](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment) and [PRs](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request). Issues read for [participation](https://docs.github.com/en/rest/issues/issues#get-an-issue) and Contents read for [refs](https://docs.github.com/en/rest/git/refs#get-a-reference). |
+| `SNAPFORGE_TARGET_PAT` | `clwsgruk` on its own staging forks | Contents read/write for [fork branches](https://docs.github.com/en/rest/git/refs#create-a-reference). |
 
 ## Create or renew
 
-1. In GitHub, open **Settings → Developer settings → Personal access tokens →
-   Fine-grained tokens → Generate new token**. Give each token a distinct name
-   and an expiry within organization policy. Select the **Resource owner** from
-   the table, choose **Only select repositories**, then add the listed repository
-   permissions. A fine-grained token has one resource owner. Its account must
-   already have the access the worker needs. [Create a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)
-2. For **snapcrafters** tokens, complete SSO when prompted and obtain any
-   required organization approval. A pending token may still read public data.
-   Record the expiry so a replacement can be approved before rotation.
-   [Organization token policy](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/setting-a-personal-access-token-policy-for-your-organization) · [SSO](https://docs.github.com/en/authentication/authenticating-with-single-sign-on/authorizing-a-personal-access-token-for-use-with-single-sign-on)
-3. For staging, the narrowest setup is to fork the upstream repository into
-   **clwsgruk** first and select that fork on the personal token. If the fork is
-   missing, the worker tries `gh repo fork`. GitHub lists **Repository creation:
-   Write** plus **Contents: Read** or **Administration: Write** plus **Contents:
-   Read** for fork creation. A newly created fork must also be covered for the
-   push. The same job reads the upstream base with GitHub credentials configured.
-   In December 2026 `snapcrafters` explicitly rejected an authenticated read
-   using a classic PAT with HTTP 403. Verify upstream access during staging
-   even when the personal token can write to the fork. [Fork creation](https://docs.github.com/en/rest/repos/forks#create-a-fork) · [Recorded policy rejection](https://github.com/clwsgruk/snapforge/actions/runs/47150097848/job/144412477872)
-4. In **clwsgruk/snapforge → Settings → Environments → target-writes →
-   Environment secrets**, add or update the matching name. Alternatively run the
-   applicable command below and paste the value into the CLI's secret prompt.
-   Keep the value out of shell history, workflow files, chat and logs.
-   [Environment secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-environment) · [CLI secret prompt](https://cli.github.com/manual/gh_secret_set)
+1. [Create a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)
+   with a distinct name and expiry. Choose **Only select repositories**.
+   Set the resource owner to `snapcrafters` for upstream operations or `clwsgruk` for staging.
+2. Complete SSO and [organization approval](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/setting-a-personal-access-token-policy-for-your-organization)
+   as required. A pending token can still read public data. Record the expiry.
+3. Prefer creating the fork first. For a missing fork the worker tries `gh repo fork`.
+   [Fork creation](https://docs.github.com/en/rest/repos/forks#create-a-fork) requires
+   Contents read plus Repository creation write or Administration write.
+   The token must also cover the new fork for the push.
+4. Update the matching environment secret in GitHub or use the corresponding
+   [CLI prompt](https://cli.github.com/manual/gh_secret_set). Keep values out of
+   commands, logs, chat and workflow files.
 
-   ```sh
-   gh secret set SNAPFORGE_WORKFLOW_PAT --repo clwsgruk/snapforge --env target-writes
-   gh secret set SNAPFORGE_CONTRIBUTION_PAT --repo clwsgruk/snapforge --env target-writes
-   gh secret set SNAPFORGE_TARGET_PAT --repo clwsgruk/snapforge --env target-writes
-   gh secret list --repo clwsgruk/snapforge --env target-writes
-   ```
+```sh
+gh secret set SNAPFORGE_WORKFLOW_PAT --repo clwsgruk/snapforge --env target-writes
+gh secret set SNAPFORGE_CONTRIBUTION_PAT --repo clwsgruk/snapforge --env target-writes
+gh secret set SNAPFORGE_TARGET_PAT --repo clwsgruk/snapforge --env target-writes
+gh secret list --repo clwsgruk/snapforge --env target-writes
+```
 
 ## Verify the credential that ran
 
-Check the name and update time in the environment. From a protected
-`target-writes` job with the selected token in `GH_TOKEN`, `gh api user --jq
-.login` verifies its account. With the staging token, `gh repo view
-snapcrafters/SNAP --json defaultBranchRef` checks the authenticated upstream
-read, and `gh api repos/clwsgruk/SNAP --jq .parent.full_name` checks the fork
-parent. Substitute the selected repository. These GETs confirm identity and
-visibility.
+Check the secret name and update time. In the protected step with the selected
+token in `GH_TOKEN`, use `gh api user --jq .login` to verify identity.
+For staging, replace `SNAP` with the repository name. Check both the upstream
+read and fork parent. If the first command returns 403, check organization token
+policy even if the same account can push to the fork.
 
-Verify write access against the next normally authorized action from a fresh
-run on `main`. Match its signed receipt to the target workflow ID and state or
-run attempt, FYI comment author and issue number, or fork commit and PR head
-and base. Reconcile an uncertain result before retrying. Once the replacement
-works, revoke the superseded PAT. [Reconciliation](observability.md)
+```sh
+gh repo view snapcrafters/SNAP --json defaultBranchRef
+gh api repos/clwsgruk/SNAP --jq .parent.full_name
+```
+
+Verify writes on the next normally authorized action from a fresh run on `main`.
+Match the [receipt](action-history.md) to the workflow or attempt, comment author
+and item, fork commit or PR head and base. [Reconcile uncertainty](observability.md)
+before retrying. Revoke the old PAT once the replacement works.

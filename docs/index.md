@@ -1,14 +1,18 @@
-# Snapforge documentation
+# Snapforge guides
 
-| Task | Guide |
+## Operate
+
+| I want to… | Start here |
 | --- | --- |
-| Set up the checkout and run CI locally | [Development](../README.md#development) |
-| Follow a monitor or verify the worker revision | [Actions pipeline](actions-pipeline.md) |
-| Explain a classification or trace its evidence | [Classification rules](classifiers.md) · [Classifier evidence](classifier-analytics.md) |
-| Understand repair rounds and staged commits | [Repair](remediators.md) |
-| Run the dashboard and review, revise or retry a repair | [Dashboard](dashboard.md) |
-| Diagnose a delayed scan, interrupted job or growing data branch | [Operations](observability.md) |
-| Find a signed record or trace an operator decision | [Data branch](data-branch.md) · [Action history](action-history.md) |
-| Set up or renew workflow, upstream contribution and fork-staging tokens | [Target GitHub credentials](target-credentials.md) |
-| Check who can read secrets or change a target | [Safety model](safety-model.md) |
-| Change the implementation | [Contributor knowledge base](../AGENTS.md) · [Architecture](architecture.md) · [CLI conventions](cli-guidelines.md) · [Dashboard design](dashboard-design.md) |
+| Run the dashboard | [Startup](dashboard.md#configuration-and-startup) · [Health and API](dashboard.md#time-and-health-semantics) |
+| Review a change | [Approve or revise](dashboard.md#review-or-approve-a-repair) · [Retry, dismiss or resume](dashboard.md#retry-dismiss-or-resume) |
+| Follow a scan | [Monitor report](actions-pipeline.md) · [Deferred repairs](data-branch.md#scan-coverage-and-claims) |
+| Investigate an outcome | [Action history](action-history.md) · [Classifier evidence](classifier-analytics.md) · [Agent transcripts](dashboard.md#read-an-agent-prompt-or-activity-log) |
+| Recover interrupted work | [Recovery checklist](observability.md) · [Repair jobs](remediators.md#recovery-and-support-operations) |
+| Configure access | [Safety model](safety-model.md) · [Target credentials](target-credentials.md) |
+
+## Understand or change Snapforge
+
+- [Development setup](../README.md#development) · [Code map](architecture.md) · [Contributor rules](../AGENTS.md)
+- [Workflows](actions-pipeline.md#workflow-roles) · [CLI](cli-guidelines.md) · [Dashboard design](dashboard-design.md)
+- [Classification](classifiers.md) · [Repair and validation](remediators.md) · [Data branch](data-branch.md)
