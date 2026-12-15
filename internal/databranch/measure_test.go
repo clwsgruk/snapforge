@@ -84,17 +84,16 @@ func TestMeasureRealGitHistoryAndPinnedSnapshot(t *testing.T) {
 	}
 	service := NewMeasurer(fakeMeasurementGitHub{sha: head, data: second}, nil, clock)
 
-	result, err := service.Measure(t.Context(), MeasureRequest{
+	measure, err := service.Measure(t.Context(), MeasureRequest{
 		Repository: "clwsgruk/snapforge", CloneURL: source, WorkDirectory: t.TempDir(),
 	})
 	if err != nil {
 		t.Fatalf("Measure(): %v", err)
 	}
 
-	measure := result.Measure
-	if result.Measure.HeadSHA != head || measure.TreeBytes != int64(len(second)) || measure.DashboardBytes != int64(len(second)) ||
+	if measure.HeadSHA != head || measure.TreeBytes != int64(len(second)) || measure.DashboardBytes != int64(len(second)) ||
 		measure.FileCount != 1 || measure.CommitCount != 2 || measure.SnapshotFetchMilliseconds != 125 {
-		t.Fatalf("Measure() = %+v, head %s", measure, result.Measure.HeadSHA)
+		t.Fatalf("Measure() = %+v, head %s", measure, measure.HeadSHA)
 	}
 
 	if measure.WeeklyGrowthBytes <= 0 || measure.ReachableHistoryBytes <= measure.WeeklyGrowthBytes {
@@ -109,14 +108,13 @@ func TestMeasureRealGitHistoryAndPinnedSnapshot(t *testing.T) {
 	firstHead := strings.TrimSpace(gitTestCommand(t, source, nil, "rev-parse", head+"^"))
 	initial := NewMeasurer(fakeMeasurementGitHub{sha: firstHead, data: first}, nil, func() time.Time { return recent })
 
-	firstResult, err := initial.Measure(t.Context(), MeasureRequest{
+	firstMeasure, err := initial.Measure(t.Context(), MeasureRequest{
 		Repository: "clwsgruk/snapforge", CloneURL: source, WorkDirectory: t.TempDir(),
 	})
 	if err != nil {
 		t.Fatalf("Measure() before first full week: %v", err)
 	}
 
-	firstMeasure := firstResult.Measure
 	if firstMeasure.WeeklyGrowthBytes != firstMeasure.ReachableHistoryBytes || firstMeasure.ReachableHistoryBytes <= 0 {
 		t.Fatalf("first week's growth was not measured from zero: %+v", firstMeasure)
 	}

@@ -303,7 +303,7 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 				return err
 			}
 
-			_ = workerprocess.AppendGitHubSummary(measureSummary(result, envelope)) // Summary attachment is best effort.
+			_ = workerprocess.AppendGitHubSummary(measureSummary(envelope)) // Summary attachment is best effort.
 
 			return measureErr
 		},
@@ -318,33 +318,33 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 	return command
 }
 
-func measureBranch(ctx context.Context, dependencies workerDependencies, request databranch.MeasureRequest) (databranch.MeasureResult, error) {
+func measureBranch(ctx context.Context, dependencies workerDependencies, request databranch.MeasureRequest) (operation.Measure, error) {
 	client, err := dependencies.client()
 	if err != nil {
-		return databranch.MeasureResult{}, err
+		return operation.Measure{}, err
 	}
 
 	result, err := databranch.NewMeasurer(client, nil, nonNilNow(dependencies.now)).Measure(ctx, request)
 	if err != nil {
-		return databranch.MeasureResult{}, fmt.Errorf("measure data branch: %w", err)
+		return operation.Measure{}, fmt.Errorf("measure data branch: %w", err)
 	}
 
 	return result, nil
 }
 
-func measureOutputs(result databranch.MeasureResult, envelope operation.Envelope) map[string]string {
+func measureOutputs(result operation.Measure, envelope operation.Envelope) map[string]string {
 	return map[string]string{
-		"event-id": envelope.EventID, "data-sha": result.Measure.HeadSHA,
-		"tree-bytes":              strconv.FormatInt(result.Measure.TreeBytes, 10),
-		"dashboard-bytes":         strconv.FormatInt(result.Measure.DashboardBytes, 10),
-		"reachable-history-bytes": strconv.FormatInt(result.Measure.ReachableHistoryBytes, 10),
-		"weekly-growth-bytes":     strconv.FormatInt(result.Measure.WeeklyGrowthBytes, 10),
-		"snapshot-over-limit":     strconv.FormatBool(result.Measure.SnapshotOverThreshold()),
-		"history-over-limit":      strconv.FormatBool(result.Measure.HistoryOverThreshold()),
+		"event-id": envelope.EventID, "data-sha": result.HeadSHA,
+		"tree-bytes":              strconv.FormatInt(result.TreeBytes, 10),
+		"dashboard-bytes":         strconv.FormatInt(result.DashboardBytes, 10),
+		"reachable-history-bytes": strconv.FormatInt(result.ReachableHistoryBytes, 10),
+		"weekly-growth-bytes":     strconv.FormatInt(result.WeeklyGrowthBytes, 10),
+		"snapshot-over-limit":     strconv.FormatBool(result.SnapshotOverThreshold()),
+		"history-over-limit":      strconv.FormatBool(result.HistoryOverThreshold()),
 	}
 }
 
-func measureSummary(result databranch.MeasureResult, envelope operation.Envelope) string {
+func measureSummary(envelope operation.Envelope) string {
 	const heading = "### Data-branch measurement\n\n"
 
 	if envelope.Measure == nil {
@@ -358,6 +358,6 @@ func measureSummary(result databranch.MeasureResult, envelope operation.Envelope
 		"- Dashboard snapshot size **%d bytes**. Over 5 MiB **%t**.\n"+
 		"- Reachable history size **%d bytes**. Over 250 MiB **%t**.\n"+
 		"- Weekly growth **%d bytes**.",
-		result.Measure.HeadSHA, measure.TreeBytes, measure.DashboardBytes, measure.SnapshotOverThreshold(),
+		measure.HeadSHA, measure.TreeBytes, measure.DashboardBytes, measure.SnapshotOverThreshold(),
 		measure.ReachableHistoryBytes, measure.HistoryOverThreshold(), measure.WeeklyGrowthBytes)
 }

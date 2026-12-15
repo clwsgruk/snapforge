@@ -8,7 +8,7 @@ import (
 )
 
 // MeasurementEnvelope records the result of a data-branch measurement attempt.
-func MeasurementEnvelope(run operation.Run, result MeasureResult, measureErr error, occurredAt time.Time) operation.Envelope {
+func MeasurementEnvelope(run operation.Run, result operation.Measure, measureErr error, occurredAt time.Time) operation.Envelope {
 	expected := operation.Expected{
 		OperationID: fmt.Sprintf("op-measure-%d", run.ID), Kind: operation.KindMeasure, Run: run,
 		StepOutcome: operation.StepSuccess, OccurredAt: occurredAt,
@@ -23,7 +23,7 @@ func MeasurementEnvelope(run operation.Run, result MeasureResult, measureErr err
 		SchemaVersion: operation.SchemaVersion, EventID: fmt.Sprintf("evt-measure-%d-%d", run.ID, run.Attempt),
 		OperationID: expected.OperationID, Kind: operation.KindMeasure, Run: &run,
 		Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, OccurredAt: occurredAt,
-		Reason:  fmt.Sprintf("Measured data head %s: %d files, %d commits, %d reachable bytes", result.Measure.HeadSHA, result.Measure.FileCount, result.Measure.CommitCount, result.Measure.ReachableHistoryBytes),
-		Measure: &result.Measure,
+		Reason:  fmt.Sprintf("Measured data head %s: %d files, %d commits, %d reachable bytes", result.HeadSHA, result.FileCount, result.CommitCount, result.ReachableHistoryBytes),
+		Measure: &result,
 	}
 }

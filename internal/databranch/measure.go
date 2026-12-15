@@ -33,11 +33,6 @@ type MeasureRequest struct {
 	SnapshotPath  string
 }
 
-// MeasureResult binds measurements to the exact data commit inspected throughout.
-type MeasureResult struct {
-	Measure operation.Measure
-}
-
 // Measurer measures the pinned data head without maintaining local runtime state.
 type Measurer struct {
 	github Client
@@ -63,9 +58,9 @@ func NewMeasurer(github Client, git Git, now func() time.Time) *Measurer {
 // that SHA, and measures all Git objects reachable from the same commit. A
 // concurrent fast-forward does not mix revisions or inflate the measurement:
 // the fresh bare repository fetches only the pinned commit and its ancestors.
-func (s *Measurer) Measure(ctx context.Context, request MeasureRequest) (MeasureResult, error) {
+func (s *Measurer) Measure(ctx context.Context, request MeasureRequest) (operation.Measure, error) {
 	if s.github == nil || !measureRepository.MatchString(request.Repository) {
-		return MeasureResult{}, errMeasureInput
+		return operation.Measure{}, errMeasureInput
 	}
 
 	measuredAt := s.now().UTC()
@@ -74,20 +69,20 @@ func (s *Measurer) Measure(ctx context.Context, request MeasureRequest) (Measure
 
 	sha, err := reader.Resolve(ctx, s.github)
 	if err != nil {
-		return MeasureResult{}, err
+		return operation.Measure{}, err
 	}
 
 	fetchStarted := s.now()
 
 	data, err := reader.FetchPinned(ctx, s.github, sha)
 	if err != nil {
-		return MeasureResult{}, err
+		return operation.Measure{}, err
 	}
 
 	fetchMilliseconds := max(s.now().Sub(fetchStarted).Milliseconds(), 0)
 
 	if _, err := DecodeDashboard(data); err != nil {
-		return MeasureResult{}, fmt.Errorf("validate snapshot at %s: %w", sha, err)
+		return operation.Measure{}, fmt.Errorf("validate snapshot at %s: %w", sha, err)
 	}
 
 	cloneURL := request.CloneURL
@@ -97,81 +92,81 @@ func (s *Measurer) Measure(ctx context.Context, request MeasureRequest) (Measure
 
 	temporary, err := os.MkdirTemp(request.WorkDirectory, "snapforge-measure-")
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("create measurement directory: %w", err)
+		return operation.Measure{}, fmt.Errorf("create measurement directory: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(temporary) }() // Fresh clones are disposable; cleanup is best effort after measurement.
 
 	repository := filepath.Join(temporary, "data.git")
 	if err := s.git.Run(ctx, "", "init", "--bare", "--quiet", repository); err != nil {
-		return MeasureResult{}, fmt.Errorf("initialize data history repository: %w", err)
+		return operation.Measure{}, fmt.Errorf("initialize data history repository: %w", err)
 	}
 
 	// Keep objects packed even for small histories, so the byte metric
 	// does not change representation as the branch crosses the unpack limit.
 	if err := s.git.Run(ctx, repository, "-c", "fetch.unpackLimit=1", "fetch", "--quiet", "--no-tags", "--", cloneURL, sha); err != nil {
-		return MeasureResult{}, fmt.Errorf("fetch pinned data history at %s: %w", sha, err)
+		return operation.Measure{}, fmt.Errorf("fetch pinned data history at %s: %w", sha, err)
 	}
 
 	result, err := s.measureClone(ctx, repository, sha, measuredAt)
 	if err != nil {
-		return MeasureResult{}, err
+		return operation.Measure{}, err
 	}
 
-	result.Measure.HeadSHA = sha
-	result.Measure.DashboardBytes = int64(len(data))
-	result.Measure.SnapshotFetchMilliseconds = fetchMilliseconds
+	result.HeadSHA = sha
+	result.DashboardBytes = int64(len(data))
+	result.SnapshotFetchMilliseconds = fetchMilliseconds
 
 	return result, nil
 }
 
-func (s *Measurer) measureClone(ctx context.Context, repository, sha string, measuredAt time.Time) (MeasureResult, error) {
+func (s *Measurer) measureClone(ctx context.Context, repository, sha string, measuredAt time.Time) (operation.Measure, error) {
 	history, err := s.count(ctx, repository, "rev-list", "--objects", "--disk-usage", sha)
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("measure reachable history: %w", err)
+		return operation.Measure{}, fmt.Errorf("measure reachable history: %w", err)
 	}
 
 	commits, err := s.count(ctx, repository, "rev-list", "--count", sha)
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("count reachable commits: %w", err)
+		return operation.Measure{}, fmt.Errorf("count reachable commits: %w", err)
 	}
 
 	treeData, err := s.git.Output(ctx, repository, "ls-tree", "-r", "-l", "-z", sha)
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("list data tree: %w", err)
+		return operation.Measure{}, fmt.Errorf("list data tree: %w", err)
 	}
 
 	treeBytes, files, err := parseTree(treeData)
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("parse data tree: %w", err)
+		return operation.Measure{}, fmt.Errorf("parse data tree: %w", err)
 	}
 
-	result := MeasureResult{Measure: operation.Measure{
+	result := operation.Measure{
 		TreeBytes: treeBytes, ReachableHistoryBytes: history, FileCount: files, CommitCount: commits,
-	}}
+	}
 
 	baselineData, err := s.git.Output(ctx, repository, "rev-list", "-1", "--before="+measuredAt.Add(-7*24*time.Hour).Format(time.RFC3339), sha)
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("find weekly growth baseline: %w", err)
+		return operation.Measure{}, fmt.Errorf("find weekly growth baseline: %w", err)
 	}
 
 	baseline, err := parseOptionalSHA(baselineData)
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("find weekly growth baseline: %w", err)
+		return operation.Measure{}, fmt.Errorf("find weekly growth baseline: %w", err)
 	}
 
 	if baseline == "" {
 		// The entire reachable history was created within the measurement window.
-		result.Measure.WeeklyGrowthBytes = history
+		result.WeeklyGrowthBytes = history
 
 		return result, nil
 	}
 
 	baselineBytes, err := s.count(ctx, repository, "rev-list", "--objects", "--disk-usage", baseline)
 	if err != nil {
-		return MeasureResult{}, fmt.Errorf("measure weekly growth baseline: %w", err)
+		return operation.Measure{}, fmt.Errorf("measure weekly growth baseline: %w", err)
 	}
 
-	result.Measure.WeeklyGrowthBytes = max(history-baselineBytes, 0)
+	result.WeeklyGrowthBytes = max(history-baselineBytes, 0)
 
 	return result, nil
 }
