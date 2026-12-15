@@ -86,19 +86,10 @@
   inline-size: var(--navigation-toggle-width);
   padding: 0;
 }
-/* Use Pragma's double chevron until the toggle accepts an icon prop. */
-.monitor-navigation .collapse-toggle::before {
-  background: currentColor;
-  block-size: var(--dimension-250);
-  content: "";
-  inline-size: var(--dimension-250);
-  mask: url("/icons/chevron-double-down.svg") center / contain no-repeat;
-  rotate: 90deg;
+/* Keep the icon instead of the mobile menu text on the compact rail. */
+.monitor-navigation .collapse-toggle svg {
+  display: block;
 }
-.monitor-navigation .collapse-toggle[aria-expanded="false"]::before {
-  rotate: -90deg;
-}
-.monitor-navigation .collapse-toggle svg,
 .monitor-navigation .collapse-toggle span {
   display: none;
 }

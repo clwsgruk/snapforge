@@ -6,7 +6,41 @@ import { emptyDashboard } from "@monitor/test-dashboard";
 import { analyticsDashboard } from "./analytics-fixture";
 import { test } from "./browser";
 import { actionEventPage, dashboard } from "./dashboard-fixture";
-import { reviewHistoryRow } from "./history-detail-journey";
+import { captureHistoryRow, reviewHistoryRow } from "./history-detail-journey";
+
+for (const [name, path] of [
+  ["Operations", "/workflows"],
+  ["Audit log", "/audit-log"],
+]) {
+  test(`keyboard navigation through ${name} details`, async ({ page }) => {
+    await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
+    await page.route("**/api/v1/action-events?**", (route) => route.fulfill({ json: actionEventPage }));
+    await page.goto(path);
+
+    const table = page.getByRole("table", { name });
+
+    await reviewHistoryRow(page, table, table.getByRole("button").first());
+  });
+}
+
+test("switching features from the collapsed sidebar resets the content scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1050, height: 480 });
+  await page.route("**/api/v1/dashboard", (route) => route.fulfill({ json: dashboard }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Approve the desktop entry fix" })).toBeVisible();
+  await page.keyboard.press("Control+b");
+  await expect(page.getByRole("button", { name: "Expand navigation" })).toBeVisible();
+
+  const content = page.locator("#dashboard-content");
+
+  await content.evaluate((element) => {
+    element.scrollTop = 200;
+  });
+  await expect(content).toHaveJSProperty("scrollTop", 200);
+  await page.getByRole("link", { name: "Operations", exact: true }).click();
+  await expect(page.getByRole("table", { name: "Operations" })).toBeVisible();
+  await expect(content).toHaveJSProperty("scrollTop", 0);
+});
 
 for (const width of [1440, 864, 768, 390]) {
   test(`current dashboard pages at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
@@ -25,7 +59,7 @@ for (const width of [1440, 864, 768, 390]) {
         page.getByRole("button", { name: /Open details for Repair operation op-repair-obs-1/ }),
       ],
       ["analytics", "/analytics", page.getByRole("table", { name: "Classified failures" })],
-      ["audit", "/audit-log", page.getByRole("row", { name: "Open audit event for Repair" })],
+      ["audit", "/audit-log", page.getByRole("row", { name: "Open audit event for Pushed branch" })],
     ] as const) {
       await page.goto(path);
       await expect(ready).toBeVisible();
@@ -46,7 +80,14 @@ for (const width of [1440, 864, 768, 390]) {
         await page.screenshot({ path: testInfo.outputPath(`${name}-filters-${width}.png`), animations: "disabled" });
         await toggle.press("Space");
 
-        await reviewHistoryRow(page, table.getByRole("button").first(), testInfo, name);
+        await captureHistoryRow(page, table.getByRole("button").first(), testInfo, name);
+
+        if (name === "audit") {
+          await page.locator("summary").filter({ hasText: "Repair operation" }).click();
+          await page.getByRole("link", { name: "View owning operation" }).click();
+          await expect(page.getByRole("dialog", { name: "Repair operation" })).toBeVisible();
+          await page.screenshot({ path: testInfo.outputPath(`audit-owner-${width}.png`), animations: "disabled" });
+        }
       }
 
       if (name === "analytics") {
@@ -97,83 +138,84 @@ for (const width of [1440, 864, 768, 390]) {
   });
 }
 
-for (const width of [1440, 864, 390]) {
-  test(`inspect a worker failure before retrying at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
-    const reason = "worker step outcome failure: operation envelope is empty";
+const reason = "worker step outcome failure: operation envelope is empty";
 
-    const repair: SnapshotOperation = {
-      id: "op-repair-worker-error",
-      kind: "repair",
-      status: "failed",
-      outcome: "worker-error",
-      reason,
-      label: "Worker error · 0 of 3 attempts",
-      subject: { repository: "snapcrafters/webkitgtk-sdk" },
-      owner: {
-        ref: "refs/heads/main",
-        run: { repository: "clwsgruk/snapforge", workflow: "monitor.yaml", run_id: 42, run_attempt: 1 },
+const repair: SnapshotOperation = {
+  id: "op-repair-worker-error",
+  kind: "repair",
+  status: "failed",
+  outcome: "worker-error",
+  reason,
+  label: "Worker error · 0 of 3 attempts",
+  subject: { repository: "snapcrafters/webkitgtk-sdk" },
+  owner: {
+    ref: "refs/heads/main",
+    run: { repository: "clwsgruk/snapforge", workflow: "monitor.yaml", run_id: 42, run_attempt: 1 },
+  },
+  created_at: emptyDashboard.collected_at,
+  updated_at: emptyDashboard.collected_at,
+  operator_retry_allowed: true,
+  budget: { used_iterations: 0, max_iterations: 3 },
+  phases: [],
+};
+
+const dismissal = (requestID: string): SnapshotOperation => ({
+  id: `op-decision-${requestID}`,
+  request_id: requestID,
+  kind: "decision",
+  status: "succeeded",
+  outcome: "dismissed",
+  intent: { action: "dismiss", subject_id: repair.id },
+  label: "Dismissed",
+  operator_retry_allowed: false,
+  created_at: emptyDashboard.collected_at,
+  updated_at: emptyDashboard.collected_at,
+  phases: [],
+});
+
+async function openWorkerFailure(page: Page): Promise<Locator> {
+  await page.clock.install({ time: new Date(emptyDashboard.collected_at) });
+  await page.route("**/api/v1/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...emptyDashboard,
+        operations: [repair],
+        allowed_controls: ["retry", "dismiss"].map((action) => ({ action, subject_id: repair.id, enabled: true })),
       },
-      created_at: emptyDashboard.collected_at,
-      updated_at: emptyDashboard.collected_at,
-      operator_retry_allowed: true,
-      budget: { used_iterations: 0, max_iterations: 3 },
-      phases: [],
-    };
+    }),
+  );
+  await page.goto("/");
 
-    await page.clock.install({ time: new Date(emptyDashboard.collected_at) });
-    await page.setViewportSize({ width, height: 1000 });
-    await page.route("**/api/v1/dashboard", (route) =>
-      route.fulfill({
-        json: {
-          ...emptyDashboard,
-          operations: [repair],
-          allowed_controls: ["retry", "dismiss"].map((action) => ({ action, subject_id: repair.id, enabled: true })),
-        },
-      }),
-    );
-    await page.goto("/");
+  const card = page.getByRole("region", { name: "Pending decisions" }).getByRole("article");
 
-    const card = page.getByRole("region", { name: "Pending decisions" }).getByRole("article");
+  await card.getByRole("button", { name: /Repair worker failed/ }).click();
 
-    await card.getByRole("button", { name: /Repair worker failed/ }).click();
-
-    const inspect = card.getByRole("link", { name: "View repair details" });
-    const runLink = card.getByRole("link", { name: /Open repair workflow run/ });
-    const retry = card.getByRole("button", { name: "Retry repair", exact: true });
-
-    await expect(card.getByText(/No repair attempts were recorded/)).toBeVisible();
-    await expect(card.getByText("A retry starts a new repair with up to 3 attempts.")).toBeVisible();
-    await expect(retry).toBeEnabled();
-    await expect(card.getByRole("button", { name: "Dismiss", exact: true })).toBeEnabled();
-    await expect(runLink).toHaveAttribute("href", "https://github.com/clwsgruk/snapforge/actions/runs/42/attempts/1");
-    await page.evaluate(() => document.fonts.ready);
-
-    const links = await runLink.boundingBox();
-    const button = await retry.boundingBox();
-
-    expect(button && links && button.y - (links.y + links.height)).toBeGreaterThanOrEqual(12);
-    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await card.screenshot({ path: testInfo.outputPath(`worker-failure-${width}.png`), animations: "disabled" });
-    await inspect.click();
-
-    const flyout = page.getByRole("dialog", { name: "Repair operation" });
-
-    await expect(flyout.getByText(/No repair attempts were recorded/)).toBeVisible();
-    await flyout.getByRole("tab", { name: "Record" }).click();
-    await flyout.getByText("Recorded diagnostic").click();
-    await expect(flyout.getByText(reason)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(inspect).toBeFocused();
-
-    await dismissRepair(page, card, repair);
-
-    const empty = page.getByRole("list").filter({ hasText: "Repair status" });
-
-    await empty.screenshot({ path: testInfo.outputPath(`dismissed-repair-${width}.png`), animations: "disabled" });
-  });
+  return card;
 }
 
-async function dismissRepair(page: Page, card: Locator, repair: SnapshotOperation): Promise<void> {
+test("inspect a worker diagnostic and dismiss the failed repair", async ({ page }) => {
+  const card = await openWorkerFailure(page);
+
+  const inspect = card.getByRole("link", { name: "View repair details" });
+  const runLink = card.getByRole("link", { name: /Open repair workflow run/ });
+  const retry = card.getByRole("button", { name: "Retry repair", exact: true });
+
+  await expect(card.getByText(/No repair attempts were recorded/)).toBeVisible();
+  await expect(card.getByText("A retry starts a new repair with up to 3 attempts.")).toBeVisible();
+  await expect(retry).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Dismiss", exact: true })).toBeEnabled();
+  await expect(runLink).toHaveAttribute("href", "https://github.com/clwsgruk/snapforge/actions/runs/42/attempts/1");
+  await inspect.click();
+
+  const flyout = page.getByRole("dialog", { name: "Repair operation" });
+
+  await expect(flyout.getByText(/No repair attempts were recorded/)).toBeVisible();
+  await flyout.getByRole("tab", { name: "Record" }).click();
+  await flyout.getByText("Recorded diagnostic").click();
+  await expect(flyout.getByText(reason)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(inspect).toBeFocused();
+
   let requestID = "";
 
   await page.route("**/api/v1/actions", async (route) => {
@@ -195,28 +237,40 @@ async function dismissRepair(page: Page, card: Locator, repair: SnapshotOperatio
 
   await expect(status).toHaveCount(0);
 
-  const decision: SnapshotOperation = {
-    id: `op-decision-${requestID}`,
-    request_id: requestID,
-    kind: "decision",
-    status: "succeeded",
-    outcome: "dismissed",
-    intent: { action: "dismiss", subject_id: repair.id },
-    label: "Dismissed",
-    operator_retry_allowed: false,
-    created_at: emptyDashboard.collected_at,
-    updated_at: emptyDashboard.collected_at,
-    phases: [],
-  };
-
   await page.route("**/api/v1/dashboard", (route) =>
-    route.fulfill({ json: { ...emptyDashboard, operations: [repair, decision] } }),
+    route.fulfill({ json: { ...emptyDashboard, operations: [repair, dismissal(requestID)] } }),
   );
   await page.clock.fastForward(60_001);
   await expect(page.getByText("All dashboard sections are empty.")).toBeVisible();
   await expect(card).toHaveCount(0);
-  await page.getByText("Empty sections", { exact: true }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Repair status" })).toBeVisible();
+});
+
+for (const width of [1440, 864, 390]) {
+  test(`inspect a worker failure before retrying at ${width}px`, { tag: "@design" }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+
+    const card = await openWorkerFailure(page);
+    const runLink = card.getByRole("link", { name: /Open repair workflow run/ });
+    const retry = card.getByRole("button", { name: "Retry repair", exact: true });
+
+    await page.evaluate(() => document.fonts.ready);
+
+    const links = await runLink.boundingBox();
+    const button = await retry.boundingBox();
+
+    expect(button && links && button.y - (links.y + links.height)).toBeGreaterThanOrEqual(12);
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await card.screenshot({ path: testInfo.outputPath(`worker-failure-${width}.png`), animations: "disabled" });
+    await page.route("**/api/v1/dashboard", (route) =>
+      route.fulfill({ json: { ...emptyDashboard, operations: [repair, dismissal("req-dismiss")] } }),
+    );
+    await page.clock.fastForward(60_001);
+    await page.getByText("Empty sections", { exact: true }).click();
+
+    const empty = page.getByRole("list").filter({ hasText: "Repair status" });
+
+    await empty.screenshot({ path: testInfo.outputPath(`dismissed-repair-${width}.png`), animations: "disabled" });
+  });
 }
 
 for (const width of [1440, 864, 390]) {
@@ -289,6 +343,11 @@ async function routeRevision(
           {
             kind: "decision",
             id: "op-decision",
+            label: "Revision requested",
+            phases: [],
+            created_at: dashboard.collected_at,
+            updated_at: dashboard.collected_at,
+            operator_retry_allowed: false,
             outcome: "revision-requested",
             status: "succeeded",
             request_id: requestID,

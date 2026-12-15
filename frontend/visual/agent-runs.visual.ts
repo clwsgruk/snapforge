@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 
 import { expect } from "@playwright/test";
 
-import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type { ActionEvent, PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
 
 import { test } from "./browser";
-import { reviewHistoryRow, scrollHistoryList } from "./history-detail-journey";
+import { captureHistoryRow, reviewHistoryRow, scrollHistoryList } from "./history-detail-journey";
 
 const content = new Map<string, string>();
 
@@ -252,7 +252,7 @@ test("paginate independent jobs even when their session contents match", async (
 test("compare session and audit cards inline without replacing the operation", async ({ page }) => {
   const owner = operations[0];
 
-  const events = ["first", "second"].map((id) => ({
+  const events = ["first", "second"].map((id): ActionEvent => ({
     id,
     occurred_at: emptyDashboard.collected_at,
     action: "requested-scan",
@@ -296,6 +296,14 @@ test("compare session and audit cards inline without replacing the operation", a
   await expect(page).toHaveURL(url);
 });
 
+test("keyboard navigation through agent run details", async ({ page }) => {
+  await page.goto("/agent-runs");
+
+  const table = page.getByRole("table", { name: "Agent runs" });
+
+  await reviewHistoryRow(page, table, table.getByRole("button", { name: /Open Repair · Round 1/ }));
+});
+
 for (const width of [1440, 864, 390]) {
   test(`inspect agent runs at ${width}px`, { tag: "@design" }, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
@@ -306,8 +314,8 @@ for (const width of [1440, 864, 390]) {
     await expect(row).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: info.outputPath("agent-runs.png"), animations: "disabled" });
-    await reviewHistoryRow(page, row, info, "agent-run");
-    await row.click();
+    await captureHistoryRow(page, row, info, "agent-run");
+    await page.getByRole("link", { name: "Collapse to fly-out" }).click();
 
     const panel = page.getByRole("dialog");
 

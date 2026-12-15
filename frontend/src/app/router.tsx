@@ -1,19 +1,16 @@
-import { useEffect, useState, type AriaAttributes, type MouseEvent, type ReactNode } from "react";
+import type { LinkComponentProps } from "@canonical/react-ds-global";
+import { useEffect, useState, type MouseEvent } from "react";
 
 import { withRevision } from "@monitor/app/revision-url";
 import { isNumber } from "@monitor/lib/json";
 
 type RouteLocation = Pick<Location, "pathname" | "search">;
 
-type AppLinkProps = {
-  href?: string;
-  className?: string;
+type AppLinkProps = LinkComponentProps & {
   title?: string;
   onNavigate?: () => void;
   followHref?: (path: string) => void;
   "aria-label"?: string;
-  children?: ReactNode;
-  "aria-current"?: AriaAttributes["aria-current"];
 };
 
 const readLocation = (): RouteLocation => ({
@@ -30,14 +27,10 @@ const changeLocation = (path: string, entry: DetailEntry | null, replace = false
 
   if (currentPath() === href) return;
 
-  const previousPath = window.location.pathname;
-
   if (replace) window.history.replaceState(entry, "", href);
   else window.history.pushState(entry, "", href);
 
   window.dispatchEvent(new PopStateEvent("popstate"));
-
-  if (previousPath !== window.location.pathname) window.scrollTo({ top: 0 });
 };
 
 export const navigate = (path: string): void => changeLocation(path, null);
@@ -72,12 +65,14 @@ export const closeHistory = (indexPath: string): void => {
 };
 
 export const AppLink = ({
-  href = "/",
+  href,
   children,
   onNavigate,
   followHref = navigate,
   ...props
 }: AppLinkProps): React.JSX.Element => {
+  if (!href) return <span {...props}>{children}</span>;
+
   const follow = (event: MouseEvent<HTMLAnchorElement>): void => {
     const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 

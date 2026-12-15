@@ -1,12 +1,12 @@
 .history-detail {
   --drawer-gutter: 1.5rem;
   --drawer-gap: 1.125rem;
-  --drawer-line: #d9dcd7;
-  --drawer-muted: #565e59;
-  --drawer-surface: #f5f6f3;
-  --drawer-ink: #252724;
-  --drawer-link: #215775;
-  --drawer-accent: #bf451b;
+  --drawer-line: var(--color-border-muted);
+  --drawer-muted: var(--color-text-muted);
+  --drawer-surface: var(--color-background-container);
+  --drawer-ink: var(--color-text);
+  --drawer-link: var(--color-text-link);
+  --drawer-accent: var(--color-text-branded);
   background: var(--color-background);
   color: var(--drawer-ink);
   box-sizing: border-box;
@@ -15,7 +15,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .history-detail--modal {
-  --modal-color-backdrop: rgb(34 40 34 / 16%);
   --modal-border-radius: 0;
   position: fixed;
   inset: 0 0 0 auto;
@@ -26,7 +25,6 @@
   max-block-size: 100dvh;
   block-size: 100dvh;
   border-inline-start: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  box-shadow: -8px 0 32px #1c271d18;
 }
 .history-detail--modal[open] {
   display: grid;
@@ -92,30 +90,7 @@
 }
 .history-detail__title .status-indicator {
   flex: none;
-  min-block-size: 0;
-  padding: 0.125rem 0.4375rem;
-  font-family: inherit;
-  font-weight: 550;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--status-indicator-color);
-  border: 1px solid color-mix(in srgb, currentColor 28%, white);
-  border-radius: 3px;
-  background: color-mix(in srgb, currentColor 7%, white);
   max-inline-size: 44%;
-}
-.history-detail__title .status-indicator--success {
-  --status-indicator-color: #1b5f40;
-}
-.history-detail__title .status-indicator--warning {
-  --status-indicator-color: #804409;
-}
-.history-detail__title .status-indicator--error {
-  --status-indicator-color: #923626;
-}
-.history-detail__title .status-indicator::before {
-  inline-size: 0.375rem;
-  block-size: 0.375rem;
 }
 .history-detail__actions > :is(a, button) {
   display: grid;
@@ -126,7 +101,7 @@
   min-block-size: 2rem;
   border: 1px solid var(--drawer-line);
   border-radius: 3px;
-  background: white;
+  background: var(--color-background);
   color: inherit;
   cursor: pointer;
 }

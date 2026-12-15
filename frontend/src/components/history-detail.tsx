@@ -60,7 +60,7 @@ const useReturnFocus = (returnRowID?: string, resultsID?: string): void => {
     opener: document.activeElement,
     rowID: returnRowID,
     resultsID,
-    scrollTop: document.querySelector(".app-content")?.scrollTop,
+    scrollTop: document.getElementById("dashboard-content")?.scrollTop,
   }));
 
   useEffect(
@@ -73,7 +73,7 @@ const useReturnFocus = (returnRowID?: string, resultsID?: string): void => {
         opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : row || fallback;
 
       if (target) {
-        const scrollport = target.closest(".app-content");
+        const scrollport = target.closest("#dashboard-content");
 
         if (scrollport && origin.scrollTop !== undefined) scrollport.scrollTop = origin.scrollTop;
 
