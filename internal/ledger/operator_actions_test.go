@@ -1,79 +1,84 @@
 package ledger
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"hegel.dev/go/hegel"
 )
 
 func TestOperatorApprovalReservesAndProjectsExactlyOneEffect(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		state, decision, effect := operatorEffectFixture()
-		state, change := applyChange(ht, state, decision)
-		action := change.Dashboard.PendingActions[0]
+	state, decision, effect := operatorEffectFixture()
+	state, change := applyChange(t, state, decision)
+	action := change.Dashboard.PendingActions[0]
 
-		reservation, ok := state.Operations[effect.OperationID]
-		if !ok || reservation.Operation.Status != operation.StatusPending || action.State != databranch.ActionApproved ||
-			action.RequestID != decision.RequestID || len(change.Dashboard.AllowedControls) != 1 {
-			ht.Fatalf("approval did not reserve the exact effect: action=%+v reservation=%+v controls=%+v",
-				action, reservation, change.Dashboard.AllowedControls)
-		}
+	reservation, ok := state.Operations[effect.OperationID]
+	if !ok || reservation.Operation.Status != operation.StatusPending || action.State != databranch.ActionApproved ||
+		action.RequestID != decision.RequestID || len(change.Dashboard.AllowedControls) != 1 {
+		t.Fatalf("approval did not reserve the exact effect: action=%+v reservation=%+v controls=%+v",
+			action, reservation, change.Dashboard.AllowedControls)
+	}
 
-		duplicateDecision := decision
-		duplicateDecision.EventID += "-duplicate"
-		duplicateDecision.RequestID = "request-duplicate"
-		duplicateDecision.OperationID, _ = operation.IDForRequest(operation.KindDecision, duplicateDecision.RequestID)
+	duplicateDecision := decision
+	duplicateDecision.EventID += "-duplicate"
+	duplicateDecision.RequestID = "request-duplicate"
+	duplicateDecision.OperationID, _ = operation.IDForRequest(operation.KindDecision, duplicateDecision.RequestID)
 
-		if _, err := reduceEvents(state, duplicateDecision); err == nil {
-			ht.Fatal("accepted a competing approval")
-		}
+	if _, err := reduceEvents(state, duplicateDecision); !errors.Is(err, ErrBindingConflict) {
+		t.Fatalf("competing approval error = %v", err)
+	}
 
-		mutatedEffect := effect
-		mutatedEffect.EventID += "-mutation"
-		intent, receipt := *effect.Intent, *effect.Receipt
-		mutatedEffect.Intent, mutatedEffect.Receipt = &intent, &receipt
+	for _, tc := range []struct {
+		name   string
+		mutate func(*operation.Envelope)
+		want   error
+	}{
+		{"different approval", func(e *operation.Envelope) { e.Intent.ExpectedBinding = "sha256:" + strings.Repeat("b", 64) }, ErrBindingConflict},
+		{"different action", func(e *operation.Envelope) {
+			e.Intent.Action = operation.ActionCancel
+			e.Receipt.Effect = operation.EffectCancel
+		}, ErrBindingConflict},
+		{"different attempt", func(e *operation.Envelope) {
+			e.Receipt.TargetRun.Attempt = 2
+			e.Receipt.URL = "https://github.com/snapcrafters/project/actions/runs/17/attempts/2"
+		}, ErrBindingConflict},
+		{"foreign repository", func(e *operation.Envelope) { e.Receipt.Repository = "snapcrafters/other" }, operation.ErrInvalid},
+		{"missing receipt", func(e *operation.Envelope) { e.Receipt = nil }, operation.ErrInvalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, modified := operatorEffectFixture()
+			tc.mutate(&modified)
 
-		switch hegel.Draw(ht, hegel.Integers[int](0, 3)) {
-		case 0:
-			intent.ExpectedBinding += "-changed"
-		case 1:
-			intent.Action = operation.ActionCancel
-		case 2:
-			receipt.Repository = "snapcrafters/other"
-		case 3:
-			mutatedEffect.Receipt = nil
-		}
+			if _, err := reduceEvents(state, modified); !errors.Is(err, tc.want) {
+				t.Fatalf("mutated effect error = %v, want %v", err, tc.want)
+			}
+		})
+	}
 
-		if _, err := reduceEvents(state, mutatedEffect); err == nil {
-			ht.Fatal("accepted a mutated effect")
-		}
+	// The loader fetches the affected record, leaving the parent decision in the dashboard.
+	delete(state.Operations, decision.OperationID)
+	base := state
 
-		// The loader fetches the affected record, leaving the parent decision in the dashboard.
-		delete(state.Operations, decision.OperationID)
-		base := state
+	state, result := applyChange(t, base, effect)
+	if base.Dashboard.PendingActions[0].State != databranch.ActionApproved ||
+		base.Operations[effect.OperationID].Operation.Status != operation.StatusPending {
+		t.Fatal("recording the effect mutated its reduction base")
+	}
 
-		state, result := applyChange(ht, base, effect)
-		if base.Dashboard.PendingActions[0].State != databranch.ActionApproved ||
-			base.Operations[effect.OperationID].Operation.Status != operation.StatusPending {
-			ht.Fatal("recording the effect mutated its reduction base")
-		}
+	op := state.Operations[effect.OperationID].Operation
+	if len(op.Receipts) != 1 || op.Receipts[0].URL != effect.Receipt.URL || result.Dashboard.PendingActions[0].State != databranch.ActionAcknowledged {
+		t.Fatalf("effect receipt or resolved action missing: op=%+v actions=%+v", op, result.Dashboard.PendingActions)
+	}
 
-		op := state.Operations[effect.OperationID].Operation
-		if len(op.Receipts) != 1 || op.Receipts[0].URL != effect.Receipt.URL || result.Dashboard.PendingActions[0].State != databranch.ActionAcknowledged {
-			ht.Fatalf("effect receipt or resolved action missing: op=%+v actions=%+v", op, result.Dashboard.PendingActions)
-		}
-
-		_, replay := applyChange(ht, state, effect)
-		if !replay.Empty() {
-			ht.Fatalf("duplicate effect wrote %d records", len(replay.Records))
-		}
-	})
+	_, replay := applyChange(t, state, effect)
+	if !replay.Empty() {
+		t.Fatalf("duplicate effect wrote %d records", len(replay.Records))
+	}
 }
 
 func operatorEffectFixture() (State, operation.Envelope, operation.Envelope) {
@@ -117,36 +122,34 @@ func operatorEffectFixture() (State, operation.Envelope, operation.Envelope) {
 func TestReadOnlyEffectReceiptSupersedesMaintenanceRecovery(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		state, decision, effect := operatorEffectFixture()
-		state, _ = applyChange(ht, state, decision)
+	state, decision, effect := operatorEffectFixture()
+	state, _ = applyChange(t, state, decision)
 
-		recorder := operation.Run{Repository: effect.Run.Repository, Workflow: operation.MaintenanceWorkflow, ID: 300, Attempt: 1}
+	recorder := operation.Run{Repository: effect.Run.Repository, Workflow: operation.MaintenanceWorkflow, ID: 300, Attempt: 1}
 
-		recovered, err := operation.RecoverClaim(operation.Expected{
-			OperationID: effect.OperationID, Kind: operation.KindApply, Run: *effect.Run, RecordedBy: &recorder,
-			Subject: effect.Subject, Lineage: effect.Lineage, RequestID: effect.RequestID, OccurredAt: testPublishTime,
-		}, operation.OutcomeUnknown, operation.RecoveryEffect, "")
-		if err != nil {
-			ht.Fatalf("construct recovery: %v", err)
-		}
+	recovered, err := operation.RecoverClaim(operation.Expected{
+		OperationID: effect.OperationID, Kind: operation.KindApply, Run: *effect.Run, RecordedBy: &recorder,
+		Subject: effect.Subject, Lineage: effect.Lineage, RequestID: effect.RequestID, OccurredAt: testPublishTime,
+	}, operation.OutcomeUnknown, operation.RecoveryEffect, "")
+	if err != nil {
+		t.Fatalf("construct recovery: %v", err)
+	}
 
-		state, fallback := applyChange(ht, state, recovered)
+	state, fallback := applyChange(t, state, recovered)
 
-		if fallback.Dashboard.PendingActions[0].State != databranch.ActionApproved {
-			ht.Fatalf("ambiguous effect lost the approval: %+v", fallback.Dashboard.PendingActions)
-		}
+	if fallback.Dashboard.PendingActions[0].State != databranch.ActionApproved {
+		t.Fatalf("ambiguous effect lost the approval: %+v", fallback.Dashboard.PendingActions)
+	}
 
-		run := *effect.Run
-		run.ID = int64(hegel.Draw(ht, hegel.Integers(301, 450)))
-		effect.Run, effect.EventID = &run, "evt-confirmed-reconcile"
-		effect.Outcome, effect.Status = operation.OutcomeAlreadyApplied, operation.StatusSucceeded
-		state, result := applyChange(ht, state, effect)
-		op := state.Operations[effect.OperationID].Operation
+	run := *effect.Run
+	run.ID = 301
+	effect.Run, effect.EventID = &run, "evt-confirmed-reconcile"
+	effect.Outcome, effect.Status = operation.OutcomeAlreadyApplied, operation.StatusSucceeded
+	state, result := applyChange(t, state, effect)
+	op := state.Operations[effect.OperationID].Operation
 
-		if op.Outcome != operation.OutcomeAlreadyApplied || len(op.Receipts) != 1 ||
-			result.Dashboard.PendingActions[0].State != databranch.ActionAcknowledged {
-			ht.Fatalf("reconciliation did not publish the verified receipt: %+v", op)
-		}
-	})
+	if op.Outcome != operation.OutcomeAlreadyApplied || len(op.Receipts) != 1 ||
+		result.Dashboard.PendingActions[0].State != databranch.ActionAcknowledged {
+		t.Fatalf("reconciliation did not publish the verified receipt: %+v", op)
+	}
 }
