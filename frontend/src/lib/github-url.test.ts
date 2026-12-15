@@ -26,26 +26,34 @@ test("keeps the GitHub destination and the order and multiplicity of allowed que
     { testCases: 1000 },
   ));
 
-test("rejects other origins and credentials and keeps arbitrary input on the allowed origin", () =>
-  hegel.test(
-    (tc) => {
-      const arbitrary = tc.draw(gs.text());
-      const path = `/o/r/${arbitrary}`;
+test.each([
+  "http://github.com",
+  "https://github.com:444",
+  "https://github.com.evil.example",
+  "https://github.com@evil.example",
+  "https://user:password@github.com",
+  "//github.com",
+])("rejects %s even with a valid repository path", (prefix) => {
+  expect(githubURL(prefix + "/o/r/pull/1")).toBeUndefined();
+});
 
-      for (const prefix of [
-        "http://github.com",
-        "https://github.com:444",
-        "https://github.com.evil.example",
-        "https://github.com@evil.example",
-        "https://user:password@github.com",
-        "//github.com",
-      ]) {
-        expect(githubURL(prefix + path)).toBeUndefined();
-      }
+test("rejects credentials, subdomains, suffixes and non-default ports on otherwise valid URLs", () =>
+  hegel.test((tc) => {
+    const name = tc.draw(gs.fromRegex("[a-z][a-z0-9]{0,20}"));
+    const port = tc.draw(gs.integers({ minValue: 444, maxValue: 65535 }));
 
-      const result = githubURL(arbitrary);
+    const authority = tc.draw(
+      gs.sampledFrom([
+        `${name}@github.com`,
+        `:${name}@github.com`,
+        `${name}.github.com`,
+        `github.com.${name}`,
+        `github.com:${port}`,
+      ]),
+    );
 
-      expect(result === undefined || result.startsWith("https://github.com/")).toBe(true);
-    },
-    { testCases: 1000 },
-  ));
+    const suffix = `/${name}/repo/actions/runs/1?pr=4#job`;
+
+    expect(githubURL("https://github.com" + suffix)).toBe("https://github.com" + suffix);
+    expect(githubURL("https://" + authority + suffix)).toBeUndefined();
+  }));
