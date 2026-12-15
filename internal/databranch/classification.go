@@ -2,8 +2,8 @@ package databranch
 
 import "github.com/clwsgruk/snapforge/internal/observation"
 
-// LatestClassification returns the newest classification for the exact finding
-// and repository, including a newer non-authoritative or blocked revision.
+// LatestClassification selects by revision first, then timestamp. Automatic
+// repairs require CurrentSourceDefect, which checks the latest observation.
 func LatestClassification(history []observation.Classification, repository, findingID string) *observation.Classification {
 	var latest *observation.Classification
 
