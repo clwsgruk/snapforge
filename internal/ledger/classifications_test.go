@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,130 +12,141 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"hegel.dev/go/hegel"
 )
+
+func classificationReservation(t *testing.T) (State, operation.Envelope) {
+	t.Helper()
+
+	repo := "snapcrafters/test"
+	observed := testPublishTime.Add(-2 * time.Hour)
+	runID := int64(42)
+	finding, source := classificationFixture(repo, observed, runID+3)
+	eventScan, _ := directScanFixture(t, runID, 1, repo, observed)
+	result := operation.RepositoryScan{Repository: repo, Complete: true, Findings: []observation.Finding{finding}, Observation: &observation.Observation{SchemaVersion: 3, CollectedAt: observed.Format(time.RFC3339), RepositorySource: "inventory", Repositories: []string{repo}}}
+	result.Classifications = []observation.Classification{{
+		ID: source.AssessmentID, Repository: repo, FindingID: finding.ID, CreatedAt: observed,
+		ClassifierID: "unclassified-job", Disposition: observation.Unknown, Evidence: []string{},
+	}}
+	result.Observation.FailedRuns = []observation.WorkflowRun{{
+		Repository: repo, ID: source.RunID, Attempt: source.RunAttempt,
+		HeadSHA: source.HeadSHA, Path: source.WorkflowPath,
+	}}
+	result.ClassificationSources = []operation.ClassificationSource{source}
+
+	ref, member, err := operation.EncodeScanRepository(result, observed)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventScan.ScanResult.Repositories = []operation.ScanRepositoryRef{ref}
+
+	payload, err := operation.Encode(eventScan)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	archive := encodeTestArchive(t, map[string][]byte{"envelope.json": payload, ref.Path(): member})
+	handoff := databranch.ResultHandoff{OperationID: eventScan.OperationID, Phase: databranch.PhaseScan, RunID: runID, RunAttempt: 1, ArtifactID: 42, PayloadDigest: operation.PayloadDigest(payload)}
+
+	direct, err := readDirectArchive(archive, handoff, ActionsRun{Repository: directRepo, ID: runID, Attempt: 1, Workflow: operation.MonitorWorkflow})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	change, receipt, err := applyDirectResult(testBase(), handoff, direct, true, testOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state := advanceState(t, testBase(), change)
+	id := source.ClassificationID(repo)
+
+	reservation, found := state.Operations[id]
+	if !found {
+		t.Fatalf("coverage did not reserve classification %s", id)
+	}
+
+	if _, current := databranch.CurrentClassificationSource(state.Dashboard, reservation.Operation); !current {
+		t.Fatal("verified reservation does not bind the current observation")
+	}
+
+	want := databranch.WorkItem{ID: id, Repository: repo, Route: string(operation.KindClassify)}
+	if !receipt.Accepted || !slices.Equal(receipt.Classifications.Include, []databranch.WorkItem{want}) {
+		t.Fatalf("wrong scan receipt: %+v", receipt)
+	}
+
+	event := operation.Envelope{
+		SchemaVersion: operation.SchemaVersion, OperationID: id, Kind: operation.KindClassify,
+		EventID: "evt-classify-test", Run: &operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1},
+		OccurredAt: observed.Add(time.Hour), Subject: reservation.Operation.Subject, Actor: operation.AutomaticRepairActor,
+		Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, Reason: operation.ClassificationReason(operation.OutcomeCompleted),
+		Classification: &operation.ClassificationResult{Source: source, Disposition: observation.NonTransient, Confidence: 0.9},
+	}
+
+	return state, event
+}
 
 func TestClassificationRequiresCurrentVerifiedScanAndExactResult(t *testing.T) {
 	t.Parallel()
 
-	hegel.Test(t, func(ht *hegel.T) {
-		repo := "snapcrafters/test"
-		observed := testPublishTime.Add(-2 * time.Hour)
-		runID := hegel.Draw(ht, hegel.Integers[int64](10, 10000))
-		finding, source := classificationFixture(repo, observed, runID+3)
-		eventScan, _ := directScanFixture(t, runID, 1, repo, observed)
-		result := operation.RepositoryScan{Repository: repo, Complete: true, Findings: []observation.Finding{finding}, Observation: &observation.Observation{SchemaVersion: 3, CollectedAt: observed.Format(time.RFC3339), RepositorySource: "inventory", Repositories: []string{repo}}}
-		result.Classifications = []observation.Classification{{
-			ID: source.AssessmentID, Repository: repo, FindingID: finding.ID, CreatedAt: observed,
-			ClassifierID: "unclassified-job", Disposition: observation.Unknown, Evidence: []string{},
-		}}
-		result.Observation.FailedRuns = []observation.WorkflowRun{{
-			Repository: repo, ID: source.RunID, Attempt: source.RunAttempt,
-			HeadSHA: source.HeadSHA, Path: source.WorkflowPath,
-		}}
-		result.ClassificationSources = []operation.ClassificationSource{source}
+	base, event := classificationReservation(t)
+	change := checkClassificationEvidencePublication(t, base, event)
+	subject := event.Subject
 
-		ref, member, err := operation.EncodeScanRepository(result, observed)
-		if err != nil {
-			ht.Fatal(err)
-		}
+	latest := databranch.LatestClassification(change.Dashboard.Classifications, subject.Repository, subject.FindingID)
+	if latest.ClassifierID != operation.ClassifierAgentID || latest.SourceURL != base.Dashboard.Findings[0].SourceURL ||
+		!slices.Contains(latest.Evidence, databranch.OperationPath(event.OperationID)) {
+		t.Fatalf("agent assessment lost its source or session owner: %+v", latest)
+	}
 
-		eventScan.ScanResult.Repositories = []operation.ScanRepositoryRef{ref}
-
-		payload, err := operation.Encode(eventScan)
-		if err != nil {
-			ht.Fatal(err)
-		}
-
-		archive := encodeTestArchive(ht, map[string][]byte{"envelope.json": payload, ref.Path(): member})
-		handoff := databranch.ResultHandoff{OperationID: eventScan.OperationID, Phase: databranch.PhaseScan, RunID: runID, RunAttempt: 1, ArtifactID: 42, PayloadDigest: operation.PayloadDigest(payload)}
-
-		direct, err := readDirectArchive(archive, handoff, ActionsRun{Repository: directRepo, ID: runID, Attempt: 1, Workflow: operation.MonitorWorkflow})
-		if err != nil {
-			ht.Fatal(err)
-		}
-
-		change, _, err := applyDirectResult(testBase(), handoff, direct, true, testOptions())
-		if err != nil {
-			ht.Fatal(err)
-		}
-
-		state := advanceState(ht, testBase(), change)
-		id := source.ClassificationID(repo)
-
-		reservation, found := state.Operations[id]
-		if !found {
-			ht.Fatalf("coverage did not reserve classification %s", id)
-		}
-
-		if _, current := databranch.CurrentClassificationSource(state.Dashboard, reservation.Operation); !current {
-			ht.Fatal("verified reservation does not bind the current observation")
-		}
-
-		variant := hegel.Draw(ht, hegel.Integers(0, 5))
-		if variant == 1 {
-			state.Dashboard.Findings[0].LastSeenAt = observed.Add(time.Minute)
-		}
-
-		if variant == 2 {
-			state.Dashboard.Observations.FailedRuns[0].Attempt++
-		}
-
-		if variant == 3 {
-			state.Dashboard.Classifications[0].Authoritative = true
-			state.Dashboard.Classifications[0].Disposition = observation.Blocked
-		}
-
-		verdict := &operation.ClassificationResult{Source: source, Disposition: observation.NonTransient, Confidence: 0.9}
-		if variant == 4 {
-			verdict.Source.EvidenceDigest = "sha256:" + strings.Repeat("b", 64)
-		}
-
-		actor := operation.AutomaticRepairActor
-		if variant == 5 {
-			actor = "manual-user"
-		}
-
-		event := operation.Envelope{
-			SchemaVersion: operation.SchemaVersion, OperationID: id, Kind: operation.KindClassify,
-			EventID: "evt-classify-test", Run: &operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: runID, Attempt: 1},
-			OccurredAt: observed.Add(time.Hour), Subject: reservation.Operation.Subject, Actor: actor,
-			Status: operation.StatusSucceeded, Outcome: operation.OutcomeCompleted, Reason: operation.ClassificationReason(operation.OutcomeCompleted),
-			Classification: verdict,
-		}
-		if variant == 4 || variant == 5 {
-			if _, err := reduceEvents(state, event); err == nil {
-				ht.Fatalf("accepted unbound classification for variant %d", variant)
+	for _, tc := range []struct {
+		name      string
+		supersede func(*databranch.Dashboard)
+	}{
+		{"new observation", func(d *databranch.Dashboard) { d.Findings[0].LastSeenAt = d.Findings[0].LastSeenAt.Add(time.Minute) }},
+		{"new attempt", func(d *databranch.Dashboard) { d.Observations.FailedRuns[0].Attempt++ }},
+		{"authoritative assessment", func(d *databranch.Dashboard) {
+			d.Classifications[0].Authoritative = true
+			d.Classifications[0].Disposition = observation.Blocked
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stale, err := cloneState(base)
+			if err != nil {
+				t.Fatal(err)
 			}
 
-			return
-		}
+			tc.supersede(&stale.Dashboard)
+			result, _ := applyChange(t, stale, event)
+			op := result.Operations[event.OperationID].Operation
 
-		if variant == 0 {
-			checkClassificationEvidencePublication(ht, state, event)
-		}
+			latest := databranch.LatestClassification(result.Dashboard.Classifications, subject.Repository, subject.FindingID)
+			if op.Outcome != operation.OutcomeStaleBinding || op.ClassificationResult != nil || latest.ClassifierID == operation.ClassifierAgentID {
+				t.Fatalf("stale classification = %+v, assessment = %+v", op, latest)
+			}
+		})
+	}
 
-		state, _ = applyChange(ht, state, event)
-		got := state.Operations[id].Operation
+	for _, tc := range []struct {
+		name   string
+		change func(*operation.Envelope)
+	}{
+		{"foreign digest", func(e *operation.Envelope) {
+			e.Classification.Source.EvidenceDigest = "sha256:" + strings.Repeat("b", 64)
+			e.OperationID = e.Classification.Source.ClassificationID(e.Subject.Repository)
+		}},
+		{"foreign actor", func(e *operation.Envelope) { e.Actor = "manual-user" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			modified, verdict := event, *event.Classification
+			modified.Classification = &verdict
+			tc.change(&modified)
 
-		want := operation.OutcomeStaleBinding
-		if variant == 0 {
-			want = operation.OutcomeCompleted
-		}
-
-		if got.Outcome != want {
-			ht.Fatalf("classification outcome = %q, want %q", got.Outcome, want)
-		}
-
-		latest := databranch.LatestClassification(state.Dashboard.Classifications, repo, finding.ID)
-		if variant == 0 && (latest.SourceURL != finding.SourceURL || !slices.Contains(latest.Evidence, databranch.OperationPath(id))) {
-			ht.Fatalf("agent assessment lost its source or session owner: %+v", latest)
-		}
-
-		if (latest.ClassifierID == operation.ClassifierAgentID) != (variant == 0) {
-			ht.Fatalf("unexpected disposition projection for variant %d: %+v", variant, latest)
-		}
-	})
+			if _, err := reduceEvents(base, modified); !errors.Is(err, ErrBindingConflict) {
+				t.Fatalf("unbound classification error = %v", err)
+			}
+		})
+	}
 }
 
 func classificationFixture(repo string, observed time.Time, runID int64) (observation.Finding, operation.ClassificationSource) {
@@ -154,7 +166,7 @@ func classificationFixture(repo string, observed time.Time, runID int64) (observ
 	return finding, source
 }
 
-func checkClassificationEvidencePublication(t testing.TB, base State, event operation.Envelope) {
+func checkClassificationEvidencePublication(t testing.TB, base State, event operation.Envelope) Change {
 	t.Helper()
 
 	task := operation.AgentTask{Purpose: "classify", Context: []string{"Failed job 42: package"}}
@@ -201,7 +213,7 @@ func checkClassificationEvidencePublication(t testing.TB, base State, event oper
 	}
 
 	projected := record.Operation.PublicEvidence
-	if len(projected) != 2 || projected[1].Ref != sessionRef || projected[0].Ref != ref || projected[0].Member != ref.MemberPath() || projected[0].EventID != event.EventID {
+	if record.Operation.Outcome != operation.OutcomeCompleted || len(projected) != 2 || projected[1].Ref != sessionRef || projected[0].Ref != ref || projected[0].Member != ref.MemberPath() || projected[0].EventID != event.EventID {
 		t.Fatalf("wrong classification refs: %+v", projected)
 	}
 
@@ -215,4 +227,6 @@ func checkClassificationEvidencePublication(t testing.TB, base State, event oper
 	if _, err := readDirectArchive(encodeTestArchive(t, files), h, origin); err == nil {
 		t.Fatal("accepted substituted classification prompt")
 	}
+
+	return change
 }

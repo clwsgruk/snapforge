@@ -272,9 +272,5 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 		}
 	}
 
-	record := databranch.OperationRecord{SchemaVersion: databranch.RecordSchemaVersion, Operation: child, Events: []databranch.EventReference{}}
-	r.state.Operations[child.ID] = record
-	r.storeOperationProjection(child)
-
-	return putRecord(r.changes, databranch.OperationPath(child.ID), record)
+	return r.storeClaim(child)
 }

@@ -11,55 +11,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-func (r *reduction) reserveScannedClassifications(coverage scanCoverage, result operation.RepositoryScan) error {
-	dashboard := &r.state.Dashboard
-	if current := dashboard.LastScan; current != nil && coverage.OccurredAt.Before(current.CompletedAt) {
-		return nil
-	}
-
-	for _, source := range result.ClassificationSources {
-		if source.PolicyRevision != operation.ClassificationPolicyRevision {
-			continue
-		}
-
-		id := source.ClassificationID(result.Repository)
-		if _, exists := r.state.Operations[id]; exists {
-			continue
-		}
-
-		child := databranch.Operation{
-			ID: id, Kind: operation.KindClassify, Status: operation.StatusPending,
-			Subject:   operation.Subject{Repository: result.Repository, FindingID: source.FindingID},
-			CreatedAt: coverage.OccurredAt, UpdatedAt: coverage.OccurredAt,
-			Phases: []databranch.Phase{}, ClassificationSource: &source,
-		}
-
-		if _, current := databranch.CurrentClassificationSource(r.state.Dashboard, child); !current {
-			continue
-		}
-
-		if verdict, reuse := r.reusableClassification(result.Repository, source); reuse {
-			r.projectClassification(result.Repository, source, verdict)
-
-			continue
-		}
-
-		if !r.claimClassification(&child, coverage) {
-			continue
-		}
-
-		record := databranch.OperationRecord{SchemaVersion: databranch.RecordSchemaVersion, Operation: child, Events: []databranch.EventReference{}}
-		r.state.Operations[id] = record
-		r.storeOperationProjection(child)
-
-		if err := putRecord(r.changes, databranch.OperationPath(id), record); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
 type classificationCandidate struct {
 	repository  string
 	source      operation.ClassificationSource
@@ -67,8 +18,46 @@ type classificationCandidate struct {
 	priorClaims int
 }
 
+func (r *reduction) reserveClassification(coverage scanCoverage, candidate classificationCandidate) error {
+	repo, source := candidate.repository, candidate.source
+	if source.PolicyRevision != operation.ClassificationPolicyRevision {
+		return nil
+	}
+
+	id := source.ClassificationID(repo)
+	if _, exists := r.state.Operations[id]; exists {
+		return nil
+	}
+
+	child := databranch.Operation{
+		ID: id, Kind: operation.KindClassify, Status: operation.StatusPending,
+		Subject:   operation.Subject{Repository: repo, FindingID: source.FindingID},
+		CreatedAt: coverage.OccurredAt, UpdatedAt: coverage.OccurredAt,
+		Phases: []databranch.Phase{}, ClassificationSource: &source,
+	}
+
+	if _, current := databranch.CurrentClassificationSource(r.state.Dashboard, child); !current {
+		return nil
+	}
+
+	if verdict, reuse := r.reusableClassification(repo, source); reuse {
+		r.projectClassification(repo, source, verdict)
+
+		return nil
+	}
+
+	if !r.claimClassification(&child, coverage) {
+		return nil
+	}
+
+	return r.storeClaim(child)
+}
+
 func (r *reduction) reserveDirectClassifications(coverage scanCoverage, results []operation.RepositoryScan) error {
 	d := r.state.Dashboard
+	if current := d.LastScan; current != nil && coverage.OccurredAt.Before(current.CompletedAt) {
+		return nil
+	}
 
 	oldest := make(map[string]time.Time)
 	for _, finding := range d.Findings {
@@ -99,8 +88,7 @@ func (r *reduction) reserveDirectClassifications(coverage scanCoverage, results 
 	})
 
 	for _, candidate := range candidates {
-		result := operation.RepositoryScan{Repository: candidate.repository, ClassificationSources: []operation.ClassificationSource{candidate.source}}
-		if err := r.reserveScannedClassifications(coverage, result); err != nil {
+		if err := r.reserveClassification(coverage, candidate); err != nil {
 			return err
 		}
 	}
