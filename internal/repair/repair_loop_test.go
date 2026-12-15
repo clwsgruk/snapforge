@@ -620,3 +620,23 @@ func TestUnvalidatedCandidateRemainsReadableWithoutStagingAuthority(t *testing.T
 		})
 	}
 }
+
+type unavailableValidators struct{ fakeRepairValidators }
+
+func (*unavailableValidators) Validate(ctx context.Context, input validation.Input) ([]validation.Result, error) {
+	suite, err := validation.New(validation.ArchitectureValidator{})
+	if err != nil {
+		return nil, err
+	}
+
+	return suite.Validate(ctx, input)
+}
+
+func TestUnavailableParityStopsWithoutInventingResults(t *testing.T) {
+	request, runner, _ := newRepairFixture(t)
+
+	result, err := (Loop{Agent: runner, Validators: &unavailableValidators{}}).Run(t.Context(), request)
+	if err != nil || result.Outcome != operation.OutcomeValidatorUnavailable || len(runner.inputs) != 1 || len(result.Attempts) != 1 || len(result.Attempts[0].Validators) != 0 || result.Candidate != nil {
+		t.Fatalf("unavailable suite: %+v, %v", result, err)
+	}
+}

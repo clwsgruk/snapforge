@@ -92,10 +92,6 @@ func (r LXDRunner) Validate(ctx context.Context, input Input) ([]Result, error) 
 		return nil, err
 	}
 
-	if err := waitGuestSnapcraft(ctx, instance); err != nil {
-		return nil, err
-	}
-
 	if err := copyCandidateToGuest(ctx, instance, input.Workspace); err != nil {
 		return nil, err
 	}
@@ -170,41 +166,33 @@ func copyPatchToGuest(ctx context.Context, instance, filename string) error {
 }
 
 func waitValidationGuest(ctx context.Context, instance string) error {
-	bootContext, cancel := context.WithTimeout(ctx, 3*time.Minute)
-	defer cancel()
-
-	poll := time.NewTicker(2 * time.Second)
-	defer poll.Stop()
-
-	for {
-		if _, err := runValidationGuest(bootContext, instance, "/usr/bin/true"); err == nil {
-			return nil
-		}
-
-		select {
-		case <-bootContext.Done():
-			return fmt.Errorf("wait for validator guest agent: %w", bootContext.Err())
-		case <-poll.C:
-		}
+	if err := waitGuestCommand(ctx, instance, 3*time.Minute, "/usr/bin/true"); err != nil {
+		return fmt.Errorf("wait for validator guest agent: %w", err)
 	}
-}
-
-func waitGuestSnapcraft(ctx context.Context, instance string) error {
-	ready, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-
-	poll := time.NewTicker(2 * time.Second)
-	defer poll.Stop()
 
 	// The guest agent can accept commands before snapd loads its AppArmor profiles.
+	if err := waitGuestCommand(ctx, instance, time.Minute, "/snap/bin/snapcraft", "--version"); err != nil {
+		return fmt.Errorf("wait for Snapcraft confinement in the validator guest: %w", err)
+	}
+
+	return nil
+}
+
+func waitGuestCommand(ctx context.Context, instance string, timeout time.Duration, args ...string) error {
+	ready, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	poll := time.NewTicker(2 * time.Second)
+	defer poll.Stop()
+
 	for {
-		if _, err := runValidationGuest(ready, instance, "/snap/bin/snapcraft", "--version"); err == nil {
+		if _, err := runValidationGuest(ready, instance, args...); err == nil {
 			return nil
 		}
 
 		select {
 		case <-ready.Done():
-			return fmt.Errorf("wait for Snapcraft confinement in the validator guest: %w", ready.Err())
+			return ready.Err()
 		case <-poll.C:
 		}
 	}
@@ -259,11 +247,7 @@ func receiveValidationGuest(ctx context.Context, instance string, input Input) (
 	case "validation-failed":
 		return report.Evidence, &Failure{Reason: "isolated parity validation rejected the candidate"}
 	case "validator-unavailable":
-		if len(report.Evidence) > 0 && report.Evidence[len(report.Evidence)-1].Status == "unavailable" {
-			return report.Evidence, errValidationGuest
-		}
-
-		return []Result{{ValidatorID: "github-workflow", Status: "unavailable"}}, errValidationGuest
+		return report.Evidence, errValidationGuest
 	default:
 		return nil, ErrInvalidGuestReport
 	}

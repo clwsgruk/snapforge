@@ -2,47 +2,131 @@ package validation
 
 import (
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
 
 func TestGuestReportBindsBaseTreeAndPatch(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		sha := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true))
-		patch := "sha256:" + hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{64}`, true))
-		input := Input{BaseSHA: sha, TreeSHA: sha, PatchDigest: patch}
+		base := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true))
+
+		tree := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true))
+		if tree == base {
+			tree = operation.PayloadDigest([]byte(base))[7:47]
+		}
+
+		patch := operation.PayloadDigest(hegel.Draw(ht, hegel.Binary(0, 256)))
 		report := Report{
-			SchemaVersion: "snapforge-validation-report-v1", BaseSHA: sha, TreeSHA: sha, PatchDigest: patch, Outcome: "validator-unavailable",
+			SchemaVersion: "snapforge-validation-report-v1", BaseSHA: base, TreeSHA: tree, PatchDigest: patch, Outcome: "validator-unavailable",
 		}
 
 		data, err := json.Marshal(report)
 		if err != nil {
-			ht.Fatalf("encode guest evidence: %v", err)
+			ht.Fatal(err)
 		}
 
-		if _, err := DecodeGuestReport(data, input); err != nil {
-			ht.Fatalf("verify exact guest evidence: %v", err)
+		input := Input{BaseSHA: base, TreeSHA: tree, PatchDigest: patch}
+		if got, err := DecodeGuestReport(data, input); err != nil || got.Outcome != report.Outcome || len(got.Evidence) != 0 {
+			ht.Fatalf("verify preflight report: %+v %v", got, err)
 		}
 
-		switch hegel.Draw(ht, hegel.Integers[int](0, 2)) {
-		case 0:
-			input.BaseSHA += "0"
-		case 1:
-			input.TreeSHA += "0"
-		case 2:
-			input.PatchDigest += "0"
+		for _, other := range []Input{
+			{BaseSHA: tree, TreeSHA: tree, PatchDigest: patch},
+			{BaseSHA: base, TreeSHA: base, PatchDigest: patch},
+			{BaseSHA: tree, TreeSHA: base, PatchDigest: patch},
+			{BaseSHA: base, TreeSHA: tree, PatchDigest: operation.PayloadDigest([]byte(patch + "!"))},
+		} {
+			if _, err := DecodeGuestReport(data, other); !errors.Is(err, ErrInvalidGuestReport) {
+				ht.Fatalf("wrong binding %+v: %v", other, err)
+			}
 		}
-
-		if _, err := DecodeGuestReport(data, input); err == nil {
-			ht.Fatal("guest report was accepted for a different candidate")
-		}
-	}, hegel.WithTestCases(30))
+	}, hegel.WithTestCases(1000))
 }
 
-func TestValidateCommandReportsGuestPolicyRefusal(t *testing.T) {
-	outcome, err := validationOutcome(errValidationGuest)
-	if err != nil || outcome != "validator-unavailable" {
-		t.Fatalf("map the guest's typed unavailable report: outcome=%q error=%v", outcome, err)
+func TestGuestReportFollowsParityOrder(t *testing.T) {
+	registry, err := NewParity()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ids := operation.RequiredRepairValidators()
+
+	var passed []Result
+	for _, v := range registry.validators {
+		passed = append(passed, Result{ValidatorID: v.ID(), Status: "passed"})
+	}
+
+	if len(passed) != len(ids) {
+		t.Fatal("wrong number of parity validators")
+	}
+
+	check := func(outcome string, rows []Result, valid bool) {
+		t.Helper()
+
+		wire, err := json.Marshal(Report{SchemaVersion: ReportSchemaVersion, Outcome: outcome, Evidence: rows})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		report, err := DecodeGuestReport(wire, Input{})
+		if valid && (err != nil || report.Outcome != outcome || len(report.Evidence) != len(rows)) || !valid && !errors.Is(err, ErrInvalidGuestReport) {
+			t.Fatalf("%s with %v rows: error %v, expected valid=%v", outcome, len(rows), err, valid)
+		}
+	}
+	check("validated", passed, true)
+	check("unknown", passed, false)
+	check("validation-failed", nil, false)
+	check("validator-unavailable", nil, true)
+	check("validated", append(slices.Clone(passed), passed[0]), false)
+
+	for i, id := range ids {
+		if passed[i].ValidatorID != id {
+			t.Fatalf("validator %d = %s, want %s", i, passed[i].ValidatorID, id)
+		}
+
+		check("validated", passed[:i], false)
+		rows := slices.Clone(passed)
+		rows[i].ValidatorID = ids[(i+1)%len(ids)]
+		check("validated", rows, false)
+		rows[i] = passed[i]
+		rows[i].Commands = make([]CommandResult, 64)
+		check("validated", rows, true)
+		rows[i].Commands = append(rows[i].Commands, CommandResult{})
+		check("validated", rows, false)
+
+		rows[i] = passed[i]
+		for outcome, status := range map[string]string{"validation-failed": "failed", "validator-unavailable": "unavailable"} {
+			check(outcome, passed[:i+1], false)
+			rows[i].Status = status
+			check(outcome, rows[:i+1], true)
+			check("validated", rows, false)
+
+			if i+1 < len(ids) {
+				rows[i+1].Status = status
+				check(outcome, rows[:i+2], false)
+			}
+		}
+	}
+}
+
+func TestGuestPreflightHasNoValidatorResult(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	if err := os.WriteFile(filepath.Join(dir, "lxc"), []byte(`#!/bin/sh
+echo '{"schema_version":"snapforge-validation-report-v1","outcome":"validator-unavailable","validators":[]}'
+`), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := receiveValidationGuest(t.Context(), "fixture", Input{OutputDir: dir})
+	if len(rows) != 0 || !IsUnavailable(err) {
+		t.Fatalf("guest preflight returned %+v, %v", rows, err)
 	}
 }

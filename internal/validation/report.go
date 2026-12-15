@@ -77,16 +77,52 @@ func DecodeGuestReport(data []byte, input Input) (Report, error) {
 		return Report{}, ErrInvalidGuestReport
 	}
 
-	required := operation.RequiredRepairValidators()
-	if len(report.Evidence) > len(required) || report.Outcome == "validated" && len(report.Evidence) != len(required) {
+	if !report.matchesParity() {
 		return Report{}, ErrInvalidGuestReport
 	}
 
-	for index, result := range report.Evidence {
-		if result.ValidatorID != required[index] || len(result.Commands) > 64 || report.Outcome == "validated" && result.Status != "passed" {
-			return Report{}, ErrInvalidGuestReport
+	return report, nil
+}
+
+// The suite stops at the first rejection or unavailable check. Only a failed
+// preflight can report no evidence.
+func (r Report) matchesParity() bool {
+	required := operation.RequiredRepairValidators()
+
+	n := len(r.Evidence)
+	if n > len(required) {
+		return false
+	}
+
+	last := "passed"
+
+	switch r.Outcome {
+	case "validated":
+		if n != len(required) {
+			return false
+		}
+	case "validation-failed":
+		if n == 0 {
+			return false
+		}
+
+		last = "failed"
+	case "validator-unavailable":
+		last = "unavailable"
+	default:
+		return false
+	}
+
+	for i, row := range r.Evidence {
+		want := "passed"
+		if i == n-1 {
+			want = last
+		}
+
+		if row.ValidatorID != required[i] || row.Status != want || len(row.Commands) > 64 {
+			return false
 		}
 	}
 
-	return report, nil
+	return true
 }

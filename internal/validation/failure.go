@@ -25,7 +25,7 @@ func IsRejected(err error) bool {
 // IsUnavailable reports that a required validator could not run. Callers must
 // not turn this infrastructure state into feedback for another model attempt.
 func IsUnavailable(err error) bool {
-	return errors.Is(err, errValidationUnavailable) || errors.Is(err, errValidationNotConfigured) ||
+	return errors.Is(err, errValidationGuest) || errors.Is(err, errValidationUnavailable) || errors.Is(err, errValidationNotConfigured) ||
 		errors.Is(err, errPreflightUnsupported) || errors.Is(err, errMissingSnapcraftRunner) ||
 		errors.Is(err, errMissingWorkflowRunner) || errors.Is(err, errMissingDesktopRunner) || errors.Is(err, errGuestSpreadPolicy)
 }

@@ -206,7 +206,7 @@ func (r *repairIteration) finishValidation(candidate candidateInput, validationE
 		r.candidate = &manifest
 		r.stop("passed", operation.OutcomeValidated,
 			fmt.Sprintf("all parity validators passed for iteration %d", candidate.Iteration))
-	case isValidationRejection(validationErr):
+	case validation.IsRejected(validationErr):
 		r.attempt.Status = "rejected"
 		r.diagnostics = validationFeedback(candidate.Results)
 
@@ -217,7 +217,7 @@ func (r *repairIteration) finishValidation(candidate candidateInput, validationE
 		}
 
 		r.retryPatch = candidate.Agent.PatchPath
-	case isValidationUnavailable(validationErr, candidate.Results):
+	case validation.IsUnavailable(validationErr):
 		r.stop("unavailable", operation.OutcomeValidatorUnavailable, "required parity validation became unavailable")
 	default:
 		return fmt.Errorf("validate repair candidate: %w", validationErr)

@@ -71,24 +71,6 @@ func deadlineExceeded(ctx context.Context, deadline time.Time) bool {
 	return errors.Is(ctx.Err(), context.DeadlineExceeded) || !time.Now().Before(deadline)
 }
 
-func isValidationRejection(err error) bool {
-	return validation.IsRejected(err)
-}
-
-func isValidationUnavailable(err error, results []validation.Result) bool {
-	if validation.IsUnavailable(err) {
-		return true
-	}
-
-	for _, result := range results {
-		if result.Status == "unavailable" {
-			return true
-		}
-	}
-
-	return false
-}
-
 func validationFeedback(results []validation.Result) []string {
 	feedback := []string{}
 

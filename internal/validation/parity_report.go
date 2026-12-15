@@ -3,7 +3,6 @@ package validation
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -65,7 +64,7 @@ func validationOutcome(err error) (string, error) {
 		return "validated", nil
 	case IsRejected(err):
 		return "validation-failed", nil
-	case IsUnavailable(err), errors.Is(err, errValidationGuest):
+	case IsUnavailable(err):
 		return "validator-unavailable", nil
 	default:
 		return "", fmt.Errorf("run parity validation: %w", err)
