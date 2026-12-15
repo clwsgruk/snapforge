@@ -15,13 +15,18 @@ Install [Workshop and LXD](https://ubuntu.com/workshop/docs/tutorial/part-1-get-
 From the checkout, build the embedded dashboard before running the checks.
 
 ```sh
-workshop launch
-workshop run -- install
-workshop run -- generate
-workshop run -- check
-workshop run -- test
+workshop launch snapforge-dev
+workshop run snapforge-dev -- install
+workshop run snapforge-dev -- generate
+workshop run snapforge-dev -- check
+workshop run snapforge-dev -- test
 ```
 
-For dashboard changes also run `workshop run -- test-production` and
-`workshop run -- test-visual`. Use `workshop run -- test-race` for Go race checks.
+Run `workshop run snapforge-dev -- test-race` for Go race checks. For dashboard
+changes, also run `workshop run snapforge-dev -- test-production` and
+`workshop run snapforge-dev -- test-visual`.
 Inside Workshop, run the [equivalent commands](.workshop/snapforge-dev.yaml) directly.
+
+[CI](.github/workflows/ci.yml) uses [snapforge-ci](.workshop/snapforge-ci.yaml)
+without the development assistants, GitHub CLI or dashboard tunnel. Only the
+visual job installs the Chromium libraries and fonts.

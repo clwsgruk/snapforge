@@ -20,7 +20,7 @@ authenticated fork and push operations in `repair`.
 
 Follow Google Go style. Use short lowercase packages, package-qualified names,
 consistent one- or two-letter receivers and keyed non-trivial literals.
-Keep production files under 500 lines. Run `workshop run -- format-go`.
+Keep production files under 500 lines. Run `workshop run snapforge-dev -- format-go`.
 [Shared limits](../../.kb/contributor-workflow.md)
 
 ## §3 - Contracts and errors

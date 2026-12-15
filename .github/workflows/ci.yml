@@ -27,22 +27,23 @@ jobs:
       - name: Launch Workshop
         uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1.0.1
         with:
+          workshop: snapforge-ci
           cache: go:mod-cache
 
       - name: Install frontend dependencies
-        run: workshop run -- install
+        run: workshop run snapforge-ci -- install
 
       - name: Build embedded frontend
-        run: workshop run -- generate
+        run: workshop run snapforge-ci -- generate
 
       - name: Run static checks
-        run: workshop run -- check
+        run: workshop run snapforge-ci -- check
 
       - name: Run tests
-        run: workshop run -- test
+        run: workshop run snapforge-ci -- test
 
       - name: Smoke-test production frontend
-        run: workshop run -- test-production
+        run: workshop run snapforge-ci -- test-production
 
   race:
     name: Go race tests
@@ -60,16 +61,19 @@ jobs:
       - name: Launch Workshop
         uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1.0.1
         with:
-          cache: go:mod-cache
+          workshop: snapforge-ci
+          cache: |
+            go:mod-cache
+            go:race-build-cache
 
       - name: Install frontend dependencies
-        run: workshop run -- install
+        run: workshop run snapforge-ci -- install
 
       - name: Build embedded frontend
-        run: workshop run -- generate
+        run: workshop run snapforge-ci -- generate
 
       - name: Run uncached Go race tests
-        run: workshop run -- test-race
+        run: workshop run snapforge-ci -- test-race
 
   visual:
     name: Visual suite
@@ -83,12 +87,17 @@ jobs:
 
       - name: Launch Workshop
         uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46 # v1.0.1
+        with:
+          workshop: snapforge-ci
+
+      - name: Install Chromium libraries and fonts
+        run: workshop exec --uid 0 snapforge-ci -- bash .workshop/browser/hooks/setup-base
 
       - name: Install frontend dependencies
-        run: workshop run -- install
+        run: workshop run snapforge-ci -- install
 
       - name: Run the visual suite
-        run: workshop run -- test-visual
+        run: workshop run snapforge-ci -- test-visual
 
       - name: Upload visual results
         if: failure()

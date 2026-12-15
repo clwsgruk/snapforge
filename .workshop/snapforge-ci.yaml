@@ -1,0 +1,34 @@
+name: snapforge-ci
+base: ubuntu@24.04
+
+sdks:
+  - name: go
+    channel: 1.26/stable
+    plugs:
+      race-build-cache:
+        interface: mount
+        workshop-target: /home/workshop/.cache/go-build
+  - name: node
+    channel: 24/stable
+  - name: project-tools
+
+actions:
+  install: |
+    cd frontend
+    bun install --frozen-lockfile
+  generate: |
+    cd frontend
+    bun run build
+  check: bash .workshop/check.sh
+  test: |
+    go test ./...
+    cd frontend
+    bun run test
+  test-race: bash .workshop/test-race.sh
+  test-production: |
+    cd frontend
+    bun run test:production
+  test-visual: |
+    cd frontend
+    bun x playwright install chromium
+    TZ=UTC bun run test:visual

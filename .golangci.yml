@@ -9,7 +9,7 @@ linters:
   default: standard
   # Started from autofix-capable, nondeprecated linters in golangci-lint 2.13.2.
   # noinlineerr is deliberately omitted: scoped error checks are idiomatic Go.
-  # workshop exec -- golangci-lint help linters --json
+  # workshop exec snapforge-dev -- golangci-lint help linters --json
   # https://golangci-lint.run/docs/linters/
   enable:
     - canonicalheader

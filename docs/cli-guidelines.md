@@ -10,7 +10,7 @@ Use `snapforge <group> <command> --help` for inputs and defaults.
 From a [development checkout](../README.md#development), inspect staging without running it.
 
 ```sh
-workshop exec -- go run ./cmd/snapforge repair stage --help
+workshop exec snapforge-dev -- go run ./cmd/snapforge repair stage --help
 ```
 
 Worker results go to stdout or GitHub step outputs. Diagnostics, including the scan

@@ -10,8 +10,8 @@ matches, exclusions, agent use, recovery and validators. Explain updated
 expectations in `intentional_change`.
 
 ```sh
-workshop exec -- go test ./internal/scan -run TestCollectedClassificationReplay
-workshop exec -- go test ./internal/triage
+workshop exec snapforge-dev -- go test ./internal/scan -run TestCollectedClassificationReplay
+workshop exec snapforge-dev -- go test ./internal/triage
 ```
 
 [Classifier rules](../../internal/triage/.kb/classifier-changes.md) · [Decision policy](../../docs/classifiers.md) · [Live provider replay](../../docs/classifier-analytics.md#replay-historical-classifier-inputs)
