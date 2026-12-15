@@ -283,14 +283,6 @@ var documentViolations = []documentViolation{
 	{name: "application version", want: "application_version is required", mutate: func(ht *hegel.T, d map[string]any) {
 		d["application_version"] = hegel.Draw(ht, hegel.OneOf(hegel.Just(""), hegel.FromRegex(`[a-z0-9.]{0,8} [a-z0-9.]{0,8}`, true)))
 	}},
-	{name: "evidence", want: ".evidence", mutate: func(ht *hegel.T, d map[string]any) {
-		ref := firstEvidence(d)
-		if hegel.Draw(ht, hegel.Booleans()) {
-			ref = operationEvidence(d)
-		}
-
-		breakDocumentEvidence(ht, ref)
-	}},
 }
 
 func breakDocumentEvidence(ht *hegel.T, ref map[string]any) {
@@ -325,8 +317,8 @@ func TestEvidenceIsValidatedAtBothLevels(t *testing.T) {
 			document := fixtureDocument(ht, data)
 			breakDocumentEvidence(ht, level.ref(document))
 
-			if err := decodeDocument(ht, document); !errors.Is(err, ErrInvalidDashboard) {
-				ht.Fatalf("%s evidence: DecodeDashboard error = %v, want ErrInvalidDashboard", level.name, err)
+			if err := decodeDocument(ht, document); !errors.Is(err, ErrInvalidDashboard) || !strings.Contains(err.Error(), ".evidence") {
+				ht.Fatalf("%s evidence: DecodeDashboard error = %v, want ErrInvalidDashboard at .evidence", level.name, err)
 			}
 		}
 	})

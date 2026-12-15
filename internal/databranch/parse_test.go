@@ -1,6 +1,8 @@
 package databranch
 
 import (
+	"errors"
+	"math"
 	"strconv"
 	"strings"
 	"testing"
@@ -8,35 +10,40 @@ import (
 	"hegel.dev/go/hegel"
 )
 
-func TestGitCountAndBaselineParsingProperties(t *testing.T) {
+func TestGitCount(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		value := hegel.Draw(ht, hegel.Integers[int64](0, 1<<60))
-
-		parsed, err := parseCount([]byte(strconv.FormatInt(value, 10) + "\n"))
-		if err != nil || parsed != value {
+		value := hegel.Draw(ht, hegel.Integers[int64](0, math.MaxInt64))
+		if parsed, err := parseCount([]byte(strconv.FormatInt(value, 10) + "\n")); err != nil || parsed != value {
 			ht.Fatalf("parseCount() = %d, %v, want %d", parsed, err, value)
 		}
+	})
 
-		mutation := hegel.Draw(ht, hegel.SampledFrom([]string{"", "-1", " 1", "1 ", "1\n2", "1\r\n", "not-a-number", "9223372036854775808"}))
-		if _, err := parseCount([]byte(mutation)); err == nil {
-			ht.Fatalf("parseCount(%q) unexpectedly succeeded", mutation)
+	for _, invalid := range []string{"", "-1", " 1", "1 ", "1\n2", "1\r\n", "not-a-number", "9223372036854775808"} {
+		if _, err := parseCount([]byte(invalid)); !errors.Is(err, errGitOutput) {
+			t.Fatalf("parseCount(%q) error = %v", invalid, err)
+		}
+	}
+}
+
+func TestOptionalGitBaseline(t *testing.T) {
+	t.Parallel()
+
+	if empty, err := parseOptionalSHA(nil); err != nil || empty != "" {
+		t.Fatalf("empty baseline = %q, %v", empty, err)
+	}
+
+	hegel.Test(t, func(ht *hegel.T) {
+		sha := hegel.Draw(ht, hegel.FromRegex(`[0-9a-fA-F]{40}`, true))
+		if baseline, err := parseOptionalSHA([]byte(sha + "\n")); err != nil || baseline != strings.ToLower(sha) {
+			ht.Fatalf("parseOptionalSHA(%q) = %q, %v", sha, baseline, err)
 		}
 
-		sha := strings.Repeat(hegel.Draw(ht, hegel.SampledFrom([]string{"a", "b", "c", "0", "1", "9"})), 40)
-
-		baseline, err := parseOptionalSHA([]byte(sha + "\n"))
-		if err != nil || baseline != sha {
-			ht.Fatalf("parseOptionalSHA() = %q, %v", baseline, err)
-		}
-
-		if empty, err := parseOptionalSHA(nil); err != nil || empty != "" {
-			ht.Fatalf("empty baseline = %q, %v", empty, err)
-		}
-
-		if _, err := parseOptionalSHA([]byte(" " + sha + "\n")); err == nil {
-			ht.Fatal("baseline with injected whitespace was accepted")
+		for _, invalid := range []string{" " + sha, sha[:39], sha + "a"} {
+			if _, err := parseOptionalSHA([]byte(invalid + "\n")); !errors.Is(err, errGitOutput) {
+				ht.Fatalf("parseOptionalSHA(%q) error = %v", invalid, err)
+			}
 		}
 	})
 }
@@ -69,17 +76,16 @@ func TestTreeParsingProperties(t *testing.T) {
 		if err != nil || bytes != wantBytes || files != int64(count) {
 			ht.Fatalf("parseTree() = %d bytes, %d files, %v; want %d, %d", bytes, files, err, wantBytes, count)
 		}
-
-		if count > 0 {
-			mutation := hegel.Draw(ht, hegel.SampledFrom([]string{
-				"not-a-tree-record\x00",
-				"100644 blob " + strings.Repeat("a", 40) + " -1\tfile\x00",
-				"100644 blob " + strings.Repeat("a", 40) + " 1\x00",
-				"\x00\x00",
-			}))
-			if _, _, err := parseTree([]byte(mutation)); err == nil {
-				ht.Fatalf("parseTree accepted malformed input %q", mutation)
-			}
-		}
 	})
+
+	for _, invalid := range []string{
+		"not-a-tree-record\x00",
+		"100644 blob " + strings.Repeat("a", 40) + " -1\tfile\x00",
+		"100644 blob " + strings.Repeat("a", 40) + " 1\x00",
+		"\x00\x00",
+	} {
+		if _, _, err := parseTree([]byte(invalid)); !errors.Is(err, errGitOutput) {
+			t.Fatalf("parseTree(%q) error = %v", invalid, err)
+		}
+	}
 }
