@@ -8,15 +8,28 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
 
-// ExtractFindings derives stable IDs from repository and fingerprint.
+// failedRun keeps private acquisition details alongside the run that produced
+// them. Only the embedded WorkflowRun is part of a published observation.
+type failedRun struct {
+	observation.WorkflowRun
+	Details struct {
+		Jobs     []databranch.JobEvidence `json:"job_evidence"`
+		Complete bool                     `json:"evidence_complete"`
+	} `json:"details"`
+}
+
+// extractFindings derives stable IDs from repository and fingerprint.
 // For failed runs the workflow kind and head SHA keep reruns on the same finding.
-func ExtractFindings(repository, reference string, observed map[string]any, observedAt time.Time) ([]observation.Finding, error) {
-	findings, err := decodeFindings(repository, observed)
+func extractFindings(repository, reference string, observed map[string]any, observedAt time.Time) ([]observation.Finding, map[string]failedRun, error) {
+	runs := make(map[string]failedRun)
+
+	findings, err := decodeFindings(repository, observed, runs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	observedAt = observedAt.UTC().Truncate(time.Second)
@@ -37,22 +50,24 @@ func ExtractFindings(repository, reference string, observed map[string]any, obse
 		return strings.Compare(left.ID, right.ID)
 	})
 
-	return findings, nil
+	return findings, runs, nil
 }
 
-func decodeFindings(repository string, observed map[string]any) ([]observation.Finding, error) {
+func decodeFindings(repository string, observed map[string]any, runs map[string]failedRun) ([]observation.Finding, error) {
 	findings := make([]observation.Finding, 0)
 
 	for _, value := range objectList(observed["failed_runs"]) {
-		var run observation.WorkflowRun
+		var run failedRun
 		if err := convertJSON(value, &run); err != nil {
 			return nil, fmt.Errorf("decode failed-run finding: %w", err)
 		}
 
 		run.Repository = repository
+		fingerprint := "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA
+		runs[fingerprint] = run
 		findings = append(findings, observation.Finding{
 			Kind:        "failed-run",
-			Fingerprint: "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA,
+			Fingerprint: fingerprint,
 			Summary:     observedFailureSummary(run.Name, value["details"]),
 			SourceURL:   run.AttemptURL(),
 		})

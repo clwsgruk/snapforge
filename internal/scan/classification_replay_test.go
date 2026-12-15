@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
@@ -17,27 +16,17 @@ func TestCollectedClassificationReplay(t *testing.T) {
 
 			observation := collectReplayObservation(t, fixture)
 
-			findings, err := ExtractFindings("snapcrafters/example", observationRef, observation, time.Now().UTC().Truncate(time.Second))
+			findings, runs, err := extractFindings("snapcrafters/example", observationRef, observation, time.Now().UTC().Truncate(time.Second))
 			if err != nil || len(findings) != 1 {
 				t.Fatalf("extract replay findings: got %d, want 1: %v", len(findings), err)
 			}
 
-			run, details, err := findingRun(findings[0], observation)
-			if err != nil {
-				t.Fatalf("bind replay evidence to failed run: %v", err)
-			}
-
-			evidence, err := databranch.DecodeJobEvidence(details["job_evidence"])
-			if err != nil {
-				t.Fatalf("decode replay evidence: %v", err)
-			}
-
-			complete, _ := details["evidence_complete"].(bool)
+			run := runs[findings[0].Fingerprint]
 			agent := &replayClassifier{}
 			service := triage.New(triage.Registry(), agent)
 			signal, jobs, err := service.ClassifyJobs(t.Context(), triage.Input{
 				Finding: findings[0], BaseSHA: run.HeadSHA, WorkflowPath: run.Path, RunAttempt: run.Attempt,
-			}, assessmentJobs(evidence), complete)
+			}, assessmentJobs(run.Details.Jobs), run.Details.Complete)
 
 			want := fixture.Expected
 			if agent.calls != want.AgentCalls {

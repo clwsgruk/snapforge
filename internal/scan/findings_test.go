@@ -24,12 +24,12 @@ func TestFindingIdentityIsStableAcrossObservationReferences(t *testing.T) {
 		}}}
 		firstTime := time.Unix(hegel.Draw(ht, hegel.Integers[int64](1_700_000_000, 1_800_000_000)), 0).UTC()
 
-		first, err := ExtractFindings(repository, "scan:first", observed, firstTime)
+		first, _, err := extractFindings(repository, "scan:first", observed, firstTime)
 		if err != nil {
 			ht.Fatalf("extract first finding: %v", err)
 		}
 
-		second, err := ExtractFindings(repository, "scan:second", observed, firstTime.Add(time.Hour))
+		second, _, err := extractFindings(repository, "scan:second", observed, firstTime.Add(time.Hour))
 		if err != nil {
 			ht.Fatalf("extract second finding: %v", err)
 		}

@@ -21,51 +21,22 @@ import (
 // longer available or has changed since the observation.
 var ErrClassificationSourceChanged = errors.New("classification source does not match the observed failed attempt")
 
-func classificationSources(result RepositoryResult) ([]operation.ClassificationSource, error) {
-	var sources []operation.ClassificationSource
-
-	for _, assessment := range result.Assessments {
-		if !assessment.AgentRequired {
-			continue
-		}
-
-		index := slices.IndexFunc(result.Findings, func(finding observation.Finding) bool {
-			return finding.ID == assessment.Classification.FindingID
-		})
-		if index < 0 {
-			return nil, ErrClassificationSourceChanged
-		}
-
-		finding := result.Findings[index]
-
-		run, details, err := findingRun(finding, result.Observation)
-		if err != nil {
-			return nil, err
-		}
-
-		jobs, err := databranch.DecodeJobEvidence(details["job_evidence"])
-		if err != nil {
-			return nil, fmt.Errorf("decode classification evidence: %w", err)
-		}
-
-		complete, _ := details["evidence_complete"].(bool)
-		source := operation.ClassificationSource{
-			FindingID: finding.ID, ObservationRef: finding.ObservationRef, ObservedAt: finding.LastSeenAt,
-			AssessmentID: assessment.Classification.ID, PolicyRevision: assessment.PolicyRevision,
-			RunID: run.ID, RunAttempt: run.Attempt, WorkflowPath: run.Path, HeadSHA: run.HeadSHA,
-			EvidenceDigest: classificationEvidenceDigest(jobs),
-		}
-
-		eligibleJob := slices.ContainsFunc(jobs, func(job databranch.JobEvidence) bool {
-			return job.Conclusion != "cancelled" && job.Complete && !job.OmittedDiagnostics
-		})
-		if complete && eligibleJob && source.Validate() == nil && source.MatchesFinding(finding) &&
-			source.MatchesAssessment(result.Repository, assessment.Classification) {
-			sources = append(sources, source)
-		}
+func (run failedRun) classificationSource(finding observation.Finding, assessment triage.Assessment) (operation.ClassificationSource, bool) {
+	if !assessment.AgentRequired || !run.Details.Complete || !slices.ContainsFunc(run.Details.Jobs, func(job databranch.JobEvidence) bool {
+		return job.Conclusion != "cancelled" && job.Complete && !job.OmittedDiagnostics
+	}) {
+		return operation.ClassificationSource{}, false
 	}
 
-	return sources, nil
+	source := operation.ClassificationSource{
+		FindingID: finding.ID, ObservationRef: finding.ObservationRef, ObservedAt: finding.LastSeenAt,
+		AssessmentID: assessment.Classification.ID, PolicyRevision: assessment.PolicyRevision,
+		RunID: run.ID, RunAttempt: run.Attempt, WorkflowPath: run.Path, HeadSHA: run.HeadSHA,
+		EvidenceDigest: classificationEvidenceDigest(run.Details.Jobs),
+	}
+
+	return source, source.Validate() == nil && source.MatchesFinding(finding) &&
+		source.MatchesAssessment(finding.Repository, assessment.Classification)
 }
 
 func classificationEvidenceDigest(jobs []databranch.JobEvidence) string {

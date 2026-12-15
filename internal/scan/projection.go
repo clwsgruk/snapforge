@@ -42,18 +42,13 @@ func projectRepository(result RepositoryResult) (operation.RepositoryScan, error
 		classifications[index].Evidence = boundedEvidence(classifications[index].Evidence)
 	}
 
-	sources, err := classificationSources(result)
-	if err != nil {
-		return operation.RepositoryScan{}, err
-	}
-
 	return operation.RepositoryScan{
 		Repository:            result.Repository,
 		Complete:              true,
 		Observation:           &observed,
 		Findings:              findings,
 		Classifications:       classifications,
-		ClassificationSources: sources,
+		ClassificationSources: result.sources,
 	}, nil
 }
 
@@ -68,7 +63,7 @@ func incompleteRepository(result RepositoryResult) operation.RepositoryScan {
 func markRepositoryIncomplete(result *RepositoryResult, reason string) {
 	result.Complete = false
 	result.Error = reason
-	result.ObservationRef = ""
+	result.sources = nil
 	result.Observation = nil
 	result.Findings = []observation.Finding{}
 	result.Assessments = []triage.Assessment{}

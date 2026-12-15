@@ -71,7 +71,7 @@ func TestFailedDetailUsesOnlyFailedJobEvidenceFromObservedAttempt(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	findings, err := ExtractFindings("snapcrafters/audacity", "scan:release", observed, time.Unix(0, 0))
+	findings, _, err := extractFindings("snapcrafters/audacity", "scan:release", observed, time.Unix(0, 0))
 	if err != nil || len(findings) != 1 || findings[0].Summary != "Step “Build snap” failed. Process exited with code 4." {
 		t.Fatalf("published failed step and annotation: findings=%+v err=%v", findings, err)
 	}

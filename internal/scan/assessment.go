@@ -5,70 +5,40 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
 var errFindingRunAbsent = errors.New("failed run is absent from its observation")
 
-func assessFailedRuns(ctx context.Context, service *triage.Service, findingList []observation.Finding, observed map[string]any, reference string, assessedAt time.Time) ([]triage.Assessment, error) {
-	assessments := make([]triage.Assessment, 0)
-
-	for _, finding := range findingList {
+func (result *RepositoryResult) assessFailedRuns(ctx context.Context, service *triage.Service, runs map[string]failedRun) error {
+	for _, finding := range result.Findings {
 		if finding.Kind != "failed-run" {
 			continue
 		}
 
-		run, details, err := findingRun(finding, observed)
-		if err != nil {
-			return assessments, err
-		}
-
-		complete, _ := details["evidence_complete"].(bool)
-
-		acquired, err := databranch.DecodeJobEvidence(details["job_evidence"])
-		if err != nil {
-			return assessments, fmt.Errorf("decode job evidence for %s: %w", finding.ID, err)
+		run, ok := runs[finding.Fingerprint]
+		if !ok {
+			return fmt.Errorf("%w: %s", errFindingRunAbsent, finding.ID)
 		}
 
 		assessment, err := service.Assess(ctx, triage.AssessmentInput{
-			Finding:        finding,
-			ObservationRef: reference,
-			BaseSHA:        run.HeadSHA,
-			WorkflowPath:   run.Path,
-			RunAttempt:     run.Attempt,
-			Jobs:           assessmentJobs(acquired),
-			Complete:       complete,
-			AssessedAt:     assessedAt,
+			Finding: finding, ObservationRef: finding.ObservationRef, AssessedAt: finding.LastSeenAt,
+			BaseSHA: run.HeadSHA, WorkflowPath: run.Path, RunAttempt: run.Attempt,
+			Jobs: assessmentJobs(run.Details.Jobs), Complete: run.Details.Complete,
 		})
 		if err != nil {
-			return assessments, fmt.Errorf("classify %s: %w", finding.ID, err)
+			return fmt.Errorf("classify %s: %w", finding.ID, err)
 		}
 
-		assessments = append(assessments, assessment)
-	}
-
-	return assessments, nil
-}
-
-func findingRun(finding observation.Finding, observed map[string]any) (observation.WorkflowRun, map[string]any, error) {
-	for _, value := range objectList(observed["failed_runs"]) {
-		var run observation.WorkflowRun
-		if err := convertJSON(value, &run); err != nil {
-			return observation.WorkflowRun{}, nil, fmt.Errorf("decode run for %s: %w", finding.ID, err)
-		}
-
-		if "failed-run:"+run.WorkflowKind+":"+run.HeadSHA == finding.Fingerprint {
-			details, _ := value["details"].(map[string]any)
-
-			return run, details, nil
+		result.Assessments = append(result.Assessments, assessment)
+		if source, ok := run.classificationSource(finding, assessment); ok {
+			result.sources = append(result.sources, source)
 		}
 	}
 
-	return observation.WorkflowRun{}, nil, fmt.Errorf("%w: %s", errFindingRunAbsent, finding.ID)
+	return nil
 }
 
 func assessmentJobs(jobs []databranch.JobEvidence) []triage.JobEvidence {

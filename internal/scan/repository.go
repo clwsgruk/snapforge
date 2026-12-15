@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
+	"github.com/clwsgruk/snapforge/internal/operation"
 	"github.com/clwsgruk/snapforge/internal/triage"
 )
 
@@ -151,14 +152,14 @@ func (s *Service) get(ctx context.Context, path string, target any, scope, now s
 // expected repository. Complete is false when any acquisition or decoding gap
 // makes absence unsafe; reducers must then retain previous unresolved findings.
 type RepositoryResult struct {
-	Repository     string
-	Complete       bool
-	CollectedAt    time.Time
-	ObservationRef string
-	Observation    map[string]any
-	Findings       []observation.Finding
-	Assessments    []triage.Assessment
-	Error          string
+	Repository  string
+	Complete    bool
+	CollectedAt time.Time
+	sources     []operation.ClassificationSource
+	Observation map[string]any
+	Findings    []observation.Finding
+	Assessments []triage.Assessment
+	Error       string
 }
 
 // collectRepositoryResult is the shared acquisition and deterministic triage path.
@@ -188,7 +189,6 @@ func (s *Service) collectRepositoryResult(ctx context.Context, options Options, 
 		return result
 	}
 
-	result.ObservationRef = reference
 	result.Observation = redacted
 
 	result.Complete = collectorErrors(redacted) == 0
@@ -196,7 +196,9 @@ func (s *Service) collectRepositoryResult(ctx context.Context, options Options, 
 		result.Error = "repository observation is incomplete"
 	}
 
-	result.Findings, err = ExtractFindings(repository, reference, redacted, result.CollectedAt)
+	var runs map[string]failedRun
+
+	result.Findings, runs, err = extractFindings(repository, reference, redacted, result.CollectedAt)
 	if err != nil {
 		result.Complete = false
 		result.Error = "repository findings could not be decoded"
@@ -205,11 +207,12 @@ func (s *Service) collectRepositoryResult(ctx context.Context, options Options, 
 		return result
 	}
 
-	result.Assessments, err = assessFailedRuns(ctx, classifier, result.Findings, redacted, reference, result.CollectedAt)
+	err = result.assessFailedRuns(ctx, classifier, runs)
 	if err != nil {
 		result.Complete = false
 		result.Error = "repository findings could not be classified"
 		result.Assessments = []triage.Assessment{}
+		result.sources = nil
 	}
 
 	return result
