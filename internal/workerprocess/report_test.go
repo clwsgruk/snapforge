@@ -40,20 +40,37 @@ func TestInvalidOutputLeavesFileUnchanged(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
 		value := hegel.Draw(ht, hegel.Text().MaxSize(100).ExcludeCharacters("\r\n\x00"))
 
-		key := hegel.Draw(ht, hegel.SampledFrom([]string{"", "0a", "-a", "a:", "a=", "a\n", "valid"}))
-		if key == "valid" {
-			value += hegel.Draw(ht, hegel.SampledFrom([]string{"\r", "\n", "\x00"})) + "extra=1"
-		}
-
-		entries := map[string]string{"ok": "one", key: value, "z": "two"}
-		if err := AppendGitHubOutputs(path, entries); !errors.Is(err, errGitHubOutput) {
-			ht.Fatalf("accepted %q=%q: %v", key, value, err)
+		for key, invalid := range map[string]string{
+			"": value, "0a": value, "-a": value, "a:": value, "a=": value, "a\n": value,
+			"CR": value + "\rextra=1", "LF": value + "\nextra=1", "NUL": value + "\x00extra=1",
+		} {
+			entries := map[string]string{"ok": "one", key: invalid, "z": "two"}
+			if err := AppendGitHubOutputs(path, entries); !errors.Is(err, errGitHubOutput) {
+				ht.Fatalf("accepted %q=%q: %v", key, invalid, err)
+			}
 		}
 
 		if data, err := os.ReadFile(path); err != nil || string(data) != prior {
 			ht.Fatalf("changed outputs %q, %v", data, err)
 		}
 	}, hegel.WithTestCases(1000))
+}
+
+func TestOptionalGitHubOutput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "outputs")
+
+	invalid := map[string]string{"key": "a\nb"}
+	if err := AppendGitHubOutputs("", invalid); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := AppendGitHubOutputs(path, invalid); !errors.Is(err, errGitHubOutput) {
+		t.Fatalf("invalid output: %v", err)
+	}
+
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("invalid output created a file: %v", err)
+	}
 }
 
 var errPhaseFailed = errors.New("phase failed")
