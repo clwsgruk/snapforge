@@ -91,9 +91,13 @@ func measureEnvelope(measure *Measure) Envelope {
 }
 
 func assertEnvelopeRoundTrip(ht *hegel.T, envelope Envelope) {
-	data, err := json.Marshal(envelope)
+	data, err := Encode(envelope)
 	if err != nil {
 		ht.Fatalf("marshal envelope: %v", err)
+	}
+
+	if len(data) > MaxEnvelopeBytes || !bytes.HasSuffix(data, []byte("}\n")) {
+		ht.Fatalf("non-canonical envelope of %d bytes", len(data))
 	}
 
 	decoded, err := Decode(data)
@@ -101,7 +105,7 @@ func assertEnvelopeRoundTrip(ht *hegel.T, envelope Envelope) {
 		ht.Fatalf("Decode() rejected a valid section: %v", err)
 	}
 
-	again, err := json.Marshal(decoded)
+	again, err := Encode(decoded)
 	if err != nil {
 		ht.Fatalf("marshal decoded section: %v", err)
 	}

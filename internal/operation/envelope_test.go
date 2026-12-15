@@ -5,34 +5,89 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"hegel.dev/go/hegel"
 )
 
-// TestValidEnvelopesRoundTrip checks that every contract-satisfying envelope
-// validates and survives encode→decode→encode byte for byte.
 func TestValidEnvelopesRoundTrip(t *testing.T) {
 	t.Parallel()
-
 	hegel.Test(t, func(ht *hegel.T) {
-		envelope := drawEnvelope(ht, false)
-		if err := envelope.Validate(); err != nil {
-			ht.Fatalf("generated envelope is invalid: %v", err)
-		}
-
-		data := mustEncode(ht, envelope)
-
-		decoded, err := Decode(data)
-		if err != nil {
-			ht.Fatalf("Decode(%s): %v", data, err)
-		}
-
-		if again := mustEncode(ht, decoded); !bytes.Equal(again, data) {
-			ht.Fatalf("round trip changed the envelope:\n got %s\nwant %s", again, data)
-		}
+		assertEnvelopeRoundTrip(ht, drawEnvelope(ht, false))
 	})
+}
+
+// Classification and staging carry sections that cannot occur on every
+// normalized worker result, so generate them apart from drawEnvelope.
+func TestPublishedResultEnvelopesRoundTrip(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		source := ClassificationSource{
+			FindingID: "finding-test", ObservationRef: "scan:42", ObservedAt: drawInstant(ht),
+			PolicyRevision: ClassificationPolicyRevision, AssessmentID: "classification-test",
+			RunID: hegel.Draw(ht, hegel.Integers[int64](1, 1<<53)), RunAttempt: 1,
+			WorkflowPath: ".github/workflows/ci.yml", HeadSHA: strings.Repeat("a", 40), EvidenceDigest: hegel.Draw(ht, digests),
+		}
+		run := drawRun(ht)
+		run.Workflow = MonitorWorkflow
+
+		subject := Subject{Repository: "snapcrafters/example", FindingID: source.FindingID}
+		assertEnvelopeRoundTrip(ht, Envelope{
+			SchemaVersion: SchemaVersion, EventID: "evt-classify", OperationID: source.ClassificationID(subject.Repository),
+			Kind: KindClassify, Run: &run, Subject: subject, OccurredAt: source.ObservedAt, Status: StatusSucceeded, Outcome: OutcomeCompleted,
+			Reason: ClassificationReason(OutcomeCompleted), Classification: &ClassificationResult{Source: source, Disposition: observation.Unknown},
+		})
+
+		stage := testRepairEnvelope(testRepairCandidate(), source.EvidenceDigest)
+		stage.Subject, stage.Run, stage.Outcome, stage.Evidence = subject, &run, OutcomeStaged, nil
+		proposal := &StagedProposal{
+			BaseSHA: source.HeadSHA, TreeSHA: strings.Repeat("b", 40), PatchDigest: hegel.Draw(ht, digests),
+			StagingRepository: "clwsgruk/example", StagingBranch: "maintenance/example-0123456789abcdef",
+			StagingCommitSHA: strings.Repeat("c", 40), PRTitle: "fix: repair build",
+		}
+		proposal.CompareURL = "https://github.com/" + proposal.StagingRepository + "/compare/" + proposal.BaseSHA + "..." + proposal.StagingCommitSHA
+		stage.Staging = &RepairStaging{
+			ValidationEventID: "evt-validation", ValidationAttempt: hegel.Draw(ht, hegel.Integers(1, run.Attempt)),
+			CandidateDigest: source.EvidenceDigest, Proposal: proposal,
+		}
+
+		assertEnvelopeRoundTrip(ht, stage)
+	})
+}
+
+func TestEnvelopeEncodingLimit(t *testing.T) {
+	e := testEnvelope(t)
+	e.Subject.Repository = "o/"
+
+	base, err := json.MarshalIndent(e, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A synthetic long repository name varies encoded size independently
+	// of the bounded diagnostic and evidence fields.
+	for _, size := range []int{MaxEnvelopeBytes - 1, MaxEnvelopeBytes, MaxEnvelopeBytes + 1} {
+		e.Subject.Repository = "o/" + strings.Repeat("a", size-len(base)-1)
+
+		data, err := Encode(e)
+		if size > MaxEnvelopeBytes {
+			if !errors.Is(err, ErrInvalid) || data != nil {
+				t.Fatalf("oversized envelope encoded %d bytes, error %v", len(data), err)
+			}
+
+			continue
+		}
+
+		if err != nil || len(data) != size || data[size-1] != '\n' {
+			t.Fatalf("envelope size = %d, want %d with final newline, error %v", len(data), size, err)
+		}
+
+		if decoded, err := Decode(data); err != nil || decoded.Subject != e.Subject {
+			t.Fatalf("envelope at %d bytes did not round-trip: %v", size, err)
+		}
+	}
 }
 
 type violation struct {
@@ -205,30 +260,29 @@ func TestDecodeRejectsOversizedEnvelope(t *testing.T) {
 	})
 }
 
-// TestEligibleForStagingMatchesItsDefinition checks staging eligibility
-// against an independent statement of the rule for valid and invalid envelopes.
-func TestEligibleForStagingMatchesItsDefinition(t *testing.T) {
-	t.Parallel()
+func TestStagingRequiresValidatedRepairAndMatchingEvidence(t *testing.T) {
+	e := testEnvelope(t)
+	if !e.EligibleForStaging() {
+		t.Fatal("validated repair was ineligible")
+	}
 
-	hegel.Test(t, func(ht *hegel.T) {
-		envelope := drawEnvelope(ht, hegel.Draw(ht, hegel.Booleans()))
-		if hegel.Draw(ht, hegel.Booleans()) {
-			violation := hegel.Draw(ht, hegel.SampledFrom(violations))
-			ht.Note("invalidating violation: " + violation.name)
-			violation.mutate(ht, &envelope)
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Envelope)
+	}{
+		{"outcome", func(e *Envelope) { e.Status, e.Outcome = StatusFailed, OutcomeWorkerError }},
+		{"no evidence", func(e *Envelope) { e.Evidence = nil }},
+		{"other run", func(e *Envelope) { e.Evidence[1].RunID++ }},
+		{"other attempt", func(e *Envelope) { e.Evidence[1].RunAttempt++ }},
+	} {
+		changed := e
+		changed.Evidence = []EvidenceRef{e.Evidence[0], e.Evidence[0]}
+		tc.mutate(&changed)
+
+		if err := changed.Validate(); err != nil || changed.EligibleForStaging() {
+			t.Errorf("%s: want valid, ineligible repair, validation error %v", tc.name, err)
 		}
-
-		want := envelope.Validate() == nil && envelope.Kind == KindRepair && envelope.Status == StatusSucceeded &&
-			envelope.Outcome == OutcomeValidated && envelope.RepairIteration >= 1 && envelope.Run != nil && len(envelope.Evidence) > 0
-
-		for _, ref := range envelope.Evidence {
-			want = want && envelope.Run != nil && ref.RunID == envelope.Run.ID && ref.RunAttempt == envelope.Run.Attempt
-		}
-
-		if got := envelope.EligibleForStaging(); got != want {
-			ht.Fatalf("EligibleForStaging() = %t, want %t for %+v", got, want, envelope)
-		}
-	})
+	}
 }
 
 // TestInvalidCandidatesAreNeverEligibleForStaging checks the validity guard
@@ -238,14 +292,8 @@ func TestInvalidCandidatesAreNeverEligibleForStaging(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		candidate := drawEnvelope(ht, true)
-		run := drawRun(ht)
-		candidate.Kind, candidate.Run = KindRepair, &run
-		candidate.ScanResult, candidate.Measure = nil, nil
-		candidate.Status, candidate.Outcome = StatusSucceeded, OutcomeValidated
-		candidate.OperatorRetryAllowed = false
-		candidate.RepairIteration = hegel.Draw(ht, hegel.Integers(1, MaxRepairIterations))
-		candidate.Evidence, candidate.RepairAttempts = nil, nil
+		candidate := testRepairEnvelope(testRepairCandidate(), hegel.Draw(ht, digests))
+		run := *candidate.Run
 
 		for range hegel.Draw(ht, hegel.Integers(1, 3)) {
 			ref := drawEvidence(ht, run)
@@ -274,11 +322,8 @@ func TestInvalidCandidatesAreNeverEligibleForStaging(t *testing.T) {
 		}
 
 		for _, invalidation := range invalidations {
-			broken, err := Decode(mustEncode(ht, candidate))
-			if err != nil {
-				ht.Fatalf("decode staging candidate: %v", err)
-			}
-
+			broken := candidate
+			broken.Evidence = slices.Clone(candidate.Evidence)
 			invalidation.mutate(ht, &broken)
 
 			if broken.Validate() == nil {

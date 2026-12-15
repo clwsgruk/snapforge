@@ -138,5 +138,10 @@ func (c RepairCandidate) Encode() ([]byte, error) {
 		return nil, fmt.Errorf("encode repair candidate: %w", err)
 	}
 
-	return append(data, '\n'), nil
+	data = append(data, '\n')
+	if len(data) > MaxRepairCandidateBytes {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidRepairCandidate, errRepairCandidateTooLarge)
+	}
+
+	return data, nil
 }

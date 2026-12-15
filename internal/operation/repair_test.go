@@ -2,6 +2,8 @@ package operation
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -9,7 +11,7 @@ import (
 	"hegel.dev/go/hegel"
 )
 
-func testRepairCandidate(ht *hegel.T) RepairCandidate {
+func testRepairCandidate() RepairCandidate {
 	run := Run{Repository: "clwsgruk/snapforge", Workflow: MonitorWorkflow, ID: 90210, Attempt: 2}
 	commands := func(name string) []RepairCommandEvidence {
 		return []RepairCommandEvidence{{
@@ -31,14 +33,9 @@ func testRepairCandidate(ht *hegel.T) RepairCandidate {
 		Repository: "snapcrafters/example", FindingID: "finding-1",
 		BaseSHA: strings.Repeat("a", 40), TreeSHA: strings.Repeat("b", 40),
 		PatchDigest: "sha256:" + strings.Repeat("c", 64), SnapDigest: "sha256:" + strings.Repeat("d", 64),
-		PRTitle: "fix(build): repair native snap build", Summary: Diagnostic("repair " + hegel.Draw(ht, hegel.Text().MaxSize(80))),
-		IssueSummary: Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(80))),
-		HowToTest:    Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(80))),
-		Commits:      []RepairCommit{{Subject: "fix(build): repair native snap build", Body: "Explain the native build repair.", Paths: []string{"snap/snapcraft.yaml"}}},
-		Agent: RepairAgentStats{
-			Model: "openrouter/example/model", InputTokens: hegel.Draw(ht, hegel.Integers[int64](0, 1_000_000)),
-			OutputTokens: hegel.Draw(ht, hegel.Integers[int64](0, 1_000_000)), RunnerSeconds: hegel.Draw(ht, hegel.Integers[int64](0, 10_000)),
-		},
+		PRTitle: "fix(build): repair native snap build", Summary: "Repair native snap build.",
+		Commits:    []RepairCommit{{Subject: "fix(build): repair native snap build", Body: "Explain the native build repair.", Paths: []string{"snap/snapcraft.yaml"}}},
+		Agent:      RepairAgentStats{Model: "openrouter/example/model"},
 		Validators: validators,
 	}
 }
@@ -60,7 +57,14 @@ func testRepairEnvelope(candidate RepairCandidate, bundleDigest string) Envelope
 
 func TestRepairCandidateRoundTripAndEnvelopeBinding(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		candidate := testRepairCandidate(ht)
+		candidate := testRepairCandidate()
+		candidate.Summary = Diagnostic("repair " + hegel.Draw(ht, hegel.Text().MaxSize(80)))
+		candidate.IssueSummary = Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(80)))
+		candidate.HowToTest = Diagnostic(hegel.Draw(ht, hegel.Text().MaxSize(80)))
+		candidate.Agent.InputTokens = hegel.Draw(ht, hegel.Integers[int64](0, 1_000_000))
+		candidate.Agent.OutputTokens = hegel.Draw(ht, hegel.Integers[int64](0, 1_000_000))
+		candidate.Agent.RunnerSeconds = hegel.Draw(ht, hegel.Integers[int64](0, 10_000))
+
 		bundleDigest := "sha256:" + strings.Repeat("e", 64)
 		envelope := testRepairEnvelope(candidate, bundleDigest)
 
@@ -89,74 +93,110 @@ func TestRepairCandidateRoundTripAndEnvelopeBinding(t *testing.T) {
 	}, hegel.WithTestCases(40))
 }
 
+func TestRepairCandidateEncodingLimit(t *testing.T) {
+	candidate := testRepairCandidate()
+
+	// JSON escapes ampersands to six bytes. Leave room for the final path
+	// to set the exact wire length including indentation and the newline.
+	paths := []string{"src/é"}
+	for i := range 199 {
+		paths = append(paths, fmt.Sprintf("src/%03d/%s", i, strings.Repeat("&", 870)))
+	}
+
+	candidate.Commits[0].Paths = paths
+
+	base, err := json.MarshalIndent(candidate, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, size := range []int{MaxRepairCandidateBytes - 1, MaxRepairCandidateBytes, MaxRepairCandidateBytes + 1} {
+		padding := size - len(base) - 1
+		paths[0] = "src/é" + strings.Repeat("&", padding/6) + strings.Repeat("x", padding%6)
+
+		data, err := candidate.Encode()
+		if size > MaxRepairCandidateBytes {
+			if !errors.Is(err, errRepairCandidateTooLarge) || data != nil {
+				t.Fatalf("oversized manifest encoded %d bytes, error %v", len(data), err)
+			}
+
+			continue
+		}
+
+		if err != nil || len(data) != size || data[size-1] != '\n' {
+			t.Fatalf("manifest size = %d, want %d with final newline, error %v", len(data), size, err)
+		}
+
+		decoded, err := DecodeRepairCandidate(data)
+		if err != nil || decoded.Commits[0].Paths[0] != paths[0] {
+			t.Fatalf("manifest at %d bytes did not round-trip: %v", size, err)
+		}
+	}
+}
+
 func TestRepairCandidateRejectsBindingMutations(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		candidate := testRepairCandidate(ht)
-		bundleDigest := "sha256:" + strings.Repeat("e", 64)
-		envelope := testRepairEnvelope(candidate, bundleDigest)
+	digest := PayloadDigest([]byte("candidate"))
 
-		switch hegel.Draw(ht, hegel.Integers(0, 16)) {
-		case 0:
-			candidate.OperationID = "op-other"
-		case 1:
-			candidate.Run.ID++
-		case 2:
-			candidate.Run.Attempt++
-		case 3:
-			candidate.RepairIteration = MaxRepairIterations + 1
-		case 4:
-			candidate.Repository = "snapcrafters/other"
-		case 5:
-			candidate.FindingID = "finding-other"
-		case 6:
-			candidate.BaseSHA = "not-a-base"
-		case 7:
-			candidate.TreeSHA = "not-a-tree"
-		case 8:
-			candidate.PatchDigest = ""
-		case 9:
-			candidate.SnapDigest = ""
-		case 10:
-			candidate.Validators[0].Status = "failed"
-		case 11:
-			candidate.Validators[0].Commands[0].LogPath = "../runner.log"
-		case 12:
-			candidate.Validators[0].Commands[0].LogDigest = ""
-		case 13:
-			candidate.PRTitle = "repair this somehow"
-		case 14:
-			candidate.IssueSummary = "token=private"
-		case 15:
-			candidate.HowToTest = strings.Repeat("é", MaxDiagnosticRunes+1)
-		default:
-			candidate.Commits[0].Paths = append(candidate.Commits[0].Paths, candidate.Commits[0].Paths[0])
-		}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*RepairCandidate)
+	}{
+		{"operation", func(c *RepairCandidate) { c.OperationID = "op-other" }},
+		{"run", func(c *RepairCandidate) { c.Run.ID++ }},
+		{"attempt", func(c *RepairCandidate) { c.Run.Attempt++ }},
+		{"iteration", func(c *RepairCandidate) { c.RepairIteration = MaxRepairIterations + 1 }},
+		{"repository", func(c *RepairCandidate) { c.Repository = "snapcrafters/other" }},
+		{"finding", func(c *RepairCandidate) { c.FindingID = "finding-other" }},
+		{"base", func(c *RepairCandidate) { c.BaseSHA = "not-a-base" }},
+		{"tree", func(c *RepairCandidate) { c.TreeSHA = "not-a-tree" }},
+		{"patch", func(c *RepairCandidate) { c.PatchDigest = "" }},
+		{"snap", func(c *RepairCandidate) { c.SnapDigest = "" }},
+		{"validator", func(c *RepairCandidate) { c.Validators[0].Status = "failed" }},
+		{"log path", func(c *RepairCandidate) { c.Validators[0].Commands[0].LogPath = "../runner.log" }},
+		{"log digest", func(c *RepairCandidate) { c.Validators[0].Commands[0].LogDigest = "" }},
+		{"title", func(c *RepairCandidate) { c.PRTitle = "repair this somehow" }},
+		{"issue", func(c *RepairCandidate) { c.IssueSummary = "token=private" }},
+		{"test instructions", func(c *RepairCandidate) { c.HowToTest = strings.Repeat("é", MaxDiagnosticRunes+1) }},
+		{"duplicate path", func(c *RepairCandidate) { c.Commits[0].Paths = append(c.Commits[0].Paths, c.Commits[0].Paths[0]) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := testRepairCandidate()
+			e := testRepairEnvelope(c, digest)
+			tc.mutate(&c)
 
-		if err := candidate.ValidateForEnvelope(envelope, bundleDigest); err == nil {
-			ht.Fatal("mutated candidate binding was accepted")
-		}
+			if err := c.ValidateForEnvelope(e, digest); !errors.Is(err, ErrInvalidRepairCandidate) {
+				t.Fatalf("mutation error = %v, want ErrInvalidRepairCandidate", err)
+			}
+		})
+	}
+}
 
-		wrongDigest := "sha256:" + strings.Repeat("f", 64)
-		if err := candidate.ValidateForEnvelope(envelope, wrongDigest); err == nil {
-			ht.Fatal("candidate accepted an envelope for a different bundle digest")
-		}
-	}, hegel.WithTestCases(40))
+func TestRepairCandidateRequiresExactBundleDigest(t *testing.T) {
+	c := testRepairCandidate()
+	digest := PayloadDigest([]byte("candidate"))
+
+	e := testRepairEnvelope(c, digest)
+	if err := c.ValidateForEnvelope(e, digest); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := c.ValidateForEnvelope(e, PayloadDigest([]byte("other"))); !errors.Is(err, ErrInvalidRepairCandidate) {
+		t.Fatalf("bundle mismatch error = %v, want ErrInvalidRepairCandidate", err)
+	}
 }
 
 func TestRepairCandidateAllowsPureGoArchitectureEvidence(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		candidate := testRepairCandidate(ht)
+	candidate := testRepairCandidate()
 
-		candidate.Validators[1].Commands = []RepairCommandEvidence{}
-		if err := candidate.Validate(); err != nil {
-			ht.Fatalf("pure-Go architecture validator required a synthetic command: %v", err)
-		}
-	}, hegel.WithTestCases(20))
+	candidate.Validators[1].Commands = []RepairCommandEvidence{}
+	if err := candidate.Validate(); err != nil {
+		t.Fatalf("pure-Go architecture validator required a synthetic command: %v", err)
+	}
 }
 
 func TestRepairCandidateParitySupportsEmptyWorkflowAndRecoveredPack(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		candidate := testRepairCandidate(ht)
+		candidate := testRepairCandidate()
 		candidate.Validators[0].Commands = nil
 		build := &candidate.Validators[2]
 		pack := build.Commands[0]
@@ -182,7 +222,7 @@ func TestRepairCandidateParitySupportsEmptyWorkflowAndRecoveredPack(t *testing.T
 
 func TestDecodeRepairCandidateRejectsUnknownFields(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		candidate := testRepairCandidate(ht)
+		candidate := testRepairCandidate()
 
 		encoded, err := json.Marshal(candidate)
 		if err != nil {

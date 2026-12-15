@@ -16,9 +16,10 @@ func Encode(envelope Envelope) ([]byte, error) {
 		return nil, fmt.Errorf("encode operation envelope: %w", err)
 	}
 
+	data = append(data, '\n')
 	if len(data) > MaxEnvelopeBytes {
 		return nil, fmt.Errorf("%w: encoded envelope is too large", ErrInvalid)
 	}
 
-	return append(data, '\n'), nil
+	return data, nil
 }

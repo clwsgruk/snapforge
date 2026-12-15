@@ -1,7 +1,6 @@
 package operation
 
 import (
-	"encoding/json"
 	"fmt"
 	"path"
 	"regexp"
@@ -108,9 +107,6 @@ func (c RepairCandidate) Validate() error {
 			logPaths[command.LogPath] = true
 		}
 	}
-
-	encoded, err := json.Marshal(c)
-	p.check(err == nil && len(encoded) <= MaxRepairCandidateBytes, "candidate must encode to at most %d bytes", MaxRepairCandidateBytes)
 
 	return p.err()
 }
