@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -21,7 +19,6 @@ var (
 
 	errMissingPRSubmitter = errors.New("pull request submitter is not configured")
 	errInvalidPRURL       = errors.New("pull request submitter returned an invalid target URL")
-	prNumberPath          = regexp.MustCompile(`^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
 )
 
 func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, request Request, action databranch.PendingAction, dashboard databranch.Dashboard) (operation.Envelope, error) {
@@ -57,26 +54,22 @@ func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, reques
 		return operation.Envelope{}, fmt.Errorf("open or reuse approved pull request: %w", err)
 	}
 
-	if !validPullRequestURL(action.Repository, prURL) {
-		return operation.Envelope{}, fmt.Errorf("%w: %q", errInvalidPRURL, prURL)
-	}
-
-	number, err := strconv.Atoi(prURL[strings.LastIndex(prURL, "/")+1:])
+	receipt, err := pullRequestReceipt(action.Repository, prURL)
 	if err != nil {
-		return operation.Envelope{}, fmt.Errorf("parse validated pull request number: %w", err)
+		return operation.Envelope{}, err
 	}
 
-	receipt := operation.EffectReceipt{Effect: operation.EffectPullRequest, Repository: action.Repository, URL: prURL, Number: number}
-
-	return withReceipt(request, operation.OutcomeCompleted, "pull request opened or reused: "+prURL, receipt), nil
+	return withReceipt(request, operation.OutcomeCompleted, "pull request opened or reused: "+prURL, *receipt), nil
 }
 
-func validPullRequestURL(repository, value string) bool {
-	parsed, err := url.Parse(value)
-	if err != nil || parsed.Scheme != "https" || parsed.Host != "github.com" || parsed.User != nil ||
-		parsed.RawQuery != "" || parsed.Fragment != "" || parsed.ForceQuery || !prNumberPath.MatchString(parsed.Path) {
-		return false
+// Only accept the exact URL that the publisher can bind to a positive PR number.
+func pullRequestReceipt(repository, url string) (*operation.EffectReceipt, error) {
+	raw, ok := strings.CutPrefix(url, "https://github.com/"+repository+"/pull/")
+
+	number, err := strconv.Atoi(raw)
+	if !ok || !operation.ValidRepository(repository) || err != nil || number <= 0 || strconv.Itoa(number) != raw {
+		return nil, errInvalidPRURL
 	}
 
-	return strings.HasPrefix(parsed.Path, "/"+repository+"/pull/") && parsed.String() == value
+	return &operation.EffectReceipt{Effect: operation.EffectPullRequest, Repository: repository, URL: url, Number: number}, nil
 }

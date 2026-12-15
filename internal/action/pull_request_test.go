@@ -3,11 +3,15 @@ package action
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/github"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
@@ -59,31 +63,6 @@ func pullRequestFixture() (databranch.Dashboard, Request) {
 	return dashboard, request
 }
 
-func TestExecutePullRequestReusesCreationAfterLostResponse(t *testing.T) {
-	dashboard, request := pullRequestFixture()
-	submitter := &lostResponseSubmitter{}
-
-	_, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
-	if !errors.Is(err, errLostPRResponse) {
-		t.Fatalf("first Execute() error = %v, want lost response", err)
-	}
-
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
-	if err != nil {
-		t.Fatalf("retry Execute(): %v", err)
-	}
-
-	if envelope.Outcome != operation.OutcomeCompleted || !strings.Contains(envelope.Reason, submitter.url) ||
-		envelope.Receipt == nil || envelope.Receipt.Number != 17 || envelope.Validate() != nil ||
-		submitter.creations != 1 || len(submitter.inputs) != 2 {
-		t.Fatalf("retry outcome = %+v, creations = %d, submissions = %d", envelope, submitter.creations, len(submitter.inputs))
-	}
-
-	if submitter.inputs[0] != submitter.inputs[1] {
-		t.Fatalf("retry changed its immutable PR input: first = %+v, second = %+v", submitter.inputs[0], submitter.inputs[1])
-	}
-}
-
 func TestExecuteStalePullRequestHasZeroSubmissions(t *testing.T) {
 	dashboard, request := pullRequestFixture()
 	dashboard.PendingActions[0].Review.BaseSHA = strings.Repeat("c", 40)
@@ -100,48 +79,54 @@ func TestExecuteStalePullRequestHasZeroSubmissions(t *testing.T) {
 	}
 }
 
-func TestPullRequestURLRejectsNonNumericSuffix(t *testing.T) {
-	const base = "https://github.com/snapcrafters/example/pull/17"
+func TestPullRequestReceiptAgreesWithReconciliation(t *testing.T) {
+	const base = "https://github.com/snapcrafters/example/pull/"
 
 	hegel.Test(t, func(ht *hegel.T) {
-		suffix := hegel.Draw(ht, hegel.Text().MaxSize(32))
+		number := hegel.Draw(ht, hegel.Integers(1, math.MaxInt))
+		id := strconv.Itoa(number)
+		checkPullRequestReceipt(t, ht, base+id, number)
+		invalid := hegel.Draw(ht, hegel.SampledFrom([]string{
+			base, base + "0", base + "0" + id, base + "+" + id, base + "-" + id, base + "%31" + id,
+			base + id + "/", base + id + "?q=1", base + id + "#x", base + strconv.Itoa(math.MaxInt) + "0",
+			"https://github.com/other/example/pull/" + id, "https://github.com/snapcrafters/other/pull/" + id,
+		}))
+		checkPullRequestReceipt(t, ht, invalid, 0)
+	}, hegel.WithTestCases(1000))
+}
 
-		got := validPullRequestURL("snapcrafters/example", base+suffix)
-		want := prNumberPath.MatchString("/snapcrafters/example/pull/17" + suffix)
+func checkPullRequestReceipt(t *testing.T, ht *hegel.T, url string, number int) {
+	ht.Helper()
 
-		if got != want {
-			ht.Fatalf("URL suffix %q accepted = %t, want %t", suffix, got, want)
+	d, req := pullRequestFixture()
+	req.Run.Workflow = OperatorWorkflow
+	d.Operations[1].Owner = &operation.ClaimOwner{Run: req.Run, Ref: operation.ControllerRef}
+	review := d.PendingActions[0].Review
+
+	existing := fmt.Sprintf(`[[{"html_url":%q,"head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}},"base":{"ref":"main","sha":%q,"repo":{"full_name":%q}}}]]`, url, review.StagingBranch, review.StagingCommitSHA, review.StagingRepository, review.BaseSHA, req.Subject.Repository)
+	for index, outcome := range []operation.Outcome{operation.OutcomeCompleted, operation.OutcomeAlreadyApplied} {
+		responses := []publicationResponse{{output: "main"}, {output: review.BaseSHA}}
+		if index == 0 {
+			responses = append(responses, publicationResponse{output: review.StagingCommitSHA})
 		}
-	})
-}
 
-type recoverableSubmitter struct {
-	submissions int
-	lookups     []SubmitInput
-}
+		spy := &publicationSpy{responses: append(responses, publicationResponse{output: existing})}
+		target := ClaimTarget{GitHub: &fakeTarget{}, PullRequestCLI: github.RepositoryCLI{AuthToken: "test", Run: spy.run}}
+		run := req.Run
+		run.Attempt += index
 
-func (s *recoverableSubmitter) Submit(context.Context, SubmitInput) (string, error) {
-	s.submissions++
+		event, err := ExecuteClaim(t.Context(), d, req.OperationID, run, target, nil, func() time.Time { return req.OccurredAt })
+		if number == 0 {
+			if !errors.Is(err, errInvalidPRURL) || event.Receipt != nil {
+				ht.Fatalf("attempt %d accepted malformed URL %q: %+v %v", run.Attempt, url, event, err)
+			}
 
-	return "", errLostPRResponse
-}
+			continue
+		}
 
-func (s *recoverableSubmitter) FindApprovedPullRequest(_ context.Context, input SubmitInput) (string, error) {
-	s.lookups = append(s.lookups, input)
-
-	return "https://github.com/snapcrafters/example/pull/17", nil
-}
-
-func TestPullRequestReentryUsesReadOnlyExactCommitLookup(t *testing.T) {
-	dashboard, request := pullRequestFixture()
-	submitter := &recoverableSubmitter{}
-	request.Run.Attempt++
-
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
-	if err != nil || envelope.Outcome != operation.OutcomeAlreadyApplied || envelope.Receipt == nil ||
-		envelope.Receipt.Number != 17 || submitter.submissions != 0 || len(submitter.lookups) != 1 ||
-		submitter.lookups[0].StagingCommitSHA != dashboard.PendingActions[0].Review.StagingCommitSHA {
-		t.Fatalf("reconciled PR = %+v, lookups = %+v, submissions = %d, error = %v", envelope, submitter.lookups, submitter.submissions, err)
+		if err != nil || event.Outcome != outcome || event.Receipt == nil || event.Receipt.Number != number || event.Receipt.URL != url || event.Validate() != nil || len(spy.calls) != len(spy.responses) {
+			ht.Fatalf("attempt %d URL %q: event %+v, err %v, validation %v", run.Attempt, url, event, err, event.Validate())
+		}
 	}
 }
 

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
@@ -72,16 +70,7 @@ func reconcilePullRequest(ctx context.Context, submitter PullRequestSubmitter, a
 		return nil, err
 	}
 
-	if !validPullRequestURL(action.Repository, url) {
-		return nil, errInvalidPRURL
-	}
-
-	number, err := strconv.Atoi(url[strings.LastIndex(url, "/")+1:])
-	if err != nil {
-		return nil, err
-	}
-
-	return &operation.EffectReceipt{Effect: operation.EffectPullRequest, Repository: action.Repository, URL: url, Number: number}, nil
+	return pullRequestReceipt(action.Repository, url)
 }
 
 func reconcileRun(ctx context.Context, github GitHub, verb operation.Action, action databranch.PendingAction) (*operation.EffectReceipt, error) {
