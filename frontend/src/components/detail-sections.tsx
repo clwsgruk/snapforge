@@ -1,3 +1,4 @@
+import "./detail-sections.css";
 import { useId, useState, type ReactNode } from "react";
 
 type Section = { label: string; content: ReactNode };

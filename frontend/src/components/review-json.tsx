@@ -1,3 +1,4 @@
+import "./review-json.css";
 import { useState, type ReactNode } from "react";
 
 import { isJsonObject, type JsonObject, type JsonValue } from "@monitor/lib/json";

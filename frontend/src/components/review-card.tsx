@@ -1,3 +1,5 @@
+import "./review-card.css";
+import { Accordion } from "@canonical/react-ds-global";
 import { useState, type ReactNode } from "react";
 
 export function ReviewCard({
@@ -14,20 +16,22 @@ export function ReviewCard({
   const [visited, setVisited] = useState(false);
 
   return (
-    <details
+    <Accordion.Item
       className="review-card"
-      onToggle={(event) => {
-        if (event.currentTarget.open) setVisited(true);
+      onExpandedChange={(open) => {
+        if (open) setVisited(true);
       }}
-    >
-      <summary>
-        <span>
-          <strong>{title}</strong>
-          {context && <small>{context}</small>}
+      heading={
+        <span className="review-card__heading">
+          <span>
+            <strong>{title}</strong>
+            {context && <small>{context}</small>}
+          </span>
+          {meta && <span className="review-card__meta">{meta}</span>}
         </span>
-        {meta && <span>{meta}</span>}
-      </summary>
+      }
+    >
       {visited && <div className="review-card__body">{children}</div>}
-    </details>
+    </Accordion.Item>
   );
 }

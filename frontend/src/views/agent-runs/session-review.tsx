@@ -1,3 +1,4 @@
+import "./session-review.css";
 import { useState } from "react";
 
 import { PromptReview } from "@monitor/components/prompt-review";
