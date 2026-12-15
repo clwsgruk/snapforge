@@ -63,7 +63,7 @@ func TestExecuteNotifySkipsAnOperatorReplyAfterTheScan(t *testing.T) {
 				comments:  []map[string]any{{"user": map[string]any{"login": login}, "body": "Already investigating."}},
 			}
 
-			event, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+			event, err := executeFixture(t, dashboard, request, target)
 			if err != nil || event.Outcome != operation.OutcomePolicyRefused || hasWriteCall(target.calls) {
 				t.Fatalf("existing reply outcome %s, calls %+v, err %v", event.Outcome, target.calls, err)
 			}
@@ -75,9 +75,9 @@ func TestExecuteNotifyHonoursIssueCreationCooldown(t *testing.T) {
 	dashboard, request := notifyFixture()
 	target := &notificationTarget{createdAt: time.Now().Add(-time.Hour)}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil {
-		t.Fatalf("Execute(): %v", err)
+		t.Fatalf("ExecuteClaim(): %v", err)
 	}
 
 	if envelope.Outcome != operation.OutcomePolicyRefused || len(target.calls) != 1 || target.calls[0].method != "GET" {
@@ -89,9 +89,9 @@ func TestExecuteNotifyPostsOnlyAfterAllGuards(t *testing.T) {
 	dashboard, request := notifyFixture()
 	target := &notificationTarget{createdAt: time.Now().Add(-48 * time.Hour), comments: []map[string]any{}}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil {
-		t.Fatalf("Execute(): %v", err)
+		t.Fatalf("ExecuteClaim(): %v", err)
 	}
 
 	if envelope.Outcome != operation.OutcomeCompleted || len(target.calls) == 0 || target.calls[len(target.calls)-1].method != "POST" {
@@ -139,7 +139,7 @@ func TestNotifyPullRequestMentionsReviewersUnlessAlreadyRequested(t *testing.T) 
 				pull + "/comments?per_page=100":  `[]`,
 			}}
 
-			_, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+			_, err := executeFixture(t, dashboard, request, target)
 			if err != nil || (len(target.posts) == 1) != tc.wantPost {
 				t.Fatalf("posts = %v, err = %v", target.posts, err)
 			}
@@ -153,14 +153,14 @@ func TestNotifyPullRequestMentionsReviewersUnlessAlreadyRequested(t *testing.T) 
 
 func TestNotifyReentryReadsOnlyMatchingAuthorBodyAndTime(t *testing.T) {
 	dashboard, request := notifyFixture()
-	request.Run.ID++
+	request.Run.Attempt++
 	comment := map[string]any{
 		"user": map[string]any{"login": "clwsgruk"},
 		"body": "FYI @snapcrafters/reviewers", "created_at": dashboard.Operations[1].CreatedAt.Add(-time.Second),
 	}
 	target := &notificationTarget{comments: []map[string]any{comment}}
 
-	_, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	_, err := executeFixture(t, dashboard, request, target)
 	if !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
 		t.Fatalf("older FYI = %v, calls = %+v", err, target.calls)
 	}
@@ -168,7 +168,7 @@ func TestNotifyReentryReadsOnlyMatchingAuthorBodyAndTime(t *testing.T) {
 	comment["created_at"] = dashboard.Operations[1].CreatedAt.Add(time.Second)
 	for _, wrongBody := range []string{"FYI @clwsgruk", "FYI @jnsgruk"} {
 		comment["body"] = wrongBody
-		if _, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target}); !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
+		if _, err := executeFixture(t, dashboard, request, target); !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
 			t.Fatalf("accepted wrong addressee in %q: %v", wrongBody, err)
 		}
 	}
@@ -176,12 +176,12 @@ func TestNotifyReentryReadsOnlyMatchingAuthorBodyAndTime(t *testing.T) {
 	comment["body"] = "FYI @snapcrafters/reviewers"
 	comment["user"] = map[string]any{"login": "another-user"}
 
-	if _, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target}); !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
+	if _, err := executeFixture(t, dashboard, request, target); !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
 		t.Fatalf("accepted FYI by a different author: %v", err)
 	}
 
 	comment["user"] = map[string]any{"login": "clwsgruk"}
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 
 	if err != nil || envelope.Outcome != operation.OutcomeAlreadyApplied || envelope.Receipt == nil || hasWriteCall(target.calls) {
 		t.Fatalf("observed FYI = %+v, calls = %+v, error = %v", envelope, target.calls, err)

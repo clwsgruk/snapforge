@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,27 +17,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
-
-var errLostPRResponse = errors.New("simulated lost response after pull request creation")
-
-type lostResponseSubmitter struct {
-	inputs    []SubmitInput
-	url       string
-	creations int
-}
-
-func (s *lostResponseSubmitter) Submit(_ context.Context, input SubmitInput) (string, error) {
-	s.inputs = append(s.inputs, input)
-	if s.url == "" {
-		s.url = "https://github.com/snapcrafters/example/pull/17"
-		s.creations++
-
-		return "", errLostPRResponse
-	}
-
-	// The retry's remote lookup finds the PR created before the lost response.
-	return s.url, nil
-}
 
 func pullRequestFixture() (databranch.Dashboard, Request) {
 	dashboard, request := applyFixture(operation.ActionApprove)
@@ -67,15 +47,12 @@ func TestExecuteStalePullRequestHasZeroSubmissions(t *testing.T) {
 	dashboard, request := pullRequestFixture()
 	dashboard.PendingActions[0].Review.BaseSHA = strings.Repeat("c", 40)
 	dashboard.PendingActions[0].BindingHash = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-	submitter := &lostResponseSubmitter{}
+	spy := &publicationSpy{}
+	target := ClaimTarget{GitHub: &fakeTarget{}, PullRequestCLI: github.RepositoryCLI{AuthToken: "test", Run: spy.run}}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
-	if err != nil {
-		t.Fatalf("Execute(): %v", err)
-	}
-
-	if envelope.Outcome != operation.OutcomeStaleBinding || len(submitter.inputs) != 0 {
-		t.Fatalf("changed review outcome = %s, submissions = %d", envelope.Outcome, len(submitter.inputs))
+	event, err := ExecuteClaim(t.Context(), dashboard, request.OperationID, request.Run, target, nil, func() time.Time { return request.OccurredAt })
+	if err != nil || event.Outcome != operation.OutcomeStaleBinding || len(spy.calls) != 0 {
+		t.Fatalf("stale approval: %s, calls %v, err %v", event.Outcome, spy.calls, err)
 	}
 }
 
@@ -99,8 +76,6 @@ func checkPullRequestReceipt(t *testing.T, ht *hegel.T, url string, number int) 
 	ht.Helper()
 
 	d, req := pullRequestFixture()
-	req.Run.Workflow = OperatorWorkflow
-	d.Operations[1].Owner = &operation.ClaimOwner{Run: req.Run, Ref: operation.ControllerRef}
 	review := d.PendingActions[0].Review
 
 	existing := fmt.Sprintf(`[[{"html_url":%q,"head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}},"base":{"ref":"main","sha":%q,"repo":{"full_name":%q}}}]]`, url, review.StagingBranch, review.StagingCommitSHA, review.StagingRepository, review.BaseSHA, req.Subject.Repository)
@@ -131,23 +106,43 @@ func checkPullRequestReceipt(t *testing.T, ht *hegel.T, url string, number int) 
 }
 
 func TestApprovalBeforeWriteRejectsChangedFindingOrExpiry(t *testing.T) {
-	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		want operation.Outcome
+	}{
+		{"resolved", operation.OutcomeStaleBinding},
+		{"expired", operation.OutcomeExpired},
+		{"rebound claim", operation.OutcomeStaleBinding},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, req := pullRequestFixture()
+			spy := pullRequestCreationSpy(d.PendingActions[0].Review)
+			target := ClaimTarget{GitHub: &fakeTarget{}, PullRequestCLI: github.RepositoryCLI{AuthToken: "test", Run: spy.run}}
+			fresh, _ := pullRequestFixture()
 
-	dashboard, request := pullRequestFixture()
-	if err := RecheckApprovalForWrite(dashboard, request, request.OccurredAt); err != nil {
-		t.Fatalf("valid stored approval with an older review shape was refused: %v", err)
+			switch tc.name {
+			case "resolved":
+				fresh.Findings[0].Status = observation.FindingResolved
+			case "expired":
+				fresh.PendingActions[0].ExpiresAt = req.OccurredAt
+			case "rebound claim":
+				fresh.PendingActions[0].BindingHash = "sha256:" + strings.Repeat("c", 64)
+				fresh.Operations[1].Intent.ExpectedBinding = fresh.PendingActions[0].BindingHash
+			}
+
+			refresh := func(context.Context) (databranch.Dashboard, error) { return fresh, nil }
+
+			event, err := ExecuteClaim(t.Context(), d, req.OperationID, req.Run, target, refresh, func() time.Time { return req.OccurredAt })
+			if err != nil || event.Outcome != tc.want || len(spy.calls) != 4 {
+				t.Fatalf("approval recheck: %s, calls %v, err %v", event.Outcome, spy.calls, err)
+			}
+		})
 	}
+}
 
-	expired := dashboard.PendingActions[0].ExpiresAt
-	if err := RecheckApprovalForWrite(dashboard, request, expired.Add(time.Second)); !errors.Is(err, ErrApprovalExpired) {
-		t.Fatalf("expired approval recheck: %v", err)
-	}
+func pullRequestCreationSpy(review *databranch.ProposalReview) *publicationSpy {
+	head := []publicationResponse{{output: "main"}, {output: review.BaseSHA}, {output: review.StagingCommitSHA}}
+	created := fmt.Sprintf(`{"html_url":"https://github.com/snapcrafters/example/pull/17","head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}},"base":{"ref":"main","sha":%q,"repo":{"full_name":"snapcrafters/example"}}}`, review.StagingBranch, review.StagingCommitSHA, review.StagingRepository, review.BaseSHA)
 
-	dashboard.Findings[0].Status = observation.FindingResolved
-	submitter := &lostResponseSubmitter{}
-
-	result, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
-	if err != nil || result.Outcome != operation.OutcomeStaleBinding || len(submitter.inputs) != 0 {
-		t.Fatalf("resolved finding reached PR submission: result=%s, err=%v, submissions=%v", result.Outcome, err, submitter.inputs)
-	}
+	return &publicationSpy{responses: slices.Concat(head, []publicationResponse{{output: "[[]]"}}, head, []publicationResponse{{output: created}})}
 }

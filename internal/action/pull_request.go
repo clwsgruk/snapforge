@@ -21,7 +21,7 @@ var (
 	errInvalidPRURL       = errors.New("pull request submitter returned an invalid target URL")
 )
 
-func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, request Request, action databranch.PendingAction, dashboard databranch.Dashboard) (operation.Envelope, error) {
+func openPullRequest(ctx context.Context, submitter *GitHubPullRequests, request Request, action databranch.PendingAction, dashboard databranch.Dashboard) (operation.Envelope, error) {
 	review := action.Review
 	if review == nil || review.BaseSHA == "" || review.StagingRepository == "" || review.StagingBranch == "" || review.StagingCommitSHA == "" {
 		return result(request, operation.OutcomeStaleBinding, "stale binding: exact staged proposal is unavailable", false), nil
@@ -42,14 +42,6 @@ func openPullRequest(ctx context.Context, submitter PullRequestSubmitter, reques
 		Repository: action.Repository, StagingRepository: review.StagingRepository, Branch: review.StagingBranch,
 		StagingCommitSHA: review.StagingCommitSHA, BaseSHA: review.BaseSHA, Title: title, Body: body,
 	})
-	if errors.Is(err, ErrApprovalExpired) {
-		return result(request, operation.OutcomeExpired, "Proposal or validation evidence expired before the write", false), nil
-	}
-
-	if errors.Is(err, ErrApprovalNoLongerCurrent) {
-		return result(request, operation.OutcomeStaleBinding, "The finding or approval changed before the write", false), nil
-	}
-
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("open or reuse approved pull request: %w", err)
 	}

@@ -13,11 +13,7 @@ import (
 
 var errUnobservedEffect = errors.New("effect still awaits reconciliation")
 
-type pullRequestFinder interface {
-	FindApprovedPullRequest(context.Context, SubmitInput) (string, error)
-}
-
-func reconcileEffect(ctx context.Context, dependencies Dependencies, request Request, action databranch.PendingAction, reservedAt time.Time) (operation.Envelope, error) {
+func reconcileEffect(ctx context.Context, dependencies effectClients, request Request, action databranch.PendingAction, reservedAt time.Time) (operation.Envelope, error) {
 	if dependencies.GitHub == nil {
 		return operation.Envelope{}, fmt.Errorf("%w: target credential unavailable", errUnobservedEffect)
 	}
@@ -54,9 +50,8 @@ func reconcileEffect(ctx context.Context, dependencies Dependencies, request Req
 	return withReceipt(request, operation.OutcomeAlreadyApplied, "GitHub confirms the reserved target effect", *receipt), nil
 }
 
-func reconcilePullRequest(ctx context.Context, submitter PullRequestSubmitter, action databranch.PendingAction) (*operation.EffectReceipt, error) {
-	finder, ok := submitter.(pullRequestFinder)
-	if !ok || action.Review == nil {
+func reconcilePullRequest(ctx context.Context, finder *GitHubPullRequests, action databranch.PendingAction) (*operation.EffectReceipt, error) {
+	if finder == nil || action.Review == nil {
 		return nil, nil
 	}
 

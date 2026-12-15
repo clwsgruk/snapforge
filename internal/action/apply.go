@@ -19,16 +19,9 @@ type GitHub interface {
 	Do(context.Context, string, string, any) error
 }
 
-// Dependencies contains the target-only clients. A nil GitHub means the PAT is
-// absent; no target client should be constructed in that case.
-type Dependencies struct {
+type effectClients struct {
 	GitHub       GitHub
-	PullRequests PullRequestSubmitter
-}
-
-// PullRequestSubmitter opens or reuses an exact approved staging commit's PR.
-type PullRequestSubmitter interface {
-	Submit(context.Context, SubmitInput) (string, error)
+	PullRequests *GitHubPullRequests
 }
 
 // Request binds an apply operation to its reserved target and controller run.
@@ -45,27 +38,10 @@ type Request struct {
 	OccurredAt      time.Time
 }
 
-// Execute checks the reservation and live target. Only the reserving attempt
-// may write. Later attempts can reconcile an uncertain effect. An authorized
-// write without a GitHub client records skipped-no-write-credential.
-func Execute(ctx context.Context, dashboard databranch.Dashboard, request Request, dependencies Dependencies) (operation.Envelope, error) {
-	if err := validateRequest(request); err != nil {
-		return operation.Envelope{}, err
-	}
-
-	reservation, err := boundReservation(dashboard, request)
-	if err != nil {
-		return operation.Envelope{}, err
-	}
-
-	if reservation.Status.Terminal() && !reservation.ApplyNeedsReconciliation() {
-		envelope := result(request, reservation.Outcome, reservation.Reason, reservation.OperatorRetryAllowed)
-		envelope.Receipt = projectedReceipt(reservation.Receipts)
-
-		return envelope, nil
-	}
-
-	reconcile := !sameReservedRun(reservation, request.Run)
+// executeOperatorClaim checks the signed decision and the current
+// action after ExecuteClaim has verified the reservation and its owner.
+func executeOperatorClaim(ctx context.Context, dashboard databranch.Dashboard, reservation databranch.Operation, request Request, dependencies effectClients) (operation.Envelope, error) {
+	reconcile := !freshEffectClaim(reservation, request.Run)
 
 	action, outcome, reason := authorize(dashboard, request, reconcile)
 	if outcome != "" {
@@ -94,78 +70,6 @@ func Execute(ctx context.Context, dashboard databranch.Dashboard, request Reques
 	default:
 		return operation.Envelope{}, fmt.Errorf("%w: action %s has no apply handler", errInvalidRequest, request.Action)
 	}
-}
-
-// RecheckApprovalForWrite verifies the exact reservation and latest finding
-// immediately before opening a pull request.
-func RecheckApprovalForWrite(dashboard databranch.Dashboard, request Request, now time.Time) error {
-	if request.Action != operation.ActionApprove {
-		return ErrApprovalNoLongerCurrent
-	}
-
-	request.OccurredAt = now.UTC()
-
-	reservation, err := boundReservation(dashboard, request)
-	if err != nil || !sameReservedRun(reservation, request.Run) {
-		return ErrApprovalNoLongerCurrent
-	}
-
-	_, outcome, _ := authorize(dashboard, request, false)
-	switch outcome {
-	case "":
-		return nil
-	case operation.OutcomeExpired:
-		return ErrApprovalExpired
-	default:
-		return ErrApprovalNoLongerCurrent
-	}
-}
-
-func boundReservation(dashboard databranch.Dashboard, request Request) (databranch.Operation, error) {
-	for _, existing := range dashboard.Operations {
-		if existing.ID != request.OperationID {
-			continue
-		}
-
-		if existing.Kind != operation.KindApply || existing.RequestID != request.RequestID ||
-			existing.Intent == nil || *existing.Intent != request.intent() ||
-			existing.Subject != request.Subject || existing.Lineage != request.Lineage {
-			break
-		}
-
-		return existing, nil
-	}
-
-	return databranch.Operation{}, fmt.Errorf("%w: no matching effect reservation", errInvalidRequest)
-}
-
-func sameReservedRun(reservation databranch.Operation, run operation.Run) bool {
-	if reservation.Owner != nil {
-		return reservation.Owner.Authorizes(run) && freshEffectClaim(reservation, run)
-	}
-
-	if reservation.Status != operation.StatusPending {
-		return false
-	}
-
-	for _, phase := range reservation.Phases {
-		if phase.Status == databranch.PhaseQueued && phase.Run == run {
-			return true
-		}
-	}
-
-	return false
-}
-
-func validateRequest(request Request) error {
-	operationID, err := operation.IDForRequest(operation.KindApply, request.RequestID)
-	if err != nil || request.OperationID != operationID || !operation.ValidOperator(request.Actor) ||
-		(request.Run.Workflow != "decision.yml" && request.Run.Workflow != "apply.yml") || request.Run.ID <= 0 || request.Run.Attempt <= 0 || request.OccurredAt.IsZero() ||
-		request.intent().Validate(operation.KindApply) != nil {
-		return fmt.Errorf("%w: operation, actor, run, or binding", errInvalidRequest)
-	}
-
-	return nil
 }
 
 func authorize(dashboard databranch.Dashboard, request Request, reconcile bool) (databranch.PendingAction, operation.Outcome, string) {

@@ -1,10 +1,16 @@
 package action
 
 import (
-	"errors"
+	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/clwsgruk/snapforge/internal/databranch"
+	"github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/operation"
 
 	"hegel.dev/go/hegel"
 )
@@ -17,21 +23,24 @@ func TestApprovedRepairDescribesTheChangeBeforeMetadata(t *testing.T) {
 	review.IssueSummary = "Upstream already applied the patch in https://gitlab.com/example/app/-/commit/ae884c1."
 	review.RepairSummary = "Remove the obsolete patch.\n\nKeep the screensaver fix."
 	review.HowToTest = "Pull the part and check that the remaining patch applies cleanly."
-	submitter := &lostResponseSubmitter{}
+	spy := pullRequestCreationSpy(review)
+	target := ClaimTarget{GitHub: &fakeTarget{}, PullRequestCLI: github.RepositoryCLI{AuthToken: "test", Run: spy.run}}
+	refresh := func(context.Context) (databranch.Dashboard, error) { return dashboard, nil }
 
-	_, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: &fakeTarget{}, PullRequests: submitter})
-	if !errors.Is(err, errLostPRResponse) || len(submitter.inputs) != 1 {
-		t.Fatalf("submission = %+v, err = %v", submitter.inputs, err)
+	event, err := ExecuteClaim(t.Context(), dashboard, request.OperationID, request.Run, target, refresh, func() time.Time { return request.OccurredAt })
+	if err != nil || event.Outcome != operation.OutcomeCompleted || len(spy.calls) != len(spy.responses) {
+		t.Fatalf("submission %s, err %v", event.Outcome, err)
 	}
 
-	input := submitter.inputs[0]
-	visible, metadata, ok := strings.Cut(input.Body, "<details>")
+	arguments := spy.calls[len(spy.calls)-1].arguments
+	body := strings.TrimPrefix(arguments[len(arguments)-1], "body=")
+	visible, metadata, ok := strings.Cut(body, "<details>")
 
 	want := "## Issue\n\n" + review.IssueSummary + "\n\n[Failed workflow](" + review.FailureURL + ")\n\n" +
 		"## Fix\n\n" + review.RepairSummary + "\n\n## How to test\n\n" + review.HowToTest + "\n\n" +
 		"@snapcrafters/reviewers please review this change.\n\n"
-	if input.Title != action.Summary || !ok || visible != want || !strings.HasSuffix(metadata, "</details>") {
-		t.Fatalf("submitted PR = %+v", input)
+	if !slices.Contains(arguments, "title="+action.Summary) || !ok || visible != want || !strings.HasSuffix(metadata, "</details>") {
+		t.Fatalf("submitted PR = %+v", arguments)
 	}
 
 	for _, part := range []string{

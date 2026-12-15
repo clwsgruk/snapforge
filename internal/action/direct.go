@@ -121,21 +121,21 @@ func ExecuteClaim(ctx context.Context, dashboard databranch.Dashboard, id string
 		return event, nil
 	}
 
-	dependencies := Dependencies{}
+	dependencies := effectClients{}
 
 	if target.GitHub != nil {
 		check := func(ctx context.Context) error {
-			return recheckEffectClaim(ctx, id, run, refresh, now)
+			return recheckEffectClaim(ctx, request, refresh, now)
 		}
 
 		dependencies.GitHub = guardedEffectGitHub{GitHub: target.GitHub, beforeWrite: check}
 		if request.Action == operation.ActionApprove && target.PullRequestCLI.AuthToken != "" {
-			dependencies.PullRequests = GitHubPullRequests{BeforeSubmit: check, cli: target.PullRequestCLI}
+			dependencies.PullRequests = &GitHubPullRequests{BeforeSubmit: check, cli: target.PullRequestCLI}
 		}
 	}
 
 	if run.Workflow == OperatorWorkflow {
-		event, err := Execute(ctx, dashboard, request, dependencies)
+		event, err := executeOperatorClaim(ctx, dashboard, reservation, request, dependencies)
 
 		return refusedWriteResult(request, event, err)
 	}
@@ -169,8 +169,10 @@ func effectClaim(dashboard databranch.Dashboard, id string, run operation.Run, n
 	switch run.Workflow {
 	case OperatorWorkflow:
 		request.Actor = operation.OperatorActor
-		if err := validateRequest(request); err != nil {
-			return databranch.Operation{}, Request{}, err
+
+		expectedID, err := operation.IDForRequest(operation.KindApply, item.RequestID)
+		if err != nil || id != expectedID || now.IsZero() || item.Intent.Validate(operation.KindApply) != nil {
+			return databranch.Operation{}, Request{}, errInvalidRequest
 		}
 	case operation.MonitorWorkflow:
 		expectedID, requestID := item.Subject.AutomaticEffectIDs(request.Action, item.RequestID)
@@ -188,7 +190,7 @@ func effectClaim(dashboard databranch.Dashboard, id string, run operation.Run, n
 }
 
 func executeMonitorClaim(ctx context.Context, dashboard databranch.Dashboard, reservation databranch.Operation,
-	request Request, dependencies Dependencies,
+	request Request, dependencies effectClients,
 ) (operation.Envelope, error) {
 	reconcile := !freshEffectClaim(reservation, request.Run)
 
@@ -244,7 +246,7 @@ func freshEffectClaim(item databranch.Operation, run operation.Run) bool {
 	return item.Owner.Run.Attempt == run.Attempt && item.Status == operation.StatusPending
 }
 
-func recheckEffectClaim(ctx context.Context, id string, run operation.Run,
+func recheckEffectClaim(ctx context.Context, original Request,
 	refresh func(context.Context) (databranch.Dashboard, error), now func() time.Time,
 ) error {
 	dashboard, err := refresh(ctx)
@@ -252,16 +254,15 @@ func recheckEffectClaim(ctx context.Context, id string, run operation.Run,
 		return err
 	}
 
-	item, request, err := effectClaim(dashboard, id, run, now())
-	if err != nil || !freshEffectClaim(item, run) {
+	run := original.Run
+	item, request, err := effectClaim(dashboard, original.OperationID, run, now())
+	// Only the time of the check may change after target reads.
+	original.OccurredAt = request.OccurredAt
+	if err != nil || request != original || !freshEffectClaim(item, run) {
 		return ErrApprovalNoLongerCurrent
 	}
 
 	if run.Workflow == OperatorWorkflow {
-		if request.Action == operation.ActionApprove {
-			return RecheckApprovalForWrite(dashboard, request, request.OccurredAt)
-		}
-
 		_, outcome, _ := authorize(dashboard, request, false)
 		if outcome == operation.OutcomeExpired {
 			return ErrApprovalExpired

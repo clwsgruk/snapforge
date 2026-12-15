@@ -74,7 +74,7 @@ func TestEnableOnlyForCurrentInactivity(t *testing.T) {
 			target := &workflowTarget{current: workflow}
 			target.current.State = test.state
 
-			event, err := Execute(t.Context(), d, request, Dependencies{GitHub: target})
+			event, err := executeFixture(t, d, request, target)
 			if err != nil || event.Outcome != test.outcome || !slices.Equal(target.methods, test.methods) {
 				t.Fatalf("outcome %s, calls %v, err %v", event.Outcome, target.methods, err)
 			}
@@ -89,7 +89,10 @@ func TestEnableOnlyForCurrentInactivity(t *testing.T) {
 
 			target.methods = nil
 
-			confirmed, err := reconcileEffect(t.Context(), Dependencies{GitHub: target}, request, d.PendingActions[0], request.OccurredAt)
+			retry := request
+			retry.Run.Attempt++
+
+			confirmed, err := executeFixture(t, d, retry, target)
 			if err != nil || confirmed.Outcome != operation.OutcomeAlreadyApplied || !slices.Equal(target.methods, []string{"GET"}) {
 				t.Fatalf("recovery outcome %s, calls %v, err %v", confirmed.Outcome, target.methods, err)
 			}
@@ -102,7 +105,7 @@ func TestEnableRejectsStaleObservationBeforeTargetRead(t *testing.T) {
 	d.Coverage[0].Stale = true
 	target := &workflowTarget{current: workflow}
 
-	event, err := Execute(t.Context(), d, request, Dependencies{GitHub: target})
+	event, err := executeFixture(t, d, request, target)
 	if err != nil || event.Outcome != operation.OutcomeStaleBinding || len(target.methods) != 0 {
 		t.Fatalf("stale approval outcome %s, calls %v, err %v", event.Outcome, target.methods, err)
 	}

@@ -31,8 +31,8 @@ type fakeTarget struct {
 	conclusion string
 }
 
-func (f *fakeTarget) Get(_ context.Context, _ string, target any) error {
-	f.calls = append(f.calls, targetCall{method: "GET"})
+func (f *fakeTarget) Get(_ context.Context, path string, target any) error {
+	f.calls = append(f.calls, targetCall{method: "GET", path: path})
 
 	attempt := f.runAttempt
 	if attempt == 0 {
@@ -69,13 +69,13 @@ func applyFixture(action operation.Action) (databranch.Dashboard, Request) {
 	request := Request{
 		OperationID: "op-apply-req-one", RequestID: "req-one", Action: action, SubjectID: pending.ID,
 		ExpectedBinding: applyBinding, Actor: operation.OperatorActor, Subject: subject, Lineage: lineage,
-		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: "apply.yml", ID: 43, Attempt: 1}, OccurredAt: now,
+		Run: operation.Run{Repository: "clwsgruk/snapforge", Workflow: OperatorWorkflow, ID: 43, Attempt: 1}, OccurredAt: now,
 	}
 
 	reservation := databranch.Operation{
 		ID: request.OperationID, Kind: operation.KindApply, Status: operation.StatusPending, Intent: &intent,
 		RequestID: request.RequestID, Subject: request.Subject, Lineage: request.Lineage, CreatedAt: now,
-		Phases: []databranch.Phase{{Status: databranch.PhaseQueued, Run: request.Run}},
+		Owner: &operation.ClaimOwner{Run: request.Run, Ref: operation.ControllerRef},
 	}
 
 	dashboard := databranch.Dashboard{
@@ -89,12 +89,20 @@ func applyFixture(action operation.Action) (databranch.Dashboard, Request) {
 	return dashboard, request
 }
 
+func executeFixture(t *testing.T, d databranch.Dashboard, req Request, target GitHub) (operation.Envelope, error) {
+	t.Helper()
+
+	refresh := func(context.Context) (databranch.Dashboard, error) { return d, nil }
+
+	return ExecuteClaim(t.Context(), d, req.OperationID, req.Run, ClaimTarget{GitHub: target}, refresh, func() time.Time { return req.OccurredAt })
+}
+
 func TestExecuteWithoutCredentialRecordsSkipAfterBindingChecks(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{})
+	envelope, err := executeFixture(t, dashboard, request, nil)
 	if err != nil {
-		t.Fatalf("Execute(): %v", err)
+		t.Fatalf("ExecuteClaim(): %v", err)
 	}
 
 	if envelope.Outcome != operation.OutcomeSkippedNoWriteCredential || envelope.Reason != "skipped: no write credential" || !envelope.OperatorRetryAllowed {
@@ -107,9 +115,9 @@ func TestExecuteRejectsStaleApprovalWithZeroTargetCalls(t *testing.T) {
 	dashboard.PendingActions[0].BindingHash = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil {
-		t.Fatalf("Execute(): %v", err)
+		t.Fatalf("ExecuteClaim(): %v", err)
 	}
 
 	if envelope.Outcome != operation.OutcomeStaleBinding || len(target.calls) != 0 {
@@ -123,7 +131,7 @@ func TestExecuteRerunsOnlyTheBoundFailedAttempt(t *testing.T) {
 		observeRerun(&dashboard, request, 99, attempt, "failure")
 		target := &fakeTarget{runAttempt: attempt, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
-		envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+		envelope, err := executeFixture(t, dashboard, request, target)
 		if err != nil || envelope.Outcome != operation.OutcomeCompleted || envelope.Receipt == nil || envelope.Receipt.Validate() != nil ||
 			envelope.Receipt.TargetRun.Attempt != attempt || len(target.calls) != 2 || target.calls[1] != (targetCall{"POST", "repos/snapcrafters/example/actions/runs/99/rerun-failed-jobs"}) {
 			t.Fatalf("bound attempt %d: outcome %s, calls %+v, err %v", attempt, envelope.Outcome, target.calls, err)
@@ -135,7 +143,7 @@ func TestExecuteRerunsOnlyTheBoundFailedAttempt(t *testing.T) {
 
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil || envelope.Outcome != operation.OutcomePolicyRefused || hasWriteCall(target.calls) {
 		t.Fatalf("earlier live attempt: outcome %s, calls %+v, err %v", envelope.Outcome, target.calls, err)
 	}
@@ -154,7 +162,7 @@ func TestRerunRecognizesLaterAttemptOnlyAtBoundHead(t *testing.T) {
 			dashboard, request := applyFixture(operation.ActionRerun)
 			target := &fakeTarget{runAttempt: 2, headSHA: tc.head, status: "in_progress"}
 
-			envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+			envelope, err := executeFixture(t, dashboard, request, target)
 			if err != nil || envelope.Outcome != tc.want || len(target.calls) != 1 || target.calls[0].method != "GET" {
 				t.Fatalf("rerun outcome = %s, want %s, calls = %+v, error = %v", envelope.Outcome, tc.want, target.calls, err)
 			}
@@ -166,9 +174,9 @@ func TestExecuteCancelRechecksHeadBeforeWriting(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionCancel)
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("b", 40), status: "in_progress"}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil {
-		t.Fatalf("Execute(): %v", err)
+		t.Fatalf("ExecuteClaim(): %v", err)
 	}
 
 	if envelope.Outcome != operation.OutcomePolicyRefused || len(target.calls) != 1 || target.calls[0].method != "GET" {
@@ -181,9 +189,9 @@ func TestExecuteInvalidatedReservationHasZeroTargetCalls(t *testing.T) {
 	dashboard.PendingActions[0].State = databranch.ActionInvalidated
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil {
-		t.Fatalf("Execute(): %v", err)
+		t.Fatalf("ExecuteClaim(): %v", err)
 	}
 
 	if envelope.Outcome != operation.OutcomeStaleBinding || len(target.calls) != 0 {
@@ -197,13 +205,13 @@ func TestExecuteReplayReturnsOriginalOutcomeWithoutTargetCalls(t *testing.T) {
 	dashboard.Operations[1] = databranch.Operation{
 		ID: request.OperationID, Kind: operation.KindApply, Status: operation.StatusSucceeded,
 		Outcome: operation.OutcomeCompleted, Reason: "original rerun receipt", Subject: request.Subject,
-		Lineage: request.Lineage, RequestID: request.RequestID, Intent: &intent,
+		Lineage: request.Lineage, RequestID: request.RequestID, Intent: &intent, Owner: dashboard.Operations[1].Owner,
 	}
 	target := &fakeTarget{}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil {
-		t.Fatalf("Execute(): %v", err)
+		t.Fatalf("ExecuteClaim(): %v", err)
 	}
 
 	if envelope.Reason != "original rerun receipt" || len(target.calls) != 0 {
@@ -214,28 +222,28 @@ func TestExecuteReplayReturnsOriginalOutcomeWithoutTargetCalls(t *testing.T) {
 func TestReenteringApplyOnlyConfirmsObservedRunEffects(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionRerun)
 	dashboard.Operations[1].Status, dashboard.Operations[1].Outcome = operation.StatusUnknown, operation.OutcomeUnknown
-	request.Run.ID++
+	request.Run.Attempt++
 	observeRerun(&dashboard, request, 99, 2, "failure")
 
 	target := &fakeTarget{runAttempt: 2, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "failure"}
 
-	_, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	_, err := executeFixture(t, dashboard, request, target)
 	if !errors.Is(err, errUnobservedEffect) || hasWriteCall(target.calls) {
 		t.Fatalf("uncertain effect response = %v, calls = %+v", err, target.calls)
 	}
 
 	target.runAttempt = 3
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil || envelope.Outcome != operation.OutcomeAlreadyApplied || envelope.Receipt == nil ||
 		envelope.Receipt.TargetRun.Attempt != 2 || hasWriteCall(target.calls) {
 		t.Fatalf("confirmed effect = %+v, calls = %+v, error = %v", envelope, target.calls, err)
 	}
 
-	request.ExpectedBinding = "changed"
+	dashboard.Operations[1].Intent.GuidanceDigest = "unexpected"
 	target.calls = nil
 
-	_, err = Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	_, err = executeFixture(t, dashboard, request, target)
 	if !errors.Is(err, errInvalidRequest) || len(target.calls) != 0 {
 		t.Fatalf("changed intent = %v, calls = %+v", err, target.calls)
 	}
@@ -245,7 +253,7 @@ func TestCancellationRefusesNaturallyCompletedRun(t *testing.T) {
 	dashboard, request := applyFixture(operation.ActionCancel)
 	target := &fakeTarget{runAttempt: 1, headSHA: strings.Repeat("a", 40), status: "completed", conclusion: "success"}
 
-	envelope, err := Execute(t.Context(), dashboard, request, Dependencies{GitHub: target})
+	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil || envelope.Outcome != operation.OutcomePolicyRefused || envelope.Receipt != nil || hasWriteCall(target.calls) {
 		t.Fatalf("completed-run cancellation = %+v, calls = %+v, error = %v", envelope, target.calls, err)
 	}
@@ -347,7 +355,9 @@ func checkTimeoutRerun(t *testing.T, ht *hegel.T, d databranch.Dashboard, claim 
 		switch tc.want {
 		case operation.OutcomeCompleted:
 			post := targetCall{"POST", fmt.Sprintf("repos/%s/actions/runs/%d/rerun-failed-jobs", run.Repository, run.ID)}
-			if len(target.calls) != 2 || target.calls[1] != post {
+
+			get := targetCall{"GET", fmt.Sprintf("repos/%s/actions/runs/%d", run.Repository, run.ID)}
+			if !slices.Equal(target.calls, []targetCall{get, post}) {
 				ht.Fatalf("request for %+v: calls %+v", run, target.calls)
 			}
 
@@ -367,7 +377,7 @@ func TestRerunRejectsStaleObservationsBeforeAccessingTarget(t *testing.T) {
 		d.Coverage[0].Stale = true
 		target := &fakeTarget{}
 
-		event, err := Execute(t.Context(), d, request, Dependencies{GitHub: target})
+		event, err := executeFixture(t, d, request, target)
 		if err != nil || event.Outcome != operation.OutcomeStaleBinding || len(target.calls) != 0 {
 			t.Fatalf("stale %s: outcome %s, calls %+v, err %v", conclusion, event.Outcome, target.calls, err)
 		}

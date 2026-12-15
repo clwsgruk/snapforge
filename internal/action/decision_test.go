@@ -7,7 +7,6 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
-	"hegel.dev/go/hegel"
 )
 
 const testBinding = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -70,42 +69,31 @@ func TestEvaluateReplaysOriginalOutcomeBeforeCurrentPolicy(t *testing.T) {
 	}
 }
 
-func TestEvaluateRejectsEveryBindingMutation(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		dashboard, request := decisionFixture()
-		mutation := hegel.Draw(ht, hegel.Integers(0, 4))
+func TestEvaluateApprovalBinding(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*DecisionRequest)
+		want   operation.Outcome
+	}{
+		{"unchanged", func(*DecisionRequest) {}, operation.OutcomeApproved},
+		{"binding", func(r *DecisionRequest) {
+			r.ExpectedBinding = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+		}, operation.OutcomeStaleBinding},
+		{"repository", func(r *DecisionRequest) { r.Subject.Repository = "snapcrafters/other" }, operation.OutcomeStaleBinding},
+		{"proposal", func(r *DecisionRequest) { r.Subject.ProposalID = "proposal-other" }, operation.OutcomeStaleBinding},
+		{"lineage", func(r *DecisionRequest) { r.Lineage.ParentOperationID = "op-repair-other" }, operation.OutcomeStaleBinding},
+		{"at expiry", func(r *DecisionRequest) { r.OccurredAt = r.OccurredAt.Add(time.Hour) }, operation.OutcomeExpired},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dashboard, request := decisionFixture()
+			tc.change(&request)
 
-		switch mutation {
-		case 0:
-			request.ExpectedBinding = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-		case 1:
-			request.Subject.Repository = "snapcrafters/other"
-		case 2:
-			request.Subject.ProposalID = "proposal-other"
-		case 3:
-			request.Lineage.ParentOperationID = "op-repair-other"
-		case 4:
-			dashboard.PendingActions[0].ExpiresAt = request.OccurredAt
-		}
-
-		envelope, err := Evaluate(dashboard, request)
-		if err != nil {
-			ht.Fatalf("Evaluate(): %v", err)
-		}
-
-		if envelope.Outcome == operation.OutcomeApproved {
-			ht.Fatalf("binding mutation %d was approved", mutation)
-		}
-
-		want := operation.OutcomeStaleBinding
-		if mutation == 4 {
-			want = operation.OutcomeExpired
-		}
-
-		if envelope.Outcome != want {
-			ht.Fatalf("binding mutation %d outcome = %s, want %s", mutation, envelope.Outcome, want)
-		}
-	})
+			envelope, err := Evaluate(dashboard, request)
+			if err != nil || envelope.Outcome != tc.want {
+				t.Fatalf("Evaluate() outcome = %s, err = %v, want %s", envelope.Outcome, err, tc.want)
+			}
+		})
+	}
 }
 
 func TestEvaluateRevisionRequiresRemainingBudget(t *testing.T) {
@@ -171,29 +159,35 @@ func TestEvaluateAuthorizesEligibleRepairRetry(t *testing.T) {
 }
 
 func TestNewClassificationRevokesPreviouslyOfferedRepairRevision(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		dashboard, request := decisionFixture()
-		request.Action = operation.ActionRevise
-		request.Guidance = "Keep the existing icon path"
-		dashboard.AllowedControls[0].Action = string(operation.ActionRevise)
-		dashboard.Operations = []databranch.Operation{{
-			ID: request.Lineage.ParentOperationID, Kind: operation.KindRepair, Status: operation.StatusSucceeded,
-			Budget: &databranch.RepairBudget{MaxIterations: 3, UsedIterations: 1},
-		}}
-		latest := dashboard.Classifications[0]
-		latest.Revision++
+	for _, tc := range []struct {
+		name          string
+		authoritative bool
+		disposition   observation.Disposition
+	}{
+		{"review required", false, observation.NonTransient},
+		{"blocked", true, observation.Blocked},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dashboard, request := decisionFixture()
+			request.Action = operation.ActionRevise
+			request.Guidance = "Keep the existing icon path"
+			dashboard.AllowedControls[0].Action = string(operation.ActionRevise)
+			dashboard.Operations = []databranch.Operation{{
+				ID: request.Lineage.ParentOperationID, Kind: operation.KindRepair, Status: operation.StatusSucceeded,
+				Budget: &databranch.RepairBudget{MaxIterations: 3, UsedIterations: 1},
+			}}
+			latest := dashboard.Classifications[0]
+			latest.Revision++
 
-		if hegel.Draw(ht, hegel.Booleans()) {
-			latest.Authoritative = false
-		} else {
-			latest.Disposition = observation.Blocked
-		}
+			latest.Authoritative = tc.authoritative
+			latest.Disposition = tc.disposition
 
-		dashboard.Classifications = append(dashboard.Classifications, latest)
+			dashboard.Classifications = append(dashboard.Classifications, latest)
 
-		envelope, err := Evaluate(dashboard, request)
-		if err != nil || envelope.Outcome != operation.OutcomeStaleBinding {
-			ht.Fatalf("stale classification authorized repair: %+v, err = %v", envelope, err)
-		}
-	})
+			envelope, err := Evaluate(dashboard, request)
+			if err != nil || envelope.Outcome != operation.OutcomeStaleBinding {
+				t.Fatalf("stale classification authorized repair: %+v, err = %v", envelope, err)
+			}
+		})
+	}
 }
