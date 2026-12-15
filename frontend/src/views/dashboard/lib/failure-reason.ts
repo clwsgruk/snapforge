@@ -1,4 +1,4 @@
-import type { ClassificationRevision, Dashboard, Finding, WorkflowRun } from "@monitor/lib/dashboard-types";
+import type { ClassificationRevision, Dashboard, WorkflowRun } from "@monitor/lib/dashboard-types";
 import { attemptURL, runURL } from "@monitor/lib/github-run";
 
 const latestRevision = (
@@ -29,36 +29,43 @@ const conclusionReason = (run: WorkflowRun): string => {
   }
 };
 
-const runFinding = (findings: Finding[], run: WorkflowRun): Finding | undefined => {
-  const base = runURL(run.repo, run.id);
+const runSources = (run: WorkflowRun): string[] => {
+  if (run.run_attempt === undefined) return run.html_url ? [run.html_url] : [];
+
   const attempt = attemptURL(run.repo, run.id, run.run_attempt);
 
-  const find = (url: string | undefined): Finding | undefined =>
-    url
-      ? findings.find(
-          (item) =>
-            item.kind === "failed-run" &&
-            item.status === "open" &&
-            item.repository === run.repo &&
-            item.source_url === url,
-        )
-      : undefined;
+  if (!attempt) return [];
 
   // A legacy base link cannot identify which rerun produced the evidence.
-  if (attempt) return find(attempt) ?? (run.run_attempt === 1 ? find(base) : undefined);
+  const legacy = run.run_attempt === 1 ? runURL(run.repo, run.id) : undefined;
 
-  if (run.run_attempt !== undefined) return undefined;
-
-  return find(run.html_url);
+  return legacy ? [attempt, legacy] : [attempt];
 };
 
 export const failureReason = (dashboard: Dashboard, run: WorkflowRun): string => {
-  const finding = runFinding(dashboard.findings, run);
+  const sources = runSources(run);
+
+  const finding = sources
+    .map((url) =>
+      dashboard.findings.find(
+        (item) =>
+          item.kind === "failed-run" &&
+          item.status === "open" &&
+          item.repository === run.repo &&
+          item.source_url === url,
+      ),
+    )
+    .find(Boolean);
 
   if (!finding) return conclusionReason(run);
 
   const classification = dashboard.classification_history
-    .filter((item) => item.finding_id === finding.id && item.repository === run.repo)
+    .filter(
+      (item) =>
+        item.finding_id === finding.id &&
+        item.repository === run.repo &&
+        (item.source_url === undefined || sources.includes(item.source_url)),
+    )
     .reduce<ClassificationRevision | undefined>(latestRevision, undefined);
 
   const observed = finding.summary.trim();

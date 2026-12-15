@@ -2,9 +2,9 @@ import { navigate } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { PendingActionCard } from "@monitor/views/dashboard/components/pending-action-card";
 import { RetryCard } from "@monitor/views/dashboard/components/retry-card";
-import type { DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 import type { DecisionQueue } from "@monitor/views/dashboard/lib/decision-queue";
+import type { DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
 
 type SnapshotDecisionsProps = {
   queue: DecisionQueue;
@@ -20,30 +20,27 @@ export const SnapshotDecisions = ({
   expanded,
 }: SnapshotDecisionsProps): React.JSX.Element => {
   const toggle = (id: string): void => navigate(dashboardDetailURL(expanded === id ? null : id));
-  const { actions, unresolved, retryOperations, pendingRetries } = queue;
 
   return (
     <div className="snapshot-action-list">
-      {actions.map((action) => (
+      {queue.actions.map((row) => (
         <PendingActionCard
-          key={action.id}
-          action={action}
+          key={row.action.id}
+          row={row}
           dashboard={dashboard}
           requests={requests}
-          expanded={expanded === action.id}
-          onToggle={() => toggle(action.id)}
-          child={unresolved.get(action.request_id)}
+          expanded={expanded === row.action.id}
+          onToggle={() => toggle(row.action.id)}
         />
       ))}
-      {retryOperations.map((operation) => (
+      {queue.retryOperations.map((row) => (
         <RetryCard
-          key={operation.id}
-          operation={operation}
+          key={row.operation.id}
+          row={row}
           dashboard={dashboard}
           requests={requests}
-          expanded={expanded === operation.id}
-          onToggle={() => toggle(operation.id)}
-          child={unresolved.get(pendingRetries.get(operation.id))}
+          expanded={expanded === row.operation.id}
+          onToggle={() => toggle(row.operation.id)}
         />
       ))}
     </div>

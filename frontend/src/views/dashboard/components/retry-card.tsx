@@ -2,40 +2,29 @@ import { Button } from "@canonical/react-ds-global";
 
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
-import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
 import { PendingRepairLinks } from "@monitor/views/dashboard/components/decision-links";
-import {
-  controlFor,
-  decisionRequestState,
-  type DecisionRequests,
-} from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
+import type { RetryRow } from "@monitor/views/dashboard/lib/decision-queue";
+import { decisionToken, type DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
 import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { operationLabel, operationReason } from "@monitor/views/workflows/lib/operation-presentation";
 
 type RetryCardProps = {
+  row: RetryRow;
   dashboard: Dashboard;
   requests: DecisionRequests;
-  operation: SnapshotOperation;
-  child?: SnapshotOperation;
   expanded: boolean;
   onToggle: () => void;
 };
 
-export const RetryCard = ({
-  dashboard,
-  requests,
-  operation,
-  child,
-  expanded,
-  onToggle,
-}: RetryCardProps): React.JSX.Element => {
+export const RetryCard = ({ dashboard, requests, row, expanded, onToggle }: RetryCardProps): React.JSX.Element => {
+  const { operation, child, retry, dismiss } = row;
   const { send } = requests;
-  const request = decisionRequestState(dashboard, requests, operation.id);
-  const canDecide = request.canSend && !request.submission;
-  const control = controlFor(dashboard.allowed_controls, "retry", operation.id);
-  const dismiss = controlFor(dashboard.allowed_controls, "dismiss", operation.id);
+  const canSend = Boolean(decisionToken(dashboard, requests.busy, operation.id));
+  const submission = requests.submissions.get(operation.id);
+  const canDecide = canSend && !submission && !child;
   const reason = operationReason(operation);
   const runURL = latestActionsRunURL(operation);
   const limit = operation.budget?.max_iterations;
@@ -46,6 +35,7 @@ export const RetryCard = ({
       repository={operation.subject?.repository}
       title={operationLabel(operation)}
       label="Repair retry"
+      tone="warning"
       expanded={expanded}
       onToggle={onToggle}
     >
@@ -65,7 +55,7 @@ export const RetryCard = ({
         <div className="repair-retry__actions">
           <Button
             importance="secondary"
-            disabled={!canDecide || !control?.enabled}
+            disabled={!canDecide || !retry?.enabled}
             onClick={() => void send("retry", operation.id, "")}
           >
             Retry repair
@@ -78,7 +68,7 @@ export const RetryCard = ({
           {child?.request_id && (
             <Button
               importance="secondary"
-              disabled={!request.canSend}
+              disabled={!canSend}
               onClick={() => void send("retry", operation.id, "", { resume: child.request_id })}
             >
               Resume repair dispatch
@@ -95,7 +85,7 @@ export const RetryCard = ({
             </span>
           )}
         </div>
-        <DecisionFeedback request={request} />
+        <DecisionFeedback operations={dashboard.operations} submission={submission} publishedID={child?.request_id} />
       </div>
     </DecisionCard>
   );

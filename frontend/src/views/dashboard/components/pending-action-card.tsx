@@ -7,8 +7,9 @@ import { relativeTime } from "@monitor/lib/format";
 import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
 import { DecisionControls } from "@monitor/views/dashboard/components/decision-controls";
 import { DecisionLinks } from "@monitor/views/dashboard/components/decision-links";
-import { decisionRequestState, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
-import { proposalStagingReceipt, pullRequestEffectURL } from "@monitor/views/dashboard/lib/operation-effect";
+import type { ActionRow } from "@monitor/views/dashboard/lib/decision-queue";
+import { decisionToken, type DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
+import { proposalStagingReceipt } from "@monitor/views/dashboard/lib/operation-effect";
 import { operationLabel } from "@monitor/views/workflows/lib/operation-presentation";
 
 const decisionLabels = new Map([
@@ -64,34 +65,32 @@ const ProposalCommits = ({
 };
 
 export const PendingActionCard = ({
-  action,
+  row,
   dashboard,
   requests,
   expanded,
   onToggle,
-  child,
 }: {
-  action: PendingSnapshotAction;
+  row: ActionRow;
   dashboard: Dashboard;
   requests: DecisionRequests;
   expanded: boolean;
   onToggle: () => void;
-  child?: SnapshotOperation;
 }): React.JSX.Element => {
+  const { action, parent, child } = row;
   const [guidance, setGuidance] = useState("");
-  const request = decisionRequestState(dashboard, requests, action.id, action.request_id);
-  const { requestID, outcome, canSend, submission } = request;
-  const effectURL = outcome && pullRequestEffectURL(outcome);
+  const canSend = Boolean(decisionToken(dashboard, requests.busy, action.id));
+  const submission = requests.submissions.get(action.id);
   const proposal = action.kind === "proposal-approval";
-  const parent = dashboard.operations.find((item) => item.id === action.operation_id);
   const revising = child?.kind === "repair";
-  const canDecide = canSend && action.state === "pending" && (!submission || Boolean(outcome));
+  const canDecide = canSend && action.state === "pending" && !submission && !child;
 
   return (
     <DecisionCard
       id={action.id}
       repository={action.repository}
       title={revising ? "Repair revision" : action.title}
+      tone={proposal && !revising ? "information" : "warning"}
       label={revising ? "Pending" : (decisionLabels.get(action.kind) ?? action.kind.replaceAll("-", " "))}
       expanded={expanded}
       onToggle={onToggle}
@@ -102,7 +101,7 @@ export const PendingActionCard = ({
         {proposal && parent?.kind === "repair" && <small>{operationLabel(parent)}</small>}
       </div>
       <ProposalCommits action={action} parent={parent} />
-      <DecisionLinks parent={parent} dashboard={dashboard} action={action} requestID={requestID} child={child} />
+      <DecisionLinks {...row} />
       {proposal && (
         <label className="guidance-field">
           <span>Revision guidance</span>
@@ -127,8 +126,12 @@ export const PendingActionCard = ({
         guidance={guidance}
         child={child}
       />
-      <DecisionFeedback request={request} actionState={action.state} />
-      {effectURL && <GitHubLink url={effectURL}>Open the resulting pull request</GitHubLink>}
+      <DecisionFeedback
+        operations={dashboard.operations}
+        submission={submission}
+        publishedID={action.request_id}
+        actionState={action.state}
+      />
     </DecisionCard>
   );
 };

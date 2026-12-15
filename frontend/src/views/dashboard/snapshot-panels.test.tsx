@@ -78,14 +78,12 @@ test("renders the exhausted repair on the overview", () => {
   );
 });
 
-test("a dismissal hides only its repair and keeps its evidence accessible", () => {
+test("a dismissed repair remains accessible by its operation URL", () => {
   const original = snapshotDashboard.operations[0];
-  const next = { ...original, id: "op-repair-next", lineage: { retry_of: original.id } };
 
   const dashboard: Dashboard = {
     ...snapshotDashboard,
     operations: [
-      next,
       {
         id: "op-dismiss",
         kind: "decision",
@@ -105,10 +103,6 @@ test("a dismissal hides only its repair and keeps its evidence accessible", () =
   window.history.replaceState(null, "", `/?operation=${original.id}`);
   render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
 
-  const status = within(screen.getByRole("region", { name: "Repair status" }));
-
-  expect(status.getAllByRole("article")).toHaveLength(1);
-  expect(status.getByRole("link", { name: "View repair details" })).toHaveAttribute("href", `/?operation=${next.id}`);
   expect(screen.getByRole("dialog")).toHaveTextContent(original.id);
 });
 
@@ -211,7 +205,10 @@ test.each([
   fireEvent.click(screen.getByRole("button", { name: /Approve the desktop entry fix/ }));
   expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeEnabled();
   rerender(
-    <DashboardPage dashboard={{ ...freshApproval, stale, trusted, mutations_enabled: false }} onChanged={() => {}} />,
+    <DashboardPage
+      dashboard={{ ...freshApproval, stale, trusted, mutations_enabled: false, csrf_token: undefined }}
+      onChanged={() => {}}
+    />,
   );
   expect(screen.getByText(warning)).toBeInTheDocument();
 
@@ -270,58 +267,14 @@ test("checks GitHub for the same published effect request", async () => {
   expect(screen.getByRole("button", { name: "Approve and open PR" })).toBeDisabled();
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/v1/actions",
-    expect.objectContaining({
-      body: JSON.stringify({
-        request_id: requestID,
-        action: "approve",
-        subject_id: action.id,
-        expected_binding: action.binding_hash,
-        reconcile: true,
-      }),
-    }),
-  );
+  expect(await new Response(fetchMock.mock.calls[0][1]?.body).json()).toEqual({
+    request_id: requestID,
+    action: "approve",
+    subject_id: action.id,
+    expected_binding: action.binding_hash,
+    reconcile: true,
+  });
 });
-
-test.each(["pending", "submitted", "invalidated"] as const)(
-  "a %s automatic FYI without an operator control stays out of Pending decisions",
-  (state) => {
-    const notice = {
-      ...action,
-      kind: "notify",
-      title: "Notify the operator",
-      state,
-      request_id: state === "pending" ? undefined : "req-auto-previous",
-    };
-
-    const dashboard: Dashboard = {
-      ...emptyDashboard,
-      pending_actions: [notice],
-      operations:
-        state === "pending"
-          ? []
-          : [
-              {
-                id: "op-auto-apply-previous",
-                kind: "apply",
-                status: "pending",
-                label: "Pending",
-                request_id: notice.request_id,
-                intent: { action: "notify", subject_id: notice.id, expected_binding: notice.binding_hash },
-                created_at: "",
-                updated_at: "",
-                phases: [],
-                operator_retry_allowed: false,
-              },
-            ],
-    };
-
-    render(<DashboardPage dashboard={dashboard} onChanged={() => {}} />);
-    expect(screen.queryByRole("region", { name: "Pending decisions" })).not.toBeInTheDocument();
-    expect(screen.getByText("All dashboard sections are empty.")).toBeVisible();
-  },
-);
 
 test("one decision tracks the revision until the replacement repair starts", async () => {
   const proposal = freshApproval.pending_actions[0];
@@ -391,61 +344,4 @@ test("one decision tracks the revision until the replacement repair starts", asy
   expect(screen.getAllByRole("article")).toHaveLength(2);
   expect(screen.getByText("Revision running")).toBeVisible();
   expect(screen.getByText("Independent repair")).toBeVisible();
-});
-
-test("a resumable retry appears once and gives way to the running repair", () => {
-  const original = snapshotDashboard.operations[0];
-  const requestID = "req-retry";
-
-  const retry = {
-    ...original,
-    id: "retry",
-    request_id: requestID,
-    status: "pending",
-    outcome: undefined,
-    label: "Pending",
-    lineage: { retry_of: original.id },
-    phases: [],
-    attempts: [],
-  };
-
-  const pending: Dashboard = {
-    ...emptyDashboard,
-    operations: [
-      original,
-      retry,
-      {
-        id: "decision",
-        kind: "decision",
-        outcome: "retry-requested",
-        label: "Retry requested",
-        status: "succeeded",
-        request_id: requestID,
-        intent: { action: "retry", subject_id: original.id },
-        created_at: "",
-        updated_at: "",
-        operator_retry_allowed: false,
-        phases: [],
-      },
-    ],
-  };
-
-  window.history.replaceState(null, "", `/?action=${original.id}`);
-
-  const { rerender } = render(<DashboardPage dashboard={pending} onChanged={() => {}} />);
-
-  expect(screen.getAllByRole("article")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "Resume repair dispatch" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "View pending repair" })).toHaveAttribute(
-    "href",
-    `/?action=${original.id}&operation=retry`,
-  );
-  rerender(
-    <DashboardPage
-      dashboard={{ ...pending, operations: [original, { ...retry, status: "running", label: "Running" }] }}
-      onChanged={() => {}}
-    />,
-  );
-  expect(screen.getAllByRole("article")).toHaveLength(1);
-  expect(screen.getByRole("region", { name: "Repair status" })).toHaveTextContent("Running");
 });

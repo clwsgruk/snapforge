@@ -1,8 +1,8 @@
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
-import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { attemptURL } from "@monitor/lib/github-run";
+import type { PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
+import type { ActionRow } from "@monitor/views/dashboard/lib/decision-queue";
 import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
 import { operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
 
@@ -45,43 +45,7 @@ export const PendingRepairLinks = ({
   );
 };
 
-export const DecisionLinks = ({
-  dashboard,
-  action,
-  parent,
-  requestID,
-  child,
-}: {
-  dashboard: Dashboard;
-  action: PendingSnapshotAction;
-  parent?: SnapshotOperation;
-  requestID?: string;
-  child?: SnapshotOperation;
-}): React.JSX.Element => {
-  const operations = dashboard.operations;
-
-  const finding = dashboard.findings.find(
-    (item) => item.id === action.finding_id && item.repository === action.repository,
-  );
-
-  const run = action.effect?.run;
-
-  const sourceURL =
-    action.review?.failure_url ??
-    finding?.source_url ??
-    action.effect?.workflow_url ??
-    (run && run.repository === action.repository ? attemptURL(run.repository, run.run_id, run.run_attempt) : undefined);
-
-  const apply =
-    requestID &&
-    operations.find(
-      (item) =>
-        item.kind === "apply" &&
-        item.request_id === requestID &&
-        item.intent?.subject_id === action.id &&
-        item.intent.expected_binding === action.binding_hash,
-    );
-
+export const DecisionLinks = ({ action, parent, apply, sourceURL, child }: ActionRow): React.JSX.Element => {
   const proposal = action.kind === "proposal-approval";
   const repair = proposal && parent?.kind === "repair" ? parent : undefined;
   const runURL = repair && latestActionsRunURL(repair);
@@ -89,7 +53,9 @@ export const DecisionLinks = ({
   return (
     <>
       <div className="action-card__meta">
-        {sourceURL && <GitHubLink url={sourceURL}>{sourceLabel(action)}</GitHubLink>}
+        {(sourceURL || action.effect || action.review?.failure_url !== undefined) && (
+          <GitHubLink url={sourceURL}>{sourceLabel(action)}</GitHubLink>
+        )}
         {apply && (
           <AppLink className="app-link" followHref={openHistoryRow} href={dashboardDetailURL(action.id, apply.id)}>
             {action.kind === "enable-workflow" ? "View re-enable attempt" : "View action result"}

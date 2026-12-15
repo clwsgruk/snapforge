@@ -1,7 +1,7 @@
 import { Button } from "@canonical/react-ds-global";
 
 import type { PendingSnapshotAction, SnapshotControl, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { controlFor, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { controlFor, type DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
 
 const effectControls = [
   { action: "rerun", label: "Rerun failed jobs once" },

@@ -59,7 +59,12 @@ test("matches only the displayed failed attempt regardless of other findings or 
 
       const row = { ...run, id, run_attempt: attempt, html_url: tc.draw(gs.sampledFrom([root, exact, undefined])) };
 
-      expect(failureReason({ ...emptyDashboard, findings }, row)).toBe(
+      const classification_history = [
+        { ...revision, source_url: `${root}/attempts/${attempt - 1}` },
+        { ...revision, source_url: root },
+      ];
+
+      expect(failureReason({ ...emptyDashboard, findings, classification_history }, row)).toBe(
         observed ? finding.summary : "The run exceeded its GitHub Actions time limit.",
       );
     },
@@ -74,6 +79,7 @@ test("uses the highest classification revision and breaks revision ties by times
       const history = [
         { ...revision, revision: rev, summary: "Older assessment.", created_at: "2026-12-02T17:00:00Z" },
         { ...revision, revision: rev - 1, summary: "Lower revision.", created_at: "2026-12-03T17:00:00Z" },
+        { ...revision, revision: rev + 1, summary: "Later attempt.", source_url: base + "/attempts/2" },
         { ...revision, revision: rev + 1, summary: "Unrelated.", repository: "another/repo" },
         { ...revision, revision: rev + 1, summary: "Unrelated.", finding_id: "another-finding" },
       ];
@@ -83,6 +89,7 @@ test("uses the highest classification revision and breaks revision ties by times
       history.splice(tc.draw(gs.integers({ minValue: 0, maxValue: history.length })), 0, {
         ...revision,
         revision: rev,
+        source_url: tc.draw(gs.sampledFrom([base, base + "/attempts/1", undefined])),
         summary,
       });
 

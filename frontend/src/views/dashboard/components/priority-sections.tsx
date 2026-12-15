@@ -14,7 +14,7 @@ export type OverviewSection = {
 const PopulatedSection = ({ section }: { section: OverviewSection }): React.JSX.Element => {
   const panel = useRef<HTMLDetailsElement>(null);
 
-  // Back/forward navigation can select a decision inside a manually collapsed section.
+  // Native toggle events can arrive after Forward. Reveal the new selection without remounting the draft.
   useEffect(() => {
     if (section.revealAction && panel.current) panel.current.open = true;
   }, [section.revealAction]);
@@ -22,6 +22,7 @@ const PopulatedSection = ({ section }: { section: OverviewSection }): React.JSX.
   return (
     <section aria-labelledby={section.id}>
       <Accordion.Item
+        className="overview-sections__item"
         ref={panel}
         expanded
         heading={

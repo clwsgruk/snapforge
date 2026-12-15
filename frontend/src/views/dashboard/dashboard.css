@@ -38,7 +38,7 @@
   text-align: start;
 }
 .action-card__header:hover {
-  background: var(--color-background-hover);
+  background: var(--color-foreground-ghost-hover);
 }
 .action-card__header-end {
   align-items: center;
@@ -149,12 +149,6 @@
   display: grid;
   gap: var(--dimension-150);
 }
-.repair-status-card {
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-  display: grid;
-  gap: var(--dimension-150);
-  padding: var(--dimension-250);
-}
 .repair-status-card h3 {
   font-size: var(--dimension-size-fontSize-400);
   margin: var(--dimension-050) 0;
@@ -194,18 +188,14 @@
   color: var(--color-text-muted);
   font-size: var(--dimension-size-fontSize-250);
 }
-.repair-status-card__heading,
-.repair-status-card__meta {
-  align-items: start;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--dimension-150);
-}
 .repair-status-card__heading {
-  justify-content: space-between;
+  flex-wrap: wrap;
 }
 .repair-status-card__meta {
   align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dimension-150);
 }
 .repair-status-card__meta time {
   margin-inline-start: auto;
@@ -248,7 +238,8 @@
   .action-card__body {
     padding: 0 var(--dimension-150) var(--dimension-150);
   }
-  .action-card__controls .ds.button {
-    inline-size: 100%;
+  .action-card__controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

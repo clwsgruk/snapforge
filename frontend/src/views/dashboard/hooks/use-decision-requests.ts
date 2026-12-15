@@ -1,135 +1,103 @@
 import { useRef, useState } from "react";
 
-import type {
-  Dashboard,
-  OperatorControlAction,
-  SnapshotControl,
-  SnapshotOperation,
-} from "@monitor/lib/dashboard-types";
+import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { newActionRequestID, submitAction, type ActionRequest } from "@monitor/lib/submit-action";
+import {
+  controlFor,
+  decisionToken,
+  outcomeFor,
+  type DecisionRequests,
+  type Submission,
+} from "@monitor/views/dashboard/lib/decision-state";
 
-type Submission = { requestID: string; action: OperatorControlAction; previousID?: string };
-type RequestOptions = { guidance?: string; resume?: string };
-export type DecisionRequests = {
-  busy: ReadonlySet<string>;
-  submissions: Partial<Record<string, Submission>>;
-  error: { subjectID: string; message: string } | null;
-  send: (verb: OperatorControlAction, subjectID: string, binding: string, options?: RequestOptions) => Promise<void>;
+const nextRequest = (
+  intent: Omit<ActionRequest, "request_id">,
+  uncertain?: ActionRequest,
+): ActionRequest | undefined => {
+  if (uncertain) {
+    const sameAction = uncertain.action === intent.action && uncertain.subject_id === intent.subject_id;
+
+    if (sameAction && uncertain.expected_binding === intent.expected_binding && uncertain.guidance === intent.guidance)
+      return uncertain;
+
+    if (
+      !window.confirm(
+        `The earlier ${uncertain.action} request (${uncertain.request_id}) may still be running. Check its status in Operations before continuing. Submit the changed decision as a new request?`,
+      )
+    )
+      return undefined;
+  }
+
+  return { ...intent, request_id: newActionRequestID() };
 };
 
-export const controlFor = (
-  controls: SnapshotControl[],
-  action: OperatorControlAction,
-  subjectID: string,
-  binding = "",
-): SnapshotControl | undefined =>
-  controls.find(
-    (control) =>
-      control.action === action && (control.subject_id ?? "") === subjectID && (control.binding_hash ?? "") === binding,
-  );
-
-export const outcomeFor = (
-  operations: SnapshotOperation[],
-  requestID: string | undefined,
-): SnapshotOperation | undefined => {
-  if (!requestID) return undefined;
-
-  const matching = operations.filter((operation) => operation.request_id === requestID);
-  const terminal = matching.filter((operation) => operation.status !== "pending" && operation.status !== "running");
-  const effect = terminal.find((operation) => operation.kind === "apply" || operation.kind === "repair");
-
-  return effect ?? terminal.find((operation) => operation.outcome !== "approved");
-};
-
-const decisionToken = (dashboard: Dashboard, busy: ReadonlySet<string>, subjectID: string): string | undefined =>
-  dashboard.mutations_enabled && !busy.has(subjectID) ? dashboard.csrf_token : undefined;
-
-export type DecisionRequestState = {
-  requestID?: string;
-  submission?: Submission;
-  outcome?: SnapshotOperation;
-  canSend: boolean;
-};
-
-export const decisionRequestState = (
-  dashboard: Dashboard,
-  requests: DecisionRequests,
-  subjectID: string,
-  publishedRequestID?: string,
-): DecisionRequestState => {
-  const submission = requests.submissions[subjectID];
-  const requestID = submission?.requestID ?? publishedRequestID;
-
-  return {
-    submission,
-    requestID,
-    outcome: outcomeFor(dashboard.operations, requestID),
-    canSend: Boolean(decisionToken(dashboard, requests.busy, subjectID)),
-  };
-};
+type LocalRequest = { request: ActionRequest; previousID?: string; failed?: boolean };
 
 export const useDecisionRequests = (dashboard: Dashboard, onChanged: () => void): DecisionRequests => {
-  const requestIDs = useRef(new Map<string, string>());
   const pending = useRef(new Set<string>());
   const [busy, setBusy] = useState(new Set<string>());
-  const [submitted, setSubmissions] = useState<Record<string, Submission>>({});
+  const [local, setLocal] = useState(new Map<string, LocalRequest>());
   const [error, setError] = useState<DecisionRequests["error"]>(null);
 
-  // A later published decision for this card supersedes this browser's submission.
-  const submissions: DecisionRequests["submissions"] = Object.fromEntries(
-    Object.entries(submitted).filter(([id, entry]) => {
-      const currentID = dashboard.pending_actions.find((item) => item.id === id)?.request_id;
+  // Discard published requests permanently, even if a later snapshot rotates the records out.
+  const outstanding = [...local].filter(([id, { request, previousID }]) => {
+    const currentID = dashboard.pending_actions.find((item) => item.id === id)?.request_id;
 
-      return !currentID || currentID === entry.previousID || currentID === entry.requestID;
-    }),
-  );
+    return (!currentID || currentID === previousID) && !outcomeFor(dashboard.operations, request.request_id);
+  });
+
+  if (outstanding.length !== local.size) {
+    const next = new Map(outstanding);
+
+    setLocal(next);
+
+    if (error && !next.has(error.subjectID)) setError(null);
+  }
+
+  const submissions = new Map<string, Submission>();
+
+  for (const [id, { request, failed }] of outstanding) {
+    if (!failed) submissions.set(id, { requestID: request.request_id, action: request.action });
+  }
 
   const send: DecisionRequests["send"] = async (verb, subjectID, binding, options = {}) => {
     const token = decisionToken(dashboard, pending.current, subjectID);
 
     if (!token) return;
 
-    const previous = submissions[subjectID];
+    const control = controlFor(dashboard.allowed_controls, verb, subjectID, binding);
 
-    if (
-      !options.resume &&
-      (!controlFor(dashboard.allowed_controls, verb, subjectID, binding)?.enabled ||
-        (previous && (verb === "retry" || !outcomeFor(dashboard.operations, previous.requestID))))
-    )
-      return;
+    if (!options.resume && (submissions.has(subjectID) || !control?.enabled)) return;
 
-    const key = `${subjectID}:${verb}`;
-    const requestID = options.resume ?? requestIDs.current.get(key) ?? newActionRequestID();
+    const previousID = dashboard.pending_actions.find((item) => item.id === subjectID)?.request_id;
 
-    if (!options.resume) requestIDs.current.set(key, requestID);
+    const intent = {
+      action: verb,
+      subject_id: subjectID,
+      expected_binding: binding,
+      guidance: verb === "revise" ? options.guidance?.trim() || undefined : undefined,
+    };
+
+    const request = options.resume
+      ? { ...intent, request_id: options.resume, reconcile: true }
+      : nextRequest(intent, local.get(subjectID)?.request);
+
+    if (!request) return;
 
     pending.current.add(subjectID);
     setBusy(new Set(pending.current));
     setError(null);
 
     try {
-      const request: ActionRequest = {
-        request_id: requestID,
-        action: verb,
-        subject_id: subjectID,
-        expected_binding: binding,
-      };
-
-      if (options.resume) request.reconcile = true;
-
-      if (verb === "revise" && options.guidance?.trim()) request.guidance = options.guidance.trim();
-
       await submitAction(request, token);
 
-      if (!options.resume) {
-        const previousID = dashboard.pending_actions.find((item) => item.id === subjectID)?.request_id;
-
-        setSubmissions((current) => ({ ...current, [subjectID]: { requestID, action: verb, previousID } }));
-        requestIDs.current.delete(key);
-      }
+      if (!options.resume) setLocal((current) => new Map(current).set(subjectID, { request, previousID }));
 
       onChanged();
     } catch (caught) {
+      if (!options.resume)
+        setLocal((current) => new Map(current).set(subjectID, { request, previousID, failed: true }));
+
       setError({
         subjectID,
         message: caught instanceof Error ? caught.message : "The request could not be submitted.",

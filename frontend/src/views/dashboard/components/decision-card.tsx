@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 import { StatusIndicator } from "@monitor/components/status-indicator";
-import type { PendingSnapshotAction } from "@monitor/lib/dashboard-types";
+import type { PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { repositoryName } from "@monitor/lib/repository";
-import type { DecisionRequestState } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { outcomeFor, type Submission } from "@monitor/views/dashboard/lib/decision-state";
 import { operationReason } from "@monitor/views/workflows/lib/operation-presentation";
 
 type DecisionCardProps = {
@@ -11,6 +11,7 @@ type DecisionCardProps = {
   title: string;
   repository?: string;
   label: string;
+  tone: "information" | "warning";
   expanded: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -21,6 +22,7 @@ export const DecisionCard = ({
   title,
   repository,
   label,
+  tone,
   expanded,
   onToggle,
   children,
@@ -42,7 +44,7 @@ export const DecisionCard = ({
             <span>{title}</span>
           </span>
           <span className="action-card__header-end">
-            <StatusIndicator tone={label === "PR approval" ? "information" : "warning"} label={label} />
+            <StatusIndicator tone={tone} label={label} />
             <span aria-hidden="true" className="action-card__indicator">
               {expanded ? "Hide" : "Show"}
             </span>
@@ -57,13 +59,21 @@ export const DecisionCard = ({
 };
 
 export const DecisionFeedback = ({
-  request: { requestID, submission, outcome },
+  operations,
+  submission,
+  publishedID,
   actionState,
 }: {
-  request: DecisionRequestState;
+  operations: SnapshotOperation[];
+  submission?: Submission;
+  publishedID?: string;
   actionState?: PendingSnapshotAction["state"];
 }): React.JSX.Element | null => {
+  const requestID = submission?.requestID ?? publishedID;
+
   if (!requestID) return null;
+
+  const outcome = outcomeFor(operations, requestID);
 
   let message = `Submitted · ${submission?.action ?? "decision"} · ${requestID}`;
 
@@ -72,6 +82,8 @@ export const DecisionFeedback = ({
   else if (outcome)
     message = `${outcome.label} · ${operationReason(outcome) ?? outcome.outcome ?? "Outcome recorded"} · ${requestID}`;
   else if (actionState === "approved") message = `Approved · ${requestID}. Awaiting the apply outcome.`;
+  else if (actionState && actionState !== "pending" && actionState !== "submitted")
+    message = `Decision ${actionState.replaceAll("-", " ")} · ${requestID}`;
   else if (actionState) message += ". Awaiting the next snapshot.";
 
   return (

@@ -1,17 +1,19 @@
 import { useCallback } from "react";
 
-import { closeHistory, useLocation } from "@monitor/app/router";
+import { AppLink, closeHistory, openHistoryRow, useLocation } from "@monitor/app/router";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
 import { DisabledWorkflows } from "@monitor/views/dashboard/components/disabled-workflows";
 import { GitHubItemTable } from "@monitor/views/dashboard/components/github-item-table";
 import { GitHubWorkflowTable } from "@monitor/views/dashboard/components/github-workflow-table";
 import { PrioritySections, type OverviewSection } from "@monitor/views/dashboard/components/priority-sections";
 import { RepairStatus } from "@monitor/views/dashboard/components/repair-status";
 import { SnapshotDecisions } from "@monitor/views/dashboard/components/snapshot-decisions";
-import { useDecisionRequests, type DecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { useDecisionRequests } from "@monitor/views/dashboard/hooks/use-decision-requests";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
-import { decisionQueue } from "@monitor/views/dashboard/lib/decision-queue";
+import { decisionQueue, type DecisionQueue } from "@monitor/views/dashboard/lib/decision-queue";
+import type { DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
 import { disabledWorkflowRows } from "@monitor/views/dashboard/lib/workflow-enablement";
 import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import "@monitor/views/dashboard/dashboard.css";
@@ -20,11 +22,11 @@ type DashboardPageProps = { dashboard: Dashboard | null; onChanged: () => void }
 
 const overviewSections = (
   dashboard: Dashboard,
+  queue: DecisionQueue,
   requests: DecisionRequests,
   cardID: string | null,
   operationHref: (id: string) => string,
 ): OverviewSection[] => {
-  const queue = decisionQueue(dashboard, requests.submissions);
   const repairs = queue.statusRepairs;
   const decisions = queue.actions.length + queue.retryOperations.length;
   const disabled = disabledWorkflowRows(dashboard, requests.submissions);
@@ -113,6 +115,9 @@ const DashboardOverview = ({
   const expanded = Boolean(selectedID && params.get("display") === "full");
   const requests = useDecisionRequests(dashboard, onChanged);
   const close = useCallback((): void => closeHistory(dashboardDetailURL(cardID)), [cardID]);
+  const queue = decisionQueue(dashboard, requests.submissions, cardID);
+  const { recorded } = queue;
+
   const operationHref = (id: string, full = false): string => dashboardDetailURL(cardID, id, full);
 
   return (
@@ -138,7 +143,21 @@ const DashboardOverview = ({
             {requests.error.message}
           </div>
         )}
-        <PrioritySections sections={overviewSections(dashboard, requests, cardID, operationHref)} />
+        {recorded && (
+          <div className="overview-actions-note">
+            <DecisionFeedback
+              operations={dashboard.operations}
+              publishedID={recorded.action.request_id}
+              actionState={recorded.action.state}
+            />
+            {recorded.apply && (
+              <AppLink className="app-link" followHref={openHistoryRow} href={operationHref(recorded.apply.id)}>
+                View action result
+              </AppLink>
+            )}
+          </div>
+        )}
+        <PrioritySections sections={overviewSections(dashboard, queue, requests, cardID, operationHref)} />
       </div>
       {selectedID && (
         <div className="dashboard-operation">

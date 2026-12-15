@@ -5,7 +5,7 @@ import { AppLink } from "@monitor/app/router";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { newActionRequestID, submitAction } from "@monitor/lib/submit-action";
 import { MonitorRequestToast } from "@monitor/views/dashboard/components/monitor-request-toast";
-import { controlFor } from "@monitor/views/dashboard/hooks/use-decision-requests";
+import { controlFor } from "@monitor/views/dashboard/lib/decision-state";
 
 type MonitorRequest = { state: "sending" | "submitted"; id: string } | { state: "failed"; id: string; message: string };
 

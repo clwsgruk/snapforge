@@ -1,3 +1,5 @@
+import { Card } from "@canonical/react-ds-global";
+
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
@@ -19,40 +21,42 @@ const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string 
   const reason = operationReason(repair);
 
   return (
-    <article className="repair-status-card">
-      <div className="repair-status-card__heading">
+    <Card role="article" className="repair-status-card">
+      <Card.Header className="repair-status-card__heading">
         <div>
           <span className="eyebrow">{repositoryName(repair.subject?.repository ?? "Unknown repository")}</span>
           <h3>{operationLabel(repair)}</h3>
         </div>
         <StatusIndicator tone={operationTone(repair)} label={repair.status} />
-      </div>
-      {reason && <p>{reason}</p>}
-      {!hasEvidence && (
-        <p>{active ? "Waiting for repair logs and patches." : "No logs or patch were published for this repair."}</p>
-      )}
-      <div className="repair-status-card__meta">
-        <AppLink className="app-link" followHref={openHistoryRow} href={href}>
-          {hasEvidence ? "View repair evidence" : "View repair details"}
-        </AppLink>
-        {runURL && <GitHubLink url={runURL}>Open repair workflow run</GitHubLink>}
-        <time dateTime={repair.updated_at} title={repair.updated_at}>
-          Updated {relativeTime(repair.updated_at)}
-        </time>
-      </div>
-      {attempts.length > 0 && (
-        <ol className="repair-attempts">
-          {attempts.map((attempt) => (
-            <li key={attempt.iteration}>
-              <strong>Attempt {attempt.iteration}</strong>
-              <span>{attempt.status}</span>
-              {attempt.failed_validator && <span>Failed validator: {attempt.failed_validator}</span>}
-              {attempt.diagnostic && <p>{attempt.diagnostic}</p>}
-            </li>
-          ))}
-        </ol>
-      )}
-    </article>
+      </Card.Header>
+      <Card.Content>
+        {reason && <p>{reason}</p>}
+        {!hasEvidence && (
+          <p>{active ? "Waiting for repair logs and patches." : "No logs or patch were published for this repair."}</p>
+        )}
+        <div className="repair-status-card__meta">
+          <AppLink className="app-link" followHref={openHistoryRow} href={href}>
+            {hasEvidence ? "View repair evidence" : "View repair details"}
+          </AppLink>
+          {runURL && <GitHubLink url={runURL}>Open repair workflow run</GitHubLink>}
+          <time dateTime={repair.updated_at} title={repair.updated_at}>
+            Updated {relativeTime(repair.updated_at)}
+          </time>
+        </div>
+        {attempts.length > 0 && (
+          <ol className="repair-attempts">
+            {attempts.map((attempt) => (
+              <li key={attempt.iteration}>
+                <strong>Attempt {attempt.iteration}</strong>
+                <span>{attempt.status}</span>
+                {attempt.failed_validator && <span>Failed validator: {attempt.failed_validator}</span>}
+                {attempt.diagnostic && <p>{attempt.diagnostic}</p>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card.Content>
+    </Card>
   );
 };
 

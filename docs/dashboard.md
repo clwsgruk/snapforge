@@ -86,6 +86,11 @@ decision and child operation. Only a confirmed PR receipt moves the repair to
 **Open pull requests**. The next observation of that repository updates or removes
 the row. The repair stays in **Operations**.
 
+If the response is lost, check **Operations** before trying again. In the same
+dashboard view, retrying the same decision and guidance reuses the request ID.
+Changing the decision, guidance or binding prompts you to confirm a new request.
+Cancel if the earlier request may still be running.
+
 ### Retry, dismiss or resume
 
 - **Retry repair** starts a linked repair with a fresh budget. **View pending repair**
@@ -136,7 +141,7 @@ contacting GitHub. Check `trusted`, `stale` and these fields separately.
 
 Before the first successful fetch, health and dashboard requests return HTTP 503
 with `initial-fetch-failed`. A failed refresh leaves the previous snapshot readable
-with actions disabled. See [recovery](observability.md).
+with actions disabled. Keep the view open to preserve draft guidance while the browser retries. See [recovery](observability.md).
 
 `GET /api/v1/dashboard` returns the current snapshot and data SHA. Report links
 pin `?revision=<commit-sha>` for read-only review. The same parameter pins
