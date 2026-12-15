@@ -89,8 +89,12 @@ authority, even when all jobs agree. It does not request an agent verdict.
 A Pages service outage can still qualify for an ordinary rerun.
 
 Policy `triage-v23` also protects outstanding claims. Earlier Pages state
-diagnoses and ambiguous multi-job verdicts require a fresh scan before a new
-write. A recorded GitHub timeout remains subject to its exact attempt checks.
+diagnoses and ambiguous multi-job verdicts cannot authorize a new write.
+A fresh scan can clarify the diagnosis. If an earlier scan already reserved
+the attempt, that claim still counts toward the one-rerun limit even when
+it goes stale. Review the attempt manually in that case.
+
+A recorded GitHub timeout remains subject to its exact attempt checks.
 A Snapcraft BadRequest still permits one rerun per failed attempt when all
 participating jobs agree on that recovery. A mix of BadRequest and ordinary
 transient diagnoses requires review.
