@@ -1,0 +1,106 @@
+{
+  "schema_version": "snapforge-repair-candidate-v1",
+  "operation_id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 49658158028,
+    "run_attempt": 1
+  },
+  "repair_iteration": 1,
+  "repository": "snapcrafters/android-studio",
+  "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0",
+  "base_sha": "96b66e0be673cc90c461bbc75e6194574b7790f8",
+  "failed_head_sha": "fd40dd32a8fae21b16583f9aeb1dce94cd301c47",
+  "workflow_path": ".github/workflows/pull-request.yml",
+  "patch_digest": "sha256:04011c369917179c540cb58dbfb355d34d37e532416d1803e95315a73f4b8199",
+  "tree_sha": "7ca78b154282c7a3452110818ea252ac2583d007",
+  "snap_digest": "sha256:36a9d0ae31d9999de74deae0809a1e93767768cce6962cc10315b06aa80545b4",
+  "pr_title": "fix: use the platforms key for the core26 base",
+  "summary": "Keep the core26 base and replace the architectures list with the equivalent platforms map using the amd64 shorthand: a platform named after a valid Debian architecture implicitly builds and runs on that architecture. This is the syntax Snapcraft requires for core24 and newer bases and it matches what Snapcraft's own core22 to core24 conversion produces, so the recipe validates again and the amd64 build proceeds.\n\nThe rest of the recipe already satisfies the core26 model: classic confinement, lzo compression and the dump part are all accepted, and the failed run reported no validation error other than the architectures key. The snapcrafters CI get-architectures action reads platform keys for core26 bases, so the release matrix still resolves to amd64. Only snap/snapcraft.yaml changes and no workflow edits were needed.",
+  "issue_summary": "The core26 update in snapcrafters/android-studio failed its build job, 'Build snap on amd64'. Snapcraft rejected the recipe during validation, before any part was built, with: 'architectures' key is not supported for base 'core26'. Use 'platforms' key instead. The build step then exited with code 1. The change https://github.com/snapcrafters/android-studio/commit/fd40dd32a8fae21b16583f9aeb1dce94cd301c47 flips the base from core22 to core26 in snap/snapcraft.yaml but keeps the legacy architectures list, and it is the commit that introduced the failing state built by https://github.com/snapcrafters/android-studio/pull/197.\n\nSnapcraft makes the two keys base-dependent: platforms is used for core24 and higher while architectures is used for core22, per https://documentation.ubuntu.com/snapcraft/stable/reference/platforms/. In the Snapcraft project model, https://github.com/canonical/snapcraft/blob/main/snapcraft/models/project.py, the core24 and newer project types forbid architectures with exactly this validation error and take a platforms map instead, while the core22 project type refuses platforms, so the legacy list had to be migrated together with the base bump.",
+  "how_to_test": "On the PR branch, on an amd64 machine, install Snapcraft from latest/stable and run snapcraft in the repository root. Recipe validation now succeeds and Snapcraft proceeds to fetch the android-studio tarball and pack the snap for the amd64 platform, instead of exiting with the message that the architectures key is not supported for base core26. The expected result is an android-studio 2026.2.3.6-rabbit3 amd64 snap in the current directory.",
+  "commits": [
+    {
+      "subject": "fix: use the platforms key for the core26 base",
+      "body": "Keep the core26 base from the update change and replace the legacy architectures\nlist with the equivalent platforms map. Snapcraft rejects the architectures key\non core24 and newer bases, so recipe validation failed the PR build with the\nmessage that the architectures key is not supported for base core26 and that the\nplatforms key should be used instead, before any part was built.\n\nThe amd64 shorthand names the platform after the Debian architecture, which\nimplicitly builds and runs on amd64, matching what Snapcraft's own core22 to\ncore24 conversion generates. The platforms key is the only accepted form on\ncore26 and core22 would reject platforms, so the key swap belongs with the base\nchange. The snapcrafters release tooling reads platform keys for core26 bases,\nkeeping the release matrix on amd64.",
+      "paths": [
+        "snap/snapcraft.yaml"
+      ]
+    }
+  ],
+  "agent": {
+    "model": "openrouter/z-ai/glm-5.3",
+    "input_tokens": 27594,
+    "output_tokens": 7805,
+    "runner_seconds": 393
+  },
+  "validators": [
+    {
+      "validator_id": "github-workflow",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "actionlint (workflow syntax and expressions)",
+          "exit_code": 0,
+          "duration_ms": 12,
+          "log_path": "evidence/validator-01-command-01.log",
+          "log_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "snapcraft-architecture",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "snapcraft-native-lxd",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "snapcraft pack --use-lxd",
+          "exit_code": 0,
+          "duration_ms": 419047,
+          "log_path": "evidence/validator-03-command-01.log",
+          "log_digest": "sha256:60115ccd80c4d2555e046091e84e30f7f12417119a75aa5148beeb2fef785008"
+        },
+        {
+          "name": "snapcraft clean --use-lxd",
+          "exit_code": 0,
+          "duration_ms": 7005,
+          "log_path": "evidence/validator-03-command-02.log",
+          "log_digest": "sha256:15a7d772dbf5b30e1af5ed925a6db01af4362fa04e86b25c8188f095657dd02e"
+        }
+      ],
+      "unvalidated_architectures": []
+    },
+    {
+      "validator_id": "desktop-entry",
+      "status": "passed",
+      "architecture": "amd64",
+      "commands": [
+        {
+          "name": "unsquashfs (desktop files only)",
+          "exit_code": 0,
+          "duration_ms": 9,
+          "log_path": "evidence/validator-04-command-01.log",
+          "log_digest": "sha256:6a9922d11c8fcd97705ca5bf5faee18c8c3350ad3492037c6edcb8a34e01ec58"
+        },
+        {
+          "name": "desktop-file-validate",
+          "exit_code": 0,
+          "duration_ms": 4,
+          "log_path": "evidence/validator-04-command-02.log",
+          "log_digest": "sha256:be6645b9d7170ae7fa3c6b9200946063b6c030a6c7310be78c1443a66c7b9094"
+        }
+      ],
+      "unvalidated_architectures": []
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+  "operation_id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
+  "kind": "repair",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 49658158028,
+    "run_attempt": 1
+  },
+  "repair_iteration": 1,
+  "status": "succeeded",
+  "outcome": "validated",
+  "reason": "all parity validators passed for iteration 1",
+  "occurred_at": "2026-12-15T22:27:24.231845566Z",
+  "subject": {
+    "repository": "snapcrafters/android-studio",
+    "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0"
+  },
+  "evidence": [
+    {
+      "name": "repair-candidate-op-repair-auto-ff77c519839bd3d98610a61e06463244-run-49658158028-attempt-1",
+      "kind": "repair-candidate",
+      "digest": "sha256:cdd37607f0294361d458f9633679a53516532b00d5691c0a8e81ae361e923c70",
+      "run_id": 49658158028,
+      "run_attempt": 1,
+      "expires_at": "2027-02-13T22:27:24.231845566Z",
+      "redacted": true
+    }
+  ],
+  "operator_retry_allowed": false,
+  "actor": "clwsgruk",
+  "repair_attempts": [
+    {
+      "iteration": 1,
+      "outcome": "validated",
+      "agent": {
+        "model": "openrouter/z-ai/glm-5.3",
+        "input_tokens": 27594,
+        "output_tokens": 7805,
+        "runner_seconds": 393
+      },
+      "started_at": "2026-12-15T22:10:58.867701307Z",
+      "completed_at": "2026-12-15T22:27:24.221527485Z",
+      "patch_digest": "sha256:04011c369917179c540cb58dbfb355d34d37e532416d1803e95315a73f4b8199",
+      "validators": [
+        {
+          "name": "github-workflow",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-architecture",
+          "status": "passed"
+        },
+        {
+          "name": "snapcraft-native-lxd",
+          "status": "passed"
+        },
+        {
+          "name": "desktop-entry",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "public_evidence": [
+    {
+      "name": "round-1-agent.log",
+      "kind": "log",
+      "iteration": 1,
+      "size": 937,
+      "digest": "sha256:04cd103df7778bf0c830975953f6f2c0593c042945871cc69e86475e5363556a"
+    },
+    {
+      "name": "round-1-prompt.txt",
+      "kind": "prompt",
+      "iteration": 1,
+      "size": 10330,
+      "digest": "sha256:6b2345485531390a66c3a2c27171dbb0c4c1463a87d5a54635b5727db7134133"
+    },
+    {
+      "name": "round-1-session.json",
+      "kind": "session",
+      "iteration": 1,
+      "size": 20436,
+      "digest": "sha256:1a19065d1938fc9ad9f2feea9803f1a7a039a38bd4a6679120b4d95189bba2ee"
+    }
+  ]
+}

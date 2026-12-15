@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+  "payload_digest": "sha256:47e537956ed399f9fa2133fa0f327bb7fc723250e6c9d6b62988bf81bc636521",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+    "recorded_at": "2026-12-15T22:28:03.072016915Z",
+    "operation_id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
+    "kind": "repair",
+    "action": "repair.succeeded",
+    "repository": "snapcrafters/android-studio",
+    "actor": "clwsgruk",
+    "status": "succeeded",
+    "outcome": "validated",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49658158028,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1",
+    "reason": "all parity validators passed for iteration 1"
+  }
+}

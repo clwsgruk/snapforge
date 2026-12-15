@@ -1,0 +1,18 @@
+diff --git a/snap/snapcraft.yaml b/snap/snapcraft.yaml
+index 8984fe1161d54911d7970aaf5050b913f88d25f9..3769f03bb9136abe3532c4cbebab31298fdb65c2 100644
+--- a/snap/snapcraft.yaml
++++ b/snap/snapcraft.yaml
+@@ -10,10 +10,10 @@ description: |
+   building unique and high quality apps.
+ grade: stable
+ confinement: classic
+-base: core22
++base: core26
+ compression: lzo
+-architectures:
+-  - build-on: amd64
++platforms:
++  amd64:
+ apps:
+   android-studio:
+     command: bin/studio.sh

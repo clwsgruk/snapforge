@@ -1,0 +1,1 @@
+/var/tmp/snapforge-validation/logs/desktop-check-1137016976/lint/meta/gui/android-studio.desktop: warning: value "Android Studio" for key "Comment" in group "Desktop Entry" looks the same as that of key "Name"

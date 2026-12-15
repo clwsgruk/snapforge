@@ -1,0 +1,8 @@
+Status: completed
+Model: openrouter/z-ai/glm-5.3
+Input tokens: 27594
+Output tokens: 7805
+Runner seconds: 393
+Keep the core26 base and replace the architectures list with the equivalent platforms map using the amd64 shorthand: a platform named after a valid Debian architecture implicitly builds and runs on that architecture. This is the syntax Snapcraft requires for core24 and newer bases and it matches what Snapcraft's own core22 to core24 conversion produces, so the recipe validates again and the amd64 build proceeds.
+
+The rest of the recipe already satisfies the core26 model: classic confinement, lzo compression and the dump part are all accepted, and the failed run reported no validation error other than the architectures key. The snapcrafters CI get-architectures action reads platform keys for core26 bases, so the release matrix still resolves to amd64. Only snap/snapcraft.yaml changes and no workflow edits were needed.

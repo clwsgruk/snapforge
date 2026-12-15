@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-15T22:08:13.187090742Z",
+  "generated_at": "2026-12-15T22:28:03.072016915Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -23820,19 +23820,194 @@
     {
       "id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
       "kind": "repair",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "validated",
+      "reason": "all parity validators passed for iteration 1",
       "subject": {
         "repository": "snapcrafters/android-studio",
         "finding_id": "finding-72bcfbd9ab7debf477e7d19c866b2ac0"
       },
       "created_at": "2026-12-15T22:06:48.334819761Z",
-      "updated_at": "2026-12-15T22:06:48.334819761Z",
+      "updated_at": "2026-12-15T22:27:24.231845566Z",
+      "completed_at": "2026-12-15T22:27:24.231845566Z",
       "operator_retry_allowed": false,
       "budget": {
         "max_iterations": 3,
-        "used_iterations": 0
+        "used_iterations": 1
       },
-      "phases": [],
+      "phases": [
+        {
+          "name": "repair",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49658158028,
+            "run_attempt": 1
+          },
+          "iteration": 1,
+          "started_at": "2026-12-15T22:27:24.231845566Z",
+          "completed_at": "2026-12-15T22:27:24.231845566Z"
+        }
+      ],
+      "attempts": [
+        {
+          "iteration": 1,
+          "status": "validated",
+          "diagnostic": "all parity validators passed for iteration 1",
+          "patch_digest": "sha256:04011c369917179c540cb58dbfb355d34d37e532416d1803e95315a73f4b8199",
+          "validations": [
+            {
+              "name": "github-workflow",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-architecture",
+              "status": "passed"
+            },
+            {
+              "name": "snapcraft-native-lxd",
+              "status": "passed"
+            },
+            {
+              "name": "desktop-entry",
+              "status": "passed"
+            }
+          ],
+          "usage": {
+            "model": "openrouter/z-ai/glm-5.3",
+            "input_tokens": 27594,
+            "output_tokens": 7805,
+            "runner_seconds": 393
+          },
+          "started_at": "2026-12-15T22:10:58.867701307Z",
+          "completed_at": "2026-12-15T22:27:24.221527485Z",
+          "evidence": [
+            {
+              "name": "repair-candidate-op-repair-auto-ff77c519839bd3d98610a61e06463244-run-49658158028-attempt-1",
+              "kind": "repair-candidate",
+              "digest": "sha256:cdd37607f0294361d458f9633679a53516532b00d5691c0a8e81ae361e923c70",
+              "run_id": 49658158028,
+              "run_attempt": 1,
+              "expires_at": "2027-02-13T22:27:24.231845566Z",
+              "redacted": true
+            }
+          ]
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "public/round-1-agent.log",
+          "ref": {
+            "name": "round-1-agent.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 937,
+            "digest": "sha256:04cd103df7778bf0c830975953f6f2c0593c042945871cc69e86475e5363556a"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "public/round-1-prompt.txt",
+          "ref": {
+            "name": "round-1-prompt.txt",
+            "kind": "prompt",
+            "iteration": 1,
+            "size": 10330,
+            "digest": "sha256:6b2345485531390a66c3a2c27171dbb0c4c1463a87d5a54635b5727db7134133"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "public/round-1-session.json",
+          "ref": {
+            "name": "round-1-session.json",
+            "kind": "session",
+            "iteration": 1,
+            "size": 20436,
+            "digest": "sha256:1a19065d1938fc9ad9f2feea9803f1a7a039a38bd4a6679120b4d95189bba2ee"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "candidate.patch",
+          "ref": {
+            "name": "candidate.patch",
+            "kind": "patch",
+            "iteration": 1,
+            "size": 476,
+            "digest": "sha256:04011c369917179c540cb58dbfb355d34d37e532416d1803e95315a73f4b8199"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "evidence/validator-01-command-01.log",
+          "ref": {
+            "name": "validator-01-command-01.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 0,
+            "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "evidence/validator-03-command-01.log",
+          "ref": {
+            "name": "validator-03-command-01.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 2003,
+            "digest": "sha256:60115ccd80c4d2555e046091e84e30f7f12417119a75aa5148beeb2fef785008"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "evidence/validator-03-command-02.log",
+          "ref": {
+            "name": "validator-03-command-02.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 27,
+            "digest": "sha256:15a7d772dbf5b30e1af5ed925a6db01af4362fa04e86b25c8188f095657dd02e"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "evidence/validator-04-command-01.log",
+          "ref": {
+            "name": "validator-04-command-01.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 199,
+            "digest": "sha256:6a9922d11c8fcd97705ca5bf5faee18c8c3350ad3492037c6edcb8a34e01ec58"
+          }
+        },
+        {
+          "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+          "member": "evidence/validator-04-command-02.log",
+          "ref": {
+            "name": "validator-04-command-02.log",
+            "kind": "log",
+            "iteration": 1,
+            "size": 210,
+            "digest": "sha256:be6645b9d7170ae7fa3c6b9200946063b6c030a6c7310be78c1443a66c7b9094"
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "name": "repair-candidate-op-repair-auto-ff77c519839bd3d98610a61e06463244-run-49658158028-attempt-1",
+          "kind": "repair-candidate",
+          "digest": "sha256:cdd37607f0294361d458f9633679a53516532b00d5691c0a8e81ae361e923c70",
+          "run_id": 49658158028,
+          "run_attempt": 1,
+          "expires_at": "2027-02-13T22:27:24.231845566Z",
+          "redacted": true
+        }
+      ],
       "repair_observation": {
         "observation_ref": "scan:scan-49658158028:snapcrafters/android-studio",
         "observed_at": "2026-12-15T22:01:26Z",
@@ -39720,6 +39895,25 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1",
       "reason": "rerun requested for failed attempt 22"
+    },
+    {
+      "event_id": "evt-8714696f0151e0489ca015e9a60fab78",
+      "recorded_at": "2026-12-15T22:28:03.072016915Z",
+      "operation_id": "op-repair-auto-ff77c519839bd3d98610a61e06463244",
+      "kind": "repair",
+      "action": "repair.succeeded",
+      "repository": "snapcrafters/android-studio",
+      "actor": "clwsgruk",
+      "status": "succeeded",
+      "outcome": "validated",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49658158028,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49658158028/attempts/1",
+      "reason": "all parity validators passed for iteration 1"
     }
   ]
 }

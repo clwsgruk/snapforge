@@ -1,0 +1,44 @@
+Launching managed ubuntu 26.04 instance...
+Creating new instance from remote
+Creating new base instance from remote
+Creating new instance from base instance
+Starting instance
+/snap/snapcraft/19607/lib/python3.12/site-packages/platformdirs/api.py:461: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-0
+  return Path(self.user_runtime_dir)
+Initializing lifecycle
+Installing build-packages
+Installing build-snaps
+Pulling android-studio
+Building android-studio
+:: + cp --archive --link --no-dereference . /root/parts/android-studio/install
+Staging android-studio
+Priming android-studio
+Packing...
+Reading snap metadata...
+Running linters...
+Running linter: classic
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/resources/installer/arm64-v8a/installer'
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/resources/installer/armeabi-v7a/installer'
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/resources/installer/x86/installer'
+Unable to determine library dependencies for 'plugins/android/resources/installer/x86_64/installer'
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/resources/perfetto/arm64-v8a/libperfetto.so'
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/resources/perfetto/arm64-v8a/perfetto'
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/resources/perfetto/arm64-v8a/traced'
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/resources/perfetto/arm64-v8a/traced_probes'
+	not a dynamic executable
+	not a dynamic executable
+Unable to determine library dependencies for 'plugins/android/res…[truncated]
