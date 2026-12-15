@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-070ec8ff031e42524de882dcf3a5b77e",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/pogo",
+      "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf"
+    },
+    "created_at": "2026-12-15T08:03:21Z",
+    "updated_at": "2026-12-15T08:03:21Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49493239647,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-6892f53bb9f80c786247d8a549f75aaf",
+      "observation_ref": "scan:scan-49493239647:snapcrafters/pogo",
+      "observed_at": "2026-12-15T08:02:46Z",
+      "assessment_id": "classification-84017be58e3d69b960fac5e6dcd010aa",
+      "policy_revision": "triage-v22",
+      "run_id": 49487933593,
+      "run_attempt": 1,
+      "head_sha": "d8b14ee814ce3c2baa40d9c8edd51058e87e9e77",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:abf8cb2a41ffcc51c49a4070d7672abd2d2b4a5ee1d1c09c531f74ed555bbfa0"
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-91fb8e672702ecfc65202ae079750aa3",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/signal-desktop",
+      "finding_id": "finding-92826a7714730027eeab51a668a8051d"
+    },
+    "created_at": "2026-12-15T08:03:21Z",
+    "updated_at": "2026-12-15T08:03:21Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49493239647,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-92826a7714730027eeab51a668a8051d",
+      "observation_ref": "scan:scan-49493239647:snapcrafters/signal-desktop",
+      "observed_at": "2026-12-15T08:02:56Z",
+      "assessment_id": "classification-63c367e36555a7a879fe48d0be245546",
+      "policy_revision": "triage-v22",
+      "run_id": 49485483812,
+      "run_attempt": 1,
+      "head_sha": "729c6ddc7c999445e710292fd6a84cde77c68834",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:4a39f35583d62443a6a086225767062dc9cdc12e08a2ee9943740e6553b2fbef"
+    }
+  },
+  "events": []
+}

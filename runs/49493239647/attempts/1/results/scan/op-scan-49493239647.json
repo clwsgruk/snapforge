@@ -1,0 +1,28 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 16857240686,
+    "payload_digest": "sha256:a773bc1eaf58d4c94e7e51ee5411ac4d5764082c1c7258ca67313e5f5c70a03d",
+    "operation_id": "op-scan-49493239647",
+    "phase": "scan",
+    "run_id": 49493239647,
+    "run_attempt": 1
+  },
+  "event_id": "evt-b1ead897aa004f92875c0e64b1113431",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-070ec8ff031e42524de882dcf3a5b77e",
+        "repository": "snapcrafters/pogo",
+        "route": "classify"
+      },
+      {
+        "id": "op-classify-91fb8e672702ecfc65202ae079750aa3",
+        "repository": "snapcrafters/signal-desktop",
+        "route": "classify"
+      }
+    ]
+  }
+}
