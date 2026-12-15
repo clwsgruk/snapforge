@@ -49,7 +49,7 @@ func TestReleaseSelectionOnlyRetriesFirstAttempt(t *testing.T) {
 			in := input
 			in.RunAttempt = hegel.Draw(ht, hegel.OneOf(hegel.Just(1), hegel.Integers(math.MinInt, math.MaxInt)))
 
-			signal, _, err := New(Registry(), nil).Classify(t.Context(), in)
+			signal, _, err := New(Registry(), nil).classifySingleJob(t.Context(), in)
 			if err != nil || (in.RunAttempt == 1) != signal.Authoritative || (in.RunAttempt != 1) != signal.ReviewRequired {
 				ht.Fatalf("attempt %d: %+v, %v", in.RunAttempt, signal, err)
 			}
@@ -106,7 +106,7 @@ func TestReleaseSelectionRejectsCompetingDiagnosis(t *testing.T) {
 	in := selectionInput(t, "opentyrian")
 	in.Annotations = []string{"This request has been automatically failed because it uses a deprecated version of actions/upload-artifact: v3."}
 
-	signal, _, err := New(Registry(), nil).Classify(t.Context(), in)
+	signal, _, err := New(Registry(), nil).classifySingleJob(t.Context(), in)
 	if err != nil || signal.Authoritative || !signal.ReviewRequired {
 		t.Fatalf("competing workflow failure: %+v, %v", signal, err)
 	}

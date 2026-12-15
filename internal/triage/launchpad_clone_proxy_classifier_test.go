@@ -109,7 +109,7 @@ func TestLaunchpadCloneProxyWithConflictingDiagnosis(t *testing.T) {
 	lines = append(lines, "Cannot use --build-on, architecture list is already set in snapcraft.yaml")
 	input := Input{Finding: observation.Finding{Repository: "example/repo"}, Lines: lines, LineSources: contiguousSources(lines), EvidenceVersion: EvidenceVersion}
 
-	decision, matches, err := New(Registry(), nil).Classify(t.Context(), input)
+	decision, matches, err := New(Registry(), nil).classifyRules(t.Context(), input)
 	if err != nil || !decision.ReviewRequired || decision.Authoritative ||
 		!slices.Equal(matchIDs(matches), []string{"launchpad-git-clone-proxy-501", "snapcraft-architecture-conflict"}) {
 		t.Fatalf("decision=%+v matches=%v err=%v", decision, matchIDs(matches), err)

@@ -45,7 +45,7 @@ func TestRemoteBuildPushFailure(t *testing.T) {
 				t.Fatal("deterministic push failure invoked agent")
 
 				return Signal{}, nil
-			})).Classify(t.Context(), input)
+			})).classifySingleJob(t.Context(), input)
 			if err != nil || result.ClassifierID != "remote-build-push" || !result.Authoritative ||
 				result.Disposition != observation.Transient || result.Recovery != RecoveryOrdinary || len(result.Validation) != 0 ||
 				!slices.Equal(result.Constraints, []RecoveryPolicy{RecoveryOrdinary}) || !slices.Equal(matchIDs(matches), []string{"remote-build-push"}) {

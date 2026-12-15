@@ -72,7 +72,7 @@ func TestContextRequiresContinuousProvenance(t *testing.T) {
 			input.EvidenceVersion = hegel.Draw(ht, hegel.SampledFrom([]int{0, 2}))
 		}
 
-		_, matches, err := New(Registry(), nil).Classify(t.Context(), input)
+		_, matches, err := New(Registry(), nil).classifyRules(t.Context(), input)
 
 		matched := slices.ContainsFunc(matches, func(m Match) bool { return m.ClassifierID == kind })
 		if err != nil || matched != (distance <= 50 && interruption == "continuous") {
@@ -218,7 +218,7 @@ func TestMatchEvidenceReferencesRepeatedSourcePositions(t *testing.T) {
 			input.Annotations = append(input.Annotations, text)
 		}
 
-		_, matches, err := New(Registry(), nil).Classify(t.Context(), input)
+		_, matches, err := New(Registry(), nil).classifyRules(t.Context(), input)
 		if err != nil || len(matches) != 1 || !slices.Equal(matches[0].EvidenceReferences, want) {
 			ht.Fatalf("matches=%+v want references=%+v err=%v", matches, want, err)
 		}

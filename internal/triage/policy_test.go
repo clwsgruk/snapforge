@@ -387,7 +387,7 @@ func TestAmbiguousDiagnosticsDoNotAuthorizeReruns(t *testing.T) {
 		{"snapcraft internal error: ValueError()", "expected exception in application test: SSLEOFError"},
 		{"The job has exceeded the maximum execution time of 6h0m0s"},
 	} {
-		result, _, err := New(Registry(), nil).Classify(t.Context(), Input{
+		result, _, err := New(Registry(), nil).classifyRules(t.Context(), Input{
 			Finding: observation.Finding{Repository: "snapcrafters/example"},
 			Lines:   lines,
 		})

@@ -70,20 +70,6 @@ func New(deterministic []Rule, agent Classifier) *Service {
 	}
 }
 
-// Classify evaluates a single job in isolation. Use [Service.ClassifyJobs] for run-level decisions.
-func (s *Service) Classify(ctx context.Context, input Input) (Signal, []Match, error) {
-	if input.Finding.Repository == "" {
-		return Signal{}, nil, errInvalidFinding
-	}
-
-	signal, matches, err := s.classifyRules(ctx, input)
-	if err != nil || signal.Authoritative || signal.ReviewRequired {
-		return signal, matches, err
-	}
-
-	return s.classifyAgent(ctx, input, matches)
-}
-
 func (s *Service) classifyAgent(ctx context.Context, input Input, matches []Match) (Signal, []Match, error) {
 	if s.agent == nil {
 		return unclassifiedSignal(input), matches, nil

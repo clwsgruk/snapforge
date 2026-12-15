@@ -26,7 +26,7 @@ func TestSnapcraftServiceErrorsNeverInvokeAgent(t *testing.T) {
 				return Signal{}, nil
 			})
 
-			result, signals, err := New(Registry(), agent).Classify(t.Context(), Input{
+			result, signals, err := New(Registry(), agent).classifySingleJob(t.Context(), Input{
 				Finding: observation.Finding{
 					Repository: "snapcrafters/audacity",
 					Kind:       "failed-run",

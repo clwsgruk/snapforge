@@ -21,7 +21,7 @@ func TestUnsupportedSnapcraftBaseClassifier(t *testing.T) {
 				t.Fatal("unsupported base invoked agent")
 
 				return Signal{}, nil
-			})).Classify(t.Context(), Input{
+			})).classifySingleJob(t.Context(), Input{
 				Finding: observation.Finding{ID: "finding-1", Repository: repository},
 				Lines:   []string{"build started", line},
 			})

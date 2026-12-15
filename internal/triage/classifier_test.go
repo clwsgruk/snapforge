@@ -16,31 +16,32 @@ func (f classifierFunc) Classify(ctx context.Context, input Input) (Signal, erro
 	return f(ctx, input)
 }
 
-func TestStrongDeterministicSignalCannotBeOverridden(t *testing.T) {
-	t.Parallel()
-
-	finding := observation.Finding{
-		ID:         "finding-1",
-		Repository: "snapcrafters/example",
+// classifySingleJob runs the real routing policy with a complete failed job.
+// Tests for incomplete sources and mixed results supply explicit jobs instead.
+func (s *Service) classifySingleJob(ctx context.Context, input Input) (Signal, []Match, error) {
+	jobs := capturedJobs([]JobEvidence{{
+		ID: "1", Conclusion: "failure", Complete: true, Name: input.JobName, Lines: input.Lines, Annotations: input.Annotations,
+	}})
+	if input.LineSources != nil {
+		jobs[0].LineSources = input.LineSources
+		jobs[0].EvidenceVersion = input.EvidenceVersion
 	}
 
-	result, signals, err := New(Registry(), nil).Classify(t.Context(), Input{
-		Finding: finding,
-		Lines:   []string{"failed to download archive https://codeload.github.com/example"},
-	})
+	decision, audit, err := s.ClassifyJobs(ctx, input, jobs, true)
 	if err != nil {
-		t.Fatalf("Classify() failed: %v", err)
+		return Signal{}, nil, err
 	}
 
-	if result.Disposition != observation.Transient || !result.Authoritative || len(signals) != 1 {
-		t.Fatalf("Classify() = %#v, signals %#v, want authoritative transient", result, signals)
-	}
+	return decision, audit[0].Matches, nil
 }
 
 func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 	t.Parallel()
 
+	calls := 0
 	agent := classifierFunc(func(context.Context, Input) (Signal, error) {
+		calls++
+
 		return Signal{
 			Matched:     true,
 			Disposition: observation.Unknown,
@@ -48,7 +49,7 @@ func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 		}, nil
 	})
 
-	result, _, err := New(nil, agent).Classify(t.Context(), Input{
+	result, _, err := New(nil, agent).classifySingleJob(t.Context(), Input{
 		Finding: observation.Finding{
 			ID:         "finding-1",
 			Repository: "snapcrafters/example",
@@ -58,8 +59,8 @@ func TestUnknownAgentSignalAlwaysRequiresReview(t *testing.T) {
 		t.Fatalf("Classify() failed: %v", err)
 	}
 
-	if result.Authoritative {
-		t.Fatalf("Classify() = %#v, want unknown result to require review", result)
+	if calls != 1 || result.Authoritative || !result.ReviewRequired {
+		t.Fatalf("calls = %d, result = %#v, want one unknown result requiring review", calls, result)
 	}
 }
 

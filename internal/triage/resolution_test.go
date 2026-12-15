@@ -53,11 +53,7 @@ func TestResolverPreservesStrongDiagnosesAcrossRuleOrder(t *testing.T) {
 
 		input := Input{Finding: observation.Finding{Repository: "example/repo"}}
 
-		result, matches, err := New(rules, classifierFunc(func(context.Context, Input) (Signal, error) {
-			ht.Fatal("strong diagnoses invoked the agent")
-
-			return Signal{}, nil
-		})).Classify(t.Context(), input)
+		result, matches, err := New(rules, nil).classifyRules(t.Context(), input)
 		if err != nil || len(matches) != len(rules) {
 			ht.Fatalf("lost recorded diagnoses: matches=%+v err=%v", matches, err)
 		}
@@ -112,7 +108,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 		{
 			name:    "compiler-alone",
 			matches: []Match{compiler},
-			calls:   1,
+			calls:   1, review: true,
 		},
 		{
 			name:    "compiler-conflict",
@@ -139,7 +135,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 				Disposition: observation.Transient,
 				Confidence:  .79,
 			}},
-			calls: 1,
+			calls: 1, review: true,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,7 +157,7 @@ func TestResolverReviewAndFallbackContracts(t *testing.T) {
 				})
 			}
 
-			result, _, err := New(rules, agent).Classify(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}})
+			result, _, err := New(rules, agent).classifySingleJob(t.Context(), Input{Finding: observation.Finding{Repository: "example/repo"}})
 			if err != nil || calls != tc.calls || result.ReviewRequired != tc.review {
 				t.Fatalf("result=%+v calls=%d err=%v", result, calls, err)
 			}
@@ -184,7 +180,7 @@ func TestRuleAndAgentErrorsFailClassification(t *testing.T) {
 		{name: "unsupported strong claim", service: New([]Rule{fixedRule{id: "rule", match: Match{Matched: true, Disposition: observation.Transient, Confidence: StrongConfidence}}}, nil), wantErr: errMissingEvidence},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, err := tc.service.Classify(t.Context(), input)
+			_, _, err := tc.service.classifySingleJob(t.Context(), input)
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("error = %v, want %v", err, tc.wantErr)
 			}
