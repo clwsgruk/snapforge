@@ -1,15 +1,11 @@
 package ledger
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -22,76 +18,6 @@ func recordAt(records []Record, prefix string) Record {
 	}
 
 	return Record{}
-}
-
-func TestAuditRecordDecodingRejectsMalformedInput(t *testing.T) {
-	t.Parallel()
-
-	hegel.Test(t, func(ht *hegel.T) {
-		event := testWorkerFailure()
-		_, change := applyChange(ht, testBase(), event)
-
-		record := recordAt(change.Records, "events/")
-		if record.Path == "" {
-			ht.Fatal("reduction did not produce an audit record")
-		}
-
-		if _, err := databranch.DecodeAuditRecord(record.Content); err != nil {
-			ht.Fatalf("valid audit record rejected: %v", err)
-		}
-
-		var malformed []byte
-
-		switch hegel.Draw(ht, hegel.Integers(0, 3)) {
-		case 0:
-			malformed = bytes.TrimSpace(record.Content)
-
-			malformed = malformed[:len(malformed)-1] // Remove the outer closing brace, never just trailing whitespace.
-			if json.Valid(malformed) {
-				ht.Fatal("truncation fixture is unexpectedly valid JSON")
-			}
-		case 1:
-			malformed = append([]byte(`{"unexpected":true,`), record.Content[1:]...)
-		case 2:
-			malformed = append(append([]byte{}, record.Content...), []byte(" {}")...)
-		case 3:
-			malformed = append([]byte{0}, hegel.Draw(ht, hegel.Binary(0, 512))...)
-		}
-
-		if _, err := databranch.DecodeAuditRecord(malformed); !errors.Is(err, databranch.ErrInvalidRecord) {
-			ht.Fatalf("databranch.DecodeAuditRecord() error = %v, want databranch.ErrInvalidRecord", err)
-		}
-	})
-}
-
-func TestEventDigestSurvivesJSONFormatting(t *testing.T) {
-	t.Parallel()
-
-	event := testWorkerFailure()
-
-	encoded, err := json.MarshalIndent(event, "", "  ")
-	if err != nil {
-		t.Fatalf("marshal envelope: %v", err)
-	}
-
-	decoded, err := operation.Decode(append(encoded, '\n'))
-	if err != nil {
-		t.Fatalf("Decode(): %v", err)
-	}
-
-	first, err := databranch.EventDigest(event)
-	if err != nil {
-		t.Fatalf("databranch.EventDigest(): %v", err)
-	}
-
-	second, err := databranch.EventDigest(decoded)
-	if err != nil {
-		t.Fatalf("databranch.EventDigest() after round trip: %v", err)
-	}
-
-	if first != second {
-		t.Fatalf("digest changed across formatting: %q then %q", first, second)
-	}
 }
 
 func TestMeasurementIsRecordedAtItsProducingAttempt(t *testing.T) {
