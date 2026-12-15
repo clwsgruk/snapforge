@@ -45,6 +45,15 @@ the provider key. The [validation guest](../internal/validation/lxd.go) runs `re
 Set `SNAPFORGE_DASHBOARD_URL` for report links and `SNAPFORGE_PUBLISHER_CLIENT_ID`
 for the [publisher App](safety-model.md) in Actions variables.
 
+## Dashboard image publication
+
+On a push to `main`, **Dashboard image** builds and smoke-tests the image
+while the source, race and visual checks run. **Publish dashboard latest**
+waits for those checks and the image job, verifies the archive checksum and
+image revision, then rechecks the head of `main` before pushing `latest`.
+Superseded revisions skip the push. If the seven-day artifact has expired,
+rerun all jobs to rebuild the image.
+
 ## Decisions and recovery
 
 A dashboard decision starts its own run. The publisher verifies the request,

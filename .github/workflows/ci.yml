@@ -109,38 +109,16 @@ jobs:
 
   dashboard-image:
     name: Dashboard image
-    if: github.event_name != 'push' || github.repository != 'clwsgruk/snapforge'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    concurrency:
-      group: snapforge-image-build
-      queue: max
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Build the dashboard image
-        run: docker build --file frontend/Dockerfile --target dashboard --tag snapforge-dashboard:ci .
-
-      - name: Run the packaged dashboard
-        run: bash .github/scripts/check-dashboard-image.sh snapforge-dashboard:ci
-
-  publish-dashboard:
-    name: Publish dashboard latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'clwsgruk/snapforge'
-    needs: [test, race, visual]
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    concurrency:
-      group: snapforge-image-build
-      queue: max
+    outputs:
+      artifact: ${{ steps.save.outputs.artifact }}
+      checksum: ${{ steps.save.outputs.checksum }}
     env:
-      IMAGE: ghcr.io/clwsgruk/snapforge-dashboard:latest
+      IMAGE: snapforge-dashboard:ci
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    concurrency:
+      group: snapforge-image-build
+      queue: max
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -155,6 +133,53 @@ jobs:
 
       - name: Run the packaged dashboard
         run: bash .github/scripts/check-dashboard-image.sh "$IMAGE"
+
+      - name: Save the tested image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'clwsgruk/snapforge'
+        id: save
+        run: |
+          docker save --output dashboard.tar "$IMAGE"
+          echo "artifact=dashboard-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "checksum=$(sha256sum dashboard.tar | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the tested image
+        if: steps.save.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.save.outputs.artifact }}
+          path: dashboard.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-dashboard:
+    name: Publish dashboard latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'clwsgruk/snapforge'
+    needs: [test, race, visual, dashboard-image]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: snapforge-dashboard-publish
+      queue: max
+    env:
+      IMAGE: ghcr.io/clwsgruk/snapforge-dashboard:latest
+    steps:
+      - name: Download the tested image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.dashboard-image.outputs.artifact }}
+
+      - name: Verify and tag the tested image
+        env:
+          CHECKSUM: ${{ needs.dashboard-image.outputs.checksum }}
+        run: |
+          printf '%s  dashboard.tar\n' "$CHECKSUM" | sha256sum --check --strict
+          docker load --input dashboard.tar
+          revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' snapforge-dashboard:ci)
+          [[ "$revision" == "$GITHUB_SHA" ]]
+          docker tag snapforge-dashboard:ci "$IMAGE"
 
       - name: Publish latest for the current main revision
         env:
