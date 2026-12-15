@@ -1,10 +1,14 @@
 package validation
 
 import (
+	"context"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"hegel.dev/go/hegel"
 )
@@ -67,5 +71,54 @@ exit 7
 
 	if err := (LocalCommandRunner{}).CheckTools(t.Context(), []string{"actionlint"}); err != nil {
 		t.Fatalf("CheckTools() rejected installed tool: %v", err)
+	}
+}
+
+func TestLocalCommandInterrupted(t *testing.T) {
+	for _, reason := range []string{"cancel", "signal"} {
+		t.Run(reason, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			script := "#!/bin/sh\nkill -TERM $$\n"
+
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+
+			if reason == "cancel" {
+				script = "#!/bin/sh\ntouch started\nexec sleep 20\n"
+
+				go func() {
+					for ctx.Err() == nil {
+						if _, err := os.Stat(filepath.Join(dir, "started")); err == nil {
+							cancel()
+
+							return
+						}
+
+						time.Sleep(time.Millisecond)
+					}
+				}()
+			}
+
+			if err := os.WriteFile(filepath.Join(dir, "actionlint"), []byte(script), 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			exit, _, err := (LocalCommandRunner{}).Run(ctx, Command{Name: "actionlint", Directory: dir, LogPath: filepath.Join(dir, "lint.log")})
+			if exit != -1 || err == nil || IsRejected(commandFailure("actionlint", exit, err)) {
+				t.Fatalf("interrupted command returned exit %d, error %v", exit, err)
+			}
+
+			if reason == "cancel" && !errors.Is(err, context.Canceled) {
+				t.Fatalf("cancellation lost: %v", err)
+			}
+
+			if reason == "signal" {
+				if _, ok := errors.AsType[*exec.ExitError](err); !ok {
+					t.Fatalf("lost signal error: %v", err)
+				}
+			}
+		})
 	}
 }

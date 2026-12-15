@@ -74,7 +74,12 @@ func (LocalCommandRunner) Run(ctx context.Context, input Command) (int, time.Dur
 	exitCode := 0
 
 	if exitError, ok := errors.AsType[*exec.ExitError](runErr); ok {
-		exitCode, runErr = exitError.ExitCode(), nil
+		exitCode = exitError.ExitCode()
+		if exitError.Exited() {
+			runErr = nil
+		} else {
+			runErr = errors.Join(ctx.Err(), runErr)
+		}
 	} else if runErr != nil {
 		exitCode = 1
 	}
