@@ -23,10 +23,6 @@ const pageTitle = (pathname: string): PageHeading => {
     return { title: "Analytics", summary: "Review classifier activity and data-branch growth" };
   }
 
-  if (pathname.startsWith("/audit-log/runs/")) {
-    return { title: "Snapforge operation", summary: "Inspect the operation associated with a completed action" };
-  }
-
   if (pathname.startsWith("/audit-log")) {
     return { title: "Audit log", summary: "Review completed external actions and operator decisions" };
   }

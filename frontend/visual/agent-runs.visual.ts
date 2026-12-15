@@ -338,5 +338,8 @@ for (const width of [1440, 864, 390]) {
     await expect(panel.getByLabel("Diff for snap/snapcraft.yaml")).toBeVisible();
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath("agent-session.png"), animations: "disabled" });
+    await panel.getByRole("link", { name: "Open full screen" }).click();
+    await expect(page.getByLabel("Diff for snap/snapcraft.yaml")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("agent-session-expanded.png"), animations: "disabled" });
   });
 }

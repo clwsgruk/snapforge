@@ -144,38 +144,31 @@ function OperationBody(props: BodyProps): React.JSX.Element {
     </>
   );
 
+  const sections = [{ label: "Overview", content: overview }];
+
+  if (runs.length && revision) {
+    const content = (
+      <>
+        {active && (
+          <RepairTranscript key={active.run.id} run={active.run} session={active.session} back={back} retry={refresh} />
+        )}
+        <SessionCards runs={runs} sessions={sessions} revision={revision} retry={refresh} />
+      </>
+    );
+
+    sections.push({ label: tab, content });
+  }
+
   const record = (
     <OperationRecord reason={reason} operation={operation} operations={operations} operationHref={operationHref} />
   );
 
+  sections.push({ label: "Record", content: record });
+
   return (
     <DetailSections
       linked={active && revision ? { label: tab, leave: () => returnToDetail(back) } : undefined}
-      sections={[
-        { label: "Overview", content: overview },
-        ...(runs.length && revision
-          ? [
-              {
-                label: tab,
-                content: (
-                  <>
-                    {active && (
-                      <RepairTranscript
-                        key={active.run.id}
-                        run={active.run}
-                        session={active.session}
-                        back={back}
-                        retry={refresh}
-                      />
-                    )}
-                    <SessionCards runs={runs} sessions={sessions} revision={revision} retry={refresh} />
-                  </>
-                ),
-              },
-            ]
-          : []),
-        { label: "Record", content: record },
-      ]}
+      sections={sections}
     />
   );
 }
