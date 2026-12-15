@@ -37,3 +37,13 @@ func commandFailure(name string, exit int, err error) error {
 
 	return &Failure{Reason: fmt.Sprintf("%s exited with status %d", name, exit)}
 }
+
+// A failed cleanup is operational. Preserve other operational causes but only
+// include a validator decision as text so it cannot trigger another repair.
+func cleanupFailure(cleanup, validation error) error {
+	if IsRejected(validation) || IsUnavailable(validation) {
+		return fmt.Errorf("%w (validation error: %s)", cleanup, validation.Error())
+	}
+
+	return errors.Join(cleanup, validation)
+}

@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -131,5 +132,15 @@ echo '{"schema_version":"snapforge-validation-report-v1","outcome":"validator-un
 	rows, err := receiveValidationGuest(t.Context(), "fixture", Input{OutputDir: dir})
 	if len(rows) != 0 || !IsUnavailable(err) {
 		t.Fatalf("guest preflight returned %+v, %v", rows, err)
+	}
+}
+
+func TestCancelledGuestValidationPreservesCause(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := (LXDRunner{}).Validate(ctx, Input{Workspace: t.TempDir()})
+	if !errors.Is(err, context.Canceled) || IsUnavailable(err) || IsRejected(err) {
+		t.Fatalf("cancelled candidate verification: %v", err)
 	}
 }

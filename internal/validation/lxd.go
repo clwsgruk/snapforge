@@ -120,18 +120,18 @@ func (r LXDRunner) Validate(ctx context.Context, input Input) ([]Result, error) 
 func validateTreeAndPatch(ctx context.Context, input Input) (string, error) {
 	head, err := agent.RunGit(ctx, input.Workspace, "rev-parse", "HEAD")
 	if err != nil || strings.TrimSpace(head) != input.BaseSHA {
-		return "", ErrInvalidGuestReport
+		return "", errors.Join(ctx.Err(), ErrInvalidGuestReport)
 	}
 
 	if _, err := agent.RunGit(ctx, input.Workspace, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--"); err != nil {
-		return "", ErrInvalidGuestReport
+		return "", errors.Join(ctx.Err(), ErrInvalidGuestReport)
 	}
 
 	output, err := agent.RunGit(ctx, input.Workspace, "write-tree")
 
 	tree := strings.TrimSpace(output)
 	if err != nil || !validationTreeSHA.MatchString(tree) || input.TreeSHA != "" && input.TreeSHA != tree {
-		return "", ErrInvalidGuestReport
+		return "", errors.Join(ctx.Err(), ErrInvalidGuestReport)
 	}
 
 	if (input.PatchPath == "") != (input.PatchDigest == "") {
@@ -158,7 +158,7 @@ func copyPatchToGuest(ctx context.Context, instance, filename string) error {
 	command := lxdCommand(ctx, guestArguments(instance, "/usr/bin/tee", "--", guestPatch)...)
 
 	command.Stdin = file
-	if err := command.Run(); err != nil {
+	if err := errors.Join(command.Run(), ctx.Err()); err != nil {
 		return fmt.Errorf("copy candidate patch proof into the validator guest: %w", err)
 	}
 
@@ -219,7 +219,7 @@ func copyCandidateToGuest(ctx context.Context, instance, workspace string) error
 	guestErr := guest.Run()
 
 	closeErr := stream.Close()
-	if err := errors.Join(guestErr, closeErr, source.Wait()); err != nil {
+	if err := errors.Join(guestErr, closeErr, source.Wait(), ctx.Err()); err != nil {
 		return fmt.Errorf("copy the exact candidate into the validator guest: %w", err)
 	}
 
@@ -326,7 +326,7 @@ func lxdOutput(ctx context.Context, arguments ...string) ([]byte, error) {
 		readErr = ErrInvalidGuestReport
 	}
 
-	if err := errors.Join(readErr, command.Wait()); err != nil {
+	if err := errors.Join(readErr, command.Wait(), ctx.Err()); err != nil {
 		return nil, err
 	}
 

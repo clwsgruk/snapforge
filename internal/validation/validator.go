@@ -79,11 +79,8 @@ func New(validators ...Validator) (*Registry, error) {
 // on failure, while preserving command logs and structured results.
 func (r *Registry) Validate(ctx context.Context, input Input) (results []Result, err error) {
 	defer func() {
-		removeValidationSnapCleanupErr := removeValidationSnap(input.OutputDir)
-		if removeValidationSnapCleanupErr != nil {
-			// Cleanup failure is operational, even when a completed check also failed.
-			// Retain the validation error as diagnostic text, not an unwrap target.
-			err = fmt.Errorf("remove temporary validation snap: %w (validation error: %s)", removeValidationSnapCleanupErr, fmt.Sprint(err))
+		if cleanup := removeValidationSnap(input.OutputDir); cleanup != nil {
+			err = cleanupFailure(fmt.Errorf("remove temporary validation snap: %w", cleanup), err)
 		}
 	}()
 

@@ -317,6 +317,17 @@ func (*preflightTimeoutValidators) Preflight(ctx context.Context, _ []string) er
 	return ctx.Err()
 }
 
+func TestCancelledPreflightNeverStartsRepair(t *testing.T) {
+	request, runner, _ := newRepairFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := (Loop{Agent: runner, Validators: &preflightTimeoutValidators{}}).Run(ctx, request)
+	if !errors.Is(err, context.Canceled) || len(runner.inputs) != 0 {
+		t.Fatalf("cancelled preflight: %v calls %d", err, len(runner.inputs))
+	}
+}
+
 func TestPreflightTimeoutProducesTimeBudgetExhausted(t *testing.T) {
 	request, agentRunner, _ := newRepairFixture(t)
 	request.Deadline = time.Now().Add(20 * time.Millisecond)

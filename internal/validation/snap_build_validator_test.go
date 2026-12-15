@@ -218,17 +218,15 @@ func TestSnapBuildCommandFailures(t *testing.T) {
 }
 
 func TestSnapBuildCleanupFailureIsOperational(t *testing.T) {
-	runner := &buildScriptRunner{steps: []buildCommandStep{
-		{operation: "pack", exit: 2},
-		{operation: "clean", exit: 3},
-	}}
+	for _, cause := range []error{nil, context.Canceled} {
+		runner := &buildScriptRunner{steps: []buildCommandStep{
+			{operation: "pack", exit: 2, err: cause},
+			{operation: "clean", exit: 3},
+		}}
 
-	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: t.TempDir(), OutputDir: t.TempDir()})
-	if result.Status != "failed" || len(result.Commands) != 2 || err == nil {
-		t.Fatalf("Validate() = %+v, %v; want failed build and cleanup evidence", result, err)
-	}
-
-	if _, rejected := errors.AsType[*Failure](err); rejected {
-		t.Fatalf("cleanup error classified as a rejected proposal: %v", err)
+		result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: t.TempDir(), OutputDir: t.TempDir()})
+		if len(result.Commands) != 2 || !errors.Is(err, errSnapcraftCleanupExit) || IsRejected(err) || cause != nil && !errors.Is(err, cause) {
+			t.Fatalf("cleanup after pack error %v: result=%+v err=%v", cause, result, err)
+		}
 	}
 }

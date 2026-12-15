@@ -3,6 +3,7 @@ package validation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/clwsgruk/snapforge/internal/workerprocess"
@@ -32,6 +33,10 @@ func WriteParityReport(ctx context.Context, runner ReportRunner, input Input, ou
 	}
 
 	if err := runner.Preflight(ctx, input.RequiredValidators); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+
 		report.Outcome = "validator-unavailable"
 
 		return writeParityReport(outputPath, report)

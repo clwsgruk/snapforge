@@ -118,6 +118,10 @@ func (l Loop) Run(ctx context.Context, request LoopRequest) (LoopResult, error) 
 	defer cancel()
 
 	if err := l.Validators.Preflight(runContext, operation.RequiredRepairValidators()); err != nil {
+		if errors.Is(err, context.Canceled) {
+			return LoopResult{}, err
+		}
+
 		if deadlineExceeded(runContext, request.Deadline) {
 			return completeLoop(operation.OutcomeTimeBudgetExhausted, request.StartingIteration,
 				"validator preflight reached the repair time budget", attempts), nil

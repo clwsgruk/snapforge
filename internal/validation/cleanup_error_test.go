@@ -37,6 +37,7 @@ func TestCleanupErrorRemainsOperationalAfterValidation(t *testing.T) {
 		err  error
 	}{
 		{name: "passed"},
+		{name: "cancelled", err: context.Canceled},
 		{name: "rejected", err: &Failure{Reason: "proposal rejected"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -63,13 +64,12 @@ func TestCleanupErrorRemainsOperationalAfterValidation(t *testing.T) {
 				t.Fatalf("cleanup failure must not be classified as a rejected proposal: %v", err)
 			}
 
-			diagnostic := "<nil>"
-			if test.err != nil {
-				diagnostic = test.err.Error()
+			if test.err != nil && !strings.Contains(err.Error(), test.err.Error()) {
+				t.Fatalf("lost validation diagnostic: %v", err)
 			}
 
-			if !strings.Contains(err.Error(), "validation error: "+diagnostic) {
-				t.Fatalf("cleanup error lost validation diagnostic %q: %v", diagnostic, err)
+			if errors.Is(test.err, context.Canceled) && !errors.Is(err, context.Canceled) {
+				t.Fatalf("lost cancellation: %v", err)
 			}
 		})
 	}

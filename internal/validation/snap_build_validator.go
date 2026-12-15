@@ -97,9 +97,7 @@ func (v SnapBuildValidator) buildAndTest(ctx context.Context, input Input, proje
 		result.Commands = append(result.Commands, clean)
 
 		if cleanErr != nil {
-			// A cleanup failure is operational even if the candidate was rejected.
-			diagnostic := fmt.Sprint(validationErr)
-			validationErr = fmt.Errorf("%w (validation error: %s)", cleanErr, diagnostic)
+			validationErr = cleanupFailure(cleanErr, validationErr)
 		}
 	}()
 
