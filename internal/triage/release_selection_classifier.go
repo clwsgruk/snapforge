@@ -32,8 +32,7 @@ func (releaseSelectionClassifier) ID() string     { return "github-release-selec
 func (releaseSelectionClassifier) Family() string { return "external-service" }
 
 func (releaseSelectionClassifier) Classify(_ context.Context, input Input) (Match, error) {
-	if input.JobConclusion != "failure" || observation.CanonicalWorkflowPath(input.WorkflowPath) != observation.VersionSyncWorkflowPath ||
-		slices.ContainsFunc(input.Annotations, GitHubAccessDenied) || slices.ContainsFunc(input.Lines, GitHubAccessDenied) {
+	if !eligibleReleaseLookup(input) {
 		return Match{}, nil
 	}
 

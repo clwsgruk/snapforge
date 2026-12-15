@@ -80,12 +80,13 @@ func (githubReleaseLookupClassifier) Classify(_ context.Context, input Input) (M
 	}, nil
 }
 
-func boundReleaseFailure(input Input, diagnostic string) []string {
-	if input.JobConclusion != "failure" || observation.CanonicalWorkflowPath(input.WorkflowPath) != observation.VersionSyncWorkflowPath {
-		return nil
-	}
+func eligibleReleaseLookup(input Input) bool {
+	return input.JobConclusion == "failure" && observation.CanonicalWorkflowPath(input.WorkflowPath) == observation.VersionSyncWorkflowPath &&
+		!slices.ContainsFunc(input.Annotations, GitHubAccessDenied) && !slices.ContainsFunc(input.Lines, GitHubAccessDenied)
+}
 
-	if slices.ContainsFunc(input.Annotations, GitHubAccessDenied) || slices.ContainsFunc(input.Lines, GitHubAccessDenied) {
+func boundReleaseFailure(input Input, diagnostic string) []string {
+	if !eligibleReleaseLookup(input) {
 		return nil
 	}
 
