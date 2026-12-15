@@ -57,9 +57,9 @@ func (r *reduction) checkOperatorEvent(event operation.Envelope) error {
 	}
 
 	if intent.Action.RepairReview() && intent.ExpectedBinding == "" {
-		parent, ok := r.state.Operations[intent.SubjectID]
-		if !ok || parent.Operation.Kind != operation.KindRepair || !parent.Operation.Status.Terminal() || !parent.Operation.OperatorRetryAllowed ||
-			parent.Operation.Subject != event.Subject || event.Lineage != (operation.Lineage{RetryOf: intent.SubjectID}) {
+		parent, ok := r.state.projectedOperation(intent.SubjectID)
+		if !ok || parent.Kind != operation.KindRepair || !parent.Status.Terminal() || !parent.OperatorRetryAllowed ||
+			parent.Subject != event.Subject || event.Lineage != (operation.Lineage{RetryOf: intent.SubjectID}) {
 			return fmt.Errorf("%w: decision parent differs from the authorized repair", ErrBindingConflict)
 		}
 
@@ -99,15 +99,15 @@ func (r *reduction) controlEnabled(intent operation.Intent) bool {
 
 func (r *reduction) checkApplyReservation(event operation.Envelope, index int) error {
 	decisionID, _ := operation.IDForRequest(operation.KindDecision, event.RequestID)
-	record, exists := r.state.Operations[decisionID]
+	decision, exists := r.state.projectedOperation(decisionID)
 
-	if event.Outcome == operation.OutcomeStaleBinding && (!exists || record.Operation.Outcome != operation.OutcomeApproved) {
+	if event.Outcome == operation.OutcomeStaleBinding && (!exists || decision.Outcome != operation.OutcomeApproved) {
 		return nil // A refused apply may report the absence of an approval.
 	}
 
-	if !exists || record.Operation.Outcome != operation.OutcomeApproved || record.Operation.Intent == nil ||
-		*record.Operation.Intent != *event.Intent || record.Operation.Subject != event.Subject ||
-		record.Operation.Lineage != event.Lineage || index < 0 {
+	if !exists || decision.Outcome != operation.OutcomeApproved || decision.Intent == nil ||
+		*decision.Intent != *event.Intent || decision.Subject != event.Subject ||
+		decision.Lineage != event.Lineage || index < 0 {
 		return fmt.Errorf("%w: apply has no matching approved decision", ErrBindingConflict)
 	}
 
@@ -246,7 +246,7 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 
 		child.Budget = &databranch.RepairBudget{MaxIterations: operation.MaxRepairIterations}
 		if event.Intent.Action == operation.ActionRevise {
-			parent := r.state.Operations[child.Lineage.ParentOperationID].Operation
+			parent, _ := r.state.projectedOperation(child.Lineage.ParentOperationID)
 
 			child.Budget.UsedIterations = len(parent.Attempts)
 			if parent.Budget != nil {
@@ -261,7 +261,7 @@ func (r *reduction) reserveOperatorChild(event operation.Envelope) error {
 		return err
 	}
 
-	if _, exists := r.state.Operations[child.ID]; exists {
+	if _, exists := r.state.projectedOperation(child.ID); exists {
 		return fmt.Errorf("%w: operator child operation %s already exists", ErrBindingConflict, child.ID)
 	}
 

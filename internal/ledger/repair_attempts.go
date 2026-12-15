@@ -12,7 +12,7 @@ func (r *reduction) publishRepairAttempts(projected *databranch.Operation, event
 	if first > 1 && len(projected.Attempts) == 0 {
 		// A revision consumes the predecessor's iteration budget. Reuse its
 		// existing evidence and outcomes when those attempts are still known.
-		parent := r.state.Operations[event.Lineage.ParentOperationID].Operation
+		parent, _ := r.state.projectedOperation(event.Lineage.ParentOperationID)
 		if parent.Kind == operation.KindRepair && parent.Subject.Repository == event.Subject.Repository &&
 			parent.Subject.FindingID == event.Subject.FindingID {
 			projected.Attempts = slices.Clone(parent.Attempts[:min(len(parent.Attempts), first-1)])

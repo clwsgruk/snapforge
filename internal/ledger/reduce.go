@@ -254,19 +254,6 @@ func cloneState(base State) (State, error) {
 		state.Events = make(map[string]databranch.AuditRecord)
 	}
 
-	for _, projected := range dashboard.Operations {
-		if _, ok := state.Operations[projected.ID]; ok {
-			continue
-		}
-
-		record := databranch.OperationRecord{SchemaVersion: databranch.RecordSchemaVersion, Operation: projected}
-		if projected.Status.Terminal() {
-			record.TerminalEventID = "recorded-terminal"
-		}
-
-		state.Operations[projected.ID] = record
-	}
-
 	return state, nil
 }
 

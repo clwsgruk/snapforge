@@ -194,7 +194,7 @@ func (r *reduction) planRepairs(plan *databranch.MonitorPlan, scan *databranch.S
 		}
 
 		id := operation.AutomaticRepairID(finding.Repository, finding.ID)
-		if _, exists := r.state.Operations[id]; exists {
+		if _, exists := r.state.projectedOperation(id); exists {
 			plan.AlreadyOwned++
 
 			continue
@@ -248,7 +248,7 @@ func (r *reduction) planEffects(plan *databranch.MonitorPlan, scan *databranch.S
 		}
 
 		child := r.effectClaim(action, scan.OperationID, &plan.Owner)
-		if _, exists := r.state.Operations[child.ID]; exists {
+		if _, exists := r.state.projectedOperation(child.ID); exists {
 			plan.AlreadyOwned++
 
 			continue

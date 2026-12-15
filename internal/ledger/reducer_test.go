@@ -92,6 +92,19 @@ func TestPublicationRefreshesScheduleFromEarlierCheckpoint(t *testing.T) {
 	}
 }
 
+func TestMissingTerminalRecordCannotBeReinitialized(t *testing.T) {
+	t.Parallel()
+
+	event := testWorkerFailure()
+	base, _ := applyChange(t, testBase(), event)
+	delete(base.Operations, event.OperationID)
+
+	event.EventID += "-late"
+	if change, err := reduceEvents(base, event); !errors.Is(err, ErrBindingConflict) || !change.Empty() {
+		t.Fatalf("missing history: records=%d err=%v", len(change.Records), err)
+	}
+}
+
 func TestEventConflictDoesNotReplaceOriginal(t *testing.T) {
 	event := testWorkerFailure()
 	event.Actor = operation.OperatorActor

@@ -9,6 +9,18 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
+// projectedOperation resolves read-only references to parents and existing
+// claims. Transitions require the full event history in State.Operations.
+func (s State) projectedOperation(id string) (databranch.Operation, bool) {
+	for i := range s.Dashboard.Operations {
+		if s.Dashboard.Operations[i].ID == id {
+			return s.Dashboard.Operations[i], true
+		}
+	}
+
+	return databranch.Operation{}, false
+}
+
 func (r *reduction) applyOperation(event operation.Envelope, digest string) (bool, bool, error) {
 	terminalAlready := false
 	replaceTerminal := false
@@ -37,6 +49,10 @@ func (r *reduction) applyOperation(event operation.Envelope, digest string) (boo
 			return false, true, nil
 		}
 	} else {
+		if _, projected := r.state.projectedOperation(event.OperationID); projected {
+			return false, false, fmt.Errorf("%w: missing record for projected operation %s", ErrBindingConflict, event.OperationID)
+		}
+
 		record = databranch.OperationRecord{
 			SchemaVersion: databranch.RecordSchemaVersion,
 			Operation: databranch.Operation{

@@ -108,7 +108,7 @@ func (r *reduction) bindDecisionChild(event operation.Envelope, receipt *databra
 		return
 	}
 
-	child := r.state.Operations[id].Operation
+	child, _ := r.state.projectedOperation(id)
 	if child.Owner.Authorizes(*event.Run) && (!child.Status.Terminal() || child.ApplyNeedsReconciliation()) {
 		receipt.ChildID = id
 	}

@@ -20,24 +20,14 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 	subject := operation.Subject{Repository: "snapcrafters/repository", FindingID: "finding-source-defect"}
 	id := operation.AutomaticRepairID(subject.Repository, subject.FindingID)
 
-	head, err := publisher.API.currentHead(t.Context())
-	if err != nil {
+	scan, files := directScanFixture(t, run.ID, run.Attempt, subject.Repository, testPublishTime)
+	if _, err := publishScanFixture(t, &publisher, scan, files); err != nil {
 		t.Fatal(err)
 	}
 
-	dashboard := EmptyDashboard("test", testPublishTime)
-	dashboard.Operations = []databranch.Operation{{
-		ID: id, Kind: operation.KindRepair, Status: operation.StatusPending, Subject: subject,
-		CreatedAt: testPublishTime, UpdatedAt: testPublishTime, Owner: directOwner(run), Phases: []databranch.Phase{},
-	}}
-
-	commit, err := publisher.commitChange(t.Context(), head, Change{Dashboard: dashboard})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := publisher.API.updateDataRef(t.Context(), commit); err != nil {
-		t.Fatal(err)
+	plan, err := publisher.PlanMonitor(t.Context(), run.ID, run.Attempt)
+	if err != nil || len(plan.Repairs.Include) != 1 || plan.Repairs.Include[0].ID != id {
+		t.Fatalf("reserve repair: %+v, %v", plan, err)
 	}
 
 	event, files, manifest := directRepairFixture(t, run, id, subject)
@@ -46,7 +36,7 @@ func TestDirectRepairCommitsExactPatchAndRejectsMismatchedStagingTree(t *testing
 		PayloadDigest: operation.PayloadDigest(files["envelope.json"]),
 	}
 
-	head, err = publisher.API.currentHead(t.Context())
+	head, err := publisher.API.currentHead(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

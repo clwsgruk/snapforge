@@ -166,7 +166,7 @@ func classificationFixture(repo string, observed time.Time, runID int64) (observ
 	return finding, source
 }
 
-func checkClassificationEvidencePublication(t testing.TB, base State, event operation.Envelope) Change {
+func checkClassificationEvidencePublication(t *testing.T, base State, event operation.Envelope) Change {
 	t.Helper()
 
 	task := operation.AgentTask{Purpose: "classify", Context: []string{"Failed job 42: package"}}
@@ -201,6 +201,16 @@ func checkClassificationEvidencePublication(t testing.TB, base State, event oper
 	if err != nil || !receipt.Accepted {
 		t.Fatalf("publish classification evidence: %+v, %v", receipt, err)
 	}
+
+	t.Run("projected claim without history", func(t *testing.T) {
+		missing := base
+		missing.Operations = nil
+
+		change, receipt, err := applyDirectResult(missing, h, result, false, testOptions())
+		if !errors.Is(err, ErrBindingConflict) || !change.Empty() || receipt.Accepted {
+			t.Fatalf("recreated missing claim history from dashboard: accepted=%t records=%d err=%v", receipt.Accepted, len(change.Records), err)
+		}
+	})
 
 	path := databranch.EvidencePath(event.OperationID, event.EventID, ref.MemberPath())
 	if !slices.ContainsFunc(change.Records, func(rec Record) bool { return rec.Path == path && bytes.Equal(rec.Content, prompt) }) {

@@ -168,17 +168,7 @@ func (r *reduction) projectOperatorControls() {
 			continue
 		}
 
-		parent := r.state.Operations[action.OperationID].Operation
-		if parent.ID == "" {
-			for _, item := range dashboard.Operations {
-				if item.ID == action.OperationID {
-					parent = item
-
-					break
-				}
-			}
-		}
-
+		parent, _ := r.state.projectedOperation(action.OperationID)
 		for _, verb := range pendingVerbs(dashboard, action, parent) {
 			if verb != operation.ActionReject && expiredAction(action, r.now) {
 				continue

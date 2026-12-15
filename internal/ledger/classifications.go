@@ -25,7 +25,7 @@ func (r *reduction) reserveClassification(coverage scanCoverage, candidate class
 	}
 
 	id := source.ClassificationID(repo)
-	if _, exists := r.state.Operations[id]; exists {
+	if _, exists := r.state.projectedOperation(id); exists {
 		return nil
 	}
 

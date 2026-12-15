@@ -54,7 +54,15 @@ func TestOperatorApprovalReservesAndProjectsExactlyOneEffect(t *testing.T) {
 			ht.Fatal("accepted a mutated effect")
 		}
 
-		state, result := applyChange(ht, state, effect)
+		// The loader fetches the affected record, leaving the parent decision in the dashboard.
+		delete(state.Operations, decision.OperationID)
+		base := state
+
+		state, result := applyChange(ht, base, effect)
+		if base.Dashboard.PendingActions[0].State != databranch.ActionApproved ||
+			base.Operations[effect.OperationID].Operation.Status != operation.StatusPending {
+			ht.Fatal("recording the effect mutated its reduction base")
+		}
 
 		op := state.Operations[effect.OperationID].Operation
 		if len(op.Receipts) != 1 || op.Receipts[0].URL != effect.Receipt.URL || result.Dashboard.PendingActions[0].State != databranch.ActionAcknowledged {
