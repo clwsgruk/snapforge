@@ -197,3 +197,14 @@ func TestClassificationAnswerDoesNotAcceptInterruptedStream(t *testing.T) {
 		t.Fatalf("interrupted stream: result %s, diagnostic %+v, code %d", result, diagnostic, code)
 	}
 }
+
+func TestClassificationRequiresExplicitContract(t *testing.T) {
+	for _, version := range []string{"", "maintenance-agent-result-v3"} {
+		answer := answerStream(t, fmt.Sprintf(completeVerdict, "0.25"))
+
+		result, diagnostic, code := ClassificationAnswer(strings.NewReader(answer), version, nil)
+		if code != 64 || result != nil || diagnostic != (operation.ClassificationRejection{}) {
+			t.Fatalf("unknown contract %q returned code %d, diagnostic %+v", version, code, diagnostic)
+		}
+	}
+}

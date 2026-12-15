@@ -35,6 +35,7 @@ while [ "$#" -gt 0 ]; do
 done
 [ "$metadata_readonly" = true ]
 [ "$(dirname "$provider")" != "$workspace" ]
+completed='{"status":"completed","summary":"Preserved the original edit.","verification":["Checked the file."],"pr_title":"fix: preserve edit","commits":[{"subject":"fix: preserve edit","body":"Preserve the original repair.","paths":["new-file"]}]}'
 case "$SNAPFORGE_TEST_MODE" in
     interrupted) echo 'interrupted attempt output'; exit 1 ;;
     fsmonitor)
@@ -61,7 +62,9 @@ case "$SNAPFORGE_TEST_MODE" in
             [ "$workspace_readonly" = false ]
             [ ! -e "$workspace/new-file" ]
             printf 'original edits\n' > "$workspace/new-file"
-            if [ "$SNAPFORGE_TEST_MODE" != correct-missing ]; then
+            if [ "$SNAPFORGE_TEST_MODE" = correct-schema ]; then
+                printf '%s\n' '{"status":"completed","summary":"private fixture value"}' > "$provider/result.json"
+            elif [ "$SNAPFORGE_TEST_MODE" != correct-missing ]; then
                 printf '%s\n' '{"verification":"private fixture value"}' > "$provider/result.json"
             fi
             exit 0
@@ -71,6 +74,8 @@ case "$SNAPFORGE_TEST_MODE" in
         if [ "$SNAPFORGE_TEST_MODE" = correct-missing ]; then
             [ ! -e "$provider/previous-result.json" ]
             grep -q 'did not write result.json' "$provider/result-error.txt"
+        elif [ "$SNAPFORGE_TEST_MODE" = correct-schema ]; then
+            grep -q 'result.json does not match the required result schema' "$provider/result-error.txt"
         else
             grep -q 'private fixture value' "$provider/previous-result.json"
             grep -q 'verification must be an array of strings' "$provider/result-error.txt"
@@ -78,10 +83,10 @@ case "$SNAPFORGE_TEST_MODE" in
         if [ "$SNAPFORGE_TEST_MODE" = persist-invalid ]; then
             printf '%s\n' '{"private fixture field":"private fixture value"}' > "$provider/result.json"
         else
-            printf '%s\n' '{"status":"completed","summary":"Preserved the original edit."}' > "$provider/result.json"
+            printf '%s\n' "$completed" > "$provider/result.json"
         fi
         exit 0 ;;
-    no-change) printf '%s\n' '{"status":"no-change","summary":"The fix is already present."}' > "$provider/result.json"
+    no-change) printf '%s\n' '{"status":"no-change","summary":"The fix is already present.","verification":["Checked the base."]}' > "$provider/result.json"
         echo 'trusted captured output'; exit 0 ;;
     patch) printf 'new content\n' > "$workspace/new-file" ;;
     result-symlink) ln -s "$SNAPFORGE_TEST_MARKER" "$provider/result.json"; exit 0 ;;
@@ -91,5 +96,5 @@ case "$SNAPFORGE_TEST_MODE" in
         printf 'new content\n' > "$workspace/new-file"
         ;;
 esac
-printf '%s\n' '{"summary":"done","patch_path":"/untrusted/provider.patch","log_path":"/untrusted/provider.log"}' > "$provider/result.json"
+printf '%s\n' "$completed" > "$provider/result.json"
 echo 'trusted captured output'

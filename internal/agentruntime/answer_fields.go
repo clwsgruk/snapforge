@@ -42,7 +42,7 @@ func validateAnswer(text []byte, strict bool, key []byte) (json.RawMessage, oper
 	}
 
 	if !strict {
-		if fields["output_contract"] == "maintenance-agent-result-v1" {
+		if fields["output_contract"] == operation.LegacyResultContract {
 			delete(fields, "output_contract")
 		}
 

@@ -31,7 +31,7 @@ func correctClassification(ctx context.Context, model, baseURL string, prompt []
 func correctionRequest(ctx context.Context, model string, prompt []byte, transcript io.Reader, rejection operation.ClassificationRejection, key []byte) ([]byte, int) {
 	header, job, found := bytes.Cut(prompt, []byte(operation.PromptTaskSeparator))
 
-	policy, schema, schemaFound := bytes.Cut(header, []byte("\n\nRESULT JSON SCHEMA:\n"))
+	policy, schema, schemaFound := bytes.Cut(header, []byte(operation.PromptSchemaSeparator))
 	if !found || !schemaFound || len(policy) == 0 || string(schema) != operation.ResultSchema("classify") ||
 		!json.Valid(job) {
 		return nil, 70

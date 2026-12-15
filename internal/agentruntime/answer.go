@@ -18,6 +18,10 @@ const maxAnswerBytes = 64 << 10
 // v2 verbatim). On failure it returns no result, a fixed diagnostic and the
 // container exit status. A transcript read failure returns status 70.
 func ClassificationAnswer(events io.Reader, contract string, key []byte) (json.RawMessage, operation.ClassificationRejection, int) {
+	if !operation.ValidResultContract(contract) {
+		return nil, operation.ClassificationRejection{}, 64
+	}
+
 	var final answerMessage
 
 	scanner := eventScanner(events)

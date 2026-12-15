@@ -16,6 +16,8 @@ func TestAgentCommand(t *testing.T) {
 		output string
 	}{
 		{nil, 0, "Usage:"},
+		{[]string{"-h"}, 0, "Usage:"},
+		{[]string{"--help"}, 0, "Usage:"},
 		{[]string{"help", "run"}, 0, "MAINTENANCE_OUTPUT"},
 		{[]string{"run", "--help"}, 0, "SNAPFORGE_OPENROUTER_KEY_FILE"},
 		{[]string{"version"}, 0, releaseVersion + "\n"},
@@ -33,7 +35,12 @@ func TestAgentCommand(t *testing.T) {
 				got, other = other, got
 			}
 
-			if code != tc.code || !strings.Contains(got, tc.output) || other != "" {
+			matches := strings.Contains(got, tc.output)
+			if tc.code == 0 && len(tc.args) == 1 && tc.args[0] == "version" {
+				matches = got == tc.output
+			}
+
+			if code != tc.code || !matches || other != "" {
 				t.Fatalf("command %q returned %d, stdout=%q stderr=%q", tc.args, code, out.String(), errOut.String())
 			}
 		})

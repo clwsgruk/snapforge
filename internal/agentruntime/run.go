@@ -34,7 +34,7 @@ func Run(ctx context.Context, stderr io.Writer) int {
 
 	task, err := readRegularFile(envOr("MAINTENANCE_TASK", "/output/task.json"))
 	if err != nil || json.Unmarshal(task, &r.task) != nil ||
-		(r.task.OutputContract != operation.ResultContract && r.task.OutputContract != "maintenance-agent-result-v1") {
+		!operation.ValidResultContract(r.task.OutputContract) {
 		return report(stderr, "unsupported agent output contract", 64)
 	}
 

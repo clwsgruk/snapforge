@@ -34,6 +34,17 @@ type AgentFeedback struct {
 	Diagnostics []string `json:"diagnostics"`
 }
 
+// LegacyResultContract identifies the original schema used by older agent clients.
+const LegacyResultContract = "maintenance-agent-result-v1"
+
+// ValidResultContract reports whether both the host and container accept this version.
+func ValidResultContract(contract string) bool {
+	return contract == ResultContract || contract == LegacyResultContract
+}
+
+// PromptSchemaSeparator separates the policy from the pinned result schema.
+const PromptSchemaSeparator = "\n\nRESULT JSON SCHEMA:\n"
+
 // PromptTaskSeparator separates the user instructions from the canonical task JSON.
 const PromptTaskSeparator = "\nTASK JSON:\n"
 

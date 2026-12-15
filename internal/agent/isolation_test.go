@@ -262,7 +262,7 @@ func boundaryRunInput(t *testing.T) RunInput {
 
 	return RunInput{
 		Profile:   profile,
-		Task:      Task{ExecutionID: "fixture", Purpose: Remediate, Repository: "example/project", BaseSHA: sha},
+		Task:      Task{ExecutionID: "fixture", Purpose: Remediate, OutputContract: MaintenanceResultContract, Repository: "example/project", BaseSHA: sha},
 		Workspace: workspace, OutputDirectory: t.TempDir(),
 	}
 }
@@ -313,7 +313,7 @@ func TestProviderResultRejectsUnsafeAndOversizedFiles(t *testing.T) {
 				t.Fatalf("create unsafe result fixture: %v", err)
 			}
 
-			_, providerResultErr := providerResult(directory, nil, Task{})
+			_, providerResultErr := providerResult(directory, nil, Task{Purpose: Remediate, OutputContract: MaintenanceResultContract})
 			if providerResultErr == nil {
 				t.Fatal("providerResult accepted unsafe file")
 			}
@@ -367,7 +367,7 @@ func TestDockerRejectsProviderKeyInCandidate(t *testing.T) {
 func TestRepairCorrectsResultOnceWithSameCheckout(t *testing.T) {
 	installFakeDocker(t)
 
-	for _, mode := range []string{"correct-missing", "correct-malformed", "persist-invalid"} {
+	for _, mode := range []string{"correct-missing", "correct-malformed", "correct-schema", "persist-invalid"} {
 		t.Run(mode, func(t *testing.T) {
 			input := boundaryRunInput(t)
 			input.EvidenceName, input.Iteration = "round-1", 1
@@ -383,6 +383,13 @@ func TestRepairCorrectsResultOnceWithSameCheckout(t *testing.T) {
 				t.Fatalf("correction lost edits or usage: %+v, %v", result, err)
 			}
 
+			if mode != "persist-invalid" {
+				data, readErr := os.ReadFile(result.PatchPath)
+				if readErr != nil || !strings.Contains(string(data), "+original edits\n") {
+					t.Fatalf("original edits missing from patch: %v", readErr)
+				}
+			}
+
 			dirs, err := os.ReadDir(input.OutputDirectory)
 			if err != nil || len(dirs) != 2 || len(audit.Files) != 3 {
 				t.Fatalf("unexpected invocation or evidence count: %d, %d, %v", len(dirs), len(audit.Files), err)
@@ -396,6 +403,14 @@ func TestRepairCorrectsResultOnceWithSameCheckout(t *testing.T) {
 					t.Fatal("invalid public correction evidence")
 				}
 
+				if i == 1 && mode != "persist-invalid" {
+					if session.ValidatedFor != Remediate || session.Status != ResultCompleted || string(session.Answer) != string(result.publicAnswer) || len(session.Answer) == 0 || !ref.SafeContent(raw) {
+						t.Fatalf("missing validated repair answer: %+v", session)
+					}
+				} else if session.ValidatedFor != "" || len(session.Answer) != 0 {
+					t.Fatal("invalid repair answer marked as validated")
+				}
+
 				if i == 0 && (session.Status != "retried" || session.Result == "") {
 					t.Fatalf("missing correction reason: %+v", session)
 				}
@@ -405,5 +420,19 @@ func TestRepairCorrectsResultOnceWithSameCheckout(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestProviderRequiresExplicitContract(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "result.json"), []byte("{\"status\":\"completed\",\"summary\":\"done\"}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, contract := range []string{"", "maintenance-agent-result-v3"} {
+		_, err := providerResult(root, nil, Task{Purpose: Remediate, OutputContract: contract})
+		if !errors.Is(err, errUnsupportedContract) {
+			t.Fatalf("unsupported contract %q: %v", contract, err)
+		}
 	}
 }

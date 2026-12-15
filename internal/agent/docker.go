@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var (
@@ -22,6 +24,7 @@ var (
 	errUnsafeCredentialSource = errors.New("agent credential must be a runner-owned regular file with mode 0600")
 	errChangedGitMetadata     = errors.New("agent changed protected Git metadata")
 	errChangedBaseCommit      = errors.New("agent changed the recorded base commit")
+	errUnsupportedContract    = errors.New("unsupported agent output contract")
 	errUnsupportedPurpose     = errors.New("unsupported agent purpose")
 )
 
@@ -65,6 +68,10 @@ func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 
 	if input.Task.Purpose != Classify && input.Task.Purpose != Remediate {
 		return Result{}, errUnsupportedPurpose
+	}
+
+	if !operation.ValidResultContract(input.Task.OutputContract) {
+		return Result{}, errUnsupportedContract
 	}
 
 	runContext, cancel := context.WithTimeout(ctx, input.Profile.timeout)

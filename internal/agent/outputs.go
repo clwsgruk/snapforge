@@ -97,7 +97,11 @@ func readResult(root *os.Root, key []byte, task Task) (Result, error) {
 		return Result{}, &stageFailure{stage: "agent-result-contract", cause: err}
 	}
 
-	if task.OutputContract != MaintenanceResultContract {
+	if !operation.ValidResultContract(task.OutputContract) {
+		return Result{}, errUnsupportedContract
+	}
+
+	if task.OutputContract == operation.LegacyResultContract {
 		return result, nil
 	}
 
