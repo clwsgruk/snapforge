@@ -78,7 +78,7 @@ func checkPullRequestReceipt(t *testing.T, ht *hegel.T, url string, number int) 
 	d, req := pullRequestFixture()
 	review := d.PendingActions[0].Review
 
-	existing := fmt.Sprintf(`[[{"html_url":%q,"head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}},"base":{"ref":"main","sha":%q,"repo":{"full_name":%q}}}]]`, url, review.StagingBranch, review.StagingCommitSHA, review.StagingRepository, review.BaseSHA, req.Subject.Repository)
+	existing := "[[" + pullRequestResponse(review, url) + "]]"
 	for index, outcome := range []operation.Outcome{operation.OutcomeCompleted, operation.OutcomeAlreadyApplied} {
 		responses := []publicationResponse{{output: "main"}, {output: review.BaseSHA}}
 		if index == 0 {
@@ -142,7 +142,33 @@ func TestApprovalBeforeWriteRejectsChangedFindingOrExpiry(t *testing.T) {
 
 func pullRequestCreationSpy(review *databranch.ProposalReview) *publicationSpy {
 	head := []publicationResponse{{output: "main"}, {output: review.BaseSHA}, {output: review.StagingCommitSHA}}
-	created := fmt.Sprintf(`{"html_url":"https://github.com/snapcrafters/example/pull/17","head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}},"base":{"ref":"main","sha":%q,"repo":{"full_name":"snapcrafters/example"}}}`, review.StagingBranch, review.StagingCommitSHA, review.StagingRepository, review.BaseSHA)
+	created := pullRequestResponse(review, "https://github.com/snapcrafters/example/pull/17")
 
 	return &publicationSpy{responses: slices.Concat(head, []publicationResponse{{output: "[[]]"}}, head, []publicationResponse{{output: created}})}
+}
+
+func TestPullRequestReentryRejectsDifferentCommitWithoutWriting(t *testing.T) {
+	dashboard, req := pullRequestFixture()
+	req.Run.Attempt++
+	review := dashboard.PendingActions[0].Review
+	other := *review
+	other.StagingCommitSHA = strings.Repeat("c", 40)
+	wrong := pullRequestResponse(&other, "https://github.com/snapcrafters/example/pull/17")
+	spy := &publicationSpy{responses: []publicationResponse{{output: "main"}, {output: review.BaseSHA}, {output: "[[" + wrong + "]]"}}}
+	target := ClaimTarget{GitHub: &fakeTarget{}, PullRequestCLI: github.RepositoryCLI{AuthToken: "test", Run: spy.run}}
+
+	event, err := ExecuteClaim(t.Context(), dashboard, req.OperationID, req.Run, target, nil, func() time.Time { return req.OccurredAt })
+	if !errors.Is(err, errUnobservedEffect) || event.Receipt != nil || len(spy.calls) != 3 || !slices.Contains(spy.calls[2].arguments, "GET") {
+		t.Fatalf("reconciliation returned receipt %v, err %v, commands %v", event.Receipt, err, spy.calls)
+	}
+
+	for _, call := range spy.calls {
+		if slices.Contains(call.arguments, "POST") {
+			t.Fatalf("unexpected write on reentry: %v", call.arguments)
+		}
+	}
+}
+
+func pullRequestResponse(review *databranch.ProposalReview, url string) string {
+	return fmt.Sprintf(`{"html_url":%q,"head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}},"base":{"ref":"main","sha":%q,"repo":{"full_name":%q}}}`, url, review.StagingBranch, review.StagingCommitSHA, review.StagingRepository, review.BaseSHA, "snapcrafters/example")
 }
