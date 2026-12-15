@@ -57,28 +57,9 @@ func extractFindings(repository, reference string, observed map[string]any, obse
 }
 
 func decodeFindings(repository string, observed map[string]any, runs map[string]failedRun) ([]observation.Finding, error) {
-	findings := make([]observation.Finding, 0)
-
-	for _, value := range objectList(observed["failed_runs"]) {
-		var run failedRun
-		if err := convertJSON(value, &run); err != nil {
-			return nil, fmt.Errorf("decode failed-run finding: %w", err)
-		}
-
-		run.Repository = repository
-
-		fingerprint := "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA
-		if _, duplicate := runs[fingerprint]; duplicate {
-			return nil, errDuplicateFailure
-		}
-
-		runs[fingerprint] = run
-		findings = append(findings, observation.Finding{
-			Kind:        "failed-run",
-			Fingerprint: fingerprint,
-			Summary:     observedFailureSummary(run.Name, value["details"]),
-			SourceURL:   run.AttemptURL(),
-		})
+	findings, err := decodeFailedRuns(repository, objectList(observed["failed_runs"]), runs)
+	if err != nil {
+		return nil, err
 	}
 
 	for _, value := range objectList(observed["testing_issues"]) {
@@ -133,6 +114,34 @@ func decodeFindings(repository string, observed map[string]any, runs map[string]
 				SourceURL:   workflow.URL,
 			})
 		}
+	}
+
+	return findings, nil
+}
+
+func decodeFailedRuns(repository string, values []map[string]any, runs map[string]failedRun) ([]observation.Finding, error) {
+	findings := make([]observation.Finding, 0, len(values))
+
+	for _, value := range values {
+		var run failedRun
+		if err := convertJSON(value, &run); err != nil {
+			return nil, fmt.Errorf("decode failed-run finding: %w", err)
+		}
+
+		run.Repository = repository
+
+		fingerprint := "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA
+		if _, duplicate := runs[fingerprint]; duplicate {
+			return nil, errDuplicateFailure
+		}
+
+		runs[fingerprint] = run
+		findings = append(findings, observation.Finding{
+			Kind:        "failed-run",
+			Fingerprint: fingerprint,
+			Summary:     observedFailureSummary(run.Name, value["details"]),
+			SourceURL:   run.AttemptURL(),
+		})
 	}
 
 	return findings, nil

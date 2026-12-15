@@ -53,8 +53,7 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		}
 
 		jobs = append(jobs, job)
-		lines := []string{}
-		excerpt := logExcerpt{}
+		excerpt := logExcerpt{Lines: []string{}}
 		jobComplete := annotationsOK
 
 		if conclusion != "cancelled" {
@@ -65,38 +64,12 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 				*errorsFound = append(*errorsFound, collectorError(now, repo+" job "+jobID, "failed to read job log for attempt "+attempt, err.Error()))
 			} else {
 				excerpt = extractFailureLog(log, options.FailedLogLines)
-				lines = excerpt.Lines
-				jobComplete = jobComplete && len(lines) > 0
-			}
-		}
-
-		messages := []string{}
-
-		for _, item := range items {
-			message := text(item["message"])
-			if message == "" {
-				message = text(item["title"])
-			}
-
-			if message != "" {
-				messages = append(messages, message)
+				jobComplete = jobComplete && len(excerpt.Lines) > 0
 			}
 		}
 
 		annotations = append(annotations, mapsToAny(items)...)
-		evidence = append(evidence, databranch.JobEvidence{
-			ID:                 jobID,
-			CompletedAt:        text(job["completed_at"]),
-			Name:               text(job["name"]),
-			URL:                text(job["html_url"]),
-			Conclusion:         conclusion,
-			Lines:              lines,
-			Annotations:        messages,
-			Complete:           jobComplete,
-			EvidenceVersion:    1,
-			LineSources:        excerpt.Sources,
-			OmittedDiagnostics: excerpt.OmittedDiagnostics,
-		})
+		evidence = append(evidence, jobEvidence(jobID, job, items, excerpt, jobComplete))
 	}
 
 	if invalidJobIDs != 0 {
@@ -109,6 +82,35 @@ func (s *Service) failedDetail(ctx context.Context, run map[string]any, options 
 		"annotations":       annotations,
 		"job_evidence":      evidence,
 		"evidence_complete": complete,
+	}
+}
+
+func jobEvidence(jobID string, job map[string]any, items []map[string]any, excerpt logExcerpt, jobComplete bool) databranch.JobEvidence {
+	messages := []string{}
+
+	for _, item := range items {
+		message := text(item["message"])
+		if message == "" {
+			message = text(item["title"])
+		}
+
+		if message != "" {
+			messages = append(messages, message)
+		}
+	}
+
+	return databranch.JobEvidence{
+		ID:                 jobID,
+		CompletedAt:        text(job["completed_at"]),
+		Name:               text(job["name"]),
+		URL:                text(job["html_url"]),
+		Conclusion:         text(job["conclusion"]),
+		Lines:              excerpt.Lines,
+		Annotations:        messages,
+		Complete:           jobComplete,
+		EvidenceVersion:    1,
+		LineSources:        excerpt.Sources,
+		OmittedDiagnostics: excerpt.OmittedDiagnostics,
 	}
 }
 
